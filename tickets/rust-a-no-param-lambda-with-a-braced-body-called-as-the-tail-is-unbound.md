@@ -38,3 +38,8 @@ Rust: `` cannot find value `g` in this scope `` at
 `self.call_fn_at(self.bv_scope_of(":lambdaLocal"), &g, …)`. Js and erlang weren't run for it
 alone.
 
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a call of a braced lambda of no params`

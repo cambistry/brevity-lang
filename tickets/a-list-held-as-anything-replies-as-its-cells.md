@@ -36,3 +36,9 @@ param, on js (`main` edd1ede8). Erlang and rust reply the List there.
 ```
 
 `re: [{ head: 1, tail: { head: 2, tail: [] } }]`, `ty: [['%t', 'List', ['Integer']]]`.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a mixed List held as anything`
+- `a List held by an anything param`

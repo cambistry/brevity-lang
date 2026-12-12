@@ -19,3 +19,9 @@ error at the call); rust doesn't build. A cell typed `*Function` works
 (`h *H`, `h.fn()`) on js and erlang.
 
 Done when: the shape replies on every target, with a runtime test; also in a class.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a call of a cell typed as a function's signature`
+- `program: a call of a cell typed as a function's signature, after a write`

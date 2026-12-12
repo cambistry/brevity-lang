@@ -20,3 +20,8 @@ named = { return n: 7 }
 refused: "'n' needs a type: nothing gives its slot one. Write it: 'n T'". `:n Integer = s.g()`
 compiles and replies 7 on every target. Want: the field's type `() -> (n: Integer)` gives the slot
 its type (src/validate.js `destructureSlots`), as an instance's call's reply does.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a destructured slot of a function field's call`

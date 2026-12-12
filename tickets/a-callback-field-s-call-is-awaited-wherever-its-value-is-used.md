@@ -48,3 +48,10 @@ function, several values replied, an untyped bind, the value passed on to anothe
 
 Not probed: the same positions with a field filled by a caller's address; a `!` writer through a
 field; a positional function field.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a callback field's call in an interpolation`
+- `a callback field's call in a List element`
+- `a callback field's call in a lambda`

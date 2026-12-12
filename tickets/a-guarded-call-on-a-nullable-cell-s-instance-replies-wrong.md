@@ -39,3 +39,11 @@ replies `8` tagged on every target.
 
 Done when: both shapes reply `re: 8, ty: 'Integer'` on every target (and `0` before the set), with
 a runtime test.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `program: a guarded call on a nullable cell's instance, before the set`
+- `program: a guarded call on a nullable cell's instance, after the set`
+- `program: a guarded call on a local bound from a nullable cell, before the set`
+- `program: a guarded call on a local bound from a nullable cell, after the set`

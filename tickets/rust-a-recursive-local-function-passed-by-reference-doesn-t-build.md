@@ -24,3 +24,8 @@ recursive-function branch alike; on `main` also `can't capture dynamic environme
 which that branch removes.
 
 Want: it runs on rust. Tests: the case above on every target.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a recursive local function passed by reference`

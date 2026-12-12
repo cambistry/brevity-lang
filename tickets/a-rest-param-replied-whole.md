@@ -103,3 +103,12 @@ Before readying again:
    function (`f(xs)`, not spread; not probed).
 4. `return k: xs` (a tuple in a named field) isn't settled by the decision above: ask the user
    what it replies, or file it.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a rest param`
+- `a rest param in parens`
+- `a call of a lambda replying its rest param`
+- `a call of a braced lambda replying its rest param`
+- `program: a rest param bound, then replied`

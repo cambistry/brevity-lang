@@ -24,3 +24,8 @@ another construction is of that one's class, as any rebound local takes its new 
 
 Done when: `@rebind` replies `7` on every target, with a runtime test; also rebound to an instance
 of another class.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a rebound actor name`

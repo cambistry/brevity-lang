@@ -31,3 +31,8 @@ A class function's param too: `Box = *{ @add = (k Integer) -> { return k + 2 } }
 binding `k = Fwd()` reads the file's `k`; erlang: "internal: a reply's value reached erlang codegen
 with no type" (found working `a-lambda-local-replying-a-call-of-several-values-on-an-instance`,
 whose test names the param `m`).
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `program: a class function's destructured name beside a file binding of it`

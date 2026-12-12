@@ -18,3 +18,8 @@ rust: cargo `error[E0425]: cannot find value 'h' in this scope`. js (on that bra
 reply `re: [0, { n: 1 }]`, `ty: ':Q'`.
 
 Want: it builds and replies so on rust. Tests: runtime, every target.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a lambda local's term value`

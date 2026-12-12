@@ -27,3 +27,9 @@ Want: the forwarded reply says the tag the reply came with, on js, erlang and ru
 the tags carried with the reply through the bind at runtime: js can keep them on the Object
 (`positional_types`, `named_types`); erlang's Object is `{Pos, Named}` and its in-process
 replies carry values only (`{bv_reply, Id, Re}`), and rust's `await_response` likewise.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a forwarded reply of a union, its Text`
+- `a forwarded reply of a union, its Integer`

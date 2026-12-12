@@ -27,3 +27,8 @@ and `@go = { m.make() }` of a class's `@make = () -> q: Q(2, n: 3)` are right on
 the instance's function forwarding its own call from a guard, then forwarded again.
 
 Want: wire form on every target. Tests: the case above, runtime, every target.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `program: a named term reply forwarded from an instance's guard`

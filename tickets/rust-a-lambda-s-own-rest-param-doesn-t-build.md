@@ -96,3 +96,10 @@ Before readying again:
    typed (`p P = w(…)`).
 3. Rust: a term or tuple given last to a lambda's or a handler's rest replies it, not `null`.
 4. Runtime tests on every target for each, beside the handler-level ones.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `an element of a lambda's rest param`
+- `a term as a lambda's last rest arg`
+- `a term as a rest param's last arg`

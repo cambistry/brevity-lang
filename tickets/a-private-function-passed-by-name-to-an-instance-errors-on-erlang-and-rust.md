@@ -22,3 +22,8 @@ fails. Its address is presumably not one the instance's call translates (`bv_fn_
 
 Done when: the shape replies `14` on every target, with a runtime test; also from a class's
 function passing its own private function.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a private function passed by name to an instance`

@@ -25,3 +25,8 @@ the type lost:
 Want: `ty: ':Entry'`. Not checked: a bare `return an` (no bind).
 
 Done when: the term replies as an `Entry` on every target, with a runtime test.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a term held by an anything param`

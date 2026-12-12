@@ -241,3 +241,111 @@ Before readying again:
 8. The stale comment at `reply_shapes.js:222` (`[{ k: [5, 'x'] }]`) gives the named form as the
    code builds it, `{ k: [5, 'x'] }`.
 9. Rerun the report on all four targets and record the baseline.
+
+## Harvest log (2026-12-12)
+
+The tickets read and not harvested, with why (moved off `main`; a harvested ticket names its rows in its own file, under `## Reply-shape rows`):
+
+Wanted taken from a target, or a callback the report can't build:
+- `rust-a-lambda-s-own-rest-param-doesn-t-build`: `tupleLast` only: its wanted is erlang's reply ('replies it' leaves a tuple given last open); the other cases are harvested
+- `an-own-function-as-a-class-s-construction-arg`: wanted is js's reply; the ticket leaves how to decide
+- `a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value`: its callback is a caller's address (`#<caller:cb>`), which the report can't build
+- `an-instance-s-function-relays-a-callback-s-reply`: its callback is a caller's address (`#<caller:cb>`), which the report can't build
+
+Exterminate:
+- `a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error`: no exact reply stated ('each is typed, or refused'); its guarded/both cases are harvested from the nullable-actor ticket
+- `a-destructured-name-in-an-if-value-is-checked`: compile error wanted
+- `a-call-of-several-values-taken-as-one-says-no-type`: compile error message wanted
+- `rust-a-map-s-braced-function-ending-in-return-doesn-t-build`: no exact reply stated
+
+To Do:
+- `typed-tree-js-codegen-reads-ty`: compiler structure
+- `typed-tree-erlang-codegen-reads-ty`: compiler structure
+- `typed-tree-rust-codegen-reads-ty`: compiler structure
+- `typed-tree-each-target-s-values-describe-themselves`: investigation
+- `opre-scalars-travel-untagged`: wire design
+- `one-answer-to-what-a-call-replies`: no exact reply stated (cases refused; 'tests: runtime' without values); one wanted compile error
+- `a-function-value-in-a-list-can-t-be-typed-or-called`: reply 5 stated, but the program doesn't parse and its form is to be settled
+- `the-receiver-lookups-still-matching-one-type`: compiler structure; no cases
+- `a-private-function-s-rest-param-refuses-named-args`: no exact reply stated ('replies it')
+- `a-rest-param-after-another-param`: open: what the rest holds
+- `change-opre-from-to-fr`: wire design
+- `a-tuple-alone-in-a-call-s-parens-is-its-args`: no value stated ('reply alike')
+- `narrowing-anything-to-a-type-its-value-isn-t`: design: undecided
+- `a-lambda-passed-as-an-arg-is-not-checked-against-its-param`: compile error wanted
+- `build-board-in-rust-and-profile-for-speed`: board
+- `a-workstation-should-have-one-handle-for-all-windows-and`: board
+- `global-terms`: design
+- `mouseover-color`: board
+- `a-positional-destructure-of-an-instance-s-mixed-reply`: no exact reply stated
+- `a-call-through-a-function-typed-name-types-its-bind`: no exact reply stated
+- `a-formal-map-of-workflow-rather-than-prose`: workflow
+- `merge-trouble-isn-t-blocked`: board
+- `lower-scalar-type-to-json-opre-on-the-wire`: wire design
+- `map-type-package`: design
+- `a-subscribed-function-publishes-only-a-changed-value`: design
+- `model-client-hub-sync-in-a-test-suite`: test suite design; no exact reply
+- `a-merge-of-known-shapes-compiles-to-slots`: codegen; replies unchanged
+- `decide-what-a-refused-one-way-write-does`: design
+- `should-be-a-way-to-assign-a-ticket-to-another-workstation`: board
+- `an-entry-key-takes-any-structure`: design
+- `a-file-of-a-type-answers-the-type-s-views`: design; no exact reply
+- `investigate-where-a-turn-opens-on-each-target`: investigation
+- `a-declining-clause-tries-a-later-clause-that-takes-some-of-its-types`: no exact reply stated
+- `design-a-range-literal`: design
+- `a-file-s-actor-should-be-released-when-nothing-watches-it`: runtime lifecycle
+- `any-actor-should-be-deallocated-when-it-has-no-references`: runtime lifecycle
+- `js-calls-a-lambda-directly`: performance
+- `design-a-rigorous-exception-handling`: design
+- `one-bv-board-serves-another-project-s-kanban`: board
+- `investigate-board-usage-for-open-source-distributed-dev`: board
+- `an-anonymous-shape-held-in-a-name-compiles-to-slots`: codegen; replies unchanged
+- `opre-call-context-decide-the-mechanism-behind-call-scoped`: design
+- `pre-optimized-compiler-testing`: design
+- `design-a-view-type-passed-to-a-parameter`: design
+- `a-dir-keyed-by-a-type-over-its-filenames`: design
+- `investigate-use-from`: design
+
+Inbox:
+- `rust-a-writer-lambda-ending-in-a-statement-if-is-refused`: no exact reply stated (not run)
+- `rust-an-inlined-body-s-actor-set-reads-an-undefined-sctx`: no shape reaches it yet
+- `a-dependency-s-function-replying-a-call-has-no-inferred-reply`: needs a dependency; no exact reply
+- `investigate-global-term`: design
+- `a-bind-of-a-reply-of-several-values-takes-its-shape`: design question
+- `a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty`: no exact reply stated
+- `a-file-binding-takes-its-value-s-type`: no exact reply stated
+- `a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse`: parse; no exact reply stated
+- `a-list-spreads-into-tuple-slots`: tuple value stated, not a reply; else compile errors
+- `a-tuple-pattern-in-a-param`: design, decided: nothing to build
+- `an-anything-replied-through-a-function-stays-an-anything`: no exact reply stated
+- `an-untyped-bind-of-anything-is-tagged-only-on-rust`: ty stated ([{ r: 'Text' }]), the value not
+- `fix-a-file-binding-written-in-an-if-block-is-refused`: File write; no reply
+- `a-function-that-reads-nothing-subscribable-refuses-sub`: subscription behaviour; compile error
+- `an-untagged-call-is-split-by-the-receiver-s-own-params`: design question
+- `investigate-constants-and-at-in-a-type-s-block`: design
+- `the-scripts-run-a-test-only-branch-s-own-tests`: board
+- `what-a-write-to-a-part-or-another-actor-evaluates-to`: design
+- `what-to-call-the-object-type`: design
+- `drop-the-board-s-inferable-local-types-and-test-a-sub-handler-s`: board; no exact reply
+- `generic-types-and-classes`: design
+- `grapheme-text-as-a-view-type-over-text`: design
+- `a-grant-reaches-a-callee-known-by-value-or-by-its-document`: grants; no exact reply
+- `design-does-a-write-to-a-granted-cell-wait-for-its-ack`: design
+- `design-where-the-read-only-sigil-stands-and-where-it-goes`: design
+- `test-the-rest-of-granted-ref-params`: tests listed without replies; compile errors
+- `the-bv-board-s-print-ends-1-when-it-can-t-read`: board
+- `a-dir-entry-is-held-as-its-file`: no exact reply stated
+- `a-list-of-integer-literals-fits-a-list-of-decimal`: design question
+- `a-local-ref-granted-beyond-its-body-gets-an-address`: design
+- `auto-working-tree-cleanup-for-old-branches`: board
+- `design-a-fire-and-forget-write-to-an-entry`: design
+- `design-ref-params-in-service-documents`: design
+- `design-self-inside-a-tuple-type`: design
+- `enforce-that-main-is-landed-only-through-land-mjs`: workflow
+- `return-types-on-lineal-bodies`: design
+- `support-second-param-list-reading-of-op-re-ty-structured`: design
+- `use-remotes-to-inject-a-service-rather-than-inline-coercion`: test style
+- `as-in-a-construction-arg-tests-should-tell-rendering-apart`: test quality; no exact reply
+- `check-for-file-names-that-use-structure-rather-than-object`: test file names
+- `design-a-remote-caller-s-actor-for-a-param-typed-as-a-class`: design
+- `some-idea-i-had-while-driving-about-subscription-vs`: design

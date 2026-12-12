@@ -19,3 +19,9 @@ held in an instance's cell, given the lambda from outside (`h <- H(fn: f)`), bui
 (`functions/lambda_value.test.js`).
 
 Done when: the shape replies on rust, with a runtime test on every target.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a call of a term's lambda field in a cell`
+- `program: a call of a term's capturing lambda field in a cell, after a write`

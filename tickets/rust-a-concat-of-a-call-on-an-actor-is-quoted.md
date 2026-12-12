@@ -35,3 +35,10 @@ one value on the branch. The same lambda with `b @Box` replies `public!` on both
 
 Want: a call on an actor as a `+` operand of Text is its reply's one value as Text, whatever the
 receiver's type and wherever the call is written. Tests: the three above, every target.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a map's concat of a call on an actor`
+- `a concat of a call on an Actor param`
+- `a concat of a call on a class's param`

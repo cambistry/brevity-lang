@@ -32,3 +32,9 @@ two = () -> (1, 2)
 
 Tests: `fact(4)` replies 48 and `captures(4)` 72, every target, beside the recursive cases in
 `__tests__/functions/inlined_bodies.test.js`.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `program: a recursive local function destructuring, beside another of its name`
+- `program: a recursive local function capturing, beside another of its name`

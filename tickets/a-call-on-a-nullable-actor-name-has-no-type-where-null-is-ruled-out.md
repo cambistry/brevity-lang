@@ -41,3 +41,11 @@ name's is; the internal errors gone with it. Tests: the forms above reply `re: [
 instance and `re: ['none']` given null, every target. `erlang-a-param-of-an-actor-or-null-receives-null`'s
 tests and the public `@pub = (b @Box | null) -> …` case of
 `rust-a-call-on-an-actor-as-an-if-s-branch-beside-a-literal-doesn-t-build` wait on this.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `an if of a call on a nullable actor, given an instance`
+- `an if of a call on a nullable actor, given null`
+- `program: a call on a nullable actor after a guard, given an instance`
+- `program: a call on a nullable actor after a guard, given null`

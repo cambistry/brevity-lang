@@ -22,3 +22,8 @@ destructure of the function's own call, after an early return, binds nothing). E
 starts (the harness's 60 s wait for the actor's ready).
 
 Want: it runs on rust and erlang as on js. Tests: the case above on every target.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a recursive local function replying several values`

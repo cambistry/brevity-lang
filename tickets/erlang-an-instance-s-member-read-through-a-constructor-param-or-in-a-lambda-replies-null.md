@@ -48,3 +48,9 @@ Beside them, these reply `2` on erlang: the instance in a class's bind (`kb = Bo
 (`kb *Box = Box(2)`), as a function's param (`@f = (b Box) -> …`).
 
 Want: each replies `2` on every target. Tests: runtime, every target, the read and the call form.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `program: an instance's cell read through a class's constructor param`
+- `program: an instance's cell read in a class's lambda local`

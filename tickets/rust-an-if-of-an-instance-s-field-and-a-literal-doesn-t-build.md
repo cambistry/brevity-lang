@@ -26,3 +26,9 @@ Rust doesn't build: `` `if` and `else` have incompatible types ``. The read's br
 (erlang `null` for `@inIfPlain` on `main`).
 
 Done when: both shapes reply `"y"` on every target, with a runtime test.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `an if of an instance's published param and a literal`
+- `a lambda's if of an instance's published param and a literal`

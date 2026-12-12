@@ -74,3 +74,8 @@ Older than this branch, filed apart: `rust-a-local-function-called-twice-moves-i
 (Exterminate), `rust-a-text-if-of-a-literal-beside-a-recursive-call-s-concat-doesn-t-build` and
 `rust-a-writer-lambda-ending-in-a-statement-if-is-refused` (Inbox).
 
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a recursive local function as an if branch's value`

@@ -24,3 +24,8 @@ Want: `100` on every target. While an instance waits on a call it sent up, a cal
 answered, as the file actor answers an instance's call while waiting on it.
 
 Done when: the shape replies `100` on every target, with a runtime test.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a lambda passed to an instance that calls it back`

@@ -16,3 +16,8 @@ function's method beside the runtime's own `call_fn`. Seen on that ticket's bran
 
 Want: a function's generated name can't meet one of the runtime's. Ask what else the naming lets
 through (other `<name>_fn` methods of the runtime, a handler's name), and test those beside this.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a call of a function named call`

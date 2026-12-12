@@ -23,3 +23,8 @@ Js and erlang reply `"xxx"` for `xs(3)`. Rust fails cargo:
 Not checked: whether a function that doesn't call itself fails the same way.
 
 Want: both branches one Rust type. Test: the function above, every target.
+
+## Reply-shape rows
+
+Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
+- `a Text if of a literal beside a recursive call's concat`
