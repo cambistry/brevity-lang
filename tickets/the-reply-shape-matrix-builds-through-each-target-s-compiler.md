@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-reply-shape-matrix-builds-through-each-target-s-compiler
+commit: https://github.com/cambistry/brevity-lang/commit/de96646f24fe53496490709c924ce16e2ba000dc
 ---
 # The reply-shape matrix builds through each target's compiler
 
