@@ -111,13 +111,42 @@ actors; a bracketed one-slot tuple refused at dispatch and in every reply reader
 - Rebased onto `main` 1351e849 (opre on erlang and rust): its new tests in the new forms, its
   `.mjs` loader with no wire edge. Full suite green (29973, opre 98), board 295.
 
+**The second review's round** (`notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md`), on
+js, browser, erlang and rust (erlang and rust by agents, merged in), opre and the board:
+- **An op's args are always a list:** `op: [[5], 'f']`; `[5, 'f']` (a chain's step and an arg alike)
+  and `[[], 'f']` refused `bad_op`; a call of none is its name. `ty` reduces `[T]` to `T` at every
+  level: `ty: 'Integer'`, names-only `{ k: 'Integer' }`; `ty: ['Integer']` / `[{ k: … }]` refused.
+- **A reply collapses, names-only included:** `re: { a: 1 }, ty: { a: 'Integer' }`;
+  `re: [{ a: 1 }], ty: [{ a: … }]` refused as malformed. A one-value reply is told by its tag
+  (`[v]` with `[T]`), a typed value's wire form included.
+- **A declared type with only named fields present travels as their object** (`re: { dismiss, code },
+  ty: ':Signal'`, `op: [[{ … }], 'f']` with `ty: ':Signal'`), in Lists and fields too; read back by
+  the type's fields.
+- **`$as`:** `op: [['Integer'], '$as'], ty: 'Type'` sent and read; the type out of its list refused
+  `bad_op`, untagged `schema_required` (its exemption gone).
+- **`cam: 'capture'`** replies the state map itself.
+- **A List's elements are values, never tuples:** `[(1, 2)]`, `[(a: 1)]`, a held tuple in a List,
+  and `List[(…)]` are compile errors (`checkListElements`, src/validate.js). Four tests that built
+  Lists of tuples rewritten with declared types (`cam_test/get`, `object_put_get`) or the case
+  dropped (`tuple_parens`, `tuple_spread`).
+- **Lone Tuples, as they were:** a Tuple's entries alone in a call's args are the args
+  (`Sink.put(o)` → `[[1, { k: 'a' }], 'put']`); in process, a packed Tuple kept as one value stays
+  one, its shape its tag (`_bv_tuple_value`).
+- **Tests:** every message in the new forms (about 300 files by two scripts reading each message's
+  `op`/`re`/`ty` and its values by their tags, the rest by hand); refusal cases for a lone arg bare,
+  `[[], f]`, a bracketed `ty`, named values alone in brackets, `$as` bare and untagged; docs
+  (`docs/CAM.md`, `USAGE.md`, `opre/README.md`, two test docs). Full suite green (30001, opre 98),
+  board 295.
+
 Not changed, for the user:
 - **Service and interface documents** keep the type notation (`re: ['Text']`, `['%t', 'List',
   ['Text']]`): a signature, not a message.
 - **Running copies of `kanban/`:** `~/code/kulakanban` needs the new `kanban/bv/system/*.mjs` when
   this lands; a running bv board needs a restart.
-- **Open in the note:** a List of one Tuple reads as a List of its values (its shape is a list of
-  tags); the browser host tags a non-scalar element (a rect) `Anything`.
+- **`'Type'`** as `$as`'s arg's tag is a default (in the note).
+- **A tuple held as a value** (a param typed to a shape, a tuple in a field, tagged `[{ … }]` there)
+  sits against "a tuple is a form, not a type": kept as it was, the user's to settle.
+- **Open in the note:** the browser host tags a non-scalar element (a rect) `Anything`.
 - **erlang's `bv_base_set_`** looks unreachable (every inherited-cell write goes through
   `bv_ctx_set_`); and writing an inherited cell from a lambda, an `.each` callback or a constructor
   fails to compile ("only '*Type' variables support '<-'"), possibly a gap.
@@ -128,18 +157,20 @@ ticket `a-list-s-tag-is-its-elements-types-by-position` is folded in and closes 
 ### Probed
 
 The reply-shape report (`the-reply-shape-matrix-builds-through-each-target-s-compiler`'s, copied in
-for the run and not committed): 3122 rows a target, built and run, `re` and `ty` matched, before the rebase onto 1351e849. `main`
-(d80a6d40) run with the same report script and its own matrix (the old forms); the branch with the
-matrix's wanted values in the new forms.
+for the run and not committed): 3122 rows a target, built and run, `re` and `ty` matched. `main`
+(1351e849) run with its own matrix (the old forms); the merged branch (fb95c905, before the List
+check) with the matrix's wanted values in the new forms.
 
 | Target | `main` passing | Branch passing | Worse | Better |
 |---|---|---|---|---|
 | js | 2686 | 2758 | 0 | 72 |
 | erlang | 2151 | 2166 | 0 | 15 |
-| rust | 1480 | 1578 | 0 | 98 |
+| rust | 1485 | 1583 | 0 | 98 |
 | browser | 2693 | 2768 | 0 | 75 |
 
 Rows better: forwarded and empty Lists, the instance's-function rows, rust's functions named
 `call`. Rows failing on both: the report's own attribution of a program's build errors to rows
 (erlang's `get(...)()` syntax and lambda-capture errors, rust's shared-code errors, all on `main`),
-the report ticket's to settle. Not probed: opre (its project's tests, 87, green).
+the report ticket's to settle. The matrix's rows send no args from outside: the arg forms are probed
+by the suite's refusal and wire tests on every target. Not probed: opre (its project's tests, 98,
+green).
