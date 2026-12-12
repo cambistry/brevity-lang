@@ -36,3 +36,17 @@ Subclass notation might not change much:
 U = T ^ (a Text) -> *{ @a = a } ^ { @class_fn = {} } 
 
 that is, an inline function is immediately run (in the middle of the expression) and instantiated (if it has any public or protected members)
+
+Another interesting implication: any function that returns a type is an actorizable type itself?
+
+`*Integer`, a cell type, could be expressed as *{ Integer }, where the * (or `actor`) says: run the function / make one now. A new instance of the type is created/allocated, and the cell is auto-provisioned with $get / $set.
+
+This also suggests a mechanism to monkey-patch types:
+
+i = *{
+  @inc! = { self <- self + 1 } 
+  Integer
+} = 0
+i.inc!
+i == 1
+
