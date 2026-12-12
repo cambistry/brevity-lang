@@ -52,6 +52,19 @@ it; the order of targets is free.
   corrected wherever they write it.
 - **The reply-shape matrix's wanted values** take these forms where this branch's probe reads them.
 
+## Decisions (2026-12-11, the user's: the second review)
+
+`notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md`. A collapsed lone arg makes `op`
+unreadable once chains exist (`op: ["wow!", "store!"]`: one call, or two steps?), so:
+- **An op's arg tuple is always an array:** `op: [[5], 'f']`. Its `ty` still reduces `[T]` to `T`
+  at every level: `ty: 'Integer'`; names-only `op: [[{ k: 1 }], 'f'], ty: { k: 'Integer' }`.
+- **A reply collapses, names-only included:** `re: { a: 1, b: 2 }, ty: { a: 'Integer', b:
+  'Integer' }`; a names-only declared type's value too, `re: { dismiss, code }, ty: ':Signal'`. As
+  an arg it is its object in the arg tuple: `op: [[{ dismiss, code }], 'f'], ty: ':Signal'`.
+- **`$as`'s type is its arg,** tagged: `op: [['Integer'], '$as'], ty: 'Type'` (`'Type'` a default).
+- **An arg-less step is its bare name;** `[[], name]` is refused.
+- **A List's elements are values, never tuples:** `[(1, 2)]` is a compile error.
+
 ## Done
 
 On `t/a-one-slot-tuple-is-its-value-inside-each-runtime` (erlang and rust ported on branches of it,
