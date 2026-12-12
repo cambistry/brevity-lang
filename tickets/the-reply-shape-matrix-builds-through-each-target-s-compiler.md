@@ -70,8 +70,10 @@ programs, and blames the row running when a VM dies.
 
 On `t/the-reply-shape-matrix-builds-through-each-target-s-compiler`:
 - `__tests__/types/reply_shapes.js`: the matrix, shared. Each read's reply written once, in wire
-  form (`re`, `ty`): one value is itself, several values or names a bracketed tuple
-  (notes/opre-one-slot-tuple-2026-12-09.md); the named form holds it in its field. Places: handler, private, class, braced lambda, lambda (the five the compile
+  form (`re`, `ty`): one value is itself, named values alone their object, other tuples a list,
+  `ty` reducing `[T]` to `T` (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md); the named
+  form holds it in its field. A written reply the runtimes refuse (`_bv_malformed`) throws as the
+  module loads, naming its row. Places: handler, private, class, braced lambda, lambda (the five the compile
   test runs, `tested`), and a braced lambda's body, guard, capture, an instance's function.
   `HARVESTED` (40 reads), `PROGRAMS` (17) and `UNHARVESTED` (96 tickets, with why) from To Do,
   Exterminate and Inbox; only exact wanted replies.
@@ -84,32 +86,31 @@ On `t/the-reply-shape-matrix-builds-through-each-target-s-compiler`:
   failures grouped by cause (a build's compiler message, `file:line` dropped); `--against` lists
   rows worse or better. Exits 0.
 
-### Baseline (2026-12-10, on `main` eebf88e0)
+### Baseline (2026-12-12, on `main` c8dc1d7a, the one-slot ticket landed)
 
-| Target | Pass of 3158 | The 1418 written rows failing | Harvested rows failing (of 1740) | Time |
-|---|---|---|---|---|
-| js | 2690 | 18 | 450 | 32 s |
-| erlang | 2515 | 6 | 637 | 841 s |
-| rust | 1879 | 27 | 1252 | 930 s |
-| browser | 2697 | 11 | 450 | 25 s |
+| Target | Pass of 3122 | Time |
+|---|---|---|
+| js | 2758 | 35 s |
+| erlang | 2166 | 414 s |
+| rust | 1583 | 2023 s |
+| browser | 2768 | 29 s |
 
-The written rows fail as before the harvest on js, erlang and rust: none worse, none better
-against that run. Largest causes:
-- rust: wrong replies (284); raises at run time (278: a callback field's call, a private function
-  passed by name to an instance, a named arg to a lambda given to a function, a term as a rest
-  param's last arg); `borrow of moved value` (132, a local function called twice or recursively);
-  `mismatched types` (116); `no field positional` (119, a lambda's rest param); `if and else have
-  incompatible types` (71); `can't capture dynamic environment` (44, a recursive local function
-  passed by reference); `duplicate definitions with name call_fn` (39).
-- erlang: wrong replies (218); raises (97); no reply (73: a lambda passed to an instance that calls
-  it back, a recursive local function replying several values); builds refused by `erlc`.
-- every target: `'c' was bound with no type` (44, a rebound actor name); `'n' needs a type` (44, a
-  destructured slot of a function field's call); compiles where refused is wanted (28, a call of a
-  lambda replying its rest param: a rest param is a tuple of several values, taken as one).
+Against a run of the same rows on the one-slot ticket's branch before it landed: no row worse,
+none better, on every target. Largest causes:
+- rust: `no field positional on type Value` (693, a lambda's rest param and what shares its
+  program); `can't capture dynamic environment in a fn item` (278, a recursive local function
+  passed by reference); wrong replies (129); raises (101); `if and else have incompatible types`
+  (55); `borrow of moved value` (45).
+- erlang: `syntax error before: '('` (324, `get(...)()`); wrong replies (161); `variable 'R' is
+  unbound` (156) and `'High'` (64), lambda captures; raises (84).
+- js and browser: wrong replies (179, 183); raises (63, 49).
+- every target: `'n' needs a type` (44, a destructured slot of a function field's call);
+  `'c' was bound with no type` (44, a rebound actor name); compiles where refused is wanted (28, a
+  call of a lambda replying its rest param).
 
-Each failing harvested row names its ticket in the report; checked against those tickets that each
-failure is the compiler's (a target the ticket names, the same row passing on another target), not
-the probe's.
+A build's errors are put on its shapes by line; a build whose errors can't all be placed (in the
+code the shapes share) is halved until each breaking shape is found, so a row fails for its own
+cause.
 
 ### Probed
 
@@ -121,7 +122,7 @@ probe: every shape in all nine places, five forms, on js, erlang, rust and brows
 | Shapes | main | branch |
 |---|---|---|
 | compile matrix, 815, js / erlang / rust / browser | green | green |
-| report, 3158 rows a target | — | the baseline above |
+| report, 3122 rows a target | — | the baseline above |
 
 Not probed: opre (no opre rows yet).
 
@@ -188,18 +189,3 @@ Before readying again:
   `an-instance-s-function-relays-a-callback-s-reply`).
 - (The nit) A several-values read wanted refused names its error by form: a named field "and this
   takes one value", an untyped bind "'v' needs a type".
-
-## Blocked (2026-12-10): set aside for `a-one-slot-tuple-is-its-value-inside-each-runtime`
-
-The user asked for that ticket first, ASAP. Not a question: resume when it's done.
-
-Done for the send-back, on the branch (`WIP:` commit): every `re`/`ty` in wire form (86 collapsed;
-the 10 bracketed are several values or names only), `onWire` gone, `wanted` holds the wire value in
-the named field; the decisions above applied (40 reads, 17 programs, 96 unharvested); the compile
-matrix green on js, erlang, rust and browser (3260). Js report: 2686 of 3122.
-
-The four-target report, run against the last (2026-12-10): no row worse, none better; js 2686,
-erlang 2512, rust 1878, browser 2693, of 3122.
-
-Next: rewrite the Baseline with those counts; `review.mjs` with the test-only command in Done. Note: that ticket
-changes the runtimes' one-slot handling, so rerun the report after it lands.
