@@ -207,7 +207,15 @@ function brokenShapes(target, src, rows, err) {
   let code, lines;
   if (target.name === 'rust') {
     code = rustCode(src);
-    lines = [...text.matchAll(/-->\s*src\/main\.rs:(\d+):/g)].map(m => Number(m[1]));
+    // Each error's lines; a warning's are not one.
+    lines = [];
+    let kind = null;
+    for (const l of text.split('\n')) {
+      const head = /^(error|warning)\b/.exec(l);
+      if (head) kind = head[1];
+      const at = /-->\s*src\/main\.rs:(\d+):/.exec(l);
+      if (at && kind === 'error') lines.push(Number(at[1]));
+    }
   } else {
     const file = /Compile failed: (\S+\.erl)/.exec(text)?.[1];
     if (!file || !existsSync(file)) return null;
@@ -228,7 +236,9 @@ function brokenShapes(target, src, rows, err) {
 }
 
 // A place built and run: one actor of its shapes. A build that fails names the shapes its errors
-// are in; they fail, and the place builds again without them, until it builds.
+// are in, by their lines; they fail, and the place builds again without them. One whose errors
+// can't all be placed (an error in the code the shapes share) is halved, each half built alone,
+// until each shape that breaks it is found.
 async function buildAndRun(target, place, rows, results) {
   let actor;
   for (;;) {
@@ -238,7 +248,13 @@ async function buildAndRun(target, place, rows, results) {
       const broken = target.name === 'rust' || target.name === 'erlang' ? brokenShapes(target, src, rows, e) : null;
       target.release();
       const why = `doesn't build: ${firstLine(e)}`;
-      if (!broken || broken.length === 0) { for (const row of rows) results.set(row.key, { ok: false, why }); return; }
+      if (rows.length === 1) { results.set(rows[0].key, { ok: false, why }); return; }
+      if (!broken || broken.length === 0) {
+        const half = Math.ceil(rows.length / 2);
+        await buildAndRun(target, place, rows.slice(0, half), results);
+        await buildAndRun(target, place, rows.slice(half), results);
+        return;
+      }
       for (const row of broken) results.set(row.key, { ok: false, why });
       rows = rows.filter(r => !broken.includes(r));
     }
