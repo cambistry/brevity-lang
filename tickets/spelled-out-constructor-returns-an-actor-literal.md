@@ -16,3 +16,23 @@ Needs:
 - each evaluation building a new actor (unlike a singleton, built once with its enclosing actor).
 
 Open (from the note): is a body that returns an actor literal on only some paths a constructor?
+
+Does this mean:
+
+1) *{} should be a synonym for `actor {}`?
+2) we should return to the () -> *{} form?
+3) Is `i actor Integer = 0` a synonym for `i *Integer = 0`?
+
+The distinction between an inline actor and a constructor becomes simply: is it wrapped in a function?
+
+x = *{ @y = ... } \ immediate actor
+C = (args) -> *{ ... } \ constructor
+C = {*{ ... }} \ zero-arg constructor
+
+Which means that *{} is no longer shorthand for () -> *{}.
+
+Subclass notation might not change much:
+
+U = T ^ (a Text) -> *{ @a = a } ^ { @class_fn = {} } 
+
+that is, an inline function is immediately run (in the middle of the expression) and instantiated (if it has any public or protected members)
