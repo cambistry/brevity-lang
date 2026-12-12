@@ -145,6 +145,20 @@ Not probed: opre (no opre rows yet).
 
 Test command (test-only branch): `node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --no-coverage --selectProjects js erlang rust browser --testPathPattern=__tests__/types/reply_shape`
 
+## Decision (2026-12-10, the user's): derived `ty` and the adapted rows
+
+- **Derived `ty`: keep rule-derived.** A row whose `ty` follows from a language rule (the literal's
+  type, the declared type) stays; its `note` says which. A row whose wanted is a target's current
+  reply, its ticket stating none, goes to `UNHARVESTED`: `tupleLast`
+  (`rust-a-lambda-s-own-rest-param-doesn-t-build`), and both rows of
+  `an-own-function-as-a-class-s-construction-arg`. The rows whose ticket says "js and erlang reply
+  N; want: it runs on rust" keep N: the ticket states it as wanted.
+- **Adapted callback rows: unharvested** until the report can build a caller's address
+  (`a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value`,
+  `an-instance-s-function-relays-a-callback-s-reply`).
+- (The nit) A several-values read wanted refused names its error by form: a named field "and this
+  takes one value", an untyped bind "'v' needs a type".
+
 ## Sent back from review (2026-12-12): addressed
 
 1. The `ticket:` field and slug comments are gone; rows are named descriptively, their notes the
