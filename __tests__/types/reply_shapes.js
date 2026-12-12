@@ -11,10 +11,13 @@ export const ANY = Object.freeze({ any: 'value' });
 // with what it needs: file-level declarations (`decls`), members of the actor it's read in
 // (`members`: a cell, a bind, a function; in a class's place, the class's own), lines above it
 // (`local`), and the function's params; then, run, the args it's called with (`arg`) and its reply
-// (`re`, `ty`) as it goes on the wire: one value is itself, several values or names a bracketed
-// tuple (notes/opre-one-slot-tuple-2026-12-09.md). A read whose value is one tuple (a rest param, a
-// tuple literal) says so (`tuple`): it's one value, though its reply is bracketed. A read harvested
-// from a ticket names it (`ticket`).
+// (`re`, `ty`) as it goes on the wire: one value is itself, named values alone their object, other
+// tuples a list (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md); `ty` reduces `[T]` to `T`.
+// A read whose value is one tuple (a rest param, a tuple literal) says so (`tuple`): it's one value,
+// though its reply is a list. A read harvested from a ticket names it (`ticket`). A written reply the
+// runtimes refuse as malformed throws as this module loads, naming its row.
+import { _bv_malformed } from '../../src/codegen/javascript/runtime/wire.js';
+
 export const DECLS = `
   term P(k: Integer)
   Box = *(n Integer, @label: Text) -> {
@@ -67,7 +70,7 @@ export const READS = [
   { name: 'reduce', local: 'xs List[Integer] = [1, 2]', expr: 'reduce 0, xs, (a Integer, x Integer) -> a + x', type: 'Integer',
     re: 3, ty: 'Integer' },
   { name: 'a map', local: 'xs List[Integer] = [1, 2]', expr: 'List.map(xs, (x Integer) -> x + 1)', type: 'List[Integer]',
-    re: [2, 3], ty: ['%t', 'List', ['Integer']] },
+    re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']] },
   { name: 'once', params: '(n Integer)', expr: 'once(n)', type: 'Integer',
     arg: '1', re: 1, ty: 'Integer' },
   { name: 'an if', params: '(c Boolean)', expr: 'if (c) 1 else 2', type: 'Integer',
@@ -77,7 +80,7 @@ export const READS = [
   { name: 'a param of a class, its published param', params: '(bx Box)', expr: 'bx.label', type: 'Text',
     arg: 'Box(1, label: "y")', re: 'y', ty: 'Text' },
   { name: 'a param of a List', params: '(ys List[Integer])', expr: 'ys', type: 'List[Integer]',
-    arg: '[1, 2]', re: [1, 2], ty: ['%t', 'List', ['Integer']] },
+    arg: '[1, 2]', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']] },
   { name: 'an element of a List param', params: '(ys List[Integer])', expr: 'ys[0]', type: 'Integer | null',
     arg: '[1, 2]', re: 1, ty: 'Integer' },
   { name: 'a param of a term', params: '(pp P)', expr: 'pp.k', type: 'Integer',
@@ -185,7 +188,7 @@ export function shapes(reads) {
 
 // The reply a shape is written to give: its read's, held in a named field in the named form.
 export function wanted({ read, form }) {
-  return form.name === 'named' ? { re: [{ k: read.re }], ty: [{ k: read.ty }] } : { re: read.re, ty: read.ty };
+  return form.name === 'named' ? { re: { k: read.re }, ty: { k: read.ty } } : { re: read.re, ty: read.ty };
 }
 
 // Reads harvested from the open tickets' wanted replies, each naming its ticket; programs, for a
@@ -230,15 +233,15 @@ export const HARVESTED = [
   // a-term-given-to-an-anything-param-is-tagged-as-a-list (its body `v = an; return v` is the bound form)
   { ticket: 'a-term-given-to-an-anything-param-is-tagged-as-a-list', name: 'a term held by an anything param',
     decls: 'term Entry(key: Text)', params: '(an Anything)', expr: 'an', type: 'Anything',
-    arg: 'Entry(key: "k")', re: [{ key: 'k' }], ty: ':Entry' },
+    arg: 'Entry(key: "k")', re: { key: 'k' }, ty: ':Entry' },
 
   // a-list-held-as-anything-replies-as-its-cells
   { ticket: 'a-list-held-as-anything-replies-as-its-cells', name: 'a mixed List held as anything',
     expr: '[1, "a"]', type: 'Anything',
-    re: [1, 'a'], ty: ['%t', 'List', [['%or', 'Integer', 'Text']]], note: 'the typed form is the ticket\'s `v Anything = [1, "a"]`; wanted stated in one-slot form' },
+    re: [1, 'a'], ty: ['%t', 'List', ['Integer', 'Text']], note: 'the typed form is the ticket\'s `v Anything = [1, "a"]`; wanted stated in one-slot form' },
   { ticket: 'a-list-held-as-anything-replies-as-its-cells', name: 'a List held by an anything param',
     params: '(an Anything)', expr: 'an', type: 'Anything',
-    arg: '[1, 2]', re: [1, 2], ty: ['%t', 'List', ['Integer']], note: "the 'Also' case: wanted as erlang and rust reply it, the ty js already sends" },
+    arg: '[1, 2]', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], note: "the 'Also' case: wanted as erlang and rust reply it, the ty js already sends" },
 
   // rust-a-recursive-local-function-s-destructure-has-no-generation (review's `twoParams`)
   { ticket: 'rust-a-recursive-local-function-s-destructure-has-no-generation', name: "a recursive local function as an if branch's value",
@@ -350,7 +353,7 @@ export const HARVESTED = [
   { ticket: 'a-callback-field-s-call-is-awaited-wherever-its-value-is-used', name: "a callback field's call in a List element",
     decls: 'term R(Integer, f: () -> (Integer))', members: 'own = { 5 }', local: `r = R(0, f: &own)
       xs List[Integer] = [r.f(), 1]`, expr: 'xs', type: 'List[Integer]',
-    re: [5, 1], ty: ['%t', 'List', ['Integer']], note: '`listElem`; ty not stated, the declared List[Integer]' },
+    re: [5, 1], ty: ['%t', 'List', ['Integer', 'Integer']], note: '`listElem`; ty not stated, the declared List[Integer]' },
   { ticket: 'a-callback-field-s-call-is-awaited-wherever-its-value-is-used', name: "a callback field's call in a lambda",
     decls: 'term R(Integer, f: () -> (Integer))', members: 'own = { 5 }', local: `r = R(0, f: &own)
       g = () -> { return r.f() + 1 }`, expr: 'g()', type: 'Integer',
@@ -359,7 +362,7 @@ export const HARVESTED = [
   // rust-a-concat-of-a-call-on-an-actor-is-quoted (@Box renamed @Pub)
   { ticket: 'rust-a-concat-of-a-call-on-an-actor-is-quoted', name: "a map's concat of a call on an actor",
     decls: '@Pub = *{ @who = { return "public" } }', local: 'xs List[Text] = List.map([@Pub()], (b Actor) -> b.who() + "!")', expr: 'xs', type: 'List[Text]',
-    re: ['public!'], ty: ['%t', 'List', ['Text']], note: '`lambdaActor`; ty not stated, the declared List[Text]' },
+    re: 'public!', ty: ['%t', 'List', 'Text'], note: '`lambdaActor`; ty not stated, the declared List[Text]' },
   { ticket: 'rust-a-concat-of-a-call-on-an-actor-is-quoted', name: 'a concat of a call on an Actor param',
     decls: '@Pub = *{ @who = { return "public" } }', members: `bodyActor = (b Actor) -> {
       t Text = b.who() + "!"
@@ -457,7 +460,7 @@ export const PROGRAMS = [
     return [0]
   }
   @probe = { return @f(0) }
-`, re: [2, 3], ty: ['%t', 'List', ['Integer']], note: 'ty not stated; the declared List[Integer]' },
+`, re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], note: 'ty not stated; the declared List[Integer]' },
 
   { ticket: 'a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name', name: "a class function's destructured name beside a file binding of it", source: `
   pair = () -> { return 1, 2 }
@@ -556,7 +559,7 @@ export const PROGRAMS = [
   }
   m = Maker()
   @probe = { m.guard(true) }
-`, re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }] },
+`, re: { q: [2, { n: 3 }] }, ty: { q: ':Q' } },
 
   { ticket: 'erlang-a-call-on-an-actor-replied-through-anything-goes-to-null', name: 'a call on an actor replied through anything', source: `
   Box = *{ @get = { return 2 } }
@@ -734,3 +737,10 @@ export const UNHARVESTED = [
   { ticket: 'design-a-remote-caller-s-actor-for-a-param-typed-as-a-class', why: 'design' },
   { ticket: 'some-idea-i-had-while-driving-about-subscription-vs', why: 'design' },
 ];
+
+// Each written reply as a runtime reads it: one it refuses (a one-slot tuple or named values alone in
+// brackets) is no reply, and the row is wrong.
+for (const row of [...READS, ...HARVESTED, ...PROGRAMS]) {
+  if (!('re' in row) || row.re === ANY) continue;
+  if (_bv_malformed({ re: row.re, ty: row.ty })) throw new Error(`reply_shapes: ${row.name ?? row.ticket}: re ${JSON.stringify(row.re)}, ty ${JSON.stringify(row.ty)} is no reply`);
+}
