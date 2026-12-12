@@ -10,7 +10,7 @@ function create(binding) {
   return {
     receive(msg) {
       n += 1n;
-      binding.post({ id: msg.id, re: [n], ty: ['Integer'], to: msg.from });
+      binding.post({ id: msg.id, re: n, ty: 'Integer', to: msg.from });
     },
   };
 }

@@ -106,30 +106,34 @@ execution.
 ## Messages Use `op` and `re`
 
 A normal CAM request names an operation with `op`. If the operation replies, the
-reply comes back as `re` with the same `id`. A reply is a tuple, its return
-values, as an op's args are: positional values in order, named values in a final
-map (`re: [1, 2, { "x": 3 }]`, `re: [{ "result": 10 }]`), and nothing at all as
-`re: []`. A tuple of one positional value and no named part is that value
-(`re: 3`, an actor by its address `re: "#<WebView:1>"`, an op's lone arg
-`op: [3, "inc"]`), and in brackets is malformed: `[3]` is a List of one, its tag
-saying so. Its `ty` has the same shape: one tag alone for one value, a list of
-tags for a tuple's values, and a List tagged `["%t", "List", [element]]`.
+reply comes back as `re` with the same `id`. An op's args are a tuple, always a list
+before its name: positional values in order, named values in a final map
+(`op: [[3], "inc"]`, `op: [[1, { "k": 2 }], "f"]`); an op with no args is its name
+alone. A reply is a tuple too, its return values, and collapses: one positional value
+is that value (`re: 3`, an actor by its address `re: "#<WebView:1>"`), named values
+alone are their map (`re: { "result": 10 }`), others a list (`re: [1, 2, { "x": 3 }]`),
+and nothing at all `re: []`. A reply that collapses, sent in brackets, is malformed,
+as is a lone arg out of its list. `ty` reduces `[T]` to `T` at every level: one tag
+alone for one value, the map of named values' tags for named values alone, a list of
+tags otherwise. A List's tag is its elements' types by position,
+`["%t", "List", ["Integer", "Text"]]`, and its elements are a tuple too: a List of
+one is that element, `re: 5` with `["%t", "List", "Integer"]`.
 
 ```json
 {
   "id": "100",
   "op": [[{ "url": "https://example.com" }], "get"],
   "from": "Primary",
-  "ty": [[{ "url": "Text" }]]
+  "ty": { "url": "Text" }
 }
 ```
 
 ```json
 {
   "id": "100",
-  "re": [{ "response": "hello" }],
+  "re": { "response": "hello" },
   "to": "Primary",
-  "ty": [{ "response": "Text" }]
+  "ty": { "response": "Text" }
 }
 ```
 

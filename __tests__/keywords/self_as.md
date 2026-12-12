@@ -27,13 +27,13 @@ t Text = One()
 File-level actors can respond to type projection messages:
 
 ```json
-{ "op": ["Integer", "as"], "from": "c" }
+{ "op": [["Integer"], "$as"], "ty": "Type", "from": "c" }
 ```
 
-The reply is positional with the projected value:
+The reply is the projected value:
 
 ```json
-{ "re": [42], "ty": ["Integer"] }
+{ "re": 42, "ty": "Integer" }
 ```
 
 ## Tested Behavior

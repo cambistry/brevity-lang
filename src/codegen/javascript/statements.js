@@ -94,25 +94,21 @@ export function genSubscribeCall(ctx, expr) {
     const readOf = a => (a.expr ? (a.expr.type === 'Identifier' ? genArgVal(a) : null) : genArgVal(a));
     const posTy = positional.map(a => jsSlotTag(ctx, typeOf(a), readOf(a))).join(', ');
     const namedTy = named.map(a => `${a.name}: ${jsSlotTag(ctx, typeOf(a), readOf(a))}`).join(', ');
-    if (positional.length > 0 && named.length > 0) {
-      opExpr = `[[${posVals}, {${namedFields}}], ${JSON.stringify(selector)}]`;
-      tyField = `, 'ty': [[${posTy}, {${namedTy}}]]`;
-    } else if (named.length > 0) {
-      opExpr = `[[{${namedFields}}], ${JSON.stringify(selector)}]`;
-      tyField = `, 'ty': [[{${namedTy}}]]`;
-    } else {
-      opExpr = `[[${posVals}], ${JSON.stringify(selector)}]`;
-      tyField = `, 'ty': [[${posTy}]]`;
-    }
+    const argVals = named.length > 0 ? [posVals, `{${namedFields}}`].filter(Boolean).join(', ') : posVals;
+    const argTys = named.length > 0 ? [posTy, `{${namedTy}}`].filter(Boolean).join(', ') : posTy;
+    // A message's op and tags as any call's are (_bv_call_msg).
+    opExpr = null;
+    tyField = `..._bv_call_msg([[${argVals}], ${JSON.stringify(selector)}], [[${argTys}]])`;
   }
 
+  const opField = opExpr !== null ? `op: ${opExpr}` : tyField;
   // A cell of an actor this one is declared in (src/outer_reads.js): `$sub` to
   // it there, from inside, as a write or a call to it goes. That actor replies with
   // its value now and on each write, to our pending entry.
   if ((target?.type === 'Identifier' || target?.type === 'RefRead') && target.outer) {
     return `{${pendingSetup}
           const _owner = this.#chain[${target.outerLevel ?? 1} - 1];
-          queueMicrotask(() => _owner.receive({ id: _sub_id, op: ${opExpr}, to: ${JSON.stringify(':' + wireLabel(target.name))}, from: '__inner', _route: (msg) => this.receive(msg)${tyField} }));
+          queueMicrotask(() => _owner.receive({ id: _sub_id, ${opField}, to: ${JSON.stringify(':' + wireLabel(target.name))}, from: '__inner', _route: (msg) => this.receive(msg) }));
         }`;
   }
 
@@ -124,7 +120,7 @@ export function genSubscribeCall(ctx, expr) {
     const toExpr = JSON.stringify(selfAddress(target.name));
     return `
         {${pendingSetup}
-          this.receive({ id: _sub_id, op: ${opExpr}, to: ${toExpr}, from: '__parent', _route: (msg) => this.receive(msg)${tyField} });
+          this.receive({ id: _sub_id, ${opField}, to: ${toExpr}, from: '__parent', _route: (msg) => this.receive(msg) });
         }`;
   }
   // Cell-handle subscribe: target is a state var holding `{host, cell}`. The
@@ -143,7 +139,7 @@ export function genSubscribeCall(ctx, expr) {
           _parts.forEach((p, i) => { if (p instanceof _BvHole) this.#_holeRead(p, '$sub', async (_re) => { _vals[i] = _re[0]; _wait.delete(i); await _joined(); }); });
           if (!_wait.size) await _joined();
         } else {${pendingSetup}
-          ${handle}.host.receive({ id: _sub_id, op: ${opExpr}, to: (':' + ${handle}.cell), from: '__parent', _route: (msg) => this.receive(msg)${tyField} });
+          ${handle}.host.receive({ id: _sub_id, ${opField}, to: (':' + ${handle}.cell), from: '__parent', _route: (msg) => this.receive(msg) });
         }`;
   }
   // Remote dep (declared via `*( "Alias": Alias { ... } ) -> { }`): post through
@@ -152,7 +148,7 @@ export function genSubscribeCall(ctx, expr) {
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(objectName), toSelector]));
     return `
         {${pendingFor(JSON.stringify(ctx.depSource(objectName)))}
-          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: ${toExpr}${tyField}${fromField(expr)} });
+          this.#binding.post({ id: _sub_id, ${opField}, to: ${toExpr}${fromField(expr)} });
         }`;
   }
   // An actor of a class from another file, by the address a name holds
@@ -164,7 +160,7 @@ export function genSubscribeCall(ctx, expr) {
     const tokens = [...(target.entryKey ? [`'[' + ${genExpr(ctx, target.entryKey)} + ']'`] : []), ...(!target.whole ? [JSON.stringify(toSelector)] : [])];
     return `
         {${pendingSetup}
-          this.#binding.post({ id: _sub_id, op: ${opExpr}, to: _opre_join([..._opre_split(_opre_unbracket(${addr})), ${tokens.join(', ')}])${tyField}${fromField(expr)} });
+          this.#binding.post({ id: _sub_id, ${opField}, to: _opre_join([..._opre_split(_opre_unbracket(${addr})), ${tokens.join(', ')}])${fromField(expr)} });
         }`;
   }
   // Local or state-held child actor instance: route via child.receive. `to`
@@ -179,7 +175,7 @@ export function genSubscribeCall(ctx, expr) {
   const toExpr = JSON.stringify(joinAddress([null, toSelector]));
   return `
         {${pendingSetup}
-          ${childTarget}.receive({ id: _sub_id, op: ${opExpr}, to: ${toExpr}, from: '__parent', _route: (msg) => this.receive(msg)${tyField} });
+          ${childTarget}.receive({ id: _sub_id, ${opField}, to: ${toExpr}, from: '__parent', _route: (msg) => this.receive(msg) });
         }`;
 }
 
@@ -482,7 +478,7 @@ function branchBindValue(ctx, s) {
   if (s.type === 'TypedAssign' && s.value?.type === 'Identifier' && s.typeNameEnc !== undefined && ctx.childActorVars?.has(s.value.name)) {
     const resolved = ctx.ssaScope?.get(s.value.name) || s.value.name;
     const target = ctx.childActorVars.get(s.value.name) ? `${resolved}.value` : resolved;
-    return `(await this.#childSend(${target}, [${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"]))[0]`;
+    return `(await this.#childSend(${target}, [[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], undefined, false, [['Type']]))[0]`;
   }
   const code = genExpr(ctx, s.value);
   // The value is the send itself, not arithmetic on what sends gave back.
@@ -768,7 +764,7 @@ function genDepConstructorAsAssign(ctx, s, emitBinding) {
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   const tmpRef = `_ref_${s.name}`;
   const newLine = `const ${tmpRef} = await ${genSendNew(ctx, s.value.args, JSON.stringify(targetName), s.value)};`;
-  const asLine = emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${tmpRef}${sendTail(s)}))[0]`);
+  const asLine = emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], ${tmpRef}${sendTail(s, "[['Type']]")}))[0]`);
   return `\n        ${newLine}${asLine}`;
 }
 
@@ -801,7 +797,7 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
       return emitBinding(s.name, `BvObject.one(BvObject.pack(await this.#send(${JSON.stringify(memberOp(remote))}, ${JSON.stringify(service)}${sendTail(s)})), ${JSON.stringify(s.name)})`);
     }
     const target = ctx.stateVarNames.has(s.value.name) ? `this.#${stateKey(s.value.name)}` : JSON.stringify(ctx.depAddress(s.value.name));
-    return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${target}${sendTail(s)}))[0]`);
+    return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], ${target}${sendTail(s, "[['Type']]")}))[0]`);
   }
   // Typed assign from child actor ref: n Integer = c → childSend [Type, as]
   if (s.value.type === 'Identifier' && s.typeNameEnc !== undefined) {
@@ -809,14 +805,14 @@ export function genTypedAssignStmt(ctx, s, emitBinding, outerEnv, indent, counte
     if (ctx.childActorVars?.has(varName)) {
       const resolved = ctx.ssaScope?.get(varName) || varName;
       const target = ctx.childActorVars.get(varName) ? `${resolved}.value` : resolved;
-      return emitBinding(s.name, `(await this.#childSend(${target}, [${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"]))[0]`);
+      return emitBinding(s.name, `(await this.#childSend(${target}, [[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], undefined, false, [['Type']]))[0]`);
     }
     if (ctx.localInstanceVars?.has(varName)) {
       const resolved = ctx.ssaScope?.get(varName) || varName;
-      return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], ${resolved}${sendTail(s)}))[0]`);
+      return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], ${resolved}${sendTail(s, "[['Type']]")}))[0]`);
     }
     if (ctx.remoteInstanceVars?.has(varName)) {
-      return emitBinding(s.name, `(await this.#send([${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, "$as"], this.#${stateKey(varName)}${sendTail(s)}))[0]`);
+      return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], this.#${stateKey(varName)}${sendTail(s, "[['Type']]")}))[0]`);
     }
   }
   if (s.value.type === 'IfExpr') {
@@ -1001,8 +997,8 @@ export function genLocals(ctx, body, outerEnv) {
       // An entry's subscribers for this key: its `[…]` handler run again for each.
       const key = genExpr(ctx, s.key);
       return s.gets.map(g => `
-        { const _fnSubs = this.#_cellSubs?.get(${JSON.stringify(wireLabel(g))}); if (_fnSubs) for (const _sub of _fnSubs) if (Array.isArray(_sub.args) && _sub.args[0] === ${key}) {
-          this.#_answer({ id: _sub.id, op: [_sub.args, ${JSON.stringify(wireLabel(g))}], ty: [['Text']], from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
+        { const _fnSubs = this.#_cellSubs?.get(${JSON.stringify(wireLabel(g))}); if (_fnSubs) for (const _sub of _fnSubs) if (_sub.args != null && _bv_args_of(_sub.args, _sub.ty)[0] === ${key}) {
+          this.#_answer({ id: _sub.id, op: [_sub.args, ${JSON.stringify(wireLabel(g))}], ty: 'Text', from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
         } }`).join('');
     }
     if (s.type === 'ActorFieldSet') return genActorFieldSet(ctx, s);
@@ -1248,10 +1244,9 @@ function genActorFieldSet(ctx, s) {
     const hintTag = typeHint === undefined ? null
       : !isDynamicTy(typeHint) ? JSON.stringify(typeText(typeHint, ctx.depAliases))
       : s.value?.type === 'Identifier' ? jsTyOf(ctx, typeHint, v) : null;
-    const tyField = hintTag ? `, 'ty': [[${hintTag}]]` : '';
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(s.objectName), toSelector]));
     if (s.waits) return `\n        await this.#send([[${v}], "$set"], ${toExpr}, ${hintTag ? `[[${hintTag}]]` : 'undefined'});`;
-    return `\n        this.#binding.post({ op: [[${v}], "$set."], to: ${toExpr}${tyField}${fromField(s)} });`;
+    return `\n        this.#binding.post({ ..._bv_call_msg([[${v}], "$set."], ${hintTag ? `[[${hintTag}]]` : 'undefined'}), to: ${toExpr}${fromField(s)} });`;
   }
   let target;
   if (ctx.stateVarNames?.has(s.objectName)) {
@@ -1262,8 +1257,8 @@ function genActorFieldSet(ctx, s) {
   }
   // Child actor: relative to the child, the receiver: `:field`.
   const toExpr = JSON.stringify(joinAddress([null, toSelector]));
-  if (!s.waits) return `\n        ${target}.receive({ op: [[${v}], ${JSON.stringify(wireOp)}], to: ${toExpr}, from: '__parent', _route: () => {} });`;
-  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: _bvLocalId(), op: [[${v}], ${JSON.stringify(wireOp)}], to: ${toExpr}, from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
+  if (!s.waits) return `\n        ${target}.receive({ ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, from: '__parent', _route: () => {} });`;
+  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: _bvLocalId(), ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
 }
 
 // `a <- v` where `a` names an actor: `$set` (or `$update`) to it, its `set`.
@@ -1295,8 +1290,8 @@ function genActorSet(ctx, s) {
   } else {
     payload = `[${pos.join(', ')}]`;
   }
-  if (!s.waits) return `\n        ${target}.receive({ op: [${payload}, "${wireOp}"], from: '__parent', _route: () => {} });`;
-  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: _bvLocalId(), op: [${payload}, "${wireOp}"], from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
+  if (!s.waits) return `\n        ${target}.receive({ ..._bv_call_msg([${payload}, "${wireOp}"]), from: '__parent', _route: () => {} });`;
+  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: _bvLocalId(), ..._bv_call_msg([${payload}, "${wireOp}"]), from: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
 }
 
 // A write to a cell or a local ref. A cell holding an actor stores the new one; its

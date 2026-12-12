@@ -93,7 +93,7 @@ describe('test.set — mixed positional + named args', () => {
 
   it('sets with positional + named args', async () => {
     await expectBehavior(script,
-      { input: { test: { set: [11, { label: 'eleven' }], ty: [['Integer', { label: 'Text' }]] }, from: 't' }} ,
+      { input: { test: { set: [11, { label: 'eleven' }], ty: ['Integer', { label: 'Text' }] }, from: 't' }} ,
       { input: { id: '1', test: { get: '~p' }, from: 't' }} ,
       { input: { id: '2', test: { get: '~label' }, from: 't' }} ,
       { output: { id: '1', 'ty': 'Integer', re: 11, to: 't' }} ,
@@ -108,7 +108,7 @@ describe('test.set — then mutate with public function', () => {
       { input: { test: { set: 10 }, from: 't' } },
       { input: { id: '1', test: { op: 'inc!' }, from: 't' } },
       { input: { id: '2', test: { get: '~count' }, from: 't' } },
-      { output: expect.objectContaining({ id: '1', re: [{ count: 11 }] }) },
+      { output: expect.objectContaining({ id: '1', re: { count: 11 } }) },
       { output: { id: '2', 'ty': 'Integer', re: 11, to: 't'  }},
     );
   });
@@ -119,7 +119,7 @@ describe('test.set — child actor via normal dispatch', () => {
   it('set handler works through child dispatch', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'setAndGet', from: 'c' } },
-      { output: { id: '1', 'ty': [{ value: 'Integer' }], re: [{ value: 42 }], to: 'c' } },
+      { output: { id: '1', 'ty': { value: 'Integer' }, re: { value: 42 }, to: 'c' } },
     );
   });
 });

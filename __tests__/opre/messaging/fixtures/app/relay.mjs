@@ -13,7 +13,7 @@ function create(binding) {
       if (msg.op === undefined) {
         const caller = asked.get(msg.id);
         asked.delete(msg.id);
-        binding.post({ id: caller.id, re: [`${msg.re[0]}, at ${msg.to}`], ty: ['Text'], to: caller.from });
+        binding.post({ id: caller.id, re: `${msg.re}, at ${msg.to}`, ty: 'Text', to: caller.from });
         return;
       }
       const id = `r${msg.id}`;

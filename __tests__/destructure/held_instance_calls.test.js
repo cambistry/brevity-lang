@@ -65,7 +65,7 @@ describe('a destructure of a call on an instance a cell holds', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'fileLevel', from: 'c' } },
       { output: { id: '1', re: '3 box', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [true, 'branched'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '2', op: [[true], 'branched'], ty: 'Boolean', from: 'c' } },
       { output: { id: '2', re: '3 box', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: 'inClass', from: 'c' } },
       { output: { id: '3', re: '5 box', ty: 'Text', to: 'c' } },

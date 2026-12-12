@@ -62,37 +62,37 @@ describe('a term value as a function\'s value', () => {
 
   it('an if\'s branch, a class\'s function, a List of them, a class\'s from a guard, an own call\'s', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [true, 'branched'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '1', op: [[true], 'branched'], ty: 'Boolean', from: 'c' } },
       { output: { id: '1', re: [1, { n: 1 }], ty: ':Q', to: 'c' } },
       { input: { id: '2', op: 'inClass', from: 'c' } },
       { output: { id: '2', re: [2, { n: 3 }], ty: ':Q', to: 'c' } },
       { input: { id: '3', op: 'listed', from: 'c' } },
-      { output: { id: '3', re: [[0, { n: 1 }]], ty: ['%t', 'List', [':Q']], to: 'c' } },
-      { input: { id: '4', op: [true, 'guardedInClass'], ty: ['Boolean'], from: 'c' } },
+      { output: { id: '3', re: [0, { n: 1 }], ty: ['%t', 'List', ':Q'], to: 'c' } },
+      { input: { id: '4', op: [[true], 'guardedInClass'], ty: 'Boolean', from: 'c' } },
       { output: { id: '4', re: [2, { n: 3 }], ty: ':Q', to: 'c' } },
       { input: { id: '5', op: 'ownTail', from: 'c' } },
       { output: { id: '5', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
       { input: { id: '6', op: 'ownListTail', from: 'c' } },
-      { output: { id: '6', re: [[0, { n: 1 }]], ty: ['%t', 'List', [':Q']], to: 'c' } },
+      { output: { id: '6', re: [0, { n: 1 }], ty: ['%t', 'List', ':Q'], to: 'c' } },
     );
   });
 
   it('a named one forwarded from a call, from a guard, as the last line and by return', async () => {
     await expectBehavior(named,
-      { input: { id: '1', op: [true, 'guarded'], ty: ['Boolean'], from: 'c' } },
-      { output: { id: '1', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
-      { input: { id: '2', op: [false, 'guarded'], ty: ['Boolean'], from: 'c' } },
-      { output: { id: '2', re: [{ q: [0, { n: 0 }] }], ty: [{ q: ':Q' }], to: 'c' } },
-      { input: { id: '3', op: [true, 'guardedOwn'], ty: ['Boolean'], from: 'c' } },
-      { output: { id: '3', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { input: { id: '1', op: [[true], 'guarded'], ty: 'Boolean', from: 'c' } },
+      { output: { id: '1', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
+      { input: { id: '2', op: [[false], 'guarded'], ty: 'Boolean', from: 'c' } },
+      { output: { id: '2', re: { q: [0, { n: 0 }] }, ty: { q: ':Q' }, to: 'c' } },
+      { input: { id: '3', op: [[true], 'guardedOwn'], ty: 'Boolean', from: 'c' } },
+      { output: { id: '3', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
       { input: { id: '4', op: 'tail', from: 'c' } },
-      { output: { id: '4', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { output: { id: '4', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
       { input: { id: '5', op: 'ret', from: 'c' } },
-      { output: { id: '5', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { output: { id: '5', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
       { input: { id: '6', op: 'ownTail', from: 'c' } },
-      { output: { id: '6', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { output: { id: '6', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
       { input: { id: '7', op: 'ownRet', from: 'c' } },
-      { output: { id: '7', re: [{ q: [2, { n: 3 }] }], ty: [{ q: ':Q' }], to: 'c' } },
+      { output: { id: '7', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
     );
   });
 });

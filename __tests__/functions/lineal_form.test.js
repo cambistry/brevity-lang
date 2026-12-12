@@ -140,31 +140,31 @@ describe('lineal function — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('lineal function — param styles — no-arg — single =', async () => {
-    await expectBehavior(script, { input: { id: '1', test: { op: '~getFortyTwo' }, from: 't' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '1', test: { op: '~getFortyTwo' }, from: 't' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 't' } });
   });
 
   it('lineal function — param styles — no-arg — double =', async () => {
-    await expectBehavior(script, { input: { id: '2', test: { op: '~getFortyTwoExplicit' }, from: 't' } }, { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '2', test: { op: '~getFortyTwoExplicit' }, from: 't' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 't' } });
   });
 
   it('lineal function — param styles — single positional param', async () => {
-    await expectBehavior(script, { input: { id: '3', test: { op: [5, '~double'], ty: ['Integer'] }, from: 't' } }, { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '3', test: { op: [[5], '~double'], ty: 'Integer' }, from: 't' } }, { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 't' } });
   });
 
   it('lineal function — param styles — multiple positional params', async () => {
-    await expectBehavior(script, { input: { id: '4', test: { op: [[3, 4], '~add'], ty: [['Integer', 'Integer']] }, from: 't' } }, { output: { id: '4', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '4', test: { op: [[3, 4], '~add'], ty: ['Integer', 'Integer'] }, from: 't' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 't' } });
   });
 
   it('lineal function — param styles — named param (sigil)', async () => {
-    await expectBehavior(script, { input: { id: '5', test: { op: [[{ name: 'world' }], '~greet'], ty: [[{ name: 'Text' }]] }, from: 't' } }, { output: { id: '5', 'ty': [{ result: 'Text' }], re: [{ result: 'world' }], to: 't' } });
+    await expectBehavior(script, { input: { id: '5', test: { op: [[{ name: 'world' }], '~greet'], ty: { name: 'Text' } }, from: 't' } }, { output: { id: '5', 'ty': { result: 'Text' }, re: { result: 'world' }, to: 't' } });
   });
 
   it('lineal function — param styles — mixed positional + named', async () => {
-    await expectBehavior(script, { input: { id: '6', test: { op: [[10, { label: 'hi' }], '~mix'], ty: [['Integer', { label: 'Text' }]] }, from: 't' } }, { output: { id: '6', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '6', test: { op: [[10, { label: 'hi' }], '~mix'], ty: ['Integer', { label: 'Text' }] }, from: 't' } }, { output: { id: '6', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 't' } });
   });
 
   it('lineal function — param styles — key-mapped param', async () => {
-    await expectBehavior(script, { input: { id: '7', test: { op: [[{ tag: 'hello' }], '~extract'], ty: [[{ tag: 'Text' }]] }, from: 't' } }, { output: { id: '7', 'ty': [{ result: 'Text' }], re: [{ result: 'hello' }], to: 't' } });
+    await expectBehavior(script, { input: { id: '7', test: { op: [[{ tag: 'hello' }], '~extract'], ty: { tag: 'Text' } }, from: 't' } }, { output: { id: '7', 'ty': { result: 'Text' }, re: { result: 'hello' }, to: 't' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -172,23 +172,23 @@ describe('lineal function — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('lineal function — body and return forms — multi-statement body', async () => {
-    await expectBehavior(script, { input: { id: '1', test: { op: [5, '~compute'], ty: ['Integer'] }, from: 't' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '1', test: { op: [[5], '~compute'], ty: 'Integer' }, from: 't' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 't' } });
   });
 
   it('lineal function — body and return forms — lineal return (-> on own line, fields below)', async () => {
-    await expectBehavior(script, { input: { id: '2', test: { op: [5, '~info'], ty: ['Integer'] }, from: 't' } }, { output: { id: '2', 'ty': [{ x: 'Integer', y: 'Text' }], re: [{ x: 10, y: 'hello' }], to: 't' } });
+    await expectBehavior(script, { input: { id: '2', test: { op: [[5], '~info'], ty: 'Integer' }, from: 't' } }, { output: { id: '2', 'ty': { x: 'Integer', y: 'Text' }, re: { x: 10, y: 'hello' }, to: 't' } });
   });
 
   it('lineal function — body and return forms — delimited return — single-line ->(…)', async () => {
     await expectBehavior(script,
-      { input: { id: '3', test: { op: [[3, 4], '~denseReturnInline'], ty: [['Integer', 'Integer']] }, from: 't' } },
+      { input: { id: '3', test: { op: [[3, 4], '~denseReturnInline'], ty: ['Integer', 'Integer'] }, from: 't' } },
       { output: { id: '3', 'ty': ['Integer', 'Integer', { sum: 'Integer', product: 'Integer' }], re: [3, 4, { sum: 7, product: 12 }], to: 't' } },
     );
   });
 
   it('lineal function — body and return forms — delimited return — multiline ->(…)', async () => {
     await expectBehavior(script,
-      { input: { id: '4', test: { op: [5, '~denseReturnMulti'], ty: ['Integer'] }, from: 't' } },
+      { input: { id: '4', test: { op: [[5], '~denseReturnMulti'], ty: 'Integer' }, from: 't' } },
       { output: { id: '4', 'ty': ['Integer', { doubled: 'Integer', label: 'Text' }], re: [5, { doubled: 10, label: 'done' }], to: 't' } },
     );
   });
@@ -198,15 +198,15 @@ describe('lineal function — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('lineal function — composition — multiple lineal functions in same actor', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'multiFn', from: 'c' } }, { output: { id: '1', 'ty': [{ sum: 'Integer' }], re: [{ sum: 25 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'multiFn', from: 'c' } }, { output: { id: '1', 'ty': { sum: 'Integer' }, re: { sum: 25 }, to: 'c' } });
   });
 
   it('lineal function — composition — lineal function calls another lineal function', async () => {
-    await expectBehavior(script, { input: { id: '2', test: { op: [5, '~quad'], ty: ['Integer'] }, from: 't' } }, { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 20 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '2', test: { op: [[5], '~quad'], ty: 'Integer' }, from: 't' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 20 }, to: 't' } });
   });
 
   it('lineal function — composition — lineal top-level + delimited lambda in public function', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'denseSpacious', from: 'c' } }, { output: { id: '3', 'ty': [{ extra: 'Integer' }], re: [{ extra: 26 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'denseSpacious', from: 'c' } }, { output: { id: '3', 'ty': { extra: 'Integer' }, re: { extra: 26 }, to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -214,27 +214,27 @@ describe('lineal function — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('lineal function — optional params — typed default — both provided', async () => {
-    await expectBehavior(script, { input: { id: '1', test: { op: [[3, 7], '~addTyped'], ty: [['Integer', 'Integer']] }, from: 't' } }, { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '1', test: { op: [[3, 7], '~addTyped'], ty: ['Integer', 'Integer'] }, from: 't' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 't' } });
   });
 
   it('lineal function — optional params — typed default — omitted uses 0', async () => {
-    await expectBehavior(script, { input: { id: '2', test: { op: [3, '~addTyped'], ty: ['Integer'] }, from: 't' } }, { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '2', test: { op: [[3], '~addTyped'], ty: 'Integer' }, from: 't' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 't' } });
   });
 
   it('lineal function — optional params — inferred default — both provided', async () => {
-    await expectBehavior(script, { input: { id: '3', test: { op: [[3, 7], '~addInferred'], ty: [['Integer', 'Integer']] }, from: 't' } }, { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '3', test: { op: [[3, 7], '~addInferred'], ty: ['Integer', 'Integer'] }, from: 't' } }, { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 't' } });
   });
 
   it('lineal function — optional params — inferred default — omitted uses 1000', async () => {
-    await expectBehavior(script, { input: { id: '4', test: { op: [3, '~addInferred'], ty: ['Integer'] }, from: 't' } }, { output: { id: '4', 'ty': [{ result: 'Integer' }], re: [{ result: 1003 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '4', test: { op: [[3], '~addInferred'], ty: 'Integer' }, from: 't' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 1003 }, to: 't' } });
   });
 
   it('lineal function — optional params — named default — both provided', async () => {
-    await expectBehavior(script, { input: { id: '5', test: { op: [[{ a: 3, b: 7 }], '~addNamed'], ty: [[{ a: 'Integer', b: 'Integer' }]] }, from: 't' } }, { output: { id: '5', 'ty': [{ result: 'Integer' }], re: [{ result: 10 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '5', test: { op: [[{ a: 3, b: 7 }], '~addNamed'], ty: { a: 'Integer', b: 'Integer' } }, from: 't' } }, { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 't' } });
   });
 
   it('lineal function — optional params — named default — omitted uses 50', async () => {
-    await expectBehavior(script, { input: { id: '6', test: { op: [[{ a: 3 }], '~addNamed'], ty: [[{ a: 'Integer' }]] }, from: 't' } }, { output: { id: '6', 'ty': [{ result: 'Integer' }], re: [{ result: 53 }], to: 't' } });
+    await expectBehavior(script, { input: { id: '6', test: { op: [[{ a: 3 }], '~addNamed'], ty: { a: 'Integer' } }, from: 't' } }, { output: { id: '6', 'ty': { result: 'Integer' }, re: { result: 53 }, to: 't' } });
   });
 });
 
@@ -356,7 +356,7 @@ const edgeCaseScript = `
 
 describe('lineal function — silent (. stop)', () => {
   it('side-effect-only function with dot', async () => {
-    await expectBehavior(edgeCaseScript, { input: { id: '1', op: 'goSilent!', from: 'c' } }, { output: { id: '1', 'ty': [{ answer: 'Text' }], re: [{ answer: 'ok' }], to: 'c' } });
+    await expectBehavior(edgeCaseScript, { input: { id: '1', op: 'goSilent!', from: 'c' } }, { output: { id: '1', 'ty': { answer: 'Text' }, re: { answer: 'ok' }, to: 'c' } });
   });
 });
 
@@ -365,7 +365,7 @@ describe('lineal function — a reply bound whole', () => {
   it('result assigned as a whole tuple, then destructured', async () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'fooStruct', from: 'caller' } },
-      { output: { id: '1', 'ty': [{ x: 'Integer' }], re: [{ x: 100 }], to: 'caller' } },
+      { output: { id: '1', 'ty': { x: 'Integer' }, re: { x: 100 }, to: 'caller' } },
     );
   });
 });
@@ -374,14 +374,14 @@ describe('lineal function — edge cases', () => {
   it('same function called twice with different args', async () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'fooDblCall', from: 'caller' } },
-      { output: { id: '1', 'ty': [{ sum: 'Integer' }], re: [{ sum: 25 }], to: 'caller' } },
+      { output: { id: '1', 'ty': { sum: 'Integer' }, re: { sum: 25 }, to: 'caller' } },
     );
   });
 
   it('plain assign from function returning 1 positional unwraps correctly', async () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'testUnwrap', from: 'caller' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'caller' } },
+      { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'caller' } },
     );
   });
 
@@ -515,7 +515,7 @@ describe('lineal function — a closer and a blank line at runtime', () => {
 
   it('replies its tail, past the blank line', async () => {
     await expectBehavior(edgeCaseScript,
-      { input: { id: '1', op: [[2, 3], 'sum'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [[2, 3], 'sum'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
     );
   });

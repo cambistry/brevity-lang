@@ -76,11 +76,11 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
   it('a List of records, a List mapped from them, and a cell of our own', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaGet', from: 'c' } },
-      { output: { id: '1', re: [{ x: [[{ key: 'a', time: 1 }]] }], ty: [{ x: ['%t', 'List', [':Entry']] }], to: 'c' } },
+      { output: { id: '1', re: { x: { key: 'a', time: 1 } }, ty: { x: ['%t', 'List', ':Entry'] }, to: 'c' } },
       { input: { id: '2', op: 'viaKeys', from: 'c' } },
-      { output: { id: '2', re: [{ x: ['a'] }], ty: [{ x: ['%t', 'List', ['Text']] }], to: 'c' } },
+      { output: { id: '2', re: { x: 'a' }, ty: { x: ['%t', 'List', 'Text'] }, to: 'c' } },
       { input: { id: '3', op: 'fileCell', from: 'c' } },
-      { output: { id: '3', re: [{ x: [[{ key: 'm', time: 2 }]] }], ty: [{ x: ['%t', 'List', [':Entry']] }], to: 'c' } },
+      { output: { id: '3', re: { x: { key: 'm', time: 2 } }, ty: { x: ['%t', 'List', ':Entry'] }, to: 'c' } },
     );
   });
 
@@ -89,7 +89,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { input: { id: '1', op: 'param', from: 'c' } },
       { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'paramNamed', from: 'c' } },
-      { output: { id: '2', re: [{ l: 'y' }], ty: [{ l: 'Text' }], to: 'c' } },
+      { output: { id: '2', re: { l: 'y' }, ty: { l: 'Text' }, to: 'c' } },
       { input: { id: '3', op: 'paramWhole', from: 'c' } },
       { output: { id: '3', re: 'y', ty: 'Text', to: 'c' } },
     );
@@ -98,7 +98,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
   it('a read of its public cell, in a field and as a function\'s value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaCell', from: 'c' } },
-      { output: { id: '1', re: [{ x: [[{ key: 'a', time: 1 }]] }], ty: [{ x: ['%t', 'List', [':Entry']] }], to: 'c' } },
+      { output: { id: '1', re: { x: { key: 'a', time: 1 } }, ty: { x: ['%t', 'List', ':Entry'] }, to: 'c' } },
       { input: { id: '2', op: 'direct', from: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
     );
@@ -115,7 +115,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { input: { id: '4', op: 'lamWhole', from: 'c' } },
       { output: { id: '4', re: 1, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: 'lamNamed', from: 'c' } },
-      { output: { id: '5', re: [{ k: 'y' }], ty: [{ k: 'Text' }], to: 'c' } },
+      { output: { id: '5', re: { k: 'y' }, ty: { k: 'Text' }, to: 'c' } },
       { input: { id: '6', op: 'inClassLam', from: 'c' } },
       { output: { id: '6', re: 'z', ty: 'Text', to: 'c' } },
     );
@@ -126,7 +126,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { input: { id: '1', op: 'inClassCell', from: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'inClassNamed', from: 'c' } },
-      { output: { id: '2', re: [{ v: 2 }], ty: [{ v: 'Integer' }], to: 'c' } },
+      { output: { id: '2', re: { v: 2 }, ty: { v: 'Integer' }, to: 'c' } },
       { input: { id: '3', op: 'inClassWhole', from: 'c' } },
       { output: { id: '3', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'inClassBound', from: 'c' } },
@@ -134,7 +134,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { input: { id: '5', op: 'inClassLabel', from: 'c' } },
       { output: { id: '5', re: 'z', ty: 'Text', to: 'c' } },
       { input: { id: '6', op: 'inClassKeys', from: 'c' } },
-      { output: { id: '6', re: ['a'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '6', re: 'a', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
 });
@@ -156,9 +156,9 @@ describe('an instance\'s List reply, replied bare', () => {
   it('a List of records from an instance, and a cell of our own', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bareGet', from: 'c' } },
-      { output: { id: '1', re: [[{ key: 'a', time: 1 }]], ty: ['%t', 'List', [':Entry']], to: 'c' } },
+      { output: { id: '1', re: { key: 'a', time: 1 }, ty: ['%t', 'List', ':Entry'], to: 'c' } },
       { input: { id: '2', op: 'fileBare', from: 'c' } },
-      { output: { id: '2', re: [[{ key: 'm', time: 2 }]], ty: ['%t', 'List', [':Entry']], to: 'c' } },
+      { output: { id: '2', re: { key: 'm', time: 2 }, ty: ['%t', 'List', ':Entry'], to: 'c' } },
     );
   });
 });

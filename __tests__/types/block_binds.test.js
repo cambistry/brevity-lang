@@ -43,29 +43,29 @@ describe('binds in a block', () => {
 
   it('an untyped bind of a reply in a branch takes its type, and a send carries it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [true, 'pass.'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '1', op: [[true], 'pass.'], ty: 'Boolean', from: 'c' } },
       { output: expect.objectContaining({ op: 'today', to: 'svc' }) },
       { input: { id: '1', re: 'monday', ty: 'Text', from: 'svc' } },
-      { output: expect.objectContaining({ op: ['monday', 'take.'], ty: ['Text'], to: 'svc' }) },
+      { output: expect.objectContaining({ op: [['monday'], 'take.'], ty: 'Text', to: 'svc' }) },
     );
   });
 
   it('a destructure of a reply in a branch reads its fields from the one reply', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: [true, 'code'], ty: ['Boolean'], from: 'c' } },
-      { output: expect.objectContaining({ op: ['x', 'run'], to: 'svc' }) },
-      { input: { id: '1', re: [{ code: 3, err: '' }], ty: [{ code: 'Integer', err: 'Text' }], from: 'svc' } },
+      { input: { id: '9', op: [[true], 'code'], ty: 'Boolean', from: 'c' } },
+      { output: expect.objectContaining({ op: [['x'], 'run'], to: 'svc' }) },
+      { input: { id: '1', re: { code: 3, err: '' }, ty: { code: 'Integer', err: 'Text' }, from: 'svc' } },
       { output: { id: '9', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a destructure of a reply in a loop\'s body reads each reply', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: [2, 'looped'], ty: ['Integer'], from: 'c' } },
-      { output: expect.objectContaining({ op: ['x', 'run'], to: 'svc' }) },
-      { input: { id: '1', re: [{ code: 3, err: '' }], ty: [{ code: 'Integer', err: 'Text' }], from: 'svc' } },
-      { output: expect.objectContaining({ op: ['x', 'run'], to: 'svc' }) },
-      { input: { id: '2', re: [{ code: 4, err: '' }], ty: [{ code: 'Integer', err: 'Text' }], from: 'svc' } },
+      { input: { id: '9', op: [[2], 'looped'], ty: 'Integer', from: 'c' } },
+      { output: expect.objectContaining({ op: [['x'], 'run'], to: 'svc' }) },
+      { input: { id: '1', re: { code: 3, err: '' }, ty: { code: 'Integer', err: 'Text' }, from: 'svc' } },
+      { output: expect.objectContaining({ op: [['x'], 'run'], to: 'svc' }) },
+      { input: { id: '2', re: { code: 4, err: '' }, ty: { code: 'Integer', err: 'Text' }, from: 'svc' } },
       { output: { id: '9', re: 7, ty: 'Integer', to: 'c' } },
     );
   });

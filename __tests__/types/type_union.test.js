@@ -73,14 +73,14 @@ describe('Type | null — runtime behaviour', () => {
   it('Text | null var holding a Text value replies correctly', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'textNonNull', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Text' }], re: [{ result: 'hello' }], to: 'c' } },
+      { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'hello' }, to: 'c' } },
     );
   });
 
   it('Float | null var holding null replies correctly', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'floatNull', from: 'c' } },
-      { output: { id: '2', 'ty': [{ result: 'null' }], re: [{ result: null }], to: 'c' } },
+      { output: { id: '2', 'ty': { result: 'null' }, re: { result: null }, to: 'c' } },
     );
   });
 
@@ -88,11 +88,11 @@ describe('Type | null — runtime behaviour', () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~last' }, from: 't' } },
       { output: { id: '1', ty: 'null', re: null, to: 't' } },
-      { input: { id: 'k1', op: ['hi', 'keep!'], ty: ['Text'], from: 'c' } },
+      { input: { id: 'k1', op: [['hi'], 'keep!'], ty: 'Text', from: 'c' } },
       { output: { id: 'k1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~last' }, from: 't' } },
       { output: { id: '2', ty: 'Text', re: 'hi', to: 't' } },
-      { input: { id: 'k2', op: [null, 'keep!'], ty: ['null'], from: 'c' } },
+      { input: { id: 'k2', op: [[null], 'keep!'], ty: 'null', from: 'c' } },
       { output: { id: 'k2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', test: { get: '~last' }, from: 't' } },
       { output: { id: '3', ty: 'null', re: null, to: 't' } },
@@ -102,9 +102,9 @@ describe('Type | null — runtime behaviour', () => {
   // An operator in an \`if\` used as a value: \`??\`, a Text \`+\` and \`%\` as anywhere else.
   it('?? in a branch of an if used as a value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['d', 4], 'branch'], ty: [['Text', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [['d', 4], 'branch'], ty: ['Text', 'Integer'], from: 'c' } },
       { output: { id: '1', re: ['d', 'd!', 1], ty: ['Text', 'Text', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: [[null, 0], 'branch'], ty: [['null', 'Integer']], from: 'c' } },
+      { input: { id: '2', op: [[null, 0], 'branch'], ty: ['null', 'Integer'], from: 'c' } },
       { output: { id: '2', re: ['n', 'n', 0], ty: ['Text', 'Text', 'Integer'], to: 'c' } },
     );
   });
@@ -284,28 +284,28 @@ describe('General unions — runtime behaviour', () => {
   it('Integer | Text slot holding an Integer replies correctly', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'intSlot', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 42 }], to: 'c' } },
+      { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } },
     );
   });
 
   it('Integer | Text slot holding a Text replies correctly', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'textSlot', from: 'c' } },
-      { output: { id: '2', 'ty': [{ result: 'Text' }], re: [{ result: 'hi' }], to: 'c' } },
+      { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'hi' }, to: 'c' } },
     );
   });
 
   it('Integer | Text public param accepts an Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [99, 'echo'], 'ty': ['Integer'], from: 'c' } },
-      { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 99 }], to: 'c' } },
+      { input: { id: '3', op: [[99], 'echo'], 'ty': 'Integer', from: 'c' } },
+      { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 99 }, to: 'c' } },
     );
   });
 
   it('Integer | Text public param accepts a Text', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: ['hi', 'echo'], 'ty': ['Text'], from: 'c' } },
-      { output: { id: '4', 'ty': [{ result: 'Text' }], re: [{ result: 'hi' }], to: 'c' } },
+      { input: { id: '4', op: [['hi'], 'echo'], 'ty': 'Text', from: 'c' } },
+      { output: { id: '4', 'ty': { result: 'Text' }, re: { result: 'hi' }, to: 'c' } },
     );
   });
 });
@@ -333,21 +333,21 @@ describe('Unions — ty is the type of the value sent', () => {
   it('a Point in a Point | null slot is tagged Point', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'point', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: ':Point' }], re: [{ result: [1, 2] }], to: 'c' } },
+      { output: { id: '1', 'ty': { result: ':Point' }, re: { result: [1, 2] }, to: 'c' } },
     );
   });
 
   it('null in a Point | null slot is tagged null', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'none', from: 'c' } },
-      { output: { id: '2', 'ty': [{ result: 'null' }], re: [{ result: null }], to: 'c' } },
+      { output: { id: '2', 'ty': { result: 'null' }, re: { result: null }, to: 'c' } },
     );
   });
 
   it('a list in a List[Integer] | null slot is tagged List[Integer]', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'items', from: 'c' } },
-      { output: { id: '3', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [1, 2] }], to: 'c' } },
+      { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer']] }, re: { result: [1, 2] }, to: 'c' } },
     );
   });
 });

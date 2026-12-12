@@ -330,3 +330,50 @@ describe('a method call on a value of a built-in type', () => {
     `)).toThrow("'t.shout(…)': a Text has no method 'shout'");
   });
 });
+
+// A List's elements are values, and a tuple is a form, not a value of a type
+// (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+describe('a List of tuples', () => {
+  it('a tuple written in a List is refused', () => {
+    expect(() => compileSource(`
+      @go = {
+        xs = [(1, 2)]
+        return xs
+      }
+    `)).toThrow("a List's elements are values, never a tuple");
+  });
+
+  it('a tuple of names written in a List is refused', () => {
+    expect(() => compileSource(`
+      @go = {
+        xs = [(a: 1)]
+        return xs
+      }
+    `)).toThrow("a List's elements are values, never a tuple");
+  });
+
+  it('a tuple held in a name, put in a List, is refused', () => {
+    expect(() => compileSource(`
+      @go = {
+        t = (1, 2)
+        xs = [t, t]
+        return xs
+      }
+    `)).toThrow("a List's elements are values, never a tuple");
+  });
+
+  it('a List typed to a shape is refused', () => {
+    expect(() => compileSource(`
+      @go = (xs List[(Integer, k: Text)]) -> xs
+    `)).toThrow("a List's elements are values, never a tuple");
+  });
+
+  it('a value in parens is the value: a List of it stands', () => {
+    expect(() => compileSource(`
+      @go = {
+        xs = [(1)]
+        return xs
+      }
+    `)).not.toThrow();
+  });
+});

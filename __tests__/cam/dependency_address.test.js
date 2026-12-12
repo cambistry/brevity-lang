@@ -61,9 +61,9 @@ describe('dependency addresses', () => {
   it('a destructured member goes to its source', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'member', from: 'c' } },
-      { output: { id: '1', op: [[{ n: 1 }], 'inc'], ty: [[{ n: 'Integer' }]], to: './math', from: ':member' } },
-      { input: { id: '1', re: [{ result: 2 }], ty: [{ result: 'Integer' }], from: './math' } },
-      { output: { id: '1', re: [{ result: 2 }], ty: [{ result: 'Integer' }], to: 'c' } },
+      { output: { id: '1', op: [[{ n: 1 }], 'inc'], ty: { n: 'Integer' }, to: './math', from: ':member' } },
+      { input: { id: '1', re: { result: 2 }, ty: { result: 'Integer' }, from: './math' } },
+      { output: { id: '1', re: { result: 2 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -79,7 +79,7 @@ describe('dependency addresses', () => {
   it('a dependency passed as a value is its address', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'give.', from: 'c' } },
-      { output: expect.objectContaining({ op: ['#<./svc>', 'take.'], to: './peer' }) },
+      { output: expect.objectContaining({ op: [['#<./svc>'], 'take.'], to: './peer' }) },
     );
   });
 });
@@ -104,8 +104,8 @@ describe('dependency addresses — construction', () => {
       { input: { id: '1', re: '#<./thing:1>', ty: './thing', from: './thing' } },
       { input: { id: '99', op: 'go', from: 'c' } },
       { output: expect.objectContaining({ op: 'get', to: './thing:1' }) },
-      { input: { id: '2', re: [{ value: 42 }], ty: [{ value: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '99', re: [{ value: 42 }], to: 'c' }) },
+      { input: { id: '2', re: { value: 42 }, ty: { value: 'Integer' } } },
+      { output: expect.objectContaining({ id: '99', re: { value: 42 }, to: 'c' }) },
     );
   });
 });
@@ -120,7 +120,7 @@ describe('dependency addresses — tags', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<./thing:1>', ty: './thing', from: './thing' } },
       { input: { id: '2', op: 'give.', from: 'c' } },
-      { output: expect.objectContaining({ ty: ['./thing'], to: './peer' }) },
+      { output: expect.objectContaining({ ty: './thing', to: './peer' }) },
     );
   });
 });

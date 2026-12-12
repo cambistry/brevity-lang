@@ -52,21 +52,21 @@ describe('global boundary', () => {
   it('a relative address the actor makes resolves', async () => {
     const actor = await boundary();
     await actor.sendAsync({ id: '2', op: 'refs', to: ':Box:1:tally', from: 'Tester' });
-    expect(actor.posts[1]).toEqual({ id: '2', re: [{ near: '#</app:Box:1:tally:~x>' }], ty: [{ near: fn }], to: 'Tester', from: '/app:Box:1:tally' });
+    expect(actor.posts[1]).toEqual({ id: '2', re: { near: '#</app:Box:1:tally:~x>' }, ty: { near: fn }, to: 'Tester', from: '/app:Box:1:tally' });
   });
 
   it('a global address passes through, whatever its head', async () => {
     const actor = await boundary();
-    await actor.sendAsync({ id: '2', op: ['#<.hidden.file:x>', 'echo'], ty: [fn], to: ':Box:1:tally', from: 'Tester' });
+    await actor.sendAsync({ id: '2', op: [['#<.hidden.file:x>'], 'echo'], ty: fn, to: ':Box:1:tally', from: 'Tester' });
     expect(actor.posts[1]).toEqual({ id: '2', re: '#<.hidden.file:x>', ty: fn, to: 'Tester', from: '/app:Box:1:tally' });
-    await actor.sendAsync({ id: '3', op: ['#<@foreign:y>', 'echo'], ty: [fn], to: ':Box:1:tally', from: 'Tester' });
+    await actor.sendAsync({ id: '3', op: [['#<@foreign:y>'], 'echo'], ty: fn, to: ':Box:1:tally', from: 'Tester' });
     expect(actor.posts[2]).toEqual({ id: '3', re: '#<@foreign:y>', ty: fn, to: 'Tester', from: '/app:Box:1:tally' });
   });
 
   it('a Text holding #< goes out escaped, and the boundary leaves it', async () => {
     const actor = await boundary();
     await actor.sendAsync({ id: '2', op: 'text', to: ':Box:1:tally', from: 'Tester' });
-    expect(actor.posts[1]).toEqual({ id: '2', re: [{ lit: '\\#<:x>' }], ty: [{ lit: 'Text' }], to: 'Tester', from: '/app:Box:1:tally' });
+    expect(actor.posts[1]).toEqual({ id: '2', re: { lit: '\\#<:x>' }, ty: { lit: 'Text' }, to: 'Tester', from: '/app:Box:1:tally' });
   });
 
   it('a global to passes through, and the payload address and from resolve', async () => {

@@ -74,99 +74,99 @@ describe('take / from / prepend — runtime', () => {
   it('Text.take / Text.from — Text.take(s, n) — first n chars', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'takeFunc', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'hel' }], to: 'c' } },
+      { output: { id: '1', ty: { result: 'Text' }, re: { result: 'hel' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — Text.from(s, n) — from index n to end', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'fromFunc', from: 'c' } },
-      { output: { id: '2', ty: [{ result: 'Text' }], re: [{ result: 'llo' }], to: 'c' } },
+      { output: { id: '2', ty: { result: 'Text' }, re: { result: 'llo' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — ref.take(n)', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'takeRef', from: 'c' } },
-      { output: { id: '3', ty: [{ result: 'Text' }], re: [{ result: 'hel' }], to: 'c' } },
+      { output: { id: '3', ty: { result: 'Text' }, re: { result: 'hel' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — ref.from(n)', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'fromRef', from: 'c' } },
-      { output: { id: '4', ty: [{ result: 'Text' }], re: [{ result: 'llo' }], to: 'c' } },
+      { output: { id: '4', ty: { result: 'Text' }, re: { result: 'llo' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — take overflow clamps to whole string', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'takeOver', from: 'c' } },
-      { output: { id: '5', ty: [{ result: 'Text' }], re: [{ result: 'hi' }], to: 'c' } },
+      { output: { id: '5', ty: { result: 'Text' }, re: { result: 'hi' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — from overflow clamps to empty', async () => {
     await expectBehavior(script,
       { input: { id: '6', op: 'fromOver', from: 'c' } },
-      { output: { id: '6', ty: [{ result: 'Text' }], re: [{ result: '' }], to: 'c' } },
+      { output: { id: '6', ty: { result: 'Text' }, re: { result: '' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — take 0 — empty', async () => {
     await expectBehavior(script,
       { input: { id: '7', op: 'takeZero', from: 'c' } },
-      { output: { id: '7', ty: [{ result: 'Text' }], re: [{ result: '' }], to: 'c' } },
+      { output: { id: '7', ty: { result: 'Text' }, re: { result: '' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — from 0 — whole string', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'fromZero', from: 'c' } },
-      { output: { id: '8', ty: [{ result: 'Text' }], re: [{ result: 'hello' }], to: 'c' } },
+      { output: { id: '8', ty: { result: 'Text' }, re: { result: 'hello' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — take is scalar-aware (emoji is one unit)', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'takeEmoji', from: 'c' } },
-      { output: { id: '9', ty: [{ result: 'Text' }], re: [{ result: 'a\u{1F600}' }], to: 'c' } },
+      { output: { id: '9', ty: { result: 'Text' }, re: { result: 'a\u{1F600}' }, to: 'c' } },
     );
   });
   it('Text.take / Text.from — from is scalar-aware (emoji is one unit)', async () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'fromEmoji', from: 'c' } },
-      { output: { id: '10', ty: [{ result: 'Text' }], re: [{ result: '\u{1F600}b' }], to: 'c' } },
+      { output: { id: '10', ty: { result: 'Text' }, re: { result: '\u{1F600}b' }, to: 'c' } },
     );
   });
 
   it('Text.take! / Text.from! / Text.prepend! (mutating bang forms) — t.take!(n) trims t to first n', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'takeBang', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'hel' }], to: 'c' } },
+      { output: { id: '1', ty: { result: 'Text' }, re: { result: 'hel' }, to: 'c' } },
     );
   });
   it('Text.take! / Text.from! / Text.prepend! (mutating bang forms) — t.from!(n) trims t to suffix at n', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'fromBang', from: 'c' } },
-      { output: { id: '2', ty: [{ result: 'Text' }], re: [{ result: 'llo' }], to: 'c' } },
+      { output: { id: '2', ty: { result: 'Text' }, re: { result: 'llo' }, to: 'c' } },
     );
   });
   it('Text.take! / Text.from! / Text.prepend! (mutating bang forms) — t.prepend!(s) prepends s to t', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'prependBang', from: 'c' } },
-      { output: { id: '3', ty: [{ result: 'Text' }], re: [{ result: 'hello world' }], to: 'c' } },
+      { output: { id: '3', ty: { result: 'Text' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
 
   it('Text.prepend — Text.prepend(s, t) → t + s', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'prependFunc', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'Text' }], re: [{ result: 'hello world' }], to: 'c' } },
+      { output: { id: '1', ty: { result: 'Text' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
   it('Text.prepend — ref.prepend(t)', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'prependRef', from: 'c' } },
-      { output: { id: '2', ty: [{ result: 'Text' }], re: [{ result: 'hello world' }], to: 'c' } },
+      { output: { id: '2', ty: { result: 'Text' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
   it('Text.prepend — prepend with empty prefix is unchanged', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'prependEmpty', from: 'c' } },
-      { output: { id: '3', ty: [{ result: 'Text' }], re: [{ result: 'x' }], to: 'c' } },
+      { output: { id: '3', ty: { result: 'Text' }, re: { result: 'x' }, to: 'c' } },
     );
   });
 
@@ -175,49 +175,49 @@ describe('take / from / prepend — runtime', () => {
   it('Blob.take / Blob.from / Blob.prepend — Blob.take(b, n) — first n bytes', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'takeFunc4', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'Blob' }], re: [{ result: 'hel' }], to: 'c' } },
+      { output: { id: '1', ty: { result: 'Blob' }, re: { result: 'hel' }, to: 'c' } },
     );
   });
   it('Blob.take / Blob.from / Blob.prepend — Blob.from(b, n) — from byte n', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'fromFunc4', from: 'c' } },
-      { output: { id: '2', ty: [{ result: 'Blob' }], re: [{ result: 'llo' }], to: 'c' } },
+      { output: { id: '2', ty: { result: 'Blob' }, re: { result: 'llo' }, to: 'c' } },
     );
   });
   it('Blob.take / Blob.from / Blob.prepend — Blob.prepend(b, prefix)', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'prependFunc4', from: 'c' } },
-      { output: { id: '3', ty: [{ result: 'Blob' }], re: [{ result: 'hello world' }], to: 'c' } },
+      { output: { id: '3', ty: { result: 'Blob' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
   it('Blob.take / Blob.from / Blob.prepend — Blob.take! mutates ref', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'takeBang4', from: 'c' } },
-      { output: { id: '4', ty: [{ result: 'Blob' }], re: [{ result: 'hel' }], to: 'c' } },
+      { output: { id: '4', ty: { result: 'Blob' }, re: { result: 'hel' }, to: 'c' } },
     );
   });
   it('Blob.take / Blob.from / Blob.prepend — Blob.from! mutates ref', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'fromBang4', from: 'c' } },
-      { output: { id: '5', ty: [{ result: 'Blob' }], re: [{ result: 'llo' }], to: 'c' } },
+      { output: { id: '5', ty: { result: 'Blob' }, re: { result: 'llo' }, to: 'c' } },
     );
   });
   it('Blob.take / Blob.from / Blob.prepend — Blob.prepend! mutates ref', async () => {
     await expectBehavior(script,
       { input: { id: '6', op: 'prependBang4', from: 'c' } },
-      { output: { id: '6', ty: [{ result: 'Blob' }], re: [{ result: 'hello world' }], to: 'c' } },
+      { output: { id: '6', ty: { result: 'Blob' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
   it('Blob.take / Blob.from / Blob.prepend — Blob.take overflow clamps', async () => {
     await expectBehavior(script,
       { input: { id: '7', op: 'takeOver4', from: 'c' } },
-      { output: { id: '7', ty: [{ result: 'Blob' }], re: [{ result: 'hi' }], to: 'c' } },
+      { output: { id: '7', ty: { result: 'Blob' }, re: { result: 'hi' }, to: 'c' } },
     );
   });
   it('Blob.take / Blob.from / Blob.prepend — Blob.from overflow clamps to empty', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'fromOver4', from: 'c' } },
-      { output: { id: '8', ty: [{ result: 'Blob' }], re: [{ result: '' }], to: 'c' } },
+      { output: { id: '8', ty: { result: 'Blob' }, re: { result: '' }, to: 'c' } },
     );
   });
 
@@ -226,49 +226,49 @@ describe('take / from / prepend — runtime', () => {
   it('GraphemeText.take / GraphemeText.from / GraphemeText.prepend — g.take(n)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'takeRef5', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'GraphemeText' }], re: [{ result: 'hel' }], to: 'c' } },
+      { output: { id: '1', ty: { result: 'GraphemeText' }, re: { result: 'hel' }, to: 'c' } },
     );
   });
   it('GraphemeText.take / GraphemeText.from / GraphemeText.prepend — g.from(n)', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'fromRef5', from: 'c' } },
-      { output: { id: '2', ty: [{ result: 'GraphemeText' }], re: [{ result: 'llo' }], to: 'c' } },
+      { output: { id: '2', ty: { result: 'GraphemeText' }, re: { result: 'llo' }, to: 'c' } },
     );
   });
   it('GraphemeText.take / GraphemeText.from / GraphemeText.prepend — g.prepend(other)', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'prependRef5', from: 'c' } },
-      { output: { id: '3', ty: [{ result: 'GraphemeText' }], re: [{ result: 'hello world' }], to: 'c' } },
+      { output: { id: '3', ty: { result: 'GraphemeText' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
   it('GraphemeText.take / GraphemeText.from / GraphemeText.prepend — g.take! mutates ref', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'takeBang5', from: 'c' } },
-      { output: { id: '4', ty: [{ result: 'GraphemeText' }], re: [{ result: 'hel' }], to: 'c' } },
+      { output: { id: '4', ty: { result: 'GraphemeText' }, re: { result: 'hel' }, to: 'c' } },
     );
   });
   it('GraphemeText.take / GraphemeText.from / GraphemeText.prepend — g.from! mutates ref', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'fromBang5', from: 'c' } },
-      { output: { id: '5', ty: [{ result: 'GraphemeText' }], re: [{ result: 'llo' }], to: 'c' } },
+      { output: { id: '5', ty: { result: 'GraphemeText' }, re: { result: 'llo' }, to: 'c' } },
     );
   });
   it('GraphemeText.take / GraphemeText.from / GraphemeText.prepend — g.prepend! mutates ref', async () => {
     await expectBehavior(script,
       { input: { id: '6', op: 'prependBang5', from: 'c' } },
-      { output: { id: '6', ty: [{ result: 'GraphemeText' }], re: [{ result: 'hello world' }], to: 'c' } },
+      { output: { id: '6', ty: { result: 'GraphemeText' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
   it('GraphemeText.take / GraphemeText.from / GraphemeText.prepend — GraphemeText.take overflow clamps', async () => {
     await expectBehavior(script,
       { input: { id: '7', op: 'takeOver5', from: 'c' } },
-      { output: { id: '7', ty: [{ result: 'GraphemeText' }], re: [{ result: 'hi' }], to: 'c' } },
+      { output: { id: '7', ty: { result: 'GraphemeText' }, re: { result: 'hi' }, to: 'c' } },
     );
   });
   it('GraphemeText.take / GraphemeText.from / GraphemeText.prepend — GraphemeText.from overflow clamps to empty', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'fromOver5', from: 'c' } },
-      { output: { id: '8', ty: [{ result: 'GraphemeText' }], re: [{ result: '' }], to: 'c' } },
+      { output: { id: '8', ty: { result: 'GraphemeText' }, re: { result: '' }, to: 'c' } },
     );
   });
 });

@@ -31,10 +31,10 @@ describe('a hole in a quoted attribute value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'live', from: 'c' } },
-        { output: { id: '1', op: [[{ children: [], class: ['box ', '#<:live:@0>', ' big'] }], '$new'], ty: [[{ children: [], class: ['Text', ['%f', { re: ['Text'], writes: false }], 'Text'] }]], to: 'Scene:node', from: ':live' } },
+        { output: { id: '1', op: [[{ children: [], class: ['box ', '#<:live:@0>', ' big'] }], '$new'], ty: { children: [], class: ['Text', ['%f', { re: ['Text'], writes: false }], 'Text'] }, to: 'Scene:node', from: ':live' } },
         { input: { id: 's', op: '$sub', to: ':live:@0', from: 'Scene' } },
         { output: { id: 's', re: 'red', ty: 'Text', to: 'Scene', from: ':live:@0' } },
-        { input: { id: 'p', op: [[{ c: 'blue' }], 'paint.'], ty: [[{ c: 'Text' }]], from: 'c' } },
+        { input: { id: 'p', op: [[{ c: 'blue' }], 'paint.'], ty: { c: 'Text' }, from: 'c' } },
         { output: { id: 's', re: 'blue', ty: 'Text', to: 'Scene', from: ':live:@0' } },
       ],
     });
@@ -45,7 +45,7 @@ describe('a hole in a quoted attribute value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'snapshot', from: 'c' } },
-        { output: { id: '1', op: [[{ children: [], title: 'a big one', id: 'n1' }], '$new'], ty: [[{ children: [], title: 'Text', id: 'Text' }]], to: 'Scene:node', from: ':snapshot' } },
+        { output: { id: '1', op: [[{ children: [], title: 'a big one', id: 'n1' }], '$new'], ty: { children: [], title: 'Text', id: 'Text' }, to: 'Scene:node', from: ':snapshot' } },
       ],
     });
   });
@@ -55,7 +55,7 @@ describe('a hole in a quoted attribute value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'escaped', from: 'c' } },
-        { output: { id: '1', op: [[{ children: [], title: '{{ not }} a hole' }], '$new'], ty: [[{ children: [], title: 'Text' }]], to: 'Scene:node', from: ':escaped' } },
+        { output: { id: '1', op: [[{ children: [], title: '{{ not }} a hole' }], '$new'], ty: { children: [], title: 'Text' }, to: 'Scene:node', from: ':escaped' } },
       ],
     });
   });
@@ -65,7 +65,7 @@ describe('a hole in a quoted attribute value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'braced', from: 'c' } },
-        { output: { id: '1', op: [[{ children: [], title: '#<:braced:@0>' }], '$new'], ty: [[{ children: [], title: ['%f', { re: ['Text'], writes: false }] }]], to: 'Scene:node', from: ':braced' } },
+        { output: { id: '1', op: [[{ children: [], title: '#<:braced:@0>' }], '$new'], ty: { children: [], title: ['%f', { re: ['Text'], writes: false }] }, to: 'Scene:node', from: ':braced' } },
         { input: { id: 's', op: '@0', to: ':braced:@0', from: 'Scene' } },
         { output: { id: 's', re: '}}red', ty: 'Text', to: 'Scene', from: ':braced:@0' } },
       ],
@@ -77,10 +77,10 @@ describe('a hole in a quoted attribute value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'kept', from: 'c' } },
-        { output: { id: '1', op: [[{ children: [], title: ['#<:kept:@0>', ' was red'] }], '$new'], ty: [[{ children: [], title: [['%f', { re: ['Text'], writes: false }], 'Text'] }]], to: 'Scene:node', from: ':kept' } },
+        { output: { id: '1', op: [[{ children: [], title: ['#<:kept:@0>', ' was red'] }], '$new'], ty: { children: [], title: [['%f', { re: ['Text'], writes: false }], 'Text'] }, to: 'Scene:node', from: ':kept' } },
         { input: { id: 's', op: '$sub', to: ':kept:@0', from: 'Scene' } },
         { output: { id: 's', re: 'red', ty: 'Text', to: 'Scene', from: ':kept:@0' } },
-        { input: { id: 'p', op: [[{ c: 'blue' }], 'paint.'], ty: [[{ c: 'Text' }]], from: 'c' } },
+        { input: { id: 'p', op: [[{ c: 'blue' }], 'paint.'], ty: { c: 'Text' }, from: 'c' } },
         { output: { id: 's', re: 'blue', ty: 'Text', to: 'Scene', from: ':kept:@0' } },
       ],
     });

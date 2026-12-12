@@ -99,7 +99,7 @@ describe('arithmetic on untyped call results', () => {
   it('a lambda local, in a named field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'lambda', from: 'c' } },
-      { output: { id: '1', re: [{ r: 12 }], ty: [{ r: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { r: 12 }, ty: { r: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -123,7 +123,7 @@ describe('arithmetic on untyped call results', () => {
     it('as an arg', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'arg', from: 'c' } },
-        { output: { id: '1', re: [20, [1, 10], 10], ty: ['Integer', ['%t', 'List', ['Integer']], 'Integer'], to: 'c' } },
+        { output: { id: '1', re: [20, [1, 10], 10], ty: ['Integer', ['%t', 'List', ['Integer', 'Integer']], 'Integer'], to: 'c' } },
       );
     });
 
@@ -237,7 +237,7 @@ describe('a reply\'s arithmetic of an unknown type, annotated', () => {
   it('a named field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named', from: 'c' } },
-      { output: { id: '1', re: [{ r: 12 }], ty: [{ r: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { r: 12 }, ty: { r: 'Integer' }, to: 'c' } },
     );
   });
 

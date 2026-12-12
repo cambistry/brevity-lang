@@ -42,14 +42,14 @@ describe('as in an argument', () => {
   it("an actor's projection, passed as an arg", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inArg', from: 'c' } },
-      { output: expect.objectContaining({ op: [[3, 3], 'take'], ty: [':Point'], to: './svc' }) },
+      { output: expect.objectContaining({ op: [[[3, 3]], 'take'], ty: ':Point', to: './svc' }) },
     );
   });
 
   it('the same as binding it first', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'bound', from: 'c' } },
-      { output: expect.objectContaining({ op: [[4, 4], 'take'], ty: [':Point'], to: './svc' }) },
+      { output: expect.objectContaining({ op: [[[4, 4]], 'take'], ty: ':Point', to: './svc' }) },
     );
   });
 
@@ -63,15 +63,15 @@ describe('as in an argument', () => {
   it('to an own function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'own', from: 'c' } },
-      { output: expect.objectContaining({ op: [[6, 6], 'take'], ty: [':Point'], to: './svc' }) },
+      { output: expect.objectContaining({ op: [[[6, 6]], 'take'], ty: ':Point', to: './svc' }) },
     );
   });
 
   it('in a branch, where the branch runs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [7, 'inBranch'], ty: ['Integer'], from: 'c' } },
-      { output: expect.objectContaining({ op: [[7, 7], 'take'], ty: [':Point'], to: './svc' }) },
-      { input: { id: '2', op: [0, 'inBranch'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[7], 'inBranch'], ty: 'Integer', from: 'c' } },
+      { output: expect.objectContaining({ op: [[[7, 7]], 'take'], ty: ':Point', to: './svc' }) },
+      { input: { id: '2', op: [[0], 'inBranch'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
@@ -89,8 +89,8 @@ describe('as in a type construction\'s arg', () => {
 
   it('renders the value as the field\'s type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[[{ status: 'a', n: 1 }], 7.0], '~bump'], ty: [[':Ticket', 'Decimal']] }, from: 't' } },
-      { output: { id: '1', re: [{ status: 'a', n: 7 }], ty: ':Ticket', to: 't' } },
+      { input: { id: '1', test: { op: [[{ status: 'a', n: 1 }, 7.0], '~bump'], ty: [':Ticket', 'Decimal'] }, from: 't' } },
+      { output: { id: '1', re: { status: 'a', n: 7 }, ty: ':Ticket', to: 't' } },
     );
   });
 

@@ -1,5 +1,5 @@
 import { _bv_eq } from './runtime/equality.js';
-import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_reply_one, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_is_list_tag, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_wire_out, _bv_wire_in, _bv_wire_create, _bv_type_tuple } from './runtime/wire.js';
+import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_op_tys, _bv_named_list, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple } from './runtime/wire.js';
 import { OPRE_TOKENS_PREAMBLE } from '../opre_tokens.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
@@ -16,14 +16,32 @@ export const WIRE_PREAMBLE = [
   _bv_text_unesc.toString(),
   _bv_text_map.toString(),
   _bv_is_list_tag.toString(),
+  _bv_list_el.toString(),
+  _bv_list_one.toString(),
+  _bv_list_tags.toString(),
+  _bv_list_tag.toString(),
+  _bv_items.toString(),
+  _bv_tagged.toString(),
+  _bv_op_tys.toString(),
+  _bv_named_list.toString(),
   _bv_is_cell.toString(),
   _bv_sorted.toString(),
   _bv_plain.toString(),
   _bv_lone_tag.toString(),
   _bv_one_slot.toString(),
-  _bv_wire_out.toString(),
-  _bv_wire_in.toString(),
-  _bv_wire_create.toString(),
+  _bv_one_tagged.toString(),
+  _bv_names_only.toString(),
+  _bv_tuple_value.toString(),
+  _bv_arg_tags.toString(),
+  _bv_bad_arg_ty.toString(),
+  _bv_wire_lists.toString(),
+  _bv_call_op.toString(),
+  _bv_call_msg.toString(),
+  _bv_reply_of.toString(),
+  _bv_args_of.toString(),
+  _bv_re_of.toString(),
+  _bv_bracketed.toString(),
+  _bv_malformed.toString(),
   _bv_to_wire.toString().replace(', _bv_types)', ')'),
   _bv_type_name.toString().replace(', _bv_types)', ')'),
   _bv_type_tuple.toString(),
@@ -35,14 +53,14 @@ export const WIRE_PREAMBLE = [
   _bv_local_tokens.toString(),
   _bv_new_reply_addr.toString(),
   _bv_write_of.toString(),
-  _bv_reply_one.toString(),
   OPRE_TOKENS_PREAMBLE,
 ].join('\n');
 
 export const LIST_PREAMBLE = `const _List = {
   empty: _L_NIL,
   cons(head, tail) { return { head, tail }; },
-  from(arr) { if (arr === null) return null; return arr.reduceRight((tail, head) => ({ head, tail }), _L_NIL); },
+  // A List read off a message by its tag comes in as its cells (_bv_from_wire): it is one already.
+  from(arr) { if (arr === null) return null; if (!Array.isArray(arr)) return arr; return arr.reduceRight((tail, head) => ({ head, tail }), _L_NIL); },
   // A List read from a reply comes in as an array (_bv_from_wire): it is one already.
   toArray(list) { if (Array.isArray(list)) return list; if (_L_END(list)) return []; const a = []; while (!_L_END(list)) { a.push(list.head); list = list.tail; } return a; },
   // indexed: the function takes each element's index from 0 too, an Integer.
@@ -630,15 +648,17 @@ const _bvValuesFit = (s, pos, named) =>
 const _bvTyOf = (v, m) => {
   const k = _bvAsKind(v);
   const pick = (kind) => m.find(e => e[0] === kind);
-  // A type's value already in its wire form is an array with items: when the union's one member
-  // besides null is a type, that's what the value is (\`T | null\`, as \`List.find\` gives). A
-  // held List is cons cells, or the empty List: never that. An \`Anything\` slot holds every type
-  // and no null: a List there is a List.
+  // A type's value already in its wire form is an array with items, or its named values' object:
+  // when the union's one member besides null is a type, that's what the value is (\`T | null\`, as
+  // \`List.find\` gives). A held List is cons cells, or the empty List: never that. An \`Anything\`
+  // slot holds every type and no null: a List there is a List.
   const types = m.filter(e => e[0] !== 'null');
+  const wireOfType = types.length === 1 && types[0][0].startsWith(':') && pick('null');
   const hit = pick(k)
     || (k === 'Integer' && (pick('Float') || pick('Decimal')))
     || (k === 'null' && pick('List'))
-    || (k === 'List' && Array.isArray(v) && v.length > 0 && types.length === 1 && types[0][0].startsWith(':') && pick('null') && types[0])
+    || (k === 'List' && Array.isArray(v) && v.length > 0 && wireOfType && types[0])
+    || (k === 'Tuple' && _bv_plain(v) && wireOfType && types[0])
     || pick('*');
   // A Tuple is tagged with its shape, never a name (notes/tuple-2026-12-06.md).
   // Only a Tuple's own value has one: a plain object, or entries keeping their shape.
@@ -647,15 +667,11 @@ const _bvTyOf = (v, m) => {
   const shape = () => BvObject.shapeTy(BvObject.pack(v));
   if (hit) return hit[1] === 'Tuple' && tupleValue ? shape() : hit[1];
   // A List carries the List form, never its elements' tags alone: a plain list of tags is a
-  // tuple's (notes/opre-one-slot-tuple-2026-12-09.md). Its element tag is the one its elements
-  // share, a union of the ones present, or \`Anything\` for none.
+  // tuple's (notes/opre-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
+  // its own (notes/opre-list-tags-2026-12-10.md).
   if (k === 'List') {
     const el = m.filter(e => e[0] !== 'List');
-    const tags = [];
-    const add = (t) => { if (!tags.some(x => JSON.stringify(x) === JSON.stringify(t))) tags.push(t); };
-    if (Array.isArray(v)) v.forEach(x => add(_bvTyOf(x, el)));
-    else for (let l = v; !_L_END(l); l = l.tail) add(_bvTyOf(l.head, el));
-    return ['%t', 'List', [tags.length === 0 ? 'Anything' : tags.length === 1 ? tags[0] : ['%or', ...tags]]];
+    return _bv_list_tag(_bv_items(v).map(x => _bvTyOf(x, el)));
   }
   if (typeof v?.__type === 'string') return v.__type;
   return tupleValue ? shape() : k;
@@ -814,12 +830,16 @@ function _bvLocalId() { return '.' + (++_BV_LOCAL_IDS.n); }
 // An arg list's named ones, marked where the program builds them: what says a message's last
 // value is them, so its tags say so (notes/untyped-messages-are-suspect-2026-11-27.md).
 const _BV_NAMED_ARGS = Symbol.for('bv.namedArgs');
+// \`$extend\`'s record: the names it overrides, its block's and its instances' (notes/opre-extend-and-as-2026-11-20.md).
+const _BV_EXTEND_TAGS = { block: ['%t', 'List', ['Text']], instance: ['%t', 'List', ['Text']] };
 function _bvNamedArgs(o) { Object.defineProperty(o, _BV_NAMED_ARGS, { value: true }); return o; }
 const BvObject = {
-  // An arg list split by its tags (notes/object-model-2026-12-02.md): the last value is the named
-  // part exactly when the tags end in named ones. An all-named call's tags may be that map alone.
+  // An arg tuple split by its tags (notes/object-model-2026-12-02.md): one value when its tag is
+  // lone (a type, or a \`%\` form), else the last value is the named part exactly when the tags
+  // end in named ones. An all-named call's tags may be that map alone.
   byTy(payload, ty) {
     const none = { positional: [], named: {}, positional_types: null, named_types: null };
+    if (ty !== undefined && _bv_lone_tag(ty)) return { ...none, positional: [payload] };
     if (!Array.isArray(payload)) return BvObject.pack(payload);
     const isMap = (t) => t !== null && typeof t === 'object' && !Array.isArray(t);
     if (isMap(ty)) return { ...none, named: payload[0] ?? {} };
@@ -828,6 +848,15 @@ const BvObject = {
       return { ...none, positional: payload.slice(0, -1), named: payload[payload.length - 1] ?? {} };
     }
     return { ...none, positional: payload };
+  },
+  // An op's args by their tag: as byTy, but a plain object, bare, is a Tuple, the one value, when
+  // its tag is its shape (a list).
+  argsByTy(payload, ty) {
+    return BvObject.byTy(payload, _bv_arg_tags(payload, ty));
+  },
+  // An op's arg tags, as argsByTy reads its args: one value's tag is its tuple's entry alone.
+  argTags(payload, ty) {
+    return BvObject.tags(_bv_arg_tags(payload, ty));
   },
   // An arg list's tags, as its values were made: a trailing map of tags when its last value is
   // the named ones. A value's tag is never a map, so the map says it.
@@ -855,7 +884,7 @@ const BvObject = {
     if (ty == null) return none;
     const isMap = (t) => t !== null && typeof t === 'object' && !Array.isArray(t);
     if (isMap(ty)) return { ...none, named: ty };
-    if (!Array.isArray(ty)) return { ...none, positional: [ty] };
+    if (_bv_lone_tag(ty)) return { ...none, positional: [ty] };
     return ty.length && isMap(ty[ty.length - 1]) ? { ...none, positional: ty.slice(0, -1), named: ty[ty.length - 1] } : { ...none, positional: ty };
   },
   pack(payload) {
@@ -964,12 +993,17 @@ function _matchTypes(types, named, positional, requiredPos) {
   });
   const memberOf = (actual, expected) => {
     if (actual === expected || expected === 'Anything') return true;
-    // A tagged form (notes/opre-tagged-forms-2026-11-24.md): a union, any of its members (an
-    // actual one, each of its own); a generic, by its name and parameters; a shape, by its entries.
-    if (Array.isArray(actual) && actual[0] === '%or') return actual.slice(1).every(a => memberOf(a, expected));
+    // A tagged form (notes/opre-tagged-forms-2026-11-24.md): a union, any of its members; a generic,
+    // by its name and parameters; a shape, by its entries. A value's tag is never a union
+    // (notes/opre-list-tags-2026-12-10.md).
     if (Array.isArray(expected) && expected[0] === '%or') return expected.slice(1).some(m => memberOf(actual, m));
     if (Array.isArray(expected) && expected[0] === '%t') {
-      return Array.isArray(actual) && actual[0] === '%t' && memberOf(actual[1], expected[1]) && entriesOf(actual[2], expected[2]);
+      if (!Array.isArray(actual) || actual[0] !== '%t' || !memberOf(actual[1], expected[1])) return false;
+      // A List's tag, its elements' by position: each a member of the List type's element type.
+      if (_bv_is_list_tag(actual) && _bv_list_el(expected) !== undefined && _bv_list_el(actual) === undefined) {
+        return _bv_list_tags(actual, 0).every(a => memberOf(a, _bv_list_el(expected)));
+      }
+      return entriesOf(actual[2], expected[2]);
     }
     if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);
     // A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.

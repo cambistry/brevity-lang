@@ -2,7 +2,7 @@ import { createActor } from '../helpers.js';
 
 // A subscription's handler takes each of its params from the reply, as a call's reply is
 // destructured: a positional param by its place, a named one by its name from the reply's
-// named values (its last element, `re: [{ … }]`).
+// named values (its last element, or the whole reply when it has nothing else: `re: { … }`).
 
 const PANE = {
   public: {
@@ -45,11 +45,11 @@ describe('subscribe — the handler\'s params', () => {
         { input: { id: 'a', op: 'watch.', from: 'c' } },
         { output: { id: '1', op: '$sub', to: 'Pane:size', from: ':watch.' } },
         { output: { id: '2', op: '$sub', to: 'Pane:pair', from: ':watch.' } },
-        { input: { id: '1', re: [{ columns: 80, rows: 24 }], ty: [{ columns: 'Integer', rows: 'Integer' }] } },
+        { input: { id: '1', re: { columns: 80, rows: 24 }, ty: { columns: 'Integer', rows: 'Integer' } } },
         { input: { id: '2', re: ['p', 'q'], ty: ['Text', 'Text'] } },
         { input: { id: 'b', op: 'seen', from: 'c' } },
         { output: { id: 'b', re: [80, 24, 'p', 'q'], ty: ['Integer', 'Integer', 'Text', 'Text'], to: 'c' } },
-        { input: { id: '1', re: [{ columns: 100, rows: 30 }], ty: [{ columns: 'Integer', rows: 'Integer' }] } },
+        { input: { id: '1', re: { columns: 100, rows: 30 }, ty: { columns: 'Integer', rows: 'Integer' } } },
         { input: { id: 'c', op: 'seen', from: 'c' } },
         { output: { id: 'c', re: [100, 30, 'p', 'q'], ty: ['Integer', 'Integer', 'Text', 'Text'], to: 'c' } },
       ],
@@ -92,10 +92,10 @@ describe('subscribe — a param named as a cell', () => {
       expects: [
         { input: { id: 'a', op: 'watch.', from: 'c' } },
         { output: { id: '1', op: '$sub', to: 'Pane:size', from: ':watch.' } },
-        { input: { id: '1', re: [{ columns: 80, rows: 24 }], ty: [{ columns: 'Integer', rows: 'Integer' }] } },
+        { input: { id: '1', re: { columns: 80, rows: 24 }, ty: { columns: 'Integer', rows: 'Integer' } } },
         { input: { id: 'b', op: 'seen', from: 'c' } },
-        { output: { id: 'b', re: [80, ['a', 'b']], ty: ['Integer', ['%t', 'List', ['Text']]], to: 'c' } },
-        { input: { id: 'n', op: [4, 'named'], ty: ['Integer'], from: 'c' } },
+        { output: { id: 'b', re: [80, ['a', 'b']], ty: ['Integer', ['%t', 'List', ['Text', 'Text']]], to: 'c' } },
+        { input: { id: 'n', op: [[4], 'named'], ty: 'Integer', from: 'c' } },
         { output: { id: 'n', re: 5, ty: 'Integer', to: 'c' } },
         { input: { id: 'l', op: 'lambda!', from: 'c' } },
         { output: { id: 'l', re: 7, ty: 'Integer', to: 'c' } },
@@ -133,8 +133,8 @@ describe('subscribe — a handler\'s last expression', () => {
         { input: { id: 'a', op: 'watch.', from: 'c' } },
         { output: { id: '1', op: '$sub', to: 'Pane:pair', from: ':watch.' } },
         { output: { id: '2', op: '$sub', to: 'Pane:size', from: ':watch.' } },
-        { input: { id: '2', re: [{ columns: 80, rows: 24 }], ty: [{ columns: 'Integer', rows: 'Integer' }] } },
-        { output: { id: '3', op: ['sized', 'ping'], ty: ['Text'], to: 'Pane', from: ':watch.' } },
+        { input: { id: '2', re: { columns: 80, rows: 24 }, ty: { columns: 'Integer', rows: 'Integer' } } },
+        { output: { id: '3', op: [['sized'], 'ping'], ty: 'Text', to: 'Pane', from: ':watch.' } },
         { input: { id: '3', re: 'pong', ty: 'Text' } },
         { input: { id: '1', re: ['p', 'q'], ty: ['Text', 'Text'] } },
         { input: { id: '1', re: ['', 'q'], ty: ['Text', 'Text'] } },

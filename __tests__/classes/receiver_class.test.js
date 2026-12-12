@@ -152,7 +152,7 @@ describe('a destructure of a call on an instance, by its receiver', () => {
       { input: { id: '2', op: 'localOfCell', from: 'c' } },
       { output: { id: '2', re: '3 box', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: 'overElem', from: 'c' } },
-      { output: { id: '3', re: ['4 box'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '3', re: '4 box', ty: ['%t', 'List', 'Text'], to: 'c' } },
       { input: { id: '4', op: 'pointer', from: 'c' } },
       { output: { id: '4', re: '5 box', ty: 'Text', to: 'c' } },
     );

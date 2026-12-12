@@ -23,6 +23,7 @@ import { readdirSync, statSync, existsSync, mkdirSync, watch } from 'fs';
 import { dirname, join, relative, resolve, sep } from 'path';
 import { opName, wireText } from './file.mjs';
 import { genericOf } from '../src/type_enc.js';
+import { _bv_reply_of } from '../src/codegen/javascript/runtime/wire.js';
 
 // The listing's type, and its tag on the wire.
 const TEXTS = genericOf('List', ['Text']);
@@ -61,9 +62,10 @@ export function createDirs({ post, appRootOf, files }) {
   const byGlob = new Map();   // absolute base + pattern → representative
   const byId = new Map();     // id → representative
   // A reply says where it's from: the address it answers; a push, the one subscribed to.
-  const reply = (msg, re, ty) => post({ id: msg.id, re, ty, to: msg.from, from: msg.to });
+  // A reply's values, one of them bare (notes/opre-one-slot-inside-2026-12-10.md).
+  const reply = (msg, re, ty) => post({ id: msg.id, ..._bv_reply_of(re, ty), to: msg.from, from: msg.to });
   const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from, from: msg.to });
-  const push = (s, re, ty) => post({ id: s.id, re, ty, to: s.to, from: s.at });
+  const push = (s, re, ty) => post({ id: s.id, ..._bv_reply_of(re, ty), to: s.to, from: s.at });
 
   function representative(base, rest) {
     const key = `${base}\u0000${rest.join('/')}`;

@@ -15,19 +15,19 @@ function create(binding) {
     waiting.set(id, resolve);
     binding.post({ ...msg, id });
   });
-  const config = () => ask({ op: [['./config.json'], '$new'], ty: [['Text']], to: 'File' });
+  const config = () => ask({ op: [['./config.json'], '$new'], ty: 'Text', to: 'File' });
   return {
     async receive(msg) {
       if (msg.op === undefined) { waiting.get(msg.id)?.(msg); waiting.delete(msg.id); return; }
       const made = await config();
       if (msg.op === 'where') {
-        binding.post({ id: msg.id, re: made.re, ty: ['File'], to: msg.from });
+        binding.post({ id: msg.id, re: made.re, ty: 'File', to: msg.from });
         return;
       }
       const [[{ text }]] = msg.op;
-      const to = made.re[0].replace(/^#<|>$/g, '');
+      const to = made.re.replace(/^#<|>$/g, '');
       const done = await ask({ op: [[text, {}], 'write!'], to });
-      binding.post({ id: msg.id, re: done.re, ty: ['Text'], to: msg.from });
+      binding.post({ id: msg.id, re: done.re, ty: 'Text', to: msg.from });
     },
   };
 }

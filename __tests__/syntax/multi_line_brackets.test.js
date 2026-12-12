@@ -60,35 +60,35 @@ describe('line breaks in brackets', () => {
 
   it('a next line starting with - or ( is a new item; a line ending in + continues', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [5, 'list'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '1', re: [5, -1, 5, 6], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { input: { id: '1', op: [[5], 'list'], ty: 'Integer', from: 'c' } },
+      { output: { id: '1', re: [5, -1, 5, 6], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('commas, a trailing one before the break', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'commas', from: 'c' } },
-      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('a grouped reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [5, 'reply'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '1', re: [{ a: 5, b: 6 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
+      { input: { id: '1', op: [[5], 'reply'], ty: 'Integer', from: 'c' } },
+      { output: { id: '1', re: { a: 5, b: 6 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
     );
   });
 
   it('else on the next line continues an inline if', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [false, 'inlineIf'], ty: ['Boolean'], from: 'c' } },
-      { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { input: { id: '1', op: [[false], 'inlineIf'], ty: 'Boolean', from: 'c' } },
+      { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('a line ending in an operator continues, outside brackets too', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [5, 'statement'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[5], 'statement'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 11, ty: 'Integer', to: 'c' } },
     );
   });

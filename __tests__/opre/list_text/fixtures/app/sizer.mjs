@@ -1,5 +1,6 @@
 // The sizes of the Texts it's sent, read plain: on the wire a Text's `\` is `\\` and its `#<` is
-// `\#<` (notes/opre-text-and-addresses-2026-11-27.md). A List arrives as its cells (head, tail).
+// `\#<` (notes/opre-text-and-addresses-2026-11-27.md). A List's tag is its elements' types by
+// position, so a List of one is that element (notes/opre-list-tags-2026-12-10.md).
 // `take.` keeps them, silently; `last` answers them.
 export const document = {
   public: {
@@ -21,8 +22,9 @@ function create(binding) {
   return {
     receive(msg) {
       const op = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
-      if (op === 'take.') sizes = items(msg.op[0][0].ts).map(t => BigInt([...plain(t)].length));
-      else binding.post({ id: msg.id, re: [sizes], ty: [['%t', 'List', ['Integer']]], to: msg.from });
+      const one = (t) => Array.isArray(t) && t.length === 3 && typeof t[2] === 'string';
+      if (op === 'take.') sizes = (one(msg.ty.ts) ? [msg.op[0][0].ts] : items(msg.op[0][0].ts)).map(t => BigInt([...plain(t)].length));
+      else binding.post({ id: msg.id, re: sizes.length === 1 ? sizes[0] : sizes, ty: ['%t', 'List', ...(sizes.length === 0 ? [] : [sizes.length === 1 ? 'Integer' : sizes.map(() => 'Integer')])], to: msg.from });
     },
   };
 }

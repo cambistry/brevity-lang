@@ -32,7 +32,7 @@ describe('a call to another actor before a write, in a body\'s last if', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'arrange!', from: 'c' } },
-        { output: { id: '1', op: [3, 'fill!'], ty: ['Integer'], to: 'svc', from: ':arrange!:@0' } },
+        { output: { id: '1', op: [[3], 'fill!'], ty: 'Integer', to: 'svc', from: ':arrange!:@0' } },
         { input: { id: '1', re: 0, ty: 'Integer' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
         { input: { id: 'b', op: 'count', from: 'c' } },

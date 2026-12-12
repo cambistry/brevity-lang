@@ -111,7 +111,7 @@ describe('an actor of a file class leaves the file', () => {
   it('as a named value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named', from: 'c' } },
-      { output: { id: '1', re: [{ box: '#<:Box:1>' }], ty: [{ box: ':Box' }], to: 'c' } },
+      { output: { id: '1', re: { box: '#<:Box:1>' }, ty: { box: ':Box' }, to: 'c' } },
     );
   });
 
@@ -125,7 +125,7 @@ describe('an actor of a file class leaves the file', () => {
   it('once: the same actor is the same address', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'twice', from: 'c' } },
-      { output: { id: '1', re: [{ first: '#<:Box:1>', again: '#<:Box:1>' }], ty: [{ first: ':Box', again: ':Box' }], to: 'c' } },
+      { output: { id: '1', re: { first: '#<:Box:1>', again: '#<:Box:1>' }, ty: { first: ':Box', again: ':Box' }, to: 'c' } },
     );
   });
 
@@ -208,7 +208,7 @@ describe('an actor of a file class leaves the file', () => {
     it('in an instance body: each instance its own class', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'twoInstances', from: 'c' } },
-        { output: { id: '1', re: [{ first: '#<:~Outer:1:~Inner:1>', second: '#<:~Outer:2:~Inner:1>' }], ty: [{ first: ':~Outer:1:~Inner', second: ':~Outer:2:~Inner' }], to: 'c' } },
+        { output: { id: '1', re: { first: '#<:~Outer:1:~Inner:1>', second: '#<:~Outer:2:~Inner:1>' }, ty: { first: ':~Outer:1:~Inner', second: ':~Outer:2:~Inner' }, to: 'c' } },
       );
     });
   });
@@ -240,7 +240,7 @@ describe('an actor of ours leaves as an arg', () => {
   it('as its address and type, and the same one when it leaves again', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'forward', from: 'c' } },
-      { output: { id: '1', op: [[{ b: '#<:Box:1>' }], 'take'], ty: [[{ b: ':Box' }]], to: 'Sink', from: ':forward' } },
+      { output: { id: '1', op: [[{ b: '#<:Box:1>' }], 'take'], ty: { b: ':Box' }, to: 'Sink', from: ':forward' } },
       { input: { id: '1', re: [], from: 'Sink' } },
       { output: { id: '9', re: '#<:Box:1>', ty: ':Box', to: 'c' } },
     );
@@ -249,7 +249,7 @@ describe('an actor of ours leaves as an arg', () => {
   it('from a send an actor of ours makes', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'byAnInstance', from: 'c' } },
-      { output: expect.objectContaining({ op: [[{ b: '#<:Box:1>' }], 'take'], ty: [[{ b: ':Box' }]], to: 'Sink' }) },
+      { output: expect.objectContaining({ op: [[{ b: '#<:Box:1>' }], 'take'], ty: { b: ':Box' }, to: 'Sink' }) },
     );
   });
 });

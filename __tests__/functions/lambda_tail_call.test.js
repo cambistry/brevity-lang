@@ -45,11 +45,11 @@ describe('a handler replying a call of its own lambda', () => {
 
   it('replies its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [3, 'tail'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[3], 'tail'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [3, 'returned'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[3], 'returned'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [3, 'within'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '3', op: [[3], 'within'], ty: 'Integer', from: 'c' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
@@ -65,7 +65,7 @@ describe('a handler replying a call of its own lambda', () => {
       { input: { id: '4', op: 'inClass', from: 'c' } },
       { output: { id: '4', re: 6, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: 'named', from: 'c' } },
-      { output: { id: '5', re: [{ k: 7 }], ty: [{ k: 'Integer' }], to: 'c' } },
+      { output: { id: '5', re: { k: 7 }, ty: { k: 'Integer' }, to: 'c' } },
     );
   });
 });

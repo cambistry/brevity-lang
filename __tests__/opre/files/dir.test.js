@@ -14,7 +14,6 @@ const root = mkdtempSync(join(tmpdir(), 'opre-dir-'));
 const appDir = join(root, 'app');
 const tickets = join(appDir, 'tickets');
 const version = (text) => createHash('sha256').update(text).digest('hex');
-const TEXTS = ['%t', 'List', ['Text']];
 
 mkdirSync(join(tickets, 'old'), { recursive: true });
 writeFileSync(join(appDir, '__main__.bv'), '@f = () -> 1\n');
@@ -42,7 +41,7 @@ afterAll(() => {
 
 describe('opre File delete!', () => {
   it('deletes the file, and its watchers hear null', async () => {
-    expect(await host.send(app, { id: '1', op: ['./gone.txt', '$new'], to: 'File', from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['./gone.txt'], '$new'], to: 'File', from: 'c' }))
       .toEqual({ id: '1', re: '#<File:1>', ty: 'File', to: 'c', from: 'File' });
     expect(await host.send(app, { id: 's', op: '$sub', to: 'File:1:read', from: 'c' }))
       .toEqual({ id: 's', re: ['x', version('x')], ty: ['Text', 'Text'], to: 'c', from: 'File:1:read' });
@@ -56,7 +55,7 @@ describe('opre File delete!', () => {
   });
 
   it('with if:, deletes only the version it was given', async () => {
-    expect(await host.send(app, { id: '1', op: ['./kept.txt', '$new'], to: 'File', from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['./kept.txt'], '$new'], to: 'File', from: 'c' }))
       .toEqual({ id: '1', re: '#<File:2>', ty: 'File', to: 'c', from: 'File' });
     expect(await host.send(app, { id: '2', op: [[{ if: 'stale' }], 'delete!'], to: 'File:2', from: 'c' }))
       .toEqual({ id: '2', re: 'conflict', ty: 'Text', to: 'c', from: 'File:2' });
@@ -69,38 +68,38 @@ describe('opre File delete!', () => {
 
 describe('opre Dir', () => {
   it('a glob gives its Dir and its base, the path from the app\'s root', async () => {
-    expect(await host.send(app, { id: '1', op: ['./tickets/*.md', '$new'], to: 'Dir', from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['./tickets/*.md'], '$new'], to: 'Dir', from: 'c' }))
       .toEqual({ id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], to: 'c', from: 'Dir' });
     // The same glob from the root is the same Dir; another glob is another.
-    expect(await host.send(app, { id: '2', op: ['/tickets/*.md', '$new'], to: 'Dir', from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['/tickets/*.md'], '$new'], to: 'Dir', from: 'c' }))
       .toEqual({ id: '2', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], to: 'c', from: 'Dir' });
-    expect(await host.send(app, { id: '3', op: ['./tickets/**/*.md', '$new'], to: 'Dir', from: 'c' }))
+    expect(await host.send(app, { id: '3', op: [['./tickets/**/*.md'], '$new'], to: 'Dir', from: 'c' }))
       .toEqual({ id: '3', re: ['#<Dir:2>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], to: 'c', from: 'Dir' });
     expect(await host.send(app, { id: '4', op: 'path', to: 'Dir:1', from: 'c' }))
       .toEqual({ id: '4', re: '/tickets', ty: 'Text', to: 'c', from: 'Dir:1' });
   });
 
   it('a glob with no wildcard, or one that climbs after it, is no Dir', async () => {
-    expect(await host.send(app, { id: '1', op: ['./tickets/a.md', '$new'], to: 'Dir', from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['./tickets/a.md'], '$new'], to: 'Dir', from: 'c' }))
       .toEqual({ id: '1', ex: { $new: 'path' }, to: 'c', from: 'Dir' });
-    expect(await host.send(app, { id: '2', op: ['./*/../x', '$new'], to: 'Dir', from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['./*/../x'], '$new'], to: 'Dir', from: 'c' }))
       .toEqual({ id: '2', ex: { $new: 'path' }, to: 'c', from: 'Dir' });
-    expect(await host.send(app, { id: '3', op: ['tickets/*', '$new'], to: 'Dir', from: 'c' }))
+    expect(await host.send(app, { id: '3', op: [['tickets/*'], '$new'], to: 'Dir', from: 'c' }))
       .toEqual({ id: '3', ex: { $new: 'path' }, to: 'c', from: 'Dir' });
   });
 
   it('names are the files the glob matches, from its base, sorted', async () => {
     expect(await host.send(app, { id: '1', op: 'names', to: 'Dir:1', from: 'c' }))
-      .toEqual({ id: '1', re: ['a.md', 'b.md'], ty: TEXTS, to: 'c', from: 'Dir:1' });
+      .toEqual({ id: '1', re: ['a.md', 'b.md'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c', from: 'Dir:1' });
     expect(await host.send(app, { id: '2', op: 'names', to: 'Dir:2', from: 'c' }))
-      .toEqual({ id: '2', re: ['a.md', 'b.md', 'old/c.md'], ty: TEXTS, to: 'c', from: 'Dir:2' });
+      .toEqual({ id: '2', re: ['a.md', 'b.md', 'old/c.md'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c', from: 'Dir:2' });
   });
 
   it('an entry is the File of its path', async () => {
     expect(await host.send(app, { id: '1', op: 'read', to: 'Dir:1:[a.md]', from: 'c' }))
       .toEqual({ id: '1', re: ['# A\n', version('# A\n')], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1:[a.md]' });
     // The File named directly is the same representative.
-    expect(await host.send(app, { id: '2', op: ['./tickets/a.md', '$new'], to: 'File', from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['./tickets/a.md'], '$new'], to: 'File', from: 'c' }))
       .toEqual({ id: '2', re: '#<File:3>', ty: 'File', to: 'c', from: 'File' });
     expect(await host.send(app, { id: '3', op: 'read', to: 'Dir:1:[zz.md]', from: 'c' }))
       .toEqual({ id: '3', re: [null, null], ty: ['null', 'null'], to: 'c', from: 'Dir:1:[zz.md]' });
@@ -137,20 +136,20 @@ describe('opre Dir', () => {
   // system's time (the change on disk below).
   it('a watcher of names hears them now, and again on a create or delete', async () => {
     expect(await host.send(app, { id: 'n', op: '$sub', to: 'Dir:1:names', from: 'c' }))
-      .toEqual({ id: 'n', re: ['a.md', 'b.md'], ty: TEXTS, to: 'c', from: 'Dir:1:names' });
+      .toEqual({ id: 'n', re: ['a.md', 'b.md'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c', from: 'Dir:1:names' });
     expect(await host.send(app, { id: 'e', op: [['# E\n', { if: null }], 'write!'], to: 'Dir:1:[e.md]', from: 'c' }))
       .toEqual({ id: 'e', re: 'ok', ty: 'Text', to: 'c', from: 'Dir:1:[e.md]' });
-    expect(pushed.filter(m => m.id === 'n')).toEqual([{ id: 'n', re: ['a.md', 'b.md', 'e.md'], ty: TEXTS, to: 'c', from: 'Dir:1:names' }]);
+    expect(pushed.filter(m => m.id === 'n')).toEqual([{ id: 'n', re: ['a.md', 'b.md', 'e.md'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c', from: 'Dir:1:names' }]);
     expect(await host.send(app, { id: 'd', op: 'delete!', to: 'Dir:1:[e.md]', from: 'c' }))
       .toEqual({ id: 'd', re: 'ok', ty: 'Text', to: 'c', from: 'Dir:1:[e.md]' });
-    expect(pushed.filter(m => m.id === 'n')[1]).toEqual({ id: 'n', re: ['a.md', 'b.md'], ty: TEXTS, to: 'c', from: 'Dir:1:names' });
+    expect(pushed.filter(m => m.id === 'n')[1]).toEqual({ id: 'n', re: ['a.md', 'b.md'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c', from: 'Dir:1:names' });
   });
 
   it('a $sub. to names hears nothing now, then each create or delete', async () => {
     const first = host.send(app, { id: 'm', op: '$sub.', to: 'Dir:1:names', from: 'c' });
     expect(await host.send(app, { id: 'e', op: [['# E\n', { if: null }], 'write!'], to: 'Dir:1:[e.md]', from: 'c' }))
       .toEqual({ id: 'e', re: 'ok', ty: 'Text', to: 'c', from: 'Dir:1:[e.md]' });
-    expect(await first).toEqual({ id: 'm', re: ['a.md', 'b.md', 'e.md'], ty: TEXTS, to: 'c', from: 'Dir:1:names' });
+    expect(await first).toEqual({ id: 'm', re: ['a.md', 'b.md', 'e.md'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c', from: 'Dir:1:names' });
     expect(await host.send(app, { id: 'd', op: 'delete!', to: 'Dir:1:[e.md]', from: 'c' }))
       .toEqual({ id: 'd', re: 'ok', ty: 'Text', to: 'c', from: 'Dir:1:[e.md]' });
     host.send(app, { id: 'm', op: '$unsub', to: 'Dir:1:names', from: 'c' });
@@ -164,7 +163,7 @@ describe('opre Dir', () => {
   it('a watcher of the Dir hears each entry that changes, and null once it\'s deleted', async () => {
     // A \`$sub.\`: its first reply is the first change.
     const first = host.send(app, { id: 'w', op: '$sub.', to: 'Dir:2', from: 'c' });
-    expect(await host.send(app, { id: 's', op: ['# C2\n', 'write!'], to: 'Dir:2:[old/c.md]', from: 'c' }))
+    expect(await host.send(app, { id: 's', op: [['# C2\n'], 'write!'], to: 'Dir:2:[old/c.md]', from: 'c' }))
       .toEqual({ id: 's', re: 'ok', ty: 'Text', to: 'c', from: 'Dir:2:[old/c.md]' });
     expect(await first).toEqual({ id: 'w', re: ['old/c.md', '# C2\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:2' });
     expect(await host.send(app, { id: 'd', op: 'delete!', to: 'Dir:2:[old/c.md]', from: 'c' }))
@@ -183,13 +182,13 @@ describe('opre Dir', () => {
   // An entry's File keeps what it last saw; a change on disk reaches the Dir by its own watch.
   // A write through the Dir of the text the File last saw still changes the entry.
   it('a write through the Dir after a change on disk reaches its watchers at once', async () => {
-    expect(await host.send(app, { id: '1', op: ['# A1\n', 'write!'], to: 'Dir:1:[a.md]', from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['# A1\n'], 'write!'], to: 'Dir:1:[a.md]', from: 'c' }))
       .toEqual({ id: '1', re: 'ok', ty: 'Text', to: 'c', from: 'Dir:1:[a.md]' });
     const first = host.send(app, { id: 'z', op: '$sub.', to: 'Dir:1', from: 'c' });
     await new Promise((r) => setTimeout(r, 20));
     writeFileSync(join(tickets, 'a.md'), '# A2\n');
     expect(await first).toEqual({ id: 'z', re: ['a.md', '# A2\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1' });
-    expect(await host.send(app, { id: '2', op: ['# A1\n', 'write!'], to: 'Dir:1:[a.md]', from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['# A1\n'], 'write!'], to: 'Dir:1:[a.md]', from: 'c' }))
       .toEqual({ id: '2', re: 'ok', ty: 'Text', to: 'c', from: 'Dir:1:[a.md]' });
     expect(pushed.filter(m => m.id === 'z')).toEqual([{ id: 'z', re: ['a.md', '# A1\n'], ty: ['Text', 'Text'], to: 'c', from: 'Dir:1' }]);
     host.send(app, { id: 'z', op: '$unsub', to: 'Dir:1', from: 'c' });
@@ -197,7 +196,7 @@ describe('opre Dir', () => {
 
   it('a watcher of names that ends its subscription hears no more', async () => {
     expect(await host.send(app, { id: 'n2', op: '$sub', to: 'Dir:1:names', from: 'c' }))
-      .toEqual({ id: 'n2', re: ['a.md', 'b.md'], ty: TEXTS, to: 'c', from: 'Dir:1:names' });
+      .toEqual({ id: 'n2', re: ['a.md', 'b.md'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c', from: 'Dir:1:names' });
     let said = false;
     host.send(app, { id: 'n2', op: '$unsub', to: 'Dir:1:names', from: 'c' }).then(() => { said = true; });
     expect(await host.send(app, { id: 'f', op: [['# F\n', { if: null }], 'write!'], to: 'Dir:1:[f.md]', from: 'c' }))
@@ -212,7 +211,7 @@ describe('opre Dir', () => {
     let said = false;
     host.send(app, { id: 'y', op: '$sub.', to: 'Dir:1', from: 'c' });
     host.send(app, { id: 'y', op: '$unsub', to: 'Dir:1', from: 'c' }).then(() => { said = true; });
-    expect(await host.send(app, { id: 'g', op: ['# F2\n', 'write!'], to: 'Dir:1:[f.md]', from: 'c' }))
+    expect(await host.send(app, { id: 'g', op: [['# F2\n'], 'write!'], to: 'Dir:1:[f.md]', from: 'c' }))
       .toEqual({ id: 'g', re: 'ok', ty: 'Text', to: 'c', from: 'Dir:1:[f.md]' });
     expect(said).toBe(false);
     expect(pushed.filter(m => m.id === 'y')).toEqual([]);
@@ -237,13 +236,13 @@ describe('opre Dir', () => {
 describe('opre File $unsub', () => {
   it('a watcher that ends its subscription hears no more', async () => {
     // Its number is the host's count of files so far: read from its address.
-    const made = await host.send(app, { id: '1', op: ['./quiet.txt', '$new'], to: 'File', from: 'c' });
+    const made = await host.send(app, { id: '1', op: [['./quiet.txt'], '$new'], to: 'File', from: 'c' });
     const file = made.re.slice(2, -1);
     expect(await host.send(app, { id: 'q', op: '$sub', to: `${file}:read`, from: 'c' }))
       .toEqual({ id: 'q', re: ['z', version('z')], ty: ['Text', 'Text'], to: 'c', from: `${file}:read` });
     let said = false;
     host.send(app, { id: 'q', op: '$unsub', to: `${file}:read`, from: 'c' }).then(() => { said = true; });
-    expect(await host.send(app, { id: '2', op: ['zz', 'write!'], to: file, from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['zz'], 'write!'], to: file, from: 'c' }))
       .toEqual({ id: '2', re: 'ok', ty: 'Text', to: 'c', from: file });
     expect(said).toBe(false);
     expect(pushed.filter(m => m.id === 'q')).toEqual([]);
@@ -255,10 +254,10 @@ describe('opre File $unsub', () => {
 // `$sub.` on a File's read: every change, and nothing now. notes/sub-quiet-2026-12-05.md.
 describe('opre File $sub.', () => {
   it('hears nothing now, then each change', async () => {
-    const made = await host.send(app, { id: '1', op: ['./later.txt', '$new'], to: 'File', from: 'c' });
+    const made = await host.send(app, { id: '1', op: [['./later.txt'], '$new'], to: 'File', from: 'c' });
     const file = made.re.slice(2, -1);
     const first = host.send(app, { id: 'l', op: '$sub.', to: `${file}:read`, from: 'c' });
-    expect(await host.send(app, { id: '2', op: ['a', 'write!'], to: file, from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['a'], 'write!'], to: file, from: 'c' }))
       .toEqual({ id: '2', re: 'ok', ty: 'Text', to: 'c', from: file });
     expect(await first).toEqual({ id: 'l', re: ['a', version('a')], ty: ['Text', 'Text'], to: 'c', from: `${file}:read` });
     host.send(app, { id: 'l', op: '$unsub', to: `${file}:read`, from: 'c' });

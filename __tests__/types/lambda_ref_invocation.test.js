@@ -42,9 +42,9 @@ const WIDGET_METHOD = {
 };
 
 // A Signal value as it arrives on the wire: its silent `dismiss` reference
-// holds an address, its `code` a datum. Its fields are named, so it travels as
-// a list holding the named object.
-const sigWire = [{ dismiss: '#<caller:d>', code: 7 }];
+// holds an address, its `code` a datum. Its fields are named only, so it travels
+// as their object, its tag saying it's a Signal.
+const sigWire = { dismiss: '#<caller:d>', code: 7 };
 const sigTag = 'Widget:Signal';
 
 // ── Carrier 1: a service-hosted type's callback field ────────────────────────
@@ -71,7 +71,7 @@ describe('lambda ref invocation — service-hosted type callback field', () => {
   it('invokes a generic lambda assigned to the field (fires to the carried address)', async () => {
     const actor = await (await compileActor(fixture, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [[{ sig: sigWire }], 'generic.'], 'ty': [[{ sig: sigTag }]], from: 'caller' } },
+      { input: { id: '1', op: [[{ sig: sigWire }], 'generic.'], 'ty': { sig: sigTag }, from: 'caller' } },
       { output: { id: expect.any(String), op: 'd', to: 'caller:d', from: ':generic.:@0' } },
     );
   });
@@ -79,7 +79,7 @@ describe('lambda ref invocation — service-hosted type callback field', () => {
   it('invokes a correctly-typed lambda assigned to the field', async () => {
     const actor = await (await compileActor(fixture, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
-      { input: { id: '2', op: [[{ sig: sigWire }], 'typed.'], 'ty': [[{ sig: sigTag }]], from: 'caller' } },
+      { input: { id: '2', op: [[{ sig: sigWire }], 'typed.'], 'ty': { sig: sigTag }, from: 'caller' } },
       { output: { id: expect.any(String), op: 'd', to: 'caller:d', from: ':typed.:@0' } },
     );
   });
@@ -122,8 +122,8 @@ describe('lambda ref invocation — service method callback param (CAM round-tri
     // to us. The value arrives as a wire Signal.
     await actor.sendAsync({
       id: '2',
-      op: [sigWire, '@0'],
-      'ty': [sigTag],
+      op: [[sigWire], '@0'],
+      'ty': sigTag,
       to: ':go.:@0',
       from: 'Widget',
     });

@@ -97,7 +97,7 @@ describe('a chain through a view', () => {
       { input: { id: '1', op: 'shut!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [{ s: 'shut!', day: 'mon', n: 1 }], ty: ':Doc', to: 't' } },
+      { output: { id: '2', re: { s: 'shut!', day: 'mon', n: 1 }, ty: ':Doc', to: 't' } },
     );
   });
 
@@ -106,7 +106,7 @@ describe('a chain through a view', () => {
       { input: { id: '1', op: 'shut_bang!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [{ s: 'shut!', day: 'mon', n: 1 }], ty: ':Doc', to: 't' } },
+      { output: { id: '2', re: { s: 'shut!', day: 'mon', n: 1 }, ty: ':Doc', to: 't' } },
     );
   });
 
@@ -115,7 +115,7 @@ describe('a chain through a view', () => {
       { input: { id: '1', op: 'relabel!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [{ s: 'z', day: 'wed', n: 1 }], ty: ':Doc', to: 't' } },
+      { output: { id: '2', re: { s: 'z', day: 'wed', n: 1 }, ty: ':Doc', to: 't' } },
     );
   });
 
@@ -124,7 +124,7 @@ describe('a chain through a view', () => {
       { input: { id: '1', op: 'shout!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [{ s: 'a?', day: 'mon', n: 1 }], ty: ':Doc', to: 't' } },
+      { output: { id: '2', re: { s: 'a?', day: 'mon', n: 1 }, ty: ':Doc', to: 't' } },
     );
   });
 
@@ -133,7 +133,7 @@ describe('a chain through a view', () => {
       { input: { id: '1', op: 'tue!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [{ s: 'a', day: 'tue', n: 1 }], ty: ':Doc', to: 't' } },
+      { output: { id: '2', re: { s: 'a', day: 'tue', n: 1 }, ty: ':Doc', to: 't' } },
     );
   });
 
@@ -142,11 +142,11 @@ describe('a chain through a view', () => {
       { input: { id: '1', op: 'bad!', from: 'c' } },
       { output: { id: '1', ex: { 'bad!': 'error' }, to: 'c' } },
       { input: { id: '2', test: { get: '~d' }, from: 't' } },
-      { output: { id: '2', re: [{ s: 'a', day: 'mon', n: 1 }], ty: ':Doc', to: 't' } },
+      { output: { id: '2', re: { s: 'a', day: 'mon', n: 1 }, ty: ':Doc', to: 't' } },
       { input: { id: '3', op: 'seven!', from: 'c' } },
       { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '4', test: { get: '~d' }, from: 't' } },
-      { output: { id: '4', re: [{ s: 'a', day: 'mon', n: 7 }], ty: ':Doc', to: 't' } },
+      { output: { id: '4', re: { s: 'a', day: 'mon', n: 7 }, ty: ':Doc', to: 't' } },
     );
   });
 
@@ -155,7 +155,7 @@ describe('a chain through a view', () => {
       { input: { id: '1', op: 'count!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~i' }, from: 't' } },
-      { output: { id: '2', re: [{ count: 3, label: 'x' }], ty: ':Item', to: 't' } },
+      { output: { id: '2', re: { count: 3, label: 'x' }, ty: ':Item', to: 't' } },
     );
   });
 });

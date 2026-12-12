@@ -65,32 +65,32 @@ describe('a function given the element\'s index', () => {
   it('over: the element and its index, typed or not', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'overs', from: 'c' } },
-      { output: { id: '1', re: ['0a', '1b', '2c'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '1', re: ['0a', '1b', '2c'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c' } },
       { input: { id: '2', op: 'inStep', from: 'c' } },
-      { output: { id: '2', re: [11, 22, 33], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '2', re: [11, 22, 33], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('List.map, filter and find', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, 'mapped'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '1', re: [1, 7, 15], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { input: { id: '1', op: [[1], 'mapped'], ty: 'Integer', from: 'c' } },
+      { output: { id: '1', re: [1, 7, 15], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'filtered', from: 'c' } },
-      { output: { id: '2', re: [{ v: ['a', 'c'], f: 'c' }], ty: [{ v: ['%t', 'List', ['Text']], f: 'Text' }], to: 'c' } },
+      { output: { id: '2', re: { v: ['a', 'c'], f: 'c' }, ty: { v: ['%t', 'List', ['Text', 'Text']], f: 'Text' }, to: 'c' } },
     );
   });
 
   it('reduce: the index after the element, from 1 when the first element is the seed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'reduced', from: 'c' } },
-      { output: { id: '1', re: [{ v: 20, w: 25 }], ty: [{ v: 'Integer', w: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { v: 20, w: 25 }, ty: { v: 'Integer', w: 'Integer' }, to: 'c' } },
     );
   });
 
   it('a function by reference: the actor\'s, or a local one', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byRef', from: 'c' } },
-      { output: { id: '1', re: [{ v: [10, 21], w: 20 }], ty: [{ v: ['%t', 'List', ['Integer']], w: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['%t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -99,7 +99,7 @@ describe('a function given the element\'s index', () => {
       { input: { id: '1', op: 'tally!', from: 'c' } },
       { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'inClass', from: 'c' } },
-      { output: { id: '2', re: ['p0', 'q1'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: ['p0', 'q1'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 });

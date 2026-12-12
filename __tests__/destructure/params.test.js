@@ -324,7 +324,7 @@ describe('destructure params — outgoing messages', () => {
     const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'go'], from: 'caller', 'ty': [[{ name: 'Text' }]] });
+    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'go'], from: 'caller', 'ty': { name: 'Text' } });
 
     const outgoing = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
@@ -351,7 +351,7 @@ describe('destructure params — full roundtrip', () => {
     const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '42', op: [[{ name: 'Alice' }], 'hello'], from: 'caller', 'ty': [[{ name: 'Text' }]] });
+    await actor.sendAsync({ id: '42', op: [[{ name: 'Alice' }], 'hello'], from: 'caller', 'ty': { name: 'Text' } });
 
     const outgoing = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
@@ -359,12 +359,12 @@ describe('destructure params — full roundtrip', () => {
     ));
     expect(outgoing).toBeDefined();
 
-    await actor.sendAsync({ id: outgoing.id, re: [{ greeting: 'Hello, Alice!' }], ty: [{ greeting: 'Text' }] });
+    await actor.sendAsync({ id: outgoing.id, re: { greeting: 'Hello, Alice!' }, ty: { greeting: 'Text' } });
 
     const reply = actor.posts.find(p => p.to === 'caller');
     expect(reply).toBeDefined();
     expect(reply.id).toBe('42');
-    expect(reply.re).toEqual([{ greeting: 'Hello, Alice!' }]);
+    expect(reply.re).toEqual({ greeting: 'Hello, Alice!' });
   });
 });
 
@@ -429,7 +429,7 @@ describe('destructure params — uniform addressable ops', () => {
 
     const actor = await compiled.spawn();
 
-    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'useFunction'], from: 'caller', 'ty': [[{ name: 'Text' }]] });
+    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'useFunction'], from: 'caller', 'ty': { name: 'Text' } });
     const fnOut = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
       (Array.isArray(p.op) && p.op.includes('greet'))

@@ -59,7 +59,7 @@ describe('child to parent', () => {
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'refs', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: [{ near: '#<:Box:1:~x>' }], ty: [{ near: fn }], to: 'c', from: ':Box:1' } },
+      { output: { id: '2', re: { near: '#<:Box:1:~x>' }, ty: { near: fn }, to: 'c', from: ':Box:1' } },
     );
   });
 
@@ -67,23 +67,23 @@ describe('child to parent', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: ['#<main:x>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '2', op: [['#<main:x>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: '#<main:x>', ty: fn, to: 'c', from: ':Box:1' } },
-      { input: { id: '3', op: ['#<.hidden.file:x>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '3', op: [['#<.hidden.file:x>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '3', re: '#<.hidden.file:x>', ty: fn, to: 'c', from: ':Box:1' } },
-      { input: { id: '4', op: ['#<@foreign:y>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '4', op: [['#<@foreign:y>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '4', re: '#<@foreign:y>', ty: fn, to: 'c', from: ':Box:1' } },
-      { input: { id: '5', op: ['#<#tag:x>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '5', op: [['#<#tag:x>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '5', re: '#<#tag:x>', ty: fn, to: 'c', from: ':Box:1' } },
-      { input: { id: '6', op: ['#<~x:y>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '6', op: [['#<~x:y>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '6', re: '#<~x:y>', ty: fn, to: 'c', from: ':Box:1' } },
-      { input: { id: '7', op: ['#<$x:y>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '7', op: [['#<$x:y>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '7', re: '#<$x:y>', ty: fn, to: 'c', from: ':Box:1' } },
-      { input: { id: '8', op: ['#<@:xyz>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '8', op: [['#<@:xyz>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '8', re: '#<@:xyz>', ty: fn, to: 'c', from: ':Box:1' } },
-      { input: { id: '9', op: ['#<main:@foreign:~x:#tag:$x>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '9', op: [['#<main:@foreign:~x:#tag:$x>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '9', re: '#<main:@foreign:~x:#tag:$x>', ty: fn, to: 'c', from: ':Box:1' } },
-      { input: { id: '10', op: ['#<has space:x>', 'echo'], ty: [fn], to: ':Box:1', from: 'c' } },
+      { input: { id: '10', op: [['#<has space:x>'], 'echo'], ty: fn, to: ':Box:1', from: 'c' } },
       { output: { id: '10', re: '#<has space:x>', ty: fn, to: 'c', from: ':Box:1' } },
     );
   });
@@ -93,7 +93,7 @@ describe('child to parent', () => {
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'text', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: [{ lit: '\\#<:x>' }], ty: [{ lit: 'Text' }], to: 'c', from: ':Box:1' } },
+      { output: { id: '2', re: { lit: '\\#<:x>' }, ty: { lit: 'Text' }, to: 'c', from: ':Box:1' } },
     );
   });
 });
@@ -114,7 +114,7 @@ describe('grandchild to child to parent', () => {
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'refs', to: ':Box:1:tally', from: 'c' } },
-      { output: { id: '2', re: [{ near: '#<:Box:1:tally:~x>' }], ty: [{ near: fn }], to: 'c', from: ':Box:1:tally' } },
+      { output: { id: '2', re: { near: '#<:Box:1:tally:~x>' }, ty: { near: fn }, to: 'c', from: ':Box:1:tally' } },
     );
   });
 
@@ -122,7 +122,7 @@ describe('grandchild to child to parent', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: ['#<main:@foreign:~x:#tag:$x>', 'echo'], ty: [fn], to: ':Box:1:tally', from: 'c' } },
+      { input: { id: '2', op: [['#<main:@foreign:~x:#tag:$x>'], 'echo'], ty: fn, to: ':Box:1:tally', from: 'c' } },
       { output: { id: '2', re: '#<main:@foreign:~x:#tag:$x>', ty: fn, to: 'c', from: ':Box:1:tally' } },
     );
   });
@@ -132,7 +132,7 @@ describe('grandchild to child to parent', () => {
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'text', to: ':Box:1:tally', from: 'c' } },
-      { output: { id: '2', re: [{ lit: '\\#<:x>' }], ty: [{ lit: 'Text' }], to: 'c', from: ':Box:1:tally' } },
+      { output: { id: '2', re: { lit: '\\#<:x>' }, ty: { lit: 'Text' }, to: 'c', from: ':Box:1:tally' } },
     );
   });
 
@@ -141,7 +141,7 @@ describe('grandchild to child to parent', () => {
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'tell', to: ':Box:1:tally', from: 'c' } },
-      { output: expect.objectContaining({ op: [[{ r: '#<:Box:1:tally:~x>' }], 'take'], ty: [[{ r: fn }]], to: './svc' }) },
+      { output: expect.objectContaining({ op: [[{ r: '#<:Box:1:tally:~x>' }], 'take'], ty: { r: fn }, to: './svc' }) },
     );
   });
 });

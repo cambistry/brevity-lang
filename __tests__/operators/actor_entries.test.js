@@ -37,10 +37,10 @@ describe('an actor\'s entries on the wire', () => {
 
   it('$set at an entry runs its set [key]', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['v', '$set'], ty: ['Text'], to: ':[k]', from: 'c' } },
+      { input: { id: '1', op: [['v'], '$set'], ty: 'Text', to: ':[k]', from: 'c' } },
       { output: { id: '1', re: '#<:[k]>', ty: '*Text', to: 'c', from: ':[k]' } },
       { input: { id: '2', op: '$get', to: ':log', from: 'c' } },
-      { output: { id: '2', re: ['k=v'], ty: ['%t', 'List', ['Text']], to: 'c', from: ':log' } },
+      { output: { id: '2', re: 'k=v', ty: ['%t', 'List', 'Text'], to: 'c', from: ':log' } },
     );
   });
 
@@ -56,7 +56,7 @@ describe('an actor\'s entries on the wire', () => {
       { input: { id: '1', op: 'w!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: '$get', to: ':log', from: 'c' } },
-      { output: { id: '2', re: ['k=v'], ty: ['%t', 'List', ['Text']], to: 'c', from: ':log' } },
+      { output: { id: '2', re: 'k=v', ty: ['%t', 'List', 'Text'], to: 'c', from: ':log' } },
     );
   });
 
@@ -65,10 +65,10 @@ describe('an actor\'s entries on the wire', () => {
   describe('an actor\'s entry granted from another file', () => {
     it('read and written at its address', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'put!'], ty: [['*Text', 'Text']], from: 'svc' } },
+        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'put!'], ty: ['*Text', 'Text'], from: 'svc' } },
         { output: { id: '1', op: '$get', to: 'svc:C:1:[k]', from: ':put!' } },
         { input: { id: '1', re: 'k!', ty: 'Text', from: 'svc:C:1:[k]' } },
-        { output: { id: '2', op: ['k!+v', '$set.'], ty: ['Text'], to: 'svc:C:1:[k]', from: ':put!' } },
+        { output: { id: '2', op: [['k!+v'], '$set.'], ty: 'Text', to: 'svc:C:1:[k]', from: ':put!' } },
         { output: { id: '1', re: '#<:>', ty: '*', to: 'svc' } },
       );
     });
@@ -77,12 +77,12 @@ describe('an actor\'s entries on the wire', () => {
     // reply, the entry's address. notes/writes-are-one-way-2026-12-07.md.
     it('written, waiting for the write', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'putWaits!'], ty: [['*Text', 'Text']], from: 'svc' } },
-        { output: { id: '1', op: ['v', '$set'], ty: ['Text'], to: 'svc:C:1:[k]', from: ':putWaits!' } },
+        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'putWaits!'], ty: ['*Text', 'Text'], from: 'svc' } },
+        { output: { id: '1', op: [['v'], '$set'], ty: 'Text', to: 'svc:C:1:[k]', from: ':putWaits!' } },
         { input: { id: '1', re: '#<svc:C:1:[k]>', ty: '*Text', from: 'svc:C:1:[k]' } },
         { output: { id: '1', re: '#<:>', ty: '*', to: 'svc' } },
-        { input: { id: '2', op: [['#<svc:C:1:[k]>', 'w'], 'putUsed!'], ty: [['*Text', 'Text']], from: 'svc' } },
-        { output: { id: '2', op: ['w', '$set'], ty: ['Text'], to: 'svc:C:1:[k]', from: ':putUsed!' } },
+        { input: { id: '2', op: [['#<svc:C:1:[k]>', 'w'], 'putUsed!'], ty: ['*Text', 'Text'], from: 'svc' } },
+        { output: { id: '2', op: [['w'], '$set'], ty: 'Text', to: 'svc:C:1:[k]', from: ':putUsed!' } },
         { input: { id: '2', re: '#<svc:C:1:[k]>', ty: '*Text', from: 'svc:C:1:[k]' } },
         { output: { id: '2', re: '#<:>', ty: '*', to: 'svc' } },
       );
@@ -92,8 +92,8 @@ describe('an actor\'s entries on the wire', () => {
     // once the write is acked.
     it('written as a typed function\'s tail, its reply the value read back', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'putTail!'], ty: [['*Text', 'Text']], from: 'svc' } },
-        { output: { id: '1', op: ['v', '$set'], ty: ['Text'], to: 'svc:C:1:[k]', from: ':putTail!' } },
+        { input: { id: '1', op: [['#<svc:C:1:[k]>', 'v'], 'putTail!'], ty: ['*Text', 'Text'], from: 'svc' } },
+        { output: { id: '1', op: [['v'], '$set'], ty: 'Text', to: 'svc:C:1:[k]', from: ':putTail!' } },
         { input: { id: '1', re: '#<svc:C:1:[k]>', ty: '*Text', from: 'svc:C:1:[k]' } },
         { output: { id: '2', op: '$get', to: 'svc:C:1:[k]', from: ':putTail!' } },
         { input: { id: '2', re: 'v!', ty: 'Text', from: 'svc:C:1:[k]' } },
@@ -103,7 +103,7 @@ describe('an actor\'s entries on the wire', () => {
 
     it('read', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: ['#<svc:C:1:[k]>', 'look'], ty: ['&Text'], from: 'svc' } },
+        { input: { id: '1', op: [['#<svc:C:1:[k]>'], 'look'], ty: '&Text', from: 'svc' } },
         { output: { id: '1', op: '$get', to: 'svc:C:1:[k]', from: ':look' } },
         { input: { id: '1', re: 'k!', ty: 'Text', from: 'svc:C:1:[k]' } },
         { output: { id: '1', re: '<k!>', ty: 'Text', to: 'svc' } },
@@ -112,7 +112,7 @@ describe('an actor\'s entries on the wire', () => {
 
     it('a grant of another type is not this function\'s', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: ['#<svc:C:1:[k]>', 'look'], ty: ['*Text'], from: 'svc' } },
+        { input: { id: '1', op: [['#<svc:C:1:[k]>'], 'look'], ty: '*Text', from: 'svc' } },
         { output: { id: '1', ex: { look: 'unhandled' }, to: 'svc' } },
       );
     });
@@ -193,33 +193,33 @@ describe('an actor\'s entries from the actor that made it', () => {
 
   it('a read', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['a', 'read'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['a'], 'read'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: 'a!', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a write', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['k', 'v'], 'write!'], ty: [['Text', 'Text']], from: 'c' } },
+      { input: { id: '1', op: [['k', 'v'], 'write!'], ty: ['Text', 'Text'], from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', from: 'c' } },
-      { output: { id: '2', re: ['k=v'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: 'k=v', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
 
   // A granted entry: each read of the param sends \`$get\` to it, and a write \`$set\`.
   it('granted to a \`*\` param, read and written', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['g', 'w'], 'grantWrite!'], ty: [['Text', 'Text']], from: 'c' } },
+      { input: { id: '1', op: [['g', 'w'], 'grantWrite!'], ty: ['Text', 'Text'], from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', from: 'c' } },
-      { output: { id: '2', re: ['g=g!+w'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: 'g=g!+w', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
 
   it('granted to a \`&\` param, read', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['r', 'grantRead'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['r'], 'grantRead'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: '<r!>', ty: 'Text', to: 'c' } },
     );
   });
@@ -233,35 +233,35 @@ describe('an actor\'s entry granted to a function', () => {
 
   it('to the actor\'s own function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['m', 'toMethod!'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['m'], 'toMethod!'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', from: 'c' } },
-      { output: { id: '2', re: ['m=m!+m'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: 'm=m!+m', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
 
   it('to a file-level function, read', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['f', 'toFile'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['f'], 'toFile'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: '<f!>', ty: 'Text', to: 'c' } },
     );
   });
 
   it('passed on', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['p', 'passedOn!'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['p'], 'passedOn!'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', from: 'c' } },
-      { output: { id: '2', re: ['p=p!+p'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: 'p=p!+p', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
 
   it('to a function that recurses', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['r', 'recursive!'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['r'], 'recursive!'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', from: 'c' } },
-      { output: { id: '2', re: ['r=.', 'r=.'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: ['r=.', 'r=.'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
@@ -280,16 +280,16 @@ describe('an actor\'s entry granted to another file', () => {
 
   it('goes as its address, read and written there', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['g', 'go!'], ty: ['Text'], from: 'c' } },
-      { output: { id: '1', op: [['#<:~C:1:[g]>', 'v'], 'put!'], ty: [['*Text', 'Text']], to: './svc', from: ':go!' } },
+      { input: { id: '1', op: [['g'], 'go!'], ty: 'Text', from: 'c' } },
+      { output: { id: '1', op: [['#<:~C:1:[g]>', 'v'], 'put!'], ty: ['*Text', 'Text'], to: './svc', from: ':go!' } },
       { input: { id: 's1', op: '$get', to: ':~C:1:[g]', from: './svc' } },
       { output: { id: 's1', re: 'g!', ty: 'Text', to: './svc', from: ':~C:1:[g]' } },
-      { input: { id: 's2', op: ['g!+v', '$set'], ty: ['Text'], to: ':~C:1:[g]', from: './svc' } },
+      { input: { id: 's2', op: [['g!+v'], '$set'], ty: 'Text', to: ':~C:1:[g]', from: './svc' } },
       { output: { id: 's2', re: '#<:~C:1:[g]>', ty: '*Text', to: './svc', from: ':~C:1:[g]' } },
       { input: { id: '1', re: [], from: './svc' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'written', from: 'c' } },
-      { output: { id: '2', re: ['g=g!+v'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: 'g=g!+v', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
 });

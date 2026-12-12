@@ -91,9 +91,9 @@ describe('hydrate — mutate after hydrate', () => {
       { input: { id: '1', cam: [{ '~x': 10 }, 'hydrate'], from: 'p' } },
       { output: { id: '1', re: 'hydrate', to: 'p' } },
       { input: { id: '2', op: 'inc!', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: [{ x: 11 }] }) },
+      { output: expect.objectContaining({ id: '2', re: { x: 11 } }) },
       { input: { id: '3', op: 'inc!', from: 'c' } },
-      { output: expect.objectContaining({ id: '3', re: [{ x: 12 }] }) },
+      { output: expect.objectContaining({ id: '3', re: { x: 12 } }) },
       { input: { id: '4', test: { get: '~x' }, from: 't' } },
       { output: { id: '4', ty: 'Integer', re: 12, to: 't' } },
     );

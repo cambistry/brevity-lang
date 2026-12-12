@@ -90,7 +90,7 @@ const script = `
 describe('class scope — a public member through the class, nested', () => {
   it('a cell, from a method', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '2', op: 'rPub', to: ':Nested:1', from: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c', from: ':Nested:1' } },
@@ -99,7 +99,7 @@ describe('class scope — a public member through the class, nested', () => {
 
   it('a cell, from the constructor block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '2', op: 'built', to: ':Nested:1', from: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c', from: ':Nested:1' } },
@@ -108,7 +108,7 @@ describe('class scope — a public member through the class, nested', () => {
 
   it('a cell, from a closure in a method', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '2', op: 'closure', to: ':Nested:1', from: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c', from: ':Nested:1' } },
@@ -117,7 +117,7 @@ describe('class scope — a public member through the class, nested', () => {
 
   it('a function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '2', op: 'cPubFn', to: ':Nested:1', from: 'c' } },
       { output: { id: '2', re: 10, ty: 'Integer', to: 'c', from: ':Nested:1' } },
@@ -128,7 +128,7 @@ describe('class scope — a public member through the class, nested', () => {
 describe('class scope — a public member through the class, trailing', () => {
   it('a cell, from a method', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Trailing', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
       { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
       { input: { id: '2', op: 'rPub', to: ':Trailing:1', from: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c', from: ':Trailing:1' } },
@@ -137,7 +137,7 @@ describe('class scope — a public member through the class, trailing', () => {
 
   it('a cell, from the constructor block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, '$new'], ty: ['Integer'], to: ':Trailing', from: 'c' } },
+      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
       { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
       { input: { id: '2', op: 'built', to: ':Trailing:1', from: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c', from: ':Trailing:1' } },
@@ -146,7 +146,7 @@ describe('class scope — a public member through the class, trailing', () => {
 
   it('a cell, from a closure in a method', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Trailing', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
       { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
       { input: { id: '2', op: 'closure', to: ':Trailing:1', from: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c', from: ':Trailing:1' } },
@@ -155,7 +155,7 @@ describe('class scope — a public member through the class, trailing', () => {
 
   it('a function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Trailing', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
       { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
       { input: { id: '2', op: 'cPubFn', to: ':Trailing:1', from: 'c' } },
       { output: { id: '2', re: 10, ty: 'Integer', to: 'c', from: ':Trailing:1' } },
@@ -166,9 +166,9 @@ describe('class scope — a public member through the class, trailing', () => {
 describe('class scope — a public cell written through the class, and every actor sees it', () => {
   it('nested: <-', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
-      { input: { id: '2', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '2', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '2', re: '#<:Nested:2>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '3', op: 'setPub!', to: ':Nested:1', from: 'c' } },
       { output: { id: '3', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested:1' } },
@@ -179,9 +179,9 @@ describe('class scope — a public cell written through the class, and every act
 
   it('trailing: <-', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Trailing', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
       { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
-      { input: { id: '2', op: [1, '$new'], ty: ['Integer'], to: ':Trailing', from: 'c' } },
+      { input: { id: '2', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
       { output: { id: '2', re: '#<:Trailing:2>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
       { input: { id: '3', op: 'setPub!', to: ':Trailing:1', from: 'c' } },
       { output: { id: '3', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing:1' } },
@@ -194,7 +194,7 @@ describe('class scope — a public cell written through the class, and every act
 
   it('a write is seen at the class\'s address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Trailing', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
       { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
       { input: { id: '2', op: 'setPub!', to: ':Trailing:1', from: 'c' } },
       { output: { id: '2', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing:1' } },
@@ -205,7 +205,7 @@ describe('class scope — a public cell written through the class, and every act
 
   it('from the constructor block, which makes the class `!`', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, '$new'], ty: ['Integer'], to: ':Setter!', from: 'c' } },
+      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':Setter!', from: 'c' } },
       { output: { id: '1', re: '#<:Setter!:1>', ty: ':Setter!', to: 'c', from: ':Setter!' } },
       { input: { id: '2', op: 'pub', to: ':Setter!', from: 'c' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 'c', from: ':Setter!' } },
@@ -225,7 +225,7 @@ describe('class scope — a public cell written through the class, and every act
 describe('class scope — closure: the nested constructor closes over the class block', () => {
   it('reads every member bare, private included', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '2', op: 'bare', to: ':Nested:1', from: 'c' } },
       { output: { id: '2', re: 36, ty: 'Integer', to: 'c', from: ':Nested:1' } },
@@ -234,7 +234,7 @@ describe('class scope — closure: the nested constructor closes over the class 
 
   it('and so does a closure in a method', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '2', op: 'bareClosure', to: ':Nested:1', from: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c', from: ':Nested:1' } },
@@ -243,9 +243,9 @@ describe('class scope — closure: the nested constructor closes over the class 
 
   it('writes a member bare, and another actor sees it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
-      { input: { id: '2', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '2', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '2', re: '#<:Nested:2>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '3', op: 'bareSet!', to: ':Nested:1', from: 'c' } },
       { output: { id: '3', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested:1' } },
@@ -256,7 +256,7 @@ describe('class scope — closure: the nested constructor closes over the class 
 
   it('a member shadows a name of the actor the class is declared in', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Nested', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
       { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
       { input: { id: '2', op: 'total', to: ':Nested:1', from: 'c' } },
       { output: { id: '2', re: 50, ty: 'Integer', to: 'c', from: ':Nested:1' } },
@@ -267,7 +267,7 @@ describe('class scope — closure: the nested constructor closes over the class 
 describe('class scope — closure: the trailing constructor skips the class block', () => {
   it('a bare name is the declaring actor\'s, not the member of that name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Trailing', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
       { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
       { input: { id: '2', op: 'total', to: ':Trailing:1', from: 'c' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c', from: ':Trailing:1' } },

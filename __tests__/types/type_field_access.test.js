@@ -36,21 +36,21 @@ describe('type field access — value.field', () => {
   it('reads a field directly from a TypeConstruction', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'get_x', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: 'Integer' }], re: [{ result: 7 }], to: 'c' } },
+      { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } },
     );
   });
 
   it('reads a field from a typed local', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'get_y', from: 'c' } },
-      { output: { id: '2', 'ty': [{ result: 'Integer' }], re: [{ result: 8 }], to: 'c' } },
+      { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 8 }, to: 'c' } },
     );
   });
 
   it('reads a named field after a positional one', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'sum', from: 'c' } },
-      { output: { id: '3', 'ty': [{ result: 'Integer' }], re: [{ result: 3 }], to: 'c' } },
+      { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } },
     );
   });
 

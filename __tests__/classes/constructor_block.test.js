@@ -292,11 +292,11 @@ describe('a class using an actor it got from a dependency', () => {
 describe('an if statement in a constructor block', () => {
   it('runs the branch its condition picks', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [3, '$new'], ty: ['Integer'], to: ':C', from: 'c' } },
+      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':C', from: 'c' } },
       { output: { id: '1', re: '#<:C:1>', ty: ':C', to: 'c', from: ':C' } },
       { input: { id: '2', op: 'n', to: ':C:1', from: 'c' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c', from: ':C:1' } },
-      { input: { id: '3', op: [0, '$new'], ty: ['Integer'], to: ':C', from: 'c' } },
+      { input: { id: '3', op: [[0], '$new'], ty: 'Integer', to: ':C', from: 'c' } },
       { output: { id: '3', re: '#<:C:2>', ty: ':C', to: 'c', from: ':C' } },
       { input: { id: '4', op: 'n', to: ':C:2', from: 'c' } },
       { output: { id: '4', re: 1, ty: 'Integer', to: 'c', from: ':C:2' } },
@@ -371,7 +371,7 @@ describe('the file\'s constructor block: a cell set from another actor\'s reply,
       expects: [
         { output: { id: '1', op: 'one', to: 'svc' } },
         { input: { id: '1', re: 4, ty: 'Integer' } },
-        { output: { id: '2', op: ['up!', 'note.'], ty: ['Text'], to: 'log' } },
+        { output: { id: '2', op: [['up!'], 'note.'], ty: 'Text', to: 'log' } },
         { input: { id: 'g', test: { get: '~n' }, from: 't' } },
         { output: { id: 'g', re: 4, ty: 'Integer', to: 't' } },
       ],
@@ -393,9 +393,9 @@ describe('the file\'s constructor block: a cell set from another actor\'s reply,
       expects: [
         { output: { id: '1', op: 'one', to: 'svc' } },
         { input: { id: '1', re: 4, ty: 'Integer' } },
-        { output: { id: '2', op: ['up!', 'note.'], ty: ['Text'], to: 'log' } },
+        { output: { id: '2', op: [['up!'], 'note.'], ty: 'Text', to: 'log' } },
         { input: { id: 'g', op: 'go.', from: 'c' } },
-        { output: { id: '3', op: ['#<:~C:1>', 'see.'], ty: [':~C'], to: 'log', from: ':go.' } },
+        { output: { id: '3', op: [['#<:~C:1>'], 'see.'], ty: ':~C', to: 'log', from: ':go.' } },
       ],
     });
   });

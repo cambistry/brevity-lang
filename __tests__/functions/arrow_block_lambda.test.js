@@ -151,7 +151,7 @@ describe('an arrow body that is an `if`', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'local', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'big' }) },
-      { input: { id: '2', op: [1, 'size'], 'ty': ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[1], 'size'], 'ty': 'Integer', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'small' }) },
     );
   });

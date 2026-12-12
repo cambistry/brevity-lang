@@ -42,14 +42,14 @@ async function fireAndCapture(page, { on, tag = 'button', event }) {
   // HTML.<tag>(#new) with the handler wired back to us (`#<t>`)
   await page.send({
     id: 'new',
-    op: [[{ id: 'evtel', [on]: '#<t>', children: [] }], '$new'], ty: [[{ id: 'Text', [on]: '*', children: ['%t', 'List', ['Anything']] }]],
+    op: [[{ id: 'evtel', [on]: '#<t>', children: [] }], '$new'], ty: { id: 'Text', [on]: '*', children: ['%t', 'List'] },
     to: `HTML:${tag}`,
     from: 't',
   });
   const elAddr = replies.find(m => m.id === 'new').re;
 
   // body.append!(element)
-  await page.send({ id: 'app', op: [elAddr, 'append!'], ty: ['*'], to: bodyAddr.slice(2, -1), from: 't' });
+  await page.send({ id: 'app', op: [[elAddr], 'append!'], ty: '*', to: bodyAddr.slice(2, -1), from: 't' });
 
   // Fire a real DOM event and drain what the listener routed to `t`. The
   // listener runs synchronously inside dispatchEvent, so the message is already
@@ -68,13 +68,13 @@ describe('HTML::Event — emitted on a real DOM event (browser)', () => {
     const page = await loadPage(PAGE);
     const events = await fireAndCapture(page, { on: 'onclick', event: CLICK });
     expect(events).toHaveLength(1);
-    expect(events[0]['ty']).toEqual([['HTML:Event']]);
+    expect(events[0]['ty']).toEqual('HTML:Event');
   });
 
   it('carries every endpoint field as an HTML-rooted address', async () => {
     const page = await loadPage(PAGE);
     const [msg] = await fireAndCapture(page, { on: 'onclick', event: CLICK });
-    const e = msg.op[0][0];
+    const [e] = msg.op[0];
     for (const f of ENDPOINT_FIELDS) {
       expect(typeof e[f]).toBe('string');
       expect(e[f]).toMatch(/^#<HTML:@__evt_/);
@@ -84,7 +84,7 @@ describe('HTML::Event — emitted on a real DOM event (browser)', () => {
   it('carries every generic value field, snapshotted from the event', async () => {
     const page = await loadPage(PAGE);
     const [msg] = await fireAndCapture(page, { on: 'onclick', event: CLICK });
-    const e = msg.op[0][0];
+    const [e] = msg.op[0];
     for (const f of GENERIC_FIELDS) expect(f in e).toBe(true);
     expect(e.kind).toBe('click');
     expect(e.bubbles).toBe(true);
@@ -96,7 +96,7 @@ describe('HTML::Event — emitted on a real DOM event (browser)', () => {
   it('carries target and current_target as the element actor address', async () => {
     const page = await loadPage(PAGE);
     const [msg] = await fireAndCapture(page, { on: 'onclick', event: CLICK });
-    const e = msg.op[0][0];
+    const [e] = msg.op[0];
     // The listener is attached to the button, and the click is dispatched on
     // it, so both references resolve to the same element actor address — an
     // HTML-rooted element address, distinct from the ephemeral @__evt_ endpoints.
@@ -116,7 +116,7 @@ describe('HTML::Event — emitted on a real DOM event (browser)', () => {
         init: { cancelable: true, bubbles: true, clientX: 12, clientY: 34, button: 0, shiftKey: true },
       },
     });
-    const e = msg.op[0][0];
+    const [e] = msg.op[0];
     expect(e.client_x).toBe(12);
     expect(e.client_y).toBe(34);
     expect(e.button).toBe(0);
@@ -142,7 +142,7 @@ describe('HTML::Event — emitted on a real DOM event (browser)', () => {
         init: { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true, ctrlKey: true },
       },
     });
-    const e = msg.op[0][0];
+    const [e] = msg.op[0];
     expect(e.kind).toBe('keydown');
     expect(e.key).toBe('Enter');
     expect(e.code).toBe('Enter');

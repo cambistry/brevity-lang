@@ -95,14 +95,14 @@ describe('RHS object literal', () => {
   it('s = :a, :b — named sigil object', async () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'namedSigil', from: 'c' } },
-      { output: { id: '4', re: [{ a: 11, b: 22 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
+      { output: { id: '4', re: { a: 11, b: 22 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
     );
   });
 
   it('s = x: 5, y: 10 — key-value named object', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'namedKeyValue', from: 'c' } },
-      { output: { id: '5', re: [{ x: 5, y: 10 }], ty: [{ x: 'Integer', y: 'Integer' }], to: 'c' } },
+      { output: { id: '5', re: { x: 5, y: 10 }, ty: { x: 'Integer', y: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -123,7 +123,7 @@ describe('RHS object literal', () => {
   it('a, b = s where s was built as a literal', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: 'roundtrip', from: 'c' } },
-      { output: { id: '8', 'ty': [{ sum: 'Integer' }], re: [{ sum: 11 }], to: 'c' } },
+      { output: { id: '8', 'ty': { sum: 'Integer' }, re: { sum: 11 }, to: 'c' } },
     );
   });
 });
@@ -205,14 +205,14 @@ describe('a tuple in parens on a bind', () => {
   it('named: x = (:a)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'named', from: 'c' } },
-      { output: { id: '1', re: [{ a: 3 }], ty: [{ a: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { a: 3 }, ty: { a: 'Integer' }, to: 'c' } },
     );
   });
 
   it('named: x = (:a, :b)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'namedTwo', from: 'c' } },
-      { output: { id: '1', re: [{ a: 3, b: 4 }], ty: [{ a: 'Integer', b: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { a: 3, b: 4 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -233,14 +233,14 @@ describe('a tuple in parens on a bind', () => {
   it('typed: x (a: Integer) = (a: 1)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedKeyed', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { a: 1 }, ty: { a: 'Integer' }, to: 'c' } },
     );
   });
 
   it('bare: x = a: 1', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedBare', from: 'c' } },
-      { output: { id: '1', re: [{ a: 1 }], ty: [{ a: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { a: 1 }, ty: { a: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -254,7 +254,7 @@ describe('a tuple in parens on a bind', () => {
   it('a destructure from one: :a, :b = (a: 1, b: 2)', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'destructured', from: 'c' } },
-      { output: { id: '1', re: [{ sum: 3 }], ty: [{ sum: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { sum: 3 }, ty: { sum: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -286,7 +286,7 @@ describe('a tuple in parens on a bind', () => {
     it(':a, :b = (a: 1, b: 2, c: 3): named values may be left', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'namedOnly', from: 'c' } },
-        { output: { id: '1', re: [{ sum: 3 }], ty: [{ sum: 'Integer' }], to: 'c' } },
+        { output: { id: '1', re: { sum: 3 }, ty: { sum: 'Integer' }, to: 'c' } },
       );
     });
 

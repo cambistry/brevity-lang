@@ -31,7 +31,7 @@ describe('payload shape — named-only args are [{k: v}]', () => {
   it('a construction', async () => {
     await createActor(source, {
       expects: [
-        { output: { id: '1', op: [[{ a: 5 }], '$new'], ty: [[{ a: 'Integer' }]], to: './thing' } },
+        { output: { id: '1', op: [[{ a: 5 }], '$new'], ty: { a: 'Integer' }, to: './thing' } },
       ],
     });
   });
@@ -41,9 +41,9 @@ describe('payload shape — named-only args are [{k: v}]', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
       { input: { id: '90', op: 'go', from: 'c' } },
-      { output: { id: '2', op: [[{ k: 1 }], 'put'], ty: [[{ k: 'Integer' }]], to: 'Thing/1', from: ':go' } },
-      { input: { id: '2', re: [{ value: 42 }], ty: [{ value: 'Integer' }] } },
-      { output: { id: '90', re: [{ value: 42 }], 'ty': [{ value: 'Integer' }], to: 'c' } },
+      { output: { id: '2', op: [[{ k: 1 }], 'put'], ty: { k: 'Integer' }, to: 'Thing/1', from: ':go' } },
+      { input: { id: '2', re: { value: 42 }, ty: { value: 'Integer' } } },
+      { output: { id: '90', re: { value: 42 }, 'ty': { value: 'Integer' }, to: 'c' } },
     );
   });
 
@@ -59,7 +59,7 @@ describe('payload shape — named-only args are [{k: v}]', () => {
   it('an object in place of the arg list is refused', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '95', op: [{ k: 1 }, 'echo'], 'ty': [{ k: 'Integer' }], from: 'c' } },
+      { input: { id: '95', op: [{ k: 1 }, 'echo'], 'ty': { k: 'Integer' }, from: 'c' } },
       { output: { id: '95', ex: { echo: 'bad_op' }, to: 'c' } },
     );
   });
@@ -71,7 +71,7 @@ describe('payload shape — a named-only reply is {k: v}', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
       { input: { id: '92', op: 'self', from: 'c' } },
-      { output: { id: '92', re: [{ k: 3 }], 'ty': [{ k: 'Integer' }], to: 'c' } },
+      { output: { id: '92', re: { k: 3 }, 'ty': { k: 'Integer' }, to: 'c' } },
     );
   });
 });

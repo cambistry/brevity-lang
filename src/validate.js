@@ -1951,6 +1951,7 @@ function validateProgram(ast, options = {}) {
     return env;
   });
   checkUniqueNames(ast);
+  checkListElements(ast);
   checkReplyAnnotations(ast);
   // Last, so every check above reads `as` as written.
   lowerAs(ast);
@@ -4712,6 +4713,47 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
       }
     }
   }
+}
+
+// A List's elements are values, and a tuple is a form, not a value of a type
+// (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md): no List is typed to a shape, and none
+// is built of tuples, written in place or held in a name.
+function checkListElements(ast) {
+  const refuse = () => { throw new Error("a List's elements are values, never a tuple"); };
+  const ofShape = (t) => {
+    if (!Array.isArray(t) && !(t && typeof t === 'object')) return false;
+    if (Array.isArray(t) && t[0] === '%t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].length === 1 && isShapeEnc(t[2][0])) return true;
+    return (Array.isArray(t) ? t : Object.values(t)).some(ofShape);
+  };
+  const isTuple = (e) => e?.type === 'ObjectConstructor' || e?.type === 'ObjectLiteral';
+  // The names a body holds a tuple in: bound to one, or typed to a shape.
+  const tuplesIn = (fn) => {
+    const names = new Set();
+    for (const p of fn.params || []) if (isShapeEnc(p?.typeEnc)) names.add(p.name);
+    const visit = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(visit); return; }
+      if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string'
+        && (isTuple(n.value) || isShapeEnc(n.typeNameEnc))) names.add(n.name);
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
+    };
+    visit(fn.body);
+    return names;
+  };
+  const walk = (node, held) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(n => walk(n, held)); return; }
+    for (const k of ['typeEnc', 'typeNameEnc', 'returnTypeEnc']) if (ofShape(node[k])) refuse();
+    if (Array.isArray(node.params) && node.body) held = new Set([...held, ...tuplesIn(node)]);
+    if (node.type === 'ListLiteral') {
+      for (const el of node.elements || []) {
+        const e = el?.expr ?? el;
+        if (isTuple(e) || (e?.type === 'Identifier' && held.has(e.name))) refuse();
+      }
+    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v, held);
+  };
+  walk(ast.actors, new Set());
 }
 
 // A Tuple's names are unique (notes/object-model-2026-12-02.md): a construction or a reply

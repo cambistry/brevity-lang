@@ -43,7 +43,7 @@ describe('a function reads its request\'s from', () => {
 
   it('as the request arrived', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['make', 'ask'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['make'], 'ask'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: 'make from c', ty: 'Text', to: 'c' } },
     );
   });
@@ -113,7 +113,7 @@ describe('a constructor reads its $new\'s from', () => {
 
   it('built by a $new: as the request arrived', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'maker', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: 'c', ty: 'Text', to: 'c', from: ':Box:1' } },

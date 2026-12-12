@@ -30,14 +30,14 @@ describe('a reply of an own function\'s call', () => {
   it('a List', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'list', from: 'c' } },
-      { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
   it('a value of named fields', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'ticket', from: 'c' } },
-      { output: { id: '1', re: [{ status: 'open', n: 1 }], ty: ':Ticket', to: 'c' } },
+      { output: { id: '1', re: { status: 'open', n: 1 }, ty: ':Ticket', to: 'c' } },
     );
   });
 });
@@ -62,8 +62,8 @@ const lists = `
 describe('an own function\'s List of a type, read by its caller', () => {
   it('made by appending, and by mapping', async () => {
     await expectBehavior(lists,
-      { input: { id: '1', op: ['b', 'add!'], ty: ['Text'], from: 'c' } },
-      { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { input: { id: '1', op: [['b'], 'add!'], ty: 'Text', from: 'c' } },
+      { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 });

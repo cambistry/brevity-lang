@@ -48,7 +48,7 @@ describe('capture/hydrate round-trip — integer counter', () => {
     await original.sendAsync({ id: '2', op: 'inc!', from: 'c' });
     await original.sendAsync({ id: '3', op: 'inc!', from: 'c' });
     await original.sendAsync({ id: '4', cam: 'capture', from: 'p' });
-    const snapshot = original.posts.find(o => o.id === '4').re[0];
+    const snapshot = original.posts.find(o => o.id === '4').re;
     const restored = await createActor(source);
     await restored.sendAsync({ id: '1', cam: [snapshot, 'hydrate'], from: 'p' });
     await expectActorBehavior(restored,
@@ -63,7 +63,7 @@ describe('capture/hydrate round-trip — integer counter', () => {
     await original.sendAsync({ id: '2', op: 'inc!', from: 'c' });
     await original.sendAsync({ id: '3', op: 'inc!', from: 'c' });
     await original.sendAsync({ id: '4', cam: 'capture', from: 'p' });
-    const snapshot = original.posts.find(o => o.id === '4').re[0];
+    const snapshot = original.posts.find(o => o.id === '4').re;
     const restored = await createActor(source);
     await restored.sendAsync({ id: '1', cam: [snapshot, 'hydrate'], from: 'p' });
     await restored.sendAsync({ id: '2', op: 'inc!', from: 'c' });
@@ -79,10 +79,10 @@ describe('capture/hydrate round-trip — multiple types', () => {
 
   beforeAll(async () => {
     const original = await createActor(source);
-    await original.sendAsync({ id: '1', op: [[{ val: 'player1' }], 'setLabel!'], 'ty': [[{ val: 'Text' }]], from: 'c' });
-    await original.sendAsync({ id: '2', op: [[{ val: 42 }], 'setScore!'], 'ty': [[{ val: 'Integer' }]], from: 'c' });
+    await original.sendAsync({ id: '1', op: [[{ val: 'player1' }], 'setLabel!'], 'ty': { val: 'Text' }, from: 'c' });
+    await original.sendAsync({ id: '2', op: [[{ val: 42 }], 'setScore!'], 'ty': { val: 'Integer' }, from: 'c' });
     await original.sendAsync({ id: '3', cam: 'capture', from: 'p' });
-    const snapshot = original.posts.find(o => o.id === '3').re[0];
+    const snapshot = original.posts.find(o => o.id === '3').re;
 
     restored = await createActor(source);
     await restored.sendAsync({ id: '1', cam: [snapshot, 'hydrate'], from: 'p' });
@@ -109,7 +109,7 @@ describe('capture/hydrate round-trip — clone divergence', () => {
     await original.sendAsync({ id: '2', op: 'inc!', from: 'c' });
     await original.sendAsync({ id: '3', op: 'inc!', from: 'c' });
     await original.sendAsync({ id: '4', cam: 'capture', from: 'p' });
-    const snapshot = original.posts.find(o => o.id === '4').re[0];
+    const snapshot = original.posts.find(o => o.id === '4').re;
 
     // Clone A: inc twice
     cloneA = await createActor(source);
@@ -143,12 +143,12 @@ describe('capture/hydrate round-trip — function reference', () => {
   beforeAll(async () => {
     const original = await createActor(source);
     await original.sendAsync({ id: '1', op: 'useDouble.', from: 'c' });
-    await original.sendAsync({ id: '2', op: [[{ n: 7 }], 'apply'], 'ty': [[{ n: 'Integer' }]], from: 'c' });
+    await original.sendAsync({ id: '2', op: [[{ n: 7 }], 'apply'], 'ty': { n: 'Integer' }, from: 'c' });
     // Verify double is active (useDouble is silent, no output)
-    expect(original.posts.find(o => o.id === '2')).toEqual(expect.objectContaining({ re: [{ result: 14 }] }));
+    expect(original.posts.find(o => o.id === '2')).toEqual(expect.objectContaining({ re: { result: 14 } }));
 
     await original.sendAsync({ id: '3', cam: 'capture', from: 'p' });
-    const snapshot = original.posts.find(o => o.id === '3').re[0];
+    const snapshot = original.posts.find(o => o.id === '3').re;
 
     restored = await createActor(source);
     await restored.sendAsync({ id: '1', cam: [snapshot, 'hydrate'], from: 'p' });
@@ -156,8 +156,8 @@ describe('capture/hydrate round-trip — function reference', () => {
 
   it('hydrated actor uses the captured behavior', async () => {
     await expectActorBehavior(restored,
-      { input: { id: '2', op: [[{ n: 3 }], 'apply'], 'ty': [[{ n: 'Integer' }]], from: 'c' } },
-      { output: expect.objectContaining({ re: [{ result: 6 }] }) },
+      { input: { id: '2', op: [[{ n: 3 }], 'apply'], 'ty': { n: 'Integer' }, from: 'c' } },
+      { output: expect.objectContaining({ re: { result: 6 } }) },
     );
   });
 });

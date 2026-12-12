@@ -39,7 +39,7 @@ describe("a type's block: its members", () => {
   it('a public constant, and one of a destructure, from outside', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'constants', from: 'c' } },
-      { output: { id: '1', re: [10, 1], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '1', re: [10, 1], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -64,7 +64,7 @@ describe("a type's block: its members", () => {
       { input: { id: '2', op: 'put!', from: 'c' } },
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: 'cells', from: 'c' } },
-      { output: { id: '3', re: [100, 2, 3], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '3', re: [100, 2, 3], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 
@@ -75,7 +75,7 @@ describe("a type's block: its members", () => {
       { input: { id: '2', op: 'relabel!', from: 'c' } },
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: 'cells', from: 'c' } },
-      { output: { id: '3', re: [1, 2, 3, 4], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '3', re: [1, 2, 3, 4], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 });

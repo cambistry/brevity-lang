@@ -107,7 +107,7 @@ const forms = `
 describe('class and :: — nested and trailing', () => {
   it('nested: reads and calls from the constructor block', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'built', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: 24, ty: 'Integer', to: 'c', from: ':N:1' } },
@@ -118,7 +118,7 @@ describe('class and :: — nested and trailing', () => {
 
   it('nested: reads and calls from a method', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'read', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c', from: ':N:1' } },
@@ -129,9 +129,9 @@ describe('class and :: — nested and trailing', () => {
 
   it('nested: writes from a method, and another actor sees them', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
-      { input: { id: '2', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '2', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '2', re: '#<:N:2>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '3', op: 'write!', to: ':N:1', from: 'c' } },
       { output: { id: '3', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N:1' } },
@@ -146,7 +146,7 @@ describe('class and :: — nested and trailing', () => {
 
   it('nested: reads, calls and writes from a closure in a method', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'closure', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: 23, ty: 'Integer', to: 'c', from: ':N:1' } },
@@ -159,7 +159,7 @@ describe('class and :: — nested and trailing', () => {
 
   it('nested: class(args) builds the class', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'again', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: 25, ty: 'Integer', to: 'c', from: ':N:1' } },
@@ -168,7 +168,7 @@ describe('class and :: — nested and trailing', () => {
 
   it('trailing: reads and calls from the constructor block', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':R', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':R', from: 'c' } },
       { output: { id: '1', re: '#<:R:1>', ty: ':R', to: 'c', from: ':R' } },
       { input: { id: '2', op: 'built', to: ':R:1', from: 'c' } },
       { output: { id: '2', re: 24, ty: 'Integer', to: 'c', from: ':R:1' } },
@@ -179,7 +179,7 @@ describe('class and :: — nested and trailing', () => {
 
   it('trailing: reads and calls from a method', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':R', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':R', from: 'c' } },
       { output: { id: '1', re: '#<:R:1>', ty: ':R', to: 'c', from: ':R' } },
       { input: { id: '2', op: 'read', to: ':R:1', from: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c', from: ':R:1' } },
@@ -190,9 +190,9 @@ describe('class and :: — nested and trailing', () => {
 
   it('trailing: writes from a method, and another actor sees them', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':R', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':R', from: 'c' } },
       { output: { id: '1', re: '#<:R:1>', ty: ':R', to: 'c', from: ':R' } },
-      { input: { id: '2', op: [1, '$new'], ty: ['Integer'], to: ':R', from: 'c' } },
+      { input: { id: '2', op: [[1], '$new'], ty: 'Integer', to: ':R', from: 'c' } },
       { output: { id: '2', re: '#<:R:2>', ty: ':R', to: 'c', from: ':R' } },
       { input: { id: '3', op: 'write!', to: ':R:1', from: 'c' } },
       { output: { id: '3', re: '#<:R:1>', ty: ':R', to: 'c', from: ':R:1' } },
@@ -207,7 +207,7 @@ describe('class and :: — nested and trailing', () => {
 
   it('trailing: reads, calls and writes from a closure in a method', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':R', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':R', from: 'c' } },
       { output: { id: '1', re: '#<:R:1>', ty: ':R', to: 'c', from: ':R' } },
       { input: { id: '2', op: 'closure', to: ':R:1', from: 'c' } },
       { output: { id: '2', re: 23, ty: 'Integer', to: 'c', from: ':R:1' } },
@@ -220,7 +220,7 @@ describe('class and :: — nested and trailing', () => {
 
   it('trailing: class(args) builds the class', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':R', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':R', from: 'c' } },
       { output: { id: '1', re: '#<:R:1>', ty: ':R', to: 'c', from: ':R' } },
       { input: { id: '2', op: 'again', to: ':R:1', from: 'c' } },
       { output: { id: '2', re: 25, ty: 'Integer', to: 'c', from: ':R:1' } },
@@ -229,7 +229,7 @@ describe('class and :: — nested and trailing', () => {
 
   it('writes from the constructor block, which makes the class `!`', async () => {
     await expectBehavior(forms,
-      { input: { id: '1', op: [4, '$new'], ty: ['Integer'], to: ':W!', from: 'c' } },
+      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':W!', from: 'c' } },
       { output: { id: '1', re: '#<:W!:1>', ty: ':W!', to: 'c', from: ':W!' } },
       { input: { id: '2', op: 'read', to: ':W!:1', from: 'c' } },
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c', from: ':W!:1' } },
@@ -310,7 +310,7 @@ const subclass = String.raw`
 describe('class and :: — from a subclass\'s actor', () => {
   it('reads from the constructor block and a method', async () => {
     await expectBehavior(subclass,
-      { input: { id: '1', op: [[1, 5], '$new'], ty: [['Integer', 'Integer']], to: ':U', from: 'c' } },
+      { input: { id: '1', op: [[1, 5], '$new'], ty: ['Integer', 'Integer'], to: ':U', from: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', from: ':U' } },
       { input: { id: '2', op: 'first', to: ':U:1', from: 'c' } },
       { output: { id: '2', re: 8, ty: 'Integer', to: 'c', from: ':U:1' } },
@@ -323,7 +323,7 @@ describe('class and :: — from a subclass\'s actor', () => {
 
   it('calls, from a method and a closure in it', async () => {
     await expectBehavior(subclass,
-      { input: { id: '1', op: [[1, 5], '$new'], ty: [['Integer', 'Integer']], to: ':U', from: 'c' } },
+      { input: { id: '1', op: [[1, 5], '$new'], ty: ['Integer', 'Integer'], to: ':U', from: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', from: ':U' } },
       { input: { id: '2', op: 'uCall', to: ':U:1', from: 'c' } },
       { output: { id: '2', re: 40, ty: 'Integer', to: 'c', from: ':U:1' } },
@@ -334,7 +334,7 @@ describe('class and :: — from a subclass\'s actor', () => {
 
   it('the parent\'s methods, run by the subclass\'s actor', async () => {
     await expectBehavior(subclass,
-      { input: { id: '1', op: [[1, 5], '$new'], ty: [['Integer', 'Integer']], to: ':U', from: 'c' } },
+      { input: { id: '1', op: [[1, 5], '$new'], ty: ['Integer', 'Integer'], to: ':U', from: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', from: ':U' } },
       { input: { id: '2', op: 'tProt', to: ':U:1', from: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c', from: ':U:1' } },
@@ -347,9 +347,9 @@ describe('class and :: — from a subclass\'s actor', () => {
 
   it('writes the parent\'s cell, and the parent\'s actors see it', async () => {
     await expectBehavior(subclass,
-      { input: { id: '1', op: [[1, 5], '$new'], ty: [['Integer', 'Integer']], to: ':U', from: 'c' } },
+      { input: { id: '1', op: [[1, 5], '$new'], ty: ['Integer', 'Integer'], to: ':U', from: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', from: ':U' } },
-      { input: { id: '2', op: [1, '$new'], ty: ['Integer'], to: ':T', from: 'c' } },
+      { input: { id: '2', op: [[1], '$new'], ty: 'Integer', to: ':T', from: 'c' } },
       { output: { id: '2', re: '#<:T:1>', ty: ':T', to: 'c', from: ':T' } },
       { input: { id: '3', op: 'uSet!', to: ':U:1', from: 'c' } },
       { output: { id: '3', re: '#<:U:1>', ty: ':U', to: 'c', from: ':U:1' } },
@@ -519,7 +519,7 @@ describe('class — where it names a class', () => {
 describe('self::class — the same as class', () => {
   it('reads, writes and constructs through self::class', async () => {
     await expectBehavior(subclass,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':S', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':S', from: 'c' } },
       { output: { id: '1', re: '#<:S:1>', ty: ':S', to: 'c', from: ':S' } },
       { input: { id: '2', op: 'built', to: ':S:1', from: 'c' } },
       { output: { id: '2', re: 13, ty: 'Integer', to: 'c', from: ':S:1' } },

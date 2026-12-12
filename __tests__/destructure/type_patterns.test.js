@@ -75,20 +75,20 @@ describe('type patterns', () => {
 
   it('in a param: the fields alone, the whole beside them, _ and ...', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3, 4], 'sum'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [[3, 4], 'sum'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[3, 4], 'both'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '2', op: [[3, 4], 'both'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '2', re: 134, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[3, 4], 'first'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '3', op: [[3, 4], 'first'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '3', re: 18, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a named field, and on a bind\'s left', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['a', 'sized'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['a'], 'sized'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: 'a:3', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [[9, 4], 'bound'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '3', op: [[9, 4], 'bound'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '3', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
@@ -96,22 +96,22 @@ describe('type patterns', () => {
   // A lone type pattern takes no parens, as a lone name doesn't: `Point(x, y) -> …`.
   it('a lone pattern without parens: bound, a type\'s own, a public function\'s, and a trailing lambda\'s', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3, 4], 'lone'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [[3, 4], 'lone'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '1', re: 46, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[9, 4], 'opened'], ty: [':Point'], from: 'c' } },
+      { input: { id: '2', op: [[[9, 4]], 'opened'], ty: ':Point', from: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[3, 4], 'split'], ty: [':Point'], from: 'c' } },
+      { input: { id: '3', op: [[[3, 4]], 'split'], ty: ':Point', from: 'c' } },
       { output: { id: '3', re: 14, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [2, 'mapped'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '4', re: [3, 4], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { input: { id: '4', op: [[2], 'mapped'], ty: 'Integer', from: 'c' } },
+      { output: { id: '4', re: [3, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('with a default, in a type\'s own function, and an actor\'s keys', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [2, 'near'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[2], 'near'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: ['a', 'raw'], ty: ['Text'], from: 'c' } },
+      { input: { id: '2', op: [['a'], 'raw'], ty: 'Text', from: 'c' } },
       { output: { id: '2', re: 'a<a>', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: 'count!', from: 'c' } },
       { output: { id: '3', re: 562, ty: 'Integer', to: 'c' } },

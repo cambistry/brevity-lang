@@ -49,11 +49,11 @@ describe('the child of a parent block in another file', () => {
     await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['~h'] }], '$extend'], to: 'svc:T', from: ':V' } },
+        { output: { id: '1', op: [[{ block: '~h' }], '$extend'], ty: { block: ['%t', 'List', 'Text'] }, to: 'svc:T', from: ':V' } },
         { input: { id: '1', re: [], to: ':V', from: 'svc:T' } },
-        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], as: ':W', to: 'svc:T', from: ':V' } },
+        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text']] }, as: ':W', to: 'svc:T', from: ':V' } },
         { input: { id: '2', re: [], to: ':V', from: 'svc:T' } },
-        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], as: ':X', to: 'svc:T', from: ':V' } },
+        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text']] }, as: ':X', to: 'svc:T', from: ':V' } },
         { input: { id: '3', re: [], to: ':V', from: 'svc:T' } },
       ],
     });
@@ -63,21 +63,21 @@ describe('the child of a parent block in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['~h'] }], '$extend'], to: 'svc:T', from: ':V' } },
+        { output: { id: '1', op: [[{ block: '~h' }], '$extend'], ty: { block: ['%t', 'List', 'Text'] }, to: 'svc:T', from: ':V' } },
         { input: { id: '1', re: [], to: ':V', from: 'svc:T' } },
-        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], as: ':W', to: 'svc:T', from: ':V' } },
+        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text']] }, as: ':W', to: 'svc:T', from: ':V' } },
         { input: { id: '2', re: [], to: ':V', from: 'svc:T' } },
-        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], as: ':X', to: 'svc:T', from: ':V' } },
+        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text']] }, as: ':X', to: 'svc:T', from: ':V' } },
         { input: { id: '3', re: [], to: ':V', from: 'svc:T' } },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: 'e', op: [[{ block: [] }], '$extend'], to: ':V', from: 'ext', ty: [[{ block: ['%t', 'List', ['Anything']] }]] } },
-      { output: { id: '4', op: [[{ block: ['~h'] }], '$extend'], as: 'ext', to: 'svc:T', from: ':V' } },
+      { input: { id: 'e', op: [[{ block: [] }], '$extend'], to: ':V', from: 'ext', ty: { block: ['%t', 'List'] } } },
+      { output: { id: '4', op: [[{ block: '~h' }], '$extend'], ty: { block: ['%t', 'List', 'Text'] }, as: 'ext', to: 'svc:T', from: ':V' } },
       { input: { id: '4', re: [], to: ':V', from: 'svc:T' } },
       { output: { id: 'e', re: [], to: 'ext', from: ':V' } },
-      { input: { id: 's', op: [7, '$set'], ty: ['Integer'], to: ':V:~timeout', from: 'ext' } },
-      { output: { id: '5', op: [7, '$set'], ty: ['Integer'], to: 'svc:T:~timeout', from: ':V' } },
+      { input: { id: 's', op: [[7], '$set'], ty: 'Integer', to: ':V:~timeout', from: 'ext' } },
+      { output: { id: '5', op: [[7], '$set'], ty: 'Integer', to: 'svc:T:~timeout', from: ':V' } },
     );
   });
 
@@ -85,11 +85,11 @@ describe('the child of a parent block in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['~h'] }], '$extend'], to: 'svc:T', from: ':V' } },
+        { output: { id: '1', op: [[{ block: '~h' }], '$extend'], ty: { block: ['%t', 'List', 'Text'] }, to: 'svc:T', from: ':V' } },
         { input: { id: '1', re: [], to: ':V', from: 'svc:T' } },
-        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], as: ':W', to: 'svc:T', from: ':V' } },
+        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text']] }, as: ':W', to: 'svc:T', from: ':V' } },
         { input: { id: '2', re: [], to: ':V', from: 'svc:T' } },
-        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], as: ':X', to: 'svc:T', from: ':V' } },
+        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text']] }, as: ':X', to: 'svc:T', from: ':V' } },
         { input: { id: '3', re: [], to: ':V', from: 'svc:T' } },
       ],
     });
@@ -125,11 +125,11 @@ describe('the child of a parent block in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['~h'] }], '$extend'], to: 'svc:T', from: ':V' } },
+        { output: { id: '1', op: [[{ block: '~h' }], '$extend'], ty: { block: ['%t', 'List', 'Text'] }, to: 'svc:T', from: ':V' } },
         { input: { id: '1', re: [], to: ':V', from: 'svc:T' } },
-        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], as: ':W', to: 'svc:T', from: ':V' } },
+        { output: { id: '2', op: [[{ block: ['~h', '~timeout'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text']] }, as: ':W', to: 'svc:T', from: ':V' } },
         { input: { id: '2', re: [], to: ':V', from: 'svc:T' } },
-        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], as: ':X', to: 'svc:T', from: ':V' } },
+        { output: { id: '3', op: [[{ block: ['~h', '~timeout', 'read'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text']] }, as: ':X', to: 'svc:T', from: ':V' } },
         { input: { id: '3', re: [], to: ':V', from: 'svc:T' } },
       ],
     });
@@ -155,7 +155,7 @@ describe('the child of a parent block in another file', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['~h'] }], '$extend'], to: 'svc:T', from: ':V' } },
+        { output: { id: '1', op: [[{ block: '~h' }], '$extend'], ty: { block: ['%t', 'List', 'Text'] }, to: 'svc:T', from: ':V' } },
         { input: { id: '1', ex: { $extend: 'unknown_name' }, to: ':V', from: 'svc:T' } },
       ],
     });
@@ -177,7 +177,7 @@ describe('the parent block, extended from another file', () => {
   it('runs its code for an extender, calling back for its override', async () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
-      { input: { id: 'e1', op: [[{ block: ['~h'] }], '$extend'], to: ':T', from: 'main:V', ty: [[{ block: ['%t', 'List', ['Text']] }]] } },
+      { input: { id: 'e1', op: [[{ block: '~h' }], '$extend'], to: ':T', from: 'main:V', ty: { block: ['%t', 'List', 'Text'] } } },
       { output: { id: 'e1', re: [], to: 'main:V', from: ':T' } },
       { input: { id: 'c1', op: 'connect', as: 'main:V', to: ':T', from: 'main:V' } },
       { output: { id: '1', op: '~h', as: 'main:V', to: 'main:V', from: ':T' } },
@@ -189,7 +189,7 @@ describe('the parent block, extended from another file', () => {
   it("an extender's extender: its redeclared cell, read and written there; its own unchanged", async () => {
     const actor = await createActor(parent);
     await expectActorBehavior(actor,
-      { input: { id: 'e1', op: [[{ block: ['~h', '~timeout'] }], '$extend'], as: 'main:W', to: ':T', from: 'main:V', ty: [[{ block: ['%t', 'List', ['Text']] }]] } },
+      { input: { id: 'e1', op: [[{ block: ['~h', '~timeout'] }], '$extend'], as: 'main:W', to: ':T', from: 'main:V', ty: { block: ['%t', 'List', ['Text', 'Text']] } } },
       { output: { id: 'e1', re: [], to: 'main:V', from: ':T' } },
       { input: { id: 'c1', op: 'connect', as: 'main:W', to: ':T', from: 'main:V' } },
       { output: { id: '1', op: '$get', as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
@@ -200,7 +200,7 @@ describe('the parent block, extended from another file', () => {
       { input: { id: 'b1', op: 'bump!', as: 'main:W', to: ':T', from: 'main:V' } },
       { output: { id: '3', op: '$get', as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
       { input: { id: '3', re: 5, to: ':T', from: 'main:V', ty: 'Integer' } },
-      { output: { id: '4', op: [6, '$set.'], ty: ['Integer'], as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
+      { output: { id: '4', op: [[6], '$set.'], ty: 'Integer', as: 'main:W', to: 'main:V:~timeout', from: ':T' } },
       { output: { id: 'b1', re: '#<:T>', ty: '*', to: 'main:V', from: ':T' } },
       { input: { id: 'r1', op: 'read', to: ':T', from: 'c' } },
       { output: { id: 'r1', re: 30, ty: 'Integer', to: 'c', from: ':T' } },
@@ -212,7 +212,7 @@ describe('the parent block, extended from another file', () => {
     await expectActorBehavior(actor,
       { input: { id: 'u1', op: 'connect', as: 'c', to: ':T', from: 'c' } },
       { output: { id: 'u1', ex: { connect: 'unknown_context' }, to: 'c', from: ':T' } },
-      { input: { id: 'u2', op: [[{ block: ['~nope'] }], '$extend'], to: ':T', from: 'c', ty: [[{ block: ['%t', 'List', ['Text']] }]] } },
+      { input: { id: 'u2', op: [[{ block: '~nope' }], '$extend'], to: ':T', from: 'c', ty: { block: ['%t', 'List', 'Text'] } } },
       { output: { id: 'u2', ex: { $extend: 'unknown_name' }, to: 'c', from: ':T' } },
     );
   });

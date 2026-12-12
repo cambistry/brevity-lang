@@ -34,21 +34,21 @@ describe('a List\'s []', () => {
 
   it('an index from 0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [0, 'at'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[0], 'at'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an expression as the index', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, 'next'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[1], 'next'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 30, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('out of range reads null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [5, 'at'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[5], 'at'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: null, ty: 'null', to: 'c' } },
     );
   });
@@ -58,18 +58,18 @@ describe('a List\'s []', () => {
   describe('a chain through an entry', () => {
     it('a read through the entry', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [1, 'label'], ty: ['Integer'], from: 'c' } },
+        { input: { id: '1', op: [[1], 'label'], ty: 'Integer', from: 'c' } },
         { output: { id: '1', re: 'b/2', ty: 'Text', to: 'c' } },
       );
     });
 
     it('a write through the entry', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[1, 'done'], 'mark!'], ty: [['Integer', 'Text']], from: 'c' } },
+        { input: { id: '1', op: [[1, 'done'], 'mark!'], ty: ['Integer', 'Text'], from: 'c' } },
         { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
-        { input: { id: '2', op: [1, 'label'], ty: ['Integer'], from: 'c' } },
+        { input: { id: '2', op: [[1], 'label'], ty: 'Integer', from: 'c' } },
         { output: { id: '2', re: 'done!/2', ty: 'Text', to: 'c' } },
-        { input: { id: '3', op: [0, 'label'], ty: ['Integer'], from: 'c' } },
+        { input: { id: '3', op: [[0], 'label'], ty: 'Integer', from: 'c' } },
         { output: { id: '3', re: 'a/1', ty: 'Text', to: 'c' } },
       );
     });
@@ -112,21 +112,21 @@ describe('a type\'s []', () => {
 
   it('an entry by its key', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, 'get'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[1], 'get'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a missing key reads null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [7, 'get'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[7], 'get'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: null, ty: 'null', to: 'c' } },
     );
   });
 
   it('a key of another type, by its clause', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['z', 'named'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['z'], 'named'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: 'z?', ty: 'Text', to: 'c' } },
     );
   });
@@ -140,11 +140,11 @@ describe('a type\'s []', () => {
 
   it('a write through set [i]', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0, 'q'], 'put!'], ty: [['Integer', 'Text']], from: 'c' } },
+      { input: { id: '1', op: [[0, 'q'], 'put!'], ty: ['Integer', 'Text'], from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
-      { input: { id: '2', op: [0, 'get'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[0], 'get'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 'q', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [1, 'get'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '3', op: [[1], 'get'], ty: 'Integer', from: 'c' } },
       { output: { id: '3', re: 'b', ty: 'Text', to: 'c' } },
     );
   });

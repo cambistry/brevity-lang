@@ -63,7 +63,7 @@ describe('use! — runtime', () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'register.', from: 'c' } },
       { output: { op: '$use', to: './extra' } },
-      { output: { id: '1', op: ['#<./extra>', 'add.'], to: './reg', ty: [null], from: ':register.' } },
+      { output: { id: '1', op: [['#<./extra>'], 'add.'], to: './reg', ty: null, from: ':register.' } },
     );
   });
 });

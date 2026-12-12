@@ -68,12 +68,14 @@ function operandSrcType(node, inferredType) {
 // A call through a function value: the handler named in it, ours. In a class it's
 // the class's own (its dispatch, with the instance's state in).
 function callFnCode(ref, payload) {
+  // Its args as a call's message holds them, tagged (bv_call_in).
+  payload = `&bv_call_in((${payload.replace(/^&/, '')}).clone())`;
   const cls = G.ctx.childSelfSendPrefix;
   return cls
     // A function value is its address, #<:g:@0>: the class's arm that answers it.
     // One of an actor holding us, or further up (\`#<..:r:@0>\`), runs there (bv_up_call).
     ? `{ let _fv = (${ref}).clone(); if _fv.as_str().is_some_and(|s| s.starts_with("#<..:")) { self.bv_up_call(_fv.as_str().unwrap_or(""), ${payload}) } else { self.child_${cls}_dispatch(&{ let _f = _fv.as_str().unwrap_or(""); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent") } }`
-    : `self.call_fn(&${ref}, ${payload})`;
+    : `self.bv_call_fn(&${ref}, ${payload})`;
 }
 
 // A call through a function value replies a Value; one whose type is known (marked on the call,
@@ -124,10 +126,12 @@ export function rustNewArgs(args, typeEnv, eCtx) {
   return rustArgSlots(positional, named, typeEnv, eCtx);
 }
 
-// A call's args as the wire carries them, and their ty: \`[[t…]]\`, \`[[{k: t}]]\` or
-// \`[[t…, {k: t}]]\`. Each arg is a slot, \`{ expr }\` or a bare \`{ name }\` (a named arg
-// passed by its own name), its type declared on it or inferred. A type value goes in wire
-// form, and a lambda as a routable self-address. No args: null for both.
+// A call's args as the program holds them, a list (named ones in a trailing object), and their
+// tags, one per arg (a map of the named ones last). Each arg is a slot, \`{ expr }\` or a bare
+// \`{ name }\` (a named arg passed by its own name), its type declared on it or inferred. A type
+// value goes in wire form, and a lambda as a routable self-address. No args: null for both. The
+// message holding them is put in its form where it's built (\`bv_call_msg\`): its args a list, one
+// arg's tag alone.
 export function rustArgSlots(positional, named, typeEnv, eCtx) {
   if (positional.length === 0 && named.length === 0) return { payload: null, ty: null };
   const typeOf = (a) => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv) : typeEnv.get(a.name));
@@ -145,29 +149,29 @@ export function rustArgSlots(positional, named, typeEnv, eCtx) {
   const namedTy = named.map(a => `${JSON.stringify(a.name)}: ${tag(a)}`).join(', ');
   const posVals = positional.map(val).join(', ');
   const posTy = positional.map(tag).join(', ');
-  if (positional.length > 0 && named.length > 0) {
+  if (named.length > 0) {
     return {
       payload: `{ let mut _arr: Vec<Value> = vec![${posVals}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`,
-      ty: `json!([[${posTy}, {${namedTy}}]])`,
+      ty: `json!([${posTy ? posTy + ', ' : ''}{${namedTy}}])`,
     };
   }
-  if (named.length > 0) return { payload: `{ let mut _nm = Map::new(); ${namedInserts} Value::Array(vec![Value::Object(_nm)]) }`, ty: `json!([[{${namedTy}}]])` };
-  return { payload: `Value::Array(vec![${posVals}])`, ty: `json!([[${posTy}]])` };
+  return { payload: `Value::Array(vec![${posVals}])`, ty: `json!([${posTy}])` };
 }
 
 // A call's op, \`[args, method]\` (bare \`method\` with no args), and the statement that puts
-// its args' ty on \`send_msg\` (none with no args). \`method\` is code for a Value.
+// its args' ty on \`send_msg\` and the message in its form (none with no args). \`method\` is code
+// for a Value.
 export function rustCallOp({ payload, ty }, method) {
   if (payload === null) return { opExpr: method, ty: null, tyInsert: '' };
-  return { opExpr: `Value::Array(vec![${payload}, ${method}])`, ty, tyInsert: `\n        send_msg.insert("ty".to_string(), ${ty});` };
+  return { opExpr: `Value::Array(vec![${payload}, ${method}])`, ty, tyInsert: `\n        send_msg.insert("ty".to_string(), ${ty}); bv_call_msg(&mut send_msg);` };
 }
 
-// The statements that put a #new's op and ty on a message map named `msg`.
-// No args, the op is bare `$new`.
+// The statements that put a #new's op and ty on a message map named \`msg\`.
+// No args, the op is bare \`$new\`.
 export function rustNewOpInserts(args, typeEnv, eCtx, msg = 'send_msg') {
   const { payload, ty } = rustNewArgs(args, typeEnv, eCtx);
   if (payload === null) return `${msg}.insert("op".to_string(), json!("$new"));${rustFrom(msg)}`;
-  return `${msg}.insert("op".to_string(), Value::Array(vec![${payload}, json!("$new")]));${rustFrom(msg)}${ty ? ` ${msg}.insert("ty".to_string(), ${ty});` : ''}`;
+  return `${msg}.insert("op".to_string(), Value::Array(vec![${payload}, json!("$new")]));${rustFrom(msg)}${ty ? ` ${msg}.insert("ty".to_string(), ${ty}); bv_call_msg(&mut ${msg});` : ''}`;
 }
 
 // A lambda as a value: its address, \`#<:@N>\`, answered by its \`@N\` arm (one a body generated
@@ -269,21 +273,26 @@ export function rustCellNotifyLines(cell, cellType, childPrefix = null, label = 
     ];
   lines.push(`    let _cur = self.state.get("${cellKey}").cloned().unwrap_or(Value::Null);`);
   // A subscribe made by an actor of a class declared in this one (outer_subscribe).
-  if (G.ctx.readsOuter) lines.push(`    if let Some(_at) = _sub_from.strip_prefix("__inst:") { self.bv_inst_sub_at(_at, &json!([_cur])); continue; }`);
+  // Its value as its reply holds it (bv_reply_in): its type's tag, or with none declared its own.
+  const curTag = cellType ? `Some(json!([${rustSlotTag(cellType, '_cur')}]))` : 'None';
+  if (G.ctx.readsOuter) lines.push(`    if let Some(_at) = _sub_from.strip_prefix("__inst:") { self.bv_inst_sub_at(_at, &bv_reply_in(json!([_cur]), ${curTag})); continue; }`);
   // A subscribe the instance made itself: its callback, its state in.
-  if (childPrefix !== null) lines.push(`    if _sub_from == "__own" { let _slot = _sub.get("slot").and_then(|v| v.as_i64()).unwrap_or(-1); self.child_${childPrefix}_dispatch_sub(_slot, &json!([_cur])); continue; }`);
+  if (childPrefix !== null) lines.push(`    if _sub_from == "__own" { let _slot = _sub.get("slot").and_then(|v| v.as_i64()).unwrap_or(-1); self.child_${childPrefix}_dispatch_sub(_slot, &bv_reply_in(json!([_cur]), ${curTag})); continue; }`);
   lines.push(
     '    if _sub_from == "__parent" {',
     '        if let Some(slot_val) = self.sub_slots.get(&format!("{}", _sub_id)).cloned() {',
     '            let slot = slot_val.as_i64().unwrap_or(-1);',
-    '            self.dispatch_sub(slot, &json!([_cur]));',
+    `            self.dispatch_sub(slot, &bv_reply_in(json!([_cur]), ${curTag}));`,
     '        }',
     '    } else {',
     '        let mut _resp = Map::new();',
     '        _resp.insert("id".to_string(), json!(_sub_id));',
-    '        _resp.insert("re".to_string(), json!([_cur]));',
+    // Its value, its tag alone: its type's, or, with none declared, its value's own, each in its
+    // message form (bv_tagged).
+    `        let (_re, _rt) = bv_tagged(&_cur, &${cellType ? `json!(${rustSlotTag(cellType, '_cur')})` : 'bv_ty_of(&_cur, &[])'});`,
+    '        _resp.insert("re".to_string(), _re);',
     '        _resp.insert("to".to_string(), json!(_sub_from));',
-    ...(cellType ? [`        _resp.insert("ty".to_string(), json!([${rustSlotTag(cellType, '_cur')}]));`] : []),
+    '        _resp.insert("ty".to_string(), _rt);',
     '        let _ = self.binding.send(Value::Object(_resp));',
     '    }',
     '}',
@@ -392,7 +401,7 @@ const CALL_SCOPED = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotExpr']);
 function scopedCall(expr, code) {
   if (!CALL_SCOPED.has(expr?.type)) return code;
   const scope = rustCallScope();
-  return code.replace(/self\.self_send\(/g, `self.self_send_at(${scope}, `).replace(/self\.call_fn\(/g, `self.call_fn_at(${scope}, `);
+  return code.replace(/self\.self_send\(/g, `self.self_send_at(${scope}, `).replace(/self\.bv_call_fn\(/g, `self.bv_call_fn_at(${scope}, `);
 }
 // Before a class's construction, the \`from\` its \`*(x)(:from)\` reads: the calling
 // scope, or a \`$new\`'s from as it arrived (already the request's).
@@ -559,9 +568,10 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         send_msg.insert("id".to_string(), json!(seq.to_string()));
         // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js): a Text goes escaped.
         let _ty: Value = json!(${JSON.stringify(domNewTy(dc, G.ctx.program, rustDomHostAddr))});
-        let _args = bv_text_out(&Value::Array(vec![Value::Object(_payload)]), &_ty.get(0).cloned());
+        let (_args, _t) = bv_op_arg(Value::Array(vec![Value::Object(_payload)]), _ty.get(0).cloned());
+        let _args = bv_text_out(&_args, &_t.as_ref().map(|t| bv_arg_tags(Some(&_args), t)));
         send_msg.insert("op".to_string(), Value::Array(vec![_args, json!("$new")]));
-        send_msg.insert("ty".to_string(), _ty);${rustFrom('send_msg')}
+        if let Some(_t) = _t { send_msg.insert("ty".to_string(), _t); }${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${JSON.stringify(rustDomHostAddr(dc.tag))}));
         self.bv_send(Value::Object(send_msg));
         self.await_new_response(&seq.to_string())
@@ -885,7 +895,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
           if (!G.ctx.stateVarNames?.has(cellName)) continue;
           subRegLines.push(`            self.inproc_cell_subs.entry(${JSON.stringify(wireLabel(cellName))}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(lc)}.to_string(), _id, ${JSON.stringify(ps.callbackName)}.to_string()));`);
           subRegLines.push(`            let _initial_val = self.state.get(${JSON.stringify(stateKey(cellName))}).cloned().unwrap_or(Value::Null);`);
-          subRegLines.push(`            self.child_${lc}_dispatch_at(_id, ${JSON.stringify(ps.callbackName)}, &Value::Array(vec![_initial_val]), "", "__parent");`);
+          subRegLines.push(`            self.child_${lc}_dispatch_at(_id, ${JSON.stringify(ps.callbackName)}, &bv_call_in(Value::Array(vec![_initial_val])), "", "__parent");`);
         }
       }
       return `{
@@ -930,7 +940,7 @@ ${subRegLines.join('\n')}
   if (expr.type === 'OuterSet') {
     const op = `${expr.updateOp === '<|' ? '$update' : '$set'} ${wireLabel(expr.name)}`;
     const t = orAny(expr.outerTypeEnc ?? inferType(expr.value, typeEnv));
-    return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; let _ = self.outer_send(${expr.outerLevel}, ${JSON.stringify(op)}, &Value::Array(vec![_v])); }`;
+    return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; let _ = self.outer_send(${expr.outerLevel}, ${JSON.stringify(op)}, &bv_call_in(Value::Array(vec![_v]))); }`;
   }
   if (expr.type === 'FunctionCallExpr' && expr.outerFnCall) {
     return `${genRustFnCallExpr(expr, typeEnv)}${rustOne()}`;
@@ -983,7 +993,7 @@ ${subRegLines.join('\n')}
     const calleeName = expr.callee?.name;
     const calleeType = calleeName && typeEnv ? typeEnv.get(calleeName) : null;
     // Recursive fn item: emit a direct `name(args)` Rust call. Any `self`-
-    // capturing dispatch (call_fn, self_send) fails in nested fn item context.
+    // capturing dispatch (bv_call_fn, self_send) fails in nested fn item context.
     const isRecursiveFnSelf = calleeName && G.ctx.recursiveFnNames?.has(calleeName);
     if (isRecursiveFnSelf) {
       const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
@@ -995,10 +1005,10 @@ ${subRegLines.join('\n')}
     const isFnTyped = isLocalLambda || calleeType === 'Function' || isFn(calleeType);
     // Local-identifier fallback: by this point we've ruled out actor fns, public
     // fns, destructured members, and constructors. Any remaining Identifier
-    // callee must be a function value held in a local — route through call_fn.
+    // callee must be a function value held in a local — route through bv_call_fn.
     const isUnknownLocalIdent = expr.callee?.type === 'Identifier' && calleeName && !isFnTyped;
     if ((isFnTyped || isUnknownLocalIdent) && calleeName) {
-      // Function-typed param/var: call_fn dispatches to the handler name stored in the value
+      // Function-typed param/var: bv_call_fn dispatches to the handler name stored in the value
       // Returns a scalar Value (unwrapped from wire format via BvObject::pack().one())
       const calleeRef = G.ctx.stateVarNames.has(calleeName)
         ? `self.state.get("${stateKey(calleeName)}").cloned().unwrap_or(Value::Null)`
@@ -1007,7 +1017,7 @@ ${subRegLines.join('\n')}
       if (callArgs.length === 0) {
         return fnValueTyped(expr, `{ let _cfr = ${callFnCode(calleeRef, '&Value::Object(Map::new())')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
       }
-      // Pre-compute nested call_fn/self_send args to avoid double &mut self borrow
+      // Pre-compute nested bv_call_fn/self_send args to avoid double &mut self borrow
       const precomputes = [];
       // Pre-compute state var access to avoid borrow conflict
       if (G.ctx.stateVarNames.has(calleeName)) {
@@ -1016,7 +1026,7 @@ ${subRegLines.join('\n')}
       const fnRef = G.ctx.stateVarNames.has(calleeName) ? '_fn_ref' : rustSsaResolve(calleeName);
       const argExprs = callArgs.map((a, i) => {
         const raw = genRustExpr(a, typeEnv, eCtx);
-        if (raw.includes('self.call_fn') || raw.includes('self.self_send')) {
+        if (raw.includes('self.bv_call_fn') || raw.includes('self.self_send')) {
           const tmp = `_fnarg_${i}`;
           precomputes.push(`let ${tmp} = ${raw};`);
           return a.fnValueTyped ? toJsonValue(tmp, a.valueTypeEnc) : tmp;
@@ -1090,7 +1100,7 @@ ${subRegLines.join('\n')}
           return `${one ? 'BvObject::pack(&' : ''}{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
         ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") {
-            self.self_send(&_addr, &json!([${posVals}]))
+            self.self_send(&_addr, &bv_call_in(json!([${posVals}])))
         } else {
             let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
             let send_id = seq.to_string();
@@ -1106,7 +1116,7 @@ ${subRegLines.join('\n')}
         return `{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
         ${rustUpArm(posVals, true)}if _addr == "#<:>" || _addr.starts_with("#<:") {
-            let _ = self.self_send(&_addr, &json!([${posVals}]));
+            let _ = self.self_send(&_addr, &bv_call_in(json!([${posVals}])));
             Value::Null
         } else {
             let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
@@ -1170,9 +1180,9 @@ ${subRegLines.join('\n')}
         }
         if (enclosing) {
           instancePackedReplies.add(expr);
-          return `self.child_${enclosing}_dispatch_at(${idExpr}, ${method}, &${payloadX}, "", "__parent")`;
+          return `self.child_${enclosing}_dispatch_at(${idExpr}, ${method}, &bv_call_in(${payloadX}), "", "__parent")`;
         }
-        return `{ let (re, ty, _) = self.handle_op_at(${idExpr}, ${method}, &json!({}), &${payloadX}, "__parent", ""); let re = re.unwrap_or(Value::Null); ty.map_or_else(|| re.clone(), |t| bv_unwire_reply(&re, &t)) }`;
+        return `{ let (re, ty, _) = self.handle_op_at(${idExpr}, ${method}, &json!({}), &bv_call_in(${payloadX}), "__parent", ""); let re = re.unwrap_or(Value::Null); ty.map_or_else(|| re.clone(), |t| bv_unwire_reply(&re, &t)) }`;
       }
     }
     // A cell typed with a class of this file holds a ref to one of its actors: its
@@ -1196,7 +1206,7 @@ ${subRegLines.join('\n')}
       const method = JSON.stringify(wireOpOf(expr));
       const payload = instancePayload(expr.args, typeEnv, eCtx);
       if (spawnClass === '__self__') {
-        return `{ let (re, ty, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &${payload}, "__parent", ""); let re = re.unwrap_or(Value::Null); ty.map_or_else(|| re.clone(), |t| bv_unwire_reply(&re, &t)) }`;
+        return `{ let (re, ty, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &bv_call_in(${payload}), "__parent", ""); let re = re.unwrap_or(Value::Null); ty.map_or_else(|| re.clone(), |t| bv_unwire_reply(&re, &t)) }`;
       }
       return classCall(spawnClass.toLowerCase(), idVar, method, payload, expr);
     }
@@ -1257,7 +1267,7 @@ ${subRegLines.join('\n')}
         const posVals = positional.map(a => { const v = a.expr ? genRustExpr(a.expr, typeEnv) : rustIdent(a.name); const t = a.typeEnc ?? inferLiteralType(a.expr) ?? inferType(a.expr, typeEnv); return toJsonValue(v, orAny(t)); });
         payload = valueArray(posVals);
       }
-      return `{ let _cn = ${childRef}; self.child_dispatch(&_cn, ${method}, &${payload}, "", "__parent") }`;
+      return `{ let _cn = ${childRef}; self.child_dispatch(&_cn, ${method}, &bv_call_in(${payload}), "", "__parent") }`;
     }
     // The address the front end worked out (src/opre.js): a dependency, a member
     // path through it (`Svc.s.get()` is `@get` to `Svc @s`), or a local bound to one.
@@ -1317,39 +1327,32 @@ ${subRegLines.join('\n')}
     // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
     const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustArgTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
       ? `bv_val((${genArgValRaw(a)}).clone())` : null);
-    let opExpr, tyExpr;
-    if (positional.length > 0 && named.length > 0) {
-      const posVals = positional.map(genArgValWrapped).join(', ');
-      const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${genArgValWrapped(a)});`).join(' ');
-      opExpr = `{ let mut _arr: Vec<Value> = vec![${posVals}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(vec![Value::Array(_arr), json!(${method})]) }`;
-      const posTy = positional.map(argTag).join(', ');
-      const namedTy = named.map(a => `"${a.name}": ${argTag(a)}`).join(', ');
-      tyExpr = `json!([[${posTy}, {${namedTy}}]])`;
-    } else if (named.length > 0) {
-      const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${genArgValWrapped(a)});`).join(' ');
-      opExpr = `{ let mut _nm = Map::new(); ${namedInserts} Value::Array(vec![Value::Array(vec![Value::Object(_nm)]), json!(${method})]) }`;
-      const namedTy = named.map(a => `"${a.name}": ${argTag(a)}`).join(', ');
-      tyExpr = `json!([[{${namedTy}}]])`;
-    } else {
-      const posVals = positional.map(genArgValWrapped);
-      opExpr = `Value::Array(vec![Value::Array(vec![${posVals.join(', ')}]), json!(${method})])`;
-      const posTy = positional.map(argTag).join(', ');
-      tyExpr = `json!([[${posTy}]])`;
-    }
+    // Its args as a list, and their tags, put in a message's form (bv_op_wire): with none, its op
+    // is its name.
+    const posVals = positional.map(genArgValWrapped).join(', ');
+    const posTy = positional.map(argTag).join(', ');
+    const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${genArgValWrapped(a)});`).join(' ');
+    const namedTy = named.map(a => `"${a.name}": ${argTag(a)}`).join(', ');
+    const argsExpr = named.length > 0
+      ? `{ let mut _arr: Vec<Value> = vec![${posVals}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`
+      : `Value::Array(vec![${posVals}])`;
+    const tagsExpr = named.length > 0 ? `json!([${posTy ? posTy + ', ' : ''}{${namedTy}}])` : `json!([${posTy}])`;
+    const call = `let (_arg, _arg_ty) = bv_op_wire(${argsExpr}, Some(${tagsExpr})); let _op = match _arg { Some(a) => json!([a, ${method}]), None => json!(${method}) };`;
     // Its op and tags first: an arg may itself be a send (a granted address read in it).
     if (held) {
       instancePackedReplies.add(expr);
-      return `{ let _to = ${to}; let _op = ${opExpr}; let _ty = ${tyExpr}; self.bv_held_send(_to, _op, Some(_ty)) }`;
+      return `{ let _to = ${to}; ${call} self.bv_held_send(_to, _op, _arg_ty) }`;
     }
     return `{
+        ${call}
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let send_id = seq.to_string();
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(send_id));
-        send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}
+        send_msg.insert("op".to_string(), _op);${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${to}));
-        send_msg.insert("ty".to_string(), ${tyExpr});
+        if let Some(_t) = _arg_ty { send_msg.insert("ty".to_string(), _t); }
         self.bv_send(Value::Object(send_msg));
         ${awaitUnlessSilent('send_id')}
     }`;
@@ -2392,7 +2395,8 @@ function genRustFnCallExprBody(expr, typeEnv) {
   const calleeName = expr.callee.name;
   // Self-send: call through handle_op dispatch, return re value
   // Use child dispatch when inside child actor context
-  const selfSendCall = (payload) => (expr.outerFnCall
+  // Its args as a call's message holds them, tagged (bv_call_in).
+  const selfSendCall = (payload0) => { const payload = `&bv_call_in((${payload0.replace(/^&/, '')}).clone())`; return (expr.outerFnCall
     // A function of an actor this class is declared in (src/outer_reads.js).
     ? `bv_call_self(|| self.outer_send(${expr.outerLevel}, "${wireLabel(calleeName)}", ${payload}))`
     // In a class block, a call resolves through the call's context.
@@ -2400,7 +2404,7 @@ function genRustFnCallExprBody(expr, typeEnv) {
     ? `bv_call_self(|| self.bv_ctx_send_of("${wireLabel(calleeName)}", ${payload}, ${expr.inheritedCall === 'direct'}, ${expr.inheritedFrom ? `Some(${JSON.stringify(expr.inheritedFrom)})` : 'None'}))`
     : G.ctx.childSelfSendPrefix
     ? `bv_call_self(|| self.child_${G.ctx.childSelfSendPrefix}_dispatch("${wireLabel(calleeName)}", ${payload}, "", "__parent"))`
-    : `bv_call_self(|| self.self_send("${wireLabel(calleeName)}", ${payload}))`);
+    : `bv_call_self(|| self.self_send("${wireLabel(calleeName)}", ${payload}))`); };
   if (expr.args.length === 0) {
     return `{ let _re = ${selfSendCall('&Value::Object(Map::new())')}; BvObject::tagged(&_re, self.last_self_ty.take()) }`;
   }
@@ -2503,7 +2507,7 @@ function genRustDestructureParams(params, message = null) {
 
   if (hasPositional) {
     // Split by the message's tags, else by the params: with no named one, every value is positional.
-    const ty = message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None';
+    const ty = message ? `bv_arg_ty(${message}).as_ref()` : 'None';
     const named = params.some(p => !p.positional && !p.rest);
     lines.push(`                let _s = BvObject::args(&payload, ${ty}, ${named});`);
   }
@@ -2513,12 +2517,12 @@ function genRustDestructureParams(params, message = null) {
   // A Tuple comes as its entries, split by its tag on the message (\`at\`: its index, or its
   // name), and is held as one, as a local Tuple is.
   const bind = (p, accessor, at) => (envTypeOf(p) === 'Tuple' && !p.ref
-    ? `BvObject::tagged(&${convertFromValue(accessor, 'Anything')}, bv_arg_tag(${message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None'}, &json!(${at})))`
+    ? `BvObject::tagged(&${convertFromValue(accessor, 'Anything')}, bv_arg_tag(${message ? `bv_arg_ty(${message}).as_ref()` : 'None'}, &json!(${at})))`
     : convertFromValue(accessor, envTypeOf(p)));
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) {
       // The args whole, split by their tags; with none, a rest takes named ones too.
-      lines.push(`                let ${rustIdent(p.name)} = BvObject::args(&payload, ${message ? `${message}.get("ty").and_then(|t| t.get(0))` : 'None'}, true);`);
+      lines.push(`                let ${rustIdent(p.name)} = BvObject::args(&payload, ${message ? `bv_arg_ty(${message}).as_ref()` : 'None'}, true);`);
       continue;
     }
     if (p.positional && envTypeOf(p) === 'Tuple') {
@@ -2546,7 +2550,7 @@ function genRustDestructureParams(params, message = null) {
 
 function genRecursiveFnDef(name, funcNode, typeEnv) {
   // Mark this name as a recursive fn item context so nested call sites use a
-  // direct `name(args)` Rust call instead of `self.call_fn(&name, ...)`. The
+  // direct `name(args)` Rust call instead of `self.bv_call_fn(&name, ...)`. The
   // generated `fn name(...)` is a nested fn item with no `self` available.
   if (!G.ctx.recursiveFnNames) G.ctx.recursiveFnNames = new Set();
   G.ctx.recursiveFnNames.add(name);
@@ -2694,7 +2698,7 @@ function instancePayload(args, typeEnv, eCtx) {
 // its call runs there (bv_up_call). \`quiet\`: its reply isn't waited for.
 export function rustUpArm(args, quiet = false) {
   if (!G.ctx.childSelfSendPrefix) return '';
-  const call = `self.bv_up_call(&_addr, &json!([${args}]))`;
+  const call = `self.bv_up_call(&_addr, &bv_call_in(json!([${args}])))`;
   return `if _addr.starts_with("#<..:") { ${quiet ? `let _ = ${call}; Value::Null` : call} } else `;
 }
 
@@ -2729,10 +2733,10 @@ function classCall(lc, ref, method, payload, expr) {
   // Its function values go in as it sees them (bv_fn_down).
   const down = G.ctx.readsOuter ? ' let _p = self.bv_fn_down(&_p);' : '';
   if (expr.method.endsWith('.') || expr.launched) {
-    return `{ let _inst = ${ref}.clone(); let _p = ${payload};${down} self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;
+    return `{ let _inst = ${ref}.clone(); let _p = bv_call_in(${payload});${down} self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;
   }
   if (expr.type === 'DotCallExpr') instancePackedReplies.add(expr);
-  return `{ let _inst = ${ref}.clone(); let _p = ${payload};${down} self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
+  return `{ let _inst = ${ref}.clone(); let _p = bv_call_in(${payload});${down} self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
 }
 
 // A call's wire op: the lowered one (`$get` for a cell read, src/opre.js), else

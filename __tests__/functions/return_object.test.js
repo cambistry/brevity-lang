@@ -25,19 +25,19 @@ describe('returning a tuple forwards a reply', () => {
   it('return r — names reach the caller', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'testReturn', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [{ result: 1 }], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: { result: 1 }, to: 'c' }) },
     );
   });
   it('implicit r — names reach the caller', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'testImplicit', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [{ result: 2 }], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: { result: 2 }, to: 'c' }) },
     );
   });
   it('implicit r in a lambda', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'testLambda', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [{ result: 3 }], to: 'c' }) },
+      { output: expect.objectContaining({ id: '1', re: { result: 3 }, to: 'c' }) },
     );
   });
 });

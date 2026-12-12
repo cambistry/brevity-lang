@@ -65,7 +65,7 @@ const script = `
 describe('a class reads the actors it is declared in', () => {
   it('reads its enclosing class\'s cell and the file\'s', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':Outer', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Outer', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<:Outer:\d+>$/) }) },
       { input: { id: '2', op: 'get', to: ':Outer:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 11, to: 'c' }) },
@@ -74,7 +74,7 @@ describe('a class reads the actors it is declared in', () => {
 
   it('reads its enclosing class\'s param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':Outer', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Outer', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<:Outer:\d+>$/) }) },
       { input: { id: '2', op: 'param', to: ':Outer:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 10, to: 'c' }) },
@@ -83,7 +83,7 @@ describe('a class reads the actors it is declared in', () => {
 
   it('reads a cell two classes up', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':Outer', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Outer', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<:Outer:\d+>$/) }) },
       { input: { id: '2', op: 'deep', to: ':Outer:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 111, to: 'c' }) },
@@ -92,7 +92,7 @@ describe('a class reads the actors it is declared in', () => {
 
   it('takes the innermost of two names', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':Outer', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Outer', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<:Outer:\d+>$/) }) },
       { input: { id: '2', op: 'label', to: ':Outer:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'outer', to: 'c' }) },
@@ -101,9 +101,9 @@ describe('a class reads the actors it is declared in', () => {
 
   it('reads the actor that constructed it, so two Outers give different values', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':Outer', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Outer', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<:Outer:\d+>$/) }) },
-      { input: { id: '2', op: [20, '$new'], ty: ['Integer'], to: ':Outer', from: 'c' } },
+      { input: { id: '2', op: [[20], '$new'], ty: 'Integer', to: ':Outer', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: expect.stringMatching(/^#<:Outer:\d+>$/) }) },
       { input: { id: '3', op: 'bump!', to: ':Outer:1', from: 'c' } },
       { output: expect.objectContaining({ id: '3', re: '#<:Outer:1>' }) },

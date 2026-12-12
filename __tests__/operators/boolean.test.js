@@ -28,61 +28,61 @@ describe('and, or, not', () => {
 
   it('and', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true, true], 'both'], ty: [['Boolean', 'Boolean']], from: 'c' } },
+      { input: { id: '1', op: [[true, true], 'both'], ty: ['Boolean', 'Boolean'], from: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [[true, false], 'both'], ty: [['Boolean', 'Boolean']], from: 'c' } },
+      { input: { id: '2', op: [[true, false], 'both'], ty: ['Boolean', 'Boolean'], from: 'c' } },
       { output: { id: '2', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('or', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false, true], 'either'], ty: [['Boolean', 'Boolean']], from: 'c' } },
+      { input: { id: '1', op: [[false, true], 'either'], ty: ['Boolean', 'Boolean'], from: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [[false, false], 'either'], ty: [['Boolean', 'Boolean']], from: 'c' } },
+      { input: { id: '2', op: [[false, false], 'either'], ty: ['Boolean', 'Boolean'], from: 'c' } },
       { output: { id: '2', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('not', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [true, 'neg'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '1', op: [[true], 'neg'], ty: 'Boolean', from: 'c' } },
       { output: { id: '1', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('and binds tighter than or', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true, false, false], 'mixed'], ty: [['Boolean', 'Boolean', 'Boolean']], from: 'c' } },
+      { input: { id: '1', op: [[true, false, false], 'mixed'], ty: ['Boolean', 'Boolean', 'Boolean'], from: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [[false, true, false], 'mixed'], ty: [['Boolean', 'Boolean', 'Boolean']], from: 'c' } },
+      { input: { id: '2', op: [[false, true, false], 'mixed'], ty: ['Boolean', 'Boolean', 'Boolean'], from: 'c' } },
       { output: { id: '2', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('not is looser than a comparison', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1, 'notEquals'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[1], 'notEquals'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: false, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [2, 'notEquals'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[2], 'notEquals'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: true, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('in an if condition', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [5, 'inRange'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[5], 'inRange'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [12, 'inRange'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[12], 'inRange'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('the right operand runs only when the left doesn\'t settle it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [false, 'short!'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '1', op: [[false], 'short!'], ty: 'Boolean', from: 'c' } },
       { output: { id: '1', re: 0, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [true, 'short!'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '2', op: [[true], 'short!'], ty: 'Boolean', from: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
@@ -141,38 +141,38 @@ describe('a prefix !', () => {
 
   it('negates its operand', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [true, 'neg'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '1', op: [[true], 'neg'], ty: 'Boolean', from: 'c' } },
       { output: { id: '1', re: false, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [true, 'twice'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '2', op: [[true], 'twice'], ty: 'Boolean', from: 'c' } },
       { output: { id: '2', re: true, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('binds to its operand alone, and to a group', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true, false], 'binds'], ty: [['Boolean', 'Boolean']], from: 'c' } },
+      { input: { id: '1', op: [[true, false], 'binds'], ty: ['Boolean', 'Boolean'], from: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [5, 'grouped'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[5], 'grouped'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('in an if, and as a null guard\'s early exit', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [false, 'branch'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '1', op: [[false], 'branch'], ty: 'Boolean', from: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [null, 'guard'], ty: ['null'], from: 'c' } },
+      { input: { id: '2', op: [[null], 'guard'], ty: 'null', from: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: ['abc', 'guard'], ty: ['Text'], from: 'c' } },
+      { input: { id: '3', op: [['abc'], 'guard'], ty: 'Text', from: 'c' } },
       { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('short-circuits beside a writer named with !', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [true, 'short!'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '1', op: [[true], 'short!'], ty: 'Boolean', from: 'c' } },
       { output: { id: '1', re: 0, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [false, 'short!'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '2', op: [[false], 'short!'], ty: 'Boolean', from: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
     );
   });

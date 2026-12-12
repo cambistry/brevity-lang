@@ -138,14 +138,14 @@ describe('\\\\ inline comments, run', () => {
 
   it('a `\\\\` comment', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2, 3], 'add'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [[2, 3], 'add'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a run of three, holding a `\\\\`', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2, 3], 'held'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [[2, 3], 'held'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });

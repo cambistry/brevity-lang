@@ -34,7 +34,7 @@ describe('named param — rename', () => {
   it('typed rename runs', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typed', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [{ result: 42 }] }) },
+      { output: expect.objectContaining({ id: '1', re: { result: 42 } }) },
     );
   });
 
@@ -48,7 +48,7 @@ describe('named param — rename', () => {
   it('a lone name that is a type in scope is the type', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'lone', from: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [{ result: 3 }] }) },
+      { output: expect.objectContaining({ id: '1', re: { result: 3 } }) },
     );
   });
 

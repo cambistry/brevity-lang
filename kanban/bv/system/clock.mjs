@@ -27,7 +27,7 @@ export const document = {
 
 function create(binding) {
   const { timers } = binding;
-  const tick = (sub) => binding.post({ id: sub.id, re: wire([new Date(timers.now()).toISOString()]), ty: ['Text'], to: sub.to });
+  const tick = (sub) => binding.post({ id: sub.id, re: wire(new Date(timers.now()).toISOString()), ty: 'Text', to: sub.to });
   const subs = [];
   return {
     receive(msg) {

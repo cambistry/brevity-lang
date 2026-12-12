@@ -225,9 +225,9 @@ describe('the override table, as the child sends it', () => {
     await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['total', 'f', '~count', '~h'] }], '$extend'], to: 'svc:A', from: ':B' } },
+        { output: { id: '1', op: [[{ block: ['total', 'f', '~count', '~h'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', from: ':B' } },
         { input: { id: '1', re: [], to: ':B', from: 'svc:A' } },
-        { output: { id: '2', op: [[{ block: ['total', 'f', '~count', '~h', '~k'] }], '$extend'], as: ':C', to: 'svc:A', from: ':B' } },
+        { output: { id: '2', op: [[{ block: ['total', 'f', '~count', '~h', '~k'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', from: ':B' } },
         { input: { id: '2', re: [], to: ':B', from: 'svc:A' } },
       ],
     });
@@ -237,9 +237,9 @@ describe('the override table, as the child sends it', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['total', 'f', '~count', '~h'] }], '$extend'], to: 'svc:A', from: ':B' } },
+        { output: { id: '1', op: [[{ block: ['total', 'f', '~count', '~h'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', from: ':B' } },
         { input: { id: '1', re: [], to: ':B', from: 'svc:A' } },
-        { output: { id: '2', op: [[{ block: ['total', 'f', '~count', '~h', '~k'] }], '$extend'], as: ':C', to: 'svc:A', from: ':B' } },
+        { output: { id: '2', op: [[{ block: ['total', 'f', '~count', '~h', '~k'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', from: ':B' } },
         { input: { id: '2', re: [], to: ':B', from: 'svc:A' } },
       ],
     });

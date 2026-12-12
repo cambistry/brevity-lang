@@ -16,12 +16,12 @@ describe('the page router rejects bracketed address fields', () => {
   it.each([
     ['to', { to: '#<HTML:div>', from: 'caller' }],
     ['from', { to: 'HTML:div', from: '#<caller>' }],
-    ['ty', { to: 'HTML:div', from: 'caller', ty: [[{ children: '#<List>' }]] }],
+    ['ty', { to: 'HTML:div', from: 'caller', ty: { children: '#<List>' } }],
   ])('a bracketed `%s`', async (_, fields) => {
     const page = await loadPage(html);
     const inbox = [];
     await page.register('caller', m => inbox.push(m));
-    await page.send({ id: '1', op: [[{ children: [] }], '$new'], ty: [[{ children: ['%t', 'List', ['Anything']] }]], ...fields });
+    await page.send({ id: '1', op: [[{ children: [] }], '$new'], ty: { children: ['%t', 'List'] }, ...fields });
     expect(inbox).toEqual([{ id: '1', ex: { $new: 'bad_address' }, to: 'caller' }]);
     expect(await page.evaluate(() => document.querySelectorAll('div').length)).toBe(0);
   });
@@ -30,7 +30,7 @@ describe('the page router rejects bracketed address fields', () => {
     const page = await loadPage(html);
     const inbox = [];
     await page.register('caller', m => inbox.push(m));
-    await page.send({ id: '1', op: [[{ children: [] }], '$new'], ty: [[{ children: ['%t', 'List', ['Anything']] }]], to: 'HTML:div', from: 'caller' });
+    await page.send({ id: '1', op: [[{ children: [] }], '$new'], ty: { children: ['%t', 'List'] }, to: 'HTML:div', from: 'caller' });
     expect(inbox).toEqual([expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<HTML:div:\d+>$/) })]);
   });
 });

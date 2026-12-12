@@ -62,7 +62,7 @@ describe('class params — file-level *Point write-cap', () => {
     );
 
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [[3, 4], 'shift.'], 'ty': [['Integer', 'Integer']], from: 'caller' } },
+      { input: { id: '1', op: [[3, 4], 'shift.'], 'ty': ['Integer', 'Integer'], from: 'caller' } },
       { input: { id: '2', test: { get: '~coords' }, from: 't' } },
       { output: { id: '2', re: [3, 4], ty: ':Point', to: 't' } },
     );
@@ -87,7 +87,7 @@ describe('class params — file-level *List write-cap', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'reset.', from: 'caller' } },
       { input: { id: '2', test: { get: '~ns' }, from: 't' } },
-      { output: { id: '2', re: [9, 8, 7], ty: ['%t', 'List', ['Integer']], to: 't' } },
+      { output: { id: '2', re: [9, 8, 7], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 't' } },
     );
   });
 });

@@ -46,7 +46,7 @@ describe('test.update — mixed positional + named args', () => {
 
   it('updates with positional + named args', async () => {
     await expectBehavior(script,
-      { input: { test: { update: [11, { label: 'eleven' }], ty: [['Integer', { label: 'Text' }]] }, from: 't' } },
+      { input: { test: { update: [11, { label: 'eleven' }], ty: ['Integer', { label: 'Text' }] }, from: 't' } },
       { input: { id: '1', test: { get: '~p' }, from: 't' } },
       { input: { id: '2', test: { get: '~label' }, from: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 11, to: 't' } },
@@ -88,7 +88,7 @@ describe('test.update — then mutate with public function', () => {
         { input: { test: { update: 10 }, from: 't' } },
         { input: { id: '1', test: { op: 'inc!' }, from: 't' } },
         { input: { id: '2', test: { get: '~count' }, from: 't' } },
-        { output: expect.objectContaining({ id: '1', re: [{ count: 11 }] }) },
+        { output: expect.objectContaining({ id: '1', re: { count: 11 } }) },
         { output: { id: '2', 'ty': 'Integer', re: 11, to: 't' } },
     );
   });
@@ -99,7 +99,7 @@ describe('test.update — child actor via normal dispatch', () => {
   it('update handler works through child dispatch', async () => {
     await expectBehavior(countScript,
       { input: { id: '1', op: 'updateAndGet', from: 'c' } },
-      { output: { id: '1', 'ty': [{ name: 'Text' }], re: [{ name: 'Alice' }], to: 'c' } },
+      { output: { id: '1', 'ty': { name: 'Text' }, re: { name: 'Alice' }, to: 'c' } },
     );
   });
 });

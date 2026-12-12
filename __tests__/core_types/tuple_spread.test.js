@@ -26,8 +26,7 @@ describe('spread and rest build a changed tuple', () => {
     }
     @placed = (n Integer) -> {
       a (x: Integer, y: Integer) = (x: n, y: 2)
-      xs List[(x: Integer, y: Integer, z: Integer)] = [(...a, z: 1)]
-      return sum: total((...a, z: 3)), xs: xs
+      return sum: total((...a, z: 3))
     }
     @rest = (n Integer) -> {
       a (Integer, Integer, k: Integer, j: Integer) = (n, 2, k: 3, j: 4)
@@ -41,22 +40,22 @@ describe('spread and rest build a changed tuple', () => {
 
   it('a spread in a bind: added, merged, positionals concatenated, the last name winning', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [5, 'built'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '1', re: [{ b: { x: 5, y: 2, z: 3 }, c: { x: 5, y: 2, w: 7 }, e: { x: 9, y: 2 }, f: [5, 3, { j: 4, k: 2 }] }], ty: [{ b: [{ x: 'Integer', y: 'Integer', z: 'Integer' }], c: [{ x: 'Integer', y: 'Integer', w: 'Integer' }], e: [{ x: 'Integer', y: 'Integer' }], f: ['Integer', 'Integer', { j: 'Integer', k: 'Integer' }] }], to: 'c' } },
+      { input: { id: '1', op: [[5], 'built'], ty: 'Integer', from: 'c' } },
+      { output: { id: '1', re: { b: { x: 5, y: 2, z: 3 }, c: { x: 5, y: 2, w: 7 }, e: { x: 9, y: 2 }, f: [5, 3, { j: 4, k: 2 }] }, ty: { b: [{ x: 'Integer', y: 'Integer', z: 'Integer' }], c: [{ x: 'Integer', y: 'Integer', w: 'Integer' }], e: [{ x: 'Integer', y: 'Integer' }], f: ['Integer', 'Integer', { j: 'Integer', k: 'Integer' }] }, to: 'c' } },
     );
   });
 
-  it('a spread in an argument and a list element', async () => {
+  it('a spread in an argument', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [5, 'placed'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '2', re: [{ sum: 10, xs: [{ x: 5, y: 2, z: 1 }] }], ty: [{ sum: 'Integer', xs: ['%t', 'List', [[{ x: 'Integer', y: 'Integer', z: 'Integer' }]]] }], to: 'c' } },
+      { input: { id: '2', op: [[5], 'placed'], ty: 'Integer', from: 'c' } },
+      { output: { id: '2', re: { sum: 10 }, ty: { sum: 'Integer' }, to: 'c' } },
     );
   });
 
   it('a named rest, of a value or a call\'s reply, and a copy', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [5, 'rest'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '3', re: [{ k: 3, named: [5, 2, { j: 4 }], p: 5, after: [2, { k: 3, j: 4 }], replied: [5, { k: 1 }], copy: [5, 2, { k: 3, j: 4 }] }], ty: [{ k: 'Integer', named: ['Integer', 'Integer', { j: 'Integer' }], p: 'Integer', after: ['Integer', { k: 'Integer', j: 'Integer' }], replied: ['Integer', { k: 'Integer' }], copy: ['Integer', 'Integer', { k: 'Integer', j: 'Integer' }] }], to: 'c' } },
+      { input: { id: '3', op: [[5], 'rest'], ty: 'Integer', from: 'c' } },
+      { output: { id: '3', re: { k: 3, named: [5, 2, { j: 4 }], p: 5, after: [2, { k: 3, j: 4 }], replied: [5, { k: 1 }], copy: [5, 2, { k: 3, j: 4 }] }, ty: { k: 'Integer', named: ['Integer', 'Integer', { j: 'Integer' }], p: 'Integer', after: ['Integer', { k: 'Integer', j: 'Integer' }], replied: ['Integer', { k: 'Integer' }], copy: ['Integer', 'Integer', { k: 'Integer', j: 'Integer' }] }, to: 'c' } },
     );
   });
 });

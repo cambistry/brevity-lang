@@ -224,7 +224,7 @@ describe('explicit form — actor routing', () => {
         { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
-        { output: { id: '4', op: [2, 'double'], ty: ['Integer'], to: 'Doubler' } },
+        { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
       ],
     });
     await expectActorBehavior(actor,
@@ -238,9 +238,9 @@ describe('explicit form — actor routing', () => {
       // First post after the cursor: t.get() routed to the actor
       { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
       // Reply to t.get() with the value
-      { input: { id: '5', re: [{ value: 42 }], ty: [{ value: 'Integer' }] } },
+      { input: { id: '5', re: { value: 42 }, ty: { value: 'Integer' } } },
       // Final reply to the original caller
-      { output: expect.objectContaining({ id: '99', re: [{ value: 42 }], to: 'caller' }) },
+      { output: expect.objectContaining({ id: '99', re: { value: 42 }, to: 'caller' }) },
     );
   });
 
@@ -251,7 +251,7 @@ describe('explicit form — actor routing', () => {
         { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
-        { output: { id: '4', op: [2, 'double'], ty: ['Integer'], to: 'Doubler' } },
+        { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
       ],
     });
     await expectActorBehavior(actor,
@@ -273,7 +273,7 @@ describe('explicit form — multiple actors', () => {
         { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
-        { output: { id: '4', op: [2, 'double'], ty: ['Integer'], to: 'Doubler' } },
+        { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
       ],
     });
     await expectActorBehavior(actor,
@@ -285,13 +285,13 @@ describe('explicit form — multiple actors', () => {
       // Hit a
       { input: { id: '10', op: 'ping_a', from: 'caller' } },
       { output: expect.objectContaining({ op: 'ping', to: 'Tagged/A' }) },
-      { input: { id: '5', re: [{ ok: 'A' }], ty: [{ ok: 'Text' }] } },
-      { output: expect.objectContaining({ id: '10', re: [{ ok: 'A' }], to: 'caller' }) },
+      { input: { id: '5', re: { ok: 'A' }, ty: { ok: 'Text' } } },
+      { output: expect.objectContaining({ id: '10', re: { ok: 'A' }, to: 'caller' }) },
       // Hit b
       { input: { id: '20', op: 'ping_b', from: 'caller' } },
       { output: expect.objectContaining({ op: 'ping', to: 'Tagged/B' }) },
-      { input: { id: '6', re: [{ ok: 'B' }], ty: [{ ok: 'Text' }] } },
-      { output: expect.objectContaining({ id: '20', re: [{ ok: 'B' }], to: 'caller' }) },
+      { input: { id: '6', re: { ok: 'B' }, ty: { ok: 'Text' } } },
+      { output: expect.objectContaining({ id: '20', re: { ok: 'B' }, to: 'caller' }) },
     );
   });
 });
@@ -300,12 +300,12 @@ describe('explicit form — full roundtrip', () => {
   it('construct, call method with arg, mock reply, return to caller', async () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '7', op: [[{ n: 5 }], 'compute'], from: 'tester', 'ty': [[{ n: 'Integer' }]] } },
+      { input: { id: '7', op: [[{ n: 5 }], 'compute'], from: 'tester', 'ty': { n: 'Integer' } } },
       { output: expect.objectContaining({ op: [[{ base: 0 }], '$new'], to: './calc' }) },
       { input: { id: '1', re: '#<Calc/1>', 'ty': './calc', from: './calc' } },
       { output: expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Calc/1' }) },
-      { input: { id: '2', re: [{ result: 10 }], ty: [{ result: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '7', re: [{ answer: 11 }], to: 'tester' }) },
+      { input: { id: '2', re: { result: 10 }, ty: { result: 'Integer' } } },
+      { output: expect.objectContaining({ id: '7', re: { answer: 11 }, to: 'tester' }) },
     );
   });
 });
@@ -327,8 +327,8 @@ describe('explicit form — deferred (function-body) construction', () => {
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
       { input: { id: '1', re: '#<Thing/42>', 'ty': './thing', from: './thing' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/42' }) },
-      { input: { id: '2', re: [{ value: 17 }], ty: [{ value: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '99', re: [{ value: 17 }], to: 'caller' }) },
+      { input: { id: '2', re: { value: 17 }, ty: { value: 'Integer' } } },
+      { output: expect.objectContaining({ id: '99', re: { value: 17 }, to: 'caller' }) },
     );
   });
 });
@@ -516,8 +516,8 @@ describe('an unclaimed dependency — document from options.remotes', () => {
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './unclaimed' }) },
       { input: { id: '1', re: '#<Unclaimed/9>', 'ty': './unclaimed', from: './unclaimed' } },
       { output: expect.objectContaining({ op: 'get', to: 'Unclaimed/9' }) },
-      { input: { id: '2', re: [{ value: 17 }], ty: [{ value: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '50', re: [{ value: 17 }], to: 'caller' }) },
+      { input: { id: '2', re: { value: 17 }, ty: { value: 'Integer' } } },
+      { output: expect.objectContaining({ id: '50', re: { value: 17 }, to: 'caller' }) },
     );
   });
 });
@@ -576,8 +576,8 @@ describe('coercion to typed class — runtime', () => {
       { input: { id: '1', re: '#<Raw/42>', 'ty': './raw', from: './raw' } },
       // The actor address came from the Raw reply, not 'Coerced/...'
       { output: expect.objectContaining({ op: 'get', to: 'Raw/42' }) },
-      { input: { id: '2', re: [{ value: 99 }], ty: [{ value: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '7', re: [{ value: 99 }], to: 'caller' }) },
+      { input: { id: '2', re: { value: 99 }, ty: { value: 'Integer' } } },
+      { output: expect.objectContaining({ id: '7', re: { value: 99 }, to: 'caller' }) },
     );
   });
 });
@@ -802,8 +802,8 @@ describe('spread `(...)` — runtime routing', () => {
     await expectActorBehavior(actor,
       { input: { id: '42', op: 'spread', from: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: [[{ n: 5 }], 'double'], to: 'Math' }) },
-      { input: { id: '1', re: [{ result: 10 }], ty: [{ result: 'Integer' }] } },
-      { output: expect.objectContaining({ id: '42', re: [{ result: 10 }], to: 'caller' }) },
+      { input: { id: '1', re: { result: 10 }, ty: { result: 'Integer' } } },
+      { output: expect.objectContaining({ id: '42', re: { result: 10 }, to: 'caller' }) },
     );
   });
 
@@ -944,7 +944,7 @@ describe('a function of a service, called in a cell\'s initializer', () => {
         { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
-        { output: { id: '4', op: [2, 'double'], ty: ['Integer'], to: 'Doubler' } },
+        { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
         { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
         { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', from: './tagged' } },
         { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', from: './tagged' } },

@@ -45,49 +45,49 @@ describe('a bind as a body\'s last line', () => {
 
   it('a bind replies what it bound', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, 'plain'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[4], 'plain'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [4, 'typed'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[4], 'typed'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'spread', from: 'c' } },
       { output: { id: '3', re: 'hi', ty: 'Text', to: 'c' } },
-      { input: { id: '4', op: [4, 'arrow'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '4', op: [[4], 'arrow'], ty: 'Integer', from: 'c' } },
       { output: { id: '4', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a destructure replies the names it bound, positional and named', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, 'destructure'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[4], 'destructure'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: [4, { k: 5 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
-      { input: { id: '2', op: [4, 'named'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '2', re: [{ k: 5 }], ty: [{ k: 'Integer' }], to: 'c' } },
+      { input: { id: '2', op: [[4], 'named'], ty: 'Integer', from: 'c' } },
+      { output: { id: '2', re: { k: 5 }, ty: { k: 'Integer' }, to: 'c' } },
     );
   });
 
   it('a function or lambda ending on a bind gives its value to its caller', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, 'private'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[4], 'private'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [4, 'lambda'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[4], 'lambda'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an if branch ending on a bind gives its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, 'branch'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[4], 'branch'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [-4, 'branch'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[-4], 'branch'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a bind in parens is a value, and binds its name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, 'paren'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[4], 'paren'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [4, 'parenThenRead'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[4], 'parenThenRead'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 15, ty: 'Integer', to: 'c' } },
     );
   });
@@ -115,13 +115,13 @@ describe('a writer\'s last line', () => {
 
   it('a write, a bind or self: self; a write in an expression, the cell\'s value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, 'bump!'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[4], 'bump!'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
-      { input: { id: '2', op: [4, 'set!'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[4], 'set!'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
-      { input: { id: '3', op: [4, 'chain!'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '3', op: [[4], 'chain!'], ty: 'Integer', from: 'c' } },
       { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
-      { input: { id: '4', op: [4, 'sum!'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '4', op: [[4], 'sum!'], ty: 'Integer', from: 'c' } },
       { output: { id: '4', re: 5, ty: 'Integer', to: 'c' } },
     );
   });

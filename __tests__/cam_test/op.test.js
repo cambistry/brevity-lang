@@ -43,26 +43,26 @@ describe('test.op — runtime', () => {
       { input:  { id: '1', test: { op: 'inc!' }, from: 't' } },
       { input:  { id: '2', test: { op: 'inc!' }, from: 't' } },
       { input:  { id: '3', test: { op: 'get' }, from: 't' } },
-      { output: expect.objectContaining({ id: '1', re: [{ x: 1 }] }) },
-      { output: expect.objectContaining({ id: '2', re: [{ x: 2 }] }) },
-      { output: expect.objectContaining({ id: '3', re: [{ x: 2 }] }) },
+      { output: expect.objectContaining({ id: '1', re: { x: 1 } }) },
+      { output: expect.objectContaining({ id: '2', re: { x: 2 } }) },
+      { output: expect.objectContaining({ id: '3', re: { x: 2 } }) },
     );
   });
 
   it('test.op — private function — dispatches private function directly', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [5, '~double'], ty: ['Integer'] }, from: 't' } },
+      { input: { id: '1', test: { op: [[5], '~double'], ty: 'Integer' }, from: 't' } },
       { output: expect.objectContaining({ id: '1', re: 10 }) },
     );
   });
 
   it('test.op — with args — passes args to op', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[{ n: 3 }], 'add!'], ty: [[{ n: 'Integer' }]] }, from: 't' } },
-      { input: { id: '2', test: { op: [[{ n: 7 }], 'add!'], ty: [[{ n: 'Integer' }]] }, from: 't' } },
+      { input: { id: '1', test: { op: [[{ n: 3 }], 'add!'], ty: { n: 'Integer' } }, from: 't' } },
+      { input: { id: '2', test: { op: [[{ n: 7 }], 'add!'], ty: { n: 'Integer' } }, from: 't' } },
       { input: { id: '3', test: { get: '~x' }, from: 't' } },
-      { output: expect.objectContaining({ id: '1', re: [{ x: 3 }] }) },
-      { output: expect.objectContaining({ id: '2', re: [{ x: 10 }] }) },
+      { output: expect.objectContaining({ id: '1', re: { x: 3 } }) },
+      { output: expect.objectContaining({ id: '2', re: { x: 10 } }) },
       { output: { id: '3', 'ty': 'Integer', re: 10, to: 't' } },
     );
   });

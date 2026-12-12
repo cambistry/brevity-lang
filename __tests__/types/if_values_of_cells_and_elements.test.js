@@ -37,35 +37,35 @@ const script = `
 describe('an if of cells, elements and literals', () => {
   it('a Text if of literals, on a list\'s element', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [0, 'dim'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[0], 'dim'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: '\u001b[2m', ty: 'Text', to: 'c' } },
     );
   });
 
   it('its other branch', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [1, 'dim'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[1], 'dim'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: '', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a condition that is a record\'s field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [true, 'who'], ty: ['Boolean'], from: 'c' } },
+      { input: { id: '1', op: [[true], 'who'], ty: 'Boolean', from: 'c' } },
       { output: { id: '1', re: 'agent', ty: 'Text', to: 'c' } },
     );
   });
 
   it('and of cells in a condition', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['drag', 'moving'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['drag'], 'moving'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('an index held in a cell, in an if\'s branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5, 6, 7], 'rows'], ty: [['%t', 'List', ['Integer']]], from: 'c' } },
+      { input: { id: '1', op: [[[5, 6, 7]], 'rows'], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], from: 'c' } },
       { output: { id: '1', re: 13, ty: 'Integer', to: 'c' } },
     );
   });

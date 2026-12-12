@@ -34,13 +34,13 @@ describe.each([
   });
 
   it('a call reaches an .mjs actor beside it', async () => {
-    expect(await host.send(app, { id: '1', op: [[{ name: 'ada' }], 'greet'], ty: [[{ name: 'Text' }]], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [[{ name: 'ada' }], 'greet'], ty: { name: 'Text' }, from: 'c' }))
       .toEqual({ id: '1', re: 'hello, ada', ty: 'Text', to: 'c' });
   });
 
   it('a call reaches another actor of the app, which keeps its cell between calls', async () => {
-    expect(await host.send(app, { id: '2', op: [20, 'next!'], ty: ['Integer'], from: 'c' })).toEqual({ id: '2', re: 42n, ty: 'Integer', to: 'c' });
-    expect(await host.send(app, { id: '3', op: [20, 'next!'], ty: ['Integer'], from: 'c' })).toEqual({ id: '3', re: 43n, ty: 'Integer', to: 'c' });
+    expect(await host.send(app, { id: '2', op: [[20], 'next!'], ty: 'Integer', from: 'c' })).toEqual({ id: '2', re: 42n, ty: 'Integer', to: 'c' });
+    expect(await host.send(app, { id: '3', op: [[20], 'next!'], ty: 'Integer', from: 'c' })).toEqual({ id: '3', re: 43n, ty: 'Integer', to: 'c' });
   });
 });
 

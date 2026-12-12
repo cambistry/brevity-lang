@@ -12,12 +12,12 @@ const [app] = host.roots;
 
 describe('opre — a .bv actor a .bv uses', () => {
   it('a call reaches it, and its reply comes back', async () => {
-    expect(await host.send(app, { id: '1', op: ['jar', 'put!'], ty: ['Text'], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['jar'], 'put!'], ty: 'Text', from: 'c' }))
       .toEqual({ id: '1', re: 1n, ty: 'Integer', to: 'c' });
   });
 
   it('one actor per file, however many use it', async () => {
-    expect(await host.send(app, { id: '2', op: ['pot', 'put!'], ty: ['Text'], from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['pot'], 'put!'], ty: 'Text', from: 'c' }))
       .toEqual({ id: '2', re: 2n, ty: 'Integer', to: 'c' });
     expect(await host.send(app, { id: '3', op: 'count', from: 'c' }))
       .toEqual({ id: '3', re: 2n, ty: 'Integer', to: 'c' });

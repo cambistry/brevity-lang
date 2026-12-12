@@ -49,7 +49,7 @@ describe('a file actor that answers nothing — runtime', () => {
       #shout = (t Text) -> "#{t}!"
       Log.note("up!")...
     `, { expects: [
-      { output: { id: '1', op: ['up!', 'note.'], 'ty': ['Text'], to: '/log' } },
+      { output: { id: '1', op: [['up!'], 'note.'], 'ty': 'Text', to: '/log' } },
     ] });
   });
 });

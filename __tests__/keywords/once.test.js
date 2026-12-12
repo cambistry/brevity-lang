@@ -75,8 +75,8 @@ describe('once', () => {
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':scaled', from: 'c' } },
       { output: { id: 's', re: 2, ty: 'Integer', to: 'c', from: ':scaled' } },
-      { input: { op: [5, 'setRate.'], ty: ['Integer'], from: 'c' } },
-      { input: { op: [3, 'setTotal.'], ty: ['Integer'], from: 'c' } },
+      { input: { op: [[5], 'setRate.'], ty: 'Integer', from: 'c' } },
+      { input: { op: [[3], 'setTotal.'], ty: 'Integer', from: 'c' } },
       { output: { id: 's', re: 15, ty: 'Integer', to: 'c', from: ':scaled' } },
     );
   });
@@ -100,7 +100,7 @@ describe('once', () => {
   it('a function declared -> once { … } refuses $sub', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: [1, '$sub'], ty: ['Integer'], to: ':fixed', from: 'c' } },
+      { input: { id: 's', op: [[1], '$sub'], ty: 'Integer', to: ':fixed', from: 'c' } },
       { output: { id: 's', ex: { $sub: 'unhandled' }, to: 'c', from: ':fixed' } },
     );
   });
@@ -108,7 +108,7 @@ describe('once', () => {
   it('and $sub.', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: [1, '$sub.'], ty: ['Integer'], to: ':fixed', from: 'c' } },
+      { input: { id: 's', op: [[1], '$sub.'], ty: 'Integer', to: ':fixed', from: 'c' } },
       { output: { id: 's', ex: { '$sub.': 'unhandled' }, to: 'c', from: ':fixed' } },
     );
   });
@@ -116,9 +116,9 @@ describe('once', () => {
   it('called, it reads plainly, its cells as they are', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { op: [5, 'setRate.'], ty: ['Integer'], from: 'c' } },
-      { input: { id: 'x', op: [1, 'fixed'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 5 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':fixed' } },
+      { input: { op: [[5], 'setRate.'], ty: 'Integer', from: 'c' } },
+      { input: { id: 'x', op: [[1], 'fixed'], ty: 'Integer', from: 'c' } },
+      { output: { id: '1', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':fixed' } },
       { input: { id: '1', re: 6, ty: 'Integer', from: './svc:s' } },
       { output: { id: 'x', re: 6, ty: 'Integer', to: 'c' } },
     );
@@ -128,12 +128,12 @@ describe('once', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':viaFixed', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 2 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':fixed' } },
+      { output: { id: '1', op: [[1, { by: 2 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':fixed' } },
       { input: { id: '1', re: 3, ty: 'Integer', from: './svc:s' } },
       { output: { id: 's', re: 4, ty: 'Integer', to: 'c', from: ':viaFixed' } },
-      { input: { op: [5, 'setRate.'], ty: ['Integer'], from: 'c' } },
-      { input: { op: [2, 'setTotal.'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '2', op: [[1, { by: 5 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':fixed' } },
+      { input: { op: [[5], 'setRate.'], ty: 'Integer', from: 'c' } },
+      { input: { op: [[2], 'setTotal.'], ty: 'Integer', from: 'c' } },
+      { output: { id: '2', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':fixed' } },
       { input: { id: '2', re: 6, ty: 'Integer', from: './svc:s' } },
       { output: { id: 's', re: 8, ty: 'Integer', to: 'c', from: ':viaFixed' } },
     );
@@ -153,12 +153,12 @@ describe('once', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':viaPrivate', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 1 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':#plain' } },
+      { output: { id: '1', op: [[1, { by: 1 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':#plain' } },
       { input: { id: '1', re: 2, ty: 'Integer', from: './svc:s' } },
       { output: { id: 's', re: 2, ty: 'Integer', to: 'c', from: ':viaPrivate' } },
-      { input: { op: [5, 'setTotal.'], ty: ['Integer'], from: 'c' } },
+      { input: { op: [[5], 'setTotal.'], ty: 'Integer', from: 'c' } },
       { input: { id: 'x', op: 'viaPrivate', from: 'c' } },
-      { output: { id: '2', op: [[1, { by: 5 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':#plain' } },
+      { output: { id: '2', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':#plain' } },
     );
   });
 
@@ -166,11 +166,11 @@ describe('once', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 's', op: '$sub', to: ':mapped', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 10 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':mapped:@0' } },
+      { output: { id: '1', op: [[1, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':mapped:@0' } },
       { input: { id: '1', re: 11, ty: 'Integer', from: './svc:s' } },
-      { output: { id: '2', op: [[2, { by: 10 }], 'add'], ty: [['Integer', { by: 'Integer' }]], to: './svc:s', from: ':mapped:@0' } },
+      { output: { id: '2', op: [[2, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':mapped:@0' } },
       { input: { id: '2', re: 12, ty: 'Integer', from: './svc:s' } },
-      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer']], to: 'c', from: ':mapped' } },
+      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', from: ':mapped' } },
     );
   });
 });

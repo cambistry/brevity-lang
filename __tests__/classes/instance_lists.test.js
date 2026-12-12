@@ -32,9 +32,9 @@ describe('a List mapped from instance calls in a class', () => {
       { input: { id: '1', op: 'link!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'names', from: 'c' } },
-      { output: { id: '2', re: ['b', 'c'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: ['b', 'c'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '3', op: 'ups', from: 'c' } },
-      { output: { id: '3', re: [true, true], ty: ['%t', 'List', ['Boolean']], to: 'c' } },
+      { output: { id: '3', re: [true, true], ty: ['%t', 'List', ['Boolean', 'Boolean']], to: 'c' } },
     );
   });
 });
@@ -65,7 +65,7 @@ describe('a List function over instances, its lambda calling each', () => {
   it('mapped, by the class, Actor, Anything, and a block', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', from: 'c' } },
-      { output: { id: '1', re: [['public'], ['public'], ['public'], ['public']], ty: [['%t', 'List', ['Text']], ['%t', 'List', ['Text']], ['%t', 'List', ['Text']], ['%t', 'List', ['Text']]], to: 'c' } },
+      { output: { id: '1', re: ['public', 'public', 'public', 'public'], ty: [['%t', 'List', 'Text'], ['%t', 'List', 'Text'], ['%t', 'List', 'Text'], ['%t', 'List', 'Text']], to: 'c' } },
     );
   });
 

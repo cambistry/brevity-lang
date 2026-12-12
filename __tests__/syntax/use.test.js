@@ -71,22 +71,22 @@ describe('use', () => {
   it('a second binding', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'logged.', from: 'c' } },
-      { output: { id: '1', op: ['hi', 'note.'], ty: ['Text'], to: './log', from: ':logged.' } },
+      { output: { id: '1', op: [['hi'], 'note.'], ty: 'Text', to: './log', from: ':logged.' } },
     );
   });
 
   it('a field of a typed lambda param, as an arg, goes out typed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'each.', from: 'c' } },
-      { output: { id: '1', op: ['x', 'note.'], ty: ['Text'], to: './log', from: expect.any(String) } },
+      { output: { id: '1', op: [['x'], 'note.'], ty: 'Text', to: './log', from: expect.any(String) } },
     );
   });
 
   it('a call of its own function, as an arg, goes out as its value, typed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'called.', from: 'c' } },
-      { output: { id: '1', op: ['up!', 'note.'], ty: ['Text'], to: './log', from: ':called.' } },
-      { output: { id: '2', op: ['down.', 'note.'], ty: ['Text'], to: './log', from: ':called.' } },
+      { output: { id: '1', op: [['up!'], 'note.'], ty: 'Text', to: './log', from: ':called.' } },
+      { output: { id: '2', op: [['down.'], 'note.'], ty: 'Text', to: './log', from: ':called.' } },
     );
   });
 
@@ -575,7 +575,7 @@ describe('use — documents and values the host supplies', () => {
     await expectActorBehavior(actor,
       { input: { id: 'a', op: 'slug', from: 'c' } },
       { output: { id: '1', op: 'first', to: './board', from: ':slug' } },
-      { input: { id: '1', re: [{ slug: 'inbox' }], ty: ['./board:Column'], from: './board' } },
+      { input: { id: '1', re: { slug: 'inbox' }, ty: './board:Column', from: './board' } },
       { output: { id: 'a', re: 'inbox', ty: 'Text', to: 'c' } },
     );
   });

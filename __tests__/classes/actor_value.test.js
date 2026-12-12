@@ -188,7 +188,7 @@ describe('a declared actor as a value — from the file actor', () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'named', from: 'c' } },
-      { output: { id: '1', re: [{ n: '#<:N>', s: '#<:~s>', f: '#<:>' }], ty: [{ n: '*', s: '*', f: '*' }], to: 'c' } },
+      { output: { id: '1', re: { n: '#<:N>', s: '#<:~s>', f: '#<:>' }, ty: { n: '*', s: '*', f: '*' }, to: 'c' } },
     );
   });
 
@@ -283,9 +283,9 @@ describe('a declared actor as a value — from the file actor', () => {
   it('a param `b @N` takes an actor `@N` built', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [3, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
-      { input: { id: '2', op: ['#<:N:1>', 'takesBuilt'], ty: [':N'], from: 'c' } },
+      { input: { id: '2', op: [['#<:N:1>'], 'takesBuilt'], ty: ':N', from: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
@@ -293,7 +293,7 @@ describe('a declared actor as a value — from the file actor', () => {
   it('a param `b @N` refuses `@N` itself', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: ['#<:N>', 'takesBuilt'], ty: ['*'], from: 'c' } },
+      { input: { id: '1', op: [['#<:N>'], 'takesBuilt'], ty: '*', from: 'c' } },
       { output: { id: '1', ex: { takesBuilt: 'unhandled' }, to: 'c' } },
     );
   });
@@ -340,7 +340,7 @@ describe('a declared actor as a value — from an instance', () => {
   it('names the file\'s declared actor by its absolute address', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'named', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: '#<./c:N>', ty: '*', to: 'c', from: ':N:1' } },
@@ -350,7 +350,7 @@ describe('a declared actor as a value — from an instance', () => {
   it('`k = class`', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'own', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: '#<./c:N>', ty: '*', to: 'c', from: ':N:1' } },
@@ -360,7 +360,7 @@ describe('a declared actor as a value — from an instance', () => {
   it('`self` is the actor itself, tagged with its maker', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'me', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N:1' } },
@@ -370,7 +370,7 @@ describe('a declared actor as a value — from an instance', () => {
   it('`k(args)` builds one', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'again', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c', from: ':N:1' } },
@@ -380,7 +380,7 @@ describe('a declared actor as a value — from an instance', () => {
   it('`k.pub` reads a public class-block member', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'readPub', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c', from: ':N:1' } },
@@ -390,7 +390,7 @@ describe('a declared actor as a value — from an instance', () => {
   it('`k::prot`, `k` bound statically', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'prot', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c', from: ':N:1' } },
@@ -400,7 +400,7 @@ describe('a declared actor as a value — from an instance', () => {
   it('a singleton it declares, under its own address', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':N', from: 'c' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':N', from: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', from: ':N' } },
       { input: { id: '2', op: 'who', to: ':N:1', from: 'c' } },
       { output: { id: '2', re: '#<:N:1:tally>', ty: '*', to: 'c', from: ':N:1' } },

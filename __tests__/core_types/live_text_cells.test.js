@@ -74,7 +74,7 @@ describe('a published derived cell', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'content', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:content:@0>'] }], '$new'], ty: [[{ children: [['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':content' } },
+        { output: { id: '1', op: [[{ children: ['#<:content:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':content' } },
         { input: { id: 's', op: '$sub', to: ':content:@0', from: 'Scene' } },
         { output: { id: 's', re: 'Typed: 0', ty: 'Text', to: 'Scene', from: ':content:@0' } },
         { input: { id: '2', op: 'bump.', from: 'c' } },

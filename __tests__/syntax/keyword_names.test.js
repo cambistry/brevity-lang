@@ -169,13 +169,13 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('each @keyword is called by its name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byName', from: 'c' } },
-      { output: { id: '1', re: [byKeyword(at)], ty: [byKeyword(() => 'Integer')], to: 'c' } },
+      { output: { id: '1', re: byKeyword(at), ty: byKeyword(() => 'Integer'), to: 'c' } },
     );
   });
 
   it('each @keyword answers on the wire under its keyword', async () => {
     await expectBehavior(script, ...RUN.flatMap(kw => [
-      { input: { id: `${at(kw)}`, op: [0, kw], ty: ['Integer'], from: 'c' } },
+      { input: { id: `${at(kw)}`, op: [[0], kw], ty: 'Integer', from: 'c' } },
       { output: { id: `${at(kw)}`, re: at(kw), ty: 'Integer', to: 'c' } },
     ]));
   });
@@ -183,7 +183,7 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('each keyword is a member of an actor that publishes it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'members', from: 'c' } },
-      { output: { id: '1', re: [byKeyword(kw => 100 + at(kw))], ty: [byKeyword(() => 'Integer')], to: 'c' } },
+      { output: { id: '1', re: byKeyword(kw => 100 + at(kw)), ty: byKeyword(() => 'Integer'), to: 'c' } },
     );
   });
 
@@ -191,17 +191,17 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('@set and @update are functions beside an actor\'s set and update entries', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'entries', from: 'c' } },
-      { output: { id: '1', re: [{ set: 2, update: 3, a: 4, b: 50 }], ty: [{ set: 'Integer', update: 'Integer', a: 'Integer', b: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { set: 2, update: 3, a: 4, b: 50 }, ty: { set: 'Integer', update: 'Integer', a: 'Integer', b: 'Integer' }, to: 'c' } },
     );
   });
 
   // `update` is also a cell's intrinsic (`$update`): a function of that name is one like any.
   it('@set and @update are functions beside a cell\'s $set and $get', async () => {
     await expectBehavior(script,
-      { input: { op: [7, '$set.'], ty: ['Integer'], to: ':count', from: 'c' } },
+      { input: { op: [[7], '$set.'], ty: 'Integer', to: ':count', from: 'c' } },
       { input: { id: '1', op: '$get', to: ':count', from: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c', from: ':count' } },
-      { input: { id: '2', op: [1, 'update'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[1], 'update'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 1 + at('update'), ty: 'Integer', to: 'c' } },
     );
   });
@@ -216,13 +216,13 @@ ${RUN.map(kw => `    @${kw} = (n Integer) -> n + ${at(kw)}`).join('\n')}
   it('a key may be a keyword: in a reply', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'key', from: 'c' } },
-      { output: { id: '1', re: [{ over: 1 }], ty: [{ over: 'Integer' }], to: 'c' } },
+      { output: { id: '1', re: { over: 1 }, ty: { over: 'Integer' }, to: 'c' } },
     );
   });
 
   it('a key may be a keyword: a named param, taken under another name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ over: 2 }], 'named'], ty: [[{ over: 'Integer' }]], from: 'c' } },
+      { input: { id: '1', op: [[{ over: 2 }], 'named'], ty: { over: 'Integer' }, from: 'c' } },
       { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });

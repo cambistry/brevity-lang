@@ -70,7 +70,7 @@ describe('factory end-to-end', () => {
     await factory.sendAsync({
       id: '2',
       op: [[{ v: 'updated' }], 'bump.'],
-      'ty': [[{ v: 'Text' }]],
+      'ty': { v: 'Text' },
       from: 'caller',
     });
 
@@ -94,7 +94,7 @@ describe('factory end-to-end', () => {
       await factory.sendAsync({
         id: seq,
         op: [[{ v: value }], 'bump.'],
-        'ty': [[{ v: 'Text' }]],
+        'ty': { v: 'Text' },
         from: 'caller',
       });
       await expectBehavior(el,

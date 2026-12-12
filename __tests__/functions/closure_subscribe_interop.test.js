@@ -77,7 +77,7 @@ describe('closure-subscribe — multi-ref capture', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
       { output: { id: '1', re: 'hello world', ty: 'Text', to: 'c', from: ':@0' } },
-      { input: { id: '2', op: [[{ v: 'hi' }], 'setA.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
+      { input: { id: '2', op: [[{ v: 'hi' }], 'setA.'], 'ty': { v: 'Text' }, from: 'c' } },
       { output: { id: '1', re: 'hi world', ty: 'Text', to: 'c', from: ':@0' } },
     );
   });
@@ -86,7 +86,7 @@ describe('closure-subscribe — multi-ref capture', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
       { output: { id: '1', re: 'hello world', ty: 'Text', to: 'c', from: ':@0' } },
-      { input: { id: '2', op: [[{ v: 'earth' }], 'setB.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
+      { input: { id: '2', op: [[{ v: 'earth' }], 'setB.'], 'ty': { v: 'Text' }, from: 'c' } },
       { output: { id: '1', re: 'hello earth', ty: 'Text', to: 'c', from: ':@0' } },
     );
   });
@@ -95,9 +95,9 @@ describe('closure-subscribe — multi-ref capture', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
       { output: { id: '1', re: 'hello world', ty: 'Text', to: 'c', from: ':@0' } },
-      { input: { id: '2', op: [[{ v: 'hi' }], 'setA.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
+      { input: { id: '2', op: [[{ v: 'hi' }], 'setA.'], 'ty': { v: 'Text' }, from: 'c' } },
       { output: { id: '1', re: 'hi world', ty: 'Text', to: 'c', from: ':@0' } },
-      { input: { id: '3', op: [[{ v: 'there' }], 'setB.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
+      { input: { id: '3', op: [[{ v: 'there' }], 'setB.'], 'ty': { v: 'Text' }, from: 'c' } },
       { output: { id: '1', re: 'hi there', ty: 'Text', to: 'c', from: ':@0' } },
     );
   });
@@ -108,9 +108,9 @@ describe('closure-subscribe — multi-ref capture', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':@1', from: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c', from: ':@1' } },
-      { input: { id: '2', op: [[{ v: 10 }], 'setIA.'], 'ty': [[{ v: 'Integer' }]], from: 'c' } },
+      { input: { id: '2', op: [[{ v: 10 }], 'setIA.'], 'ty': { v: 'Integer' }, from: 'c' } },
       { output: { id: '1', re: 13, ty: 'Integer', to: 'c', from: ':@1' } },
-      { input: { id: '3', op: [[{ v: 100 }], 'setIB.'], 'ty': [[{ v: 'Integer' }]], from: 'c' } },
+      { input: { id: '3', op: [[{ v: 100 }], 'setIB.'], 'ty': { v: 'Integer' }, from: 'c' } },
       { output: { id: '1', re: 110, ty: 'Integer', to: 'c', from: ':@1' } },
     );
   });
@@ -131,7 +131,7 @@ describe('closure-subscribe — payload-carried address', () => {
   it('handler reply carries closure address; subscribing to it yields initial re', async () => {
     await expectBehavior(script,
       { input: { id: 'A', op: 'getAddr', from: 'c' } },
-      { output: expect.objectContaining({ id: 'A', re: [{ ref: '#<:@2>' }], to: 'c' }) },
+      { output: expect.objectContaining({ id: 'A', re: { ref: '#<:@2>' }, to: 'c' }) },
       { input: { id: 'S', op: '$sub', to: ':@2', from: 'c' } },
       { output: { id: 'S', re: 'initial', ty: 'Text', to: 'c', from: ':@2' } },
     );
@@ -140,10 +140,10 @@ describe('closure-subscribe — payload-carried address', () => {
   it('subsequent set on captured ref replays to the subscriber', async () => {
     await expectBehavior(script,
       { input: { id: 'A', op: 'getAddr', from: 'c' } },
-      { output: expect.objectContaining({ id: 'A', re: [{ ref: '#<:@2>' }], to: 'c' }) },
+      { output: expect.objectContaining({ id: 'A', re: { ref: '#<:@2>' }, to: 'c' }) },
       { input: { id: 'S', op: '$sub', to: ':@2', from: 'c' } },
       { output: { id: 'S', re: 'initial', ty: 'Text', to: 'c', from: ':@2' } },
-      { input: { id: 'B', op: [[{ v: 'updated' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
+      { input: { id: 'B', op: [[{ v: 'updated' }], 'bump.'], 'ty': { v: 'Text' }, from: 'c' } },
       { output: { id: 'S', re: 'updated', ty: 'Text', to: 'c', from: ':@2' } },
     );
   });
@@ -156,16 +156,16 @@ describe('closure-subscribe — payload-carried address', () => {
   it('two address handles route to independent closures', async () => {
     await expectBehavior(script,
       { input: { id: 'A', op: 'getAddr', from: 'c' } },
-      { output: expect.objectContaining({ id: 'A', re: [{ ref: '#<:@2>' }], to: 'c' }) },
+      { output: expect.objectContaining({ id: 'A', re: { ref: '#<:@2>' }, to: 'c' }) },
       { input: { id: 'B', op: 'getMetaAddr', from: 'c' } },
-      { output: expect.objectContaining({ id: 'B', re: [{ ref: '#<:@3>' }], to: 'c' }) },
+      { output: expect.objectContaining({ id: 'B', re: { ref: '#<:@3>' }, to: 'c' }) },
       { input: { id: 'SA', op: '$sub', to: ':@2', from: 'subA' } },
       { output: { id: 'SA', re: 'initial', ty: 'Text', to: 'subA', from: ':@2' } },
       { input: { id: 'SB', op: '$sub', to: ':@3', from: 'subB' } },
       { output: { id: 'SB', re: 'm-init', ty: 'Text', to: 'subB', from: ':@3' } },
-      { input: { id: 'M1', op: [[{ v: 'c-new' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
+      { input: { id: 'M1', op: [[{ v: 'c-new' }], 'bump.'], 'ty': { v: 'Text' }, from: 'c' } },
       { output: { id: 'SA', re: 'c-new', ty: 'Text', to: 'subA', from: ':@2' } },
-      { input: { id: 'M2', op: [[{ v: 'm-new' }], 'bumpMeta.'], 'ty': [[{ v: 'Text' }]], from: 'c' } },
+      { input: { id: 'M2', op: [[{ v: 'm-new' }], 'bumpMeta.'], 'ty': { v: 'Text' }, from: 'c' } },
       { output: { id: 'SB', re: 'm-new', ty: 'Text', to: 'subB', from: ':@3' } },
     );
   });
@@ -190,7 +190,7 @@ describe('closure-subscribe — inter-actor shepherded', () => {
       { output: { id: 'S1', re: 'initial', ty: 'Text', to: 'sub', from: ':@2' } },
     );
     await expectActorBehavior(sub,
-      { input: { id: 'r-S1', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
+      { input: { id: 'r-S1', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': { v: 'Text' }, from: 'router' } },
       { input: { id: 'Q', test: { get: '~received' }, from: 't' } },
       { output: { id: 'Q', ty: 'Text', re: 'initial', to: 't' } },
     );
@@ -204,21 +204,21 @@ describe('closure-subscribe — inter-actor shepherded', () => {
       { output: { id: 'S1', re: 'initial', ty: 'Text', to: 'sub', from: ':@2' } },
     );
     await expectActorBehavior(sub,
-      { input: { id: 'r-S1', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
+      { input: { id: 'r-S1', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': { v: 'Text' }, from: 'router' } },
     );
     await expectActorBehavior(pub,
-      { input: { id: 'B1', op: [[{ v: 'first' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'caller' } },
+      { input: { id: 'B1', op: [[{ v: 'first' }], 'bump.'], 'ty': { v: 'Text' }, from: 'caller' } },
       { output: { id: 'S1', re: 'first', ty: 'Text', to: 'sub', from: ':@2' } },
     );
     await expectActorBehavior(sub,
-      { input: { id: 'r-S1', op: [[{ v: 'first' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
+      { input: { id: 'r-S1', op: [[{ v: 'first' }], 'routedRe.'], 'ty': { v: 'Text' }, from: 'router' } },
     );
     await expectActorBehavior(pub,
-      { input: { id: 'B2', op: [[{ v: 'second' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'caller' } },
+      { input: { id: 'B2', op: [[{ v: 'second' }], 'bump.'], 'ty': { v: 'Text' }, from: 'caller' } },
       { output: { id: 'S1', re: 'second', ty: 'Text', to: 'sub', from: ':@2' } },
     );
     await expectActorBehavior(sub,
-      { input: { id: 'r-S1', op: [[{ v: 'second' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
+      { input: { id: 'r-S1', op: [[{ v: 'second' }], 'routedRe.'], 'ty': { v: 'Text' }, from: 'router' } },
       { input: { id: 'Q', test: { get: '~received' }, from: 't' } },
       { output: { id: 'Q', ty: 'Text', re: 'second', to: 't' } },
     );
@@ -236,23 +236,23 @@ describe('closure-subscribe — inter-actor shepherded', () => {
       { output: { id: 'SB', re: 'initial', ty: 'Text', to: 'subB', from: ':@2' } },
     );
     await expectActorBehavior(subA,
-      { input: { id: 'r-SA', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
+      { input: { id: 'r-SA', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': { v: 'Text' }, from: 'router' } },
     );
     await expectActorBehavior(subB,
-      { input: { id: 'r-SB', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
+      { input: { id: 'r-SB', op: [[{ v: 'initial' }], 'routedRe.'], 'ty': { v: 'Text' }, from: 'router' } },
     );
     await expectActorBehavior(pub,
-      { input: { id: 'B', op: [[{ v: 'broadcast' }], 'bump.'], 'ty': [[{ v: 'Text' }]], from: 'caller' } },
+      { input: { id: 'B', op: [[{ v: 'broadcast' }], 'bump.'], 'ty': { v: 'Text' }, from: 'caller' } },
       { output: { id: 'SA', re: 'broadcast', ty: 'Text', to: 'subA', from: ':@2' } },
       { output: { id: 'SB', re: 'broadcast', ty: 'Text', to: 'subB', from: ':@2' } },
     );
     await expectActorBehavior(subA,
-      { input: { id: 'r-SA', op: [[{ v: 'broadcast' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
+      { input: { id: 'r-SA', op: [[{ v: 'broadcast' }], 'routedRe.'], 'ty': { v: 'Text' }, from: 'router' } },
       { input: { id: 'QA', test: { get: '~received' }, from: 't' } },
       { output: { id: 'QA', ty: 'Text', re: 'broadcast', to: 't' } },
     );
     await expectActorBehavior(subB,
-      { input: { id: 'r-SB', op: [[{ v: 'broadcast' }], 'routedRe.'], 'ty': [[{ v: 'Text' }]], from: 'router' } },
+      { input: { id: 'r-SB', op: [[{ v: 'broadcast' }], 'routedRe.'], 'ty': { v: 'Text' }, from: 'router' } },
       { input: { id: 'QB', test: { get: '~received' }, from: 't' } },
       { output: { id: 'QB', ty: 'Text', re: 'broadcast', to: 't' } },
     );

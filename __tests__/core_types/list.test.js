@@ -77,47 +77,47 @@ describe('List construction + destructure', () => {
   `;
 
   it('empty list is []', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'emptyList', from: 'c' } }, { output: { id: '1', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [] }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'emptyList', from: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
 
   it('[7] head destructure', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'singleHead', from: 'c' } }, { output: { id: '2', 'ty': [{ head: 'Integer' }], re: [{ head: 7 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'singleHead', from: 'c' } }, { output: { id: '2', 'ty': { head: 'Integer' }, re: { head: 7 }, to: 'c' } });
   });
 
   it('typed list variable carries List[Integer] in ty', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'typedList', from: 'c' } }, { output: expect.objectContaining({ id: '3', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [1, 2, 3] }] }) });
+    await expectBehavior(script, { input: { id: '3', op: 'typedList', from: 'c' } }, { output: expect.objectContaining({ id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] } }) });
   });
 
   it('List[Text] — head destructure', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'textHead', from: 'c' } }, { output: { id: '4', 'ty': [{ first: 'Text' }], re: [{ first: 'hello' }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'textHead', from: 'c' } }, { output: { id: '4', 'ty': { first: 'Text' }, re: { first: 'hello' }, to: 'c' } });
   });
 
   it('[a, b, _] positional destructure', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'posTwo', from: 'c' } }, { output: { id: '5', 'ty': [{ sum: 'Integer' }], re: [{ sum: 11 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'posTwo', from: 'c' } }, { output: { id: '5', 'ty': { sum: 'Integer' }, re: { sum: 11 }, to: 'c' } });
   });
 
   it('[a, b, c] positional destructure', async () => {
-    await expectBehavior(script, { input: { id: '6', op: 'posThree', from: 'c' } }, { output: { id: '6', 'ty': [{ sum: 'Integer' }], re: [{ sum: 6 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: 'posThree', from: 'c' } }, { output: { id: '6', 'ty': { sum: 'Integer' }, re: { sum: 6 }, to: 'c' } });
   });
 
   it('[h, ...t] head+tail — head is first element', async () => {
-    await expectBehavior(script, { input: { id: '7', op: 'headTail', from: 'c' } }, { output: { id: '7', 'ty': [{ head: 'Integer' }], re: [{ head: 10 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: 'headTail', from: 'c' } }, { output: { id: '7', 'ty': { head: 'Integer' }, re: { head: 10 }, to: 'c' } });
   });
 
   it('[h, ...t] single element — tail is the empty List', async () => {
-    await expectBehavior(script, { input: { id: '8', op: 'singleTail', from: 'c' } }, { output: { id: '8', re: [{ tail: [] }], ty: [{ tail: ['%t', 'List', ['Integer']] }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '8', op: 'singleTail', from: 'c' } }, { output: { id: '8', re: { tail: [] }, ty: { tail: ['%t', 'List'] }, to: 'c' } });
   });
 
   it('discard head, destructure tail — second element', async () => {
-    await expectBehavior(script, { input: { id: '9', op: 'discardHead', from: 'c' } }, { output: { id: '9', 'ty': [{ second: 'Integer' }], re: [{ second: 200 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '9', op: 'discardHead', from: 'c' } }, { output: { id: '9', 'ty': { second: 'Integer' }, re: { second: 200 }, to: 'c' } });
   });
 
   it('[h, ...t] untyped: the element and the List, of a local and a param', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'untypedLocal', from: 'c' } },
-      { output: { id: '1', re: [4, [5]], ty: ['Integer', ['%t', 'List', ['Integer']]], to: 'c' } },
-      { input: { id: '2', op: [['a', 'b'], 'untypedParam'], ty: [['%t', 'List', ['Text']]], from: 'c' } },
-      { output: { id: '2', re: ['a', ['b']], ty: ['Text', ['%t', 'List', ['Text']]], to: 'c' } },
+      { output: { id: '1', re: [4, 5], ty: ['Integer', ['%t', 'List', 'Integer']], to: 'c' } },
+      { input: { id: '2', op: [[['a', 'b']], 'untypedParam'], ty: ['%t', 'List', ['Text', 'Text']], from: 'c' } },
+      { output: { id: '2', re: ['a', 'b'], ty: ['Text', ['%t', 'List', 'Text']], to: 'c' } },
     );
   });
 
@@ -175,27 +175,27 @@ describe('List type matching + Anything + BV-A', () => {
   `;
 
   it('List[Integer] param — type match dispatches', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[{ nums: [3, 4] }], 'sum'], 'ty': [[{ nums: ['%t', 'List', ['Integer']] }]], from: 'c' } }, { output: { id: '1', 'ty': [{ total: 'Integer' }], re: [{ total: 7 }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: [[{ nums: [3, 4] }], 'sum'], 'ty': { nums: ['%t', 'List', ['Integer', 'Integer']] }, from: 'c' } }, { output: { id: '1', 'ty': { total: 'Integer' }, re: { total: 7 }, to: 'c' } });
   });
 
   it('List[Integer] param — type mismatch → unhandled', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[{ nums: ['a'] }], 'sum'], 'ty': [[{ nums: ['%t', 'List', ['Text']] }]], from: 'c' } }, { output: { id: '2', ex: { 'sum': 'unhandled' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: [[{ nums: 'a' }], 'sum'], 'ty': { nums: ['%t', 'List', 'Text'] }, from: 'c' } }, { output: { id: '2', ex: { 'sum': 'unhandled' }, to: 'c' } });
   });
 
   it('List[Anything] — mixed elements, head destructure', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'buildAnything', from: 'c' } }, { output: expect.objectContaining({ re: [{ first: 1 }] }) });
+    await expectBehavior(script, { input: { id: '3', op: 'buildAnything', from: 'c' } }, { output: expect.objectContaining({ re: { first: 1 } }) });
   });
 
-  it('bare List → the List form in ty, its element tag shared', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'buildBareList', from: 'c' } }, { output: expect.objectContaining({ 'ty': [{ result: ['%t', 'List', ['Integer']] }] }) });
+  it('bare List → the List form in ty, its elements\' tags by position', async () => {
+    await expectBehavior(script, { input: { id: '4', op: 'buildBareList', from: 'c' } }, { output: expect.objectContaining({ 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] } }) });
   });
 
-  it('List[Anything] → the List form in ty, its elements\' tags a union', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'buildMixedTy', from: 'c' } }, { output: { id: '5', 'ty': [{ result: ['%t', 'List', [['%or', 'Integer', 'Text']]] }], re: [{ result: [1, 'two'] }], to: 'c' } });
+  it('List[Anything] → the List form in ty, its elements\' tags by position', async () => {
+    await expectBehavior(script, { input: { id: '5', op: 'buildMixedTy', from: 'c' } }, { output: { id: '5', 'ty': { result: ['%t', 'List', ['Integer', 'Text']] }, re: { result: [1, 'two'] }, to: 'c' } });
   });
 
-  it('List param accepts a List tagged by a union of its elements\' tags', async () => {
-    await expectBehavior(script, { input: { id: '6', op: [[{ items: [42, 'hello'] }], 'run'], 'ty': [[{ items: ['%t', 'List', [['%or', 'Integer', 'Text']]] }]], from: 'c' } }, { output: { id: '6', 'ty': [{ first: 'Integer' }], re: [{ first: 42 }], to: 'c' } });
+  it('List param accepts a List tagged by its elements\' tags by position', async () => {
+    await expectBehavior(script, { input: { id: '6', op: [[{ items: [42, 'hello'] }], 'run'], 'ty': { items: ['%t', 'List', ['Integer', 'Text']] }, from: 'c' } }, { output: { id: '6', 'ty': { first: 'Integer' }, re: { first: 42 }, to: 'c' } });
   });
 
   it('[a, b] = [1,2,3] — under-destructured without discard → runtime error', async () => {

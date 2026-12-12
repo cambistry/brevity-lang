@@ -92,7 +92,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: ['x', 'typed'], 'ty': ['Integer'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [['x'], 'typed'], 'ty': 'Integer', to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'typed': 'as Integer: got Text' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -100,7 +100,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: [[{ i: 'x' }], 'typedNamed'], 'ty': [[{ i: 'Integer' }]], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [[{ i: 'x' }], 'typedNamed'], 'ty': { i: 'Integer' }, to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'typedNamed': 'as Integer: got Text' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -108,7 +108,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: ['x', 'typed'], 'ty': ['Text'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [['x'], 'typed'], 'ty': 'Text', to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'typed': 'unhandled' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -116,7 +116,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: [1, 'typed'], 'ty': ['Text'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [[1], 'typed'], 'ty': 'Text', to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'typed': 'unhandled' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -124,7 +124,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: [[{ i: 'x' }], 'typedNamed'], 'ty': [[{ i: 'Text' }]], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [[{ i: 'x' }], 'typedNamed'], 'ty': { i: 'Text' }, to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'typedNamed': 'unhandled' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -132,7 +132,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: [[1, 2], 'typedSecond'], 'ty': [['Integer', 'Integer']], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [[1, 2], 'typedSecond'], 'ty': ['Integer', 'Integer'], to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'typedSecond': 'unhandled' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -140,7 +140,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: [true, 'overloaded'], 'ty': ['Boolean'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [[true], 'overloaded'], 'ty': 'Boolean', to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'overloaded': 'unhandled' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -148,9 +148,9 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: [1, 'overloaded'], 'ty': ['Integer'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [[1], 'overloaded'], 'ty': 'Integer', to: ':Box:1', from: 'c' } },
         { output: { id: '2', re: 1, 'ty': 'Integer', to: 'c', from: ':Box:1' } },
-        { input: { id: '3', op: ['x', 'overloaded'], 'ty': ['Text'], to: ':Box:1', from: 'c' } },
+        { input: { id: '3', op: [['x'], 'overloaded'], 'ty': 'Text', to: ':Box:1', from: 'c' } },
         { output: { id: '3', re: 'x', 'ty': 'Text', to: 'c', from: ':Box:1' } },
       );
     });
@@ -158,9 +158,9 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':SubBox', from: 'c' } },
         { output: { id: '1', re: '#<:SubBox:1>', 'ty': ':SubBox', to: 'c', from: ':SubBox' } },
-        { input: { id: '2', op: ['x', 'typed'], 'ty': ['Text'], to: ':SubBox:1', from: 'c' } },
+        { input: { id: '2', op: [['x'], 'typed'], 'ty': 'Text', to: ':SubBox:1', from: 'c' } },
         { output: { id: '2', ex: { 'typed': 'unhandled' }, to: 'c', from: ':SubBox:1' } },
-        { input: { id: '3', op: ['x', 'own'], 'ty': ['Text'], to: ':SubBox:1', from: 'c' } },
+        { input: { id: '3', op: [['x'], 'own'], 'ty': 'Text', to: ':SubBox:1', from: 'c' } },
         { output: { id: '3', ex: { 'own': 'unhandled' }, to: 'c', from: ':SubBox:1' } },
       );
     });
@@ -168,7 +168,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: [1, 'missing'], 'ty': ['Integer'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [[1], 'missing'], 'ty': 'Integer', to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'missing': 'unhandled' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -176,7 +176,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: ['x', 'typed'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [['x'], 'typed'], to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'typed': 'schema_required' }, to: 'c', from: ':Box:1' } },
       );
     });
@@ -184,7 +184,7 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: ['x', 'anything'], 'ty': ['Text'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [['x'], 'anything'], 'ty': 'Text', to: ':Box:1', from: 'c' } },
         { output: expect.objectContaining({ id: '2', re: 'x', to: 'c', from: ':Box:1' }) },
       );
     });
@@ -192,9 +192,9 @@ describe('a failed as on a class instance', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-        { input: { id: '2', op: ['x', 'typed'], 'ty': ['Text'], to: ':Box:1', from: 'c' } },
+        { input: { id: '2', op: [['x'], 'typed'], 'ty': 'Text', to: ':Box:1', from: 'c' } },
         { output: { id: '2', ex: { 'typed': 'unhandled' }, to: 'c', from: ':Box:1' } },
-        { input: { id: '3', op: [4, 'typed'], 'ty': ['Integer'], to: ':Box:1', from: 'c' } },
+        { input: { id: '3', op: [[4], 'typed'], 'ty': 'Integer', to: ':Box:1', from: 'c' } },
         { output: { id: '3', re: 4, 'ty': 'Integer', to: 'c', from: ':Box:1' } },
       );
     });
@@ -309,7 +309,7 @@ describe('a failed as in the file', () => {
 
   it('an Anything param takes any tag', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['x', 'anything'], 'ty': ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['x'], 'anything'], 'ty': 'Text', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'x', to: 'c' }) },
     );
   });
@@ -559,7 +559,7 @@ describe('a failed as in a constructor block', () => {
     it('stores the value when it renders', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'goOk', from: 'c' } },
-        { output: expect.objectContaining({ id: '1', re: [{ n: 5, m: 1, k: 1, t: 1 }], to: 'c' }) },
+        { output: expect.objectContaining({ id: '1', re: { n: 5, m: 1, k: 1, t: 1 }, to: 'c' }) },
       );
     });
     // With no params to prompt it, the block still runs: these read what it stored,
@@ -572,7 +572,7 @@ describe('a failed as in a constructor block', () => {
     ])('runs the block of a class with no params: %s', async (_, op) => {
       await expectBehavior(script,
         { input: { id: '1', op, from: 'c' } },
-        { output: expect.objectContaining({ id: '1', re: [{ r: 3 }], to: 'c' }) },
+        { output: expect.objectContaining({ id: '1', re: { r: 3 }, to: 'c' }) },
       );
     });
     it('runs a superclass block for a call in a constructor block', async () => {
@@ -593,26 +593,26 @@ describe('a failed as in a constructor block', () => {
 
     it('fails the call', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [1, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+        { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
         { output: { id: '1', ex: { '$new': 'error' }, to: 'c', from: ':Box' } },
       );
     });
     // Its ID is made as \`new\` is called, so the next takes the one after it.
     it('leaves its address answering nothing', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: ['x', '$new'], ty: ['Text'], to: ':Good', from: 'c' } },
+        { input: { id: '1', op: [['x'], '$new'], ty: 'Text', to: ':Good', from: 'c' } },
         { output: { id: '1', ex: { '$new': 'error' }, to: 'c', from: ':Good' } },
-        { input: { id: '2', op: [5, '$new'], ty: ['Integer'], to: ':Good', from: 'c' } },
+        { input: { id: '2', op: [[5], '$new'], ty: 'Integer', to: ':Good', from: 'c' } },
         { output: { id: '2', re: '#<:Good:2>', 'ty': ':Good', to: 'c', from: ':Good' } },
         { input: { id: '3', op: 'get', to: ':Good:2', from: 'c' } },
-        { output: expect.objectContaining({ id: '3', re: [{ n: 5, m: 1, k: 1, t: 1 }], to: 'c', from: ':Good:2' }) },
+        { output: expect.objectContaining({ id: '3', re: { n: 5, m: 1, k: 1, t: 1 }, to: 'c', from: ':Good:2' }) },
         { input: { id: '4', op: 'get', to: ':Good:1', from: 'c' } },
         { output: expect.objectContaining({ id: '4', ex: expect.anything() }) },
       );
     });
     it('leaves the file answering, with its state', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: ['x', '$new'], ty: ['Text'], to: ':Good', from: 'c' } },
+        { input: { id: '1', op: [['x'], '$new'], ty: 'Text', to: ':Good', from: 'c' } },
         { output: { id: '1', ex: { '$new': 'error' }, to: 'c', from: ':Good' } },
         { input: { id: '2', op: 'getCell', from: 'c' } },
         { output: expect.objectContaining({ id: '2', re: 11, to: 'c' }) },

@@ -39,10 +39,10 @@ describe('a subscribed function\'s reads through held instances', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'meet!', from: 'c' } },
       { output: expect.objectContaining({ id: '1', to: 'c' }) },
-      { input: { id: '2', op: [5, 'put!'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[5], 'put!'], ty: 'Integer', from: 'c' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
       { input: { id: '3', op: 'seen', from: 'c' } },
-      { output: { id: '3', re: [5, 5, 5], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '3', re: [5, 5, 5], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 });

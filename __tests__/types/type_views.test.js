@@ -104,7 +104,7 @@ describe('a type\'s view', () => {
       { input: { id: '1', op: 'named!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~sp' }, from: 't' } },
-      { output: { id: '2', re: [{ from: 1, to: 8 }], ty: ':Span', to: 't' } },
+      { output: { id: '2', re: { from: 1, to: 8 }, ty: ':Span', to: 't' } },
     );
   });
 
@@ -113,7 +113,7 @@ describe('a type\'s view', () => {
       { input: { id: '1', op: 'field!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~tk' }, from: 't' } },
-      { output: { id: '2', re: [{ status: 'done!', n: 1 }], ty: ':Ticket', to: 't' } },
+      { output: { id: '2', re: { status: 'done!', n: 1 }, ty: ':Ticket', to: 't' } },
     );
   });
 
@@ -122,11 +122,11 @@ describe('a type\'s view', () => {
       { input: { id: '1', op: 'bad!', from: 'c' } },
       { output: { id: '1', ex: { 'bad!': 'error' }, to: 'c' } },
       { input: { id: '2', test: { get: '~tk' }, from: 't' } },
-      { output: { id: '2', re: [{ status: 'open', n: 1 }], ty: ':Ticket', to: 't' } },
+      { output: { id: '2', re: { status: 'open', n: 1 }, ty: ':Ticket', to: 't' } },
       { input: { id: '3', op: 'good!', from: 'c' } },
       { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '4', test: { get: '~tk' }, from: 't' } },
-      { output: { id: '4', re: [{ status: 'open', n: 7 }], ty: ':Ticket', to: 't' } },
+      { output: { id: '4', re: { status: 'open', n: 7 }, ty: ':Ticket', to: 't' } },
     );
   });
 });

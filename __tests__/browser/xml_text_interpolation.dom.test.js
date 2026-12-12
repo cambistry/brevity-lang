@@ -224,7 +224,7 @@ describe('XML text interpolation `#{expr}`', () => {
         // A Text child goes on the wire escaped, by its ty: `\` as `\\`.
         { output: expect.objectContaining({
           op: [[{ children: ['a \\\\ b'] }], '$new'],
-          ty: [[{ children: ['Text'] }]],
+          ty: { children: ['Text'] },
         }) },
       );
     });
@@ -278,7 +278,7 @@ describe('XML text interpolation `#{expr}`', () => {
         { input: { id: '1', op: 'create', from: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['\\\\ { #{ ok'] }], '$new'],
-          ty: [[{ children: ['Text'] }]],
+          ty: { children: ['Text'] },
         }) },
       );
     });

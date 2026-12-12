@@ -19,16 +19,16 @@ describe('unary minus', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'literal', from: 'c' } },
       { output: { id: '1', re: -1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [5, 'negate'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[5], 'negate'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: -5, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[2, 3], 'group'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '3', op: [[2, 3], 'group'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '3', re: -5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an operand of *, and below ^', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2, 3], 'operand'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [[2, 3], 'operand'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '1', re: -6, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'power', from: 'c' } },
       { output: { id: '2', re: -4, ty: 'Integer', to: 'c' } },
@@ -37,7 +37,7 @@ describe('unary minus', () => {
 
   it('a Float', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [1.5, 'float'], ty: ['Float'], from: 'c' } },
+      { input: { id: '1', op: [[1.5], 'float'], ty: 'Float', from: 'c' } },
       { output: { id: '1', re: -1.5, ty: 'Float', to: 'c' } },
     );
   });
@@ -47,13 +47,13 @@ describe('unary minus', () => {
       { input: { id: '1', op: 'default', from: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'list', from: 'c' } },
-      { output: { id: '2', re: [-1, 2], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '2', re: [-1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('after an operand, `-` subtracts', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [5, 'subtract'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[5], 'subtract'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });

@@ -35,21 +35,21 @@ describe('a lambda as a value', () => {
 
   it('a request to a lambda\'s address reaches it', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [4, 'g'], ty: ['Integer'], to: ':lam:g', from: 't' } },
+      { input: { id: '5', op: [[4], 'g'], ty: 'Integer', to: ':lam:g', from: 't' } },
       { output: { id: '5', re: 5, ty: 'Integer', to: 't', from: ':lam:g' } },
     );
   });
 
   it("a call through a cell's lambda reaches it", async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [2, 'apply'], ty: ['Integer'], from: 't' } },
+      { input: { id: '3', op: [[2], 'apply'], ty: 'Integer', from: 't' } },
       { output: { id: '3', ty: 'Integer', re: 6, to: 't' } },
     );
   });
 
   it('a call through a local lambda reaches it', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [2, 'local'], ty: ['Integer'], from: 't' } },
+      { input: { id: '4', op: [[2], 'local'], ty: 'Integer', from: 't' } },
       { output: { id: '4', ty: 'Integer', re: 3, to: 't' } },
     );
   });
@@ -96,7 +96,7 @@ describe('a lambda calling an imported function', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'g', from: 'c' } },
-        { output: { id: '1', op: [1, 'ping'], ty: ['Integer'], to: 'S', from: ':g:f' } },
+        { output: { id: '1', op: [[1], 'ping'], ty: 'Integer', to: 'S', from: ':g:f' } },
         { input: { id: '1', re: 5, ty: 'Integer', to: ':g:f', from: 'S' } },
         { output: { id: 'a', re: 5, ty: 'Integer', to: 'c' } },
       ],
@@ -152,12 +152,12 @@ describe('a lambda passed to an instance', () => {
       { input: { id: '2', op: 'bound', from: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'named', from: 'c' } },
-      { output: { id: '3', re: [{ k: 3 }], ty: [{ k: 'Integer' }], to: 'c' } },
+      { output: { id: '3', re: { k: 3 }, ty: { k: 'Integer' }, to: 'c' } },
       { input: { id: '4', op: 'typed', from: 'c' } },
       { output: { id: '4', re: 8, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: 'whole', from: 'c' } },
       { output: { id: '5', re: 9, ty: 'Integer', to: 'c' } },
-      { input: { id: '6', op: [10, 'captures'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '6', op: [[10], 'captures'], ty: 'Integer', from: 'c' } },
       { output: { id: '6', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
@@ -243,7 +243,7 @@ describe('a lambda given to an instance other than as a call\'s arg', () => {
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'passedOn', from: 'c' } },
       { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [20, 'captures'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '4', op: [[20], 'captures'], ty: 'Integer', from: 'c' } },
       { output: { id: '4', re: 21, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: 'inLambda', from: 'c' } },
       { output: { id: '5', re: 7, ty: 'Integer', to: 'c' } },
@@ -256,7 +256,7 @@ describe('a lambda given to an instance other than as a call\'s arg', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'field', from: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [10, 'keep!'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '2', op: [[10], 'keep!'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: 'later', from: 'c' } },
       { output: { id: '3', re: 16, ty: 'Integer', to: 'c' } },

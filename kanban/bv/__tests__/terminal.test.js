@@ -35,7 +35,7 @@ describe('terminal', () => {
   });
 
   it('enter takes the screen: the title pushed and set, the alternate screen, mouse reporting, raw mode', async () => {
-    expect(await ask('enter!')).toEqual({ id: String(n), re: [{ done: true }], ty: [{ done: 'Boolean' }], to: 'c' });
+    expect(await ask('enter!')).toEqual({ id: String(n), re: { done: true }, ty: { done: 'Boolean' }, to: 'c' });
     await settle();
     expect(take()).toBe('\x1b[22;0t\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b]0;Kanban\x07\x1b]1;Kanban\x07\x1b]2;Kanban\x07');
     expect({ raw: stdin.raw, paused: stdin.paused }).toEqual({ raw: true, paused: false });
@@ -143,7 +143,7 @@ describe('terminal', () => {
     const first = host.send(app, { id: 'm', op: '$sub.', to: MOUSE, from: 'c' });
     await settle();
     stdin.emit('data', '\x1b[<64;1;1M');
-    expect((await first).re[0]).toEqual(expect.objectContaining({ x: 0n, y: 0n }));
+    expect((await first).re).toEqual(expect.objectContaining({ x: 0n, y: 0n }));
     let said = false;
     host.send(app, { id: 'm', op: '$unsub', to: MOUSE, from: 'c' }).then(() => { said = true; });
     await settle();
@@ -166,7 +166,7 @@ describe('terminal', () => {
   it('a size subscription ended by $unsub hears no more resizes', async () => {
     const SIZE = '../../../system/terminal:size';
     expect(await host.send(app, { id: 'z', op: '$sub', to: SIZE, from: 'c' }))
-      .toEqual({ id: 'z', re: [{ columns: 120n, rows: 40n }], ty: [{ columns: 'Integer', rows: 'Integer' }], to: 'c' });
+      .toEqual({ id: 'z', re: { columns: 120n, rows: 40n }, ty: { columns: 'Integer', rows: 'Integer' }, to: 'c' });
     let said = false;
     host.send(app, { id: 'z', op: '$unsub', to: SIZE, from: 'c' }).then(() => { said = true; });
     await settle();

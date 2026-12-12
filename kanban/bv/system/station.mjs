@@ -46,6 +46,12 @@ const itemsOf = (l) => {
   for (let c = l; c != null && !Array.isArray(c); c = c.tail) out.push(c.head);
   return out;
 };
+// A List as its message holds it, read by its tag (\`t\`): its items. Its tag is its elements' types
+// by position, so a List of one is that element (notes/opre-list-tags-2026-12-10.md).
+const listOf = (v, t) => (Array.isArray(t) && t.length === 3 && (typeof t[2] === 'string' || (Array.isArray(t[2]) && typeof t[2][0] === 'string' && t[2][0].startsWith('%'))) ? [v] : itemsOf(v));
+// A List of Text as its message holds it: its value, and its tag, its elements' types by position.
+// A List of one is that element.
+const textsOf = (xs) => (xs.length === 1 ? [xs[0], ['%t', 'List', 'Text']] : [xs, ['%t', 'List', ...(xs.length ? [xs.map(() => 'Text')] : [])]]);
 
 // Read from this file's folder: in a checkout, its `git config kanban.station`.
 const here = dirname(fileURLToPath(import.meta.url));
@@ -57,11 +63,11 @@ function create(binding) {
     name: () => [stationName({ cwd: here, env: proc.env }), 'Text'],
     // A handle for each station named, in order, as the board's `claimTag` gives them: four
     // characters, longer to tell two apart, numbered when two still read alike.
-    handles: ([list]) => {
-      const names = itemsOf(list);
+    handles: ([list], [t]) => {
+      const names = listOf(list, t);
       const hs = handles(names);
       const tags = numbered([...new Set(names)].sort(), (n) => hs.get(n));
-      return [names.map(n => tags.get(n)), TEXTS];
+      return textsOf(names.map(n => tags.get(n)));
     },
     colour: ([name]) => [BigInt(colourOf(name)), 'Integer'],
     now: () => [new Date(timers.now()).toISOString(), 'Text'],
@@ -74,14 +80,18 @@ function create(binding) {
   return {
     receive(msg) {
       const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      // An arg tuple is a list, and its \`ty\` reduced: one value's tag is that tag alone
+      // (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+      const t = Array.isArray(msg.op) && msg.op.length === 2 ? msg.ty : undefined;
       const args = plain(raw);
+      const tags = t === undefined ? [] : raw.length === 1 ? [t] : t;
       const handler = ops[op];
       if (!handler) {
         if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
         return;
       }
-      const [value, ty] = handler(args);
-      binding.post({ id: msg.id, re: wire([value]), ty: [ty], to: msg.from });
+      const [value, ty] = handler(args, tags);
+      binding.post({ id: msg.id, re: wire(value), ty, to: msg.from });
     },
   };
 }

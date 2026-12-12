@@ -56,11 +56,11 @@ describe('the update operator on a type', () => {
       { input: { id: '1', op: 'close!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~t' }, from: 't' } },
-      { output: { id: '2', re: [{ status: 'done', n: 1 }], ty: ':Ticket', to: 't' } },
+      { output: { id: '2', re: { status: 'done', n: 1 }, ty: ':Ticket', to: 't' } },
       { input: { id: '3', op: 'both!', from: 'c' } },
       { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '4', test: { get: '~t' }, from: 't' } },
-      { output: { id: '4', re: [{ status: 'shut', n: 5 }], ty: ':Ticket', to: 't' } },
+      { output: { id: '4', re: { status: 'shut', n: 5 }, ty: ':Ticket', to: 't' } },
     );
   });
 

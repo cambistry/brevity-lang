@@ -38,9 +38,9 @@ describe('$sub. to a cell', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: '9', op: '$sub.', to: ':val', from: 'c' } },
-      { input: { op: [7, '$set.'], to: ':val', ty: ['Integer'], from: 'c' } },
+      { input: { op: [[7], '$set.'], to: ':val', ty: 'Integer', from: 'c' } },
       { output: { id: '9', ty: 'Integer', re: 7, to: 'c', from: ':val' } },
-      { input: { op: [8, '$set.'], to: ':val', ty: ['Integer'], from: 'c' } },
+      { input: { op: [[8], '$set.'], to: ':val', ty: 'Integer', from: 'c' } },
       { output: { id: '9', ty: 'Integer', re: 8, to: 'c', from: ':val' } },
     );
   });
@@ -52,7 +52,7 @@ describe('$sub. to a cell', () => {
       { input: { id: '9', op: '$unsub', to: ':val', from: 'c' } },
       { input: { id: '2', op: '$sub', to: ':val', from: 'd' } },
       { output: { id: '2', ty: 'Integer', re: 0, to: 'd', from: ':val' } },
-      { input: { op: [5, '$set.'], to: ':val', ty: ['Integer'], from: 'c' } },
+      { input: { op: [[5], '$set.'], to: ':val', ty: 'Integer', from: 'c' } },
       { output: { id: '2', ty: 'Integer', re: 5, to: 'd', from: ':val' } },
     );
   });
@@ -78,7 +78,7 @@ describe('sub...', () => {
       { input: { op: 'watch.', from: 'c' } },
       { input: { id: 'a', op: 'last', from: 'c' } },
       { output: { id: 'a', re: -1, ty: 'Integer', to: 'c' } },
-      { input: { op: [4, 'setC.'], ty: ['Integer'], from: 'c' } },
+      { input: { op: [[4], 'setC.'], ty: 'Integer', from: 'c' } },
       { input: { id: 'b', op: 'last', from: 'c' } },
       { output: { id: 'b', re: 4, ty: 'Integer', to: 'c' } },
     );
@@ -90,7 +90,7 @@ describe('sub...', () => {
       { input: { op: 'watchGrouped.', from: 'c' } },
       { input: { id: 'a', op: 'last', from: 'c' } },
       { output: { id: 'a', re: -1, ty: 'Integer', to: 'c' } },
-      { input: { op: [6, 'setC.'], ty: ['Integer'], from: 'c' } },
+      { input: { op: [[6], 'setC.'], ty: 'Integer', from: 'c' } },
       { input: { id: 'b', op: 'last', from: 'c' } },
       { output: { id: 'b', re: 6, ty: 'Integer', to: 'c' } },
     );
@@ -102,7 +102,7 @@ describe('sub...', () => {
       { input: { op: 'watchTrailing.', from: 'c' } },
       { input: { id: 'a', op: 'last', from: 'c' } },
       { output: { id: 'a', re: -1, ty: 'Integer', to: 'c' } },
-      { input: { op: [6, 'setC.'], ty: ['Integer'], from: 'c' } },
+      { input: { op: [[6], 'setC.'], ty: 'Integer', from: 'c' } },
       { input: { id: 'b', op: 'last', from: 'c' } },
       { output: { id: 'b', re: 6, ty: 'Integer', to: 'c' } },
     );
@@ -114,7 +114,7 @@ describe('sub...', () => {
       { input: { op: 'watchBlock.', from: 'c' } },
       { input: { id: 'a', op: 'last', from: 'c' } },
       { output: { id: 'a', re: -1, ty: 'Integer', to: 'c' } },
-      { input: { op: [6, 'setC.'], ty: ['Integer'], from: 'c' } },
+      { input: { op: [[6], 'setC.'], ty: 'Integer', from: 'c' } },
       { input: { id: 'b', op: 'last', from: 'c' } },
       { output: { id: 'b', re: 6, ty: 'Integer', to: 'c' } },
     );
@@ -124,8 +124,8 @@ describe('sub...', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { op: 'watchOwn.', from: 'c' } },
-      { input: { op: [1, '$set.'], to: ':val', ty: ['Integer'], from: 'c' } },
-      { input: { op: [2, '$set.'], to: ':val', ty: ['Integer'], from: 'c' } },
+      { input: { op: [[1], '$set.'], to: ':val', ty: 'Integer', from: 'c' } },
+      { input: { op: [[2], '$set.'], to: ':val', ty: 'Integer', from: 'c' } },
       { input: { id: 'b', op: 'firsts', from: 'c' } },
       { output: { id: 'b', re: 2, ty: 'Integer', to: 'c' } },
     );

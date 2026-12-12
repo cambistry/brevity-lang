@@ -45,6 +45,8 @@ import {
   genErlDefaultValue,
   genErlExprDefault,
   genReplyBody,
+  genSpreadTuple,
+  erlValuesTy,
   genReplyFieldVal,
   genTyBody,
   mayHoldBuiltActor,
@@ -232,12 +234,16 @@ function makeErlFnRet(ctx, fields, typeEnv, replyCtx) {
 // markForwardedReplies): each value in its wire form, as a tail value's is (erlTailReply); a call
 // on an instance of ours gives its values as held.
 function forwardedSplat(ctx, code, fwd) {
+  return `structure_splat(${forwardedTuple(ctx, code, fwd)})`;
+}
+// The same Tuple, bound.
+function forwardedTuple(ctx, code, fwd) {
   const at = (v, t) => erlTypeWireWrap(ctx, v, t) || v;
   const posVals = (fwd || []).filter(f => f.positional).map((f, i) => at(`lists:nth(${i + 1}, element(1, Fw_))`, f.typeEnc));
   const namedVals = (fwd || []).filter(f => !f.positional).map(f => `${erlString(f.key)} => ${at(`maps:get(${erlString(f.key)}, element(2, Fw_), null)`, f.typeEnc)}`);
   return [...posVals, ...namedVals].some(v => v.includes('bv_to_wire('))
-    ? `begin Fw_ = bv_object_pack(${code}), structure_splat({[${posVals.join(', ')}], #{${namedVals.join(', ')}}}) end`
-    : `structure_splat(bv_object_pack(${code}))`;
+    ? `begin Fw_ = bv_object_pack(${code}), {[${posVals.join(', ')}], #{${namedVals.join(', ')}}} end`
+    : `bv_object_pack(${code})`;
 }
 
 // makeRet callback for dispatch context: returns {ok, Re, null} where Re is
@@ -256,7 +262,7 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     const code = genExpr(ctx, { type: 'Identifier', name: spread.name }, typeEnv, replyCtx);
     return `{ok, ${forwardedSplat(ctx, code, spread.forwardFields)}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
   }
-  if (spread) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
+  if (spread) return `begin {ReB_, TyB_} = bv_splat_reply_(${genSpreadTuple(ctx, fields, replyCtx)}), {ok, ReB_, TyB_} end`;
   if (fields[0]?.selfReturn) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, null}`;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && (f.key !== undefined || 'sigil' in f));
@@ -279,8 +285,9 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     return 'null';
   });
   const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
-  if ((ty === null || ty === undefined) && posVals.length) return `begin ReB_ = [${posVals.join(', ')}], {ok, ReB_, bv_values_ty_(ReB_, false)} end`;
-  return `{ok, [${posVals.join(', ')}], ${ty ?? 'null'}}`;
+  const reB = posVals.length === 1 ? posVals[0] : `[${posVals.join(', ')}]`;
+  if ((ty === null || ty === undefined) && posVals.length) return `begin ReB_ = ${reB}, {ok, ReB_, ${posVals.length === 1 ? 'bv_ty_of(ReB_, [])' : 'bv_values_ty_(ReB_, false)'}} end`;
+  return `{ok, ${reB}, ${ty ?? 'null'}}`;
 }
 
 const isPrivateOp = op => !/^(@|set$|update$|set@|subscribe@|new@|new$)/.test(op);
@@ -471,7 +478,7 @@ function erlTailReply(ctx, expr, typeEnv, val) {
   if (packedKind === 'instance' || (packedKind === 'call' && typeof t === 'string')) val = `bv_object_one(${val})`;
   // A type's value goes in its wire form, tagged from the value as it was.
   const wire = (t === undefined || t === null ? null : erlTypeWireWrap(ctx, v, t)) || v;
-  return `begin ${v} = ${val}, {ok, [${wire}], [${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}]} end`;
+  return `begin ${v} = ${val}, {ok, ${wire}, ${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}} end`;
 }
 
 // The names an actor answers `$get` for, by wire token, with the state key each
@@ -506,7 +513,7 @@ function genGetClauses(ctx, fnName, actor) {
   for (const e of readEntries(actor)) {
     clauses.push(e.open
       ? `${fnName}({<<"$get">>, ${erlString(e.token)}}, Message, Payload, Id, From) ->\n    ${fnName}(${erlString(e.token)}, Message, Payload, Id, From)`
-      : `${fnName}({<<"$get">>, ${erlString(e.token)}}, _Message, _Payload, _Id, From) when ${inside} ->\n    V_ = get(${e.key}),\n    {ok, [V_], ${e.type === undefined ? 'null' : `[${erlSlotTag(ctx, e.type, 'V_')}]`}}`);
+      : `${fnName}({<<"$get">>, ${erlString(e.token)}}, _Message, _Payload, _Id, From) when ${inside} ->\n    V_ = get(${e.key}),\n    {ok, V_, ${e.type === undefined ? 'bv_ty_of(V_, [])' : erlSlotTag(ctx, e.type, 'V_')}}`);
   }
   return clauses;
 }
@@ -515,9 +522,9 @@ function genGetClauses(ctx, fnName, actor) {
 // its own handle_op, as from inside.
 function genRunAs(actors) {
   const clauses = actors.map(a => a.name
-    ? `bv_run_as_(${erlString(a.name.toLowerCase())}, Op, Payload) -> child_${a.name.toLowerCase()}_handle_op(Op, #{<<"op">> => Op}, Payload, <<"0">>, <<"__bv_internal">>)`
+    ? `bv_run_as_(${erlString(a.name.toLowerCase())}, Op, Payload) -> begin {M_, P_} = bv_arg_in_(Payload, #{<<"op">> => Op}), child_${a.name.toLowerCase()}_handle_op(Op, M_, P_, <<"0">>, <<"__bv_internal">>) end`
     // The file actor's in-process callers are itself: its typed arms take values untagged from __self.
-    : 'bv_run_as_(_, Op, Payload) -> handle_op(Op, #{<<"op">> => Op}, Payload, <<"0">>, <<"__self">>)');
+    : 'bv_run_as_(_, Op, Payload) -> begin {M_, P_} = bv_arg_in_(Payload, #{<<"op">> => Op}), handle_op(Op, M_, P_, <<"0">>, <<"__self">>) end');
   // The file actor's clause catches every other class, so it goes last.
   if (!actors.some(a => !a.name)) clauses.push('bv_run_as_(_, Op, _) -> {error, bv_ex_key_(Op)}');
   return clauses.sort((x, y) => x.startsWith('bv_run_as_(_') - y.startsWith('bv_run_as_(_')).join(';\n') + '.';
@@ -554,7 +561,9 @@ function genBlockInfo(actors, ctx = {}) {
   const bases = blocks.filter(a => a.blockParent && !a.remoteBase).map(a => `bv_block_base_class_(${erlString(a.name.toLowerCase())}) -> ${erlString(a.blockParent.toLowerCase())}`);
   bases.push('bv_block_base_class_(_) -> <<>>');
   const docNames = (d) => [...Object.keys(d).filter(k => !k.startsWith('__')), ...Object.keys(d.__protected || {}).filter(k => !k.startsWith('__'))];
-  const erlTy = (t) => `[${t.map(x => typeof x === 'string' ? erlString(x) : `#{${Object.entries(x).map(([k, v]) => `${erlString(k)} => ${erlString(v)}`).join(', ')}}`).join(', ')}]`;
+  // A reply's tags (replyTy): one value's is its tag alone.
+  const erlTy = (t) => (t.length === 1 && typeof t[0] === 'string' ? erlString(t[0])
+    : `[${t.map(x => typeof x === 'string' ? erlString(x) : `#{${Object.entries(x).map(([k, v]) => `${erlString(k)} => ${erlString(v)}`).join(', ')}}`).join(', ')}]`);
   const tys = actors.filter(a => a.name && a.inheritedTys).flatMap(a => Object.entries(a.inheritedTys).map(([n, t]) => `bv_inherited_ty_(${erlString(a.name.toLowerCase())}, ${erlString(n)}) -> ${erlTy(t)}`));
   tys.push('bv_inherited_ty_(_, _) -> null');
   // And what its own functions reply, for a call that runs one in a context.
@@ -566,7 +575,7 @@ function genBlockInfo(actors, ctx = {}) {
   });
   // And what its props reply: their type.
   ownTys.push(...extensible.flatMap(a => (a.initParams || []).filter(p => p.accessor && !isDynamicTy(orAny(envTypeOf(p))))
-    .map(p => `bv_fn_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel('@' + p.accessor))}) -> [${erlJson(typeTag(ctx, orAny(envTypeOf(p))))}]`)));
+    .map(p => `bv_fn_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel('@' + p.accessor))}) -> ${erlJson(typeTag(ctx, orAny(envTypeOf(p))))}`)));
   ownTys.push('bv_fn_ty_(C_, O_) -> bv_inherited_ty_(C_, O_)');
   // The parent an inherited function of a class with two layers is from.
   const owners = actors.filter(a => a.name && a.inheritedOwners).flatMap(a => Object.entries(a.inheritedOwners).map(([n, o]) => `bv_inherited_owner_(${erlString(a.name.toLowerCase())}, ${erlString(n)}) -> ${erlString(o)}`));
@@ -593,7 +602,7 @@ function genBlockInfo(actors, ctx = {}) {
       const token = wireLabel(d.name);
       tags.set(token, tags.has(token) && tags.get(token) !== tag ? null : tag);
     }
-    return [...tags].filter(([, tag]) => tag !== null).map(([token, tag]) => `bv_cell_ty_(${erlString(a.name.toLowerCase())}, ${erlString(token)}) -> [${tag}]`);
+    return [...tags].filter(([, tag]) => tag !== null).map(([token, tag]) => `bv_cell_ty_(${erlString(a.name.toLowerCase())}, ${erlString(token)}) -> ${tag}`);
   });
   cellTys.push('bv_cell_ty_(_, _) -> null');
   return `${info.join(';\n')}.\n\n${bases.join(';\n')}.\n\n${remotes.join(';\n')}.\n\n${instances.join(';\n')}.\n\n${tys.join(';\n')}.\n\n${ownTys.join(';\n')}.\n\n${owners.join(';\n')}.\n\n${wireIns.join(';\n')}.\n\n${fwdTys.join(';\n')}.\n\n${cellTys.join(';\n')}.`;
@@ -621,12 +630,12 @@ function genSubscribePrologue(ctx, fnName, actor = null) {
   const inside = ['__self', '__test', '__parent', '__bv_internal', '__child'].map(f => `From =:= <<"${f}">>`).join(' orelse ');
   const answer = own.length
     ? `case Target_ of
-        ${own.map(e => `${erlString(e.token)} when ${inside} -> {ok, [get(${e.key})], ${e.type === undefined ? 'null' : `[${erlSlotTag(ctx, e.type, `get(${e.key})`)}]`}};`).join('\n        ')}
+        ${own.map(e => `${erlString(e.token)} when ${inside} -> {ok, get(${e.key}), ${e.type === undefined ? `bv_ty_of(get(${e.key}), [])` : erlSlotTag(ctx, e.type, `get(${e.key})`)}};`).join('\n        ')}
         _ -> ${fnName}(Target_, Message, Payload, Id, From)
     end`
     : `${fnName}(Target_, Message, Payload, Id, From)`;
   const extractArgs = `case maps:get(<<"op">>, Message, null) of
-            List_ when is_list(List_), length(List_) > 1 -> case hd(List_) of [M_] when is_map(M_) -> M_; A_ -> A_ end;
+            List_ when is_list(List_), length(List_) > 1 -> hd(List_);
             _ -> null
         end`;
   return [
@@ -636,8 +645,7 @@ function genSubscribePrologue(ctx, fnName, actor = null) {
     {error, SubOp_};
 ${fnName}({SubOp_, Target_}, Message, Payload, Id, From) when SubOp_ =:= <<"$sub">>; SubOp_ =:= <<"$sub.">> ->
     SubArgs_ = ${extractArgs},
-    %% Kept as in process, where a named-only call is its fields alone.
-    SubTy_ = case maps:get(<<"ty">>, Message, null) of [[TM_] | TR_] when is_map(TM_) -> [TM_ | TR_]; T_ -> T_ end,
+    SubTy_ = maps:get(<<"ty">>, Message, null),
     %% One from the wire, handed to us by our file actor: its subscriber, and the address
     %% it subscribed to, which each update comes from.
     SubFrom_ = case From of
@@ -667,7 +675,7 @@ ${fnName}({SubOp_, Target_}, Message, Payload, Id, From) when SubOp_ =:= <<"$sub
     end,
     UnKey_ = maps:get(<<"_key">>, Message, undefined),
     UnSubs_ = case get({cell_subs, Target_}) of undefined -> []; UL_ -> UL_ end,
-    {UnGone_, UnKept_} = lists:partition(fun({I_, F_, A_, _}) -> I_ =:= Id andalso F_ =:= UnFrom_ andalso (UnKey_ =:= undefined orelse A_ =:= [UnKey_]) end, UnSubs_),
+    {UnGone_, UnKept_} = lists:partition(fun({I_, F_, A_, T_}) -> I_ =:= Id andalso F_ =:= UnFrom_ andalso (UnKey_ =:= undefined orelse bv_sub_key_(A_, T_) =:= {key, UnKey_}) end, UnSubs_),
     case {UnGone_, maps:get(<<"op">>, Message, null), maps:is_key(<<"ty">>, Message)} of
         {[_ | _], <<"$unsub">>, false} ->
             put({cell_subs, Target_}, UnKept_),
@@ -739,9 +747,9 @@ function genDispatch(ctx, publicFns, actor = null) {
   for (const clause of asClauses) {
     const val = genExpr(ctx, clause.expr, new Map(ctx.stateVarTypeEnv || []), {});
     if (clause.negated) {
-      clauses.push(`handle_op(<<"$as">>, _Message, Payload, _Id, _From) when is_binary(Payload) andalso Payload =/= ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))} ->\n    {ok, [${val}], [Payload]}`);
+      clauses.push(`handle_op(<<"$as">>, _Message, [AsT_], _Id, _From) when is_binary(AsT_) andalso AsT_ =/= ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))} ->\n    {ok, ${val}, AsT_}`);
     } else {
-      clauses.push(`handle_op(<<"$as">>, _Message, ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}, _Id, _From) ->\n    {ok, [${val}], [${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}]}`);
+      clauses.push(`handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}], _Id, _From) ->\n    {ok, ${val}, ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}}`);
     }
   }
 
@@ -913,7 +921,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
     // additional replay block here.
   }
 
-  let replyExpr, tyExpr;
+  let replyExpr, tyExpr, spreadTuple;
   if (reply) {
     // Set stmtIdx to body length so SSA resolves to the latest binding
     const replyCtx = { ...sCtx, stmtIdx: body.length };
@@ -925,10 +933,11 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
         // restVars holds the source-level prefix (e.g. Args), not an SSA-suffixed
         // form, so use the raw name for the _pos/_named suffix path.
         const rawSn = erlVarName(spreadField.name);
-        replyExpr = `structure_splat({${rawSn}_pos, ${rawSn}_named})`;
+        spreadTuple = `{${rawSn}_pos, ${rawSn}_named}`;
       } else {
-        replyExpr = forwardedSplat(ctx, sn, spreadField.forwardFields);
+        spreadTuple = forwardedTuple(ctx, sn, spreadField.forwardFields);
       }
+      replyExpr = `structure_splat(${spreadTuple})`;
       tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
     } else {
       replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
@@ -967,7 +976,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
       const replyCtxF = { ...sCtx, stmtIdx: body.length };
       const replyExprF = genReplyBody(ctx, reply.fields, typeEnv, replyCtxF);
       const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtxF);
-      makeFinalRet = () => `${finalRetPrefix}${I}{ok, ${replyExprF}, ${tyExprF || 'null'}}`;
+      makeFinalRet = () => (tyExprF || reply.fields[0]?.selfReturn ? `${finalRetPrefix}${I}{ok, ${replyExprF}, ${tyExprF || 'null'}}` : `${finalRetPrefix}${I}begin ReF_ = ${replyExprF}, {ok, ReF_, ${erlValuesTy(reply.fields, 'ReF_')}} end`);
     } else if (implicitReturn) {
       // Made only when the chain falls through to it: a tail that is the last guard isn't.
       makeFinalRet = () => {
@@ -988,18 +997,18 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
     const spread = reply.fields.find(f => f.spread);
     const isSpread = spread && !spread.localObject && (params || []).some(p => p?.name === spread.name && p.rest);
     if (spread && !isSpread && !tyExpr) {
-      replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, bv_splat_ty_(Re)}`;
+      replyBlock = `${I}{Re, TyRe} = bv_splat_reply_(${spreadTuple}),\n${I}{ok, Re, TyRe}`;
     } else if (isSpread) {
       replyBlock = `${I}Re = ${replyExpr},\n` +
         `${I}TyRe = case maps:find(<<"ty">>, Message) of\n` +
-        `${I}    {ok, [TyFirst|_]} -> structure_splat_ty(TyFirst);\n` +
+        `${I}    {ok, TyFirst} -> structure_splat_ty(TyFirst);\n` +
         `${I}    _ -> null\n` +
         `${I}end,\n` +
         `${I}{ok, Re, TyRe}`;
     } else if (tyExpr) {
       replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, ${tyExpr}}`;
     } else {
-      replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, null}`;
+      replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, ${reply.fields[0]?.selfReturn ? 'null' : erlValuesTy(reply.fields, 'Re')}}`;
     }
   } else if (implicitReturn) {
     const replyCtx = { ...sCtx, stmtIdx: body.length };
@@ -1099,8 +1108,8 @@ function genCamInit(ctx, actor) {
 
 
   lines.push(`${I}put(bv_initialized_, true),`);
-  lines.push(`${I}Resp = #{<<"id">> => Id, <<"re">> => [<<"init">>], <<"to">> => From},`);
-  lines.push(`${I}io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]).`);
+  lines.push(`${I}Resp = #{<<"id">> => Id, <<"re">> => <<"init">>, <<"to">> => From},`);
+  lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]).`);
 
   return lines.join('\n');
 }
@@ -1204,7 +1213,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     if (ctx.lambdaHandlers.some((o, j) => j !== li && lambdaKey(o) === lambdaKey(lh))) continue;
     lh.emitted = true;
     const inner = genLambdaHandlerInner(ctx, lh.name, lh.varName, lh.fn, lh.captures);
-    clauses.push(`${prefix}_handle_op(<<"${lambdaKey(lh)}">>, _Message, Payload, _Id, _From) ->\n${inner}`);
+    clauses.push(`${prefix}_handle_op(<<"${lambdaKey(lh)}">>, Message, Payload, _Id, _From) ->\n${inner}`);
   }
 
   ctx.selfSendPrefix = savedSelfSendPrefix;
@@ -1218,7 +1227,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     if (!p.accessor) continue;
     const accessorName = p.accessor;
     const stateKey = erlStateKey(ctx, p.name);
-    clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, [V_], [${erlSlotTag(ctx, orAny(envTypeOf(p)), 'V_')}]}`);
+    clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlSlotTag(ctx, orAny(envTypeOf(p)), 'V_')}}`);
   }
 
   // As-clause dispatch arms for a child actor's type coercion
@@ -1229,9 +1238,9 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     const val = genExpr(ctx, clause.expr, new Map(ctx.stateVarTypeEnv || []), {});
     ctx.inClass = savedClass;
     if (clause.negated) {
-      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, Payload, _Id, _From) when is_binary(Payload) andalso Payload =/= ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))} ->\n    {ok, [${val}], [Payload]}`);
+      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [AsT_], _Id, _From) when is_binary(AsT_) andalso AsT_ =/= ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))} ->\n    {ok, ${val}, AsT_}`);
     } else {
-      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}, _Id, _From) ->\n    {ok, [${val}], [${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}]}`);
+      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}], _Id, _From) ->\n    {ok, ${val}, ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}}`);
     }
   }
 
@@ -1239,7 +1248,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
   // A class block answers a name it inherits by delegating it to its base.
   // So does a class whose parent is in another file, at its layer there.
   if ((actor.membersOf && actor.blockParent) || (!node.membersOf && node.remoteLayers?.length)) {
-    clauses.push(`${prefix}_handle_op(Op, _Message, Payload, _Id, _From) when is_binary(Op) ->\n    bv_inherited_op_(Op, Payload)`);
+    clauses.push(`${prefix}_handle_op(Op, Message, Payload, _Id, _From) when is_binary(Op) ->\n    bv_inherited_op_(Op, bv_arg_out_(Message, Payload))`);
   }
   clauses.push(`${prefix}_handle_op(Op, _Message, _Payload, _Id, _From) ->\n    {error, bv_ex_key_(Op)}`);
 
@@ -1429,7 +1438,7 @@ function genChildActorCode(ctx, actors) {
       const prefix = `child_${name.toLowerCase()}`;
       // A function value is its address, #<:@N>: sent to here, it's the @N arm.
       // A function value of an actor up the chain (\`#<..:r:@0>\`): called there (bv_up_send_).
-      sections.push(`${prefix}_self_send(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_object_pack(bv_up_send_(F, Payload));\n${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),\n    bv_object_pack(Re).\n${prefix}_self_send_re(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_up_send_(F, Payload);\n${prefix}_self_send_re(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send_re(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send_re(OpName, Payload) ->\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),\n    Re.`);
+      sections.push(`${prefix}_self_send(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_object_pack(bv_up_send_(F, Payload));\n${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_re_of_(bv_up_send_(F, Payload));\n${prefix}_self_send_re(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send_re(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
     }
 
     // Generate per-class start_internal_<class>/1 + bv_loop_<class>/0 so
@@ -1457,7 +1466,7 @@ function genChildActorCode(ctx, actors) {
       // A message from the wire: from the loop, and from a class block's wait on the
       // wire (bv_block_await_), which keeps answering.
       sections.push(`bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            put(bv_req_from_, maps:get(<<"from">>, Msg_, <<":">>)),\n            ${blockNode ? `case bv_guard_(fun() -> bv_block_wire_(Op_, Msg_, Payload_) end) of\n                {reply, BRe_} -> From_ ! {bv_wire_reply, Id_, BRe_, null};\n                {reply, BRe_, BTy_} -> From_ ! {bv_wire_reply, Id_, BRe_, BTy_};\n                {fail, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                {bv_failed, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                Admit_ ->\n            WFrom_ = case Admit_ of inside -> <<"__parent">>; _ -> <<"__bv_wire">> end,\n            ` : 'WFrom_ = <<"__bv_wire">>,\n            '}case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Payload_, Id_, WFrom_) end) of\n                {ok, WRe_, WTy_} -> From_ ! {bv_wire_reply, Id_, WRe_, WTy_};\n                {error, _} -> From_ ! {bv_error, Id_, <<"unhandled">>};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end${blockNode ? '\n            end' : ''}.`);
-      sections.push(`start_internal_${lowerName}(Args_, Outer_) ->\n    put(bv_mod, ?MODULE),\n    put(bv_self_class_, ${erlString(lowerName)}),\n    put(bv_wire_in_, fun bv_wire_in_${lowerName}/5),\n    bv_adopt_outer_(Outer_),\n    case bv_guard_(fun() -> ${initCall} end) of\n        {bv_failed, _} -> bv_init_failed_();\n        _ -> bv_loop_${lowerName}()\n    end.\n\nbv_loop_${lowerName}() ->\n    receive\n        {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} ->\n            put(bv_req_from_, Scope_),\n            bv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_),\n            bv_loop_${lowerName}();\n        {bv_dispatch, From_, Op_, Payload_, Id_} ->\n            bv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_),\n            bv_loop_${lowerName}();\n        {bv_dispatch_wire, From_, Op_, Msg_, Payload_, Id_} ->\n            bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_),\n            bv_loop_${lowerName}();${blockNode ? `\n        {bv_extend, From_, EFrom_, EAs_, ETable_, ERef_} ->\n            bv_answer_extend_(From_, EFrom_, EAs_, ETable_, ERef_),\n            bv_loop_${lowerName}();\n        {bv_deleg, From_, DOp_, DPayload_, DFrom_, DAs_, DRef_} ->\n            bv_answer_deleg_(From_, DOp_, DPayload_, DFrom_, DAs_, DRef_),\n            bv_loop_${lowerName}();` : ''}\n        {bv_get, From_, Key_, Ref_} ->\n            From_ ! {bv_reply, Ref_, get(Key_)},\n            bv_loop_${lowerName}();\n        {bv_outer_get, From_, Key_, Ref_} ->\n            bv_answer_outer_(From_, Key_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_outer_sub, From_, Key_, SubId_, Ref_} ->\n            bv_answer_outer_sub_(From_, Key_, SubId_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_notify, SubId_, Re_} ->\n            case get({pending_subscribe, SubId_}) of F_ when is_function(F_) -> F_(Re_); _ -> ok end,\n            bv_loop_${lowerName}();\n        {bv_outer_op, From_, OClass_, OOp_, OPayload_, ORef_} ->\n            bv_answer_outer_op_(From_, OClass_, OOp_, OPayload_, ORef_),\n            bv_loop_${lowerName}();\n        {bv_init_sync, From_} ->\n            From_ ! {bv_ready, self()},\n            bv_loop_${lowerName}();\n        {bv_dispatch_msg, From_, Op_, Msg_, Payload_, Id_} ->\n            put(bv_caller_, From_),\n            case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Payload_, Id_, <<"__bv_internal">>) end) of\n                {ok, MRe_, _} -> From_ ! {bv_reply, Id_, MRe_};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end,\n            bv_loop_${lowerName}();\n        bv_stop -> ok\n    end.\n\n%% A call from the actor that holds this instance.\nbv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            Result_ = bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, #{<<"op">> => Op_}, Payload_, Id_, <<"__bv_internal">>) end),\n            case Result_ of\n                {ok, <<"#<:>"/utf8>>, _} -> From_ ! {bv_reply, Id_, self()}; {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_swap_self_(bv_unwire_reply(Re_, Ty_), self())};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end.`);
+      sections.push(`start_internal_${lowerName}(Args_, Outer_) ->\n    put(bv_mod, ?MODULE),\n    put(bv_self_class_, ${erlString(lowerName)}),\n    put(bv_wire_in_, fun bv_wire_in_${lowerName}/5),\n    bv_adopt_outer_(Outer_),\n    case bv_guard_(fun() -> ${initCall} end) of\n        {bv_failed, _} -> bv_init_failed_();\n        _ -> bv_loop_${lowerName}()\n    end.\n\nbv_loop_${lowerName}() ->\n    receive\n        {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} ->\n            put(bv_req_from_, Scope_),\n            bv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_),\n            bv_loop_${lowerName}();\n        {bv_dispatch, From_, Op_, Payload_, Id_} ->\n            bv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_),\n            bv_loop_${lowerName}();\n        {bv_dispatch_wire, From_, Op_, Msg_, Payload_, Id_} ->\n            bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_),\n            bv_loop_${lowerName}();${blockNode ? `\n        {bv_extend, From_, EFrom_, EAs_, ETable_, ERef_} ->\n            bv_answer_extend_(From_, EFrom_, EAs_, ETable_, ERef_),\n            bv_loop_${lowerName}();\n        {bv_deleg, From_, DOp_, DPayload_, DFrom_, DAs_, DRef_} ->\n            bv_answer_deleg_(From_, DOp_, DPayload_, DFrom_, DAs_, DRef_),\n            bv_loop_${lowerName}();` : ''}\n        {bv_get, From_, Key_, Ref_} ->\n            From_ ! {bv_reply, Ref_, get(Key_)},\n            bv_loop_${lowerName}();\n        {bv_outer_get, From_, Key_, Ref_} ->\n            bv_answer_outer_(From_, Key_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_outer_sub, From_, Key_, SubId_, Ref_} ->\n            bv_answer_outer_sub_(From_, Key_, SubId_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_notify, SubId_, Re_} ->\n            case get({pending_subscribe, SubId_}) of F_ when is_function(F_) -> F_(Re_); _ -> ok end,\n            bv_loop_${lowerName}();\n        {bv_outer_op, From_, OClass_, OOp_, OPayload_, ORef_} ->\n            bv_answer_outer_op_(From_, OClass_, OOp_, OPayload_, ORef_),\n            bv_loop_${lowerName}();\n        {bv_init_sync, From_} ->\n            From_ ! {bv_ready, self()},\n            bv_loop_${lowerName}();\n        {bv_dispatch_msg, From_, Op_, Msg_, Payload_, Id_} ->\n            put(bv_caller_, From_),\n            {DMsg_, DArg_} = bv_arg_in_(Payload_, Msg_),\n            case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, DMsg_, DArg_, Id_, <<"__bv_internal">>) end) of\n                {ok, MRe_, MTy_} -> From_ ! {bv_reply, Id_, bv_re_(MRe_, MTy_)};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end,\n            bv_loop_${lowerName}();\n        bv_stop -> ok\n    end.\n\n%% A call from the actor that holds this instance.\nbv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            {Msg_, Arg_} = bv_arg_in_(Payload_, #{<<"op">> => Op_}),\n            Result_ = bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Arg_, Id_, <<"__bv_internal">>) end),\n            case Result_ of\n                {ok, <<"#<:>"/utf8>>, _} -> From_ ! {bv_reply, Id_, self()}; {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_re_(bv_swap_self_(bv_unwire_reply(Re_, Ty_), self()), Ty_)};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end.`);
     }
 
     // Restore actorFnNames
@@ -1475,9 +1484,9 @@ function genChildActorCode(ctx, actors) {
     // instances, a class name). An instance calling itself runs its own
     // handler in place rather than messaging itself.
     const dispatchClauses = [
-      'child_dispatch(Pid, Op, Message, Payload, Id, From) when is_pid(Pid) ->\n    case Pid =:= self() of\n        true -> child_dispatch(get(bv_self_class_), Op, Message, Payload, Id, From);\n        false -> {ok, bv_inst_call_(Pid, Op, Payload), null}\n    end',
+      'child_dispatch(Pid, Op, Message, Payload, Id, From) when is_pid(Pid) ->\n    case Pid =:= self() of\n        true -> child_dispatch(get(bv_self_class_), Op, Message, Payload, Id, From);\n        false -> case bv_inst_call_(Pid, Op, Payload) of {bv_re, R_, T_} -> {ok, R_, T_}; R_ -> {ok, R_, null} end\n    end',
       ...[...ctx.actorInfo.keys()].map(name =>
-        `child_dispatch(${erlString(name.toLowerCase())}, Op, Message, Payload, Id, From) ->\n    child_${name.toLowerCase()}_handle_op(Op, Message, Payload, Id, From)`,
+        `child_dispatch(${erlString(name.toLowerCase())}, Op, Message, Payload, Id, From) ->\n    {M_, P_} = bv_arg_in_(Payload, Message),\n    child_${name.toLowerCase()}_handle_op(Op, M_, P_, Id, From)`,
       ),
     ];
     dispatchClauses.push('child_dispatch(_, Op, _Message, _Payload, _Id, _From) ->\n    {error, bv_ex_key_(Op)}');
@@ -1496,10 +1505,13 @@ const oneOfCall = (expr, code) => expr?.type === 'FunctionCallExpr' || packedRep
 // them: \`packedReplies\`) is passed on, as a function's is, and so is a writer's, which may reply
 // nothing; any other value is the reply's one value.
 const lambdaValueReply = (expr, code, replyTag) => (expr?.type === 'DotCallExpr' && (packedReplies.has(expr) || code.includes('await_response_('))
-  ? `begin ReS_ = structure_splat(bv_object_pack(${code})), {ok, ReS_, bv_splat_ty_(ReS_)} end`
+  ? `begin {ReS_, TyS_} = bv_splat_reply_(bv_object_pack(${code})), {ok, ReS_, TyS_} end`
   : expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && expr.callee.name.endsWith('!')
-  ? `begin ReS_ = structure_splat(${code}), {ok, ReS_, bv_splat_ty_(ReS_)} end`
-  : `{ok, [${oneOfCall(expr, code)}], ${replyTag}}`);
+  ? `begin {ReS_, TyS_} = bv_splat_reply_(${code}), {ok, ReS_, TyS_} end`
+  // One value; with no type known, tagged as it is.
+  : replyTag === 'null' ? `begin LV${++lambdaValueSeq}_ = ${oneOfCall(expr, code)}, {ok, LV${lambdaValueSeq}_, bv_ty_of(LV${lambdaValueSeq}_, [])} end`
+  : `{ok, ${oneOfCall(expr, code)}, ${replyTag}}`);
+let lambdaValueSeq = 0;
 
 // What a lambda's own name holds inside it: its address when it's a value (`#<:@N>`),
 // else its local dispatch key.
@@ -1526,7 +1538,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
 
   // Destructure params from Tuple
   if (params.length > 0) {
-    const paramDestructLines = genParamDestructure(params, I, { ctx });
+    const paramDestructLines = genParamDestructure(params, I, { ctx, message: 'Message' });
     lines.push(...paramDestructLines);
   }
 
@@ -1598,13 +1610,13 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       if (reply) {
         const replyExprF = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
         const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
-        makeFinalRet = () => (tyExprF ? `{ok, ${replyExprF}, ${tyExprF}}` : `begin ReF_ = ${replyExprF}, {ok, ReF_, bv_values_ty_(ReF_, ${namedOf(reply.fields)})} end`);
+        makeFinalRet = () => (tyExprF ? `{ok, ${replyExprF}, ${tyExprF}}` : `begin ReF_ = ${replyExprF}, {ok, ReF_, ${erlValuesTy(reply.fields, 'ReF_')}} end`);
       } else if (returnNode) {
         const retExprF = genReplyBody(ctx, returnNode.fields, typeEnv, replyCtx);
-        makeFinalRet = () => `begin ReF_ = ${retExprF}, {ok, ReF_, bv_values_ty_(ReF_, ${namedOf(returnNode.fields)})} end`;
+        makeFinalRet = () => `begin ReF_ = ${retExprF}, {ok, ReF_, ${erlValuesTy(returnNode.fields, 'ReF_')}} end`;
       } else {
         // Falling off its end, a lambda replies self, as a `!` function does.
-        makeFinalRet = () => '{ok, [<<"#<:>"/utf8>>], null}';
+        makeFinalRet = () => '{ok, <<"#<:>"/utf8>>, null}';
       }
       lines.push(`${I}${buildErlCaseChain(ctx, erlGuards, typeEnv, sCtx, I, makeRet, makeFinalRet, body[body.length - 1])}`);
     } else if (reply) {
@@ -1612,13 +1624,13 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       const replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
       const tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx, 'Re');
       lines.push(`${I}Re = ${replyExpr},`);
-      lines.push(`${I}{ok, Re, ${tyExpr || `bv_values_ty_(Re, ${namedOf(reply.fields)})`}}`);
+      lines.push(`${I}{ok, Re, ${tyExpr || erlValuesTy(reply.fields, 'Re')}}`);
     } else if (returnNode) {
       const retCtx = { ...sCtx, stmtIdx: body.length };
       const replyExpr = genReplyBody(ctx, returnNode.fields, typeEnv, retCtx);
       const tyExpr = genTyBody(ctx, returnNode.fields, typeEnv, retCtx);
       lines.push(`${I}Re = ${replyExpr},`);
-      lines.push(`${I}{ok, Re, ${tyExpr || `bv_values_ty_(Re, ${namedOf(returnNode.fields)})`}}`);
+      lines.push(`${I}{ok, Re, ${tyExpr || erlValuesTy(returnNode.fields, 'Re')}}`);
     } else if (implicitReturn) {
       const retCtx = { ...sCtx, stmtIdx: body.length };
       const retExpr = genExpr(ctx, implicitReturn.expr, typeEnv, retCtx);
@@ -1632,19 +1644,19 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
         const last = bodyStmts[bodyStmts.length - 1];
         if (last.type === 'TypedAssign' || last.type === 'Assign') {
           const lastSSA = resolveSSAName(last.name, body.length, ssaEnv);
-          lines.push(`${I}{ok, [${erlVarName(lastSSA)}], null}`);
+          lines.push(`${I}{ok, ${erlVarName(lastSSA)}, bv_ty_of(${erlVarName(lastSSA)}, [])}`);
         } else if (last.type === 'WhileStatement') {
-          lines.push(`${I}{ok, [null], null}`);
+          lines.push(`${I}{ok, null, <<"null">>}`);
         } else if (last.type === 'SetStatement') {
           // A set as the tail yields the cell's new value.
           const readExpr = genExpr(ctx, AST.refRead(last.name), typeEnv, { ...sCtx, stmtIdx: body.length });
-          lines.push(`${I}{ok, [${readExpr}], null}`);
+          lines.push(`${I}begin SetRe_ = ${readExpr}, {ok, SetRe_, bv_ty_of(SetRe_, [])} end`);
         } else {
           // Falling off its end, a lambda replies self, as a `!` function does.
-          lines.push(`${I}{ok, [<<"#<:>"/utf8>>], null}`);
+          lines.push(`${I}{ok, <<"#<:>"/utf8>>, null}`);
         }
       } else {
-        lines.push(`${I}{ok, [<<"#<:>"/utf8>>], null}`);
+        lines.push(`${I}{ok, <<"#<:>"/utf8>>, null}`);
       }
     }
     if (lambdaHasEarlyWhile) {
@@ -1792,7 +1804,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
   for (const [lName, handlers] of lambdasByName) {
     if (handlers.length === 1) {
       allClauses.splice(allClauses.length - 1, 0,
-        `handle_op(<<"${lName}">>, _Message, Payload, _Id, _From) ->\n${handlers[0].inner}`,
+        `handle_op(<<"${lName}">>, Message, Payload, _Id, _From) ->\n${handlers[0].inner}`,
       );
     } else {
       // Multiple handlers with same label — arity-based dispatch
@@ -1806,18 +1818,18 @@ function genProgram(ctx, actor, allActors, options = {}) {
       let chainExpr = '    {error, ' + erlString(lName) + '}';
       for (let i = tryFns.length - 1; i >= 0; i--) {
         const fn = tryFns[i];
-        chainExpr = `    case ${fn.fnName}(Payload) of\n        nomatch ->\n    ${chainExpr};\n        Result -> Result\n    end`;
+        chainExpr = `    case ${fn.fnName}(Message, Payload) of\n        nomatch ->\n    ${chainExpr};\n        Result -> Result\n    end`;
       }
       allClauses.splice(allClauses.length - 1, 0,
-        `handle_op(<<"${lName}">>, _Message, Payload, _Id, _From) ->\n${chainExpr}`,
+        `handle_op(<<"${lName}">>, Message, Payload, _Id, _From) ->\n${chainExpr}`,
       );
       for (const fn of tryFns) {
         const arityGuardExpr = fn.requiredPosCount === fn.posCount
           ? `length(S_pos) =:= ${fn.posCount}`
           : `length(S_pos) >= ${fn.requiredPosCount} andalso length(S_pos) =< ${fn.posCount}`;
-        const arityGuard = `    {S_pos, S_named} = bv_object_pack(Payload),\n    case ${arityGuardExpr} of\n        true ->\n${fn.body.split('\n').map(l => '        ' + l).join('\n')};\n        false ->\n            nomatch\n    end`;
+        const arityGuard = `    {S_pos, S_named} = bv_object_args(Payload, Message, false),\n    case ${arityGuardExpr} of\n        true ->\n${fn.body.split('\n').map(l => '        ' + l).join('\n')};\n        false ->\n            nomatch\n    end`;
         allClauses.splice(allClauses.length - 1, 0,
-          `${fn.fnName}(Payload) ->\n${arityGuard}`,
+          `${fn.fnName}(Message, Payload) ->\n${arityGuard}`,
         );
       }
     }
@@ -1829,7 +1841,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
     const accessorName = p.accessor;
     const stateKey = erlStateKey(ctx, p.name);
     allClauses.splice(allClauses.length - 1, 0,
-      `handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, [V_], [${erlSlotTag(ctx, orAny(envTypeOf(p)), 'V_')}]}`,
+      `handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlSlotTag(ctx, orAny(envTypeOf(p)), 'V_')}}`,
     );
   }
 
@@ -1917,8 +1929,8 @@ function genProgram(ctx, actor, allActors, options = {}) {
       const callee = ctx.constructorCoercions.get(calleeName) || ctx.depAddress(calleeName);
       blockLines.push(`    New_seq_${v.name} = bv_next_seq_()`);
       blockLines.push(`    New_id_${v.name} = integer_to_binary(New_seq_${v.name})`);
-      blockLines.push(`    New_msg_${v.name} = #{<<"id">> => New_id_${v.name}, ${erlNewOpEntries(ctx, s.value.args, new Map(), {})}, <<"to">> => ${erlString(callee)}}`);
-      blockLines.push(`    io:put_chars([json_encode_wire(bv_reply_from_(New_msg_${v.name})), $\\n])`);
+      blockLines.push(`    New_msg_${v.name} = bv_op_msg_(#{<<"id">> => New_id_${v.name}, ${erlNewOpEntries(ctx, s.value.args, new Map(), {})}, <<"to">> => ${erlString(callee)}})`);
+      blockLines.push(`    io:put_chars([json_encode(bv_reply_from_(New_msg_${v.name})), $\\n])`);
       blockLines.push(`    put(pending_new_${v.name}, New_id_${v.name})`);
       blockLines.push(`    put(${erlStateKey(ctx, v.name)}, null)`);
       newsSent.push(v.name);
@@ -1942,7 +1954,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
     if (allClauses.some(c => c.startsWith(`handle_op(<<"${key}">>`))) continue;
     lh.emitted = true;
     const inner = genLambdaHandlerInner(ctx, lh.name, lh.varName, lh.fn, lh.captures);
-    allClauses.splice(allClauses.length - 1, 0, `handle_op(<<"${key}">>, _Message, Payload, _Id, _From) ->\n${inner}`);
+    allClauses.splice(allClauses.length - 1, 0, `handle_op(<<"${key}">>, Message, Payload, _Id, _From) ->\n${inner}`);
   }
   for (const p of constructorParams) {
     stateInitLines.push(`    put(${erlStateKey(ctx, p.name)}, null)`);
@@ -2051,7 +2063,7 @@ ${putLines},
       const byName = new Map();
       for (const f of r.fns) if (typeof f.name === 'string' && !f.cellGetter) (byName.get(f.name) ?? byName.set(f.name, []).get(f.name)).push(f);
       const fnTyClauses = [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
-        .map(([n, t]) => `                                            ${erlString(wireLabel(n))} -> ${erlJson(t)};\n`).join('');
+        .map(([n, t]) => `                                            ${erlString(wireLabel(n))} -> ${erlJson(t.length === 1 && typeof t[0] === 'string' ? t[0] : t)};\n`).join('');
       return `            ${erlString(r.path)} ->
                 ${resolve},
                 case maps:find(<<"get">>, Test) of
@@ -2059,13 +2071,14 @@ ${putLines},
                         {TVal, TType} = case TName of
 ${getClauses}                            _ -> {null, <<"null">>}
                         end,
-                        TResp0 = #{<<"id">> => Id, <<"re">> => [TVal], <<"to">> => From},
-                        TResp = case TType of null -> TResp0; _ -> TResp0#{<<"ty">> => [TType]} end,
-                        io:put_chars([json_encode_wire(bv_reply_from_(TResp)), $\n]);
+                        {TVal1, TType1} = bv_tag_re_({TVal, TType}),
+                        TResp0 = #{<<"id">> => Id, <<"re">> => TVal1, <<"to">> => From},
+                        TResp = case TType1 of null -> TResp0; _ -> TResp0#{<<"ty">> => TType1} end,
+                        io:put_chars([json_encode(bv_reply_from_(TResp)), $\n]);
                     error ->
                         case maps:find(<<"set">>, Test) of
                             {ok, TSV} ->
-                                TP = case TSV of L when is_list(L) -> L; M when is_map(M) -> M; _ -> [TSV] end,
+                                TP = bv_test_arg_(TSV, Test),
                                 bv_inst_call_(${pid}, <<"$set">>, TP),
                                 ok;
                             error ->
@@ -2077,15 +2090,15 @@ ${getClauses}                            _ -> {null, <<"null">>}
                                             TS when is_binary(TS) -> {TS, #{}};
                                             TL when is_list(TL) -> {lists:last(TL), if length(TL) > 1 -> hd(TL); true -> #{} end}
                                         end,
-                                        TRe = bv_inst_call_(${pid}, TOpName, bv_named_only_(TOpP)),
+                                        TArg = case maps:find(<<"ty">>, Test) of {ok, TT} -> {bv_arg, bv_read_arg_(TOpP, TT), TT}; _ -> TOpP end,
+                                        {TRe, TTy0} = case bv_inst_call_(${pid}, TOpName, TArg) of {bv_re, TR_, TT_} -> {TR_, TT_}; TR_ -> {TR_, null} end,
                                         TTy = case TOpName of
-${fnTyClauses}                                            _ when is_list(TRe) -> [bv_ty_of(TV_, []) || TV_ <- TRe];
-                                            _ -> null
+${fnTyClauses}                                            _ -> TTy0
                                         end,
-                                        {TRe1, TTy1} = bv_wrap_reply_(TRe, TTy),
+                                        {TRe1, TTy1} = bv_tag_re_(bv_wrap_reply_(TRe, TTy)),
                                         TOpResp0 = #{<<"id">> => Id, <<"re">> => TRe1, <<"to">> => From},
                                         TOpResp = case TTy1 of null -> TOpResp0; _ -> TOpResp0#{<<"ty">> => TTy1} end,
-                                        io:put_chars([json_encode_wire(bv_reply_from_(TOpResp)), $\n]);
+                                        io:put_chars([json_encode(bv_reply_from_(TOpResp)), $\n]);
                                     error -> ok
                                 end
                         end
@@ -2117,26 +2130,22 @@ ${testTypeClauses || '                _ -> <<"null">>'};
                 _ -> <<"null">>
             end,
             %% An actor of ours it holds is named by us, with its type, as in a reply.
-            Tag0_ = case BvType of null -> null; _ -> [BvType] end,
-            Raw_ = bv_text_out_([Val], Tag0_),
+            {Val1_, Tag0_} = bv_tag_re_({Val, BvType}),
+            Raw_ = bv_text_out_(Val1_, Tag0_),
             Resp0 = #{<<"id">> => Id, <<"re">> => bv_wire_own_(Raw_), <<"to">> => From},
             Resp = case bv_wire_own_ty_(Raw_, Tag0_) of null -> Resp0; TyW_ -> Resp0#{<<"ty">> => TyW_} end,
-            io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);
+            io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
         error ->
     case maps:find(<<"set">>, Test) of
         {ok, SetVal} ->
-            SetPayload = case SetVal of
-                L when is_list(L) -> L;
-                M when is_map(M) -> M;
-                _ -> [SetVal]
-            end,
-            handle_op(<<"$set">>, #{}, SetPayload, Id, <<"__test">>),
+            {SetMsg, SetPayload} = bv_arg_in_(bv_test_arg_(SetVal, Test), #{}),
+            handle_op(<<"$set">>, SetMsg, SetPayload, Id, <<"__test">>),
             ok;
         error ->
     case maps:find(<<"update">>, Test) of
         {ok, UpdVal} ->
-            UpdPayload = case is_list(UpdVal) of true -> UpdVal; false -> case is_map(UpdVal) of true -> UpdVal; false -> [UpdVal] end end,
-            handle_op(<<"$update">>, #{}, UpdPayload, Id, <<"__test">>),
+            {UpdMsg, UpdPayload} = bv_arg_in_(bv_test_arg_(UpdVal, Test), #{}),
+            handle_op(<<"$update">>, UpdMsg, UpdPayload, Id, <<"__test">>),
             ok;
         error ->
     case maps:find(<<"op">>, Test) of
@@ -2148,9 +2157,9 @@ ${testTypeClauses || '                _ -> <<"null">>'};
                 S when is_binary(S) -> {S, #{}};
                 L when is_list(L) -> {lists:last(L), if length(L) > 1 -> hd(L); true -> #{} end}
             end,
-            case is_map(Payload) andalso is_list(Op) of
+            case bv_bad_tuple_(TestW_) of
                 true ->
-                    io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{OpName0 => <<"bad_op">>}, <<"to">> => From})), $\n]);
+                    io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{OpName0 => <<"bad_op">>}, <<"to">> => From})), $\n]);
                 false ->
             %% An intrinsic with a to names its target, as on the wire.
             OpName = bv_op_key_(OpName0, maps:get(<<"to">>, Test, null)),
@@ -2158,9 +2167,9 @@ ${testTypeClauses || '                _ -> <<"null">>'};
             TestMsg = case maps:find(<<"ty">>, Test) of {ok, TestTy} -> #{<<"ty">> => TestTy}; error -> #{} end,
             case is_list(Payload) andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, TestMsg) of
                 true ->
-                    io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(OpName0) => <<"schema_required">>}, <<"to">> => From})), $\n]);
+                    io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(OpName0) => <<"schema_required">>}, <<"to">> => From})), $\n]);
                 false ->
-                    Result3 = handle_op(OpName, TestMsg, bv_named_only_(Payload), Id, <<"__test">>),
+                    Result3 = handle_op(OpName, TestMsg, bv_read_arg_(Payload, maps:get(<<"ty">>, TestMsg, null)), Id, <<"__test">>),
                     handle_result(bv_write_result_(TestWrite_, Result3), Id, From, OpName)
             end
             end;
@@ -2170,26 +2179,25 @@ ${testTypeClauses || '                _ -> <<"null">>'};
   // Op dispatch function
   const opDispatchName = 'dispatch';
 
-  const dispatchInner = `    HasPayload = case Payload of
-        M when is_map(M), map_size(M) > 0 -> true;
-        Lst when is_list(Lst), length(Lst) > 0 -> true;
-        _ -> false
+  const dispatchInner = `    %% Any arg but the tuple of nothing: one value is its arg.
+    HasPayload = case Payload of
+        M when is_map(M) -> map_size(M) > 0;
+        [] -> false;
+        _ -> true
     end,
-    %% \`$extend\`'s table is data, untyped.
+    %% \`$extend\`'s record is read by its names.
     case HasPayload andalso not maps:is_key(<<"ty">>, Message) andalso bv_ex_key_(OpName) =/= <<"$extend">> of
         true ->
             Ex = #{bv_ex_key_(OpName) => <<"schema_required">>},
             Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},
-            io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);
+            io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
         false ->
             Payload2 = bv_unwire_payload(Message, Payload),
             Result = handle_op(OpName, Message, Payload2, Id, From),
             handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)
     end`;
 
-  const dispatchBody = `%% An arg list is always a list: a map in op is not one. In process, a
-%% named-only call is its fields alone: [#{k => v}] is #{k => v}, and its
-%% tags [[#{k => t}]] are [#{k => t}].
+  const dispatchBody = `%% An arg tuple is always a list (bv_bad_wire_).
 ${opDispatchName}(Message0) ->
     case bv_bad_address_(Message0) of
         true -> bv_reject_address_(Message0);
@@ -2210,28 +2218,20 @@ bv_reject_address_(Message0) ->
     end,
     case {maps:get(<<"id">>, Message0, null), Op_} of
         {Id_, OpB_} when Id_ =/= null, is_binary(OpB_) ->
-            io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => Id_, <<"ex">> => #{OpB_ => <<"bad_address">>}, <<"to">> => bv_to_addr_(maps:get(<<"from">>, Message0, <<>>))})), $\n]);
+            io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id_, <<"ex">> => #{OpB_ => <<"bad_address">>}, <<"to">> => bv_to_addr_(maps:get(<<"from">>, Message0, <<>>))})), $\n]);
         _ -> ok
     end.
 
 bv_dispatch_checked_(Message0) ->
+    %% A malformed message is invalid Opre, refused wherever it's met
+    %% (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
     case maps:get(<<"op">>, Message0, null) of
-        [Bad_ | [_ | _] = BadRest_] when is_map(Bad_) ->
-            io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => maps:get(<<"id">>, Message0, <<>>), <<"ex">> => #{lists:last(BadRest_) => <<"bad_op">>}, <<"to">> => maps:get(<<"from">>, Message0, <<>>)})), $\n]);
-        _ -> bv_dispatch_(bv_inbound_(Message0))
-    end.
-
-bv_named_only_([M]) when is_map(M) -> M;
-bv_named_only_(V) -> V.
-
-bv_inbound_(Message) ->
-    M1 = case maps:get(<<"op">>, Message, null) of
-        [A | [_ | _] = Rest] -> Message#{<<"op">> => [bv_named_only_(A) | Rest]};
-        _ -> Message
-    end,
-    case maps:get(<<"ty">>, M1, null) of
-        [T | TRest] -> M1#{<<"ty">> => [bv_named_only_(T) | TRest]};
-        _ -> M1
+        [_ | [_ | _]] = Op_ ->
+            case bv_bad_tuple_(Message0) of
+                true -> io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => maps:get(<<"id">>, Message0, <<>>), <<"ex">> => #{lists:last(Op_) => <<"bad_op">>}, <<"to">> => maps:get(<<"from">>, Message0, <<>>)})), $\n]);
+                false -> bv_dispatch_(Message0)
+            end;
+        _ -> bv_dispatch_(Message0)
     end.
 
 bv_dispatch_(Message) ->
@@ -2254,7 +2254,7 @@ bv_dispatch_(Message) ->
         {InstAddr_, InstPid_} ->
             %% A layer, to anyone but the actor that built it, isn't there.
             case bv_layer_hidden_(InstAddr_, From) of
-                true -> io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(bv_op_key_(OpName0, To_)) => <<"unhandled">>}, <<"to">> => From})), $\n]);
+                true -> io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(bv_op_key_(OpName0, To_)) => <<"unhandled">>}, <<"to">> => From})), $\n]);
                 false -> bv_forward_(InstPid_, InstAddr_, bv_op_key_under_(OpName0, To_, InstAddr_), Message, bv_unwire_payload(Message, Payload), Id, From)
             end;
         none ->
@@ -2262,21 +2262,22 @@ bv_dispatch_(Message) ->
 ${dispatchInner}
     end.
 
-handle_result({ok, Re0, TyRe0}, Id, From, _OpName) when Re0 =/= null ->
-    {Re1, TyRe} = bv_wrap_reply_(Re0, TyRe0),
+%% A reply of one null value is tagged; null untagged is no reply.
+handle_result({ok, Re0, TyRe0}, Id, From, _OpName) when Re0 =/= null; TyRe0 =/= null ->
+    {Re1, TyRe} = bv_tag_re_(bv_wrap_reply_(Re0, TyRe0)),
     Re = bv_text_out_(Re1, TyRe),
     Resp0 = #{<<"id">> => Id, <<"re">> => bv_wire_own_(Re), <<"to">> => From},
     Resp = case bv_wire_own_ty_(Re, TyRe) of
         null -> Resp0;
         TyW_ -> Resp0#{<<"ty">> => TyW_}
     end,
-    io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);
-handle_result({ok, null, _}, _Id, _From, _OpName) ->
+    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
+handle_result({ok, null, null}, _Id, _From, _OpName) ->
     ok;
 handle_result({error, UnhandledOp}, Id, From, _OpName) ->
     Ex = #{bv_ex_key_(UnhandledOp) => <<"unhandled">>},
     Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},
-    io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);
+    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
 handle_result(_, _Id, _From, _OpName) ->
     ok.`;
 
@@ -2287,7 +2288,7 @@ handle_result(_, _Id, _From, _OpName) ->
       '            Payload2 = bv_unwire_payload(Message, Payload),\n            {EOp_, EMsg_, EPay_} = bv_entry_op_(OpName, Message, Payload2),\n            Result = bv_entry_ex_(try handle_op(EOp_, EMsg_, EPay_, Id, From)\n            catch error:{bv_as, AsMsg_} ->\n                {caught_error, OpName, AsMsg_};\n            Class_:Reason_:Stack_ ->\n                bv_fault_(OpName, Message, Class_, Reason_, Stack_),\n                {caught_error, OpName}\n            end, OpName),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
     ).replace(
       'handle_result(_, _Id, _From, _OpName) ->\n    ok.',
-      'handle_result({caught_error, Op, Msg}, Id, From, _OpName) ->\n    Resp = #{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(Op) => Msg}, <<"to">> => From},\n    io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);\nhandle_result({caught_error, Op}, Id, From, _OpName) ->\n    Ex = #{bv_ex_key_(Op) => <<"error">>},\n    Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},\n    io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);\nhandle_result(_, _Id, _From, _OpName) ->\n    ok.',
+      'handle_result({caught_error, Op, Msg}, Id, From, _OpName) ->\n    Resp = #{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(Op) => Msg}, <<"to">> => From},\n    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);\nhandle_result({caught_error, Op}, Id, From, _OpName) ->\n    Ex = #{bv_ex_key_(Op) => <<"error">>},\n    Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},\n    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);\nhandle_result(_, _Id, _From, _OpName) ->\n    ok.',
     );
   }
 
@@ -2311,7 +2312,7 @@ handle_result(_, _Id, _From, _OpName) ->
   // reply value and LEAVE the entry in the dict (unlike new-replies which are
   // one-shot).
   const subscribeReplyCheck = `case get({pending_subscribe, Re_msg_id_}) of
-                                Sub_fun_ when is_function(Sub_fun_) -> Sub_fun_(bv_sub_unwire_(Message, get({pending_subscribe_at, Re_msg_id_})));
+                                Sub_fun_ when is_function(Sub_fun_) -> Sub_fun_(bv_re_(bv_sub_unwire_(Message, get({pending_subscribe_at, Re_msg_id_})), maps:get(<<"ty">>, Message, null)));
                                 _ -> ok
                             end`;
   let newReplyHandler = `{ok, _} ->\n                            Re_msg_id_ = maps:get(<<"id">>, Message, <<>>),\n                            ${subscribeReplyCheck}`;
@@ -2356,11 +2357,12 @@ bv_loop() ->
 
 bv_run_dispatch_(From_, Op_, Payload_, Id_) ->
     put(bv_caller_, From_),
-    Result_ = bv_guard_(fun() -> handle_op(Op_, #{<<"op">> => Op_}, Payload_, Id_, <<"__bv_internal">>) end),
+    {Msg_, Arg_} = bv_arg_in_(Payload_, #{<<"op">> => Op_}),
+    Result_ = bv_guard_(fun() -> handle_op(Op_, Msg_, Arg_, Id_, <<"__bv_internal">>) end),
     case Result_ of
         %% A self-return: to the parent, this instance's address is its pid.
         {ok, <<"#<:>"/utf8>>, _} -> From_ ! {bv_reply, Id_, self()};
-        {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_swap_self_(bv_unwire_reply(Re_, Ty_), self())};
+        {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_re_(bv_swap_self_(bv_unwire_reply(Re_, Ty_), self()), Ty_)};
         {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};
         _ -> From_ ! {bv_error, Id_, <<"error">>}
     end.
@@ -2389,8 +2391,9 @@ read_loop() ->
                                 <<"capture">> ->
                                     Id = maps:get(<<"id">>, Message, <<>>),
                                     From = maps:get(<<"from">>, Message, <<>>),
-                                    Resp = #{<<"id">> => Id, <<"re">> => [capture()], <<"to">> => From},
-                                    io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);
+                                    %% Its cells by name: a reply of named values only, their map.
+                                    Resp = #{<<"id">> => Id, <<"re">> => capture(), <<"to">> => From},
+                                    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
                                 CamList when is_list(CamList) ->
                                     case lists:last(CamList) of
                                         <<"hydrate">> ->
@@ -2398,8 +2401,8 @@ read_loop() ->
                                             From = maps:get(<<"from">>, Message, <<>>),
                                             State = hd(CamList),
                                             hydrate(State),
-                                            Resp = #{<<"id">> => Id, <<"re">> => [<<"hydrate">>], <<"to">> => From},
-                                            io:put_chars([json_encode_wire(bv_reply_from_(Resp)), $\n]);
+                                            Resp = #{<<"id">> => Id, <<"re">> => <<"hydrate">>, <<"to">> => From},
+                                            io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
                                         _ -> dispatch(Message)
                                     end;
                                 _ ->
@@ -2436,15 +2439,17 @@ self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
     S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
     self_send(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
 self_send(OpName, Payload) ->
-    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
+    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),
+    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),
     %% The reply split by its tags, a type's value held as one, not in its wire form.
-    bv_object_tagged(bv_unwire_reply(Re, Ty), Ty).
+    bv_tuple_vals_(bv_unwire_reply(Re, Ty), Ty).
 %% The same, its reply's values as they come: a call whose reply's shape is known reads them.
 self_send_re(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
     S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
     self_send_re(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
 self_send_re(OpName, Payload) ->
-    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, #{}, Payload, <<"0">>, <<"__self">>) end) end),
+    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),
+    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),
     bv_unwire_reply(Re, Ty).
 ` : '';
 
@@ -2467,21 +2472,29 @@ bv_grant_local_(Addr, Op, Args) ->
     case bv_lambda_arm_(<<>>, Addr) of
         nomatch -> bv_grant_at_(Addr, Op, Args);
         Arm_ ->
-            {ok, Re_, _} = bv_call_self_(fun() -> handle_op({Op, Arm_}, #{}, Args, <<"0">>, <<"__self">>) end),
-            Re_
+            {Msg_, Arg_} = bv_arg_in_(Args, #{}),
+            {ok, Re_, Ty_} = bv_call_self_(fun() -> handle_op({Op, Arm_}, Msg_, Arg_, <<"0">>, <<"__self">>) end),
+            bv_re_(Re_, Ty_)
     end.
 bv_grant_at_(Addr, Op, Args) ->
     Pos_ = lists:last([P_ || {P_, _} <- binary:matches(Addr, <<":">>)]),
     Owner_ = binary:part(Addr, 0, Pos_),
     Last_ = binary:part(Addr, Pos_ + 1, byte_size(Addr) - Pos_ - 1),
     {Name_, Args_} = case Last_ of
-        <<"[", _/binary>> -> {case Op of <<"$get">> -> <<"at__">>; _ -> <<"set_at__!">> end, [binary:part(Last_, 1, byte_size(Last_) - 2) | Args]};
+        %% The key first, then the args: the key alone is one value.
+        <<"[", _/binary>> ->
+            Key_ = binary:part(Last_, 1, byte_size(Last_) - 2),
+            {case Op of <<"$get">> -> <<"at__">>; _ -> <<"set_at__!">> end, case bv_object_pack(Args) of
+                {[], N_} when map_size(N_) =:= 0 -> bv_arg_(Key_);
+                {KPos_, KNamed_} -> bv_args_([Key_ | KPos_], KNamed_)
+            end};
         _ -> {{Op, Last_}, Args}
     end,
     case Owner_ of
         <<>> ->
-            {ok, Re_, _} = bv_call_self_(fun() -> handle_op(Name_, #{}, Args_, <<"0">>, <<"__self">>) end),
-            Re_;
+            {Msg_, Arg_} = bv_arg_in_(Args_, #{}),
+            {ok, Re_, Ty_} = bv_call_self_(fun() -> handle_op(Name_, Msg_, Arg_, <<"0">>, <<"__self">>) end),
+            bv_re_(Re_, Ty_);
         _ ->
             case bv_held_at_(Owner_) of
                 Pid_ when is_pid(Pid_) -> bv_inst_call_(Pid_, Name_, Args_);
@@ -2493,19 +2506,17 @@ bv_grant_at_(Addr, Op, Args) ->
   const heldSendFn = ctx.usesHeldSend ? `
 bv_held_send_(To, Op, Ty) ->
     case bv_held_reply_(To, Op, Ty) of
-        %% An address alone (a \`$new\` answered here) is the reply's one value.
-        <<"#<", _/binary>> = A_ -> {[A_], #{}};
         R_ -> bv_object_pack(R_)
     end.
 
 %% A value that is an actor's pid (one a function of ours built and returned) is
 %% called directly.
-bv_held_reply_(To, Op, _Ty) when is_pid(To) ->
-    {OpName_, Payload_} = case Op of [P_, N_] -> {N_, P_}; N_ -> {N_, #{}} end,
+bv_held_reply_(To, Op, Ty) when is_pid(To) ->
+    {OpName_, Payload_} = bv_held_arg_(Op, Ty),
     bv_inst_call_(To, OpName_, Payload_);
 bv_held_reply_(To, Op, Ty) ->
     Addr_ = bv_to_addr_(To),
-    {OpName_, Payload_} = case Op of [P_, N_] -> {N_, P_}; N_ -> {N_, #{}} end,
+    {OpName_, Payload_} = bv_held_arg_(Op, Ty),
     case Addr_ of
         <<":", _/binary>> ->
             case bv_held_at_(Addr_) of
@@ -2514,17 +2525,22 @@ bv_held_reply_(To, Op, Ty) ->
                     case bv_route_at_(OpName_, Addr_) of
                         {_, Pid_} -> bv_inst_call_(Pid_, OpName_, Payload_);
                         none ->
-                            Msg_ = #{<<"op">> => Op, <<"to">> => Addr_, <<"ty">> => Ty},
-                            {ok, Re_, _} = bv_call_self_(fun() -> handle_op(bv_op_key_(OpName_, Addr_), Msg_, Payload_, <<"0">>, <<"__parent">>) end),
-                            Re_
+                            {Msg_, Arg_} = bv_arg_in_(Payload_, #{<<"op">> => Op, <<"to">> => Addr_}),
+                            {ok, Re_, Ty_} = bv_call_self_(fun() -> handle_op(bv_op_key_(OpName_, Addr_), Msg_, Arg_, <<"0">>, <<"__parent">>) end),
+                            bv_re_(Re_, Ty_)
                     end
             end;
         _ ->
             Seq_ = bv_next_seq_(),
             Out_ = #{<<"id">> => integer_to_binary(Seq_), <<"op">> => Op, <<"to">> => Addr_},
-            io:put_chars([json_encode_wire(bv_reply_from_(case Ty of null -> Out_; _ -> Out_#{<<"ty">> => Ty} end)), $\n]),
+            io:put_chars([json_encode(bv_reply_from_(case Ty of null -> Out_; _ -> bv_op_msg_(Out_#{<<"ty">> => Ty}) end)), $\n]),
             await_response_(integer_to_binary(Seq_))
     end.
+
+%% An op and its tags as a call's name and arg.
+bv_held_arg_([P_, N_], T_) when T_ =/= null -> {N_, {bv_arg, P_, T_}};
+bv_held_arg_([P_, N_], _) -> {N_, P_};
+bv_held_arg_(N_, _) -> {N_, #{}}.
 
 ${heldArms}bv_held_at_(_) -> none.
 
@@ -2583,44 +2599,31 @@ bv_unwire_slot(Tag, V) when is_binary(Tag) ->
             end
     end;
 bv_unwire_slot(_, V) -> V.
+bv_unwire_reply(Re, Ty) when is_binary(Ty) -> bv_unwire_slot(Ty, Re);
+%% A List, its elements by their tag; another value's own form, as it is.
+bv_unwire_reply(Re, [<<"%t">>, <<"List">>, _] = T) when is_list(Re) ->
+    case bv_list_el_(T) of
+        undefined ->
+            case bv_list_tags_(T, 0) of
+                Tags_ when length(Tags_) =:= length(Re) -> lists:zipwith(fun bv_unwire_slot/2, Tags_, Re);
+                _ -> Re
+            end;
+        El -> [bv_unwire_slot(El, X_) || X_ <- Re]
+    end;
+bv_unwire_reply(Re, [<<"%", _/binary>> | _]) -> Re;
 bv_unwire_reply(Re, Ty) when is_list(Re), is_list(Ty), length(Re) =:= length(Ty) ->
     lists:zipwith(fun bv_unwire_slot/2, Ty, Re);
 bv_unwire_reply(Re, Ty) when is_map(Re), is_map(Ty) ->
     maps:map(fun(K, V) -> bv_unwire_slot(maps:get(K, Ty, null), V) end, Re);
 bv_unwire_reply(Re, _) -> Re.
 
-bv_unwire_payload(Message, Payload) ->
-    case maps:find(<<"ty">>, Message) of
-        {ok, [Types | _]} when is_map(Types) andalso is_map(Payload) ->
-            maps:fold(fun
-                (K, Tag, Acc) when is_binary(Tag) ->
-                    case bv_type_name(Tag) of
-                        undefined -> Acc;
-                        Name ->
-                            case bv_type_fields(Name) of
-                                undefined -> Acc;
-                                Fields ->
-                                    case maps:find(K, Acc) of
-                                        {ok, V} -> Acc#{K => bv_from_wire(Tag, V, Fields)};
-                                        _ -> Acc
-                                    end
-                            end
-                    end;
-                (_K, _Tag, Acc) -> Acc
-            end, Payload, Types);
-        {ok, [Types | _]} when is_list(Types) andalso is_list(Payload) ->
-            lists:zipwith(fun
-                (Tag, V) when is_binary(Tag) ->
-                    case bv_type_name(Tag) of
-                        undefined -> V;
-                        Name ->
-                            case bv_type_fields(Name) of
-                                undefined -> V;
-                                Fields -> bv_from_wire(Tag, V, Fields)
-                            end
-                    end;
-                (_Tag, V) -> V
-            end, lists:sublist(Types, length(Payload)), lists:sublist(Payload, length(Types)));
+%% An op's arg tuple, as its message holds it, read by its tags (bv_read_arg_): each typed value
+%% from its wire form, by its own tag.
+bv_unwire_payload(Message, Payload0) ->
+    Ty_ = maps:get(<<"ty">>, Message, null),
+    Payload = bv_read_arg_(Payload0, Ty_),
+    case bv_arg_tags_(Payload, Ty_) of
+        Tags_ when is_list(Payload), is_list(Tags_), length(Tags_) =:= length(Payload) -> lists:zipwith(fun bv_unwire_slot/2, Tags_, Payload);
         _ -> Payload
     end.
 

@@ -297,13 +297,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       if (!ofArgs && !forwardTy) lines.push(`                ty_re = bv_splat_values_ty(re.as_ref().unwrap());`);
       // Passthrough ty from incoming message
       if (ofArgs) {
-        lines.push(`                if let Some(ty) = message.get("ty") {`);
-        lines.push(`                    if let Some(arr) = ty.as_array() {`);
-        lines.push(`                        if !arr.is_empty() {`);
-        lines.push(`                            ty_re = Some(BvObject::splat_ty(&arr[0]));`);
-        lines.push(`                        }`);
-        lines.push(`                    }`);
-        lines.push(`                }`);
+        lines.push(`                if let Some(t) = bv_arg_ty(message) { ty_re = Some(BvObject::splat_ty(&t)); }`);
       }
     } else {
       // Pre-compute function-typed param calls and DotCallExpr to avoid block expressions inside json!
@@ -499,6 +493,9 @@ function genRustChildDispatchSub(cls) {
   return `
     #[allow(dead_code)]
     fn child_${cls}_dispatch_sub(&mut self, slot: i64, re: &Value) {
+        // Its value read by its tags (bv_sub_values).
+        let _re = bv_sub_values(re);
+        let re = &_re;
         let _ = re;
         match slot {
 ${arms.join('\n')}
@@ -748,15 +745,18 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
     arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                ty_re = Some(json!([${tag}]));\n                handled = true;\n            }`);
   }
 
-  // As-clause dispatch arms for type coercion
+  // As-clause dispatch arms for type coercion. \`$as\` takes the type as its arg
+  // (\`op: [["Integer"], "$as"], ty: "Type"\`).
   const asEnv = asClauseEnv(G.ctx.stateVarDecls, constructorParams);
+  const asTarget = 'payload.get(0).and_then(|v| v.as_str())';
   for (const clause of asClauses) {
     const val = genRustExpr(clause.expr, asEnv);
     const jsonVal = toJsonValue(val, inferType(clause.expr, asEnv) ?? inferLiteralType(clause.expr));
+    const t = typeText(clause.targetTypeEnc, G.ctx.depAliases);
     if (clause.negated) {
-      arms.push(`            "$as" if payload.is_string() && payload.as_str().unwrap() != "${typeText(clause.targetTypeEnc, G.ctx.depAliases)}" => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!([payload.as_str().unwrap()]));\n                handled = true;\n            }`);
+      arms.push(`            "$as" if matches!(${asTarget}, Some(t) if t != "${t}") => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!([${asTarget}.unwrap_or("")]));\n                handled = true;\n            }`);
     } else {
-      arms.push(`            "$as" if payload.is_string() && payload.as_str().unwrap() == "${typeText(clause.targetTypeEnc, G.ctx.depAliases)}" => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!(["${typeText(clause.targetTypeEnc, G.ctx.depAliases)}"]));\n                handled = true;\n            }`);
+      arms.push(`            "$as" if ${asTarget} == Some("${t}") => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!(["${t}"]));\n                handled = true;\n            }`);
     }
   }
   arms.push('            _ => {}');
@@ -977,12 +977,15 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
 
     lines.push(`                re = Some(${genRustReBody(reply.fields, typeEnv, refNames)});`);
     // In process there's no ty channel, so the parent gets typed values decoded.
-    const childTy = genRustTyBody(reply.fields, typeEnv, refNames);
+    // A union slot whose value is an expression is tagged from the reply.
+    const childTyBody = genRustTyBody(reply.fields, typeEnv, refNames, 're.as_ref().unwrap()');
+    if (childTyBody) lines.push(`                let _cty: Value = ${childTyBody};`);
+    const childTy = childTyBody && '_cty.clone()';
     if (childTy) lines.push(`                ${tagWireReply(childTy)}`);
     const spreadField = reply.fields.find(f => f.spread);
     // A spread of the function's own args is tagged as they came; any other, by its values.
     if (spreadField && !spreadField.localObject && (fn.params || []).some(p => p?.name === spreadField.name && p.rest)) {
-      lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = self.wire_msg.get("ty").and_then(|b| b.as_array()).and_then(|a| a.first()).map(BvObject::splat_ty); }`);
+      lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = bv_arg_ty(&self.wire_msg).as_ref().map(BvObject::splat_ty); }`);
     } else if (spreadField && !childTy) {
       lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = re.as_ref().and_then(bv_splat_values_ty); }`);
     }
@@ -1091,8 +1094,8 @@ function genRustChildDispatch(actor) {
   for (const clause of (actor.asClauses || [])) {
     const val = genRustExpr(clause.expr, asEnv);
     const jsonVal = toJsonValue(val, inferType(clause.expr, asEnv) ?? inferLiteralType(clause.expr));
-    // The target type: the payload itself in process, the one arg from the wire.
-    const target = 'payload.as_str().or_else(|| payload.get(0).and_then(|v| v.as_str()))';
+    // The target type: its one arg (\`op: [["Integer"], "$as"], ty: "Type"\`).
+    const target = 'payload.get(0).and_then(|v| v.as_str())';
     const t = typeText(clause.targetTypeEnc, G.ctx.depAliases);
     const guard = clause.negated ? `matches!(${target}, Some(t) if t != "${t}")` : `${target} == Some("${t}")`;
     const tag = clause.negated ? `json!([${target}.unwrap_or("")])` : `json!(["${t}"])`;
@@ -1124,6 +1127,9 @@ ${m[2]}
     }
 
 ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).size ? '_body' : ''}(&mut self, op: &str, payload: &Value, id: &str, from: &str) -> Value {
+        // Its arg read by its tags (bv_call_values).
+        let _payload_read = bv_call_values(payload);
+        let payload = &_payload_read;
         // The request's from, as a function's \`(:from)\` reads it: as it arrived, or for
         // a call within us (\`__self\`, \`__parent\`) the calling scope.
         self.req_from = if from.starts_with("__") { self.call_scope.clone() } else { from.to_string() };${actor.membersOf || actor.isPublic || actor.remoteLayers?.length ? `${actor.membersOf ? `
@@ -1190,7 +1196,7 @@ ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).si
         // declared in us.
         if let Some(target) = op.strip_prefix("$get ") {
             if let Some((key, open)) = bv_get_key("${name}", target) {
-                if open { let t = target.to_string(); return self.child_${name}_dispatch(&t, payload, id, from); }
+                if open { let t = target.to_string(); return self.child_${name}_dispatch(&t, &bv_call_in(payload.clone()), id, from); }
                 if !bv_from_wire_caller(from) { let v = self.state.get(key).cloned().unwrap_or(Value::Null); if let Some(ty) = bv_get_ty("${name}", target, &v) { self.wire_tag = Some(ty); } return json!([v]); }
             }
         }
@@ -1221,7 +1227,7 @@ ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).si
             // What it answers is evaluated as the subscription's: its reads go out as \`$sub\`s.
             let rewritten = target.to_string();
             let key: BvSubKey = (self.bv_${name}_owner(), rewritten.clone(), id.to_string(), from.to_string());
-            let (re, ty, _) = self.bv_first_answer(&key, |s: &mut Self| { let v = s.child_${name}_dispatch(&rewritten, payload, id, from); (Some(v), s.wire_tag.take(), true) });
+            let (re, ty, _) = self.bv_first_answer(&key, |s: &mut Self| { let v = s.child_${name}_dispatch(&rewritten, &bv_call_in(payload.clone()), id, from); (Some(v), s.wire_tag.take(), true) });
             if sub_quiet { return Value::Null; }
             if let Some(t) = ty { self.wire_tag = Some(t); }
             return re.unwrap_or(Value::Null);
@@ -1233,7 +1239,7 @@ ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).si
                 let Some((args, _)) = self.bv_sub_entry(&key) else { break };
                 // Answered for its subscriber, as its first answer was.
                 let (t, sid, sfrom) = (key.1.clone(), key.2.clone(), key.3.clone());
-                let (res, gone) = self.bv_eval_sub(&key, &mut |s: &mut Self| { let v = s.child_${name}_dispatch(&t, &args, &sid, &sfrom); (Some(v), s.wire_tag.take(), true) });
+                let (res, gone) = self.bv_eval_sub(&key, &mut |s: &mut Self| { let v = s.child_${name}_dispatch(&t, &bv_call_in(args.clone()), &sid, &sfrom); (Some(v), s.wire_tag.take(), true) });
                 if let (Some(re), ty, _) = res { self.bv_publish(&key.2, &key.3, re, ty); }
                 self.bv_end_deps(gone);
                 if !self.bv_subs.get_mut(&key).map(|st| std::mem::take(&mut st.again)).unwrap_or(false) { break; }

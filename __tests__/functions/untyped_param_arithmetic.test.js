@@ -35,27 +35,27 @@ describe('arithmetic on Anything operands', () => {
 
   it('of numbers', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2, 3], 'add'], ty: [['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [[2, 3], 'add'], ty: ['Integer', 'Integer'], from: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[1.5, 2], 'addF'], ty: [['Float', 'Integer']], from: 'c' } },
+      { input: { id: '2', op: [[1.5, 2], 'addF'], ty: ['Float', 'Integer'], from: 'c' } },
       { output: { id: '2', re: 3.5, ty: 'Float', to: 'c' } },
     );
   });
 
   it('of two Texts joins them', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['a', 'b'], 'join'], ty: [['Text', 'Text']], from: 'c' } },
+      { input: { id: '1', op: [['a', 'b'], 'join'], ty: ['Text', 'Text'], from: 'c' } },
       { output: { id: '1', re: 'ab', ty: 'Text', to: 'c' } },
     );
   });
 
   it('with a Text, a Boolean or a null operand fails', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['t', 1], 'add'], ty: [['Text', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [['t', 1], 'add'], ty: ['Text', 'Integer'], from: 'c' } },
       { output: { id: '1', ex: { add: 'error' }, to: 'c' } },
-      { input: { id: '2', op: [[true, 1], 'add'], ty: [['Boolean', 'Integer']], from: 'c' } },
+      { input: { id: '2', op: [[true, 1], 'add'], ty: ['Boolean', 'Integer'], from: 'c' } },
       { output: { id: '2', ex: { add: 'error' }, to: 'c' } },
-      { input: { id: '3', op: [[null, 1], 'add'], ty: [['null', 'Integer']], from: 'c' } },
+      { input: { id: '3', op: [[null, 1], 'add'], ty: ['null', 'Integer'], from: 'c' } },
       { output: { id: '3', ex: { add: 'error' }, to: 'c' } },
     );
   });

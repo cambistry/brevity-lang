@@ -516,9 +516,9 @@ describe('a self-return from an actor made by #new', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:Box:1>' }) },
-      { input: { id: '2', op: [true, 'maybe!'], 'ty': ['Boolean'], to: ':Box:1', from: 'c' } },
+      { input: { id: '2', op: [[true], 'maybe!'], 'ty': 'Boolean', to: ':Box:1', from: 'c' } },
       { output: { id: '2', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box:1' } },
-      { input: { id: '3', op: [false, 'maybe!'], 'ty': ['Boolean'], to: ':Box:1', from: 'c' } },
+      { input: { id: '3', op: [[false], 'maybe!'], 'ty': 'Boolean', to: ':Box:1', from: 'c' } },
       { output: { id: '3', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box:1' } },
       { input: { id: '4', op: 'get', to: ':Box:1', from: 'c' } },
       { output: expect.objectContaining({ id: '4', re: 10 }) },
@@ -553,7 +553,7 @@ describe('self as one of several return values', () => {
       { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
       { input: { id: '2', op: 'named!', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: [{ me: '#<:Box:1>', n: 1 }], 'ty': [{ me: ':Box', n: 'Integer' }], to: 'c', from: ':Box:1' } },
+      { output: { id: '2', re: { me: '#<:Box:1>', n: 1 }, 'ty': { me: ':Box', n: 'Integer' }, to: 'c', from: ':Box:1' } },
     );
   });
 

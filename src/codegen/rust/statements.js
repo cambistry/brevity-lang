@@ -46,7 +46,8 @@ function genRustAsSend(varName, typeName, targetExpr, I, lines) {
   lines.push(`${I}    let send_id = seq.to_string();`);
   lines.push(`${I}    let mut send_msg = Map::new();`);
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-  lines.push(`${I}    send_msg.insert("op".to_string(), json!(["${typeText(typeName, G.ctx.depAliases)}", "$as"]));${rustFrom('send_msg')}`);
+  // \`$as\` takes the type as its arg, tagged \`Type\`.
+  lines.push(`${I}    send_msg.insert("op".to_string(), json!([["${typeText(typeName, G.ctx.depAliases)}"], "$as"])); send_msg.insert("ty".to_string(), json!("Type"));${rustFrom('send_msg')}`);
   lines.push(`${I}    send_msg.insert("to".to_string(), json!(${targetExpr}));`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    let _re = self.await_response(&send_id);`);
@@ -97,8 +98,8 @@ function handleTypedAssign_DepServiceRef(s, I, lines) {
 function handleTypedAssign_ChildActorRef(s, sCtx, I, lines) {
   const flat = sCtx.childActorRefs?.get(s.value.name);
   const childCall = flat
-    ? `self.child_${flat.toLowerCase()}_dispatch("$as", &json!("${typeText(s.typeNameEnc, G.ctx.depAliases)}"), "", "__parent")`
-    : `self.${instDispatchAt(sCtx.selfSpawnedRefs.get(s.value.name).toLowerCase(), rustSsaResolve(s.value.name))}"$as", &json!("${typeText(s.typeNameEnc, G.ctx.depAliases)}"), "", "__parent")`;
+    ? `self.child_${flat.toLowerCase()}_dispatch("$as", &json!({"%arg": ["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "%ty": "Type"}), "", "__parent")`
+    : `self.${instDispatchAt(sCtx.selfSpawnedRefs.get(s.value.name).toLowerCase(), rustSsaResolve(s.value.name))}"$as", &json!({"%arg": ["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "%ty": "Type"}), "", "__parent")`;
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`bv_as_reply(${childCall}.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null))`, s.typeNameEnc)};`);
   return true;
 }
@@ -200,7 +201,7 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
         if (!G.ctx.stateVarNames?.has(cellName)) continue;
         subRegLines.push(`${I}    self.inproc_cell_subs.entry(${JSON.stringify(wireLabel(cellName))}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(actorName.toLowerCase())}.to_string(), _id, ${JSON.stringify(ps.callbackName)}.to_string()));`);
         subRegLines.push(`${I}    let _initial_val = self.state.get(${JSON.stringify(stateKey(cellName))}).cloned().unwrap_or(Value::Null);`);
-        subRegLines.push(`${I}    self.child_${lc}_dispatch_at(_id, ${JSON.stringify(ps.callbackName)}, &Value::Array(vec![_initial_val]), "", "__parent");`);
+        subRegLines.push(`${I}    self.child_${lc}_dispatch_at(_id, ${JSON.stringify(ps.callbackName)}, &bv_call_in(Value::Array(vec![_initial_val])), "", "__parent");`);
       }
     }
     lines.push(`${I}let ${idVar}: Value = {`);
@@ -895,11 +896,11 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
     const calleeFnTyped = isFnCall && (() => {
       const ct = typeEnv.get(s.value.callee.name);
       if (ct === 'Function' || isFn(ct)) return true;
-      // Lambda vars dispatch through call_fn and return Value
+      // Lambda vars dispatch through bv_call_fn and return Value
       if (G.ctx.lambdaVarNames.has(s.value.callee.name)) return true;
       // We're already past the actorFnNames / fnDefs paths — any remaining
       // Identifier callee (untyped local, call-result local) routes through
-      // call_fn, which returns a Value. Wrap with convertFromValue.
+      // bv_call_fn, which returns a Value. Wrap with convertFromValue.
       const cn = s.value.callee.name;
       if (cn && !G.ctx.actorInfo?.has(cn)
           && !G.ctx.destructuredMembers?.has(cn) && !G.ctx.dependencyNames?.has(cn)) {
@@ -969,14 +970,14 @@ function refCallbackReply(expr, typeEnv, I) {
   return [
     `{`,
     `${I}    let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv)};`,
-    `${I}    ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") { self.self_send(&_addr, &json!([${posVals}])) } else {`,
+    `${I}    ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") { self.self_send(&_addr, &bv_call_in(json!([${posVals}]))) } else {`,
     `${I}        let seq = self.send_seq.get(); self.send_seq.set(seq + 1);`,
     `${I}        let send_id = seq.to_string();`,
     `${I}        let mut send_msg = Map::new();`,
     `${I}        send_msg.insert("id".to_string(), json!(send_id.clone()));`,
     `${I}        send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}`,
     `${I}        send_msg.insert("to".to_string(), json!(_addr));`,
-    ...(ty ? [`${I}        send_msg.insert("ty".to_string(), ${ty});`] : []),
+    ...(ty ? [`${I}        send_msg.insert("ty".to_string(), ${ty}); bv_call_msg(&mut send_msg);`] : []),
     `${I}        self.bv_send(Value::Object(send_msg));`,
     `${I}        self.await_response(&send_id)`,
     `${I}    }`,
@@ -1051,7 +1052,7 @@ function genRustMemberCallAwait(call, typeEnv, I, lines) {
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
   lines.push(`${I}    send_msg.insert("op".to_string(), ${opExpr});${rustFrom('send_msg')}`);
   lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
-  if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty});`);
+  if (ty) lines.push(`${I}    send_msg.insert("ty".to_string(), ${ty}); bv_call_msg(&mut send_msg);`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    self.await_response(&send_id)`);
   lines.push(`${I}};`);
@@ -1451,7 +1452,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           const tempName = `_r${G.ctx.fnTempCounter++}`;
           // The whole reply, not its one value: a call that ends in `.one_or_null()` without it.
           const whole = genRustExpr(s.source, typeEnv).replace(/BvObject::pack\(&(_cfr\w*)\)\.one_or_null(\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/, '$1 }');
-          // Split by the reply's tags (\`call_fn\` keeps them, as a self-send's).
+          // Split by the reply's tags (\`bv_call_fn\` keeps them, as a self-send's).
           lines.push(`${I}let ${tempName} = { let _w = ${whole}; BvObject::tagged(&_w, self.last_self_ty.take()) };`);
           for (const item of s.pattern) {
             if (item.discard) continue;
@@ -1520,12 +1521,12 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           if (!local) lines.push(`${I}let ${tempName}_rcv = ${held ? held.cell : genRustExpr(expr.object, typeEnv)};`);
           const idVar = local ? rustSsaResolve(dotName) : `${tempName}_rcv`;
           if (spawnClass === '__self__') {
-            lines.push(`${I}let (${tempName}_re_opt, _, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &${payload}, "__parent", "");`);
+            lines.push(`${I}let (${tempName}_re_opt, _, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &bv_call_in(${payload}), "__parent", "");`);
             lines.push(`${I}let ${tempName} = ${tempName}_re_opt.unwrap_or(Value::Null);`);
           } else {
             const lc = spawnClass.toLowerCase();
             // The args first: one may build an actor, which needs `self` too.
-            lines.push(`${I}let ${tempName}_args = ${payload};`);
+            lines.push(`${I}let ${tempName}_args = bv_call_in(${payload});`);
             lines.push(`${I}let ${tempName} = self.${instDispatchAt(lc, idVar)}${method}, &${tempName}_args, "", "__parent");`);
           }
           if (handleName) {
@@ -1592,7 +1593,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             }
             const tempName = `_dc${G.ctx.fnTempCounter++}`;
             lines.push(`${I}let _cn = ${childRef};`);
-            lines.push(`${I}let ${tempName} = self.child_dispatch(&_cn, ${method}, &${payload}, "", "__parent");`);
+            lines.push(`${I}let ${tempName} = self.child_dispatch(&_cn, ${method}, &bv_call_in(${payload}), "", "__parent");`);
             bindReplyPattern(s, tempName, I, lines);
           } else {
           const tempName = genRustRemoteDotCallAwait(expr, typeEnv, I, lines);
@@ -1650,7 +1651,7 @@ function genRustDepConstructorAsAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    let as_id = seq2.to_string();`);
   lines.push(`${I}    let mut as_msg = Map::new();`);
   lines.push(`${I}    as_msg.insert("id".to_string(), json!(as_id.clone()));`);
-  lines.push(`${I}    as_msg.insert("op".to_string(), json!(["${typeText(s.typeNameEnc, G.ctx.depAliases)}", "$as"]));${rustFrom('as_msg')}`);
+  lines.push(`${I}    as_msg.insert("op".to_string(), json!([["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "$as"])); as_msg.insert("ty".to_string(), json!("Type"));${rustFrom('as_msg')}`);
   lines.push(`${I}    as_msg.insert("to".to_string(), json!(bv_addr_to(addr.as_str().unwrap_or(""))));`);
   lines.push(`${I}    let _ = self.binding.send(Value::Object(as_msg));`);
   lines.push(`${I}    let _re = self.await_response(&as_id);`);
@@ -1862,6 +1863,9 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       } else if (named.length > 0) {
         const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${genArgValW(a)});`).join(' ');
         opJson = `{ let mut _nm = Map::new(); ${namedInserts} Value::Array(vec![Value::Array(vec![Value::Object(_nm)]), json!(${method})]) }`;
+      } else if (positional.length === 1) {
+        // One value is its arg, bare.
+        opJson = `Value::Array(vec![${genArgValW(positional[0])}, json!(${method})])`;
       } else {
         const posVals = positional.map(genArgValW);
         opJson = `Value::Array(vec![Value::Array(vec![${posVals.join(', ')}]), json!(${method})])`;
@@ -1891,7 +1895,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
         } else payloadJson = `Value::Array(vec![${positional.map(genArgValW).join(', ')}])`;
         lines.push(`${I}let ${tempName}_to: String = ${to};`);
         lines.push(`${I}let ${tempName}_mine = ${tempName}_to.split_once('/').is_some_and(|(c, _)| ${JSON.stringify(childNames)}.contains(&c));`);
-        lines.push(`${I}let ${tempName} = if ${tempName}_mine { self.child_dispatch(&${tempName}_to, ${method}, &${payloadJson}, "", "__parent") } else {`);
+        lines.push(`${I}let ${tempName} = if ${tempName}_mine { self.child_dispatch(&${tempName}_to, ${method}, &bv_call_in(${payloadJson}), "", "__parent") } else {`);
       }
       lines.push(`${I}let ${tempName}_id = {`);
       lines.push(`${I}    let seq = self.send_seq.get();`);
@@ -1899,7 +1903,12 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       lines.push(`${I}    let send_id = seq.to_string();`);
       lines.push(`${I}    let mut send_msg = Map::new();`);
       lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-      lines.push(`${I}    send_msg.insert("op".to_string(), ${opJson});${rustFrom('send_msg')}`);
+      // Its args as a list, their tags beside them, put in the message's form (bv_call_msg).
+      const argsList = named.length > 0
+        ? `{ let mut _arr: Vec<Value> = vec![${positional.map(genArgValW).join(', ')}]; let mut _nm = Map::new(); ${named.map(a => `_nm.insert("${a.name}".to_string(), ${genArgValW(a)});`).join(' ')} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`
+        : `Value::Array(vec![${positional.map(genArgValW).join(', ')}])`;
+      const sendOp = positional.length === 0 && named.length === 0 ? opJson : `Value::Array(vec![${argsList}, json!(${method})])`;
+      lines.push(`${I}    send_msg.insert("op".to_string(), ${sendOp});${rustFrom('send_msg')}`);
       lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
       if (positional.length > 0 || named.length > 0) {
         // A union or `Anything` arg is tagged from its value, read again only when it is a name.
@@ -1907,19 +1916,10 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
         // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
         const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustArgTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
           ? `bv_val(${rustSsaResolve(a.expr?.name ?? a.name)}.clone())` : null);
-        let tyJson;
-        if (positional.length > 0 && named.length > 0) {
-          const posTy = positional.map(argTag).join(', ');
-          const namedTy = named.map(a => `"${a.name}": ${argTag(a)}`).join(', ');
-          tyJson = `json!([[${posTy}, {${namedTy}}]])`;
-        } else if (named.length > 0) {
-          const namedTy = named.map(a => `"${a.name}": ${argTag(a)}`).join(', ');
-          tyJson = `json!([[{${namedTy}}]])`;
-        } else {
-          const posTy = positional.map(argTag).join(', ');
-          tyJson = `json!([[${posTy}]])`;
-        }
-        lines.push(`${I}    send_msg.insert("ty".to_string(), ${tyJson});`);
+        const posTy = positional.map(argTag).join(', ');
+        const namedTy = named.map(a => `"${a.name}": ${argTag(a)}`).join(', ');
+        const tyJson = named.length > 0 ? `json!([${posTy ? posTy + ', ' : ''}{${namedTy}}])` : `json!([${posTy}])`;
+        lines.push(`${I}    send_msg.insert("ty".to_string(), ${tyJson}); bv_call_msg(&mut send_msg);`);
       }
       lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
       lines.push(`${I}    send_id`);
@@ -1960,7 +1960,7 @@ function genRustActorSet(s, typeEnv, sCtx) {
         send_msg.insert("id".to_string(), json!(seq.to_string()));
         send_msg.insert("op".to_string(), json!([[_v.clone()], "${wireOp}"]));${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), _to);
-        send_msg.insert("ty".to_string(), json!([[${rustSlotTag(t, '_v')}]]));
+        send_msg.insert("ty".to_string(), json!([${rustSlotTag(t, '_v')}])); bv_call_msg(&mut send_msg);
         self.bv_send(Value::Object(send_msg));${s.waits ? ' let _ = self.await_response(&seq.to_string());' : ''} }`;
   }
   const isFlatChild = sCtx?.childActorRefs?.has(s.name);
@@ -1968,11 +1968,12 @@ function genRustActorSet(s, typeEnv, sCtx) {
   if (!isFlatChild && !isInstance && !s.className) throw new Error(`Cannot set '${s.name}': it doesn't name an actor`);
   const wireOp = s.updateOp === '<|' ? '$update' : '$set';
   const held = () => genRustExpr({ type: G.ctx.refNames?.has(s.name) || G.ctx.stateVarNames.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv);
-  const dispatch = (payload) => isFlatChild
+  // Its args as a call's message holds them, tagged (bv_call_in).
+  const dispatch = (payload0) => { const payload = `&bv_call_in((${payload0.replace(/^&/, '')}).clone())`; return isFlatChild
     ? `self.child_${sCtx.childActorRefs.get(s.name).toLowerCase()}_dispatch("${wireOp}", ${payload}, "", "__parent")`
     : isInstance
       ? `self.${instDispatchAt(sCtx.selfSpawnedRefs.get(s.name).toLowerCase(), rustSsaResolve(s.name))}"${wireOp}", ${payload}, "", "__parent")`
-      : `{ let _held: Value = ${held()}.clone(); let _p: Value = ${payload.replace(/^&/, '')}; self.child_dispatch_ref("${s.className.toLowerCase()}", &_held, "${wireOp}", &_p, "", "__parent") }`;
+      : `{ let _held: Value = ${held()}.clone(); let _p: Value = ${payload.replace(/^&/, '')}; self.child_dispatch_ref("${s.className.toLowerCase()}", &_held, "${wireOp}", &_p, "", "__parent") }`; };
   const arg = (e) => toJsonValue(genRustExpr(e, typeEnv), orAny(inferLiteralType(e) ?? inferType(e, typeEnv)));
   const posArgExprs = s.args.filter(a => a.positional).map(a => arg(a.expr));
   const namedArgs = s.args.filter(a => !a.positional);
@@ -2390,7 +2391,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             const classInfo = G.ctx.actorInfo.get(actorName);
             if (classInfo && classNeedsSpawnedInstances(classInfo.actor || classInfo)) {
               lines.push(`${I}        if _cls == ${JSON.stringify(lc)} {`);
-              lines.push(`${I}            self.child_${lc}_dispatch_at(_id, &_cb, &Value::Array(vec![_new_val.clone()]), "", "__parent");`);
+              lines.push(`${I}            self.child_${lc}_dispatch_at(_id, &_cb, &bv_call_in(Value::Array(vec![_new_val.clone()])), "", "__parent");`);
               lines.push(`${I}        }`);
             }
           }
@@ -2422,17 +2423,17 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           ? `${val}.clone()`
           : toJsonValue(val, orAny((inferLiteralType(s.value) ?? inferType(s.value, typeEnv))));
         if (spawnClass === '__self__') {
-          lines.push(`${I}let _ = self.handle_op_at(bv_inst_id(&${idVar}), "${internalSetSelector}", &json!({}), &Value::Array(vec![${valWrapped}]), "__parent", "");`);
+          lines.push(`${I}let _ = self.handle_op_at(bv_inst_id(&${idVar}), "${internalSetSelector}", &json!({}), &bv_call_in(Value::Array(vec![${valWrapped}])), "__parent", "");`);
         } else {
           const lc = spawnClass.toLowerCase();
-          lines.push(`${I}self.${instDispatchAt(lc, idVar)}"${internalSetSelector}", &Value::Array(vec![${valWrapped}]), "", "__parent");`);
+          lines.push(`${I}self.${instDispatchAt(lc, idVar)}"${internalSetSelector}", &bv_call_in(Value::Array(vec![${valWrapped}])), "", "__parent");`);
         }
       } else if (sCtx.childActorRefs && sCtx.childActorRefs.has(s.objectName)) {
         const actorName = sCtx.childActorRefs.get(s.objectName);
-        lines.push(`${I}self.child_${actorName.toLowerCase()}_dispatch("${internalSetSelector}", &${valueArray([val])}, "", "__parent");`);
+        lines.push(`${I}self.child_${actorName.toLowerCase()}_dispatch("${internalSetSelector}", &bv_call_in(${valueArray([val])}), "", "__parent");`);
       } else if (G.ctx.childVarToActor?.has(s.objectName)) {
         // Module-level state var holding a child instance ref.
-        lines.push(`${I}{ let _cn = self.state.get("${stateKey(s.objectName)}").and_then(|v| v.as_str()).unwrap_or("").to_string(); self.child_dispatch(&_cn, "${internalSetSelector}", &${valueArray([val])}, "", "__parent"); }`);
+        lines.push(`${I}{ let _cn = self.state.get("${stateKey(s.objectName)}").and_then(|v| v.as_str()).unwrap_or("").to_string(); self.child_dispatch(&_cn, "${internalSetSelector}", &bv_call_in(${valueArray([val])}), "", "__parent"); }`);
       } else if (G.ctx.dependencyNames?.has(s.objectName) && !G.ctx.stateVarNames?.has(s.objectName)) {
         // Remote dep declared via `*( "Alias": Alias { ... } ) -> { }`: post the
         // set message via binding.send with bare "set" op and the full
@@ -2448,15 +2449,15 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const hintTag = typeHint === undefined ? null
           : !isDynamicTy(typeHint) ? JSON.stringify(typeText(typeHint, G.ctx.depAliases))
           : s.value?.type === 'Identifier' ? rustTyOf(typeHint, `bv_val((${val}).clone())`) : null;
-        const tyPart = hintTag
-          ? `\n${I}    set_msg.insert("ty".to_string(), json!([[${hintTag}]]));`
-          : '';
+        // Its value is its one arg, its tag alone: the type's, or with none known, the value's own.
+        const tyPart = `\n${I}    set_msg.insert("ty".to_string(), json!([${hintTag ?? 'bv_ty_of(&_v, &[])'}])); bv_call_msg(&mut set_msg);`;
         const toFieldStr = joinAddress([G.ctx.depSource(s.objectName), toSelector]);
         // One-way, `$set.`, or waited on, `$set` (notes/writes-are-one-way-2026-12-07.md).
         lines.push(`${I}{`);
         lines.push(`${I}    let mut set_msg = Map::new();`);
         if (s.waits) lines.push(`${I}    let seq = self.send_seq.get(); self.send_seq.set(seq + 1); set_msg.insert("id".to_string(), json!(seq.to_string()));`);
-        lines.push(`${I}    set_msg.insert("op".to_string(), Value::Array(vec![Value::Array(vec![${valAsValue}]), json!("${s.waits ? '$set' : '$set.'}")]));${rustFrom('set_msg')}`);
+        lines.push(`${I}    let _v: Value = ${valAsValue};`);
+        lines.push(`${I}    set_msg.insert("op".to_string(), Value::Array(vec![json!([_v.clone()]), json!("${s.waits ? '$set' : '$set.'}")]));${rustFrom('set_msg')}`);
         lines.push(`${I}    set_msg.insert("to".to_string(), json!(${JSON.stringify(toFieldStr)}));${tyPart}`);
         lines.push(`${I}    self.bv_send(Value::Object(set_msg));`);
         if (s.waits) lines.push(`${I}    let _ = self.await_response(&seq.to_string());`);
@@ -2522,7 +2523,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         lines.push(`${I}    self.state.insert("${subsKey}".to_string(), Value::Array(_subs));`);
         if (!s.expr.quiet) {
           lines.push(`${I}    let _cur = self.state.get("${stateKey(label)}").cloned().unwrap_or(Value::Null);`);
-          lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &json!([_cur]));`);
+          lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &bv_reply_in(json!([_cur]), None));`);
         }
         lines.push(`${I}}`);
         continue;
@@ -2545,7 +2546,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         lines.push(`${I}    self.outer_subscribe(${target.outerLevel ?? 1}, ${token}, format!("__inst:${cls}:{}:${slot}", _id));`);
         if (!s.expr.quiet) {
           lines.push(`${I}    let _cur = self.outer_read(${target.outerLevel ?? 1}, ${token});`);
-          lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &json!([_cur]));`);
+          lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &bv_reply_in(json!([_cur]), None));`);
         }
         lines.push(`${I}}`);
         continue;
@@ -2698,6 +2699,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
             const inserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArg(a)});`).join(' ');
             return `{ let mut _nm = Map::new(); ${inserts} Value::Array(vec![Value::Array(vec![Value::Object(_nm)]), json!(${JSON.stringify(opStr)})]) }`;
           }
+          // Its args as a list, their tags beside them: put in the message's form (bv_call_msg).
           if (positional.length > 0 && named.length === 0) {
             const vals = positional.map(wrapArg).join(', ');
             return `Value::Array(vec![Value::Array(vec![${vals}]), json!(${JSON.stringify(opStr)})])`;
@@ -2714,18 +2716,18 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           const pInserts = named.map(a => `_pnm.insert("${a.name}".to_string(), ${wrapArg(a)});`).join(' ');
           payloadExpr = `{ let mut _pnm = Map::new(); ${pInserts} Value::Object(_pnm) }`;
           const tyInserts = named.map(a => `_bn.insert("${a.name}".to_string(), json!(${JSON.stringify(typeOf(a))}));`).join(' ');
-          tyExpr = `{ let mut _bn = Map::new(); ${tyInserts} Value::Array(vec![Value::Array(vec![Value::Object(_bn)])]) }`;
+          tyExpr = `{ let mut _bn = Map::new(); ${tyInserts} Value::Array(vec![Value::Object(_bn)]) }`;
         } else if (positional.length > 0 && named.length === 0) {
           const vals = positional.map(wrapArg).join(', ');
           payloadExpr = `Value::Array(vec![${vals}])`;
           const tyVals = positional.map(a => `json!(${JSON.stringify(typeOf(a))})`).join(', ');
-          tyExpr = `Value::Array(vec![Value::Array(vec![${tyVals}])])`;
+          tyExpr = `Value::Array(vec![${tyVals}])`;
         } else if (positional.length > 0 && named.length > 0) {
           const vals = positional.map(wrapArg).join(', ');
           payloadExpr = `{ let mut _pnm = Map::new(); ${named.map(a => `_pnm.insert("${a.name}".to_string(), ${wrapArg(a)});`).join(' ')} Value::Array(vec![${vals}, Value::Object(_pnm)]) }`;
           const tyVals = positional.map(a => `json!(${JSON.stringify(typeOf(a))})`).join(', ');
           const tyInserts = named.map(a => `_bn.insert("${a.name}".to_string(), json!(${JSON.stringify(typeOf(a))}));`).join(' ');
-          tyExpr = `{ let mut _bn = Map::new(); ${tyInserts} Value::Array(vec![Value::Array(vec![${tyVals}, Value::Object(_bn)])]) }`;
+          tyExpr = `{ let mut _bn = Map::new(); ${tyInserts} Value::Array(vec![${tyVals}, Value::Object(_bn)]) }`;
         }
 
         const isRemoteDep = !isSelfTarget &&
@@ -2740,8 +2742,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    let _id = self.current_${classCls}_instance.unwrap_or(0);`);
           lines.push(`${I}    let seq = self.send_seq.get();`);
           lines.push(`${I}    self.send_seq.set(seq + 1);`);
-          lines.push(`${I}    let initial = self.child_${classCls}_dispatch(${JSON.stringify(internalSelector)}, &${payloadExpr}, &seq.to_string(), &format!("__inst:${classCls}:{}:${slot}", _id));`);
-          lines.push(s.expr.quiet ? `${I}    let _ = initial;` : `${I}    self.child_${classCls}_dispatch_sub(${slot}, &initial);`);
+          lines.push(`${I}    let initial = self.child_${classCls}_dispatch(${JSON.stringify(internalSelector)}, &bv_call_in(${payloadExpr}), &seq.to_string(), &format!("__inst:${classCls}:{}:${slot}", _id));`);
+          lines.push(s.expr.quiet ? `${I}    let _ = initial;` : `${I}    self.child_${classCls}_dispatch_sub(${slot}, &bv_reply_in(initial, None));`);
           lines.push(`${I}}`);
         } else if (isSelfTarget) {
           // Self-dispatch: call handle_op inline with the compound selector
@@ -2755,9 +2757,12 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    let mut sub_msg = Map::new();`);
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id.clone()));`);
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${internalOpExpr});`);
-          if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
-          lines.push(`${I}    let (initial, _, _) = self.handle_op(${JSON.stringify(internalSelector)}, &bv_inbound(&Value::Object(sub_msg)), &${payloadExpr}, "__parent", &sub_id);`);
-          lines.push(s.expr.quiet ? `${I}    let _ = initial;` : `${I}    if let Some(re_val) = initial { self.dispatch_sub(${slot}, &re_val); }`);
+          if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr}); bv_call_msg(&mut sub_msg);`);
+          // Its params are bound from the message's own arg (handle_op).
+          lines.push(`${I}    let _sub_in = bv_inbound(&Value::Object(sub_msg));`);
+          lines.push(`${I}    let _sub_arg = _sub_in.get("op").and_then(|o| o.as_array()).filter(|a| a.len() > 1).map(|a| a[0].clone()).unwrap_or(Value::Null);`);
+          lines.push(`${I}    let (initial, initial_ty, _) = self.handle_op(${JSON.stringify(internalSelector)}, &_sub_in, &_sub_arg, "__parent", &sub_id);`);
+          lines.push(s.expr.quiet ? `${I}    let _ = (initial, initial_ty);` : `${I}    if let Some(re_val) = initial { self.dispatch_sub(${slot}, &bv_reply_in(re_val, initial_ty)); }`);
           lines.push(`${I}}`);
         } else if (isRemoteDep) {
           // Remote wire: bare "subscribe" op, the dependency's source and the selector as `to`.
@@ -2773,7 +2778,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});${rustFrom('sub_msg')}`);
           lines.push(`${I}    sub_msg.insert("to".to_string(), json!(${JSON.stringify(toFieldStr)}));`);
-          if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
+          if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr}); bv_call_msg(&mut sub_msg);`);
           lines.push(`${I}    self.bv_send(Value::Object(sub_msg));`);
           lines.push(`${I}}`);
         } else if (target.heldRemote) {
@@ -2794,7 +2799,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           const entry = target.entryKey ? `format!(":{}", bv_opre_quote(&format!("[{}]", ${genRustExpr(target.entryKey, typeEnv)})))` : 'String::new()';
           const member = !target.whole ? JSON.stringify(joinAddress([null, toSelector])) : '""';
           lines.push(`${I}    sub_msg.insert("to".to_string(), json!(format!("{}{}{}", _at, ${entry}, ${member})));`);
-          if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr});`);
+          if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr}); bv_call_msg(&mut sub_msg);`);
           lines.push(`${I}    self.bv_send(Value::Object(sub_msg));`);
           lines.push(`${I}}`);
         } else if (childActorType) {
@@ -2804,8 +2809,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    let sub_id = seq.to_string();`);
           lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
           lines.push(`${I}    let _cn = self.state.get("${stateKey(objectName)}").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
-          lines.push(`${I}    let initial = self.child_dispatch(&_cn, ${JSON.stringify(internalSelector)}, &${payloadExpr}, &sub_id, "__parent");`);
-          lines.push(s.expr.quiet ? `${I}    let _ = initial;` : `${I}    self.dispatch_sub(${slot}, &initial);`);
+          lines.push(`${I}    let initial = self.child_dispatch(&_cn, ${JSON.stringify(internalSelector)}, &bv_call_in(${payloadExpr}), &sub_id, "__parent");`);
+          lines.push(s.expr.quiet ? `${I}    let _ = initial;` : `${I}    self.dispatch_sub(${slot}, &bv_reply_in(initial, None));`);
           lines.push(`${I}}`);
         } else {
           throw new Error(`subscribe: target '${objectName}' is not a known remote dep, local child actor, or self`);
@@ -2839,10 +2844,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           payload = 'json!({})';
         }
         if (spawnClass === '__self__') {
-          lines.push(`${I}let _ = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &${payload}, "__parent", "");`);
+          lines.push(`${I}let _ = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &bv_call_in(${payload}), "__parent", "");`);
         } else {
           const lc = spawnClass.toLowerCase();
-          lines.push(`${I}{ let _args = ${payload}; self.${instDispatchAt(lc, idVar)}${method}, &_args, "", "__parent"); }`);
+          lines.push(`${I}{ let _args = bv_call_in(${payload}); self.${instDispatchAt(lc, idVar)}${method}, &_args, "", "__parent"); }`);
         }
       } else if (s.expr.type === 'DotCallExpr' && (() => {
         const dotObjName = s.expr.object.type === 'RefRead' ? s.expr.object.name : (s.expr.object.type === 'Identifier' ? s.expr.object.name : null);
@@ -2870,7 +2875,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         } else {
           payload = 'json!({})';
         }
-        lines.push(`${I}self.child_${actorName.toLowerCase()}_dispatch(${method}, &${payload}, "", "__parent");`);
+        lines.push(`${I}self.child_${actorName.toLowerCase()}_dispatch(${method}, &bv_call_in(${payload}), "", "__parent");`);
       } else if (s.expr.type === 'IfExpr') {
         lines.push(genRustIfStatement(s.expr, typeEnv, I));
       } else if (s.expr.type === 'FunctionCallExpr' && s.expr.callee?.type === 'Identifier'
@@ -3683,13 +3688,13 @@ export function rustLiveSubscribe(arg, partsCode, cls, callback, self = 'self') 
   if (G.ctx.childStatePrefix) throw new Error(`Live text passed to '${cls}' in a class: a class's own live text isn't subscribed to on rust`);
   const live = arg.type === 'LiveText' ? arg : arg.liveShape;
   const holes = (live?.parts || []).filter(p => p.hole).map(p => JSON.stringify(wireLabel(p.hole.name)));
-  return `{ let _parts = ${partsCode}; ${holes.map(op => `${self}.inproc_live_subs.entry(${op}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(cls)}.to_string(), _id, ${JSON.stringify(callback)}.to_string(), _parts.clone()));`).join(' ')} let _jv = json!(${self}.bv_live_join(&_parts)); ${self}.child_${cls}_dispatch_at(_id, ${JSON.stringify(callback)}, &Value::Array(vec![_jv]), "", "__parent"); }`;
+  return `{ let _parts = ${partsCode}; ${holes.map(op => `${self}.inproc_live_subs.entry(${op}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(cls)}.to_string(), _id, ${JSON.stringify(callback)}.to_string(), _parts.clone()));`).join(' ')} let _jv = json!(${self}.bv_live_join(&_parts)); ${self}.child_${cls}_dispatch_at(_id, ${JSON.stringify(callback)}, &bv_call_in(Value::Array(vec![_jv])), "", "__parent"); }`;
 }
 
 export function rustHoleSubscribe(hole, cls, callback, self = 'self') {
   if (G.ctx.childStatePrefix) throw new Error(`A live string passed to '${cls}' in a class: a class's own live strings aren't subscribed to on rust`);
   const op = JSON.stringify(wireLabel(hole));
-  return `${self}.inproc_cell_subs.entry(${op}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(cls)}.to_string(), _id, ${JSON.stringify(callback)}.to_string())); { let _hv = ${self}.bv_hole_value(${op}); ${self}.child_${cls}_dispatch_at(_id, ${JSON.stringify(callback)}, &Value::Array(vec![_hv]), "", "__parent"); }`;
+  return `${self}.inproc_cell_subs.entry(${op}.to_string()).or_insert_with(Vec::new).push((${JSON.stringify(cls)}.to_string(), _id, ${JSON.stringify(callback)}.to_string())); { let _hv = ${self}.bv_hole_value(${op}); ${self}.child_${cls}_dispatch_at(_id, ${JSON.stringify(callback)}, &bv_call_in(Value::Array(vec![_hv])), "", "__parent"); }`;
 }
 
 export function rustFnReplay(name) {
@@ -3715,7 +3720,7 @@ function pushRustFnReplay(fnSourceName, I, lines, keyGuard = null) {
       lines.push(`${I}    for _sub in _fn_subs {`);
       lines.push(`${I}        let _fn_sub_id = _sub.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
       lines.push(`${I}        let _fn_sub_from = _sub.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
-      if (keyGuard) lines.push(`${I}        if _sub.get("args").and_then(|a| a.get(0)).and_then(|v| v.as_str()) != Some((${keyGuard}).as_str()) { continue; }`);
+      if (keyGuard) lines.push(`${I}        if bv_arg_values(_sub.get("args").unwrap_or(&Value::Null), _sub.get("ty").filter(|t| !t.is_null())).get(0).and_then(|v| v.as_str()) != Some((${keyGuard}).as_str()) { continue; }`);
       lines.push(`${I}        let _owner = self.bv_${childPrefix}_owner();`);
       lines.push(`${I}        self.bv_republish(&(_owner, ${JSON.stringify(fnFullName)}.to_string(), _fn_sub_id, _fn_sub_from));`);
       lines.push(`${I}    }`);
@@ -3725,19 +3730,20 @@ function pushRustFnReplay(fnSourceName, I, lines, keyGuard = null) {
       const spawned = [...(G.ctx.actorInfo || new Map())].filter(([, info]) => info && classNeedsSpawnedInstances(info.actor || info)).map(([n]) => n.toLowerCase());
       if (spawned.length) {
         lines.push(`${I}{ let _in = self.inproc_cell_subs.get(${JSON.stringify(fnFullName)}).cloned().unwrap_or_default(); if !_in.is_empty() { let _hv = self.bv_hole_value(${JSON.stringify(fnFullName)}); for (_cls, _id, _cb) in _in {`);
-        for (const lc of spawned) lines.push(`${I}    if _cls == ${JSON.stringify(lc)} { self.child_${lc}_dispatch_at(_id, &_cb, &Value::Array(vec![_hv.clone()]), "", "__parent"); }`);
+        for (const lc of spawned) lines.push(`${I}    if _cls == ${JSON.stringify(lc)} { self.child_${lc}_dispatch_at(_id, &_cb, &bv_call_in(Value::Array(vec![_hv.clone()])), "", "__parent"); }`);
         lines.push(`${I}} } }`);
         // One subscribed to live text's parts is told their join (rustLiveSubscribe).
         lines.push(`${I}{ let _in = self.inproc_live_subs.get(${JSON.stringify(fnFullName)}).cloned().unwrap_or_default(); for (_cls, _id, _cb, _parts) in _in { let _jv = json!(self.bv_live_join(&_parts));`);
-        for (const lc of spawned) lines.push(`${I}    if _cls == ${JSON.stringify(lc)} { self.child_${lc}_dispatch_at(_id, &_cb, &Value::Array(vec![_jv.clone()]), "", "__parent"); }`);
+        for (const lc of spawned) lines.push(`${I}    if _cls == ${JSON.stringify(lc)} { self.child_${lc}_dispatch_at(_id, &_cb, &bv_call_in(Value::Array(vec![_jv.clone()])), "", "__parent"); }`);
         lines.push(`${I}} }`);
       }
       // Main actor subs are stored in cell_subs as (id, from, args, ty). Each is evaluated
       // again as its subscription, and told (bv_republish).
       lines.push(`${I}{`);
       lines.push(`${I}    let _fn_subs = self.cell_subs.get(${JSON.stringify(fnFullName)}).cloned().unwrap_or_default();`);
-      lines.push(`${I}    for (_fn_sub_id, _fn_sub_from, _fn_sub_args, _) in _fn_subs {`);
-      if (keyGuard) lines.push(`${I}        if _fn_sub_args.get(0).and_then(|v| v.as_str()) != Some((${keyGuard}).as_str()) { continue; }`);
+      lines.push(`${I}    for (_fn_sub_id, _fn_sub_from, _fn_sub_args, _fn_sub_ty) in _fn_subs {`);
+      // Its key is its first arg, as its params are bound (the key alone is one value).
+      if (keyGuard) lines.push(`${I}        if bv_arg_values(&_fn_sub_args, Some(&_fn_sub_ty).filter(|t| !t.is_null())).get(0).and_then(|v| v.as_str()) != Some((${keyGuard}).as_str()) { continue; }`);
       lines.push(`${I}        let _ = &_fn_sub_args;`);
       lines.push(`${I}        self.bv_republish(&(String::new(), ${JSON.stringify(fnFullName)}.to_string(), _fn_sub_id, _fn_sub_from));`);
       lines.push(`${I}    }`);

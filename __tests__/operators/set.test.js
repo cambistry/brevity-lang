@@ -132,8 +132,8 @@ describe("set operation", () => {
       {
         output: {
           id: "1",
-          "ty": [{ value: "Integer" }],
-          re: [{ value: 42 }],
+          "ty": { value: "Integer" },
+          re: { value: 42 },
           to: "c",
         },
       },
@@ -147,8 +147,8 @@ describe("set operation", () => {
       {
         output: {
           id: "2",
-          "ty": [{ value: "Integer" }],
-          re: [{ value: 11 }],
+          "ty": { value: "Integer" },
+          re: { value: 11 },
           to: "c",
         },
       },
@@ -162,8 +162,8 @@ describe("set operation", () => {
       {
         output: {
           id: "3",
-          "ty": [{ count: "Integer" }],
-          re: [{ count: 99 }],
+          "ty": { count: "Integer" },
+          re: { count: 99 },
           to: "c",
         },
       },
@@ -177,8 +177,8 @@ describe("set operation", () => {
       {
         output: {
           id: "4",
-          "ty": [{ result: "Integer" }],
-          re: [{ result: 5 }],
+          "ty": { result: "Integer" },
+          re: { result: 5 },
           to: "c",
         },
       },
@@ -192,8 +192,8 @@ describe("set operation", () => {
       {
         output: {
           id: "5",
-          "ty": [{ value: "Integer" }],
-          re: [{ value: 77 }],
+          "ty": { value: "Integer" },
+          re: { value: 77 },
           to: "c",
         },
       },
@@ -207,8 +207,8 @@ describe("set operation", () => {
       {
         output: {
           id: "6",
-          "ty": [{ value: "Integer" }],
-          re: [{ value: 55 }],
+          "ty": { value: "Integer" },
+          re: { value: 55 },
           to: "c",
         },
       },
@@ -222,8 +222,8 @@ describe("set operation", () => {
       {
         output: {
           id: "7",
-          "ty": [{ result: "Integer", name: "Text" }],
-          re: [{ result: 3, name: "b" }],
+          "ty": { result: "Integer", name: "Text" },
+          re: { result: 3, name: "b" },
           to: "c",
         },
       },
@@ -234,7 +234,7 @@ describe("set operation", () => {
     await expectBehavior(
       script,
       { input: { id: "8", op: "fromInstance!", from: "c" } },
-      { output: { id: "8", "ty": [{ result: "Integer" }], re: [{ result: 6 }], to: "c" } },
+      { output: { id: "8", "ty": { result: "Integer" }, re: { result: 6 }, to: "c" } },
     );
   });
 });
@@ -381,7 +381,7 @@ describe("set — public refs (set@name, silent)", () => {
   it("set@val then @val reads the new value", async () => {
     await expectBehavior(
       script,
-      { input: { op: [42, "$set."], to: ":val", "ty": ["Integer"], from: "c" } },
+      { input: { op: [[42], "$set."], to: ":val", "ty": 'Integer', from: "c" } },
       { input: { id: "1", op: "val", from: "c" } },
       { output: { id: "1", "ty": "Integer", re: 42, to: "c" } },
     );
@@ -390,7 +390,7 @@ describe("set — public refs (set@name, silent)", () => {
   it("set@val emits no reply (next output is the subsequent get)", async () => {
     await expectBehavior(
       script,
-      { input: { op: [99, "$set."], to: ":val", "ty": ["Integer"], from: "c" } },
+      { input: { op: [[99], "$set."], to: ":val", "ty": 'Integer', from: "c" } },
       { input: { id: "g1", op: "val", from: "c" } },
       { output: { id: "g1", "ty": "Integer", re: 99, to: "c" } },
     );
@@ -399,7 +399,7 @@ describe("set — public refs (set@name, silent)", () => {
   it("set@name on text field", async () => {
     await expectBehavior(
       script,
-      { input: { op: ["hello", "$set."], to: ":name", "ty": ["Text"], from: "c" } },
+      { input: { op: [["hello"], "$set."], to: ":name", "ty": 'Text', from: "c" } },
       { input: { id: "1", op: "name", from: "c" } },
       { output: { id: "1", "ty": "Text", re: "hello", to: "c" } },
     );
@@ -422,8 +422,8 @@ describe("set — public refs (set@name, silent)", () => {
       {
         output: {
           id: "1",
-          "ty": [{ result: "Integer" }],
-          re: [{ result: 77 }],
+          "ty": { result: "Integer" },
+          re: { result: 77 },
           to: "c",
         },
       },

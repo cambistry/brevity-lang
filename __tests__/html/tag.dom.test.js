@@ -389,7 +389,7 @@ const PAGE_HTML = `<html><head>
 // to <body>, then run `queryFn` (browser-context) and return its value to the test.
 async function renderAndQuery(page, tag, payload, ty, queryFn) {
   const dom = await page.connectActor('HTML:' + tag);
-  await dom.sendAsync(Object.keys(payload).length > 0 ? { id: 'n', op: [[payload], '$new'], ty: [[ty]] } : { id: 'n', op: '$new' });
+  await dom.sendAsync(Object.keys(payload).length > 0 ? { id: 'n', op: [[payload], '$new'], ty } : { id: 'n', op: '$new' });
   const elementAddr = dom.posts[0].re;
 
   const docActor = await page.connectActor('document');
@@ -397,7 +397,7 @@ async function renderAndQuery(page, tag, payload, ty, queryFn) {
   const bodyAddr = docActor.posts[0].re.slice(2, -1);
 
   const body = await page.connectActor(bodyAddr);
-  await body.sendAsync({ id: 'a', op: [elementAddr, 'append!'], ty: ['*'] });
+  await body.sendAsync({ id: 'a', op: [[elementAddr], 'append!'], ty: '*' });
 
   return page.evaluate(queryFn);
 }
@@ -419,7 +419,7 @@ describe('HTML tag DOM render — every tag lands with the right tagName', () =>
       const dom = await page.connectActor('HTML:' + tag);
       await dom.sendAsync({ id: 'n_' + tag, op: '$new' });
       const elementAddr = dom.posts[0].re;
-      await body.sendAsync({ id: 'a_' + tag, op: [elementAddr, 'append!'], ty: ['*'] });
+      await body.sendAsync({ id: 'a_' + tag, op: [[elementAddr], 'append!'], ty: '*' });
     }
 
     const tagNames = await page.evaluate(() =>

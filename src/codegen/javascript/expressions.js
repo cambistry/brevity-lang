@@ -190,8 +190,8 @@ export function fnReplay(ctx, name) {
 // Tell a published cell's subscribers its new value, in the getter's shape.
 export function genCellNotify(ctx, cell, cellType, label = '@' + cell) {
   const value = `this.#${stateKey(label)}`;
-  const tyPart = cellType !== undefined ? `, 'ty': [${jsSlotTag(ctx, cellType, value)}]` : '';
-  return `{ const _subs = this.#_cellSubs.get(${JSON.stringify(wireLabel(label))}); if (_subs) for (const _sub of _subs) (_sub.route || ((m) => this.#binding.post(m)))({ id: _sub.id, re: [${value}]${tyPart}, to: _sub.from }); }`;
+  const tyPart = cellType !== undefined ? `, 'ty': ${jsSlotTag(ctx, cellType, value)}` : '';
+  return `{ const _subs = this.#_cellSubs.get(${JSON.stringify(wireLabel(label))}); if (_subs) for (const _sub of _subs) (_sub.route || ((m) => this.#binding.post(m)))({ id: _sub.id, re: _bv_wire_lists(${value})${tyPart}, to: _sub.from }); }`;
 }
 
 export function collectFreeVars(ctx, funcNode) {
@@ -646,7 +646,7 @@ export function genExpr(ctx, expr) {
           const attrsInner = renderAttrs(c.attrs);
           const fields = [`children: [${childrenInner}]`];
           if (attrsInner) fields.push(attrsInner);
-          entries.push({ str: `_bv_reply_one(await this.#send([[{${fields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, c.tag))}${sendTail(expr, newTy(c))}))` });
+          entries.push({ str: `(await this.#send([[{${fields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, c.tag))}${sendTail(expr, newTy(c))}))[0]` });
           continue;
         }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
@@ -660,7 +660,7 @@ export function genExpr(ctx, expr) {
     const attrsJs = renderAttrs(expr.attrs);
     const topFields = [`children: [${childrenJs}]`];
     if (attrsJs) topFields.push(attrsJs);
-    return `_bv_reply_one(await this.#send([[{${topFields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, expr.tag))}${sendTail(expr, newTy(expr))}))`;
+    return `(await this.#send([[{${topFields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, expr.tag))}${sendTail(expr, newTy(expr))}))[0]`;
   }
   // In a class block's function, a cell an extender may redeclare is read there when
   // the call's context says so (blockExtension, classes.js).
@@ -985,8 +985,8 @@ export function genExpr(ctx, expr) {
     // Tagged with the cell's type, as any arg is: an owner that relays it on (a class
     // block, to the base that holds the cell) sends it as from itself.
     const t = expr.outerTypeEnc;
-    const ty = t !== undefined && !isDynamicTy(t) ? `, ty: [[${JSON.stringify(typeTag(ctx, t))}]]` : '';
-    const send = (route) => `this.#_up(${expr.outerLevel}).receive({ id: String(++this.#nextId), op: [[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], to: ${JSON.stringify(':' + wireLabel(expr.name))}${ty}, _route: ${route} })`;
+    const ty = t !== undefined && !isDynamicTy(t) ? `[[${JSON.stringify(typeTag(ctx, t))}]]` : 'undefined';
+    const send = (route) => `this.#_up(${expr.outerLevel}).receive({ id: String(++this.#nextId), ..._bv_call_msg([[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], ${ty}), to: ${JSON.stringify(':' + wireLabel(expr.name))}, _route: ${route} })`;
     if (!expr.waits) return send('() => {}');
     return `(await new Promise((_ok, _no) => ${send("(m) => ('ex' in m ? _no(m.ex) : _ok(m.re))")}))`;
   }
@@ -1028,9 +1028,7 @@ export function genExpr(ctx, expr) {
         const binding = childBinding(ctx, ctx.currentActor?.name, expr);
         const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
         const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
-        // The file's own class is made from inside, past its host's face (\`_create\`).
-        const make = ctx.currentActor?.name ? 'create' : '_create';
-        return vals ? `await this.constructor.${make}(${binding}, ${downVals(ctx, expr.args, vals)})` : `await this.constructor.${make}(${binding})`;
+        return vals ? `await this.constructor.create(${binding}, ${downVals(ctx, expr.args, vals)})` : `await this.constructor.create(${binding})`;
       }
       // Actor construction — constructor args passed directly
       if (ctx.actorNames.has(name)) {

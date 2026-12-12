@@ -76,7 +76,8 @@ function erlArgHelpers(ctx, typeEnv, sCtx) {
     ? `bv_object_ty_(${a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)})`
     : a.expr?.grantOf ? erlString(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, ctx.depAliases)}`) : erlSlotTag(ctx, argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
     ? (a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)) : null);
-  return { argVal, argTag };
+  const argIsTuple = a => argType(a) === 'Tuple';
+  return { argVal, argTag, argIsTuple };
 }
 
 // A call's op and ty entries: a type value goes in wire form with its tag. No args,
@@ -100,21 +101,25 @@ export function erlNewOpEntries(ctx, args, typeEnv, sCtx) {
   return erlCallOpEntries(ctx, args, '<<"$new">>', typeEnv, sCtx);
 }
 
-function erlArgSlots(positional, named, method, { argVal, argTag }) {
+function erlArgSlots(positional, named, method, { argVal, argTag, argIsTuple }) {
   if (positional.length > 0 && named.length > 0) {
     const posVals = positional.map(argVal).join(', ');
     const namedFields = named.map(a => `${erlString(a.name)} => ${argVal(a)}`).join(', ');
     const posTy = positional.map(argTag).join(', ');
     const namedTy = named.map(a => `${erlString(a.name)} => ${argTag(a)}`).join(', ');
-    return { opExpr: `[[${posVals}, #{${namedFields}}], ${method}]`, tyExpr: `[[${posTy}, #{${namedTy}}]]` };
+    return { opExpr: `[[${posVals}, #{${namedFields}}], ${method}]`, tyExpr: `[${posTy}, #{${namedTy}}]` };
   } else if (named.length > 0) {
     const namedFields = named.map(a => `${erlString(a.name)} => ${argVal(a)}`).join(', ');
     const namedTy = named.map(a => `${erlString(a.name)} => ${argTag(a)}`).join(', ');
-    return { opExpr: `[[#{${namedFields}}], ${method}]`, tyExpr: `[[#{${namedTy}}]]` };
+    return { opExpr: `[[#{${namedFields}}], ${method}]`, tyExpr: `#{${namedTy}}` };
   }
+  // One value: the arg tuple holds it, its tag alone in ty
+  // (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md). A Tuple alone is the args.
+  if (positional.length === 1 && argIsTuple(positional[0])) return { opExpr: `[bv_tuple_args_(${argVal(positional[0])}, ${argTag(positional[0])}), ${method}]`, tyExpr: argTag(positional[0]) };
+  if (positional.length === 1) return { opExpr: `[[${argVal(positional[0])}], ${method}]`, tyExpr: argTag(positional[0]) };
   const posVals = positional.map(argVal).join(', ');
   const posTy = positional.map(argTag).join(', ');
-  return { opExpr: `[[${posVals}], ${method}]`, tyExpr: `[[${posTy}]]` };
+  return { opExpr: `[[${posVals}], ${method}]`, tyExpr: `[${posTy}]` };
 }
 
 // Helper: resolve set target — state vars use state_ prefix, local refs use ref_ prefix.
@@ -128,7 +133,7 @@ function erlOuterCall(ctx, expr, positional, named, method, to, argHelpers) {
     return `bv_outer_call_(#{<<"op">> => ${method}, <<"to">> => ${to}${erlFrom(ctx)}}, ${silent})`;
   }
   const { opExpr, tyExpr } = erlArgSlots(positional, named, method, argHelpers);
-  return `bv_outer_call_(#{<<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${tyExpr}}, ${silent})`;
+  return `bv_outer_call_(bv_op_msg_(#{<<"op">> => ${opExpr}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${tyExpr}}), ${silent})`;
 }
 
 // A body's cell is kept in the process dictionary under an atom named for it; a private one's
@@ -179,7 +184,7 @@ function refAddrExprErl(ctx, objExpr, field, typeEnv, sCtx) {
 // the atom null.
 function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
   const positional = expr.args.filter(a => a.positional);
-  const argVals = positional.map(a => a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)).join(', ');
+  const argCodes = positional.map(a => a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name));
   const addr = refAddrExprErl(ctx, expr.object, ref.field, typeEnv, sCtx);
   const v = erlSendVars(ctx);
   const { opExpr, tyExpr } = positional.length === 0 ? { opExpr: `bv_sel_(${v.addr})`, tyExpr: null }
@@ -195,11 +200,11 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
   const selfSendFn = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   // self_send takes the address itself: a lambda's (#<:g:@0>) names its arm by the
   // whole of it.
-  const selfSend = `${selfSendFn}(${v.addr}, [${argVals}])`;
+  const selfSend = `${selfSendFn}(${v.addr}, ${erlCallArg(argCodes)})`;
   const selfTail = awaitReply ? selfSend : `begin ${selfSend}, null end`;
   const postBranch = `${v.seq} = bv_next_seq_(),
                 ${v.id} = integer_to_binary(${v.seq}),
-                ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})${erlFrom(ctx)}${tyExpr ? `, <<"ty">> => ${tyExpr}` : ''}},
+                ${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})${erlFrom(ctx)}${tyExpr ? `, <<"ty">> => ${tyExpr}` : ''}}),
                 bv_put_request_(bv_wire_out_(${v.msg})),
                 ${tail}`;
   // In a class, one of an actor holding us (`#<..:r:@0>`) is called there (its self_send).
@@ -225,7 +230,9 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
 // protected or private cell subscribed to from inside).
 export function erlCellNotifyLines(ctx, cell, cellType, I, sfx = '', label = '@' + cell) {
   const value = `get(${erlStateKey(ctx, label)})`;
-  const tyPart = cellType !== undefined ? `, <<"ty">> => [${erlSlotTag(ctx, cellType, value)}]` : '';
+  // Its one value, with its tag alone: the cell's type's, or the value's own.
+  const tag = cellType !== undefined ? erlSlotTag(ctx, cellType, value) : `bv_ty_of(${value}, [])`;
+  const tyPart = `, <<"ty">> => ${tag}`;
   return [
     `${I}CellSubs${sfx}_ = case get({cell_subs, ${erlString(wireLabel(label))}}) of undefined -> []; L${sfx}_ -> L${sfx}_ end,`,
     // An in-process class instance's entry is told separately.
@@ -235,18 +242,18 @@ export function erlCellNotifyLines(ctx, cell, cellType, I, sfx = '', label = '@'
     // In-process subscriber: invoke the parent actor's registered fun directly,
     // bypassing stdout. The parent registered the fun under {pending_subscribe, SubId_}.
     `${I}            case get({pending_subscribe, SubId${sfx}_}) of`,
-    `${I}                Sub_fun${sfx}_ when is_function(Sub_fun${sfx}_) -> Sub_fun${sfx}_([${value}]);`,
+    `${I}                Sub_fun${sfx}_ when is_function(Sub_fun${sfx}_) -> Sub_fun${sfx}_(bv_re_(${value}, ${tag}));`,
     `${I}                _ -> ok`,
     `${I}            end;`,
     `${I}        SubPid${sfx}_ when is_pid(SubPid${sfx}_) ->`,
-    `${I}            SubPid${sfx}_ ! {bv_notify, SubId${sfx}_, [${value}]};`,
+    `${I}            SubPid${sfx}_ ! {bv_notify, SubId${sfx}_, bv_re_(${value}, ${tag})};`,
     // A subscriber from the wire, handed to us by our file actor: told from the address it subscribed to.
     `${I}        {wire, WTo${sfx}_, WAt${sfx}_} ->`,
-    `${I}            WResp${sfx}_ = #{<<"id">> => SubId${sfx}_, <<"re">> => [${value}], <<"to">> => WTo${sfx}_${tyPart}},`,
-    `${I}            io:put_chars([json_encode_wire(case WAt${sfx}_ of null -> WResp${sfx}_; _ -> WResp${sfx}_#{<<"from">> => WAt${sfx}_} end), $\\n]);`,
+    `${I}            WResp${sfx}_ = bv_re_msg_(#{<<"id">> => SubId${sfx}_, <<"re">> => ${value}, <<"to">> => WTo${sfx}_${tyPart}}),`,
+    `${I}            io:put_chars([json_encode(case WAt${sfx}_ of null -> WResp${sfx}_; _ -> WResp${sfx}_#{<<"from">> => WAt${sfx}_} end), $\\n]);`,
     `${I}        _ ->`,
-    `${I}            Resp${sfx}_ = #{<<"id">> => SubId${sfx}_, <<"re">> => [${value}], <<"to">> => SubFrom${sfx}_${tyPart}},`,
-    `${I}            io:put_chars([json_encode_wire(bv_reply_from_(Resp${sfx}_)), $\\n])`,
+    `${I}            Resp${sfx}_ = bv_re_msg_(#{<<"id">> => SubId${sfx}_, <<"re">> => ${value}, <<"to">> => SubFrom${sfx}_${tyPart}}),`,
+    `${I}            io:put_chars([json_encode(bv_reply_from_(Resp${sfx}_)), $\\n])`,
     `${I}    end;`,
     `${I}    (_) -> ok`,
     `${I}end, CellSubs${sfx}_),`,
@@ -262,13 +269,7 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
   const wireOp = s.updateOp === '<|' ? '$update' : '$set';
   const posArgs = s.args.filter(a => a.positional).map(a => val(a.expr));
   const namedArgs = s.args.filter(a => !a.positional);
-  let payload;
-  if (namedArgs.length > 0) {
-    const namedMap = namedArgs.map(a => `${erlString(a.name)} => ${val(a.expr)}`).join(', ');
-    payload = posArgs.length > 0 ? `[${posArgs.join(', ')}, #{${namedMap}}]` : `#{${namedMap}}`;
-  } else {
-    payload = `[${posArgs.join(', ')}]`;
-  }
+  const payload = erlCallArg(posArgs, namedArgs.map(a => `${erlString(a.name)} => ${val(a.expr)}`));
   // An actor of a class from another file, by the address the name holds
   // (src/validate.js lowerRemotePointerWrites): its `$set.`, posted, or its `$set`, waited
   // on (notes/writes-are-one-way-2026-12-07.md).
@@ -279,17 +280,27 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
     return `begin
         Set_v_${n}_ = ${v},
         Set_seq_${n}_ = bv_next_seq_(),
-        bv_put_request_(bv_wire_out_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}${s.waits ? '' : '.'}">>], <<"to">> => bv_to_addr_(${addr})${erlFrom(ctx)}, <<"ty">> => [[${erlSlotTag(ctx, s.args[0].typeNameEnc, `Set_v_${n}_`)}]]})),${s.waits ? `
+        bv_put_request_(bv_wire_out_(bv_op_msg_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}${s.waits ? '' : '.'}">>], <<"to">> => bv_to_addr_(${addr})${erlFrom(ctx)}, <<"ty">> => ${erlSlotTag(ctx, s.args[0].typeNameEnc, `Set_v_${n}_`)}}))),${s.waits ? `
         await_response_(integer_to_binary(Set_seq_${n}_)),` : ''}
         ok
     end`;
   }
   const child = sCtx?.childActorRefs?.get(s.name);
-  if (child) return `child_${child.toLowerCase()}_handle_op(<<"${wireOp}">>, #{}, ${payload}, _Id, _From)`;
+  if (child) return `bv_run_arg_(fun(M_, P_) -> child_${child.toLowerCase()}_handle_op(<<"${wireOp}">>, M_, P_, _Id, _From) end, ${payload})`;
   const pid = genExpr(ctx, { type: sCtx?.refVars?.has(s.name) || ctx.refNames?.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv, sCtx);
   // An instance we hold: launched, or called and waited on.
   if (!s.waits) return `bv_launch_(${pid}, <<"${wireOp}">>, ${payload})`;
   return `bv_inst_call_(${pid}, <<"${wireOp}">>, ${payload})`;
+}
+
+// A call's arg tuple as a message holds it (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md),
+// for a call in the program: always a list, any named values in a map at its end, with its tags
+// reduced (bv_arg_); no args, \`#{}\`. \`named\`: \`<<"k">> => v\` pairs.
+export function erlCallArg(pos, named = []) {
+  if (pos.length === 0 && named.length === 0) return '#{}';
+  if (pos.length === 1 && named.length === 0) return `bv_arg_(${pos[0]})`;
+  if (pos.length === 0) return `bv_named_arg_(#{${named.join(', ')}})`;
+  return `bv_args_([${pos.join(', ')}], #{${named.join(', ')}})`;
 }
 
 // The scope a request is sent from (src/codegen/send_scopes.js): the node's, as
@@ -310,18 +321,20 @@ const packed = (expr, kind, code) => { packedReplies.set(expr, kind); return cod
 
 // A List function's call of its function on its values: the reply's one value, read from its
 // values as they come when the function's reply is known to be one positional value.
+// \`args\`: the values' code, a list, or names joined by commas.
 function erlEachCall(ctx, fnExpr, to, args) {
+  if (typeof args === 'string') args = args.split(/,\s*/);
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   let shape = fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
   if (fnExpr.type === 'Function') {
     // Ending in a call of a function that can reply self (a writer: src/call_types.js), its value
     // is that reply, which may hold nothing.
     const tail = bodied(fnExpr).body?.findLast?.(st => st.type === 'ImplicitReturn' || st.type === 'ExprStatement')?.expr;
-    if (tail?.type === 'FunctionCallExpr' && tail.replyOrSelf) return `structure_splat(${send}(${to}, [${args}]))`;
+    if (tail?.type === 'FunctionCallExpr' && tail.replyOrSelf) return `structure_splat(${send}(${to}, ${erlCallArg(args)}))`;
     const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fnExpr)));
     if (alternatives.length === 1 && !orSelf && !opaque && alternatives[0].length === 1 && alternatives[0][0].name == null) shape = { pos: 1, named: [] };
   }
-  return shape?.pos === 1 && shape.named.length === 0 ? `hd(${send}_re(${to}, [${args}]))` : `bv_object_one(${send}(${to}, [${args}]))`;
+  return shape?.pos === 1 && shape.named.length === 0 ? `${send}_re(${to}, ${erlCallArg(args)})` : `bv_object_one(${send}(${to}, ${erlCallArg(args)}))`;
 }
 
 // `once(expr)` (onceRead): its reads go out as plain reads, whoever asked. It runs outside
@@ -367,7 +380,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   // \`use!\`: a one-way \`$use\` brings the actor into existence, and the expression is the
   // dependency (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
   if (expr?.type === 'UseBang') {
-    return `begin io:put_chars([json_encode_wire(#{<<"op">> => <<"$use">>, <<"to">> => ${erlString(ctx.depAddress(expr.dep.name))}}), $\\n]), ${genExpr(ctx, expr.dep, typeEnv, sCtx)} end`;
+    return `begin io:put_chars([json_encode(#{<<"op">> => <<"$use">>, <<"to">> => ${erlString(ctx.depAddress(expr.dep.name))}}), $\\n]), ${genExpr(ctx, expr.dep, typeEnv, sCtx)} end`;
   }
   // Code already generated in an inner scope (a lambda's args to a construction).
   if (expr?.type === 'ErlCode') return expr.code;
@@ -489,7 +502,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       // (bv_lift_).
       // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js): a Text goes escaped.
       const ty = domNewTy(dc, ctx.program, (tag) => erlDomHostAddr(ctx, tag));
-      return `bv_object_one(bv_object_pack(bv_outer_call_(#{<<"op">> => [bv_text_out_([#{${payloadPairs.join(', ')}}], ${erlJson(ty[0])}), ${erlString('$new')}], <<"ty">> => ${erlJson(ty)}, <<"to">> => ${to}${erlFrom(ctx)}}, false)))`;
+      return `bv_object_one(bv_object_pack(bv_outer_call_(bv_op_msg_(#{<<"op">> => [bv_text_out_([#{${payloadPairs.join(', ')}}], ${erlJson(ty[0])}), ${erlString('$new')}], <<"ty">> => ${erlJson(ty[0][0])}, <<"to">> => ${to}${erlFrom(ctx)}}), false)))`;
     }
     return domSend(expr);
   }
@@ -603,7 +616,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const t = expr.outerTypeEnc;
     const tag = t !== undefined && !isDynamicTy(t) ? erlJson(erlTypeTag(ctx, t)) : 'undefined';
     if (expr.ctxCell && ctx.inBlock) return `bv_ctx_set_(${w}, ${genExpr(ctx, expr.value, typeEnv, sCtx)}, ${!!expr.outerBase}, ${owner}, ${tag})`;
-    return `bv_base_set_(${w}, [${genExpr(ctx, expr.value, typeEnv, sCtx)}], ${owner}, ${tag})`;
+    // Its value as a call's arg, with the cell's tag: one value, its tag alone.
+    const v = genExpr(ctx, expr.value, typeEnv, sCtx);
+    return `bv_base_set_(${w}, ${tag === 'undefined' ? `bv_arg_(${v})` : `{bv_arg, [${v}], ${tag}}`}, ${owner}, ${tag})`;
   }
   // \`super(args)\` for a parent in another file: its layer, built there (\`$new\`, \`as\` us).
   if (expr.type === 'RemoteNew') {
@@ -612,12 +627,14 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const items = [...pos.map(a => genExpr(ctx, a.value, typeEnv, sCtx)), ...(named.length ? [`#{${named.map(a => `${erlString(a.key)} => ${genExpr(ctx, a.value, typeEnv, sCtx)}`).join(', ')}}`] : [])];
     const tyOf = (a) => erlString(a.typeEnc === undefined ? 'Anything' : typeText(a.typeEnc, ctx.depAliases));
     const tys = [...pos.map(tyOf), ...(named.length ? [`#{${named.map(a => `${erlString(a.key)} => ${tyOf(a)}`).join(', ')}}`] : [])];
-    return `bv_new_layer_(${erlString(expr.layer)}, ${erlString(expr.address)}, [${items.join(', ')}], [[${tys.join(', ')}]])`;
+    // One value's tag alone.
+    const ty = tys.length === 1 ? tys[0] : `[${tys.join(', ')}]`;
+    return `bv_new_layer_(${erlString(expr.layer)}, ${erlString(expr.address)}, {bv_arg, [${items.join(', ')}], ${ty}}, ${ty})`;
   }
   // One-way, or waited on (\`<--\`, its value used): notes/writes-are-one-way-2026-12-07.md.
   if (expr.type === 'OuterSet') {
     const op = expr.updateOp === '<|' ? '$update' : '$set';
-    return `outer_self_send(${expr.outerLevel}, {${erlString(op)}, ${erlString(wireLabel(expr.name))}}, [${genExpr(ctx, expr.value, typeEnv, sCtx)}], ${!expr.waits})`;
+    return `outer_self_send(${expr.outerLevel}, {${erlString(op)}, ${erlString(wireLabel(expr.name))}}, bv_arg_(${genExpr(ctx, expr.value, typeEnv, sCtx)}), ${!expr.waits})`;
   }
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && (ctx.actorFnNames.has(expr.callee.name) || expr.outerFnCall || expr.inheritedCall)) {
     return genActorFnCallExpr(ctx, expr, typeEnv, sCtx);
@@ -638,7 +655,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return `begin
         New_seq_${seq} = bv_next_seq_(),
         New_id_${seq} = integer_to_binary(New_seq_${seq}),
-        io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${newTo}${erlFrom(ctx)}})), $\n]),
+        io:put_chars([json_encode(bv_reply_from_(bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${newTo}${erlFrom(ctx)}}))), $\n]),
         await_new_response_(New_id_${seq})
     end`;
   }
@@ -649,7 +666,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return `begin
         New_seq_${seq} = bv_next_seq_(),
         New_id_${seq} = integer_to_binary(New_seq_${seq}),
-        io:put_chars([json_encode_wire(bv_reply_from_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${erlString(ctx.depAddress(expr.callee.name))}${erlFrom(ctx)}})), $\n]),
+        io:put_chars([json_encode(bv_reply_from_(bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, expr.args, typeEnv, sCtx)}, <<"to">> => ${erlString(ctx.depAddress(expr.callee.name))}${erlFrom(ctx)}}))), $\n]),
         await_new_response_(New_id_${seq})
     end`;
   }
@@ -661,7 +678,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, expr.args, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}},
+        ${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, expr.args, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}}),
         bv_put_request_(bv_wire_out_(${v.msg})),
         ok
     end`;
@@ -739,7 +756,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
               const sn = ctx.ephCounter++;
               subRegLines.push(`InpSubs_${sn}_ = case get(${subsKey}) of undefined -> []; L_${sn}_ -> L_${sn}_ end`);
               subRegLines.push(`put(${subsKey}, InpSubs_${sn}_ ++ [{inproc, NewPid_, ${erlString(lc)}, ${erlString(ps.callbackName)}}])`);
-              subRegLines.push(`bv_launch_(NewPid_, ${erlString(ps.callbackName)}, [${stateRef}])`);
+              subRegLines.push(`bv_launch_(NewPid_, ${erlString(ps.callbackName)}, bv_arg_(${stateRef}))`);
             }
           }
           // A public singleton is published at its token in the actor that builds it.
@@ -993,14 +1010,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       const named = expr.args.filter(a => !a.positional);
       const positional = expr.args.filter(a => a.positional);
       const argVal = a => (a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name));
-      const vals = positional.map(argVal);
-      const fields = named.map(a => `${erlString(a.name)} => ${argVal(a)}`).join(', ');
-      // Empty is `[]`, named only `#{k => v}`, mixed `[p…, #{k => v}]`.
-      const payload = named.length === 0 ? `[${vals.join(', ')}]`
-        : vals.length === 0 ? `#{${fields}}` : `[${vals.join(', ')}, #{${fields}}]`;
+      const payload = erlCallArg(positional.map(argVal), named.map(a => `${erlString(a.name)} => ${argVal(a)}`));
       return packed(expr, 'call', `begin
-        {ok, _Wr_re, _} = child_dispatch(${childRef}, ${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
-        bv_object_pack(_Wr_re)
+        {ok, _Wr_re, _Wr_ty} = child_dispatch(${childRef}, ${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
+        bv_object_pack(bv_re_(_Wr_re, _Wr_ty))
     end`);
     }
     // A call waits for its reply, as on every target, unless it's silent (`note.`) or
@@ -1014,7 +1027,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       const v = erlSendVars(ctx);
       const call = `begin
         ${v.seq} = bv_next_seq_(),
-        ${v.msg} = #{<<"id">> => integer_to_binary(${v.seq}), ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}},
+        ${v.msg} = bv_op_msg_(#{<<"id">> => integer_to_binary(${v.seq}), ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}}),
         bv_put_request_(bv_wire_out_(${v.msg})),
         ${awaitUnlessSilent(v.seq)}
     end`;
@@ -1053,7 +1066,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
         ${v2.seq} = bv_next_seq_(),
         ${v2.op} = ${opExpr},
         ${v2.ty} = ${tyExpr},
-        ${v2.msg} = #{<<"id">> => integer_to_binary(${v2.seq}), <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}},
+        ${v2.msg} = bv_op_msg_(#{<<"id">> => integer_to_binary(${v2.seq}), <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}}),
         bv_put_request_(bv_wire_out_(${v2.msg})),
         ${awaitUnlessSilent(v2.seq)}
     end`);
@@ -1188,7 +1201,7 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
     // A read through a granted address: run here when the address is under us; else sent.
     ctx.usesGrantLocal = true;
     const granted = `case ${to} of
-        <<":", _/binary>> = ${v.seq}_at -> bv_object_one(bv_object_pack(bv_grant_local_(${v.seq}_at, ${method}, [])));
+        <<":", _/binary>> = ${v.seq}_at -> bv_object_one(bv_object_pack(bv_grant_local_(${v.seq}_at, ${method}, #{})));
         _ -> ${sent}
     end`;
     // A \`&Text\` param holding live text's parts, not an address: read as their join.
@@ -1205,7 +1218,7 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
         ${v.ty} = ${tyExpr},
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => ${v.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v.ty}},
+        ${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, <<"op">> => ${v.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v.ty}}),
         bv_put_request_(bv_wire_out_(${v.msg})),
         ${w}
     end`;
@@ -1214,7 +1227,7 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
   // waiting for its ack at an entry (its \`set […]\` replies), not at a cell (its \`$set\` has none).
   ctx.usesGrantLocal = true;
   return `case ${to} of
-        <<":", _/binary>> = ${v.seq}_at -> bv_grant_local_(${v.seq}_at, ${method}, [${positional.map(argHelpers.argVal).join(', ')}]);
+        <<":", _/binary>> = ${v.seq}_at -> bv_grant_local_(${v.seq}_at, ${method}, ${erlCallArg(positional.map(argHelpers.argVal))});
         ${v.seq}_to -> case binary:last(${v.seq}_to) of $] -> ${sent(wait)}; _ -> ${sent('null')} end
     end`;
 }
@@ -1249,22 +1262,11 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     const method = erlString(memberOp(expr.method));
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
-    let payload;
-    if (positional.length === 0 && named.length === 0) {
-      payload = '#{}';
-    } else if (named.length > 0) {
-      const fields = named.map(a => {
-        const val = a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
-        return `${erlString(a.name)} => ${val}`;
-      }).join(', ');
-      payload = `#{${fields}}`;
-    } else {
-      const vals = positional.map(a => a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)).join(', ');
-      payload = `[${vals}]`;
-    }
+    const argOf = a => (a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name));
+    const payload = erlCallArg(named.length > 0 ? [] : positional.map(argOf), named.map(a => `${erlString(a.name)} => ${argOf(a)}`));
     return packed(expr, 'call', `begin
-        {ok, _Wr_re, _} = child_dispatch(${childRef}, ${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
-        bv_object_pack(_Wr_re)
+        {ok, _Wr_re, _Wr_ty} = child_dispatch(${childRef}, ${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
+        bv_object_pack(bv_re_(_Wr_re, _Wr_ty))
     end`);
   }
   if (isRemote || isLocalInst) {
@@ -1282,7 +1284,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     return packed(expr, 'call', `begin
         ${v.seq} = bv_next_seq_(),
         ${v.id} = integer_to_binary(${v.seq}),
-        ${v.msg} = #{<<"id">> => ${v.id}, ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}},
+        ${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, ${erlOpEntries(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx))}, <<"to">> => ${to}${erlFrom(ctx)}}),
         bv_put_request_(bv_wire_out_(${v.msg})),
         bv_object_reply_(await_response_(${v.id}))
     end`);
@@ -1310,7 +1312,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
         ${v2.id} = integer_to_binary(${v2.seq}),
         ${v2.op} = ${opExpr},
         ${v2.ty} = ${tyExpr},
-        ${v2.msg} = #{<<"id">> => ${v2.id}, <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}},
+        ${v2.msg} = bv_op_msg_(#{<<"id">> => ${v2.id}, <<"op">> => ${v2.op}, <<"to">> => ${to}${erlFrom(ctx)}, <<"ty">> => ${v2.ty}}),
         bv_put_request_(bv_wire_out_(${v2.msg})),
         bv_object_reply_(await_response_(${v2.id}))
     end`);
@@ -1345,24 +1347,11 @@ function genChildDotCallAwait(ctx, expr, typeEnv, sCtx) {
   // Build payload from method args
   const positional = expr.args.filter(a => a.positional);
   const named = expr.args.filter(a => !a.positional);
-  let payload;
-  if (positional.length > 0 && named.length > 0) {
-    const posVals = positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)).join(', ');
-    const namedMap = named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`).join(', ');
-    payload = `[${posVals}, #{${namedMap}}]`;
-  } else if (positional.length > 0) {
-    const posVals = positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)).join(', ');
-    payload = `[${posVals}]`;
-  } else if (named.length > 0) {
-    const namedMap = named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`).join(', ');
-    payload = `#{${namedMap}}`;
-  } else {
-    payload = '#{}';
-  }
+  const payload = erlCallArg(positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)), named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`));
 
   return packed(expr, 'call', `begin
-        ${initCall}{ok, ${reVar}, _} = ${prefix}_handle_op(${method}, #{}, ${payload}, <<"0">>, <<"__parent">>),
-        bv_object_pack(${reVar})
+        ${initCall}{ok, ${reVar}, ${reVar}ty} = bv_run_arg_(fun(M_, P_) -> ${prefix}_handle_op(${method}, M_, P_, <<"0">>, <<"__parent">>) end, ${payload}),
+        bv_object_pack(bv_re_(${reVar}, ${reVar}ty))
     end`);
 }
 
@@ -1427,20 +1416,7 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
   const method = erlString(memberOp(expr.method));
   const positional = expr.args.filter(a => a.positional);
   const named = expr.args.filter(a => !a.positional);
-  let payload;
-  if (positional.length > 0 && named.length > 0) {
-    const posVals = positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)).join(', ');
-    const namedMap = named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`).join(', ');
-    payload = `[${posVals}, #{${namedMap}}]`;
-  } else if (positional.length > 0) {
-    const posVals = positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)).join(', ');
-    payload = `[${posVals}]`;
-  } else if (named.length > 0) {
-    const namedMap = named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`).join(', ');
-    payload = `#{${namedMap}}`;
-  } else {
-    payload = '#{}';
-  }
+  const payload = erlCallArg(positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)), named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`));
   // A silent or launched call isn't waited for: it's delivered, and runs once the
   // class takes it, not inside this turn.
   if (expr.method.endsWith('.') || expr.launched) return `begin bv_launch_(${pidExpr}, ${method}, ${payload}), null end`;
@@ -1467,20 +1443,7 @@ function genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx) {
   const method = erlString(memberOp(expr.method));
   const positional = expr.args.filter(a => a.positional);
   const named = expr.args.filter(a => !a.positional);
-  let payload;
-  if (positional.length > 0 && named.length > 0) {
-    const posVals = positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)).join(', ');
-    const namedMap = named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`).join(', ');
-    payload = `[${posVals}, #{${namedMap}}]`;
-  } else if (positional.length > 0) {
-    const posVals = positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)).join(', ');
-    payload = `[${posVals}]`;
-  } else if (named.length > 0) {
-    const namedMap = named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`).join(', ');
-    payload = `#{${namedMap}}`;
-  } else {
-    payload = '#{}';
-  }
+  const payload = erlCallArg(positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)), named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`));
   // A silent or launched call isn't waited for: it's delivered, and runs once the
   // class takes it, not inside this turn.
   if (expr.method.endsWith('.') || expr.launched) return `begin bv_launch_(${pidExpr}, ${method}, ${payload}), null end`;
@@ -1561,16 +1524,8 @@ function genErlLambdaVarArgs(ctx, expr, typeEnv, sCtx) {
     return genExprScalar(ctx, a, typeEnv, sCtx);
   });
   const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
-  if (namedBag) {
-    const namedEntries = Object.entries(namedBag.fields).map(([k, v]) =>
-      `${erlString(k)} => ${genExprScalar(ctx, v, typeEnv, sCtx)}`,
-    );
-    if (posArgs.length > 0) {
-      return `[${posArgs.join(', ')}, #{${namedEntries.join(', ')}}]`;
-    }
-    return `#{${namedEntries.join(', ')}}`;
-  }
-  return `[${posArgs.join(', ')}]`;
+  return erlCallArg(posArgs, namedBag ? Object.entries(namedBag.fields).map(([k, v]) =>
+    `${erlString(k)} => ${genExprScalar(ctx, v, typeEnv, sCtx)}`) : []);
 }
 
 // Runtime dispatch: if callee is a binary (lambda label), use self_send; otherwise direct call
@@ -1598,7 +1553,8 @@ const erlOwnCall = (ctx, expr) => expr?.type === 'FunctionCallExpr' && expr.call
 // bound to, as a short or long reply fails).
 export function erlOneCall(ctx, expr, typeEnv, sCtx, name = null) {
   const shape = erlReplySlots(ctx, expr);
-  if (shape?.pos === 1 && shape.named.length === 0) return `hd(${genActorFnCallExpr(ctx, expr, typeEnv, sCtx, true)})`;
+  // Its reply is that value (notes/opre-one-slot-inside-2026-12-10.md).
+  if (shape?.pos === 1 && shape.named.length === 0) return genActorFnCallExpr(ctx, expr, typeEnv, sCtx, true);
   const code = genActorFnCallExpr(ctx, expr, typeEnv, sCtx);
   return name != null ? `bv_object_one(${code}, ${erlString(name)})` : erlOneOf(ctx, code);
 }
@@ -1631,17 +1587,7 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
     return argCode(a);
   });
   const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
-  if (namedBag) {
-    const namedEntries = Object.entries(namedBag.fields).map(([k, v]) =>
-      `${erlString(k)} => ${argCode(v)}`,
-    );
-    if (posArgs.length > 0) {
-      return `${selfSendFn}(${erlOp(name)}, [${posArgs.join(', ')}, #{${namedEntries.join(', ')}}])`;
-    }
-    // Named-only: pass as map, not wrapped in list
-    return `${selfSendFn}(${erlOp(name)}, #{${namedEntries.join(', ')}})`;
-  }
-  return `${selfSendFn}(${erlOp(name)}, [${posArgs.join(', ')}])`;
+  return `${selfSendFn}(${erlOp(name)}, ${erlCallArg(posArgs, namedBag ? Object.entries(namedBag.fields).map(([k, v]) => `${erlString(k)} => ${argCode(v)}`) : [])})`;
 }
 
 
@@ -1757,11 +1703,11 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
     }
     if (e.type === 'FunctionCallExpr' && e.outerFnCall) {
       const args = e.args.filter(a => a.type !== 'NamedArgsBag').map(a => genInnerExpr(a));
-      return `outer_self_send(${e.outerLevel}, ${erlOp(e.callee.name)}, [${args.join(', ')}], ${e.callee.name.endsWith('.') || !!e.launched})`;
+      return `outer_self_send(${e.outerLevel}, ${erlOp(e.callee.name)}, ${erlCallArg(args)}, ${e.callee.name.endsWith('.') || !!e.launched})`;
     }
     if (e.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && ctx.actorFnNames.has(e.callee.name)) {
       const args = e.args.filter(a => a.type !== 'NamedArgsBag').map(a => genInnerExpr(a));
-      return `self_send(${erlOp(e.callee.name)}, [${args.join(', ')}])`;
+      return `self_send(${erlOp(e.callee.name)}, ${erlCallArg(args)})`;
     }
     // Any other expression, by the outer genExpr, with this fun's names as it binds them.
     return genExpr(ctx, e, typeEnv, { ...(sCtx || {}), blockNames: new Map([...(sCtx?.blockNames || []), ...(outerRenames || []), ...innerRenames]) });
@@ -1816,8 +1762,8 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
           if (s.value?.type === 'FunctionCallExpr' && s.value.outerFnCall) {
             lines.push(`${renamed} = bv_object_one(${genInnerExpr(s.value)}, ${erlString(s.name)})`);
           } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
-            const args = s.value.args.map(a => genInnerExpr(a)).join(', ');
-            lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, [${args}]), ${erlString(s.name)})`);
+            const args = s.value.args.map(a => genInnerExpr(a));
+            lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, ${erlCallArg(args)}), ${erlString(s.name)})`);
           } else {
             lines.push(`${renamed} = ${genInnerExpr(s.value)}`);
           }
@@ -1828,8 +1774,8 @@ function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
           if (s.source.type === 'FunctionCallExpr' && s.source.outerFnCall) {
             lines.push(`${tmpName} = ${genInnerExpr(s.source)}`);
           } else if (isActorFnCall) {
-            const args = s.source.args.map(a => genInnerExpr(a)).join(', ');
-            lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, [${args}])`);
+            const args = s.source.args.map(a => genInnerExpr(a));
+            lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, ${erlCallArg(args)})`);
           } else {
             lines.push(`${tmpName} = ${genInnerExpr(s.source)}`);
           }
@@ -1941,21 +1887,8 @@ function genFunctionCallExpr(ctx, expr, typeEnv, sCtx) {
   const namedBag = (expr.args || []).find(a => a.type === 'NamedArgsBag');
   // Runtime dispatch: when callee is an Identifier that could hold a function's label binary
   if (expr.callee?.type === 'Identifier' && !ctx.actorFnNames.has(expr.callee.name) && !ctx.lambdaVarNames.has(expr.callee.name) && !ctx.stateVarNames.has(expr.callee.name)) {
-    let selfSendPayload;
-    if (posArgs.length === 0 && !namedBag) {
-      selfSendPayload = '#{}';
-    } else if (namedBag) {
-      const namedEntries = Object.entries(namedBag.fields).map(([k, v]) =>
-        `${erlString(k)} => ${genExpr(ctx, v, typeEnv, sCtx)}`,
-      );
-      if (posArgs.length > 0) {
-        selfSendPayload = `[${posArgs.join(', ')}, #{${namedEntries.join(', ')}}]`;
-      } else {
-        selfSendPayload = `#{${namedEntries.join(', ')}}`;
-      }
-    } else {
-      selfSendPayload = `[${posArgs.join(', ')}]`;
-    }
+    const selfSendPayload = erlCallArg(posArgs, namedBag ? Object.entries(namedBag.fields).map(([k, v]) =>
+      `${erlString(k)} => ${genExpr(ctx, v, typeEnv, sCtx)}`) : []);
     const directCall = namedBag
       ? `${callee}(${[...posArgs, ...Object.values(namedBag.fields).map(v => genExpr(ctx, v, typeEnv, sCtx))].join(', ')})`
       : `${callee}(${posArgs.join(', ')})`;
@@ -1995,8 +1928,8 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
       ? `child_${ctx.childStatePrefix}_handle_op(${methodBin}, #{}, #{}, <<"0">>, <<"__self">>)`
       : `handle_op(${methodBin}, #{}, #{}, <<"__self">>, <<"0">>)`;
     const localResultBind = ctx.childStatePrefix
-      ? `case ${localHandlerCall} of {ok, Re_, _} -> Re_; _ -> null end`
-      : `case ${localHandlerCall} of {Re_, _, _} -> case Re_ of {ok, R_, _} -> R_; _ -> null end; _ -> null end`;
+      ? `case ${localHandlerCall} of {ok, Re_, Ty_} -> bv_re_(Re_, Ty_); _ -> null end`
+      : `case ${localHandlerCall} of {Re_, _, _} -> case Re_ of {ok, R_, T_} -> bv_re_(R_, T_); _ -> null end; _ -> null end`;
     return `brevity_map(${list}, fun(Item_) ->
         ItemRaw_ = case is_pid(Item_) of
             true when Item_ == self() ->
@@ -2016,7 +1949,7 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
     fn = `fun(Item_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Item_')} end`;
   } else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
-    fn = `fun(Item_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, [Item_])) end`;
+    fn = `fun(Item_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, bv_arg_(Item_))) end`;
   } else if (expr.fn.type === 'FnRef') {
     fn = erlVarName(expr.fn.name);
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
@@ -2038,7 +1971,7 @@ function genReduceExpr(ctx, expr, typeEnv, sCtx) {
     fn = `fun(Item_, Acc_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Acc_, Item_')} end`;
   } else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
-    fn = `fun(Item_, Acc_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, [Acc_, Item_])) end`;
+    fn = `fun(Item_, Acc_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, bv_args_([Acc_, Item_], #{}))) end`;
   } else if (expr.fn.type === 'FnRef') {
     fn = erlVarName(expr.fn.name);
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
@@ -2066,9 +1999,9 @@ function genSortByExpr(ctx, expr, typeEnv, sCtx) {
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   const args = expr.byKey ? ['X_'] : ['A_', 'B_'];
   let call;
-  if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args.join(', '));
-  else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) call = `${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${send}(${genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx)}, [${args.join(', ')}]))`;
-  else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = erlEachCall(ctx, expr.fn, erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx), args.join(', '));
+  if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args);
+  else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) call = `${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${send}(${genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx)}, ${erlCallArg(args)}))`;
+  else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = erlEachCall(ctx, expr.fn, erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx), args);
   else call = `(${genExpr(ctx, expr.fn, typeEnv, sCtx)})(${args.join(', ')})`;
   if (expr.byKey) return `[V_ || {_, V_} <- lists:keysort(1, [{(fun(X_) -> ${call} end)(X_), X_} || X_ <- ${list}])]`;
   return `lists:sort(fun(A0_, B0_) -> not is_truthy((fun(A_, B_) -> ${call} end)(B0_, A0_)) end, ${list})`;
@@ -2201,8 +2134,8 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
     if (e.type === 'NullLiteral') return 'null';
     if (e.type === 'BinaryExpr') return erlBinaryOp(ctx, e, genInner(e.left), genInner(e.right), typeEnv);
     if (e.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && ctx.actorFnNames.has(e.callee.name)) {
-      const args = e.args.map(a => genInner(a)).join(', ');
-      return `self_send(${erlOp(e.callee.name)}, [${args}])`;
+      const args = e.args.map(a => genInner(a));
+      return `self_send(${erlOp(e.callee.name)}, ${erlCallArg(args)})`;
     }
     // An `as` check reads the branch's own names.
     if (e.type === 'AsExpr') {
@@ -2249,14 +2182,14 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo?.has(s.value.callee.name)) branchInstances.add(s.name);
       else branchInstances.delete(s.name);
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
-        const args = s.value.args.map(a => genInner(a)).join(', ');
-        lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, [${args}]), ${erlString(s.name)})`);
+        const args = s.value.args.map(a => genInner(a));
+        lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, ${erlCallArg(args)}), ${erlString(s.name)})`);
       } else if (s.value?.type === 'DotCallExpr') {
         // A message's reply, waited for, and its one value: as a body's bind takes it.
         lines.push(`${renamed} = bv_object_one(${genDotCallAwait(ctx, s.value, blockEnv, blockCtx)}, ${erlString(s.name)})`);
       } else if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && (branchInstances.has(s.value.name) || sCtx?.selfSpawnedRefs?.has(s.value.name))) {
         // A typed bind from an instance: its projection to the type, as a body's bind.
-        lines.push(`${renamed} = hd(bv_inst_call_(${genInner(s.value)}, <<"$as">>, ${erlString(typeText(s.typeNameEnc, ctx.depAliases))}))`);
+        lines.push(`${renamed} = bv_object_one(bv_object_pack(bv_inst_call_(${genInner(s.value)}, <<"$as">>, {bv_arg, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"Type">>})))`);
       } else {
         lines.push(`${renamed} = ${genInner(s.value)}`);
       }
@@ -2266,8 +2199,8 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
     if (s.type === 'DestructureAssign') {
       const tmpName = `${prefix}Dtmp_${si}`;
       if (s.source.type === 'FunctionCallExpr' && s.source.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.source.callee.name)) {
-        const args = s.source.args.map(a => genInner(a)).join(', ');
-        lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, [${args}])`);
+        const args = s.source.args.map(a => genInner(a));
+        lines.push(`${tmpName} = self_send(${erlOp(s.source.callee.name)}, ${erlCallArg(args)})`);
       } else if (s.source.type === 'DotCallExpr') {
         lines.push(`${tmpName} = ${genDotCallAwait(ctx, s.source, blockEnv, blockCtx)}`);
       } else {

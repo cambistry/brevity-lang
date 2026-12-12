@@ -248,13 +248,13 @@ Simple op:
 Op with payload:
 
 ```json
-{ "id": "2", "op": [[{ "n": 5 }], "double"], "ty": [[{ "n": "Integer" }]], "from": "caller" }
+{ "id": "2", "op": [[{ "n": 5 }], "double"], "ty": { "n": "Integer" }, "from": "caller" }
 ```
 
 Reply:
 
 ```json
-{ "id": "2", "re": [{ "result": 10 }], "ty": [{ "result": "Integer" }], "to": "caller" }
+{ "id": "2", "re": { "result": 10 }, "ty": { "result": "Integer" }, "to": "caller" }
 ```
 
 Unhandled message:

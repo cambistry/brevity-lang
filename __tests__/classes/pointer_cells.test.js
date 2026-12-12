@@ -50,7 +50,7 @@ describe('a pointer — repointed, called, set and granted', () => {
   });
 
   it('a set and a repointing inside an if', async () => {
-    await expectBehavior(script, { input: { id: '5', op: [1, 'inIf!'], from: 'c', ty: ['Integer'] } }, { output: { id: '5', ty: 'Integer', re: 1213, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: [[1], 'inIf!'], from: 'c', ty: 'Integer' } }, { output: { id: '5', ty: 'Integer', re: 1213, to: 'c' } });
   });
 
   it('a bare pointer passed to a param passes the actor', async () => {

@@ -82,9 +82,9 @@ describe('inline singletons', () => {
 
   it('in a class, each actor gets its own, which reads the class\'s params', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<:Box:\d+>$/) }) },
-      { input: { id: '2', op: [20, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+      { input: { id: '2', op: [[20], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: expect.stringMatching(/^#<:Box:\d+>$/) }) },
       { input: { id: '3', op: 'bump!', to: ':Box:1', from: 'c' } },
       { output: expect.objectContaining({ id: '3', to: 'c' }) },
@@ -100,9 +100,9 @@ describe('a class keeps a nested class\'s actor in a cell', () => {
   // The desugared form of a singleton in a class, written out.
   it('each actor constructs its own, which reads the class\'s params', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [7, '$new'], ty: ['Integer'], to: ':Shelf', from: 'c' } },
+      { input: { id: '1', op: [[7], '$new'], ty: 'Integer', to: ':Shelf', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<:Shelf:\d+>$/) }) },
-      { input: { id: '2', op: [8, '$new'], ty: ['Integer'], to: ':Shelf', from: 'c' } },
+      { input: { id: '2', op: [[8], '$new'], ty: 'Integer', to: ':Shelf', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: expect.stringMatching(/^#<:Shelf:\d+>$/) }) },
       { input: { id: '3', op: 'get', to: ':Shelf:1', from: 'c' } },
       { output: expect.objectContaining({ id: '3', re: 7, to: 'c' }) },
@@ -175,9 +175,9 @@ describe('public singletons', () => {
 
   it('in a class, it is addressed under each actor of the class', async () => {
     await expectBehavior(published,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: [20, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+      { input: { id: '2', op: [[20], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
       { output: { id: '2', re: '#<:Box:2>', ty: ':Box', to: 'c', from: ':Box' } },
       { input: { id: '3', op: 'bump!', to: ':Box:1:tally', from: 'c' } },
       { output: { id: '3', re: '#<:Box:1:tally>', ty: '*', to: 'c', from: ':Box:1:tally' } },
@@ -315,7 +315,7 @@ describe('a singleton runs its block in program order', () => {
 
   it('in a class, between the class\'s lines', async () => {
     await expectBehavior(ordered,
-      { input: { id: '1', op: [10, '$new'], ty: ['Integer'], to: ':Box', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
       { output: expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<:Box:\d+>$/) }) },
       { input: { id: '2', op: 'get', to: ':Box:1', from: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 30, to: 'c' }) },

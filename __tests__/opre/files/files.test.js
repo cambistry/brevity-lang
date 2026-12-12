@@ -59,7 +59,7 @@ describe('opre File', () => {
     writeFileSync(configPath, text);
     expect(await host.send(app, { id: '1', op: 'text', from: 'c' })).toEqual({ id: '1', re: wire, ty: 'Text', to: 'c' });
     writeFileSync(configPath, '');
-    await host.send(app, { id: '2', op: [wire, 'put!'], ty: ['Text'], from: 'c' });
+    await host.send(app, { id: '2', op: [[wire], 'put!'], ty: 'Text', from: 'c' });
     await until(() => readFileSync(configPath, 'utf8') !== '');
     expect(readFileSync(configPath, 'utf8')).toBe(text);
   });
@@ -82,7 +82,7 @@ describe('opre File', () => {
   });
 
   it('<- writes the file whole, by a rename, and its watchers see it', async () => {
-    expect(await host.send(app, { id: '1', op: ['{"b":2}', 'put!'], ty: ['Text'], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['{"b":2}'], 'put!'], ty: 'Text', from: 'c' }))
       .toEqual({ id: '1', re: '#<:>', ty: '*', to: 'c' });
     // One-way: the program goes on, and the write lands.
     await until(() => readFileSync(configPath, 'utf8') === '{"b":2}');
@@ -94,23 +94,23 @@ describe('opre File', () => {
   });
 
   it('<-- waits for the write: the file holds it when the program replies', async () => {
-    expect(await host.send(app, { id: '1', op: ['{"w":1}', 'putWaits!'], ty: ['Text'], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['{"w":1}'], 'putWaits!'], ty: 'Text', from: 'c' }))
       .toEqual({ id: '1', re: '#<:>', ty: '*', to: 'c' });
     expect(readFileSync(configPath, 'utf8')).toBe('{"w":1}');
   });
 
   it('write! writes only over the version it was given', async () => {
     writeFileSync(configPath, '{"b":2}');
-    expect(await host.send(app, { id: '1', op: [['{"c":3}', 'stale'], 'put_if!'], ty: [['Text', 'Text']], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['{"c":3}', 'stale'], 'put_if!'], ty: ['Text', 'Text'], from: 'c' }))
       .toEqual({ id: '1', re: 'conflict', ty: 'Text', to: 'c' });
     expect(readFileSync(configPath, 'utf8')).toBe('{"b":2}');
-    expect(await host.send(app, { id: '2', op: [['{"c":3}', version('{"b":2}')], 'put_if!'], ty: [['Text', 'Text']], from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['{"c":3}', version('{"b":2}')], 'put_if!'], ty: ['Text', 'Text'], from: 'c' }))
       .toEqual({ id: '2', re: 'ok', ty: 'Text', to: 'c' });
     expect(readFileSync(configPath, 'utf8')).toBe('{"c":3}');
   });
 
   it('another app, naming the path from where it is, reaches the same file and its watchers', async () => {
-    expect(await host.send(two, { id: '1', op: ['{"d":4}', 'put!'], ty: ['Text'], from: 'c' }))
+    expect(await host.send(two, { id: '1', op: [['{"d":4}'], 'put!'], ty: 'Text', from: 'c' }))
       .toEqual({ id: '1', re: '#<:>', ty: '*', to: 'c' });
     await until(() => readFileSync(configPath, 'utf8') === '{"d":4}');
     expect(readFileSync(configPath, 'utf8')).toBe('{"d":4}');
@@ -119,7 +119,7 @@ describe('opre File', () => {
   });
 
   it('an actor beside the app writes through the same File', async () => {
-    expect(await host.send(app, { id: '1', op: ['{"e":5}', 'through_writer!'], ty: ['Text'], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['{"e":5}'], 'through_writer!'], ty: 'Text', from: 'c' }))
       .toEqual({ id: '1', re: 'ok', ty: 'Text', to: 'c' });
     expect(readFileSync(configPath, 'utf8')).toBe('{"e":5}');
     await lastIs('{"e":5}');
@@ -134,8 +134,8 @@ describe('opre File', () => {
 
   it('a File of a type is read and written through the type', async () => {
     writeFileSync(join(root, 'app', 'columns'), 'inbox\nreview');
-    expect(await host.send(app, { id: '1', op: 'columns', from: 'c' })).toEqual({ id: '1', re: ['inbox', 'review'], ty: ['%t', 'List', ['Text']], to: 'c' });
-    expect(await host.send(app, { id: '2', op: [['todo', 'done'], 'set_columns!'], ty: [['%t', 'List', ['Text']]], from: 'c' }))
+    expect(await host.send(app, { id: '1', op: 'columns', from: 'c' })).toEqual({ id: '1', re: ['inbox', 'review'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' });
+    expect(await host.send(app, { id: '2', op: [[['todo', 'done']], 'set_columns!'], ty: ['%t', 'List', ['Text', 'Text']], from: 'c' }))
       .toEqual({ id: '2', re: '#<:>', ty: '*', to: 'c' });
     expect(readFileSync(join(root, 'app', 'columns'), 'utf8')).toBe('todo\ndone');
   });

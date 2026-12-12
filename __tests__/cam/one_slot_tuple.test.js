@@ -1,10 +1,12 @@
 import { expectBehavior } from '../helpers.js';
 
-// A tuple of one positional value and no named part is that value on the wire: an op's lone arg,
-// a reply's one value, a declared type of one positional field, each with its tag alone in `ty`.
-// In brackets it is malformed, and refused. A List always carries its List tag, so `[5]` with
-// one is a List of one; `[]` is the tuple of nothing, so one empty List stays bracketed, `[[]]`.
-// See notes/opre-one-slot-tuple-2026-12-09.md.
+// A tuple of one positional value and no named part is that value on the wire: a reply's one
+// value, a declared type of one positional field, each with its tag alone in `ty`. An op's args are
+// always a list, its `ty` reduced: one arg is `[[5], 'inc']` with `ty: 'Integer'`. A lone arg out
+// of its list, or one tag in brackets, is refused. A List always carries its List tag, so `5` with
+// one is a List of one, and `[]` with one an empty List; with no tag alone, `[]` is the tuple of
+// nothing. See notes/opre-one-slot-tuple-2026-12-09.md, notes/opre-one-slot-inside-2026-12-10.md,
+// notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md.
 
 describe('a one-slot tuple travels as its value', () => {
   const script = `
@@ -23,30 +25,32 @@ describe('a one-slot tuple travels as its value', () => {
     }
   `;
 
-  it('a lone arg and the reply\'s one value travel bare, each tag alone', async () => {
+  it('a lone arg travels in its list and the reply\'s one value bare, each tag alone', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [5, 'inc'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[5], 'inc'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
-  it('a lone arg in brackets is refused', async () => {
+  it('a lone arg out of its list, or its tag in brackets, is refused', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'inc'], ty: [['Integer']], from: 'c' } },
+      { input: { id: '1', op: [5, 'inc'], ty: 'Integer', from: 'c' } },
       { output: { id: '1', ex: { inc: 'bad_op' }, to: 'c' } },
+      { input: { id: '2', op: [[5], 'inc'], ty: ['Integer'], from: 'c' } },
+      { output: { id: '2', ex: { inc: 'bad_op' }, to: 'c' } },
     );
   });
 
   it('a List of one, by its List tag, is a lone arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'first'], ty: [['%t', 'List', ['Integer']]], from: 'c' } },
+      { input: { id: '1', op: [[5], 'first'], ty: ['%t', 'List', 'Integer'], from: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a type of one positional field travels as that field\'s value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['bo', 'echo'], ty: [':Name'], from: 'c' } },
+      { input: { id: '1', op: [['bo'], 'echo'], ty: ':Name', from: 'c' } },
       { output: { id: '1', re: 'bo', ty: ':Name', to: 'c' } },
       { input: { id: '2', op: 'name', from: 'c' } },
       { output: { id: '2', re: 'ann', ty: ':Name', to: 'c' } },
@@ -55,13 +59,13 @@ describe('a one-slot tuple travels as its value', () => {
     );
   });
 
-  it('one empty List stays bracketed: `[]` is the tuple of nothing', async () => {
+  it('one empty List is `[]`, its tag alone', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'empty', from: 'c' } },
-      { output: { id: '1', re: [[]], ty: ':Bag', to: 'c' } },
+      { output: { id: '1', re: [], ty: ':Bag', to: 'c' } },
       { input: { id: '2', op: 'none', from: 'c' } },
-      { output: { id: '2', re: [[]], ty: [['%t', 'List', ['Anything']]], to: 'c' } },
-      { input: { id: '3', op: [[[]], 'first'], ty: [[['%t', 'List', ['Integer']]]], from: 'c' } },
+      { output: { id: '2', re: [], ty: ['%t', 'List'], to: 'c' } },
+      { input: { id: '3', op: [[[]], 'first'], ty: ['%t', 'List'], from: 'c' } },
       { output: { id: '3', re: null, ty: 'null', to: 'c' } },
     );
   });

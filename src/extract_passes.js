@@ -120,8 +120,10 @@ function liveReplies(actor) {
     const reply = body.length === 1 && body[0].type === 'Reply' ? body[0].fields : null;
     if (reply?.length !== 1 || !reply[0].positional || reply[0].expr?.type !== 'LiveText') continue;
     fn.liveReply = true;
-    // Tagged by position, as an element's children are: a Text part \`Text\`, a hole \`&Text\`.
-    reply[0].wireTag = reply[0].expr.parts.map(p => (p.hole ? '&Text' : 'Text'));
+    // One value, a List of its parts, tagged by position as any List is: a Text part \`Text\`, a hole
+    // \`&Text\` (notes/opre-list-tags-2026-12-10.md).
+    const parts = reply[0].expr.parts.map(p => (p.hole ? '&Text' : 'Text'));
+    reply[0].wireTag = ['%t', 'List', parts.length === 1 ? parts[0] : parts];
   }
 }
 

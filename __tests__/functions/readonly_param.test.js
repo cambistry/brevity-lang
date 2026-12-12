@@ -27,7 +27,7 @@ describe('readonly param — &Type permits reads', () => {
       end @run
     `,
       { input: { id: '1', op: 'run', from: 'c' } },
-      { output: { id: '1', 'ty': [{ result: ['%t', 'List', ['Integer']] }], re: [{ result: [10, 20, 30] }], to: 'c' } },
+      { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [10, 20, 30] }, to: 'c' } },
     );
   });
 });
@@ -88,9 +88,9 @@ describe('readonly param — &Type is live', () => {
     await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
     await actor.sendAsync({ id: '3', op: 'bump!', from: 'c' });
     expect(notes(actor)).toEqual([
-      expect.objectContaining({ op: [0, 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [1, 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [2, 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [[2], 'note.'], to: './svc' }),
     ]);
   });
 
@@ -99,8 +99,8 @@ describe('readonly param — &Type is live', () => {
     await actor.sendAsync({ id: '1', op: 'watchNamed', from: 'c' });
     await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
     expect(notes(actor)).toEqual([
-      expect.objectContaining({ op: [0, 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [1, 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
     ]);
   });
 
@@ -109,8 +109,8 @@ describe('readonly param — &Type is live', () => {
     await actor.sendAsync({ id: '1', op: 'watchStar', from: 'c' });
     await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
     expect(notes(actor)).toEqual([
-      expect.objectContaining({ op: [0, 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [1, 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
     ]);
   });
 

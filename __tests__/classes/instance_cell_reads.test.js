@@ -33,9 +33,9 @@ describe('an instance\'s public cell, read through a reference', () => {
   it('through a lambda\'s param, a getter, and bound from a List', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'viaCell', from: 'c' } },
-      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'viaGet', from: 'c' } },
-      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer']], to: 'c' } },
+      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '3', op: 'atCell', from: 'c' } },
       { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
     );

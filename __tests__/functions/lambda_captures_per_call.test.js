@@ -32,33 +32,33 @@ describe('a lambda captures its own call\'s values', () => {
 
   it('given to a List function, while another call of its function runs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['p', 'tagged'], ty: ['Text'], from: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: ['a', 'echo'], to: './echo' }) },
-      { input: { id: '2', op: ['q', 'tagged'], ty: ['Text'], from: 'c' } },
-      { output: expect.objectContaining({ id: '2', op: ['a', 'echo'], to: './echo' }) },
+      { input: { id: '1', op: [['p'], 'tagged'], ty: 'Text', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: [['a'], 'echo'], to: './echo' }) },
+      { input: { id: '2', op: [['q'], 'tagged'], ty: 'Text', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', op: [['a'], 'echo'], to: './echo' }) },
       { input: { id: '2', re: 'a', ty: 'Text', to: ':tagged:f' } },
-      { output: expect.objectContaining({ id: '3', op: ['b', 'echo'], to: './echo' }) },
+      { output: expect.objectContaining({ id: '3', op: [['b'], 'echo'], to: './echo' }) },
       { input: { id: '3', re: 'b', ty: 'Text', to: ':tagged:f' } },
-      { output: { id: '2', re: ['qa', 'qb'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '2', re: ['qa', 'qb'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '1', re: 'a', ty: 'Text', to: ':tagged:f' } },
-      { output: expect.objectContaining({ id: '4', op: ['b', 'echo'], to: './echo' }) },
+      { output: expect.objectContaining({ id: '4', op: [['b'], 'echo'], to: './echo' }) },
       { input: { id: '4', re: 'b', ty: 'Text', to: ':tagged:f' } },
-      { output: { id: '1', re: ['pa', 'pb'], ty: ['%t', 'List', ['Text']], to: 'c' } },
+      { output: { id: '1', re: ['pa', 'pb'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
   it('called by its name, while another call of its function runs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['p', 'each'], ty: ['Text'], from: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: ['a', 'echo'], to: './echo' }) },
-      { input: { id: '2', op: ['q', 'each'], ty: ['Text'], from: 'c' } },
-      { output: expect.objectContaining({ id: '2', op: ['a', 'echo'], to: './echo' }) },
+      { input: { id: '1', op: [['p'], 'each'], ty: 'Text', from: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: [['a'], 'echo'], to: './echo' }) },
+      { input: { id: '2', op: [['q'], 'each'], ty: 'Text', from: 'c' } },
+      { output: expect.objectContaining({ id: '2', op: [['a'], 'echo'], to: './echo' }) },
       { input: { id: '2', re: 'a', ty: 'Text', to: ':each:f' } },
-      { output: expect.objectContaining({ id: '3', op: ['b', 'echo'], to: './echo' }) },
+      { output: expect.objectContaining({ id: '3', op: [['b'], 'echo'], to: './echo' }) },
       { input: { id: '3', re: 'b', ty: 'Text', to: ':each:f' } },
       { output: { id: '2', re: 'qa qb', ty: 'Text', to: 'c' } },
       { input: { id: '1', re: 'a', ty: 'Text', to: ':each:f' } },
-      { output: expect.objectContaining({ id: '4', op: ['b', 'echo'], to: './echo' }) },
+      { output: expect.objectContaining({ id: '4', op: [['b'], 'echo'], to: './echo' }) },
       { input: { id: '4', re: 'b', ty: 'Text', to: ':each:f' } },
       { output: { id: '1', re: 'pa pb', ty: 'Text', to: 'c' } },
     );
@@ -95,13 +95,13 @@ describe('a lambda local replying what it captures', () => {
 
   it('a List, a call on an actor, a captured name given to a map, a Float', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [4, 'list'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '1', re: [4, 2], ty: ['%t', 'List', ['Integer']], to: 'c' } },
-      { input: { id: '2', op: [4, 'actor'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '1', op: [[4], 'list'], ty: 'Integer', from: 'c' } },
+      { output: { id: '1', re: [4, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { input: { id: '2', op: [[4], 'actor'], ty: 'Integer', from: 'c' } },
       { output: { id: '2', re: 'box', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [4, 'passed'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '3', re: [[4, 4], [4, 4]], ty: [['%t', 'List', ['Integer']], ['%t', 'List', ['Integer']]], to: 'c' } },
-      { input: { id: '4', op: [4, 'float'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '3', op: [[4], 'passed'], ty: 'Integer', from: 'c' } },
+      { output: { id: '3', re: [[4, 4], [4, 4]], ty: [['%t', 'List', ['Integer', 'Integer']], ['%t', 'List', ['Integer', 'Integer']]], to: 'c' } },
+      { input: { id: '4', op: [[4], 'float'], ty: 'Integer', from: 'c' } },
       { output: { id: '4', re: [1.5, 2], ty: ['Float', 'Float'], to: 'c' } },
     );
   });

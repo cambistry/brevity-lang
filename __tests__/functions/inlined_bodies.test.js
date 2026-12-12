@@ -31,14 +31,14 @@ describe('a body inlined at its call', () => {
   it('a function passed by reference runs its statements, and its return is its value', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byRef', from: 'c' } },
-      { output: { id: '1', ty: [{ result: 'Integer' }], re: [{ result: 12 }], to: 'c' } },
+      { output: { id: '1', ty: { result: 'Integer' }, re: { result: 12 }, to: 'c' } },
     );
   });
 
   it('a recursive local function runs its statements, and its return is its value', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [5, 'recursive'], ty: ['Integer'], from: 'c' } },
-      { output: { id: '2', ty: [{ result: 'Integer' }], re: [{ result: 120 }], to: 'c' } },
+      { input: { id: '2', op: [[5], 'recursive'], ty: 'Integer', from: 'c' } },
+      { output: { id: '2', ty: { result: 'Integer' }, re: { result: 120 }, to: 'c' } },
     );
   });
 });

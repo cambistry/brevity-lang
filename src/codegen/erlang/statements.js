@@ -107,6 +107,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   const wireOp = expr.quiet ? '$sub.' : '$sub';
   // In process, the first answer runs the handler; a quiet one's isn't there.
   const firstRun = (I) => (expr.quiet ? [] : [`${I}(get({pending_subscribe, ${V('Sub_id_')}}))(${V('Sub_init_re_')}),`]);
+  // A first answer run here: its reply, with its tags.
   const toSelector = isSelfTarget || isOuterTarget ? addressToken(target.name) : memberOp(target.property);
 
   // Build the body's Erlang fun() — params destructured from Re_ positional.
@@ -144,11 +145,9 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   outLines.push(`${I}${V('Sub_seq_')} = bv_next_seq_(),`);
   outLines.push(`${I}${V('Sub_id_')} = integer_to_binary(${V('Sub_seq_')}),`);
   outLines.push(`${I}put({pending_subscribe, ${V('Sub_id_')}}, fun(${V('Sub_re_')}) ->`);
-  // Each param from the reply: a positional one by its place, a named one by its name
-  // (a reply's named values are its last element, `re: [{ … }]`).
-  outLines.push(`${funI}${V('Sub_pos_')} = case ${V('Sub_re_')} of ${V('Sub_l_')} when is_list(${V('Sub_l_')}) -> ${V('Sub_l_')}; _ -> [${V('Sub_re_')}] end,`);
-  // Split by the handler's params: whether any is named.
-  outLines.push(`${funI}{${V('Sub_p_')}, ${V('Sub_n_')}} = bv_object_shaped(${V('Sub_pos_')}, ${(params || []).some(p => p?.positional === false)}),`);
+  // Each param from the reply, which comes with its tags (bv_re_): a positional one by its
+  // place, a named one by its name.
+  outLines.push(`${funI}{${V('Sub_p_')}, ${V('Sub_n_')}} = bv_object_pack(${V('Sub_re_')}),`);
   let subAt = 0;
   const bound = (params || []).filter(p => p?.name);
   outLines.push(`${funI}_ = ${V('Sub_p_')}, _ = ${V('Sub_n_')},`);
@@ -181,33 +180,32 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   const buildOpExpr = (opStr) => erlOpExpr(positional.map(genArgVal),
     named.map(a => `${erlString(a.name)} => ${genArgVal(a)}`).join(', '), `<<"${opStr}">>`);
   const wireOpExpr = buildOpExpr(wireOp);
-  // In process (self, child), a named-only call is its fields alone:
-  // `[#{k => v}, Sel]` with tags `[#{k => t}]`; the wire brackets them.
-  const namedOnly = named.length > 0 && positional.length === 0;
-  const internalOpExpr = namedOnly
-    ? `[#{${named.map(a => `${erlString(a.name)} => ${genArgVal(a)}`).join(', ')}}, <<"${wireOp}">>]`
-    : wireOpExpr;
+  const internalOpExpr = wireOpExpr;
+  // The arg tuple, always a list, and its tags reduced: one value's, or named values only's map,
+  // alone (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
   let payloadExpr = 'null';
   let tyExpr = null;
-  let internalTyExpr = null;
+  const internalTyExpr = null;
   if (named.length > 0 && positional.length === 0) {
     const fields = named.map(a => `${erlString(a.name)} => ${genArgVal(a)}`).join(', ');
     const tyFields = named.map(a => `${erlString(a.name)} => ${tagOf(a)}`).join(', ');
-    payloadExpr = `#{${fields}}`;
-    tyExpr = `[[#{${tyFields}}]]`;
-    internalTyExpr = `[#{${tyFields}}]`;
+    payloadExpr = `[#{${fields}}]`;
+    tyExpr = `#{${tyFields}}`;
+  } else if (positional.length === 1 && named.length === 0) {
+    payloadExpr = `[${genArgVal(positional[0])}]`;
+    tyExpr = tagOf(positional[0]);
   } else if (positional.length > 0 && named.length === 0) {
     const vals = positional.map(genArgVal).join(', ');
     const tyVals = positional.map(a => tagOf(a)).join(', ');
     payloadExpr = `[${vals}]`;
-    tyExpr = `[[${tyVals}]]`;
+    tyExpr = `[${tyVals}]`;
   } else if (positional.length > 0 && named.length > 0) {
     const vals = positional.map(genArgVal).join(', ');
     const fields = named.map(a => `${erlString(a.name)} => ${genArgVal(a)}`).join(', ');
     const tyVals = positional.map(a => tagOf(a)).join(', ');
     const tyFields = named.map(a => `${erlString(a.name)} => ${tagOf(a)}`).join(', ');
     payloadExpr = `[${vals}, #{${fields}}]`;
-    tyExpr = `[[${tyVals}, #{${tyFields}}]]`;
+    tyExpr = `[${tyVals}, #{${tyFields}}]`;
   }
 
   const isRemoteDep = !isSelfTarget &&
@@ -220,7 +218,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   if (isOuterTarget) {
     outLines.push(`${I}${V('Sub_init_re_')} = bv_outer_subscribe_(${target.outerLevel ?? 1}, ${erlString(wireLabel(target.name))}, ${V('Sub_id_')}),`);
     if (expr.quiet) outLines.push(`${I}_ = ${V('Sub_init_re_')},`);
-    else outLines.push(`${I}(get({pending_subscribe, ${V('Sub_id_')}}))([${V('Sub_init_re_')}]),`);
+    else outLines.push(`${I}(get({pending_subscribe, ${V('Sub_id_')}}))(bv_re_(${V('Sub_init_re_')}, bv_ty_of(${V('Sub_init_re_')}, []))),`);
   } else if (isSelfTarget) {
     // Self-dispatch: call handle_op inline. Sub_msg_'s op carries the compound
     // selector too so the prologue's args extraction (hd(op) when list) still
@@ -228,7 +226,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     const tyField = (internalTyExpr ?? tyExpr) ? `, <<"ty">> => ${internalTyExpr ?? tyExpr}` : '';
     outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${internalOpExpr}${tyField}},`);
     const selfOp = ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op';
-    outLines.push(`${I}{ok, ${V('Sub_init_re_')}, _} = ${selfOp}(${selectorBin}, ${V('Sub_msg_')}, ${payloadExpr}, ${V('Sub_id_')}, <<"__parent">>),`);
+    outLines.push(`${I}{ok, ${V('Sub_init_r_')}, ${V('Sub_init_t_')}} = ${selfOp}(${selectorBin}, ${V('Sub_msg_')}, ${payloadExpr}, ${V('Sub_id_')}, <<"__parent">>),`);
+    outLines.push(`${I}${V('Sub_init_re_')} = bv_re_(${V('Sub_init_r_')}, ${V('Sub_init_t_')}),`);
     if (expr.quiet) outLines.push(`${I}_ = ${V('Sub_init_re_')},`);
     outLines.push(...firstRun(I));
   } else if (isRemoteDep) {
@@ -237,8 +236,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     const toBin = erlString(joinAddress([ctx.depSource(objectName), toSelector]));
     // Its publishes' own types (\`:T\`) are the dependency's: unwired by them (bv_sub_unwire_).
     outLines.push(`${I}put({pending_subscribe_at, ${V('Sub_id_')}}, ${erlString(ctx.depSource(objectName))}),`);
-    outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}},`);
-    outLines.push(`${I}io:put_chars([json_encode_wire(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
+    outLines.push(`${I}${V('Sub_msg_')} = bv_op_msg_(#{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}}),`);
+    outLines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
   } else if (target.heldRemote) {
     // An actor of a class from another file, by the address a name holds
     // (src/validate.js lowerRemotePointerWrites): posted to `<address>:member`.
@@ -249,8 +248,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     const entry = target.entryKey ? `":", (bv_entry_token_(${genExpr(ctx, target.entryKey, _typeEnv, _sCtx)}))/binary, ` : '';
     const member = !target.whole ? `${erlString(joinAddress([null, toSelector]))}/binary` : '""';
     outLines.push(`${I}${V('Sub_to_')} = <<(bv_to_addr_(${addr}))/binary, ${entry}${member}>>,`);
-    outLines.push(`${I}${V('Sub_msg_')} = #{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${V('Sub_to_')}${tyField}${erlFrom(ctx)}},`);
-    outLines.push(`${I}io:put_chars([json_encode_wire(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
+    outLines.push(`${I}${V('Sub_msg_')} = bv_op_msg_(#{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${V('Sub_to_')}${tyField}${erlFrom(ctx)}}),`);
+    outLines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
   } else if (childActorType || _sCtx?.selfSpawnedRefs?.has(objectName)) {
     // Instance process: subscribe there; its later notifications come back
     // as {bv_notify, ...} messages and run the fun stored here.
@@ -283,8 +282,8 @@ function genErlDepConstructorAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines)
   lines.push(`${I}New_seq_${seq} = bv_next_seq_(),`);
   lines.push(`${I}New_id_${seq} = integer_to_binary(New_seq_${seq}),`);
   const toBare = toExpr.startsWith('<<"') ? toExpr : `bv_to_addr_(${toExpr})`;
-  lines.push(`${I}New_msg_${seq} = #{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${toBare}${erlFrom(ctx)}},`);
-  lines.push(`${I}io:put_chars([json_encode_wire(bv_reply_from_(New_msg_${seq})), $\n]),`);
+  lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${toBare}${erlFrom(ctx)}}),`);
+  lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}${varName} = await_new_response_(New_id_${seq}),`);
 }
 
@@ -295,9 +294,9 @@ function genErlAsSend(ctx, varName, type, target, I, lines) {
   lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
   // `to` is bare: an address value held in a cell or local loses its brackets.
   const to = target.startsWith('<<"') ? target : `bv_to_addr_(${target})`;
-  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => [${erlString(typeText(type, ctx.depAliases))}, <<"$as">>], <<"to">> => ${to}${erlFrom(ctx)}},`);
+  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, <<"op">> => [[${erlString(typeText(type, ctx.depAliases))}], <<"$as">>], <<"ty">> => <<"Type">>, <<"to">> => ${to}${erlFrom(ctx)}},`);
   lines.push(`${I}bv_put_request_(${v.msg}),`);
-  lines.push(`${I}${varName} = hd(await_response_(${v.id})),`);
+  lines.push(`${I}${varName} = bv_object_one(bv_object_reply_(await_response_(${v.id}))),`);
 }
 
 // An \`as\` of a name that may hold an actor or a value (a param of \`Anything\`, an untyped one): an
@@ -321,8 +320,8 @@ function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, line
   const seq = ctx.sendCounter++;
   lines.push(`${I}New_seq_${seq} = bv_next_seq_(),`);
   lines.push(`${I}New_id_${seq} = integer_to_binary(New_seq_${seq}),`);
-  lines.push(`${I}New_msg_${seq} = #{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${erlString(targetName)}${erlFrom(ctx)}},`);
-  lines.push(`${I}io:put_chars([json_encode_wire(bv_reply_from_(New_msg_${seq})), $\n]),`);
+  lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${erlString(targetName)}${erlFrom(ctx)}}),`);
+  lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}New_addr_${seq} = await_new_response_(New_id_${seq}),`);
   genErlAsSend(ctx, varName, s.typeNameEnc, `New_addr_${seq}`, I, lines);
 }
@@ -500,14 +499,14 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         const actorName = stmtCtx.childActorRefs.get(s.value.name);
         const prefix = `child_${actorName.toLowerCase()}`;
         const n = ctx.ephCounter++;
-        lines.push(`${I}{ok, Eph_as_re_${n}_, _} = ${prefix}_handle_op(<<"$as">>, #{}, ${erlString(typeText(s.typeNameEnc, ctx.depAliases))}, <<"0">>, <<"__parent">>),`);
+        lines.push(`${I}{ok, Eph_as_re_${n}_, _} = ${prefix}_handle_op(<<"$as">>, #{<<"ty">> => <<"Type">>}, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"0">>, <<"__parent">>),`);
         lines.push(`${I}${varName} = hd(Eph_as_re_${n}_),`);
         continue;
       }
       // ...or from an instance process.
       if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && stmtCtx.selfSpawnedRefs?.has(s.value.name)) {
         const pid = genExpr(ctx, { type: stmtCtx.refVars?.has(s.value.name) ? 'RefRead' : 'Identifier', name: s.value.name }, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = hd(bv_inst_call_(${pid}, <<"$as">>, ${erlString(typeText(s.typeNameEnc, ctx.depAliases))})),`);
+        lines.push(`${I}${varName} = bv_object_one(bv_object_pack(bv_inst_call_(${pid}, <<"$as">>, {bv_arg, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"Type">>}))),`);
         continue;
       }
 
@@ -624,7 +623,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
               const sn = ctx.ephCounter++;
               lines.push(`${I}InpSubs_${sn}_ = case get(${subsKey}) of undefined -> []; L_${sn}_ -> L_${sn}_ end,`);
               lines.push(`${I}put(${subsKey}, InpSubs_${sn}_ ++ [{inproc, ${varName}, ${erlString(actorName.toLowerCase())}, ${erlString(ps.callbackName)}}]),`);
-              lines.push(`${I}bv_launch_(${varName}, ${erlString(ps.callbackName)}, [${stateRef}]),`);
+              lines.push(`${I}bv_launch_(${varName}, ${erlString(ps.callbackName)}, bv_arg_(${stateRef})),`);
             }
           }
           continue;
@@ -835,7 +834,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           lines.push(`${I}InprocSubs_${sn}_ = case get(${subsKeyL}) of undefined -> []; LL_${sn}_ -> LL_${sn}_ end,`);
           lines.push(`${I}lists:foreach(fun`);
           lines.push(`${I}    ({inproc, IpcPid_${sn}_, _IpcCls_${sn}_, IpcCb_${sn}_}) ->`);
-          lines.push(`${I}        bv_launch_(IpcPid_${sn}_, IpcCb_${sn}_, [get(${erlSetTarget(ctx, s.name)})]);`);
+          lines.push(`${I}        bv_launch_(IpcPid_${sn}_, IpcCb_${sn}_, bv_arg_(get(${erlSetTarget(ctx, s.name)})));`);
           lines.push(`${I}    (_) -> ok`);
           lines.push(`${I}end, InprocSubs_${sn}_),`);
         }
@@ -859,14 +858,14 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // Instance process (a local, ref or constructor-block cell): send the
         // set and await it, so its notifications are drained in order.
         const pidExpr = genExpr(ctx, { type: sCtx.refVars?.has(s.objectName) ? 'RefRead' : 'Identifier', name: s.objectName }, typeEnv, stmtCtx);
-        lines.push(`${I}bv_inst_call_(${pidExpr}, ${setKey}, [${val}]),`);
+        lines.push(`${I}bv_inst_call_(${pidExpr}, ${setKey}, bv_arg_(${val})),`);
       } else if (sCtx.childActorRefs && sCtx.childActorRefs.has(s.objectName)) {
         const actorName = sCtx.childActorRefs.get(s.objectName);
-        lines.push(`${I}child_${actorName.toLowerCase()}_handle_op(${setKey}, #{}, [${val}], <<>>, <<"__parent">>),`);
+        lines.push(`${I}bv_run_arg_(fun(M_, P_) -> child_${actorName.toLowerCase()}_handle_op(${setKey}, M_, P_, <<>>, <<"__parent">>) end, bv_arg_(${val})),`);
       } else if (ctx.childVarToActor?.has(s.objectName)) {
         // Module-level child state var: c = C() at file init.
         const actorName = ctx.childVarToActor.get(s.objectName);
-        lines.push(`${I}child_${actorName.toLowerCase()}_handle_op(${setKey}, #{}, [${val}], <<>>, <<"__parent">>),`);
+        lines.push(`${I}bv_run_arg_(fun(M_, P_) -> child_${actorName.toLowerCase()}_handle_op(${setKey}, M_, P_, <<>>, <<"__parent">>) end, bv_arg_(${val})),`);
       } else if (ctx.dependencyNames?.has(s.objectName) && !ctx.stateVarNames?.has(s.objectName)) {
         // Remote dep: post to stdout with bare verb + angle-delimited alias + sel.
         // Include `ty` so the remote's schema_required check passes.
@@ -874,22 +873,24 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           ? typeEnv.get(s.value.name)
           : inferLiteralType(s.value);
         // A union or `Anything` is tagged from the value (named, so it is read once).
-        const hintTag = typeHint === undefined ? null
+        // The value is bound first: a value with no tag known is tagged as it is.
+        const sv = `Set_val_${ctx.ephCounter++}_`;
+        lines.push(`${I}${sv} = ${val},`);
+        const hintTag = typeHint === undefined ? `bv_ty_of(${sv}, [])`
           : !isDynamicTy(typeHint) ? `<<"${typeText(typeHint, ctx.depAliases)}">>`
-          : s.value?.type === 'Identifier' ? erlTyOf(ctx, typeHint, val) : null;
-        const tyField = hintTag
-          ? `, <<"ty">> => [[${hintTag}]]`
-          : '';
+          : erlTyOf(ctx, typeHint, sv);
+        // One value: its tag alone (notes/opre-one-slot-inside-2026-12-10.md).
+        const tyField = `, <<"ty">> => ${hintTag}`;
         const toBin = erlString(joinAddress([ctx.depSource(s.objectName), toSelector]));
         // One-way, \`$set.\`, or waited on, \`$set\` (notes/writes-are-one-way-2026-12-07.md).
         if (s.waits) {
           const n = ctx.ephCounter++;
           lines.push(`${I}Set_seq_${n}_ = bv_next_seq_(),`);
-          lines.push(`${I}bv_put_request_(bv_wire_out_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[${val}], <<"$set">>], <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}})),`);
+          lines.push(`${I}bv_put_request_(bv_wire_out_(bv_op_msg_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[${sv}], <<"$set">>], <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}}))),`);
           lines.push(`${I}await_response_(integer_to_binary(Set_seq_${n}_)),`);
         } else {
-          lines.push(`${I}Set_msg_ = #{<<"op">> => [[${val}], <<"$set.">>], <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}},`);
-          lines.push(`${I}io:put_chars([json_encode_wire(bv_reply_from_(Set_msg_)), $\\n]),`);
+          lines.push(`${I}Set_msg_ = bv_op_msg_(#{<<"op">> => [[${sv}], <<"$set.">>], <<"to">> => ${toBin}${tyField}${erlFrom(ctx)}}),`);
+          lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(Set_msg_)), $\\n]),`);
         }
       }
     }
@@ -1284,7 +1285,7 @@ function genErlMemberCallAwait(ctx, call, typeEnv, sCtx, I, lines) {
   const v = erlSendVars(ctx);
   lines.push(`${I}${v.seq} = bv_next_seq_(),`);
   lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
-  lines.push(`${I}${v.msg} = #{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, call.args, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}},`);
+  lines.push(`${I}${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, call.args, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}}),`);
   lines.push(`${I}bv_put_request_(${v.msg}),`);
   const reVar = v.seq.replace('Send_seq_', 'Dre_');
   lines.push(`${I}${reVar} = await_response_(${v.id}),`);
@@ -1309,7 +1310,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
       const ssaName = getSSANameForAssignment(item.name, stmtIdx, ssaEnv);
       const varName = erlVarName(ssaName);
       const key = item.key || item.name;
-      lines.push(`${I}${varName} = maps:get(${erlString(key)}, ${reVar}, null),`);
+      lines.push(`${I}${varName} = maps:get(${erlString(key)}, element(2, bv_object_pack(${reVar})), null),`);
     }
     return;
   }
@@ -1356,7 +1357,9 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
     for (const item of s.pattern) {
       if (item.discard) continue;
       const varName = erlVarName(getSSANameForAssignment(item.name, stmtIdx, ssaEnv));
-      lines.push(`${I}${varName} = ${item.positional ? `lists:nth(${item.idx + 1}, ${tempName})` : `maps:get(${erlString(item.key ?? item.name)}, ${named})`},`);
+      // One value and no named part: the reply is that value.
+      const one = shape.pos === 1 && shape.named.length === 0;
+      lines.push(`${I}${varName} = ${item.positional ? (one ? tempName : `lists:nth(${item.idx + 1}, ${tempName})`) : `maps:get(${erlString(item.key ?? item.name)}, ${named})`},`);
     }
     return;
   }
@@ -1488,12 +1491,16 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
     lines.push(`${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = ${unpack},`);
   } else if (hasPositional) {
     lines.push(`${I}{S_pos, S_named} = ${unpack},`);
+  } else if (named) {
+    lines.push(`${I}{_, S_named} = ${unpack},`);
   }
+  // The named values: the rest's, else the args'.
+  const namedMap = rest ? `${erlVarName(rest.name)}_named` : 'S_named';
 
   const builtByClass = (p) => mayHoldBuiltActor(ctx, p);
   // A Tuple comes as its entries, split by its tag on the message (\`at\`: where its tag is).
   const wrapParam = (expr, p, at) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
-    : p.typeEnc === 'Tuple' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at})`
+    : p.typeEnc === 'Tuple' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
     : builtByClass(p) ? `bv_held_pid_(${expr})` : expr;
   const typeEnv = new Map(params.map(p => [p.name, p.typeEnc]));
   // An expression default runs only when the arg is missing.
@@ -1509,6 +1516,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const posAt = new Map();
   let k = 0;
   for (const p of params) if (p.positional && !p.rest) posAt.set(p, k++);
+  const soleTuple = !rest && k === 1 && !named && params.some(p => p.positional && p.typeEnc === 'Tuple' && !p.ref && !p.defaultValue);
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) continue;
     if (p.positional) {
@@ -1517,13 +1525,17 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
         const dv = isExprDefault(p) ? exprDefault(p) : genErlDefaultValue(p.defaultValue);
         const raw = `case length(S_pos) > ${posIdx} of true -> lists:nth(${posIdx + 1}, S_pos); false -> ${dv} end`;
         lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(raw, p, posIdx)},`);
+      } else if (soleTuple) {
+        // A function of one Tuple: one arg is it, and several are it whole, as \`f((1, 2))\` is
+        // \`f(1, 2)\` (notes/opre-one-slot-tuple-2026-12-09.md).
+        lines.push(`${I}${erlVarName(p.name)} = case {S_pos, S_named} of {[One_], N_} when map_size(N_) =:= 0 -> ${wrapParam('One_', p, posIdx)}; All_ -> All_ end,`);
       } else {
         const raw = `lists:nth(${posIdx + 1}, S_pos)`;
         lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(raw, p, posIdx)},`);
       }
     } else {
       const key = p.key || p.name;
-      lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(fromMap(hasPositional ? 'S_named' : 'Payload', key, p), p, erlString(key))},`);
+      lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(fromMap(namedMap, key, p), p, erlString(key))},`);
     }
     if (afterBind) lines.push(...afterBind(p));
   }
@@ -1569,12 +1581,34 @@ function genReplyBody(ctx, fields, typeEnv, sCtx) {
     const posVals = pos.map(f => genReplyFieldVal(ctx, f, typeEnv, sCtx)).join(', ');
     const namedMap = genReplyNamedMap(ctx, named, typeEnv, sCtx);
     return `[${posVals}, ${namedMap}]`;
+  } else if (pos.length === 1) {
+    // One value and no named part: the reply is that value (notes/opre-one-slot-inside-2026-12-10.md).
+    return genReplyFieldVal(ctx, pos[0], typeEnv, sCtx);
   } else if (pos.length > 0) {
     const posVals = pos.map(f => genReplyFieldVal(ctx, f, typeEnv, sCtx)).join(', ');
     return `[${posVals}]`;
   } else {
     return genReplyNamedMap(ctx, named, typeEnv, sCtx);
   }
+}
+
+// A spread reply's Tuple, bound (genReplyBody's, before its wire form).
+function genSpreadTuple(ctx, fields, sCtx) {
+  const spread = fields.find(f => f.spread);
+  if (sCtx?.restVars?.has(spread.name)) return `{${erlVarName(spread.name)}_pos, ${erlVarName(spread.name)}_named}`;
+  const resolved = sCtx?.ssaEnv && sCtx.stmtIdx !== undefined
+    ? resolveSSAName(spread.name, sCtx.stmtIdx, sCtx.ssaEnv)
+    : spread.name;
+  return erlVarName(resolved);
+}
+
+// The tags of a reply whose types aren't known, from its values as made (\`re\`: where they're
+// bound): one value's own, else each value's.
+function erlValuesTy(fields, re) {
+  const pos = fields.filter(f => f.positional);
+  const named = fields.filter(f => !f.positional && !f.spread);
+  if (pos.length === 1 && named.length === 0 && !fields.some(f => f.spread)) return `bv_ty_of(${re}, [])`;
+  return `bv_values_ty_(${re}, ${named.length > 0})`;
 }
 
 function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
@@ -1704,7 +1738,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     const t = f.typeEnc ?? f.valueTypeEnc ?? (f.name ? nameType(f.name) : undefined) ?? inferType(f.expr || f.value, typeEnv);
     // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
     if (t === undefined) throw new Error(`internal: a reply's value reached erlang codegen with no type`);
-    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `lists:nth(${i + 1}, ${reply})`);
+    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && (pos.length === 1 && named.length === 0 ? reply : `lists:nth(${i + 1}, ${reply})`));
     if (tag === null) return null;
     posTypes.push(tag);
   }
@@ -1732,6 +1766,8 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
 
   if (mixed) {
     return `[${posTypes.join(', ')}, #{${namedTypes.join(', ')}}]`;
+  } else if (pos.length === 1) {
+    return posTypes[0];
   } else if (pos.length > 0) {
     return `[${posTypes.join(', ')}]`;
   } else if (named.length > 0) {
@@ -1748,6 +1784,8 @@ export {
   genDestructureAssign,
   findErlAsClauseMatch,
   genReplyBody,
+  genSpreadTuple,
+  erlValuesTy,
   genReplyFieldVal,
   genReplyNamedMap,
   genTyBody,
@@ -1780,7 +1818,7 @@ export function erlLiveSubscribe(ctx, arg, partsCode, pid, cls, callback) {
     lines.push(`HoleSubs_${hn}_ = case get(${key}) of undefined -> []; HL_${hn}_ -> HL_${hn}_ end`);
     lines.push(`put(${key}, HoleSubs_${hn}_ ++ [{inproc, ${pid}, ${erlString(cls)}, ${erlString(callback)}, LiveParts_${sn}_}])`);
   }
-  lines.push(`bv_launch_(${pid}, ${erlString(callback)}, [bv_live_join_(fun ${dispatchFn}/5, LiveParts_${sn}_)])`);
+  lines.push(`bv_launch_(${pid}, ${erlString(callback)}, bv_arg_(bv_live_join_(fun ${dispatchFn}/5, LiveParts_${sn}_)))`);
   return lines;
 }
 
@@ -1791,7 +1829,7 @@ export function erlHoleSubscribe(ctx, hole, pid, cls, callback) {
   return [
     `HoleSubs_${sn}_ = case get(${key}) of undefined -> []; HL_${sn}_ -> HL_${sn}_ end`,
     `put(${key}, HoleSubs_${sn}_ ++ [{inproc, ${pid}, ${erlString(cls)}, ${erlString(callback)}}])`,
-    `bv_launch_(${pid}, ${erlString(callback)}, [bv_hole_value_(fun ${dispatchFn}/5, ${erlOp(hole)})])`,
+    `bv_launch_(${pid}, ${erlString(callback)}, bv_arg_(bv_hole_value_(fun ${dispatchFn}/5, ${erlOp(hole)})))`,
   ];
 }
 
@@ -1817,11 +1855,17 @@ function pushFnReplay(ctx, fnFullName, dispatchFn, nth, I, lines, keyGuard = nul
   // its subscription, and told (bv_republish_).
   lines.push(`${I}lists:foreach(fun`);
   // A class subscribed to a live string's hole is told its value (erlHoleSubscribe).
-  lines.push(`${I}    ({inproc, InP${sfx}_, _, InCb${sfx}_}) -> bv_launch_(InP${sfx}_, InCb${sfx}_, [bv_hole_value_(fun ${dispatchFn}/5, ${selectorBin})]);`);
+  lines.push(`${I}    ({inproc, InP${sfx}_, _, InCb${sfx}_}) -> bv_launch_(InP${sfx}_, InCb${sfx}_, bv_arg_(bv_hole_value_(fun ${dispatchFn}/5, ${selectorBin})));`);
   // One subscribed to live text's parts is told their join (erlLiveSubscribe).
-  lines.push(`${I}    ({inproc, InP${sfx}_, _, InCb${sfx}_, InParts${sfx}_}) -> bv_launch_(InP${sfx}_, InCb${sfx}_, [bv_live_join_(fun ${dispatchFn}/5, InParts${sfx}_)]);`);
-  lines.push(`${I}    ({FnSubId${sfx}_, FnSubFrom${sfx}_, ${keyGuard ? `[FnKey${sfx}_ | _]` : '_'}, _})${keyGuard ? ` when FnKey${sfx}_ =:= ${keyGuard}` : ''} ->`);
-  lines.push(`${I}    bv_republish_({${selectorBin}, FnSubId${sfx}_, FnSubFrom${sfx}_}, fun ${dispatchFn}/5)${keyGuard ? ';' : ''}`);
-  if (keyGuard) lines.push(`${I}    (_) -> ok`);
+  lines.push(`${I}    ({inproc, InP${sfx}_, _, InCb${sfx}_, InParts${sfx}_}) -> bv_launch_(InP${sfx}_, InCb${sfx}_, bv_arg_(bv_live_join_(fun ${dispatchFn}/5, InParts${sfx}_)));`);
+  // An entry's: its subscription's first arg, by its tags, is the key.
+  if (keyGuard) {
+    lines.push(`${I}    ({FnSubId${sfx}_, FnSubFrom${sfx}_, FnArgs${sfx}_, FnTy${sfx}_}) ->`);
+    lines.push(`${I}    case bv_sub_key_(FnArgs${sfx}_, FnTy${sfx}_) =:= {key, ${keyGuard}} of true -> bv_republish_({${selectorBin}, FnSubId${sfx}_, FnSubFrom${sfx}_}, fun ${dispatchFn}/5); false -> ok end;`);
+    lines.push(`${I}    (_) -> ok`);
+  } else {
+    lines.push(`${I}    ({FnSubId${sfx}_, FnSubFrom${sfx}_, _, _}) ->`);
+    lines.push(`${I}    bv_republish_({${selectorBin}, FnSubId${sfx}_, FnSubFrom${sfx}_}, fun ${dispatchFn}/5)`);
+  }
   lines.push(`${I}end, FnSubs${sfx}_),`);
 }

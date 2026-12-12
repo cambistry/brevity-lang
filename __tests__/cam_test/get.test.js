@@ -62,8 +62,8 @@ describe('test.get — after mutation', () => {
       { input: { id: '2', op: 'inc!', from: 'c' } },
       { input: { id: '3', op: 'inc!', from: 'c' } },
       { input: { id: '4', test: { get: '~x' }, from: 't' } },
-      { output: expect.objectContaining({ id: '2', re: [{ x: 1 }] }) },
-      { output: expect.objectContaining({ id: '3', re: [{ x: 2 }] }) },
+      { output: expect.objectContaining({ id: '2', re: { x: 1 } }) },
+      { output: expect.objectContaining({ id: '3', re: { x: 2 } }) },
       { output: { id: '4', 'ty': 'Integer', re: 2, to: 't' } },
     );
   });
@@ -93,11 +93,12 @@ describe('test.get — by wire label', () => {
 // One script for the function and the cell-as-reply describes.
 const values = `
     term Point(Integer, Integer)
+    term Q(Integer, k: Integer)
     C = *{ @a = () -> 1 }
     n *Integer = 0
     l *List[Integer] = [1, 2]
     p *Point = Point(3, 4)
-    o *List[(Integer, k: Integer)] = [(1, k: 2)]
+    o *List[Q] = [Q(1, k: 2)]
     c = *C()
 
     f = (k Integer) -> k * 2
@@ -143,9 +144,9 @@ describe('test.get — a cell reads as a reply of it', () => {
   it('a List', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~l' }, from: 't' } },
-      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer']], to: 't' } },
+      { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 't' } },
       { input: { id: '2', op: 'readL', from: 't' } },
-      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer']], to: 't' } },
+      { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 't' } },
     );
   });
 
@@ -167,12 +168,12 @@ describe('test.get — a cell reads as a reply of it', () => {
     );
   });
 
-  it('a List of tuples', async () => {
+  it('a List of a declared type', async () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~o' }, from: 't' } },
-      { output: { id: '1', re: [[1, { k: 2 }]], ty: ['%t', 'List', [['Integer', { k: 'Integer' }]]], to: 't' } },
+      { output: { id: '1', re: [1, { k: 2 }], ty: ['%t', 'List', ':Q'], to: 't' } },
       { input: { id: '2', op: 'readO', from: 't' } },
-      { output: { id: '2', re: [[1, { k: 2 }]], ty: ['%t', 'List', [['Integer', { k: 'Integer' }]]], to: 't' } },
+      { output: { id: '2', re: [1, { k: 2 }], ty: ['%t', 'List', ':Q'], to: 't' } },
     );
   });
 });

@@ -38,6 +38,10 @@ const walk = (f) => function go(v) {
 const plain = walk((t) => t.replace(/\\(\\|#<)/g, '$1'));
 const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
 
+// A List of Text as its message holds it: its value, and its tag, its elements' types by position.
+// A List of one is that element.
+const textsOf = (xs) => (xs.length === 1 ? [xs[0], ['%t', 'List', 'Text']] : [xs, ['%t', 'List', ...(xs.length ? [xs.map(() => 'Text')] : [])]]);
+
 // The local date, `YYYY-MM-DD`.
 const today = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -49,21 +53,21 @@ function create(binding) {
   const ops = {
     env: (msg, [{ name, fallback }]) => {
       const v = proc.env[name];
-      reply(msg, [v === undefined ? fallback : v], ['Text']);
+      reply(msg, v === undefined ? fallback : v, 'Text');
     },
-    today: (msg) => reply(msg, [today()], ['Text']),
+    today: (msg) => reply(msg, today(), 'Text'),
     'exit.': (_msg, [{ code }]) => proc.exit(Number(code)),
-    args: (msg) => reply(msg, [[...(binding.args ?? [])]], [['%t', 'List', ['Text']]]),
+    args: (msg) => reply(msg, ...textsOf([...(binding.args ?? [])])),
     'write.': (_msg, [{ text }]) => { proc.stdout.write(text); },
     'error.': (_msg, [{ text }]) => { proc.stderr?.write(text); },
-    tty: (msg) => reply(msg, [proc.stdin?.isTTY === true], ['Boolean']),
+    tty: (msg) => reply(msg, proc.stdin?.isTTY === true, 'Boolean'),
     // A command run through the shell, the input on its stdin: its exit code, and why it
     // failed (the spawn's error, else what it said on stderr), "" when it didn't.
     'run!': (msg, [{ command, input }]) => {
       const r = binding.spawn(command, { input, shell: true, encoding: 'utf8' });
       const code = r.status ?? -1;
       const err = code === 0 ? '' : (r.error?.message ?? String(r.stderr ?? '').trim());
-      reply(msg, [{ code: BigInt(code), err }], [{ code: 'Integer', err: 'Text' }]);
+      reply(msg, { code: BigInt(code), err }, { code: 'Integer', err: 'Text' });
     },
   };
   return {

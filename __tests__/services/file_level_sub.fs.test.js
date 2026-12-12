@@ -18,7 +18,7 @@ describe('a sub at file level on a File made there', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { output: { id: '1', op: [['./config.json'], '$new'], ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { output: { id: '2', op: '$sub', to: 'File:1:read' } },
         { input: { id: '2', re: ['one', 'v1'], ty: ['Text', 'Text'] } },
@@ -48,7 +48,7 @@ describe('a function called at file level reading a File made there', () => {
     await createActor(called, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: ['./config.json', '$new'], ty: ['Text'], to: 'File' } },
+        { output: { id: '1', op: [['./config.json'], '$new'], ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
         { output: { id: '2', op: 'read', to: 'File:1', from: ':~load!' } },
         { input: { id: '2', re: ['one', 'v1'], ty: ['Text', 'Text'] } },

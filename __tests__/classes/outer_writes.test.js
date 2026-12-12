@@ -157,7 +157,7 @@ describe('a class calls its enclosing actor\'s functions', () => {
 
   it('calls from a param default', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [3, '$new'], ty: ['Integer'], to: ':Defaulted', from: 'c' } },
+      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':Defaulted', from: 'c' } },
       { output: { id: '1', re: '#<:Defaulted:1>', ty: ':Defaulted', to: 'c', from: ':Defaulted' } },
       { input: { id: '2', op: 'b', to: ':Defaulted:1', from: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c', from: ':Defaulted:1' } },

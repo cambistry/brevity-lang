@@ -73,7 +73,7 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'template', from: 'c' } },
-        { output: { id: '1', re: ['intro ', '#<:template:@0>'], ty: ['Text', '&Text'], to: 'c' } },
+        { output: { id: '1', re: ['intro ', '#<:template:@0>'], ty: ['%t', 'List', ['Text', '&Text']], to: 'c' } },
         { input: { id: 's', op: '$sub', to: ':template:@0', from: 'c' } },
         { output: { id: 's', re: '0', ty: 'Text', to: 'c', from: ':template:@0' } },
         { input: { id: '2', op: 'bump.', from: 'c' } },
@@ -86,8 +86,8 @@ describe('live text as a value', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: '1', op: ['ada', 'greet'], ty: ['Text'], from: 'c' } },
-        { output: { id: '1', re: ['hi ada, n ', '#<:greet:@0>'], ty: ['Text', '&Text'], to: 'c' } },
+        { input: { id: '1', op: [['ada'], 'greet'], ty: 'Text', from: 'c' } },
+        { output: { id: '1', re: ['hi ada, n ', '#<:greet:@0>'], ty: ['%t', 'List', ['Text', '&Text']], to: 'c' } },
       ],
     });
   });
@@ -107,7 +107,7 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'content', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['intro ', '#<:template:@0>'] }], '$new'], ty: [[{ children: ['Text', ['%f', { re: ['Text'], writes: false }]] }]], to: 'Scene:node', from: ':content' } },
+        { output: { id: '1', op: [[{ children: ['intro ', '#<:template:@0>'] }], '$new'], ty: { children: ['Text', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':content' } },
       ],
     });
   });

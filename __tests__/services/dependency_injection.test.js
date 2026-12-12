@@ -110,7 +110,7 @@ describe('file-level DI — outgoing CAM messages', () => {
 
   it('call with args sends correct outgoing message', async () => {
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'greet'], from: 'c', 'ty': [[{ name: 'Text' }]] });
+    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'greet'], from: 'c', 'ty': { name: 'Text' } });
     const outgoing = actor.posts.find(p => p.to === '/services/remote');
     expect(outgoing).toBeDefined();
     expect(outgoing.op).toEqual([[{ name: 'Alice' }], 'greet']);
@@ -148,32 +148,32 @@ describe('file-level DI — full roundtrip', () => {
 
   it('call out, mock response, return to caller', async () => {
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '42', op: [[{ key: 'color' }], 'fetch'], from: 'caller', 'ty': [[{ key: 'Text' }]] });
+    await actor.sendAsync({ id: '42', op: [[{ key: 'color' }], 'fetch'], from: 'caller', 'ty': { key: 'Text' } });
 
     const outgoing = actor.posts.find(p => p.to === '/services/db');
     expect(outgoing).toBeDefined();
     expect(outgoing.op).toEqual([[{ key: 'color' }], 'lookup']);
 
-    await actor.sendAsync({ id: outgoing.id, re: [{ value: 'blue' }], ty: [{ value: 'Text' }] });
+    await actor.sendAsync({ id: outgoing.id, re: { value: 'blue' }, ty: { value: 'Text' } });
 
     const reply = actor.posts.find(p => p.to === 'caller');
     expect(reply).toBeDefined();
     expect(reply.id).toBe('42');
-    expect(reply.re).toEqual([{ value: 'blue' }]);
+    expect(reply.re).toEqual({ value: 'blue' });
   });
 
   it('call out, transform result, return to caller', async () => {
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '7', op: [[{ n: 5 }], 'compute'], from: 'tester', 'ty': [[{ n: 'Integer' }]] });
+    await actor.sendAsync({ id: '7', op: [[{ n: 5 }], 'compute'], from: 'tester', 'ty': { n: 'Integer' } });
 
     const outgoing = actor.posts.find(p => p.to === '/services/math');
     expect(outgoing.op).toEqual([[{ n: 5 }], 'double']);
 
-    await actor.sendAsync({ id: outgoing.id, re: [{ result: 10 }], ty: [{ result: 'Integer' }] });
+    await actor.sendAsync({ id: outgoing.id, re: { result: 10 }, ty: { result: 'Integer' } });
 
     const reply = actor.posts.find(p => p.to === 'tester');
     expect(reply.id).toBe('7');
-    expect(reply.re).toEqual([{ answer: 11 }]);
+    expect(reply.re).toEqual({ answer: 11 });
   });
 });
 

@@ -32,6 +32,6 @@ describe('runActors', () => {
   it('what goes to no actor of the network is external', async () => {
     const net = await runActors({ main: { source: main } });
     await net.send('main', { id: '1', op: 'go', from: 'c' });
-    expect(net.external).toEqual([expect.objectContaining({ op: [21, 'double'], to: 'svc' })]);
+    expect(net.external).toEqual([expect.objectContaining({ op: [[21], 'double'], to: 'svc' })]);
   });
 });

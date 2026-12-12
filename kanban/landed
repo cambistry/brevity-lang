@@ -731,3 +731,4 @@ a-lambda-given-to-an-instance-other-than-as-a-call-s-arg
 typed-tree-inventory-validate-passes-by-what-they-need-of-types
 the-claim-tests-name-their-stations-whatever-the-checkout-configures
 build-board-in-rust-and-profile-for-speed
+a-one-slot-tuple-is-its-value-inside-each-runtime

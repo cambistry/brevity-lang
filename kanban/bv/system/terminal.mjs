@@ -110,6 +110,9 @@ const itemsOf = (l) => {
   for (let c = l; c != null && !Array.isArray(c); c = c.tail) out.push(c.head);
   return out;
 };
+// A List as its message holds it, read by its tag (\`t\`): its items. Its tag is its elements' types
+// by position, so a List of one is that element (notes/opre-list-tags-2026-12-10.md).
+const listOf = (v, t) => (Array.isArray(t) && t.length === 3 && (typeof t[2] === 'string' || (Array.isArray(t[2]) && typeof t[2][0] === 'string' && t[2][0].startsWith('%'))) ? [v] : itemsOf(v));
 
 function create(binding) {
   const proc = binding.process;
@@ -145,10 +148,10 @@ function create(binding) {
   for (const [signal, n] of Object.entries(SIGNALS)) proc.on(signal, () => { restore(); proc.exit(128 + n); });
 
   const reply = (msg, re, ty) => binding.post({ id: msg.id, re: wire(re), ty, to: msg.from });
-  const size = () => [{ columns: BigInt(stdout.columns || 80), rows: BigInt(stdout.rows || 24) }];
-  const SIZE_TY = [{ columns: 'Integer', rows: 'Integer' }];
+  const size = () => ({ columns: BigInt(stdout.columns || 80), rows: BigInt(stdout.rows || 24) });
+  const SIZE_TY = { columns: 'Integer', rows: 'Integer' };
   stdin.setEncoding?.('utf8');
-  const MOUSE_TY = [{ kind: 'Text', x: 'Integer', y: 'Integer', at: 'Integer' }];
+  const MOUSE_TY = { kind: 'Text', x: 'Integer', y: 'Integer', at: 'Integer' };
   let held = '';
   stdin.on('data', (data) => {
     const { events, rest } = inputOf(held + String(data));
@@ -156,8 +159,8 @@ function create(binding) {
     // A drag or a move reports each cell crossed: of a run read at once, only the last is told.
     const told = events.filter((e, i) => !(MOTION_KINDS.has(e.mouse?.kind) && events[i + 1]?.mouse?.kind === e.mouse.kind));
     for (const e of told) {
-      if (e.mouse) for (const w of mouseWatchers) reply(w, [{ ...e.mouse, at: BigInt(binding.timers.now()) }], MOUSE_TY);
-      else for (const w of keyWatchers) reply(w, [e.key], ['Text']);
+      if (e.mouse) for (const w of mouseWatchers) reply(w, { ...e.mouse, at: BigInt(binding.timers.now()) }, MOUSE_TY);
+      else for (const w of keyWatchers) reply(w, e.key, 'Text');
     }
   });
   stdout.on('resize', () => { for (const w of sizeWatchers) reply(w, size(), SIZE_TY); });
@@ -170,10 +173,11 @@ function create(binding) {
       takeScreen();
     },
     'leave.': () => restore(),
-    'paint.': (_msg, [{ lines }]) => {
+    'paint.': (msg, [{ lines }]) => {
       if (title === null) return;
       const rows = stdout.rows || 24;
-      stdout.write(`${ESC}H` + itemsOf(lines).slice(0, rows).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
+      const t = msg.ty?.lines;
+      stdout.write(`${ESC}H` + listOf(lines, t).slice(0, rows).map(l => `${l}${ESC}K`).join('\r\n') + `${ESC}J`);
     },
     'hand!': (msg, [{ command, dir }]) => {
       const ours = title !== null;
@@ -183,7 +187,7 @@ function create(binding) {
       if (dir !== undefined) opts.cwd = resolve(typeof msg.from === 'string' && msg.from.startsWith('/') ? dirname(msg.from) : process.cwd(), dir);
       const r = binding.spawn(command, opts);
       if (ours) takeScreen();
-      reply(msg, [BigInt(r.status ?? 1)], ['Integer']);
+      reply(msg, BigInt(r.status ?? 1), 'Integer');
     },
   };
 

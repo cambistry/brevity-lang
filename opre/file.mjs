@@ -25,7 +25,7 @@
 import { readFileSync, writeFileSync, renameSync, statSync, existsSync, mkdirSync, unlinkSync, watch } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, basename, join, relative, resolve, sep } from 'path';
-import { _bv_text_esc, _bv_text_unesc } from '../src/codegen/javascript/runtime/wire.js';
+import { _bv_text_esc, _bv_text_unesc, _bv_reply_of, _bv_args_of, _bv_op_tys } from '../src/codegen/javascript/runtime/wire.js';
 import { unionOf, optionalOf } from '../src/type_enc.js';
 
 const MAYBE = unionOf(['Text', null]);
@@ -63,7 +63,8 @@ export function createFiles({ post, appRootOf, onRead }) {
   const byId = new Map();     // id → representative
   const listeners = [];       // told of each path whose content changes (a Dir)
   // A reply says where it's from: the address it answers (notes/from-names-the-sending-scope-2026-11-29.md).
-  const reply = (msg, re) => post({ id: msg.id, re, ty: re.map(tagOf), to: msg.from, from: msg.to });
+  // Its values, one of them bare (notes/opre-one-slot-inside-2026-12-10.md).
+  const reply = (msg, re) => post({ id: msg.id, ..._bv_reply_of(re, re.map(tagOf)), to: msg.from, from: msg.to });
   const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from, from: msg.to });
 
   // `$unsub` ends the subscription it names by its id, its \`to\` and its sender, and
@@ -149,7 +150,7 @@ export function createFiles({ post, appRootOf, onRead }) {
       const appRoot = appRootOf(fromFile);
       const abs = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(dirname(fromFile), path);
       const rep = representative(abs);
-      return post({ id: msg.id, re: [`#<File:${rep.id}>`], ty: ['File'], to: msg.from, from: msg.to });
+      return post({ id: msg.id, re: `#<File:${rep.id}>`, ty: 'File', to: msg.from, from: msg.to });
     }
     const rep = byId.get(String(rest[0]));
     if (!rep) return fail(msg, 'unhandled');
@@ -173,10 +174,10 @@ export function createFiles({ post, appRootOf, onRead }) {
       case '$as': return reply(msg, [wireText(current(rep).text)]);
       // A write (notes/writes-are-one-way-2026-12-07.md): `$set` replies the address it
       // wrote, `$set.` nothing.
-      case '$set': { const [[text]] = msg.op; write(rep, diskText(text)); return post({ id: msg.id, re: [`#<${msg.to}>`], ty: ['*Text'], to: msg.from, from: msg.to }); }
+      case '$set': { const [[text]] = msg.op; write(rep, diskText(text)); return post({ id: msg.id, re: `#<${msg.to}>`, ty: '*Text', to: msg.from, from: msg.to }); }
       case '$set.': { const [[text]] = msg.op; write(rep, diskText(text)); return undefined; }
       case 'write!': {
-        const [[text, named = {}]] = msg.op;
+        const [text, named = {}] = _bv_args_of(msg.op[0], _bv_op_tys(msg)?.[0]);
         if ('if' in named && named.if !== current(rep).version) return reply(msg, ['conflict']);
         write(rep, diskText(text));
         return reply(msg, ['ok']);
@@ -205,7 +206,7 @@ export function createFiles({ post, appRootOf, onRead }) {
   };
 }
 
-// The op's name: the last element of an op chain (`[args, 'write!']`, `['Text', '$as']`).
+// The op's name: the last element of an op chain (`[args, 'write!']`, `[['Text'], '$as']`).
 export function opName(msg) {
   return Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
 }

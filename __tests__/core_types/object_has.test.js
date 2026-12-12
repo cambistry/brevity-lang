@@ -39,7 +39,7 @@ describe('a tuple holding null, sent and received', () => {
       { input: { id: 'g', op: 'got', from: 'c' } },
       { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
       { input: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], from: 'Svc' } },
-      { output: { id: 'g', re: [{ isNull: true }], ty: [{ isNull: 'Boolean' }], to: 'c' } },
+      { output: { id: 'g', re: { isNull: true }, ty: { isNull: 'Boolean' }, to: 'c' } },
     );
   });
 

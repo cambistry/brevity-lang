@@ -67,7 +67,7 @@ describe('an in-process call to an overload', () => {
 
   it('from the file to its own overloads', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: ['z', 'own'], ty: ['Text'], from: 'c' } },
+      { input: { id: '1', op: [['z'], 'own'], ty: 'Text', from: 'c' } },
       { output: { id: '1', re: [1, 1], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });

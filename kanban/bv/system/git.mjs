@@ -36,6 +36,9 @@ const itemsOf = (l) => {
   for (let c = l; c != null && !Array.isArray(c); c = c.tail) out.push(c.head);
   return out;
 };
+// A List as its message holds it, read by its tag (\`t\`): its items. Its tag is its elements' types
+// by position, so a List of one is that element (notes/opre-list-tags-2026-12-10.md).
+const listOf = (v, t) => (Array.isArray(t) && t.length === 3 && (typeof t[2] === 'string' || (Array.isArray(t[2]) && typeof t[2][0] === 'string' && t[2][0].startsWith('%'))) ? [v] : itemsOf(v));
 
 const run = (dir, args) => new Promise((done) => {
   execFile('git', args, { cwd: dir, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (err, out, errOut) => {
@@ -58,8 +61,8 @@ function create(binding) {
       const [{ dir, args: list }] = args;
       const at = resolve(typeof msg.from === 'string' && msg.from.startsWith('/') ? dirname(msg.from) : process.cwd(), dir);
       queue = queue.then(async () => {
-        const r = await run(at, itemsOf(list));
-        binding.post({ id: msg.id, re: wire([{ code: BigInt(r.code), out: r.out, err: r.err }]), ty: [{ code: 'Integer', out: 'Text', err: 'Text' }], to: msg.from });
+        const r = await run(at, listOf(list, msg.ty?.args));
+        binding.post({ id: msg.id, re: wire({ code: BigInt(r.code), out: r.out, err: r.err }), ty: { code: 'Integer', out: 'Text', err: 'Text' }, to: msg.from });
       });
     },
   };

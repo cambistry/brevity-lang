@@ -134,7 +134,7 @@ describe('a type namespace', () => {
     it('as a List, through its List presentation', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'list', from: 'c' } },
-        { output: { id: '1', re: [{ value: ['a', 'b'] }], ty: [{ value: ['%t', 'List', ['Text']] }], to: 'c' } },
+        { output: { id: '1', re: { value: ['a', 'b'] }, ty: { value: ['%t', 'List', ['Text', 'Text']] }, to: 'c' } },
       );
     });
 
@@ -208,7 +208,7 @@ describe('an entry of a type\'s block takes more clauses with <<', () => {
       { input: { id: '1', op: 'reset!', from: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~i' }, from: 't' } },
-      { output: { id: '2', re: [{ count: 3 }], ty: ':Item', to: 't' } },
+      { output: { id: '2', re: { count: 3 }, ty: ':Item', to: 't' } },
     );
   });
 });

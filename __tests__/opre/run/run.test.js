@@ -50,7 +50,7 @@ describe('opre command', () => {
     expect(lines).toEqual([{
       time: expect.any(String),
       from: '__main__.bv',
-      msg: { id: '1', op: [[{ code: '7' }], 'stop.'], to: './ender', ty: [[{ code: 'Integer' }]] },
+      msg: { id: '1', op: [[{ code: '7' }], 'stop.'], to: './ender', ty: { code: 'Integer' } },
     }]);
   });
 

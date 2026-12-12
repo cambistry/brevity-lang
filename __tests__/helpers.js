@@ -177,7 +177,7 @@ export async function runActors(actors, { messages = [] } = {}) {
 //
 //   await expectLocalAndRemote({ local, parent, child },
 //     { input: { id: '1', op: 'go', from: 'c' } },
-//     { output: { id: '1', re: [3], ty: ['Integer'], to: 'c' } },
+//     { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
 //   );
 
 export async function expectLocalAndRemote({ local, parent, child, path = 'svc' }, ...steps) {

@@ -64,14 +64,13 @@ describe('a List\'s destructure, of each source', () => {
       return f([4, 5])
     }
   `;
-  const L = ['%t', 'List', ['Integer']];
 
   it('a call\'s reply, and a call\'s on an instance', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'fromCall', from: 'c' } },
-      { output: { id: '1', re: [4, [5]], ty: ['Integer', L], to: 'c' } },
+      { output: { id: '1', re: [4, 5], ty: ['Integer', ['%t', 'List', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'instanceReply', from: 'c' } },
-      { output: { id: '2', re: [4, [5]], ty: ['Integer', L], to: 'c' } },
+      { output: { id: '2', re: [4, 5], ty: ['Integer', ['%t', 'List', 'Integer']], to: 'c' } },
     );
   });
 
@@ -100,11 +99,11 @@ describe('a List\'s destructure, of each source', () => {
 
   it('a call\'s reply in a branch, a param past a guard, and a call\'s taken whole', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: [1, 'inBranch'], ty: ['Integer'], from: 'c' } },
+      { input: { id: '7', op: [[1], 'inBranch'], ty: 'Integer', from: 'c' } },
       { output: { id: '7', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '8', op: [[7, 8], 'pastGuard'], ty: [L], from: 'c' } },
+      { input: { id: '8', op: [[[7, 8]], 'pastGuard'], ty: ['%t', 'List', ['Integer', 'Integer']], from: 'c' } },
       { output: { id: '8', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '9', op: [[], 'pastGuard'], ty: [L], from: 'c' } },
+      { input: { id: '9', op: [[[]], 'pastGuard'], ty: ['%t', 'List'], from: 'c' } },
       { output: { id: '9', re: 0, ty: 'Integer', to: 'c' } },
       { input: { id: '10', op: 'noRest', from: 'c' } },
       { output: { id: '10', re: 9, ty: 'Integer', to: 'c' } },

@@ -38,23 +38,23 @@ describe('a destructure\'s names take their slots\' types', () => {
   it('a call on an instance, by its class\'s function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'instance', from: 'c' } },
-      { output: { id: '1', re: [{ result: 1, n: 1, label: 'box' }], ty: [{ result: 'Integer', n: 'Integer', label: 'Text' }], to: 'c' } },
+      { output: { id: '1', re: { result: 1, n: 1, label: 'box' }, ty: { result: 'Integer', n: 'Integer', label: 'Text' }, to: 'c' } },
     );
   });
 
   it('a call on an instance replying a positional and a named value, held in a body and at file level', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'mixed', from: 'c' } },
-      { output: { id: '3', re: [{ n: 1, label: 'box' }], ty: [{ n: 'Integer', label: 'Text' }], to: 'c' } },
+      { output: { id: '3', re: { n: 1, label: 'box' }, ty: { n: 'Integer', label: 'Text' }, to: 'c' } },
       { input: { id: '4', op: 'mixedFile', from: 'c' } },
-      { output: { id: '4', re: [{ n: 2, label: 'box' }], ty: [{ n: 'Integer', label: 'Text' }], to: 'c' } },
+      { output: { id: '4', re: { n: 2, label: 'box' }, ty: { n: 'Integer', label: 'Text' }, to: 'c' } },
     );
   });
 
   it('a call of a function that declares its reply\'s shape', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'declared', from: 'c' } },
-      { output: { id: '2', re: [{ x: 'a', y: 2 }], ty: [{ x: 'Text', y: 'Integer' }], to: 'c' } },
+      { output: { id: '2', re: { x: 'a', y: 2 }, ty: { x: 'Text', y: 'Integer' }, to: 'c' } },
     );
   });
 });

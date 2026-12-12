@@ -99,7 +99,7 @@ describe('repeat while — a call is a statement of its body', () => {
   it('a function named bare, and a member call', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'block!', from: 'c' } },
-      { output: { id: '1', re: [3, [1, 2, 3]], ty: ['Integer', ['%t', 'List', ['Integer']]], to: 'c' } },
+      { output: { id: '1', re: [3, [1, 2, 3]], ty: ['Integer', ['%t', 'List', ['Integer', 'Integer', 'Integer']]], to: 'c' } },
       { input: { id: '2', op: 'line!', from: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
     );
@@ -128,11 +128,11 @@ describe('repeat while — a call of a dependency\'s, and a launch, are statemen
 
 describe('repeat while — lexical scope', () => {
   it('reads and writes actor state inside block body', async () => {
-    await expectBehavior(statefulScript, { input: { id: '1', op: [3, 'lexicalBlock!'], 'ty': ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '1', re: 9, to: 'c' }) });
+    await expectBehavior(statefulScript, { input: { id: '1', op: [[3], 'lexicalBlock!'], 'ty': 'Integer', from: 'c' } }, { output: expect.objectContaining({ id: '1', re: 9, to: 'c' }) });
   });
 
   it('reads and writes actor state inside single-line body', async () => {
-    await expectBehavior(statefulScript, { input: { id: '1', op: [5, 'lexicalSingleLine!'], 'ty': ['Integer'], from: 'c' } }, { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) });
+    await expectBehavior(statefulScript, { input: { id: '1', op: [[5], 'lexicalSingleLine!'], 'ty': 'Integer', from: 'c' } }, { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) });
   });
 });
 
@@ -191,7 +191,7 @@ describe('repeat while — tail repeat in a `!` function → self', () => {
   });
 
   it('private lambda with tail repeat — call completes void', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'callPrivateTailLambda!', from: 'c' } }, { output: expect.objectContaining({ id: '4', re: [{ ack: 'ok' }], to: 'c' }) });
+    await expectBehavior(script, { input: { id: '4', op: 'callPrivateTailLambda!', from: 'c' } }, { output: expect.objectContaining({ id: '4', re: { ack: 'ok' }, to: 'c' }) });
   });
 });
 

@@ -185,7 +185,7 @@ describe('zero-arity calls without parens', () => {
       { input: { id: '1', op: 'fileCell', from: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 4, to: 'c' } },
       { input: { id: '2', op: 'fileList', from: 'c' } },
-      { output: { id: '2', ty: ['%t', 'List', ['Text']], re: ['p'], to: 'c' } },
+      { output: { id: '2', ty: ['%t', 'List', 'Text'], re: 'p', to: 'c' } },
     );
   });
 
@@ -285,7 +285,7 @@ describe('zero-arity calls at a file\'s top level, in a handler and ending a wri
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
       { input: { id: '3', op: 'x', from: 'c' } },
       { output: { id: '3', re: 12, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: ['k', 'key!'], ty: ['Text'], from: 'c' } },
+      { input: { id: '4', op: [['k'], 'key!'], ty: 'Text', from: 'c' } },
       { output: expect.objectContaining({ id: '4', to: 'c' }) },
       { input: { id: '5', op: 'x', from: 'c' } },
       { output: { id: '5', re: 101, ty: 'Integer', to: 'c' } },
