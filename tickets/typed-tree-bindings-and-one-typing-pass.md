@@ -56,15 +56,6 @@ Supersedes the Want above where they differ.
    captures, recursion, lambda params from where passed). The matrix test waits on that ticket
    landing.
 
-## Blocked (2026-12-10): on `the-reply-shape-matrix-builds-through-each-target-s-compiler`
-
-The matrix test (Re-scoped, 6) reads `__tests__/types/reply_shapes.js`, which that ticket adds; it
-is in Review. Once it lands: rebase, add
-`__tests__/types/typing_pass_matrix.test.js` (each shape compiled through `compileAst`, its
-function's `replyTy` admitting the read's written `ty`: equal, a union holding it, `Anything`, or
-`Tuple` for any entries; a function found by `name` or `sourceName`, a cell-reading private one
-being published as `@0`), the full suite, `review.mjs`. Everything else is done.
-
 ## Done
 
 On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
@@ -85,28 +76,39 @@ On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
   unused), an `over` a statement.
 - `src/validate.js` `typeBind`: the four rewrites of an inferred bind into a `TypedAssign` mark it
   `typeInferred`, so the pass types it by its value and calls it inferred (the inventory's D.8).
+  `typeSlot` marks a destructured name validate types by inference the same way (five places), and
+  the pass types it by its slot of the value's reply (a List's head its element, its rest the
+  List); one whose value is a recursive call is on that path, left out until the reply holds. A
+  local recursive function replying several values, destructured, typed `Anything` before this;
+  untyped nodes over the matrix's shapes fall from 322 to 264.
 - A List literal's `ty` is the types it holds, distinct (the note's rule); `inferType` keeps the
   first element's: the check mode will show where they part.
 - Static types against the matrix's written (wire) `ty`: every read of the matrix in every place
-  admits its written type (1390 of 1390 shapes), and every harvested read that compiles (2945 of
-  2945 with them). Where a binding allows more than the value holds (`Integer | null`, `Anything`),
+  admits its written type (1522 of 1522 shapes, `__tests__/types/typing_pass_matrix.test.js`),
+  and every harvested read that compiles (3045 of 3045 with them, by a scratch run; 92 harvested
+  shapes don't compile, on `main` too). A static type admits a value's tag: the same, `Anything`,
+  `Actor` an instance's, a union one of whose members does, `Tuple` any tuple, a List type each
+  element's tag by position (notes/opre-list-tags-2026-12-10.md), entry by entry. Where a binding allows more than the value holds (`Integer | null`, `Anything`),
   the static type admits the written one, not equal to it, as the note's "Anything is a property of
   a binding" has it.
 - `__tests__/types/typing_pass.test.js`: bindings and captures, written against inferred, narrowing
   after a guard and in branches, a recursive function's reply, a call on an instance, a lambda's
-  param from where it's passed, a node listed untyped.
-- `npm run test` green: 29891 and opre 87.
+  param from where it's passed, a destructured name (of a call, of a recursive one), a node listed
+  untyped.
+- Rebased on `main` de96646f (the reply-shape matrix landed). `npm run test` green: 36441 and opre 98.
 
 ### Probed
 
-No codegen reads `ty` yet. The one change codegen sees is `bodyValue` taking a `map` written last
-as a value. Every matrix shape (matrix and harvested reads, every form and place) compiled by
-`main` and the branch, the generated code compared:
+No codegen reads `ty` yet. The changes codegen could see: `bodyValue` taking a `map` written last
+as a value, and `typeSlot` (the same `typeEnc`, plus a non-enumerable mark). Every matrix shape
+(matrix and harvested reads, every form and place) compiled by `main` (de96646f) and the branch,
+the generated code compared:
 
 | target | identical | refused on both | differs | refused only on the branch | compiles only on the branch |
 |---|---|---|---|---|---|
-| js | 3016 | 120 | 0 | 0 | 0 |
-| erlang | 3016 | 120 | 0 | 0 | 0 |
-| rust | 2987 | 149 | 0 | 0 | 0 |
+| js | 3117 | 120 | 0 | 0 | 0 |
+| erlang | 3117 | 120 | 0 | 0 | 0 |
+| rust | 3088 | 149 | 0 | 0 | 0 |
 
-Not run: nothing a target runs changed (the code is identical), so no shape was sent.
+The reply-shape report, before and after: the code each row builds is identical, so no row is
+worse and none better. Not run: nothing a target runs changed, so no shape was sent.
