@@ -27,13 +27,6 @@ A literal goes only into a numeric type at least as wide as its own that holds i
 Integer literal into a Decimal or a Float, a Decimal literal into a Float. A Decimal literal into an
 Integer (`x Integer = 1.0`) is a compile error, whatever its value.
 
-## Blocked (2026-12-10): on `the-reply-shape-matrix-builds-through-each-target-s-compiler`
-
-The ticket reads the reply-shape report before and after (no row worse, the rows turned green
-named); the report lands with that ticket, in Review. Once it lands:
-rebase, run `npm run report:shapes` on `main` and on the branch with `--json` and `--against`, write
-the result here, the full suite, `review.mjs`. Everything else is done.
-
 ## Done
 
 On `t/typed-tree-one-assignability-function` (`WIP:` commits):
@@ -79,8 +72,15 @@ On `t/typed-tree-one-assignability-function` (`WIP:` commits):
 | return, arg, term's field: the narrowings | refused | refused |
 | an expression of literals, `e Float = 7 / 2` | 3 | 3.5 |
 | a literal arg among clauses (`first(2)`, `kind(2)`) | js and erlang differ | the same as `main` (filed) |
-| every reply-shape matrix shape (3136 js and erlang, 3136 rust) | — | generated code identical to `main`'s, every target |
+| every reply-shape matrix shape, rebased on `main` de96646f (3237 a target, matrix and harvested reads, every form and place) | — | generated code identical to `main`'s on js, erlang and rust; the same refusals (120 js and erlang, 149 rust), word for word |
+| the report's 17 programs | — | generated code identical, js, erlang and rust |
 
 | a cell write, `d <- 2` (Decimal), `f <- 1.5` (Float), then arithmetic | — | 2.5 and 0.75, js and erlang |
 
 Run on js, erlang and rust (the test file: browser too).
+
+The reply-shape report, before and after: every row it builds compiles to the same code on `main`
+and the branch, so no row is worse and none turned green; the baseline is the report ticket's
+(`the-reply-shape-matrix-builds-through-each-target-s-compiler`, on `main`). The rows this
+ticket's rule changes (a literal into a wider declared type in a return, an arg, a term's field)
+aren't in the matrix: its reads write no widening. They're `literal_into_type.test.js`'s.
