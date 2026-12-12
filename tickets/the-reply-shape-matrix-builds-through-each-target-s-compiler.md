@@ -81,7 +81,7 @@ On `t/the-reply-shape-matrix-builds-through-each-target-s-compiler`:
   compile test runs, `tested`), and a braced lambda's body, guard, capture, an instance's
   function. `HARVESTED` (40 reads) and `PROGRAMS` (17), from To Do, Exterminate and Inbox; only
   exact wanted replies.
-- `__tests__/types/reply_shape_matrix.test.js`: compile-only over the tested places, 815 cases, as
+- `__tests__/types/reply_shape_matrix.test.js`: compile-only over the tested places, 890 cases (`main`'s 815 and the three new reads), as
   on `main`; green on js, erlang, rust and browser.
 - `scripts/reply_shape_report.mjs`, `npm run report:shapes -- [target…] [--json f] [--against f]
   [--all]`: compiles each row, builds one actor a place, sends each shape its runner and, where it
@@ -137,7 +137,7 @@ branch adds rows; the compiler is `main`'s).
 
 | Shapes | main | branch |
 |---|---|---|
-| compile matrix, 815, js / erlang / rust / browser | green | green |
+| compile matrix, 815 on `main`, 890 on the branch, js / erlang / rust / browser | green | green |
 | report, 4207 rows a target | — | the baseline above |
 | messages: lone positional, two positionals, names only, a List of one, none | — | each passes `_bv_malformed` and the `[T]` check at load; replies as in-process |
 
