@@ -50,3 +50,7 @@ i = *{
 i.inc!
 i == 1
 
+
+Claude, on `^` layers under this reading: don't make "a zero-param function layer is run, and becomes an actor if it has `@`/protected members" the rule. It decides actor-ness from body contents (implicit acceptance), and `{ … }` is a zero-arg lambda everywhere else, so `^ { *{ … } }` is ambiguous: a singleton layer holding an unnamed literal, or a zero-arg constructor? Instead, explicit layers: `*{ … }` is the singleton layer (spawn now, as the head `actor { … }`), `(p) -> *{ … }` / `() -> *{ … }` a constructor layer, and a bare `{ … }` layer a parse error:
+
+U = T ^ (a Text) -> *{ @a = a } ^ *{ @class_fn = {} }
