@@ -70,177 +70,96 @@ programs, and blames the row running when a VM dies.
 
 On `t/the-reply-shape-matrix-builds-through-each-target-s-compiler`:
 - `__tests__/types/reply_shapes.js`: the matrix, shared. Each read's reply written once, in wire
-  form (`re`, `ty`): one value is itself, named values alone their object, other tuples a list,
-  `ty` reducing `[T]` to `T` (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md); the named
-  form holds it in its field. A written reply the runtimes refuse (`_bv_malformed`) throws as the
-  module loads, naming its row. Places: handler, private, class, braced lambda, lambda (the five the compile
-  test runs, `tested`), and a braced lambda's body, guard, capture, an instance's function.
-  `HARVESTED` (40 reads), `PROGRAMS` (17) and `UNHARVESTED` (96 tickets, with why) from To Do,
-  Exterminate and Inbox; only exact wanted replies.
+  form (`re`, `ty`; notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md): one value is itself,
+  names only a bare object, a List of one its element, other tuples a list, `ty` reducing `[T]` to
+  `T` at every level; the named form holds it in its field. A read with args has its message
+  beside it, `wire: { args, ty }`, sent as `op: [args, "f_N"]`; a read of no args sends the bare
+  name. As the module loads, each written reply and each message goes through `_bv_malformed`
+  and a check that no `ty` holds an unreduced `[T]` (a List tag's element included); one refused
+  throws, naming its row. Rows name what they are, and their note the rule the wanted reply rests
+  on; no row names a ticket. Places: handler, private, class, braced lambda, lambda (the five the
+  compile test runs, `tested`), and a braced lambda's body, guard, capture, an instance's
+  function. `HARVESTED` (40 reads) and `PROGRAMS` (17), from To Do, Exterminate and Inbox; only
+  exact wanted replies.
 - `__tests__/types/reply_shape_matrix.test.js`: compile-only over the tested places, 815 cases, as
-  on `main`; green on js, erlang, rust and browser (3260).
+  on `main`; green on js, erlang, rust and browser.
 - `scripts/reply_shape_report.mjs`, `npm run report:shapes -- [target…] [--json f] [--against f]
-  [--all]`: compiles each row, builds one actor a place (halving a place that doesn't build until
-  each breaking shape is named; a half holds only its own shapes' declarations), sends each shape
-  once, matches the exact reply; prints each failing row with its ticket, a summary per target and
-  failures grouped by cause (a build's compiler message, `file:line` dropped); `--against` lists
-  rows worse or better. Exits 0.
+  [--all]`: compiles each row, builds one actor a place, sends each shape its runner and, where it
+  has a message, its message on the wire (its own row, `… | on the wire`), matches the exact
+  reply; prints each failing row by name, a summary per target and failures grouped by cause (a
+  build's compiler message, `file:line` dropped); `--against` lists rows worse or better. Exits 0.
+- A build that fails puts its errors on the shapes whose lines hold them, then builds those
+  shapes again on their own, halving until each failing shape fails in a build of its own. Before
+  this, a shape could fail for a neighbour's error in a shared build: 363 erlang rows and 343 rust
+  rows of the earlier baseline failed for no cause of their own.
+- Each harvested ticket names its rows in a `## Reply-shape rows` section (32 tickets, on
+  `kanban`); the 96 unharvested are this ticket's harvest log, below.
 
-### Baseline (2026-12-12, on `main` c8dc1d7a, the one-slot ticket landed)
+Filed from it:
+- `the-reader-takes-an-unreduced-inner-ty` (Exterminate): `_bv_malformed` takes
+  `ty: ["%t", "List", ["Integer"]]`; the matrix refuses it meanwhile.
+- `js-a-guard-s-forwarded-reply-goes-untyped-when-its-handler-is-called-on-the-wire`
+  (Exterminate): on js and browser, a guard's union forward and a bound reply of several values
+  come back with no `ty` when the shape is called on the wire.
 
-| Target | Pass of 3122 | Time |
+### Baseline (2026-12-12, on `main` c8dc1d7a)
+
+4207 rows a target: 3122 as before, the new reads, and 1085 rows on the wire.
+
+| Target | Pass of 4207 | Time |
 |---|---|---|
-| js | 2758 | 35 s |
-| erlang | 2166 | 414 s |
-| rust | 1583 | 2023 s |
-| browser | 2768 | 29 s |
+| js | 3769 | 40 s |
+| browser | 3791 | 28 s |
+| erlang | 3529 | 1356 s |
+| rust | 2767 | 3260 s |
 
-Against a run of the same rows on the one-slot ticket's branch before it landed: no row worse,
-none better, on every target. Largest causes:
-- rust: `no field positional on type Value` (693, a lambda's rest param and what shares its
-  program); `can't capture dynamic environment in a fn item` (278, a recursive local function
-  passed by reference); wrong replies (129); raises (101); `if and else have incompatible types`
-  (55); `borrow of moved value` (45).
-- erlang: `syntax error before: '('` (324, `get(...)()`); wrong replies (161); `variable 'R' is
-  unbound` (156) and `'High'` (64), lambda captures; raises (84).
-- js and browser: wrong replies (179, 183); raises (63, 49).
-- every target: `'n' needs a type` (44, a destructured slot of a function field's call);
-  `'c' was bound with no type` (44, a rebound actor name); compiles where refused is wanted (28, a
-  call of a lambda replying its rest param).
+Against the earlier baseline's 3122 rows: none worse on any target; better on erlang (363) and
+rust (343), all from the blame fix. Largest causes:
+- rust: wrong replies (319); raises (278); `borrow of moved value` (234); `mismatched types`
+  (155); `can't capture dynamic environment in a fn item` (78); `if and else have incompatible
+  types` (70); `no field positional` (88); recursive `span` replying several values (50).
+- erlang: wrong replies (187); `variable 'Xs' is unbound` (109) and `'A'` (26), a rest
+  param; raises (94); no reply (94, a callback lambda and `span` hang); `syntax error before:
+  '('` (45).
+- js and browser: wrong replies (236, 242); raises (78, 50).
+- every target: `'n' needs a type` (44); `'c' was bound with no type` (44); compiles where
+  refused is wanted (28).
 
-A build's errors are put on its shapes by line; a build whose errors can't all be placed (in the
-code the shapes share) is halved until each breaking shape is found, so a row fails for its own
-cause.
+On the wire, many shapes pass that fail in-process (a runner's own call differs from a message);
+the wire-only failures are the js guard ticket above.
 
 ### Probed
 
 No compiler or target code changed: the branch is tests and a script. The report's rows are the
 probe: every shape in all nine places, five forms, on js, erlang, rust and browser, built and run,
-`ty` matched. `main` beside the branch is the baseline above (the branch adds rows; the compiler is
-`main`'s).
+in-process and on the wire, `ty` matched. `main` beside the branch is the baseline above (the
+branch adds rows; the compiler is `main`'s).
 
 | Shapes | main | branch |
 |---|---|---|
 | compile matrix, 815, js / erlang / rust / browser | green | green |
-| report, 3122 rows a target | — | the baseline above |
+| report, 4207 rows a target | — | the baseline above |
+| messages: lone positional, two positionals, names only, a List of one, none | — | each passes `_bv_malformed` and the `[T]` check at load; replies as in-process |
 
 Not probed: opre (no opre rows yet).
 
 Test command (test-only branch): `node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --no-coverage --selectProjects js erlang rust browser --testPathPattern=__tests__/types/reply_shape`
 
-## Sent back from review (2026-12-10)
+## Sent back from review (2026-12-12): addressed
 
-**The matrix's replies aren't Opre.** `notes/opre-one-slot-tuple-2026-12-09.md`: a one-slot tuple
-is its value, at every level; `[<single value>]` as a tuple is invalid Opre. In
-`__tests__/types/reply_shapes.js` 79 of the 97 written replies bracket a one-slot tuple, and
-`onWire` collapses only the outer bracket, only when matching. The written form must be the wire
-form, not a tuple a helper converts.
+1. The `ticket:` field and slug comments are gone; rows are named descriptively, their notes the
+   rule each wanted reply rests on.
+2. Each harvested ticket names its rows (`## Reply-shape rows`).
+3. `UNHARVESTED` is this ticket's harvest log.
+4. The report prints row names only.
+5. Wire messages, as in Done; the reads cover a lone positional, two positionals, a names-only
+   arg, a List of one (`re: 7`, `ty: ["%t", "List", "Integer"]`) and none.
+6. The matrix refuses an inner `[T]`; the reader side is `the-reader-takes-an-unreduced-inner-ty`.
+7. `a param of an actor`: `ty: ":~Box"`, only `re` (the address) varies.
+8. The comment gives the named form as built, `{ k: [5, 'x'] }`.
+9. The baseline above.
 
-| Row | Branch | Wanted |
-|---|---|---|
-| a literal | `re: [1], ty: ['Integer']` | `re: 1, ty: 'Integer'` |
-| a map | `re: [[2, 3]], ty: [['%t', 'List', ['Integer']]]` | `re: [2, 3], ty: ['%t', 'List', ['Integer']]` |
-| a term held by anything | `re: [[{ key: 'k' }]], ty: [':Entry']` | `re: [{ key: 'k' }], ty: ':Entry'` |
-| line 337 | `re: [[0, { n: 1 }]], ty: [':Qn']` | as its ticket states it, `re: [0, { n: 1 }]` (the branch re-bracketed it) |
-
-Already right, and kept: several values (`re: [5, 'x']`), names only (`re: [{ x: 5 }]`), and a
-List tag's element list (`['%t', 'List', ['Integer']]`, the note's encoding).
-
-(`main` has no reply matrix: it compiles only, so there is nothing to compare there.)
-
-What held up: the compile test is 815 cases, as on `main`; the js report, rerun in a scratch
-worktree, gives the stated 2690 of 3158; the sampled js failures are the compiler's, not the
-probe's (`a param of anything | bound | guard` raises on valid source).
-
-**Why nothing refused them.** The rows are expectations in a JS module: no Opre reader ever sees
-them. The reply that arrives goes through the runner's reader; the written one only through
-`onWire`, which brackets nothing and refuses nothing, and so rewrote an invalid form into a valid
-one before comparing. That is silent acceptance (memory/compiler.md). The runtimes' reader already
-refuses each of these: `_bv_wire_in` (src/codegen/javascript/runtime/wire.js:260) returns null for
-`{ re: [1], ty: ['Integer'] }`, `{ re: [[2, 3]], ty: [['%t', 'List', ['Integer']]] }` and
-`{ re: [[{ key: 'k' }]], ty: [':Entry'] }`, and takes `{ re: 1, ty: 'Integer' }`,
-`{ re: [2, 3], ty: ['%t', 'List', ['Integer']] }`, `{ re: [5, 'x'], ty: [...] }` and
-`{ re: [{ x: 5 }], ty: [...] }`.
-
-Before readying again:
-0. The matrix refuses an invalid written reply: each row's `re`/`ty` (and the named form's
-   `wanted`) goes through `_bv_wire_in` as the module loads, and one it refuses throws, naming
-   the row, before anything is built. Written first, so step 1's rewrite is checked by it.
-1. Write every `re` and `ty` in `READS`, `HARVESTED` and `PROGRAMS` in wire form, at every level:
-   a one-slot tuple is its value; several values and names-only stay bracketed.
-2. Drop `onWire`; match a row's reply as written. The named form's `wanted` wraps the row's wire
-   value (`{ k: re }`); the `tuple` / `re[0]` split goes, since the wire value is what the field
-   holds.
-3. Drop "written as its tuple" from the code's comments, and from this ticket's Done when it's
-   rewritten.
-4. Rerun the report on all four targets and record the new baseline. The counts shouldn't move,
-   since matching was already in wire form; a change is a rewriting mistake.
-
-## Decision (2026-12-10, the user's): derived `ty` and the adapted rows
-
-- **Derived `ty`: keep rule-derived.** A row whose `ty` follows from a language rule (the literal's
-  type, the declared type) stays; its `note` says which. A row whose wanted is a target's current
-  reply, its ticket stating none, goes to `UNHARVESTED`: `tupleLast`
-  (`rust-a-lambda-s-own-rest-param-doesn-t-build`), and both rows of
-  `an-own-function-as-a-class-s-construction-arg`. The rows whose ticket says "js and erlang reply
-  N; want: it runs on rust" keep N: the ticket states it as wanted.
-- **Adapted callback rows: unharvested** until the report can build a caller's address
-  (`a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value`,
-  `an-instance-s-function-relays-a-callback-s-reply`).
-- (The nit) A several-values read wanted refused names its error by form: a named field "and this
-  takes one value", an untyped bind "'v' needs a type".
-
-## Sent back from review (2026-12-12)
-
-The forms are right against `notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md`: every
-reply in wire form, names only a bare object, a List of one its element, no bracketed one-slot
-form at any level; the 2026-12-10 send-back's steps and the user's decisions are applied. Sent
-back for what follows.
-
-**Ticket slugs on `main` (the user's decision, 2026-12-12).** The branch commits 153 slugs into
-`__tests__/types/reply_shapes.js`: a `ticket:` on 57 harvested rows and programs, printed beside a
-failing row, and `UNHARVESTED`, 96 tickets with why. Tickets live on `kanban` and aren't durable
-here; `UNHARVESTED` is a snapshot of the board on `main`. Nothing else on `main` names a ticket.
-This supersedes item 4's "the ticket named beside it" and the harvest decision's "the report's
-summary lists the tickets left unharvested, by slug".
-
-**The `op` rules aren't exercised.** The report sends each shape's runner as a bare name
-(`{ id, op: 'r_N', from }`) and the runner passes the shape's args in Brevity
-(`@r_N = { return @f_N(5, "x") }`), so no arg ever crosses the wire. The rules to verify, from the
-2026-12-11 note:
-- an op's args are always an array, one arg included: `f(5)` is `op: [[5], "f"]`;
-- `ty` collapses `[T]` to `T` at every level, though the arg tuple it describes doesn't:
-  `ty: "Integer"`, `{ k: "Integer" }` for `f(k: 1)`, `["%t", "List", "Integer"]` for `f([7])`.
-
-Checked on `main` (c8dc1d7a) with `_bv_malformed`:
-
-| Message | Reader |
-|---|---|
-| `op: [[5], "f"], ty: "Integer"` | ok |
-| `op: [5, "f"], ty: "Integer"` | malformed |
-| `op: [[5], "f"], ty: ["Integer"]` | malformed |
-| `op: [[{ k: 1 }], "f"], ty: [{ k: "Integer" }]` | malformed |
-| `op: [[7], "f"], ty: ["%t", "List", "Integer"]` | ok |
-| `op: [[7], "f"], ty: ["%t", "List", ["Integer"]]` | **ok: should be malformed** (an inner `[T]` not reduced) |
-| `op: "f"` / `op: [[], "f"]` | ok / malformed |
-
-Before readying again:
-1. Rows name what they are, not where they came from: a descriptive name, and the note the wanted
-   reply rests on where there is one. The `ticket:` field goes, from rows and programs.
-2. A harvested ticket names its rows (in its `.kanban` file, a line with the row names), so the
-   link from a ticket to its rows lives with the ticket and goes with it.
-3. `UNHARVESTED` moves to this ticket as its harvest log, off `main`.
-4. The report prints row names only; no slug in its output or summary.
-5. Each shape with args is also sent its args on the wire: `op: [[…args], "f_N"]` with its `ty`,
-   written in wire form beside the row (`arg` in Brevity stays for the runner) and checked by
-   `_bv_malformed` as the module loads, the reply matched as now. Rows cover a lone positional, two
-   positionals, a names-only arg, a List of one (`ty: ["%t", "List", "Integer"]`) and none.
-6. The load check refuses an inner `[T]` in `ty` (op and re), as the note's "at every level"
-   says: by `_bv_malformed` once the reader refuses it (filed on its own), else by the matrix.
-7. `a param of an actor`: its `ty` written exactly, not `ANY` (only the address varies).
-8. The stale comment at `reply_shapes.js:222` (`[{ k: [5, 'x'] }]`) gives the named form as the
-   code builds it, `{ k: [5, 'x'] }`.
-9. Rerun the report on all four targets and record the baseline.
+(The 2026-12-10 send-back's steps were applied before it; the user's decisions above stand.)
 
 ## Harvest log (2026-12-12)
 
