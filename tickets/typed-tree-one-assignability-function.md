@@ -60,7 +60,7 @@ On `t/typed-tree-one-assignability-function` (`WIP:` commits):
   `a-list-of-integer-literals-fits-a-list-of-decimal`.
 - `__tests__/types/literal_into_type.test.js`: each place's widenings run on every target, the
   reply's arithmetic the declared type's; one refusal a place, and the Float literal's.
-- `npm run test` green: 29895 and opre 87.
+- `npm run test` green, rebased on `main` de96646f: 30349 and opre 98.
 
 ### Probed
 
