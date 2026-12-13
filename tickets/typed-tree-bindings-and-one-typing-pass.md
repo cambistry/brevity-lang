@@ -57,6 +57,22 @@ Supersedes the Want above where they differ.
    captures, recursion, lambda params from where passed). The matrix test waits on that ticket
    landing.
 
+## Re-scoped (2026-12-12, the user's): one typer, replacing the others
+
+`notes/typed-tree-one-typer-2026-12-12.md` supersedes the plan above where they differ: the pass
+doesn't run alongside today's inference with a check mode, it replaces it. The user: "less code,
+more correct", and no double-check run on every compile (the matrix belongs in the test suite).
+1. The typer types every node of the suite and the matrix; `untyped` becomes the "no type"
+   compile error (item 5 above, now).
+2. Validate reads `ty`: `valueTypeOf`, `inferExpressionTypeEnc`, `scopeTypesEnc` and their callers'
+   scope building deleted.
+3. Codegen reads `ty`, one target at a time (js, erlang, rust); `inferType` deleted.
+
+Gate for each step: generated code identical to `main`'s over every matrix shape and program, per
+target (the scratch comparison in Probed), or each difference a report row turned green, named;
+`npm run test` green; more lines deleted than added. `typed-tree-check-mode-compares-inference-with-ty`
+isn't needed under this plan (the user's to move to Won't Do).
+
 ## Done
 
 On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
