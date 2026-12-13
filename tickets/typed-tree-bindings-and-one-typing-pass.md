@@ -75,27 +75,38 @@ isn't needed under this plan (the user's to move to Won't Do).
 
 ## Step 1 in progress (2026-12-12)
 
-- The typer runs where validate resolves names (`src/validate.js`, after `resolveNames`), decision
-  4's place, not at the end of validate: there the lowerings' renamed and added names
-  (`__tick__`, `__scoped1_*`, renamed classes) don't exist, and step 2 needs it before the checks.
-- An untyped node throws `No type for this <node>`. `BV_UNTYPED_LOG=<file>` (SCRATCH, not to
-  land) logs each untyped node instead, for the census; the scratch census script compiles the
-  matrix and programs (zero untyped there now).
-- Rules added: a send to an `Actor` or `Anything`, and a call of a bare `Function`, reply
-  `Anything` (notes/every-name-is-typed-2026-12-08.md); arithmetic with an `Anything` operand is
-  `Anything` (a comparison `Boolean`), in the typer until `inferType` goes (in the shared
-  `binaryResultType` it changed validate's refusals); `over`/`reduce` given a function by
-  reference reply by its type's signature (`typeByRules` `replyOf`); a lambda's or function's
-  param declared `Actor`, handed an instance of a class here, is that class's; every destructured
-  name of no written type takes its slot.
-- The js suite's census (3857 nodes, cascades counted): dependencies (`use` bindings, their calls
-  and fields, ~1300: typed from their documents, `remotesParsed`, as `valueTypeOf` does); names
-  bound by no declaration (builtins `__tick__`, `class`, forwarded functions); unbound names
-  (`@pub`, `prot`, class names: the typer meets nodes names.js skips, `viaClass` and the like);
-  sends to an instance of a class not in the file (`File`, `Dir`, services, `*_singleton`);
-  node kinds with no rule (regex, `text`, `strinterp`, `closure_ref`, `LiveText`,
-  `DomConstructor`, `CatchExpr`, `ObjectMerge`, `FnAddress`, `EntryAddress`, `RequestFrom`,
-  `SortByExpr`, `NoMatch`); and what's built on them (`if`, `+`, `over`).
+State on the branch (`WIP:` commits), for resuming:
+- The typer runs in validate after name resolution, the imported-type rewrite and
+  `resolveTypeNames` (decision 4's place), after `markElementTypes` (moved there: it reads only
+  the documents). It's given the dependencies' documents (`remotesParsed`). `typeProgram` no
+  longer resolves names; compile_ast no longer calls it.
+- After the walk, a sweep lists every value node the walk never reached (`NODE_KINDS`, from
+  src/parser_types.js, says what's a node), a name it read through typed by its binding then.
+  Untyped nodes still throw `No type for this <node>` at the typer: to move to the end of validate,
+  after the checks, so a check's own message comes first.
+- `BV_UNTYPED_LOG=<file>` (SCRATCH, with `BV_DUMP_REMOTES`; remove before readying) logs each
+  untyped node with its test instead of throwing. Census: the matrix and programs, none; the js
+  suite, 1024 outside the mutation test (from 3857).
+- Rules added since: dependencies by their documents (a dependency's name its path, a destructured
+  member its document's one value or reply, a destructured class an instance at
+  `<path>:<Class>`, `Svc.Counter(…)` the same, a send by `receiverDoc` or the class's document,
+  a documented term's fields by `__typeDecls`); names.js binds a `viaClass` name in its class and
+  resolves a constructor clause (`actorDef`) as an actor; the typer walks clauses,
+  `constructorBody`, `asClauses`; a clause call and a `constructs` call an instance
+  (`classEncIn`); an overload family's send each clause's function's reply, joined; an outer
+  base's read its `outerTypeEnc`; `*T(…)` a T; a named args bag's fields walked; `NoMatch`,
+  `Fail`, `Decline`, `LabelInvoke` leave (no value, never untyped); `FnAddress` and
+  `closure_ref` moved from `inferType` into `typeByRules`; live text, template parts,
+  `RequestFrom`, `ObjectMerge`, `EntryAddress`, `sortBy`, `catch`, elements in the typer (moved
+  into `typeByRules` when `inferType` goes: there now they change validate's answers).
+- Open for the user: a regex literal's type (`/\d+/`, only a Text method's pattern arg; no
+  builtin names it).
+- Left (census): callees whose function's reply is untyped (cascades), lambda params given no
+  type, destructured items of an untyped source, unbound names (`WebView`, `Y_singleton`,
+  `get.`), regex, non-live `closure_ref`, singleton classes (`*_singleton`), `Dir`/`File` cells,
+  `ServiceCoercion` names, `Function` nodes, `if`s over them.
+- Then: the two typing_pass tests that read `ast.untyped` rewritten; the "no type" error tested;
+  the full suite; generated code against `main` per target.
 
 ## Done
 
