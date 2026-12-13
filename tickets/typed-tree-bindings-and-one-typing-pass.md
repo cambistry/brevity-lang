@@ -99,6 +99,15 @@ State on the branch (`WIP:` commits), for resuming:
   `closure_ref` moved from `inferType` into `typeByRules`; live text, template parts,
   `RequestFrom`, `ObjectMerge`, `EntryAddress`, `sortBy`, `catch`, elements in the typer (moved
   into `typeByRules` when `inferType` goes: there now they change validate's answers).
+- Since: sub handlers' params by their subject; documented callbacks' and term fields' params
+  passed to lambdas; shorthand args (`f(:key)`) and sigil reply fields bound by names.js; a
+  constructor body name-resolved (it wasn't); coercions (`db = Store as { … }`) by their
+  interface, a coercion with a constructor a class; overloaded functions by every clause; silent
+  functions reply `[]`; term destructures by fields; mutual recursion (`p`/`q`) left unsettled
+  until the outer fixed point; a class's function through its parents (here, or a documented
+  parent's); File/Dir by their protocol (no host document exists: a gap). Census 539.
+- Found: a parent class's document from a destructure-only `use :T = "svc"` isn't in
+  `remotesParsed` (it's `{}`), so `u.get()` on a child of it has no type, on `main` too.
 - Open for the user: a regex literal's type (`/\d+/`, only a Text method's pattern arg; no
   builtin names it).
 - Left (census): callees whose function's reply is untyped (cascades), lambda params given no
