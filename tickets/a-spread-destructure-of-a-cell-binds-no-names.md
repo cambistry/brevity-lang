@@ -1,0 +1,37 @@
+---
+created: 2026-12-13
+---
+# A spread destructure of a cell binds no names
+
+A spread destructure whose source is a cell binds nothing: the next line's read of a name
+it binds is "not defined". On `main` (de96646f) too.
+
+```brevity
+*(
+  coords: *Point
+) -->
+
+term Point(Integer, Integer)
+
+@shift. = (dx Integer, dy Integer) -> {
+  x, y = ...coords
+  coords <- Point(x + dx, y + dy)     // 'x' is not defined (line 9)
+}
+```
+
+Binding the cell's value first works:
+
+```brevity
+  p Point = coords
+  x, y = ...p
+```
+
+The parse is a `DestructureAssign` with `spreadSource: true` and source `Identifier coords`;
+name resolution (src/names.js) doesn't bind its pattern. A term's fields are read only from its
+spread (notes/a-type-value-destructures-only-by-spread-2026-12-05.md), so this is the one way to
+read a cell holding a term's parts.
+
+Found in `typed-tree-bindings-and-one-typing-pass`: `__tests__/classes/param_capabilities.test.js`
+read `coords.x` (a positional term has no field `x`); its fix uses the two-line form above.
+
+Done when: the one-line form binds `x` and `y`, with a test on every target.
