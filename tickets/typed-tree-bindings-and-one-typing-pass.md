@@ -73,6 +73,30 @@ target (the scratch comparison in Probed), or each difference a report row turne
 `npm run test` green; more lines deleted than added. `typed-tree-check-mode-compares-inference-with-ty`
 isn't needed under this plan (the user's to move to Won't Do).
 
+## Step 1 in progress (2026-12-12)
+
+- The typer runs where validate resolves names (`src/validate.js`, after `resolveNames`), decision
+  4's place, not at the end of validate: there the lowerings' renamed and added names
+  (`__tick__`, `__scoped1_*`, renamed classes) don't exist, and step 2 needs it before the checks.
+- An untyped node throws `No type for this <node>`. `BV_UNTYPED_LOG=<file>` (SCRATCH, not to
+  land) logs each untyped node instead, for the census; the scratch census script compiles the
+  matrix and programs (zero untyped there now).
+- Rules added: a send to an `Actor` or `Anything`, and a call of a bare `Function`, reply
+  `Anything` (notes/every-name-is-typed-2026-12-08.md); arithmetic with an `Anything` operand is
+  `Anything` (a comparison `Boolean`), in the typer until `inferType` goes (in the shared
+  `binaryResultType` it changed validate's refusals); `over`/`reduce` given a function by
+  reference reply by its type's signature (`typeByRules` `replyOf`); a lambda's or function's
+  param declared `Actor`, handed an instance of a class here, is that class's; every destructured
+  name of no written type takes its slot.
+- The js suite's census (3857 nodes, cascades counted): dependencies (`use` bindings, their calls
+  and fields, ~1300: typed from their documents, `remotesParsed`, as `valueTypeOf` does); names
+  bound by no declaration (builtins `__tick__`, `class`, forwarded functions); unbound names
+  (`@pub`, `prot`, class names: the typer meets nodes names.js skips, `viaClass` and the like);
+  sends to an instance of a class not in the file (`File`, `Dir`, services, `*_singleton`);
+  node kinds with no rule (regex, `text`, `strinterp`, `closure_ref`, `LiveText`,
+  `DomConstructor`, `CatchExpr`, `ObjectMerge`, `FnAddress`, `EntryAddress`, `RequestFrom`,
+  `SortByExpr`, `NoMatch`); and what's built on them (`if`, `+`, `over`).
+
 ## Done
 
 On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
