@@ -86,3 +86,36 @@ To check: `node opre/opre.mjs build --target rust kanban/bv`, then per file copy
 `cargo check --release --message-format short`. The repro app is the worktree's
 `.scratch/rep/__main__.bv` (an app path is read from the cwd, never absolute: `/` paths are
 app-root-relative).
+
+## Done (2026-12-13)
+
+On `t/the-bv-board-builds-and-runs-on-rust`, uncommitted. The board builds on rust (0 cargo
+errors over its 11 files), `--print` gives js's output line for line, and
+`kanban/profile-bv.mjs --target rust` runs through; rust's column is in
+`notes/opre-targets-2026-12-10.md` (measured with js and erlang the same day). Beyond the typed
+uses of the investigation, running it needed:
+
+- **Each dispatch arm a method of its own** (`armsAsMethods`, src/codegen/rust/handlers.js):
+  `__main__`'s one 610 KB `handle_op_body` took hours to optimise; its release build is about
+  3 minutes.
+- **The host runs while a rust actor does** (opre/rust.mjs, host.mjs): a child unref'd let node
+  exit while an actor waited on a reply, which then read the end of its input. They end at the
+  host's `close`, as erlang's VM does. Test: `__tests__/opre/targets` (`run … waits on a reply`).
+- **A turn taken inside an instance's wait** leaves what it queued to the turn outside
+  (`receive`, program.js): it spun, as `bv_run_deferred` does nothing at `inst_depth > 0`.
+  Test: `__tests__/classes/instance_waits`.
+- **A reply to an outer wait, arriving during an inner one, is kept for it** (`bv_arrived`,
+  `bv_next_msg`): `receive` dropped it, and the board's nested arranges hung. Test:
+  `__tests__/services/waits_inside_waits`.
+- **A term's or Tuple's map built as `_bv_map`**, not `m`, which a local `m` in a lambda read
+  instead of its own (the Inbox's dates, so its order). Test:
+  `__tests__/types/values_built_of_a_local_named_m`.
+
+Full suite green (30024, then opre 101). Filed from it: `erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-its-reply`,
+`rust-a-tuple-bound-in-a-lambda-doesn-t-build`,
+`a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust` (Exterminate),
+`js-text-of-an-integer-compiles-and-throws-at-runtime` (Inbox).
+
+Left: rust's start goes quiet for the profiler before it has read the ticket files (89 messages,
+3 reads, where js and erlang read all 1042), and its first key takes 1.5 s; how its start is
+ordered isn't traced.
