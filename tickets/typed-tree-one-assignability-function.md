@@ -175,3 +175,61 @@ Before readying again:
 2. ADD A SECTION TO THIS TICKET SAYING HOW EACH SEND-BACK POINT WAS ADDRESSED, BOTH SEND-BACKS,
    POINT BY POINT. THE FIRST SEND-BACK GOT NONE: THE DONE SECTION WASN'T TOUCHED AFTER IT. A
    TICKET READIED WITHOUT ONE COMES BACK AGAIN.
+
+## The send-backs, point by point (2026-12-13)
+
+### First send-back
+
+1. **An `if` of literals takes the declared type in a bind, an arg, a return and a cell, widened;
+   a narrowing refused; tests on every target, run.** Done (52660c1d). `literalsOf`
+   (src/assignable.js) reads through an `if` whose every branch's value is a literal or an
+   expression of them. `literalsType` gives such an `if` its literals' type where inference gives
+   none, and the arg, bind, cell, return and default checks fall back to it: before, each skipped
+   an `if` of differing branches as untyped, and let every narrowing through, on `main` too.
+   - Bind `x Float = if (c) 1 else 2`: compiles, widened (was refused on the branch).
+   - Arg `f(if (c) 1 else 2)` into a Float: widened (was compiled unwidened).
+   - Return `(c Boolean) : Float -> if (c) 1 else 2`: compiles, widened (refused on `main`).
+   - Cell `x *Float = if (true) 1 else 2`, and a write `x <- if (c) 1 else 2`: compile, widened
+     (refused on `main`).
+   - Narrowings refused in each place: `x Integer = if (c) 1 else 2.5`, `x Decimal = if (c) 1 else
+     2.5e0`, an Integer arg, return, field and cell write of `if (c) 1 else 2.5`.
+   - Tests: `literal_into_type.test.js`, the script `ifs`: a bind, an arg, a return, a term's field,
+     a cell declared and written, run on js, erlang, rust and browser; a refusal for each place.
+2. **A param default of an expression of literals is checked as a bind's is.** Done (52660c1d).
+   `checkParamDefaults` checks a default of literals alone (a literal, or an expression or `if` of
+   them), not only a bare literal: `(x Integer = 1 + 0.5)` is refused ("Param 'x': its default is a
+   Decimal, and it takes an Integer"); `(f Float = 1 + 0.5)` compiles and runs as 1.5. Tests: the
+   `ifs` script's `defaulted`, run on every target, and the refusal.
+
+### Second send-back
+
+1. **`widenLiteral` widens each literal on its own: kept where the declared type holds its own type,
+   else widened to a member that takes it. Tests on every target, run: a bind, a return and an arg
+   of `if (c) 1 else 2.5` into `Integer | Decimal`.** Done. `widenLiteral` widens each value an
+   `if` gives on its own (`branchValues`): one per branch, kept where the declared type holds its
+   literals' own type, else widened into a member that takes them. A value of operators stays one
+   value, its literals widened together: `1 + 0.5` into `Integer | Float` is a Float sum, not an
+   Integer beside a Float.
+   - `x Integer | Decimal = if (c) 1 else 2.5`, its return and its arg: `1` an Integer, `2.5` a
+     Decimal, as on `main`.
+   - `x Integer | Float = if (c) 1 else 2.5`: `1` an Integer, `2.5` a Float.
+   - Tests, in the `ifs` script, run on js, erlang, rust and browser: the bind, the return and the
+     arg into `Integer | Decimal` (each fails on 52660c1d, the reply tagged Decimal for `1`), and the
+     bind into `Integer | Float`.
+   - Rust didn't build an `if` of branches of different types into a union, on `main` too: each
+     branch was emitted as its own Rust type (`BigInt` beside `BvDecimal`). An `if` whose branches'
+     types are known and differ is a `Value`, each branch made one (src/codegen/rust/expressions.js,
+     `genRustIfExpr`), a Decimal literal as a Decimal is (src/codegen/rust/types.js,
+     `convertBranchExpr`). Rust holds a Decimal in a `Value` as a number, as a Float: its tagger
+     takes such a number in a slot with Decimal and no Float as the Decimal (`bv_ty_of`), as it
+     already took a whole one.
+   - Filed: `a-float-in-a-union-slot-is-tagged-integer-when-whole` (Exterminate). On every target,
+     `main` too, a whole Float in an `Integer | Float` slot is tagged Integer, so the `Integer |
+     Float` test replies the right tags with `1` widened or not; the three `Integer | Decimal` tests
+     are the ones that tell.
+   - Reply-shape matrix and the 17 programs, js, erlang and rust (9762 compiles): generated code
+     identical to `main`'s, the rust tagger's one added line aside.
+2. **A section saying how each send-back point was addressed.** This one.
+
+Still open, the user's to decide: the expression-of-literals reading (`e Float = 7 / 2` is 3.5), and
+"exact" read by category (`x Float = 9007199254740993` compiles).
