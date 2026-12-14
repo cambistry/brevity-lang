@@ -10,9 +10,11 @@ import { appOf, start } from '../../../opre/host.mjs';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const builds = join(root, 'app', '.opre-build');
+const runBuilds = join(root, 'run', '.opre-build');
 const opre = (...args) => spawnSync(process.execPath, [join(repo, 'opre', 'opre.mjs'), ...args], { cwd: repo, encoding: 'utf8' });
 
 rmSync(builds, { recursive: true, force: true });
+rmSync(runBuilds, { recursive: true, force: true });
 
 describe.each([
   ['js', ['build.mjs']],
@@ -42,6 +44,12 @@ describe.each([
     expect(await host.send(app, { id: '2', op: [[20], 'next!'], ty: 'Integer', from: 'c' })).toEqual({ id: '2', re: 42n, ty: 'Integer', to: 'c' });
     expect(await host.send(app, { id: '3', op: [[20], 'next!'], ty: 'Integer', from: 'c' })).toEqual({ id: '3', re: 43n, ty: 'Integer', to: 'c' });
   });
+
+  // The host runs while the app does: its body waits on a reply, then ends the process.
+  it('run runs the app\'s body, which waits on a reply, to its end', () => {
+    const r = opre('run', '--target', target, '__tests__/opre/targets/fixtures/run');
+    expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({ status: 3, stdout: '', stderr: '' });
+  }, 300000);
 });
 
 describe('opre --target', () => {

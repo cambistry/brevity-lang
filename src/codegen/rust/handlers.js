@@ -23,7 +23,7 @@ import {
   G, rustOne, markPrecomputed, withPrecomputeScope, buildTypeEnv, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
   toJsonValue, forceJsonWrap, stateKey, analyzeFunctions,
   findMutableVars, classNeedsSpawnedInstances, rustSlotTag, rustTypeWireWrap,
-  cellInsert,
+  cellInsert, cellTypes,
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
@@ -44,8 +44,7 @@ import { capturedRefs } from '../ref_captures.js';
 
 // A lambda's reply tagged as a function's is, when its type is known (src/call_types.js).
 function lambdaReplyTag(fnNode) {
-  const cells = new Map((G.ctx.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
-  const fields = replyFieldsOf(fnNode, cells);
+  const fields = replyFieldsOf(fnNode, cellTypes());
   const ty = fields ? genRustTyBody(fields, new Map(), new Set()) : null;
   return ty ? [`                ty_re = Some(${ty});`] : [];
 }
@@ -477,9 +476,10 @@ function genRustChildDispatchSub(cls) {
     const paramName = s.params?.[0]?.name ? rustIdent(s.params[0].name) : '_sub_arg';
     const paramType = orAny((s.params?.[0] && envTypeOf(s.params[0])));
     const bindV = convertFromValue('re.as_array().and_then(|a| a.get(0)).cloned().unwrap_or(Value::Null)', paramType);
-    const env = new Map();
-    for (const d of (G.ctx.stateVarDecls || [])) env.set(d.name, d.typeNameEnc);
-    if (s.params?.[0]?.name) env.set(s.params[0].name, paramType);
+    const outside = new Map((G.ctx.stateVarDecls || []).map(d => [d.name, d.typeNameEnc]));
+    if (s.params?.[0]?.name) outside.set(s.params[0].name, paramType);
+    // Its own binds, as a handler's are typed.
+    const env = buildTypeEnv([], s.body || [], outside);
     const savedScope = G.ctx.ssaScope;
     const savedCounts = G.ctx.ssaCounts;
     // A callback replies nothing: its last line, a value read as its reply elsewhere, runs as a
@@ -543,6 +543,7 @@ function genRustLambdaArms(start, privateFns) {
 
     // Generate body — use full body codegen for multi-statement lambdas
     const capTypeEnv = new Map([
+      ...cellTypes(),
       ...params.map(p => [p.name, envTypeOf(p)]),
       ...(captures || []).map(c => [c.name, c.isFn || c.typeEnc === undefined ? 'Integer' : c.typeEnc]),
     ]);
@@ -760,7 +761,33 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
     }
   }
   arms.push('            _ => {}');
-  return arms.join('\n');
+  return armsAsMethods(arms);
+}
+
+// Each arm's body as a method of its own, the arm a call of it: one function holding every
+// handler is optimised in time that grows faster than its size (the bv board's took hours).
+// After the match, handle_op replies what its arm set, so a body that returns early and one
+// that ends reply alike from the method. \`G.ctx.armMethods\`: the methods, for the actor's impl.
+const ARM = /^( {12}"[^\n]*) => \{\n([^]*)\n {12}\}$/;
+function armsAsMethods(arms) {
+  G.ctx.armMethods = [];
+  return arms.map((arm) => {
+    const m = ARM.exec(arm);
+    // An arm whose body holds another arm's head isn't one arm: kept as it is.
+    if (!m || /^ {12}"[^\n]*=> \{$/m.test(m[2])) return arm;
+    const name = `arm_${G.ctx.armMethods.length}`;
+    G.ctx.armMethods.push(`    #[allow(unused_variables, unused_mut, unused_assignments)]
+    fn ${name}(&mut self, op_name: &str, message: &Value, payload: &Value, from: &str, id: &str, _s: &BvObject) -> (Option<Value>, Option<Value>, bool) {
+        let mut re: Option<Value> = None;
+        let mut ty_re: Option<Value> = None;
+        let mut handled = false;
+        {
+${m[2]}
+        }
+        (re, ty_re, handled)
+    }`);
+    return `${m[1]} => {\n                return self.${name}(op_name, message, payload, from, id, &_s);\n            }`;
+  }).join('\n');
 }
 
 // A conditional-return guard: an `if` whose branches return. `makeReturnLines` says

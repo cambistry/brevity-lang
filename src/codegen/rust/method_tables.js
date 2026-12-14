@@ -26,31 +26,31 @@ export const RUST_BLOB_METHODS = {
   'take':        ({ s, genArg, intToUsize }) => `${s}.bytes().take(${intToUsize(genArg(1))}).map(|b| b as char).collect::<String>()`,
   'from':        ({ s, genArg, intToUsize }) => `${s}.bytes().skip(${intToUsize(genArg(1))}).map(|b| b as char).collect::<String>()`,
   'contains':    ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.is_match(${s})`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.is_match(&*(${s}))`;
     return `${s}.contains(&*${genArg(1)})`;
   },
   'starts_with': ({ s, expr, genArg }) => {
     const needle = expr.args[1];
-    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("^(?:{})", ${JSON.stringify(needle.pattern)})).unwrap().is_match(${s})`;
+    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("^(?:{})", ${JSON.stringify(needle.pattern)})).unwrap().is_match(&*(${s}))`;
     return `${s}.starts_with(&*${genArg(1)})`;
   },
   'ends_with':   ({ s, expr, genArg }) => {
     const needle = expr.args[1];
-    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("(?:{})$", ${JSON.stringify(needle.pattern)})).unwrap().is_match(${s})`;
+    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("(?:{})$", ${JSON.stringify(needle.pattern)})).unwrap().is_match(&*(${s}))`;
     return `${s}.ends_with(&*${genArg(1)})`;
   },
   'index_of':    ({ s, expr, genArg, intFromI64 }) => {
-    if (expr.args[1].type === 'RegexLiteral') return intFromI64(`${genArg(1)}.find(${s}).map_or(-1i64, |m| m.start() as i64)`);
+    if (expr.args[1].type === 'RegexLiteral') return intFromI64(`${genArg(1)}.find(&*(${s})).map_or(-1i64, |m| m.start() as i64)`);
     const nv = genArg(1);
     return intFromI64(`${s}.find(&*${nv}).map_or(-1i64, |i| i as i64)`);
   },
   'before':      ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(${s}).map_or(${s}.to_string(), |m| ${s}[..m.start()].to_string())`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(&*(${s})).map_or(${s}.to_string(), |m| ${s}[..m.start()].to_string())`;
     const nv = genArg(1);
     return `(|_s: &str, _n: &str| _s.find(_n).map_or(_s.to_string(), |i| _s[..i].to_string()))(&*${s}, &*${nv})`;
   },
   'after':       ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(${s}).map_or(String::new(), |m| ${s}[m.end()..].to_string())`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(&*(${s})).map_or(String::new(), |m| ${s}[m.end()..].to_string())`;
     const nv = genArg(1);
     return `(|_s: &str, _n: &str| _s.find(_n).map_or(String::new(), |i| _s[i + _n.len()..].to_string()))(&*${s}, &*${nv})`;
   },
@@ -59,7 +59,7 @@ export const RUST_BLOB_METHODS = {
   'trim_end':    ({ s }) => `${s}.trim_end().to_string()`,
   'replace':     ({ s, expr, genArg }) => {
     const rep = genArg(2);
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(${s}, &*${rep}).to_string()`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(&*(${s}), &*${rep}).to_string()`;
     return `${s}.replace(&*${genArg(1)}, &*${rep})`;
   },
   'replace_first': ({ s, expr, genArg }) => {
@@ -117,37 +117,37 @@ export const RUST_TEXT_METHODS = {
   'take':        ({ s, genArg, intToUsize }) => `${s}.chars().take(${intToUsize(genArg(1))}).collect::<String>()`,
   'from':        ({ s, genArg, intToUsize }) => `${s}.chars().skip(${intToUsize(genArg(1))}).collect::<String>()`,
   'contains':    ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.is_match(${s})`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.is_match(&*(${s}))`;
     return `${s}.contains(&*${rustNeedle(genArg, expr.args[1])})`;
   },
   'starts_with': ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `Regex::new(&format!("^(?:{})", ${JSON.stringify(expr.args[1].pattern)})).unwrap().is_match(${s})`;
+    if (expr.args[1].type === 'RegexLiteral') return `Regex::new(&format!("^(?:{})", ${JSON.stringify(expr.args[1].pattern)})).unwrap().is_match(&*(${s}))`;
     return `${s}.starts_with(&*${rustNeedle(genArg, expr.args[1])})`;
   },
   'ends_with':   ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `Regex::new(&format!("(?:{})$", ${JSON.stringify(expr.args[1].pattern)})).unwrap().is_match(${s})`;
+    if (expr.args[1].type === 'RegexLiteral') return `Regex::new(&format!("(?:{})$", ${JSON.stringify(expr.args[1].pattern)})).unwrap().is_match(&*(${s}))`;
     return `${s}.ends_with(&*${rustNeedle(genArg, expr.args[1])})`;
   },
   'index_of':    ({ s, expr, genArg, intFromI64 }) => {
     if (expr.args[1].type === 'RegexLiteral') {
-      return intFromI64(`${genArg(1)}.find(${s}).map_or(-1i64, |m| ${s}[..m.start()].chars().count() as i64)`);
+      return intFromI64(`${genArg(1)}.find(&*(${s})).map_or(-1i64, |m| ${s}[..m.start()].chars().count() as i64)`);
     }
     const ns = rustNeedle(genArg, expr.args[1]);
     return intFromI64(`${s}.find(&*${ns}).map_or(-1i64, |i| ${s}[..i].chars().count() as i64)`);
   },
   'before':      ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(${s}).map_or(${s}.to_string(), |m| ${s}[..m.start()].to_string())`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(&*(${s})).map_or(${s}.to_string(), |m| ${s}[..m.start()].to_string())`;
     const nv = genArg(1);
     return `(|_s: &str, _n: &str| _s.find(_n).map_or(_s.to_string(), |i| _s[..i].to_string()))(&*${s}, &*${nv})`;
   },
   'after':       ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(${s}).map_or(String::new(), |m| ${s}[m.end()..].to_string())`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(&*(${s})).map_or(String::new(), |m| ${s}[m.end()..].to_string())`;
     const nv = genArg(1);
     return `(|_s: &str, _n: &str| _s.find(_n).map_or(String::new(), |i| _s[i + _n.len()..].to_string()))(&*${s}, &*${nv})`;
   },
   'replace':     ({ s, expr, genArg }) => {
     const rep = genArg(2);
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(${s}, &*${rep}).to_string()`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(&*(${s}), &*${rep}).to_string()`;
     return `${s}.replace(&*${genArg(1)}, &*${rep})`;
   },
   'replace_first': ({ s, expr, genArg }) => {
@@ -188,17 +188,17 @@ export const RUST_GRAPHEME_METHODS = {
   'trim_start':  ({ s }) => `${s}.trim_start().to_string()`,
   'trim_end':    ({ s }) => `${s}.trim_end().to_string()`,
   'contains':    ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.is_match(${s})`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.is_match(&*(${s}))`;
     return `${s}.contains(&*${genArg(1)})`;
   },
   'starts_with': ({ s, expr, genArg }) => {
     const needle = expr.args[1];
-    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("^(?:{})", ${JSON.stringify(needle.pattern)})).unwrap().is_match(${s})`;
+    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("^(?:{})", ${JSON.stringify(needle.pattern)})).unwrap().is_match(&*(${s}))`;
     return `${s}.starts_with(&*${genArg(1)})`;
   },
   'ends_with':   ({ s, expr, genArg }) => {
     const needle = expr.args[1];
-    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("(?:{})$", ${JSON.stringify(needle.pattern)})).unwrap().is_match(${s})`;
+    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("(?:{})$", ${JSON.stringify(needle.pattern)})).unwrap().is_match(&*(${s}))`;
     return `${s}.ends_with(&*${genArg(1)})`;
   },
   'index_of':    ({ s, genArg, intFromI64 }) => {
@@ -215,7 +215,7 @@ export const RUST_GRAPHEME_METHODS = {
   },
   'replace':     ({ s, expr, genArg }) => {
     const rep = genArg(2);
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(${s}, &*${rep}).to_string()`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(&*(${s}), &*${rep}).to_string()`;
     return `${s}.replace(&*${genArg(1)}, &*${rep})`;
   },
   'replace_first': ({ s, expr, genArg }) => {

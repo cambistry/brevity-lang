@@ -379,9 +379,10 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   // An `.mjs` actor takes its messages as they are, a one-slot tuple its value. An erlang one runs
   // in the host's one VM, as its module; a rust one as a process of its own.
   let vm = null;
+  const procs = [];
   const loader = (app, file, built) => (!built ? async () => loadModule(file)
     : target === 'erlang' ? async () => (vm ??= erlangVm(join(app.dir, BUILD_DIR, 'erlang'))).actorOf(erlangModule(addressOf(app, file)), built.binary)
-    : target === 'rust' ? async () => rustActorOf(built.binary)
+    : target === 'rust' ? async () => { const a = rustActorOf(built.binary); procs.push(a); return a; }
     : async () => (await import(`${pathToFileURL(built.out).href}?v=${Date.now()}${Math.random()}`)).default);
 
   const roots = [];
@@ -396,8 +397,9 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   }
   return {
     roots,
-    // Stops watching the files any actor here subscribed to.
-    close() { files.close(); dirs.close(); vm?.close(); },
+    // Stops watching the files any actor here subscribed to, and ends the actors that run as
+    // processes of their own (rust's) and erlang's VM.
+    close() { files.close(); dirs.close(); vm?.close(); for (const p of procs) p.close(); },
     // A message from outside, sent within an app: to its root, or to an address of the host
     // its \`to\` names (\`Dir:1\`, \`File:2:read\`), read from the root as the root's own messages
     // are. Resolves with its first reply, to \`from\`; later ones (a subscription's) go to

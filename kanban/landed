@@ -734,3 +734,4 @@ build-board-in-rust-and-profile-for-speed
 a-one-slot-tuple-is-its-value-inside-each-runtime
 the-reply-shape-matrix-builds-through-each-target-s-compiler
 typed-tree-one-assignability-function
+the-bv-board-builds-and-runs-on-rust

@@ -1,0 +1,5 @@
+use Greeter = "./greeter"
+use Ender = "./ender"
+
+g Text = Greeter.greet(name: "ada")
+Ender.stop(code: if (g == "hello, ada") 3 else 4)...

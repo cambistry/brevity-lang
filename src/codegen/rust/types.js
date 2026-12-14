@@ -1282,10 +1282,14 @@ export function rustTypeWireWrap(valueExpr, t) {
   return `{ let _w: Value = ${valueExpr}; match _w.get("__type").and_then(|t| t.as_str()) { ${arms} _ => _w.clone() } }`;
 }
 
+// The actor's cells, by their declared types.
+export const cellTypes = () => new Map((G.ctx.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+
 // A scope's names and their encoded types. A param with no type is in scope, untyped; a rest
-// param is the args whole, a Tuple.
-function buildTypeEnv(params, body) {
-  const env = new Map();
+// param is the args whole, a Tuple. \`base\`: the names the body sees from outside it (the
+// actor's cells), by their types.
+function buildTypeEnv(params, body, base = new Map()) {
+  const env = new Map(base);
   const known = (t) => t !== undefined;
   for (const p of params) {
     if (p.name) env.set(p.name, p.rest ? 'Tuple' : envTypeOf(p));
@@ -1445,12 +1449,16 @@ function convertFromValue(expr, brevityType) {
   return expr;
 }
 
-// A field read off a typed value, a field read or a cell: a Value, whatever the field's type.
+// A field read off a typed value, a field read, an element or a cell: a Value, whatever the
+// field's type.
 const FIELD_READ = /^\((.+)\)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
 export const isFieldRead = (expr) => {
   const m = FIELD_READ.exec(expr);
-  return !!m && (/^\w+$/.test(m[1]) || isFieldRead(m[1]) || /^self\.(state|refs)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(m[1]));
+  return !!m && (/^\w+$/.test(m[1]) || isFieldRead(m[1]) || isElementRead(m[1]) || /^self\.(state|refs)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(m[1]));
 };
+
+// A List's element read (\`List.at\`, \`first\`, \`last\`): a Value, Value::Null past the end.
+const isElementRead = (expr) => /^bv_list_(first|last|at)\(/.test(expr);
 
 // A call through a function value: its reply's Value (src/codegen/rust/expressions.js, callFnCode).
 const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null(\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/.test(expr);
@@ -1458,6 +1466,16 @@ const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null(\(\)|_as
 // A \`reduce\`: its fold's Value (src/codegen/rust/expressions.js, ReduceExpr), by a function
 // named (\`_acc\`) or written there (\`.fold(\`).
 const isReduceFold = (expr) => /^\{ let (mut _acc: Value|_cv) = /.test(expr) || (expr.includes('.fold(') && expr.endsWith('.unwrap_or(Value::Null)'));
+
+// Code that gives a Value whatever its Brevity type: a cell's or a ref's read, a field's or an
+// element's, a fold's, a fallback's (\`a ?? b\`), a call through a function value or sent and
+// waited on, or its reply's one value.
+export const isValueCode = (expr) => /^(self|actor)\.(state|refs)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(expr)
+  || isFieldRead(expr) || isElementRead(expr) || isReduceFold(expr) || isFnValueCall(expr) || isAwaitedReply(expr) || (RUST_ONE_END.test(expr) && !expr.startsWith('(&'))
+  || /^\(\{ let _l = [^]* \}\)$/.test(expr);
+
+// A call sent and waited on: its reply's Value (\`self.await_response\`, its block's last line).
+const isAwaitedReply = (expr) => /^\{[^]*self\.await_response\(&send_id\)\s*\}$/.test(expr);
 
 // \`json!\` of a value's code; a block (\`{ let _r = …; … }\`) is put in parens, or the macro reads it
 // as an object literal.
@@ -1471,9 +1489,7 @@ function toJsonValue(expr, brevityType) {
   // out-of-range, Value::* otherwise). Inference reports the element's type
   // (Integer/Decimal/Text/...), but the runtime call already yields Value —
   // pass through without further wrapping for any primitive type branch.
-  if (expr.startsWith('bv_list_first(') || expr.startsWith('bv_list_last(') || expr.startsWith('bv_list_at(')) {
-    return expr;
-  }
+  if (isElementRead(expr)) return expr;
   // Arithmetic on untyped values is dispatched at runtime, and gives a Value.
   if (expr.startsWith('bv_dyn_arith(')) return expr;
   if (brevityType === 'Integer') {
@@ -1791,7 +1807,7 @@ function convertBranchExpr(raw, expr, targetType, brevityType) {
   if (targetType === 'String' && expr.type === 'StringLiteral') return `${raw}.to_string()`;
   // StateVar/RefRead return Value, as \`a ?? b\` does, and so does a branch read as one (a
   // cell's): convert to target type.
-  if ((raw.startsWith('bv_val(') || expr.type === 'StateVar' || expr.type === 'RefRead' || (expr.type === 'BinaryExpr' && expr.op === '??') || (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(expr.callee.name))) && targetType && targetType !== 'Value') {
+  if ((raw.startsWith('bv_val(') || isValueCode(raw) || expr.type === 'StateVar' || expr.type === 'RefRead' || (expr.type === 'BinaryExpr' && expr.op === '??') || (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(expr.callee.name))) && targetType && targetType !== 'Value') {
     const brevityType = (targetType === 'i64' || targetType === INT_TYPE) ? 'Integer' : targetType === 'f64' ? 'Float' : targetType === 'String' ? 'Text' : targetType === 'bool' ? 'Boolean' : null;
     if (brevityType) return convertFromValue(raw, brevityType);
   }

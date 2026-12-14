@@ -38,8 +38,8 @@ does.
 An actor waiting on a reply serves the ops that reach it meanwhile: js runs them concurrently,
 erlang dispatches them inside the wait and, when one returns, looks in its queue for the reply
 it waits on before reading another line. A reply that came while the actor was serving another
-op is not lost. Rust's `await_response` dispatches what it reads inside the wait too; the board
-hasn't run on it.
+op is not lost. Rust's `await_response` dispatches what it reads inside the wait too, and
+keeps a reply to a wait outside it for that wait (`bv_arrived`).
 
 ## Measured (2026-12-10)
 
@@ -63,9 +63,30 @@ of a key's time is those messages between files, rather than the work in each, i
 (profiling components apart was out of scope). The host's own CPU under erlang is mostly the JSON lines' parsing (`bigintJsonParse`) and
 its garbage.
 
-Rust doesn't build the board yet: its codegen refuses or mistypes shapes the board's files hold
-(70 cargo errors over 8 of its 11 files when this was written). Hosting is in place and tested
-on a small app.
+### With rust (2026-12-13)
+
+The same, three days on (about 1050 tickets), each target measured the same day: this machine
+was slower that day, so compare a row across, not with the table above.
+
+| | js | erlang | rust |
+|---|---|---|---|
+| build, cold | 8 s | (see below) | 8.5 min (12 min CPU; cargo, one file after another) |
+| first paint | 4.2 s | 5.2 s | 3.6 s |
+| a cursor key, to paint (median) | 112 ms | 17 ms | 39 ms |
+| a column key | 76 ms | 17 ms | 42 ms |
+| a drop | 2289 ms | 534 ms | 1118 ms |
+| `--print` (whole board) | 5.1 s | not measured | 4.9 s |
+
+Rust paints a key in about a third of js's time and a drop in half, and erlang in half of
+rust's again. A cargo build is the cost: each file is a release build, `__main__` the longest at
+about 3 minutes. That day's erlang build read 31 minutes, against 26 s before, so the builds'
+times that day stand only for rust's own. Its `--print` gives js's output line for line.
+
+Rust alone, 2026-12-14, on `main`'s wire forms (an op's args bracketed, a reply collapsed): a
+cold build of 5.8 min (9.8 min CPU), first paint 1.7 s, quiet after 4.2 s with every ticket file
+read (487 messages, 1042 reads, as js and erlang read them), a cursor key 30 ms (median), a
+column key 38 ms, a drop 823 ms. On 2026-12-13 its start went quiet for the profiler after 89
+messages and 3 reads, and its first key took the rest of it, 1.5 s; on these forms it doesn't.
 
 ## Open
 

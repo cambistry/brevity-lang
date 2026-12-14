@@ -975,7 +975,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       // callback's reply (src/type_infer.js, markFunctionValues).
       if (ref && ref.discipline !== 'value') return genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, ref.discipline === 'callback' && isFunctionValue(expr));
     }
-    if (isOpreAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, false, erlArgHelpers(ctx, typeEnv, sCtx));
+    // A value used (an operand, an arg) is the reply unpacked, as a bind's is.
+    if (isOpreAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, isFunctionValue(expr), erlArgHelpers(ctx, typeEnv, sCtx));
     const dotObjName = expr.object.type === 'RefRead' ? expr.object.name : (expr.object.type === 'Identifier' ? expr.object.name : null);
     const isRemote = dotObjName && ctx.remoteInstanceVars.has(dotObjName);
     // A local holding a remote actor's address: a call in order, awaiting its reply.

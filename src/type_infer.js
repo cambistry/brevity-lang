@@ -78,24 +78,28 @@ const usedValues = (n) => {
   return [];
 };
 export function markFunctionValues(ast) {
+  // A body's last line, a call written as a statement too (\`{ r.f() }\`, as withTailReply takes
+  // it), unless the body is silent; then each value it uses. A lambda's body is a function's.
+  const visitBody = (body, name) => {
+    if (!Array.isArray(body)) return;
+    const last = body.at(-1);
+    const silent = typeof name === 'string' && name.endsWith('.') || body.some(st => st?.type === 'SilentTerminator');
+    markValue(bodyValue(body)?.expr ?? (!silent && last?.type === 'ExprStatement' ? last.expr : undefined), 'tail');
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (n.type === 'Function') { visitBody(n.body); return; }
+      if ((n.type === 'Return' || n.type === 'Reply') && n.fields?.length === 1 && n.fields[0].positional !== false) markValue(n.fields[0].expr, 'one');
+      // A value used anywhere else is one value too: a reply's field, an arg, an operand.
+      for (const e of usedValues(n)) if (e && !isFunctionValue(e)) markValue(e, 'one');
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+    };
+    walk(body);
+  };
   const visitFns = (fns) => {
     for (const fn of fns || []) {
       if (fn.actorDef) visitFns(fn.actorDef.functions);
-      if (!Array.isArray(fn.body)) continue;
-      // Its last line, a call written as a statement too (\`{ r.f() }\`, as withTailReply takes it),
-      // unless the body is silent.
-      const last = fn.body.at(-1);
-      const silent = typeof fn.name === 'string' && fn.name.endsWith('.') || fn.body.some(st => st?.type === 'SilentTerminator');
-      markValue(bodyValue(fn.body)?.expr ?? (!silent && last?.type === 'ExprStatement' ? last.expr : undefined), 'tail');
-      const walk = (n) => {
-        if (!n || typeof n !== 'object' || n.type === 'Function') return;
-        if (Array.isArray(n)) { n.forEach(walk); return; }
-        if ((n.type === 'Return' || n.type === 'Reply') && n.fields?.length === 1 && n.fields[0].positional !== false) markValue(n.fields[0].expr, 'one');
-        // A value used anywhere else is one value too: a reply's field, an arg, an operand.
-        for (const e of usedValues(n)) if (e && !isFunctionValue(e)) markValue(e, 'one');
-        for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
-      };
-      walk(fn.body);
+      visitBody(fn.body, fn.name);
     }
   };
   for (const actor of ast.actors || []) visitFns(actor.functions);

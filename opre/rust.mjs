@@ -35,12 +35,14 @@ export function compileBinaries(pairs, dir) {
 // has, when it first waits for a message. What it posts goes to `binding.post`; what it writes
 // to stderr is passed on.
 export function rustActorOf(binary) {
+  let child = null;
   return {
+    // Its stdin ended: it reads the end and exits.
+    close() { child?.stdin.end(); },
     async create(binding) {
-      const child = spawn(binary, [], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, BREVITY_READY: '1' } });
-      // An actor's process ends with the host's.
-      child.unref();
-      child.stdout.unref?.();
+      child = spawn(binary, [], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, BREVITY_READY: '1' } });
+      // The host runs while its actors do, as while erlang's VM does: one waiting on a reply
+      // is still running. It ends at the host's `close`, or when the app ends it.
       child.stdin.on('error', () => { /* the exit reports it */ });
       let made;
       const body = new Promise((resolve) => { made = resolve; });

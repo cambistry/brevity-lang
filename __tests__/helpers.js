@@ -270,8 +270,9 @@ export async function expectBehavior(script, ...steps) {
 
 // ── expectActorBehavior: send to live actor, assert reply ───────────────────
 
+// Its outputs, as they came: a later step can answer one by its id.
 export async function expectActorBehavior(actor, ...steps) {
-  await _expectActorBehaviorFromIndex(actor, actor.posts.length, ...steps);
+  return _expectActorBehaviorFromIndex(actor, actor.posts.length, ...steps);
 }
 
 async function _expectActorBehaviorFromIndex(actor, postIndex, ...steps) {

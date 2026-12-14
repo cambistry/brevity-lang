@@ -210,7 +210,7 @@ import {
   needsDotCallAwait,
   rustIdent, convertFromValue, stateKey, classNeedsSpawnedInstances, classRefersToSelf,
   rustSlotTag,
-  instDispatchAt, cellInsert } from './types.js';
+  instDispatchAt, cellInsert, cellTypes, buildTypeEnv } from './types.js';
 import {
   genRustExpr, genRustFnMethod, genRustFnCallExpr,
   rustNewOpInserts,
@@ -593,6 +593,9 @@ ${sourceArms}
   // The scope each awaited request was sent from, by the actor waiting and its id.
   structFields.push('    sent_from: std::collections::HashMap<String, String>');
   newArgs.push('sent_from: std::collections::HashMap::new()');
+  // The waits under way, innermost last, and the replies to outer ones that came during inner ones.
+  structFields.push('    bv_waiting: Vec<String>', '    bv_arrived: std::collections::HashMap<String, Value>');
+  newArgs.push('bv_waiting: Vec::new()', 'bv_arrived: std::collections::HashMap::new()');
   // A silent or launched call into one of our classes: run once this turn ends.
   structFields.push('    bv_deferred: std::collections::VecDeque<Box<dyn FnOnce(&mut Actor)>>');
   newArgs.push('bv_deferred: std::collections::VecDeque::new()');
@@ -1063,6 +1066,8 @@ ${subSlots.map(s => {
   // A param hides a cell of its name inside the handler: its name reads the param.
   const paramNames = new Set((s.params || []).map(p => p?.name).filter(Boolean));
   for (const d of (G.ctx.stateVarDecls || [])) if (!paramNames.has(d.name)) subTypeEnv.set(d.name, d.typeNameEnc);
+  // Its own binds, as a handler's are typed.
+  for (const [n, t] of buildTypeEnv([], s.body || [], subTypeEnv)) subTypeEnv.set(n, t);
   // Compile body using genRustLocals
   const savedScope = G.ctx.ssaScope;
   const savedCounts = G.ctx.ssaCounts;
@@ -2737,6 +2742,9 @@ impl IntoValue for &String {
 impl IntoValue for bool {
     fn into_value(self) -> Value { json!(self) }
 }
+impl IntoValue for &bool {
+    fn into_value(self) -> Value { json!(*self) }
+}
 impl IntoValue for Value {
     fn into_value(self) -> Value { self }
 }
@@ -3773,10 +3781,12 @@ ${captureMethod}
         self.bv_receive(message);
         // What the turn set going runs before the next: a dependency's republish (bv_deferred)
         // and a callback that waited for its instance (flush_pending_subs), each of which may
-        // queue more of the other.
+        // queue more of the other. A turn taken while an instance dispatches (one read inside its
+        // wait) leaves what's still queued to the turn it's inside, which runs it once it's back.
         while !self.bv_deferred.is_empty() || !self.pending_subs.is_empty() || !self.pending_inst_subs.is_empty() {
             self.bv_run_deferred();
             self.flush_pending_subs();
+            if self.inst_depth > 0 { break; }
         }
         // A write the turn left unanswered: a quiet one is done with; one that replies
         // answers with the address it wrote (Binding::note_write).
@@ -3839,6 +3849,7 @@ ${(needsRefs || isStateful) ? `    // A function's own cells (src/codegen/own_ce
     }
 ${initMethod}
 ${ownCellsHandleOp(actor, handleOpMethod)}
+${(G.ctx.armMethods || []).join('\n\n')}
 
     fn dispatch(&mut self, message: &Value) {
         let _entry_msg = bv_entry_msg(message);
@@ -4131,76 +4142,91 @@ ${heldSingletonArms}            _ => None,
     }
 
     fn await_response_raw(&mut self, target_id: &str) -> Value {
-        let want = self.sent_from.remove(&self.bv_sent_key(target_id));
+        self.bv_waiting.push(target_id.to_string());
+        let v = self.await_response_in(target_id);
+        self.bv_waiting.pop();
+        v
+    }
+
+    // The next message a wait for \`target_id\` takes: its reply, if a wait inside it kept it,
+    // else the next line. A reply to a wait outside this one is kept for that wait (bv_arrived):
+    // \`receive\` would drop it. None: the input ended.
+    fn bv_next_msg(&mut self, target_id: &str) -> Option<Value> {
+        if let Some(m) = self.bv_arrived.remove(target_id) { return Some(m); }
         loop {
             let mut buf = String::new();
             self.bv_run_deferred();
             bv_ready(&self.binding);
             match self.reader.read_line(&mut buf) {
-                Ok(0) => return Value::Null,
+                Ok(0) | Err(_) => return None,
                 Ok(_) => {
                     let line = buf.trim();
                     if line.is_empty() { continue; }
-                    if let Ok(msg) = serde_json::from_str::<Value>(line) {
-                        let msg = bv_text_in_msg(msg);
-                        let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
-                        let mine = Self::bv_reply_mine(&msg, &want);
-                        if let Some(re) = msg.get("re") {
-                            if msg_id == target_id && mine {
-                                // A reply that collapses, in brackets, is malformed.
-                                if bv_bracketed_one(re, msg.get("ty")) { panic!("ex_response"); }
-                                // A reply whose whole value is one actor: its address is re,
-                                // and ty, if any, is its class: the address it heads (./svc:Counter
-                                // of ./svc:Counter:1; ./thing:9 of ./thing).
-                                let one_actor = re.as_str().and_then(|t| t.strip_prefix("#<")).and_then(|t| t.strip_suffix('>')).is_some_and(|x| {
-                                    msg.get("ty").is_none_or(|a| a.as_str().is_some_and(|c| x == c || (x.starts_with(c) && matches!(x.as_bytes().get(c.len()), Some(b':') | Some(b'/')))))
-                                });
-                                if one_actor {
-                                    self.last_reply_ty = None;
-                                    return json!([re]);
-                                }
-                                self.last_reply_ty = bv_reply_values(re, msg.get("ty")).1;
-                                return bv_reply_read(re, msg.get("ty"));
-                            }
-                        }
-                        if msg.get("ex").is_some() && msg_id == target_id && mine {
-                            panic!("ex_response");
-                        }
-                        self.receive(&msg);
+                    let Ok(msg) = serde_json::from_str::<Value>(line) else { continue };
+                    let msg = bv_text_in_msg(msg);
+                    let id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    if msg.get("op").is_none() && id != target_id && self.bv_waiting.iter().any(|w| *w == id) {
+                        self.bv_arrived.insert(id, msg);
+                        continue;
                     }
+                    return Some(msg);
                 }
-                Err(_) => return Value::Null,
             }
         }
     }
 
+    fn await_response_in(&mut self, target_id: &str) -> Value {
+        let want = self.sent_from.remove(&self.bv_sent_key(target_id));
+        loop {
+            let Some(msg) = self.bv_next_msg(target_id) else { return Value::Null };
+            let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let mine = Self::bv_reply_mine(&msg, &want);
+            if let Some(re) = msg.get("re") {
+                if msg_id == target_id && mine {
+                    // A reply that collapses, in brackets, is malformed.
+                    if bv_bracketed_one(re, msg.get("ty")) { panic!("ex_response"); }
+                    // A reply whose whole value is one actor: its address is re,
+                    // and ty, if any, is its class: the address it heads (./svc:Counter
+                    // of ./svc:Counter:1; ./thing:9 of ./thing).
+                    let one_actor = re.as_str().and_then(|t| t.strip_prefix("#<")).and_then(|t| t.strip_suffix('>')).is_some_and(|x| {
+                        msg.get("ty").is_none_or(|a| a.as_str().is_some_and(|c| x == c || (x.starts_with(c) && matches!(x.as_bytes().get(c.len()), Some(b':') | Some(b'/')))))
+                    });
+                    if one_actor {
+                        self.last_reply_ty = None;
+                        return json!([re]);
+                    }
+                    self.last_reply_ty = bv_reply_values(re, msg.get("ty")).1;
+                    return bv_reply_read(re, msg.get("ty"));
+                }
+            }
+            if msg.get("ex").is_some() && msg_id == target_id && mine {
+                panic!("ex_response");
+            }
+            self.receive(&msg);
+        }
+    }
+
     fn await_new_response(&mut self, target_id: &str) -> Value {
+        self.bv_waiting.push(target_id.to_string());
+        let v = self.await_new_response_in(target_id);
+        self.bv_waiting.pop();
+        v
+    }
+
+    fn await_new_response_in(&mut self, target_id: &str) -> Value {
         // Like await_response, but returns the actor address from
         // angle-delimited \`re\` field (falls back to \`from\`).
         let want = self.sent_from.remove(&self.bv_sent_key(target_id));
         loop {
-            let mut buf = String::new();
-            self.bv_run_deferred();
-            bv_ready(&self.binding);
-            match self.reader.read_line(&mut buf) {
-                Ok(0) => return Value::Null,
-                Ok(_) => {
-                    let line = buf.trim();
-                    if line.is_empty() { continue; }
-                    if let Ok(msg) = serde_json::from_str::<Value>(line) {
-                        let msg = bv_text_in_msg(msg);
-                        let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
-                        if msg_id == target_id && Self::bv_reply_mine(&msg, &want) {
-                            // A reply that collapses, in brackets, is malformed.
-                            if msg.get("re").is_some_and(|r| bv_bracketed_one(r, msg.get("ty"))) { panic!("ex_response"); }
-                            // The actor it made, held as a value: its address, #<…>, as it goes on the wire.
-                            return match bv_new_reply_addr(&msg) { Value::String(a) => json!(format!("#<{}>", a)), v => v };
-                        }
-                        self.receive(&msg);
-                    }
-                }
-                Err(_) => return Value::Null,
+            let Some(msg) = self.bv_next_msg(target_id) else { return Value::Null };
+            let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            if msg_id == target_id && Self::bv_reply_mine(&msg, &want) {
+                // A reply that collapses, in brackets, is malformed.
+                if msg.get("re").is_some_and(|r| bv_bracketed_one(r, msg.get("ty"))) { panic!("ex_response"); }
+                // The actor it made, held as a value: its address, #<…>, as it goes on the wire.
+                return match bv_new_reply_addr(&msg) { Value::String(a) => json!(format!("#<{}>", a)), v => v };
             }
+            self.receive(&msg);
         }
     }` : ''}
 }
