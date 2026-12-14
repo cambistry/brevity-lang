@@ -165,18 +165,35 @@ Done in step 3 so far (`WIP:` commits e956bb4f and before):
   `bare_calls.js` (a read lowered to a call; `&Svc.foo`'s lambda). A spread copy (`{ ...node }`)
   drops `ty`, which isn't enumerable.
 
-Measured (a scratch wrapper in js codegen, never committed: codegen takes `ty`, read through
-`held` from src/shape_holds.js, where a node has one, else `inferType`):
-- js suite 8941 green so; the reply-shape report on js 3771 of 4207 against 3769 with `inferType`
-  (2 rest-param rows green, none red); 147 of 3254 js compiles change, all where `ty` knows more.
-- Running the typer again after validate's lowerings fails: lowered nodes carry no name bindings.
+Codegen reads `ty`, on every target (WIP commits up to 2026-12-14):
+- No codegen calls `inferType`: each reads a node's `ty` through `heldTy` (src/shape_holds.js, a
+  shape held as a Tuple). Each target's `buildTypeEnv` builds its scope from the bindings
+  (src/names.js `declares`, a declaration's binding), its inference rules deleted (the remote
+  destructure, term-field and ObjectConstructor propagation; js's duplicate "annotate explicitly"
+  check, which validate makes).
+- Nodes made after the typer typed where they're made (`typed`): `lowerAs`'s `as`, its locals and
+  the names it reads; outer reads' reply names; a published param's accessor; type-value reads'
+  calls; `&Svc.foo`'s args, from the ref's signature. Literal widening (src/assignable.js) keeps
+  each node's `ty` with the type it's widened to, its `as` its inner value's.
+- Typer fixes `ty` showed: a cell read reaches past a class's function of its name
+  (`@title = { return @title }`, names.js `cell`); a term of another file's class by its address
+  (`./svc:W:X`); an actor called (`k(4)`) is an actor; a read through a granted entry
+  (`x *Integer`) its entry's type; a file binding of an actor typed before the typer runs
+  (`typeFileActorBindings` moved ahead of it).
+- Rust codegen gaps the types showed, each a Value taken as a native value: an `if` of a scalar
+  whose branch reads a cell; a call's reply destructured (its slots, not a term's fields); a reply's
+  one value sent through the actor (`.one_as`); a call on an instance.
+- `npm run test` green: 36566 and opre 98.
+- Generated code against `main` 3063d3a5 over every matrix shape and program: js 172 of 3254
+  differ, erlang see the report, rust 451; none newly refused or newly compiling. The reply-shape
+  report: js 3781 of 4207 against 3769 (12 rows better: rest params, none worse); erlang 3529 the
+  same, no row changed.
 
 Next:
-1. The nodes still made untyped after the typer, by count over the js suite: `AsExpr` (lowerAs),
-   Identifiers of lowered params (`*__arg__*`, `asraw*`, `total`, `k`), `RefRead`, `Area__as0`
-   calls (src/type_value_reads.js). Each gets `typed(…)` where it's made.
-2. js codegen reads `ty` (through `held`), `inferType` and `buildTypeEnv` deleted from it; then
-   erlang, then rust; generated code compared with `main`'s and the report per target.
+1. Codegen still reads validate's inference marks (`valueTypeEnc`, `fnValueTyped`): read `ty`.
+2. Validate's inference written for codegen (`refuseUntypedBinds`, `typeUntypedBinds`,
+   `markCallValues`, `valueTypeOf`, `destructureSlots`, `repliedTypes`, `typeLambdaParams`,
+   `typeSlotLambdas`) and `inferType`'s uses after the typer, deleted; the branch net-negative.
 
 ## Done
 
