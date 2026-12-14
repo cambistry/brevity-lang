@@ -149,6 +149,20 @@ read `Element`'s document. Options:
    and these tests expect it.
 Leaning 1 (the DOM's own fact), or 3 if the void-element distinction is meant to hold.
 
+## Decision (2026-12-13, the user's): follow the DOM, reads on every element
+
+Follow actual DOM and browser behaviour unless a clear principle demands a variance.
+- **Reads on `Element`:** `inner_html` and `text_content` move from `TextElement` and
+  `ParentElement` to `Element` in the HTML document, so every element has them. A void element
+  (`br`, `hr`, `img`, `input`) replies `""` for both, as the browser does. The runtime
+  (src/codegen/browser/runtime.js) attaches the reads to every element, not only text and parent
+  tags. The two dom tests then compile as written.
+- **Writes stay off void elements:** `inner_html <-`, `append_child!` and children stay on
+  `TextElement` and `ParentElement`. The variance's principle is no silent acceptance: the browser
+  takes a child into an `<img>` and never renders it, and drops it when serializing.
+- Not decided here: whether `TextElement`'s Text-only children still earns its variance (a
+  textarea with an element child renders and keeps its text).
+
 ## Done
 
 On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
