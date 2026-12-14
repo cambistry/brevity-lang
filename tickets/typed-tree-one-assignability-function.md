@@ -28,6 +28,13 @@ A literal goes only into a numeric type at least as wide as its own that holds i
 Integer literal into a Decimal or a Float, a Decimal literal into a Float. A Decimal literal into an
 Integer (`x Integer = 1.0`) is a compile error, whatever its value.
 
+## Decision (2026-12-13, the user's): an expression is worked out, then converted
+
+An expression of literals is worked out in its own type, then converted to the declared type:
+`e Float = 7 / 2` is an Integer division, 3, made 3.0. "Exact" is by type, not by value: an Integer
+literal a Float can't hold exactly (`x Float = 9007199254740993`) is converted as the type converts
+it, rounded.
+
 ## Done
 
 On `t/typed-tree-one-assignability-function` (`WIP:` commits):
@@ -39,7 +46,9 @@ On `t/typed-tree-one-assignability-function` (`WIP:` commits):
   least as wide as the literal's own: an Integer literal a Decimal or a Float, a Decimal literal a
   Float; a Float literal no other; a Text literal a Blob. Per the note's list, by category: the
   value isn't checked for binary exactness (`ratio *Float = 3.14` stands, as the tests have it).
-  An expression of literals alone (`e Float = 7 / 2`) takes it too, each literal in it: 3.5.
+  An expression of literals alone (`e Float = 7 / 2`) takes it too: worked out in its own type,
+  then converted as `as` converts (`widenLiteral` makes it an `AsExpr`): 3.0. An Integer literal a
+  Float can't hold exactly is converted, rounded (`9007199254740993` is 9007199254740992).
 - `widenLiteral`: a literal so taken is written as a literal of that type, so every target makes
   that type's value. Without it, rust didn't build `x Decimal = 2; x + 0.5`, and erlang held
   `x Float = 1.5` as a Decimal and raised on `x / 2.0e0`.
@@ -71,7 +80,9 @@ On `t/typed-tree-one-assignability-function` (`WIP:` commits):
 | default, the same nine pairs | all compile | 3 compile, 6 refused, as a bind |
 | return, arg, term's field: the three widenings | refused | compile and run right |
 | return, arg, term's field: the narrowings | refused | refused |
-| an expression of literals, `e Float = 7 / 2` | 3 | 3.5 |
+| an expression of literals, `e Float = 7 / 2` | 3 | 3.0, js, erlang, rust; and `d Decimal = 7 / 2` 3 |
+| `7 / 2` into a Float as an arg, a return, a default, a term's field, an `if`'s branch, a cell declared and written (`9 / 2`) | — | 3.0 (4.0), js, erlang, rust, browser |
+| `x Float = 9007199254740993` | — | 9007199254740992, js, erlang, rust, browser |
 | a literal arg among clauses (`first(2)`, `kind(2)`) | js and erlang differ | the same as `main` (filed) |
 | every reply-shape matrix shape, rebased on `main` de96646f (3237 a target, matrix and harvested reads, every form and place) | — | generated code identical to `main`'s on js, erlang and rust; the same refusals (120 js and erlang, 149 rust), word for word |
 | the report's 17 programs | — | generated code identical, js, erlang and rust |
@@ -144,8 +155,8 @@ Before readying again:
    target, run.
 2. A param default of an expression of literals is checked as a bind's is.
 
-Open, the user's to decide (not steps): the expression-of-literals reading (`e Float = 7 / 2` is
-3.5), and "exact" read by category (`x Float = 9007199254740993` compiles).
+The expression-of-literals reading and "exact" by category: settled, see the decision of
+2026-12-13.
 
 ## Sent back from review (2026-12-13, second)
 
@@ -208,8 +219,8 @@ Before readying again:
    of `if (c) 1 else 2.5` into `Integer | Decimal`.** Done. `widenLiteral` widens each value an
    `if` gives on its own (`branchValues`): one per branch, kept where the declared type holds its
    literals' own type, else widened into a member that takes them. A value of operators stays one
-   value, its literals widened together: `1 + 0.5` into `Integer | Float` is a Float sum, not an
-   Integer beside a Float.
+   value, worked out in its own type and converted whole (the decision of 2026-12-13): `1 + 0.5`
+   into `Integer | Float` is a Decimal sum made a Float, not an Integer beside a Float.
    - `x Integer | Decimal = if (c) 1 else 2.5`, its return and its arg: `1` an Integer, `2.5` a
      Decimal, as on `main`.
    - `x Integer | Float = if (c) 1 else 2.5`: `1` an Integer, `2.5` a Float.
@@ -231,5 +242,13 @@ Before readying again:
      identical to `main`'s, the rust tagger's one added line aside.
 2. **A section saying how each send-back point was addressed.** This one.
 
-Still open, the user's to decide: the expression-of-literals reading (`e Float = 7 / 2` is 3.5), and
-"exact" read by category (`x Float = 9007199254740993` compiles).
+### The two open questions, answered (2026-12-13)
+
+1. **`e Float = 7 / 2` is 3: an Integer division, then converted.** Done. `widenLiteral` makes an
+   expression of literals `expr as T` where it stands (`convertInPlace`), so each target works it
+   out in its literals' type and converts it with its `as`. A lone literal is still written as the
+   type's literal. Tests, in the first script, run on js, erlang, rust and browser: a bind (`e Float`
+   and `d Decimal`, both 3), an arg, a return, a default, a term's field, an `if`'s branch, and a
+   cell declared (`7 / 2`, 3.0) and written (`9 / 2`, 4.0).
+2. **`x Float = 9007199254740993` is converted as the type converts it.** It compiled already;
+   tested now, on every target: 9007199254740992.
