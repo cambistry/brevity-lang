@@ -150,9 +150,9 @@ Follow actual DOM and browser behaviour unless a clear principle demands a varia
 - Not decided here: whether `TextElement`'s Text-only children still earns its variance (a
   textarea with an element child renders and keeps its text).
 
-## Blocked (2026-12-13)
+## Step 3 (2026-12-13)
 
-Set aside by the user for `typed-tree-one-assignability-function`; it waits on nothing else.
+Resumed once `typed-tree-one-assignability-function` landed (3063d3a5), the branch rebased on it.
 
 Done in step 3 so far (`WIP:` commits e956bb4f and before):
 - The HTML document's reads on every element, per the decision above; dom 731 green.
