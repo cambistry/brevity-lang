@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-bv-board-builds-and-runs-on-rust
+commit: https://github.com/cambistry/brevity-lang/commit/f061336df88c705eb3c5a18279daa3a1fded2e6b
 ---
 # The bv board builds and runs on rust
 
