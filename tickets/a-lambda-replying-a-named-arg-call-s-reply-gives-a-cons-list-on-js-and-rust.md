@@ -1,0 +1,27 @@
+---
+created: 2026-12-13
+---
+# A lambda replying a named-arg call's reply gives a cons List on js and rust
+
+A lambda in a `List.map` whose last line is a local bound to a call with a named arg replies,
+on js and rust, each element as a cons cell (`{ head: '2026-12-07', tail: [] }`) typed
+`List[List[Text]]`; erlang replies `['2026-12-07']`, typed `List[Text]`. Found while working
+`the-bv-board-builds-and-runs-on-rust`.
+
+```brevity
+term Meta(created: Text | null)
+shown = (created: Text) -> created
+@named = (cs List[Text]) -> {
+  List.map(cs) (c Text) -> {
+    m Meta = Meta(created: c)
+    r Text = shown(created: m.created ?? "")
+    r
+  }
+}
+```
+
+`{ op: [['2026-12-07'], 'named'], ty: [['%t', 'List', ['Text']]] }`.
+
+## Want
+
+`['2026-12-07']`, typed `List[Text]`, on every target, with a test on every target.
