@@ -102,8 +102,29 @@ document names bare (`body`); `__tick__`; constructor `super(…)`; write chains
 `closure_ref` (names.js binds it); `parts`; `CellAddress`; a void `catch`; `BareTypeDecl`; terms
 by their qualified name (`W::X` beside `X`).
 
-Step 2 begun: `checkTextArgsAndOperands` reads `ty` (its scope building deleted). So `f() + 1`,
-`f` replying Text, is refused as `"a" + 1` is (`functions/return_shapes.test.js` changed to say so).
+## Step 2 (2026-12-13)
+
+These read `ty`, their scope building deleted: `checkTextArgsAndOperands`, `checkListMethodArgs`,
+`checkTypeFieldAccess`, `checkTypeDestructure`, `checkDeclaredReturns`, `checkReplyAnnotations`.
+Changes they make:
+- `f() + 1`, `f` replying Text, is refused as `"a" + 1` is (`functions/return_shapes.test.js`).
+- A field read through a cell is checked (a cell param's `coords.x` on a positional term:
+  "Type 'Point' has no field 'x'").
+- A destructure of a cell holding a term reads it by its spread
+  (`types/type_actorization.test.js`: `(cx, cy) = ...coords`).
+- A replied operator typed `Anything` needs its type written, as one no rule types does.
+Generated code still identical to `main` per target (9711 and 51); js 8941 green.
+
+Tried and backed out: one null check on `ty` (`walkGuarded` deleted). It refuses programs it never
+saw, each a decision: filed `the-null-checks-read-every-value-s-type` (top of To Do).
+
+Left, and why it's in step 3: `refuseUntypedBinds`, `typeUntypedBinds`, `markCallValues`,
+`valueTypeOf`, `destructureSlots`, `repliedTypes`, `typeLambdaParams`, `typeSlotLambdas` (about 600
+lines) write `valueTypeEnc`, `typeBind` and `typeSlot` marks where `inferType` has no answer under
+their own scope; codegen reads those marks. Reproducing that selection from `ty` keeps the scope.
+They go when each codegen reads `ty` (step 3), their messages moved onto checks reading `ty`.
+`validateBody` threads its own `typeEnv` (71 uses in validate) through about 1100 lines: reading `ty`
+there is a rewrite of it, not a substitution.
 
 Tests changed: `classes/param_capabilities.test.js` read `coords.x` on a positional term (no such
 field; validate let it through on a cell param): it replaces the cell whole, and its constructor
