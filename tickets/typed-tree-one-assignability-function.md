@@ -85,3 +85,34 @@ and the branch, so no row is worse and none turned green; the baseline is the re
 (`the-reply-shape-matrix-builds-through-each-target-s-compiler`, on `main`). The rows this
 ticket's rule changes (a literal into a wider declared type in a return, an arg, a term's field)
 aren't in the matrix: its reads write no widening. They're `literal_into_type.test.js`'s.
+
+## Sent back from review (2026-12-13)
+
+A regression: a bind of an `if` of literals into a wider type compiles on `main` and is refused on
+the branch (`literalsOf` sees no literal through an `if`). Compiled on js, erlang and rust, `main`
+(origin/main) beside the branch (339cf615):
+
+```brevity
+x Float = if (c) 1 else 2
+```
+
+| Place | `main` | branch |
+|---|---|---|
+| bind, `x Float = if (c) 1 else 2` | compiles | "Cannot bind 'x Float' to a value that is Integer" |
+| arg, `f(if (c) 1 else 2)` into a Float | compiles | compiles, not widened |
+| return, `(c Boolean) : Float -> if (c) 1 else 2` | refused | refused |
+| cell, `x *Float = if (true) 1 else 2` | refused | refused |
+
+The branch literals are written where the Float is declared, so the rule takes them in each place.
+
+Also a gap left: a default of an expression of literals isn't checked, `(x Integer = 1 + 0.5)`
+compiles (`checkParamDefaults` checks only a bare literal), on `main` and the branch alike.
+
+Before readying again:
+1. An `if` whose branch values are literals (or expressions of them) takes the declared type in a
+   bind, an arg, a return and a cell, its literals widened; a narrowing is refused. Tests on every
+   target, run.
+2. A param default of an expression of literals is checked as a bind's is.
+
+Open, the user's to decide (not steps): the expression-of-literals reading (`e Float = 7 / 2` is
+3.5), and "exact" read by category (`x Float = 9007199254740993` compiles).
