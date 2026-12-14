@@ -87,13 +87,14 @@ To check: `node opre/opre.mjs build --target rust kanban/bv`, then per file copy
 `.scratch/rep/__main__.bv` (an app path is read from the cwd, never absolute: `/` paths are
 app-root-relative).
 
-## Done (2026-12-13)
+## Done (2026-12-14)
 
-On `t/the-bv-board-builds-and-runs-on-rust`, uncommitted. The board builds on rust (0 cargo
-errors over its 11 files), `--print` gives js's output line for line, and
-`kanban/profile-bv.mjs --target rust` runs through; rust's column is in
-`notes/opre-targets-2026-12-10.md` (measured with js and erlang the same day). Beyond the typed
-uses of the investigation, running it needed:
+On `t/the-bv-board-builds-and-runs-on-rust`, one commit on `main` 3063d3a5 (rebased onto its new
+wire forms: an op's args bracketed, a reply collapsed). The board builds on rust (5.8 min cold),
+`--print` gives js's output line for line (1050 lines), and `kanban/profile-bv.mjs --target
+rust` runs through, reading every ticket file at start as js and erlang do; rust's figures are in
+`notes/opre-targets-2026-12-10.md`. Beyond the typed uses of the investigation, running it
+needed:
 
 - **Each dispatch arm a method of its own** (`armsAsMethods`, src/codegen/rust/handlers.js):
   `__main__`'s one 610 KB `handle_op_body` took hours to optimise; its release build is about
@@ -110,12 +111,41 @@ uses of the investigation, running it needed:
 - **A term's or Tuple's map built as `_bv_map`**, not `m`, which a local `m` in a lambda read
   instead of its own (the Inbox's dates, so its order). Test:
   `__tests__/types/values_built_of_a_local_named_m`.
+- **A call used as a value is marked inside a lambda** as in a function's body
+  (`markFunctionValues`, src/type_infer.js): the walk stopped at a lambda, so erlang compared a
+  reply's packed form with a literal there (found probing). Test:
+  `__tests__/types/typed_uses_of_replies` (`in a map's function`).
 
-Full suite green (30024, then opre 101). Filed from it: `erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-its-reply`,
+### Probed
+
+Each shape built and sent one message, on `main` 3063d3a5 and the branch, js / erlang / rust.
+"ok": the reply the shape should give, with its `ty`; all on the branch's js and erlang match
+`main`'s except where named.
+
+| Shape | main js | main erl | main rust | branch js | branch erl | branch rust |
+|---|---|---|---|---|---|---|
+| cell in Math.min: handler, lambda; Math.max in a class's function | ok | ok | doesn't build | ok | ok | ok |
+| regex replace (handler), contains (lambda) | ok | ok | doesn't build | ok | ok | ok |
+| a Boolean element in `and`: handler, lambda | ok | ok | doesn't build | ok | ok | ok |
+| a sum in a loop's condition | ok | ok | doesn't build | ok | ok | ok |
+| a Text ordered: handler, lambda | ok | ok | doesn't build | ok | ok | ok |
+| an `if` of local cells written to one | ok | ok | doesn't build | ok | ok | ok |
+| an untyped bind of a cell after a guard, a local function | ok | ok | ok | ok | ok | ok |
+| a field of an element, handler | ok | ok | ok | ok | ok | ok |
+| a Text `if` beside a local, lambda | ok | ok | doesn't build | ok | ok | ok |
+| a reply compared with a literal, handler | ok | "many" | doesn't build | ok | ok | ok |
+| a reply compared with a literal, lambda | ok | "many" | doesn't build | ok | ok | ok |
+| a term of a local `m`, handler | ok | ok | ok | ok | ok | ok |
+| a term of a local `m`, lambda | ok | ok | `""` | ok | ok | ok |
+| a map replied whose lambda ends in its own typed local (sum, field) | refused | refused | refused | refused | refused | refused |
+
+The last row is a gap `main` has too: filed `a-map-whose-lambda-ends-in-its-own-local-has-no-reply-type`
+(Inbox). Not probed: positional against named args and the deferred path, for these shapes; a
+class's function beyond Math.max.
+
+Filed from it: `erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-its-reply`,
 `rust-a-tuple-bound-in-a-lambda-doesn-t-build`,
-`a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust` (Exterminate),
-`js-text-of-an-integer-compiles-and-throws-at-runtime` (Inbox).
-
-Left: rust's start goes quiet for the profiler before it has read the ticket files (89 messages,
-3 reads, where js and erlang read all 1042), and its first key takes 1.5 s; how its start is
-ordered isn't traced.
+`a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust`,
+`opre-an-interrupted-build-marks-its-old-binaries-current` (Exterminate),
+`js-text-of-an-integer-compiles-and-throws-at-runtime`,
+`a-map-whose-lambda-ends-in-its-own-local-has-no-reply-type` (Inbox).
