@@ -23,7 +23,6 @@ rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
 a-private-function-s-rest-param-refuses-named-args
 a-rest-param-after-another-param
 rust-a-lambda-s-local-function-called-as-its-value
-change-opre-from-to-fr
 a-tuple-alone-in-a-call-s-parens-is-its-args
 erlang-a-call-on-an-actor-replied-through-anything-goes-to-null
 narrowing-anything-to-a-type-its-value-isn-t
