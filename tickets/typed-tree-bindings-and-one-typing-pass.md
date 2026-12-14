@@ -136,19 +136,6 @@ Filed: `a-spread-destructure-of-a-cell-binds-no-names` (Exterminate).
 Branch: +1521/−162 at step 1. Steps 2 and 3 delete validate's and codegen's inference; readied only
 once the branch deletes more than it adds.
 
-## Blocked
-
-Two dom tests (`__tests__/browser/script.dom.test.js`, "first by ID" and "element rep") read
-`el.inner_html()` where `el = document.first(selector: …)`. `first` replies `Element`; the HTML
-document gives `inner_html` to `TextElement` and `ParentElement` only (void elements have none,
-src/codegen/browser/runtime.js:122). The typer finds no such op; `main` compiles it because nothing
-read `Element`'s document. Options:
-1. The document's `first` (or `Element`) carries `inner_html`: the DOM gives every element one.
-2. The tests narrow the element first.
-3. A send of an op a documented class lacks is refused by its own message (as `Svc.nope` is),
-   and these tests expect it.
-Leaning 1 (the DOM's own fact), or 3 if the void-element distinction is meant to hold.
-
 ## Decision (2026-12-13, the user's): follow the DOM, reads on every element
 
 Follow actual DOM and browser behaviour unless a clear principle demands a variance.
