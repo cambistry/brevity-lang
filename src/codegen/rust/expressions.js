@@ -2027,6 +2027,11 @@ function rustIfTails(expr) {
 function genRustIfExpr(expr, typeEnv, eCtx, indent, targetType) {
   // A branch whose value is `null` beside one that's a value: both are one Rust type, a Value.
   if (targetType === undefined && rustIfTails(expr).some(t => t?.type === 'NullLiteral')) targetType = 'Value';
+  // So are branches of different types, each known (`if (c) 1 else 2.5`): a value of their union.
+  if (targetType === undefined) {
+    const types = rustIfTails(expr).map(t => (t ? JSON.stringify(inferType(t, typeEnv)) : undefined));
+    if (types.every(t => t !== undefined) && new Set(types).size > 1) targetType = 'Value';
+  }
   const code = genRustIfOf(expr, typeEnv, eCtx, indent, targetType);
   // So is one whose value is a call on an actor's reply (rustBranchValue), when nothing gives the
   // \`if\` a type: a call is known to be one only once it's generated.

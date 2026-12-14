@@ -7,19 +7,11 @@
 //      (src/spread_reads.js; notes/a-type-value-destructures-only-by-spread-2026-12-05.md).
 // Only Tuple unwraps to its one value; a declared type keeps itself.
 import { inferType } from './type_infer.js';
-import { members, isUnion } from './type_enc.js';
+import { assignable } from './assignable.js';
 import { typeShown } from './type_shown.js';
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// Whether a value of `s` fits `t`, both encoded.
-function assignable(s, t) {
-  if (s === undefined || t === undefined) return false;
-  if (same(s, t) || t === 'Anything') return true;
-  if (isUnion(s)) return members(s).every(m => assignable(m, t));
-  if (isUnion(t)) return members(t).some(m => assignable(s, m));
-  return false;
-}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const BODY_KEYS = ['body', 'then', 'else'];
 
@@ -35,10 +27,10 @@ export function lowerTypeValueReads(ast, decls, envOf) {
   // \`spread\`: the error points to the value's spread (not for a type pattern, which opens one type).
   const readOf = (v, t, what, inFn, src, spread = true) => {
     const decl = decls.get(v);
-    if (!decl || assignable(v, t)) return null;
+    if (!decl || assignable(v, t) === true) return null;
     const shown = typeShown(v);
     const own = presentations.get(v) || [];
-    const p = own.find(c => assignable(c.type, t));
+    const p = own.find(c => assignable(c.type, t) === true);
     if (p) {
       if (p.fn === inFn) {
         throw new Error(`${what}, in the 'as ${p.written}' clause of 'term ${shown}': it would call the clause itself`);

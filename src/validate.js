@@ -1,3 +1,4 @@
+import { assignable, widenLiteral, literalsType } from './assignable.js';
 import { isShapeEnc } from './shape_holds.js';
 import { typeShown } from './type_shown.js';
 import { bindTupleSlots } from './tuple_slots.js';
@@ -1934,6 +1935,7 @@ function validateProgram(ast, options = {}) {
   // Again, for the field reads on the values typed since.
   markFieldTypes(ast);
   checkDeclaredReturns(ast);
+  checkParamDefaults(ast);
   checkFunctionTypeClauses(ast, actorByName);
   // A typed read of a type's value: the value, a presentation, or its first field.
   lowerTypeValueReads(ast, typesByAddress(ast), (actor, fn, body) => {
@@ -3235,6 +3237,32 @@ function serviceTypesIn(ast, remotesParsed, alias) {
   };
 }
 
+// A param's default of literals (a literal, or an expression or \`if\` of them alone) is a value of
+// its type, as a bind's is: a wider numeric type takes it where it's exact (src/assignable.js). A
+// \`null\` default is an optional param's (notes/optional-params-2026-12-04.md).
+const DEFAULT_LITERALS = new Set(['IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'StringLiteral', 'BoolLiteral']);
+function checkParamDefaults(ast) {
+  const actorByName = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
+  const a = (x) => (/^[AEIOU]/.test(x) ? `an ${x}` : `a ${x}`);
+  const visit = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(visit); return; }
+    if ((n.type === 'FunctionDecl' || n.type === 'Function') && Array.isArray(n.params)) {
+      for (const p of n.params) {
+        const d = p?.defaultValue;
+        if (!d || p.typeEnc === undefined || !(DEFAULT_LITERALS.has(d.type) || literalsType(d) !== undefined)) continue;
+        const t = inferType(d, new Map()) ?? literalsType(d);
+        if (assignable(t, p.typeEnc, { ...inClasses(actorByName), literal: d }) === false) {
+          throw new Error(`Param '${p.name}': its default is ${a(shown(t))}, and it takes ${a(shown(p.typeEnc))}${d.loc?.line ? ` (line ${d.loc.line})` : ''}`);
+        }
+        widenLiteral(d, p.typeEnc);
+      }
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
+  };
+  visit(ast.actors);
+}
+
 // Slice 3 of types-implementation-plan-2026-04-27: validate `Name(args)` call
 // sites against the declared type: positional and named args against its fields.
 // A header's return type (\`(…) : T\`) holds at every return point, the tail included: a value of
@@ -3250,10 +3278,11 @@ function checkDeclaredReturns(ast) {
         if (fields.length !== 1 || !fields[0].positional) continue;
         const f = fields[0];
         const value = f.expr ?? (f.name ? { type: 'Identifier', name: f.name } : null);
-        const t = value?.resultTypeEnc ?? inferType(value, env);
-        if (t !== undefined && canJudgeEnc(t, actorByName) && canJudgeEnc(declared, actorByName) && assignableEnc(t, declared, actorByName) === false) {
+        const t = value?.resultTypeEnc ?? inferType(value, env) ?? literalsType(value);
+        if (t !== undefined && canJudgeEnc(t, actorByName) && canJudgeEnc(declared, actorByName) && assignable(t, declared, { ...inClasses(actorByName), literal: value }) === false) {
           throw new Error(`${fn.name ? `'${fn.name}'` : 'This function'} declares '${shown(declared)}', and a path returns ${shown(t)}${node.loc?.line ? ` (line ${node.loc.line})` : ''}`);
         }
+        widenLiteral(value, declared);
       }
     };
     const visit = (n) => {
@@ -4041,7 +4070,7 @@ function checkTextArgsAndOperands(ast) {
     const t = inferType(expr, env);
     if (t === undefined || t === null || !(scalar(t) || isList(t) || t === 'Boolean')) return;
     if (t === want) return;
-    if (isLiteral(expr) && LITERAL_FORMS.get(t)?.includes(want)) return;
+    if (isLiteral(expr) && assignable(t, want, { literal: expr }) === true) { widenLiteral(expr, want); return; }
     throw new Error(`${what} takes ${a(want)}, got ${a(show(t))}`);
   };
   const checkMethod = (node, env) => {
@@ -5158,15 +5187,13 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // A tuple written out is of its shape, where its entries' types are known (literalShape):
   // 'Tuple' narrows to any shape.
   const argTypeOf = (expr) => literalShape(expr, typeEnv)
-    ?? inferExpressionTypeEnc(expr, typeEnv, actorNameSet);
+    ?? inferExpressionTypeEnc(expr, typeEnv, actorNameSet) ?? literalsType(expr);
   const remoteName = (t) => (typeof t === 'string' && t.includes(':') ? splitAddress(t).filter(x => x !== '*').at(-1) : null);
   // A tuple whose shape isn't known here is narrowed to a shape at the call
   // (notes/object-model-2026-12-02.md, narrowing); one whose shape is known is a tuple wherever
   // any is taken (a document's \`Tuple\`).
-  const acceptsArg = (argType, expected) => assignableEnc(argType, expected, actorByName)
-    || (remoteName(argType) !== null && remoteName(argType) === expected)
-    || (argType === 'Tuple' && isShapeEnc(expected))
-    || (expected === 'Tuple' && isShapeEnc(argType));
+  // A literal arg (`literal`, its node) takes a wider numeric type it's exact in.
+  const acceptsArg = (argType, expected, literal = null) => assignable(argType, expected, { ...inClasses(actorByName), remoteName, literal }) === true;
   // Check arg-to-param type compatibility for a call that already matched
   // `clause`. Throws with a locating message on first mismatch.
   // A bare name of a function is a call (src/bare_calls.js): where a function is wanted,
@@ -5174,7 +5201,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const fnHint = (argExpr, expected) => (argExpr?.bareCall && (expected === 'Function' || isFn(expected)) ? `; the function itself is '&${argExpr.callee.name}'` : '');
   // An arg that may be null is judged where a guard can be seen (checkNullableUses): here, its
   // value. Its param's type, when it holds no null, is kept on it for that.
-  const acceptsParam = (argType, expected) => acceptsArg(withoutNull(argType), expected);
+  const acceptsParam = (argType, expected, literal) => acceptsArg(withoutNull(argType), expected, literal);
   const wantsValue = (argExpr, sp, label) => {
     if (argExpr && typeof argExpr === 'object' && sp.typeEnc !== 'Anything' && !encMembers(sp.typeEnc).includes(null)) {
       Object.defineProperty(argExpr, 'paramWanted', { value: { typeEnc: sp.typeEnc, label }, configurable: true, enumerable: false });
@@ -5189,9 +5216,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       wantsValue(argExpr, sp, `${label} positional arg ${i + 1}`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
-      if (!acceptsParam(argType, sp.typeEnc)) {
+      if (!acceptsParam(argType, sp.typeEnc, argExpr)) {
         throw new Error(`${label} positional arg ${i + 1}: '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
+      widenLiteral(argExpr, sp.typeEnc);
     }
     for (const sp of sigNamed) {
       const key = sp.key || sp.name;
@@ -5200,9 +5228,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       wantsValue(argExpr, sp, `${label} named arg '${key}'`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
-      if (!acceptsParam(argType, sp.typeEnc)) {
+      if (!acceptsParam(argType, sp.typeEnc, argExpr)) {
         throw new Error(`${label} named arg '${key}': '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
+      widenLiteral(argExpr, sp.typeEnc);
     }
   };
   // A typed local, a typed cell and every write to a cell take an instance as a
@@ -5226,17 +5255,17 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // it as another type, and instances are checkInstanceFits'.
   const declaredTypes = new Map((run.ast?.types || []).map(t => [`:${t.name}`, t]));
   const isPlain = (m) => m === 'Anything' || comparable(m) || (isList(m) && isPlain(listElement(m)));
+  // `literal`: the value's node, when it's a literal (src/assignable.js).
   const fits = (m, d, literal) => {
     if (d === undefined || d === 'Anything' || m === 'Anything' || m === d) return true;
     if (isUnion(d)) return encMembers(d).some(x => fits(m, x, literal));
-    if (comparable(d)) return literal && typeof m === 'string' && !!LITERAL_FORMS.get(m)?.includes(d);
-    if (isList(d)) return isList(m) && fits(listElement(m), listElement(d), false);
+    if (comparable(d)) return assignable(m, d, { literal }) === true;
+    if (isList(d)) return isList(m) && fits(listElement(m), listElement(d), null);
     const decl = declaredTypes.get(d);
     if (!decl) return true;
     const fields = decl.fields || [];
     return fields.length === 1 && !fields[0].named && fields[0].paramTypeEnc !== undefined && fits(m, fields[0].paramTypeEnc, literal);
   };
-  const LITERALS = new Set(['IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'StringLiteral']);
   const checkValueFits = (name, declared, value, verb, sigil) => {
     if (declared === undefined || !value || value.type === 'FunctionCallExpr' || value.type === 'DotCallExpr' || value.attestedAsEnc !== undefined) return;
     const held = argTypeOf(value) ?? inferType(value, typeEnv);
@@ -5249,7 +5278,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
     }
     if (!encMembers(t).every(isPlain)) return;
-    if (encMembers(t).every(m => fits(m, declared, LITERALS.has(value.type)))) return;
+    if (encMembers(t).every(m => fits(m, declared, value))) { widenLiteral(value, declared); return; }
     throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
   };
   const walkForInstanceFits = (node) => {
@@ -5505,7 +5534,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (acceptsArg(argType, expected)) return 'yes';
     if (!canJudgeEnc(argType, actorByName) || !canJudgeEnc(expected, actorByName)) return 'maybe';
     // A union arg, or a class that a subclass value could fill, might still fit.
-    const could = encMembers(argType).some(m => assignableEnc(m, expected, actorByName) || assignableEnc(expected, m, actorByName));
+    const could = encMembers(argType).some(m => assignable(m, expected, inClasses(actorByName)) || assignable(expected, m, inClasses(actorByName)));
     return could ? 'maybe' : 'no';
   };
   const clauseFit = (params, call) => {
@@ -5590,7 +5619,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   };
   const mentionsName = mentions(n => n.type === 'Identifier' || n.type === 'RefRead');
   const mentionsCall = mentions(n => isCall(n) || n.type === 'Function');
-  const mentionsLiteral = mentions(n => LITERAL_FORMS.has(inferLiteralTypeEnc(n)) && n.type !== 'TypeConstruction');
+  const mentionsLiteral = mentions(n => LITERAL_TYPES.has(inferLiteralTypeEnc(n)) && n.type !== 'TypeConstruction');
   const valueType = (expr) => {
     if (!expr) return null;
     if (isCall(expr)) {
@@ -5624,6 +5653,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
     if (expr.type === 'UnaryExpr' && expr.op === '-') return valueType(expr.operand ?? expr.arg);
     const type = inferType(expr, typeEnv);
+    // An `if` of literals whose branches differ: its literals' types, each judged.
+    if (type === undefined && literalsType(expr) !== undefined) return { type: literalsType(expr), narrowable: false, literal: true };
     return type !== undefined ? { type, narrowable: mentionsName(expr) || mentionsCall(expr), literal: mentionsLiteral(expr) } : null;
   };
 
@@ -5803,7 +5834,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
       const kept = nameTypes.get(item.name);
       if (kept === undefined || kept === null || mentionsAnythingEnc(kept)) continue;
-      const bad = slots.filter(t => t !== undefined && canJudgeEnc(kept, actorByName) && canJudgeEnc(t, actorByName) && assignableEnc(t, kept, actorByName) === false);
+      const bad = slots.filter(t => t !== undefined && canJudgeEnc(kept, actorByName) && canJudgeEnc(t, actorByName) && assignable(t, kept, inClasses(actorByName)) === false);
       if (bad.length) {
         throw new Error(`Cannot bind '${item.name}' to '${called.label}()' — it can return ${[...new Set(bad.flatMap(encMembers))].map(shown).join(' | ')} there: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
       }
@@ -6167,7 +6198,7 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
       if (!p || p.rest || t === undefined || t === 'Anything') return;
       if ((p.typeEnc === undefined && !p.typeUnencoded) || p.fromSlot) { p.typeEnc = t; delete p.fromSlot; return; }
       if (p.typeEnc !== undefined && canJudgeEnc(p.typeEnc, actorByName) && canJudgeEnc(t, actorByName)
-        && assignableEnc(t, p.typeEnc, actorByName) === false) {
+        && assignable(t, p.typeEnc, inClasses(actorByName)) === false) {
         const a = (x) => (/^[AEIOU]/.test(x) ? `an ${x}` : `a ${x}`);
         throw new Error(`${what} passes '${p.name}' ${a(shown(t))}, which isn't ${a(shown(p.typeEnc))}`);
       }
@@ -6503,36 +6534,32 @@ function canJudgeEnc(t, actorByName) {
     || (classOfEnc(m, actorByName) && !actorByName.get(classOfEnc(m, actorByName)).asClauses?.length));
 }
 
-// Is `from` assignable to `to`, both encoded? The same type, `Anything` on either
-// side, a union (the target takes any member; a union source, only if each member
-// fits), or a class whose superclasses include the target's. Unknown → null.
-function assignableEnc(from, to, actorByName) {
-  if (from === undefined || to === undefined) return null;
-  if (from === to) return true;
-  if (from === 'Anything' || to === 'Anything') return true;
-  // An instance of a class is an actor.
-  if (to === 'Actor' && isInstance(from)) return true;
-  if (isUnion(to)) {
-    if (isUnion(from)) return encMembers(from).every(fm => assignableEnc(fm, to, actorByName));
-    return encMembers(to).some(tm => assignableEnc(from, tm, actorByName));
+// The classes `actorByName` holds, for `assignable` (src/assignable.js): a class's instance is its
+// ancestors'.
+const ancestryOf = new WeakMap();
+function inClasses(actorByName) {
+  if (!actorByName) return {};
+  if (!ancestryOf.has(actorByName)) {
+    const supertypes = (t) => {
+      const start = classOfEnc(t, actorByName);
+      if (!start) return [];
+      const out = [];
+      const visited = new Set();
+      const stack = [start];
+      while (stack.length) {
+        const cur = stack.pop();
+        if (visited.has(cur)) continue;
+        visited.add(cur);
+        for (const st of actorByName.get(cur)?.supertypes || []) {
+          out.push(classEnc(st.supertype));
+          stack.push(st.supertype);
+        }
+      }
+      return out;
+    };
+    ancestryOf.set(actorByName, { supertypes });
   }
-  if (isUnion(from)) return false; // a union can't narrow to a single type without a guard
-  // A List takes a List whose elements fit; a bare `List` (a document's) takes any List.
-  if (isList(from) && (to === 'List' || isList(to))) return to === 'List' || assignableEnc(listElement(from), listElement(to), actorByName) === true;
-  const start = classOfEnc(from, actorByName);
-  if (!start) return false;
-  const visited = new Set();
-  const stack = [start];
-  while (stack.length) {
-    const cur = stack.pop();
-    if (visited.has(cur)) continue;
-    visited.add(cur);
-    for (const st of actorByName.get(cur)?.supertypes || []) {
-      if (classEnc(st.supertype) === to) return true;
-      stack.push(st.supertype);
-    }
-  }
-  return false;
+  return ancestryOf.get(actorByName);
 }
 
 // Whether an encoded type says `Anything` anywhere in it.
@@ -6636,7 +6663,7 @@ function remoteReturnShapes(call, remotesParsed, typeEnv, dependencyNames, selec
 function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actorByName) {
   if (opaque || alternatives.length === 0) return;
   const mismatch = (declared, actual) => canJudgeEnc(declared, actorByName) && canJudgeEnc(actual, actorByName)
-    && assignableEnc(actual, declared, actorByName) === false;
+    && assignable(actual, declared, inClasses(actorByName)) === false;
 
   if (s.type === 'TypedAssign') {
     const declaredEnc = s.typeNameEnc;
@@ -6708,13 +6735,13 @@ function checkFunctionTypeClauses(ast, actorByName) {
     return slots;
   };
   const overlaps = (a, b) => a === undefined || b === undefined || mentionsAnythingEnc(a) || mentionsAnythingEnc(b)
-    || assignableEnc(a, b, actorByName) !== false || assignableEnc(b, a, actorByName) !== false;
+    || assignable(a, b, inClasses(actorByName)) !== false || assignable(b, a, inClasses(actorByName)) !== false;
   const sameSlots = (got, want, fits) => got.length === want.length
     && got.every((g, i) => (g.name ?? null) === (want[i].name ?? null) && fits(g.typeEnc, want[i].typeEnc));
   const paramsOf = (fn) => (fn.params || []).filter(p => !p.rest).map(p => ({ name: p.positional === false ? (p.key ?? p.name) : null, typeEnc: p.typeEnc }));
   // A lambda's `-> expr` is its one reply.
   const repliesOf = (fn) => returnShapes(Array.isArray(fn.body) ? fn : { ...fn, body: [{ type: 'Reply', fields: [{ expr: fn.expr, positional: true, type: null }], tailValue: true }] }, fnOuterTypes(fn));
-  const into = (g, w) => g === undefined || w === undefined || mentionsAnythingEnc(g) || mentionsAnythingEnc(w) || assignableEnc(g, w, actorByName) !== false;
+  const into = (g, w) => g === undefined || w === undefined || mentionsAnythingEnc(g) || mentionsAnythingEnc(w) || assignable(g, w, inClasses(actorByName)) !== false;
   const fitsSig = (fn, sig) => {
     if (!sameSlots(paramsOf(fn), slotsOf(sig.args), overlaps)) return false;
     const { alternatives, orSelf, opaque } = repliesOf(fn);
@@ -6763,10 +6790,8 @@ function checkFunctionTypeClauses(ast, actorByName) {
 // A narrowable value is wrong only when no member of its type could hold a T;
 // any other, when some member can't.
 // A literal takes the form its annotation asks for: `d Decimal = 0`, `b Blob = "hi"`.
-const NUMERIC_FORMS = ['Integer', 'Decimal', 'Float'];
-const LITERAL_FORMS = new Map([
-  ['Integer', NUMERIC_FORMS], ['Decimal', NUMERIC_FORMS], ['Float', NUMERIC_FORMS], ['Text', ['Text', 'Blob']],
-]);
+// The types a literal is written in.
+const LITERAL_TYPES = new Set(['Integer', 'Decimal', 'Float', 'Text']);
 
 // A destructure's item as its own bind: its name as written, a cell's (`a *Integer`, whose local
 // is hidden) from what it shows.
@@ -6870,11 +6895,13 @@ function checkAnnotationValue(s, value, actorByName) {
   const members = encMembers(type);
   // A name holding an actor is asked for `as` at run time, and may hold a
   // subclass that has clauses: that's the runtime's to judge.
-  const holds = (m) => assignableEnc(m, declaredEnc, actorByName)
-    || (literal && typeof m === 'string' && LITERAL_FORMS.get(m)?.includes(declaredEnc))
+  const holds = (m) => assignable(m, declaredEnc, { ...inClasses(actorByName), literal: literal ? s.value : null }) === true
     || (narrowable && !!classOfEnc(m, actorByName));
   const wrong = narrowable ? !members.some(holds) : !members.every(holds);
-  if (!wrong) return;
+  if (!wrong) {
+    if (literal) widenLiteral(s.value, declaredEnc);
+    return;
+  }
   const is = members.length > 1 ? 'can be' : 'is';
   const named = s.value?.type === 'Identifier' || s.value?.type === 'RefRead' ? (s.value.shownAs ?? s.value.name) : null;
   const shownType = shown(type);
@@ -7163,7 +7190,7 @@ function matchRemoteSigs(expr, sigs, label, dep, typeEnv, actorByName) {
       const sigType = sigPositional[i]?.typeEnc;
       // A tuple built for the arg is held as one, and checked against the shape where it runs.
       if (callType === 'Tuple' && isShapeEnc(sigType)) continue;
-      if (callType !== undefined && sigType !== undefined && assignableEnc(callType, sigType, actorByName) === false) {
+      if (callType !== undefined && sigType !== undefined && assignable(callType, sigType, inClasses(actorByName)) === false) {
         errors.push(`positional arg ${i + 1}: expected ${shown(sigType)}, got ${shown(callType)}`);
         typeMismatch = true;
         break;
@@ -7175,7 +7202,7 @@ function matchRemoteSigs(expr, sigs, label, dep, typeEnv, actorByName) {
       if (!aName) continue;
       const callType = argType(a);
       const sigParam = sigNamed.find(p => p.name === aName);
-      if (callType !== undefined && sigParam?.typeEnc !== undefined && assignableEnc(callType, sigParam.typeEnc, actorByName) === false) {
+      if (callType !== undefined && sigParam?.typeEnc !== undefined && assignable(callType, sigParam.typeEnc, inClasses(actorByName)) === false) {
         errors.push(`named arg '${aName}': expected ${shown(sigParam.typeEnc)}, got ${shown(callType)}`);
         typeMismatch = true;
         break;

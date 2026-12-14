@@ -1116,6 +1116,8 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     let pick = |kind: &str| m.iter().find(|e| e.0 == kind);
     let hit = pick(k.as_str())
         .or_else(|| if k == "Integer" { pick("Float").or_else(|| pick("Decimal")) } else { None })
+        // A Decimal held as a Value is a number, as a Float is: in a slot of no Float, the Decimal.
+        .or_else(|| if k == "Float" { pick("Decimal") } else { None })
         .or_else(|| if k == "null" { pick("List") } else { None })
         // A type's value already in its wire form is a list, or its named values' object: when the
         // union's one member besides
@@ -1781,6 +1783,7 @@ function convertBranchExpr(raw, expr, targetType, brevityType) {
   // A branch that names a local takes a copy: the local is still read after the \`if\`.
   if (expr.type === 'Identifier' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) && targetType !== 'Value') return `${raw}.clone()`;
   if (targetType === 'Value' && expr.type === 'IntLiteral') return intToValue(raw);
+  if (targetType === 'Value' && expr.type === 'DecimalLiteral') return toJsonValue(raw, 'Decimal');
   // A local of a known type, made a Value as its type is.
   if (targetType === 'Value' && expr.type === 'Identifier' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) && typeof brevityType === 'string' && brevityType !== 'Anything') return toJsonValue(raw, brevityType);
   if (targetType === 'Value' && needsJsonWrap(expr)) return `json!(${raw})`;

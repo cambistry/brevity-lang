@@ -1,0 +1,122 @@
+// One assignability (notes/typed-tree-2026-12-09.md, decision 5): whether a value of type `from`
+// may stand where `to` is wanted, both encoded (src/type_enc.js). Every check, overload choice and
+// literal asks this one; true, false, or null when either type is unknown.
+//
+// `opts`:
+//   literal     the value's node, when it's a literal: a literal takes a numeric type declared
+//               where it's written when that type holds it exactly ("Rules settled"); so does
+//               an expression of literals alone (\`7 / 2\`), worked out in its own type, then
+//               converted
+//   supertypes  a class instance's type to its ancestors' types
+//   remoteName  a type to the name a remote's document gives it, or null
+
+import { isUnion, members, isList, listElement, isInstance, intern, unionOf } from './type_enc.js';
+import { isShapeEnc } from './shape_holds.js';
+
+// What a literal's own type is, and the wider types that take it: an Integer literal a Decimal or
+// a Float, a Decimal literal a Float (notes/typed-tree-2026-12-09.md, "Rules settled"). A Float
+// literal goes into no other type; a Text literal is a Blob's too.
+const LITERALS = {
+  IntLiteral: { own: 'Integer', into: ['Decimal', 'Float'] },
+  DecimalLiteral: { own: 'Decimal', into: ['Float'] },
+  FloatLiteral: { own: 'Float', into: [] },
+  StringLiteral: { own: 'Text', into: ['Blob'] },
+};
+
+// The literals an expression is made of, when it's made of literals alone (operators and parens
+// between them, or an `if` whose every branch's value is one); else null.
+const OPERATORS = new Set(['BinaryExpr', 'UnaryExpr', 'ParenExpr']);
+function literalsOf(node) {
+  if (!node || typeof node !== 'object') return null;
+  if (LITERALS[node.type]) return [node];
+  if (node.type === 'IfExpr') {
+    const branches = [node.then, node.else].map(literalsOf);
+    return branches.every(Boolean) ? branches.flat() : null;
+  }
+  if (node.type === 'IfBranch') {
+    const last = node.body?.at(-1);
+    return last?.type === 'ImplicitReturn' ? literalsOf(last.expr) : null;
+  }
+  if (!OPERATORS.has(node.type)) return null;
+  const parts = [node.left, node.right, node.operand ?? node.arg, node.expr].filter(Boolean).map(literalsOf);
+  return parts.length && parts.every(Boolean) ? parts.flat() : null;
+}
+
+// The type of a value of literals alone: its literals' own, a union where they differ (an `if`
+// whose branches are an Integer and a Decimal literal). Undefined for any other value.
+export function literalsType(node) {
+  const own = [...new Set((literalsOf(node) ?? []).map(l => LITERALS[l.type].own))];
+  return own.length > 1 ? intern(unionOf(own)) : own[0];
+}
+
+// Whether `literal` (a literal, or an expression of them) widens into `to`: each of its literals
+// is a value of `to`, or one `to` takes.
+const widens = (literal, from, to) => {
+  const leaves = literalsOf(literal);
+  if (!leaves || from === to) return false;
+  return leaves.every(l => LITERALS[l.type].own === to || LITERALS[l.type].into.includes(to));
+};
+
+export function assignable(from, to, opts = {}) {
+  if (from === undefined || to === undefined) return null;
+  if (from === to) return true;
+  if (from === 'Anything' || to === 'Anything') return true;
+  // A value of literals alone, an `if` of them typed as a union included: each literal judged.
+  if (widens(opts.literal, from, to)) return true;
+  // An instance of a class is an actor.
+  if (to === 'Actor' && isInstance(from)) return true;
+  // A union is wanted: any member takes it. A union is given: each member must fit, for it can't
+  // narrow to one without a guard.
+  if (isUnion(to)) {
+    if (isUnion(from)) return members(from).every(m => assignable(m, to, opts) === true);
+    return members(to).some(m => assignable(from, m, opts) === true);
+  }
+  if (isUnion(from)) return false;
+  // A List takes a List whose elements fit; a bare `List` (a document's) takes any List.
+  if (isList(from) && (to === 'List' || isList(to))) {
+    return to === 'List' || assignable(listElement(from), listElement(to), { ...opts, literal: null }) === true;
+  }
+  // A tuple the compiler holds whole (`Tuple`) and a shape, either way.
+  if ((from === 'Tuple' && isShapeEnc(to)) || (to === 'Tuple' && isShapeEnc(from))) return true;
+  // A remote's type, by the name its document gives it.
+  if (opts.remoteName && opts.remoteName(from) !== null && opts.remoteName(from) === to) return true;
+  // A class's instance is its ancestors'.
+  return !!opts.supertypes?.(from)?.includes(to);
+}
+
+// A literal that `to` takes by widening, written as a literal of the type that takes it: an
+// Integer literal into a Decimal is a Decimal literal, so each target makes that type's value.
+export function widenLiteral(literal, to) {
+  if (!literalsOf(literal) || to === undefined || members(to).includes('Anything')) return;
+  for (const value of branchValues(literal)) {
+    const leaves = literalsOf(value);
+    // The type it takes: one of `to`'s that holds each of its literals as they are, else one that
+    // takes them by widening.
+    const own = (m) => leaves.every(l => LITERALS[l.type].own === m);
+    if (members(to).some(own)) continue;
+    const into = members(to).find(m => widens(value, null, m));
+    // An expression of them is worked out in its literals' type, then converted as `as` converts
+    // (`e Float = 7 / 2` is 3.0).
+    if (leaves.length > 1) { if (into !== undefined) convertInPlace(value, into); continue; }
+    for (const l of leaves) {
+      if (LITERALS[l.type].own === into) continue;
+      if (into === 'Decimal') l.type = 'DecimalLiteral';
+      else if (into === 'Float') { l.type = 'FloatLiteral'; l.value = Number(l.value); }
+    }
+  }
+}
+
+// The node made `node as t`, where it stands (src/as_check.js lowerAs): a scalar's descriptor
+// is its name.
+function convertInPlace(node, t) {
+  const expr = { ...node };
+  for (const k of Object.keys(node)) delete node[k];
+  Object.assign(node, { type: 'AsExpr', expr, typeNameEnc: t, desc: t });
+}
+
+// The values a value of literals gives: an `if`'s, one a branch, each taking the declared type on
+// its own (`x Integer | Decimal = if (c) 1 else 2.5` keeps `1` an Integer); any other, itself, its
+// literals one value's (`1 + 0.5`).
+const branchValues = (node) => (node.type === 'IfExpr' ? [node.then, node.else].flatMap(branchValues)
+  : node.type === 'IfBranch' ? branchValues(node.body.at(-1).expr)
+  : [node]);

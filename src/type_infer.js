@@ -7,6 +7,7 @@ import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_method
 import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
 import { listOf, isList, listElement, unionOf, members, intern } from './type_enc.js';
+import { assignable } from './assignable.js';
 
 const NUMERIC = new Set(['Integer', 'Float', 'Decimal']);
 export const ANY_LIST = listOf('Anything');
@@ -127,10 +128,7 @@ export const withoutNull = (t) => {
 // list of anything beside another list.
 export function typesCompatible(a, b) {
   if (!known(a) || !known(b)) return true;
-  if (a === b) return true;
-  if (a === 'Anything' || b === 'Anything') return true;
-  if (a === ANY_LIST || b === ANY_LIST) return isList(a) && isList(b);
-  return false;
+  return assignable(a, b) === true || assignable(b, a) === true;
 }
 
 function promoteNumeric(a, b) {

@@ -10,6 +10,7 @@
 
 import { isUnion, members, show } from './type_enc.js';
 import * as AST from './ast.js';
+import { assignable, widenLiteral } from './assignable.js';
 
 const nullable = (t) => isUnion(t) && members(t).includes(null);
 
@@ -28,19 +29,13 @@ function nullDefaults(list, { isNamed, typeOf, hasDefault, setDefault }) {
   }
 }
 
-// The types a literal default may be a value of.
-const LITERAL_FITS = {
-  IntLiteral: ['Integer', 'Float', 'Decimal'],
-  FloatLiteral: ['Float', 'Decimal'],
-  DecimalLiteral: ['Decimal'],
-  StringLiteral: ['Text'],
-  BoolLiteral: ['Boolean'],
-};
+// A literal default is a value of its field's type: its own, or a wider one that takes it
+// (src/assignable.js).
+const LITERAL_TYPES = { IntLiteral: 'Integer', FloatLiteral: 'Float', DecimalLiteral: 'Decimal', StringLiteral: 'Text', BoolLiteral: 'Boolean', NullLiteral: null };
 const fits = (lit, t) => {
-  if (t === undefined || t === 'Anything') return true;
-  const ms = isUnion(t) ? members(t) : [t];
-  if (lit.type === 'NullLiteral') return ms.includes(null) || ms.includes('Anything');
-  return ms.some(m => m === 'Anything' || (LITERAL_FITS[lit.type] || []).includes(m));
+  if (t === undefined) return true;
+  if (!(lit.type in LITERAL_TYPES)) return members(t).includes('Anything');
+  return assignable(LITERAL_TYPES[lit.type], t, { literal: lit }) === true;
 };
 const a = (x) => (/^[AEIOU]/.test(x) ? `an ${x}` : `a ${x}`);
 
@@ -60,6 +55,7 @@ export function settleDefaults(ast) {
         const shown = f.named ? `'${f.name}'` : `${Number(f.name) + 1}`;
         throw new Error(`'term ${t.name}': field ${shown}'s default isn't ${a(show(f.paramTypeEnc))}`);
       }
+      widenLiteral(f.defaultValue, f.paramTypeEnc);
     }
     // A construction omits trailing positionals only: one with no default can't follow one with.
     const positional = fields.filter(f => !f.named);
