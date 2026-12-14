@@ -1,10 +1,12 @@
 ---
 created: 2026-12-13
 ---
-# A spread destructure of a cell binds no names
+# A spread destructure of a header param's cell binds no names
 
-A spread destructure whose source is a cell binds nothing: the next line's read of a name
-it binds is "not defined". On `main` (de96646f) too.
+A spread destructure whose source is a file's header param cell (`*(coords: *Point) -->`) binds
+nothing: the next line's read of a name it binds is "not defined". A file cell
+(`coords = *Point(0, 0)`) is fine, bare or parenthesized (`cx, cy = ...coords`). On `main`
+(de96646f) too.
 
 ```brevity
 *(
@@ -19,7 +21,7 @@ term Point(Integer, Integer)
 }
 ```
 
-Binding the cell's value first works:
+Parenthesized (`(x, y) = ...coords`) fails the same way. Binding the cell's value first compiles:
 
 ```brevity
   p Point = coords
