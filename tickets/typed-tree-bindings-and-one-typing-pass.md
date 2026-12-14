@@ -73,49 +73,60 @@ target (the scratch comparison in Probed), or each difference a report row turne
 `npm run test` green; more lines deleted than added. `typed-tree-check-mode-compares-inference-with-ty`
 isn't needed under this plan (the user's to move to Won't Do).
 
-## Step 1 in progress (2026-12-12)
+## Decisions (2026-12-13, the user's)
 
-State on the branch (`WIP:` commits), for resuming:
-- The typer runs in validate after name resolution, the imported-type rewrite and
-  `resolveTypeNames` (decision 4's place), after `markElementTypes` (moved there: it reads only
-  the documents). It's given the dependencies' documents (`remotesParsed`). `typeProgram` no
-  longer resolves names; compile_ast no longer calls it.
-- After the walk, a sweep lists every value node the walk never reached (`NODE_KINDS`, from
-  src/parser_types.js, says what's a node), a name it read through typed by its binding then.
-  Untyped nodes still throw `No type for this <node>` at the typer: to move to the end of validate,
-  after the checks, so a check's own message comes first.
-- `BV_UNTYPED_LOG=<file>` (SCRATCH, with `BV_DUMP_REMOTES`; remove before readying) logs each
-  untyped node with its test instead of throwing. Census: the matrix and programs, none; the js
-  suite, 1024 outside the mutation test (from 3857).
-- Rules added since: dependencies by their documents (a dependency's name its path, a destructured
-  member its document's one value or reply, a destructured class an instance at
-  `<path>:<Class>`, `Svc.Counter(…)` the same, a send by `receiverDoc` or the class's document,
-  a documented term's fields by `__typeDecls`); names.js binds a `viaClass` name in its class and
-  resolves a constructor clause (`actorDef`) as an actor; the typer walks clauses,
-  `constructorBody`, `asClauses`; a clause call and a `constructs` call an instance
-  (`classEncIn`); an overload family's send each clause's function's reply, joined; an outer
-  base's read its `outerTypeEnc`; `*T(…)` a T; a named args bag's fields walked; `NoMatch`,
-  `Fail`, `Decline`, `LabelInvoke` leave (no value, never untyped); `FnAddress` and
-  `closure_ref` moved from `inferType` into `typeByRules`; live text, template parts,
-  `RequestFrom`, `ObjectMerge`, `EntryAddress`, `sortBy`, `catch`, elements in the typer (moved
-  into `typeByRules` when `inferType` goes: there now they change validate's answers).
-- Since: sub handlers' params by their subject; documented callbacks' and term fields' params
-  passed to lambdas; shorthand args (`f(:key)`) and sigil reply fields bound by names.js; a
-  constructor body name-resolved (it wasn't); coercions (`db = Store as { … }`) by their
-  interface, a coercion with a constructor a class; overloaded functions by every clause; silent
-  functions reply `[]`; term destructures by fields; mutual recursion (`p`/`q`) left unsettled
-  until the outer fixed point; a class's function through its parents (here, or a documented
-  parent's); File/Dir by their protocol (no host document exists: a gap). Census 539.
-- Found: a parent class's document from a destructure-only `use :T = "svc"` isn't in
-  `remotesParsed` (it's `{}`), so `u.get()` on a child of it has no type, on `main` too.
-- Open for the user: a regex literal's type (`/\d+/`, only a Text method's pattern arg; no
-  builtin names it).
-- Left (census): callees whose function's reply is untyped (cascades), lambda params given no
-  type, destructured items of an untyped source, unbound names (`WebView`, `Y_singleton`,
-  `get.`), regex, non-live `closure_ref`, singleton classes (`*_singleton`), `Dir`/`File` cells,
-  `ServiceCoercion` names, `Function` nodes, `if`s over them.
-- Then: the two typing_pass tests that read `ast.untyped` rewritten; the "no type" error tested;
-  the full suite; generated code against `main` per target.
+- A regex literal's type is `Regex`. A Text or Blob method's pattern arg of its own kind may be one.
+- File and Dir are the host's, never the compiler's: their protocol comes from the host's
+  documents (`opre/file.mjs`, `opre/dir.mjs`), as every test that compiles them passes them. Dir's
+  document says what an entry is: its instance's `":[*]"` node (every `:[key]`, by the encoding's
+  rule for a node under a node), File's instance.
+- `typed-tree-check-mode-compares-inference-with-ty` to Nope.
+
+## Step 1 (2026-12-13)
+
+The typer types every node; an untyped one is the "no type" compile error, raised at the end of
+validate's checks (after them, so a check's own message comes first). `npm run test`: js, erlang,
+rust and browser green (35711), opre green (98); dom 728 of 730 (Blocked, below). Generated code
+identical to `main` (de96646f) over every matrix shape and program, per target (9711 and 51).
+
+Rules added, beyond the ones listed under Done: sends on a union, by each member, joined; a
+callee naming a type or class is no value (`Box(…)`, `*T(…)`, `Text("a")`); a cell construction's
+type from the encoder (`cellTypeEnc`); silent fields, named args by key, sigil reply fields by
+name; `if`s: a branch ending in a bind, one with no `else` as a value (`T | null`), branches that
+differ (their union), a branch's `null`; `[]` with `List[Anything]`; `class` at file level and in a
+class (names.js binds it); a class block's inherited functions (`forwardFnDecls`, names.js binds
+them to their declarations); remote parents (`remoteLayers`, a stub's `remoteReturns`); a
+documented class's instances (parents in the same document, published params, sub-services);
+a dependency answering as its document's class of its name (`use document`); a class a supplied
+document names bare (`body`); `__tick__`; constructor `super(…)`; write chains; `MemberFnRef`;
+`closure_ref` (names.js binds it); `parts`; `CellAddress`; a void `catch`; `BareTypeDecl`; terms
+by their qualified name (`W::X` beside `X`).
+
+Step 2 begun: `checkTextArgsAndOperands` reads `ty` (its scope building deleted). So `f() + 1`,
+`f` replying Text, is refused as `"a" + 1` is (`functions/return_shapes.test.js` changed to say so).
+
+Tests changed: `classes/param_capabilities.test.js` read `coords.x` on a positional term (no such
+field; validate let it through on a cell param): it replaces the cell whole, and its constructor
+arg is a positional Point (`0`, `1`). `types/typing_pass.test.js`: the no-type case is a compile
+error.
+
+Filed: `a-spread-destructure-of-a-cell-binds-no-names` (Exterminate).
+
+Branch: +1521/−162 at step 1. Steps 2 and 3 delete validate's and codegen's inference; readied only
+once the branch deletes more than it adds.
+
+## Blocked
+
+Two dom tests (`__tests__/browser/script.dom.test.js`, "first by ID" and "element rep") read
+`el.inner_html()` where `el = document.first(selector: …)`. `first` replies `Element`; the HTML
+document gives `inner_html` to `TextElement` and `ParentElement` only (void elements have none,
+src/codegen/browser/runtime.js:122). The typer finds no such op; `main` compiles it because nothing
+read `Element`'s document. Options:
+1. The document's `first` (or `Element`) carries `inner_html`: the DOM gives every element one.
+2. The tests narrow the element first.
+3. A send of an op a documented class lacks is refused by its own message (as `Svc.nope` is),
+   and these tests expect it.
+Leaning 1 (the DOM's own fact), or 3 if the void-element distinction is meant to hold.
 
 ## Done
 

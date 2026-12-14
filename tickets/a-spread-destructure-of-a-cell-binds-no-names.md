@@ -32,6 +32,9 @@ spread (notes/a-type-value-destructures-only-by-spread-2026-12-05.md), so this i
 read a cell holding a term's parts.
 
 Found in `typed-tree-bindings-and-one-typing-pass`: `__tests__/classes/param_capabilities.test.js`
-read `coords.x` (a positional term has no field `x`); its fix uses the two-line form above.
+read `coords.x` (a positional term has no field `x`). There the two-line form fails too, on js: the
+typed read `p Point = coords` of the `*Point` file param sends `$as` to the value. So that test now
+replaces the cell whole without reading it; it reads the parts again once this lands
+(`x, y = ...coords`, then `coords <- Point(x + dx, y + dy)`).
 
 Done when: the one-line form binds `x` and `y`, with a test on every target.
