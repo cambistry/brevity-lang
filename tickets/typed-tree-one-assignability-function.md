@@ -75,7 +75,6 @@ On `t/typed-tree-one-assignability-function` (`WIP:` commits):
 | a literal arg among clauses (`first(2)`, `kind(2)`) | js and erlang differ | the same as `main` (filed) |
 | every reply-shape matrix shape, rebased on `main` de96646f (3237 a target, matrix and harvested reads, every form and place) | — | generated code identical to `main`'s on js, erlang and rust; the same refusals (120 js and erlang, 149 rust), word for word |
 | the report's 17 programs | — | generated code identical, js, erlang and rust |
-
 | a cell write, `d <- 2` (Decimal), `f <- 1.5` (Float), then arithmetic | — | 2.5 and 0.75, js and erlang |
 
 Run on js, erlang and rust (the test file: browser too).
@@ -85,6 +84,37 @@ and the branch, so no row is worse and none turned green; the baseline is the re
 (`the-reply-shape-matrix-builds-through-each-target-s-compiler`, on `main`). The rows this
 ticket's rule changes (a literal into a wider declared type in a return, an arg, a term's field)
 aren't in the matrix: its reads write no widening. They're `literal_into_type.test.js`'s.
+
+### Done for the send-back (2026-12-13)
+
+- `literalsOf` sees through an `if`: an `if` whose every branch's value is a literal (or an
+  expression of them, or another such `if`) is a value of literals, each taken or refused by the
+  declared type and widened where taken. `assignable` judges the literals before a union, so
+  `if (c) 1 else 2.5` (Integer | Decimal) goes into a Float.
+- `literalsType`: such a value's type where inference gives none (branches of different types):
+  its literals', a union where they differ. The arg, bind, cell, return and default checks fall
+  back to it, so a narrowing in an `if` is refused in each place. On `main` and before this, each
+  check skipped the `if` as untyped and let every narrowing through.
+- `checkParamDefaults` checks a default of literals alone, not only a bare literal:
+  `(x Integer = 1 + 0.5)` is refused.
+- Tests: `literal_into_type.test.js`'s second script runs an `if` of literals in a bind, an arg, a
+  return, a term's field, a cell declared and written, and a default of an expression, on every
+  target; one refusal a place.
+
+| shape (js, erlang and rust alike) | `main` | branch |
+|---|---|---|
+| bind, `x Float = if (c) 1 else 2`, `x Decimal = if (c) 1 else if (d) 2 else 3` | compiles | compiles, widened |
+| bind, `x Float = if (c) 1 else 2.5` | compiles | compiles, widened |
+| bind, `x Integer = if (c) 1 else 2.5` | refused ("Cannot render Decimal as Integer") | refused, "a value that can be Integer \| Decimal" |
+| bind, `x Decimal = if (c) 1 else 2.5e0` | compiles | refused |
+| untyped bind, `x = if (c) 1 else 2.5` | compiles | compiles (no declared type) |
+| arg into a Float, an Integer | both compile | widened; refused |
+| return `: Float`, `: Integer` | refused; compiles | compiles; refused |
+| cell `x *Float = if (true) 1 else 2`, a write `x <- if (c) 1 else 2` | refused | compile, widened |
+| cell write into an Integer, `x <- if (c) 1 else 2.5` | compiles | refused |
+| term's field, Float and Integer | both compile | widened; refused |
+| default `(x Float = 1 + 0.5)`, `(x Integer = 1 + 0.5)` | both compile | compiles; refused |
+| reply-shape matrix (9711 compiles) and the 17 programs (51) | — | generated code identical to `main`'s |
 
 ## Sent back from review (2026-12-13)
 
