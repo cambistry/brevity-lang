@@ -150,6 +150,34 @@ Follow actual DOM and browser behaviour unless a clear principle demands a varia
 - Not decided here: whether `TextElement`'s Text-only children still earns its variance (a
   textarea with an element child renders and keeps its text).
 
+## Blocked (2026-12-13)
+
+Set aside by the user for `typed-tree-one-assignability-function`; it waits on nothing else.
+
+Done in step 3 so far (`WIP:` commits e956bb4f and before):
+- The HTML document's reads on every element, per the decision above; dom 731 green.
+- Typer fixes found by reading `ty` in codegen: a lambda's node holds its type; a send reaches a
+  class's public function before a private one of the name (`e.set(0)`, `@set` beside the `set`
+  entry); `(x) = o` of a term is a copy, its fields taken only through a spread (`spreadSource`,
+  `spreadRead`, src/spread_reads.js).
+- `typed(node, ty)` (src/typing.js): a node a lowering makes after the typer takes the type of what
+  it stands for. Used by `addConstructHandlers` (the `new@C` constructions and their args) and
+  `bare_calls.js` (a read lowered to a call; `&Svc.foo`'s lambda). A spread copy (`{ ...node }`)
+  drops `ty`, which isn't enumerable.
+
+Measured (a scratch wrapper in js codegen, never committed: codegen takes `ty`, read through
+`held` from src/shape_holds.js, where a node has one, else `inferType`):
+- js suite 8941 green so; the reply-shape report on js 3771 of 4207 against 3769 with `inferType`
+  (2 rest-param rows green, none red); 147 of 3254 js compiles change, all where `ty` knows more.
+- Running the typer again after validate's lowerings fails: lowered nodes carry no name bindings.
+
+Next:
+1. The nodes still made untyped after the typer, by count over the js suite: `AsExpr` (lowerAs),
+   Identifiers of lowered params (`*__arg__*`, `asraw*`, `total`, `k`), `RefRead`, `Area__as0`
+   calls (src/type_value_reads.js). Each gets `typed(…)` where it's made.
+2. js codegen reads `ty` (through `held`), `inferType` and `buildTypeEnv` deleted from it; then
+   erlang, then rust; generated code compared with `main`'s and the report per target.
+
 ## Done
 
 On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
