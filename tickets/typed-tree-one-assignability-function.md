@@ -146,3 +146,32 @@ Before readying again:
 
 Open, the user's to decide (not steps): the expression-of-literals reading (`e Float = 7 / 2` is
 3.5), and "exact" read by category (`x Float = 9007199254740993` compiles).
+
+## Sent back from review (2026-12-13, second)
+
+The first send-back's two points are fixed and tested (52660c1d). A regression the fix added: an
+`if`'s literals are widened as a group into the one member that takes them all, so a literal whose
+own type the declared union holds is widened anyway. Seen in the tree after compiling, js; erlang
+and rust compile the same:
+
+```brevity
+x Integer | Decimal = if (c) 1 else 2.5
+```
+
+| Place | `main` | branch |
+|---|---|---|
+| bind, `Integer \| Decimal` | `1` Integer, `2.5` Decimal | `1` Decimal, `2.5` Decimal |
+| return, `: Integer \| Decimal` | the same | `1` Decimal |
+| arg into `(x Integer \| Decimal)` | the same | `1` Decimal |
+| bind, `Integer \| Float` | `1` Integer, `2.5` Decimal | `1` Float, `2.5` Float |
+
+A lone literal keeps its own type in a union (`x Integer | Decimal = 1` stays an Integer); each
+branch's literal should too.
+
+Before readying again:
+1. `widenLiteral` widens each literal on its own: kept where the declared type holds its own type,
+   else widened to a member that takes it. Tests on every target, run: a bind, a return and an arg
+   of `if (c) 1 else 2.5` into `Integer | Decimal`.
+2. ADD A SECTION TO THIS TICKET SAYING HOW EACH SEND-BACK POINT WAS ADDRESSED, BOTH SEND-BACKS,
+   POINT BY POINT. THE FIRST SEND-BACK GOT NONE: THE DONE SECTION WASN'T TOUCHED AFTER IT. A
+   TICKET READIED WITHOUT ONE COMES BACK AGAIN.
