@@ -6,7 +6,6 @@ the-reader-takes-an-unreduced-inner-ty
 the-reply-shape-report-builds-its-programs-in-one-actor
 a-handler-s-reply-and-a-call-s-result-hold-one-value-bare
 a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target
-typed-tree-rust-codegen-reads-ty
 typed-tree-each-target-s-values-describe-themselves
 opre-scalars-travel-untagged
 one-answer-to-what-a-call-replies
