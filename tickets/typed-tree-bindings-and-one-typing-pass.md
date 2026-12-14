@@ -183,17 +183,30 @@ Codegen reads `ty`, on every target (WIP commits up to 2026-12-14):
 - Rust codegen gaps the types showed, each a Value taken as a native value: an `if` of a scalar
   whose branch reads a cell; a call's reply destructured (its slots, not a term's fields); a reply's
   one value sent through the actor (`.one_as`); a call on an instance.
-- `npm run test` green: 36566 and opre 98.
-- Generated code against `main` 3063d3a5 over every matrix shape and program: js 172 of 3254
-  differ, erlang see the report, rust 451; none newly refused or newly compiling. The reply-shape
-  report: js 3781 of 4207 against 3769 (12 rows better: rest params, none worse); erlang 3529 the
-  same, no row changed.
 
-Next:
-1. Codegen still reads validate's inference marks (`valueTypeEnc`, `fnValueTyped`): read `ty`.
-2. Validate's inference written for codegen (`refuseUntypedBinds`, `typeUntypedBinds`,
-   `markCallValues`, `valueTypeOf`, `destructureSlots`, `repliedTypes`, `typeLambdaParams`,
-   `typeSlotLambdas`) and `inferType`'s uses after the typer, deleted; the branch net-negative.
+Then (2026-12-14):
+- Validate's inference written for codegen deleted, codegen reading `ty` in its place:
+  `refuseUntypedBinds`, `markCallValues`, `valueTypeOf`, `destructureSlots`, `repliedTypes`,
+  `inferCallBinds`, `markCallResultTypes`, `markFieldTypes`, `typeRemoteDestructures`, `inferOnly`,
+  `singleReturnType`, `blocksIn`, `lambdasIn`, `lambdaReplyTypes`, `soleReplyType`, `oneReplyOf`,
+  `forwardedShapes`, `fnOuterTypes`, `buildTypeEnvEnc`, `classMethods`, `docOneValue`,
+  `patternNames` (src/validate.js, src/call_types.js). Their one message ("annotate explicitly", a
+  bind of a value with no type) is `checkTypedValues`, reading `ty`. `typeLambdaParams` and
+  `typeUntypedBinds` copy the typer's binding types onto the nodes codegen reads.
+- `src/return_shapes.js` (run by `extract`, before validate) keeps its own scope inference for
+  what it needs ahead of the typer; `src/type_value_reads.js` types its calls with `typed` and
+  points its names at their bindings (names.js `point`).
+- Fixes the reads showed: a Tuple's slot is tagged by what it holds (call_types.js
+  `markForwardedReplies`); a lambda written as one expression is walked for its function values
+  (type_infer.js `markFunctionValues`), so erlang awaits a reference field's callback in one
+  (`w = () -> hh.fn()`); rust takes a call's packed reply as its one value where an inlined
+  function's value is bound by its type, and whole where bound as a Tuple (statements.js
+  `inlinedCode`), and a lambda's tail does the same (handlers.js `lambdaValueLine`); rust clones a
+  bind of a name, and types a lambda arm's binds.
+- Left in validate, filed: `validateBody` threads a `typeEnv` of its own through about 1100 lines,
+  and `typeSlotLambdas` types a slot lambda's params from it
+  (`validate-s-body-checks-read-ty`, top of To Do).
+- Branch +2384/−2439 (net −55).
 
 ## Done
 
@@ -234,20 +247,65 @@ On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
   after a guard and in branches, a recursive function's reply, a call on an instance, a lambda's
   param from where it's passed, a destructured name (of a call, of a recursive one), a node listed
   untyped.
-- Rebased on `main` de96646f (the reply-shape matrix landed). `npm run test` green: 36441 and opre 98.
+- Steps 1 to 3 above: the typer the one typing pass, validate's checks and every codegen reading
+  `ty`, the inference they had written for codegen deleted. Branch +2384/−2439.
+- `npm run test` green on e779ec8e: 36566, opre 98 (the last two commits change rust codegen in
+  one helper and a comment; `review.mjs` runs the suite again).
+- The reply-shape report against `main` 3063d3a5 (4207 rows each), no row worse on any target:
+
+  | target | main | branch | better |
+  |---|---|---|---|
+  | js | 3769 | 3834 | 65 |
+  | erlang | 3529 | 3631 | 102 |
+  | rust | 2767 | 3022 | 255 |
+
+  Rows turned green, by read (js / erlang / rust): a destructured slot of a function field's call
+  (44 / 44 / 39); a callback field's call in a lambda (– / 44 / 39); a call of a term's lambda field
+  in a cell (3 / 13 / –); a rest param, in parens or not (6 / – / 4); a recursive local function
+  replying several values (10 / – / –); a Text `if` of a literal beside a recursive call's concat
+  (rust 78); a map's concat of a call on an actor (rust 44); a mixed List held as anything (rust 31);
+  a lambda's local function called as its value (rust 11); an own function's call, public or named
+  `call` (rust 6); a bind of the actor, typed or not (rust 2); programs: a named term reply
+  forwarded from an instance's guard (every target), a guarded call on a local bound from a
+  nullable cell (js).
+  `a-destructure-of-a-function-field-s-call-takes-its-slots-types` (Exterminate) is fixed by them,
+  but for rust's class place (below).
+- Filed: `validate-s-body-checks-read-ty` (top of To Do; `validateBody`'s own `typeEnv`), and
+  `rust-a-class-s-own-function-called-through-a-field-reaches-the-actor` (Exterminate).
 
 ### Probed
 
-No codegen reads `ty` yet. The changes codegen could see: `bodyValue` taking a `map` written last
-as a value, and `typeSlot` (the same `typeEnc`, plus a non-enumerable mark). Every matrix shape
-(matrix and harvested reads, every form and place) compiled by `main` (de96646f) and the branch,
-the generated code compared:
+Every matrix shape (matrix and harvested reads, every form and place) and every matrix program,
+compiled by `main` (3063d3a5) and the branch (c4ef265d), the generated code compared (a cell
+reader's lines aside, below):
 
 | target | identical | refused on both | differs | refused only on the branch | compiles only on the branch |
 |---|---|---|---|---|---|
-| js | 3117 | 120 | 0 | 0 | 0 |
-| erlang | 3117 | 120 | 0 | 0 | 0 |
-| rust | 3088 | 149 | 0 | 0 | 0 |
+| js | 2207 | 74 | 927 | 0 | 46 |
+| erlang | 2143 | 74 | 990 | 0 | 47 |
+| rust | 1935 | 106 | 1167 | 0 | 46 |
 
-The reply-shape report, before and after: the code each row builds is identical, so no row is
-worse and none better. Not run: nothing a target runs changed, so no shape was sent.
+What differs, each from a type the branch knows that `main` didn't:
+- a lambda's call reply is tagged (js `_ty_re = ["Integer"]`) and held as its native type in rust;
+- a private function's signature carries its reply type (`re: []` becomes `["Integer"]`);
+- an instance's cell or published param read drops a needless `as` check (`Box`'s `@count`, `a_n`:
+  the lines set aside above, in every shape with a `Box`);
+- a mixed List's `ty` is tagged per position; a rest param's `ty` is its tuple's;
+- arithmetic on a recursive call's reply is native (no `bv_dyn_arith`, no Decimal preamble);
+- a Text literal `.to_string()` in rust;
+- erlang awaits a reference field's callback in a one-expression lambda; rust reads an inlined
+  function's or a lambda tail's packed reply as its one value.
+
+The report runs each row's code: none worse (above). Run, the shapes compiling only on the branch:
+- js: 46 of 46 pass.
+- erlang: 46 of 46 shapes pass; the program `a class function's destructured name beside a file
+  binding of it` raises (`main` refused it): its `b` reads the file's `b`, as js and rust do on
+  `main`: `a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name`
+  (Exterminate).
+- rust: 39 of 46 pass. 5 are the class place of a destructured slot of a function field's call
+  (`rust-a-class-s-own-function-called-through-a-field-reaches-the-actor`); 2 are a call of a
+  term's lambda field in a cell, in a lambda, failing as that read does in every place on `main`
+  (`rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell`, To Do).
+
+Not probed: shapes outside the matrix's reads, forms and places; programs the suite holds (run by
+`npm run test`).
