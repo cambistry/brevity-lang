@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/typed-tree-one-assignability-function
+commit: https://github.com/cambistry/brevity-lang/commit/3063d3a5b078080e2395c55c7e719cea0ff2eaff
 ---
 # Typed tree: one assignability function
 
