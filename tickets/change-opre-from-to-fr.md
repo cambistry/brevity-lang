@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/change-opre-from-to-fr
+commit: https://github.com/cambistry/brevity-lang/commit/e9d0d8c24565429a48248ea61f2ae810a818ff12
 ---
 # Change Opre `from` to `fr`
 
