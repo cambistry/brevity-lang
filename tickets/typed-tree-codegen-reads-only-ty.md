@@ -46,4 +46,13 @@ Working notes (the branch `t/typed-tree-codegen-reads-only-ty`):
   env is still built (`buildTypeEnv`) for its `.has` reads and `genLocals`'s loop finding locals
   that hold an address (`localInstanceVars`, a receiver found by form): next, the receivers by `ty`,
   then the env a Set of names.
-- rust: not started.
+- erlang receivers: \`selfSpawnedRefs\` gone. Each read is \`heldInstance\` (by \`ty\`), or \`heldHere\`
+  where the set alone was read (a class's own cell is reached as its cell). The blocks that
+  inferred a self-returning call's bind by form are gone; \`fileChildRefs\` and \`classParams\` too.
+  \`ActorFieldSet\` and \`EntryAddress\` point to their object's binding (src/names.js).
+  Generated code: 48 shapes differ beyond the two above, each a file-level cell holding an instance,
+  read in a lambda: \`bv_child_call_\` on \`main\`, \`bv_inst_call_\` here (the same pid; the old set
+  missed the name only there). The erlang report: no row worse, none better.
+- rust: not started. Notes: its env gives a rest param \`Tuple\` and a local function \`Function\`
+  (a rust nameTy keeps both); its \`'$' + name\` keys are never written (those reads are
+  \`inferLiteralType\` alone).
