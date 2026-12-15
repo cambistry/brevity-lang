@@ -347,3 +347,20 @@ Before readying again:
 2. Build the board on every target before readying: `--print` on js, erlang and rust, each the
    same as `main`'s.
 3. A section saying how each point of this send-back was addressed.
+
+## The send-back of 2026-12-14, resolved (2026-12-15, the user's)
+
+The rule the send-back's step 1 asked for is changed instead: `notes/boolean-conditions-2026-12-15.md`
+(decided with the user) refuses a `Boolean?` in a condition or an `and`/`or`/`not` operand, so the
+branch's refusal of a bound `Boolean?` is the new rule's, and a `Boolean?` written in place, which
+the branch still takes through validate's own `typeEnv`, is refused there by
+`a-condition-refuses-a-nullable-boolean` (top of To Do), with the specific message and the tests.
+This ticket lands without it.
+
+1. **The check takes a nullable operand as `main` does.** Withdrawn, for the note above.
+2. **The board built on every target.** `kanban/bv/__main__.bv` 208 and 1349 resolve the element
+   with `== true` (`own = i >= 0 and List.at(claimOwn, i) == true`), valid under both rules
+   (9bfa7882). Then `--print` of the branch's board, against `main` f061336d's of the same
+   `.kanban`, line for line: js identical (1060 lines), erlang identical (1058, the day before),
+   rust identical (a cold build of 5.8 min).
+3. This section.
