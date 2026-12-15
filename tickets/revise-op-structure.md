@@ -80,9 +80,10 @@ Written up in `notes/opre-call-objects-and-tap-2026-12-15.md` (main checkout, un
   a same-target step never does.
 - **A flat `$target` shift was set aside:** it has no end, so the target becomes state a reader
   tracks; nesting marks the scope.
-- **Source form, `.( … )`:** a dot chain whose result is discarded, its leading name the step
-  behind a dot (`Box().(.kid.rename!(kid))`; the other `kid` is the scope's local). Chains come
-  from the source (`class-of-and-self-return-2026-11-23.md`), so no closure is merged into a
-  message. `Box()(.kid…)` and `Box() { .kid… }` weighed in the note; spelling open.
-- **Open:** the spelling; a chain's error reply; the migration (every target's wire crossing, the
+- **Source form, `Box()(.rotate(45))`** (tentatively decided by the user): a tap is `(.step)` after
+  a call's parens, the step's result discarded; taking the parens away leaves the untapped chain.
+  Chains come from the source (`class-of-and-self-return-2026-11-23.md`), so no closure is merged
+  into a message. `Box().(.x)` and `Box() { .x }` weighed in the note. A case of a slot's type is
+  `::Case` (`notes/enums-2026-12-15.md`), so the leading dot is the tap's alone.
+- **Open:** a chain's error reply; the migration (every target's wire crossing, the
   opre fixtures, the reply-shape matrix), to settle in full before building.
