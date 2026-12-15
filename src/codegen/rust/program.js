@@ -811,9 +811,14 @@ ${sourceArms}
     }
 
     fn hydrate(&mut self, state: &Value) {
-${[...G.ctx.stateVarNames].map(n =>
-  `        if let Some(v) = state.get(${JSON.stringify(wireLabel(n))}) { self.state.insert("${stateKey(n)}".to_string(), v.clone()); }`,
-).join('\n')}
+${[...G.ctx.stateVarNames].map(n => {
+  // Each value as its cell's type holds it: a captured number by its lexeme, a Float's or a
+  // Decimal's read into its kind.
+  const t = cellTypes().get(n);
+  const v = t === 'Float' ? 'if v.is_number() { bv_float_value(v.as_f64().unwrap_or(0.0)) } else { v.clone() }'
+    : t === 'Decimal' ? 'if v.is_number() { BvDecimal::from_value(v).to_value() } else { v.clone() }' : 'v.clone()';
+  return `        if let Some(v) = state.get(${JSON.stringify(wireLabel(n))}) { self.state.insert("${stateKey(n)}".to_string(), ${v}); }`;
+}).join('\n')}
     }
 
     fn handle_test(&mut self, test: &Value, id: &str, from: &str) {${(() => {
@@ -1437,7 +1442,7 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
             json!(match v {
                 Value::Null => "null".to_string(),
                 Value::Bool(_) => "Boolean".to_string(),
-                Value::Number(n) => if n.is_f64() { "Float".to_string() } else { "Integer".to_string() },
+                Value::Number(_) => bv_as_kind(v),
                 Value::String(_) => "Text".to_string(),
                 Value::Array(_) => "List".to_string(),
                 Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or("Tuple").to_string(),
@@ -2724,7 +2729,7 @@ impl IntoValue for i64 {
     fn into_value(self) -> Value { json!(self) }
 }
 impl IntoValue for f64 {
-    fn into_value(self) -> Value { json!(self) }
+    fn into_value(self) -> Value { bv_float_value(self) }
 }
 impl IntoValue for &str {
     fn into_value(self) -> Value { json!(self) }
@@ -2844,11 +2849,7 @@ fn bv_as_kind(v: &Value) -> String {
         Value::Null => "null".to_string(),
         Value::Bool(_) => "Boolean".to_string(),
         Value::String(_) => "Text".to_string(),
-        Value::Number(n) => {
-            let s = n.to_string();
-            if !s.contains('.') && !s.contains('e') && !s.contains('E') { return "Integer".to_string(); }
-            match n.as_f64() { Some(f) if f.fract() == 0.0 => "Integer".to_string(), _ => "Float".to_string() }
-        }
+        Value::Number(n) => bv_lexeme_kind(&n.to_string()).to_string(),
         Value::Array(_) => "List".to_string(),
         Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or("Tuple").to_string(),
     }
@@ -3080,6 +3081,7 @@ impl BvDecimal {
     fn new(c: BigInt, s: u32) -> Self { BvDecimal { c, s } }
     fn from_value(v: &Value) -> Self {
         match v {
+            Value::Number(n) if bv_lexeme_kind(&n.to_string()) == "Float" => BvDecimal::from_f64(n.as_f64().unwrap_or(0.0)),
             Value::Number(n) => {
                 let s = n.to_string();
                 if let Some(dot) = s.find('.') {
@@ -3187,16 +3189,17 @@ impl BvDecimal {
         };
         float_str.parse::<f64>().unwrap_or(0.0)
     }
+    // Its lexeme has its fraction (a whole one's \`.0\`), its trailing zeros dropped as a literal's
+    // are: a Decimal's kind is in its Number (bv_lexeme_kind).
     fn to_value(&self) -> Value {
         if self.s == 0 {
-            let s = self.c.to_string();
+            let s = format!("{}.0", self.c);
             Value::Number(Number::from_str(&s).unwrap_or_else(|_| Number::from(0)))
         } else {
-            // Strip trailing zeros
             let mut c = self.c.clone(); let mut s = self.s;
             while s > 0 && (&c % BigInt::from(10)).is_zero() { c /= 10; s -= 1; }
             if s == 0 {
-                let st = c.to_string();
+                let st = format!("{}.0", c);
                 return Value::Number(Number::from_str(&st).unwrap_or_else(|_| Number::from(0)));
             }
             let sign = if c < BigInt::zero() { "-" } else { "" };
@@ -3253,8 +3256,12 @@ fn bv_dyn_arith(a: &Value, op: &str, b: &Value) -> Value {
     if !a.is_number() || !b.is_number() {
         panic!("arithmetic '{}' on a non-number: {} and {}", op, bv_as_kind(a), bv_as_kind(b));
     }
-    let is_int = |v: &Value| v.is_number() && !v.to_string().contains(|c| c == '.' || c == 'e' || c == 'E');
-    if is_int(a) && is_int(b) {
+    let kind = |v: &Value| bv_lexeme_kind(&v.to_string());
+    if kind(a) == "Float" || kind(b) == "Float" {
+        let (x, y) = (a.as_f64().unwrap_or(0.0), b.as_f64().unwrap_or(0.0));
+        return bv_float_value(match op { "+" => x + y, "-" => x - y, "*" => x * y, "/" => x / y, "%" => x % y, _ => x.powf(y) });
+    }
+    if kind(a) == "Integer" && kind(b) == "Integer" {
         let (x, y) = (bv_to_bigint(a), bv_to_bigint(b));
         let r = match op { "+" => &x + &y, "-" => &x - &y, "*" => &x * &y, "/" => &x / &y, "%" => &x % &y, "**" => bv_pow(&x, &y), _ => &x + &y };
         return bv_bigint_to_value(&r);
@@ -3310,6 +3317,19 @@ fn bv_str_float(v: f64) -> String {
     let m_with_dot = if m.contains('.') { m.to_string() } else { format!("{}.0", m) };
     let e_signed = if e.starts_with('-') || e.starts_with('+') { e.to_string() } else { format!("+{}", e) };
     format!("{}{}e{}", sign, m_with_dot, e_signed)
+}
+
+// A number's lexeme is its kind (notes/opre-untagged-scalars-2026-12-09.md): an Integer's has no
+// fraction or exponent, a Decimal's a fraction, a Float's an exponent. A Number keeps its lexeme,
+// in the program as on the wire.
+fn bv_lexeme_kind(s: &str) -> &'static str {
+    if s.contains('e') || s.contains('E') { "Float" } else if s.contains('.') { "Decimal" } else { "Integer" }
+}
+// A Float as a Value: its Number written as Brevity writes a Float, with its exponent. Not a
+// number (NaN, an infinity) has no JSON: null.
+fn bv_float_value(v: f64) -> Value {
+    if !v.is_finite() { return Value::Null; }
+    Value::Number(Number::from_str(&bv_str_float(v)).unwrap_or_else(|_| Number::from(0)))
 }
 
 fn bv_str_decimal(v: &BvDecimal) -> String {

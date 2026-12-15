@@ -1992,8 +1992,12 @@ ${putLines},
     #{${captureFields}}.`;
 
   // Hydrate function — restores actor state from captured data
+  // Each value as its cell's type holds it: a captured number by its lexeme, a Float's or a
+  // Decimal's read into its kind.
+  const cellType = new Map(stateVarDecls.map(d => [d.name, d.typeNameEnc]));
+  const hydrated = (n) => (['Float', 'Decimal'].includes(cellType.get(n)) ? `bv_hydrate_(V_${erlVarName(n)}, <<"${cellType.get(n)}">>)` : `V_${erlVarName(n)}`);
   const hydrateLines = allStateNames.map(n =>
-    `    case maps:find(${erlOp(n)}, State) of {ok, V_${erlVarName(n)}} -> put(${erlStateKey(ctx, n)}, V_${erlVarName(n)}); error -> ok end`,
+    `    case maps:find(${erlOp(n)}, State) of {ok, V_${erlVarName(n)}} -> put(${erlStateKey(ctx, n)}, ${hydrated(n)}); error -> ok end`,
   );
   const hydrateFn = allStateNames.length > 0
     ? `hydrate(State) ->\n${hydrateLines.join(',\n')}.`

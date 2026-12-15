@@ -1953,7 +1953,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     const named = (v) => v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
     if (!re.some(v => own(v) || (named(v) && Object.values(v).some(own)))) return ty;
     const kind = (v) => (own(v) ? this.#_tyOf.get(v) : v === null || v === undefined ? 'null' : typeof v === 'bigint' ? 'Integer'
-      : typeof v === 'number' ? (Number.isInteger(v) ? 'Integer' : 'Float') : typeof v === 'string' ? 'Text' : typeof v === 'boolean' ? 'Boolean'
+      : typeof v === 'number' ? 'Float' : typeof v === 'string' ? 'Text' : typeof v === 'boolean' ? 'Boolean'
       : typeof v.__type === 'string' ? v.__type : 'Tuple');
     const slot = (v, t) => (own(v) ? this.#_tyOf.get(v) : t ?? kind(v));
     return re.map((v, i) => (named(v) && !own(v)
@@ -2012,6 +2012,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   }
 
 ` : ''}  receive(message) {
+    // Each number by its tag (_bvByTag): an Integer a BigInt, a Decimal a BvDecimal.
+    message = _bv_message_map(message, _bvByTag);
     // A bracketed \`to\`, \`fr\` or \`ty\` is malformed: rejected, never routed.
     if (_opre_bad_address(message)) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;

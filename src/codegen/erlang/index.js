@@ -6,7 +6,7 @@ import { execSync, spawn as spawnChild } from 'child_process';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { createInterface } from 'readline';
-import { bigintJsonStringify, bigintJsonParse } from '../bigint_json.js';
+import { wireStringify, wireParse } from '../wire_json.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROUTER_ERL = join(__dirname, 'brevity_router.erl');
@@ -94,7 +94,7 @@ export default {
       rl.on('line', (line) => {
         if (!line.trim()) return;
         let ev;
-        try { ev = bigintJsonParse(line); } catch { return; }
+        try { ev = wireParse(line, { integers: 'number', check: 'data' }); } catch { return; }
         if (ev.ev === 'out' && outSinks.has(ev.id)) {
           outSinks.get(ev.id)(ev.data);
           return;
@@ -251,7 +251,7 @@ export default {
 
       // Send all messages
       for (const msg of receive) {
-        const line = bigintJsonStringify(msg);
+        const line = wireStringify(msg);
         ctx.send({ cmd: 'msg', id, line });
       }
 
@@ -297,7 +297,7 @@ export default {
         send(_msg) { /* no-op: persistent VM handles state */ },
         async sendAsync(msg) {
           if (exited) throw new Error(`Erlang actor ${id} has exited`);
-          const line = bigintJsonStringify(msg);
+          const line = wireStringify(msg);
           ctx.send({ cmd: 'msg', id, line });
           const ev = await ctx.waitFor(ev => (ev.ev === 'ready' || ev.ev === 'exited') && ev.id === id, `reply of actor ${id}`);
           // The send it exits on resolves; a send after that throws.
@@ -336,7 +336,7 @@ export default {
           return {
             send(_msg) { /* no-op: persistent VM handles state */ },
             async sendAsync(msg) {
-              const line = bigintJsonStringify(msg);
+              const line = wireStringify(msg);
               ctx.send({ cmd: 'msg', id: instanceId, line });
               await ctx.waitFor(ev => ev.ev === 'ready' && ev.id === instanceId, `ready of actor ${instanceId}`);
             },

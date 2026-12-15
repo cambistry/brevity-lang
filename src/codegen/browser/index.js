@@ -8,6 +8,7 @@
 import { codegen } from '../javascript/classes.js';
 import { callHarness, getHarness } from './harness.js';
 import { isList } from '../../type_enc.js';
+import { wireStringify } from '../wire_json.js';
 
 // Normalize BigInt values for test output consistency with JSON-based targets.
 function normalizeBigInts(val) {
@@ -24,17 +25,9 @@ function normalizeBigInts(val) {
   return val;
 }
 
-function _toConsList(arr) {
-  if (arr === null || arr === undefined) return null;
-  return arr.reduceRight((tail, head) => ({ head, tail }), null);
-}
-
-function _coerceArg(value, type) {
-  if (isList(type) && Array.isArray(value)) {
-    return _toConsList(value);
-  }
-  return value;
-}
+// A message or a value given an actor crosses into the page as wire text, read there by its
+// numbers' lexemes as each target reads them (wire_json.js). A List arg is made its cells there.
+const toWire = (v, list = false) => (v === undefined ? v : { wire: wireStringify(v), list });
 
 function resolveConstructorArgs(ctx, source, constructorArgs) {
   if (constructorArgs == null) return [];
@@ -42,9 +35,9 @@ function resolveConstructorArgs(ctx, source, constructorArgs) {
   const fileActor = (ast.actors || []).find(a => !a.name);
   const params = fileActor?.initParams || [];
   if (Array.isArray(constructorArgs)) {
-    return constructorArgs.map((v, i) => _coerceArg(v, params[i]?.typeEnc));
+    return constructorArgs.map((v, i) => toWire(v, isList(params[i]?.typeEnc)));
   }
-  return params.map(p => _coerceArg(constructorArgs[p.key || p.name], p.typeEnc));
+  return params.map(p => toWire(constructorArgs[p.key || p.name], isList(p.typeEnc)));
 }
 
 // An actor in the page. Its posts reach Node only on a round-trip, so `refresh`
@@ -71,7 +64,7 @@ async function liveActor(id) {
     async sendAsync(msg) {
       if (failed) throw failed;
       pending.push(msg);
-      take(await callHarness('sendBatchAndDrain', { id, msgs: pending.splice(0) }));
+      take(await callHarness('sendBatchAndDrain', { id, msgs: pending.splice(0).map(m => toWire(m)) }));
     },
     async refresh() { take(await callHarness('drainPosts', id)); },
   };
@@ -88,7 +81,7 @@ export default {
     },
 
     async runActor(_ctx, { source, compileOptions = {}, receive }) {
-      const posts = await callHarness('runActor', { source, compileOptions, receive });
+      const posts = await callHarness('runActor', { source, compileOptions, receive: receive.map(m => toWire(m)) });
       return posts.map(normalizeBigInts);
     },
 

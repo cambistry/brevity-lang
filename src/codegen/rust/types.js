@@ -1468,12 +1468,13 @@ function toJsonValue(expr, brevityType) {
   if (brevityType === 'Float' || brevityType === 'Boolean') {
     // Handle integer literal used as Float/Boolean default (e.g., price *Float = 0)
     const numMatch = matchIntLiteral(expr);
-    if (numMatch) return `json!(${numMatch}${brevityType !== 'Boolean' ? '.0' : ''})`;
+    if (numMatch) return brevityType === 'Float' ? `bv_float_value(${numMatch}.0)` : `json!(${numMatch})`;
     // Handle BvDecimal literal used as Float (e.g., ratio *Float = 3.14)
     if (brevityType === 'Float' && (expr.startsWith('BvDecimal::new(') || expr.startsWith('bv_dec_op(') || expr.startsWith('bv_to_decimal('))) {
-      return decToValue(expr);
+      return `bv_float_value(${expr}.to_f64())`;
     }
-    return jsonOf(expr);
+    // A Float's Number is written with its exponent: its kind is in its lexeme.
+    return brevityType === 'Float' ? `bv_float_value(${expr})` : jsonOf(expr);
   }
   if (brevityType === 'Text' || brevityType === 'Blob') {
     return jsonOf(expr);
@@ -1750,6 +1751,8 @@ function needsJsonWrap(expr) {
 function convertBranchExpr(raw, expr, targetType, brevityType) {
   // A branch that names a local takes a copy: the local is still read after the \`if\`.
   if (expr.type === 'Identifier' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) && targetType !== 'Value') return `${raw}.clone()`;
+  // A literal widened to a Float (a Decimal one into \`Integer | Float\`) is made a Value as a Float is.
+  if (targetType === 'Value' && brevityType === 'Float' && /Literal$/.test(expr.type)) return toJsonValue(raw, 'Float');
   if (targetType === 'Value' && expr.type === 'IntLiteral') return intToValue(raw);
   if (targetType === 'Value' && expr.type === 'DecimalLiteral') return toJsonValue(raw, 'Decimal');
   // A local of a known type, made a Value as its type is.

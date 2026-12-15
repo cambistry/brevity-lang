@@ -1,6 +1,7 @@
 export { codegen, parseInterface } from './classes.js';
 import { codegen } from './classes.js';
 import { isList } from '../../type_enc.js';
+import { wireStringify, wireParse } from '../wire_json.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -21,6 +22,10 @@ function normalizeBigInts(val) {
   return val;
 }
 
+// A message or a value given an actor as it would come off the wire: its numbers by their
+// lexemes, as each target reads them (wire_json.js).
+const offWire = (v) => (v === undefined ? v : wireParse(wireStringify(v)));
+
 // Cons-cell conversion: array → { head, tail }
 function _toConsList(arr) {
   if (arr === null || arr === undefined) return null;
@@ -40,10 +45,10 @@ function resolveConstructorArgs(ctx, source, constructorArgs) {
   const fileActor = (ast.actors || []).find(a => !a.name);
   const params = fileActor?.initParams || [];
   if (Array.isArray(constructorArgs)) {
-    return constructorArgs.map((v, i) => _coerceArg(v, params[i]?.typeEnc));
+    return constructorArgs.map((v, i) => _coerceArg(offWire(v), params[i]?.typeEnc));
   }
   // Named object: map to positional order via the file actor's initParams.
-  return params.map(p => _coerceArg(constructorArgs[p.key || p.name], p.typeEnc));
+  return params.map(p => _coerceArg(offWire(constructorArgs[p.key || p.name]), p.typeEnc));
 }
 
 let _moduleSeq = 0;
@@ -82,7 +87,7 @@ export default {
       const binding = { post: msg => posts.push(normalizeBigInts(msg)) };
       const actor = await Actor.create(binding);
       for (const msg of receive) {
-        actor.receive(msg);
+        actor.receive(offWire(msg));
         await tick();
       }
       return posts;
@@ -118,7 +123,7 @@ export default {
           if (failed) throw failed;
           pending.push(msg);
           for (const m of pending) {
-            instance.receive(m);
+            instance.receive(offWire(m));
             await tick(); await tick();
           }
           pending.length = 0;
@@ -126,7 +131,7 @@ export default {
         // Messages that arrive together: each received in the same turn, nothing run between.
         async sendTogether(msgs) {
           if (failed) throw failed;
-          for (const m of msgs) instance.receive(m);
+          for (const m of msgs) instance.receive(offWire(m));
           await tick(); await tick();
         },
         posts,
@@ -147,14 +152,14 @@ export default {
             async sendAsync(msg) {
               pending.push(msg);
               for (const m of pending) {
-                instance.receive(m);
+                instance.receive(offWire(m));
                 await tick(); await tick();
               }
               pending.length = 0;
             },
             // Messages that arrive together: each received in the same turn, nothing run between.
             async sendTogether(msgs) {
-              for (const m of msgs) instance.receive(m);
+              for (const m of msgs) instance.receive(offWire(m));
               await tick(); await tick();
             },
             posts,

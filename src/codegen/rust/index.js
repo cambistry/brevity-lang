@@ -4,7 +4,7 @@ import { mkdirSync, copyFileSync } from 'fs';
 import { spawnSync, spawn as spawnChild } from 'child_process';
 import { createInterface } from 'readline';
 import { join } from 'path';
-import { bigintJsonStringify, bigintJsonParse } from '../bigint_json.js';
+import { wireStringify, wireParse } from '../wire_json.js';
 
 function resolveConstructorArgs(ctx, source, constructorArgs) {
   if (constructorArgs == null) return [];
@@ -46,7 +46,7 @@ async function startLive(ctx, bin, args) {
   child.stdin.on('error', () => { /* the close handler reports it */ });
   createInterface({ input: child.stdout }).on('line', (line) => {
     if (!line.trim()) return;
-    const msg = bigintJsonParse(line);
+    const msg = wireParse(line, { integers: 'number', check: true });
     if (msg && msg.ev === 'ready' && Object.keys(msg).length === 1) { readies++; settle(); }
     else posts.push(msg);
   });
@@ -66,7 +66,7 @@ async function startLive(ctx, bin, args) {
   });
   const write = (msg) => {
     written++;
-    child.stdin.write(bigintJsonStringify(msg) + '\n');
+    child.stdin.write(wireStringify(msg) + '\n');
   };
   await idle();
   return {
@@ -114,10 +114,10 @@ export default {
       const bin = ctx.buildOrCached({
         rustCode: output, rustDir: ctx.rustDir, rustSrc: ctx.rustSrc, buildBinaryPath: ctx.binaryPath,
       });
-      const stdinData = receive.map(m => bigintJsonStringify(m)).join('\n') + '\n';
+      const stdinData = receive.map(m => wireStringify(m)).join('\n') + '\n';
       const result = spawnSync(bin, [], { input: stdinData, encoding: 'utf-8', timeout: ctx.spawnTimeoutMs });
       if (result.status !== 0) throw new Error(`Rust binary failed (exit ${result.status}): ${result.stderr}`);
-      return result.stdout.trim().split('\n').filter(Boolean).map(bigintJsonParse);
+      return result.stdout.trim().split('\n').filter(Boolean).map(l => wireParse(l, { integers: 'number', check: true }));
     },
 
     async createActor(ctx, source, { compileOptions = {}, constructorArgs = null } = {}) {

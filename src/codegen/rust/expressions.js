@@ -2508,7 +2508,7 @@ function genRustFnCallExprBody(expr, typeEnv) {
 function genRustDefaultValue(node, _brevityType) {
   if (node.type === 'IntLiteral') return intToValue(intLiteral(node.value));
   if (node.type === 'DecimalLiteral') return `json!(${node.value})`;
-  if (node.type === 'FloatLiteral') return `json!(${node.value})`;
+  if (node.type === 'FloatLiteral') return `bv_float_value(${node.value} as f64)`;
   if (node.type === 'StringLiteral') return `json!(${rustStrLit(node.value)})`;
   if (node.type === 'BoolLiteral') return `json!(${node.value})`;
   if (node.type === 'NullLiteral') return 'Value::Null';

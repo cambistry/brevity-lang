@@ -63,30 +63,65 @@ export function _bv_text_esc(s) { return s.replace(/\\/g, '\\\\').replace(/#</g,
 // Text off the wire is NFC, as all Text in a program is (notes/text-normalization-2026-12-02.md).
 export function _bv_text_unesc(s) { return s.replace(/\\(\\|#<)/g, '$1').normalize('NFC'); }
 export function _bv_text_map(v, tag, f) {
-  if (tag === 'Text') return typeof v === 'string' ? f(v) : v;
+  // An optional Text, or a union holding Text: a string there is the Text.
+  return _bv_scalar_map(v, tag, (x, t) => (typeof x === 'string' && (t === 'Text' || (Array.isArray(t) && t.includes('Text'))) ? f(x) : x));
+}
+// Each scalar of a value, walked alongside its tag (`Text`, a List's, positional and named slots),
+// mapped by `f(x, t)`: `t` the scalar's own tag, a name or a union (`['%or', …]`). A value whose
+// tag says nothing of its parts (a typed value, an address) passes whole, and one with no scalar
+// changed is itself.
+export function _bv_scalar_map(v, tag, f) {
+  const each = (xs, tagAt) => { const d = xs.map((x, i) => _bv_scalar_map(x, tagAt(i), f)); return d.some((x, i) => x !== xs[i]) ? d : xs; };
+  if (typeof tag === 'string') return v === null || typeof v !== 'object' ? f(v, tag) : v;
   if (_bv_is_list_tag(tag)) {
     const el = _bv_list_el(tag);
     if (el === undefined) {
-      if (_bv_list_one(tag)) return _bv_text_map(v, tag[2], f);
+      if (_bv_list_one(tag)) return _bv_scalar_map(v, tag[2], f);
       const tags = _bv_list_tags(tag, 0);
-      return Array.isArray(v) && v.length === tags.length ? v.map((x, i) => _bv_text_map(x, tags[i], f)) : v;
+      return Array.isArray(v) && v.length === tags.length ? each(v, i => tags[i]) : v;
     }
-    return Array.isArray(v) ? v.map(x => _bv_text_map(x, el, f))
-      : _bv_is_cell(v) ? { head: _bv_text_map(v.head, el, f), tail: _bv_text_map(v.tail, tag, f) } : v;
+    if (Array.isArray(v)) return each(v, () => el);
+    if (!_bv_is_cell(v)) return v;
+    const head = _bv_scalar_map(v.head, el, f), tail = _bv_scalar_map(v.tail, tag, f);
+    return head === v.head && tail === v.tail ? v : { head, tail };
   }
-  // An optional Text, or a union holding Text: a string there is the Text.
-  if (Array.isArray(tag) && tag[0] === '%opt') return v == null ? v : _bv_text_map(v, tag[1], f);
-  if (Array.isArray(tag) && tag[0] === '%or') return typeof v === 'string' && tag.includes('Text') ? f(v) : v;
+  if (Array.isArray(tag) && tag[0] === '%opt') return v == null ? v : _bv_scalar_map(v, tag[1], f);
+  if (Array.isArray(tag) && tag[0] === '%or') return v === null || typeof v !== 'object' ? f(v, tag) : v;
   if (Array.isArray(tag)) {
     if (typeof tag[0] === 'string' && tag[0].startsWith('%')) return v;
-    return Array.isArray(v) ? v.map((x, i) => _bv_text_map(x, tag[i], f)) : v;
+    // A Tuple of named values only is their object, its tag a list of their tags' object.
+    if (_bv_plain(v) && tag.length === 1 && _bv_plain(tag[0])) return _bv_scalar_map(v, tag[0], f);
+    return Array.isArray(v) ? each(v, i => tag[i]) : v;
   }
   if (tag && typeof tag === 'object' && v && typeof v === 'object' && !Array.isArray(v)) {
-    const out = { ...v };
-    for (const k of Object.keys(tag)) if (k in v) out[k] = _bv_text_map(v[k], tag[k], f);
+    let out = v;
+    for (const k of Object.keys(tag)) {
+      if (!(k in v)) continue;
+      const x = _bv_scalar_map(v[k], tag[k], f);
+      if (x !== v[k]) { if (out === v) out = { ...v }; out[k] = x; }
+    }
     return out;
   }
   return v;
+}
+// A message with each scalar of its reply and of its op's args mapped by `f(x, t)`, `t` its tag
+// (_bv_scalar_map). A message with none changed is itself.
+export function _bv_message_map(msg, f) {
+  if (msg === null || typeof msg !== 'object' || Array.isArray(msg)) return msg;
+  let out = msg;
+  if ('re' in msg && msg.ty !== undefined) {
+    const re = _bv_scalar_map(msg.re, msg.ty, f);
+    if (re !== msg.re) out = { ...out, re };
+  }
+  if (Array.isArray(msg.op) && msg.op.length > 1 && msg.ty !== undefined) {
+    const tys = _bv_op_tys(msg) ?? [];
+    const op = msg.op.map((a, i) => {
+      const t = i < msg.op.length - 1 && Array.isArray(a) ? _bv_arg_tags(a, tys[i]) : undefined;
+      return t === undefined ? a : _bv_scalar_map(a, t, f);
+    });
+    if (op.some((a, i) => a !== msg.op[i])) out = { ...out, op };
+  }
+  return out;
 }
 
 // A message as it goes on the wire: every Tuple's names sorted (notes/object-model-2026-12-02.md),

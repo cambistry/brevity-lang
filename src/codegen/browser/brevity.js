@@ -21,6 +21,7 @@ import { runExtractPasses } from '../../extract_passes.js';
 import { withInstanceTypes } from '../../type_enc.js';
 import { collectWarnings } from '../../warnings.js';
 import { compileAst } from '../../compile_ast.js';
+import { wireParse } from '../wire_json.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -120,13 +121,21 @@ function wrapBindingPost(posts, selfAddr) {
   };
 }
 
+// A message or a value as it crossed from Node, wire text (browser/index.js): read by its numbers'
+// lexemes, a List arg made its cells.
+function offWire(w) {
+  if (w === null || typeof w !== 'object' || typeof w.wire !== 'string') return w;
+  const v = wireParse(w.wire);
+  return w.list && Array.isArray(v) ? v.reduceRight((tail, head) => ({ head, tail }), null) : v;
+}
+
 async function runActor({ source, compileOptions = {}, receive = [] }) {
   const ActorClass = await compileAndLoad(source, compileOptions);
   const posts = [];
   const binding = wrapBindingPost(posts, compileOptions.selfAddr);
   const actor = await ActorClass.create(binding);
   for (const msg of receive) {
-    actor.receive(msg);
+    actor.receive(offWire(msg));
     await tick();
   }
   return posts.map(normalizeBigInts);
@@ -145,7 +154,7 @@ async function spawn(ActorClass, selfAddr, args) {
   const binding = wrapBindingPost(posts, selfAddr);
   const h = { instance: null, posts, drained: 0, built: false, failed: null };
   binding.created = (i) => { h.instance = i; };
-  const ready = ActorClass.create(binding, ...args);
+  const ready = ActorClass.create(binding, ...args.map(offWire));
   ready.then(
     (i) => { h.instance ??= i; h.built = true; },
     // What it fails with may be a reply's `ex`: kept as a message, to cross the page boundary.
@@ -172,7 +181,7 @@ async function sendBatchAndDrain({ id, msgs }) {
   if (!h) throw new Error(`brevity.js: no actor handle ${id}`);
   if (h.failed) throw new Error(h.failed);
   for (const msg of msgs) {
-    h.instance.receive(msg);
+    h.instance.receive(offWire(msg));
     await tick(); await tick();
   }
   return drain(h);

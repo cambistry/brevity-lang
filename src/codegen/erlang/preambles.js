@@ -333,7 +333,7 @@ bv_as_kind(null) -> <<"null">>;
 bv_as_kind(true) -> <<"Boolean">>;
 bv_as_kind(false) -> <<"Boolean">>;
 bv_as_kind(V) when is_integer(V) -> <<"Integer">>;
-bv_as_kind(V) when is_float(V) -> case V == trunc(V) of true -> <<"Integer">>; false -> <<"Float">> end;
+bv_as_kind(V) when is_float(V) -> <<"Float">>;
 bv_as_kind(V) when is_binary(V) -> <<"Text">>;
 bv_as_kind({bv_decimal, _, _}) -> <<"Decimal">>;
 bv_as_kind(V) when is_list(V) -> <<"List">>;
@@ -415,6 +415,11 @@ bv_as_pow10(0) -> 1;
 bv_as_pow10(N) -> 10 * bv_as_pow10(N - 1).
 bv_to_float(V) when is_float(V) -> V;
 bv_to_float(V) when is_integer(V) -> float(V).
+%% A hydrated cell's number as its type holds it.
+bv_hydrate_(V, <<"Float">>) when is_integer(V) -> float(V);
+bv_hydrate_({bv_decimal, _, _} = V, <<"Float">>) -> bv_dec_to_float(V);
+bv_hydrate_(V, <<"Decimal">>) when is_number(V) -> bv_dec_from_number(V);
+bv_hydrate_(V, _) -> V.
 
 %% A Text's number (Math.to_float, Math.to_integer of a Text): its digits, spaces around them
 %% dropped; an Integer's are read whole, a Float's truncated toward zero for an Integer.
@@ -787,15 +792,22 @@ json_parse_string_body(<<$\\\\, $u, A, B, C, D, Rest/binary>>, Acc) ->
     json_parse_string_body(Rest, [<<Cp/utf8>>|Acc]);
 json_parse_string_body(<<C, Rest/binary>>, Acc) -> json_parse_string_body(Rest, [C|Acc]).
 
-json_parse_number(Bin) -> json_parse_number(Bin, [], false).
-json_parse_number(<<$-, R/binary>>, Acc, F) -> json_parse_number(R, [$-|Acc], F);
-json_parse_number(<<$., R/binary>>, Acc, _) -> json_parse_number(R, [$.|Acc], true);
-json_parse_number(<<$e, R/binary>>, Acc, _) -> json_parse_number(R, [$e|Acc], true);
-json_parse_number(<<$E, R/binary>>, Acc, _) -> json_parse_number(R, [$E|Acc], true);
-json_parse_number(<<$+, R/binary>>, Acc, F) -> json_parse_number(R, [$+|Acc], F);
-json_parse_number(<<C, R/binary>>, Acc, F) when C >= $0, C =< $9 -> json_parse_number(R, [C|Acc], F);
-json_parse_number(Rest, Acc, false) -> {list_to_integer(lists:reverse(Acc)), Rest};
-json_parse_number(Rest, Acc, true) ->
+%% A number's lexeme is its kind (notes/opre-untagged-scalars-2026-12-09.md): with no fraction
+%% or exponent an Integer, with a fraction a Decimal, with an exponent a Float.
+json_parse_number(Bin) -> json_parse_number(Bin, [], integer).
+json_parse_number(<<$-, R/binary>>, Acc, K) -> json_parse_number(R, [$-|Acc], K);
+json_parse_number(<<$., R/binary>>, Acc, integer) -> json_parse_number(R, [$.|Acc], decimal);
+json_parse_number(<<$e, R/binary>>, Acc, _) -> json_parse_number(R, [$e|Acc], float);
+json_parse_number(<<$E, R/binary>>, Acc, _) -> json_parse_number(R, [$E|Acc], float);
+json_parse_number(<<$+, R/binary>>, Acc, K) -> json_parse_number(R, [$+|Acc], K);
+json_parse_number(<<C, R/binary>>, Acc, K) when C >= $0, C =< $9 -> json_parse_number(R, [C|Acc], K);
+json_parse_number(Rest, Acc, integer) -> {list_to_integer(lists:reverse(Acc)), Rest};
+json_parse_number(Rest, Acc, decimal) ->
+    {Int, [$. | Frac]} = lists:splitwith(fun(C) -> C =/= $. end, lists:reverse(Acc)),
+    %% Its trailing zeros dropped, as a literal's are.
+    Kept = lists:reverse(lists:dropwhile(fun(C) -> C =:= $0 end, lists:reverse(Frac))),
+    {{bv_decimal, list_to_integer(Int ++ Kept), length(Kept)}, Rest};
+json_parse_number(Rest, Acc, float) ->
     S = lists:reverse(Acc),
     %% Erlang list_to_float requires a decimal point; JSON may omit it (e.g. "1e10")
     S2 = case {lists:member($., S), lists:member($e, S) orelse lists:member($E, S)} of
@@ -1022,16 +1034,14 @@ bv_read_re_(Re, Ty) -> (bv_mod_()):bv_unwire_reply(bv_msg_untag_(Re, Ty), Ty).
 json_encode(null) -> <<"null">>;
 json_encode(true) -> <<"true">>;
 json_encode(false) -> <<"false">>;
+%% A number by its lexeme (json_parse_number): a Decimal with its fraction, a whole one's '.0',
+%% and a Float as Brevity writes one, with its exponent.
+json_encode({bv_decimal, C, 0}) -> <<(integer_to_binary(C))/binary, ".0">>;
 json_encode({bv_decimal, C, S}) -> bv_dec_to_iodata(C, S);
 %% A hole of live text's parts (notes/live-text-holes-2026-12-05.md): its address under us.
 json_encode({bv_hole, N, _}) -> json_encode_string(<<"#<:", N/binary, ">">>);
 json_encode(I) when is_integer(I) -> integer_to_binary(I);
-json_encode(F) when is_float(F) ->
-    %% Ensure integers-as-floats render without decimal (match JS)
-    case trunc(F) == F andalso abs(F) < 1.0e15 of
-        true -> integer_to_binary(trunc(F));
-        false -> float_to_binary(F, [short])
-    end;
+json_encode(F) when is_float(F) -> bv_str_float(F);
 json_encode(B) when is_binary(B) -> json_encode_string(B);
 json_encode(L) when is_list(L) ->
     Inner = lists:join($,, [json_encode(E) || E <- L]),

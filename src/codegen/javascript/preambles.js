@@ -1,5 +1,5 @@
 import { _bv_eq } from './runtime/equality.js';
-import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_op_tys, _bv_named_list, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple } from './runtime/wire.js';
+import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_scalar_map, _bv_message_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_op_tys, _bv_named_list, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple } from './runtime/wire.js';
 import { OPRE_TOKENS_PREAMBLE } from '../opre_tokens.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
@@ -15,6 +15,8 @@ export const WIRE_PREAMBLE = [
   _bv_text_esc.toString(),
   _bv_text_unesc.toString(),
   _bv_text_map.toString(),
+  _bv_scalar_map.toString(),
+  _bv_message_map.toString(),
   _bv_is_list_tag.toString(),
   _bv_list_el.toString(),
   _bv_list_one.toString(),
@@ -603,10 +605,20 @@ const _bvFirst = (re) => {
   if (t !== undefined && v !== null && typeof v === 'object' && v._ty === undefined && Object.isExtensible(v)) Object.defineProperty(v, '_ty', { value: t, enumerable: false });
   return v;
 };
+// A number off a message, by its tag: an Integer a BigInt, a Decimal a BvDecimal, a Float a
+// Number. Its tag says its kind, as its lexeme does on the wire
+// (notes/opre-untagged-scalars-2026-12-09.md).
+const _bvByTag = (v, t) => {
+  if (t === 'Integer') return typeof v === 'number' && Number.isInteger(v) ? BigInt(v) : v;
+  if (t === 'Decimal') return typeof v === 'bigint' ? BvDecimal.fromInt(v) : typeof v === 'number' ? BvDecimal.from(v) : v;
+  if (t === 'Float') return typeof v === 'bigint' ? Number(v) : v;
+  return v;
+};
 const _bvAsKind = (v) => {
   if (v === null || v === undefined) return 'null';
   if (typeof v === 'bigint') return 'Integer';
-  if (typeof v === 'number') return Number.isInteger(v) ? 'Integer' : 'Float';
+  // An Integer is a BigInt, a Float a Number (_bvByTag), a whole one too.
+  if (typeof v === 'number') return 'Float';
   if (typeof v === 'string') return 'Text';
   if (typeof v === 'boolean') return 'Boolean';
   if (v instanceof BvDecimal) return 'Decimal';

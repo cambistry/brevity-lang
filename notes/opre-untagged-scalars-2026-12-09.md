@@ -1,7 +1,8 @@
 # Opre: scalars travel untagged — 2026-12-09
 
 In discussion with the user, 2026-12-09. The number rule is decided; skipping scalar tags is the
-proposal it serves, with the points under Open still to settle. Not implemented. If taken, it
+proposal it serves, with the points under Open still to settle. The number rule is implemented
+on every target (2026-12-15); skipping scalar tags is not. If taken, it
 supersedes, for scalar slots, "an op with args and no `ty` is malformed" in
 `untyped-messages-are-suspect-2026-11-27.md`.
 
@@ -53,5 +54,9 @@ does:
   scalar tags from one that had none to send. An untagged array, object or raw `#<` string is
   still malformed.
 - **A canonical Float form:** which exponent a writer chooses (`4e0`, `4.0e0`, `4.0E+00`), if
-  tests are to match text.
+  tests are to match text. Default taken in building the lexeme rule (2026-12-15), for the user
+  to confirm: Brevity's own Float text, as `Text` of a Float gives it, its shortest digits with
+  one before the point and a signed exponent (`4.0e+0`, `1.5e+0`, `2.5e+10`). A Decimal's is its
+  value with its fraction, a whole one's `.0` (`2.0`); whether it keeps a scale beyond its value
+  (`1.10`) is open.
 - **A List tagged per element** (a list in a union slot): its tag with every entry skipped.
