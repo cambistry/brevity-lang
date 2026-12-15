@@ -21,12 +21,12 @@ Options: a JSON string of its bytes in base64 or hex, told by its `Blob` tag (`B
 - **Standard base64 with padding, RFC 4648 §4** (the user, 2026-12-15): the most standardized,
   each target's library default (js `btoa`/`Buffer`, erlang `base64:encode`, rust's `base64`
   `STANDARD`).
-- Defaults taken, for the user to confirm:
-  - **A Blob always keeps its tag.** Under `opre-untagged-scalars-2026-12-09.md` an untagged
-    string is Text, so a Blob is never untagged.
-  - **`Blob as Text` of bytes that aren't UTF-8 fails**, as `as` fails on a wrong value
-    (`session-2026-11-01-as-renders-or-fails.md`); Text over Blob is UTF-8
-    (`file-views-and-codecs-2026-11-27.md`).
+- **A Blob always keeps its tag** (the user, 2026-12-15: "Not a string. A blob."). Its base64 is
+  the JSON string that carries it, never a Text: under `opre-untagged-scalars-2026-12-09.md` an
+  untagged string is Text, so a Blob is never untagged.
+- **`Blob as Text` of bytes that aren't UTF-8 is a runtime error** (the user, 2026-12-15), as `as`
+  fails on a wrong value (`session-2026-11-01-as-renders-or-fails.md`); Text over Blob is UTF-8
+  (`file-views-and-codecs-2026-11-27.md`).
 
 ## To keep in building it
 
