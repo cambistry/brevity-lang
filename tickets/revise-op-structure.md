@@ -66,3 +66,23 @@ That notation also works to chain a function on self but retain the self result.
 op: [{$new: [<args>]}, {tap: "pop!"}]
 
 
+
+## Worked through with the user (2026-12-15)
+
+Written up in `notes/opre-call-objects-and-tap-2026-12-15.md` (main checkout, uncommitted). In short:
+
+- **A call is a one-key object,** its value the args collapsed as values are: `f(5)` is `{ f: 5 }`,
+  `Box().add!(1).total` is `["$new", { "add!": 1 }, "total"]`. No object in `op` has two keys.
+- **`$tap` is a method whose one arg is a message** (`op`, `to` relative to the subject and
+  defaulting to it, an `id`, its own `ty`): the subop, renamed for what every subop already does
+  (`opre-subops-2026-11-15.md`: its result discarded, the subject kept). `$` because a Brevity
+  function name can't start with one; an actor needn't support it. Only `$tap` takes a message;
+  a same-target step never does.
+- **A flat `$target` shift was set aside:** it has no end, so the target becomes state a reader
+  tracks; nesting marks the scope.
+- **Source form, `.( … )`:** a dot chain whose result is discarded, its leading name the step
+  behind a dot (`Box().(.kid.rename!(kid))`; the other `kid` is the scope's local). Chains come
+  from the source (`class-of-and-self-return-2026-11-23.md`), so no closure is merged into a
+  message. `Box()(.kid…)` and `Box() { .kid… }` weighed in the note; spelling open.
+- **Open:** the spelling; a chain's error reply; the migration (every target's wire crossing, the
+  opre fixtures, the reply-shape matrix), to settle in full before building.
