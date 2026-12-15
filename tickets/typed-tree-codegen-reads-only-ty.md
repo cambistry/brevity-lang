@@ -49,6 +49,15 @@ Working notes (the branch `t/typed-tree-codegen-reads-only-ty`):
   `holdsAddress(ctx, node)` at each read.
 - rust: envs done. Reads by `rustNameTy`; envs are Sets (`scopeNames`, `cellNames`);
   `holdsAddress(node)`; the never-written `'$' + name` reads gone.
+- Rebased onto 47edd1e8 (the number lexeme). Rust receivers done: `selfSpawnedRefs`,
+  `classParams`, `instanceLocals` gone (`spawnedClassOf(node)`, by `ty`; `ownClassNamed` maps a
+  `!` class's type to its actor). The typer types a call of a `!` function whose every path
+  returns self as its receiver (src/typing.js `send`); `lowerChains`'s temps and as_check's reads
+  are bound (src/names.js `declare`/`point`). rust `toJsonValue` throws on no type; each site
+  passes its value's `ty` where it took a literal's only.
+- Full suite at that point: 946 failures (rust, erlang), down to 16 rust: lambda captures per call
+  (Float), instance lists (filter/map), List destructure sources, constructor overloads, `[h, ...t]`,
+  null literal, `W` vs `@W!`. Being fixed.
 - Generated code against `main`: js 2 differ, erlang 50, rust 47.
   - js and erlang: `a mixed List held as anything | bound | guard` and its fall-through: the env
     typed `v` `List[Integer]` for `[1, "a"]`; its binding says `List[Integer | Text]` (the row
