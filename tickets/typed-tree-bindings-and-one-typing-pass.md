@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/typed-tree-bindings-and-one-typing-pass
+commit: https://github.com/cambistry/brevity-lang/commit/0921876c30f873c5ae1dac0ca4af78f6b9d407c9
 ---
 # Typed tree: bindings and one typing pass
 
