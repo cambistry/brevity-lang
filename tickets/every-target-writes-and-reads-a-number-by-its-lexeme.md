@@ -20,3 +20,14 @@ received, through a declared slot and through `Anything`.
 
 Can go ahead of the three `typed-tree-*-values-describe-themselves` tickets: it needs only each
 target's codec.
+
+## Decisions (defaults taken)
+
+- **A Float's canonical lexeme** (the 12-09 note's Open item) is Brevity's own Float text, as
+  `Text` of a Float gives it: its shortest digits, one before the point, and a signed exponent
+  (`4.0e+0`, `1.5e+0`, `2.5e+10`, `1.0e-10`). Valid JSON, and the same on every target. Recorded
+  in the note's Open section for the user to confirm.
+- **A Decimal's lexeme** is its held value with its fraction, a whole one's `.0` (`2.0`). It
+  keeps no scale beyond what's held: `1.10` is held as `1.1` (a literal's trailing zeros are
+  dropped, `parseDecimalLiteral`), and a received `1.10` reads as `1.1`. Whether a Decimal keeps
+  its scale is filed as `decide-whether-a-decimal-keeps-its-scale`.
