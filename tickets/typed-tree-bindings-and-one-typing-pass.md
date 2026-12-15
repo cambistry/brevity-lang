@@ -206,7 +206,9 @@ Then (2026-12-14):
 - Left in validate, filed: `validateBody` threads a `typeEnv` of its own through about 1100 lines,
   and `typeSlotLambdas` types a slot lambda's params from it
   (`validate-s-body-checks-read-ty`, top of To Do).
-- Branch +2384/−2439 (net −55).
+- Branch +2369/−2427 (net −58), rebased on `main` f061336d (the bv board on rust; its
+  `markFunctionValues` walking a lambda's body is kept, with a one-expression lambda's added, and
+  its complete `if` of an Integer held native beside the branch's scalar `if`s).
 
 ## Done
 
@@ -248,24 +250,23 @@ On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
   param from where it's passed, a destructured name (of a call, of a recursive one), a node listed
   untyped.
 - Steps 1 to 3 above: the typer the one typing pass, validate's checks and every codegen reading
-  `ty`, the inference they had written for codegen deleted. Branch +2384/−2439.
-- `npm run test` green on e779ec8e: 36566, opre 98 (the last two commits change rust codegen in
-  one helper and a comment; `review.mjs` runs the suite again).
-- The reply-shape report against `main` 3063d3a5 (4207 rows each), no row worse on any target:
+  `ty`, the inference they had written for codegen deleted. Branch +2369/−2427.
+- `npm run test` green before the rebase (36566, opre 98); js green after it (8993);
+  `review.mjs` runs the suite on the rebased branch.
+- The reply-shape report against `main` f061336d (4207 rows each), no row worse on any target:
 
   | target | main | branch | better |
   |---|---|---|---|
-  | js | 3769 | 3834 | 65 |
-  | erlang | 3529 | 3631 | 102 |
-  | rust | 2767 | 3022 | 255 |
+  | js | 3770 | 3834 | 64 |
+  | erlang | 3581 | 3631 | 50 |
+  | rust | 2817 | 3031 | 214 |
 
   Rows turned green, by read (js / erlang / rust): a destructured slot of a function field's call
-  (44 / 44 / 39); a callback field's call in a lambda (– / 44 / 39); a call of a term's lambda field
-  in a cell (3 / 13 / –); a rest param, in parens or not (6 / – / 4); a recursive local function
+  (44 / 44 / 39); a call of a term's lambda field in a cell (2 / 5 / –); a rest param, in parens or not (6 / – / 4); a recursive local function
   replying several values (10 / – / –); a Text `if` of a literal beside a recursive call's concat
   (rust 78); a map's concat of a call on an actor (rust 44); a mixed List held as anything (rust 31);
   a lambda's local function called as its value (rust 11); an own function's call, public or named
-  `call` (rust 6); a bind of the actor, typed or not (rust 2); programs: a named term reply
+  `call` (rust 6); programs: a named term reply
   forwarded from an instance's guard (every target), a guarded call on a local bound from a
   nullable cell (js).
   `a-destructure-of-a-function-field-s-call-takes-its-slots-types` (Exterminate) is fixed by them,
@@ -276,14 +277,14 @@ On `t/typed-tree-bindings-and-one-typing-pass` (`WIP:` commits):
 ### Probed
 
 Every matrix shape (matrix and harvested reads, every form and place) and every matrix program,
-compiled by `main` (3063d3a5) and the branch (c4ef265d), the generated code compared (a cell
+compiled by `main` (f061336d) and the branch (4b80dc49), the generated code compared (a cell
 reader's lines aside, below):
 
 | target | identical | refused on both | differs | refused only on the branch | compiles only on the branch |
 |---|---|---|---|---|---|
-| js | 2207 | 74 | 927 | 0 | 46 |
-| erlang | 2143 | 74 | 990 | 0 | 47 |
-| rust | 1935 | 106 | 1167 | 0 | 46 |
+| js | 2214 | 74 | 920 | 0 | 46 |
+| erlang | 2156 | 74 | 977 | 0 | 47 |
+| rust | 1947 | 106 | 1155 | 0 | 46 |
 
 What differs, each from a type the branch knows that `main` didn't:
 - a lambda's call reply is tagged (js `_ty_re = ["Integer"]`) and held as its native type in rust;
@@ -293,7 +294,8 @@ What differs, each from a type the branch knows that `main` didn't:
 - a mixed List's `ty` is tagged per position; a rest param's `ty` is its tuple's;
 - arithmetic on a recursive call's reply is native (no `bv_dyn_arith`, no Decimal preamble);
 - a Text literal `.to_string()` in rust;
-- erlang awaits a reference field's callback in a one-expression lambda; rust reads an inlined
+- erlang awaits a reference field's callback in a one-expression lambda (`main` does in a braced
+  one); rust reads an inlined
   function's or a lambda tail's packed reply as its one value.
 
 The report runs each row's code: none worse (above). Run, the shapes compiling only on the branch:
