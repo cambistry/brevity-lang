@@ -32,27 +32,31 @@ row worse; `npm run test` green; more lines deleted than added.
 ## Progress
 
 Working notes (the branch `t/typed-tree-codegen-reads-only-ty`):
-- The gate: `$S/gennorm.mjs <root> <target> <out>` hashes each matrix shape's and program's
-  generated code; compared with a hash of `main`'s per target. Differences so far: `a mixed List
-  held as anything | bound | guard` and its fall-through on js and erlang (the env typed `v`
-  `List[Integer]` for `[1, "a"]`; its binding says `List[Integer | Text]`; the row fails on `main`
-  too).
-- `src/shape_holds.js` `nameTy(node)` (a name's binding's type; a rest param's none, as the env
-  gave) and `captureTy(fn, name)` (a capture's, read where the lambda reads it).
-- js: done. `ctx.currentTypeEnv`, `buildTypeEnv` and `bindLocalType` gone; `declaredNames` (a Set)
-  seeds each body's SSA scope, which is all the env's keys were for.
-- erlang: every `typeEnv.get` reads a binding; `ctx.currentTypeEnv` is `ctx.fnValuesSelfSent` (in a
-  handler's body, a function value is called by its address: the env was set only there). The
-  env is still built (`buildTypeEnv`) for its `.has` reads and `genLocals`'s loop finding locals
-  that hold an address (`localInstanceVars`, a receiver found by form): next, the receivers by `ty`,
-  then the env a Set of names.
-- erlang receivers: \`selfSpawnedRefs\` gone. Each read is \`heldInstance\` (by \`ty\`), or \`heldHere\`
-  where the set alone was read (a class's own cell is reached as its cell). The blocks that
-  inferred a self-returning call's bind by form are gone; \`fileChildRefs\` and \`classParams\` too.
-  \`ActorFieldSet\` and \`EntryAddress\` point to their object's binding (src/names.js).
-  Generated code: 48 shapes differ beyond the two above, each a file-level cell holding an instance,
-  read in a lambda: \`bv_child_call_\` on \`main\`, \`bv_inst_call_\` here (the same pid; the old set
-  missed the name only there). The erlang report: no row worse, none better.
-- rust: not started. Notes: its env gives a rest param \`Tuple\` and a local function \`Function\`
-  (a rust nameTy keeps both); its \`'$' + name\` keys are never written (those reads are
-  \`inferLiteralType\` alone).
+- The gate: the scratchpad's `gennorm.mjs <root> <target> <out>` hashes each matrix shape's and
+  program's generated code, compared with `main`'s per target.
+- `src/shape_holds.js`: `nameTy(node)` (a name's binding's type; a rest param's none, as the env
+  gave), `findBinding`/`captureTy(fn, name)` (a capture's, where the lambda reads it),
+  `rustNameTy` (rust's: a rest param `Tuple`, a local function `Function`, a compiler-written
+  declaration its written type). src/as_check.js binds the locals it writes (`declare`, `point`,
+  src/names.js); `ActorFieldSet` and `EntryAddress` point to their object's binding.
+- js: done. `ctx.currentTypeEnv`, `buildTypeEnv`, `bindLocalType` gone; `declaredNames` (a Set)
+  seeds each body's SSA scope, all the env's keys were for.
+- erlang: done for envs and receivers. Reads by binding; `ctx.currentTypeEnv` is
+  `ctx.fnValuesSelfSent` (in a handler's body a function value is called by its address: the env
+  was set only there); the env a Set of names (`src/codegen/local_names.js`, shared with rust);
+  `selfSpawnedRefs` gone (`heldInstance` by `ty`, `heldHere` where the set alone was read); the
+  blocks inferring a self-returning call's bind by form gone; `localInstanceVars`'s loop is
+  `holdsAddress(ctx, node)` at each read.
+- rust: envs done. Reads by `rustNameTy`; envs are Sets (`scopeNames`, `cellNames`);
+  `holdsAddress(node)`; the never-written `'$' + name` reads gone.
+- Generated code against `main`: js 2 differ, erlang 50, rust 47.
+  - js and erlang: `a mixed List held as anything | bound | guard` and its fall-through: the env
+    typed `v` `List[Integer]` for `[1, "a"]`; its binding says `List[Integer | Text]` (the row
+    fails on `main` too).
+  - erlang, 48 more: a file-level cell holding an instance, read in a lambda: `bv_child_call_` on
+    `main`, `bv_inst_call_` here, the same pid (the old set missed the name only there). The
+    erlang report: no row worse, none better.
+  - rust, 47: a call on an instance in a guard's branch, whose bind the old block env didn't
+    hold (`asraw` typed `Value` there, its type here). Report not yet run.
+- Left: rust's receivers by form; validate's copies (`typeLambdaParams`, `typeUntypedBinds`:
+  codegen reads `p.typeEnc`/`s.typeNameEnc`); fallbacks to throw; js's dead `outerEnv` threading.
