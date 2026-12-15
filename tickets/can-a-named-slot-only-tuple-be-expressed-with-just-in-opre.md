@@ -22,3 +22,9 @@ Is that two ops in succession, or an op with one arg? In this case, it would see
 That is too fragile.
 
 Yikes. My zest for simplification might have gone too far.
+
+## Decision
+
+In the op field, no, becuase {} is a control structure.
+
+In the re field, yes? Unless consistency is the higher value.
