@@ -1,0 +1,37 @@
+---
+created: 2026-12-15
+---
+# Typed tree: js values describe themselves, crossing in one place
+
+Phase 3 of `notes/typed-tree-2026-12-09.md` (decisions 7 and 8) for js and the browser, from
+`notes/typed-tree-target-values-2026-12-15.md`. Filed by
+`typed-tree-each-target-s-values-describe-themselves`.
+
+Today a string is Text, a Blob, an address or a lambda's label; a whole `number` is an Integer; a
+tuple, a List and a term's wire form are told by their keys (`_bvAsKind`, `BvObject.pack`,
+`_bv_is_cell`, …). Each wrong reply below is run (`id = (x Anything) -> x` unless said):
+
+| Sent | Replied | Wants |
+|---|---|---|
+| a Float `4.0` | `re: 4, ty: "Integer"` | `re: 4e0, ty: "Float"` |
+| a Decimal `1.10`, declared | `re: 1.1` | `re: 1.10, ty: "Decimal"` |
+| a Decimal held as `Anything` | `re: {"c":15,"s":1}` | `re: 1.5, ty: "Decimal"` |
+| inbound `"#<abc>"` tagged `*` | `ty: "Text"`, escaped | an actor |
+| a Blob | `ty: "Text"` | `ty: "Blob"` |
+| `&g` | `ty: "Tuple"`, no `re` | the function value, its `%f` tag |
+| `Q(3)` (a term of one field) | `re: 3, ty: "Integer"` | `ty: ":Q"` |
+| `P(x: 1, y: 2)` | `ty: [[{…}]]` (bracketed) | `ty: ":P"` |
+| a Tuple `(1, k: "a")` | its internal object | `re: [1, { k: "a" }], ty: ["Integer", { k: "Text" }]` |
+| a Tuple `(head: 1, tail: 2)` | `re: [1, null], ty: ["Integer"]` | `re: { head: 1, tail: 2 }, ty: { head: "Integer", tail: "Integer" }` |
+
+Want:
+- Representations of their own for an address, a function value, a tuple, a List and a term; a
+  Blob a `Uint8Array`; an Integer always a BigInt. A value's kind is its class, its tag a function
+  of it; the shape tests go.
+- One conversion out (a value to its JSON and tag) and one in (JSON and `ty` to a value), numbers
+  by their lexeme (`opre-untagged-scalars-2026-12-09.md`). The per-site packing in codegen
+  (`wireValue`, `argWireVal`, `genReBody`'s wire forms) and the runtime's repeats (`#send`,
+  `#fire`, `#childSend`, `#sendNew`, `#_wireOwn`) go.
+- Decide (the note's Open): an own function's call passes values, or keeps its message round trip.
+
+Each row above a runtime test on every target. Waits on a Blob's wire form for its row.
