@@ -55,12 +55,9 @@ reply as wanted, so their rows are gone from the table; `(head: 1, tail: 2)`'s `
 ## Blocked
 
 Waits on:
-- `every-target-writes-and-reads-a-number-by-its-lexeme` landing (in Review). It does this
-  ticket's number part on js (an Integer a BigInt, a Float a Number, `receive` converting each
-  number by its tag, the codec by lexeme) and its `_bv_scalar_map`/`_bv_message_map` walk; started
-  from `main`, this would redo and collide with it.
-- `decide-a-blob-s-wire-form`'s open points, for the Blob row (and how a `Uint8Array` crosses).
+- `decide-a-blob-s-wire-form` landing (decided; being built), for the Blob row and how a
+  `Uint8Array` crosses.
 
-Done: nothing on a branch yet. Next, once unblocked: a branch from `main`, the representations
+Done: nothing on a branch yet. Next, once it has landed (the number lexeme has, 47edd1e8): a branch from `main`, the representations
 (address, function value, tuple, List, term; Blob a `Uint8Array`), the one conversion each way,
 the table's rows as runtime tests on every target.
