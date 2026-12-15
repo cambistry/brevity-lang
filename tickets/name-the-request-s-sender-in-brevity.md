@@ -10,3 +10,8 @@ group binds the sender as `(:from)` or `(from: name)`, reading the message's `fr
 Decide whether the group's name follows the key (`(:fr)`), or stays a word. The group binds
 "fields of the function's request", so a name unlike the key is the one place that reading
 breaks.
+
+## Decision
+
+`(:fr)` (the user, 2026-12-15): the group follows the key. Done on `change-opre-from-to-fr`'s
+branch, with the key's rename.
