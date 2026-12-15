@@ -6,7 +6,6 @@ rust-a-remote-call-replying-a-float-as-a-reply-s-field-doesn-t-build
 decide-whether-a-decimal-keeps-its-scale
 rust-a-param-instance-s-reply-returned-named-from-a-guard-goes-out-as-a-list
 boolean-conditions-predicates-anything-and-untyped
-the-suite-compiles-the-bv-board-on-every-target
 name-the-request-s-sender-in-brevity
 a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one
 validate-s-body-checks-read-ty
