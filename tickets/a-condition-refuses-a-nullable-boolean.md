@@ -42,3 +42,66 @@ Open (the note's): `Anything` in a condition; `not f` of a `Boolean?` (the note 
 Settle each with a default and say which in Done, or ask.
 
 Waits on `typed-tree-bindings-and-one-typing-pass` landing: the check reads each operand's `ty`.
+
+## Decisions (defaults taken)
+
+- **`Anything` in a condition** keeps the runtime reading (`null` and `false` both fail).
+- **`not f` of a `Boolean?`** is refused, as the note leans: "'f' may be null or false: write
+  'f != true', 'f == false' or 'f == null'".
+- **A non-null value of a type not Boolean** (`Integer`, `Text`) in an `if` or `repeat while` is
+  refused too, as the note's table has it ("compile error, as before"). It wasn't an error: `if (0)`
+  compiled and read true on every target, and `if.test.js` tested that (`@zeroTruthy`, now a
+  compile-error case). "A condition takes a Boolean, or a value that may be null: 'n' is 'Integer'".
+- The first two are recorded in the note's Open section, for the user to confirm; the third is the note's own rule.
+
+## Done
+
+- `src/validate.js` `checkConditions`, right after the typing pass: every `if`, `repeat while` and
+  `and`/`or`/`not` operand judged by its `ty`, inner first. It replaces the `argTypeOf` check of
+  `and`/`or`/`not` operands. Messages name the value (`'f'`, `'List.at(…)'`, shared `shownExpr`
+  from `src/type_value_reads.js`) and its line.
+- `and`/`or` give a Boolean: the typer types them `Boolean` (`src/typing.js` `ifValue`), and a
+  presence-test operand that is their value is lowered to `!= null`. Before, `i > 0 and t` replied
+  `t` itself.
+- Rust: a `??` as a condition (`if (f ?? false)`) didn't build ("expected bool, found Value");
+  read by `bv_truthy()` now (`genRustCondition`).
+- The board: `__main__.bv` 240, 241, 245 and `view/print.bv` 90 resolved with `== true` (208 and
+  1349 were already). `--print` of the whole board, a copy of this station's `.kanban`, the same
+  as main's on js, erlang and rust (1066 lines each).
+- Tests: `__tests__/keywords/boolean_conditions.test.js`, on js, erlang and rust: each way out
+  running, a `Text?` presence test narrowing (an empty Text present), `and`/`or`/`not` replying a
+  Boolean; each condition form refusing a `Boolean?`, in place and bound, a param's and `not`'s.
+  `if.test.js`'s `if (a + b)` (an Integer condition in a parsing test) is `if (a < b)`, same reply.
+  Two typing tests take `== true`.
+- Docs: `LANGUAGE_OVERVIEW.md` "Conditions"; `nullable-reads-2026-12-04.md` "Not judged" points to
+  the new note.
+- Filed `the-board-crashes-printing-a-kanban-with-no-lists` (Inbox): found printing the board from
+  a worktree; main does it too.
+
+### Probed
+
+Compile matrix (front end; main beside the branch):
+
+| Shape | main | branch |
+|---|---|---|
+| `if (f)`, `f` a bound `Boolean?`, value `if` | ok | refused, named |
+| `if (List.at(xs, i))` in place | ok | refused, `'List.at(…)'` |
+| guard `if f { return 1 }` | ok | refused |
+| `repeat while List.at(xs, i)` | ok | refused |
+| `and` / `or` / `not` operand `Boolean?` | ok | refused (`not`: its own ways out) |
+| a `Boolean?` param, a `*Boolean?` cell, in a class's function, in a lambda | ok | refused |
+| `if (n)` Integer, `if (t)` Text | ok | refused |
+| `and`/`or`/`not` of a `Text?` | ok | ok, a Boolean |
+| `if (a)` of `Anything` | ok | ok |
+| `== true`, `?? false` | ok | ok |
+
+Run (one script, each step's posts compared; `== true` at handler, class function and lambda,
+`?? false` in a class function and a lambda, `!= null` guard with narrowing, `repeat while`, a
+`*Boolean?` file cell, `Text?` presence at handler and in a lambda, `and`, `not`; indexes 0, 1,
+out of range):
+
+| | js | erlang | rust |
+|---|---|---|---|
+| main / branch | same | same | main doesn't build (`?? false` in a condition); branch builds, replies as js |
+
+Not probed: the browser target (its suite runs the new test file through the same front end).
