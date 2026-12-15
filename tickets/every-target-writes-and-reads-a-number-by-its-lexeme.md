@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/every-target-writes-and-reads-a-number-by-its-lexeme
+commit: https://github.com/cambistry/brevity-lang/commit/47edd1e8bbda167187e2ed7209b8d557e2f01cf4
 ---
 # Every target writes and reads a number by its lexeme
 
