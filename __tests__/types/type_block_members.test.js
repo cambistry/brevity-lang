@@ -29,7 +29,7 @@ describe("a type's block: its members", () => {
     @constants = { xs List[Integer] = [Grid.limit, Grid.first]; return xs }
     @sum = { x Integer = Grid.sum(g); return x }
     @span = { x Integer = Grid.span(g); return x }
-    @entry = { x Integer = g[1]; return x }
+    @entry = { x Integer | null = g[1]; return x }
     @put! = { g[0] <- 500 }
     @label = { x Text = g.label; return x }
     @relabel! = { g.label <- "abcd" }

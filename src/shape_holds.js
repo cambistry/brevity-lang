@@ -9,11 +9,14 @@ export const isShapeEnc = (t) => (Array.isArray(t) && !(typeof t[0] === 'string'
   || (t !== null && typeof t === 'object' && !Array.isArray(t));
 
 // A shape, or a union of shapes and null, as a tuple's type.
-const held = (t) => {
+export const held = (t) => {
   if (isShapeEnc(t)) return 'Tuple';
   if (Array.isArray(t) && t[0] === '%or' && t.slice(1).some(isShapeEnc)) return ['%or', ...t.slice(1).map(m => (isShapeEnc(m) ? 'Tuple' : m))];
   return t;
 };
+
+// A value's type as a target holds it: its \`ty\` (src/typing.js), a shape a Tuple.
+export const heldTy = (e) => (e && typeof e === 'object' && e.ty !== undefined ? held(e.ty) : undefined);
 
 export function holdShapesAsTuples(ast) {
   const visit = (n) => {

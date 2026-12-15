@@ -55,10 +55,10 @@ describe('class params — file-level *Point write-cap', () => {
       term Point(Integer, Integer)
 
       @shift. = (dx Integer, dy Integer) -> {
-        coords <- Point(coords.x + dx, coords.y + dy)
+        coords <- Point(dx, dy)
       }
     `,
-      { constructorArgs: { coords: { __type: 'Point', x: 0, y: 0 } } },
+      { constructorArgs: { coords: { __type: 'Point', 0: 0, 1: 0 } } },
     );
 
     await expectActorBehavior(actor,

@@ -3,6 +3,8 @@
 // and its wire key stays what the source says. Inside the function the name means
 // the param, so `k <- v` only works if the param is a ref.
 
+import { typed } from './typing.js';
+
 const SETS = new Set(['SetStatement', 'ActorSetStatement']);
 
 function renameIn(node, from, to, isRef) {
@@ -29,7 +31,8 @@ function renameIn(node, from, to, isRef) {
   if (node.sigil === from) {
     delete node.sigil;
     node.key = from;
-    node.value = { type: 'Identifier', name: to };
+    // The param's read, of the param's type.
+    node.value = typed({ type: 'Identifier', name: to }, node.binding?.ty);
   }
   for (const value of Object.values(node)) renameIn(value, from, to, isRef);
 }

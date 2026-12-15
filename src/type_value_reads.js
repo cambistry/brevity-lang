@@ -8,15 +8,20 @@
 // Only Tuple unwraps to its one value; a declared type keeps itself.
 import { inferType } from './type_infer.js';
 import { assignable } from './assignable.js';
+import { typed } from './typing.js';
 import { typeShown } from './type_shown.js';
+import { point } from './names.js';
 
+
+// A value's type: by its parts, else the name's it reads, as the typer found it.
+const valueTy = (e) => inferType(e) ?? ((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.binding?.ty : undefined);
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const BODY_KEYS = ['body', 'then', 'else'];
 
-// `decls`: the types by address. `envOf(actor, fn)`: a body's names by their types.
-export function lowerTypeValueReads(ast, decls, envOf) {
+// `decls`: the types by address. A value's type is as the typer found it (src/typing.js).
+export function lowerTypeValueReads(ast, decls) {
   const presentations = new Map();
   for (const space of ast.typeNamespaces?.values() || []) {
     const fns = space.presentFns.map(f => ({ fn: f, type: f.presents.targetTypeEnc, written: f.presents.written }));
@@ -41,10 +46,10 @@ export function lowerTypeValueReads(ast, decls, envOf) {
     throw new Error(`${what}, and '${shown}' ${as}${spread ? `: its fields are read from its spread, '… = ...${src}'` : ''}`);
   };
 
-  const call = (clause, arg) => ({ type: 'FunctionCallExpr', callee: { type: 'Identifier', name: clause.fn.name }, args: [arg], resultTypeEnc: clause.type });
-  const strip = (e) => { const rest = { ...e }; delete rest.attestedAsEnc; delete rest.attestedAs; return rest; };
+  const call = (clause, arg) => typed({ type: 'FunctionCallExpr', callee: { type: 'Identifier', name: clause.fn.name }, args: [arg], resultTypeEnc: clause.type }, clause.type);
+  const strip = (e) => { const rest = { ...e }; delete rest.attestedAsEnc; delete rest.attestedAs; point(rest, e.binding); return rest; };
 
-  const lowerList = (list, env, inFn) => {
+  const lowerList = (list, inFn) => {
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
       if (!s || typeof s !== 'object') continue;
@@ -53,7 +58,7 @@ export function lowerTypeValueReads(ast, decls, envOf) {
       const pre = [];
       // `inner as t`, read: the expression it becomes and whether that is a t exactly.
       const asRead = (inner, t) => {
-        const v = inferType(inner, env);
+        const v = valueTy(inner);
         if (v === undefined) return null;
         const read = readOf(v, t, `'${shownExpr(inner)} as ${typeShown(t)}' reads a ${typeShown(v)} as a ${typeShown(t)}`, inFn, shownExpr(inner));
         if (!read) return null;
@@ -81,7 +86,9 @@ export function lowerTypeValueReads(ast, decls, envOf) {
       if (s.type === 'Reply' || s.type === 'Return') {
         for (const f of s.fields || []) {
           if (f.typeEnc === undefined || f.spread) continue;
-          const source = f.expr ?? f.value ?? (f.positional && f.name ? { type: 'Identifier', name: f.name } : null);
+          const named = f.positional && f.name ? { type: 'Identifier', name: f.name } : null;
+          if (named) point(named, f.binding);
+          const source = f.expr ?? f.value ?? named;
           const r = source && asRead(source, f.typeEnc);
           if (!r) continue;
           if (f.value) f.value = r.expr;
@@ -97,28 +104,22 @@ export function lowerTypeValueReads(ast, decls, envOf) {
       if (s.type === 'TypedAssign' && s.value && s.typeNameEnc !== undefined) {
         const t = s.typeNameEnc;
         const inner = s.value.attestedAsEnc !== undefined && same(s.value.attestedAsEnc, t) ? strip(s.value) : s.value;
-        const v = inferType(inner, env);
+        const v = valueTy(inner);
         const read = v !== undefined ? readOf(v, t, s.value.attestedAsEnc !== undefined || s.name.startsWith('__asarg')
           ? `'${shownExpr(inner)} as ${typeShown(t)}' reads a ${typeShown(v)} as a ${typeShown(t)}`
           : s.patternShown ? `'${s.patternShown} = ${shownExpr(inner)}' opens a ${typeShown(t)}: '${shownExpr(inner)}' is a ${typeShown(v)}`
           : `'${s.name}' is declared ${typeShown(t)}`, inFn, shownExpr(inner), !s.patternShown) : null;
         if (read) s.value = same(read.type, t) ? call(read.clause, inner) : { ...call(read.clause, inner), attestedAsEnc: t };
-        env.set(s.name, t);
       }
-      // A local cell is read as the type it's declared.
-      if (s.type === 'RefDecl' && typeof s.name === 'string' && s.typeNameEnc !== undefined) env.set(s.name, s.typeNameEnc);
       list.splice(i, 1, ...pre, ...out);
       i += pre.length + out.length - 1;
-      // The bodies inside it, with what this one knows so far.
+      // The bodies inside it.
       const nested = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(nested); return; }
-        // A handler's body (a `sub`'s, a lambda's) knows its typed params too.
-        const scope = new Map(env);
-        if (Array.isArray(n.params) && Array.isArray(n.body)) for (const p of n.params) if (p?.name && p.typeEnc !== undefined) scope.set(p.name, p.typeEnc);
         for (const k of Object.keys(n)) {
           if (k === 'loc' || !n[k] || typeof n[k] !== 'object') continue;
-          if (BODY_KEYS.includes(k) && Array.isArray(n[k])) lowerList(n[k], new Map(scope), inFn);
+          if (BODY_KEYS.includes(k) && Array.isArray(n[k])) lowerList(n[k], inFn);
           else nested(n[k]);
         }
       };
@@ -127,10 +128,12 @@ export function lowerTypeValueReads(ast, decls, envOf) {
   };
 
   for (const actor of ast.actors || []) {
-    for (const fn of actor.functions || []) if (Array.isArray(fn.body)) lowerList(fn.body, envOf(actor, fn), fn);
-    for (const body of [actor.initBody, actor.constructorBody]) if (Array.isArray(body)) lowerList(body, envOf(actor, null, body), null);
+    for (const fn of actor.functions || []) if (Array.isArray(fn.body)) lowerList(fn.body, fn);
+    for (const body of [actor.initBody, actor.constructorBody]) if (Array.isArray(body)) lowerList(body, null);
   }
 }
 
 const shownExpr = (e) => e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name
-  : e?.type === 'TypeConstruction' ? `${typeShown(e.typeNameEnc)}(…)` : '…';
+  : e?.type === 'TypeConstruction' ? `${typeShown(e.typeNameEnc)}(…)`
+  : e?.type === 'DotCallExpr' && e.object?.type === 'Identifier' ? `${e.object.name}.${e.method}()`
+  : e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? `${e.callee.name}()` : '…';

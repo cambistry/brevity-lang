@@ -2318,9 +2318,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             if (!returnType) returnType = f.type || null;
             body[i] = AST.implicitReturn(f.expr || AST.identifier(f.name ), f.type || null );
           } else {
+            // Several values: each field keeps its own type, none is the reply's.
             body[i] = AST.returnNode(fields);
-            const f = fields[0];
-            if (!returnType && f && f.positional && f.type) returnType = f.type;
           }
         }
       }

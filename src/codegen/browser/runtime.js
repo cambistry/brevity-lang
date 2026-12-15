@@ -119,9 +119,11 @@ const TAG_ACCESSORS = {
 };
 
 // Three-way element classification mirroring the HTML document's classes:
-//   - void   → extends Element directly; no children, no inner_html/text_content
-//   - text   → extends TextElement; children must be Texts; inner_html + text_content
-//   - parent → extends ParentElement; children are mixed; inner_html + text_content
+//   - void   → extends Element directly; no children, so no content writes
+//   - text   → extends TextElement; children must be Texts
+//   - parent → extends ParentElement; children are mixed
+// Every element reads its content (inner_html, text_content, inner_text), as the DOM gives every
+// element them: a void element's are "".
 // Anything not listed in VOID_TAGS or TEXT_TAGS is treated as parent.
 const VOID_TAGS = new Set(['br', 'hr', 'img', 'input']);
 const TEXT_TAGS = new Set(['textarea', 'style']);
@@ -132,26 +134,15 @@ function tagClassification(tag) {
   return 'parent';
 }
 
-// Body accessors contributed by TextElement and ParentElement on top of
-// Element's own. Both add the same surface today; kept as separate maps
-// so future divergence (e.g., text-only-flavored content reads) is local.
-const PARENT_ELEMENT_ACCESSORS = {
-  inner_html: 'innerhtml',
-  text_content: 'textcontent',
-  inner_text: 'innertext',
-};
-const TEXT_ELEMENT_ACCESSORS = {
-  inner_html: 'innerhtml',
-  text_content: 'textcontent',
-  inner_text: 'innertext',
-};
-
 // Element-level content + identity accessors. These read from DOM IDL
 // properties, not attributes — `outerHTML`, `tagName`, etc. always exist
 // on an Element, so no `hasAttribute` gating. Node-level identity readers
 // (node_name, node_type, node_value) live on the Node surface and are
 // dispatched separately.
 const ELEMENT_PROP_ACCESSORS = {
+  inner_html: 'innerhtml',
+  text_content: 'textcontent',
+  inner_text: 'innertext',
   outer_html: 'outerhtml',
   outer_text: 'outertext',
   tag_name: 'tagname',
@@ -168,7 +159,7 @@ const ELEMENT_PROP_ACCESSORS = {
 // should silently reject the write — content-bearing fields don't apply to
 // <br>/<input>/etc. but scroll position does (the IDL property is just a
 // no-op there). Read and set surfaces stay independent from
-// PARENT/TEXT_ELEMENT_ACCESSORS so each can evolve on its own.
+// ELEMENT_PROP_ACCESSORS so each can evolve on its own.
 const ELEMENT_SETTERS = {
   inner_html:    { prop: 'innerHTML',   coerce: v => v == null ? '' : String(v), voidReject: true },
   text_content:  { prop: 'textContent', coerce: v => v == null ? '' : String(v), voidReject: true },
@@ -626,15 +617,9 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           Promise.resolve().then(() => route({ id: eid, ...hostRe(nodeValue), from: addr, to: efrom }));
           return;
         }
-        // Lookup pyramid mirrors the document's inheritance: tag's own ops
-        // wins, then the tag's classification (TextElement/ParentElement
-        // body), then Element's body. Void tags get only the Element layer.
+        // Lookup mirrors the document's inheritance: the tag's own ops win, then Element's.
         const tagOwn = TAG_ACCESSORS[tag] || {};
-        const classOwn = cls === 'parent' ? PARENT_ELEMENT_ACCESSORS
-                       : cls === 'text'   ? TEXT_ELEMENT_ACCESSORS
-                       : {};
         const type = tagOwn[accessorName]
-          || classOwn[accessorName]
           || ELEMENT_PROP_ACCESSORS[accessorName]
           || ELEMENT_ACCESSORS[accessorName];
         if (!type) return;

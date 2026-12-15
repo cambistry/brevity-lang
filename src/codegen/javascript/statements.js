@@ -258,7 +258,7 @@ function destructureSource(ctx, s) {
 
 // \`outerTypes\`: the types of names from outside it (a lambda's captures).
 export function genFunctionBodyCode(ctx, params, body, outerEnv = null, declaredReturnType = null, outerTypes = null) {
-  const typeEnv = new Map([...(outerTypes ?? []), ...buildTypeEnv(params, body, null, null, ctx.typeDecls).env]);
+  const typeEnv = new Map([...(outerTypes ?? []), ...buildTypeEnv(params, body)]);
   const savedTypeEnv = ctx.currentTypeEnv;
   ctx.currentTypeEnv = typeEnv;
   // A param hides a cell of its name inside the function: its name reads the param.

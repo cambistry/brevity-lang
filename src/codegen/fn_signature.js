@@ -21,8 +21,14 @@ export function fnSignatureForm(fn) {
   }
   const silent = fn.name.endsWith('.');
   if (!silent) {
-    const shapes = returnShapes(fn).alternatives.map(alt => entryList(alt.map(e => ({ name: e.name, enc: enc(e.typeEnc) }))));
-    sig.re = shapes.length === 0 ? [] : shapes.length === 1 ? shapes[0] : replyUnionOf(shapes);
+    // Its reply, as the typer found it (src/typing.js); one that is itself on a path (a write's)
+    // is left out, as its values alone are its reply.
+    const found = returnShapes(fn);
+    if (fn.replyTy !== undefined && !found.orSelf) sig.re = fn.replyTy;
+    else {
+      const shapes = found.alternatives.map(alt => entryList(alt.map(e => ({ name: e.name, enc: enc(e.typeEnc) }))));
+      sig.re = shapes.length === 0 ? [] : shapes.length === 1 ? shapes[0] : replyUnionOf(shapes);
+    }
   }
   sig.writes = silent || fn.name.endsWith('!');
   return ['%f', sig];

@@ -12,7 +12,7 @@ import { fileScope, readDocument, documentClassTypes } from './service_doc.js';
 import { parseInterface, parseParamsDocument } from './parser_interface.js';
 
 // A node's `type` is its kind; a param's or field's `type` is a type.
-const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement', 'ActorValue', 'AnonymousHtmlActor', 'AsClause',
+export const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement', 'ActorValue', 'AnonymousHtmlActor', 'AsClause',
   'AsExpr', 'Assign', 'BareTypeDecl', 'BindExpr', 'BaseCall', 'BaseMember', 'BaseSet', 'SuperCall', 'SuperInit', 'BinaryExpr', 'BlobMethodExpr', 'BoolLiteral', 'CatchExpr', 'CellNotify', 'FnReplay', 'CellReady', 'UseBang',
   'DecimalLiteral', 'Dependency', 'DestructureAssign', 'DomConstructor', 'DotAccessExpr', 'DotCallExpr', 'ExprStatement',
   'FileParam', 'FloatLiteral', 'FnRef', 'ForStatement', 'Function', 'FunctionCallExpr', 'FunctionDecl', 'FunctionType',
@@ -99,6 +99,8 @@ export function encodeAstTypes(ast, remotes = null) {
       && !(node.type === 'Actor' && !Array.isArray(node.functions))
       && !(node.type === 'Function' && !Array.isArray(node.params));
     if (typeof node.type === 'string' && !isKind && !NOT_TYPES.has(node.type)) at('type', node.type);
+    // `*T(…)`'s callee names the type its cell holds.
+    if (node.type === 'Identifier' && node.cellType && typeof node.name === 'string') setEnc(node, 'cellType', encode(node.name, sc));
     if (node.type === 'Dependency' && typeof node.interface === 'string') {
       // The interface as the compiler reads one, its types encoded too.
       node.interfaceDoc = parseInterface(node.interface.replace(/\}\s*\|[^}]*$/, '}'));

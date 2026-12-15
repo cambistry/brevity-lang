@@ -21,7 +21,7 @@
 // entry creates the folders its key names.
 import { readdirSync, statSync, existsSync, mkdirSync, watch } from 'fs';
 import { dirname, join, relative, resolve, sep } from 'path';
-import { opName, wireText } from './file.mjs';
+import { opName, wireText, document as FILE } from './file.mjs';
 import { genericOf } from '../src/type_enc.js';
 import { _bv_reply_of } from '../src/codegen/javascript/runtime/wire.js';
 
@@ -35,6 +35,8 @@ export const document = {
       names: [{ re: [TEXTS], writes: false }],
       path: [{ re: ['Text'], writes: false }],
     },
+    // Every entry, `:[key]`: a File.
+    ':[*]': FILE.instance,
   },
 };
 

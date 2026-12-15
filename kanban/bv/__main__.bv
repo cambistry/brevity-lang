@@ -205,7 +205,7 @@ and `- `.
 cardOf = (slug Text, w Integer, status Text) -> {
   i = List.index_of(claimSlugs, slug)
   tail = if (i < 0) "" else List.at(claimTags, i) as Text
-  own = i >= 0 and List.at(claimOwn, i)
+  own = i >= 0 and List.at(claimOwn, i) == true
   mark = if (checked(slug, status)) "✓ " else if (own) "* " else "- "
   title = titleOf(slug)
   ls List[Text] = cardLines(title, w, mark, tail)
@@ -1346,7 +1346,7 @@ stays in WIP, claimed.
 block! = {
   s Text = selected
   i = List.index_of(claimSlugs, s)
-  mine = i >= 0 and List.at(claimOwn, i)
+  mine = i >= 0 and List.at(claimOwn, i) == true
   here = if (List.size(board) == 0) "" else (List.at(board, col) as Board::Column).slug
   if s != "" and here == "active" and mine {
     was = List.contains(Claims.flagged, s)

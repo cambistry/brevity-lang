@@ -262,6 +262,9 @@ export const domDocument = expandInheritance({
       ':scroll_top': { public: { $set: [{ args: ['Decimal'], writes: true }] } },
       ':scroll_left': { public: { $set: [{ args: ['Decimal'], writes: true }] } },
       public: {
+        inner_html: [{ re: ['Text'], writes: false }],
+        text_content: [{ re: ['Text'], writes: false }],
+        inner_text: [{ re: ['Text'], writes: false }],
         id: [{ re: [unionOf(['Text', null])], writes: false }],
         class: [{ re: [unionOf(['Text', null])], writes: false }],
         style: [{ re: [unionOf(['Text', null])], writes: false }],
@@ -685,9 +688,6 @@ export const domDocument = expandInheritance({
       ':text_content': { public: { $set: [{ args: ['Text'], writes: true }] } },
       ':inner_text': { public: { $set: [{ args: ['Text'], writes: true }] } },
       public: {
-        inner_html: [{ re: ['Text'], writes: false }],
-        text_content: [{ re: ['Text'], writes: false }],
-        inner_text: [{ re: ['Text'], writes: false }],
         'append!': [
           { args: ['Text'], re: [':*'], writes: true },
           { args: [genericOf('List', ['Text'])], re: [':*'], writes: true },
@@ -736,9 +736,6 @@ export const domDocument = expandInheritance({
       ':text_content': { public: { $set: [{ args: ['Text'], writes: true }] } },
       ':inner_text': { public: { $set: [{ args: ['Text'], writes: true }] } },
       public: {
-        inner_html: [{ re: ['Text'], writes: false }],
-        text_content: [{ re: ['Text'], writes: false }],
-        inner_text: [{ re: ['Text'], writes: false }],
         'append_child!': [
           { args: [':Element'], re: [':*'], writes: true },
           { args: [{ child: ':Element' }], re: [':*'], writes: true },

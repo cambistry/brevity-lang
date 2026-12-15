@@ -26,16 +26,6 @@ describe('a typed read of a type\'s value', () => {
       x, _ = ...p
       x
     }
-    C = *{
-      @point = {
-        return Point(3, 4)
-      }
-    }
-    @reply_rejected = {
-      c = C()
-      b Boolean = c.point()
-      return b
-    }
     @copy = {
       n = Num(1)
       x = n
@@ -102,13 +92,6 @@ describe('a typed read of a type\'s value', () => {
       { output: { id: '1', re: 5, ty: 'Integer', to: 't' } },
     );
   });
-
-  it('a reply of the type, read as a type it isn\'t: rejected', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'reply_rejected', from: 'c' } },
-      { output: { id: '1', ex: { reply_rejected: 'as Boolean: got :Point' }, to: 'c' } },
-    );
-  });
 });
 
 describe('a typed read of a type\'s value — compile errors', () => {
@@ -121,6 +104,22 @@ describe('a typed read of a type\'s value — compile errors', () => {
         return x
       }
     `)).toThrow("'x' is declared Integer, and 'Point' presents itself as nothing: its fields are read from its spread, '… = ...p'");
+  });
+
+  it('a reply of the type, read as a type it isn\'t', () => {
+    expect(() => compileSource(`
+      term Point(Integer, Integer)
+      C = *{
+        @point = {
+          return Point(3, 4)
+        }
+      }
+      @go = {
+        c = C()
+        b Boolean = c.point()
+        return b
+      }
+    `)).toThrow("'b' is declared Boolean, and 'Point' presents itself as nothing: its fields are read from its spread, '… = ...c.point()'");
   });
 
   it('a type of one field is not read as its field\'s type', () => {

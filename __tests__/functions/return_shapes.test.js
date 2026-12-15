@@ -480,14 +480,14 @@ describe('a caller\'s annotation on a value that isn\'t a call', () => {
     `)).not.toThrow();
   });
 
-  it('a pair with no rule is left alone', () => {
+  it('a pair with no rule is refused, a call in it as a literal is', () => {
     expect(() => compileSource(`
       f = { return "a" }
       @g = {
         x Integer = f() + 1
         return x
       }
-    `)).not.toThrow();
+    `)).toThrow("'+' adds numbers, or joins two Texts or two Lists, got a Text and an Integer");
   });
 });
 

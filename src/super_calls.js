@@ -21,6 +21,7 @@
 import * as AST from './ast.js';
 import { typeFields, isInterned } from './type_enc.js';
 import { orderParamsForDefaults } from './param_defaults.js';
+import { typed } from './typing.js';
 
 // A public class is `@T` in the parse and `T__pub` (PUBLIC_CLASS_SUFFIX, src/subclass.js)
 // once validation renames it: the hidden name is the same either way.
@@ -145,7 +146,7 @@ export function parentView(actorByName, P, chain) {
   const named = new Set(functions.map(f => f.name));
   for (const p of params) {
     if (!p.accessor || named.has('@' + p.accessor)) continue;
-    functions.push(AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(AST.identifier(renames.get(p.name))), ...typeFields(p, 'type', 'typeName') }]));
+    functions.push(AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(typed(AST.identifier(renames.get(p.name)), p.typeEnc)), ...typeFields(p, 'type', 'typeName') }]));
     named.add('@' + p.accessor);
   }
   return {

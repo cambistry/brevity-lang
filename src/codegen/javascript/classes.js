@@ -1,7 +1,7 @@
 import { bodyValue } from '../../return_shapes.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
-import { inferType } from '../../type_infer.js';
+import { heldTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
@@ -99,7 +99,10 @@ function createContext() {
 // (notes/reactive-reads-2026-12-04.md).
 const ONCE_ANS = '\n        const _bv_ans = null;';
 
-function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateVarEnv = null, remotes = null) {
+// A tail value's type: a tuple taken as one value is read by its value (\`Anything\`).
+const tailTy = (e) => { const t = heldTy(e); return t === 'Tuple' ? 'Anything' : t; };
+
+function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateVarEnv = null) {
   // Skip actorDef constructor clauses — dispatched via actor construction, not message dispatch
   if (actorDef) return null;
   // Skip empty Function() initializers — they produce no dispatch arm
@@ -117,21 +120,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     }
   }
   const destructure = genDestructure(ctx, params);
-  const { env: typeEnv, remoteInferred } = buildTypeEnv(params, body, stateVarEnv, remotes, ctx.typeDecls);
-  // Reply grounding check: reject reply fields whose type depends on remote inference
-  if (reply && remoteInferred.size > 0) {
-    for (const field of reply.fields) {
-      if ('sigil' in field && field.typeEnc === undefined && remoteInferred.has(field.sigil)) {
-        throw new Error(`Reply type for ':${field.sigil}' cannot be inferred from local declarations — annotate explicitly`);
-      }
-      if (field.key !== undefined && field.typeEnc === undefined) {
-        const expr = field.value;
-        if (expr?.type === 'Identifier' && remoteInferred.has(expr.name)) {
-          throw new Error(`Reply type for ':${expr.name}' cannot be inferred from local declarations — annotate explicitly`);
-        }
-      }
-    }
-  }
+  const typeEnv = buildTypeEnv(params, body, stateVarEnv);
   const savedTypeEnv = ctx.currentTypeEnv;
   ctx.currentTypeEnv = typeEnv;
   // Save SSA scope: genLocals sets ctx.ssaScope/ssaCounts and leaves them
@@ -162,7 +151,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     } else {
       // The value goes out in its wire form, as \`return\` sends it: a List as an array, a term's
       // value in its wire shape. An own call's comes back as held, and goes out so too.
-      const tailT = inferType(implicitReturn.expr, typeEnv);
+      const tailT = tailTy(implicitReturn.expr);
       reLine = `\n        re = [${wireValue(ctx, genTailValue(ctx, implicitReturn.expr), tailT)}];`;
     }
   } else if (hasSilent) {
@@ -174,7 +163,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   let tyLine = '';
   // A tail value's reply is tagged as its type, or by the value where the type isn't one.
   if (!reply && implicitReturn) {
-    const t = inferType(implicitReturn.expr, typeEnv);
+    const t = tailTy(implicitReturn.expr);
     tyLine = `\n        if (Array.isArray(re) && re.length === 1) _ty_re = [${jsSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, 're[0]')}];`;
   }
   if (reply) {
@@ -302,7 +291,7 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateVarEnv = n
     body = rawBody.slice(0, -1);
   }
   const destructure = genDestructure(ctx, params);
-  const { env: typeEnv } = buildTypeEnv(params, body, stateVarEnv, null, ctx.typeDecls);
+  const typeEnv = buildTypeEnv(params, body, stateVarEnv);
   const savedSsaScope = ctx.ssaScope;
   const savedSsaCounts = ctx.ssaCounts;
   const savedTypeEnv = ctx.currentTypeEnv;
@@ -320,7 +309,7 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateVarEnv = n
     } else {
       // The value goes out in its wire form, as \`return\` sends it: a List as an array, a term's
       // value in its wire shape. An own call's comes back as held, and goes out so too.
-      const tailT = inferType(implicitReturn.expr, typeEnv);
+      const tailT = heldTy(implicitReturn.expr);
       reLine = `\n        re = [${wireValue(ctx, genTailValue(ctx, implicitReturn.expr), tailT)}];`;
     }
   } else {
@@ -860,7 +849,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // All functions (public + private) go through dispatch as self-send targets
   const allDispatchFns = [...publicFns, ...privateFns];
   ctx._allDispatchFns = allDispatchFns;
-  const publicFnParts = allDispatchFns.map(h => genPublicFn(ctx, h, stateVarEnv, remotes)).filter(Boolean);
+  const publicFnParts = allDispatchFns.map(h => genPublicFn(ctx, h, stateVarEnv)).filter(Boolean);
 
   // Init-body codegen runs BEFORE the lambda-arm loop so any `over(...)` (or
   // other lambda-emitting forms) inside subscribe handlers / construction-time
@@ -951,7 +940,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // element) would read as Text.
   const savedTypeEnv = ctx.currentTypeEnv;
   const unknown = new Set(stateVarDecls.filter(v => v.typeUnknown && v.typeNameEnc === 'Anything').map(v => v.name));
-  ctx.currentTypeEnv = new Map([...buildTypeEnv(constructorParams, initBody, stateVarEnv, null, ctx.typeDecls).env].filter(([n]) => !unknown.has(n)));
+  ctx.currentTypeEnv = new Map([...buildTypeEnv(constructorParams, initBody, stateVarEnv)].filter(([n]) => !unknown.has(n)));
   const bodyLines = initBody.map(genOneInitLine);
   ctx.currentTypeEnv = savedTypeEnv;
   const coercionInitLines = serviceCoercions.map(s => {
@@ -1007,7 +996,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     } else if (fnNode.expr) {
       // Its params are in scope with their types, as a body's are.
       const savedTypeEnv = ctx.currentTypeEnv;
-      ctx.currentTypeEnv = new Map([...(savedTypeEnv ?? []), ...capTypes, ...buildTypeEnv(params, [], null, null, ctx.typeDecls).env]);
+      ctx.currentTypeEnv = new Map([...(savedTypeEnv ?? []), ...capTypes, ...buildTypeEnv(params, [])]);
       if (silentLambda) {
         block += `\n        ${genExpr(ctx, fnNode.expr)};`;
       } else {
@@ -1028,8 +1017,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     }
     // Its reply tagged as a function's is, when its type is known (src/call_types.js).
     if (!silentLambda && fnNode.returnType !== '()' && !lVarName?.endsWith('!')) {
-      const cells = new Map((ctx.currentActor?.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
-      const fields = replyFieldsOf(fnNode, cells);
+      const fields = replyFieldsOf(fnNode);
       const tag = fields ? genTyBody(ctx, fields, new Map()) : null;
       if (tag !== null) block += `\n        _ty_re = ${tag};`;
     }

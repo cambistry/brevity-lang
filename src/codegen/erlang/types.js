@@ -1,4 +1,4 @@
-import { isShapeEnc } from '../../shape_holds.js';
+import { isShapeEnc, held, heldTy } from '../../shape_holds.js';
 import { lambdaValue } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -6,7 +6,6 @@ import { exitsOuterLabel } from '../label_exits.js';
 
 import { erlStateKey, erlString, erlJson, erlVarName } from './preambles.js';
 import { wireLabel } from '../wire_labels.js';
-import { inferType } from '../../type_infer.js';
 import { isFn, isList, listElement } from '../../type_enc.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { typeTag, typeText, envTypeOf } from '../enc_names.js';
@@ -74,77 +73,25 @@ function inferLiteralType(expr) {
   }
 }
 
-// A scope's names and their encoded types. A param with no type is in scope, untyped.
-function buildTypeEnv(params, body, typeDecls = null) {
+// A scope's names and their types: each one's binding's (src/names.js `declares`, typed by
+// src/typing.js), else its type written, a shape held as a Tuple. A param with no type is in scope,
+// untyped; so is a local function, which is called as one.
+function buildTypeEnv(params, body) {
   const env = new Map();
-  const known = (t) => t !== undefined;
-  for (const p of params) {
-    if (p.name && !p.rest) env.set(p.name, envTypeOf(p));
-  }
+  const tyOf = (d, written) => {
+    const t = d.declares?.ty ?? written;
+    return t === undefined ? undefined : held(t);
+  };
+  const add = (name, t) => { if (t !== undefined) env.set(name, t); };
+  for (const p of params) if (p.name && !p.rest) env.set(p.name, tyOf(p, envTypeOf(p)));
   for (const s of body) {
-    if (s.type === 'TypedAssign') env.set(s.name, s.typeNameEnc);
-    // A local bound with no type written: its value's (an actor, anything; data's binds are typed
-    // ones). A local function is called as one, untyped here.
-    if (s.type === 'Assign' && typeof s.name === 'string' && s.value?.type !== 'Function') {
-      const t = inferType(s.value, env);
-      if (t !== undefined && t !== 'Function' && !isFn(t)) env.set(s.name, t);
-    }
-    if (s.type === 'DestructureAssign') {
-      for (const item of s.pattern) {
-        if (!item.discard && item.name && known(item.typeEnc)) env.set(item.name, item.typeEnc);
-      }
-      // Typed-value source: propagate each field's declared type to the
-      // destructured local.
-      if (typeDecls) {
-        const src = s.source;
-        let srcType;
-        if (src?.type === 'TypeConstruction') srcType = src.typeNameEnc;
-        else if (src?.type === 'Identifier' && env.has(src.name)) srcType = env.get(src.name);
-        const srcDecl = known(srcType) ? typeDecls.get(srcType) ?? null : null;
-        if (srcDecl) {
-          const fields = srcDecl.fields || [];
-          for (const item of s.pattern) {
-            if (item.discard || !item.name || env.has(item.name)) continue;
-            let field;
-            if (item.named) field = fields.find(f => f.name === item.name);
-            else if (item.key !== undefined) field = fields.find(f => f.name === item.key);
-            else if (item.positional) field = fields[item.idx];
-            // Skip propagation for optional fields — keep the local
-            // polymorphic so `??` / `(expr)?` see absence.
-            if (known(field?.paramTypeEnc) && !(field.optional && field.defaultValue === undefined)) env.set(item.name, field.paramTypeEnc);
-          }
-        }
-      }
-      // Infer types from ObjectConstructor args when pattern items lack types
-      if (s.source?.type === 'ObjectConstructor') {
-        const posArgs = (s.source.args || []).filter(a => a.positional);
-        const namedArgs = (s.source.args || []).filter(a => !a.positional);
-        for (const item of s.pattern) {
-          if (item.discard || !item.name || env.has(item.name)) continue;
-          if (item.positional && known(posArgs[item.idx]?.typeEnc)) {
-            env.set(item.name, posArgs[item.idx].typeEnc);
-          } else if (item.named) {
-            const match = namedArgs.find(a => a.key === item.name);
-            if (known(match?.typeEnc)) env.set(item.name, match.typeEnc);
-          }
-        }
-      }
-    }
-    if (s.type === 'Assign') {
-      const inferred = inferLiteralType(s.value);
-      if (known(inferred)) env.set(s.name, inferred);
-    }
-    if (s.type === 'ListDestructure') {
-      // An item with no type of its own takes the list's: its element, or (\`...t\`) the list.
-      const list = s.source?.type === 'Identifier' || s.source?.type === 'RefRead' ? env.get(s.source.name) : undefined;
-      for (const item of s.pattern) {
-        if (item.discard || !item.name) continue;
-        if (known(item.typeEnc)) env.set(item.name, item.typeEnc);
-        else if (isList(list)) env.set(item.name, item.rest ? list : listElement(list));
-      }
-    }
-    if (s.type === 'RefDecl' && known(s.typeNameEnc)) env.set(s.name, s.typeNameEnc);
-    if (s.type === 'BareTypeDecl' && known(s.typeNameEnc)) env.set(s.name, s.typeNameEnc);
+    if (s.type === 'TypedAssign') env.set(s.name, tyOf(s, s.typeNameEnc));
+    else if (s.type === 'Assign' && typeof s.name === 'string' && s.value?.type !== 'Function') {
+      const t = tyOf(s, heldTy(s.value));
+      if (t !== 'Function' && !isFn(t)) add(s.name, t);
+    } else if (s.type === 'DestructureAssign' || s.type === 'ListDestructure') {
+      for (const item of s.pattern) if (!item.discard && item.name) add(item.name, tyOf(item, item.typeEnc));
+    } else if (s.type === 'RefDecl' || s.type === 'BareTypeDecl') add(s.name, tyOf(s, s.typeNameEnc));
   }
   return env;
 }
@@ -216,7 +163,7 @@ function getSSANameForAssignment(name, stmtIdx, ssaEnv) {
 function exprType(expr, typeEnv, _ctx) {
   if (!expr) return undefined;
   if (expr.type === 'RefRead') return typeEnv.get(expr.name);
-  return inferType(expr, typeEnv);
+  return heldTy(expr);
 }
 
 // Collect free variables from a Function AST node (same logic as JS codegen)

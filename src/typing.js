@@ -1,0 +1,1105 @@
+// The typing pass (notes/typed-tree-2026-12-09.md, decisions 1 to 3): every expression and every
+// binding gets one `ty`, an encoded type (src/type_enc.js). A name refers to its binding
+// (src/names.js); a binding's type is its declaration's, and a name read is its binding's,
+// narrowed where it's read (after a null guard, in an `if`'s branches). A function's reply,
+// `replyTy`, is its entry list: what its returns and its value give, or what it declares.
+//
+// Phase 1 (notes/typed-tree-pass-inventory-2026-12-10.md, "For phase 1"): it runs at the end of
+// validate, on the tree codegen sees, alongside today's passes, and nothing reads `ty` yet but the
+// check mode. A node it can't type has none and is listed on the program, `untyped`.
+//
+// The rules that type a node from its parts' types are src/type_infer.js's `typeByRules`, shared
+// with `inferType`; this pass gives them its parts' types by bindings, where `inferType` has a scope.
+
+import { receiverDoc } from './opre.js';
+import { readDocument } from './service_doc.js';
+import { CLASS_SELF } from './singleton_classes.js';
+import { BUILTIN_TYPE_NAMES } from './ast.js';
+import { NODE_KINDS } from './parser_types.js';
+import { classEncIn } from './receiver_classes.js';
+import { docReturnShapes } from './return_shapes.js';
+import { typeByRules, joinBranchTypes, withoutNull, nullableElement, bodyValue, bodyTail } from './type_infer.js';
+import {
+  intern, fnOf, isFn, fnSignature, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
+  genericOf, unionOf, members, replyUnionOf, isUnion,
+} from './type_enc.js';
+
+// A tuple of entries no declaration gives: a rest param's, and what the compiler holds a whole
+// reply in (src/as_check.js).
+const TUPLE = 'Tuple';
+
+// The statements a body holds; any other node a walk meets is a value.
+const STATEMENTS = new Set([
+  'Assign', 'TypedAssign', 'StateAssign', 'DestructureAssign', 'ListDestructure', 'BodyDestructure', 'Reply',
+  'Return', 'ImplicitReturn', 'ExprStatement', 'SetStatement', 'ActorSetStatement', 'ActorFieldSet', 'IndexSet',
+  'OuterSet', 'BaseSet', 'WhileStatement', 'SilentTerminator', 'EntryReplay', 'CellNotify', 'RefDecl',
+  'StateVarDecl', 'LaunchStatement', 'FunctionDecl', 'BareTypeDecl', 'ServiceCoercion', 'Dependency', 'TypeDecl',
+  'SuperInit', 'ForStatement', 'RunDeferred', 'CellReady', 'EntryGrant', 'UseBang', 'SubscribeCall',
+]);
+// What leaves instead of giving a value: a branch ending in one gives its `if` none.
+const LEAVES = new Set(['NoMatch', 'Fail', 'Decline', 'LabelInvoke']);
+const COMPARISONS = new Set(['==', '!=', '===', '!==', '<', '>', '<=', '>=']);
+// Nodes that hold others and are no value of their own.
+const HOLDERS = new Set(['IfBranch', 'NamedArgsBag', 'TypeField', 'AsClause']);
+
+const set = (node, key, value) => Object.defineProperty(node, key, { value, writable: true, configurable: true, enumerable: false });
+// A node a lowering makes once the tree is typed: the type of what it stands for, as the typer
+// would have set it.
+export const typed = (node, ty) => { if (ty !== undefined) set(node, 'ty', ty); return node; };
+
+// A reply's entry list as one value: a one-entry positional list is its type
+// (notes/opre-one-slot-tuple-2026-12-09.md). A tuple of entries unknown is itself.
+export const collapse = (shape) => (shape === undefined || shape === TUPLE ? shape
+  : shape.length === 1 && !isNamedEntries(shape[0]) ? shape[0] : intern(shape));
+// A value's entry list: a tuple's own (one of entries unknown, itself), any other value's one entry.
+const tupleOf = (ty) => (ty === undefined || ty === TUPLE ? ty : isShape(ty) ? ty : [ty]);
+// A spread's entries, in its place among \`pos\` and \`named\`.
+const spreadInto = (pos, named, t) => {
+  const spread = tupleOf(t);
+  for (const x of Array.isArray(spread) ? spread : [undefined]) { if (isNamedEntries(x)) Object.assign(named, x); else pos.push(x); }
+};
+// Entry lists, positional types then named ones (`{ k: T }`); undefined when any entry is.
+const entries = (pos, named) => {
+  if (pos.some(t => t === undefined) || Object.values(named).some(t => t === undefined)) return undefined;
+  return intern(Object.keys(named).length ? [...pos, named] : pos);
+};
+
+// A path no value comes back on: a call of the function being typed. An `if`'s branch or a
+// return that reaches one is left out of the reply, as a fixed point leaves it.
+class Recursion extends Error {}
+// A destructured name's slot on such a path: its reads are on it too.
+const RECURSING = Symbol('recursing');
+// `__tick__`'s type.
+const TICK = intern(fnOf([{ re: [] }]));
+
+// `remotes`: the dependencies' documents, by dependency name (src/validate.js remotesParsed);
+// `supplied`: every document the compile is given (`options.remotes`), for a class one names bare.
+export function typeProgram(ast, remotes = {}, supplied = null) {
+  const typer = new Typer(ast, remotes, supplied);
+  for (const actor of ast.actors || []) typer.actor(actor);
+  for (const actor of ast.actors || []) typer.sweep([actor.functions, actor.initBody, actor.constructorBody, actor.initParams, actor.asClauses]);
+  // The first value no rule types, if any.
+  return typer.untyped.values().next().value;
+}
+
+class Typer {
+  constructor(ast, remotes, supplied) {
+    this.ast = ast;
+    this.remotes = remotes;
+    this.supplied = Array.isArray(supplied) ? supplied.map(r => [r?.path, r?.service]) : Object.entries(supplied || {});
+    // Each member a dependency destructures, its document's entry (`use { get } = "./svc"`).
+    this.members = new Map();
+    // A class it destructures is made by its document's `$new`, an instance typed by its address.
+    this.memberClasses = new Map();
+    for (const d of ast.dependencies || []) {
+      for (const x of d.destructures || []) {
+        if (x.isClass) this.memberClasses.set(x, d.path ? `${d.path}:${x.remote ?? x.name}` : 'Actor');
+        else this.members.set(x, remotes[d.name]?.[x.remote ?? x.name]);
+      }
+    }
+    // Each class by the segment its address ends in: its name, a private one's `~name`, a public
+    // one's selector (src/subclass.js renamePublicClasses).
+    this.classes = new Map();
+    for (const a of (ast.actors || []).filter(x => x.name)) {
+      // A public class is `@C` before src/subclass.js renames it: its instances are `:C`.
+      const bare = typeof a.name === 'string' && a.name.startsWith('@') ? a.name.slice(1) : null;
+      // One written with a \`!\` (\`W!\`) is by that name too.
+      const written = a.sourceName && a.sourceName !== a.name ? a.sourceName : null;
+      for (const k of [a.name, `~${a.name}`, a.isPublic ? a.selector : null, bare, written, written && `~${written}`]) if (k && !this.classes.has(k)) this.classes.set(k, a);
+    }
+    this.types = new Map((ast.types || []).map(t => [t.name, t]));
+    // Each coerced class (`C = Raw as *(…) -> { … }`), by its name.
+    this.coercions = new Map();
+    for (const a of ast.actors || []) for (const st of [...(a.constructorBody || []), ...(a.initBody || [])]) if (st?.type === 'ServiceCoercion' && st.constructorParams) this.coercions.set(st.name, st);
+    // Each overload family's clauses (`C << *(…)`), by its class's name.
+    this.clauses = new Map();
+    for (const a of ast.actors || []) for (const f of a.functions || []) if (f.actorDef) this.clauses.set(f.name, [...(this.clauses.get(f.name) || []), f.actorDef]);
+    this.untyped = new Map();
+    // Callees that name a type or a class, not a value (`Box(…)`, `*T(…)`).
+    this.typeNames = new WeakSet();
+    // Each function's walk: 'walking', or its reply once done; and, walked again for a recursive
+    // call, the reply the last round found.
+    this.fns = new Map();
+    this.approx = new Map();
+    // How many recursive calls the walk has met: a branch that met one and gives no type is one
+    // the reply leaves out.
+    this.recursions = 0;
+    // A lambda param's type, from the param it's given for.
+    this.hints = new Map();
+    // A destructured name typed by inference (src/validate.js typeSlot): its slot's type, from
+    // its value's reply where the walk last met it.
+    this.slots = new Map();
+    // Each walk is a round (its context's `round`): a node typed in it isn't typed again.
+    this.round = 0;
+    this.typedAt = new WeakMap();
+  }
+
+  // ── Actors and functions ───────────────────────────────────────────────────
+
+  actor(actor) {
+    const ctx = { narrow: new Map(), fn: null, round: ++this.round };
+    this.block(actor.constructorBody || [], ctx);
+    this.block(actor.initBody || [], ctx);
+    for (const p of actor.initParams || []) if (p.defaultValue) this.expr(p.defaultValue, ctx);
+    for (const c of actor.asClauses || []) this.expr(c.expr, ctx);
+    for (const fn of actor.functions || []) {
+      this.fnReply(fn);
+      if (fn.actorDef) this.actor(fn.actorDef);
+    }
+  }
+
+  // Each value node of the tree the walk never reached: untyped too.
+  sweep(node, seen = new Set(), at = '') {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) { for (const x of node) this.sweep(x, seen, at); return; }
+    if (NODE_KINDS.has(node.type) && !STATEMENTS.has(node.type) && !LEAVES.has(node.type) && !HOLDERS.has(node.type) && node.type !== 'Actor'
+        && node.type !== 'Function' && !this.typedAt.has(node) && !this.typeNames.has(node)) {
+      // A name the walk read through (a callee): its binding's type, every reply settled now.
+      let ty;
+      if (node.binding) { try { ty = this.bindingTy(node.binding); } catch (e) { if (!(e instanceof Recursion)) throw e; } }
+      if (ty !== undefined) { set(node, 'ty', ty); this.typedAt.set(node, 0); }
+      else this.untyped.set(node, { type: node.type, line: node.loc?.line, unreached: true, at });
+    }
+    // A declaration's name, read or not: its binding's type.
+    if (node.declares && node.declares.ty === undefined) { try { this.bindingTy(node.declares); } catch (e) { if (!(e instanceof Recursion)) throw e; } }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') this.sweep(v, seen, `${node.type ?? ''}.${k}`);
+  }
+
+  // A function's reply, its entry list, walking its body once (in `outer`'s narrowing, for a
+  // lambda). A call of it while it's walked replies what the last round found; in the first, none
+  // (`Recursion`: that path is left out). Walked again until its reply holds, as a fixed point.
+  fnReply(fn, outer = null) {
+    const state = this.fns.get(fn);
+    if (state === 'walking') {
+      if (this.approx.has(fn)) return this.approx.get(fn);
+      this.recursions++;
+      throw new Recursion();
+    }
+    if (state) return state.replyTy;
+    this.fns.set(fn, 'walking');
+    let replyTy;
+    let recursed = false;
+    for (let round = 0; round < 4; round++) {
+      const walk = this.walkFunction(fn, outer);
+      recursed = walk.recursed;
+      const settled = !walk.recursed || JSON.stringify(walk.replyTy) === JSON.stringify(replyTy);
+      replyTy = walk.replyTy;
+      if (settled || replyTy === undefined) break;
+      this.approx.set(fn, replyTy);
+    }
+    this.approx.delete(fn);
+    // Untyped only for a call of a function still walked (`p` and `q` calling each other): on
+    // that one's recursive path, walked again in its next round.
+    if (replyTy === undefined && recursed && [...this.fns].some(([f, st]) => f !== fn && st === 'walking')) {
+      this.fns.delete(fn);
+      this.recursions++;
+      throw new Recursion();
+    }
+    this.fns.set(fn, { replyTy });
+    set(fn, 'replyTy', replyTy);
+    return replyTy;
+  }
+
+  walkFunction(fn, outer) {
+    const ctx = { narrow: new Map(), fn: { shapes: [], recursed: false }, parent: outer, round: ++this.round };
+    for (const p of fn.params || []) if (p?.defaultValue) this.expr(p.defaultValue, ctx);
+    if (fn.expr) {
+      try { ctx.fn.shapes.push(this.valueShape(fn.expr, ctx)); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
+    }
+    if (Array.isArray(fn.body)) {
+      this.block(fn.body, ctx);
+      // Its value: its last line's, where that's a value (src/type_infer.js bodyTail).
+      const tail = bodyTail(fn.body);
+      // A statement written last (a `sub`) gives none.
+      if (tail?.expr && !STATEMENTS.has(tail.expr.type) && !(tail.expr.type === 'IfExpr' && !isValueIf(tail.expr))) {
+        // A last line's `v as T` gives a T.
+        try { ctx.fn.shapes.push(tail.typeNameEnc !== undefined ? (this.expr(tail.expr, ctx), intern([tail.typeNameEnc])) : this.valueShape(tail.expr, ctx)); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
+      }
+    }
+    const declared = fn.declaredReturnEnc ?? fn.returnTypeEnc;
+    const found = ctx.fn.shapes.some(s => s === undefined) ? undefined
+      : ctx.fn.shapes.length ? (ctx.fn.shapes.length === 1 ? ctx.fn.shapes[0] : intern(replyUnionOf(ctx.fn.shapes)))
+      // A body that gives no value (a silent function's, statements only) replies nothing.
+        : ctx.fn.recursed ? undefined : intern([]);
+    // A remote parent's function, stubbed here (src/singleton_classes.js): its document's reply.
+    const replyTy = declared !== undefined ? intern(isShape(declared) ? declared : [declared])
+      : fn.remoteReturns ? docReply([{ returns: fn.remoteReturns }]) : found;
+    return { replyTy, recursed: ctx.fn.recursed };
+  }
+
+  // A function's type: its params' types and its reply.
+  fnType(fn) {
+    const re = this.fnReply(fn);
+    const pos = [];
+    const named = {};
+    for (const p of fn.params || []) {
+      const t = this.paramTy(p);
+      if (p.positional === false) named[p.key || p.name] = t; else pos.push(t);
+    }
+    const args = entries(pos, named);
+    if (re === undefined || args === undefined) return undefined;
+    return intern(fnOf([{ ...(args.length ? { args } : {}), re }]));
+  }
+
+  paramTy(p) {
+    // Declared an actor, given an instance of a class here: that class's.
+    if (p.typeEnc === 'Actor' && isInstance(this.hints.get(p))) return this.hints.get(p);
+    if (p.typeEnc !== undefined) return p.typeEnc;
+    // Typed with a constructor profile or an interface, which have no encoding
+    // (a-constructor-profile-or-interface-as-a-param-s-type): an actor.
+    if (p.typeKind === 'ctor' || p.typeKind === 'iface') return 'Actor';
+    if (p.rest) return TUPLE;
+    return this.hints.get(p);
+  }
+
+  // ── Bindings ───────────────────────────────────────────────────────────────
+
+  // A binding's type, from what binds it, and whether it's written (`declared`) or inferred.
+  bindingTy(b) {
+    if (!b) return undefined;
+    const d = b.decl;
+    if (this.slots.has(d)) {
+      const t = this.slots.get(d);
+      if (t === RECURSING) { this.recursions++; throw new Recursion(); }
+      if (t !== undefined) { b.ty = t; b.declared = false; return t; }
+    }
+    if ('ty' in b && b.ty !== undefined) return b.ty;
+    let ty;
+    let declared = false;
+    // `class` at the file's level (a class's own is bound to it): the file's class, as a type
+    // written `class` is.
+    // `__tick__`, the yield to the scheduler: a function of nothing, replying nothing.
+    if (!d) ty = b.name === CLASS_SELF ? CLASS_SELF : b.name === '__tick__' ? TICK : undefined;
+    else if (d.type === 'Actor') ty = this.classAddress(d);
+    // A dependency: the actor it injects, by its source.
+    else if (d.type === 'Dependency') ty = d.path ?? 'Actor';
+    // A coercion (`db = Store as { … }`): an actor its interface describes; one with a
+    // constructor (`C = Raw as *(…) -> { … }`), a class.
+    else if (d.type === 'ServiceCoercion') { this.expr(d.ref, { narrow: new Map(), fn: null, round: ++this.round }); ty = d.constructorParams ? classEncIn(this.ast, d.name) ?? 'Actor' : 'Actor'; }
+    // A member a dependency destructures: its document's one value.
+    else if (this.members.has(d)) ty = collapse(docReply(this.members.get(d)));
+    else if (this.memberClasses.has(d)) ty = this.memberClasses.get(d);
+    else if (d.type === 'TypeDecl') ty = `:${d.name}`;
+    else if (d.type === 'FunctionDecl') ty = this.fnType(d);
+    // A bind held as a `Tuple` (src/as_check.js: a call's whole reply), or typed by inference
+    // (src/validate.js typeBind), is its value's.
+    else if (d.type === 'TypedAssign' && d.typeNameEnc !== undefined && d.typeNameEnc !== TUPLE && !d.typeInferred) { ty = d.typeNameEnc; declared = true; }
+    else if (d.type === 'TypedAssign') ty = this.valueTy(d.value);
+    else if (d.type === 'Assign' || d.type === 'StateAssign') ty = d.value?.type === 'Function' ? this.fnType(d.value) : this.valueTy(d.value);
+    // A cell, an actor's declaration of one of its binds (its `stateVarDecls`), or a name
+    // declared with its type alone (`n Integer`).
+    else if (d.type === 'RefDecl' || d.type === 'StateVarDecl' || d.type === 'BareTypeDecl' || ((d.isRef !== undefined || b.kind === 'cell') && 'typeNameEnc' in d)) { ty = d.typeNameEnc; declared = true; }
+    else if (d.typeEnc !== undefined) { ty = this.paramTy(d); declared = !d.typeInferred; }
+    else ty = this.paramTy(d);
+    b.ty = ty;
+    b.declared = declared;
+    return ty;
+  }
+
+  // A value's type, typed where it stands when the walk has reached it, or now.
+  valueTy(e) {
+    if (!e) return undefined;
+    if (e.ty !== undefined) return e.ty;
+    try { return this.expr(e, { narrow: new Map(), fn: null, round: ++this.round }); } catch (err) { if (err instanceof Recursion) return undefined; throw err; }
+  }
+
+  // A name's type where it's read: its binding's, narrowed.
+  nameTy(node, ctx) {
+    const b = node.binding;
+    // A read of an outer base's cell (src/singleton_classes.js): its type, written there.
+    if (!b && node.outerBase) return node.outerTypeEnc;
+    for (let c = ctx; c; c = c.parent) if (c.narrow?.has(b)) return c.narrow.get(b);
+    return this.bindingTy(b);
+  }
+
+  // A function's clauses: every function of its actor of its name.
+  overloads(fn) {
+    for (const a of this.ast.actors || []) {
+      if ((a.functions || []).includes(fn)) return a.functions.filter(f => f.name === fn.name && !f.actorDef && !f.emptyOverload);
+    }
+    return [fn];
+  }
+
+  // An instance's type, of a class here.
+  classAddress(actor) {
+    for (const t of this.ast.instanceTypes || []) if (this.classOf(t) === actor) return t;
+    // Encoded by its name as written (\`W!\`, private: \`:~W!\`), as an annotation of it is.
+    return classEncIn(this.ast, actor.sourceName ?? actor.name) ?? `:${actor.name}`;
+  }
+
+  // The class an instance's type names.
+  classOf(t) {
+    // `class` at the file's level: the file's own class (src/opre_types.js).
+    if (t === CLASS_SELF) return (this.ast.actors || []).find(a => !a.name);
+    if (!isInstance(t)) return undefined;
+    const path = ownPath(t);
+    return path ? this.classes.get(path[path.length - 1]) : undefined;
+  }
+
+  // A term's fields as an entry list (`Point(x, y: Integer)`: `[x's, { y: … }]`), a term here,
+  // imported or documented; null for any other type.
+  termEntries(t) {
+    const own = typeof t === 'string' ? ownNames(t) : null;
+    const name = own?.[own.length - 1];
+    const dep = typeof t === 'string' ? (this.ast.dependencies || []).find(x => x.path && t.startsWith(`${x.path}:`)) : null;
+    const decl = (name && (this.termOf(t) ?? this.ast.importedTypes?.[name]?.decl))
+      ?? (dep && this.remotes[dep.name]?.__typeDecls?.[t.slice(dep.path.length + 1)])
+      // A type of another file's class (`w::X`, `Svc::W::X`), by its address.
+      ?? Object.values(this.ast.crossModuleTypes || {}).find(c => typeof t === 'string' && t === `${c.path}:${[...(c.owner || []), c.name].join(':')}`);
+    if (!decl?.fields) return null;
+    const pos = [];
+    const named = {};
+    for (const f of decl.fields) { if (f.named) named[f.name] = f.paramTypeEnc; else pos.push(f.paramTypeEnc); }
+    return entries(pos, named);
+  }
+
+  // A term declared here, by its type (`:~W:X` is `W::X`, beside the file's `X`).
+  termOf(t) {
+    const own = typeof t === 'string' ? ownNames(t) : null;
+    return own ? this.types.get(own.join('::')) : undefined;
+  }
+
+  // ── Statements ─────────────────────────────────────────────────────────────
+
+  block(stmts, ctx) {
+    for (const s of stmts) {
+      // A recursive call in it: typed in the next round, with the reply this one finds.
+      try { this.stmt(s, ctx); } catch (e) {
+        if (!(e instanceof Recursion)) throw e;
+        for (let c = ctx; c; c = c.parent) if (c.fn) { c.fn.recursed = true; break; }
+      }
+      // After a guard (`if x == null { return … }`), the rest of the block reads its name narrowed.
+      const guard = (s.type === 'ImplicitReturn' || s.type === 'ExprStatement') && s.expr?.type === 'IfExpr' && !s.expr.else && exits(s.expr.then?.body) ? s.expr : null;
+      if (guard) for (const [b, t] of narrowing(guard.cond, false, this)) ctx.narrow.set(b, t);
+    }
+  }
+
+  stmt(s, ctx) {
+    if (!s || typeof s !== 'object') return;
+    switch (s.type) {
+      case 'Assign': case 'TypedAssign': case 'StateAssign':
+        if (s.value?.type === 'Function') this.lambda(s.value, ctx);
+        else this.expr(s.value, ctx);
+        return;
+      case 'Reply': case 'Return':
+        this.reply(s, ctx);
+        return;
+      case 'DestructureAssign': case 'ListDestructure':
+        this.destructure(s, ctx);
+        return;
+      case 'ImplicitReturn':
+        if (s.expr?.type === 'IfExpr' && !isValueIf(s.expr)) { this.ifStatement(s.expr, ctx); return; }
+        if (s.expr) this.expr(s.expr, ctx);
+        return;
+      case 'ExprStatement':
+        if (s.expr) this.expr(s.expr, ctx, { statement: true });
+        return;
+      case 'SubscribeCall':
+        this.subscribe(s, ctx);
+        return;
+      case 'FunctionDecl':
+        this.fnReply(s);
+        if (s.actorDef) this.actor(s.actorDef);
+        return;
+    }
+    this.children(s, ctx);
+  }
+
+  // A reply's entry list, added to its function's.
+  reply(s, ctx) {
+    let shape;
+    try {
+      const fields = s.fields || [];
+      const valueOf = (f) => f.expr ?? f.value;
+      const tyOf = (f) => (valueOf(f) ? this.expr(valueOf(f), ctx) : f.binding ? this.nameTy(f, ctx) : undefined);
+      // One positional value alone is the reply: a call's or a tuple's entries pass on.
+      if (fields.length === 1 && (fields[0].positional || fields[0].spread) && !fields[0].key) {
+        shape = valueOf(fields[0]) ? this.valueShape(valueOf(fields[0]), ctx) : tupleOf(tyOf(fields[0]));
+      } else {
+        const pos = [];
+        const named = {};
+        for (const f of fields) {
+          const t = tyOf(f);
+          if (f.spread) spreadInto(pos, named, t);
+          else if (f.positional && !f.key) pos.push(t);
+          // A sigil field (`:x`) is keyed by its name.
+          else named[f.key ?? f.name ?? f.sigil] = t;
+        }
+        shape = entries(pos, named);
+      }
+    } catch (e) {
+      if (!(e instanceof Recursion)) throw e;
+      if (ctx.fn) ctx.fn.recursed = true;
+      return;
+    }
+    if (ctx.fn) ctx.fn.shapes.push(shape);
+  }
+
+  // A destructure: each name of no written type takes its slot of the value's reply, a List's
+  // head its element and its rest the List. A value on a recursive path puts its names on it.
+  destructure(s, ctx) {
+    let t;
+    let recursed = false;
+    try { t = this.expr(s.source, ctx); } catch (e) { if (!(e instanceof Recursion)) throw e; recursed = true; }
+    // A term's fields are taken through its spread (`(x) = ...o`, src/spread_reads.js); without
+    // one, `(x) = o` is a copy.
+    const copy = !s.spreadSource && !s.spreadRead && this.termEntries(t) ? [t] : null;
+    const shape = s.type === 'ListDestructure' ? null : copy ?? this.termEntries(t) ?? tupleOf(t);
+    const positional = Array.isArray(shape) ? shape.filter(x => !isNamedEntries(x)) : [];
+    const named = Array.isArray(shape) ? shape.find(isNamedEntries) : undefined;
+    for (const it of s.pattern || []) {
+      if (!it || (it.typeEnc !== undefined && !it.typeInferred)) continue;
+      const slot = recursed ? RECURSING
+        : s.type === 'ListDestructure' ? (isList(t) ? (it.rest ? t : listElement(t)) : undefined)
+        : t === TUPLE ? 'Anything'
+        : it.positional ? positional[it.idx] : named?.[it.key ?? it.name];
+      this.slots.set(it, slot);
+    }
+    if (recursed) throw new Recursion();
+  }
+
+  // A value replied whole: its entry list.
+  valueShape(e, ctx) {
+    return tupleOf(this.expr(e, ctx));
+  }
+
+  // An `if` as a statement: its branches walked, each in its own narrowing.
+  ifStatement(node, ctx) {
+    this.typedAt.set(node, roundOf(ctx));
+    this.expr(node.cond, ctx);
+    for (const [br, holds] of [[node.then, true], [node.else, false]]) {
+      if (!br) continue;
+      if (br.type === 'IfExpr') { this.ifStatement(br, { narrow: new Map(narrowing(node.cond, false, this)), fn: ctx.fn, parent: ctx }); continue; }
+      const inner = { narrow: new Map(narrowing(node.cond, holds, this)), fn: ctx.fn, parent: ctx };
+      if (Array.isArray(br.body)) this.block(br.body, inner);
+      if (br.expr) this.expr(br.expr, inner);
+    }
+  }
+
+  // ── Values ─────────────────────────────────────────────────────────────────
+
+  // A value's type, set as its `ty`; listed untyped where none comes.
+  expr(e, ctx, { statement = false } = {}) {
+    if (!e || typeof e !== 'object') return undefined;
+    if (this.typedAt.get(e) === roundOf(ctx)) return e.ty;
+    this.typedAt.set(e, roundOf(ctx));
+    if (LEAVES.has(e.type)) { this.children(e, ctx); return undefined; }
+    // A statement where a value may stand (a `sub` written last): walked as one.
+    if (STATEMENTS.has(e.type)) { this.stmt(e, ctx); return undefined; }
+    const ty = this.exprTy(e, ctx);
+    set(e, 'ty', ty);
+    if (ty === undefined && !statement) this.untyped.set(e, { type: e.type, line: e.loc?.line });
+    else this.untyped.delete(e);
+    return ty;
+  }
+
+  exprTy(e, ctx) {
+    switch (e.type) {
+      case 'Identifier': case 'RefRead': case 'FnRef': case 'RefArg':
+        return this.nameTy(e, ctx);
+      // A hole's reference: its function's (a live one's or a grant's, by the rules below).
+      case 'closure_ref':
+        if (!e.live && !e.grantOf) return this.nameTy(e, ctx);
+        break;
+      case 'Function':
+        return this.lambda(e, ctx);
+      case 'FunctionCallExpr':
+        return this.call(e, ctx);
+      case 'DotCallExpr':
+        return this.dotCall(e, ctx);
+      case 'DotAccessExpr':
+        return this.field(e, ctx);
+      case 'IfExpr':
+        // One with no `else` where a value stands (`r Integer | null = if (c) 42`) gives its branch's or null.
+        return isValueIf(e) || (!e.else && valueBranch(e.then)) ? this.ifValue(e, ctx) : (this.ifStatement(e, ctx), undefined);
+      case 'ListLiteral': {
+        // The types it holds, distinct (notes/typed-tree-2026-12-09.md, "Rules settled").
+        const ts = (e.elements || []).map(x => this.expr(x, ctx));
+        if (ts.some(t => t === undefined)) return undefined;
+        const distinct = [...new Map(ts.map(t => [JSON.stringify(t), t])).values()];
+        return intern(genericOf('List', distinct.length ? [distinct.length === 1 ? distinct[0] : unionOf(distinct)] : []));
+      }
+      case 'ObjectLiteral': case 'ObjectConstructor': {
+        const pos = [];
+        const named = {};
+        for (const a of e.args || []) {
+          const t = this.expr(a.expr ?? a.value, ctx);
+          // A spread of a tuple of no known shape builds one of none.
+          if (a.spread && tupleOf(t) === TUPLE) return TUPLE;
+          if (a.spread) spreadInto(pos, named, t);
+          else if (a.positional) pos.push(t); else named[a.key ?? a.name] = t;
+        }
+        return collapse(entries(pos, named));
+      }
+      // Arithmetic on anything gives anything: a claim of nothing, replied only `as` a type:
+      // here, not in typeByRules' binaryResultType, which validateBody's inference shares.
+      case 'BinaryExpr': {
+        const [l, r] = [this.expr(e.left, ctx), this.expr(e.right, ctx)];
+        if ((l === 'Anything' || r === 'Anything') && !COMPARISONS.has(e.op)) return 'Anything';
+        break;
+      }
+      // Live text (`"a {{ n }}"`), and a template's reactive hole: live text. A template's text
+      // run, a snapshot splice (`#{ e }`) and a request's field: text. A tuple a spread changes
+      // (src/as_check.js): a tuple. An entry or a cell granted to a function (src/entry_grants.js):
+      // its address. A regex literal (`/\d+/`): a Regex. In typeByRules once `inferType` is gone.
+      case 'LiveText': case 'interp': this.children(e, ctx); return '&Text';
+      // An attribute's value of parts (src/extract_passes.js): live text where a hole is one.
+      case 'parts': this.children(e, ctx); return (e.parts || []).some(p => p?.type === 'closure_ref') ? '&Text' : 'Text';
+      case 'text': case 'strinterp': case 'RequestFrom': this.children(e, ctx); return 'Text';
+      case 'ObjectMerge': this.children(e, ctx); return 'Tuple';
+      case 'RegexLiteral': return 'Regex';
+      // `super(…)` in a constructor block builds the base, and gives nothing.
+      case 'SuperCall':
+        this.args(e.args, [], ctx);
+        return ctx.fn ? undefined : intern([]);
+      // A chain of writes (`c <- 1 <- 2`): what each link writes, of the cell's one type.
+      case 'SetChain': {
+        const t = this.expr(e.first, ctx);
+        for (const link of e.rest || []) this.expr(link.value, ctx);
+        return t;
+      }
+      // A service's function as a value (`&Svc.foo`, src/bare_calls.js): its signature's function.
+      case 'MemberFnRef': {
+        const sigs = receiverDoc({ object: { type: 'Identifier', name: e.object } }, this.remotes)?.[e.member];
+        if (sigs?.length !== 1) return undefined;
+        const pos = [];
+        const named = {};
+        for (const p of sigs[0].params || []) { if (p.positional === false) named[p.name] = p.typeEnc; else pos.push(p.typeEnc); }
+        const args = entries(pos, named);
+        return intern(fnOf([{ ...(args.length ? { args } : {}), re: docReply(sigs) }]));
+      }
+      case 'EntryAddress': case 'CellAddress': this.children(e, ctx); return 'Actor';
+      // `sortBy`: its List, its function given two elements.
+      case 'SortByExpr': {
+        const t = this.expr(e.list, ctx);
+        const elem = isList(t) ? listElement(t) : undefined;
+        if (e.fn?.type === 'Function') (e.fn.params || []).forEach(p => { if (p.typeEnc === undefined && elem !== undefined) this.hints.set(p, elem); });
+        if (e.fn) this.expr(e.fn, ctx);
+        return isList(t) ? t : undefined;
+      }
+      // A term's construction: its args by its fields (a lambda given for a function field takes
+      // its params from it).
+      case 'TypeConstruction': {
+        const decl = this.termOf(e.typeNameEnc) ?? this.ast.importedTypes?.[e.typeName]?.decl;
+        const params = (decl?.fields || []).map(f => ({ positional: !f.named, key: f.name, typeEnc: f.paramTypeEnc }));
+        this.args(e.args, params, ctx);
+        return e.typeNameEnc;
+      }
+      // An element (`<div>`): its document's type (src/validate.js markElementTypes), else an actor.
+      case 'DomConstructor':
+        this.children(e, ctx);
+        return e.resultTypeEnc ?? 'Actor';
+      // A `catch`: its declared type, or what its body and its label's invokes give.
+      case 'CatchExpr': {
+        if (Array.isArray(e.body)) this.block(e.body, { narrow: new Map(), fn: ctx.fn, parent: ctx });
+        // A catch that gives no value (its label invoked bare): nothing.
+        if (e.isVoid) return intern([]);
+        const types = [];
+        const tail = bodyTail(e.body)?.expr;
+        if (tail && !LEAVES.has(tail.type)) types.push(tail.ty);
+        const find = (n) => {
+          if (!n || typeof n !== 'object') return;
+          if (Array.isArray(n)) { n.forEach(find); return; }
+          if (n.type === 'CatchExpr' && n !== e && n.label === e.label) return;
+          if (n.type === 'LabelInvoke' && n.label === e.label && n.valueExpr) types.push(n.valueExpr.ty);
+          for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') find(v);
+        };
+        find(e.body);
+        return types.includes(undefined) || !types.length ? undefined : joinBranchTypes(types);
+      }
+      case 'IndexExpr': {
+        const recv = this.expr(e.object, ctx);
+        if (typeof e.index === 'object') this.expr(e.index, ctx);
+        if (recv === TUPLE) return 'Anything';
+        if (isList(recv)) return nullableElement(recv);
+        if (isShape(recv) && /^\d+$/.test(String(e.index))) return recv[Number(e.index)];
+        return undefined;
+      }
+    }
+    const ty = typeByRules(e, {
+      typeOf: (x) => this.expr(x, ctx),
+      lambdaReply: (fn, given) => {
+        (fn.params || []).forEach((p, i) => { if ((p.typeEnc === undefined || p.typeEnc === 'Actor') && given[i] !== undefined) this.hints.set(p, given[i]); });
+        this.lambda(fn, ctx);
+        return collapse(this.fns.get(fn)?.replyTy);
+      },
+      bodyType: () => undefined,
+    });
+    // Parts no rule read: typed too.
+    this.children(e, ctx);
+    return ty;
+  }
+
+  // Each part of a node that the rules above didn't reach.
+  children(node, ctx) {
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'loc' || !v || typeof v !== 'object') continue;
+      for (const c of Array.isArray(v) ? v : [v]) {
+        if (!c || typeof c !== 'object' || typeof c.type !== 'string') {
+          // An arg holder or a reply field: its value; any other holder (a named args bag's
+          // fields), what it holds.
+          if (c && typeof c === 'object' && (c.expr || c.value) && typeof (c.expr ?? c.value).type === 'string') this.expr(c.expr ?? c.value, ctx);
+          else if (c && typeof c === 'object') this.children(c, ctx);
+          continue;
+        }
+        if (this.typedAt.get(c) === roundOf(ctx)) continue;
+        if (c.type === 'Function') this.lambda(c, ctx);
+        else if (STATEMENTS.has(c.type)) this.stmt(c, ctx);
+        else if (HOLDERS.has(c.type)) {
+          if (Array.isArray(c.body)) this.block(c.body, { narrow: new Map(), fn: ctx.fn, parent: ctx });
+          else this.children(c, ctx);
+        } else this.expr(c, ctx);
+      }
+    }
+  }
+
+  // A lambda: its params typed as written or as given where it's passed, its body walked; its
+  // type, a function's.
+  lambda(fn, ctx) {
+    this.fnReply(fn, ctx);
+    set(fn, 'ty', this.fnType(fn));
+    return fn.ty;
+  }
+
+  // An `if` as a value: what its branches give, a branch reaching a recursive call left out.
+  ifValue(node, ctx) {
+    this.expr(node.cond, ctx);
+    const types = [];
+    let recursed = false;
+    const branch = (br, inner) => {
+      if (!br) return;
+      const before = this.recursions;
+      let t;
+      try {
+        if (br.type === 'IfExpr') t = this.expr(br, inner);
+        else if (LEAVES.has(br.expr?.type)) { this.expr(br.expr, inner); return; }
+        else if (br.expr) t = this.expr(br.expr, inner);
+        else if (Array.isArray(br.body)) {
+          this.block(br.body, inner);
+          const last = bodyValue(br.body) ?? lastBind(br.body);
+          if (LEAVES.has(last?.expr?.type)) return;
+          // A branch's `null` is typed: its type is `null`.
+          t = br.typeNameEnc ?? last?.typeNameEnc ?? (last?.expr && last.expr.ty !== undefined ? last.expr.ty
+            : last && (last.type === 'Assign' || last.type === 'TypedAssign') ? this.bindingTyOfStmt(last) : undefined);
+        }
+      } catch (e) {
+        if (!(e instanceof Recursion)) throw e;
+      }
+      if (t === undefined && this.recursions > before) recursed = true;
+      else types.push(t);
+    };
+    branch(node.then, { narrow: new Map(narrowing(node.cond, true, this)), fn: ctx.fn, parent: ctx });
+    branch(node.else, { narrow: new Map(narrowing(node.cond, false, this)), fn: ctx.fn, parent: ctx });
+    if (!node.else) types.push(null);
+    if (recursed && !types.length) throw new Recursion();
+    if (recursed && ctx.fn) ctx.fn.recursed = true;
+    const joined = joinBranchTypes(types);
+    if (joined !== undefined || types.includes(undefined)) return joined;
+    // Branches of whole replies (`if (c) pair() else mixed()`): their union. Of values that
+    // differ (`if (c) 1 else "a"`): theirs.
+    if (types.some(isShape)) return collapse(joinReplies(types.map(tupleOf)));
+    return intern(unionOf([...new Map(types.flatMap(members).map(t => [JSON.stringify(t), t])).values()]));
+  }
+
+  bindingTyOfStmt(s) {
+    return s.type === 'TypedAssign' ? s.typeNameEnc : s.value?.ty;
+  }
+
+  // ── Calls and fields ───────────────────────────────────────────────────────
+
+  // A call's reply, one value collapsed (a call's `ty`); its args typed, a lambda's params from
+  // the param it's given to.
+  call(e, ctx) {
+    const callee = e.callee;
+    const b = callee?.binding;
+    const d = b?.decl;
+    // A dependency's class by its qualified name (`Svc.Counter(…)`): an instance at its address.
+    const [root, ...rest] = typeof callee?.name === 'string' && !b ? callee.name.split('.') : [];
+    const dep = rest.length ? (this.ast.dependencies || []).find(x => x.name === root) : null;
+    if (dep) {
+      this.args(e.args, [], ctx);
+      this.typeNames.add(callee);
+      return dep.path ? `${dep.path}:${rest.join(':')}` : 'Actor';
+    }
+    // `*T(…)`: a cell holding a T.
+    // A callee naming a type or a class names no value: it has no type of its own.
+    const named = () => { this.args(e.args, [], ctx); this.typeNames.add(callee); };
+    if (callee?.cellType) { named(); return callee.cellTypeEnc; }
+    if (d?.type === 'Actor') { named(); return this.classAddress(d); }
+    if (!d && b?.name === CLASS_SELF) { named(); return CLASS_SELF; }
+    // A builtin type's name, called (`Text("a")`, `Integer(7)`): a value of it.
+    if (!d && BUILTIN_TYPE_NAMES.has(callee?.name)) { named(); return callee.name; }
+    if (d && this.members.has(d)) { this.args(e.args, [], ctx); return collapse(docReply(this.members.get(d))); }
+    if (d && this.memberClasses.has(d)) { named(); return this.memberClasses.get(d); }
+    if (d?.type === 'Dependency') { this.args(e.args, [], ctx); return d.path ?? 'Actor'; }
+    if (d?.type === 'TypeDecl') { named(); return `:${d.name}`; }
+    if (d?.type === 'ServiceCoercion' && d.constructorParams) { this.args(e.args, d.constructorParams, ctx); return this.bindingTy(b); }
+    const fn = d && (d.type === 'FunctionDecl' || (d.type === 'Assign' && d.value?.type === 'Function')) ? (d.type === 'FunctionDecl' ? d : d.value) : null;
+    // A constructor clause (`C << *(…)`, `C = Function()`), or a construction a lowering marks:
+    // an instance of the class it names. One a function makes (`class::base(…)`,
+    // src/singleton_classes.js) replies what that function does, below.
+    if ((e.constructs && !fn) || fn?.actorDef || fn?.overloadMode || fn?.emptyOverload) {
+      this.args(e.args, fn?.params || [], ctx);
+      if (callee) this.typeNames.add(callee);
+      return classEncIn(this.ast, callee?.name) ?? 'Actor';
+    }
+    if (fn) {
+      this.args(e.args, fn.params || [], ctx);
+      // An overloaded function: each of its clauses' replies, joined.
+      const clauses = d.type === 'FunctionDecl' ? this.overloads(d) : [fn];
+      return collapse(joinReplies(clauses.map(f => this.fnReply(f))));
+    }
+    const t = callee ? this.expr(callee, ctx) : undefined;
+    const sig = isFn(t) ? fnSignature(t) : null;
+    this.args(e.args, sig ? signatureParams(sig) : [], ctx);
+    // An actor called builds one (`k(4)`, `k` a constructor's profile): an actor. A function of
+    // no signature (`Function`), or anything, replies anything.
+    if (t === 'Actor') return 'Actor';
+    if (t === 'Function' || t === 'Anything') return 'Anything';
+    return sig?.re ? collapse(sig.re) : undefined;
+  }
+
+  // A call's args, each typed; a lambda given where a function is wanted takes that function's
+  // params.
+  args(args, params, ctx) {
+    const list = Array.isArray(args) ? args : args ? [args] : [];
+    let i = 0;
+    for (const a of list) {
+      if (a?.type === 'NamedArgsBag') {
+        // A silent field's key carries its `.` (`onpress.: …`); the field is stored without it.
+        for (const [k, v] of Object.entries(a.fields || {})) this.arg(v, params.find(p => p.positional === false && [k, k.replace(/\.$/, '')].includes(p.key || p.name)), ctx);
+        continue;
+      }
+      const value = a?.expr && !a.type ? a.expr : a;
+      // A named arg (`on: …`): the param of its key.
+      if (!a?.type && typeof a?.name === 'string' && !a.positional) { this.arg(value, params.find(p => p.positional === false && (p.key || p.name) === a.name), ctx); continue; }
+      this.arg(value, params.filter(p => p.positional !== false)[i] ?? params.find(p => p.rest), ctx);
+      i++;
+    }
+  }
+
+  arg(value, param, ctx) {
+    if (!value || typeof value !== 'object') return;
+    // A shorthand arg (`f(:key)`): its name's binding's.
+    if (value.type === undefined && value.binding) { set(value, 'ty', this.nameTy(value, ctx)); this.typedAt.set(value, roundOf(ctx)); return; }
+    const want = param ? this.paramTy(param) : undefined;
+    if (value.type === 'Function' && isFn(want)) {
+      const given = signatureParams(fnSignature(want));
+      (value.params || []).forEach((p, i) => { if ((p.typeEnc === undefined || p.typeEnc === 'Actor') && given[i]) this.hints.set(p, given[i].typeEnc); });
+    }
+    this.expr(value, ctx);
+  }
+
+  // A call on a value: an instance's function, a published param's or cell's read, or a call of
+  // a function a field holds.
+  dotCall(e, ctx) {
+    const recv = this.expr(e.object, ctx);
+    // A read through a granted entry (`x`, `x *Integer`, src/entry_grants.js): the entry's type.
+    if (e.heldAt && e.entryOp === '$get' && e.resultTypeEnc !== undefined) { this.args(e.args, [], ctx); return e.resultTypeEnc; }
+    return collapse(this.send(e, recv === undefined ? undefined : withoutNull(recv), e.method, e.args, ctx));
+  }
+
+  // What a send of `method` to a value of type `t` (`e.object`) replies, its entry list; its args
+  // typed, a lambda among them by the param it's given for.
+  send(e, t, method, args, ctx) {
+    // On a union of types (`b @Box | @Bin`): each member's reply, joined.
+    const alts = t === undefined ? [] : members(t);
+    if (alts.length > 1) {
+      return joinReplies(alts.map(m => this.send(e, m, method, args, ctx)));
+    }
+    // A dependency's documented function, or one of an instance of a documented class.
+    // An entry's (`c[k]`), by the document's node for every entry.
+    const doc = this.docOf(e, t);
+    const sigs = (e?.entryKey ? doc?.__services?.['[*]'] : doc)?.[method];
+    if (Array.isArray(sigs)) {
+      this.args(args, sigs.length === 1 ? sigs[0].params || [] : [], ctx);
+      return sigs.every(sig => sig.returnsSelf) ? [t ?? 'Actor'] : docReply(sigs);
+    }
+    // An instance of a class answers its own functions, and an overload family's every clause's
+    // (one of only clauses, `C = Function()`, has no class of its own).
+    const family = typeof t === 'string' && !this.classOf(t) ? ownNames(t)?.at(-1) ?? t : null;
+    const cls = this.classOf(t) ?? (family && (this.classes.get(family) ?? (this.clauses.has(family) ? { name: family, functions: [] } : undefined)));
+    const found = cls ? this.methodOf(cls, method, new Set()) : null;
+    if (found?.sigs) {
+      this.args(args, found.sigs.length === 1 ? found.sigs[0].params || [] : [], ctx);
+      return found.sigs.every(sig => sig.returnsSelf) ? [t] : docReply(found.sigs);
+    }
+    const fns = found?.fns || [];
+    if (fns.length) {
+      this.args(args, fns[0].params || [], ctx);
+      return joinReplies(fns.map(f => this.fnReply(f)));
+    }
+    // A silent field's call (`s.dismiss.`) is of the field stored without its `.`, and replies nothing.
+    const held = t === undefined ? undefined : this.fieldTy(t, method) ?? this.fieldTy(t, method.replace(/\.$/, ''));
+    const sig = isFn(held) ? fnSignature(held) : null;
+    this.args(args, sig ? signatureParams(sig) : [], ctx);
+    if (sig) return sig.re ?? intern([]);
+    // A send to an actor of no class known here, or to anything, replies anything
+    // (notes/every-name-is-typed-2026-12-08.md).
+    if (t === 'Actor' || t === 'Anything') return ['Anything'];
+    return cls && held !== undefined ? [held] : undefined;
+  }
+
+  // A class's function of a name: its own, an overload family's clauses', or a parent's, here
+  // (`fns`) or documented in another file (`sigs`).
+  methodOf(cls, method, seen) {
+    seen.add(cls);
+    // A send reaches the public function first: a private one of the name (an entry's, `set`) isn't sent.
+    const named = (c) => (c.functions || []).find(f => f.name === `@${method}`) ?? (c.functions || []).find(f => f.name === method);
+    const fns = [cls, ...(this.clauses.get(cls.name) || [])].map(named).filter(Boolean);
+    // A class block's inherited function, its base's (src/singleton_classes.js, `forwardFns`).
+    const forwarded = cls.forwardFnDecls?.get(method) ?? cls.forwardFnDecls?.get(`@${method}`);
+    if (forwarded) fns.push(forwarded);
+    if (fns.length) return { fns };
+    for (const st of cls.supertypes || []) {
+      const sup = this.classes.get(st.supertype);
+      if (sup && !seen.has(sup)) { const r = this.methodOf(sup, method, seen); if (r) return r; continue; }
+      const sigs = sup ? null : this.docOf(null, st.supertype)?.[method];
+      if (Array.isArray(sigs)) return { sigs };
+    }
+    // A parent in another file, by its class's document (src/singleton_classes.js, `remoteLayers`).
+    for (const layer of cls.remoteLayers || []) {
+      const sigs = instanceDoc(layer.doc)[method];
+      if (sigs) return { sigs };
+    }
+    return null;
+  }
+
+  // A `sub`: its handler's params typed by what its subject replies, by position (a cell's or
+  // a name's value, a function's reply, a send's), then walked as a function.
+  subscribe(s, ctx) {
+    const tg = s.target;
+    let reply;
+    if (tg?.type === 'DotAccessExpr') {
+      const recv = this.expr(tg.object, ctx);
+      const t = recv === undefined ? undefined : withoutNull(recv);
+      // The whole of a value (`sub... ds`, lowered): the value itself.
+      if (tg.whole) { this.args(s.args, [], ctx); if (t !== undefined) { set(tg, 'ty', t); this.typedAt.set(tg, roundOf(ctx)); } this.fnReply(s, ctx); return; }
+      reply = this.send(tg, t, tg.property, s.args, ctx);
+      // A field that isn't a function (`ds.names`): its value.
+      const held = reply === undefined && t !== undefined ? this.fieldTy(t, tg.property) : undefined;
+      if (held !== undefined) { reply = [held]; set(tg, 'ty', held); this.typedAt.set(tg, roundOf(ctx)); }
+      else if (tg.ty === undefined && reply !== undefined) { set(tg, 'ty', intern(fnOf([{ re: reply }]))); this.typedAt.set(tg, roundOf(ctx)); }
+    } else if (tg) {
+      const t = this.expr(tg, ctx);
+      this.args(s.args, [], ctx);
+      reply = isFn(t) ? fnSignature(t)?.re : t === undefined ? undefined : [t];
+    }
+    // A reply of several shapes gives its params no one type each.
+    const one = Array.isArray(reply) && !isUnion(reply) ? reply : null;
+    const pos = one ? one.filter(x => !isNamedEntries(x)) : [];
+    const named = one ? one.find(isNamedEntries) : undefined;
+    let i = 0;
+    for (const p of s.params || []) {
+      if (!p || p.typeEnc !== undefined) { if (p?.positional !== false) i++; continue; }
+      const t = p.positional === false ? named?.[p.key ?? p.name] : pos[i++];
+      if (t !== undefined) this.hints.set(p, t);
+    }
+    this.fnReply(s, ctx);
+  }
+
+
+  // The document a call's receiver answers by: a dependency's, its sub-service's (`Svc.s`), an
+  // instance's of the dependency (typed by its source) or of a class it documents (`Svc.Counter`),
+  // or an instance's sub-service (`b.tally`).
+  docOf(e, t) {
+    const via = e?.object?.type === 'DotAccessExpr' && e.object.object?.ty !== undefined
+      ? this.docOf(e.object, withoutNull(e.object.object.ty))?.__services?.[e.object.property] : null;
+    if (via) return via;
+    // A class a dependency destructures, sent to by its name (`K.connect()`): its class block's.
+    const x = e?.object?.binding?.decl;
+    if (x && this.memberClasses.has(x)) {
+      const dep = (this.ast.dependencies || []).find(d => (d.destructures || []).includes(x));
+      const block = dep && this.remotes[dep.name]?.__types?.[x.remote ?? x.local]?.members;
+      if (block) return block;
+    }
+    const doc = e ? receiverDoc(e, this.remotes) : null;
+    // A dependency whose document declares a class of its name (`use document`) answers as one.
+    const self = doc?.__types?.[e.object?.name];
+    if (self) return { ...instanceDoc(self, doc.__types), ...doc };
+    if (doc) return doc;
+    // Through a coerced name, or on an instance of a coerced class: the coercion's interface.
+    const coercion = e?.object?.binding?.decl?.type === 'ServiceCoercion' && !e.object.binding.decl.constructorParams ? e.object.binding.decl
+      : typeof t === 'string' ? this.coercions.get(ownNames(t)?.at(-1) ?? t) : null;
+    if (coercion?.constraint) return Object.fromEntries(Object.entries(coercion.constraint).map(([k, sig]) => [k.replace(/^@/, ''), [sig]]));
+    if (typeof t !== 'string') return null;
+    const dep = (this.ast.dependencies || []).find(d => d.path === t);
+    if (dep) return this.remotes[dep.name] ?? null;
+    const name = t.slice(t.lastIndexOf(':') + 1);
+    // A class a dependency destructures, by its address or the name it's bound by.
+    for (const dep of this.ast.dependencies || []) {
+      for (const x of dep.destructures || []) {
+        const doc = this.remotes[`${dep.name}.${x.remote ?? x.name}`];
+        if (doc && (this.memberClasses.get(x) === t || x.local === t || x.remote === name)) return doc;
+      }
+    }
+    // A class a dependency's document declares (`w Counter`, or `Svc.Box`, a cell's type its
+    // construction gives): its instances'.
+    for (const dep of this.ast.dependencies || []) {
+      const types = this.remotes[dep.name]?.__types;
+      const cls = types?.[t.startsWith(`${dep.name}.`) ? t.slice(dep.name.length + 1) : name];
+      if (cls) return instanceDoc(cls, types);
+    }
+    const docs = Object.entries(this.remotes).filter(([k]) => k === name || k.endsWith(`.${name}`));
+    if (docs.length === 1) return docs[0][1];
+    // One a document names bare (`body`, the `document` service's): a class of its parent's, a
+    // document the compile is given; never a builtin's name (HTML's `Text` node isn't Text).
+    if (!BUILTIN_TYPE_NAMES.has(name)) for (const types of this.suppliedTypes()) if (types[name]) return instanceDoc(types[name], types);
+    return null;
+  }
+
+  // The classes of each document the compile is given, read once.
+  suppliedTypes() {
+    this.typesSupplied ??= this.supplied.filter(([, svc]) => svc && typeof svc === 'object')
+      .map(([path, svc]) => readDocument(svc, path).__types).filter(Boolean);
+    return this.typesSupplied;
+  }
+
+  field(e, ctx) {
+    const recv = this.expr(e.object, ctx);
+    // A dependency's sub-service, or an instance's: an actor.
+    if (receiverDoc({ object: e }, this.remotes)) return 'Actor';
+    if (recv !== undefined && this.docOf(e, withoutNull(recv))?.__services?.[e.property]) return 'Actor';
+    return recv === undefined ? undefined : this.fieldTy(withoutNull(recv), e.property);
+  }
+
+  // A field of a value of type `t`: a term's, a tuple's, an instance's published param or cell,
+  // or anything's.
+  fieldTy(t, name) {
+    if (t === 'Anything' || t === 'Actor') return 'Anything';
+    if (isShape(t)) {
+      const named = t.find(isNamedEntries);
+      return /^\d+$/.test(name) ? t[Number(name)] : named?.[name];
+    }
+    const decl = this.termOf(t);
+    if (decl) return (decl.fields || []).find(f => f.name === name)?.paramTypeEnc;
+    // A term a dependency documents (`./svc:Mark`): its document's declaration.
+    const dep = typeof t === 'string' ? (this.ast.dependencies || []).find(x => x.path && t.startsWith(`${x.path}:`)) : null;
+    const doc = dep && this.remotes[dep.name]?.__typeDecls?.[t.slice(dep.path.length + 1)];
+    if (doc) return (doc.fields || []).find(f => f.name === name)?.paramTypeEnc;
+    // A documented field, or a documented op taking nothing, read bare: its call's reply.
+    const docd = this.docOf(null, t);
+    if (docd?.__fields?.[name]) return docd.__fields[name].typeEnc;
+    if (Array.isArray(docd?.[name])) return collapse(docReply(docd[name]));
+    const cls = this.classOf(t);
+    return cls ? this.classField(cls, name, new Set()) : undefined;
+  }
+
+  // A class's published param, cell or function taking nothing, its own or a parent's here.
+  classField(cls, name, seen) {
+    seen.add(cls);
+    const p = (cls.initParams || []).find(x => x.accessor === name || x.accessor === `@${name}` || x.name === name);
+    if (p) return p.typeEnc;
+    const c = (cls.stateVarDecls || []).find(x => x.name === name || x.name === `@${name}`);
+    if (c) return c.typeNameEnc;
+    // A function taking nothing, read bare (`c.seven`): its call's reply.
+    const fn = (cls.functions || []).find(f => (f.name === name || f.name === `@${name}`) && !(f.params || []).some(p => !p.defaultValue && !p.rest));
+    if (fn) return collapse(this.fnReply(fn));
+    for (const st of cls.supertypes || []) {
+      const sup = this.classes.get(st.supertype);
+      const t = sup && !seen.has(sup) ? this.classField(sup, name, seen) : undefined;
+      if (t !== undefined) return t;
+    }
+    return undefined;
+  }
+}
+
+// A documented class's instances' functions, by name (src/service_doc.js readClass): its own,
+// a published param read as one taking nothing, its sub-services; then its parents' in the same
+// document (`types`), its own first.
+function instanceDoc(cls, types = {}, seen = new Set()) {
+  const doc = {};
+  if (!cls || seen.has(cls)) return doc;
+  seen.add(cls);
+  for (const f of cls.functions || []) (doc[f.name] ??= []).push(f);
+  for (const [name, field] of Object.entries(cls.fields || {})) {
+    doc[name] ??= [{ params: [], returns: [{ name: null, typeEnc: field.typeEnc, positional: true }] }];
+  }
+  if (cls.services) doc.__services = cls.services;
+  for (const st of cls.supertypes || []) {
+    for (const [k, v] of Object.entries(instanceDoc(types[st.supertype], types, seen))) doc[k] ??= v;
+  }
+  return doc;
+}
+
+// Replies joined: one where they agree, else their union; none while one isn't settled.
+function joinReplies(replies) {
+  if (replies.some(r => r === undefined)) return undefined;
+  const distinct = [...new Map(replies.map(r => [JSON.stringify(r), r])).values()];
+  return distinct.length === 1 ? distinct[0] : intern(replyUnionOf(distinct));
+}
+
+// A documented function's reply, its entry list: each signature's alternatives, one where they
+// agree, else their union.
+function docReply(sigs) {
+  if (!Array.isArray(sigs) || !sigs.length) return undefined;
+  // One that never replies (`note. (Text) => .`), or replies nothing (`take (T) -> ()`): nothing.
+  if (sigs.every(sig => sig.noReply || sig.silent || (!sig.returns && !sig.returnAlternatives && !sig.returnsSelf))) return intern([]);
+  const shapes = new Map();
+  for (const sig of sigs) {
+    for (const alt of docReturnShapes(sig).alternatives) {
+      const named = {};
+      const pos = [];
+      for (const slot of alt) { if (slot.name === null) pos.push(slot.typeEnc); else named[slot.name] = slot.typeEnc; }
+      const shape = entries(pos, named);
+      shapes.set(JSON.stringify(shape), shape);
+    }
+  }
+  const all = [...shapes.values()];
+  return all.length === 1 ? all[0] : all.length ? intern(replyUnionOf(all)) : undefined;
+}
+
+// What a File, or a Dir's entry, replies (src/type_namespaces.js lowerFileViews): its text and
+// version, each null for a missing file; a write's and a delete's `"ok"` or `"conflict"`; its path.
+
+// The round of the walk a context is in.
+const roundOf = (ctx) => { for (let c = ctx; c; c = c.parent) if (c.round !== undefined) return c.round; return 0; };
+
+// A function type's params as params: each entry, positional or named.
+const signatureParams = (sig) => (sig.args || []).flatMap(a => (isNamedEntries(a)
+  ? Object.entries(a).map(([k, t]) => ({ key: k, positional: false, typeEnc: t }))
+  : [{ positional: true, typeEnc: a }]));
+
+// Whether an `if` is a value: each branch gives one, none leaves (a guard's `return`).
+const isValueIf = (e) => [e.then, e.else].every(valueBranch);
+const valueBranch = (br) => (br?.type === 'IfExpr' ? isValueIf(br)
+  : !!br && !exits(br.body) && !!(br.expr ?? bodyValue(br.body)?.expr ?? lastBind(br.body)));
+
+// A block's last line when it's a bind: its value is what it bound.
+const lastBind = (body) => {
+  const last = Array.isArray(body) ? body[body.length - 1] : null;
+  return last?.type === 'Assign' || last?.type === 'TypedAssign' ? last : null;
+};
+
+// Whether a block always leaves: its last line returns or fails.
+const exits = (body) => {
+  const last = Array.isArray(body) ? body[body.length - 1] : null;
+  return !!last && (last.type === 'Return' || last.type === 'Reply' || last.type === 'Fail' || last.type === 'SilentTerminator'
+    || (last.type === 'ImplicitReturn' && last.expr?.type === 'Fail'));
+};
+
+// What a condition says of the names it tests, where it `holds` (or not): `x == null` false, `x`
+// isn't null there; `x` true, nor is it; `not c`, what `c` says where it doesn't hold.
+function narrowing(cond, holds, typer) {
+  const out = [];
+  if (cond?.type === 'IfExpr' && cond.boolOp === 'not') return narrowing(cond.cond, !holds, typer);
+  if ((cond?.type === 'Identifier' || cond?.type === 'RefRead') && cond.binding && holds) {
+    const t = typer.bindingTy(cond.binding);
+    if (t !== undefined && members(t).includes(null)) out.push([cond.binding, withoutNull(t)]);
+    return out;
+  }
+  if (!cond || cond.type !== 'BinaryExpr') return out;
+  const eq = cond.op === '==' || cond.op === '===';
+  const ne = cond.op === '!=' || cond.op === '!==';
+  if (!eq && !ne) return out;
+  const [name, other] = cond.right?.type === 'NullLiteral' ? [cond.left, cond.right] : [cond.right, cond.left];
+  if (other?.type !== 'NullLiteral' || !name?.binding) return out;
+  const t = typer.bindingTy(name.binding);
+  if (t === undefined) return out;
+  // Where it isn't null.
+  if ((eq && !holds) || (ne && holds)) out.push([name.binding, withoutNull(t)]);
+  else if (members(t).includes(null)) out.push([name.binding, null]);
+  return out;
+}
+

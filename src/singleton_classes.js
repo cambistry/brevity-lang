@@ -503,19 +503,24 @@ export function lowerBlockDelegation(actors) {
   for (const block of actors.filter(a => !a.remoteStub && (a.membersOf || publishedClass(a) || remoteParents(a).length))) {
     const ownFns = new Set((block.functions || []).map(f => f.name));
     const inherited = new Map();
+    // Each one's declaration, for its name's binding (src/names.js).
+    const decls = new Map();
     for (const p of block.membersOf ? [] : remoteParents(block)) {
       for (const f of p.functions || []) {
         if (isAccessor(f) || f.name.startsWith('#') || ownFns.has(f.name) || inherited.has(f.name)) continue;
         inherited.set(f.name, p.name);
+        decls.set(f.name, f);
       }
     }
     for (let b = block.membersOf ? byName.get(block.blockParent) : null; b; b = b.blockParent ? byName.get(b.blockParent) : null) {
       for (const f of b.functions || []) {
         if (isAccessor(f) || f.name.startsWith('#') || f.baseOf || f.actorDef || ownFns.has(f.name) || inherited.has(f.name)) continue;
         inherited.set(f.name, b.name);
+        decls.set(f.name, f);
       }
     }
     Object.defineProperty(block, 'forwardFns', { value: [...inherited.keys()], configurable: true });
+    Object.defineProperty(block, 'forwardFnDecls', { value: decls, configurable: true });
     // What each one replies, tagged: a call for it that the base answers is tagged so.
     // Its types are read when they're encoded, after the parse.
     Object.defineProperty(block, 'inheritedTys', {

@@ -15,34 +15,30 @@ import { isShapeEnc } from './shape_holds.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
 
-// A scope's names and their encoded types.
-// \`valueType\`: a bind's type from its value, where none is written (\`inferType\`, or a caller's
-// that also knows a construction's class).
-export function scopeTypesEnc(params, body, outer = null, valueType = inferType) {
+// A scope's names and their encoded types, for a function read before the typer runs (the
+// passes \`extract\` runs); after it, each name's \`binding\` holds its type.
+function scopeTypesEnc(params, body, outer = null) {
   const env = new Map(outer ?? []);
   for (const p of params || []) {
     if (p.rest) continue;
     if (p.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
   }
   for (const s of body || []) {
-    if ((s?.type === 'TypedAssign' || s?.type === 'BareTypeDecl') && s.typeNameEnc !== undefined) {
+    if ((s?.type === 'TypedAssign' || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && s.typeNameEnc !== undefined) {
       env.set(s.name, s.typeNameEnc);
     } else if (s?.type === 'Assign') {
-      const t = valueType(s.value, env);
+      const t = inferType(s.value, env);
       if (t !== undefined) env.set(s.name, t);
-    } else if (s?.type === 'RefDecl' && s.typeNameEnc !== undefined) {
-      env.set(s.name, s.typeNameEnc);
     } else if (s?.type === 'DestructureAssign') {
-      // A destructure's typed names: written, or a type's field's (`t = ...d`).
+      // A destructure's typed names: written, or a type's field's (\`t = ...d\`).
       for (const it of s.pattern || []) if (!it.discard && typeof it.name === 'string' && it.typeEnc !== undefined) env.set(it.name, it.typeEnc);
     }
   }
   return env;
 }
 
-// Every return on the function's own paths, with the locals in scope at each
-// (`env`, their encoded types). `outer` is the enclosing scope's.
-export function returnPaths(fn, outer = null) {
+// Every return on the function's own paths, with the locals in scope at each (\`env\`).
+export function returnPaths(fn) {
   const paths = [];
   const walk = (node, env) => {
     if (!node || typeof node !== 'object' || node.type === 'Function') return;
@@ -57,9 +53,9 @@ export function returnPaths(fn, outer = null) {
     }
     for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v, env);
   };
-  const root = scopeTypesEnc(fn.params, null, outer);
+  const root = scopeTypesEnc(fn.params, null);
   walk(fn.body, root);
-  // A tail `if` returns the value each of its branches ends in.
+  // A tail \`if\` returns the value each of its branches ends in.
   const tailIf = (branch, env) => {
     if (branch?.type === 'IfExpr') {
       tailIf(branch.then, env);
@@ -77,15 +73,18 @@ export function returnPaths(fn, outer = null) {
   return paths;
 }
 
+// A name's type: the typer's (src/typing.js), else the scope's.
+const nameTy = (field, name, env) => field.binding?.ty ?? env.get(name);
+// A value's type: by its parts, else the name's it reads.
+const valueTy = (e, env) => inferType(e, env) ?? ((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.binding?.ty ?? e.ty : undefined);
 function fieldTypeEnc(field, env) {
   if (field?.typeEnc !== undefined) return field.typeEnc;
   const expr = field?.value ?? field?.expr;
-  if ('sigil' in field) return env.has(field.sigil) ? env.get(field.sigil) : inferType(expr, env);
-  // A positional field can name a local: `-> retries`.
-  if (field.name && !expr) return env.get(field.name);
+  // A sigil field (\`:x\`), or a positional one naming a local (\`-> retries\`).
+  if (!expr) return nameTy(field, field.sigil ?? field.name, env);
   // A function written as the value: a function of its signature.
-  if (expr?.type === 'Function') return fnOf([fnSignatureForm(withTailReply({ ...expr, name: '', body: expr.body ?? [{ type: 'Reply', fields: [{ expr: expr.expr, type: null, positional: true }] }] }))[1]]);
-  return inferType(expr, env);
+  if (expr.type === 'Function') return fnOf([fnSignatureForm(withTailReply({ ...expr, name: '', body: expr.body ?? [{ type: 'Reply', fields: [{ expr: expr.expr, type: null, positional: true }] }] }))[1]]);
+  return valueTy(expr, env);
 }
 
 const fieldName = (field) => ('sigil' in field ? field.sigil : field.key) ?? null;
@@ -140,7 +139,7 @@ export function withTailReply(fn) {
 
 // A reply of one call forwards the call's whole reply (notes/every-name-is-typed-2026-12-08.md):
 // \`forward(call)\`, given, is the call's shapes, and they are this path's.
-export const forwardedCall = (fields) => (fields.length === 1 && fields[0].positional !== false && fields[0].typeEnc === undefined
+const forwardedCall = (fields) => (fields.length === 1 && fields[0].positional !== false && fields[0].typeEnc === undefined
   && ['FunctionCallExpr', 'DotCallExpr'].includes(fields[0].expr?.type) ? fields[0].expr : null);
 
 // A reply of a local bound whole to one call's reply (\`r Tuple = b.pair()\`, as a forward is
@@ -160,12 +159,12 @@ const tupleCalls = (body) => {
   return out;
 };
 
-export function returnShapes(fn, outer = null, forward = null) {
+export function returnShapes(fn, forward = null) {
   const alternatives = [];
   let orSelf = false;
   let opaque = false;
   const bound = forward ? tupleCalls(fn.body) : null;
-  for (const { node, env } of returnPaths(fn, outer)) {
+  for (const { node, env } of returnPaths(fn)) {
     const fields = node.fields ?? [];
     if (fields[0]?.selfReturn) { orSelf = true; continue; }
     const local = fields.length === 1 && fields[0].localObject ? bound?.get(fields[0].name) : null;
@@ -179,7 +178,7 @@ export function returnShapes(fn, outer = null, forward = null) {
     }
     // A spread of a value of a known shape gives that shape's slots; of any other, none known.
     const spreadSlots = (f) => {
-      const t = f.expr ? inferType(f.expr, env) : env.get(f.name);
+      const t = f.expr ? f.expr.ty ?? inferType(f.expr, env) : nameTy(f, f.name, env);
       if (!isShapeEnc(t)) return null;
       return (Array.isArray(t) ? t : [t]).flatMap(e => (e !== null && typeof e === 'object' && !Array.isArray(e)
         ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc }))
@@ -197,15 +196,15 @@ export function returnShapes(fn, outer = null, forward = null) {
 
 // What a call on a function of its own replies (a lambda local of \`within\`, else a function
 // \`named(name)\` gives), its own forwards followed: null when there's no such function, or the
-// call comes back into one being resolved. \`outer(fn)\`: the scope a function's body sees.
-// \`other(call)\`: what any other call it forwards replies (a call on an instance), or null.
-export function ownCallShapes(named, within, call, outer = () => null, seen = new Set(), other = null) {
+// call comes back into one being resolved. \`other(call)\`: what any other call it forwards
+// replies (a call on an instance), or null.
+export function ownCallShapes(named, within, call, seen = new Set(), other = null) {
   const name = call.callee.name;
   const local = within && Array.isArray(within.body) ? lambdaLocals(within.body).get(name) : undefined;
   const fns = local ? [local] : named(name);
   if (!fns.length || fns.some(f => seen.has(f))) return null;
-  return mergeShapes(fns.map(f => returnShapes(withTailReply(bodied(f)), outer(f), (c) => (
-    c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? ownCallShapes(named, f, c, outer, new Set([...seen, f]), other)
+  return mergeShapes(fns.map(f => returnShapes(withTailReply(bodied(f)), (c) => (
+    c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? ownCallShapes(named, f, c, new Set([...seen, f]), other)
       : other ? other(c) : null))));
 }
 

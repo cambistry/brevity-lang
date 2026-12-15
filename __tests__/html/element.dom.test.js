@@ -716,6 +716,13 @@ describe('HTML element compile — settable-field discipline (`obj.f <- v`)', ()
     `)).toThrow(/'br' has no settable field 'inner_html'/);
   });
 
+  it('br.inner_html() compiles — every element reads its content', () => {
+    expect(() => compileWithHTML(`
+      use HTML::br
+      @test = { b = br(); return b.inner_html(), b.text_content() }
+    `)).not.toThrow();
+  });
+
   it('div.bogus_field <- v rejected — unknown field name', () => {
     expect(() => compileWithHTML(`
       use HTML::div
@@ -3054,8 +3061,8 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
     });
   });
 
-  // ── Content reads — inner_html / text_content per classification ────────
-  describe('content accessors split across the void / text / parent classes', () => {
+  // ── Content reads — inner_html / text_content on every element ──────────
+  describe('content reads on every element, the void, text and parent classes alike', () => {
     // Small helper specialised to nested children (ParentElement only).
     async function setupParentDivWithText(page, text) {
       const dom = await page.connectActor('HTML:div');
@@ -3098,17 +3105,15 @@ describe('HTML.Element accessors — read attribute through Brevity service', ()
       expect(el.posts[0].re).toBe('default text');
     });
 
-    // Runtime defense-in-depth: void tags' accessor lookup pyramid has no
-    // entry for inner_html, so the dispatch returns nothing — no reply is
-    // routed. Compile-time should already prevent the call; this just
-    // proves the runtime classification gate is in place.
-    it('br.inner_html() drops on the floor — void tag has no content accessor', async () => {
+    // Every element reads its content, as the DOM's every element does: a void tag's is "".
+    it('br.inner_html() and br.text_content() read "" for a void element', async () => {
       const page = await loadPage(html);
       const dom = await page.connectActor('HTML:br');
       await dom.sendAsync({ id: 'n', op: '$new' });
       const el = await page.connectActor('HTML:br:1');
       await el.sendAsync({ id: 'q', op: 'inner_html' });
-      expect(el.posts).toEqual([]);
+      await el.sendAsync({ id: 'r', op: 'text_content' });
+      expect(el.posts.map(p => p.re)).toEqual(['', '']);
     });
   });
 

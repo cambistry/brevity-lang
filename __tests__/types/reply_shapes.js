@@ -147,9 +147,9 @@ const indent = (text) => text.split('\n').map(l => `  ${l}`).join('\n');
 // Shapes refused, by read, form and place, with the error. A call of several values takes one only
 // where one is asked for: a named field, an untyped bind.
 export const REFUSED = [
-  { read: /^a call of two values$/, form: /^named$/, place: /^(handler|private|class|guard|braced lambda's body)$/, error: "'pair()' replies Integer, Integer, and this takes one value" },
-  { read: /^a call of two values$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "A reply's 'k' has no type" },
-  { read: /^a call of two values on an instance$/, form: /^named$/, place: /./, error: "A reply's 'k' has no type" },
+  { read: /^a call of two values( on an instance)?$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "'w()' replies Integer, Integer, and this takes one value" },
+  { read: /^a call of two values$/, form: /^named$/, place: /./, error: "'pair()' replies Integer, Integer, and this takes one value" },
+  { read: /^a call of two values on an instance$/, form: /^named$/, place: /./, error: "'bx.pair()' replies Integer, Integer, and this takes one value" },
   { read: /^a call of two values/, form: /^bound$/, place: /./, error: "'v' needs a type" },
 ];
 // Any other read of several values is refused where one value is asked for: a named field takes

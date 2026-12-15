@@ -104,12 +104,33 @@ export function widenLiteral(literal, to) {
       else if (into === 'Float') { l.type = 'FloatLiteral'; l.value = Number(l.value); }
     }
   }
+  retype(literal);
+}
+
+// Each node of a value of literals holds its type (src/typing.js), the literals' widened: a
+// literal its own, an \`as\` its type, an \`if\` its branches' joined.
+const setTy = (node, ty) => Object.defineProperty(node, 'ty', { value: ty, writable: true, configurable: true, enumerable: false });
+function retype(node) {
+  if (!node || typeof node !== 'object') return undefined;
+  if (LITERALS[node.type]) return setTy(node, LITERALS[node.type].own).ty;
+  if (node.type === 'AsExpr') return setTy(node, node.typeNameEnc).ty;
+  if (node.type === 'IfBranch') return retype(node.body?.at(-1)?.expr);
+  if (node.type === 'IfExpr') {
+    const own = [...new Set([retype(node.then), retype(node.else)].map(t => JSON.stringify(t)))].map(t => (t === undefined ? undefined : JSON.parse(t)));
+    return own.includes(undefined) ? node.ty : setTy(node, own.length > 1 ? intern(unionOf(own)) : own[0]).ty;
+  }
+  if (node.type === 'UnaryExpr' || node.type === 'ParenExpr') {
+    const t = retype(node.operand ?? node.arg ?? node.expr);
+    return t === undefined ? node.ty : setTy(node, t).ty;
+  }
+  return node.ty;
 }
 
 // The node made `node as t`, where it stands (src/as_check.js lowerAs): a scalar's descriptor
 // is its name.
 function convertInPlace(node, t) {
-  const expr = { ...node };
+  // Its own properties all, so the value keeps its type (\`ty\`, not enumerable).
+  const expr = Object.defineProperties({}, Object.getOwnPropertyDescriptors(node));
   for (const k of Object.keys(node)) delete node[k];
   Object.assign(node, { type: 'AsExpr', expr, typeNameEnc: t, desc: t });
 }

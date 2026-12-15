@@ -2,7 +2,6 @@ import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
-import { inferType } from '../../type_infer.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey } from '../send_scopes.js';
@@ -28,6 +27,7 @@ import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.j
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
 import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey } from './expressions.js';
 import { bindLocalType } from '../../type_infer.js';
+import { heldTy } from '../../shape_holds.js';
 import {
   buildTypeEnv,
   buildSSAEnv,
@@ -253,7 +253,7 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
   // wire shape. A call's value is its reply, in the callee's wire form already.
   const wired = (expr, code, typeEnc) => {
     if (['DotCallExpr', 'FunctionCallExpr', 'DotAccessExpr'].includes(expr?.type)) return code;
-    const t = typeEnc ?? inferType(expr, typeEnv);
+    const t = typeEnc ?? heldTy(expr);
     return (t === undefined || t === null ? null : erlTypeWireWrap(ctx, code, t)) || code;
   };
   // A call's reply forwarded whole is tagged as the call's (genTyBody); another spread isn't.
@@ -304,7 +304,7 @@ function genPublicFn(ctx, fn) {
 
 function genFn(ctx, fn) {
   const { name: op, params, body: rawBody } = fn;
-  const typeEnv = buildTypeEnv(params, rawBody, ctx.typeDecls);
+  const typeEnv = buildTypeEnv(params, rawBody);
   const reply = rawBody.find(s => s.type === 'Reply');
   const hasSilentFn = rawBody.some(s => s.type === 'SilentTerminator');
   let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilentFn)) ?? null : null;
@@ -470,7 +470,7 @@ function genFn(ctx, fn) {
 
 // A tail value's reply, tagged as its type, or by the value where the type isn't one.
 function erlTailReply(ctx, expr, typeEnv, val) {
-  const t = inferType(expr, typeEnv);
+  const t = heldTy(expr);
   const v = `Tail_${ctx.sendCounter++}`;
   // A call on an actor replies its packed reply: of one value of a known type, that value. On
   // an instance of ours, its one value whatever its type: the packed reply is no value.
@@ -802,7 +802,7 @@ function withOwnCells(body, inner) {
 
 function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false, instance = false } = {}) {
   const { params, body: rawBody } = fn;
-  const typeEnv = buildTypeEnv(params, rawBody, ctx.typeDecls);
+  const typeEnv = buildTypeEnv(params, rawBody);
   const reply = rawBody.find(s => s.type === 'Reply');
   // Trailing ExprStatement in braced body acts as implicit return (unless explicitly silent)
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
@@ -1076,7 +1076,7 @@ function genCamInit(ctx, actor) {
   const stateVarDecls = actor.stateVarDecls || [];
 
   const stateVarEnv = new Map(stateVarDecls.map(d => ['$' + d.name, d.typeNameEnc]));
-  const typeEnv = buildTypeEnv(initParams, initBody, ctx.typeDecls);
+  const typeEnv = buildTypeEnv(initParams, initBody);
   // Merge state var types into typeEnv
   for (const [k, v] of stateVarEnv) typeEnv.set(k, v);
 
@@ -1275,7 +1275,7 @@ function genChildInit(ctx, actor) {
   lines.push(...paramLines);
   if (pendingCells.length) lines.push(`${I}bv_pending_cells_([${pendingCells.map(n => erlString(wireLabel(n))).join(', ')}]),`);
 
-  const typeEnv = buildTypeEnv(constructorParams, initBody, ctx.typeDecls);
+  const typeEnv = buildTypeEnv(constructorParams, initBody);
   const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(initBody) };
   lines.push(...genLocals(ctx, initBody, typeEnv, sCtx, I));
 
@@ -1533,7 +1533,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const I = '    ';
   const lines = [];
   // Its reply tagged as a function's is, when its type is known (src/call_types.js).
-  const replyFields = replyFieldsOf(fnNode, new Map(ctx.stateVarTypeEnv || []));
+  const replyFields = replyFieldsOf(fnNode);
   const replyTag = (replyFields && !lVarName?.endsWith('!') && genTyBody(ctx, replyFields, new Map(), {})) || 'null';
 
   // Destructure params from Tuple
@@ -1559,7 +1559,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   // tail it's a statement, and the function gives nothing back.
   const tailSub = (s) => s?.type === 'ImplicitReturn' && s.expr?.type === 'SubscribeCall';
   const body = (fnNode.body || []).map(s => (tailSub(s) ? { type: 'ExprStatement', expr: s.expr } : s));
-  const typeEnv = buildTypeEnv(params, body, ctx.typeDecls);
+  const typeEnv = buildTypeEnv(params, body);
   // A capture is of its type where the lambda was made; a cell of the actor, of its own.
   for (const c of captures || []) if (c.typeEnc !== undefined && !typeEnv.has(c.name)) typeEnv.set(c.name, c.typeEnc);
   for (const [k, t] of ctx.stateVarTypeEnv || []) if (t !== undefined && !typeEnv.has(k)) typeEnv.set(k, t);

@@ -7,7 +7,8 @@
 import { buildActorMap, resolveSuperclassChain } from './subclass.js';
 import { classNameOf } from './codegen/enc_names.js';
 import { ownCallType } from './call_types.js';
-import { isFn, show, intern, translate } from './type_enc.js';
+import { isFn, fnSignature, show, intern, translate } from './type_enc.js';
+import { typed, collapse } from './typing.js';
 import { encodeTypeText } from './parser_types.js';
 
 const DECLS = new Set(['Assign', 'TypedAssign', 'RefDecl', 'StateAssign']);
@@ -235,8 +236,11 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
           const path = (ast.dependencies || []).find(d => d.name === (services.get(node.object) ?? node.object))?.path;
           const typeOf = (t) => { try { return path ? translate(intern(encodeTypeText(t)), path) : intern(encodeTypeText(t)); } catch { return undefined; } };
           const params = sigs[0].params.map((p, i) => ({ name: p.positional ? `__arg${i}` : p.name, type: p.type ?? null, ...(p.type && typeOf(p.type) !== undefined && { typeEnc: typeOf(p.type) }), positional: !!p.positional }));
-          const args = params.map(p => ({ ...(!p.positional && { name: p.name }), expr: { type: 'Identifier', name: p.name }, typeName: null, positional: p.positional }));
-          return { type: 'Function', params, body: null, expr: { type: 'DotCallExpr', object, method: node.member, args }, returnType: null };
+          // Each node of its type: the lambda the ref's, its args their params', its call the reply.
+          const given = isFn(node.ty) ? fnSignature(node.ty).args ?? [] : [];
+          const args = params.map((p, i) => ({ ...(!p.positional && { name: p.name }), expr: typed({ type: 'Identifier', name: p.name }, p.typeEnc ?? (p.positional ? given[i] : undefined)), typeName: null, positional: p.positional }));
+          const reply = isFn(node.ty) ? collapse(fnSignature(node.ty).re) : undefined;
+          return typed({ type: 'Function', params, body: null, expr: typed({ type: 'DotCallExpr', object, method: node.member, args }, reply), returnType: null }, node.ty);
         }
         // A call on an actor of a class of ours: its reply typed by the function's.
         if (node.type === 'DotCallExpr' && node.resultTypeEnc === undefined && node.object?.type === 'Identifier' && viaParams.has(node.object.name) && isActor(node.object)) {
@@ -246,7 +250,7 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
         if (node.type === 'DotAccessExpr' && (isActor(node.object) || docFunction(node.object, node.property))) {
           // A public cell or published param of a class of ours: the call replies its value, of its type.
           const t = node.object?.type === 'Identifier' && viaParams.has(node.object.name) ? memberCellType(actorLocals.get(node.object.name), node.property) : undefined;
-          return { ...node, type: 'DotCallExpr', method: node.property, args: [], property: undefined, ...(t !== undefined && { resultTypeEnc: t }) };
+          return typed({ ...node, type: 'DotCallExpr', method: node.property, args: [], property: undefined, ...(t !== undefined && { resultTypeEnc: t }) }, node.ty);
         }
         return node;
       };

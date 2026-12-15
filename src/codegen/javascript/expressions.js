@@ -1,4 +1,4 @@
-import { isShapeEnc } from '../../shape_holds.js';
+import { isShapeEnc, heldTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue } from '../send_scopes.js';
@@ -11,7 +11,7 @@ import { exitsOuterLabel } from '../label_exits.js';
 import { isDependencyValue } from '../dep_address.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { inferLiteralType } from './types.js';
-import { inferType, isOneValue } from '../../type_infer.js';
+import { isOneValue } from '../../type_infer.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance } from '../../type_enc.js';
 import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, hasGeneric } from '../enc_names.js';
@@ -524,7 +524,7 @@ export function mintSsaName(ctx, name) {
 // is not behavioral and so cannot be invoked (the validator reports it).
 // Returns null when the object is not a known typed value or has no such field.
 export function refFieldInvocation(ctx, objExpr, rawName) {
-  const t = inferType(objExpr, ctx.currentTypeEnv);
+  const t = heldTy(objExpr);
   const decl = ctx.typeDecls?.get(t) ?? null;
   if (!decl) return null;
   // A writing field keeps its `!` in its name: `run!`.
@@ -732,7 +732,7 @@ export function genExpr(ctx, expr) {
   }
   if (expr.type === 'MathMethodExpr') {
     const args = expr.args.map(a => genExpr(ctx, a));
-    const argTypes = expr.args.map(a => inferType(a, ctx.currentTypeEnv));
+    const argTypes = expr.args.map(a => heldTy(a));
     // Coerce to Number for Math.* functions
     const toNum = (code, type) => {
       if (type === 'Integer') return `Number(${code})`;
@@ -855,8 +855,8 @@ export function genExpr(ctx, expr) {
     const left = CALL_LIKE.has(expr.left.type) ? jsOne(ctx, expr.left, '_') : genExpr(ctx, expr.left);
     const right = CALL_LIKE.has(expr.right.type) ? jsOne(ctx, expr.right, '_') : genExpr(ctx, expr.right);
     // Use _bv_int_op for integer arithmetic to handle Number/BigInt coercion
-    const lType = inferType(expr.left, ctx.currentTypeEnv);
-    const rType = inferType(expr.right, ctx.currentTypeEnv);
+    const lType = heldTy(expr.left);
+    const rType = heldTy(expr.right);
     const isFloatOp = lType === 'Float' || rType === 'Float'
       || expr.left.type === 'FloatLiteral' || expr.right.type === 'FloatLiteral';
     const isIntOp = lType === 'Integer' || rType === 'Integer'
@@ -1446,7 +1446,7 @@ export function genExpr(ctx, expr) {
     }
     const obj = genExpr(ctx, expr.object);
     // A field of a tuple: its named part's (src/call_types.js marks the read).
-    if (expr.ofTuple) return `(BvObject.pack(${obj}).named[${JSON.stringify(expr.property)}] ?? null)`;
+    if (heldTy(expr.object) === 'Tuple') return `(BvObject.pack(${obj}).named[${JSON.stringify(expr.property)}] ?? null)`;
     return `${obj}.${expr.property}`;
   }
   // An `if` as a value: its branches run as they do in a statement, into a local. It waits only
@@ -1477,7 +1477,7 @@ export function genDestructureSource(ctx, s) {
   const shape = s.source.replyShape;
   const fits = shape && s.pattern.every(it => it.discard || (it.positional ? it.idx < shape.pos : shape.named.includes(it.key ?? it.name)))
     && (!s.sole || (shape.pos === 1 && shape.named.length === 0))
-    && !ctx.typeDecls?.has(inferType(s.source, ctx.currentTypeEnv));
+    && !ctx.typeDecls?.has(heldTy(s.source));
   if (fits && isOwnCall(ctx, s.source)) return { code: genOwnCallReply(ctx, s.source), slots: shape };
   return { code: genExpr(ctx, s.source), slots: null };
 }
@@ -1496,7 +1496,7 @@ export function genDestructureAssign(ctx, { pattern, source, sole, prefix }, ove
   // name. Positional pattern items resolve to the type's declared field at
   // that index. Validation in src/validate.js rejects over-arity and
   // undeclared-field references before reaching codegen.
-  const sourceType = inferType(source, ctx.currentTypeEnv);
+  const sourceType = heldTy(source);
   const typeDecl = ctx.typeDecls?.get(sourceType) ?? null;
   if (typeDecl) {
     const fields = typeDecl.fields || [];
@@ -1612,7 +1612,7 @@ export function genReplyField(ctx, field, typeEnv) {
   const valueCode = genValue(ctx, field.value, field.key);
   const t = replySlotType(field.typeEnc
     ?? (typeEnv && field.value?.type === 'Identifier' ? typeEnv.get(field.value.name) : undefined)
-    ?? inferType(field.value, typeEnv), field.value);
+    ?? heldTy(field.value), field.value);
   const finalCode = wrapForReply(valueCode, t);
   return `${field.key}: ${finalCode}`;
 }
@@ -1711,7 +1711,7 @@ export function genDefaultValue(node) {
 // enclosing typeEnv), an explicit `expr`, and a literal.
 export function argTypeOf(ctx, a) {
   if (a.typeNameEnc !== undefined) return a.typeNameEnc;
-  if (a.expr) return replySlotType(inferType(a.expr, ctx.currentTypeEnv) ?? inferLiteralType(a.expr), a.expr);
+  if (a.expr) return replySlotType(heldTy(a.expr) ?? inferLiteralType(a.expr), a.expr);
   return ctx.currentTypeEnv?.get(a.name);
 }
 
@@ -1817,7 +1817,7 @@ export function genTyBody(ctx, fields, typeEnv, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(ctx.currentActor))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(JSON.stringify(f.wireTag)); continue; }
-    const t = replySlotType(f.typeEnc ?? f.valueTypeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? inferType(f.expr, typeEnv), f.expr);
+    const t = replySlotType(f.typeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? (f.expr ? heldTy(f.expr) : f.binding?.ty), f.expr);
     // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
     if (t === undefined) throw new Error(`internal: a reply's value reached js codegen with no type`);
     // A function is tagged with its signature (typeTag), or `Function` when it has none.
@@ -1832,10 +1832,10 @@ export function genTyBody(ctx, fields, typeEnv, reply = null) {
     if (f.value?.type === 'SelfValue') { namedTypes.push(`${JSON.stringify(f.key)}: ${JSON.stringify(selfSlotTag(ctx.currentActor))}`); continue; }
     if (f.wireTag !== undefined) { namedTypes.push(`${JSON.stringify(f.key ?? f.sigil)}: ${JSON.stringify(f.wireTag)}`); continue; }
     if ('sigil' in f) {
-      key = f.sigil; t = f.typeEnc ?? f.valueTypeEnc ?? typeEnv.get(f.sigil); varName = f.sigil;
+      key = f.sigil; t = f.typeEnc ?? f.binding?.ty ?? typeEnv.get(f.sigil); varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
-      t = replySlotType(f.typeEnc ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? typeEnv.get(f.value.name) : undefined) ?? inferType(f.value, typeEnv), f.value);
+      t = replySlotType(f.typeEnc ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? typeEnv.get(f.value.name) : undefined) ?? heldTy(f.value), f.value);
       varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
     }
     if (t === undefined) throw new Error(`internal: a reply's '${key}' reached js codegen with no type`);
@@ -1918,7 +1918,7 @@ export function genReBody(ctx, fields, typeEnv) {
     const name = f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null);
     // A send to an actor (`return b.get()`) replies with what it answers.
     if (f.expr && isSendCode(raw)) raw = awaitSendValue(raw, name ?? 'value');
-    const t = replySlotType(f.typeEnc ?? (typeEnv && name ? typeEnv.get(name) : undefined) ?? inferType(f.expr, typeEnv), f.expr);
+    const t = replySlotType(f.typeEnc ?? (typeEnv && name ? typeEnv.get(name) : undefined) ?? heldTy(f.expr), f.expr);
     // A call's reply is its one value. A call to ourself hands it back read into its type,
     // so a value of a type is put in its wire form again (a wire form passes through).
     if (f.expr && CALL_LIKE.has(f.expr.type) && t !== 'Decimal') {

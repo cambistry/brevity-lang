@@ -27,7 +27,7 @@ import {
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
-import { inferType } from '../../type_infer.js';
+import { heldTy } from '../../shape_holds.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
@@ -44,7 +44,7 @@ import { capturedRefs } from '../ref_captures.js';
 
 // A lambda's reply tagged as a function's is, when its type is known (src/call_types.js).
 function lambdaReplyTag(fnNode) {
-  const fields = replyFieldsOf(fnNode, cellTypes());
+  const fields = replyFieldsOf(fnNode);
   const ty = fields ? genRustTyBody(fields, new Map(), new Set()) : null;
   return ty ? [`                ty_re = Some(${ty});`] : [];
 }
@@ -102,8 +102,8 @@ function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   const INLINED = ['TypedAssign', 'Assign', 'Reply', 'Return', 'ImplicitReturn'];
   if ((fnNode?.body || []).some(st => !INLINED.includes(st.type))) return false;
   const last = fnNode?.expr ?? bodyValue(fnNode?.body)?.expr;
-  const own = () => declaredReturn(fnNode) ?? (last ? inferType(last, new Map([...typeEnv, ...(fnNode.params || []).map(p => [p.name, p.typeEnc])])) : undefined);
-  const t = expectedType ?? inferType(expr, typeEnv) ?? own();
+  const own = () => declaredReturn(fnNode) ?? (last ? heldTy(last) : undefined);
+  const t = expectedType ?? heldTy(expr) ?? own();
   if (t === undefined || t === null) return false;
   const tmp = `_lfcall_${inlineSeq++}`;
   handleTypedAssign_FunctionCallExpr({ type: 'TypedAssign', name: tmp, typeNameEnc: t, value: expr }, typeEnv, functionAnalysis.fnDefs, '                ', lines);
@@ -399,9 +399,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       const raw = genRustExpr(implicitReturn.expr, typeEnv);
       // A function's value that is a call (src/call_types.js) is its reply's Value, tagged
       // as the call's type.
-      const tagType = inferType(implicitReturn.expr, typeEnv);
+      const tagType = heldTy(implicitReturn.expr);
       // An own call's value is a Value, its reply's (rustOwnCall), however it's typed.
-      const retType = implicitReturn.expr.typedAsTail || rustOwnCall(implicitReturn.expr) ? undefined : tagType;
+      const retType = rustOwnCall(implicitReturn.expr) ? undefined : tagType;
       const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
       // A List, or a value of a type, in its wire form.
       const wired = (v) => rustTypeWireWrap(`(${forceJsonWrap(v)})`, retType) || forceJsonWrap(v);
@@ -506,6 +506,18 @@ ${arms.join('\n')}
 
 // The arm of each lambda registered from `start` on (at call sites and before
 // init), in handle_op's shape: `re`, `ty_re`, `handled`.
+// A lambda's reply from its value: a call's packed reply (the value as it comes) is its one value,
+// or, of a type not known, the reply as it is; any other value, as its type holds it.
+function lambdaValueLine(expr, retType, typeEnv) {
+  const raw = genRustExpr(expr, typeEnv);
+  if (instancePackedReplies.has(expr)) {
+    return retType === undefined ? `                re = Some(${raw});`
+      : `                re = Some(Value::Array(vec![bv_val(BvObject::pack(&${raw}).one_as("_impl_ret"))]));`;
+  }
+  const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
+  return `                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`;
+}
+
 function genRustLambdaArms(start, privateFns) {
   const arms = [];
   // Add lambda handler arms (registered during call site codegen + pre-init)
@@ -546,6 +558,8 @@ function genRustLambdaArms(start, privateFns) {
       ...cellTypes(),
       ...params.map(p => [p.name, envTypeOf(p)]),
       ...(captures || []).map(c => [c.name, c.isFn || c.typeEnc === undefined ? 'Integer' : c.typeEnc]),
+      // The names its body binds, as a handler's are.
+      ...buildTypeEnv([], fnNode.body || []),
     ]);
     if (fnNode.body && fnNode.body.length > 0) {
       const reply = fnNode.body.find(s => s.type === 'Reply');
@@ -638,10 +652,7 @@ function genRustLambdaArms(start, privateFns) {
         // Implicit return — last expression in body
         const implRet = bodyValue(fnNode.body);
         if (implRet) {
-          const retType = declaredReturn(fnNode) ?? inferType(implRet.expr, capTypeEnv);
-          const raw = genRustExpr(implRet.expr, capTypeEnv);
-          const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
-          lambdaLines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
+          lambdaLines.push(lambdaValueLine(implRet.expr, declaredReturn(fnNode) ?? heldTy(implRet.expr), capTypeEnv));
           lambdaLines.push(...lambdaReplyTag(fnNode));
         } else if (fnNode.returnType === '()') {
           // Void lambda — body ran for side effects, reply with empty `re: []`.
@@ -651,10 +662,7 @@ function genRustLambdaArms(start, privateFns) {
       G.ctx.ssaScope = savedSsaScope;
       G.ctx.ssaCounts = savedSsaCounts;
     } else if (fnNode.expr) {
-      const retType = declaredReturn(fnNode) ?? inferType(fnNode.expr, capTypeEnv);
-      const raw = genRustExpr(fnNode.expr, capTypeEnv);
-      const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
-      lambdaLines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
+      lambdaLines.push(lambdaValueLine(fnNode.expr, declaredReturn(fnNode) ?? heldTy(fnNode.expr), capTypeEnv));
       lambdaLines.push(...lambdaReplyTag(fnNode));
     } else if (fnNode.returnType === '()') {
       // Void lambda with no body and no expr — emit empty reply.
@@ -752,7 +760,7 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
   const asTarget = 'payload.get(0).and_then(|v| v.as_str())';
   for (const clause of asClauses) {
     const val = genRustExpr(clause.expr, asEnv);
-    const jsonVal = toJsonValue(val, inferType(clause.expr, asEnv) ?? inferLiteralType(clause.expr));
+    const jsonVal = toJsonValue(val, heldTy(clause.expr) ?? inferLiteralType(clause.expr));
     const t = typeText(clause.targetTypeEnc, G.ctx.depAliases);
     if (clause.negated) {
       arms.push(`            "$as" if matches!(${asTarget}, Some(t) if t != "${t}") => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!([${asTarget}.unwrap_or("")]));\n                handled = true;\n            }`);
@@ -1023,9 +1031,9 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     inlineLocalCalls(implicitReturn.expr, typeEnv, functionAnalysis, lines);
     const raw = genRustExpr(implicitReturn.expr, typeEnv, eCtx);
     // A function's value that is a call (src/call_types.js) is its reply's Value.
-    const tagType = inferType(implicitReturn.expr, typeEnv);
+    const tagType = heldTy(implicitReturn.expr);
     // An own call's value is a Value, its reply's (rustOwnCall), however it's typed.
-    const retType = implicitReturn.expr.typedAsTail || rustOwnCall(implicitReturn.expr) ? undefined : tagType;
+    const retType = rustOwnCall(implicitReturn.expr) ? undefined : tagType;
     const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
     const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
     if (needsTmp) {
@@ -1120,7 +1128,7 @@ function genRustChildDispatch(actor) {
   const asEnv = asClauseEnv(actor.stateVarDecls, childConstructorParams);
   for (const clause of (actor.asClauses || [])) {
     const val = genRustExpr(clause.expr, asEnv);
-    const jsonVal = toJsonValue(val, inferType(clause.expr, asEnv) ?? inferLiteralType(clause.expr));
+    const jsonVal = toJsonValue(val, heldTy(clause.expr) ?? inferLiteralType(clause.expr));
     // The target type: its one arg (\`op: [["Integer"], "$as"], ty: "Type"\`).
     const target = 'payload.get(0).and_then(|v| v.as_str())';
     const t = typeText(clause.targetTypeEnc, G.ctx.depAliases);
@@ -1464,8 +1472,7 @@ function genRustChildMethods(allActors) {
     ];
     G.ctx.childStatePrefix = actor.name.toLowerCase();
     G.ctx.childConstructorParams = new Set(childParams.map(p => p.name));
-    // Make currentActorName reflect the child so self-target subscribe
-    // inference (findFnReturnType in statements.js) resolves correctly.
+    // The child is the current actor while its functions are generated.
     const savedCurrentActorName = G.ctx.currentActorName;
     G.ctx.currentActorName = actor.name || '';
     // Build ref-captured-by for this child's non-silent @/# fns.

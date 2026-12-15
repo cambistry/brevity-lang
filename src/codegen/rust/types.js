@@ -1,10 +1,10 @@
 // types.js — Pure helpers and type utilities for Rust codegen
 import { INT_TYPE, intFromValue, intToValue, isIntValue } from './int_repr.js';
 import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
-import { inferType, instanceValueType } from '../../type_infer.js';
+import { heldTy, held } from '../../shape_holds.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
-import { isFn, members, isList, listElement, isInstance } from '../../type_enc.js';
+import { isFn, members, isList, listElement } from '../../type_enc.js';
 import { typeTag, typeText, envTypeOf, classNameOf } from '../enc_names.js';
 
 // The Rust generator reads encoded types (src/type_enc.js): a type env maps a name
@@ -1285,77 +1285,26 @@ export function rustTypeWireWrap(valueExpr, t) {
 // The actor's cells, by their declared types.
 export const cellTypes = () => new Map((G.ctx.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
 
-// A scope's names and their encoded types. A param with no type is in scope, untyped; a rest
-// param is the args whole, a Tuple. \`base\`: the names the body sees from outside it (the
-// actor's cells), by their types.
+// A scope's names and their types: each one's binding's (src/names.js `declares`, typed by
+// src/typing.js), else its type written, a shape held as a Tuple. A rest param is a Tuple, a local
+// function a Function; a destructured name with no type is in scope as a Value. \`base\`: the names
+// the body sees from outside it (the actor's cells), by their types.
 function buildTypeEnv(params, body, base = new Map()) {
   const env = new Map(base);
-  const known = (t) => t !== undefined;
-  for (const p of params) {
-    if (p.name) env.set(p.name, p.rest ? 'Tuple' : envTypeOf(p));
-  }
+  const tyOf = (d, written) => {
+    const t = d.declares?.ty ?? written;
+    return t === undefined ? undefined : held(t);
+  };
+  const add = (name, t) => { if (t !== undefined) env.set(name, t); };
+  for (const p of params) if (p.name) env.set(p.name, p.rest ? 'Tuple' : tyOf(p, envTypeOf(p)));
   for (const s of body) {
-    if (s.type === 'TypedAssign') env.set(s.name, s.typeNameEnc);
-    // A local bound to an actor: one it makes, or a call or an \`if\` gives (\`c = mk()\`).
-    if (s.type === 'Assign' && typeof s.name === 'string' && instanceValueType(s.value, isInstance, env)) env.set(s.name, instanceValueType(s.value, isInstance, env));
-    if (s.type === 'DestructureAssign') {
-      // Typed-value source: propagate each field's declared type from the
-      // type registry to the destructured local.
-      const src = s.source;
-      let srcType;
-      if (src?.type === 'TypeConstruction') srcType = src.typeNameEnc;
-      else if (src?.type === 'Identifier' && env.has(src.name)) srcType = env.get(src.name);
-      // A cell of the actor: its declared type.
-      else if ((src?.type === 'Identifier' || src?.type === 'RefRead') && G.ctx?.stateVarNames?.has(src.name)) srcType = G.ctx.stateVarDecls?.find(d => d.name === src.name)?.typeNameEnc;
-      const srcDecl = G.ctx?.typeDecls && known(srcType) ? G.ctx.typeDecls.get(srcType) ?? null : null;
-      for (const item of s.pattern) {
-        if (item.discard) continue;
-        let t = item.typeEnc;
-        if (!known(t) && srcDecl) {
-          const fields = srcDecl.fields || [];
-          let field;
-          if (item.named) field = fields.find(f => f.name === item.name);
-          else if (item.key !== undefined) field = fields.find(f => f.name === item.key);
-          else if (item.positional) field = fields[item.idx];
-          // Skip propagation for optional fields — keep the local as
-          // Value so `??` / `(expr)?` see absence.
-          if (known(field?.paramTypeEnc) && !(field.optional && field.defaultValue === undefined)) t = field.paramTypeEnc;
-        }
-        // Infer type from ObjectConstructor source if pattern lacks type
-        if (!known(t) && s.source.type === 'ObjectConstructor') {
-          if (item.positional) {
-            const srcArg = s.source.args.filter(a => a.positional)[item.idx];
-            if (srcArg) t = srcArg.typeEnc;
-          } else if (item.named) {
-            const srcArg = s.source.args.find(a => a.key === item.name);
-            if (srcArg) t = srcArg.typeEnc;
-          }
-        }
-        if (item.name) env.set(item.name, t);
-      }
-    }
-    if (s.type === 'Assign') {
-      if (s.value?.type === 'Function') {
-        env.set(s.name, 'Function');
-      } else {
-        const inferred = inferLiteralType(s.value) ?? inferType(s.value, env);
-        if (known(inferred)) env.set(s.name, inferred);
-      }
-    }
-    if (s.type === 'RefDecl' && s.name) {
-      const rt = s.typeNameEnc ?? inferLiteralType(s.value);
-      if (known(rt)) env.set(s.name, rt);
-    }
-    if (s.type === 'BareTypeDecl' && s.name && known(s.typeNameEnc)) env.set(s.name, s.typeNameEnc);
-    if (s.type === 'ListDestructure') {
-      // An item with no type of its own takes the list's: its element, or (\`...t\`) the list.
-      const list = s.source?.type === 'Identifier' || s.source?.type === 'RefRead' ? env.get(s.source.name) : undefined;
-      for (const item of s.pattern) {
-        if (item.discard || !item.name) continue;
-        if (known(item.typeEnc)) env.set(item.name, item.typeEnc);
-        else if (isList(list)) env.set(item.name, item.rest ? list : listElement(list));
-      }
-    }
+    if (s.type === 'TypedAssign') env.set(s.name, tyOf(s, s.typeNameEnc));
+    else if (s.type === 'Assign' && typeof s.name === 'string') add(s.name, s.value?.type === 'Function' ? 'Function' : tyOf(s, inferLiteralType(s.value) ?? heldTy(s.value)));
+    else if (s.type === 'DestructureAssign') {
+      for (const item of s.pattern) if (!item.discard && item.name) env.set(item.name, tyOf(item, item.typeEnc));
+    } else if (s.type === 'ListDestructure') {
+      for (const item of s.pattern) if (!item.discard && item.name) add(item.name, tyOf(item, item.typeEnc));
+    } else if ((s.type === 'RefDecl' || s.type === 'BareTypeDecl') && s.name) add(s.name, tyOf(s, s.typeNameEnc ?? inferLiteralType(s.value)));
   }
   return env;
 }
@@ -1481,8 +1430,11 @@ const isAwaitedReply = (expr) => /^\{[^]*self\.await_response\(&send_id\)\s*\}$/
 // as an object literal.
 const jsonOf = (expr) => `json!(${expr.startsWith('{') ? `(${expr})` : expr})`;
 
+// A call on an instance, sent and waited on (\`{ let _inst = …; …_dispatch_at(…) }\`): its reply, a Value.
+const isInstanceSend = (expr) => /^\{ let _inst = [\s\S]*_dispatch_at\([^;]*\) \}$/.test(expr);
+
 function toJsonValue(expr, brevityType) {
-  if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr)) return expr;
+  if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr) || isInstanceSend(expr)) return expr;
   // A Tuple is held as a BvObject or a Value; either is a Value here.
   if (brevityType === 'Tuple') return `bv_val(&(${expr}))`;
   // Element-returning list helpers always produce a Value (Value::Null on

@@ -5,7 +5,8 @@ import { wireDefault } from './type_defaults.js';
 // every `as` that the compiler can't settle into an `AsExpr`, which each backend
 // emits as a call to its `as` runtime. It also adds that check to typed binds of
 // remote replies, whose docs are only claims. See notes/session-2026-11-01-as-renders-or-fails.md.
-import { inferType } from './type_infer.js';
+import { inferType, oneTy } from './type_infer.js';
+import { typed } from './typing.js';
 import { ownCallShapes } from './return_shapes.js';
 import { members, isUnion, isList, listElement, isFn, isInstance, ownPath } from './type_enc.js';
 import { typeShown } from './type_shown.js';
@@ -151,8 +152,13 @@ export function lowerAs(ast) {
     }
   };
 
-  const asExpr = (expr, t, desc) => ({ type: 'AsExpr', expr, typeNameEnc: t, desc });
-  const typedAssign = (name, t, value) => ({ type: 'TypedAssign', name, typeNameEnc: t, value });
+  // Each node made here holds its type (src/typing.js, \`typed\`): an \`as\` the type it reads
+  // into, a local it binds the type it's bound as.
+  const asExpr = (expr, t, desc) => typed({ type: 'AsExpr', expr, typeNameEnc: t, desc }, t);
+  const localTypes = new Map();
+  const typedAssign = (name, t, value) => { localTypes.set(name, t); return { type: 'TypedAssign', name, typeNameEnc: t, value }; };
+  const assign = (name, value) => { localTypes.set(name, value?.ty); return { type: 'Assign', name, value }; };
+  const local = (name) => typed({ type: 'Identifier', name }, localTypes.get(name));
   const OBJECT = 'Tuple';
   // A local, so a cell's sigil (\`@o *Integer = f()\`) is no part of its name.
   const raw = (name) => `asraw${++seq}_${name.replace(/^[@#]/, '')}`;
@@ -181,7 +187,7 @@ export function lowerAs(ast) {
     if (!CALLS.has(expr.type) && !isActorSource(expr)) return asExpr(expr, t, desc);
     const name = raw('v');
     pre.push(typedAssign(name, rawType(t, desc, expr), expr));
-    return asExpr({ type: 'Identifier', name }, t, desc);
+    return asExpr(local(name), t, desc);
   };
 
   // A call on an actor has to wait for its reply, which only a bind does. A sole
@@ -224,7 +230,7 @@ export function lowerAs(ast) {
   const ownForward = (e) => {
     if (e?.type !== 'FunctionCallExpr' || e.callee?.type !== 'Identifier' || isCtorCall(e)
       || /^[A-Z]/.test(e.callee.name) || /[!.]$/.test(e.callee.name) || e.silent || e.launched) return false;
-    const shapes = ownCallShapes(fnsNamed, currentFn, e, () => null, new Set(), anyReply);
+    const shapes = ownCallShapes(fnsNamed, currentFn, e, new Set(), anyReply);
     return shapes !== null && !oneValued(shapes);
   };
   let currentFn = null;
@@ -240,7 +246,7 @@ export function lowerAs(ast) {
       // whole reply.
       if (lambdaDepth > 0 && !(sole && whole && boundAt.at(-1))) continue;
       const name = raw('r');
-      pre.push(whole ? typedAssign(name, OBJECT, source) : { type: 'Assign', name, value: source });
+      pre.push(whole ? typedAssign(name, OBJECT, source) : assign(name, source));
       env.set(name, whole ? 'Tuple' : undefined);
       if (whole) {
         delete f.expr;
@@ -250,9 +256,9 @@ export function lowerAs(ast) {
       } else {
         // The field reads the local, typed as the call's reply or the cell read
         // (src/call_types.js).
-        if (f.expr) f.expr = { type: 'Identifier', name };
-        else f.value = { type: 'Identifier', name };
-        const t = source.resultTypeEnc ?? source.fieldTypeEnc;
+        if (f.expr) f.expr = local(name);
+        else f.value = local(name);
+        const t = oneTy(source);
         if (t !== undefined) f.typeEnc = t;
       }
     }
@@ -277,8 +283,8 @@ export function lowerAs(ast) {
 
   const lowerField = (f, env, pre) => {
     if (f.selfReturn || f.spread || f.typeEnc === undefined) return;
-    const source = f.expr ?? f.value ?? (f.name ? { type: 'Identifier', name: f.name }
-      : f.sigil ? { type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil } : null);
+    const source = f.expr ?? f.value ?? (f.name ? typed({ type: 'Identifier', name: f.name }, f.binding?.ty)
+      : f.sigil ? typed({ type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, f.binding?.ty) : null);
     if (!source || source.type === 'StateVar') return;
     if (f.typeEnc === 'Tuple' && SCALARS.has(inferType(source, env))) { delete f.typeEnc; return; }
     const desc = descFor(f.typeEnc, source, env);
@@ -330,12 +336,13 @@ export function lowerAs(ast) {
     const name = raw(s.name);
     if (s.type === 'RefDecl') {
       out.push(typedAssign(name, rawType(t, desc, s.value), s.value));
-      s.value = asExpr({ type: 'Identifier', name }, t, desc);
+      s.value = asExpr(local(name), t, desc);
       out.push(s);
       return;
     }
+    localTypes.set(name, rawType(t, desc, s.value));
     out.push({ ...s, name, typeNameEnc: rawType(t, desc, s.value) });
-    out.push(typedAssign(s.name, t, asExpr({ type: 'Identifier', name }, t, desc)));
+    out.push(typedAssign(s.name, t, asExpr(local(name), t, desc)));
   };
 
   const lowerDestructure = (s, out) => {
@@ -345,7 +352,8 @@ export function lowerAs(ast) {
       const desc = item.typeEnc !== undefined && !item.discard && item.typeEnc !== 'Tuple' ? asDescriptor(item.typeEnc, typeDecls) : null;
       if (desc === null) continue;
       const name = raw(item.name);
-      out.push(typedAssign(item.name, item.typeEnc, asExpr({ type: 'Identifier', name }, item.typeEnc, desc)));
+      localTypes.set(name, item.declares?.ty);
+      out.push(typedAssign(item.name, item.typeEnc, asExpr(local(name), item.typeEnc, desc)));
       if (item.named) { item.key = item.name; delete item.named; }
       item.name = name;
     }
@@ -375,8 +383,8 @@ export function lowerAs(ast) {
       visit(s.value, env);
       const t = env.get(s.name) ?? actorCells.get(s.name);
       const name = raw(s.name);
-      lowerStatement(t === undefined || t === 'Tuple' ? { type: 'Assign', name, value: s.value } : typedAssign(name, t, s.value), env, out);
-      out.push({ ...s, value: { type: 'Identifier', name } });
+      lowerStatement(t === undefined || t === 'Tuple' ? assign(name, s.value) : typedAssign(name, t, s.value), env, out);
+      out.push({ ...s, value: local(name) });
       return;
     }
     if (s.type === 'TypedAssign' || s.type === 'RefDecl') {
@@ -483,7 +491,7 @@ export function lowerAs(ast) {
       const name = raw('r');
       const t = inferType(source, env);
       lowerStatement(typedAssign(name, isShapeEnc(t) ? t : 'Tuple', source), env, out);
-      source = { type: 'Identifier', name };
+      source = local(name);
     } else visit(source, env);
     // They take part of it, as \`x, ... = a\` does: a prefix (src/validate.js).
     if (others.length) lowerStatement({ ...s, pattern: others, source, prefix: true }, env, out);
@@ -505,14 +513,14 @@ export function lowerAs(ast) {
     const flush = () => { if (run.length) parts.push({ type: 'ObjectLiteral', args: run }); run = []; };
     for (const f of s.fields) {
       if (f.spread) {
-        const part = f.expr ?? { type: 'Identifier', name: f.name };
+        const part = f.expr ?? typed({ type: 'Identifier', name: f.name }, f.binding?.ty);
         checkSpreadable(part, env);
         flush(); parts.push(part); continue;
       }
       if (f.positional) run.push({ positional: true, expr: f.expr, type: null });
       else if (f.key !== undefined) run.push({ key: f.key, expr: f.value ?? f.expr, type: null });
-      else if (f.sigil !== undefined) run.push({ key: f.sigil, expr: { type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, type: null });
-      else run.push({ key: f.name, expr: { type: 'Identifier', name: f.name }, type: null });
+      else if (f.sigil !== undefined) run.push({ key: f.sigil, expr: typed({ type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, f.binding?.ty), type: null });
+      else run.push({ key: f.name, expr: typed({ type: 'Identifier', name: f.name }, f.binding?.ty), type: null });
     }
     flush();
     const name = raw('m');
@@ -533,10 +541,9 @@ export function lowerAs(ast) {
         const arg = slot ? a.expr : a;
         if (!ownCall(arg)) continue;
         const name = raw('a');
-        const t = arg.resultTypeEnc;
-        lowerStatement(t === undefined ? { type: 'Assign', name, value: arg } : typedAssign(name, t, arg), env, out);
-        const local = { type: 'Identifier', name };
-        if (slot) a.expr = local; else node.args[node.args.indexOf(a)] = local;
+        const t = oneTy(arg);
+        lowerStatement(t === undefined ? assign(name, arg) : typedAssign(name, t, arg), env, out);
+        if (slot) a.expr = local(name); else node.args[node.args.indexOf(a)] = local(name);
       }
     }
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') hoistOwnCallArgs(v, env, out);
@@ -580,7 +587,7 @@ export function lowerAs(ast) {
       if (!p?.name || p.rest || p.defaultValue || assigned.has(p.name) || p.typeEnc === undefined || p.typeEnc === 'Tuple') continue;
       const desc = asDescriptor(p.typeEnc, typeDecls);
       // The param is the checked value: the check reads the wire form into the type's own (a List, …).
-      if (desc !== null) checks.push(typedAssign(p.name, p.typeEnc, asExpr({ type: 'Identifier', name: p.name }, p.typeEnc, desc)));
+      if (desc !== null) checks.push(typedAssign(p.name, p.typeEnc, asExpr(typed({ type: 'Identifier', name: p.name }, p.typeEnc), p.typeEnc, desc)));
     }
     // Before the body's first statement. The checks are binds, so none becomes the reply,
     // in a body of only its params too.
@@ -631,7 +638,7 @@ export function lowerAs(ast) {
         boundAt.pop();
         // A lambda's value given by a call of the actor's function: the reply read into its type.
         const tail = node.body.at(-1);
-        const t = tail?.type === 'ImplicitReturn' && ownCall(tail.expr) ? tail.expr.resultTypeEnc : undefined;
+        const t = tail?.type === 'ImplicitReturn' && ownCall(tail.expr) ? oneTy(tail.expr) : undefined;
         const desc = t !== undefined && typeDecls.has(t) ? asDescriptor(t, typeDecls) : null;
         if (desc !== null) tail.expr = asExpr(tail.expr, t, desc);
       }
@@ -668,7 +675,7 @@ export function lowerAs(ast) {
     if (BUILT_IN_METHODS.has(node.type)) {
       node.args = (node.args || []).map(a => {
         visit(a, env);
-        const t = ownCall(a) ? a.resultTypeEnc : undefined;
+        const t = ownCall(a) ? oneTy(a) : undefined;
         const desc = t !== undefined ? asDescriptor(t, typeDecls) : null;
         return desc !== null ? asExpr(a, t, desc) : a;
       });
@@ -676,12 +683,10 @@ export function lowerAs(ast) {
     }
     // `f().status`: the call's reply comes back in its wire form, so it is read into
     // the type its function returns before the field is.
-    if (node.type === 'DotAccessExpr' && ownCall(node.object) && typeDecls.has(node.object.resultTypeEnc)) {
+    if (node.type === 'DotAccessExpr' && ownCall(node.object) && typeDecls.has(oneTy(node.object))) {
       visit(node.object, env);
-      const t = node.object.resultTypeEnc;
+      const t = oneTy(node.object);
       node.object = asExpr(node.object, t, asDescriptor(t, typeDecls));
-      const f = typeDecls.get(t).fields?.find(x => x.name === node.property);
-      if (f && !(f.optional && f.defaultValue === undefined) && node.fieldTypeEnc === undefined && f.paramTypeEnc !== undefined) node.fieldTypeEnc = f.paramTypeEnc;
       return;
     }
     // An operand's own `as` where it can't be bound first (a loop's condition, run on each pass):
@@ -729,8 +734,8 @@ export function lowerAs(ast) {
       }
       const name = raw(s.name);
       const bound = [];
-      lowerStatement(t === undefined ? { type: 'Assign', name, value: s.value } : typedAssign(name, t, s.value), env, bound);
-      out.push(...bound, { ...s, value: { type: 'Identifier', name } });
+      lowerStatement(t === undefined ? assign(name, s.value) : typedAssign(name, t, s.value), env, bound);
+      out.push(...bound, { ...s, value: local(name) });
       env.set(s.name, t);
     }
     if (actor.initBody) actor.initBody.splice(0, actor.initBody.length, ...out);

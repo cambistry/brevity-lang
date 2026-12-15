@@ -6,11 +6,14 @@
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
-import { listOf, isList, listElement, unionOf, members, intern } from './type_enc.js';
+import { listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
 import { assignable } from './assignable.js';
+import { heldTy, isShapeEnc } from './shape_holds.js';
 
 const NUMERIC = new Set(['Integer', 'Float', 'Decimal']);
 export const ANY_LIST = listOf('Anything');
+// A List holding nothing (\`[]\`, src/typing.js).
+const EMPTY_LIST = intern(genericOf('List', []));
 
 const METHOD_REGISTRY = {
   TextMethodExpr: TEXT_METHODS,
@@ -37,6 +40,16 @@ const ADDED = new Set(['CellNotify', 'FnReplay']);
 const STATEMENTS = new Set(['SubscribeCall', 'OverExpr', 'SetExpr']);
 const after = (st) => (st?.type === 'ExprStatement' && ADDED.has(st.expr?.type)) || st?.type === 'EntryReplay' || st?.type === 'SilentTerminator';
 export const bodyValue = (body) => {
+  const last = bodyTail(body);
+  if (!last || last.type === 'ImplicitReturn') return last;
+  // Written as a statement, it's the value only after a line that reads as one (an \`if\`
+  // statement, an ImplicitReturn of its IfExpr), which would be taken for it; else each reader
+  // takes a body's trailing statement as it does.
+  return body.slice(0, body.indexOf(last)).some(st => st?.type === 'ImplicitReturn') ? last : null;
+};
+// A body's last line that can be its value, whatever stands before it: an expression, or one
+// written as a statement.
+export const bodyTail = (body) => {
   if (!Array.isArray(body)) return null;
   let i = body.length - 1;
   while (i >= 0 && after(body[i])) i--;
@@ -44,11 +57,9 @@ export const bodyValue = (body) => {
   if (last?.type === 'ImplicitReturn') return last;
   const e = last?.type === 'ExprStatement' ? last.expr : null;
   const name = e?.method ?? e?.callee?.name;
-  if (!e || STATEMENTS.has(e.type) || ADDED.has(e.type) || (typeof name === 'string' && name.endsWith('.'))) return null;
-  // Written as a statement, it's the value only after a line that reads as one (an \`if\`
-  // statement, an ImplicitReturn of its IfExpr), which would be taken for it; else each reader
-  // takes a body's trailing statement as it does.
-  return body.slice(0, i).some(st => st?.type === 'ImplicitReturn') ? last : null;
+  // A \`map\` is a value (src/parser.js refuses one unused), where an \`over\` is a statement.
+  if (!e || (STATEMENTS.has(e.type) && !e.mustUse) || ADDED.has(e.type) || (typeof name === 'string' && name.endsWith('.'))) return null;
+  return last;
 };
 
 // A function's value, wherever it's written (notes/what-a-bind-evaluates-to-2026-12-06.md): its
@@ -88,7 +99,8 @@ export function markFunctionValues(ast) {
     const walk = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(walk); return; }
-      if (n.type === 'Function') { visitBody(n.body); return; }
+      // A lambda written as one expression: that's its body's last line.
+      if (n.type === 'Function') { visitBody(n.body ?? (n.expr && [{ type: 'ExprStatement', expr: n.expr }])); return; }
       if ((n.type === 'Return' || n.type === 'Reply') && n.fields?.length === 1 && n.fields[0].positional !== false) markValue(n.fields[0].expr, 'one');
       // A value used anywhere else is one value too: a reply's field, an arg, an operand.
       for (const e of usedValues(n)) if (e && !isFunctionValue(e)) markValue(e, 'one');
@@ -106,13 +118,6 @@ export function markFunctionValues(ast) {
 }
 export const isFunctionValue = (e) => e?.functionValue === 'tail' || e?.functionValue === 'one';
 export const isOneValue = (e) => e?.functionValue === 'one';
-
-// The instance a bind's value holds, by its type: a construction's (\`f = File(p)\`), or what a
-// call or an \`if\` gives (\`c = mk()\`, marked in src/validate.js). Undefined for any other.
-export const instanceValueType = (v, isInstance, env = null) => {
-  const t = v ? inferType(v, env ?? new Map()) : undefined;
-  return isInstance(t) ? t : undefined;
-};
 
 // A read of a list's element may find none: `T?` for a `List[T]`, and for a `List[T?]`.
 export const nullableElement = (list) => {
@@ -177,7 +182,7 @@ export function binaryResultType(op, lt, rt) {
 
 // A \`reduce\`'s type from its function's reply \`r\` and its seed's type (the element's, unseeded):
 // the two as one; unseeded, null too, an empty List's.
-export const reduceType = (r, seed, seeded) => {
+const reduceType = (r, seed, seeded) => {
   if (!known(r)) return undefined;
   const both = known(seed) && JSON.stringify(seed) !== JSON.stringify(r) ? intern(unionOf([...new Set([...members(r), ...members(seed)])])) : r;
   return seeded ? both : intern(unionOf([...new Set([...members(both), null])]));
@@ -198,11 +203,75 @@ function bodyValueType(body, env) {
   return undefined;
 }
 
+// A value's type by the rules, else as the typer found it (src/typing.js): a name's, its
+// binding's (a lambda's read of one around it among them), but for one that may be null, which
+// the guards where it's read judge (checkNullableUses); another value's, one no rule gives (an
+// actor's, a function's, anything). A call's several values are no one value's type.
+// A call's one value, a field read's: as a pass gave it, else as the typer found it. A reply of
+// several values, or of anything, is no one type.
+export const oneTy = (e) => e?.resultTypeEnc ?? (e?.ty !== undefined && !isShapeEnc(e.ty) && e.ty !== 'Anything' ? e.ty : undefined);
+
+const NOT_DATA = new Set(['Anything', 'Actor']);
+const notData = (t) => NOT_DATA.has(t) || isFn(t) || isInstance(t) || (typeof t === 'string' && t.startsWith('.'));
 export function inferType(expr, env) {
+  const t = byRules(expr, env);
+  if (t !== undefined || expr?.ty === undefined) return t;
+  if (expr.type === 'Identifier' || expr.type === 'RefRead') return members(expr.ty).includes(null) ? undefined : heldTy(expr);
+  return notData(expr.ty) ? expr.ty : undefined;
+}
+
+function byRules(expr, env) {
   if (!expr) return undefined;
-  // A value's type no rule below gives, marked once inference is done (src/validate.js
-  // refuseUntypedBinds): an actor's, a function's, a tuple's.
-  if (expr.valueTypeEnc !== undefined) return expr.valueTypeEnc;
+  switch (expr.type) {
+    // An element: what its host's factory returns (src/validate.js markElementTypes).
+    case 'DomConstructor': return expr.resultTypeEnc;
+    case 'FunctionCallExpr': case 'DotAccessExpr': case 'DotCallExpr':
+      if (known(oneTy(expr))) return oneTy(expr);
+      break;
+  }
+
+  // A list literal holds what its first element is; mixed or empty, anything.
+  if (expr.type === 'ListLiteral') {
+    if (!expr.elements?.length) return ANY_LIST;
+    const first = inferType(expr.elements[0], env);
+    return known(first) ? listOf(first) : ANY_LIST;
+  }
+
+  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && env?.has(expr.name)) return env.get(expr.name);
+  // A read of an enclosing actor's cell or param (src/outer_reads.js): its type.
+  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outer && known(expr.outerTypeEnc)) return expr.outerTypeEnc;
+
+  return typeByRules(expr, {
+    typeOf: (e) => inferType(e, env),
+    // A function's value with its params' types in a copy of the env: a param's own type, or
+    // the one given.
+    lambdaReply: (fn, given) => {
+      const local = new Map(env || []);
+      (fn.params || []).forEach((p, i) => {
+        const pt = p.typeEnc ?? p.type ?? given[i];
+        if (known(pt)) local.set(p.name, pt);
+      });
+      const tail = fn.expr ?? bodyValue(fn.body)?.expr;
+      return tail ? inferType(tail, local) : undefined;
+    },
+    bodyType: (body) => bodyValueType(body, env),
+  });
+}
+
+// The rules that type an expression from its parts' types, for `inferType` (a scope as an env)
+// and the typing pass (src/typing.js: names by their bindings). `how.typeOf(e)` types a part;
+// `how.lambdaReply(fn, given)` a function's value, its params typed as written or, where not, as
+// `given` (by position); `how.bodyType(body)` a braced branch's value. Undefined where no rule
+// gives a type.
+export function typeByRules(expr, how) {
+  const { typeOf, lambdaReply, bodyType } = how;
+  // What a function given as a value replies: a lambda written there, by its params as given; any
+  // other, by its type's signature, one value collapsed.
+  const replyOf = (fn, given) => {
+    if (fn?.type === 'Function') return lambdaReply(fn, given);
+    const re = fnSignature(typeOf(fn))?.re;
+    return Array.isArray(re) && re.length === 1 && !isNamedEntries(re[0]) ? re[0] : re;
+  };
   switch (expr.type) {
     // A function as a value: its function type (src/validate.js lowerFnRefReplies).
     case 'FnAddress': return expr.typeEnc;
@@ -219,55 +288,27 @@ export function inferType(expr, env) {
     case 'NullLiteral': return null;
     case 'TypeConstruction': return expr.typeNameEnc;
     case 'AsExpr': return expr.typeNameEnc;
-    // An element: what its host's factory returns (src/validate.js markElementTypes).
-    case 'DomConstructor': return expr.resultTypeEnc;
     case 'PresenceCheck': return 'Boolean';
     case 'ActorValue': return 'Actor';
     case 'SelfValue': return 'Actor';
-    case 'FunctionCallExpr': if (known(expr.resultTypeEnc)) return expr.resultTypeEnc; break;
-    case 'DotAccessExpr': if (known(expr.fieldTypeEnc)) return expr.fieldTypeEnc; break;
-    case 'DotCallExpr': if (known(expr.resultTypeEnc)) return expr.resultTypeEnc; break;
   }
 
-  // A list literal holds what its first element is; mixed or empty, anything.
-  if (expr.type === 'ListLiteral') {
-    if (!expr.elements?.length) return ANY_LIST;
-    const first = inferType(expr.elements[0], env);
-    return known(first) ? listOf(first) : ANY_LIST;
-  }
-
-  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && env?.has(expr.name)) return env.get(expr.name);
-  // A read of an enclosing actor's cell or param (src/outer_reads.js): its type.
-  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outer && known(expr.outerTypeEnc)) return expr.outerTypeEnc;
-
-  // `over` gives a List of what its function gives, the param an element.
-  if (expr.type === 'OverExpr' && expr.fn?.type === 'Function') {
-    const t = inferType(expr.collection, env);
+  // `over` gives a List of what its function gives, the param an element; its second, when it
+  // takes one, is the element's index.
+  if (expr.type === 'OverExpr' && expr.fn) {
+    const t = typeOf(expr.collection);
     const elem = isList(t) ? listElement(t) : undefined;
-    const p = expr.fn.params?.[0];
-    const local = new Map(env || []);
-    if (p) { const pt = p.typeEnc ?? p.type ?? elem; if (known(pt)) local.set(p.name, pt); }
-    // Its second, when it takes one, is the element's index.
-    const ix = expr.fn.params?.[1];
-    if (ix) local.set(ix.name, 'Integer');
-    const tail = expr.fn.expr ?? bodyValue(expr.fn.body)?.expr;
-    const r = tail ? inferType(tail, local) : undefined;
+    const r = replyOf(expr.fn, [elem, 'Integer']);
     if (known(r)) return listOf(r);
   }
 
   // `reduce` gives what its function gives, merged with its seed's type; with no seed, the first
   // element is, and an empty List gives null.
-  if (expr.type === 'ReduceExpr' && expr.fn?.type === 'Function') {
-    const t = inferType(expr.collection, env);
+  if (expr.type === 'ReduceExpr' && expr.fn) {
+    const t = typeOf(expr.collection);
     const elem = isList(t) ? listElement(t) : undefined;
-    const seed = expr.initial ? inferType(expr.initial, env) : elem;
-    const [acc, item, ix] = expr.fn.params || [];
-    const local = new Map(env || []);
-    if (acc) { const pt = acc.typeEnc ?? acc.type ?? seed; if (known(pt)) local.set(acc.name, pt); }
-    if (item) { const pt = item.typeEnc ?? item.type ?? elem; if (known(pt)) local.set(item.name, pt); }
-    if (ix) local.set(ix.name, 'Integer');
-    const tail = expr.fn.expr ?? bodyValue(expr.fn.body)?.expr;
-    const r = tail ? inferType(tail, local) : undefined;
+    const seed = expr.initial ? typeOf(expr.initial) : elem;
+    const r = replyOf(expr.fn, [seed, elem, 'Integer']);
     return reduceType(r, seed, !!expr.initial);
   }
 
@@ -285,33 +326,22 @@ export function inferType(expr, env) {
         const one = br?.body?.length === 1 && br.body[0].type === 'ImplicitReturn' ? br.body[0] : null;
         const value = br?.expr ?? one?.expr;
         if (!value) {
-          const t = bodyValueType(br?.body, env);
+          const t = bodyType(br?.body);
           if (t === undefined) return undefined;
           types.push(t);
           continue;
         }
         if (value.type === 'NoMatch' || value.type === 'Fail') continue;
         // A branch's `v as T` gives a T.
-        types.push(br.typeNameEnc ?? one?.typeNameEnc ?? value.attestedAsEnc ?? inferType(value, env));
+        types.push(br.typeNameEnc ?? one?.typeNameEnc ?? value.attestedAsEnc ?? typeOf(value));
       }
     }
-    if (types.length && types.every(t => known(t) && JSON.stringify(t) === JSON.stringify(types[0]))) return types[0];
-    // A branch of anything (an element of a List of no known type): the \`if\` is anything too.
-    if (types.includes('Anything')) return 'Anything';
-    // Lists, one holding anything (\`[]\`): the list the others agree on.
-    const lists = types.filter(t => t !== ANY_LIST);
-    if (lists.length && types.every(isList) && lists.every(t => JSON.stringify(t) === JSON.stringify(lists[0]))) return lists[0];
-    // One type, and null from some branch (an element read, `null` itself): that type or null.
-    const present = types.filter(t => t !== null).map(withoutNull);
-    if (types.every(known) && present.length && present.every(t => JSON.stringify(t) === JSON.stringify(present[0]))) {
-      return intern(unionOf([...members(present[0]), null]));
-    }
-    return undefined;
+    return joinBranchTypes(types);
   }
 
   if (expr.type === 'BinaryExpr') {
-    const lt = inferType(expr.left, env);
-    const rt = inferType(expr.right, env);
+    const lt = typeOf(expr.left);
+    const rt = typeOf(expr.right);
     // `??` falls back from left to right: the other side when one is `null`, and the left
     // without its null when the right gives the same.
     if (expr.op === '??') {
@@ -327,7 +357,7 @@ export function inferType(expr, env) {
 
   // `xs[k]` on a List, before it is lowered to `at`: its element, or null.
   if (expr.type === 'IndexExpr' && expr.expr !== undefined) {
-    const recv = inferType(expr.object, env);
+    const recv = typeOf(expr.object);
     if (isList(recv)) return nullableElement(recv);
   }
   const registry = METHOD_REGISTRY[expr.type];
@@ -339,9 +369,9 @@ export function inferType(expr, env) {
       // `flatten`, which unwraps one level.
       // A list's element, or null when there is none there (\`List.at\` past the end, \`find\`
       // matching nothing).
-      if (meta.returns === 'Element') return nullableElement(inferType(expr.args[0], env));
+      if (meta.returns === 'Element') return nullableElement(typeOf(expr.args[0]));
       if (meta.returns === 'List') {
-        const recv = inferType(expr.args[0], env);
+        const recv = typeOf(expr.args[0]);
         if (expr.method === 'flatten') {
           const inner = listElement(recv);
           if (!isList(inner)) return ANY_LIST;
@@ -359,18 +389,18 @@ export function inferType(expr, env) {
     if (math) {
       if (math.returns === 'pow') {
         // Integer^Integer is an Integer, Decimal^Integer a Decimal; else a Float.
-        const base = inferType(expr.args[0], env);
-        const exp = inferType(expr.args[1], env);
+        const base = typeOf(expr.args[0]);
+        const exp = typeOf(expr.args[1]);
         if (exp === 'Integer' && (base === 'Integer' || base === 'Decimal')) return base;
         return 'Float';
       }
       if (math.returns !== 'numeric') return math.returns;
       // `abs` is its input's type; `min` and `max` promote.
-      if (expr.args.length === 1) return inferType(expr.args[0], env);
+      if (expr.args.length === 1) return typeOf(expr.args[0]);
       if (expr.args.length >= 2) {
-        let result = inferType(expr.args[0], env);
+        let result = typeOf(expr.args[0]);
         for (let i = 1; i < expr.args.length; i++) {
-          const t = inferType(expr.args[i], env);
+          const t = typeOf(expr.args[i]);
           if (known(result) && known(t)) result = promoteNumeric(result, t);
           else result = known(result) ? result : t;
         }
@@ -380,10 +410,27 @@ export function inferType(expr, env) {
   }
 
   if (expr.type === 'SizeExpr') return 'Integer';
-  if (expr.type === 'ParenExpr' && expr.expr) return inferType(expr.expr, env);
+  if (expr.type === 'ParenExpr' && expr.expr) return typeOf(expr.expr);
   if (expr.type === 'UnaryExpr') {
     if (expr.op === '!' || expr.op === 'not') return 'Boolean';
-    if (expr.op === '-') return inferType(expr.operand ?? expr.arg, env);
+    if (expr.op === '-') return typeOf(expr.operand ?? expr.arg);
+  }
+  return undefined;
+}
+
+// The type of an `if`'s branches, each one's type in `types`: the one they all give, else
+// undefined.
+export function joinBranchTypes(types) {
+  if (types.length && types.every(t => known(t) && JSON.stringify(t) === JSON.stringify(types[0]))) return types[0];
+  // A branch of anything (an element of a List of no known type): the \`if\` is anything too.
+  if (types.includes('Anything')) return 'Anything';
+  // Lists, one holding anything or nothing (\`[]\`): the list the others agree on.
+  const lists = types.filter(t => t !== ANY_LIST && t !== EMPTY_LIST);
+  if (types.every(isList) && lists.every(t => JSON.stringify(t) === JSON.stringify(lists[0]))) return lists[0] ?? ANY_LIST;
+  // One type, and null from some branch (an element read, `null` itself): that type or null.
+  const present = types.filter(t => t !== null).map(withoutNull);
+  if (types.every(known) && present.length && present.every(t => JSON.stringify(t) === JSON.stringify(present[0]))) {
+    return intern(unionOf([...members(present[0]), null]));
   }
   return undefined;
 }

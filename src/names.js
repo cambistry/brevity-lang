@@ -32,45 +32,85 @@ const NAMESPACE_METHODS = {
 };
 const INTRINSICS = [CLASS_SELF, '__tick__', 'Boolean'];
 
+// What a name is bound to (notes/typed-tree-2026-12-09.md, decision 2): its kind ('cell',
+// 'function', 'class', 'namespace' or 'value') and the node that binds it (`decl`: a param, a
+// bind, a pattern's item, a cell, a function, an actor, a type, a dependency; none for a builtin).
+// A name read anywhere in its scope, a lambda's capture of it too, is this one binding.
+export class Binding {
+  constructor(kind, name, decl) {
+    this.kind = kind;
+    this.name = name;
+    this.decl = decl;
+  }
+}
+
 class Scope {
   constructor(parent) {
     this.parent = parent;
     this.kinds = new Map();
   }
-  // What `name` is here: 'cell', 'function', 'class', 'namespace' or 'value';
-  // undefined if unbound.
-  kind(name) {
+  // What `name` is bound to here; undefined if unbound.
+  binding(name) {
     for (let s = this; s; s = s.parent) if (s.kinds.has(name)) return s.kinds.get(name);
     return undefined;
   }
+  // The cell `name` reads here: a class's function of the name (`@title = { return @title }`)
+  // is no cell, and a read of the cell reaches past it.
+  cell(name) {
+    for (let s = this; s; s = s.parent) if (s.kinds.has(name) && s.kinds.get(name).kind !== 'function') return s.kinds.get(name);
+    return undefined;
+  }
+  // What `name` is here: 'cell', 'function', 'class', 'namespace' or 'value';
+  // undefined if unbound.
+  kind(name) {
+    return this.binding(name)?.kind;
+  }
   add(kind, ...names) {
-    for (const n of names) if (typeof n === 'string' && !this.kinds.has(n)) this.kinds.set(n, kind);
+    for (const n of names) this.bind(kind, n, null);
+  }
+  bind(kind, name, decl) {
+    if (typeof name !== 'string') return;
+    // A rebind points to the binding it rebinds, as a read of it does.
+    if (this.kinds.has(name)) {
+      if (decl && typeof decl === 'object' && !decl.declares && !decl.binding) point(decl, this.kinds.get(name));
+      return;
+    }
+    const binding = new Binding(kind, name, decl);
+    this.kinds.set(name, binding);
+    // The node that binds it points to it too (`declares`), as a read of it does: a target reads
+    // a local's type there.
+    if (decl && typeof decl === 'object' && !decl.declares) Object.defineProperty(decl, 'declares', { value: binding, writable: true, configurable: true, enumerable: false });
   }
 }
 
-// The names a destructure pattern binds.
-function patternNames(pattern) {
-  const names = [];
+// A name node points to its binding: not enumerable, so no copy of the tree carries it stale.
+export const point = (node, binding) => {
+  if (binding) Object.defineProperty(node, 'binding', { value: binding, writable: true, configurable: true, enumerable: false });
+};
+
+// The items a destructure pattern binds, each with its name.
+function patternItems(pattern) {
+  const items = [];
   const walk = (p) => {
     if (!p || typeof p !== 'object') return;
     if (Array.isArray(p)) { p.forEach(walk); return; }
-    if (typeof p.name === 'string' && !p.discard) names.push(p.name);
+    if (typeof p.name === 'string' && !p.discard) items.push(p);
     if (p.pattern) walk(p.pattern);
   };
   walk(pattern);
-  return names;
+  return items;
 }
 
-// What a statement binds in the block it's in.
+// What a statement binds in the block it's in: each name's kind, the name, and what binds it.
 function bindsOf(s) {
   if (!s || typeof s !== 'object') return [];
   switch (s.type) {
     case 'RefDecl':
-      return [['cell', s.name]];
+      return [['cell', s.name, s]];
     case 'Assign': case 'TypedAssign': case 'StateAssign': case 'BareTypeDecl': case 'ServiceCoercion':
-      return [[s.isRef ? 'cell' : s.value?.type === 'Function' ? 'function' : 'value', s.name]];
+      return [[s.isRef ? 'cell' : s.value?.type === 'Function' ? 'function' : 'value', s.name, s]];
     case 'DestructureAssign': case 'ListDestructure':
-      return patternNames(s.pattern).map(n => ['value', n]);
+      return patternItems(s.pattern).map(p => ['value', p.name, p]);
     default:
       return [];
   }
@@ -80,20 +120,20 @@ function bindsOf(s) {
 const isForward = (s) => s?.type === 'RefDecl'
   || ((s?.type === 'Assign' || s?.type === 'TypedAssign') && (s.value?.type === 'Function' || s.value?.fromUse));
 
-// An actor's own names, with what each one is.
+// An actor's own names, with what each one is and what binds it.
 function actorNames(actor, classes) {
   const names = [];
   const { inheritedParams, inheritedFunctions, inheritedState } = actor.name ? resolveSuperclassChain(classes, actor) : {};
-  for (const d of [...(actor.stateVarDecls || []), ...(inheritedState || [])]) names.push(['cell', d.name]);
+  for (const d of [...(actor.stateVarDecls || []), ...(inheritedState || [])]) names.push(['cell', d.name, d]);
   // A class block's inherited cells, read at its base (src/singleton_classes.js).
-  for (const c of actor.forwardCells || []) names.push(['cell', c.name]);
+  for (const c of actor.forwardCells || []) names.push(['cell', c.name, c]);
   // And its inherited functions, which its base runs for it.
-  for (const f of actor.forwardFns || []) names.push(['function', f]);
+  for (const f of actor.forwardFns || []) names.push(['function', f, actor.forwardFnDecls?.get(f) ?? null]);
   for (const p of [...(actor.initParams || []), ...(actor.params || []), ...(inheritedParams || [])]) {
-    names.push(['value', p.name]);
-    if (p.accessor) names.push(['value', '@' + p.accessor.replace(/^@/, '')]);
+    names.push(['value', p.name, p]);
+    if (p.accessor) names.push(['value', '@' + p.accessor.replace(/^@/, ''), p]);
   }
-  for (const f of [...(actor.functions || []), ...(inheritedFunctions || [])]) names.push(['function', f.name]);
+  for (const f of [...(actor.functions || []), ...(inheritedFunctions || [])]) names.push(['function', f.name, f]);
   for (const s of [...(actor.constructorBody || []), ...(actor.initBody || [])]) names.push(...bindsOf(s));
   return names;
 }
@@ -145,14 +185,14 @@ export function resolveNames(program) {
   builtins.add('value', ...INTRINSICS);
   const global = new Scope(builtins);
   for (const a of actors) {
-    global.add('class', a.name, a.singletonOf, a.sourceName, a.bareName);
+    for (const n of [a.name, a.singletonOf, a.sourceName, a.bareName]) global.bind('class', n, a);
     // A public class is `@C` in source (src/subclass.js renames it).
-    if (a.isPublic) global.add('class', '@' + a.selector);
+    if (a.isPublic) global.bind('class', '@' + a.selector, a);
   }
-  for (const t of program.types || []) global.add('class', t.name, t.bareName);
+  for (const t of program.types || []) for (const n of [t.name, t.bareName]) global.bind('class', n, t);
   for (const d of program.dependencies || []) {
-    global.add('value', d.name);
-    for (const x of d.destructures || []) if (!x.discard && !x.spread) global.add('value', x.local ?? x.name);
+    global.bind('value', d.name, d);
+    for (const x of d.destructures || []) if (!x.discard && !x.spread) global.bind('value', x.local ?? x.name, x);
   }
   global.add('class', ...Object.keys(program.importedTypes || {}));
 
@@ -162,7 +202,9 @@ export function resolveNames(program) {
     if (actorScopes.has(key)) return actorScopes.get(key);
     const parent = actor?.name ? scopeOf(classes.get(actor.enclosing) ?? actors.find(a => !a.name)) : global;
     const scope = new Scope(parent);
-    if (actor) for (const [kind, name] of actorNames(actor, classes)) scope.add(kind, name);
+    // `class` in a class names it.
+    if (actor?.name) scope.bind('value', CLASS_SELF, actor);
+    if (actor) for (const [kind, name, decl] of actorNames(actor, classes)) scope.bind(kind, name, decl);
     // A parent the class builds no base for: its names aren't the class's.
     for (const P of noBaseParents(actor)) {
       const parent = classes.get(P);
@@ -191,10 +233,10 @@ export function resolveNames(program) {
   // or from the block's start (isForward).
   const visitBlock = (stmts, parent) => {
     const scope = new Scope(parent);
-    for (const s of stmts) if (isForward(s)) for (const [kind, name] of bindsOf(s)) scope.add(kind, name);
+    for (const s of stmts) if (isForward(s)) for (const [kind, name, decl] of bindsOf(s)) scope.bind(kind, name, decl);
     for (const s of stmts) {
       visit(s, scope);
-      for (const [kind, name] of bindsOf(s)) scope.add(kind, name);
+      for (const [kind, name, decl] of bindsOf(s)) scope.bind(kind, name, decl);
     }
   };
 
@@ -202,8 +244,8 @@ export function resolveNames(program) {
     const scope = new Scope(parent);
     // A default may read any param, a later one too.
     for (const p of fn.params || []) {
-      scope.add('value', p?.name);
-      if (p?.pattern) scope.add('value', ...patternNames(p.pattern));
+      scope.bind('value', p?.name, p);
+      for (const item of p?.pattern ? patternItems(p.pattern) : []) scope.bind('value', item.name, item);
     }
     for (const p of fn.params || []) if (p?.defaultValue) visit(p.defaultValue, scope);
     if (fn.target) visit(fn.target, parent);
@@ -215,9 +257,12 @@ export function resolveNames(program) {
   const visitFields = (reply, scope) => {
     for (const f of reply.fields || []) {
       if (!f || typeof f !== 'object') continue;
-      // A reply shorthand names what it returns: `return total`, `return :total`.
-      if (f.positional && !f.expr && !f.value && typeof f.name === 'string') check(f.name, scope, reply);
-      if (typeof f.sigil === 'string' && !f.expr && !f.value) check(f.sigil, scope, reply);
+      // A reply shorthand names what it returns: `return total`, `return :total`, `return ...xs`.
+      if ((f.positional || f.spread) && !f.expr && !f.value && typeof f.name === 'string') {
+        check(f.name, scope, reply);
+        point(f, scope.binding(f.name));
+      }
+      if (typeof f.sigil === 'string' && !f.expr && !f.value) { check(f.sigil, scope, reply); point(f, scope.binding(f.sigil)); }
       for (const [k, v] of Object.entries(f)) if (k !== 'loc' && v && typeof v === 'object') visit(v, scope);
     }
   };
@@ -225,13 +270,33 @@ export function resolveNames(program) {
   const visit = (node, scope) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { visitBlock(node, scope); return; }
+    // A call's shorthand arg (`f(:key)`): the binding of its name, passed as that named arg.
+    if ((node.type === 'FunctionCallExpr' || node.type === 'DotCallExpr') && Array.isArray(node.args)) {
+      for (const a of node.args) {
+        if (a && typeof a === 'object' && a.type === undefined && typeof a.name === 'string' && !a.expr && !a.value) {
+          check(a.name, scope, node);
+          point(a, scope.binding(a.name));
+        }
+      }
+    }
     switch (node.type) {
       case 'FunctionDecl': case 'Function': case 'SubscribeCall':
         visitFunction(node, scope);
+        // A constructor clause (`C << *(…)`): an actor, its names in the scope it's written in.
+        if (node.actorDef) {
+          const own = new Scope(scope);
+          for (const [kind, name, decl] of actorNames(node.actorDef, classes)) own.bind(kind, name, decl);
+          visitActor(node.actorDef, own);
+        }
         return;
       case 'Identifier':
         // `C.count` inside a class names C's members; `*T(…)`'s callee is a type.
-        if (!node.viaClass && !node.cellType && !node.outerBase) check(node.name, scope, node);
+        if (!node.viaClass && !node.cellType && !node.outerBase) {
+          check(node.name, scope, node);
+          point(node, scope.binding(node.name));
+        }
+        // A member read through a class (`C.count`, src/singleton_classes.js): its binding there.
+        if (node.viaClass && classes.has(node.viaClass)) point(node, scopeOf(classes.get(node.viaClass)).binding(node.name));
         return;
       case 'FunctionCallExpr':
         // `f...` calls the silent `f.`, or a local holding a silent function
@@ -262,11 +327,16 @@ export function resolveNames(program) {
           throw new Error(`'${node.object.name}.${node.property}' takes arguments: '${node.object.name}.${node.property}(…)'`);
         }
         break;
-      case 'RefRead': case 'FnRef': case 'RefArg':
-        if (!node.outerBase) check(node.name, scope, node);
+      // A hole's reference (`closure_ref @N`, src/extract_passes.js) names its function.
+      case 'RefRead': case 'FnRef': case 'RefArg': case 'closure_ref':
+        if (!node.outerBase) {
+          check(node.name, scope, node);
+          point(node, node.type === 'RefRead' ? scope.cell(node.name) ?? scope.binding(node.name) : scope.binding(node.name));
+        }
         return;
       case 'SetStatement': case 'ActorSetStatement':
         check(node.name, scope, node);
+        point(node, scope.binding(node.name));
         break;
       case 'ActorFieldSet':
         check(node.objectName, scope, node);
@@ -278,11 +348,13 @@ export function resolveNames(program) {
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v, scope);
   };
 
-  for (const actor of actors) {
-    const scope = scopeOf(actor);
+  const visitActor = (actor, scope) => {
     for (const fn of actor.functions || []) visit(fn, scope);
+    visit(actor.constructorBody || [], scope);
     visit(actor.initBody || [], scope);
     for (const p of actor.initParams || []) if (p.defaultValue) visit(p.defaultValue, scope);
     for (const c of actor.asClauses || []) visit(c.expr, scope);
-  }
+  };
+
+  for (const actor of actors) visitActor(actor, scopeOf(actor));
 }

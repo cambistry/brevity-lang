@@ -12,6 +12,7 @@
 import * as AST from './ast.js';
 import { addressesIn } from './type_enc.js';
 import { FILE_CLASS } from './singleton_classes.js';
+import { typed } from './typing.js';
 import { lowerConstructionChains } from './chains.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX as PUBLIC_SUFFIX } from './subclass.js';
 import { _opre_join as joinAddress, _opre_quote as quoteToken, _opre_split as splitAddress } from './codegen/opre_tokens.js';
@@ -275,7 +276,7 @@ export function addConstructHandlers(ast) {
   const fileClass = classes.get(FILE_CLASS);
   if (fileClass && !file.functions?.some(f => f.name === 'new')) {
     const params = (fileClass.initParams || []).map(p => ({ ...p, accessor: undefined }));
-    (file.functions ||= []).push(AST.functionDecl('new', params, [AST.assign('_inst', constructionFromRequest(AST.functionCallExpr(AST.identifier(FILE_CLASS), constructArgs(params))))]));
+    (file.functions ||= []).push(AST.functionDecl('new', params, [AST.assign('_inst', constructionFromRequest(typed(AST.functionCallExpr(AST.identifier(FILE_CLASS), constructArgs(params)), classTypeEnc(ast, FILE_CLASS))))]));
   }
   for (const cls of classes.values()) {
     if (!cls.isPublic) continue;
@@ -286,7 +287,7 @@ export function addConstructHandlers(ast) {
     const own = cls.initParams || [];
     const params = [...inheritedParams.filter(p => !own.some(o => o.name === p.name)), ...own]
       .map(p => ({ ...p, accessor: undefined }));
-    const fn = AST.functionDecl(name, params, [AST.assign('_inst', constructionFromRequest(AST.functionCallExpr(AST.identifier(cls.name), constructArgs(params))))]);
+    const fn = AST.functionDecl(name, params, [AST.assign('_inst', constructionFromRequest(typed(AST.functionCallExpr(AST.identifier(cls.name), constructArgs(params)), classTypeEnc(ast, cls.name))))]);
     (file.functions ||= []).push(fn);
   }
 }
@@ -297,11 +298,13 @@ function constructionFromRequest(call) {
   return call;
 }
 
-// The args that pass a handler's params on to a constructor, by position and name.
+// The args that pass a handler's params on to a constructor, by position and name, each of its
+// param's type.
 function constructArgs(params) {
-  const positional = params.filter(p => p.positional).map(p => AST.identifier(p.name));
+  const read = (p) => typed(AST.identifier(p.name), p.typeEnc);
+  const positional = params.filter(p => p.positional).map(read);
   const named = params.filter(p => !p.positional);
   return named.length
-    ? [...positional, AST.namedArgsBag(Object.fromEntries(named.map(p => [p.key || p.name, AST.identifier(p.name)])))]
+    ? [...positional, AST.namedArgsBag(Object.fromEntries(named.map(p => [p.key || p.name, read(p)])))]
     : positional;
 }

@@ -13,7 +13,8 @@ import { isDynamicTy } from '../ty_tags.js';
 import { isFn } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
 import { returnsOnlySelf, slotOnlySelf } from '../../chains.js';
-import { bindLocalType, inferType } from '../../type_infer.js';
+import { bindLocalType } from '../../type_infer.js';
+import { heldTy } from '../../shape_holds.js';
 import {
   inferLiteralType,
   buildSSAEnv,
@@ -1318,7 +1319,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
   // Typed-value source: tagged map `#{<<"__type">> => <<"Name">>, <<"x">> => ...}` —
   // read fields by name via maps:get. Validation in src/validate.js rejects
   // over-arity and undeclared-field references before reaching codegen.
-  const sourceType = inferType(s.source, typeEnv);
+  const sourceType = heldTy(s.source);
   const typeDecl = ctx.typeDecls?.get(sourceType) ?? null;
   if (typeDecl) {
     const fields = typeDecl.fields || [];
@@ -1614,7 +1615,7 @@ function erlValuesTy(fields, re) {
 function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
   const slotType = f.typeEnc
     ?? (f.name ? typeEnv?.get(f.name) : undefined)
-    ?? (f.expr ? inferType(f.expr, typeEnv) : undefined);
+    ?? (f.expr ? heldTy(f.expr) : undefined);
   // A Tuple goes in its wire form; in a union or \`Anything\` slot, when its value is one.
   const wireWrap = (raw) => {
     if (slotType === 'Tuple') return `bv_object_wire(${raw})`;
@@ -1675,7 +1676,7 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
       ctx.bindName = savedBindName;
       const slotType = f.typeEnc
         ?? (f.value?.type === 'Identifier' || f.value?.type === 'RefRead' ? typeEnv?.get(f.value.name) : undefined)
-        ?? inferType(f.value, typeEnv);
+        ?? heldTy(f.value);
       return `${erlString(f.key)} => ${wireWrap(val, slotType)}`;
     }
     return '';
@@ -1735,7 +1736,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(erlString(selfSlotTag(ctx.childStatePrefix ? { name: ctx.childStatePrefix } : null))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(erlJson(f.wireTag)); continue; }
-    const t = f.typeEnc ?? f.valueTypeEnc ?? (f.name ? nameType(f.name) : undefined) ?? inferType(f.expr || f.value, typeEnv);
+    const t = f.typeEnc ?? (f.name ? nameType(f.name) : undefined) ?? (f.expr || f.value ? heldTy(f.expr || f.value) : f.binding?.ty);
     // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
     if (t === undefined) throw new Error(`internal: a reply's value reached erlang codegen with no type`);
     const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && (pos.length === 1 && named.length === 0 ? reply : `lists:nth(${i + 1}, ${reply})`));
@@ -1750,12 +1751,12 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     if (f.wireTag !== undefined) { namedTypes.push(`${erlString(f.key ?? f.sigil)} => ${erlJson(f.wireTag)}`); continue; }
     if ('sigil' in f) {
       key = f.sigil;
-      t = f.typeEnc ?? f.valueTypeEnc ?? nameType(f.sigil);
+      t = f.typeEnc ?? f.binding?.ty ?? nameType(f.sigil);
       varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
       varName = f.value?.type === 'Identifier' ? f.value.name : (f.value?.type === 'RefRead' ? f.value.name : null);
-      t = f.typeEnc ?? (varName ? nameType(varName) : undefined) ?? inferType(f.value, typeEnv);
+      t = f.typeEnc ?? (varName ? nameType(varName) : undefined) ?? heldTy(f.value);
     }
     if (!key) return null;
     if (t === undefined) throw new Error(`internal: a reply's '${key}' reached erlang codegen with no type`);
