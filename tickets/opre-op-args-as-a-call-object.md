@@ -65,8 +65,9 @@ of the value.
 - **The key is data:** the function's name read from a decoded object. Read it as an own key
   (`Object.keys(op)` and a length check, never `for…in`, never a lookup on a prototype-bearing
   object), so a name like `__proto__` or `constructor` can't reach anything but dispatch.
-- **Rust and Erlang decode a one-key object with a dynamic key:** a map checked for one entry,
-  not a struct or serde-tagged enum that would accept or drop extra keys.
+- **The key is one of the receiver's own methods,** so each target dispatches on it as it does on
+  the bare name today, an unknown one refused as now. Only the one-key check is new: an object
+  with extra keys is refused, never decoded by a form that drops them.
 - **The browser host's event route** (`src/codegen/browser/runtime.js:1278`,
   `op: [[buildEventValue(ev)], selector]`) becomes `op: { [selector]: event }`, `ty: "HTML:Event"`.
 - **The refusals reply as errors,** each saying what was malformed: two keys, an empty or
