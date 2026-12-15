@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-condition-refuses-a-nullable-boolean
+commit: https://github.com/cambistry/brevity-lang/commit/d1e3500a815ad8ba0714033e532b830c93a916dd
 ---
 # A condition refuses a nullable Boolean
 
