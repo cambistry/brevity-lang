@@ -26,3 +26,14 @@ Want:
 
 The largest of the three; may want splitting by kind once started. The js ticket's rows as
 runtime tests on every target.
+
+## Blocked
+
+Waits on:
+- `every-target-writes-and-reads-a-number-by-its-lexeme` landing (in Review). It reads and
+  writes numbers by their lexeme here already (the codec, a whole float a Float, a Decimal with its
+  fraction); started from `main`, this would redo and collide with it.
+- `decide-a-blob-s-wire-form`, for the Blob wrapper and its cases.
+
+Done: nothing on a branch yet. Next, once both have landed: a branch from `main`, the wrappers and
+the one conversion each way, the js ticket's rows as runtime tests on every target.

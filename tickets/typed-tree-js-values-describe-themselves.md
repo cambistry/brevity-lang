@@ -42,3 +42,25 @@ reply as wanted, so their rows are gone from the table; `(head: 1, tail: 2)`'s `
 `re` still a List cell. Added `null` taken as a List (the gap of
 `session-2026-11-01-as-renders-or-fails.md`; erlang refuses it). A term loses its tag through an
 `Anything` param, not bound to an `Anything` local (`notes/typed-tree-target-values-2026-12-15.md`).
+
+## Blocked
+
+Waits on:
+- `every-target-writes-and-reads-a-number-by-its-lexeme` landing (in Review). It does this
+  ticket's number part on js (an Integer a BigInt, a Float a Number, `receive` converting each
+  number by its tag, the codec by lexeme) and its `_bv_scalar_map`/`_bv_message_map` walk; started
+  from `main`, this would redo and collide with it.
+- `decide-a-blob-s-wire-form`, for the Blob row (and how a `Uint8Array` crosses).
+- The question below.
+
+Question: an own function's call (the actor calling its own function) — passes values in the
+process, or keeps its message round trip (`#selfSend` → `#dispatch` → reply)?
+- Options: (a) values passed, as any in-process function call: the wire conversions run only at
+  the crossing, decision 8's one conversion each way; (b) the round trip kept, each own call a
+  message, conversions on it, as today.
+- Leaning: (a). The round trip is why replies are put in wire form at many sites; with (a) those
+  go, and a value keeps its class through an own call.
+
+Done: nothing on a branch yet. Next, once unblocked: a branch from `main`, the representations
+(address, function value, tuple, List, term; Blob a `Uint8Array`), the one conversion each way,
+the table's rows as runtime tests on every target.
