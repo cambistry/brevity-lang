@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/typed-tree-each-target-s-values-describe-themselves
 ---
 # Typed tree: do each target's values describe themselves?
 
