@@ -4,3 +4,4 @@ typed-tree-rust-values-describe-themselves
 decide-a-blob-s-wire-form
 typed-tree-codegen-reads-only-ty
 the-suite-compiles-the-bv-board-on-every-target
+opre-an-interrupted-build-marks-its-old-binaries-current
