@@ -59,10 +59,10 @@ Solves 2 in any case.
 So either this needs a special notation (like an alternative to `to`) that says to dicard the result,
 or an alternative that says to specifically change coordinates. I lean toward the first, e.g.
 
-op: ["$new", {op: {"$set": <value>}, sub: "&:child"}]
+op: ["$new", {tap: {"$set": <value>}, to: "&:child"}]
 
+That notation also works to chain a function on self but retain the self result.
 
-
-
+op: [{$new: [<args>]}, {tap: "pop!"}]
 
 
