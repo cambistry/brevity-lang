@@ -305,7 +305,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // `:aria:N` (local) routes through standard dispatch.
   function registerAriaSubRep(el) {
     return getOrMintSubRep('aria', el, addr => msg => {
-      const { id, op, from } = msg;
+      const { id, op, fr: from } = msg;
       const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
       try {
         if (typeof opName !== 'string' || !isPublicOp(opName)) return;
@@ -313,10 +313,10 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         const type = ARIA_ACCESSORS[accessorName];
         if (!type) return;
         const value = readAriaAccessor(el, accessorName, type);
-        Promise.resolve().then(() => route({ id, ...hostRe(value), from: addr, to: from }));
+        Promise.resolve().then(() => route({ id, ...hostRe(value), fr: addr, to: from }));
       } catch {
         if (typeof opName === 'string' && opName.length > 0) {
-          Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, from: addr, to: from }));
+          Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, fr: addr, to: from }));
         }
       }
     });
@@ -327,7 +327,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // calls of `el.class_list()` return the same wire token.
   function registerClassListSubRep(el) {
     return getOrMintSubRep('classlist', el, addr => msg => {
-      const { id, op, from } = msg;
+      const { id, op, fr: from } = msg;
       const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
       try {
         // `set value: (Text)` — wire shape `{op: [[v], '$set'], to: ':value'}`.
@@ -338,7 +338,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           const payload = Array.isArray(op) && op.length > 1 ? _bv_args_of(op[0], _bv_op_tys(msg)?.[0]) : null;
           const value = payload && payload.length > 0 ? payload[0] : null;
           el.classList.value = value == null ? '' : String(value);
-          Promise.resolve().then(() => route({ id, ...selfReply(addr), from: addr, to: from }));
+          Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
           return;
         }
         if (typeof opName !== 'string' || !isPublicOp(opName)) return;
@@ -346,35 +346,35 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         const payload = argsOf(op, msg.ty);
         switch (accessorName) {
           case 'length': {
-            Promise.resolve().then(() => route({ id, ...hostRe(BigInt(el.classList.length)), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(BigInt(el.classList.length)), fr: addr, to: from }));
             return;
           }
           case 'value': {
-            Promise.resolve().then(() => route({ id, ...hostRe(el.classList.value), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(el.classList.value), fr: addr, to: from }));
             return;
           }
           case 'item': {
             const idx = extractSingle(payload, 'index');
             const i = typeof idx === 'bigint' ? Number(idx) : Number(idx);
-            Promise.resolve().then(() => route({ id, ...hostRe(el.classList.item(i)), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(el.classList.item(i)), fr: addr, to: from }));
             return;
           }
           case 'contains': {
             const token = extractSingle(payload, 'token');
             const result = typeof token === 'string' ? el.classList.contains(token) : false;
-            Promise.resolve().then(() => route({ id, ...hostRe(result), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(result), fr: addr, to: from }));
             return;
           }
           case 'add!': {
             const tokens = tokensFromPayload(payload);
             el.classList.add(...tokens);
-            Promise.resolve().then(() => route({ id, ...selfReply(addr), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
             return;
           }
           case 'remove!': {
             const tokens = tokensFromPayload(payload);
             el.classList.remove(...tokens);
-            Promise.resolve().then(() => route({ id, ...selfReply(addr), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
             return;
           }
           case 'toggle!': {
@@ -385,7 +385,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
             else if (payload && typeof payload === 'object') { token = payload.token; if ('force' in payload) force = payload.force; }
             if (typeof token !== 'string') return;
             const result = typeof force === 'boolean' ? el.classList.toggle(token, force) : el.classList.toggle(token);
-            Promise.resolve().then(() => route({ id, ...hostRe(result), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(result), fr: addr, to: from }));
             return;
           }
           case 'replace!': {
@@ -396,13 +396,13 @@ export async function start(document, { extract, compile, compileOptions = {}, f
             else if (payload && typeof payload === 'object') { oldTok = payload.old_token; newTok = payload.new_token; }
             if (typeof oldTok !== 'string' || typeof newTok !== 'string') return;
             const result = el.classList.replace(oldTok, newTok);
-            Promise.resolve().then(() => route({ id, ...hostRe(result), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(result), fr: addr, to: from }));
             return;
           }
         }
       } catch {
         if (typeof opName === 'string' && opName.length > 0) {
-          Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, from: addr, to: from }));
+          Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, fr: addr, to: from }));
         }
       }
     });
@@ -414,7 +414,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // and the runtime forwards them verbatim.
   function registerDatasetSubRep(el) {
     return getOrMintSubRep('dataset', el, addr => msg => {
-      const { id, op, from } = msg;
+      const { id, op, fr: from } = msg;
       const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
       try {
         if (typeof opName !== 'string' || !isPublicOp(opName)) return;
@@ -422,20 +422,20 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         const payload = argsOf(op, msg.ty);
         switch (accessorName) {
           case 'size': {
-            Promise.resolve().then(() => route({ id, ...hostRe(BigInt(Object.keys(el.dataset).length)), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(BigInt(Object.keys(el.dataset).length)), fr: addr, to: from }));
             return;
           }
           case 'has': {
             const key = extractSingle(payload, 'key');
             const result = typeof key === 'string' ? key in el.dataset : false;
-            Promise.resolve().then(() => route({ id, ...hostRe(result), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(result), fr: addr, to: from }));
             return;
           }
           case 'get': {
             const key = extractSingle(payload, 'key');
             // DOMStringMap returns undefined for missing keys; normalize to null.
             const v = typeof key === 'string' ? el.dataset[key] : undefined;
-            Promise.resolve().then(() => route({ id, ...hostRe(v == null ? null : v), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(v == null ? null : v), fr: addr, to: from }));
             return;
           }
           case 'put!': {
@@ -448,32 +448,32 @@ export async function start(document, { extract, compile, compileOptions = {}, f
             else if (payload && typeof payload === 'object') { key = payload.key; value = payload.value; }
             if (typeof key !== 'string' || typeof value !== 'string') return;
             el.dataset[key] = value;
-            Promise.resolve().then(() => route({ id, ...selfReply(addr), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
             return;
           }
           case 'remove!': {
             const key = extractSingle(payload, 'key');
             if (typeof key === 'string') delete el.dataset[key];
-            Promise.resolve().then(() => route({ id, ...selfReply(addr), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
             return;
           }
           case 'keys': {
-            Promise.resolve().then(() => route({ id, ...hostRe(Object.keys(el.dataset)), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(Object.keys(el.dataset)), fr: addr, to: from }));
             return;
           }
           case 'values': {
-            Promise.resolve().then(() => route({ id, ...hostRe(Object.values(el.dataset)), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(Object.values(el.dataset)), fr: addr, to: from }));
             return;
           }
           case 'entries': {
             const out = Object.entries(el.dataset).map(([k, v]) => ({ key: k, value: v }));
-            Promise.resolve().then(() => route({ id, ...hostRe(out), from: addr, to: from }));
+            Promise.resolve().then(() => route({ id, ...hostRe(out), fr: addr, to: from }));
             return;
           }
         }
       } catch {
         if (typeof opName === 'string' && opName.length > 0) {
-          Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, from: addr, to: from }));
+          Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, fr: addr, to: from }));
         }
       }
     });
@@ -517,7 +517,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     elements.set(localAddr, el);
     nodeToAddr.set(el, addr);
     addresses.set(addr, elemMsg => {
-      const { id: eid, op: eop, from: efrom, re: eRe } = elemMsg;
+      const { id: eid, op: eop, fr: efrom, re: eRe } = elemMsg;
       const eopName = typeof eop === 'string' ? eop : (Array.isArray(eop) ? eop[eop.length - 1] : null);
       try {
         // A reply's one value fills the slot: its value, by its lone tag, or the first of its list.
@@ -559,7 +559,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           const value = payload && payload.length > 0 ? payload[0] : null;
           el[setter.prop] = setter.coerce(value);
           Promise.resolve().then(() => route({
-            id: eid, ...selfReply(addr), from: addr, to: efrom,
+            id: eid, ...selfReply(addr), fr: addr, to: efrom,
           }));
           return;
         }
@@ -572,7 +572,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           const payload = argsOf(eop, elemMsg.ty);
           if (handleElementMutator(tag, cls, el, eopName, payload)) {
             Promise.resolve().then(() => route({
-              id: eid, ...selfReply(addr), from: addr, to: efrom,
+              id: eid, ...selfReply(addr), fr: addr, to: efrom,
             }));
           }
           return;
@@ -587,7 +587,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           const value = accessorName === 'get_attribute'
             ? (el.hasAttribute(name) ? el.getAttribute(name) : null)
             : el.hasAttribute(name);
-          Promise.resolve().then(() => route({ id: eid, ...hostRe(value), from: addr, to: efrom }));
+          Promise.resolve().then(() => route({ id: eid, ...hostRe(value), fr: addr, to: efrom }));
           return;
         }
         // Selector-based queries (querySelector / closest / matches /
@@ -595,7 +595,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // its payload-bearing branches can't be shadowed by zero-arg names.
         const queryValue = readQueryAccessor(el, accessorName, eop, elemMsg.ty);
         if (queryValue !== undefined) {
-          Promise.resolve().then(() => route({ id: eid, ...hostRe(queryValue), from: addr, to: efrom }));
+          Promise.resolve().then(() => route({ id: eid, ...hostRe(queryValue), fr: addr, to: efrom }));
           return;
         }
         // Tree traversal: Node-level (parent_node/child_nodes/etc.) plus
@@ -604,17 +604,17 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // letting the next layer try.
         const traversalValue = readElementTraversal(el, accessorName);
         if (traversalValue !== undefined) {
-          Promise.resolve().then(() => route({ id: eid, ...hostRe(traversalValue), from: addr, to: efrom }));
+          Promise.resolve().then(() => route({ id: eid, ...hostRe(traversalValue), fr: addr, to: efrom }));
           return;
         }
         const geometryValue = readElementGeometry(el, accessorName);
         if (geometryValue !== undefined) {
-          Promise.resolve().then(() => route({ id: eid, ...hostRe(geometryValue), from: addr, to: efrom }));
+          Promise.resolve().then(() => route({ id: eid, ...hostRe(geometryValue), fr: addr, to: efrom }));
           return;
         }
         const nodeValue = readNodeAccessor(el, accessorName, eop, elemMsg.ty);
         if (nodeValue !== undefined) {
-          Promise.resolve().then(() => route({ id: eid, ...hostRe(nodeValue), from: addr, to: efrom }));
+          Promise.resolve().then(() => route({ id: eid, ...hostRe(nodeValue), fr: addr, to: efrom }));
           return;
         }
         // Lookup mirrors the document's inheritance: the tag's own ops win, then Element's.
@@ -644,13 +644,13 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         else if  (type === 'hasattributes')   value = el.hasAttributes();
         else if  (type === 'getattributenames') value = el.getAttributeNames();
         else value = readElementAccessor(el, accessorName, type);
-        Promise.resolve().then(() => route({ id: eid, ...hostRe(value), from: addr, to: efrom }));
+        Promise.resolve().then(() => route({ id: eid, ...hostRe(value), fr: addr, to: efrom }));
       } catch {
         // Any DOM-thrown error (e.g. invalid CSS selector for query_selector,
         // failed appendChild on a circular tree, etc.) becomes an `ex`-shaped
         // reply per the JS-class convention. Key is the @-prefixed op name.
         if (typeof eopName === 'string' && eopName.length > 0) {
-          Promise.resolve().then(() => route({ id: eid, ex: { [eopName]: 'error' }, from: addr, to: efrom }));
+          Promise.resolve().then(() => route({ id: eid, ex: { [eopName]: 'error' }, fr: addr, to: efrom }));
         }
       }
     });
@@ -707,7 +707,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     elements.set(localAddr, node);
     nodeToAddr.set(node, addr);
     addresses.set(addr, msg => {
-      const { id, op, from } = msg;
+      const { id, op, fr: from } = msg;
       const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
       try {
         // Bare `set` directed at the node itself (no field selector in `to`)
@@ -725,7 +725,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           const payload = Array.isArray(op) && op.length > 1 ? _bv_args_of(op[0], _bv_op_tys(msg)?.[0]) : null;
           const value = payload && payload.length > 0 ? payload[0] : null;
           node.nodeValue = value == null ? '' : String(value);
-          Promise.resolve().then(() => route({ id, ...selfReply(addr), from: addr, to: from }));
+          Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
           return;
         }
         if (typeof opName !== 'string' || !isPublicOp(opName)) return;
@@ -734,16 +734,16 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // replies self so chaining works uniformly across node kinds.
         if (opName === 'normalize!') {
           node.normalize();
-          Promise.resolve().then(() => route({ id, ...selfReply(addr), from: addr, to: from }));
+          Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
           return;
         }
         const accessorName = opName;
         const result = readNodeAccessor(node, accessorName, op, msg.ty);
         if (result === undefined) return;
-        Promise.resolve().then(() => route({ id, ...hostRe(result), from: addr, to: from }));
+        Promise.resolve().then(() => route({ id, ...hostRe(result), fr: addr, to: from }));
       } catch {
         if (typeof opName === 'string' && opName.length > 0) {
-          Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, from: addr, to: from }));
+          Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, fr: addr, to: from }));
         }
       }
     });
@@ -1262,7 +1262,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           if (!isHole(p)) return;
           const subId = `_sub_${++subCounter}`;
           elemSubs.set(subId, { attrName: k, parts, at: i });
-          Promise.resolve().then(() => route({ id: subId, op: '$sub', to: unbracket(p), from: addr }));
+          Promise.resolve().then(() => route({ id: subId, op: '$sub', to: unbracket(p), fr: addr }));
         });
         continue;
       }
@@ -1275,12 +1275,12 @@ export async function start(document, { extract, compile, compileOptions = {}, f
             // value (positional arg, tagged with its authority address). The
             // consumer reads value fields freely and invokes endpoint fields
             // in-frame; see buildEventValue.
-            route({ id: `_evt_${++subCounter}`, op: [[buildEventValue(ev)], selector], to: unbracket(v), from: addr, 'ty': 'HTML:Event' });
+            route({ id: `_evt_${++subCounter}`, op: [[buildEventValue(ev)], selector], to: unbracket(v), fr: addr, 'ty': 'HTML:Event' });
           });
         } else {
           const subId = `_sub_${++subCounter}`;
           elemSubs.set(subId, { attrName: k });
-          Promise.resolve().then(() => route({ id: subId, op: '$sub', to: unbracket(v), from: addr }));
+          Promise.resolve().then(() => route({ id: subId, op: '$sub', to: unbracket(v), fr: addr }));
         }
       } else {
         applyDomAttribute(el, k, v);
@@ -1325,7 +1325,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         const subId = `_sub_${++subCounter}`;
         elemSubs.set(subId, textNode);
         Promise.resolve().then(() => route({
-          id: subId, op: '$sub', to: inner, from: addr,
+          id: subId, op: '$sub', to: inner, fr: addr,
         }));
         return;
       }
@@ -1335,7 +1335,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   }
 
   function handleDomNew(tag, msg) {
-    const { id, op, from } = msg;
+    const { id, op, fr: from } = msg;
     // Its arg's Texts come escaped, by its ty (notes/untyped-messages-are-suspect-2026-11-27.md).
     const argTy = Array.isArray(op) && Array.isArray(op[0]) ? _bv_arg_tags(op[0], _bv_op_tys(msg)?.[0])?.[0] : undefined;
     const payload = argTy ? _bv_text_map(argsOf(op, msg.ty) ?? {}, argTy, _bv_text_unesc) : (argsOf(op, msg.ty) ?? {});
@@ -1344,7 +1344,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     const childTags = _bv_is_list_tag(ct) ? (ct.length < 3 ? [] : _bv_lone_tag(ct[2]) ? [ct[2]] : ct[2]) : [];
     const { addr } = constructElementFromPayload(tag, payload, childTags);
     Promise.resolve().then(() => route({
-      id, re: '#<' + addr + '>', 'ty': 'HTML:' + tag, from: 'HTML', to: from,
+      id, re: '#<' + addr + '>', 'ty': 'HTML:' + tag, fr: 'HTML', to: from,
     }));
   }
 
@@ -1401,16 +1401,16 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     if (!_bv_malformed(msg)) { route(msg); return; }
     const name = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
     if ('op' in msg && msg.id !== undefined && typeof name === 'string') {
-      Promise.resolve().then(() => inward({ id: msg.id, ex: { [name]: 'bad_op' }, to: msg.from }));
+      Promise.resolve().then(() => inward({ id: msg.id, ex: { [name]: 'bad_op' }, to: msg.fr }));
     }
   }
 
   function route(originalMsg) {
-    // A bracketed `to`, `from` or `ty` is malformed: rejected, never routed.
+    // A bracketed `to`, `fr` or `ty` is malformed: rejected, never routed.
     if (badAddress(originalMsg)) {
       const op = Array.isArray(originalMsg.op) ? originalMsg.op[originalMsg.op.length - 1] : originalMsg.op;
       if (originalMsg.id !== undefined && typeof op === 'string') {
-        Promise.resolve().then(() => route({ id: originalMsg.id, ex: { [op]: 'bad_address' }, to: unbracket(originalMsg.from) }));
+        Promise.resolve().then(() => route({ id: originalMsg.id, ex: { [op]: 'bad_address' }, to: unbracket(originalMsg.fr) }));
       }
       return;
     }
@@ -1418,27 +1418,27 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     let msg = originalMsg;
     if (destAlias) {
       // Strip matching alias from embedded `#<ALIAS:sel>` tokens in payload
-      // fields only. Leaves `to` and `from` untouched — those identify the
+      // fields only. Leaves `to` and `fr` untouched — those identify the
       // dispatch endpoints, not payload content. `to` is decoded below by
-      // the alias-aware dispatch paths; `from` names the sender's global
+      // the alias-aware dispatch paths; `fr` names the sender's global
       // address, which replies need in unstripped form to route back.
       msg = { ...originalMsg };
       for (const k of Object.keys(originalMsg)) {
-        if (k === 'to' || k === 'from') continue;
+        if (k === 'to' || k === 'fr') continue;
         msg[k] = stripMatchingAlias(originalMsg[k], destAlias);
       }
     }
     const to = msg.to;
     if (badArgs(msg.op, msg.ty)) {
       const name = msg.op[msg.op.length - 1];
-      if (msg.id !== undefined) Promise.resolve().then(() => route({ id: msg.id, ex: { [name]: 'bad_op' }, to: msg.from }));
+      if (msg.id !== undefined) Promise.resolve().then(() => route({ id: msg.id, ex: { [name]: 'bad_op' }, to: msg.fr }));
       return;
     }
     // An op with args and no tags is malformed, as a compiled actor takes it
     // (notes/untyped-messages-are-suspect-2026-11-27.md): its args are read by their \`ty\` alone.
     if (Array.isArray(msg.op) && msg.op.length > 1 && (!Array.isArray(msg.op[0]) || msg.op[0].length > 0) && !('ty' in msg)) {
       const name = msg.op[msg.op.length - 1];
-      if (msg.id !== undefined) Promise.resolve().then(() => route({ id: msg.id, ex: { [name]: 'schema_required' }, to: msg.from }));
+      if (msg.id !== undefined) Promise.resolve().then(() => route({ id: msg.id, ex: { [name]: 'schema_required' }, to: msg.fr }));
       return;
     }
 
@@ -1488,28 +1488,28 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // (an indirect eval, with no access to the runtime's locals), and its result is
   // replied as Text.
   addresses.set('JS', msg => {
-    const { id, op, from } = msg;
+    const { id, op, fr: from } = msg;
     const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
     if (opName !== 'eval') {
-      if (typeof opName === 'string') Promise.resolve().then(() => route({ id, ex: { [opName]: 'unhandled' }, from: 'JS', to: from }));
+      if (typeof opName === 'string') Promise.resolve().then(() => route({ id, ex: { [opName]: 'unhandled' }, fr: 'JS', to: from }));
       return;
     }
     try {
       const js = extractSingle(argsOf(op, msg.ty), 'js');
       const result = (0, eval)(typeof js === 'string' ? js : '');
       const text = result == null ? '' : String(result);
-      Promise.resolve().then(() => route({ id, re: text, 'ty': 'Text', from: 'JS', to: from }));
+      Promise.resolve().then(() => route({ id, re: text, 'ty': 'Text', fr: 'JS', to: from }));
     } catch {
-      Promise.resolve().then(() => route({ id, ex: { eval: 'error' }, from: 'JS', to: from }));
+      Promise.resolve().then(() => route({ id, ex: { eval: 'error' }, fr: 'JS', to: from }));
     }
   });
 
   addresses.set('document', msg => {
-    const { id, op, from } = msg;
+    const { id, op, fr: from } = msg;
     const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
     try {
       if (opName === 'title') {
-        Promise.resolve().then(() => route({ id, ...hostRe(document.title), from: 'document', to: from }));
+        Promise.resolve().then(() => route({ id, ...hostRe(document.title), fr: 'document', to: from }));
         return;
       }
       if (opName === 'first') {
@@ -1518,7 +1518,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         const el = document.querySelector(selector);
         if (el) {
           const addr = addrForNode(el);
-          Promise.resolve().then(() => route({ id, re: '#<' + addr + '>', 'ty': 'HTML:' + el.localName, from: 'document', to: from }));
+          Promise.resolve().then(() => route({ id, re: '#<' + addr + '>', 'ty': 'HTML:' + el.localName, fr: 'document', to: from }));
         }
         return;
       }
@@ -1526,13 +1526,13 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         const el = document.body;
         if (el) {
           const addr = addrForNode(el);
-          Promise.resolve().then(() => route({ id, re: '#<' + addr + '>', 'ty': 'HTML:body', from: 'document', to: from }));
+          Promise.resolve().then(() => route({ id, re: '#<' + addr + '>', 'ty': 'HTML:body', fr: 'document', to: from }));
         }
         return;
       }
       if (opName === 'normalize!') {
         document.normalize();
-        Promise.resolve().then(() => route({ id, re: '#<document>', 'ty': '*', from: 'document', to: from }));
+        Promise.resolve().then(() => route({ id, re: '#<document>', 'ty': '*', fr: 'document', to: from }));
         return;
       }
       if (typeof opName !== 'string' || !isPublicOp(opName)) return;
@@ -1540,25 +1540,25 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       // Selector queries on the document scope to descendants of <html>.
       const queryValue = readQueryAccessor(document, accessorName, op, msg.ty);
       if (queryValue !== undefined) {
-        Promise.resolve().then(() => route({ id, ...hostRe(queryValue), from: 'document', to: from }));
+        Promise.resolve().then(() => route({ id, ...hostRe(queryValue), fr: 'document', to: from }));
         return;
       }
       // Node-level surface (parent_node, child_nodes, contains, ...).
       const nodeValue = readNodeAccessor(document, accessorName, op, msg.ty);
       if (nodeValue !== undefined) {
-        Promise.resolve().then(() => route({ id, ...hostRe(nodeValue), from: 'document', to: from }));
+        Promise.resolve().then(() => route({ id, ...hostRe(nodeValue), fr: 'document', to: from }));
         return;
       }
     } catch {
       if (typeof opName === 'string' && opName.length > 0) {
-        Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, from: 'document', to: from }));
+        Promise.resolve().then(() => route({ id, ex: { [opName]: 'error' }, fr: 'document', to: from }));
       }
     }
   });
 
   // Global-boundary address translation for runtime-loaded actors: each sits
   // at the boundary, so the leading `:` (self) becomes its own address. Payload
-  // `#<:>` / `#<:x>` → `#<selfAddr>` / `#<selfAddr:x>`; a missing `from` is
+  // `#<:>` / `#<:x>` → `#<selfAddr>` / `#<selfAddr:x>`; a missing `fr` is
   // filled in and a relative one (`:x`) resolved; `ty` has no brackets, so a
   // relative tag (`:`, `:Box`, `:Point`) is resolved whole. An address
   // that doesn't start with `:` is global and passes through. Structural walk
@@ -1588,10 +1588,10 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     const { ty, ...rest } = msg;
     const out = rewriteAddressStrings(rest, selfAddr);
     if ('ty' in msg) out['ty'] = rewriteTyTags(ty, selfAddr);
-    if (out.from == null || out.from === '') {
-      out.from = selfAddr;
-    } else if (typeof out.from === 'string') {
-      out.from = resolve(out.from, selfAddr);
+    if (out.fr == null || out.fr === '') {
+      out.fr = selfAddr;
+    } else if (typeof out.fr === 'string') {
+      out.fr = resolve(out.fr, selfAddr);
     }
     return out;
   }

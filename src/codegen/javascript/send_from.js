@@ -9,9 +9,9 @@ export function sendTail(node, ty) {
   return `, ${ty || 'undefined'}, ${JSON.stringify(from)}`;
 }
 
-// A request's `from` field, written into a message literal: `, from: ":g"`, or
+// A request's `fr` field, written into a message literal: `, fr: ":g"`, or
 // nothing for the actor's own code.
-// The calling scope of a direct local call, as the callee's `(:from)` reads it: the
+// The calling scope of a direct local call, as the callee's `(:fr)` reads it: the
 // address the call's request would be sent from (`:g`, `:g:@0`; the actor itself,
 // `:`, for its own code), under an instance's address in one.
 export function selfScope(ctx, node) {
@@ -22,5 +22,5 @@ export function selfScope(ctx, node) {
 
 export function fromField(node) {
   const from = sendFromOf(node);
-  return from === undefined ? '' : `, from: ${JSON.stringify(from)}`;
+  return from === undefined ? '' : `, fr: ${JSON.stringify(from)}`;
 }

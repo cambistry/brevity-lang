@@ -16,14 +16,14 @@ describe('test.get — read state vars', () => {
 
   it('reads integer state var with type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~x' }, from: 't' } },
+      { input: { id: '1', test: { get: '~x' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 42, to: 't' } },
     );
   });
 
   it('reads text state var with type', async () => {
     await expectBehavior(script,
-      { input: { id: '2', test: { get: '~name' }, from: 't' } },
+      { input: { id: '2', test: { get: '~name' }, fr: 't' } },
       { output: { id: '2', 'ty': 'Text', re: 'hello', to: 't' } },
     );
   });
@@ -31,14 +31,14 @@ describe('test.get — read state vars', () => {
   // The file's cells keep their types when one of its classes builds another.
   it('beside classes, one building another', async () => {
     await expectBehavior(script,
-      { input: { id: '4', test: { get: '~x' }, from: 't' } },
+      { input: { id: '4', test: { get: '~x' }, fr: 't' } },
       { output: { id: '4', 'ty': 'Integer', re: 42, to: 't' } },
     );
   });
 
   it('reads boolean state var with type', async () => {
     await expectBehavior(script,
-      { input: { id: '3', test: { get: '~flag' }, from: 't' } },
+      { input: { id: '3', test: { get: '~flag' }, fr: 't' } },
       { output: { id: '3', 'ty': 'Boolean', re: true, to: 't' } },
     );
   });
@@ -52,16 +52,16 @@ describe('test.get — after mutation', () => {
 
   it('reads initial value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~x' }, from: 't' } },
+      { input: { id: '1', test: { get: '~x' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 0, to: 't' } },
     );
   });
 
   it('reads mutated value after increments', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'inc!', from: 'c' } },
-      { input: { id: '3', op: 'inc!', from: 'c' } },
-      { input: { id: '4', test: { get: '~x' }, from: 't' } },
+      { input: { id: '2', op: 'inc!', fr: 'c' } },
+      { input: { id: '3', op: 'inc!', fr: 'c' } },
+      { input: { id: '4', test: { get: '~x' }, fr: 't' } },
       { output: expect.objectContaining({ id: '2', re: { x: 1 } }) },
       { output: expect.objectContaining({ id: '3', re: { x: 2 } }) },
       { output: { id: '4', 'ty': 'Integer', re: 2, to: 't' } },
@@ -75,16 +75,16 @@ describe('test.get — by wire label', () => {
 
   it('reads each cell by its own label', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~a' }, from: 't' } },
+      { input: { id: '1', test: { get: '~a' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 1, to: 't' } },
-      { input: { id: '2', test: { get: 'a' }, from: 't' } },
+      { input: { id: '2', test: { get: 'a' }, fr: 't' } },
       { output: { id: '2', 'ty': 'Integer', re: 2, to: 't' } },
     );
   });
 
   it('a source spelling is not a wire name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '@a' }, from: 't' } },
+      { input: { id: '1', test: { get: '@a' }, fr: 't' } },
       { output: { id: '1', ty: 'null', re: null, to: 't' } },
     );
   });
@@ -117,21 +117,21 @@ describe('test.get — a function', () => {
 
   it('reads its address, typed with its signature', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~f' }, from: 't' } },
+      { input: { id: '1', test: { get: '~f' }, fr: 't' } },
       { output: { id: '1', re: '#<:~f>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
     );
   });
 
   it('a function that writes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~bump!' }, from: 't' } },
+      { input: { id: '1', test: { get: '~bump!' }, fr: 't' } },
       { output: { id: '1', re: '#<:~bump!>', ty: ['%f', { args: ['Integer'], re: [], writes: true }], to: 't' } },
     );
   });
 
   it('is the address replying &f gives', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'ref', from: 't' } },
+      { input: { id: '1', op: 'ref', fr: 't' } },
       { output: { id: '1', re: '#<:~f>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
     );
   });
@@ -143,36 +143,36 @@ describe('test.get — a cell reads as a reply of it', () => {
 
   it('a List', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~l' }, from: 't' } },
+      { input: { id: '1', test: { get: '~l' }, fr: 't' } },
       { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 't' } },
-      { input: { id: '2', op: 'readL', from: 't' } },
+      { input: { id: '2', op: 'readL', fr: 't' } },
       { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 't' } },
     );
   });
 
   it('a user type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~p' }, from: 't' } },
+      { input: { id: '1', test: { get: '~p' }, fr: 't' } },
       { output: { id: '1', re: [3, 4], ty: ':Point', to: 't' } },
-      { input: { id: '2', op: 'readP', from: 't' } },
+      { input: { id: '2', op: 'readP', fr: 't' } },
       { output: { id: '2', re: [3, 4], ty: ':Point', to: 't' } },
     );
   });
 
   it('an actor: its address and its class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~c' }, from: 't' } },
+      { input: { id: '1', test: { get: '~c' }, fr: 't' } },
       { output: { id: '1', re: '#<:~C:1>', ty: ':~C', to: 't' } },
-      { input: { id: '2', op: 'readC', from: 't' } },
+      { input: { id: '2', op: 'readC', fr: 't' } },
       { output: { id: '2', re: '#<:~C:1>', ty: ':~C', to: 't' } },
     );
   });
 
   it('a List of a declared type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~o' }, from: 't' } },
+      { input: { id: '1', test: { get: '~o' }, fr: 't' } },
       { output: { id: '1', re: [1, { k: 2 }], ty: ['%t', 'List', ':Q'], to: 't' } },
-      { input: { id: '2', op: 'readO', from: 't' } },
+      { input: { id: '2', op: 'readO', fr: 't' } },
       { output: { id: '2', re: [1, { k: 2 }], ty: ['%t', 'List', ':Q'], to: 't' } },
     );
   });

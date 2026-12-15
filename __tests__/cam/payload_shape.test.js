@@ -39,9 +39,9 @@ describe('payload shape — named-only args are [{k: v}]', () => {
   it('a call on a remote actor', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
-      { input: { id: '90', op: 'go', from: 'c' } },
-      { output: { id: '2', op: [[{ k: 1 }], 'put'], ty: { k: 'Integer' }, to: 'Thing/1', from: ':go' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '90', op: 'go', fr: 'c' } },
+      { output: { id: '2', op: [[{ k: 1 }], 'put'], ty: { k: 'Integer' }, to: 'Thing/1', fr: ':go' } },
       { input: { id: '2', re: { value: 42 }, ty: { value: 'Integer' } } },
       { output: { id: '90', re: { value: 42 }, 'ty': { value: 'Integer' }, to: 'c' } },
     );
@@ -50,8 +50,8 @@ describe('payload shape — named-only args are [{k: v}]', () => {
   it('a silent call on a remote actor', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
-      { input: { id: '91', op: 'note.', from: 'c' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '91', op: 'note.', fr: 'c' } },
       { output: expect.objectContaining({ op: [[{ k: 2 }], 'ping.'], to: 'Thing/1' }) },
     );
   });
@@ -59,7 +59,7 @@ describe('payload shape — named-only args are [{k: v}]', () => {
   it('an object in place of the arg list is refused', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '95', op: [{ k: 1 }, 'echo'], 'ty': { k: 'Integer' }, from: 'c' } },
+      { input: { id: '95', op: [{ k: 1 }, 'echo'], 'ty': { k: 'Integer' }, fr: 'c' } },
       { output: { id: '95', ex: { echo: 'bad_op' }, to: 'c' } },
     );
   });
@@ -69,8 +69,8 @@ describe('payload shape — a named-only reply is {k: v}', () => {
   it('a reply', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
-      { input: { id: '92', op: 'self', from: 'c' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '92', op: 'self', fr: 'c' } },
       { output: { id: '92', re: { k: 3 }, 'ty': { k: 'Integer' }, to: 'c' } },
     );
   });
@@ -80,8 +80,8 @@ describe('payload shape — mixed is [p, {k: v}]', () => {
   it('a call on a remote actor', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
-      { input: { id: '94', op: 'sum', from: 'c' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '94', op: 'sum', fr: 'c' } },
       { output: expect.objectContaining({ op: [[7, { k: 8 }], 'add'], to: 'Thing/1' }) },
     );
   });
@@ -89,8 +89,8 @@ describe('payload shape — mixed is [p, {k: v}]', () => {
   it('a silent call on a remote actor', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
-      { input: { id: '93', op: 'both.', from: 'c' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '93', op: 'both.', fr: 'c' } },
       { output: expect.objectContaining({ op: [[7, { k: 8 }], 'mix.'], to: 'Thing/1' }) },
     );
   });

@@ -15,14 +15,14 @@ describe('a call through an actor\'s member', () => {
 
   it('with no args', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'member', from: 'c' } },
+      { input: { id: '1', op: 'member', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('with an arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'withArg', from: 'c' } },
+      { input: { id: '1', op: 'withArg', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });

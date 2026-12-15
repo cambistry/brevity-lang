@@ -99,7 +99,7 @@ bv_sel_(Addr) -> Addr.
 %% A received message is malformed when its to or from holds an address value's
 %% #<…>, or any of its ty tags does: those fields are bare.
 bv_bad_address_(Msg) when is_map(Msg) ->
-    bv_bracketed_(maps:get(<<"to">>, Msg, null)) orelse bv_bracketed_(maps:get(<<"from">>, Msg, null))
+    bv_bracketed_(maps:get(<<"to">>, Msg, null)) orelse bv_bracketed_(maps:get(<<"fr">>, Msg, null))
         orelse bv_any_bracketed_(maps:get(<<"ty">>, Msg, null));
 bv_bad_address_(_) -> false.
 bv_bracketed_(<<"#<", _/binary>>) -> true;
@@ -1267,7 +1267,7 @@ bv_outer_ctx_(Enclosing) -> {bv_outer_(), get(bv_scope_at_), bv_chain_from_(Encl
 bv_chain_from_(_, [Last_]) -> [Last_];
 bv_chain_from_(E_, [{E_, _} | _] = C_) -> C_;
 bv_chain_from_(E_, [_ | T_]) -> bv_chain_from_(E_, T_).
-%% A class that reads its construction's from (\`*(x)(:from)\`) is handed it with its outer.
+%% A class that reads its construction's from (\`*(x)(:fr)\`) is handed it with its outer.
 bv_adopt_outer_({bv_req_from, From, Outer}) -> put(bv_req_from_, From), bv_adopt_outer_(Outer);
 %% The actor that built it and holds it, \`{Class, Pid}\`: where a function value of its goes (bv_up_send_).
 bv_adopt_outer_({bv_holder, Holder, Outer}) -> put(bv_holder_, Holder), bv_adopt_outer_(Outer);
@@ -2290,7 +2290,7 @@ bv_child_sub_(Pid, Op, Payload, Id) when is_pid(Pid), is_binary(Op) ->
             end
     end;
 bv_child_sub_(_, _, _, _) -> plain.
-%% A request's from, as a function's (:from) reads it (notes/receiving-from-2026-11-30.md):
+%% A request's fr, as a function's (:fr) reads it (notes/receiving-from-2026-11-30.md):
 %% as it arrived, or for a direct local call the calling scope, which the call sets
 %% (bv_call_scope_) and self_send hands on (bv_req_from_).
 bv_req_from_() -> case get(bv_req_from_) of undefined -> <<":">>; F_ -> F_ end.
@@ -2552,7 +2552,7 @@ bv_wire_call_(To, Op, Payload, As, Wait, TyOver) ->
     OpV_ = case HasArgs_ of false -> WOp_; true -> [Arg_, WOp_] end,
     Seq_ = bv_next_seq_(),
     Id_ = integer_to_binary(Seq_),
-    Base_ = #{<<"id">> => Id_, <<"op">> => OpV_, <<"to">> => To_, <<"from">> => Self_},
+    Base_ = #{<<"id">> => Id_, <<"op">> => OpV_, <<"to">> => To_, <<"fr">> => Self_},
     %% A message with \`as\` is the delegation's, untyped; \`$extend\`'s record is tagged;
     %% one whose tags are given (\`$new\` for a layer) carries them.
     Ty_ = case {HasArgs_, TyOver} of
@@ -2638,7 +2638,7 @@ bv_base_set_local_(Token, Payload) ->
 %% A message from the wire to a class block: \`$extend\`; a cell it inherits, from an
 %% extender; a protected cell, from an extender (inside); anything else (pass).
 bv_block_wire_(Op, Msg, Payload) ->
-    WFrom_ = maps:get(<<"from">>, Msg, null),
+    WFrom_ = maps:get(<<"fr">>, Msg, null),
     case maps:is_key(<<"as">>, Msg) andalso bv_wire_op_(Op) =/= <<"$extend">> of
         %% Tagged as the function it ran replies.
         true ->
@@ -2675,7 +2675,7 @@ bv_forward_sub_(T, Id, To, Sub) ->
     put({pending_subscribe, Key_}, fun(Re_) ->
         {FRe_, FTy_} = bv_tag_re_({bv_re_of_(Re_), Ty_}),
         Resp0_ = #{<<"id">> => Id, <<"re">> => FRe_, <<"to">> => To},
-        Resp_ = case Sub of S_ when is_binary(S_) -> Resp0_#{<<"from">> => S_}; _ -> Resp0_ end,
+        Resp_ = case Sub of S_ when is_binary(S_) -> Resp0_#{<<"fr">> => S_}; _ -> Resp0_ end,
         io:put_chars([json_encode(bv_reply_from_(case FTy_ of null -> Resp_; _ -> Resp_#{<<"ty">> => FTy_} end)), $\n])
     end),
     Ref_ = make_ref(),
@@ -2841,7 +2841,7 @@ bv_class_extend_(Sel, Names, Message, Payload, From) ->
 %% \`$extend\` there, waited for; an \`ex\` fails our construction.
 bv_class_handshake_(From, Address, Inst) ->
     Id_ = integer_to_binary(bv_next_seq_()),
-    Msg0_ = #{<<"id">> => Id_, <<"op">> => [[#{<<"block">> => [], <<"instance">> => Inst}], <<"$extend">>], <<"to">> => Address, <<"from">> => From,
+    Msg0_ = #{<<"id">> => Id_, <<"op">> => [[#{<<"block">> => [], <<"instance">> => Inst}], <<"$extend">>], <<"to">> => Address, <<"fr">> => From,
         <<"ty">> => #{<<"block">> => [<<"%t">>, <<"List">>, [<<"Text">>]], <<"instance">> => [<<"%t">>, <<"List">>, [<<"Text">>]]}},
     Msg_ = bv_op_msg_(Msg0_),
     io:put_chars([json_encode(bv_reply_from_(Msg_)), $\n]),
@@ -2919,7 +2919,7 @@ bv_outer_post_(Pid, Msg, Silent) ->
     end,
     case Silent of
         true -> ok;
-        false -> bv_add_line_waiter_(Pid, maps:get(<<"from">>, Out_, undefined), maps:get(<<"id">>, Out_))
+        false -> bv_add_line_waiter_(Pid, maps:get(<<"fr">>, Out_, undefined), maps:get(<<"id">>, Out_))
     end.
 %% A class's call goes out as ours, so its relative addresses and tags are
 %% translated as we translate what it replies: under its address, when we
@@ -3137,7 +3137,7 @@ bv_wrap_reply_(Re, Ty) -> {Re, Ty}.
 %% (bv_reply_from_), each update of a subscription's too.
 bv_note_reply_from_(M) when is_map(M) ->
     Op_ = case maps:get(<<"op">>, M, null) of O_ when is_binary(O_) -> O_; L_ when is_list(L_), L_ =/= [] -> lists:last(L_); _ -> null end,
-    case {Op_, maps:get(<<"to">>, M, null), maps:get(<<"from">>, M, null), maps:get(<<"id">>, M, null)} of
+    case {Op_, maps:get(<<"to">>, M, null), maps:get(<<"fr">>, M, null), maps:get(<<"id">>, M, null)} of
         {null, _, _, _} -> ok;
         {_, To_, <<"__", _/binary>>, _} when is_binary(To_) -> ok;
         %% An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
@@ -3149,24 +3149,24 @@ bv_note_reply_from_(M) when is_map(M) ->
     end;
 bv_note_reply_from_(_) -> ok.
 bv_reply_from_(#{<<"op">> := _, <<"id">> := Id_} = M) ->
-    put({bv_sent_from_, Id_}, maps:get(<<"from">>, M, undefined)),
+    put({bv_sent_from_, Id_}, maps:get(<<"fr">>, M, undefined)),
     M;
 bv_reply_from_(M) when is_map(M) ->
-    case (not maps:is_key(<<"op">>, M)) andalso (maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M)) andalso not maps:is_key(<<"from">>, M) of
+    case (not maps:is_key(<<"op">>, M)) andalso (maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M)) andalso not maps:is_key(<<"fr">>, M) of
         true ->
             K_ = {bv_reply_from, maps:get(<<"to">>, M, null), maps:get(<<"id">>, M, null)},
             case maps:get(<<"ex">>, M, null) of
                 %% An \`$unsub\` that failed: from where it named, its subscription's as it was.
                 #{<<"$unsub">> := _} ->
                     case erase({bv_unsub_from, maps:get(<<"to">>, M, null), maps:get(<<"id">>, M, null)}) of
-                        UTo_ when is_binary(UTo_) -> M#{<<"from">> => UTo_};
+                        UTo_ when is_binary(UTo_) -> M#{<<"fr">> => UTo_};
                         _ -> M
                     end;
                 _ ->
                     case get(K_) of
                         {To_, Keep_} ->
                             case Keep_ andalso not maps:is_key(<<"ex">>, M) of true -> ok; false -> erase(K_) end,
-                            M#{<<"from">> => To_};
+                            M#{<<"fr">> => To_};
                         _ -> M
                     end
             end;
@@ -3180,7 +3180,7 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
     erase({bv_reply_from, From, Id}),
     erase({bv_unsub_from, From, Id}),
     RFrom_ = case maps:get(<<"to">>, Message, null) of T0_ when is_binary(T0_), T0_ =/= <<>>, T0_ =/= <<":">> -> T0_; _ -> <<":", Addr/binary>> end,
-    Base_ = #{<<"id">> => Id, <<"to">> => From, <<"from">> => RFrom_},
+    Base_ = #{<<"id">> => Id, <<"to">> => From, <<"fr">> => RFrom_},
     case Payload =/= #{} andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, Message) andalso bv_wire_op_(Op) =/= <<"$extend">> andalso not maps:is_key(<<"as">>, Message) of
         true -> io:put_chars([json_encode(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => <<"schema_required">>}})), $\n]);
         false ->
@@ -3406,7 +3406,7 @@ bv_sub_read_(M) ->
                         {_, _, _, _, {value, V_}} -> put({bv_kept_, Id_}, {kept, V_}), kept;
                         {_, _, _, _, _} -> M;
                         false ->
-                            put({bv_deps_, Sub_}, bv_dict_list_({bv_deps_, Sub_}) ++ [{Key_, Id_, SubTo_, maps:get(<<"from">>, M, undefined), none}]),
+                            put({bv_deps_, Sub_}, bv_dict_list_({bv_deps_, Sub_}) ++ [{Key_, Id_, SubTo_, maps:get(<<"fr">>, M, undefined), none}]),
                             put({bv_dep_of_, Id_}, Sub_),
                             put({pending_subscribe, Id_}, fun(Re_) -> bv_dep_published_(Sub_, Id_, Re_) end),
                             M#{<<"op">> => case Args_ of null -> <<"$sub">>; _ -> [Args_, <<"$sub">>] end, <<"to">> => SubTo_}
@@ -3542,7 +3542,7 @@ bv_publish_(SId_, SFrom_, Re_, Ty_) ->
             {W_, WTy_} = bv_tag_re_(bv_wrap_reply_(Re_, case Ty_ of undefined -> null; _ -> Ty_ end)),
             {To_, At_} = case SFrom_ of {wire, WT_, WA_} -> {WT_, WA_}; _ -> {SFrom_, null} end,
             R0_ = #{<<"id">> => SId_, <<"re">> => W_, <<"to">> => To_},
-            R1_ = case At_ of null -> R0_; _ -> R0_#{<<"from">> => At_} end,
+            R1_ = case At_ of null -> R0_; _ -> R0_#{<<"fr">> => At_} end,
             R2_ = case WTy_ of null -> R1_; _ -> R1_#{<<"ty">> => WTy_} end,
             io:put_chars([json_encode(bv_reply_from_(R2_)), $\n])
     end.
@@ -3577,7 +3577,7 @@ bv_unsub_dep_({_, DId_, SubTo_, From_, _}) ->
     erase({pending_subscribe, DId_}),
     erase({bv_dep_of_, DId_}),
     M0_ = #{<<"id">> => DId_, <<"op">> => <<"$unsub">>, <<"to">> => SubTo_},
-    M_ = case From_ of undefined -> M0_; _ -> M0_#{<<"from">> => From_} end,
+    M_ = case From_ of undefined -> M0_; _ -> M0_#{<<"fr">> => From_} end,
     %% A class's goes out through the actor that sent its $sub.
     case bv_outer_() of
         Self_ when Self_ =:= self() -> io:put_chars([json_encode(M_), $\n]);
@@ -3609,7 +3609,7 @@ bv_new_reply_addr_(Message) ->
     case maps:get(<<"re">>, Message, null) of
         <<"#<", _/binary>> = A_ -> bv_to_addr_(A_);
         [<<"#<", _/binary>> = A_, N_] when is_map(N_) -> bv_to_addr_(A_);
-        L_ when is_list(L_) -> maps:get(<<"from">>, Message, null);
+        L_ when is_list(L_) -> maps:get(<<"fr">>, Message, null);
         _ -> null
     end.
 

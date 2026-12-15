@@ -20,10 +20,10 @@ describe('browser external script — src attribute', () => {
     const replies = [];
     await page.register('t', msg => replies.push(msg));
 
-    await page.send({ id: '1', test: { get: '~x' }, from: 't', to: '/app' });
+    await page.send({ id: '1', test: { get: '~x' }, fr: 't', to: '/app' });
 
     expect(replies).toEqual([
-      { id: '1', 'ty': 'Integer', re: 42, from: '/app', to: 't' },
+      { id: '1', 'ty': 'Integer', re: 42, fr: '/app', to: 't' },
     ]);
   });
 });
@@ -51,10 +51,10 @@ describe('browser external script — explicit document DI', () => {
     const replies = [];
     await page.register('t', msg => replies.push(msg));
 
-    await page.send({ id: '1', test: { get: '~ti' }, from: 't', to: '/app' });
+    await page.send({ id: '1', test: { get: '~ti' }, fr: 't', to: '/app' });
 
     expect(replies).toEqual([
-      { id: '1', 'ty': 'Text', re: 'Page Title', from: '/app', to: 't' },
+      { id: '1', 'ty': 'Text', re: 'Page Title', fr: '/app', to: 't' },
     ]);
   });
 });
@@ -112,11 +112,11 @@ use Lib = "/lib" as {
     const replies = [];
     await page.register('t', msg => replies.push(msg));
 
-    await page.send({ id: '1', op: 'ask', from: 't', to: '/app' });
+    await page.send({ id: '1', op: 'ask', fr: 't', to: '/app' });
     await page.evaluate(() => new Promise(r => setTimeout(r, 50)));
 
     expect(replies).toEqual([
-      { id: '1', 'ty': 'Integer', re: 7, from: '/app', to: 't' },
+      { id: '1', 'ty': 'Integer', re: 7, fr: '/app', to: 't' },
     ]);
   });
 });

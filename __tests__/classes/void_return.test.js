@@ -39,14 +39,14 @@ describe('class — trailing () in constructor block is ignored', () => {
 
   it('delimited body — trailing () is a no-op, actor still works', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testBox', from: 'c' } },
+      { input: { id: '1', op: 'testBox', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 7 }, to: 'c' }) },
     );
   });
 
   it('lineal body — trailing () before . is a no-op', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'testLinealBox', from: 'c' } },
+      { input: { id: '3', op: 'testLinealBox', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', re: { result: 7 }, to: 'c' }) },
     );
   });

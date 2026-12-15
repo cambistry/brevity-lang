@@ -29,11 +29,11 @@ describe('a List mapped from instance calls in a class', () => {
 
   it('their names, and whether each is up', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'link!', from: 'c' } },
+      { input: { id: '1', op: 'link!', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
-      { input: { id: '2', op: 'names', from: 'c' } },
+      { input: { id: '2', op: 'names', fr: 'c' } },
       { output: { id: '2', re: ['b', 'c'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
-      { input: { id: '3', op: 'ups', from: 'c' } },
+      { input: { id: '3', op: 'ups', fr: 'c' } },
       { output: { id: '3', re: [true, true], ty: ['%t', 'List', ['Boolean', 'Boolean']], to: 'c' } },
     );
   });
@@ -64,14 +64,14 @@ describe('a List function over instances, its lambda calling each', () => {
 
   it('mapped, by the class, Actor, Anything, and a block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'mapped', from: 'c' } },
+      { input: { id: '1', op: 'mapped', fr: 'c' } },
       { output: { id: '1', re: ['public', 'public', 'public', 'public'], ty: [['%t', 'List', 'Text'], ['%t', 'List', 'Text'], ['%t', 'List', 'Text'], ['%t', 'List', 'Text']], to: 'c' } },
     );
   });
 
   it('filtered, by the class, Actor and Anything, and found', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'kept', from: 'c' } },
+      { input: { id: '1', op: 'kept', fr: 'c' } },
       { output: { id: '1', re: [1, 1, 1, true], ty: ['Integer', 'Integer', 'Integer', 'Boolean'], to: 'c' } },
     );
   });

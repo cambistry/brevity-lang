@@ -252,63 +252,63 @@ describe('text interpolation — runtime', () => {
 
   it('Text interpolation — Text values — text literal inside interpolation', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'literalInside', from: 'c' } },
+      { input: { id: '1', op: 'literalInside', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Text values — Text constant', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'fromConst', from: 'c' } },
+      { input: { id: '2', op: 'fromConst', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'Hello, World!' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Text values — Text ref', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'fromRef', from: 'c' } },
+      { input: { id: '3', op: 'fromRef', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: 'Hello, World!' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Text values — multiple interpolations in one string', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'multipleRefs', from: 'c' } },
+      { input: { id: '4', op: 'multipleRefs', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Text' }, re: { result: 'foo-bar' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Text values — surrounding text preserved', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'surrounding', from: 'c' } },
+      { input: { id: '5', op: 'surrounding', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Text' }, re: { result: 'pre X post' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Text values — empty value interpolates to empty', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'emptyValue', from: 'c' } },
+      { input: { id: '6', op: 'emptyValue', fr: 'c' } },
       { output: { id: '6', 'ty': { result: 'Text' }, re: { result: '[]' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Text values — interpolation at start', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: 'leading', from: 'c' } },
+      { input: { id: '7', op: 'leading', fr: 'c' } },
       { output: { id: '7', 'ty': { result: 'Text' }, re: { result: 'X trails' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Text values — interpolation at end', async () => {
     await expectBehavior(script,
-      { input: { id: '8', op: 'trailing', from: 'c' } },
+      { input: { id: '8', op: 'trailing', fr: 'c' } },
       { output: { id: '8', 'ty': { result: 'Text' }, re: { result: 'leads X' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Text values — interpolation with no surrounding text', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: 'onlyInterpolation', from: 'c' } },
+      { input: { id: '9', op: 'onlyInterpolation', fr: 'c' } },
       { output: { id: '9', 'ty': { result: 'Text' }, re: { result: 'solo' }, to: 'c' } },
     );
   });
@@ -317,21 +317,21 @@ describe('text interpolation — runtime', () => {
 
   it('Text interpolation — GraphemeText values — GraphemeText ref interpolates to its text', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'gtSimple', from: 'c' } },
+      { input: { id: '1', op: 'gtSimple', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'hello' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — GraphemeText values — GraphemeText in surrounding text', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'gtSurrounding', from: 'c' } },
+      { input: { id: '2', op: 'gtSurrounding', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'hello world!' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — GraphemeText values — GraphemeText with emoji grapheme cluster preserved', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'gtEmoji', from: 'c' } },
+      { input: { id: '3', op: 'gtEmoji', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: 'a\u{1F600}b' }, to: 'c' } },
     );
   });
@@ -340,14 +340,14 @@ describe('text interpolation — runtime', () => {
 
   it('Text interpolation — Integer values — integer literal', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'intLit', from: 'c' } },
+      { input: { id: '1', op: 'intLit', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'count=42' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Integer values — integer constant', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'intConst', from: 'c' } },
+      { input: { id: '2', op: 'intConst', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'n=7' }, to: 'c' } },
     );
   });
@@ -355,21 +355,21 @@ describe('text interpolation — runtime', () => {
   it('Text interpolation — Integer values — negative integer (via param)', async () => {
     await expectBehavior(
       script,
-      { input: { id: '3', op: [[-3], 'intParam'], 'ty': 'Integer', from: 'c' } },
+      { input: { id: '3', op: [[-3], 'intParam'], 'ty': 'Integer', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: '-3' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Integer values — zero', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'intZero', from: 'c' } },
+      { input: { id: '4', op: 'intZero', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Text' }, re: { result: '0' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Integer values — large integer', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'intLarge', from: 'c' } },
+      { input: { id: '5', op: 'intLarge', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Text' }, re: { result: '123456789' }, to: 'c' } },
     );
   });
@@ -378,14 +378,14 @@ describe('text interpolation — runtime', () => {
 
   it('Text interpolation — Decimal values — decimal constant', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'decConst', from: 'c' } },
+      { input: { id: '1', op: 'decConst', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '1.5' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Decimal values — decimal with surrounding text', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'decWithText', from: 'c' } },
+      { input: { id: '2', op: 'decWithText', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'pi=3.14' }, to: 'c' } },
     );
   });
@@ -393,14 +393,14 @@ describe('text interpolation — runtime', () => {
   it('Text interpolation — Decimal values — negative decimal (via param)', async () => {
     await expectBehavior(
       script,
-      { input: { id: '3', op: [[-2.5], 'decParam'], 'ty': 'Decimal', from: 'c' } },
+      { input: { id: '3', op: [[-2.5], 'decParam'], 'ty': 'Decimal', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: '-2.5' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Decimal values — high-precision decimal preserved', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'decHighPrecision', from: 'c' } },
+      { input: { id: '4', op: 'decHighPrecision', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Text' }, re: { result: '0.123456' }, to: 'c' } },
     );
   });
@@ -409,42 +409,42 @@ describe('text interpolation — runtime', () => {
 
   it('Text interpolation — Float values (e-notation) — 1.5 → "1.5e+0"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.5e0], 'fltParam'], 'ty': 'Float', from: 'c' } },
+      { input: { id: '1', op: [[1.5e0], 'fltParam'], 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '1.5e+0' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — 1.0e-10 → "1.0e-10"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e-10], 'fltParam'], 'ty': 'Float', from: 'c' } },
+      { input: { id: '1', op: [[1.0e-10], 'fltParam'], 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '1.0e-10' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — 2.5e+10 → "2.5e+10"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.5e10], 'fltParam'], 'ty': 'Float', from: 'c' } },
+      { input: { id: '1', op: [[2.5e10], 'fltParam'], 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '2.5e+10' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — negative: -3.0e+2 → "-3.0e+2"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-3.0e2], 'fltParam'], 'ty': 'Float', from: 'c' } },
+      { input: { id: '1', op: [[-3.0e2], 'fltParam'], 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '-3.0e+2' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — integer-valued float keeps required decimal: 1.0 → "1.0e+0"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'fltParam'], 'ty': 'Float', from: 'c' } },
+      { input: { id: '1', op: [[1.0], 'fltParam'], 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '1.0e+0' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — float with surrounding text', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.5e0], 'fltWithText'], 'ty': 'Float', from: 'c' } },
+      { input: { id: '1', op: [[1.5e0], 'fltWithText'], 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'v=1.5e+0' }, to: 'c' } },
     );
   });
@@ -455,7 +455,7 @@ describe('text interpolation — runtime', () => {
   // one of them must appear in the output.
   it('Text interpolation — Float values (e-notation) — full precision preserved — no truncation on 0.1 + 0.2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.1 + 0.2], 'fltParam'], 'ty': 'Float', from: 'c' } },
+      { input: { id: '1', op: [[0.1 + 0.2], 'fltParam'], 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '3.0000000000000004e-1' }, to: 'c' } },
     );
   });
@@ -464,35 +464,35 @@ describe('text interpolation — runtime', () => {
 
   it('Text interpolation — Boolean values — true literal', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'tLit', from: 'c' } },
+      { input: { id: '1', op: 'tLit', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'true' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Boolean values — false literal', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'fLit', from: 'c' } },
+      { input: { id: '2', op: 'fLit', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'false' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Boolean values — true constant', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'tConst', from: 'c' } },
+      { input: { id: '3', op: 'tConst', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: 'flag=true' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Boolean values — false constant', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'fConst', from: 'c' } },
+      { input: { id: '4', op: 'fConst', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Text' }, re: { result: 'flag=false' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Boolean values — boolean expression (equality)', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'fromCompare', from: 'c' } },
+      { input: { id: '5', op: 'fromCompare', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Text' }, re: { result: 'eq=false' }, to: 'c' } },
     );
   });
@@ -501,28 +501,28 @@ describe('text interpolation — runtime', () => {
 
   it('Text interpolation — expressions — arithmetic inside interpolation', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'arith', from: 'c' } },
+      { input: { id: '1', op: 'arith', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '7' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — expressions — concatenation inside interpolation', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'concat', from: 'c' } },
+      { input: { id: '2', op: 'concat', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'world!' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — expressions — multiple expressions mixed with literal text', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'mixedMulti', from: 'c' } },
+      { input: { id: '3', op: 'mixedMulti', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: 'item 7 of 14' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — expressions — mixed types in one string', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'mixedTypes', from: 'c' } },
+      { input: { id: '4', op: 'mixedTypes', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Text' }, re: { result: 'box: 3 (ready=true)' }, to: 'c' } },
     );
   });
@@ -545,14 +545,14 @@ describe('text interpolation — runtime', () => {
 
   it('Text — escape sequences in double-quoted strings — \\u{…} of a control character goes on the wire escaped', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'escControl', from: 'c' } },
+      { input: { id: '1', op: 'escControl', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '\u001b[2m\u0007' }, to: 'c' } },
     );
   });
 
   it('Text — escape sequences in double-quoted strings — \\#{...} produces literal "#{...}" and suppresses interpolation there', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'escHash', from: 'c' } },
+      { input: { id: '1', op: 'escHash', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '#{name} vs world' }, to: 'c' } },
     );
   });
@@ -560,63 +560,63 @@ describe('text interpolation — runtime', () => {
   it('Text — escape sequences in double-quoted strings — \\\\ produces a single literal backslash', async () => {
     // On the wire a literal backslash is escaped, `\\` (notes/opre-text-and-addresses-2026-11-27.md).
     await expectBehavior(script,
-      { input: { id: '2', op: 'escBackslash', from: 'c' } },
+      { input: { id: '2', op: 'escBackslash', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'back\\\\slash' }, to: 'c' } },
     );
   });
 
   it('Text — escape sequences in double-quoted strings — \\" produces literal double quote', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'escQuote', from: 'c' } },
+      { input: { id: '3', op: 'escQuote', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: 'say "hi"' }, to: 'c' } },
     );
   });
 
   it("\\' is accepted as courtesy and yields literal single quote", async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'escApostropheCourtesy', from: 'c' } },
+      { input: { id: '4', op: 'escApostropheCourtesy', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Text' }, re: { result: "it's fine" }, to: 'c' } },
     );
   });
 
   it('Text — escape sequences in double-quoted strings — \\n produces newline', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'escNewline', from: 'c' } },
+      { input: { id: '5', op: 'escNewline', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Text' }, re: { result: 'line1\nline2' }, to: 'c' } },
     );
   });
 
   it('Text — escape sequences in double-quoted strings — \\t produces tab', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'escTab', from: 'c' } },
+      { input: { id: '6', op: 'escTab', fr: 'c' } },
       { output: { id: '6', 'ty': { result: 'Text' }, re: { result: 'a\tb' }, to: 'c' } },
     );
   });
 
   it('Text — escape sequences in double-quoted strings — \\r produces carriage return', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: 'escCR', from: 'c' } },
+      { input: { id: '7', op: 'escCR', fr: 'c' } },
       { output: { id: '7', 'ty': { result: 'Text' }, re: { result: 'a\rb' }, to: 'c' } },
     );
   });
 
   it('Text — escape sequences in double-quoted strings — \\u{XXXX} produces Unicode scalar', async () => {
     await expectBehavior(script,
-      { input: { id: '8', op: 'escUnicode', from: 'c' } },
+      { input: { id: '8', op: 'escUnicode', fr: 'c' } },
       { output: { id: '8', 'ty': { result: 'Text' }, re: { result: 'smile \u{1F600}!' }, to: 'c' } },
     );
   });
 
   it('Text — escape sequences in double-quoted strings — \\xXX produces single byte from two-digit hex', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: 'escHex', from: 'c' } },
+      { input: { id: '9', op: 'escHex', fr: 'c' } },
       { output: { id: '9', 'ty': { result: 'Text' }, re: { result: 'byte=A' }, to: 'c' } },
     );
   });
 
   it('Text — escape sequences in double-quoted strings — escaped and unescaped interpolation coexist', async () => {
     await expectBehavior(script,
-      { input: { id: '10', op: 'escMixed', from: 'c' } },
+      { input: { id: '10', op: 'escMixed', fr: 'c' } },
       { output: { id: '10', 'ty': { result: 'Text' }, re: { result: '#{ignored}-X-"q"' }, to: 'c' } },
     );
   });
@@ -631,7 +631,7 @@ describe('text interpolation — runtime', () => {
 
   it('Text — single-quoted strings are raw — #{ ... } is literal, not interpolated', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'rawHash', from: 'c' } },
+      { input: { id: '1', op: 'rawHash', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'hello #{name}' }, to: 'c' } },
     );
   });
@@ -639,42 +639,42 @@ describe('text interpolation — runtime', () => {
   it('Text — single-quoted strings are raw — backslash is a literal character (no escapes)', async () => {
     // Source is: 'a\nb' — four chars: a, backslash, n, b. The backslash is escaped on the wire.
     await expectBehavior(script,
-      { input: { id: '2', op: 'rawBackslash', from: 'c' } },
+      { input: { id: '2', op: 'rawBackslash', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'a\\\\nb' }, to: 'c' } },
     );
   });
 
   it('Text — single-quoted strings are raw — double quote is a literal character', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'rawDoubleQuote', from: 'c' } },
+      { input: { id: '3', op: 'rawDoubleQuote', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: 'say "hi"' }, to: 'c' } },
     );
   });
 
   it("doubled '' produces a single literal '", async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'doubledQuote', from: 'c' } },
+      { input: { id: '4', op: 'doubledQuote', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Text' }, re: { result: "How's that?" }, to: 'c' } },
     );
   });
 
   it('Text — single-quoted strings are raw — empty single-quoted string', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'emptySingle', from: 'c' } },
+      { input: { id: '5', op: 'emptySingle', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Text' }, re: { result: '' }, to: 'c' } },
     );
   });
 
   it("'''wrapped''' produces \"'wrapped'\"", async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'tripleAtEdges', from: 'c' } },
+      { input: { id: '6', op: 'tripleAtEdges', fr: 'c' } },
       { output: { id: '6', 'ty': { result: 'Text' }, re: { result: "'wrapped'" }, to: 'c' } },
     );
   });
 
   it('Text — single-quoted strings are raw — {...} is literal inside single quotes (not a closure context)', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: 'rawBraces', from: 'c' } },
+      { input: { id: '7', op: 'rawBraces', fr: 'c' } },
       { output: { id: '7', 'ty': { result: 'Text' }, re: { result: '{not a closure}' }, to: 'c' } },
     );
   });

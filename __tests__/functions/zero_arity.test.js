@@ -126,108 +126,108 @@ describe('zero-arity calls without parens', () => {
 
   it('a local function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'local', from: 'c' } },
+      { input: { id: '1', op: 'local', fr: 'c' } },
       { output: { id: '1', re: 10, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a local function as the tail', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'tail', from: 'c' } },
+      { input: { id: '1', op: 'tail', fr: 'c' } },
       { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an own public function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'ownPublic', from: 'c' } },
+      { input: { id: '1', op: 'ownPublic', fr: 'c' } },
       { output: { id: '1', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a local holding a function literal', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'lambda', from: 'c' } },
+      { input: { id: '1', op: 'lambda', fr: 'c' } },
       { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a bang function as a statement', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bang!', from: 'c' } },
+      { input: { id: '1', op: 'bang!', fr: 'c' } },
       { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a member of a child', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'member', from: 'c' } },
+      { input: { id: '1', op: 'member', fr: 'c' } },
       { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a member of a construction', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'onConstruction', from: 'c' } },
+      { input: { id: '1', op: 'onConstruction', fr: 'c' } },
       { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a published cell, read the same way', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'cell', from: 'c' } },
+      { input: { id: '1', op: 'cell', fr: 'c' } },
       { output: { id: '1', re: 4, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a published cell of a child the file holds', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fileCell', from: 'c' } },
+      { input: { id: '1', op: 'fileCell', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 4, to: 'c' } },
-      { input: { id: '2', op: 'fileList', from: 'c' } },
+      { input: { id: '2', op: 'fileList', fr: 'c' } },
       { output: { id: '2', ty: ['%t', 'List', 'Text'], re: 'p', to: 'c' } },
     );
   });
 
   it('a bang member as a statement', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'memberBang', from: 'c' } },
+      { input: { id: '1', op: 'memberBang', fr: 'c' } },
       { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a chain', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'chain', from: 'c' } },
+      { input: { id: '1', op: 'chain', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('launching a bang member and a silent member with args', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'launch', from: 'c' } },
+      { input: { id: '1', op: 'launch', fr: 'c' } },
       { output: { id: '1', re: 6, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a protected function computing from a cell, by its name, here and in a class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fromCell', from: 'c' } },
+      { input: { id: '1', op: 'fromCell', fr: 'c' } },
       { output: { id: '1', re: [4, 4], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: 'setM!', from: 'c' } },
+      { input: { id: '2', op: 'setM!', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
-      { input: { id: '3', op: 'fromCellBare', from: 'c' } },
+      { input: { id: '3', op: 'fromCellBare', fr: 'c' } },
       { output: { id: '3', re: 11, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'fromCellInClass', from: 'c' } },
+      { input: { id: '4', op: 'fromCellInClass', fr: 'c' } },
       { output: { id: '4', re: 11, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('on a dependency: a function in its doc is called', async () => {
     await expectBehavior(script,
-      { input: { id: '99', op: 'go', from: 'c' } },
+      { input: { id: '99', op: 'go', fr: 'c' } },
       { output: expect.objectContaining({ op: 'count' }) },
-      { input: { id: '1', re: 5, 'ty': 'Integer', from: 'Svc' } },
+      { input: { id: '1', re: 5, 'ty': 'Integer', fr: 'Svc' } },
       { output: { id: '99', re: 5, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -265,7 +265,7 @@ describe('zero-arity calls at a file\'s top level, in a handler and ending a wri
       expects: [
         { output: { id: '2', op: 'count', to: 'svc' } },
         { input: { id: '2', re: 5, ty: 'Integer' } },
-        { input: { id: 'k', test: { get: '~k' }, from: 't' } },
+        { input: { id: 'k', test: { get: '~k' }, fr: 't' } },
         { output: { id: 'k', re: 5, ty: 'Integer', to: 't' } },
       ],
     });
@@ -279,15 +279,15 @@ describe('zero-arity calls at a file\'s top level, in a handler and ending a wri
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'x', from: 'c' } },
+      { input: { id: '1', op: 'x', fr: 'c' } },
       { output: { id: '1', re: 11, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'poke!', from: 'c' } },
+      { input: { id: '2', op: 'poke!', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
-      { input: { id: '3', op: 'x', from: 'c' } },
+      { input: { id: '3', op: 'x', fr: 'c' } },
       { output: { id: '3', re: 12, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [['k'], 'key!'], ty: 'Text', from: 'c' } },
+      { input: { id: '4', op: [['k'], 'key!'], ty: 'Text', fr: 'c' } },
       { output: expect.objectContaining({ id: '4', to: 'c' }) },
-      { input: { id: '5', op: 'x', from: 'c' } },
+      { input: { id: '5', op: 'x', fr: 'c' } },
       { output: { id: '5', re: 101, ty: 'Integer', to: 'c' } },
     );
   });

@@ -142,16 +142,16 @@ describe('an arrow body that is an `if`', () => {
 
   it('a function\'s arrow body recurses through its branches', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'down', from: 'c' } },
+      { input: { id: '1', op: 'down', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 0 }) },
     );
   });
 
   it('a local lambda and a handler take the branch the condition picks', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'local', from: 'c' } },
+      { input: { id: '1', op: 'local', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'big' }) },
-      { input: { id: '2', op: [[1], 'size'], 'ty': 'Integer', from: 'c' } },
+      { input: { id: '2', op: [[1], 'size'], 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'small' }) },
     );
   });

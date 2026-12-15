@@ -33,57 +33,57 @@ describe('return in a class constructor block', () => {
 
   it('a bare return in an if ends construction, and the caller gets the actor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-1], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: 'n', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: 0, ty: 'Integer', to: 'c', from: ':Box:1' } },
+      { input: { id: '1', op: [[-1], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: 'n', to: ':Box:1', fr: 'c' } },
+      { output: { id: '2', re: 0, ty: 'Integer', to: 'c', fr: ':Box:1' } },
     );
   });
 
   it('a return in a block branch, after a write there', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[500], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: 'n', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: 100, ty: 'Integer', to: 'c', from: ':Box:1' } },
+      { input: { id: '1', op: [[500], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: 'n', to: ':Box:1', fr: 'c' } },
+      { output: { id: '2', re: 100, ty: 'Integer', to: 'c', fr: ':Box:1' } },
     );
   });
 
   it('with no return taken, construction runs to the end', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: 'n', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: 6, ty: 'Integer', to: 'c', from: ':Box:1' } },
+      { input: { id: '1', op: [[5], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: 'n', to: ':Box:1', fr: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c', fr: ':Box:1' } },
     );
   });
 
   it('a projection reads a constructor param; a value in the block projects nothing', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: [['Integer'], '$as'], ty: 'Type', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: 15, ty: 'Integer', to: 'c', from: ':Box:1' } },
-      { input: { id: '3', op: [['Text'], '$as'], ty: 'Type', to: ':Box:1', from: 'c' } },
-      { output: { id: '3', ex: { $as: 'unhandled' }, to: 'c', from: ':Box:1' } },
+      { input: { id: '1', op: [[5], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: [['Integer'], '$as'], ty: 'Type', to: ':Box:1', fr: 'c' } },
+      { output: { id: '2', re: 15, ty: 'Integer', to: 'c', fr: ':Box:1' } },
+      { input: { id: '3', op: [['Text'], '$as'], ty: 'Type', to: ':Box:1', fr: 'c' } },
+      { output: { id: '3', ex: { $as: 'unhandled' }, to: 'c', fr: ':Box:1' } },
     );
   });
 
   describe('return after super in a constructor block', () => {
     it('the base is built on the path that returns', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[-1], '$new'], ty: 'Integer', to: ':Sub', from: 'c' } },
-        { output: { id: '1', re: '#<:Sub:1>', ty: ':Sub', to: 'c', from: ':Sub' } },
-        { input: { id: '2', op: 'n', to: ':Sub:1', from: 'c' } },
-        { output: { id: '2', re: 0, ty: 'Integer', to: 'c', from: ':Sub:1' } },
-        { input: { id: '3', op: 'seen', to: ':Sub:1', from: 'c' } },
-        { output: { id: '3', re: 0, ty: 'Integer', to: 'c', from: ':Sub:1' } },
-        { input: { id: '4', op: [[2], '$new'], ty: 'Integer', to: ':Sub', from: 'c' } },
-        { output: { id: '4', re: '#<:Sub:2>', ty: ':Sub', to: 'c', from: ':Sub' } },
-        { input: { id: '5', op: 'n', to: ':Sub:2', from: 'c' } },
-        { output: { id: '5', re: 20, ty: 'Integer', to: 'c', from: ':Sub:2' } },
-        { input: { id: '6', op: 'seen', to: ':Sub:2', from: 'c' } },
-        { output: { id: '6', re: 1, ty: 'Integer', to: 'c', from: ':Sub:2' } },
+        { input: { id: '1', op: [[-1], '$new'], ty: 'Integer', to: ':Sub', fr: 'c' } },
+        { output: { id: '1', re: '#<:Sub:1>', ty: ':Sub', to: 'c', fr: ':Sub' } },
+        { input: { id: '2', op: 'n', to: ':Sub:1', fr: 'c' } },
+        { output: { id: '2', re: 0, ty: 'Integer', to: 'c', fr: ':Sub:1' } },
+        { input: { id: '3', op: 'seen', to: ':Sub:1', fr: 'c' } },
+        { output: { id: '3', re: 0, ty: 'Integer', to: 'c', fr: ':Sub:1' } },
+        { input: { id: '4', op: [[2], '$new'], ty: 'Integer', to: ':Sub', fr: 'c' } },
+        { output: { id: '4', re: '#<:Sub:2>', ty: ':Sub', to: 'c', fr: ':Sub' } },
+        { input: { id: '5', op: 'n', to: ':Sub:2', fr: 'c' } },
+        { output: { id: '5', re: 20, ty: 'Integer', to: 'c', fr: ':Sub:2' } },
+        { input: { id: '6', op: 'seen', to: ':Sub:2', fr: 'c' } },
+        { output: { id: '6', re: 1, ty: 'Integer', to: 'c', fr: ':Sub:2' } },
       );
     });
   });
@@ -103,9 +103,9 @@ describe('return in a file constructor block', () => {
   it('runs to the end with no return taken; a projection reads the param', async () => {
     const actor = await createActor(script, { constructorArgs: { factor: 10 } });
     await expectActorBehavior(actor,
-      { input: { id: '1', test: { get: '~m' }, from: 't' } },
+      { input: { id: '1', test: { get: '~m' }, fr: 't' } },
       { output: { id: '1', re: 10, ty: 'Integer', to: 't' } },
-      { input: { id: '2', op: [['Integer'], '$as'], ty: 'Type', from: 'c' } },
+      { input: { id: '2', op: [['Integer'], '$as'], ty: 'Type', fr: 'c' } },
       { output: { id: '2', re: 30, ty: 'Integer', to: 'c' } },
     );
   });
@@ -113,7 +113,7 @@ describe('return in a file constructor block', () => {
   it('a bare return ends construction', async () => {
     const actor = await createActor(script, { constructorArgs: { factor: -1 } });
     await expectActorBehavior(actor,
-      { input: { id: '1', test: { get: '~m' }, from: 't' } },
+      { input: { id: '1', test: { get: '~m' }, fr: 't' } },
       { output: { id: '1', re: 0, ty: 'Integer', to: 't' } },
     );
   });

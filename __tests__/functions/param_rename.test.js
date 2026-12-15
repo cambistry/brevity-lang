@@ -33,7 +33,7 @@ describe('named param — rename', () => {
 
   it('typed rename runs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'typed', from: 'c' } },
+      { input: { id: '1', op: 'typed', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 42 } }) },
     );
   });
@@ -47,7 +47,7 @@ describe('named param — rename', () => {
 
   it('a lone name that is a type in scope is the type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'lone', from: 'c' } },
+      { input: { id: '1', op: 'lone', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 3 } }) },
     );
   });
@@ -67,7 +67,7 @@ describe('named param — rename', () => {
   it('a published class param renames', async () => {
     const actor = await createActor(header, { constructorArgs: { label: 'hi', limit: 7 } });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'label', from: 'c' } },
+      { input: { id: '1', op: 'label', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'hi', to: 'c' }) },
     );
   });
@@ -75,7 +75,7 @@ describe('named param — rename', () => {
   it('a file param renames', async () => {
     const actor = await createActor(header, { constructorArgs: { label: 'hi', limit: 7 } });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'get', from: 'c' } },
+      { input: { id: '1', op: 'get', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 7, to: 'c' }) },
     );
   });

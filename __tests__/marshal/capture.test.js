@@ -21,7 +21,7 @@ const initialCapture = `
 describe('capture — single state var', () => {
   it('integer state var', async () => {
     await expectBehavior(initialCapture,
-      { input: { id: '1', cam: 'capture', from: 'parent' } },
+      { input: { id: '1', cam: 'capture', fr: 'parent' } },
       { output: expect.objectContaining({ id: '1', re: expect.objectContaining({ '~x': 10 }), to: 'parent' }) },
     );
   });
@@ -30,7 +30,7 @@ describe('capture — single state var', () => {
 describe('capture — multiple state vars', () => {
   it('returns all state vars', async () => {
     await expectBehavior(initialCapture,
-      { input: { id: '1', cam: 'capture', from: 'p' } },
+      { input: { id: '1', cam: 'capture', fr: 'p' } },
       { output: expect.objectContaining({ id: '1', re: expect.objectContaining({ '~count': 42, '~name': 'hello', '~flag': true }), to: 'p' }) },
     );
   });
@@ -39,7 +39,7 @@ describe('capture — multiple state vars', () => {
 describe('capture — decimal and float state', () => {
   it('decimal and float values serialize', async () => {
     await expectBehavior(initialCapture,
-      { input: { id: '1', cam: 'capture', from: 'p' } },
+      { input: { id: '1', cam: 'capture', fr: 'p' } },
       { output: expect.objectContaining({ id: '1', re: expect.objectContaining({ '~price': 9.99, '~ratio': 3.14 }), to: 'p' }) },
     );
   });
@@ -48,7 +48,7 @@ describe('capture — decimal and float state', () => {
 describe('capture — null and zero values', () => {
   it('zero/empty/false values serialize correctly', async () => {
     await expectBehavior(initialCapture,
-      { input: { id: '1', cam: 'capture', from: 'p' } },
+      { input: { id: '1', cam: 'capture', fr: 'p' } },
       { output: expect.objectContaining({ id: '1', re: expect.objectContaining({ '~a': 0, '~b': '', '~c': false }), to: 'p' }) },
     );
   });
@@ -64,10 +64,10 @@ const mutationCapture = `
 describe('capture — state after mutation', () => {
   it('reflects mutated state', async () => {
     await expectBehavior(mutationCapture,
-      { input: { id: '1', op: 'inc!', from: 'c' } },
-      { input: { id: '2', op: 'inc!', from: 'c' } },
-      { input: { id: '3', op: 'inc!', from: 'c' } },
-      { input: { id: '4', cam: 'capture', from: 'p' } },
+      { input: { id: '1', op: 'inc!', fr: 'c' } },
+      { input: { id: '2', op: 'inc!', fr: 'c' } },
+      { input: { id: '3', op: 'inc!', fr: 'c' } },
+      { input: { id: '4', cam: 'capture', fr: 'p' } },
       { output: expect.objectContaining({ id: '1', re: { x: 1 } }) },
       { output: expect.objectContaining({ id: '2', re: { x: 2 } }) },
       { output: expect.objectContaining({ id: '3', re: { x: 3 } }) },
@@ -102,7 +102,7 @@ const script = `
 describe('capture — function reference state', () => {
   it('initial capture has identity function label', async () => {
     const actor = await createActor(script);
-    await actor.sendAsync({ id: '1', cam: 'capture', from: 'p' });
+    await actor.sendAsync({ id: '1', cam: 'capture', fr: 'p' });
     const re = actor.posts.find(o => o.id === '1').re;
     expect(typeof re['~transform']).toBe('string');
     expect(re['~transform']).toMatch(/^#<:@\d+>$/);
@@ -110,10 +110,10 @@ describe('capture — function reference state', () => {
 
   it('capture after @useDouble has a different label', async () => {
     const actor = await createActor(script);
-    await actor.sendAsync({ id: '1', cam: 'capture', from: 'p' });
+    await actor.sendAsync({ id: '1', cam: 'capture', fr: 'p' });
     const before = actor.posts.find(o => o.id === '1').re['~transform'];
-    await actor.sendAsync({ id: '2', op: 'useDouble.', from: 'c' });
-    await actor.sendAsync({ id: '3', cam: 'capture', from: 'p' });
+    await actor.sendAsync({ id: '2', op: 'useDouble.', fr: 'c' });
+    await actor.sendAsync({ id: '3', cam: 'capture', fr: 'p' });
     const after = actor.posts.find(o => o.id === '3').re['~transform'];
     // The lambda `useDouble.` writes to the cell, at its address there.
     expect(after).toBe('#<:useDouble.:transform>');
@@ -122,20 +122,20 @@ describe('capture — function reference state', () => {
 
   it('@apply calls the current function reference after @useDouble', async () => {
     const actor = await createActor(script);
-    await actor.sendAsync({ id: '1', op: 'useDouble.', from: 'c' });
+    await actor.sendAsync({ id: '1', op: 'useDouble.', fr: 'c' });
     await expectActorBehavior(actor,
-      { input: { id: '2', op: [[{ n: 5 }], 'apply'], 'ty': { n: 'Integer' }, from: 'c' } },
+      { input: { id: '2', op: [[{ n: 5 }], 'apply'], 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: expect.objectContaining({ re: { result: 10 } }) },
     );
   });
 
   it('capture after @useNegate has a different label than @useDouble', async () => {
     const actor = await createActor(script);
-    await actor.sendAsync({ id: '1', op: 'useDouble.', from: 'c' });
-    await actor.sendAsync({ id: '2', cam: 'capture', from: 'p' });
+    await actor.sendAsync({ id: '1', op: 'useDouble.', fr: 'c' });
+    await actor.sendAsync({ id: '2', cam: 'capture', fr: 'p' });
     const doubleLabel = actor.posts.find(o => o.id === '2').re['~transform'];
-    await actor.sendAsync({ id: '3', op: 'useNegate.', from: 'c' });
-    await actor.sendAsync({ id: '4', cam: 'capture', from: 'p' });
+    await actor.sendAsync({ id: '3', op: 'useNegate.', fr: 'c' });
+    await actor.sendAsync({ id: '4', cam: 'capture', fr: 'p' });
     const negateLabel = actor.posts.find(o => o.id === '4').re['~transform'];
     expect(negateLabel).toBe('#<:useNegate.:transform>');
     expect(negateLabel).not.toBe(doubleLabel);
@@ -143,9 +143,9 @@ describe('capture — function reference state', () => {
 
   it('@apply reflects the latest behavior after @useNegate', async () => {
     const actor = await createActor(script);
-    await actor.sendAsync({ id: '1', op: 'useNegate.', from: 'c' });
+    await actor.sendAsync({ id: '1', op: 'useNegate.', fr: 'c' });
     await expectActorBehavior(actor,
-      { input: { id: '2', op: [[{ n: 5 }], 'apply'], 'ty': { n: 'Integer' }, from: 'c' } },
+      { input: { id: '2', op: [[{ n: 5 }], 'apply'], 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: expect.objectContaining({ re: { result: -5 } }) },
     );
   });
@@ -156,7 +156,7 @@ describe('capture — function reference state', () => {
 describe('capture — keys are wire labels', () => {
   it('a and @a are different cells', async () => {
     await expectBehavior(script,
-      { input: { id: '1', cam: 'capture', from: 'p' } },
+      { input: { id: '1', cam: 'capture', fr: 'p' } },
       { output: expect.objectContaining({ id: '1', re: expect.objectContaining({ '~a': 1, 'a': 2 }), to: 'p' }) },
     );
   });

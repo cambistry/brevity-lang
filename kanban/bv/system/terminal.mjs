@@ -147,7 +147,7 @@ function create(binding) {
   proc.on('exit', restore);
   for (const [signal, n] of Object.entries(SIGNALS)) proc.on(signal, () => { restore(); proc.exit(128 + n); });
 
-  const reply = (msg, re, ty) => binding.post({ id: msg.id, re: wire(re), ty, to: msg.from });
+  const reply = (msg, re, ty) => binding.post({ id: msg.id, re: wire(re), ty, to: msg.fr });
   const size = () => ({ columns: BigInt(stdout.columns || 80), rows: BigInt(stdout.rows || 24) });
   const SIZE_TY = { columns: 'Integer', rows: 'Integer' };
   stdin.setEncoding?.('utf8');
@@ -184,7 +184,7 @@ function create(binding) {
       if (ours) giveScreen();
       stdin.pause();
       const opts = { stdio: 'inherit', shell: true };
-      if (dir !== undefined) opts.cwd = resolve(typeof msg.from === 'string' && msg.from.startsWith('/') ? dirname(msg.from) : process.cwd(), dir);
+      if (dir !== undefined) opts.cwd = resolve(typeof msg.fr === 'string' && msg.fr.startsWith('/') ? dirname(msg.fr) : process.cwd(), dir);
       const r = binding.spawn(command, opts);
       if (ours) takeScreen();
       reply(msg, BigInt(r.status ?? 1), 'Integer');
@@ -205,14 +205,14 @@ function create(binding) {
       const watched = { ':key': keyWatchers, ':mouse': mouseWatchers, ':size': sizeWatchers };
       if (op === '$unsub' && Object.hasOwn(watched, msg.to)) {
         const watchers = watched[msg.to];
-        const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : watchers.findIndex((w) => w.id === msg.id && w.from === msg.from);
-        if (at < 0) { binding.post({ id: msg.id, ex: { $unsub: 'unhandled' }, to: msg.from }); return; }
+        const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : watchers.findIndex((w) => w.id === msg.id && w.fr === msg.fr);
+        if (at < 0) { binding.post({ id: msg.id, ex: { $unsub: 'unhandled' }, to: msg.fr }); return; }
         watchers.splice(at, 1);
         return;
       }
       const handler = msg.to === undefined ? ops[op] : null;
       if (!handler) {
-        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
+        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.fr });
         return;
       }
       handler(msg, args);

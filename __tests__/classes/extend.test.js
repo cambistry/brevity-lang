@@ -49,37 +49,37 @@ const blocks = `
 describe('$extend — inherited block cells', () => {
   it("a cell the block doesn't redeclare is the parent's: read and written through it", async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: 'shared!', from: 'c' } },
+      { input: { id: '1', op: 'shared!', fr: 'c' } },
       { output: { id: '1', re: 16, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'mine', from: 'c' } },
+      { input: { id: '2', op: 'mine', fr: 'c' } },
       { output: { id: '2', re: 16, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a cell it redeclares is its own; the parent keeps its own', async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: 'limits', from: 'c' } },
+      { input: { id: '1', op: 'limits', fr: 'c' } },
       { output: { id: '1', re: 150, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an actor of the extending class reaches the cell through its own class block', async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: 'instance!', from: 'c' } },
+      { input: { id: '1', op: 'instance!', fr: 'c' } },
       { output: { id: '1', re: 1717, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('two levels: the middle block forwards to its own', async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: 'twoLevels!', from: 'c' } },
+      { input: { id: '1', op: 'twoLevels!', fr: 'c' } },
       { output: { id: '1', re: 110, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an empty block between two others is transparent', async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: 'emptyMiddle!', from: 'c' } },
+      { input: { id: '1', op: 'emptyMiddle!', fr: 'c' } },
       { output: { id: '1', re: 1010, ty: 'Integer', to: 'c' } },
     );
   });
@@ -88,37 +88,37 @@ describe('$extend — inherited block cells', () => {
 describe('$extend — the record', () => {
   it('a ~ op from an actor that never extended fails; once it extends, it is answered', async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: '$get', to: ':A:~count', from: 'c' } },
-      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':A:~count' } },
-      { input: { id: '2', op: [[{ block: '~count' }], '$extend'], to: ':A', from: 'c', ty: { block: ['%t', 'List', 'Text'] } } },
-      { output: { id: '2', re: [], to: 'c', from: ':A' } },
-      { input: { id: '3', op: '$get', to: ':A:~count', from: 'c' } },
-      { output: { id: '3', re: 10, ty: 'Integer', to: 'c', from: ':A:~count' } },
+      { input: { id: '1', op: '$get', to: ':A:~count', fr: 'c' } },
+      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', fr: ':A:~count' } },
+      { input: { id: '2', op: [[{ block: '~count' }], '$extend'], to: ':A', fr: 'c', ty: { block: ['%t', 'List', 'Text'] } } },
+      { output: { id: '2', re: [], to: 'c', fr: ':A' } },
+      { input: { id: '3', op: '$get', to: ':A:~count', fr: 'c' } },
+      { output: { id: '3', re: 10, ty: 'Integer', to: 'c', fr: ':A:~count' } },
     );
   });
 
   it("a table naming a name the block doesn't declare fails, and records nothing", async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: [[{ block: ['~count', '~nope'] }], '$extend'], to: ':A', from: 'c', ty: { block: ['%t', 'List', ['Text', 'Text']] } } },
-      { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'c', from: ':A' } },
-      { input: { id: '2', op: '$get', to: ':A:~count', from: 'c' } },
-      { output: { id: '2', ex: { $get: 'unhandled' }, to: 'c', from: ':A:~count' } },
+      { input: { id: '1', op: [[{ block: ['~count', '~nope'] }], '$extend'], to: ':A', fr: 'c', ty: { block: ['%t', 'List', ['Text', 'Text']] } } },
+      { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'c', fr: ':A' } },
+      { input: { id: '2', op: '$get', to: ':A:~count', fr: 'c' } },
+      { output: { id: '2', ex: { $get: 'unhandled' }, to: 'c', fr: ':A:~count' } },
     );
   });
 
   it("an instance section naming a name the class's instances don't declare fails", async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: [[{ block: [], instance: '~nope' }], '$extend'], to: ':I', from: 'c', ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] } } },
-      { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'c', from: ':I' } },
-      { input: { id: '2', op: [[{ block: '~c', instance: '~step' }], '$extend'], to: ':I', from: 'c', ty: { block: ['%t', 'List', 'Text'], instance: ['%t', 'List', 'Text'] } } },
-      { output: { id: '2', re: [], to: 'c', from: ':I' } },
+      { input: { id: '1', op: [[{ block: [], instance: '~nope' }], '$extend'], to: ':I', fr: 'c', ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] } } },
+      { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'c', fr: ':I' } },
+      { input: { id: '2', op: [[{ block: '~c', instance: '~step' }], '$extend'], to: ':I', fr: 'c', ty: { block: ['%t', 'List', 'Text'], instance: ['%t', 'List', 'Text'] } } },
+      { output: { id: '2', re: [], to: 'c', fr: ':I' } },
     );
   });
 
   it("the extending block's own cells answer no outsider either", async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: '$get', to: ':B:~limit', from: 'c' } },
-      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':B:~limit' } },
+      { input: { id: '1', op: '$get', to: ':B:~limit', fr: 'c' } },
+      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', fr: ':B:~limit' } },
     );
   });
 });

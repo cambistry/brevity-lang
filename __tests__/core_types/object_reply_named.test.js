@@ -15,18 +15,18 @@ describe('a tuple a reply holds, its named values', () => {
 
   it('a named value is there, read by its name', async () => {
     await expectBehavior(script,
-      { input: { id: 'g', op: 'got', from: 'c' } },
-      { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
-      { input: { id: '1', re: [1, 2, { k: 3 }], ty: ['Integer', 'Integer', { k: 'Integer' }], from: 'Svc' } },
+      { input: { id: 'g', op: 'got', fr: 'c' } },
+      { output: { id: '1', op: 'get', to: 'Svc', fr: ':got' } },
+      { input: { id: '1', re: [1, 2, { k: 3 }], ty: ['Integer', 'Integer', { k: 'Integer' }], fr: 'Svc' } },
       { output: { id: 'g', re: { v: 3, p: 2 }, ty: { v: 'Integer', p: 'Integer' }, to: 'c' } },
     );
   });
 
   it('and one holding null, there, holding null', async () => {
     await expectBehavior(script,
-      { input: { id: 'g', op: 'got', from: 'c' } },
-      { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
-      { input: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], from: 'Svc' } },
+      { input: { id: 'g', op: 'got', fr: 'c' } },
+      { output: { id: '1', op: 'get', to: 'Svc', fr: ':got' } },
+      { input: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], fr: 'Svc' } },
       { output: { id: 'g', re: { v: null, p: 2 }, ty: { v: 'null', p: 'Integer' }, to: 'c' } },
     );
   });

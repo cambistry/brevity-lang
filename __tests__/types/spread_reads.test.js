@@ -57,49 +57,49 @@ describe('a spread read of a type\'s value', () => {
 
   it('a one-field type presents itself as its field\'s type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'shown', from: 'c' } },
+      { input: { id: '1', op: 'shown', fr: 'c' } },
       { output: { id: '1', re: '<hi>', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a spread reads its field past the presentation', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'raw', from: 'c' } },
+      { input: { id: '1', op: 'raw', fr: 'c' } },
       { output: { id: '1', re: 'hi', ty: 'Text', to: 'c' } },
     );
   });
 
   it('into a typed bind', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'typed', from: 'c' } },
+      { input: { id: '1', op: 'typed', fr: 'c' } },
       { output: { id: '1', re: 'hi', ty: 'Text', to: 'c' } },
     );
   });
 
   it('destructured, a spread of many fields is its fields', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'spread', from: 'c' } },
+      { input: { id: '1', op: 'spread', fr: 'c' } },
       { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a destructure\'s names take their fields\' types', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'destructured', from: 'c' } },
+      { input: { id: '1', op: 'destructured', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('the first field, the rest accounted for by _ or ...', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'first', from: 'c' } },
+      { input: { id: '1', op: 'first', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a bind takes the one positional field, leaving the named ones', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'mixed', from: 'c' } },
+      { input: { id: '1', op: 'mixed', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });

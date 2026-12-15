@@ -124,7 +124,7 @@ describe('named destructure — accepted', () => {
 
   it('key form extracts a named field into another local', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'keyForm', from: 'c' } },
+      { input: { id: '1', op: 'keyForm', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { a1: 7 } }) },
     );
   });
@@ -148,7 +148,7 @@ describe('named destructure — accepted', () => {
 describe('positional result — bind by position', () => {
   it('runs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'test', from: 'c' } },
+      { input: { id: '1', op: 'test', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } },
     );
   });
@@ -157,28 +157,28 @@ describe('positional result — bind by position', () => {
 describe('positional result of a class method — bind by position', () => {
   it('Integer literal reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'seven', from: 'c' } },
+      { input: { id: '1', op: 'seven', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { a1: 7 } }) },
     );
   });
 
   it('List cell reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'news', from: 'c' } },
+      { input: { id: '1', op: 'news', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { a1: 'x' }, ty: { a1: ['%t', 'List', 'Text'] } }) },
     );
   });
 
   it('typed construction', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'newsTyped', from: 'c' } },
+      { input: { id: '1', op: 'newsTyped', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { a1: 'x' }, ty: { a1: ['%t', 'List', 'Text'] } }) },
     );
   });
 
   it('typed construction, named return', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'valTyped', from: 'c' } },
+      { input: { id: '1', op: 'valTyped', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { a1: 7 } }) },
     );
   });
@@ -251,14 +251,14 @@ describe('return shape — inherited methods', () => {
 
   it('an inherited named result destructures and runs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'inheritedNamed', from: 'c' } },
+      { input: { id: '1', op: 'inheritedNamed', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { a1: 7 } }) },
     );
   });
 
   it('an inherited positional result binds and runs (empty-bodied subclass)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'inheritedSeven', from: 'c' } },
+      { input: { id: '1', op: 'inheritedSeven', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { a1: 7 } }) },
     );
   });

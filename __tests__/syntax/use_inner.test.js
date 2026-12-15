@@ -91,56 +91,56 @@ const script = `
 describe('use in inner scopes — calls reach the dependency', () => {
   it('in a function body, from above the line that declares it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'early', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc', from: ':early' } },
-      { input: { id: '1', re: 7, ty: 'Integer', from: './svc' } },
+      { input: { id: '1', op: 'early', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './svc', fr: ':early' } },
+      { input: { id: '1', re: 7, ty: 'Integer', fr: './svc' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('in a branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'branch'], ty: 'Boolean', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './b', from: ':branch:@0' } },
-      { input: { id: '1', re: 3, ty: 'Integer', from: './b' } },
+      { input: { id: '1', op: [[true], 'branch'], ty: 'Boolean', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './b', fr: ':branch:@0' } },
+      { input: { id: '1', re: 3, ty: 'Integer', fr: './b' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('in a loop body, each time round', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'loop', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './l', from: ':loop' } },
-      { input: { id: '1', re: 1, ty: 'Integer', from: './l' } },
-      { output: { id: '2', op: 'n', to: './l', from: ':loop' } },
-      { input: { id: '2', re: 1, ty: 'Integer', from: './l' } },
+      { input: { id: '1', op: 'loop', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './l', fr: ':loop' } },
+      { input: { id: '1', re: 1, ty: 'Integer', fr: './l' } },
+      { output: { id: '2', op: 'n', to: './l', fr: ':loop' } },
+      { input: { id: '2', re: 1, ty: 'Integer', fr: './l' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('shadowing an outer local, it is still the dependency', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'shadowLocal', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc', from: ':shadowLocal:@0' } },
-      { input: { id: '1', re: 9, ty: 'Integer', from: './svc' } },
+      { input: { id: '1', op: 'shadowLocal', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './svc', fr: ':shadowLocal:@0' } },
+      { input: { id: '1', re: 9, ty: 'Integer', fr: './svc' } },
       { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('shadowing an outer `use` of another source, each scope reaches its own', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'shadowUse', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './p', from: ':shadowUse' } },
-      { input: { id: '1', re: 1, ty: 'Integer', from: './p' } },
-      { output: { id: '2', op: 'n', to: './q', from: ':shadowUse:@0' } },
-      { input: { id: '2', re: 2, ty: 'Integer', from: './q' } },
+      { input: { id: '1', op: 'shadowUse', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './p', fr: ':shadowUse' } },
+      { input: { id: '1', re: 1, ty: 'Integer', fr: './p' } },
+      { output: { id: '2', op: 'n', to: './q', fr: ':shadowUse:@0' } },
+      { input: { id: '2', re: 2, ty: 'Integer', fr: './q' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('in a class body, from its methods', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaClass', from: 'c' } },
+      { input: { id: '1', op: 'viaClass', fr: 'c' } },
       // The class's call is relayed by the file actor, under an id of its own.
       { output: expect.objectContaining({ op: 'n', to: './m' }) },
     );
@@ -148,7 +148,7 @@ describe('use in inner scopes — calls reach the dependency', () => {
 
   it('in a nested actor, from its handlers', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaInner', from: 'c' } },
+      { input: { id: '1', op: 'viaInner', fr: 'c' } },
       // Relayed by the file actor, as a class's call is.
       { output: expect.objectContaining({ op: 'n', to: './n' }) },
     );
@@ -189,10 +189,10 @@ describe('use in inner scopes — the manifest', () => {
         return x + y
       }
     `,
-      { input: { id: '1', op: 'a', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './shared', from: ':a' } },
-      { input: { id: '1', re: 1, ty: 'Integer', from: './shared' } },
-      { output: { id: '2', op: 'n', to: './shared', from: ':a' } },
+      { input: { id: '1', op: 'a', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './shared', fr: ':a' } },
+      { input: { id: '1', re: 1, ty: 'Integer', fr: './shared' } },
+      { output: { id: '2', op: 'n', to: './shared', fr: ':a' } },
     );
   });
 

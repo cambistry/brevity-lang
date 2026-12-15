@@ -19,11 +19,11 @@ describe('a sub at file level on a File made there', () => {
       compileOptions: { remotes },
       expects: [
         { output: { id: '1', op: [['./config.json'], '$new'], ty: 'Text', to: 'File' } },
-        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { output: { id: '2', op: '$sub', to: 'File:1:read' } },
         { input: { id: '2', re: ['one', 'v1'], ty: ['Text', 'Text'] } },
         { input: { id: '2', re: ['two', 'v2'], ty: ['Text', 'Text'] } },
-        { input: { id: 'b', test: { get: '~last' }, from: 't' } },
+        { input: { id: 'b', test: { get: '~last' }, fr: 't' } },
         { output: { id: 'b', re: 'two', ty: 'Text', to: 't' } },
       ],
     });
@@ -49,10 +49,10 @@ describe('a function called at file level reading a File made there', () => {
       compileOptions: { remotes },
       expects: [
         { output: { id: '1', op: [['./config.json'], '$new'], ty: 'Text', to: 'File' } },
-        { input: { id: '1', re: '#<File:1>', ty: 'File', from: 'File' } },
-        { output: { id: '2', op: 'read', to: 'File:1', from: ':~load!' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
+        { output: { id: '2', op: 'read', to: 'File:1', fr: ':~load!' } },
         { input: { id: '2', re: ['one', 'v1'], ty: ['Text', 'Text'] } },
-        { input: { id: 'b', test: { get: '~last' }, from: 't' } },
+        { input: { id: 'b', test: { get: '~last' }, fr: 't' } },
         { output: { id: 'b', re: 'one', ty: 'Text', to: 't' } },
       ],
     });

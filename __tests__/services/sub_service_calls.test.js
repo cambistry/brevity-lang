@@ -95,9 +95,9 @@ describe('a call through a sub-service', () => {
   it('is a call to the sub-service\'s address', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'one', from: 'c' } },
-      { output: { id: '1', op: 'get', to: './svc:s', from: ':one' } },
-      { input: { id: '1', re: 7, ty: 'Integer', from: './svc:s' } },
+      { input: { id: 'x', op: 'one', fr: 'c' } },
+      { output: { id: '1', op: 'get', to: './svc:s', fr: ':one' } },
+      { input: { id: '1', re: 7, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
@@ -105,9 +105,9 @@ describe('a call through a sub-service', () => {
   it('nests to any depth', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'nested', from: 'c' } },
-      { output: { id: '1', op: 'ping', to: './svc:s:inner', from: ':nested' } },
-      { input: { id: '1', re: 8, ty: 'Integer', from: './svc:s:inner' } },
+      { input: { id: 'x', op: 'nested', fr: 'c' } },
+      { output: { id: '1', op: 'ping', to: './svc:s:inner', fr: ':nested' } },
+      { input: { id: '1', re: 8, ty: 'Integer', fr: './svc:s:inner' } },
       { output: { id: 'x', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
@@ -115,9 +115,9 @@ describe('a call through a sub-service', () => {
   it('sets a cell to its reply\'s value', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'kept!', from: 'c' } },
-      { output: { id: '1', op: 'get', to: './svc:s', from: ':kept!' } },
-      { input: { id: '1', re: 7, ty: 'Integer', from: './svc:s' } },
+      { input: { id: 'x', op: 'kept!', fr: 'c' } },
+      { output: { id: '1', op: 'get', to: './svc:s', fr: ':kept!' } },
+      { input: { id: '1', re: 7, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
@@ -125,9 +125,9 @@ describe('a call through a sub-service', () => {
   it('carries its args and their types', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'args', from: 'c' } },
-      { output: { id: '1', op: [[2, { by: 3 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':args' } },
-      { input: { id: '1', re: 5, ty: 'Integer', from: './svc:s' } },
+      { input: { id: 'x', op: 'args', fr: 'c' } },
+      { output: { id: '1', op: [[2, { by: 3 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':args' } },
+      { input: { id: '1', re: 5, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
@@ -135,8 +135,8 @@ describe('a call through a sub-service', () => {
   it('a silent one doesn\'t wait', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'silent!', from: 'c' } },
-      { output: { id: '1', op: 'note.', to: './svc:s', from: ':silent!' } },
+      { input: { id: 'x', op: 'silent!', fr: 'c' } },
+      { output: { id: '1', op: 'note.', to: './svc:s', fr: ':silent!' } },
       { output: { id: 'x', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
@@ -144,9 +144,9 @@ describe('a call through a sub-service', () => {
   it('a dependency\'s own function is still a call to the dependency', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'top', from: 'c' } },
-      { output: { id: '1', op: 'top', to: './svc', from: ':top' } },
-      { input: { id: '1', re: 9, ty: 'Integer', from: './svc' } },
+      { input: { id: 'x', op: 'top', fr: 'c' } },
+      { output: { id: '1', op: 'top', to: './svc', fr: ':top' } },
+      { input: { id: '1', re: 9, ty: 'Integer', fr: './svc' } },
       { output: { id: 'x', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
@@ -158,11 +158,11 @@ describe('a lambda\'s call through a sub-service', () => {
   it('sends its arg with its tag, and gives the reply\'s value', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'mapped', from: 'c' } },
-      { output: { id: '1', op: [[1], 'twice'], ty: 'Integer', to: './svc:s', from: ':mapped:@0' } },
-      { input: { id: '1', re: 2, ty: 'Integer', from: './svc:s' } },
-      { output: { id: '2', op: [[2], 'twice'], ty: 'Integer', to: './svc:s', from: ':mapped:@0' } },
-      { input: { id: '2', re: 4, ty: 'Integer', from: './svc:s' } },
+      { input: { id: 'x', op: 'mapped', fr: 'c' } },
+      { output: { id: '1', op: [[1], 'twice'], ty: 'Integer', to: './svc:s', fr: ':mapped:@0' } },
+      { input: { id: '1', re: 2, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: '2', op: [[2], 'twice'], ty: 'Integer', to: './svc:s', fr: ':mapped:@0' } },
+      { input: { id: '2', re: 4, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: [2, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
@@ -170,11 +170,11 @@ describe('a lambda\'s call through a sub-service', () => {
   it('sends its named args', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'mappedNamed', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':mappedNamed:@0' } },
-      { input: { id: '1', re: 11, ty: 'Integer', from: './svc:s' } },
-      { output: { id: '2', op: [[2, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':mappedNamed:@0' } },
-      { input: { id: '2', re: 12, ty: 'Integer', from: './svc:s' } },
+      { input: { id: 'x', op: 'mappedNamed', fr: 'c' } },
+      { output: { id: '1', op: [[1, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mappedNamed:@0' } },
+      { input: { id: '1', re: 11, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: '2', op: [[2, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mappedNamed:@0' } },
+      { input: { id: '2', re: 12, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
@@ -182,11 +182,11 @@ describe('a lambda\'s call through a sub-service', () => {
   it('as its body\'s last value, too', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'mappedBraced', from: 'c' } },
-      { output: { id: '1', op: [[1], 'twice'], ty: 'Integer', to: './svc:s', from: ':mappedBraced:@0' } },
-      { input: { id: '1', re: 2, ty: 'Integer', from: './svc:s' } },
-      { output: { id: '2', op: [[2], 'twice'], ty: 'Integer', to: './svc:s', from: ':mappedBraced:@0' } },
-      { input: { id: '2', re: 4, ty: 'Integer', from: './svc:s' } },
+      { input: { id: 'x', op: 'mappedBraced', fr: 'c' } },
+      { output: { id: '1', op: [[1], 'twice'], ty: 'Integer', to: './svc:s', fr: ':mappedBraced:@0' } },
+      { input: { id: '1', re: 2, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: '2', op: [[2], 'twice'], ty: 'Integer', to: './svc:s', fr: ':mappedBraced:@0' } },
+      { input: { id: '2', re: 4, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: [2, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
@@ -196,9 +196,9 @@ describe('a local bound to a sub-service', () => {
   it('holds its address', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'bound', from: 'c' } },
-      { output: { id: '1', op: 'get', to: './svc:s', from: ':bound' } },
-      { input: { id: '1', re: 7, ty: 'Integer', from: './svc:s' } },
+      { input: { id: 'x', op: 'bound', fr: 'c' } },
+      { output: { id: '1', op: 'get', to: './svc:s', fr: ':bound' } },
+      { input: { id: '1', re: 7, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
@@ -206,9 +206,9 @@ describe('a local bound to a sub-service', () => {
   it('reaches the sub-services under it', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'boundNested', from: 'c' } },
-      { output: { id: '1', op: 'ping', to: './svc:s:inner', from: ':boundNested' } },
-      { input: { id: '1', re: 8, ty: 'Integer', from: './svc:s:inner' } },
+      { input: { id: 'x', op: 'boundNested', fr: 'c' } },
+      { output: { id: '1', op: 'ping', to: './svc:s:inner', fr: ':boundNested' } },
+      { input: { id: '1', re: 8, ty: 'Integer', fr: './svc:s:inner' } },
       { output: { id: 'x', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
@@ -315,9 +315,9 @@ describe('a call through a sub-service from a class', () => {
   it('goes to the sub-service\'s address', async () => {
     const actor = await createActor(classScript, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Box', from: 'c' } },
+      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:Box:1>' }) },
-      { input: { id: '2', op: 'get', to: ':Box:1', from: 'c' } },
+      { input: { id: '2', op: 'get', to: ':Box:1', fr: 'c' } },
       { output: expect.objectContaining({ op: 'get', to: './svc:s' }) },
     );
   });
@@ -360,15 +360,15 @@ describe('a call through a sub-service of a class\'s actor', () => {
       compileOptions: { remotes },
       expects: [
         { output: expect.objectContaining({ op: [[5], '$new'], to: './svc:Box' }) },
-        { input: { id: '1', re: '#<./svc:Box:1>', ty: './svc:Box', from: './svc' } },
+        { input: { id: '1', re: '#<./svc:Box:1>', ty: './svc:Box', fr: './svc' } },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'local', from: 'c' } },
+      { input: { id: 'x', op: 'local', fr: 'c' } },
       { output: expect.objectContaining({ op: [[1], '$new'], to: './svc:Box' }) },
-      { input: { id: '2', re: '#<./svc:Box:2>', ty: './svc:Box', from: './svc' } },
-      { output: { id: '3', op: 'get', to: './svc:Box:2:tally', from: ':local' } },
-      { input: { id: '3', re: 4, ty: 'Integer', from: './svc:Box:2:tally' } },
+      { input: { id: '2', re: '#<./svc:Box:2>', ty: './svc:Box', fr: './svc' } },
+      { output: { id: '3', op: 'get', to: './svc:Box:2:tally', fr: ':local' } },
+      { input: { id: '3', re: 4, ty: 'Integer', fr: './svc:Box:2:tally' } },
       { output: { id: 'x', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
@@ -378,13 +378,13 @@ describe('a call through a sub-service of a class\'s actor', () => {
       compileOptions: { remotes },
       expects: [
         { output: expect.objectContaining({ op: [[5], '$new'], to: './svc:Box' }) },
-        { input: { id: '1', re: '#<./svc:Box:1>', ty: './svc:Box', from: './svc' } },
+        { input: { id: '1', re: '#<./svc:Box:1>', ty: './svc:Box', fr: './svc' } },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'cell', from: 'c' } },
-      { output: { id: '2', op: 'get', to: './svc:Box:1:tally', from: ':cell' } },
-      { input: { id: '2', re: 6, ty: 'Integer', from: './svc:Box:1:tally' } },
+      { input: { id: 'x', op: 'cell', fr: 'c' } },
+      { output: { id: '2', op: 'get', to: './svc:Box:1:tally', fr: ':cell' } },
+      { input: { id: '2', re: 6, ty: 'Integer', fr: './svc:Box:1:tally' } },
       { output: { id: 'x', re: 6, ty: 'Integer', to: 'c' } },
     );
   });

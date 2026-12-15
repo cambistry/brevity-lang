@@ -85,9 +85,9 @@ describe('a read made answering a $sub', () => {
   it('a plain call sends plain reads', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'one', from: 'c' } },
-      { output: { id: '1', op: 'get', to: './svc:s', from: ':one' } },
-      { input: { id: '1', re: 7, ty: 'Integer', from: './svc:s' } },
+      { input: { id: 'x', op: 'one', fr: 'c' } },
+      { output: { id: '1', op: 'get', to: './svc:s', fr: ':one' } },
+      { input: { id: '1', re: 7, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
@@ -95,78 +95,78 @@ describe('a read made answering a $sub', () => {
   it('goes out as a $sub; its first reply is the value, and each later one is published', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':one', from: 'c' } },
-      { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':one' } },
-      { input: { id: '1', re: 7, ty: 'Integer', from: './svc:s:get' } },
-      { output: { id: 's', re: 7, ty: 'Integer', to: 'c', from: ':one' } },
-      { input: { id: '1', re: 8, ty: 'Integer', from: './svc:s:get' } },
-      { output: { id: 's', re: 8, ty: 'Integer', to: 'c', from: ':one' } },
+      { input: { id: 's', op: '$sub', to: ':one', fr: 'c' } },
+      { output: { id: '1', op: '$sub', to: './svc:s:get', fr: ':one' } },
+      { input: { id: '1', re: 7, ty: 'Integer', fr: './svc:s:get' } },
+      { output: { id: 's', re: 7, ty: 'Integer', to: 'c', fr: ':one' } },
+      { input: { id: '1', re: 8, ty: 'Integer', fr: './svc:s:get' } },
+      { output: { id: 's', re: 8, ty: 'Integer', to: 'c', fr: ':one' } },
     );
   });
 
   it('a subscriber that leaves ends what its subscription opened', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':two', from: 'c' } },
-      { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':two' } },
-      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:get' } },
-      { output: { id: '2', op: '$sub', to: './svc:s:n', from: ':two' } },
-      { input: { id: '2', re: 10, ty: 'Integer', from: './svc:s:n' } },
-      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':two' } },
-      { input: { id: 's', op: '$unsub', to: ':two', from: 'c' } },
-      { output: { id: '1', op: '$unsub', to: './svc:s:get', from: ':two' } },
-      { output: { id: '2', op: '$unsub', to: './svc:s:n', from: ':two' } },
+      { input: { id: 's', op: '$sub', to: ':two', fr: 'c' } },
+      { output: { id: '1', op: '$sub', to: './svc:s:get', fr: ':two' } },
+      { input: { id: '1', re: 1, ty: 'Integer', fr: './svc:s:get' } },
+      { output: { id: '2', op: '$sub', to: './svc:s:n', fr: ':two' } },
+      { input: { id: '2', re: 10, ty: 'Integer', fr: './svc:s:n' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', fr: ':two' } },
+      { input: { id: 's', op: '$unsub', to: ':two', fr: 'c' } },
+      { output: { id: '1', op: '$unsub', to: './svc:s:get', fr: ':two' } },
+      { output: { id: '2', op: '$unsub', to: './svc:s:n', fr: ':two' } },
     );
   });
 
   it('as a cell changes, a read made both times is kept, one that leaves is ended, one that joins is sent', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':many', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 10 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', from: ':many:@0' } },
-      { input: { id: '1', re: 11, ty: 'Integer', from: './svc:s:add' } },
-      { output: { id: '2', op: [[2, { by: 10 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', from: ':many:@0' } },
-      { input: { id: '2', re: 12, ty: 'Integer', from: './svc:s:add' } },
-      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', from: ':many' } },
-      { input: { op: [[[2, 3]], 'setKeys.'], ty: ['%t', 'List', ['Integer', 'Integer']], from: 'c' } },
-      { output: { id: '4', op: [[3, { by: 10 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', from: ':many:@0' } },
-      { input: { id: '4', re: 13, ty: 'Integer', from: './svc:s:add' } },
-      { output: { id: 's', re: [12, 13], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', from: ':many' } },
-      { output: { id: '1', op: '$unsub', to: './svc:s:add', from: ':many:@0' } },
+      { input: { id: 's', op: '$sub', to: ':many', fr: 'c' } },
+      { output: { id: '1', op: [[1, { by: 10 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', fr: ':many:@0' } },
+      { input: { id: '1', re: 11, ty: 'Integer', fr: './svc:s:add' } },
+      { output: { id: '2', op: [[2, { by: 10 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', fr: ':many:@0' } },
+      { input: { id: '2', re: 12, ty: 'Integer', fr: './svc:s:add' } },
+      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':many' } },
+      { input: { op: [[[2, 3]], 'setKeys.'], ty: ['%t', 'List', ['Integer', 'Integer']], fr: 'c' } },
+      { output: { id: '4', op: [[3, { by: 10 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', fr: ':many:@0' } },
+      { input: { id: '4', re: 13, ty: 'Integer', fr: './svc:s:add' } },
+      { output: { id: 's', re: [12, 13], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':many' } },
+      { output: { id: '1', op: '$unsub', to: './svc:s:add', fr: ':many:@0' } },
     );
   });
 
   it('two subscribers with different args have each their own', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'a', op: [[{ p: 1 }], '$sub'], ty: { p: 'Integer' }, to: ':scaled', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 0 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', from: ':scaled' } },
-      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:add' } },
-      { output: { id: 'a', re: 1, ty: 'Integer', to: 'c', from: ':scaled' } },
-      { input: { id: 'b', op: [[{ p: 2 }], '$sub'], ty: { p: 'Integer' }, to: ':scaled', from: 'c' } },
-      { output: { id: '2', op: [[2, { by: 0 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', from: ':scaled' } },
-      { input: { id: '2', re: 2, ty: 'Integer', from: './svc:s:add' } },
-      { output: { id: 'b', re: 2, ty: 'Integer', to: 'c', from: ':scaled' } },
-      { input: { id: '2', re: 20, ty: 'Integer', from: './svc:s:add' } },
-      { output: { id: 'b', re: 20, ty: 'Integer', to: 'c', from: ':scaled' } },
-      { input: { id: 'a', op: '$unsub', to: ':scaled', from: 'c' } },
-      { output: { id: '1', op: '$unsub', to: './svc:s:add', from: ':scaled' } },
-      { input: { id: '2', re: 21, ty: 'Integer', from: './svc:s:add' } },
-      { output: { id: 'b', re: 21, ty: 'Integer', to: 'c', from: ':scaled' } },
+      { input: { id: 'a', op: [[{ p: 1 }], '$sub'], ty: { p: 'Integer' }, to: ':scaled', fr: 'c' } },
+      { output: { id: '1', op: [[1, { by: 0 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', fr: ':scaled' } },
+      { input: { id: '1', re: 1, ty: 'Integer', fr: './svc:s:add' } },
+      { output: { id: 'a', re: 1, ty: 'Integer', to: 'c', fr: ':scaled' } },
+      { input: { id: 'b', op: [[{ p: 2 }], '$sub'], ty: { p: 'Integer' }, to: ':scaled', fr: 'c' } },
+      { output: { id: '2', op: [[2, { by: 0 }], '$sub'], ty: ['Integer', { by: 'Integer' }], to: './svc:s:add', fr: ':scaled' } },
+      { input: { id: '2', re: 2, ty: 'Integer', fr: './svc:s:add' } },
+      { output: { id: 'b', re: 2, ty: 'Integer', to: 'c', fr: ':scaled' } },
+      { input: { id: '2', re: 20, ty: 'Integer', fr: './svc:s:add' } },
+      { output: { id: 'b', re: 20, ty: 'Integer', to: 'c', fr: ':scaled' } },
+      { input: { id: 'a', op: '$unsub', to: ':scaled', fr: 'c' } },
+      { output: { id: '1', op: '$unsub', to: './svc:s:add', fr: ':scaled' } },
+      { input: { id: '2', re: 21, ty: 'Integer', fr: './svc:s:add' } },
+      { output: { id: 'b', re: 21, ty: 'Integer', to: 'c', fr: ':scaled' } },
     );
   });
 
   it("an actor's own function reads as a file's does", async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':Q:sum', from: 'c' } },
-      { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':Q:sum' } },
-      { input: { id: '1', re: 1, ty: 'Integer', to: ':Q:sum', from: './svc:s:get' } },
-      { output: { id: 's', re: 2, ty: 'Integer', to: 'c', from: ':Q:sum' } },
-      { input: { id: '1', re: 4, ty: 'Integer', to: ':Q:sum', from: './svc:s:get' } },
-      { output: { id: 's', re: 5, ty: 'Integer', to: 'c', from: ':Q:sum' } },
-      { input: { id: 's', op: '$unsub', to: ':Q:sum', from: 'c' } },
-      { output: { id: '1', op: '$unsub', to: './svc:s:get', from: ':Q:sum' } },
+      { input: { id: 's', op: '$sub', to: ':Q:sum', fr: 'c' } },
+      { output: { id: '1', op: '$sub', to: './svc:s:get', fr: ':Q:sum' } },
+      { input: { id: '1', re: 1, ty: 'Integer', to: ':Q:sum', fr: './svc:s:get' } },
+      { output: { id: 's', re: 2, ty: 'Integer', to: 'c', fr: ':Q:sum' } },
+      { input: { id: '1', re: 4, ty: 'Integer', to: ':Q:sum', fr: './svc:s:get' } },
+      { output: { id: 's', re: 5, ty: 'Integer', to: 'c', fr: ':Q:sum' } },
+      { input: { id: 's', op: '$unsub', to: ':Q:sum', fr: 'c' } },
+      { output: { id: '1', op: '$unsub', to: './svc:s:get', fr: ':Q:sum' } },
     );
   });
 
@@ -174,15 +174,15 @@ describe('a read made answering a $sub', () => {
   it('a read on an instance we hold, by name or from a List, is a $sub to it', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':held', from: 'c' } },
-      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':held' } },
-      { input: { op: [[5], 'putA.'], ty: 'Integer', from: 'c' } },
-      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', from: ':held' } },
-      { input: { op: [[20], 'putB.'], ty: 'Integer', from: 'c' } },
-      { output: { id: 's', re: 25, ty: 'Integer', to: 'c', from: ':held' } },
-      { input: { id: 's', op: '$unsub', to: ':held', from: 'c' } },
-      { input: { op: [[7], 'putA.'], ty: 'Integer', from: 'c' } },
-      { input: { id: 'x', op: 'held', from: 'c' } },
+      { input: { id: 's', op: '$sub', to: ':held', fr: 'c' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', fr: ':held' } },
+      { input: { op: [[5], 'putA.'], ty: 'Integer', fr: 'c' } },
+      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', fr: ':held' } },
+      { input: { op: [[20], 'putB.'], ty: 'Integer', fr: 'c' } },
+      { output: { id: 's', re: 25, ty: 'Integer', to: 'c', fr: ':held' } },
+      { input: { id: 's', op: '$unsub', to: ':held', fr: 'c' } },
+      { input: { op: [[7], 'putA.'], ty: 'Integer', fr: 'c' } },
+      { input: { id: 'x', op: 'held', fr: 'c' } },
       { output: { id: 'x', re: 27, ty: 'Integer', to: 'c' } },
     );
   });
@@ -190,21 +190,21 @@ describe('a read made answering a $sub', () => {
   it('an instance\'s write in a branch publishes to a read on it', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':held', from: 'c' } },
-      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':held' } },
-      { input: { op: [[5], 'putAIf.'], ty: 'Integer', from: 'c' } },
-      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', from: ':held' } },
+      { input: { id: 's', op: '$sub', to: ':held', fr: 'c' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', fr: ':held' } },
+      { input: { op: [[5], 'putAIf.'], ty: 'Integer', fr: 'c' } },
+      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', fr: ':held' } },
     );
   });
 
   it('a function that returns early reads for its subscription too', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: [[{ i: 1 }], '$sub'], ty: { i: 'Integer' }, to: ':pick', from: 'c' } },
-      { output: { id: 's', re: 10, ty: 'Integer', to: 'c', from: ':pick' } },
-      { input: { op: [[5], 'putA.'], ty: 'Integer', from: 'c' } },
-      { input: { op: [[20], 'putB.'], ty: 'Integer', from: 'c' } },
-      { output: { id: 's', re: 20, ty: 'Integer', to: 'c', from: ':pick' } },
+      { input: { id: 's', op: [[{ i: 1 }], '$sub'], ty: { i: 'Integer' }, to: ':pick', fr: 'c' } },
+      { output: { id: 's', re: 10, ty: 'Integer', to: 'c', fr: ':pick' } },
+      { input: { op: [[5], 'putA.'], ty: 'Integer', fr: 'c' } },
+      { input: { op: [[20], 'putB.'], ty: 'Integer', fr: 'c' } },
+      { output: { id: 's', re: 20, ty: 'Integer', to: 'c', fr: ':pick' } },
     );
   });
 
@@ -213,14 +213,14 @@ describe('a read made answering a $sub', () => {
   it('a dependency that publishes while the body is evaluated is evaluated once more after', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':two', from: 'c' } },
-      { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':two' } },
-      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:get' } },
-      { output: { id: '2', op: '$sub', to: './svc:s:n', from: ':two' } },
-      { input: { id: '1', re: 5, ty: 'Integer', from: './svc:s:get' } },
-      { input: { id: '2', re: 10, ty: 'Integer', from: './svc:s:n' } },
-      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':two' } },
-      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', from: ':two' } },
+      { input: { id: 's', op: '$sub', to: ':two', fr: 'c' } },
+      { output: { id: '1', op: '$sub', to: './svc:s:get', fr: ':two' } },
+      { input: { id: '1', re: 1, ty: 'Integer', fr: './svc:s:get' } },
+      { output: { id: '2', op: '$sub', to: './svc:s:n', fr: ':two' } },
+      { input: { id: '1', re: 5, ty: 'Integer', fr: './svc:s:get' } },
+      { input: { id: '2', re: 10, ty: 'Integer', fr: './svc:s:n' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', fr: ':two' } },
+      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', fr: ':two' } },
     );
   });
 
@@ -229,13 +229,13 @@ describe('a read made answering a $sub', () => {
   it('a subscriber that leaves while the body is evaluated is published nothing', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':two', from: 'c' } },
-      { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':two' } },
-      { input: { id: 's', op: '$unsub', to: ':two', from: 'c' } },
-      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:get' } },
-      { output: { id: '2', op: 'n', to: './svc:s', from: ':two' } },
-      { input: { id: '2', re: 10, ty: 'Integer', from: './svc:s' } },
-      { output: { id: '1', op: '$unsub', to: './svc:s:get', from: ':two' } },
+      { input: { id: 's', op: '$sub', to: ':two', fr: 'c' } },
+      { output: { id: '1', op: '$sub', to: './svc:s:get', fr: ':two' } },
+      { input: { id: 's', op: '$unsub', to: ':two', fr: 'c' } },
+      { input: { id: '1', re: 1, ty: 'Integer', fr: './svc:s:get' } },
+      { output: { id: '2', op: 'n', to: './svc:s', fr: ':two' } },
+      { input: { id: '2', re: 10, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: '1', op: '$unsub', to: './svc:s:get', fr: ':two' } },
     );
   });
 });

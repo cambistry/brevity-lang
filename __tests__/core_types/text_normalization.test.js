@@ -29,14 +29,14 @@ describe('Text is NFC where it enters a program', () => {
 
   it('a literal, composed', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'literals', from: 'c' } },
+      { input: { id: '1', op: 'literals', fr: 'c' } },
       { output: { id: '1', re: [true, 1], ty: ['Boolean', 'Integer'], to: 'c' } },
     );
   });
 
   it('a message\'s Text, composed as it arrives', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['é'], 'arrived'], ty: 'Text', from: 'c' } },
+      { input: { id: '1', op: [['é'], 'arrived'], ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: [true, 1], ty: ['Boolean', 'Integer'], to: 'c' } },
     );
   });
@@ -44,21 +44,21 @@ describe('Text is NFC where it enters a program', () => {
   // As a folder's names and the process's args arrive from the host.
   it('Text in a list, composed as it arrives', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['e\u0301'], 'listed'], ty: ['%t', 'List', 'Text'], from: 'c' } },
+      { input: { id: '1', op: [['e\u0301'], 'listed'], ty: ['%t', 'List', 'Text'], fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('and goes out as it is held', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['é'], 'echo'], ty: 'Text', from: 'c' } },
+      { input: { id: '1', op: [['é'], 'echo'], ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 'é', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a Blob keeps its bytes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['é'], 'bytes'], ty: 'Blob', from: 'c' } },
+      { input: { id: '1', op: [['é'], 'bytes'], ty: 'Blob', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });

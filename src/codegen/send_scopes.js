@@ -1,13 +1,13 @@
 import { wireLabel, selfAddress } from './wire_labels.js';
 
-// The scope a request is sent from, as it goes in the request's `from`.
+// The scope a request is sent from, as it goes in the request's `fr`.
 // See notes/from-names-the-sending-scope-2026-11-29.md.
 //
 //   a function's own code            `:g`, `:~helper`, `:#panel`
 //   a lambda in it                   `:g:@0`, `:g:@1`, numbered in source order
 //   a local named function in it     `:g:h`
 //   a block of an `if` in it         `:g:@2`, a lambda like the others
-//   the actor's own code             none (`from` is left out: the actor itself)
+//   the actor's own code             none (`fr` is left out: the actor itself)
 //   a lambda at the actor's level    `:@0`
 //
 // `markSendScopes` notes, for every node in the program's actors, the scope

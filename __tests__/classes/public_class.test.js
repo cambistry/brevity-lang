@@ -226,21 +226,21 @@ const script = String.raw`
 describe('public class in its own file', () => {
   it('is constructed by its name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'goOne', from: 'c' } },
+      { input: { id: '1', op: 'goOne', fr: 'c' } },
       { output: { id: '1', re: 5, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('takes constructor args', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'goArg', from: 'c' } },
+      { input: { id: '1', op: 'goArg', fr: 'c' } },
       { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('can be a superclass', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'goSub', from: 'c' } },
+      { input: { id: '1', op: 'goSub', fr: 'c' } },
       { output: { id: '1', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -419,25 +419,25 @@ describe('Box and @Box are different classes', () => {
 
   it('@Box() constructs the public class', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'public', from: 'c' } },
+      { input: { id: '1', op: 'public', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('Box() constructs the private class', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'private', from: 'c' } },
+      { input: { id: '1', op: 'private', fr: 'c' } },
       { output: { id: '1', re: 'private', 'ty': 'Text', to: 'c' } },
     );
   });
   it('@Box() can be used in place', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'inPlace', from: 'c' } },
+      { input: { id: '1', op: 'inPlace', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('@Box is a type', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'annotated', from: 'c' } },
+      { input: { id: '1', op: 'annotated', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
@@ -454,37 +454,37 @@ describe('Box and @Box are different classes', () => {
   });
   it('@Arg() takes args', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'withArg', from: 'c' } },
+      { input: { id: '1', op: 'withArg', fr: 'c' } },
       { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
   it('a file-level @Box() is held in a cell', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'viaHeld', from: 'c' } },
+      { input: { id: '1', op: 'viaHeld', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('@Box is a superclass', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'pubSubWho', from: 'c' } },
+      { input: { id: '1', op: 'pubSubWho', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('Box is a separate superclass', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'privSubWho', from: 'c' } },
+      { input: { id: '1', op: 'privSubWho', fr: 'c' } },
       { output: { id: '1', re: 'private', 'ty': 'Text', to: 'c' } },
     );
   });
   it("@Box's layer is reached through base", async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'wrapped', from: 'c' } },
+      { input: { id: '1', op: 'wrapped', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('a class\'s own @Box comes before the file\'s', async () => {
     await expectBehavior(boxes,
-      { input: { id: '1', op: 'ownFunctionFirst', from: 'c' } },
+      { input: { id: '1', op: 'ownFunctionFirst', fr: 'c' } },
       { output: { id: '1', re: 'own function', 'ty': 'Text', to: 'c' } },
     );
   });
@@ -505,33 +505,33 @@ describe('Box and @Box are different classes', () => {
 describe('a self-return from an actor made by #new', () => {
   it('names the actor and its class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: 'bump!', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box:1' } },
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: 'bump!', to: ':Box:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box:1' } },
     );
   });
 
   it('from an early return', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:Box:1>' }) },
-      { input: { id: '2', op: [[true], 'maybe!'], 'ty': 'Boolean', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box:1' } },
-      { input: { id: '3', op: [[false], 'maybe!'], 'ty': 'Boolean', to: ':Box:1', from: 'c' } },
-      { output: { id: '3', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box:1' } },
-      { input: { id: '4', op: 'get', to: ':Box:1', from: 'c' } },
+      { input: { id: '2', op: [[true], 'maybe!'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box:1' } },
+      { input: { id: '3', op: [[false], 'maybe!'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+      { output: { id: '3', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box:1' } },
+      { input: { id: '4', op: 'get', to: ':Box:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '4', re: 10 }) },
     );
   });
 
   it('a class named with ! keeps it in its class address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Pub!', from: 'c' } },
+      { input: { id: '1', op: '$new', to: ':Pub!', fr: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
-      { output: { id: '1', re: '#<:Pub!:1>', 'ty': ':Pub!', to: 'c', from: ':Pub!' } },
-      { input: { id: '2', op: 'go!', to: ':Pub!:1', from: 'c' } },
-      { output: { id: '2', re: '#<:Pub!:1>', 'ty': ':Pub!', to: 'c', from: ':Pub!:1' } },
+      { output: { id: '1', re: '#<:Pub!:1>', 'ty': ':Pub!', to: 'c', fr: ':Pub!' } },
+      { input: { id: '2', op: 'go!', to: ':Pub!:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:Pub!:1>', 'ty': ':Pub!', to: 'c', fr: ':Pub!:1' } },
     );
   });
 });
@@ -541,25 +541,25 @@ describe('a self-return from an actor made by #new', () => {
 describe('self as one of several return values', () => {
   it('positional: the parent names the actor and its class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: 'pair!', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: ['#<:Box:1>', 1], 'ty': [':Box', 'Integer'], to: 'c', from: ':Box:1' } },
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: 'pair!', to: ':Box:1', fr: 'c' } },
+      { output: { id: '2', re: ['#<:Box:1>', 1], 'ty': [':Box', 'Integer'], to: 'c', fr: ':Box:1' } },
     );
   });
 
   it('named: the parent names the actor and its class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: 'named!', to: ':Box:1', from: 'c' } },
-      { output: { id: '2', re: { me: '#<:Box:1>', n: 1 }, 'ty': { me: ':Box', n: 'Integer' }, to: 'c', from: ':Box:1' } },
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: 'named!', to: ':Box:1', fr: 'c' } },
+      { output: { id: '2', re: { me: '#<:Box:1>', n: 1 }, 'ty': { me: ':Box', n: 'Integer' }, to: 'c', fr: ':Box:1' } },
     );
   });
 
   it('in process: the caller gets the actor it called', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'localPair', from: 'c' } },
+      { input: { id: '1', op: 'localPair', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [7, 5], to: 'c' }) },
     );
   });
@@ -568,40 +568,40 @@ describe('self as one of several return values', () => {
 describe('#new beside @Box()', () => {
   it('#new reaches the public class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', from: ':Box' } },
-      { input: { id: '2', op: 'who', to: ':Box:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: 'public', to: 'c', from: ':Box:1' }) },
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: 'who', to: ':Box:1', fr: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: 'public', to: 'c', fr: ':Box:1' }) },
     );
   });
 
   it('an actor made by #new calls its own private functions', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:Box:1>' }) },
-      { input: { id: '2', op: 'viaSecret', to: ':Box:1', from: 'c' } },
+      { input: { id: '2', op: 'viaSecret', to: ':Box:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'secret' }) },
-      { input: { id: '3', op: 'viaHidden', to: ':Box:1', from: 'c' } },
+      { input: { id: '3', op: 'viaHidden', to: ':Box:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', re: 'hidden' }) },
     );
   });
 
   it('outside, an actor\'s private functions don\'t answer', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:Box:1>' }) },
-      { input: { id: '2', op: '~secret', to: ':Box:1', from: 'c' } },
+      { input: { id: '2', op: '~secret', to: ':Box:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', ex: { '~secret': 'unhandled' } }) },
-      { input: { id: '3', op: '#hidden', to: ':Box:1', from: 'c' } },
+      { input: { id: '3', op: '#hidden', to: ':Box:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', ex: { '#hidden': 'unhandled' } }) },
     );
   });
 
   it('@Box() gives its actor no registered address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'localWho', from: 'c' } },
+      { input: { id: '1', op: 'localWho', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
-      { input: { id: '2', op: 'who', to: ':Box:1', from: 'c' } },
+      { input: { id: '2', op: 'who', to: ':Box:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', ex: expect.anything() }) },
     );
   });
@@ -615,136 +615,136 @@ describe('passing an actor to a function', () => {
 
   it('a public function can call it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'toPublic', from: 'c' } },
+      { input: { id: '1', op: 'toPublic', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('a private function can call it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'toPrivate', from: 'c' } },
+      { input: { id: '1', op: 'toPrivate', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('a private class\'s actor passes too', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'toPrivateClass', from: 'c' } },
+      { input: { id: '1', op: 'toPrivateClass', fr: 'c' } },
       { output: { id: '1', re: 'private', 'ty': 'Text', to: 'c' } },
     );
   });
   it('one held in a local passes too', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bound', from: 'c' } },
+      { input: { id: '1', op: 'bound', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
   });
   it('a named arg passes it, and the caller keeps it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'named', from: 'c' } },
+      { input: { id: '1', op: 'named', fr: 'c' } },
       { output: { id: '1', re: 'publicpublic', 'ty': 'Text', to: 'c' } },
     );
   });
   it('the function reaches the same actor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'sameActor!', from: 'c' } },
+      { input: { id: '1', op: 'sameActor!', fr: 'c' } },
       { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
     );
   });
   // Nothing annotates these returns, so there's no type to tag the reply with.
   it('a function can return its call on it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'returnsTyped', from: 'c' } },
+      { input: { id: '1', op: 'returnsTyped', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('an `Anything` param takes it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'returnsUntyped', from: 'c' } },
+      { input: { id: '1', op: 'returnsUntyped', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('an `Anything` param takes one held in a local', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'returnsUntypedBound', from: 'c' } },
+      { input: { id: '1', op: 'returnsUntypedBound', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('an `Actor` param takes it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'returnsActor', from: 'c' } },
+      { input: { id: '1', op: 'returnsActor', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('a named `Actor` param takes it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'returnsNamedActor', from: 'c' } },
+      { input: { id: '1', op: 'returnsNamedActor', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('a bind typed `Actor` holds it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'boundAsActor', from: 'c' } },
+      { input: { id: '1', op: 'boundAsActor', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('an `Actor` param takes one held in a local', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'returnsActorBound', from: 'c' } },
+      { input: { id: '1', op: 'returnsActorBound', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('an `@Box | null` param takes it, or null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'maybeBoxGiven', from: 'c' } },
+      { input: { id: '1', op: 'maybeBoxGiven', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
     await expectBehavior(script,
-      { input: { id: '2', op: 'maybeBoxNull', from: 'c' } },
+      { input: { id: '2', op: 'maybeBoxNull', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'none', to: 'c' }) },
     );
   });
   it('a named `@Box | null` param takes it, or null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'maybeNamedGiven', from: 'c' } },
+      { input: { id: '1', op: 'maybeNamedGiven', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
     await expectBehavior(script,
-      { input: { id: '2', op: 'maybeNamedNull', from: 'c' } },
+      { input: { id: '2', op: 'maybeNamedNull', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'none', to: 'c' }) },
     );
   });
   it('an `@Box | null` param takes one held in a local', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'maybeHeld', from: 'c' } },
+      { input: { id: '1', op: 'maybeHeld', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('a call on it is the value of an `if`\'s branch: bound, in an `else if`, ending a block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'callInIf', from: 'c' } },
+      { input: { id: '1', op: 'callInIf', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
     await expectBehavior(script,
-      { input: { id: '2', op: 'callInElseIf', from: 'c' } },
+      { input: { id: '2', op: 'callInElseIf', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'public', to: 'c' }) },
     );
     await expectBehavior(script,
-      { input: { id: '3', op: 'callEndingABlock', from: 'c' } },
+      { input: { id: '3', op: 'callEndingABlock', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', re: 'public', to: 'c' }) },
     );
   });
   it('a public function\'s `@Box | null` param takes it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'toMaybePub', from: 'c' } },
+      { input: { id: '1', op: 'toMaybePub', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
   });
   it('an `Actor | null` param takes it, or null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'maybeActorGiven', from: 'c' } },
+      { input: { id: '1', op: 'maybeActorGiven', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'public', to: 'c' }) },
     );
     await expectBehavior(script,
-      { input: { id: '2', op: 'maybeActorNull', from: 'c' } },
+      { input: { id: '2', op: 'maybeActorNull', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'none', to: 'c' }) },
     );
   });
@@ -753,7 +753,7 @@ describe('passing an actor to a function', () => {
 describe('W and @W! are different classes', () => {
   it('@W!() constructs the public class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'public!', from: 'c' } },
+      { input: { id: '1', op: 'public!', fr: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
@@ -761,7 +761,7 @@ describe('W and @W! are different classes', () => {
 
   it('W() constructs the private class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'private', from: 'c' } },
+      { input: { id: '1', op: 'private', fr: 'c' } },
       { output: { id: '1', re: 'private', 'ty': 'Text', to: 'c' } },
     );
   });

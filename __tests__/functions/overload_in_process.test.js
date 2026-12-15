@@ -53,28 +53,28 @@ describe('an in-process call to an overload', () => {
 
   it('from a parent, by a type param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'byType', from: 'c' } },
+      { input: { id: '1', op: 'byType', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('from a parent, by a class param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'byClass', from: 'c' } },
+      { input: { id: '1', op: 'byClass', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('from the file to its own overloads', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['z'], 'own'], ty: 'Text', from: 'c' } },
+      { input: { id: '1', op: [['z'], 'own'], ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: [1, 1], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('a list param takes a list, and leaves anything else to the other clauses', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'byList', from: 'c' } },
+      { input: { id: '1', op: 'byList', fr: 'c' } },
       { output: { id: '1', re: [2, 1], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
@@ -100,7 +100,7 @@ describe('an in-process call to an overload of a class() actor', () => {
   it('is picked by its values', async () => {
     const actor = await createActor(script, { constructorArgs: [1] });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'viaOther', from: 'c' } },
+      { input: { id: '1', op: 'viaOther', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });

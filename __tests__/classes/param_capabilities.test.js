@@ -33,10 +33,10 @@ describe('class params — file-level *Integer write-cap', () => {
     );
 
     await expectActorBehavior(actor,
-      { input: { id: '1', test: { get: '~slot' }, from: 't' } },
+      { input: { id: '1', test: { get: '~slot' }, fr: 't' } },
       { output: { id: '1', re: 100, ty: 'Integer', to: 't' } },
-      { input: { id: '2', op: 'bump.', from: 'caller' } },
-      { input: { id: '3', test: { get: '~slot' }, from: 't' } },
+      { input: { id: '2', op: 'bump.', fr: 'caller' } },
+      { input: { id: '3', test: { get: '~slot' }, fr: 't' } },
       { output: { id: '3', re: 101, ty: 'Integer', to: 't' } },
     );
   });
@@ -62,8 +62,8 @@ describe('class params — file-level *Point write-cap', () => {
     );
 
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [[3, 4], 'shift.'], 'ty': ['Integer', 'Integer'], from: 'caller' } },
-      { input: { id: '2', test: { get: '~coords' }, from: 't' } },
+      { input: { id: '1', op: [[3, 4], 'shift.'], 'ty': ['Integer', 'Integer'], fr: 'caller' } },
+      { input: { id: '2', test: { get: '~coords' }, fr: 't' } },
       { output: { id: '2', re: [3, 4], ty: ':Point', to: 't' } },
     );
   });
@@ -85,8 +85,8 @@ describe('class params — file-level *List write-cap', () => {
     );
 
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'reset.', from: 'caller' } },
-      { input: { id: '2', test: { get: '~ns' }, from: 't' } },
+      { input: { id: '1', op: 'reset.', fr: 'caller' } },
+      { input: { id: '2', test: { get: '~ns' }, fr: 't' } },
       { output: { id: '2', re: [9, 8, 7], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 't' } },
     );
   });

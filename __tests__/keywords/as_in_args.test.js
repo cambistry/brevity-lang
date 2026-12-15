@@ -41,37 +41,37 @@ describe('as in an argument', () => {
 
   it("an actor's projection, passed as an arg", async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'inArg', from: 'c' } },
+      { input: { id: '1', op: 'inArg', fr: 'c' } },
       { output: expect.objectContaining({ op: [[[3, 3]], 'take'], ty: ':Point', to: './svc' }) },
     );
   });
 
   it('the same as binding it first', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bound', from: 'c' } },
+      { input: { id: '1', op: 'bound', fr: 'c' } },
       { output: expect.objectContaining({ op: [[[4, 4]], 'take'], ty: ':Point', to: './svc' }) },
     );
   });
 
   it('as a named arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'named', from: 'c' } },
+      { input: { id: '1', op: 'named', fr: 'c' } },
       { output: expect.objectContaining({ op: [[{ p: [5, 5] }], 'put'], to: './svc' }) },
     );
   });
 
   it('to an own function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'own', from: 'c' } },
+      { input: { id: '1', op: 'own', fr: 'c' } },
       { output: expect.objectContaining({ op: [[[6, 6]], 'take'], ty: ':Point', to: './svc' }) },
     );
   });
 
   it('in a branch, where the branch runs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], 'inBranch'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[7], 'inBranch'], ty: 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ op: [[[7, 7]], 'take'], ty: ':Point', to: './svc' }) },
-      { input: { id: '2', op: [[0], 'inBranch'], ty: 'Integer', from: 'c' } },
+      { input: { id: '2', op: [[0], 'inBranch'], ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
@@ -89,14 +89,14 @@ describe('as in a type construction\'s arg', () => {
 
   it('renders the value as the field\'s type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[{ status: 'a', n: 1 }, 7.0], '~bump'], ty: [':Ticket', 'Decimal'] }, from: 't' } },
+      { input: { id: '1', test: { op: [[{ status: 'a', n: 1 }, 7.0], '~bump'], ty: [':Ticket', 'Decimal'] }, fr: 't' } },
       { output: { id: '1', re: { status: 'a', n: 7 }, ty: ':Ticket', to: 't' } },
     );
   });
 
   it('fails where it can\'t, and the call fails with it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fraction', from: 'c' } },
+      { input: { id: '1', op: 'fraction', fr: 'c' } },
       { output: { id: '1', ex: { fraction: 'error' }, to: 'c' } },
     );
   });

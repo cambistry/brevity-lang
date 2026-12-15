@@ -42,15 +42,15 @@ describe('subscribe — the handler\'s params', () => {
     await createActor(script, {
       compileOptions: { remotes: [{ path: 'Pane', service: PANE }] },
       expects: [
-        { input: { id: 'a', op: 'watch.', from: 'c' } },
-        { output: { id: '1', op: '$sub', to: 'Pane:size', from: ':watch.' } },
-        { output: { id: '2', op: '$sub', to: 'Pane:pair', from: ':watch.' } },
+        { input: { id: 'a', op: 'watch.', fr: 'c' } },
+        { output: { id: '1', op: '$sub', to: 'Pane:size', fr: ':watch.' } },
+        { output: { id: '2', op: '$sub', to: 'Pane:pair', fr: ':watch.' } },
         { input: { id: '1', re: { columns: 80, rows: 24 }, ty: { columns: 'Integer', rows: 'Integer' } } },
         { input: { id: '2', re: ['p', 'q'], ty: ['Text', 'Text'] } },
-        { input: { id: 'b', op: 'seen', from: 'c' } },
+        { input: { id: 'b', op: 'seen', fr: 'c' } },
         { output: { id: 'b', re: [80, 24, 'p', 'q'], ty: ['Integer', 'Integer', 'Text', 'Text'], to: 'c' } },
         { input: { id: '1', re: { columns: 100, rows: 30 }, ty: { columns: 'Integer', rows: 'Integer' } } },
-        { input: { id: 'c', op: 'seen', from: 'c' } },
+        { input: { id: 'c', op: 'seen', fr: 'c' } },
         { output: { id: 'c', re: [100, 30, 'p', 'q'], ty: ['Integer', 'Integer', 'Text', 'Text'], to: 'c' } },
       ],
     });
@@ -90,14 +90,14 @@ describe('subscribe — a param named as a cell', () => {
     await createActor(shadowing, {
       compileOptions: { remotes: [{ path: 'Pane', service: PANE }] },
       expects: [
-        { input: { id: 'a', op: 'watch.', from: 'c' } },
-        { output: { id: '1', op: '$sub', to: 'Pane:size', from: ':watch.' } },
+        { input: { id: 'a', op: 'watch.', fr: 'c' } },
+        { output: { id: '1', op: '$sub', to: 'Pane:size', fr: ':watch.' } },
         { input: { id: '1', re: { columns: 80, rows: 24 }, ty: { columns: 'Integer', rows: 'Integer' } } },
-        { input: { id: 'b', op: 'seen', from: 'c' } },
+        { input: { id: 'b', op: 'seen', fr: 'c' } },
         { output: { id: 'b', re: [80, ['a', 'b']], ty: ['Integer', ['%t', 'List', ['Text', 'Text']]], to: 'c' } },
-        { input: { id: 'n', op: [[4], 'named'], ty: 'Integer', from: 'c' } },
+        { input: { id: 'n', op: [[4], 'named'], ty: 'Integer', fr: 'c' } },
         { output: { id: 'n', re: 5, ty: 'Integer', to: 'c' } },
-        { input: { id: 'l', op: 'lambda!', from: 'c' } },
+        { input: { id: 'l', op: 'lambda!', fr: 'c' } },
         { output: { id: 'l', re: 7, ty: 'Integer', to: 'c' } },
       ],
     });
@@ -130,16 +130,16 @@ describe('subscribe — a handler\'s last expression', () => {
     await createActor(nothing, {
       compileOptions: { remotes: [{ path: 'Pane', service: PANE }] },
       expects: [
-        { input: { id: 'a', op: 'watch.', from: 'c' } },
-        { output: { id: '1', op: '$sub', to: 'Pane:pair', from: ':watch.' } },
-        { output: { id: '2', op: '$sub', to: 'Pane:size', from: ':watch.' } },
+        { input: { id: 'a', op: 'watch.', fr: 'c' } },
+        { output: { id: '1', op: '$sub', to: 'Pane:pair', fr: ':watch.' } },
+        { output: { id: '2', op: '$sub', to: 'Pane:size', fr: ':watch.' } },
         { input: { id: '2', re: { columns: 80, rows: 24 }, ty: { columns: 'Integer', rows: 'Integer' } } },
-        { output: { id: '3', op: [['sized'], 'ping'], ty: 'Text', to: 'Pane', from: ':watch.' } },
+        { output: { id: '3', op: [['sized'], 'ping'], ty: 'Text', to: 'Pane', fr: ':watch.' } },
         { input: { id: '3', re: 'pong', ty: 'Text' } },
         { input: { id: '1', re: ['p', 'q'], ty: ['Text', 'Text'] } },
         { input: { id: '1', re: ['', 'q'], ty: ['Text', 'Text'] } },
         { input: { id: '1', re: ['r', 'q'], ty: ['Text', 'Text'] } },
-        { input: { id: 'b', op: 'seen', from: 'c' } },
+        { input: { id: 'b', op: 'seen', fr: 'c' } },
         { output: { id: 'b', re: 2, ty: 'Integer', to: 'c' } },
       ],
     });

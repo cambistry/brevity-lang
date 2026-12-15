@@ -65,7 +65,7 @@ function downVals(ctx, args, vals) {
   return `...this.#_downArgs([${vals}])`;
 }
 
-// \`call\`: the construction, whose calling scope its class's \`(:from)\` reads.
+// \`call\`: the construction, whose calling scope its class's \`(:fr)\` reads.
 export function childBinding(ctx, cls, call = null) {
   const reqFrom = call ? `, reqFrom: ${call.passesRequestFrom ? '_reqFrom' : selfScope(ctx, call)}` : '';
   // A fault in the child goes to the host through us.
@@ -181,7 +181,7 @@ export function fnReplay(ctx, name) {
     replay += `
         { const _fnSubs = this.#_cellSubs?.get(${fnOpAt}); if (_fnSubs) for (const _sub of _fnSubs) {
           const _op = _sub.args != null ? [_sub.args, ${fnOpAt}] : ${fnOpAt};
-          this.#_answer({ id: _sub.id, op: _op, ...(_sub.args != null && _sub.ty !== undefined ? { ty: _sub.ty } : {}), from: '__parent', _replyTo: _sub.from, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
+          this.#_answer({ id: _sub.id, op: _op, ...(_sub.args != null && _sub.ty !== undefined ? { ty: _sub.ty } : {}), fr: '__parent', _replyTo: _sub.fr, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
         } }`;
   }
   return replay;
@@ -191,7 +191,7 @@ export function fnReplay(ctx, name) {
 export function genCellNotify(ctx, cell, cellType, label = '@' + cell) {
   const value = `this.#${stateKey(label)}`;
   const tyPart = cellType !== undefined ? `, 'ty': ${jsSlotTag(ctx, cellType, value)}` : '';
-  return `{ const _subs = this.#_cellSubs.get(${JSON.stringify(wireLabel(label))}); if (_subs) for (const _sub of _subs) (_sub.route || ((m) => this.#binding.post(m)))({ id: _sub.id, re: _bv_wire_lists(${value})${tyPart}, to: _sub.from }); }`;
+  return `{ const _subs = this.#_cellSubs.get(${JSON.stringify(wireLabel(label))}); if (_subs) for (const _sub of _subs) (_sub.route || ((m) => this.#binding.post(m)))({ id: _sub.id, re: _bv_wire_lists(${value})${tyPart}, to: _sub.fr }); }`;
 }
 
 export function collectFreeVars(ctx, funcNode) {
@@ -591,7 +591,7 @@ export function genExpr(ctx, expr) {
   // Read as Text: its parts joined, each hole's value now.
   if (expr.type === 'LiveTextJoin') return `(await this.#_liveJoin(${genExpr(ctx, expr.expr)}))`;
   if (expr.type === 'HtmlLiteral')   return JSON.stringify(expr.value);
-  // A request's `from`, bound by a function's second group (`(x)(:from)`): as it
+  // A request's `fr`, bound by a function's second group (`(x)(:fr)`): as it
   // arrived, or the calling scope's for a direct local call (#dispatch, _reqFrom).
   if (expr.type === 'RequestFrom') return '_reqFrom';
   // A live string (src/extract_passes.js) replied as a value: its hole's address.

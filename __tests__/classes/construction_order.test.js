@@ -196,21 +196,21 @@ const fine = `
 describe('construction order across layers — the cell above the line', () => {
   it("the parent's body, at super, reads the override's cell", async () => {
     await expectBehavior(fine,
-      { input: { id: '1', op: 'u', from: 'c' } },
+      { input: { id: '1', op: 'u', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("one parent's body reaches a cell of the parent built above it", async () => {
     await expectBehavior(fine,
-      { input: { id: '1', op: 'ba', from: 'c' } },
+      { input: { id: '1', op: 'ba', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("a class block's initializer calls an inherited function that reads a cell above it", async () => {
     await expectBehavior(fine,
-      { input: { id: '1', op: 'q', from: 'c' } },
+      { input: { id: '1', op: 'q', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });

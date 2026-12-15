@@ -78,13 +78,13 @@ describe('positional names — runtime', () => {
 
   it('the count the value has, and named keys besides', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'known', from: 'c' } },
+      { input: { id: '1', op: 'known', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Integer' }, re: { result: 2 }, to: 'c' } },
-      { input: { id: '2', op: 'mixed', from: 'c' } },
+      { input: { id: '2', op: 'mixed', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Integer' }, re: { result: 3 }, to: 'c' } },
-      { input: { id: '3', op: 'exact', from: 'c' } },
+      { input: { id: '3', op: 'exact', fr: 'c' } },
       { output: { id: '3', re: { result: 2 }, ty: { result: 'Integer' }, to: 'c' } },
-      { input: { id: '4', op: [[5], 'inLambda'], ty: 'Integer', from: 'c' } },
+      { input: { id: '4', op: [[5], 'inLambda'], ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: { result: 6 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });

@@ -90,7 +90,7 @@ const TIMEOUT = Symbol('timeout');
 // The reply a message (its `op`, its `ty`) gets: its post, or why there's none.
 async function ask(actor, message, id) {
   const from = actor.posts.length;
-  const sent = await withTimeout(actor.sendAsync({ id, ...message, from: 'c' }).then(() => null, (err) => err), REPLY_MS);
+  const sent = await withTimeout(actor.sendAsync({ id, ...message, fr: 'c' }).then(() => null, (err) => err), REPLY_MS);
   if (sent === TIMEOUT) return { why: 'no reply', fatal: true };
   if (sent) return { why: `send failed: ${firstLine(sent)}`, fatal: true };
   const deadline = Date.now() + REPLY_MS;

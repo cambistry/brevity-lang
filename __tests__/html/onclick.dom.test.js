@@ -46,7 +46,7 @@ describe('Q1: onclick wire encoding', () => {
       @create = () -> <div onclick={ count <- count + 1 }></div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: [], onclick: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
@@ -61,7 +61,7 @@ describe('Q1: onclick wire encoding', () => {
       @create = () -> <div onclick={ count <- count + 1 }>click me</div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: ['click me'], onclick: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
@@ -76,7 +76,7 @@ describe('Q1: onclick wire encoding', () => {
       @create = () -> <div onclick={ count <- count + 1 }>{{ count }}</div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: ['#<main:create:@0>'], onclick: '#<main:create:@1>' }], '$new'],
         to: 'HTML:div',
@@ -90,7 +90,7 @@ describe('Q1: onclick wire encoding', () => {
       @create = () -> <div>hello</div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: ['hello'] }], '$new'],
         to: 'HTML:div',
@@ -105,7 +105,7 @@ describe('Q1: onclick wire encoding', () => {
       @create = () -> <div class="counter" onclick={ count <- count + 1 }></div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: [], class: 'counter', onclick: '#<main:create:@0>' }], '$new'],
         to: 'HTML:div',
@@ -191,14 +191,14 @@ describe('Q3: external set on host ref cell', () => {
 
   it('external set on @count updates DOM to 1', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': constructorSource } });
-    await page.send({ id: '1', op: [[1], '$set'], to: '/factory:count', from: 'test', 'ty': 'Integer' });
+    await page.send({ id: '1', op: [[1], '$set'], to: '/factory:count', fr: 'test', 'ty': 'Integer' });
     const text = await page.evaluate(() => document.querySelector('div').textContent);
     expect(text).toBe('1');
   });
 
   it('external set on @count updates DOM to 5', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': constructorSource } });
-    await page.send({ id: '1', op: [[5], '$set'], to: '/factory:count', from: 'test', 'ty': 'Integer' });
+    await page.send({ id: '1', op: [[5], '$set'], to: '/factory:count', fr: 'test', 'ty': 'Integer' });
     const text = await page.evaluate(() => document.querySelector('div').textContent);
     expect(text).toBe('5');
   });

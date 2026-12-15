@@ -239,161 +239,161 @@ describe('a reply that forwards one call', () => {
 
   it('two values, by return, as the value, on an instance, public, chained, a lambda local', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'returned', from: 'c' } },
+      { input: { id: '1', op: 'returned', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: 'valued', from: 'c' } },
+      { input: { id: '2', op: 'valued', fr: 'c' } },
       { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '3', op: 'onInstance', from: 'c' } },
+      { input: { id: '3', op: 'onInstance', fr: 'c' } },
       { output: { id: '3', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '4', op: 'public', from: 'c' } },
+      { input: { id: '4', op: 'public', fr: 'c' } },
       { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '5', op: 'chained', from: 'c' } },
+      { input: { id: '5', op: 'chained', fr: 'c' } },
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '6', op: 'local', from: 'c' } },
+      { input: { id: '6', op: 'local', fr: 'c' } },
       { output: { id: '6', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('named slots, a mixed reply, each path of a varying arity, and a caller destructuring it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'named', from: 'c' } },
+      { input: { id: '1', op: 'named', fr: 'c' } },
       { output: { id: '1', re: { a: 1, b: 2 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
-      { input: { id: '2', op: 'mixed', from: 'c' } },
+      { input: { id: '2', op: 'mixed', fr: 'c' } },
       { output: { id: '2', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
-      { input: { id: '3', op: 'one', from: 'c' } },
+      { input: { id: '3', op: 'one', fr: 'c' } },
       { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'two', from: 'c' } },
+      { input: { id: '4', op: 'two', fr: 'c' } },
       { output: { id: '4', re: [-1, -1], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '5', op: 'summed', from: 'c' } },
+      { input: { id: '5', op: 'summed', fr: 'c' } },
       { output: { id: '5', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('from a guard, each branch of a tail if, and a class\'s function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'guarded'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[0], 'guarded'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: [[0], 'branched'], ty: 'Integer', from: 'c' } },
+      { input: { id: '2', op: [[0], 'branched'], ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '3', op: [[1], 'branched'], ty: 'Integer', from: 'c' } },
+      { input: { id: '3', op: [[1], 'branched'], ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
-      { input: { id: '4', op: 'inClass', from: 'c' } },
+      { input: { id: '4', op: 'inClass', fr: 'c' } },
       { output: { id: '4', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('a returned if: each branch\'s reply whole, in an else if, from a guard', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'returnedIf'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[0], 'returnedIf'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: [[1], 'returnedIf'], ty: 'Integer', from: 'c' } },
+      { input: { id: '2', op: [[1], 'returnedIf'], ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
-      { input: { id: '3', op: [[1], 'returnedElseIf'], ty: 'Integer', from: 'c' } },
+      { input: { id: '3', op: [[1], 'returnedElseIf'], ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
-      { input: { id: '4', op: [[2], 'returnedElseIf'], ty: 'Integer', from: 'c' } },
+      { input: { id: '4', op: [[2], 'returnedElseIf'], ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '5', op: [[6], 'guardedIf'], ty: 'Integer', from: 'c' } },
+      { input: { id: '5', op: [[6], 'guardedIf'], ty: 'Integer', fr: 'c' } },
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '6', op: [[0], 'guardedIf'], ty: 'Integer', from: 'c' } },
+      { input: { id: '6', op: [[0], 'guardedIf'], ty: 'Integer', fr: 'c' } },
       { output: { id: '6', re: [0, 0], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('an instance\'s reply a function forwards, destructured by its caller: by return, as the value, bound, inherited, positional, from a cell', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaReturn', from: 'c' } },
+      { input: { id: '1', op: 'viaReturn', fr: 'c' } },
       { output: { id: '1', re: { value: 10 }, ty: { value: 'Integer' }, to: 'c' } },
-      { input: { id: '2', op: 'viaValue', from: 'c' } },
+      { input: { id: '2', op: 'viaValue', fr: 'c' } },
       { output: { id: '2', re: { value: 11 }, ty: { value: 'Integer' }, to: 'c' } },
-      { input: { id: '3', op: 'viaBind', from: 'c' } },
+      { input: { id: '3', op: 'viaBind', fr: 'c' } },
       { output: { id: '3', re: { value: 12 }, ty: { value: 'Integer' }, to: 'c' } },
-      { input: { id: '4', op: 'inherited', from: 'c' } },
+      { input: { id: '4', op: 'inherited', fr: 'c' } },
       { output: { id: '4', re: { value: 13 }, ty: { value: 'Integer' }, to: 'c' } },
-      { input: { id: '5', op: 'pairs', from: 'c' } },
+      { input: { id: '5', op: 'pairs', fr: 'c' } },
       { output: { id: '5', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '6', op: 'cell', from: 'c' } },
+      { input: { id: '6', op: 'cell', fr: 'c' } },
       { output: { id: '6', re: { value: 14 }, ty: { value: 'Integer' }, to: 'c' } },
     );
   });
 
   it('a lambda local replying what it captures: a param, a local, two values, in a class, bound, named; and forwarding a call', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'capturedParam'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[5], 'capturedParam'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'capturedLocal', from: 'c' } },
+      { input: { id: '2', op: 'capturedLocal', fr: 'c' } },
       { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [[5], 'capturedTwo'], ty: 'Integer', from: 'c' } },
+      { input: { id: '3', op: [[5], 'capturedTwo'], ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: [5, 5], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '4', op: 'capturedInClass', from: 'c' } },
+      { input: { id: '4', op: 'capturedInClass', fr: 'c' } },
       { output: { id: '4', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '5', op: 'localForwards', from: 'c' } },
+      { input: { id: '5', op: 'localForwards', fr: 'c' } },
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '6', op: [['t'], 'capturedUsed'], ty: 'Text', from: 'c' } },
+      { input: { id: '6', op: [['t'], 'capturedUsed'], ty: 'Text', fr: 'c' } },
       { output: { id: '6', re: { r: 't', v: 't' }, ty: { r: 'Text', v: 'Text' }, to: 'c' } },
     );
   });
 
   it('a lambda local capturing a rest param, and a param holding an instance', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5, 'x'], 'capturedRest'], ty: ['Integer', 'Text'], from: 'c' } },
+      { input: { id: '1', op: [[5, 'x'], 'capturedRest'], ty: ['Integer', 'Text'], fr: 'c' } },
       { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: 'capturedInstance', from: 'c' } },
+      { input: { id: '2', op: 'capturedInstance', fr: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an untyped destructure takes its slots\' types: of a function forwarding a call, by return or as its value, public; in a class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'untypedFwd', from: 'c' } },
+      { input: { id: '1', op: 'untypedFwd', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'untypedFwdValue', from: 'c' } },
+      { input: { id: '2', op: 'untypedFwdValue', fr: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'untypedPublic', from: 'c' } },
+      { input: { id: '3', op: 'untypedPublic', fr: 'c' } },
       { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'inClassDestructure', from: 'c' } },
+      { input: { id: '4', op: 'inClassDestructure', fr: 'c' } },
       { output: { id: '4', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a lambda local replying a call on an instance: two values, braced and not; one value; in a class\'s function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'localOnInstance', from: 'c' } },
+      { input: { id: '1', op: 'localOnInstance', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: 'localOnInstanceBare', from: 'c' } },
+      { input: { id: '2', op: 'localOnInstanceBare', fr: 'c' } },
       { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '3', op: 'localOneOnInstance', from: 'c' } },
+      { input: { id: '3', op: 'localOneOnInstance', fr: 'c' } },
       { output: { id: '3', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'inClassLambda', from: 'c' } },
+      { input: { id: '4', op: 'inClassLambda', fr: 'c' } },
       { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('a lambda local\'s forwarded reply from a guard (bare, braced, an own call, in an else if, a class\'s function, a function) and an if\'s branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'guardOnInstance', from: 'c' } },
+      { input: { id: '1', op: 'guardOnInstance', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: 'guardOnInstanceBraced', from: 'c' } },
+      { input: { id: '2', op: 'guardOnInstanceBraced', fr: 'c' } },
       { output: { id: '2', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '3', op: 'guardOwn', from: 'c' } },
+      { input: { id: '3', op: 'guardOwn', fr: 'c' } },
       { output: { id: '3', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '4', op: 'guardElseIf', from: 'c' } },
+      { input: { id: '4', op: 'guardElseIf', fr: 'c' } },
       { output: { id: '4', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '5', op: 'guardInClass', from: 'c' } },
+      { input: { id: '5', op: 'guardInClass', fr: 'c' } },
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '6', op: 'guardInFunction', from: 'c' } },
+      { input: { id: '6', op: 'guardInFunction', fr: 'c' } },
       { output: { id: '6', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '7', op: 'lambdaTailIf', from: 'c' } },
+      { input: { id: '7', op: 'lambdaTailIf', fr: 'c' } },
       { output: { id: '7', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-      { input: { id: '8', op: 'lambdaReturnIf', from: 'c' } },
+      { input: { id: '8', op: 'lambdaReturnIf', fr: 'c' } },
       { output: { id: '8', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('a lambda given by name to a map or a reduce gives one value for each element', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'mapRef', from: 'c' } },
+      { input: { id: '1', op: 'mapRef', fr: 'c' } },
       { output: { id: '1', re: [3, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
-      { input: { id: '2', op: 'reduceRef', from: 'c' } },
+      { input: { id: '2', op: 'reduceRef', fr: 'c' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
     );
   });

@@ -55,14 +55,14 @@ describe('a, @a and #a are different names — at runtime', () => {
 
   it('a class calls its file\'s helper by the bare name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaFile', from: 'c' } },
+      { input: { id: '1', op: 'viaFile', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a class calls its own @helper by that name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaOwn', from: 'c' } },
+      { input: { id: '1', op: 'viaOwn', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
@@ -71,8 +71,8 @@ describe('a, @a and #a are different names — at runtime', () => {
   // built in the file come before the one $new makes, on every target.
   it('#new numbers its actor after those already made', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Box', from: 'c' } },
-      { output: { id: '1', re: '#<:Box:3>', ty: ':Box', to: 'c', from: ':Box' } },
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:3>', ty: ':Box', to: 'c', fr: ':Box' } },
     );
   });
 });

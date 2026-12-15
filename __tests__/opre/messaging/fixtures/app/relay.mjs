@@ -13,12 +13,12 @@ function create(binding) {
       if (msg.op === undefined) {
         const caller = asked.get(msg.id);
         asked.delete(msg.id);
-        binding.post({ id: caller.id, re: `${msg.re}, at ${msg.to}`, ty: 'Text', to: caller.from });
+        binding.post({ id: caller.id, re: `${msg.re}, at ${msg.to}`, ty: 'Text', to: caller.fr });
         return;
       }
       const id = `r${msg.id}`;
       asked.set(id, msg);
-      binding.post({ id, op: msg.op, ty: msg.ty, to: './greeter', from: ':waiting' });
+      binding.post({ id, op: msg.op, ty: msg.ty, to: './greeter', fr: ':waiting' });
     },
   };
 }

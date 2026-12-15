@@ -205,7 +205,7 @@ const binding = {
 };
 
 const actor = await Actor.create(binding);
-actor.receive({ id: '1', op: 'ping', from: 'caller' });
+actor.receive({ id: '1', op: 'ping', fr: 'caller' });
 ```
 
 ## Erlang target
@@ -222,7 +222,7 @@ writeFileSync('brevity_rt.erl', erlangRuntime());
 
 ```bash
 erlc brevity_rt.erl brevity_actor.erl
-echo '{"id":"1","op":"ping","from":"caller"}' | erl -noshell -pa . -eval 'brevity_actor:main()' -s init stop
+echo '{"id":"1","op":"ping","fr":"caller"}' | erl -noshell -pa . -eval 'brevity_actor:main()' -s init stop
 ```
 
 ## Rust target
@@ -232,7 +232,7 @@ writes stdout in the same wire format as Erlang.
 
 ```bash
 cargo build
-echo '{"id":"1","op":"ping","from":"caller"}' | ./target/debug/brevity-actor
+echo '{"id":"1","op":"ping","fr":"caller"}' | ./target/debug/brevity-actor
 ```
 
 ## Wire format
@@ -242,13 +242,13 @@ Actors communicate with JSON messages.
 Simple op:
 
 ```json
-{ "id": "1", "op": "ping", "from": "caller" }
+{ "id": "1", "op": "ping", "fr": "caller" }
 ```
 
 Op with payload:
 
 ```json
-{ "id": "2", "op": [[{ "n": 5 }], "double"], "ty": { "n": "Integer" }, "from": "caller" }
+{ "id": "2", "op": [[{ "n": 5 }], "double"], "ty": { "n": "Integer" }, "fr": "caller" }
 ```
 
 Reply:
@@ -269,7 +269,7 @@ Unhandled message:
 
 Some internal senders bypass normal external validation rules:
 
-| `from` | Meaning |
+| `fr` | Meaning |
 |---|---|
 | `__parent` | Message from parent actor |
 | `__self` | Internal self-send |
@@ -282,11 +282,11 @@ Actors support state capture and restore through CAM messages.
 Capture:
 
 ```json
-{ "id": "1", "cam": "capture", "from": "parent" }
+{ "id": "1", "cam": "capture", "fr": "parent" }
 ```
 
 Hydrate:
 
 ```json
-{ "id": "2", "cam": [{ "count": 5 }, "hydrate"], "from": "parent" }
+{ "id": "2", "cam": [{ "count": 5 }, "hydrate"], "fr": "parent" }
 ```

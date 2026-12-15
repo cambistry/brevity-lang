@@ -58,17 +58,17 @@ const script = `
 describe('test.set — single positional via set handler', () => {
   it('sets value through `set` dispatch', async () => {
     await expectBehavior(script,
-      { input: { test: { set: 42 }, from: 't' } },
-      { input: { id: '1', test: { get: '~count' }, from: 't' } },
+      { input: { test: { set: 42 }, fr: 't' } },
+      { input: { id: '1', test: { get: '~count' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 42, to: 't' } },
     );
   });
 
   it('overwrites previous value', async () => {
     await expectBehavior(script,
-      { input: { test: { set: 10 }, from: 't' } },
-      { input: { test: { set: 20 }, from: 't' } },
-      { input: { id: '1', test: { get: '~count' }, from: 't' } },
+      { input: { test: { set: 10 }, fr: 't' } },
+      { input: { test: { set: 20 }, fr: 't' } },
+      { input: { id: '1', test: { get: '~count' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 20, to: 't' } },
     );
   });
@@ -93,9 +93,9 @@ describe('test.set — mixed positional + named args', () => {
 
   it('sets with positional + named args', async () => {
     await expectBehavior(script,
-      { input: { test: { set: [11, { label: 'eleven' }], ty: ['Integer', { label: 'Text' }] }, from: 't' }} ,
-      { input: { id: '1', test: { get: '~p' }, from: 't' }} ,
-      { input: { id: '2', test: { get: '~label' }, from: 't' }} ,
+      { input: { test: { set: [11, { label: 'eleven' }], ty: ['Integer', { label: 'Text' }] }, fr: 't' }} ,
+      { input: { id: '1', test: { get: '~p' }, fr: 't' }} ,
+      { input: { id: '2', test: { get: '~label' }, fr: 't' }} ,
       { output: { id: '1', 'ty': 'Integer', re: 11, to: 't' }} ,
       { output: { id: '2', 'ty': 'Text', re: 'eleven', to: 't' } },
     );
@@ -105,9 +105,9 @@ describe('test.set — mixed positional + named args', () => {
 describe('test.set — then mutate with public function', () => {
   it('set state then increment', async () => {
     await expectBehavior(script,
-      { input: { test: { set: 10 }, from: 't' } },
-      { input: { id: '1', test: { op: 'inc!' }, from: 't' } },
-      { input: { id: '2', test: { get: '~count' }, from: 't' } },
+      { input: { test: { set: 10 }, fr: 't' } },
+      { input: { id: '1', test: { op: 'inc!' }, fr: 't' } },
+      { input: { id: '2', test: { get: '~count' }, fr: 't' } },
       { output: expect.objectContaining({ id: '1', re: { count: 11 } }) },
       { output: { id: '2', 'ty': 'Integer', re: 11, to: 't'  }},
     );
@@ -118,7 +118,7 @@ describe('test.set — then mutate with public function', () => {
 describe('test.set — child actor via normal dispatch', () => {
   it('set handler works through child dispatch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'setAndGet', from: 'c' } },
+      { input: { id: '1', op: 'setAndGet', fr: 'c' } },
       { output: { id: '1', 'ty': { value: 'Integer' }, re: { value: 42 }, to: 'c' } },
     );
   });
@@ -127,8 +127,8 @@ describe('test.set — child actor via normal dispatch', () => {
 describe('test.set — target child actor', () => {
   it('sets child state via target then reads via target', async () => {
     await expectBehavior(script,
-      { input: { test: { set: 99, target: '~b' }, from: 't' } },
-      { input: { id: '1', test: { get: '~value', target: '~b' }, from: 't' } },
+      { input: { test: { set: 99, target: '~b' }, fr: 't' } },
+      { input: { id: '1', test: { get: '~value', target: '~b' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 99, to: 't' } },
     );
   });
@@ -137,8 +137,8 @@ describe('test.set — target child actor', () => {
 describe('test.set — nested target', () => {
   it('sets grandchild state via dotted target', async () => {
     await expectBehavior(script,
-      { input: { test: { set: 77, target: '~o ~inner' }, from: 't' } },
-      { input: { id: '1', test: { get: '~val', target: '~o ~inner' }, from: 't' } },
+      { input: { test: { set: 77, target: '~o ~inner' }, fr: 't' } },
+      { input: { id: '1', test: { get: '~val', target: '~o ~inner' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 77, to: 't' } },
     );
   });
@@ -147,7 +147,7 @@ describe('test.set — nested target', () => {
 describe('test.get — target child actor', () => {
   it('reads child state via target', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~value', target: '~c' }, from: 't' } },
+      { input: { id: '1', test: { get: '~value', target: '~c' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 42, to: 't' } },
     );
   });

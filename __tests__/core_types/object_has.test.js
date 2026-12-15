@@ -29,25 +29,25 @@ describe('a tuple holding null, sent and received', () => {
 
   it('goes out with its nulls in place', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'obj', from: 'c' } },
+      { input: { id: '1', op: 'obj', fr: 'c' } },
       { output: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], to: 'c' } },
     );
   });
 
   it('comes in with them: the field there, holding null', async () => {
     await expectBehavior(script,
-      { input: { id: 'g', op: 'got', from: 'c' } },
-      { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
-      { input: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], from: 'Svc' } },
+      { input: { id: 'g', op: 'got', fr: 'c' } },
+      { output: { id: '1', op: 'get', to: 'Svc', fr: ':got' } },
+      { input: { id: '1', re: [null, 2, { k: null }], ty: ['null', 'Integer', { k: 'null' }], fr: 'Svc' } },
       { output: { id: 'g', re: { isNull: true }, ty: { isNull: 'Boolean' }, to: 'c' } },
     );
   });
 
   it('and one the sender never held, not there', async () => {
     await expectBehavior(script,
-      { input: { id: 'g', op: 'got', from: 'c' } },
-      { output: { id: '1', op: 'get', to: 'Svc', from: ':got' } },
-      { input: { id: '1', re: [null, 2], ty: ['null', 'Integer'], from: 'Svc' } },
+      { input: { id: 'g', op: 'got', fr: 'c' } },
+      { output: { id: '1', op: 'get', to: 'Svc', fr: ':got' } },
+      { input: { id: '1', re: [null, 2], ty: ['null', 'Integer'], fr: 'Svc' } },
       { output: { id: 'g', ex: { got: "'k': no field k to destructure" }, to: 'c' } },
     );
   });

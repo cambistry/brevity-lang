@@ -59,66 +59,66 @@ describe('type indexing — runtime', () => {
 
   it('size — Blob vs Text — Blob.size "café" = 5 bytes (é is 2 bytes)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'blobSize', from: 'c' } },
+      { input: { id: '1', op: 'blobSize', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Integer' }, re: { result: 5 }, to: 'c' } },
     );
   });
   it('size — Blob vs Text — Text.size "café" = 4 scalars (precomposed é)', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'textSize', from: 'c' } },
+      { input: { id: '2', op: 'textSize', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Integer' }, re: { result: 4 }, to: 'c' } },
     );
   });
 
   it('size — Blob vs Text with combining chars — Blob.size = 3 bytes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'blobSize2', from: 'c' } },
+      { input: { id: '1', op: 'blobSize2', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Integer' }, re: { result: 3 }, to: 'c' } },
     );
   });
   it('size — Blob vs Text with combining chars — Text.size = 2 scalars', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'textSize2', from: 'c' } },
+      { input: { id: '2', op: 'textSize2', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Integer' }, re: { result: 2 }, to: 'c' } },
     );
   });
 
   it('index_of — Blob vs Text — Blob.index_of = 3 (byte offset)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'blobIdx', from: 'c' } },
+      { input: { id: '1', op: 'blobIdx', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Integer' }, re: { result: 3 }, to: 'c' } },
     );
   });
   it('index_of — Blob vs Text — Text.index_of = 2 (scalar offset)', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'textIdx', from: 'c' } },
+      { input: { id: '2', op: 'textIdx', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Integer' }, re: { result: 2 }, to: 'c' } },
     );
   });
 
   it('slice — Blob vs Text — Text.slice(0,1) = "x" (first scalar only)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'textSlice', from: 'c' } },
+      { input: { id: '1', op: 'textSlice', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Text' }, re: { result: 'x' }, to: 'c' } },
     );
   });
 
   it('first/last — Text — Text.first = "x" (first scalar)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'textFirst', from: 'c' } },
+      { input: { id: '1', op: 'textFirst', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Text' }, re: { result: 'x' }, to: 'c' } },
     );
   });
   it('first/last — Text — Text.last = combining acute (U+0301)', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'textLast', from: 'c' } },
+      { input: { id: '2', op: 'textLast', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Text' }, re: { result: '\u{0301}' }, to: 'c' } },
     );
   });
 
   it('reverse — Text — Text.reverse — reverses scalars (breaks combining)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'textReverse', from: 'c' } },
+      { input: { id: '1', op: 'textReverse', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Text' }, re: { result: 'b\u{0301}xa' }, to: 'c' } },
     );
   });
@@ -129,13 +129,13 @@ describe('type indexing — runtime', () => {
 
   it('Casting — Blob ↔ Text — Blob → Text', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'blobToText', from: 'c' } },
+      { input: { id: '1', op: 'blobToText', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Integer' }, re: { result: 5 }, to: 'c' } },
     );
   });
   it('Casting — Blob ↔ Text — Text → Blob', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'textToBlob', from: 'c' } },
+      { input: { id: '2', op: 'textToBlob', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Integer' }, re: { result: 5 }, to: 'c' } },
     );
   });
@@ -146,67 +146,67 @@ describe('type indexing — runtime', () => {
 
   it('Regex edge cases — regex contains — digits', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'reContainsDigits', from: 'c' } },
+      { input: { id: '1', op: 'reContainsDigits', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Boolean' }, re: { result: true }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex contains — no match', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'reContainsNoMatch', from: 'c' } },
+      { input: { id: '2', op: 'reContainsNoMatch', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Boolean' }, re: { result: false }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex replace all', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'reReplaceAll', from: 'c' } },
+      { input: { id: '3', op: 'reReplaceAll', fr: 'c' } },
       { output: { id: '3', ty: { result: 'Text' }, re: { result: 'abc NUM def NUM' }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex replace first', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'reReplaceFirst', from: 'c' } },
+      { input: { id: '4', op: 'reReplaceFirst', fr: 'c' } },
       { output: { id: '4', ty: { result: 'Text' }, re: { result: 'abc NUM def 456' }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex case insensitive flag', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'reCaseInsensitive', from: 'c' } },
+      { input: { id: '5', op: 'reCaseInsensitive', fr: 'c' } },
       { output: { id: '5', ty: { result: 'Boolean' }, re: { result: true }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex starts_with — match at start', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'reStartsWithDigits', from: 'c' } },
+      { input: { id: '6', op: 'reStartsWithDigits', fr: 'c' } },
       { output: { id: '6', ty: { result: 'Boolean' }, re: { result: true }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex starts_with — no match at start', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: 'reStartsWithNoMatch', from: 'c' } },
+      { input: { id: '7', op: 'reStartsWithNoMatch', fr: 'c' } },
       { output: { id: '7', ty: { result: 'Boolean' }, re: { result: false }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex ends_with', async () => {
     await expectBehavior(script,
-      { input: { id: '8', op: 'reEndsWithDigits', from: 'c' } },
+      { input: { id: '8', op: 'reEndsWithDigits', fr: 'c' } },
       { output: { id: '8', ty: { result: 'Boolean' }, re: { result: true }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex before pattern', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: 'reBeforePattern', from: 'c' } },
+      { input: { id: '9', op: 'reBeforePattern', fr: 'c' } },
       { output: { id: '9', ty: { result: 'Text' }, re: { result: 'price: $' }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex after pattern', async () => {
     await expectBehavior(script,
-      { input: { id: '10', op: 'reAfterPattern', from: 'c' } },
+      { input: { id: '10', op: 'reAfterPattern', fr: 'c' } },
       { output: { id: '10', ty: { result: 'Text' }, re: { result: '42.00' }, to: 'c' } },
     );
   });
   it('Regex edge cases — regex index_of — scalar position', async () => {
     await expectBehavior(script,
-      { input: { id: '11', op: 'reIndexOfPattern', from: 'c' } },
+      { input: { id: '11', op: 'reIndexOfPattern', fr: 'c' } },
       { output: { id: '11', ty: { result: 'Integer' }, re: { result: 4 }, to: 'c' } },
     );
   });

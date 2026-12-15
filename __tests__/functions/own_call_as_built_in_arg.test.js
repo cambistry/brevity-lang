@@ -37,28 +37,28 @@ const script = `
 describe('an own call as a built-in method\'s arg', () => {
   it('a List reply is a List to List.size', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'count', from: 'c' } },
+      { input: { id: '1', op: 'count', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a view read on a cell is too', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'view', from: 'c' } },
+      { input: { id: '1', op: 'view', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a Text reply is a Text to a Text method', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'text', from: 'c' } },
+      { input: { id: '1', op: 'text', fr: 'c' } },
       { output: { id: '1', re: 'ada', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an Integer reply is an index to List.at, as a later arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'at', from: 'c' } },
+      { input: { id: '1', op: 'at', fr: 'c' } },
       { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
     );
   });

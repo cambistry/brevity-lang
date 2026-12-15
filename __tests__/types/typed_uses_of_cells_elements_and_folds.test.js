@@ -95,98 +95,98 @@ const script = `
 describe('typed uses of cells, elements and folds', () => {
   it('a cell\'s arithmetic in a local function\'s Math.max', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'paint!', from: 'c' } },
+      { input: { id: '1', op: 'paint!', fr: 'c' } },
       { output: { id: '1', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a cell in Math.min', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[80], 'fitted'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[80], 'fitted'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: '24', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a regex on a Text param: contains and replace', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['board'], 'matched'], ty: 'Text', from: 'c' } },
+      { input: { id: '1', op: [['board'], 'matched'], ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 'b-rd', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a regex on a Text param: after', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['## Title'], 'matched'], ty: 'Text', from: 'c' } },
+      { input: { id: '1', op: [['## Title'], 'matched'], ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 'Title', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a Boolean list\'s element as an and\'s operand', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'own'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[0], 'own'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('a sum compared in a loop\'s condition', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[3, 2, 1], 0], 'scrolled'], ty: [['%t', 'List', ['Integer', 'Integer', 'Integer']], 'Integer'], from: 'c' } },
+      { input: { id: '1', op: [[[3, 2, 1], 0], 'scrolled'], ty: [['%t', 'List', ['Integer', 'Integer', 'Integer']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a sum bound as an Integer in a map\'s function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[3, 2, 1]], 'sums'], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], from: 'c' } },
+      { input: { id: '1', op: [[[3, 2, 1]], 'sums'], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], fr: 'c' } },
       { output: { id: '1', re: [6, 5, 3], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('a Boolean local appended to a list', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'stale'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[5], 'stale'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: true, ty: ['%t', 'List', 'Boolean'], to: 'c' } },
     );
   });
 
   it('a Text ordered against literals', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['\u0301'], 'mark'], ty: 'Text', from: 'c' } },
+      { input: { id: '1', op: [['\u0301'], 'mark'], ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('an if of local cells written to one, and its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['a', 'b', 'c']], 'found'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], from: 'c' } },
+      { input: { id: '1', op: [[['a', 'b', 'c']], 'found'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a cell read bound untyped after a guard, in a local function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['a'], 'counted!'], ty: ['%t', 'List', 'Text'], from: 'c' } },
+      { input: { id: '1', op: [['a'], 'counted!'], ty: ['%t', 'List', 'Text'], fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a record\'s field, of an element and of a bind of one, in an if', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'named'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[0], 'named'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'a a', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a file-level Boolean bind in an or', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'shown', from: 'c' } },
+      { input: { id: '1', op: 'shown', fr: 'c' } },
       { output: { id: '1', re: 'shown', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a Text if of a literal beside a local, in a map\'s function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['* Inbox', 'done Done']], 'known'], ty: ['%t', 'List', ['Text', 'Text']], from: 'c' } },
+      { input: { id: '1', op: [[['* Inbox', 'done Done']], 'known'], ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
       { output: { id: '1', re: ['inbox', 'done'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });

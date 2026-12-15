@@ -37,11 +37,11 @@ describe('a subscribed function\'s reads through held instances', () => {
 
   it('one held instance, a List of them, and a List one is appended to', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'meet!', from: 'c' } },
+      { input: { id: '1', op: 'meet!', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', to: 'c' }) },
-      { input: { id: '2', op: [[5], 'put!'], ty: 'Integer', from: 'c' } },
+      { input: { id: '2', op: [[5], 'put!'], ty: 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
-      { input: { id: '3', op: 'seen', from: 'c' } },
+      { input: { id: '3', op: 'seen', fr: 'c' } },
       { output: { id: '3', re: [5, 5, 5], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });

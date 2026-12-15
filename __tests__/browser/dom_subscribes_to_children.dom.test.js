@@ -37,7 +37,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     const page = await loadPage(html);
     const dom = await page.connectActor('HTML:div');
 
-    await dom.sendAsync({ id: '1', op: [[{ children: 'Hello' }], '$new'], from: 'caller', ty: { children: ['%t', 'List', 'Text'] } });
+    await dom.sendAsync({ id: '1', op: [[{ children: 'Hello' }], '$new'], fr: 'caller', ty: { children: ['%t', 'List', 'Text'] } });
 
     expect(dom.posts.some(m => m.op === '$sub')).toBe(false);
     expect(dom.posts).toEqual(expect.arrayContaining([
@@ -52,7 +52,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     await page.register('pub', msg => pubPosts.push(msg));
     const dom = await page.connectActor('HTML:div');
 
-    await dom.sendAsync({ id: '1', op: [[{ children: '#<pub:@0>' }], '$new'], from: 'caller', ty: { children: ['%t', 'List', '*'] } });
+    await dom.sendAsync({ id: '1', op: [[{ children: '#<pub:@0>' }], '$new'], fr: 'caller', ty: { children: ['%t', 'List', '*'] } });
 
     // HTML should have routed a subscribe to pub (alias-stripped; `to` becomes
     // the address relative to the recipient).
@@ -60,7 +60,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     expect(pubPosts[0]).toEqual(expect.objectContaining({
       op: '$sub',
       to: ':@0',
-      from: 'HTML:div:1',
+      fr: 'HTML:div:1',
     }));
     expect(typeof pubPosts[0].id).toBe('string');
     expect(pubPosts[0].id.length).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     await page.register('pub', msg => pubPosts.push(msg));
     const dom = await page.connectActor('HTML:div');
 
-    await dom.sendAsync({ id: '1', op: [[{ children: '#<pub:@0>' }], '$new'], from: 'caller', ty: { children: ['%t', 'List', '*'] } });
+    await dom.sendAsync({ id: '1', op: [[{ children: '#<pub:@0>' }], '$new'], fr: 'caller', ty: { children: ['%t', 'List', '*'] } });
 
     const sub = pubPosts[0];
     expect(sub).toBeDefined();
@@ -86,7 +86,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     // element address (HTML @div/1 — what HTML used as the subscribe's from),
     // carrying the sub-id so the element handler can route to the right text
     // node.
-    await page.send({ id: sub.id, re: 'initial', to: 'HTML:div:1', from: 'pub' });
+    await page.send({ id: sub.id, re: 'initial', to: 'HTML:div:1', fr: 'pub' });
 
     // Element text should now be 'initial'.
     const el = await page.connectActor('HTML:div:1');
@@ -103,18 +103,18 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     await page.register('pub', msg => pubPosts.push(msg));
     const dom = await page.connectActor('HTML:div');
 
-    await dom.sendAsync({ id: '1', op: [[{ children: '#<pub:@0>' }], '$new'], from: 'caller', ty: { children: ['%t', 'List', '*'] } });
+    await dom.sendAsync({ id: '1', op: [[{ children: '#<pub:@0>' }], '$new'], fr: 'caller', ty: { children: ['%t', 'List', '*'] } });
 
     const sub = pubPosts[0];
     const el = await page.connectActor('HTML:div:1');
 
-    await page.send({ id: sub.id, re: 'first', to: 'HTML:div:1', from: 'pub' });
+    await page.send({ id: sub.id, re: 'first', to: 'HTML:div:1', fr: 'pub' });
     await expectBehavior(el,
       { input: { id: 'q1', op: 'inner_html' } },
       { output: expect.objectContaining({ re: 'first' }) },
     );
 
-    await page.send({ id: sub.id, re: 'second', to: 'HTML:div:1', from: 'pub' });
+    await page.send({ id: sub.id, re: 'second', to: 'HTML:div:1', fr: 'pub' });
     await expectBehavior(el,
       { input: { id: 'q2', op: 'inner_html' } },
       { output: expect.objectContaining({ re: 'second' }) },
@@ -131,7 +131,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     await dom.sendAsync({
       id: '1',
       op: [[{ children: ['pre ', '#<pub:@0>', ' post'] }], '$new'],
-      from: 'caller',
+      fr: 'caller',
       ty: { children: ['%t', 'List', ['Text', '*', 'Text']] },
     });
 
@@ -139,7 +139,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     const sub = pubPosts[0];
 
     const el = await page.connectActor('HTML:div:1');
-    await page.send({ id: sub.id, re: 'middle', to: 'HTML:div:1', from: 'pub' });
+    await page.send({ id: sub.id, re: 'middle', to: 'HTML:div:1', fr: 'pub' });
 
     await expectBehavior(el,
       { input: { id: 'q1', op: 'inner_html' } },
@@ -157,7 +157,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     await dom.sendAsync({
       id: '1',
       op: [[{ children: ['#<pub:@0>', ' — ', '#<pub:@1>'] }], '$new'],
-      from: 'caller',
+      fr: 'caller',
       ty: { children: ['%t', 'List', ['*', 'Text', '*']] },
     });
 
@@ -168,8 +168,8 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     expect(pubPosts[0].id).not.toBe(pubPosts[1].id);
 
     const el = await page.connectActor('HTML:div:1');
-    await page.send({ id: pubPosts[0].id, re: 'left', to: 'HTML:div:1', from: 'pub' });
-    await page.send({ id: pubPosts[1].id, re: 'right', to: 'HTML:div:1', from: 'pub' });
+    await page.send({ id: pubPosts[0].id, re: 'left', to: 'HTML:div:1', fr: 'pub' });
+    await page.send({ id: pubPosts[1].id, re: 'right', to: 'HTML:div:1', fr: 'pub' });
 
     await expectBehavior(el,
       { input: { id: 'q1', op: 'inner_html' } },
@@ -194,9 +194,9 @@ describe('HTML element — a subscribed element address fills the slot', () => {
     const span = await page.connectActor('HTML:span');
     const div = await page.connectActor('HTML:div');
 
-    await span.sendAsync({ id: '1', op: [[{ children: 'inner' }], '$new'], from: 'caller', ty: { children: ['%t', 'List', 'Text'] } });
-    await div.sendAsync({ id: '2', op: [[{ children: ['[', '#<pub:@0>', ']'] }], '$new'], from: 'caller', ty: { children: ['%t', 'List', ['Text', '*', 'Text']] } });
-    await page.send({ id: pubPosts[0].id, re: '#<HTML:span:1>', to: 'HTML:div:1', from: 'pub' });
+    await span.sendAsync({ id: '1', op: [[{ children: 'inner' }], '$new'], fr: 'caller', ty: { children: ['%t', 'List', 'Text'] } });
+    await div.sendAsync({ id: '2', op: [[{ children: ['[', '#<pub:@0>', ']'] }], '$new'], fr: 'caller', ty: { children: ['%t', 'List', ['Text', '*', 'Text']] } });
+    await page.send({ id: pubPosts[0].id, re: '#<HTML:span:1>', to: 'HTML:div:1', fr: 'pub' });
 
     const el = await page.connectActor('HTML:div:1');
     await expectBehavior(el,
@@ -212,10 +212,10 @@ describe('HTML element — a subscribed element address fills the slot', () => {
     const span = await page.connectActor('HTML:span');
     const div = await page.connectActor('HTML:div');
 
-    await span.sendAsync({ id: '1', op: [[{ children: 'inner' }], '$new'], from: 'caller', ty: { children: ['%t', 'List', 'Text'] } });
-    await div.sendAsync({ id: '2', op: [[{ children: ['[', '#<pub:@0>', ']'] }], '$new'], from: 'caller', ty: { children: ['%t', 'List', ['Text', '*', 'Text']] } });
-    await page.send({ id: pubPosts[0].id, re: '#<HTML:span:1>', to: 'HTML:div:1', from: 'pub' });
-    await page.send({ id: pubPosts[0].id, re: 'plain', to: 'HTML:div:1', from: 'pub' });
+    await span.sendAsync({ id: '1', op: [[{ children: 'inner' }], '$new'], fr: 'caller', ty: { children: ['%t', 'List', 'Text'] } });
+    await div.sendAsync({ id: '2', op: [[{ children: ['[', '#<pub:@0>', ']'] }], '$new'], fr: 'caller', ty: { children: ['%t', 'List', ['Text', '*', 'Text']] } });
+    await page.send({ id: pubPosts[0].id, re: '#<HTML:span:1>', to: 'HTML:div:1', fr: 'pub' });
+    await page.send({ id: pubPosts[0].id, re: 'plain', to: 'HTML:div:1', fr: 'pub' });
 
     const el = await page.connectActor('HTML:div:1');
     await expectBehavior(el,

@@ -388,7 +388,7 @@ function blockExtension(ctx, actor) {
   // The base a name goes to: a block's one; an instance's layer for the parent it's from.
   const baseFor = isBlock ? () => 'this.#base' : (owner) => `this.#_layerBase(${owner})`;
   const hasBase = !!base || layers.length > 0;
-  // Whether a message's \`from\` is our base: a callback from it.
+  // Whether a message's \`fr\` is our base: a callback from it.
   const fromBase = (f) => isBlock ? `(${J(baseSelf)} !== null && ${f} === ${J(baseSelf)})` : layers.length ? `Object.values(this.#_layers).includes(${f})` : 'false';
   const methods = `  // What extends us, for our class's \`$new\` of a layer.
   _extenderRecords() { return [...this.#_extenders.values()]; }
@@ -396,7 +396,7 @@ function blockExtension(ctx, actor) {
   // Whether \`from\` is a recorded extender, or an actor under one.
   #_isExtender(from) {
     if (typeof from !== 'string') return false;
-    for (const { from: k } of this.#_extenders.values()) if (from === k || from.startsWith(k + ':')) return true;
+    for (const { fr: k } of this.#_extenders.values()) if (from === k || from.startsWith(k + ':')) return true;
     return false;
   }
 
@@ -404,8 +404,8 @@ function blockExtension(ctx, actor) {
   // them, for a subscription (\`keep\`).
   #_relay(message, send, fields, route, replyTo, keep = false) {
     const id = this.#_idFor(send);
-    // The reply is ours to send: its \`from\` is the actor we passed it to.
-    const relay = (reply) => { const { _route, _replyTo, from: _from, ...r } = reply; route({ ...r, id: message.id, to: replyTo }); };
+    // The reply is ours to send: its \`fr\` is the actor we passed it to.
+    const relay = (reply) => { const { _route, _replyTo, fr: _from, ...r } = reply; route({ ...r, id: message.id, to: replyTo }); };
     relay.keep = keep;
     this.#_relays.set(id, relay);
     // A subscription passed on: the id it has there, for its \`$unsub\`.
@@ -422,7 +422,7 @@ function blockExtension(ctx, actor) {
     if (opName === null) return message;
     const target = _bv_local_tokens(message.to).pop() ?? null;
     const route = message._route || ((m) => this.#binding.post(m));
-    const replyTo = message._replyTo || message.from;
+    const replyTo = message._replyTo || message.fr;
     const fail = (why) => { route({ id: message.id, ex: { [opName]: why }, to: replyTo }); return null; };
     if (opName === '$extend' && target === null) {
       this.#_onExtend(message, route, replyTo);
@@ -435,25 +435,25 @@ function blockExtension(ctx, actor) {
     if (message.as !== undefined) {
       const as = message.as;
       // A callback from our base, for us or an extender of ours.
-      if (${fromBase('message.from')}) {
-        if (as === ${SELF}) return { ...message, from: '__inner', _replyTo: replyTo, as: undefined, _ctx: null };
+      if (${fromBase('message.fr')}) {
+        if (as === ${SELF}) return { ...message, fr: '__inner', _replyTo: replyTo, as: undefined, _ctx: null };
         const rec = [...this.#_extenders.values()].find(r => r.as === as);
         if (!rec) return fail('unknown_context');
-        if (rec.table.includes(name)) { this.#_relay(message, rec.send, { from: ${SELF}, as }, route, replyTo); return null; }
-        return { ...message, from: '__inner', _replyTo: replyTo, as: undefined, _ctx: rec };
+        if (rec.table.includes(name)) { this.#_relay(message, rec.send, { fr: ${SELF}, as }, route, replyTo); return null; }
+        return { ...message, fr: '__inner', _replyTo: replyTo, as: undefined, _ctx: rec };
       }
       ${!isBlock ? `// From the instance that built us as its layer: run in its context, always.
-      if (this.#_layerCtx && message.from === this.#_layerCtx.from && as === this.#_layerCtx.as) return { ...message, from: '__inner', _replyTo: replyTo, as: undefined, _ctx: this.#_layerCtx };` : ''}
+      if (this.#_layerCtx && message.fr === this.#_layerCtx.fr && as === this.#_layerCtx.as) return { ...message, fr: '__inner', _replyTo: replyTo, as: undefined, _ctx: this.#_layerCtx };` : ''}
       // A delegated call from an extender: run as its delegate, for the context it names.
-      const rec = this.#_extenders.get(JSON.stringify([message.from, as]));
+      const rec = this.#_extenders.get(JSON.stringify([message.fr, as]));
       if (!rec) return fail('unknown_context');
-      ${hasBase ? `if (isCall && !${J(ownFns)}.includes(name)) { this.#_relay(message, this.#_via(${baseFor(`${J(owners)}[name]`)}), { to: undefined, from: ${SELF}, as }, route, replyTo); return null; }` : ''}
-      return { ...message, from: '__inner', _replyTo: replyTo, as: undefined, _ctx: rec };
+      ${hasBase ? `if (isCall && !${J(ownFns)}.includes(name)) { this.#_relay(message, this.#_via(${baseFor(`${J(owners)}[name]`)}), { to: undefined, fr: ${SELF}, as }, route, replyTo); return null; }` : ''}
+      return { ...message, fr: '__inner', _replyTo: replyTo, as: undefined, _ctx: rec };
     }
     if (cellOp && typeof target === 'string') {
-      const inside = ['__self', '__test', '__parent', '__child', '__inner'].includes(message.from);
+      const inside = ['__self', '__test', '__parent', '__child', '__inner'].includes(message.fr);
       // A recorded extender, or the instance that built us as its layer.
-      const extender = !inside && (this.#_isExtender(message.from)${!isBlock ? ' || (this.#_layerCtx !== null && message.from === this.#_layerCtx.from)' : ''});
+      const extender = !inside && (this.#_isExtender(message.fr)${!isBlock ? ' || (this.#_layerCtx !== null && message.fr === this.#_layerCtx.fr)' : ''});
       // A cell we inherit is our base's one cell: an op on it goes there, from
       // anyone for a public one, and its answer comes from us.
       if (${J(forwards)}.includes(target) && (inside || extender || !/^[~#]/.test(target))) {
@@ -461,21 +461,21 @@ function blockExtension(ctx, actor) {
           // The subscription we passed on ends there, under the id it has there.
           const k = replyTo + '|' + message.id + '|:' + target;
           const held = Array.isArray(message.op) || 'ty' in message ? undefined : this.#_relaySubs.get(k);
-          if (!held) { route({ id: message.id, ex: { $unsub: 'unhandled' }, to: replyTo, from: message.to }); return null; }
+          if (!held) { route({ id: message.id, ex: { $unsub: 'unhandled' }, to: replyTo, fr: message.to }); return null; }
           this.#_relaySubs.delete(k);
           this.#_relays.delete(held.id);
           this.#_replyFrom.delete(replyTo + '|' + message.id);
-          queueMicrotask(() => held.send({ id: held.id, op: '$unsub', to: ':' + target, from: ${SELF}, _route: (m) => this.receive(m) }));
+          queueMicrotask(() => held.send({ id: held.id, op: '$unsub', to: ':' + target, fr: ${SELF}, _route: (m) => this.receive(m) }));
           return null;
         }
-        this.#_relay(message, this.#_via(${baseFor('null')}), { to: ':' + target, from: ${SELF} }, route, replyTo, opName === '$sub' || opName === '$sub.');
+        this.#_relay(message, this.#_via(${baseFor('null')}), { to: ':' + target, fr: ${SELF} }, route, replyTo, opName === '$sub' || opName === '$sub.');
         return null;` : 'return message;'}
       }
-      if (extender && target.startsWith('~')) return { ...message, from: '__inner', _replyTo: replyTo };
+      if (extender && target.startsWith('~')) return { ...message, fr: '__inner', _replyTo: replyTo };
     }
     ${hasBase ? `// A name we don't define but inherit: our base runs it, for us.
     if (isCall && !${J(ownFns)}.includes(name) && ${J(inheritedFns)}.includes(name)) {
-      this.#_relay(message, this.#_via(${baseFor(`${J(owners)}[name]`)}), { to: undefined, from: ${SELF}, as: ${SELF} }, route, replyTo);
+      this.#_relay(message, this.#_via(${baseFor(`${J(owners)}[name]`)}), { to: undefined, fr: ${SELF}, as: ${SELF} }, route, replyTo);
       return null;
     }` : ''}
     return message;
@@ -493,11 +493,11 @@ function blockExtension(ctx, actor) {
       route({ id: message.id, ex: { $extend: 'unknown_name' }, to: replyTo });
       return;
     }
-    const as = message.as ?? message.from;
+    const as = message.as ?? message.fr;
     // Callbacks for this context go to the extender, as replies to it do: across the
     // wire, as from us, for one in another actor.
-    const send = message._route ? (m) => message._route(m) : Object.assign((m) => this.#_wireSend({ ...m, to: message.from + (m.to ?? '') }), { wire: true });
-    this.#_extenders.set(JSON.stringify([message.from, as]), { from: message.from, as, table, instance, send });${base ? `
+    const send = message._route ? (m) => message._route(m) : Object.assign((m) => this.#_wireSend({ ...m, to: message.fr + (m.to ?? '') }), { wire: true });
+    this.#_extenders.set(JSON.stringify([message.fr, as]), { fr: message.fr, as, table, instance, send });${base ? `
     try { await this.#_extend(as, [...new Set([...${J(table)}, ...table.filter(n => ${J(baseNames)}.includes(n))])]); }
     catch (ex) { route({ id: message.id, ex: { $extend: ex?.$extend ?? 'error' }, to: replyTo }); return; }` : ''}
     route({ id: message.id, re: [], to: replyTo });
@@ -509,14 +509,14 @@ function blockExtension(ctx, actor) {
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     // Its args tagged as they were made, one of them that value.
     const call = _bv_call_msg(op, Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0])] : undefined);
-    if (!direct && ctx && ctx.table.includes(name)) return this.#_await(ctx.send, { ...call, from: ${SELF}, as: ctx.as });
+    if (!direct && ctx && ctx.table.includes(name)) return this.#_await(ctx.send, { ...call, fr: ${SELF}, as: ctx.as });
     if (!direct && !${J(inheritedFns)}.includes(name)) {
       const id = _bvLocalId();
       const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
-      await this.#dispatch({ id, ...call, from: '__self', _ctx: ctx });
+      await this.#dispatch({ id, ...call, fr: '__self', _ctx: ctx });
       return p;
     }
-    ${hasBase ? `return this.#_await(this.#_via(${baseFor(`(owner ?? ${J(owners)}[name])`)}), { ...call, from: ${SELF}, as: ctx ? ctx.as : ${SELF} });` : `throw new Error('no base to run ' + name);`}
+    ${hasBase ? `return this.#_await(this.#_via(${baseFor(`(owner ?? ${J(owners)}[name])`)}), { ...call, fr: ${SELF}, as: ctx ? ctx.as : ${SELF} });` : `throw new Error('no base to run ' + name);`}
   }
 
   // An id for a message \`send\` delivers: a wire id for one that leaves us (\`send.wire\`),
@@ -533,8 +533,8 @@ function blockExtension(ctx, actor) {
   // A message to another actor, across the wire, as from us.
   #_wireSend(m) {
     const { _route, _scope, ...msg } = m;
-    if (this.#outer) { this.#outer.receive({ ...msg, from: '__child', _asFrom: ${SELF}, _route: _route || (() => {}) }); return; }
-    this.#binding.post({ ...msg, from: ${SELF} });
+    if (this.#outer) { this.#outer.receive({ ...msg, fr: '__child', _asFrom: ${SELF}, _route: _route || (() => {}) }); return; }
+    this.#binding.post({ ...msg, fr: ${SELF} });
   }
 
   // A message sent for its reply.
@@ -549,7 +549,7 @@ function blockExtension(ctx, actor) {
   // A cell an extender may redeclare: read there when the context says so.
   async #_ctxGet(ctx, name, own) {
     if (ctx && ctx.table.includes(name)) {
-      const v = await this.#_await(ctx.send, { op: '$get', to: ':' + name, from: ${SELF}, as: ctx.as });
+      const v = await this.#_await(ctx.send, { op: '$get', to: ':' + name, fr: ${SELF}, as: ctx.as });
       return Array.isArray(v) ? v[0] : v;
     }
     return own();
@@ -558,12 +558,12 @@ function blockExtension(ctx, actor) {
   // And written there; otherwise ours (through its own \`$set\`), or our base's.
   async #_ctxSet(ctx, name, value, inherited = false, owner = null, tag = 'Anything') {
     if (ctx && ctx.table.includes(name)) {
-      const msg = { id: this.#_idFor(ctx.send), ..._bv_call_msg([[value], '$set.'], [[tag]]), to: ':' + name, from: ${SELF}, as: ctx.as, _route: () => {} };
+      const msg = { id: this.#_idFor(ctx.send), ..._bv_call_msg([[value], '$set.'], [[tag]]), to: ':' + name, fr: ${SELF}, as: ctx.as, _route: () => {} };
       queueMicrotask(() => ctx.send(msg));
       return;
     }
     ${hasBase ? `if (inherited) { this.#_baseSet(name, value, owner, tag); return; }` : ''}
-    await this.#dispatch({ id: _bvLocalId(), ..._bv_call_msg([[value], '$set'], [[tag]]), to: ':' + name, from: '__self', _route: () => {} });
+    await this.#dispatch({ id: _bvLocalId(), ..._bv_call_msg([[value], '$set'], [[tag]]), to: ':' + name, fr: '__self', _route: () => {} });
   }
 ${!isBlock && layers.length ? `
   // The layer we built for a parent in another file, as a base.
@@ -575,27 +575,27 @@ ${!isBlock && layers.length ? `
   // \`super(args)\` for a parent in another file: \`$new\` there, \`as\` us, makes our layer
   // and runs its constructor; its reply is the layer's address.
   async #_newLayer(address, op, ty) {
-    const re = await this.#_await(Object.assign((m) => this.#_wireSend(m), { wire: true }), { ..._bv_call_msg(op, ty), to: address, from: ${SELF}, as: ${SELF} });
+    const re = await this.#_await(Object.assign((m) => this.#_wireSend(m), { wire: true }), { ..._bv_call_msg(op, ty), to: address, fr: ${SELF}, as: ${SELF} });
     const v = Array.isArray(re) ? re[0] : re;
     return typeof v === 'string' ? _opre_unbracket(v) : v;
   }
 ` : ''}${hasBase ? `
   // A cell we inherit, read at our base.
   async #_baseRead(name, owner = null) {
-    const v = await this.#_await(this.#_via(${baseFor('owner')}), { op: '$get', to: ':' + name, from: ${SELF} });
+    const v = await this.#_await(this.#_via(${baseFor('owner')}), { op: '$get', to: ':' + name, fr: ${SELF} });
     return Array.isArray(v) ? v[0] : v;
   }
 
   // A write to a cell we inherit, sent to our base: one-way (notes/writes-are-one-way-2026-12-07.md).
   #_baseSet(name, value, owner = null, tag = 'Anything') {
     const base = ${baseFor('owner')};
-    queueMicrotask(() => base.receive({ id: this.#_idFor(base.receive), ..._bv_call_msg([[value], '$set.'], [[tag]]), to: ':' + name, from: ${SELF}, _route: () => {} }));
+    queueMicrotask(() => base.receive({ id: this.#_idFor(base.receive), ..._bv_call_msg([[value], '$set.'], [[tag]]), to: ':' + name, fr: ${SELF}, _route: () => {} }));
   }
 ` : ''}${base ? `
   // Register with our base: for ourselves, or (\`as\`) an extender of ours.
   #_extend(as = null, table = ${J(table)}) {
     const arg = { block: table, ...(as === null && ${J(instanceTable)}.length && { instance: ${J(instanceTable)} }) };
-    return this.#_await(this.#_via(this.#base), { ..._bv_call_msg([[arg], '$extend'], [[_BV_EXTEND_TAGS]]), from: ${SELF}, ...(as !== null && { as }) });
+    return this.#_await(this.#_via(this.#base), { ..._bv_call_msg([[arg], '$extend'], [[_BV_EXTEND_TAGS]]), fr: ${SELF}, ...(as !== null && { as }) });
   }
 ` : ''}
 `;
@@ -630,7 +630,7 @@ function homeExtension(ctx) {
     const b = ${J(birth)}[cls];
     if (!b || (!layer && !b.early)) return {};
     // A layer is its builder's alone: no one else reaches it.
-    return { created: (i) => { const at = this.#_publishInstance(b.selector, i); if (layer) this.#_layerOwner.set(at, layer.from); return at; }, ...(layer && { layerCtx: layer }) };
+    return { created: (i) => { const at = this.#_publishInstance(b.selector, i); if (layer) this.#_layerOwner.set(at, layer.fr); return at; }, ...(layer && { layerCtx: layer }) };
   }
 
   // A class of ours extends one in another file: its \`$extend\` there, waited for.
@@ -638,7 +638,7 @@ function homeExtension(ctx) {
     const id = String(++this.#nextId);
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve, reject });
-      this.#binding.post({ id, ..._bv_call_msg([[{ block: [], instance }], '$extend'], [[_BV_EXTEND_TAGS]]), to: address, from: ':' + _opre_quote(selector) });
+      this.#binding.post({ id, ..._bv_call_msg([[{ block: [], instance }], '$extend'], [[_BV_EXTEND_TAGS]]), to: address, fr: ':' + _opre_quote(selector) });
     });
   }
 
@@ -656,7 +656,7 @@ function homeExtension(ctx) {
         return true;
       }
       const recs = this.#_classExt.get(target) ?? [];
-      recs.push({ from, as: message.as ?? from, instance });
+      recs.push({ fr: from, as: message.as ?? from, instance });
       this.#_classExt.set(target, recs);
       route({ id: message.id, re: [], to: replyTo });
       return true;
@@ -664,11 +664,11 @@ function homeExtension(ctx) {
     if (opName === '$new' && message.as !== undefined) {
       const under = (k) => typeof from === 'string' && (from === k || from.startsWith(k + ':'));
       const recs = classes[target].block ? (this.#_instances.get(target)?._extenderRecords?.() ?? []) : (this.#_classExt.get(target) ?? []);
-      const rec = recs.find(r => under(r.from));
+      const rec = recs.find(r => under(r.fr));
       if (!rec) { route({ id: message.id, ex: { $new: 'unknown_context' }, to: replyTo }); return true; }
       // Its callbacks go to the actor that built it, across the wire.
       const owner = from;
-      this.#_pendingLayer = { from: owner, as: message.as, table: rec.instance || [], send: Object.assign((m) => { const { _route, ...w } = m; this.#binding.post({ ...w, to: owner + (m.to ?? '') }); }, { wire: true }) };
+      this.#_pendingLayer = { fr: owner, as: message.as, table: rec.instance || [], send: Object.assign((m) => { const { _route, ...w } = m; this.#binding.post({ ...w, to: owner + (m.to ?? '') }); }, { wire: true }) };
     }
     return false;
   }
@@ -1184,7 +1184,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   if (ext?.base) allInitLines.unshift('    await this.#_extend();');
   // A layer runs in the context of the instance that built it, its constructor too.
   if (ext) allInitLines.unshift(ext.isBlock ? '    const _ctx = null;' : '    const _ctx = this.#_layerCtx;');
-  // Its construction's \`from\`, as its \`(:from)\` reads it (notes/receiving-from-2026-11-30.md).
+  // Its construction's \`from\`, as its \`(:fr)\` reads it (notes/receiving-from-2026-11-30.md).
   if (mergedActor.requestFields) allInitLines.unshift('    const _reqFrom = this.#_reqFrom;');
   const finalInitBody = allInitLines.length > 0
     ? `\n${allInitLines.join('\n')}\n  `
@@ -1236,17 +1236,17 @@ ${publishesClasses ? `\n  #_instances = new Map()\n  #_layerOwner = new Map()\n 
   #_remoteRoutes = null
   #_lift = null${mergedActor.requestFields ? '\n  #_reqFrom = \':\'' : ''}${hasDeferred ? '\n  #_pendingCells = new Map()\n  #_joins = []' : ''}${actor.spawnable ? '\n  #_starting = null' : ''}${actor.name && ctx.readsOuter ? '\n  #outer = null\n  #chain = []\n  #_at = null' : ''}${!actor.name && ctx.readsOuter ? '\n  #_selfFwd = new Map()' : ''}${homeExt ? homeExt.fields : ''}${ext ? ext.fields : ''}
 ${fieldSection ? fieldSection + '\n' : ''}
-  // A reply's \`from\` is the \`to\` its request named: by sender and id, kept for a
+  // A reply's \`fr\` is the \`to\` its request named: by sender and id, kept for a
   // subscription's updates.
   #_replyFrom = new Map()
   #_withReplyFrom(b) {
     return { ...b, post: (m) => {
-      if (m && !('op' in m) && ('re' in m || 'ex' in m) && typeof m.to === 'string' && m.from === undefined) {
+      if (m && !('op' in m) && ('re' in m || 'ex' in m) && typeof m.to === 'string' && m.fr === undefined) {
         const k = m.to + '|' + m.id;
         const r = this.#_replyFrom.get(k);
         if (r !== undefined) {
           if (!r.keep || 'ex' in m) this.#_replyFrom.delete(k);
-          m = { ...m, from: r.to };
+          m = { ...m, fr: r.to };
         }
       }
       b.post(_bv_sorted(m));
@@ -1312,7 +1312,7 @@ ${actor.spawnable ? `
     // A quiet one (\`$sub.\`) is evaluated now, for what it reads, and its value isn't sent.
     if (sub.quiet) {
       sub.quiet = false;
-      const say = message._route || ((m) => this.#binding.post({ to: sub.from, ...m }));
+      const say = message._route || ((m) => this.#binding.post({ to: sub.fr, ...m }));
       message = { ...message, _route: (m) => { if (!('re' in m)) say(m); } };
     }
     try { await this.#dispatch({ ...message, _ans: ans }); }
@@ -1327,7 +1327,7 @@ ${actor.spawnable ? `
   // A subscription evaluated again, for its subscriber, as a replay is.
   #_republish(sub) {
     const op = sub.args != null ? [sub.args, sub.target] : sub.target;
-    this.#_answer({ id: sub.id, op, ...(sub.args != null && sub.ty !== undefined ? { ty: sub.ty } : {}), from: '__parent', _replyTo: sub.from, _sub: sub, _route: sub.route || ((m) => this.#binding.post(m)) });
+    this.#_answer({ id: sub.id, op, ...(sub.args != null && sub.ty !== undefined ? { ty: sub.ty } : {}), fr: '__parent', _replyTo: sub.fr, _sub: sub, _route: sub.route || ((m) => this.#binding.post(m)) });
   }
 
   #_endDeps(sub) {
@@ -1338,9 +1338,9 @@ ${actor.spawnable ? `
 
   #_unsubDep(dep) {
     this.#pending.delete(dep.id);
-    if (dep.child) { dep.child.receive({ id: dep.id, op: '$unsub', to: dep.to, from: '__parent', _route: (m) => this.receive(m) }); return; }
+    if (dep.child) { dep.child.receive({ id: dep.id, op: '$unsub', to: dep.to, fr: '__parent', _route: (m) => this.receive(m) }); return; }
     const msg = { id: dep.id, op: '$unsub', to: dep.to };
-    if (dep.from !== undefined) msg['from'] = dep.from;
+    if (dep.fr !== undefined) msg['fr'] = dep.fr;
     this.#out(msg, true);
   }
 
@@ -1360,7 +1360,7 @@ ${actor.spawnable ? `
     // A kept read takes its id, as a read sent would: nothing is sent under it.
     if (held) { ++this.#nextId; return held.value; }
     const id = String(++this.#nextId);
-    const dep = { id, to: subTo, from };
+    const dep = { id, to: subTo, fr: from };
     ans.sub.deps.set(key, dep);
     const sub = ans.sub;
     dep.value = new Promise((resolve, reject) => this.#pending.set(id, {
@@ -1378,7 +1378,7 @@ ${actor.spawnable ? `
     ty = subTy;
     const msg = { id, op: wireOp, to: subTo };
     if (ty !== undefined) msg['ty'] = ty;
-    if (from !== undefined) msg['from'] = from;
+    if (from !== undefined) msg['fr'] = from;
     this.#out(msg);
     return dep.value;
   }
@@ -1402,7 +1402,7 @@ ${actor.spawnable ? `
     if (typeof to === 'string' && /^#<(?:[.][.])?:/.test(to)) {
       const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
       const held = this.#_heldAt(_opre_unbracket(to));
-      const msg = { id, op, from: '__parent', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) };
+      const msg = { id, op, fr: '__parent', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) };
       if (held) held.receive(msg); else this.receive({ ...msg, to: _opre_unbracket(to) });
       return p;
     }
@@ -1411,7 +1411,7 @@ ${actor.spawnable ? `
       this.#pending.set(id, { resolve, reject, to });
       const _msg = { id, op, to };
       if (ty !== undefined) _msg['ty'] = ty;
-      if (from !== undefined) _msg['from'] = from;
+      if (from !== undefined) _msg['fr'] = from;
       this.#out(_msg);
     });
   }
@@ -1433,13 +1433,13 @@ ${actor.spawnable ? `
     // actor holding us goes up.
     if (typeof to === 'string' && /^#<(?:[.][.])?:/.test(to)) {
       const held = this.#_heldAt(_opre_unbracket(to));
-      if (held) { held.receive({ id, op, from: '__parent', _route: () => {}, ...(ty !== undefined ? { ty } : {}) }); return; }
-      this.receive({ id, op, to: to.slice(2, -1), from: '__self', _route: () => {}, ...(ty !== undefined ? { ty } : {}) });
+      if (held) { held.receive({ id, op, fr: '__parent', _route: () => {}, ...(ty !== undefined ? { ty } : {}) }); return; }
+      this.receive({ id, op, to: to.slice(2, -1), fr: '__self', _route: () => {}, ...(ty !== undefined ? { ty } : {}) });
       return;
     }
     const _msg = { id, op, to };
     if (ty !== undefined) _msg['ty'] = ty;
-    if (from !== undefined) _msg['from'] = from;
+    if (from !== undefined) _msg['fr'] = from;
     this.#out(_msg, true);
   }
 
@@ -1454,8 +1454,8 @@ ${actor.spawnable ? `
     // as our parents would translate them (\`lift\`).
     // It's sent from our scope, under our address: unknown for an instance (until it has one).
     if (this.#outer) {
-      const _asScope = this.#_at === null ? undefined : this.#_at + (msg.from ?? '');
-      this.#outer.receive({ ...(this.#_lift ? this.#_lift(msg) : msg), from: '__child', _route: (m) => this.receive(m), _silent: silent, _asScope });
+      const _asScope = this.#_at === null ? undefined : this.#_at + (msg.fr ?? '');
+      this.#outer.receive({ ...(this.#_lift ? this.#_lift(msg) : msg), fr: '__child', _route: (m) => this.receive(m), _silent: silent, _asScope });
       return;
     }` : ''}
     this.#binding.post(${!actor.name && publishesClasses ? 'this.#_wireArgs(msg)' : 'msg'});
@@ -1469,7 +1469,7 @@ ${actor.spawnable ? `
       this.#_newPending.set(id, (addr) => addr === undefined ? reject(new Error("a reply's re is a list")) : resolve(addr));
       const _msg = { id, op, to };
       if (ty !== undefined) _msg['ty'] = ty;
-      if (from !== undefined) _msg['from'] = from;
+      if (from !== undefined) _msg['fr'] = from;
       this.#out(_msg);
     });
   }
@@ -1486,15 +1486,15 @@ ${actor.spawnable ? `
       const done = (addr) => addr === undefined ? reject(new Error('$new: the reply names no actor (re: ["#<…>"])'))
         : resolve(addr !== null ? '#<' + addr + '>' : addr);
       this.#_newPending.set(id, done);
-      if (held && /^#<:/.test(to)) { this.receive({ id, op, to: _opre_unbracket(to), from: '__parent', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) }); return; }
+      if (held && /^#<:/.test(to)) { this.receive({ id, op, to: _opre_unbracket(to), fr: '__parent', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) }); return; }
       const _msg = { id, op, to };
       if (ty !== undefined) _msg['ty'] = ty;
-      if (from !== undefined) _msg['from'] = from;
+      if (from !== undefined) _msg['fr'] = from;
       this.#out(_msg);
     });
   }${(!mergedActor.name && ctx.actorNames.size > 0) || ctx.wrappedChildParams.size > 0 || ctx.usesChildSend ? `
 
-  // \`scope\`: the calling scope, which the child's \`(:from)\` reads.
+  // \`scope\`: the calling scope, which the child's \`(:fr)\` reads.
   // \`named\`: whether the args' last value is the named ones; the message carries their tags.
   // A function value of ours crossing into an actor we hold is written as it sees it: under the
   // actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`
@@ -1577,7 +1577,7 @@ ${actor.spawnable ? `
       const keepTy = (v, m) => { if (Array.isArray(m) && v?._ty !== undefined) Object.defineProperty(m, '_ty', { value: v._ty }); return m; };
       this.#pending.set(id, { resolve: (v) => resolve(keepTy(v, mine(v))), reject });
       const call = _bv_call_op(op, ty);
-      child.receive({ id, op: call.op, ...(call.ty !== undefined && { ty: call.ty }), from: '__parent', _route: (msg) => this.receive(msg), ...(scope !== undefined && { _scope: scope }) });
+      child.receive({ id, op: call.op, ...(call.ty !== undefined && { ty: call.ty }), fr: '__parent', _route: (msg) => this.receive(msg), ...(scope !== undefined && { _scope: scope }) });
     });
   }
 
@@ -1588,7 +1588,7 @@ ${actor.spawnable ? `
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
     if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty); return; }
     const call = _bv_call_op(op, ty);
-    child.receive({ id: _bvLocalId(), op: call.op, ...(call.ty !== undefined && { ty: call.ty }), from: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
+    child.receive({ id: _bvLocalId(), op: call.op, ...(call.ty !== undefined && { ty: call.ty }), fr: '__parent', _route: () => {}, ...(scope !== undefined && { _scope: scope }) });
   }
 
   // A call on the result of a call. The receiver is whatever the first call
@@ -1637,7 +1637,7 @@ ${actor.spawnable ? `
       onEx: (ex) => { if (!dep.got) { sub.deps.delete(key); reject(ex); } },
     }));
     const call = args !== null ? _bv_call_op([args, '$sub'], ty) : { op: '$sub', ty };
-    child.receive({ id, op: call.op, to: dep.to, ...(call.ty !== undefined && { ty: call.ty }), from: '__parent', _route: (m) => this.receive(m), ...(scope !== undefined && { _scope: scope }) });
+    child.receive({ id, op: call.op, to: dep.to, ...(call.ty !== undefined && { ty: call.ty }), fr: '__parent', _route: (m) => this.receive(m), ...(scope !== undefined && { _scope: scope }) });
     return dep.value;
   }
 ` : ''}${fnSection}
@@ -1660,7 +1660,7 @@ ${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state)
       const _refs = {${[...allFieldNames].map(n => ` ${JSON.stringify(wireLabel(n))}: this.#${stateKey(n)}`).join(',')} };
       const child = _refs[childName];
       if (!child || typeof child.receive !== 'function') {
-        this.#binding.post({ id: message.id, ex: { target: 'not_found' }, to: message.from });
+        this.#binding.post({ id: message.id, ex: { target: 'not_found' }, to: message.fr });
         return;
       }
       const rest = parts.slice(1);
@@ -1668,13 +1668,13 @@ ${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state)
       delete fwd.target;
       if (rest.length > 0) fwd.target = rest.join(' ');
       if ('set' in fwd || 'update' in fwd) {
-        child.receive({ test: fwd, from: message.from });
+        child.receive({ test: fwd, fr: message.fr });
       } else {
         const fwdId = String(++this.#nextId);
         this.#_testFwd.set(fwdId, (reply) => {
           this.#binding.post({ ...reply, id: message.id });
         });
-        child.receive({ id: fwdId, test: fwd, from: message.from });
+        child.receive({ id: fwdId, test: fwd, fr: message.fr });
       }
       return;
     }
@@ -1691,7 +1691,7 @@ ${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state)
       const _re = ${publishesClasses ? 'this.#_wireOwn([_v])' : '[_v]'};
       const _tag = ${publishesClasses ? 'this.#_wireOwnTy([_v], _tag0 != null ? [_tag0] : undefined)' : '_tag0 != null ? [_tag0] : undefined'};
       const _one = _bv_reply_of(_re, _tag);
-      const _post = { id: message.id, re: _one.re, to: message.from };
+      const _post = { id: message.id, re: _one.re, to: message.fr };
       if (_one.ty != null) { _post['ty'] = _one.ty; _post.re = _bv_text_map(_post.re, _post['ty'], _bv_text_esc); }
       this.#binding.post(_post);
     } else if ('set' in t || 'update' in t) {
@@ -1700,9 +1700,9 @@ ${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state)
       const _v = 'set' in t ? t.set : t.update;
       const _lone = t.ty !== undefined ? _bv_lone_tag(t.ty) : !Array.isArray(_v) && !(_v !== null && typeof _v === 'object');
       const payload = _lone ? [_v] : Array.isArray(_v) ? _v : [_bvNamedArgs({ ..._v })];
-      this.#dispatch({ ..._bv_call_msg([payload, 'set' in t ? '$set' : '$update'], t.ty === undefined ? undefined : [_lone ? [t.ty] : t.ty]), from: '__self' });
+      this.#dispatch({ ..._bv_call_msg([payload, 'set' in t ? '$set' : '$update'], t.ty === undefined ? undefined : [_lone ? [t.ty] : t.ty]), fr: '__self' });
     } else if ('op' in t) {
-      await this.#dispatch({ id: message.id, op: t.op, ...('ty' in t ? { ty: t.ty } : {}), ...('to' in t ? { to: t.to } : {}), from: '__test', _replyTo: message.from });
+      await this.#dispatch({ id: message.id, op: t.op, ...('ty' in t ? { ty: t.ty } : {}), ...('to' in t ? { to: t.to } : {}), fr: '__test', _replyTo: message.fr });
     }
   }
 
@@ -1715,7 +1715,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve: (v) => resolve(Array.isArray(v) ? v[0] : v), reject });
       const owner = this.#chain[level - 1];
-      queueMicrotask(() => owner.receive({ id, op: '$get', to: ':' + name, from: '__child', _route: (msg) => this.receive(msg) }));
+      queueMicrotask(() => owner.receive({ id, op: '$get', to: ':' + name, fr: '__child', _route: (msg) => this.receive(msg) }));
     });
   }
 
@@ -1723,27 +1723,27 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   // message from inside it, delivered as a read is.
   #_up(level) {
     const owner = this.#chain[level - 1];
-    return { receive: (msg) => queueMicrotask(() => owner.receive({ ...msg, from: '__inner' })) };
+    return { receive: (msg) => queueMicrotask(() => owner.receive({ ...msg, fr: '__inner' })) };
   }
 
 ` : ''}${!actor.name && ctx.readsOuter ? `  // A class of this file calling one of our dependencies: we make the call as our
   // own, and pass its reply back.
   // A class block speaks for itself across the wire (\`$extend\`, a delegated call, a
-  // callback): its address, under ours, is the message's \`from\` (\`_asFrom\`).
+  // callback): its address, under ours, is the message's \`fr\` (\`_asFrom\`).
   #_outerCall(message) {
-    const { _route, _silent, from, _asFrom, _asScope, _scope, id: childId, ...call } = message;
+    const { _route, _silent, fr: from, _asFrom, _asScope, _scope, id: childId, ...call } = message;
     // Its own id, so the reply, to its address, is routed to it as it is.
     if (_asFrom) {
       // Under its own id; its reply, to its address, comes back to it (even before
       // it's published).
       if (!_silent && _route) this.#_selfFwd.set(_asFrom + '|' + childId, { route: _route, id: childId });
-      this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id: childId, from: _asFrom })' : '{ ...call, id: childId, from: _asFrom }'});
+      this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id: childId, fr: _asFrom })' : '{ ...call, id: childId, fr: _asFrom }'});
       return;
     }
     // From its scope, under its own id: its reply, to that address, reaches it as any
     // message to it does.
     if (_asScope === undefined) throw new Error('internal: a class sends from no address');
-    this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id: childId, from: _asScope })' : '{ ...call, id: childId, from: _asScope }'});
+    this.#binding.post(${publishesClasses ? 'this.#_wireArgs({ ...call, id: childId, fr: _asScope })' : '{ ...call, id: childId, fr: _asScope }'});
   }
 
 ` : ''}${readable ? `  // \`$get\` to one of our names: \`{ read, tag, open }\`, open for a public cell; \`tag\` null
@@ -1785,7 +1785,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     const id = String(++this.#nextId);
     const r = new Promise((resolve, reject) => this.#pending.set(id, handler ? { persistent: true, handler } : { resolve, reject }));
     const at = p.owner && p.owner !== this && typeof p.owner.receive === 'function' ? p.owner : this;
-    at.receive({ id, op, to: ':' + p.name, from: at === this ? '__self' : '__parent', _route: (msg) => this.receive(msg) });
+    at.receive({ id, op, to: ':' + p.name, fr: at === this ? '__self' : '__parent', _route: (msg) => this.receive(msg) });
     return r;
   }
 
@@ -1801,7 +1801,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
       const { op: upCall, ty } = _bv_call_op(upOp, Array.isArray(upOp) && upOp.length > 1 && Array.isArray(upOp[0]) ? [BvObject.argsTy(upOp[0], named)] : undefined);
       const id = _bvLocalId();
       const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
-      this.receive({ id, op: upCall, to: at, from: '__inner', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) });
+      this.receive({ id, op: upCall, to: at, fr: '__inner', _route: (m) => this.receive(m), ...(ty !== undefined && { ty }) });
       return p;
     }` : ''}
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
@@ -1815,12 +1815,12 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     // A call to ourself never leaves us: a local id (_bvLocalId).
     const id = _bvLocalId();${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
     if (${JSON.stringify([...silentFnNames].filter(n => !intrinsicArm(n)).map(wireLabel))}.includes(_opName)) {
-      this.#dispatch({ id, op, ...(ty !== undefined && { ty }), from: '__self', ...(scope !== undefined && { _scope: scope }) });
+      this.#dispatch({ id, op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }) });
       return;
     }` : ''}
     const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
-    // The calling scope, which a callee's \`(:from)\` reads.
-    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), from: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }) });
+    // The calling scope, which a callee's \`(:fr)\` reads.
+    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }) });
     return p;
   }
 
@@ -1878,12 +1878,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     };
     // A self-return says "me" with \`#<:>\`, tagged \`:\`.
     // A call it makes through the file actor (\`lift\`) is translated here and
-    // by each parent above us, but its \`from\` is the file actor's.
+    // by each parent above us, but its \`fr\` is the file actor's.
     inst._adoptBinding({
       fault: (f) => this.#binding.fault?.(f),
       post: (msg) => {
         const { ty, ...rest } = msg;
-        const out = { ...local(rest), to: msg.to, from: msg.from ? _opre_under(msg.from, addr) : ':' + addr };
+        const out = { ...local(rest), to: msg.to, fr: msg.fr ? _opre_under(msg.fr, addr) : ':' + addr };
         if ('ty' in msg) out['ty'] = localTy(ty);
         // A reply carrying an actor of ours names it, and gives its type.
         if ('re' in out) {
@@ -2012,11 +2012,11 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   }
 
 ` : ''}  receive(message) {
-    // A bracketed \`to\`, \`from\` or \`ty\` is malformed: rejected, never routed.
+    // A bracketed \`to\`, \`fr\` or \`ty\` is malformed: rejected, never routed.
     if (_opre_bad_address(message)) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
       if (message.id !== undefined && typeof _op === 'string') {
-        (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'bad_address' }, to: _opre_unbracket(message.from) });
+        (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'bad_address' }, to: _opre_unbracket(message.fr) });
       }
       return;
     }${actor.name ? `
@@ -2029,16 +2029,16 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     }` : ''}
     // A request from another actor that names where it went: its reply comes from there.
     if ('op' in message && typeof message.to === 'string' && message.to !== '' && message.to !== ':'
-        && typeof message.from === 'string' && !message.from.startsWith('__')) {
+        && typeof message.fr === 'string' && !message.fr.startsWith('__')) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
       // An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
-      if (_op !== '$unsub') this.#_replyFrom.set((message._replyTo || message.from) + '|' + message.id, { to: message.to, keep: _op === '$sub' || _op === '$sub.' });
+      if (_op !== '$unsub') this.#_replyFrom.set((message._replyTo || message.fr) + '|' + message.id, { to: message.to, keep: _op === '$sub' || _op === '$sub.' });
     }
     // A one-slot tuple in brackets, in an op's args or its tags, is malformed wherever it's going:
     // refused before it's routed, as #dispatch refuses one to us.
     if ('op' in message && typeof message.to === 'string' && message.to !== '' && message.to !== ':' && _bv_malformed(message)) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
-      (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'bad_op' }, to: message._replyTo || message.from, from: message.to });
+      (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'bad_op' }, to: message._replyTo || message.fr, fr: message.to });
       return;
     }${!actor.name && ctx.readsOuter ? `
     // A reply to a class of ours that spoke for itself (\`_asFrom\`).
@@ -2067,7 +2067,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         const _at = _opre_join(_toks.slice(0, _n));
         const _inst = this.#_instances.get(_at);
         // A layer, to anyone but the actor that built it, isn't there.
-        if (_inst && 'op' in message && this.#_layerOwner.has(_at) && message.from !== this.#_layerOwner.get(_at)) break;
+        if (_inst && 'op' in message && this.#_layerOwner.has(_at) && message.fr !== this.#_layerOwner.get(_at)) break;
         if (_inst) { _inst.receive({ ...message, to: _toks.length > _n ? _opre_join([null, ..._toks.slice(_n)]) : undefined }); return; }
         // One not yet published takes the replies to its scopes.
         const _born = 'op' in message ? undefined : this.#_bornAt.get(_at);
@@ -2080,7 +2080,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       cb(message);
       return;
     }${!actor.name && ctx.readsOuter ? `
-    if (message.from === '__child' && (message.op !== '$get' || message._asFrom) && typeof message.to === 'string' && message._route) { this.#_outerCall(message); return; }
+    if (message.fr === '__child' && (message.op !== '$get' || message._asFrom) && typeof message.to === 'string' && message._route) { this.#_outerCall(message); return; }
 ` : ''}${heldSingletons.length ? `
     // A reply to a scope of a private singleton of ours (\`:~q:ask\`) is its to take.
     if (!('op' in message) && typeof message.to === 'string') {
@@ -2119,20 +2119,20 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       // No matching pending — may need to forward to a proxy via remote routes
     }
     if (message.cam === 'capture') {
-      this.#binding.post({ id: message.id, re: this.#capture(), to: message.from });
+      this.#binding.post({ id: message.id, re: this.#capture(), to: message.fr });
       return;
     }
     if (Array.isArray(message.cam) && message.cam[message.cam.length - 1] === 'hydrate') {
       this.#hydrate(message.cam[0]);
-      this.#binding.post({ id: message.id, re: 'hydrate', to: message.from });
+      this.#binding.post({ id: message.id, re: 'hydrate', to: message.fr });
       return;
     }
     if (message.test) {
       this.#_test(message);
       return;
     }
-    if (this.#_remoteRoutes && message.from) {
-      const proxy = this.#_remoteRoutes.get(message.from);
+    if (this.#_remoteRoutes && message.fr) {
+      const proxy = this.#_remoteRoutes.get(message.fr);
       if (proxy) { proxy.receive(message); return; }
     }
     // A reply nobody is waiting for, such as one to a silent call, has nothing to run.
@@ -2152,12 +2152,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // A one-slot tuple in brackets is malformed, from anyone.
     if (_bv_malformed(message)) {
       const _name = typeof message.op === 'string' ? message.op : message.op[message.op.length - 1];
-      (message._route || (message.from === '__self' ? (msg) => this.receive(msg) : (msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_name]: 'bad_op' }, to: message._replyTo || message.from });
+      (message._route || (message.fr === '__self' ? (msg) => this.receive(msg) : (msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_name]: 'bad_op' }, to: message._replyTo || message.fr });
       return;
     }
     // A message of the program's own, with args and no tags, is tagged as its args were made.
     if (!('ty' in message) && Array.isArray(message.op) && message.op.length > 1 && (!Array.isArray(message.op[0]) || message.op[0].length)
-        && (message.from === '__self' || message.from === '__parent' || message.from === '__inner')) {
+        && (message.fr === '__self' || message.fr === '__parent' || message.fr === '__inner')) {
       const _a = _bv_args_of(message.op[0]), _t = BvObject.argsTy(_a);
       message = { ...message, ty: _a.length === 1 ? _t[0] : _t };
     }${hasEntries ? `
@@ -2169,10 +2169,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       if (_e) {
         // Not one we have, or protected or private and asked from outside: not there.
         const _entry = _e[1] + (_op === '$set' ? 'set_at__!' : 'at__');
-        const _inside = message.from === '__self' || message.from === '__test' || message.from === '__parent' || message.from === '__child' || message.from === '__inner';
+        const _inside = message.fr === '__self' || message.fr === '__test' || message.fr === '__parent' || message.fr === '__child' || message.fr === '__inner';
         if (!${JSON.stringify(entryOps)}.includes(_entry) || (_e[1] !== '' && !_inside)) {
-          const _replyTo = message._replyTo || message.from;
-          (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'unhandled' }, to: _replyTo, ...(_op === '$unsub' ? { from: message.to } : {}) });
+          const _replyTo = message._replyTo || message.fr;
+          (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'unhandled' }, to: _replyTo, ...(_op === '$unsub' ? { fr: message.to } : {}) });
           return;
         }
         const _args = _op === '$set' && Array.isArray(message.op) && message.op.length > 1 ? _bv_args_of(message.op[0], _bv_op_tys(message)?.[0]) : [];
@@ -2190,8 +2190,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     const { id } = message;${ext ? `
     // The context a delegated call runs in: an extender's record, or none.
     const _ctx = ${ext.isBlock ? 'message._ctx ?? null' : "'_ctx' in message ? message._ctx : this.#_layerCtx"};` : ''}
-    const from = message.from;
-    // The request's \`from\` as a function's \`(:from)\` reads it: as it arrived, or for
+    const from = message.fr;
+    // The request's \`fr\` as a function's \`(:fr)\` reads it: as it arrived, or for
     // a direct local call the calling scope.
     const _reqFrom = message._scope ?? from;
     const _replyTo = message._replyTo || from;
@@ -2221,7 +2221,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       // Its args are kept with their tags, which a replay sends with them. What it
       // answers is evaluated as the subscription's: the reads it makes go out as \`$sub\`s.
       if (!message._ans) {
-        const _rec = { id, from: _replyTo, args: _subArgs, ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null, target: _target, ...(opName === '$sub.' && { quiet: true }) };
+        const _rec = { id, fr: _replyTo, args: _subArgs, ...('ty' in message ? { ty: message['ty'] } : {}), route: message._route || null, target: _target, ...(opName === '$sub.' && { quiet: true }) };
         if (_subs) _subs.push(_rec);
         return this.#_answer({ ...message, _sub: _rec });
       }
@@ -2255,8 +2255,8 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       const _say = message._route || ((msg) => this.#binding.post(msg));
       const _named = message._named ?? message.to;
       const _subs = _target !== null && !Array.isArray(message.op) && !('ty' in message) ? this.#_cellSubs?.get(_target) : undefined;
-      const _at = _subs ? _subs.findIndex((s) => s.id === id && s.from === _replyTo && (message._key === undefined || (s.args != null && _bv_args_of(s.args, s.ty)[0] === message._key))) : -1;
-      if (_at < 0) { _say({ id, ex: { $unsub: 'unhandled' }, to: _replyTo, from: _named }); return; }
+      const _at = _subs ? _subs.findIndex((s) => s.id === id && s.fr === _replyTo && (message._key === undefined || (s.args != null && _bv_args_of(s.args, s.ty)[0] === message._key))) : -1;
+      if (_at < 0) { _say({ id, ex: { $unsub: 'unhandled' }, to: _replyTo, fr: _named }); return; }
       // A replay of it still being worked out says nothing when it is done, and ends
       // what it opened then.
       const _ended = _subs[_at];

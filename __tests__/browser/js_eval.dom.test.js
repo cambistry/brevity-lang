@@ -27,11 +27,11 @@ describe('browser inline script — JS eval', () => {
     const replies = [];
     await page.register('t', msg => replies.push(msg));
 
-    await page.send({ id: '1', op: 'run', from: 't', to: 'script#main' });
+    await page.send({ id: '1', op: 'run', fr: 't', to: 'script#main' });
     await page.evaluate(() => new Promise(r => setTimeout(r, 20)));
 
     expect(replies).toEqual([
-      { id: '1', 'ty': 'Text', re: '3', from: 'script#main', to: 't' },
+      { id: '1', 'ty': 'Text', re: '3', fr: 'script#main', to: 't' },
     ]);
   });
 });
@@ -56,11 +56,11 @@ describe('browser inline script — JS eval reads page state', () => {
     const replies = [];
     await page.register('t', msg => replies.push(msg));
 
-    await page.send({ id: '1', op: 'run', from: 't', to: 'script#main' });
+    await page.send({ id: '1', op: 'run', fr: 't', to: 'script#main' });
     await page.evaluate(() => new Promise(r => setTimeout(r, 20)));
 
     expect(replies).toEqual([
-      { id: '1', 'ty': 'Text', re: 'Hello Eval', from: 'script#main', to: 't' },
+      { id: '1', 'ty': 'Text', re: 'Hello Eval', fr: 'script#main', to: 't' },
     ]);
   });
 });

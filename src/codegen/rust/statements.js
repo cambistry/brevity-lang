@@ -2531,7 +2531,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         lines.push(`${I}    let seq = self.send_seq.get();`);
         lines.push(`${I}    self.send_seq.set(seq + 1);`);
         lines.push(`${I}    let mut _subs = self.state.get("${subsKey}").and_then(|v| v.as_array().cloned()).unwrap_or_default();`);
-        lines.push(`${I}    _subs.push(json!({ "id": seq.to_string(), "from": "__own", "slot": ${slot} }));`);
+        lines.push(`${I}    _subs.push(json!({ "id": seq.to_string(), "fr": "__own", "slot": ${slot} }));`);
         lines.push(`${I}    self.state.insert("${subsKey}".to_string(), Value::Array(_subs));`);
         if (!s.expr.quiet) {
           lines.push(`${I}    let _cur = self.state.get("${stateKey(label)}").cloned().unwrap_or(Value::Null);`);
@@ -3649,7 +3649,7 @@ function pushRustFnReplay(fnSourceName, I, lines, keyGuard = null) {
       lines.push(`${I}    let _fn_subs = self.state.get(&${subsKeyFor(fnFullName)}).and_then(|v| v.as_array().cloned()).unwrap_or_default();`);
       lines.push(`${I}    for _sub in _fn_subs {`);
       lines.push(`${I}        let _fn_sub_id = _sub.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
-      lines.push(`${I}        let _fn_sub_from = _sub.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
+      lines.push(`${I}        let _fn_sub_from = _sub.get("fr").and_then(|v| v.as_str()).unwrap_or("").to_string();`);
       if (keyGuard) lines.push(`${I}        if bv_arg_values(_sub.get("args").unwrap_or(&Value::Null), _sub.get("ty").filter(|t| !t.is_null())).get(0).and_then(|v| v.as_str()) != Some((${keyGuard}).as_str()) { continue; }`);
       lines.push(`${I}        let _owner = self.bv_${childPrefix}_owner();`);
       lines.push(`${I}        self.bv_republish(&(_owner, ${JSON.stringify(fnFullName)}.to_string(), _fn_sub_id, _fn_sub_from));`);

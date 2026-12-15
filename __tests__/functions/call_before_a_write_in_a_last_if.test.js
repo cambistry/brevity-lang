@@ -31,11 +31,11 @@ describe('a call to another actor before a write, in a body\'s last if', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 'a', op: 'arrange!', from: 'c' } },
-        { output: { id: '1', op: [[3], 'fill!'], ty: 'Integer', to: 'svc', from: ':arrange!:@0' } },
+        { input: { id: 'a', op: 'arrange!', fr: 'c' } },
+        { output: { id: '1', op: [[3], 'fill!'], ty: 'Integer', to: 'svc', fr: ':arrange!:@0' } },
         { input: { id: '1', re: 0, ty: 'Integer' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
-        { input: { id: 'b', op: 'count', from: 'c' } },
+        { input: { id: 'b', op: 'count', fr: 'c' } },
         { output: { id: 'b', re: 1, ty: 'Integer', to: 'c' } },
       ],
     });
@@ -45,11 +45,11 @@ describe('a call to another actor before a write, in a body\'s last if', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 'a', op: 'bump!', from: 'c' } },
+        { input: { id: 'a', op: 'bump!', fr: 'c' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
-        { input: { id: 'b', op: 'touches', from: 'c' } },
+        { input: { id: 'b', op: 'touches', fr: 'c' } },
         { output: { id: 'b', re: 1, ty: 'Integer', to: 'c' } },
-        { input: { id: 'c', op: 'count', from: 'c' } },
+        { input: { id: 'c', op: 'count', fr: 'c' } },
         { output: { id: 'c', re: 5, ty: 'Integer', to: 'c' } },
       ],
     });

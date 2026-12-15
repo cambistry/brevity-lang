@@ -944,7 +944,7 @@ fn bv_addr_to(v: &str) -> String {
     v.strip_prefix("#<").and_then(|t| t.strip_suffix('>')).unwrap_or(v).to_string()
 }
 
-// A received message is malformed when its \`to\` or \`from\` holds an address
+// A received message is malformed when its \`to\` or \`fr\` holds an address
 // value's \`#<…>\`, or any of its \`ty\` tags does: those fields are bare.
 #[allow(dead_code)]
 fn bv_bad_address(msg: &Value) -> bool {
@@ -957,7 +957,7 @@ fn bv_bad_address(msg: &Value) -> bool {
             _ => false,
         }
     }
-    bracketed(msg.get("to")) || bracketed(msg.get("from")) || msg.get("ty").is_some_and(any_tag)
+    bracketed(msg.get("to")) || bracketed(msg.get("fr")) || msg.get("ty").is_some_and(any_tag)
 }
 
 // A message as it goes out: its \`to\` is bare, never an address value's

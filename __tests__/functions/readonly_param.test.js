@@ -26,7 +26,7 @@ describe('readonly param — &Type permits reads', () => {
         return :result
       end @run
     `,
-      { input: { id: '1', op: 'run', from: 'c' } },
+      { input: { id: '1', op: 'run', fr: 'c' } },
       { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [10, 20, 30] }, to: 'c' } },
     );
   });
@@ -84,9 +84,9 @@ describe('readonly param — &Type is live', () => {
 
   it('a subscriber sees the cell now and after each write', async () => {
     const actor = await (await compileActor(script)).spawn();
-    await actor.sendAsync({ id: '1', op: 'watch', from: 'c' });
-    await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
-    await actor.sendAsync({ id: '3', op: 'bump!', from: 'c' });
+    await actor.sendAsync({ id: '1', op: 'watch', fr: 'c' });
+    await actor.sendAsync({ id: '2', op: 'bump!', fr: 'c' });
+    await actor.sendAsync({ id: '3', op: 'bump!', fr: 'c' });
     expect(notes(actor)).toEqual([
       expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
       expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
@@ -96,8 +96,8 @@ describe('readonly param — &Type is live', () => {
 
   it('a named one is live too', async () => {
     const actor = await (await compileActor(script)).spawn();
-    await actor.sendAsync({ id: '1', op: 'watchNamed', from: 'c' });
-    await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
+    await actor.sendAsync({ id: '1', op: 'watchNamed', fr: 'c' });
+    await actor.sendAsync({ id: '2', op: 'bump!', fr: 'c' });
     expect(notes(actor)).toEqual([
       expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
       expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
@@ -106,8 +106,8 @@ describe('readonly param — &Type is live', () => {
 
   it('a `*` one is live too', async () => {
     const actor = await (await compileActor(script)).spawn();
-    await actor.sendAsync({ id: '1', op: 'watchStar', from: 'c' });
-    await actor.sendAsync({ id: '2', op: 'bump!', from: 'c' });
+    await actor.sendAsync({ id: '1', op: 'watchStar', fr: 'c' });
+    await actor.sendAsync({ id: '2', op: 'bump!', fr: 'c' });
     expect(notes(actor)).toEqual([
       expect.objectContaining({ op: [[0], 'note.'], to: './svc' }),
       expect.objectContaining({ op: [[1], 'note.'], to: './svc' }),
@@ -115,9 +115,9 @@ describe('readonly param — &Type is live', () => {
   });
 
   it('a class that only reads it gets the cell\'s value', () => expectBehavior(script,
-    { input: { id: '1', op: 'bump!', from: 'c' } },
+    { input: { id: '1', op: 'bump!', fr: 'c' } },
     { output: expect.objectContaining({ id: '1', re: '#<:>', to: 'c' }) },
-    { input: { id: '2', op: 'read', from: 'c' } },
+    { input: { id: '2', op: 'read', fr: 'c' } },
     { output: { id: '2', re: 1, 'ty': 'Integer', to: 'c' } },
   ));
 });
@@ -140,11 +140,11 @@ describe('readonly param — a subscription that writes a cell of the file', () 
   `;
 
   it('the cell holds what the callback last wrote', () => expectBehavior(script,
-    { input: { id: '1', op: 'watch', from: 'c' } },
+    { input: { id: '1', op: 'watch', fr: 'c' } },
     { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
-    { input: { id: '2', op: 'bump!', from: 'c' } },
+    { input: { id: '2', op: 'bump!', fr: 'c' } },
     { output: { id: '2', re: '#<:>', 'ty': '*', to: 'c' } },
-    { input: { id: '3', op: 'last', from: 'c' } },
+    { input: { id: '3', op: 'last', fr: 'c' } },
     { output: { id: '3', re: 10, 'ty': 'Integer', to: 'c' } },
   ));
 });

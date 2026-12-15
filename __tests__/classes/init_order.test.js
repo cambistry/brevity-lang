@@ -181,21 +181,21 @@ describe('a class constructed before a cell its construction reads', () => {
 
   it("reads the cell's value from its line", async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~seen', target: '~o ~i' }, from: 't' } },
+      { input: { id: '1', test: { get: '~seen', target: '~o ~i' }, fr: 't' } },
       { output: { id: '1', re: 8, ty: 'Integer', to: 't' } },
     );
   });
 
   it('the block goes on past it', async () => {
     await expectBehavior(script,
-      { input: { id: '2', test: { get: '~after', target: '~o' }, from: 't' } },
+      { input: { id: '2', test: { get: '~after', target: '~o' }, fr: 't' } },
       { output: { id: '2', re: 70, ty: 'Integer', to: 't' } },
     );
   });
 
   it("a class of the file reading the file actor's cell", async () => {
     await expectBehavior(script,
-      { input: { id: '3', test: { get: '~s', target: '~kid' }, from: 't' } },
+      { input: { id: '3', test: { get: '~s', target: '~kid' }, fr: 't' } },
       { output: { id: '3', re: 8, ty: 'Integer', to: 't' } },
     );
   });
@@ -218,7 +218,7 @@ describe('a class two levels down reading a later cell', () => {
 
   it('waits for the cell two actors up', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~d', target: '~o ~i ~dd' }, from: 't' } },
+      { input: { id: '1', test: { get: '~d', target: '~o ~i ~dd' }, fr: 't' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 't' } },
     );
   });
@@ -238,21 +238,21 @@ describe('a read below its declaration', () => {
 
   it('reads the declared value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'b', from: 'c' } },
+      { input: { id: '1', op: 'b', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 2, to: 'c' } },
     );
   });
 
   it('a call below every cell it reads', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'c', from: 'c' } },
+      { input: { id: '2', op: 'c', fr: 'c' } },
       { output: { id: '2', ty: 'Integer', re: 12, to: 'c' } },
     );
   });
 
   it('a function declared above the cell it reads, called after construction', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'f', from: 'c' } },
+      { input: { id: '3', op: 'f', fr: 'c' } },
       { output: { id: '3', re: 10, ty: 'Integer', to: 'c' } },
     );
   });

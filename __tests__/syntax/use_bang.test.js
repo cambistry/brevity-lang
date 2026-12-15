@@ -44,26 +44,26 @@ describe('use! — runtime', () => {
   it('in the body, it brings its actor into existence as the body runs; a use there sends nothing', async () => {
     await createActor(script, { expects: [
       { output: { op: '$use', to: './audit' } },
-      { input: { id: '1', op: 'one', from: 'c' } },
+      { input: { id: '1', op: 'one', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     ] });
   });
 
   it('in a function, where it runs; the actor answers as any does', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'wake!', from: 'c' } },
+      { input: { id: '1', op: 'wake!', fr: 'c' } },
       { output: { op: '$use', to: './plugin' } },
-      { output: { id: '1', op: 'ping', to: './plugin', from: ':wake!' } },
-      { input: { id: '1', re: 'pong', ty: 'Text', from: './plugin' } },
+      { output: { id: '1', op: 'ping', to: './plugin', fr: ':wake!' } },
+      { input: { id: '1', re: 'pong', ty: 'Text', fr: './plugin' } },
       { output: { id: '1', re: 'pong', ty: 'Text', to: 'c' } },
     );
   });
 
   it('as an expression, its value is the dependency', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'register.', from: 'c' } },
+      { input: { id: '2', op: 'register.', fr: 'c' } },
       { output: { op: '$use', to: './extra' } },
-      { output: { id: '1', op: [['#<./extra>'], 'add.'], to: './reg', ty: null, from: ':register.' } },
+      { output: { id: '1', op: [['#<./extra>'], 'add.'], to: './reg', ty: null, fr: ':register.' } },
     );
   });
 });
@@ -71,15 +71,15 @@ describe('use! — runtime', () => {
 describe('use — runtime', () => {
   it('in a function, it sends nothing: the first post is the call', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'plain', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './plain', from: ':plain' } },
+      { input: { id: '1', op: 'plain', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './plain', fr: ':plain' } },
     );
   });
 
   it('as an expression, it sends nothing: the first post is the call', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'plainExpr', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './plainexpr', from: ':plainExpr' } },
+      { input: { id: '1', op: 'plainExpr', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './plainexpr', fr: ':plainExpr' } },
     );
   });
 });

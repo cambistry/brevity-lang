@@ -25,7 +25,7 @@ const host = await start([appOf('terminal', { root })], { process: proc, spawn }
 const [app] = host.roots;
 const settle = () => new Promise((r) => setImmediate(r));
 let n = 0;
-const ask = (op) => host.send(app, { id: String(++n), op, from: 'c' });
+const ask = (op) => host.send(app, { id: String(++n), op, fr: 'c' });
 await settle();
 const take = () => written.splice(0).join('');
 
@@ -123,59 +123,59 @@ describe('terminal', () => {
   // by its id, its member and its sender, and nothing is replied (notes/reactive-reads-2026-12-04.md).
   it('a key subscription ended by $unsub hears no more keys; the app\'s own still does', async () => {
     const KEY = '../../../system/terminal:key';
-    const first = host.send(app, { id: 'k', op: '$sub.', to: KEY, from: 'c' });
+    const first = host.send(app, { id: 'k', op: '$sub.', to: KEY, fr: 'c' });
     await settle();
     stdin.emit('data', 'a');
     expect(await first).toEqual({ id: 'k', re: 'a', ty: 'Text', to: 'c' });
     let said = false;
-    host.send(app, { id: 'k', op: '$unsub', to: KEY, from: 'c' }).then(() => { said = true; });
+    host.send(app, { id: 'k', op: '$unsub', to: KEY, fr: 'c' }).then(() => { said = true; });
     await settle();
     stdin.emit('data', 'b');
     await settle();
     expect(said).toBe(false);
     expect((await ask('seen')).re[0]).toBe('b');
-    expect(await host.send(app, { id: 'k', op: '$unsub', to: KEY, from: 'c' }))
+    expect(await host.send(app, { id: 'k', op: '$unsub', to: KEY, fr: 'c' }))
       .toEqual({ id: 'k', ex: { $unsub: 'unhandled' }, to: 'c' });
   });
 
   it('a mouse subscription ended by $unsub hears no more reports', async () => {
     const MOUSE = '../../../system/terminal:mouse';
-    const first = host.send(app, { id: 'm', op: '$sub.', to: MOUSE, from: 'c' });
+    const first = host.send(app, { id: 'm', op: '$sub.', to: MOUSE, fr: 'c' });
     await settle();
     stdin.emit('data', '\x1b[<64;1;1M');
     expect((await first).re).toEqual(expect.objectContaining({ x: 0n, y: 0n }));
     let said = false;
-    host.send(app, { id: 'm', op: '$unsub', to: MOUSE, from: 'c' }).then(() => { said = true; });
+    host.send(app, { id: 'm', op: '$unsub', to: MOUSE, fr: 'c' }).then(() => { said = true; });
     await settle();
     stdin.emit('data', '\x1b[<65;3;2M');
     await settle();
     expect(said).toBe(false);
     expect((await ask('clicked')).re[0]).toBe('wheel-down 2 1');
-    expect(await host.send(app, { id: 'm', op: '$unsub', to: MOUSE, from: 'c' }))
+    expect(await host.send(app, { id: 'm', op: '$unsub', to: MOUSE, fr: 'c' }))
       .toEqual({ id: 'm', ex: { $unsub: 'unhandled' }, to: 'c' });
   });
 
   // A key or a click has no value now: only `$sub.` takes them (notes/sub-quiet-2026-12-05.md).
   it('a $sub to keys or the mouse fails', async () => {
-    expect(await host.send(app, { id: 'kk', op: '$sub', to: '../../../system/terminal:key', from: 'c' }))
+    expect(await host.send(app, { id: 'kk', op: '$sub', to: '../../../system/terminal:key', fr: 'c' }))
       .toEqual({ id: 'kk', ex: { $sub: 'unhandled' }, to: 'c' });
-    expect(await host.send(app, { id: 'mm', op: '$sub', to: '../../../system/terminal:mouse', from: 'c' }))
+    expect(await host.send(app, { id: 'mm', op: '$sub', to: '../../../system/terminal:mouse', fr: 'c' }))
       .toEqual({ id: 'mm', ex: { $sub: 'unhandled' }, to: 'c' });
   });
 
   it('a size subscription ended by $unsub hears no more resizes', async () => {
     const SIZE = '../../../system/terminal:size';
-    expect(await host.send(app, { id: 'z', op: '$sub', to: SIZE, from: 'c' }))
+    expect(await host.send(app, { id: 'z', op: '$sub', to: SIZE, fr: 'c' }))
       .toEqual({ id: 'z', re: { columns: 120n, rows: 40n }, ty: { columns: 'Integer', rows: 'Integer' }, to: 'c' });
     let said = false;
-    host.send(app, { id: 'z', op: '$unsub', to: SIZE, from: 'c' }).then(() => { said = true; });
+    host.send(app, { id: 'z', op: '$unsub', to: SIZE, fr: 'c' }).then(() => { said = true; });
     await settle();
     Object.assign(stdout, { columns: 90, rows: 20 });
     stdout.emit('resize');
     await settle();
     expect(said).toBe(false);
     expect(await ask('seen')).toEqual({ id: String(n), re: ['b', 90n, 20n], ty: ['Text', 'Integer', 'Integer'], to: 'c' });
-    expect(await host.send(app, { id: 'z', op: '$unsub', to: SIZE, from: 'c' }))
+    expect(await host.send(app, { id: 'z', op: '$unsub', to: SIZE, fr: 'c' }))
       .toEqual({ id: 'z', ex: { $unsub: 'unhandled' }, to: 'c' });
   });
 

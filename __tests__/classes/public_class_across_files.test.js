@@ -224,9 +224,9 @@ describe('caller side', () => {
   it('Svc.Counter() sends #new, then calls the address in the reply', async () => {
     const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'viaSvc', from: 'c' } },
-      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', from: ':viaSvc' } },
-      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', from: './svc' } },
+      { input: { id: 'x', op: 'viaSvc', fr: 'c' } },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', fr: ':viaSvc' } },
+      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', fr: './svc' } },
       { output: expect.objectContaining({ op: 'get', to: './svc:Counter:1' }) },
     );
   });
@@ -234,9 +234,9 @@ describe('caller side', () => {
   it('a header binding sends #new, then calls the address in the reply', async () => {
     const actor = await createActor(HEADER_CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'viaHeader', from: 'c' } },
-      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', from: ':viaHeader' } },
-      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', from: './svc' } },
+      { input: { id: 'x', op: 'viaHeader', fr: 'c' } },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', fr: ':viaHeader' } },
+      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', fr: './svc' } },
       { output: expect.objectContaining({ op: 'get', to: './svc:Counter:1' }) },
     );
   });
@@ -244,10 +244,10 @@ describe('caller side', () => {
   it('an instance constructs through its own address', async () => {
     const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'viaInstance!', from: 'c' } },
-      { output: { id: '1', op: '$new', to: './svc', from: ':viaInstance!' } },
-      { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', from: './svc' } },
-      { output: { id: '2', op: '$new', to: 'Svc/7:W!', from: ':viaInstance!' } },
+      { input: { id: 'x', op: 'viaInstance!', fr: 'c' } },
+      { output: { id: '1', op: '$new', to: './svc', fr: ':viaInstance!' } },
+      { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
+      { output: { id: '2', op: '$new', to: 'Svc/7:W!', fr: ':viaInstance!' } },
     );
   });
 });
@@ -322,8 +322,8 @@ describe('checks', () => {
   it('a header-bound class can be constructed in place', async () => {
     const actor = await createActor(HEADER_CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'headerInPlace', from: 'c' } },
-      { output: { id: '1', op: [[1, { step: 1 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', from: ':headerInPlace' } },
+      { input: { id: 'x', op: 'headerInPlace', fr: 'c' } },
+      { output: { id: '1', op: [[1, { step: 1 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', fr: ':headerInPlace' } },
     );
   });
 
@@ -390,9 +390,9 @@ describe('a new actor used in place', () => {
   it('in a chain: #new, then a call to the address in the reply', async () => {
     const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'chain', from: 'c' } },
-      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', from: ':chain' } },
-      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', from: './svc' } },
+      { input: { id: 'x', op: 'chain', fr: 'c' } },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', fr: ':chain' } },
+      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', fr: './svc' } },
       { output: expect.objectContaining({ id: '2', op: 'get', to: './svc:Counter:1' }) },
     );
   });
@@ -400,9 +400,9 @@ describe('a new actor used in place', () => {
   it('in a return: #new, and the reply carries the address', async () => {
     const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'give', from: 'c' } },
-      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', from: ':give' } },
-      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', from: './svc' } },
+      { input: { id: 'x', op: 'give', fr: 'c' } },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', fr: ':give' } },
+      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', fr: './svc' } },
       { output: { id: 'x', re: '#<./svc:Counter:1>', ty: './svc:Counter', to: 'c' } },
     );
   });
@@ -410,9 +410,9 @@ describe('a new actor used in place', () => {
   it('as an argument: the function calls the address it was given', async () => {
     const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'pass', from: 'c' } },
-      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', from: ':pass' } },
-      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', from: './svc' } },
+      { input: { id: 'x', op: 'pass', fr: 'c' } },
+      { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', fr: ':pass' } },
+      { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', fr: './svc' } },
       { output: expect.objectContaining({ op: 'get', to: './svc:Counter:1' }) },
     );
   });
@@ -421,11 +421,11 @@ describe('a new actor used in place', () => {
     it('asks that instance, not the shared address', async () => {
       const actor = await createActor(CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'instanceChain', from: 'c' } },
-        { output: { id: '1', op: '$new', to: './svc', from: ':instanceChain' } },
-        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', from: './svc' } },
-        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', from: ':instanceChain' } },
-        { input: { id: '2', re: '#<Svc/7:Counter:1>', 'ty': 'Svc/7:Counter', from: 'Svc/7' } },
+        { input: { id: 'x', op: 'instanceChain', fr: 'c' } },
+        { output: { id: '1', op: '$new', to: './svc', fr: ':instanceChain' } },
+        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
+        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', fr: ':instanceChain' } },
+        { input: { id: '2', re: '#<Svc/7:Counter:1>', 'ty': 'Svc/7:Counter', fr: 'Svc/7' } },
         { output: expect.objectContaining({ id: '3', op: 'get', to: 'Svc/7:Counter:1' }) },
       );
     });
@@ -433,29 +433,29 @@ describe('a new actor used in place', () => {
     it('returned, it still asks that instance', async () => {
       const actor = await createActor(CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'instanceGive', from: 'c' } },
-        { output: { id: '1', op: '$new', to: './svc', from: ':instanceGive' } },
-        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', from: './svc' } },
-        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', from: ':instanceGive' } },
+        { input: { id: 'x', op: 'instanceGive', fr: 'c' } },
+        { output: { id: '1', op: '$new', to: './svc', fr: ':instanceGive' } },
+        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
+        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', fr: ':instanceGive' } },
       );
     });
 
     it('as an argument, it still asks that instance', async () => {
       const actor = await createActor(CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'instancePass', from: 'c' } },
-        { output: { id: '1', op: '$new', to: './svc', from: ':instancePass' } },
-        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', from: './svc' } },
-        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', from: ':instancePass' } },
+        { input: { id: 'x', op: 'instancePass', fr: 'c' } },
+        { output: { id: '1', op: '$new', to: './svc', fr: ':instancePass' } },
+        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
+        { output: { id: '2', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', fr: ':instancePass' } },
       );
     });
 
     it('an unclaimed entry can be constructed and called in place', async () => {
       const actor = await createActor(CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'own', from: 'c' } },
-        { output: { id: '1', op: '$new', to: './svc', from: ':own' } },
-        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', from: './svc' } },
+        { input: { id: 'x', op: 'own', fr: 'c' } },
+        { output: { id: '1', op: '$new', to: './svc', fr: ':own' } },
+        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
         { output: expect.objectContaining({ id: '2', op: 'plain', to: 'Svc/7' }) },
       );
     });
@@ -465,9 +465,9 @@ describe('a new actor used in place', () => {
     it('in a chain', async () => {
       const actor = await createActor(HEADER_CALLER, { compileOptions: { remotes } });
       await expectActorBehavior(actor,
-        { input: { id: 'x', op: 'headerChain', from: 'c' } },
-        { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', from: ':headerChain' } },
-        { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', from: './svc' } },
+        { input: { id: 'x', op: 'headerChain', fr: 'c' } },
+        { output: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: './svc:Counter', fr: ':headerChain' } },
+        { input: { id: '1', re: '#<./svc:Counter:1>', 'ty': './svc:Counter', fr: './svc' } },
         { output: expect.objectContaining({ id: '2', op: 'get', to: './svc:Counter:1' }) },
       );
     });
@@ -569,34 +569,34 @@ describe('qualified annotations', () => {
 describe('receiver side', () => {
   it('constructs, replies with an address, and routes to the new actor', async () => {
     await expectBehavior(SVC,
-      { input: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: ':Counter', from: 'c' } },
-      { output: { id: '1', re: '#<:Counter:1>', 'ty': ':Counter', to: 'c', from: ':Counter' } },
-      { input: { id: '2', op: 'get', to: ':Counter:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: 5, to: 'c', from: ':Counter:1' }) },
+      { input: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: ':Counter', fr: 'c' } },
+      { output: { id: '1', re: '#<:Counter:1>', 'ty': ':Counter', to: 'c', fr: ':Counter' } },
+      { input: { id: '2', op: 'get', to: ':Counter:1', fr: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: 5, to: 'c', fr: ':Counter:1' }) },
     );
   });
 
   it('each construction is its own actor', async () => {
     await expectBehavior(SVC,
-      { input: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: ':Counter', from: 'c' } },
+      { input: { id: '1', op: [[5, { step: 2 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: ':Counter', fr: 'c' } },
       { output: expect.objectContaining({ re: '#<:Counter:1>' }) },
-      { input: { id: '2', op: [[10, { step: 1 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: ':Counter', from: 'c' } },
+      { input: { id: '2', op: [[10, { step: 1 }], '$new'], ty: ['Integer', { step: 'Integer' }], to: ':Counter', fr: 'c' } },
       { output: expect.objectContaining({ re: '#<:Counter:2>' }) },
-      { input: { id: '3', op: 'inc!', to: ':Counter:1', from: 'c' } },
-      { output: { id: '3', re: '#<:Counter:1>', 'ty': ':Counter', to: 'c', from: ':Counter:1' } },
-      { input: { id: '4', op: 'get', to: ':Counter:1', from: 'c' } },
+      { input: { id: '3', op: 'inc!', to: ':Counter:1', fr: 'c' } },
+      { output: { id: '3', re: '#<:Counter:1>', 'ty': ':Counter', to: 'c', fr: ':Counter:1' } },
+      { input: { id: '4', op: 'get', to: ':Counter:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '4', re: 7 }) },
-      { input: { id: '5', op: 'get', to: ':Counter:2', from: 'c' } },
+      { input: { id: '5', op: 'get', to: ':Counter:2', fr: 'c' } },
       { output: expect.objectContaining({ id: '5', re: 10 }) },
     );
   });
 
   it('keeps the ! in the selector', async () => {
     await expectBehavior(SVC,
-      { input: { id: '1', op: '$new', to: ':W!', from: 'c' } },
+      { input: { id: '1', op: '$new', to: ':W!', fr: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './log' }) },
-      { output: { id: '1', re: '#<:W!:1>', 'ty': ':W!', to: 'c', from: ':W!' } },
-      { input: { id: '2', op: 'one', to: ':W!:1', from: 'c' } },
+      { output: { id: '1', re: '#<:W!:1>', 'ty': ':W!', to: 'c', fr: ':W!' } },
+      { input: { id: '2', op: 'one', to: ':W!:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 1 }) },
     );
   });
@@ -604,21 +604,21 @@ describe('receiver side', () => {
   // #new is an op like any other: args with no ty are refused, and the ty is checked.
   it('refuses args without a ty', async () => {
     await expectBehavior(SVC,
-      { input: { id: '1', op: [[5, { step: 2 }], '$new'], to: ':Counter', from: 'c' } },
-      { output: { id: '1', ex: { '$new': 'schema_required' }, to: 'c', from: ':Counter' } },
+      { input: { id: '1', op: [[5, { step: 2 }], '$new'], to: ':Counter', fr: 'c' } },
+      { output: { id: '1', ex: { '$new': 'schema_required' }, to: 'c', fr: ':Counter' } },
     );
   });
 
   it('refuses args of the wrong type', async () => {
     await expectBehavior(SVC,
-      { input: { id: '1', op: [['five', { step: 2 }], '$new'], ty: ['Text', { step: 'Integer' }], to: ':Counter', from: 'c' } },
+      { input: { id: '1', op: [['five', { step: 2 }], '$new'], ty: ['Text', { step: 'Integer' }], to: ':Counter', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', ex: { '$new': 'unhandled' }, to: 'c' }) },
     );
   });
 
   it('a private class can\'t be constructed from outside', async () => {
     await expectBehavior(SVC,
-      { input: { id: '1', op: '$new', to: ':Hidden', from: 'c' } },
+      { input: { id: '1', op: '$new', to: ':Hidden', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', ex: expect.anything() }) },
     );
   });
@@ -658,7 +658,7 @@ const settle = async (actor, count) => {
 async function relay(source, op) {
   const actors = { './svc': { actor: await (await compileActor(SVC)).spawn(), served: 0 } };
   const caller = await (await compileActor(source, { compileOptions: { remotes } })).spawn();
-  await caller.sendAsync({ id: 'x', op, from: 'c' });
+  await caller.sendAsync({ id: 'x', op, fr: 'c' });
   const sent = [];
   const served = [];
   const received = [];
@@ -670,7 +670,7 @@ async function relay(source, op) {
     sent.push(msg);
     if (msg.to === './svc' && (Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op) === '$new') {
       actors['Svc/7'] = { actor: await (await compileActor(SVC)).spawn(), served: 0 };
-      const relayed = { id: msg.id, re: '#<Svc/7>', 'ty': './svc', from: './svc' };
+      const relayed = { id: msg.id, re: '#<Svc/7>', 'ty': './svc', fr: './svc' };
       served.push(undefined);
       received.push(relayed);
       await caller.sendAsync(relayed);
@@ -680,7 +680,7 @@ async function relay(source, op) {
     const target = actors[name];
     const to = msg.to.slice(name.length).trim();
     const arrived = 'ty' in msg ? { ty: localTy(msg.ty, './svc') } : {};
-    await target.actor.sendAsync({ ...msg, ...arrived, to: to || undefined, from: 'Caller' });
+    await target.actor.sendAsync({ ...msg, ...arrived, to: to || undefined, fr: 'Caller' });
     // The service's own calls, such as `@W!` telling `Log`, aren't replies.
     let reply;
     do {
@@ -693,7 +693,7 @@ async function relay(source, op) {
       ...promote(rest, name),
       ...(ty !== undefined && { ty: promoteTy(ty, name) }),
       to: undefined,
-      from: reply.from ? resolve(reply.from, name) : name,
+      fr: reply.fr ? resolve(reply.fr, name) : name,
     };
     received.push(relayed);
     await caller.sendAsync(relayed);
@@ -784,13 +784,13 @@ describe('end to end: type values cross to and from a class in another file', ()
   it('the class replies with the value in wire form, and its ty', async () => {
     const { sent, served } = await relay(CALLER, 'got');
     const get = sent.findIndex(m => m.op === 'get');
-    expect(served[get]).toEqual({ id: expect.any(String), re: [1, { y: 2 }], ty: ':Point', to: 'Caller', from: ':V:1' });
+    expect(served[get]).toEqual({ id: expect.any(String), re: [1, { y: 2 }], ty: ':Point', to: 'Caller', fr: ':V:1' });
   }, 120000);
 
   it('the caller receives the ty with the file as its authority', async () => {
     const { sent, received } = await relay(CALLER, 'got');
     const get = sent.findIndex(m => m.op === 'get');
-    expect(received[get]).toEqual({ id: expect.any(String), re: [1, { y: 2 }], ty: './svc:Point', to: undefined, from: './svc:V:1' });
+    expect(received[get]).toEqual({ id: expect.any(String), re: [1, { y: 2 }], ty: './svc:Point', to: undefined, fr: './svc:V:1' });
   }, 120000);
 
   it('a type nested in a reply decodes in the caller', async () => {
@@ -812,8 +812,8 @@ describe('end to end: type values cross to and from a class in another file', ()
   it('a type nested in a reply is tagged the same way', async () => {
     const { sent, served, received } = await relay(CALLER, 'paired');
     const pair = sent.findIndex(m => m.op === 'pair');
-    expect(served[pair]).toEqual({ id: expect.any(String), re: { p: [1, { y: 2 }], n: 1 }, ty: { p: ':Point', n: 'Integer' }, to: 'Caller', from: ':V:1' });
-    expect(received[pair]).toEqual({ id: expect.any(String), re: { p: [1, { y: 2 }], n: 1 }, ty: { p: './svc:Point', n: 'Integer' }, to: undefined, from: './svc:V:1' });
+    expect(served[pair]).toEqual({ id: expect.any(String), re: { p: [1, { y: 2 }], n: 1 }, ty: { p: ':Point', n: 'Integer' }, to: 'Caller', fr: ':V:1' });
+    expect(received[pair]).toEqual({ id: expect.any(String), re: { p: [1, { y: 2 }], n: 1 }, ty: { p: './svc:Point', n: 'Integer' }, to: undefined, fr: './svc:V:1' });
   }, 120000);
 
   it('a type value passed to a constructor decodes in the class', async () => {
@@ -823,6 +823,6 @@ describe('end to end: type values cross to and from a class in another file', ()
 
   it('the #new carries the value in wire form, and its ty', async () => {
     const { sent } = await relay(CALLER, 'passed');
-    expect(sent.find(m => m.to === './svc:Holder')).toEqual({ id: expect.any(String), op: [[[1, { y: 2 }]], '$new'], ty: './svc:Point', to: './svc:Holder', from: ':passed' });
+    expect(sent.find(m => m.to === './svc:Holder')).toEqual({ id: expect.any(String), op: [[[1, { y: 2 }]], '$new'], ty: './svc:Point', to: './svc:Holder', fr: ':passed' });
   }, 120000);
 });

@@ -21,35 +21,35 @@ describe('a lambda as a value', () => {
 
   it('a lambda in a *Function cell is its address, tagged Function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~transform' }, from: 't' } },
+      { input: { id: '1', test: { get: '~transform' }, fr: 't' } },
       { output: { id: '1', re: '#<:@0>', ty: 'Function', to: 't' } },
     );
   });
 
   it('a local lambda replied is its address, tagged with its signature', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'lam', from: 't' } },
+      { input: { id: '2', op: 'lam', fr: 't' } },
       { output: { id: '2', re: '#<:lam:g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
     );
   });
 
   it('a request to a lambda\'s address reaches it', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[4], 'g'], ty: 'Integer', to: ':lam:g', from: 't' } },
-      { output: { id: '5', re: 5, ty: 'Integer', to: 't', from: ':lam:g' } },
+      { input: { id: '5', op: [[4], 'g'], ty: 'Integer', to: ':lam:g', fr: 't' } },
+      { output: { id: '5', re: 5, ty: 'Integer', to: 't', fr: ':lam:g' } },
     );
   });
 
   it("a call through a cell's lambda reaches it", async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[2], 'apply'], ty: 'Integer', from: 't' } },
+      { input: { id: '3', op: [[2], 'apply'], ty: 'Integer', fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 6, to: 't' } },
     );
   });
 
   it('a call through a local lambda reaches it', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[2], 'local'], ty: 'Integer', from: 't' } },
+      { input: { id: '4', op: [[2], 'local'], ty: 'Integer', fr: 't' } },
       { output: { id: '4', ty: 'Integer', re: 3, to: 't' } },
     );
   });
@@ -60,19 +60,19 @@ describe('a lambda as a value', () => {
   describe('a function written as a reply', () => {
     it('is its address, tagged with its signature', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: 'one', from: 't' } },
+        { input: { id: '1', op: 'one', fr: 't' } },
         { output: { id: '1', re: '#<:one:@0>', ty: ['%f', { re: ['Integer'], writes: false }], to: 't' } },
-        { input: { id: '2', op: 'noop', from: 't' } },
+        { input: { id: '2', op: 'noop', fr: 't' } },
         { output: { id: '2', re: '#<:noop:@0>', ty: ['%f', { re: [], writes: false }], to: 't' } },
       );
     });
 
     it('a request to its address reaches it', async () => {
       await expectBehavior(script,
-        { input: { id: '3', op: 'one', from: 't' } },
+        { input: { id: '3', op: 'one', fr: 't' } },
         { output: { id: '3', re: '#<:one:@0>', ty: ['%f', { re: ['Integer'], writes: false }], to: 't' } },
-        { input: { id: '4', op: '@0', to: ':one:@0', from: 't' } },
-        { output: { id: '4', re: 1, ty: 'Integer', to: 't', from: ':one:@0' } },
+        { input: { id: '4', op: '@0', to: ':one:@0', fr: 't' } },
+        { output: { id: '4', re: 1, ty: 'Integer', to: 't', fr: ':one:@0' } },
       );
     });
   });
@@ -95,9 +95,9 @@ describe('a lambda calling an imported function', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 'a', op: 'g', from: 'c' } },
-        { output: { id: '1', op: [[1], 'ping'], ty: 'Integer', to: 'S', from: ':g:f' } },
-        { input: { id: '1', re: 5, ty: 'Integer', to: ':g:f', from: 'S' } },
+        { input: { id: 'a', op: 'g', fr: 'c' } },
+        { output: { id: '1', op: [[1], 'ping'], ty: 'Integer', to: 'S', fr: ':g:f' } },
+        { input: { id: '1', re: 5, ty: 'Integer', to: ':g:f', fr: 'S' } },
         { output: { id: 'a', re: 5, ty: 'Integer', to: 'c' } },
       ],
     });
@@ -147,30 +147,30 @@ describe('a lambda passed to an instance', () => {
 
   it('called in the instance\'s function: bare, bound, named, typed, as its value; with an arg, capturing a name of ours', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bare', from: 'c' } },
+      { input: { id: '1', op: 'bare', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'bound', from: 'c' } },
+      { input: { id: '2', op: 'bound', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'named', from: 'c' } },
+      { input: { id: '3', op: 'named', fr: 'c' } },
       { output: { id: '3', re: { k: 3 }, ty: { k: 'Integer' }, to: 'c' } },
-      { input: { id: '4', op: 'typed', from: 'c' } },
+      { input: { id: '4', op: 'typed', fr: 'c' } },
       { output: { id: '4', re: 8, ty: 'Integer', to: 'c' } },
-      { input: { id: '5', op: 'whole', from: 'c' } },
+      { input: { id: '5', op: 'whole', fr: 'c' } },
       { output: { id: '5', re: 9, ty: 'Integer', to: 'c' } },
-      { input: { id: '6', op: [[10], 'captures'], ty: 'Integer', from: 'c' } },
+      { input: { id: '6', op: [[10], 'captures'], ty: 'Integer', fr: 'c' } },
       { output: { id: '6', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a local named function, passed on to the instance\'s own instance, given by name, and to an instance held as a param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'local', from: 'c' } },
+      { input: { id: '1', op: 'local', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'twoDown', from: 'c' } },
+      { input: { id: '2', op: 'twoDown', fr: 'c' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'byName', from: 'c' } },
+      { input: { id: '3', op: 'byName', fr: 'c' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'param', from: 'c' } },
+      { input: { id: '4', op: 'param', fr: 'c' } },
       { output: { id: '4', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
@@ -237,30 +237,30 @@ describe('a lambda given to an instance other than as a call\'s arg', () => {
 
   it('a construction\'s arg, positional and named; passed on to the instance\'s own construction; capturing a name of ours; in a lambda; replied back to us', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'built', from: 'c' } },
+      { input: { id: '1', op: 'built', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'builtNamed', from: 'c' } },
+      { input: { id: '2', op: 'builtNamed', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'passedOn', from: 'c' } },
+      { input: { id: '3', op: 'passedOn', fr: 'c' } },
       { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [[20], 'captures'], ty: 'Integer', from: 'c' } },
+      { input: { id: '4', op: [[20], 'captures'], ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: 21, ty: 'Integer', to: 'c' } },
-      { input: { id: '5', op: 'inLambda', from: 'c' } },
+      { input: { id: '5', op: 'inLambda', fr: 'c' } },
       { output: { id: '5', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '6', op: 'back', from: 'c' } },
+      { input: { id: '6', op: 'back', fr: 'c' } },
       { output: { id: '6', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a field of a value; kept and called later, by us and through another instance', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'field', from: 'c' } },
+      { input: { id: '1', op: 'field', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[10], 'keep!'], ty: 'Integer', from: 'c' } },
+      { input: { id: '2', op: [[10], 'keep!'], ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
-      { input: { id: '3', op: 'later', from: 'c' } },
+      { input: { id: '3', op: 'later', fr: 'c' } },
       { output: { id: '3', re: 16, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'viaOther', from: 'c' } },
+      { input: { id: '4', op: 'viaOther', fr: 'c' } },
       { output: { id: '4', re: 16, ty: 'Integer', to: 'c' } },
     );
   });

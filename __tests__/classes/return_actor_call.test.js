@@ -69,74 +69,74 @@ describe('returning an actor call — runtime', () => {
 
   it('returning a call on an instance — replies with its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'sole', from: 'c' } },
+      { input: { id: '1', op: 'sole', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
   it('returning a call on an instance — on an instance constructed in place', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'constructed', from: 'c' } },
+      { input: { id: '1', op: 'constructed', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
   it('returning a call on an instance — keeps several positionals', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'several', from: 'c' } },
+      { input: { id: '1', op: 'several', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
   it('returning a call on an instance — keeps a named reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'wholeNamed', from: 'c' } },
+      { input: { id: '1', op: 'wholeNamed', fr: 'c' } },
       { output: { id: '1', re: { a: 1 }, ty: { a: 'Integer' }, to: 'c' } },
     );
   });
   it('returning a call on an instance — passes args', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'withArg', from: 'c' } },
+      { input: { id: '1', op: 'withArg', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
   it('returning a call on an instance — tags the reply with nothing from the request', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['x'], 'withParam'], 'ty': 'Text', from: 'c' } },
+      { input: { id: '1', op: [['x'], 'withParam'], 'ty': 'Text', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
   it('returning a call on an instance — follows a chain', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'chained', from: 'c' } },
+      { input: { id: '1', op: 'chained', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
   it('returning a call on an instance — takes the sole value beside another field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'oneOfTwo', from: 'c' } },
+      { input: { id: '1', op: 'oneOfTwo', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
   it('returning a call on an instance — takes the sole value in a named field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'namedField', from: 'c' } },
+      { input: { id: '1', op: 'namedField', fr: 'c' } },
       { output: { id: '1', re: { z: 1 }, ty: { z: 'Integer' }, to: 'c' } },
     );
   });
   it('returning a call on an instance — as a tail expression', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'tail', from: 'c' } },
+      { input: { id: '1', op: 'tail', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
   it('returning a call on an instance — with an as', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'typed', from: 'c' } },
+      { input: { id: '1', op: 'typed', fr: 'c' } },
       { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('returning a call on a remote — waits for the reply', async () => {
     await expectBehavior(script,
-      { input: { id: '99', op: 'go', from: 'c' } },
+      { input: { id: '99', op: 'go', fr: 'c' } },
       { output: expect.objectContaining({ op: 't', to: 'svc' }) },
       { input: { id: '1', re: 7, 'ty': 'Integer' } },
       { output: { id: '99', re: 7, ty: 'Integer', to: 'c' } },
@@ -236,13 +236,13 @@ describe('returning an actor call — bound by its shape first', () => {
 
   it('positional', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'object', from: 'c' } },
+      { input: { id: '1', op: 'object', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
   it('named', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'objectNamed', from: 'c' } },
+      { input: { id: '1', op: 'objectNamed', fr: 'c' } },
       { output: { id: '1', re: { a: 1 }, ty: { a: 'Integer' }, to: 'c' } },
     );
   });
@@ -253,57 +253,57 @@ describe('a call on an instance inside a branch', () => {
 
   it('returned', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'returned'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[true], 'returned'], 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
   it('bound', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'bound'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[true], 'bound'], 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
     );
   });
   it('the branch not taken', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'returned'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[false], 'returned'], 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 9, 'ty': 'Integer', to: 'c' } },
     );
   });
   it('after the branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'other'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[false], 'other'], 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
   it('tags the other path', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'other'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[true], 'other'], 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 9, 'ty': 'Integer', to: 'c' } },
     );
   });
   it('in a nested branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'nested'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[true], 'nested'], 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
     );
   });
   it('reads a local from before the branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'rebound'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[true], 'rebound'], 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [1, 5], to: 'c' }) },
     );
   });
   it('in a class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Outer', from: 'c' } },
-      { output: { id: '1', re: '#<:Outer:1>', 'ty': ':Outer', to: 'c', from: ':Outer' } },
-      { input: { id: '2', op: [[true], 'viaBranch'], 'ty': 'Boolean', to: ':Outer:1', from: 'c' } },
-      { output: expect.objectContaining({ id: '2', re: 1, to: 'c', from: ':Outer:1' }) },
+      { input: { id: '1', op: '$new', to: ':Outer', fr: 'c' } },
+      { output: { id: '1', re: '#<:Outer:1>', 'ty': ':Outer', to: 'c', fr: ':Outer' } },
+      { input: { id: '2', op: [[true], 'viaBranch'], 'ty': 'Boolean', to: ':Outer:1', fr: 'c' } },
+      { output: expect.objectContaining({ id: '2', re: 1, to: 'c', fr: ':Outer:1' }) },
     );
   });
   it('a failure in the call', async () => {
     await expectBehavior(branchScript,
-      { input: { id: '1', op: [[true], 'go'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[true], 'go'], 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', ex: { 'go': 'error' }, to: 'c' } },
     );
   });
@@ -313,10 +313,10 @@ describe('an actor a protected function builds and returns', () => {
 
   it('is messaged by the caller', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':U', from: 'c' } },
-      { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', from: ':U' } },
-      { input: { id: '2', op: 'make', to: ':U:1', from: 'c' } },
-      { output: { id: '2', re: 1, ty: 'Integer', to: 'c', from: ':U:1' } },
+      { input: { id: '1', op: '$new', to: ':U', fr: 'c' } },
+      { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', fr: ':U' } },
+      { input: { id: '2', op: 'make', to: ':U:1', fr: 'c' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 'c', fr: ':U:1' } },
     );
   });
 });

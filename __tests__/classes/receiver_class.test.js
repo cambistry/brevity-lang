@@ -79,35 +79,35 @@ describe('a call on a receiver, by its class', () => {
 
   it('a forwarded reply of a call on a bound name, a construction inline, a name of a class or null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'boundFwd', from: 'c' } },
+      { input: { id: '1', op: 'boundFwd', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'inlineFwd', from: 'c' } },
+      { input: { id: '2', op: 'inlineFwd', fr: 'c' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'nullableFwd', from: 'c' } },
+      { input: { id: '3', op: 'nullableFwd', fr: 'c' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'nullableNone', from: 'c' } },
+      { input: { id: '4', op: 'nullableNone', fr: 'c' } },
       { output: { id: '4', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a call on a name of a class or null, after a guard and in an if; on a union of two classes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'guardedBox', from: 'c' } },
+      { input: { id: '1', op: 'guardedBox', fr: 'c' } },
       { output: { id: '1', re: 'public', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: 'guardedNull', from: 'c' } },
+      { input: { id: '2', op: 'guardedNull', fr: 'c' } },
       { output: { id: '2', re: 'none', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: 'bothBox', from: 'c' } },
+      { input: { id: '3', op: 'bothBox', fr: 'c' } },
       { output: { id: '3', re: 'public', ty: 'Text', to: 'c' } },
-      { input: { id: '4', op: 'unions', from: 'c' } },
+      { input: { id: '4', op: 'unions', fr: 'c' } },
       { output: { id: '4', re: ['bin', 'public', 'bin', 1], ty: ['Text', 'Text', 'Text', 'Integer'], to: 'c' } },
     );
   });
 
   it('a lambda local forwarding a call, of an own function and on an instance', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'lambdaOwn', from: 'c' } },
+      { input: { id: '1', op: 'lambdaOwn', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'lambdaInstance', from: 'c' } },
+      { input: { id: '2', op: 'lambdaInstance', fr: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
@@ -147,13 +147,13 @@ describe('a destructure of a call on an instance, by its receiver', () => {
 
   it('a List\'s element, a local bound to a cell, an over loop\'s element, a pointer local', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'listElem', from: 'c' } },
+      { input: { id: '1', op: 'listElem', fr: 'c' } },
       { output: { id: '1', re: '4 box', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: 'localOfCell', from: 'c' } },
+      { input: { id: '2', op: 'localOfCell', fr: 'c' } },
       { output: { id: '2', re: '3 box', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: 'overElem', from: 'c' } },
+      { input: { id: '3', op: 'overElem', fr: 'c' } },
       { output: { id: '3', re: '4 box', ty: ['%t', 'List', 'Text'], to: 'c' } },
-      { input: { id: '4', op: 'pointer', from: 'c' } },
+      { input: { id: '4', op: 'pointer', fr: 'c' } },
       { output: { id: '4', re: '5 box', ty: 'Text', to: 'c' } },
     );
   });

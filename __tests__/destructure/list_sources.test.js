@@ -67,45 +67,45 @@ describe('a List\'s destructure, of each source', () => {
 
   it('a call\'s reply, and a call\'s on an instance', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fromCall', from: 'c' } },
+      { input: { id: '1', op: 'fromCall', fr: 'c' } },
       { output: { id: '1', re: [4, 5], ty: ['Integer', ['%t', 'List', 'Integer']], to: 'c' } },
-      { input: { id: '2', op: 'instanceReply', from: 'c' } },
+      { input: { id: '2', op: 'instanceReply', fr: 'c' } },
       { output: { id: '2', re: [4, 5], ty: ['Integer', ['%t', 'List', 'Integer']], to: 'c' } },
     );
   });
 
   it('a param, past a guard, in a recursive function', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'recursive', from: 'c' } },
+      { input: { id: '3', op: 'recursive', fr: 'c' } },
       { output: { id: '3', re: 15, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a lambda\'s capture, and a lambda\'s param in one called inline', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'inLambda', from: 'c' } },
+      { input: { id: '4', op: 'inLambda', fr: 'c' } },
       { output: { id: '4', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '5', op: 'inlined', from: 'c' } },
+      { input: { id: '5', op: 'inlined', fr: 'c' } },
       { output: { id: '5', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a List of a declared type, its head\'s fields replied', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'entry', from: 'c' } },
+      { input: { id: '6', op: 'entry', fr: 'c' } },
       { output: { id: '6', re: ['a', 2], ty: ['Text', 'Integer'], to: 'c' } },
     );
   });
 
   it('a call\'s reply in a branch, a param past a guard, and a call\'s taken whole', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: [[1], 'inBranch'], ty: 'Integer', from: 'c' } },
+      { input: { id: '7', op: [[1], 'inBranch'], ty: 'Integer', fr: 'c' } },
       { output: { id: '7', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '8', op: [[[7, 8]], 'pastGuard'], ty: ['%t', 'List', ['Integer', 'Integer']], from: 'c' } },
+      { input: { id: '8', op: [[[7, 8]], 'pastGuard'], ty: ['%t', 'List', ['Integer', 'Integer']], fr: 'c' } },
       { output: { id: '8', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '9', op: [[[]], 'pastGuard'], ty: ['%t', 'List'], from: 'c' } },
+      { input: { id: '9', op: [[[]], 'pastGuard'], ty: ['%t', 'List'], fr: 'c' } },
       { output: { id: '9', re: 0, ty: 'Integer', to: 'c' } },
-      { input: { id: '10', op: 'noRest', from: 'c' } },
+      { input: { id: '10', op: 'noRest', fr: 'c' } },
       { output: { id: '10', re: 9, ty: 'Integer', to: 'c' } },
     );
   });

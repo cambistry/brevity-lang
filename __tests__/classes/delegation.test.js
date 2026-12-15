@@ -37,42 +37,42 @@ const levels = `
 describe('delegated calls', () => {
   it('the parent runs its own definition for itself', async () => {
     await expectBehavior(levels,
-      { input: { id: '1', op: 't', from: 'c' } },
+      { input: { id: '1', op: 't', fr: 'c' } },
       { output: { id: '1', re: 301, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("an inherited function run for the child sees the child's override", async () => {
     await expectBehavior(levels,
-      { input: { id: '1', op: 'v', from: 'c' } },
+      { input: { id: '1', op: 'v', fr: 'c' } },
       { output: { id: '1', re: 302, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('two levels: a redeclared cell below, an override in the middle', async () => {
     await expectBehavior(levels,
-      { input: { id: '1', op: 'w', from: 'c' } },
+      { input: { id: '1', op: 'w', fr: 'c' } },
       { output: { id: '1', re: 52, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('three levels, an override at each', async () => {
     await expectBehavior(levels,
-      { input: { id: '1', op: 'x', from: 'c' } },
+      { input: { id: '1', op: 'x', fr: 'c' } },
       { output: { id: '1', re: 53, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("the parent's code writes the cell the child redeclares, not its own", async () => {
     await expectBehavior(levels,
-      { input: { id: '1', op: 'bumpW!', from: 'c' } },
+      { input: { id: '1', op: 'bumpW!', fr: 'c' } },
       { output: { id: '1', re: 630, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('T.f() named explicitly from the child runs as the parent', async () => {
     await expectBehavior(levels,
-      { input: { id: '1', op: 'asParent', from: 'c' } },
+      { input: { id: '1', op: 'asParent', fr: 'c' } },
       { output: { id: '1', re: 301, ty: 'Integer', to: 'c' } },
     );
   });
@@ -81,15 +81,15 @@ describe('delegated calls', () => {
 describe('delegated calls — the context', () => {
   it('an as naming a context no one registered fails', async () => {
     await expectBehavior(levels,
-      { input: { id: '1', op: 'connect', to: ':T', from: 'c', as: 'elsewhere' } },
-      { output: { id: '1', ex: { connect: 'unknown_context' }, to: 'c', from: ':T' } },
+      { input: { id: '1', op: 'connect', to: ':T', fr: 'c', as: 'elsewhere' } },
+      { output: { id: '1', ex: { connect: 'unknown_context' }, to: 'c', fr: ':T' } },
     );
   });
 
   it("an as from an actor that never extended fails, even its own address", async () => {
     await expectBehavior(levels,
-      { input: { id: '1', op: 'connect', to: ':T', from: 'c', as: 'c' } },
-      { output: { id: '1', ex: { connect: 'unknown_context' }, to: 'c', from: ':T' } },
+      { input: { id: '1', op: 'connect', to: ':T', fr: 'c', as: 'c' } },
+      { output: { id: '1', ex: { connect: 'unknown_context' }, to: 'c', fr: ':T' } },
     );
   });
 });

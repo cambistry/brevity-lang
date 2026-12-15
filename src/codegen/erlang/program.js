@@ -650,7 +650,7 @@ ${fnName}({SubOp_, Target_}, Message, Payload, Id, From) when SubOp_ =:= <<"$sub
     %% it subscribed to, which each update comes from.
     SubFrom_ = case From of
         <<"__bv_internal">> -> get(bv_caller_);
-        <<"__bv_wire">> -> {wire, maps:get(<<"from">>, Message, null), maps:get(<<"to">>, Message, null)};
+        <<"__bv_wire">> -> {wire, maps:get(<<"fr">>, Message, null), maps:get(<<"to">>, Message, null)};
         _ -> From
     end,
     CellSubs_ = case get({cell_subs, Target_}) of undefined -> []; L_ -> L_ end,
@@ -670,7 +670,7 @@ ${fnName}({SubOp_, Target_}, Message, Payload, Id, From) when SubOp_ =:= <<"$sub
     `${fnName}({<<"$unsub">>, Target_}, Message, _Payload, Id, From) ->
     UnFrom_ = case From of
         <<"__bv_internal">> -> get(bv_caller_);
-        <<"__bv_wire">> -> {wire, maps:get(<<"from">>, Message, null), maps:get(<<"to">>, Message, null)};
+        <<"__bv_wire">> -> {wire, maps:get(<<"fr">>, Message, null), maps:get(<<"to">>, Message, null)};
         _ -> From
     end,
     UnKey_ = maps:get(<<"_key">>, Message, undefined),
@@ -679,8 +679,8 @@ ${fnName}({SubOp_, Target_}, Message, Payload, Id, From) when SubOp_ =:= <<"$sub
     case {UnGone_, maps:get(<<"op">>, Message, null), maps:is_key(<<"ty">>, Message)} of
         {[_ | _], <<"$unsub">>, false} ->
             put({cell_subs, Target_}, UnKept_),
-            erase({bv_reply_from, maps:get(<<"from">>, Message, null), Id}),
-            erase({bv_unsub_from, maps:get(<<"from">>, Message, null), Id}),
+            erase({bv_reply_from, maps:get(<<"fr">>, Message, null), Id}),
+            erase({bv_unsub_from, maps:get(<<"fr">>, Message, null), Id}),
             bv_sub_ended_({Target_, Id, UnFrom_}),
             {ok, null, null};
         _ -> {error, <<"$unsub">>}
@@ -1084,7 +1084,7 @@ function genCamInit(ctx, actor) {
   const lines = [];
   lines.push(`handle_cam_init(Message) ->`);
   lines.push(`${I}Id = maps:get(<<"id">>, Message, <<>>),`);
-  lines.push(`${I}From = maps:get(<<"from">>, Message, <<>>),`);
+  lines.push(`${I}From = maps:get(<<"fr">>, Message, <<>>),`);
 
   if (initParams.length > 0) {
     lines.push(`${I}CamVal = maps:get(<<"cam">>, Message, null),`);
@@ -1465,7 +1465,7 @@ function genChildActorCode(ctx, actors) {
       ].join(', ') || 'ok';
       // A message from the wire: from the loop, and from a class block's wait on the
       // wire (bv_block_await_), which keeps answering.
-      sections.push(`bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            put(bv_req_from_, maps:get(<<"from">>, Msg_, <<":">>)),\n            ${blockNode ? `case bv_guard_(fun() -> bv_block_wire_(Op_, Msg_, Payload_) end) of\n                {reply, BRe_} -> From_ ! {bv_wire_reply, Id_, BRe_, null};\n                {reply, BRe_, BTy_} -> From_ ! {bv_wire_reply, Id_, BRe_, BTy_};\n                {fail, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                {bv_failed, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                Admit_ ->\n            WFrom_ = case Admit_ of inside -> <<"__parent">>; _ -> <<"__bv_wire">> end,\n            ` : 'WFrom_ = <<"__bv_wire">>,\n            '}case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Payload_, Id_, WFrom_) end) of\n                {ok, WRe_, WTy_} -> From_ ! {bv_wire_reply, Id_, WRe_, WTy_};\n                {error, _} -> From_ ! {bv_error, Id_, <<"unhandled">>};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end${blockNode ? '\n            end' : ''}.`);
+      sections.push(`bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            put(bv_req_from_, maps:get(<<"fr">>, Msg_, <<":">>)),\n            ${blockNode ? `case bv_guard_(fun() -> bv_block_wire_(Op_, Msg_, Payload_) end) of\n                {reply, BRe_} -> From_ ! {bv_wire_reply, Id_, BRe_, null};\n                {reply, BRe_, BTy_} -> From_ ! {bv_wire_reply, Id_, BRe_, BTy_};\n                {fail, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                {bv_failed, BFail_} -> From_ ! {bv_error, Id_, BFail_};\n                Admit_ ->\n            WFrom_ = case Admit_ of inside -> <<"__parent">>; _ -> <<"__bv_wire">> end,\n            ` : 'WFrom_ = <<"__bv_wire">>,\n            '}case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Payload_, Id_, WFrom_) end) of\n                {ok, WRe_, WTy_} -> From_ ! {bv_wire_reply, Id_, WRe_, WTy_};\n                {error, _} -> From_ ! {bv_error, Id_, <<"unhandled">>};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end${blockNode ? '\n            end' : ''}.`);
       sections.push(`start_internal_${lowerName}(Args_, Outer_) ->\n    put(bv_mod, ?MODULE),\n    put(bv_self_class_, ${erlString(lowerName)}),\n    put(bv_wire_in_, fun bv_wire_in_${lowerName}/5),\n    bv_adopt_outer_(Outer_),\n    case bv_guard_(fun() -> ${initCall} end) of\n        {bv_failed, _} -> bv_init_failed_();\n        _ -> bv_loop_${lowerName}()\n    end.\n\nbv_loop_${lowerName}() ->\n    receive\n        {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} ->\n            put(bv_req_from_, Scope_),\n            bv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_),\n            bv_loop_${lowerName}();\n        {bv_dispatch, From_, Op_, Payload_, Id_} ->\n            bv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_),\n            bv_loop_${lowerName}();\n        {bv_dispatch_wire, From_, Op_, Msg_, Payload_, Id_} ->\n            bv_wire_in_${lowerName}(From_, Op_, Msg_, Payload_, Id_),\n            bv_loop_${lowerName}();${blockNode ? `\n        {bv_extend, From_, EFrom_, EAs_, ETable_, ERef_} ->\n            bv_answer_extend_(From_, EFrom_, EAs_, ETable_, ERef_),\n            bv_loop_${lowerName}();\n        {bv_deleg, From_, DOp_, DPayload_, DFrom_, DAs_, DRef_} ->\n            bv_answer_deleg_(From_, DOp_, DPayload_, DFrom_, DAs_, DRef_),\n            bv_loop_${lowerName}();` : ''}\n        {bv_get, From_, Key_, Ref_} ->\n            From_ ! {bv_reply, Ref_, get(Key_)},\n            bv_loop_${lowerName}();\n        {bv_outer_get, From_, Key_, Ref_} ->\n            bv_answer_outer_(From_, Key_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_outer_sub, From_, Key_, SubId_, Ref_} ->\n            bv_answer_outer_sub_(From_, Key_, SubId_, Ref_),\n            bv_loop_${lowerName}();\n        {bv_notify, SubId_, Re_} ->\n            case get({pending_subscribe, SubId_}) of F_ when is_function(F_) -> F_(Re_); _ -> ok end,\n            bv_loop_${lowerName}();\n        {bv_outer_op, From_, OClass_, OOp_, OPayload_, ORef_} ->\n            bv_answer_outer_op_(From_, OClass_, OOp_, OPayload_, ORef_),\n            bv_loop_${lowerName}();\n        {bv_init_sync, From_} ->\n            From_ ! {bv_ready, self()},\n            bv_loop_${lowerName}();\n        {bv_dispatch_msg, From_, Op_, Msg_, Payload_, Id_} ->\n            put(bv_caller_, From_),\n            {DMsg_, DArg_} = bv_arg_in_(Payload_, Msg_),\n            case bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, DMsg_, DArg_, Id_, <<"__bv_internal">>) end) of\n                {ok, MRe_, MTy_} -> From_ ! {bv_reply, Id_, bv_re_(MRe_, MTy_)};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end,\n            bv_loop_${lowerName}();\n        bv_stop -> ok\n    end.\n\n%% A call from the actor that holds this instance.\nbv_run_dispatch_${lowerName}(From_, Op_, Payload_, Id_) ->\n            put(bv_caller_, From_),\n            {Msg_, Arg_} = bv_arg_in_(Payload_, #{<<"op">> => Op_}),\n            Result_ = bv_guard_(fun() -> child_${lowerName}_handle_op(Op_, Msg_, Arg_, Id_, <<"__bv_internal">>) end),\n            case Result_ of\n                {ok, <<"#<:>"/utf8>>, _} -> From_ ! {bv_reply, Id_, self()}; {ok, Re_, Ty_} -> From_ ! {bv_reply, Id_, bv_re_(bv_swap_self_(bv_unwire_reply(Re_, Ty_), self()), Ty_)};\n                {bv_failed, Fail_} -> From_ ! {bv_error, Id_, Fail_};\n                _ -> From_ ! {bv_error, Id_, <<"error">>}\n            end.`);
     }
 
@@ -1777,8 +1777,8 @@ function genProgram(ctx, actor, allActors, options = {}) {
     const sel = erlString(selectorOf(a));
     const withBlock = !!a.membersClass;
     return [
-      ...(withBlock ? [] : [`handle_op({<<"$extend">>, ${sel}}, Message, Payload, _Id, From) ->\n    bv_class_extend_(${sel}, [${(a.instanceNames || []).map(erlString).join(', ')}], Message, Payload, maps:get(<<"from">>, Message, From))`]),
-      `handle_op({<<"$new">>, ${sel}} = Op_, #{<<"as">> := _} = Message, Payload, Id, From) when not is_map_key(bv_layer_, Message) ->\n    bv_class_layer_(${sel}, Message, maps:get(<<"from">>, Message, From)),\n    handle_op(Op_, Message#{bv_layer_ => true}, Payload, Id, From)`,
+      ...(withBlock ? [] : [`handle_op({<<"$extend">>, ${sel}}, Message, Payload, _Id, From) ->\n    bv_class_extend_(${sel}, [${(a.instanceNames || []).map(erlString).join(', ')}], Message, Payload, maps:get(<<"fr">>, Message, From))`]),
+      `handle_op({<<"$new">>, ${sel}} = Op_, #{<<"as">> := _} = Message, Payload, Id, From) when not is_map_key(bv_layer_, Message) ->\n    bv_class_layer_(${sel}, Message, maps:get(<<"fr">>, Message, From)),\n    handle_op(Op_, Message#{bv_layer_ => true}, Payload, Id, From)`,
     ];
   }));
 
@@ -2116,7 +2116,7 @@ ${targetClauses};
   const targetRoutingEnd = childRefRoutes.length > 0 ? '\n    end' : '';
   const testFn = `handle_test(Test, Message) ->
     Id = maps:get(<<"id">>, Message, <<>>),
-    From = maps:get(<<"from">>, Message, <<>>),
+    From = maps:get(<<"fr">>, Message, <<>>),
 ${targetRouting}    case maps:find(<<"get">>, Test) of
         {ok, Name} ->
             RawVal = case Name of
@@ -2218,7 +2218,7 @@ bv_reject_address_(Message0) ->
     end,
     case {maps:get(<<"id">>, Message0, null), Op_} of
         {Id_, OpB_} when Id_ =/= null, is_binary(OpB_) ->
-            io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id_, <<"ex">> => #{OpB_ => <<"bad_address">>}, <<"to">> => bv_to_addr_(maps:get(<<"from">>, Message0, <<>>))})), $\n]);
+            io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id_, <<"ex">> => #{OpB_ => <<"bad_address">>}, <<"to">> => bv_to_addr_(maps:get(<<"fr">>, Message0, <<>>))})), $\n]);
         _ -> ok
     end.
 
@@ -2228,7 +2228,7 @@ bv_dispatch_checked_(Message0) ->
     case maps:get(<<"op">>, Message0, null) of
         [_ | [_ | _]] = Op_ ->
             case bv_bad_tuple_(Message0) of
-                true -> io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => maps:get(<<"id">>, Message0, <<>>), <<"ex">> => #{lists:last(Op_) => <<"bad_op">>}, <<"to">> => maps:get(<<"from">>, Message0, <<>>)})), $\n]);
+                true -> io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => maps:get(<<"id">>, Message0, <<>>), <<"ex">> => #{lists:last(Op_) => <<"bad_op">>}, <<"to">> => maps:get(<<"fr">>, Message0, <<>>)})), $\n]);
                 false -> bv_dispatch_(Message0)
             end;
         _ -> bv_dispatch_(Message0)
@@ -2236,7 +2236,7 @@ bv_dispatch_checked_(Message0) ->
 
 bv_dispatch_(Message) ->
     Id = maps:get(<<"id">>, Message, <<>>),
-    From = maps:get(<<"from">>, Message, <<>>),
+    From = maps:get(<<"fr">>, Message, <<>>),
     put(bv_req_from_, From),
     OpVal = maps:get(<<"op">>, Message, null),
     {OpName0, Payload} = case OpVal of
@@ -2344,7 +2344,7 @@ ${startInitSection}    bv_loop().
 
 bv_loop() ->
     receive
-        %% With the calling scope, which a (:from) reads.
+        %% With the calling scope, which a (:fr) reads.
         {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} ->
             put(bv_req_from_, Scope_),
             bv_run_dispatch_(From_, Op_, Payload_, Id_),
@@ -2390,7 +2390,7 @@ read_loop() ->
                             case maps:get(<<"cam">>, Message, null) of
                                 <<"capture">> ->
                                     Id = maps:get(<<"id">>, Message, <<>>),
-                                    From = maps:get(<<"from">>, Message, <<>>),
+                                    From = maps:get(<<"fr">>, Message, <<>>),
                                     %% Its cells by name: a reply of named values only, their map.
                                     Resp = #{<<"id">> => Id, <<"re">> => capture(), <<"to">> => From},
                                     io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
@@ -2398,7 +2398,7 @@ read_loop() ->
                                     case lists:last(CamList) of
                                         <<"hydrate">> ->
                                             Id = maps:get(<<"id">>, Message, <<>>),
-                                            From = maps:get(<<"from">>, Message, <<>>),
+                                            From = maps:get(<<"fr">>, Message, <<>>),
                                             State = hd(CamList),
                                             hydrate(State),
                                             Resp = #{<<"id">> => Id, <<"re">> => <<"hydrate">>, <<"to">> => From},

@@ -69,11 +69,11 @@ export async function runActor(args) {
 // of that name, and anything else is external. Every target runs it the same way.
 //
 //   const net = await runActors({ svc: { source, compileOptions }, main: { … } });
-//   await net.send('main', { id: '1', op: 'go', from: 'c' });
+//   await net.send('main', { id: '1', op: 'go', fr: 'c' });
 //   net.external   // what was posted to no actor of the network, in order
 //
 // Each actor sits at the global boundary, as a file actor does: what it sends
-// relative to itself (`:x`, in `from`, in a payload's addresses, in `ty`) is
+// relative to itself (`:x`, in `fr`, in a payload's addresses, in `ty`) is
 // `name:x` on the way out; the receiver gets `to` relative to itself (`:rest`).
 // `messages` ([[name, msg], …]) are sent in order first. A send to an actor whose
 // construction failed throws. See
@@ -121,13 +121,13 @@ export async function runActors(actors, { messages = [] } = {}) {
         const target = tokens.length && Object.hasOwn(live, tokens[0]) ? tokens[0] : null;
         if (!target) { external.push(msg); continue; }
         const self = _opreQuote(name);
-        const { from, ty, as } = msg;
+        const { fr: from, ty, as } = msg;
         const rest = { ...msg };
-        for (const k of ['to', 'from', 'ty', 'as']) delete rest[k];
+        for (const k of ['to', 'fr', 'ty', 'as']) delete rest[k];
         const forwarded = {
           ...globalize(rest, self),
           ...(tokens.length > 1 && { to: _opreJoin([null, ...tokens.slice(1)]) }),
-          from: from ? _opreResolve(from, self) : self,
+          fr: from ? _opreResolve(from, self) : self,
           // An address under the receiver comes in relative to it, as it went out.
           ...(as !== undefined && { as: _opreInbound(_opreResolve(as, self), target) }),
           ...(ty !== undefined && { ty: globalizeTy(ty, self) }),
@@ -176,7 +176,7 @@ export async function runActors(actors, { messages = [] } = {}) {
 // ("The semantics are layers, local parents included").
 //
 //   await expectLocalAndRemote({ local, parent, child },
-//     { input: { id: '1', op: 'go', from: 'c' } },
+//     { input: { id: '1', op: 'go', fr: 'c' } },
 //     { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
 //   );
 

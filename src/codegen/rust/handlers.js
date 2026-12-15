@@ -1165,7 +1165,7 @@ ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).si
         // Its arg read by its tags (bv_call_values).
         let _payload_read = bv_call_values(payload);
         let payload = &_payload_read;
-        // The request's from, as a function's \`(:from)\` reads it: as it arrived, or for
+        // The request's fr, as a function's \`(:fr)\` reads it: as it arrived, or for
         // a call within us (\`__self\`, \`__parent\`) the calling scope.
         self.req_from = if from.starts_with("__") { self.call_scope.clone() } else { from.to_string() };${actor.membersOf || actor.isPublic || actor.remoteLayers?.length ? `${actor.membersOf ? `
         // A class block (notes/opre-extend-and-as-2026-11-20.md): \`$extend\` records an
@@ -1254,7 +1254,7 @@ ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).si
                 .unwrap_or_default();
             subs.push(json!({
                 "id": id,
-                "from": from,
+                "fr": from,
                 "args": sub_args,
                 "ty": sub_ty,
             }));
@@ -1288,7 +1288,7 @@ ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).si
             let subs_key = format!("${name}_cell_subs_{}", target);
             let mut subs = self.state.get(&subs_key).and_then(|v| v.as_array().cloned()).unwrap_or_default();
             let plain = !matches!(self.wire_msg.get("op"), Some(Value::Array(_))) && self.wire_msg.get("ty").is_none();
-            let at = if plain { subs.iter().position(|s| s.get("id").and_then(|v| v.as_str()) == Some(id) && s.get("from").and_then(|v| v.as_str()) == Some(from)) } else { None };
+            let at = if plain { subs.iter().position(|s| s.get("id").and_then(|v| v.as_str()) == Some(id) && s.get("fr").and_then(|v| v.as_str()) == Some(from)) } else { None };
             match at {
                 Some(i) => {
                     subs.remove(i);
@@ -1561,7 +1561,7 @@ ${mergedActor.isPublic || mergedActor.remoteLayers?.length ? `
             self.lift_of.insert(format!("${lc}/{}", instance_id), _addr.clone());
             incoming.insert("__self_at".to_string(), json!(format!(":{}", _addr)));
             // A layer is its builder's alone: no one else reaches it.
-            if let Some(p) = &_pending { let f = p.get("from").cloned().unwrap_or(Value::Null); self.bv_file_state().insert(format!("__layer_owner_{}", _addr), f); }
+            if let Some(p) = &_pending { let f = p.get("fr").cloned().unwrap_or(Value::Null); self.bv_file_state().insert(format!("__layer_owner_{}", _addr), f); }
         }
         if let Some(p) = _pending { incoming.insert("__layer_ctx".to_string(), p); }` : ''}
         ${mergedActor.singletonOf ? `// Its scope: its label under the scope of the actor building it.

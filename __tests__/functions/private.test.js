@@ -74,21 +74,21 @@ describe('private functions — runtime', () => {
 
   it('private functions — file-level actor — runtime — file-level private returns value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: '#secret' }, from: 't' } },
+      { input: { id: '1', test: { op: '#secret' }, fr: 't' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 't' } },
     );
   });
 
   it('private functions — file-level actor — runtime — file-level private returns text', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: '#greeting' }, from: 't' } },
+      { input: { id: '1', test: { op: '#greeting' }, fr: 't' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'hello' }, to: 't' } },
     );
   });
 
   it('private functions — file-level actor — runtime — file-level private used in expression', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testCompose', from: 'c' } },
+      { input: { id: '1', op: 'testCompose', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 50 }, to: 'c' } },
     );
   });
@@ -97,7 +97,7 @@ describe('private functions — runtime', () => {
 
   it('private functions — named class — runtime — private functions within type are callable by public functions', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'test', from: 'c' } },
+      { input: { id: '1', op: 'test', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 30 }, to: 'c' } },
     );
   });
@@ -106,14 +106,14 @@ describe('private functions — runtime', () => {
 
   it('private functions — inside function — runtime — private function scoped inside handler', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testLocal', from: 'c' } },
+      { input: { id: '1', op: 'testLocal', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'ten' }, to: 'c' } },
     );
   });
 
   it('private functions — inside function — runtime — multiple private functions compose inside handler', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testLocalCompose', from: 'c' } },
+      { input: { id: '1', op: 'testLocalCompose', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 'c' } },
     );
   });
@@ -159,14 +159,14 @@ describe('private functions — forward references', () => {
 
   it('public handler calls #fn defined after it', async () => {
     await expectBehavior(laterScript,
-      { input: { id: '1', op: 'testForward', from: 'c' } },
+      { input: { id: '1', op: 'testForward', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } },
     );
   });
 
   it('#fn calls another #fn defined after it', async () => {
     await expectBehavior(laterScript,
-      { input: { id: '2', test: { op: '#step1' }, from: 't' } },
+      { input: { id: '2', test: { op: '#step1' }, fr: 't' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 't' } },
     );
   });
@@ -176,14 +176,14 @@ describe('private functions — forward references', () => {
 describe('private functions — lineal forms', () => {
   it('#fn\\n=\\nbody. (parameterless lineal)', async () => {
     await expectBehavior(laterScript,
-      { input: { id: '1', test: { op: '#answer' }, from: 't' } },
+      { input: { id: '1', test: { op: '#answer' }, fr: 't' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 't' } },
     );
   });
 
   it('#fn\\n=\\nparams\\n=\\nbody. (lineal with params)', async () => {
     await expectBehavior(laterScript,
-      { input: { id: '1', test: { op: [[7], '#double'], ty: 'Integer' }, from: 't' } },
+      { input: { id: '1', test: { op: [[7], '#double'], ty: 'Integer' }, fr: 't' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 14 }, to: 't' } },
     );
   });

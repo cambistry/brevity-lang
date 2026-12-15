@@ -14,18 +14,18 @@ describe('a Text function of a value a call gives', () => {
 
   it("a list's first and last element", async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['ab', 'c']], 'first'], ty: ['%t', 'List', ['Text', 'Text']], from: 'c' } },
+      { input: { id: '1', op: [[['ab', 'c']], 'first'], ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[['ab', 'c']], 'last'], ty: ['%t', 'List', ['Text', 'Text']], from: 'c' } },
+      { input: { id: '2', op: [[['ab', 'c']], 'last'], ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
       { output: { id: '2', re: 'C', ty: 'Text', to: 'c' } },
     );
   });
 
   it("a call's reply, and a cell's element", async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'replied', from: 'c' } },
+      { input: { id: '1', op: 'replied', fr: 'c' } },
       { output: { id: '1', re: 'ANN', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: 'cell', from: 'c' } },
+      { input: { id: '2', op: 'cell', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
     );
   });

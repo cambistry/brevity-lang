@@ -8,10 +8,10 @@ Use it when describing capture, hydrate, snapshots, and clone behavior.
 Capture is a CAM lifecycle message:
 
 ```json
-{ "id": "1", "cam": "capture", "from": "parent" }
+{ "id": "1", "cam": "capture", "fr": "parent" }
 ```
 
-The actor replies to `from` with a snapshot in `re`:
+The actor replies to `fr` with a snapshot in `re`:
 
 ```json
 { "id": "1", "re": [{ "count": 42 }], "to": "parent" }
@@ -34,7 +34,7 @@ Capture reflects current state after mutation.
 Hydrate restores state through CAM:
 
 ```json
-{ "id": "2", "cam": [{ "count": 5 }, "hydrate"], "from": "parent" }
+{ "id": "2", "cam": [{ "count": 5 }, "hydrate"], "fr": "parent" }
 ```
 
 The actor acknowledges:

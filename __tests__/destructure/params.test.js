@@ -324,7 +324,7 @@ describe('destructure params — outgoing messages', () => {
     const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'go'], from: 'caller', 'ty': { name: 'Text' } });
+    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'go'], fr: 'caller', 'ty': { name: 'Text' } });
 
     const outgoing = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
@@ -337,7 +337,7 @@ describe('destructure params — outgoing messages', () => {
     const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '1', op: 'silent.', from: 'caller' });
+    await actor.sendAsync({ id: '1', op: 'silent.', fr: 'caller' });
 
     const outgoing = actor.posts.find(p => p.op === 'ping.');
     expect(outgoing).toBeDefined();
@@ -351,7 +351,7 @@ describe('destructure params — full roundtrip', () => {
     const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '42', op: [[{ name: 'Alice' }], 'hello'], from: 'caller', 'ty': { name: 'Text' } });
+    await actor.sendAsync({ id: '42', op: [[{ name: 'Alice' }], 'hello'], fr: 'caller', 'ty': { name: 'Text' } });
 
     const outgoing = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
@@ -429,18 +429,18 @@ describe('destructure params — uniform addressable ops', () => {
 
     const actor = await compiled.spawn();
 
-    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'useFunction'], from: 'caller', 'ty': { name: 'Text' } });
+    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'useFunction'], fr: 'caller', 'ty': { name: 'Text' } });
     const fnOut = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
       (Array.isArray(p.op) && p.op.includes('greet'))
     ));
     expect(fnOut).toBeDefined();
 
-    await actor.sendAsync({ id: '2', op: 'useConstant', from: 'caller' });
+    await actor.sendAsync({ id: '2', op: 'useConstant', fr: 'caller' });
     const constOut = actor.posts.find(p => p.op === 'VERSION');
     expect(constOut).toBeDefined();
 
-    await actor.sendAsync({ id: '3', op: 'useCell', from: 'caller' });
+    await actor.sendAsync({ id: '3', op: 'useCell', fr: 'caller' });
     const cellOut = actor.posts.find(p => p.op === 'count');
     expect(cellOut).toBeDefined();
   });

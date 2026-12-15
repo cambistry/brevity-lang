@@ -77,7 +77,7 @@ async function compileAndLoad(source, compileOptions = {}) {
 //   - Payload `#<:x>` → `#<selfAddr:x>`; self `#<:>` → `#<selfAddr>`.
 //   - `ty` has no brackets: a relative tag (`:`, `:Box`, `:Point`) is
 //     resolved whole.
-//   - Missing `from` → selfAddr; a relative `from: ':x'` → `selfAddr:x`.
+//   - Missing `fr` → selfAddr; a relative `fr: ':x'` → `selfAddr:x`.
 //   - Any address that doesn't start with `:` is global and passes through,
 //     `to` included (the sender writes it in its own DI frame, 'HTML:div').
 
@@ -104,8 +104,8 @@ function rewriteLocalAddresses(msg, selfAddr) {
   const self = quote(selfAddr);
   const out = rewriteLocalPayload(rest, self);
   if ('ty' in msg) out.ty = rewriteLocalTags(ty, self);
-  if (out.from == null || out.from === '') out.from = self;
-  else if (typeof out.from === 'string') out.from = resolve(out.from, self);
+  if (out.fr == null || out.fr === '') out.fr = self;
+  else if (typeof out.fr === 'string') out.fr = resolve(out.fr, self);
   return out;
 }
 

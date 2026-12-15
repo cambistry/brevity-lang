@@ -110,50 +110,50 @@ describe('silent functions — runtime', () => {
 
   it('silent public functions + type matching — replying function still works alongside silent function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ a: 3, b: 4 }], 'add'], 'ty': { a: 'Integer', b: 'Integer' }, from: 'c' } },
+      { input: { id: '1', op: [[{ a: 3, b: 4 }], 'add'], 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
       { output: { id: '1', 'ty': { sum: 'Integer' }, re: { sum: 7 }, to: 'c' } },
     );
   });
 
   it('silent public functions + type matching — overloaded — Text message gets reply', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[{ msg: 'hello' }], 'overloaded'], 'ty': { msg: 'Text' }, from: 'c' } },
+      { input: { id: '2', op: [[{ msg: 'hello' }], 'overloaded'], 'ty': { msg: 'Text' }, fr: 'c' } },
       { output: { id: '2', 'ty': { ack: 'Text' }, re: { ack: 'noted' }, to: 'c' } },
     );
   });
 
   it('silent public functions + type matching — launch a silent private function — reply ok', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'launchTest!', from: 'c' } },
+      { input: { id: '3', op: 'launchTest!', fr: 'c' } },
       { output: { id: '3', 'ty': { answer: 'Text' }, re: { answer: 'ok' }, to: 'c' } },
     );
   });
 
   it('a protected silent function that writes runs when launched', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bumpTwice.', from: 'c' } },
-      { input: { id: '2', test: { get: '~bumps' }, from: 't' } },
+      { input: { id: '1', op: 'bumpTwice.', fr: 'c' } },
+      { input: { id: '2', test: { get: '~bumps' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 2, to: 't' } },
     );
   });
 
   it('a launch does not block subsequent statements', async () => {
     await expectBehavior(script,
-      { input: { id: '3b', op: 'continuity!', from: 'c' } },
+      { input: { id: '3b', op: 'continuity!', fr: 'c' } },
       { output: { id: '3b', 'ty': { x: 'Integer' }, re: { x: 10 }, to: 'c' } },
     );
   });
 
   it('silent public functions + type matching — type mismatch → unhandled', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[{ msg: 42 }], 'notify.'], 'ty': { msg: 'Integer' }, from: 'c' } },
+      { input: { id: '4', op: [[{ msg: 42 }], 'notify.'], 'ty': { msg: 'Integer' }, fr: 'c' } },
       { output: { id: '4', ex: { 'notify.': 'unhandled' }, to: 'c' } },
     );
   });
 
   it('silent public functions + type matching — unhandled op is still distinguished from silent function', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'unknown', from: 'c' } },
+      { input: { id: '5', op: 'unknown', fr: 'c' } },
       { output: { id: '5', ex: { 'unknown': 'unhandled' }, to: 'c' } },
     );
   });
@@ -164,36 +164,36 @@ describe('silent functions — runtime', () => {
 
   it('stateful silent functions + lambdas — dot on same line — store is silent, state persists', async () => {
     await expectBehavior(script,
-      { input: { id: 's1', op: [[{ msg: 'hello' }], 'store.'], 'ty': { msg: 'Text' }, from: 'c' } },
-      { input: { id: 'c1', test: { get: '~last' }, from: 't' } },
+      { input: { id: 's1', op: [[{ msg: 'hello' }], 'store.'], 'ty': { msg: 'Text' }, fr: 'c' } },
+      { input: { id: 'c1', test: { get: '~last' }, fr: 't' } },
       { output: { id: 'c1', ty: 'Text', re: 'hello', to: 't' } },
     );
   });
 
   it('stateful silent functions + lambdas — lambda — inline same line', async () => {
     await expectBehavior(script,
-      { input: { id: 'l1', op: 'lambdaInline!', from: 'c' } },
+      { input: { id: 'l1', op: 'lambdaInline!', fr: 'c' } },
       { output: expect.objectContaining({ id: 'l1', re: 42, to: 'c' }) },
     );
   });
 
   it('stateful silent functions + lambdas — lambda — inline next line', async () => {
     await expectBehavior(script,
-      { input: { id: 'l2', op: 'lambdaNextLine!', from: 'c' } },
+      { input: { id: 'l2', op: 'lambdaNextLine!', fr: 'c' } },
       { output: expect.objectContaining({ id: 'l2', re: 99, to: 'c' }) },
     );
   });
 
   it('stateful silent functions + lambdas — lambda — curly brace body', async () => {
     await expectBehavior(script,
-      { input: { id: 'l3', op: 'lambdaCurly!', from: 'c' } },
+      { input: { id: 'l3', op: 'lambdaCurly!', fr: 'c' } },
       { output: expect.objectContaining({ id: 'l3', re: { a: 10, b: 11 }, to: 'c' }) },
     );
   });
 
   it('stateful silent functions + lambdas — lambda — curly brace single line', async () => {
     await expectBehavior(script,
-      { input: { id: 'l4', op: 'lambdaCurlySingle!', from: 'c' } },
+      { input: { id: 'l4', op: 'lambdaCurlySingle!', fr: 'c' } },
       { output: expect.objectContaining({ id: 'l4', re: { a: 77 }, to: 'c' }) },
     );
   });
@@ -204,7 +204,7 @@ describe('silent functions — runtime', () => {
 
   it('silent function — empty lineal body — lineal private function — empty body is silent', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'spaciousEmpty!', from: 'c' } },
+      { input: { id: '1', op: 'spaciousEmpty!', fr: 'c' } },
       { output: { id: '1', 'ty': { answer: 'Text' }, re: { answer: 'ok' }, to: 'c' } },
     );
   });
@@ -230,7 +230,7 @@ describe('silent private — side-effect launch with __tick__', () => {
       end fire
     `;
     await expectBehavior(script,
-      { input: { id: '1', op: 'test!', from: 'c' } },
+      { input: { id: '1', op: 'test!', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
     );
   });

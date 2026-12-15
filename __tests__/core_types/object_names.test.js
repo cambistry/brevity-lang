@@ -30,21 +30,21 @@ describe('a tuple\'s names, sorted on the wire', () => {
 
   it('a tuple built in reverse order', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'built', from: 'c' } },
+      { input: { id: '1', op: 'built', fr: 'c' } },
       { output: inNameOrder({ id: '1', re: { alpha: 2, mid: 3, zed: 1 }, to: 'c', ty: { alpha: 'Integer', mid: 'Integer', zed: 'Integer' } }) },
     );
   });
 
   it('a reply\'s named fields', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'replied', from: 'c' } },
+      { input: { id: '1', op: 'replied', fr: 'c' } },
       { output: inNameOrder({ id: '1', re: { alpha: 2, mid: 3, zed: 1 }, to: 'c', ty: { alpha: 'Integer', mid: 'Integer', zed: 'Integer' } }) },
     );
   });
 
   it('a tuple in a field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'nested', from: 'c' } },
+      { input: { id: '1', op: 'nested', fr: 'c' } },
       { output: inNameOrder({ id: '1', re: { y: 'y', z: { a: 2, b: 1 } }, to: 'c', ty: { y: 'Text', z: [{ a: 'Integer', b: 'Integer' }] } }) },
     );
   });
@@ -54,14 +54,14 @@ describe('a tuple\'s names, sorted on the wire', () => {
   describe('a tuple, a positional value', () => {
     it('last among an op\'s args', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: ['Integer', [{ a: 'Integer' }]], from: 'c' } },
+        { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: ['Integer', [{ a: 'Integer' }]], fr: 'c' } },
         { output: { id: '1', re: { a: 2 }, to: 'c', ty: { a: 'Integer' } } },
       );
     });
 
     it('the one arg of an own call', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: 'viaFn', from: 'c' } },
+        { input: { id: '1', op: 'viaFn', fr: 'c' } },
         { output: inNameOrder({ id: '1', re: { m: 2, n: 1 }, to: 'c', ty: { m: 'Integer', n: 'Integer' } }) },
       );
     });
@@ -93,28 +93,28 @@ describe('a reply\'s spreads and the fields beside them', () => {
 
   it('a spread and a field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'plus', from: 'c' } },
+      { input: { id: '1', op: 'plus', fr: 'c' } },
       { output: inNameOrder({ id: '1', re: { x: 1, y: 2, z: 3 }, to: 'c', ty: { x: 'Integer', y: 'Integer', z: 'Integer' } }) },
     );
   });
 
   it('two spreads', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'two', from: 'c' } },
+      { input: { id: '1', op: 'two', fr: 'c' } },
       { output: inNameOrder({ id: '1', re: { x: 1, y: 2 }, to: 'c', ty: { x: 'Integer', y: 'Integer' } }) },
     );
   });
 
   it('a name a spread gives again: the last wins', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'clash', from: 'c' } },
+      { input: { id: '1', op: 'clash', fr: 'c' } },
       { output: inNameOrder({ id: '1', re: { x: 1, z: 3 }, to: 'c', ty: { x: 'Integer', z: 'Integer' } }) },
     );
   });
 
   it('a function\'s return, spread beside a field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: '~both' }, from: 't' } },
+      { input: { id: '1', test: { op: '~both' }, fr: 't' } },
       { output: inNameOrder({ id: '1', re: { m: 2, n: 1 }, to: 't', ty: { m: 'Integer', n: 'Integer' } }) },
     );
   });

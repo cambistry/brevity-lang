@@ -64,14 +64,14 @@ export function createFiles({ post, appRootOf, onRead }) {
   const listeners = [];       // told of each path whose content changes (a Dir)
   // A reply says where it's from: the address it answers (notes/from-names-the-sending-scope-2026-11-29.md).
   // Its values, one of them bare (notes/opre-one-slot-inside-2026-12-10.md).
-  const reply = (msg, re) => post({ id: msg.id, ..._bv_reply_of(re, re.map(tagOf)), to: msg.from, from: msg.to });
-  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from, from: msg.to });
+  const reply = (msg, re) => post({ id: msg.id, ..._bv_reply_of(re, re.map(tagOf)), to: msg.fr, fr: msg.to });
+  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.fr, fr: msg.to });
 
   // `$unsub` ends the subscription it names by its id, its \`to\` and its sender, and
   // carries nothing else: that one is dropped and nothing is said back. One that isn't
   // held isn't there.
   const unsub = (subs, msg) => {
-    const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : subs.findIndex((s) => s.id === msg.id && s.to === msg.from && s.at === msg.to);
+    const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : subs.findIndex((s) => s.id === msg.id && s.to === msg.fr && s.at === msg.to);
     if (at < 0) return fail(msg, 'unhandled');
     subs.splice(at, 1);
     return undefined;
@@ -107,7 +107,7 @@ export function createFiles({ post, appRootOf, onRead }) {
     for (const l of listeners) l(rep.abs);
     if (version === rep.last) return;
     rep.last = version;
-    for (const s of rep.subs) post({ id: s.id, re: [wireText(text), version], ty: [tagOf(text), tagOf(version)], to: s.to, from: s.at });
+    for (const s of rep.subs) post({ id: s.id, re: [wireText(text), version], ty: [tagOf(text), tagOf(version)], to: s.to, fr: s.at });
   };
   const watchDisk = (rep) => {
     if (rep.watcher) return;
@@ -150,7 +150,7 @@ export function createFiles({ post, appRootOf, onRead }) {
       const appRoot = appRootOf(fromFile);
       const abs = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(dirname(fromFile), path);
       const rep = representative(abs);
-      return post({ id: msg.id, re: `#<File:${rep.id}>`, ty: 'File', to: msg.from, from: msg.to });
+      return post({ id: msg.id, re: `#<File:${rep.id}>`, ty: 'File', to: msg.fr, fr: msg.to });
     }
     const rep = byId.get(String(rest[0]));
     if (!rep) return fail(msg, 'unhandled');
@@ -163,7 +163,7 @@ export function createFiles({ post, appRootOf, onRead }) {
     if (member !== undefined) {
       if (member !== 'read' || (op !== '$sub' && op !== '$sub.' && op !== '$unsub')) return fail(msg, 'unhandled');
       if (op === '$unsub') return unsub(rep.subs, msg);
-      rep.subs.push({ id: msg.id, to: msg.from, at: msg.to });
+      rep.subs.push({ id: msg.id, to: msg.fr, at: msg.to });
       watchDisk(rep);
       const { text, version } = current(rep);
       rep.last = version;
@@ -174,7 +174,7 @@ export function createFiles({ post, appRootOf, onRead }) {
       case '$as': return reply(msg, [wireText(current(rep).text)]);
       // A write (notes/writes-are-one-way-2026-12-07.md): `$set` replies the address it
       // wrote, `$set.` nothing.
-      case '$set': { const [[text]] = msg.op; write(rep, diskText(text)); return post({ id: msg.id, re: `#<${msg.to}>`, ty: '*Text', to: msg.from, from: msg.to }); }
+      case '$set': { const [[text]] = msg.op; write(rep, diskText(text)); return post({ id: msg.id, re: `#<${msg.to}>`, ty: '*Text', to: msg.fr, fr: msg.to }); }
       case '$set.': { const [[text]] = msg.op; write(rep, diskText(text)); return undefined; }
       case 'write!': {
         const [text, named = {}] = _bv_args_of(msg.op[0], _bv_op_tys(msg)?.[0]);

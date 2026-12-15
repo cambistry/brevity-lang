@@ -1,9 +1,9 @@
 import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// The page's router: `to`, `from` and `ty` are never bracketed
+// The page's router: `to`, `fr` and `ty` are never bracketed
 //
-// A message whose `to`, `from` or `ty` holds an address value's `#<…>` is
+// A message whose `to`, `fr` or `ty` holds an address value's `#<…>` is
 // malformed. The router answers it with an `ex` (when it has an `id`) and
 // delivers nothing. The same messages with bare fields are delivered.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -14,9 +14,9 @@ const html = `<html><head>
 
 describe('the page router rejects bracketed address fields', () => {
   it.each([
-    ['to', { to: '#<HTML:div>', from: 'caller' }],
-    ['from', { to: 'HTML:div', from: '#<caller>' }],
-    ['ty', { to: 'HTML:div', from: 'caller', ty: { children: '#<List>' } }],
+    ['to', { to: '#<HTML:div>', fr: 'caller' }],
+    ['fr', { to: 'HTML:div', fr: '#<caller>' }],
+    ['ty', { to: 'HTML:div', fr: 'caller', ty: { children: '#<List>' } }],
   ])('a bracketed `%s`', async (_, fields) => {
     const page = await loadPage(html);
     const inbox = [];
@@ -30,7 +30,7 @@ describe('the page router rejects bracketed address fields', () => {
     const page = await loadPage(html);
     const inbox = [];
     await page.register('caller', m => inbox.push(m));
-    await page.send({ id: '1', op: [[{ children: [] }], '$new'], ty: { children: ['%t', 'List'] }, to: 'HTML:div', from: 'caller' });
+    await page.send({ id: '1', op: [[{ children: [] }], '$new'], ty: { children: ['%t', 'List'] }, to: 'HTML:div', fr: 'caller' });
     expect(inbox).toEqual([expect.objectContaining({ id: '1', re: expect.stringMatching(/^#<HTML:div:\d+>$/) })]);
   });
 });

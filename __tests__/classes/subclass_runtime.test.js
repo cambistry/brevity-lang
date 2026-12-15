@@ -194,14 +194,14 @@ const script = String.raw`
 describe('subclass runtime — inherited method on subclass value', () => {
   it('inherited method returns the superclass-declared value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'callInherited', from: 'c' } },
+      { input: { id: '1', op: 'callInherited', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 11 }, to: 'c' } },
     );
   });
 
   it('own method returns the subclass-declared value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'callOwn', from: 'c' } },
+      { input: { id: '1', op: 'callOwn', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 13 }, to: 'c' } },
     );
   });
@@ -218,14 +218,14 @@ describe('subclass runtime — override fires on the subclass actor', () => {
   // even though @a is also defined on the superclass.
   it('superclass actor runs superclass @a', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'superCall', from: 'c' } },
+      { input: { id: '1', op: 'superCall', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } },
     );
   });
 
   it('subclass actor runs subclass override of @a', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'subCall', from: 'c' } },
+      { input: { id: '1', op: 'subCall', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 2 }, to: 'c' } },
     );
   });
@@ -234,7 +234,7 @@ describe('subclass runtime — override fires on the subclass actor', () => {
 describe('subclass runtime — inherited method that writes the superclass\'s state', () => {
   it('writes the subclass actor\'s own copy', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'writesOwnCopy', from: 'c' } },
+      { input: { id: '1', op: 'writesOwnCopy', fr: 'c' } },
       { output: { id: '1', re: 4, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -243,63 +243,63 @@ describe('subclass runtime — inherited method that writes the superclass\'s st
 describe('subclass runtime — inherited state', () => {
   it('each subclass actor has its own copy', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'eachOwnCopy', from: 'c' } },
+      { input: { id: '1', op: 'eachOwnCopy', fr: 'c' } },
       { output: { id: '1', re: 45, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('reaches through a grandparent', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'grandparent', from: 'c' } },
+      { input: { id: '1', op: 'grandparent', fr: 'c' } },
       { output: { id: '1', re: 4, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('starts from the value the subclass declares', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'subclassValue', from: 'c' } },
+      { input: { id: '1', op: 'subclassValue', fr: 'c' } },
       { output: { id: '1', re: 104, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('the nearest class\'s value wins through a chain', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'nearestWins', from: 'c' } },
+      { input: { id: '1', op: 'nearestWins', fr: 'c' } },
       { output: { id: '1', re: 54, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('the parent\'s constructor body runs before the subclass\'s', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'parentFirst', from: 'c' } },
+      { input: { id: '1', op: 'parentFirst', fr: 'c' } },
       { output: { id: '1', re: 20, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a child supplies a parent\'s value by redeclaring it above super()', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'aboveSuper', from: 'c' } },
+      { input: { id: '1', op: 'aboveSuper', fr: 'c' } },
       { output: { id: '1', re: 6, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a subclass method reads the inherited state', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'readsInherited', from: 'c' } },
+      { input: { id: '1', op: 'readsInherited', fr: 'c' } },
       { output: { id: '1', re: 8, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a published state field is inherited', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'publishedField', from: 'c' } },
+      { input: { id: '1', op: 'publishedField', fr: 'c' } },
       { output: { id: '1', re: 39, 'ty': 'Integer', to: 'c' } },
     );
   });
 
   it('a state param of the parent still seeds the copy', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'stateParam', from: 'c' } },
+      { input: { id: '1', op: 'stateParam', fr: 'c' } },
       { output: { id: '1', re: 7, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -308,7 +308,7 @@ describe('subclass runtime — inherited state', () => {
 describe("subclass runtime — a subclass's actor where its parent is expected", () => {
   it("a call on it runs the subclass's override", async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaParent', from: 'c' } },
+      { input: { id: '1', op: 'viaParent', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });

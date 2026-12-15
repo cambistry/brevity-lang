@@ -71,7 +71,7 @@ describe('class as a value — wire shape', () => {
       @class = { return class }
     `, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'class', from: 'caller' } },
+      { input: { id: '1', op: 'class', fr: 'caller' } },
       { output: { id: '1', re: '#<./c>', 'ty': '*', to: 'caller' } },
     );
   });
@@ -85,7 +85,7 @@ describe('`Self` is an ordinary name', () => {
       @a = { return Self(3) }
     `, { fileName: './c' });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'a', from: 'caller' } },
+      { input: { id: '1', op: 'a', fr: 'caller' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'caller' } },
     );
   });

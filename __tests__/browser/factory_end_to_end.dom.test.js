@@ -47,7 +47,7 @@ describe('factory end-to-end', () => {
     // `/factory:@0`, receives the value ("initial") and sets the text node before
     // the factory's reply (the element's address) reaches the caller.
     await expectBehavior(factory,
-      { input: { id: '1', op: 'create', from: 'caller' } },
+      { input: { id: '1', op: 'create', fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', re: '#<HTML:div:1>' }) },
     );
 
@@ -64,14 +64,14 @@ describe('factory end-to-end', () => {
     const factory = await page.connectActor('/factory');
 
     // Build the element.
-    await factory.sendAsync({ id: '1', op: 'create', from: 'caller' });
+    await factory.sendAsync({ id: '1', op: 'create', fr: 'caller' });
 
     // Mutate content via the public @bump setter.
     await factory.sendAsync({
       id: '2',
       op: [[{ v: 'updated' }], 'bump.'],
       'ty': { v: 'Text' },
-      from: 'caller',
+      fr: 'caller',
     });
 
     // Element text should now reflect the new value.
@@ -86,7 +86,7 @@ describe('factory end-to-end', () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
     const factory = await page.connectActor('/factory');
 
-    await factory.sendAsync({ id: '1', op: 'create', from: 'caller' });
+    await factory.sendAsync({ id: '1', op: 'create', fr: 'caller' });
 
     const el = await page.connectActor('HTML:div:1');
 
@@ -95,7 +95,7 @@ describe('factory end-to-end', () => {
         id: seq,
         op: [[{ v: value }], 'bump.'],
         'ty': { v: 'Text' },
-        from: 'caller',
+        fr: 'caller',
       });
       await expectBehavior(el,
         { input: { id: 'q-' + seq, op: 'inner_html' } },

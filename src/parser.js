@@ -1578,7 +1578,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         depth--;
         if (depth === 0) {
           let j = i + 1;
-          // A second group binds fields of the request: `(x)(:from) -> { … }`.
+          // A second group binds fields of the request: `(x)(:fr) -> { … }`.
           if (tokens[j]?.type === 'LPAREN') {
             const close = closeOfParams(j);
             if (close !== -1 && ['LBRACE', '->', '-->'].includes(tokens[close + 1]?.type)) j = close + 1;
@@ -1623,11 +1623,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   // The group after a function's params that binds fields of its request
-  // (notes/receiving-from-2026-11-30.md): `(:from)` or `(from: f)`. Only `from`.
+  // (notes/receiving-from-2026-11-30.md): `(:fr)` or `(fr: f)`. Only `fr`.
   function parseRequestFields(params) {
     expect('LPAREN');
     const fields = [];
-    const only = "binds fields of the function's request, and the one it reads is 'from': write '(:from)' or '(from: name)'";
+    const only = "binds fields of the function's request, and the one it reads is 'fr': write '(:fr)' or '(fr: name)'";
     while (peek().type !== 'RPAREN') {
       if (fields.length) {
         if (peek().type !== 'COMMA') throw new Error(`The group after a function's params ${only}`);
@@ -1638,8 +1638,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON' && tokens[pos + 2]?.type === 'IDENT') {
         key = take().value; take(); name = take().value;
       } else throw new Error(`The group after a function's params ${only}`);
-      if (key !== 'from') throw new Error(`'${key}' in the group after a function's params: it ${only}`);
-      if (fields.some(f => f.key === key)) throw new Error(`'from' is bound twice in the group after a function's params`);
+      if (key !== 'fr') throw new Error(`'${key}' in the group after a function's params: it ${only}`);
+      if (fields.some(f => f.key === key)) throw new Error(`'fr' is bound twice in the group after a function's params`);
       if (params.some(p => p.name === name)) throw new Error(`'${name}' is a param and the request's '${key}': name one of them differently`);
       fields.push({ key, name });
     }
@@ -5821,7 +5821,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       else if (t === 'RPAREN' && --depth === 0) { j++; break; }
       else if (t === 'EOF') return false;
     }
-    // A second group binds fields of its \`$new\`: \`*(x)(:from) -> { … }\`.
+    // A second group binds fields of its \`$new\`: \`*(x)(:fr) -> { … }\`.
     if (tokens[j]?.type === 'LPAREN') {
       const close = closeOfParams(j);
       if (close !== -1 && ['LBRACE', '->', '-->'].includes(tokens[close + 1]?.type)) j = close + 1;

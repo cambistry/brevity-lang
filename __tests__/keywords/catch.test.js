@@ -208,31 +208,31 @@ describe('catch — runtime', () => {
 
   it('catch — Phase 1: bare void exit — exits a catch block from a single-line if', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'simpleExit', from: 'c' } },
+      { input: { id: '1', op: 'simpleExit', fr: 'c' } },
       { output: { id: '1', 'ty': { x: 'Integer' }, re: { x: 1 }, to: 'c' } });
   });
 
   it('catch — Phase 1: bare void exit — exits from inside a repeat while loop', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'whileExit', from: 'c' } },
+      { input: { id: '2', op: 'whileExit', fr: 'c' } },
       { output: { id: '2', 'ty': { x: 'Integer' }, re: { x: 5 }, to: 'c' } });
   });
 
   it('catch — Phase 1: bare void exit — accepts the empty-paren form #label()', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'parenForm', from: 'c' } },
+      { input: { id: '3', op: 'parenForm', fr: 'c' } },
       { output: { id: '3', 'ty': { x: 'Integer' }, re: { x: 7 }, to: 'c' } });
   });
 
   it('catch — Phase 1: bare void exit — bare label invocation as a statement exits catch', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'bareInvocation', from: 'c' } },
+      { input: { id: '4', op: 'bareInvocation', fr: 'c' } },
       { output: { id: '4', 'ty': { x: 'Integer' }, re: { x: 1 }, to: 'c' } });
   });
 
   it('catch — Phase 1: bare void exit — exits both inner and outer loops when label targets the outer catch', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'nestedExit', from: 'c' } },
+      { input: { id: '5', op: 'nestedExit', fr: 'c' } },
       { output: { id: '5', 'ty': { x: 'Integer', y: 'Integer' }, re: { x: 3, y: 10 }, to: 'c' } });
   });
 
@@ -244,19 +244,19 @@ describe('catch — runtime', () => {
 
   it('catch — Phase 2: value-carrying exit — exits with a value via #label(expr)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'found', from: 'c' } },
+      { input: { id: '1', op: 'found', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } });
   });
 
   it('catch — Phase 2: value-carrying exit — falls through to the tail expression when label is not invoked', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'fallThrough', from: 'c' } },
+      { input: { id: '2', op: 'fallThrough', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } });
   });
 
   it('catch — Phase 2: value-carrying exit — exits a repeat-while loop carrying the current value', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'inWhile', from: 'c' } },
+      { input: { id: '3', op: 'inWhile', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 5 }, to: 'c' } });
   });
 
@@ -264,7 +264,7 @@ describe('catch — runtime', () => {
     // Body's tail is `catch ... { ... }` with no `->`. ImplicitReturn(CatchExpr)
     // routes through the value-carrying-catch return path.
     await expectBehavior(script,
-      { input: { id: '4', op: 'directReturn', from: 'c' } },
+      { input: { id: '4', op: 'directReturn', fr: 'c' } },
       { output: { id: '4', re: 123, ty: 'Integer', to: 'c' } });
   });
 
@@ -277,25 +277,25 @@ describe('catch — runtime', () => {
 
   it('catch — Phase 3: nested catch and multi-level exit — inner exit returns to inner catch, then outer continues', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'innerExits', from: 'c' } },
+      { input: { id: '1', op: 'innerExits', fr: 'c' } },
       { output: { id: '1', 'ty': { x: 'Integer' }, re: { x: 11 }, to: 'c' } });
   });
 
   it('catch — Phase 3: nested catch and multi-level exit — outer label fires from inside inner catch — skips inner cleanup', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'outerSkipsInner', from: 'c' } },
+      { input: { id: '2', op: 'outerSkipsInner', fr: 'c' } },
       { output: { id: '2', 'ty': { x: 'Integer' }, re: { x: 1 }, to: 'c' } });
   });
 
   it('catch — Phase 3: nested catch and multi-level exit — value carries from inner-scope #outer through both catches', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'valueThroughNesting', from: 'c' } },
+      { input: { id: '3', op: 'valueThroughNesting', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } });
   });
 
   it('catch — Phase 3: nested catch and multi-level exit — inner catch with non-matching label lets outer throw bubble past', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'outerCatchesNoMatchInner', from: 'c' } },
+      { input: { id: '4', op: 'outerCatchesNoMatchInner', fr: 'c' } },
       { output: { id: '4', 'ty': { x: 'Integer' }, re: { x: 0 }, to: 'c' } });
   });
 
@@ -308,31 +308,31 @@ describe('catch — runtime', () => {
 
   it('catch — Phase 4: block-label syntax — block label on repeat exits the loop', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'blockRepeat', from: 'c' } },
+      { input: { id: '1', op: 'blockRepeat', fr: 'c' } },
       { output: { id: '1', 'ty': { x: 'Integer' }, re: { x: 4 }, to: 'c' } });
   });
 
   it('catch — Phase 4: block-label syntax — block label on a brace block acts like catch', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'blockBrace', from: 'c' } },
+      { input: { id: '2', op: 'blockBrace', fr: 'c' } },
       { output: { id: '2', 'ty': { x: 'Integer' }, re: { x: 5 }, to: 'c' } });
   });
 
   it('catch — Phase 4: block-label syntax — matching end #label is consumed silently', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'endLabelOk', from: 'c' } },
+      { input: { id: '4', op: 'endLabelOk', fr: 'c' } },
       { output: { id: '4', 'ty': { x: 'Integer' }, re: { x: 2 }, to: 'c' } });
   });
 
   it('catch — Phase 4: block-label syntax — block-label brace form supports value-carrying exit', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'blockValueCarrying', from: 'c' } },
+      { input: { id: '5', op: 'blockValueCarrying', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } });
   });
 
   it('catch — Phase 4: block-label syntax — nested block labels support multi-level exit', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'nestedBlockLabels', from: 'c' } },
+      { input: { id: '6', op: 'nestedBlockLabels', fr: 'c' } },
       { output: { id: '6', 'ty': { x: 'Integer', y: 'Integer' }, re: { x: 3, y: 1 }, to: 'c' } });
   });
 });
@@ -391,32 +391,32 @@ describe('catch — exiting through over and reduce', () => {
 
   it('a bare exit from over', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'overBare', from: 'c' } },
+      { input: { id: '1', op: 'overBare', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value exit from over, and falling through it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'overValue'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[2], 'overValue'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 30, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[9], 'overValue'], ty: 'Integer', from: 'c' } },
+      { input: { id: '2', op: [[9], 'overValue'], ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value exit from reduce, and falling through it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'reduceValue'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[5], 'reduceValue'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[99], 'reduceValue'], ty: 'Integer', from: 'c' } },
+      { input: { id: '2', op: [[99], 'reduceValue'], ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value exit from over nested in over, carrying a reduce', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'nested', from: 'c' } },
+      { input: { id: '1', op: 'nested', fr: 'c' } },
       { output: { id: '1', re: 12, ty: 'Integer', to: 'c' } },
     );
   });

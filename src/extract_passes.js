@@ -834,9 +834,9 @@ export function lowerSubscriptionRefs(ast) {
 }
 
 // All of them, in order.
-// A function whose second group binds its request's `from` (`(x)(:from)`) starts by
+// A function whose second group binds its request's `fr` (`(x)(:fr)`) starts by
 // binding it: `from Text = RequestFrom`. What that reads is each target's: the
-// request's `from` as it arrived, or for a direct local call the calling scope's
+// request's `fr` as it arrived, or for a direct local call the calling scope's
 // address (notes/receiving-from-2026-11-30.md).
 function bindRequestFields(ast) {
   const seen = new WeakSet();

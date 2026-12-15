@@ -25,7 +25,7 @@ export const typeConstruction = (typeName, args) =>
 export const presenceCheck = (expr) =>
   ({ type: 'PresenceCheck', expr });
 
-// The request fields a function's or a class's second group binds (`(x)(:from)`), carried on its
+// The request fields a function's or a class's second group binds (`(x)(:fr)`), carried on its
 // params list by the parser (notes/receiving-from-2026-11-30.md).
 const requestFieldsOf = (params) => (params?.requestFields ? { requestFields: params.requestFields } : {});
 

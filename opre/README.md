@@ -32,7 +32,7 @@ message is handled, and messages that arrive meanwhile wait. A `use` alone makes
 
 ```js
 export const document = { public: { env: [{ args: [{ name: 'Text', fallback: 'Text' }], re: ['Text'], writes: false }] } };
-export default { document, create(binding) { return { receive(msg) { binding.post({ id: msg.id, re: […], ty: […], to: msg.from }); } }; } };
+export default { document, create(binding) { return { receive(msg) { binding.post({ id: msg.id, re: […], ty: […], to: msg.fr }); } }; } };
 ```
 
 `document` is the actor's service document, as a Brevity actor's is; it types the `use`.

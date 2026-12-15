@@ -229,12 +229,12 @@ describe('explicit form — actor routing', () => {
     });
     await expectActorBehavior(actor,
       // Reply to `new` (id '1'), supplying the actor address
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
-      { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', from: './tagged' } },
-      { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', from: './tagged' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
+      { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '4', re: 4, ty: 'Integer' } },
       // Trigger the user-facing handler
-      { input: { id: '99', op: 'go', from: 'caller' } },
+      { input: { id: '99', op: 'go', fr: 'caller' } },
       // First post after the cursor: t.get() routed to the actor
       { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
       // Reply to t.get() with the value
@@ -255,11 +255,11 @@ describe('explicit form — actor routing', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/77>', 'ty': './thing', from: './thing' } },
-      { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', from: './tagged' } },
-      { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', from: './tagged' } },
+      { input: { id: '1', re: '#<Thing/77>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
+      { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '4', re: 4, ty: 'Integer' } },
-      { input: { id: '2', op: 'notify.', from: 'caller' } },
+      { input: { id: '2', op: 'notify.', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'ping.', to: 'Thing/77' }) },
     );
   });
@@ -278,17 +278,17 @@ describe('explicit form — multiple actors', () => {
     });
     await expectActorBehavior(actor,
       // Reply to the `new`s in seq order: id '2' = a, id '3' = b
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
-      { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', from: './tagged' } },
-      { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', from: './tagged' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
+      { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '4', re: 4, ty: 'Integer' } },
       // Hit a
-      { input: { id: '10', op: 'ping_a', from: 'caller' } },
+      { input: { id: '10', op: 'ping_a', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'ping', to: 'Tagged/A' }) },
       { input: { id: '5', re: { ok: 'A' }, ty: { ok: 'Text' } } },
       { output: expect.objectContaining({ id: '10', re: { ok: 'A' }, to: 'caller' }) },
       // Hit b
-      { input: { id: '20', op: 'ping_b', from: 'caller' } },
+      { input: { id: '20', op: 'ping_b', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'ping', to: 'Tagged/B' }) },
       { input: { id: '6', re: { ok: 'B' }, ty: { ok: 'Text' } } },
       { output: expect.objectContaining({ id: '20', re: { ok: 'B' }, to: 'caller' }) },
@@ -300,9 +300,9 @@ describe('explicit form — full roundtrip', () => {
   it('construct, call method with arg, mock reply, return to caller', async () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '7', op: [[{ n: 5 }], 'compute'], from: 'tester', 'ty': { n: 'Integer' } } },
+      { input: { id: '7', op: [[{ n: 5 }], 'compute'], fr: 'tester', 'ty': { n: 'Integer' } } },
       { output: expect.objectContaining({ op: [[{ base: 0 }], '$new'], to: './calc' }) },
-      { input: { id: '1', re: '#<Calc/1>', 'ty': './calc', from: './calc' } },
+      { input: { id: '1', re: '#<Calc/1>', 'ty': './calc', fr: './calc' } },
       { output: expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Calc/1' }) },
       { input: { id: '2', re: { result: 10 }, ty: { result: 'Integer' } } },
       { output: expect.objectContaining({ id: '7', re: { answer: 11 }, to: 'tester' }) },
@@ -314,18 +314,18 @@ describe('explicit form — deferred (function-body) construction', () => {
   it('construction inside a handler emits `new` lazily', async () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '99', op: 'spawn.', from: 'caller' } },
+      { input: { id: '99', op: 'spawn.', fr: 'caller' } },
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
+      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
     );
   });
 
   it('construction + method call inside one handler', async () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '99', op: 'spawnAndGet', from: 'caller' } },
+      { input: { id: '99', op: 'spawnAndGet', fr: 'caller' } },
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-      { input: { id: '1', re: '#<Thing/42>', 'ty': './thing', from: './thing' } },
+      { input: { id: '1', re: '#<Thing/42>', 'ty': './thing', fr: './thing' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/42' }) },
       { input: { id: '2', re: { value: 17 }, ty: { value: 'Integer' } } },
       { output: expect.objectContaining({ id: '99', re: { value: 17 }, to: 'caller' }) },
@@ -512,9 +512,9 @@ describe('an unclaimed dependency — document from options.remotes', () => {
   it('constructs, and a method call routes to the new actor\'s address', async () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '50', op: 'unclaimed', from: 'caller' } },
+      { input: { id: '50', op: 'unclaimed', fr: 'caller' } },
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './unclaimed' }) },
-      { input: { id: '1', re: '#<Unclaimed/9>', 'ty': './unclaimed', from: './unclaimed' } },
+      { input: { id: '1', re: '#<Unclaimed/9>', 'ty': './unclaimed', fr: './unclaimed' } },
       { output: expect.objectContaining({ op: 'get', to: 'Unclaimed/9' }) },
       { input: { id: '2', re: { value: 17 }, ty: { value: 'Integer' } } },
       { output: expect.objectContaining({ id: '50', re: { value: 17 }, to: 'caller' }) },
@@ -569,11 +569,11 @@ describe('coercion to typed class — runtime', () => {
     // route to.
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '7', op: 'coerced', from: 'caller' } },
+      { input: { id: '7', op: 'coerced', fr: 'caller' } },
       { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './raw' }) },
       // `new` is addressed to the underlying dep 'Raw', so the reply
       // arrives under id '1' and supplies the actor address.
-      { input: { id: '1', re: '#<Raw/42>', 'ty': './raw', from: './raw' } },
+      { input: { id: '1', re: '#<Raw/42>', 'ty': './raw', fr: './raw' } },
       // The actor address came from the Raw reply, not 'Coerced/...'
       { output: expect.objectContaining({ op: 'get', to: 'Raw/42' }) },
       { input: { id: '2', re: { value: 99 }, ty: { value: 'Integer' } } },
@@ -800,7 +800,7 @@ describe('spread `(...)` — runtime routing', () => {
   it('spread-injected call routes to the service with the remote op', async () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '42', op: 'spread', from: 'caller' } },
+      { input: { id: '42', op: 'spread', fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: [[{ n: 5 }], 'double'], to: 'Math' }) },
       { input: { id: '1', re: { result: 10 }, ty: { result: 'Integer' } } },
       { output: expect.objectContaining({ id: '42', re: { result: 10 }, to: 'caller' }) },
@@ -812,7 +812,7 @@ describe('spread `(...)` — runtime routing', () => {
     // `@double` (the remote name), not `@D` (the local binding).
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '9', op: 'aliased', from: 'caller' } },
+      { input: { id: '9', op: 'aliased', fr: 'caller' } },
       { output: expect.objectContaining({ op: [[{ n: 3 }], 'double'], to: 'Math2' }) },
     );
   });
@@ -911,7 +911,7 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
     it('body spread — call routes to the service with the remote op', async () => {
       const actor = await createActor(BODY_FORM, { compileOptions });
       await expectActorBehavior(actor,
-        { input: { id: '1', op: 'bodySpread', from: 'caller' } },
+        { input: { id: '1', op: 'bodySpread', fr: 'caller' } },
         { output: expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Math' }) },
       );
     });
@@ -919,7 +919,7 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
     it('body aliased — `d(...)` routes to the original @double', async () => {
       const actor = await createActor(BODY_FORM, { compileOptions });
       await expectActorBehavior(actor,
-        { input: { id: '1', op: 'bodyAliased', from: 'caller' } },
+        { input: { id: '1', op: 'bodyAliased', fr: 'caller' } },
         { output: expect.objectContaining({ op: [[{ n: 7 }], 'double'], to: 'Math' }) },
       );
     });
@@ -927,7 +927,7 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
     it('namespace still routes: `Math.double(...)` after `(...) = Math`', async () => {
       const actor = await createActor(BODY_FORM, { compileOptions });
       await expectActorBehavior(actor,
-        { input: { id: '1', op: 'namespace', from: 'caller' } },
+        { input: { id: '1', op: 'namespace', fr: 'caller' } },
         { output: expect.objectContaining({ op: [[{ n: 5 }], 'inc'], to: 'Math' }) },
       );
     });
@@ -945,14 +945,14 @@ describe('a function of a service, called in a cell\'s initializer', () => {
         { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
         { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
         { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
-        { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', from: './thing' } },
-        { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', from: './tagged' } },
-        { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', from: './tagged' } },
+        { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+        { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
+        { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },
         { input: { id: '4', re: 4, ty: 'Integer' } },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: 'a', test: { get: '~r' }, from: 't' } },
+      { input: { id: 'a', test: { get: '~r' }, fr: 't' } },
       { output: { id: 'a', re: 4, ty: 'Integer', to: 't' } },
     );
   });

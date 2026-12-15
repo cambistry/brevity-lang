@@ -68,42 +68,42 @@ describe('a type declared in a class', () => {
 
   it('is constructed through its class, and tagged with the class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'byClass', from: 'c' } },
+      { input: { id: '1', op: 'byClass', fr: 'c' } },
       { output: { id: '1', ty: { result: ':~W:X' }, re: { result: 2 }, to: 'c' } },
     );
   });
 
   it('is constructed through an actor of the class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'byActor', from: 'c' } },
+      { input: { id: '1', op: 'byActor', fr: 'c' } },
       { output: { id: '1', ty: { result: ':~W:X' }, re: { result: 3 }, to: 'c' } },
     );
   });
 
   it('is constructed through a singleton', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bySingleton', from: 'c' } },
+      { input: { id: '1', op: 'bySingleton', fr: 'c' } },
       { output: { id: '1', ty: { result: ':~S:Widget' }, re: { result: ['a', 'b'] }, to: 'c' } },
     );
   });
 
   it('is reached through nested classes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'nested', from: 'c' } },
+      { input: { id: '1', op: 'nested', fr: 'c' } },
       { output: { id: '1', ty: { result: ':~A:~B:Y' }, re: { result: 4 }, to: 'c' } },
     );
   });
 
   it('is bare inside the class, and comes back to the file as the class\'s type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'inside', from: 'c' } },
+      { input: { id: '1', op: 'inside', fr: 'c' } },
       { output: { id: '1', re: { result: 1 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });
 
   it('decodes a param annotated with the class\'s type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ p: 5 }], 'read'], ty: { p: ':~W:X' }, from: 'c' } },
+      { input: { id: '1', op: [[{ p: 5 }], 'read'], ty: { p: ':~W:X' }, fr: 'c' } },
       { output: { id: '1', re: { result: 5 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });
@@ -140,31 +140,31 @@ describe('types of one name in different actors', () => {
 
   it('each is tagged with its own address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'file', from: 'c' } },
+      { input: { id: '1', op: 'file', fr: 'c' } },
       { output: { id: '1', ty: { result: ':X' }, re: { result: 1 }, to: 'c' } },
-      { input: { id: '2', op: 'w', from: 'c' } },
+      { input: { id: '2', op: 'w', fr: 'c' } },
       { output: { id: '2', ty: { result: ':~W:X' }, re: { result: 2 }, to: 'c' } },
-      { input: { id: '3', op: 'v', from: 'c' } },
+      { input: { id: '3', op: 'v', fr: 'c' } },
       { output: { id: '3', ty: { result: ':~V:X' }, re: { result: [3, 4] }, to: 'c' } },
     );
   });
 
   it('values of one type are equal, and of two types are not', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'same', from: 'c' } },
+      { input: { id: '1', op: 'same', fr: 'c' } },
       { output: { id: '1', ty: { result: 'Boolean' }, re: { result: true }, to: 'c' } },
-      { input: { id: '2', op: 'differ', from: 'c' } },
+      { input: { id: '2', op: 'differ', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Boolean' }, re: { result: false }, to: 'c' } },
     );
   });
 
   it('a param takes its own type, and refuses the other', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ p: [5, 6] }], 'readV'], ty: { p: ':~V:X' }, from: 'c' } },
+      { input: { id: '1', op: [[{ p: [5, 6] }], 'readV'], ty: { p: ':~V:X' }, fr: 'c' } },
       { output: { id: '1', ty: { result: 'Integer' }, re: { result: 6 }, to: 'c' } },
-      { input: { id: '2', op: [[{ p: 5 }], 'readW'], ty: { p: ':~W:X' }, from: 'c' } },
+      { input: { id: '2', op: [[{ p: 5 }], 'readW'], ty: { p: ':~W:X' }, fr: 'c' } },
       { output: { id: '2', ty: { result: 'Integer' }, re: { result: 5 }, to: 'c' } },
-      { input: { id: '3', op: [[{ p: [5, 6] }], 'readW'], ty: { p: ':~V:X' }, from: 'c' } },
+      { input: { id: '3', op: [[{ p: [5, 6] }], 'readW'], ty: { p: ':~V:X' }, fr: 'c' } },
       { output: expect.objectContaining({ id: '3', to: 'c', ex: expect.anything() }) },
     );
   });
@@ -220,7 +220,7 @@ describe('a type of another file, reached through the service', () => {
   it('is constructed without importing it', async () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'point', from: 'c' } },
+      { input: { id: '1', op: 'point', fr: 'c' } },
       { output: { id: '1', ty: { result: './svc:Point' }, re: { result: [1, 2] }, to: 'c' } },
     );
   });
@@ -228,7 +228,7 @@ describe('a type of another file, reached through the service', () => {
   it('declared in one of its classes, is tagged with that class', async () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'classType', from: 'c' } },
+      { input: { id: '1', op: 'classType', fr: 'c' } },
       { output: { id: '1', ty: { result: './svc:W:X' }, re: { result: 4 }, to: 'c' } },
     );
   });
@@ -236,11 +236,11 @@ describe('a type of another file, reached through the service', () => {
   it('is decoded from a reply, reached through the actor', async () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: 'x', op: 'got', from: 'c' } },
+      { input: { id: 'x', op: 'got', fr: 'c' } },
       { output: expect.objectContaining({ op: '$new', to: './svc:W' }) },
-      { input: { id: '1', re: '#<./svc:W:1>', ty: './svc:W', from: './svc' } },
+      { input: { id: '1', re: '#<./svc:W:1>', ty: './svc:W', fr: './svc' } },
       { output: expect.objectContaining({ op: 'get', to: './svc:W:1' }) },
-      { input: { id: '2', re: 7, ty: './svc:W:X', from: './svc:W:1' } },
+      { input: { id: '2', re: 7, ty: './svc:W:X', fr: './svc:W:1' } },
       { output: { id: 'x', re: { result: 7 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });
@@ -254,9 +254,9 @@ describe('types of one name in two services', () => {
   it('each is tagged with its own authority', async () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'svc', from: 'c' } },
+      { input: { id: '1', op: 'svc', fr: 'c' } },
       { output: { id: '1', ty: { result: './svc:Point' }, re: { result: [1, 2] }, to: 'c' } },
-      { input: { id: '2', op: 'geo', from: 'c' } },
+      { input: { id: '2', op: 'geo', fr: 'c' } },
       { output: { id: '2', ty: { result: './geo:Point' }, re: { result: [1, 2, 3] }, to: 'c' } },
     );
   });
@@ -264,13 +264,13 @@ describe('types of one name in two services', () => {
   it('each decodes with its own fields, from its source tag', async () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: 'a', op: 'fromGeo', from: 'c' } },
+      { input: { id: 'a', op: 'fromGeo', fr: 'c' } },
       { output: expect.objectContaining({ op: 'origin', to: './geo' }) },
-      { input: { id: '1', re: [7, 8, 9], ty: './geo:Point', from: './geo' } },
+      { input: { id: '1', re: [7, 8, 9], ty: './geo:Point', fr: './geo' } },
       { output: { id: 'a', re: { result: 9 }, ty: { result: 'Integer' }, to: 'c' } },
-      { input: { id: 'b', op: 'fromSvc', from: 'c' } },
+      { input: { id: 'b', op: 'fromSvc', fr: 'c' } },
       { output: expect.objectContaining({ op: 'origin', to: './svc' }) },
-      { input: { id: '2', re: [5, 6], ty: './svc:Point', from: './svc' } },
+      { input: { id: '2', re: [5, 6], ty: './svc:Point', fr: './svc' } },
       { output: { id: 'b', re: { result: 6 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });
@@ -281,9 +281,9 @@ describe('types of one name in two services', () => {
   it.each([['the local alias', 'Geo:Point'], ['an unknown authority', './nope:Nothing']])('a tag spelled with %s is unknown', async (_, tag) => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: 'a', op: 'fromGeo', from: 'c' } },
+      { input: { id: 'a', op: 'fromGeo', fr: 'c' } },
       { output: expect.objectContaining({ op: 'origin', to: './geo' }) },
-      { input: { id: '1', re: [7, 8, 9], ty: tag, from: './geo' } },
+      { input: { id: '1', re: [7, 8, 9], ty: tag, fr: './geo' } },
       { output: { id: 'a', re: { result: 9 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });

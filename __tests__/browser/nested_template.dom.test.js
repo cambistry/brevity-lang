@@ -53,7 +53,7 @@ describe('nested template — recursive HTML.X dispatch', () => {
     const factory = await page.connectActor('/factory');
 
     await expectBehavior(factory,
-      { input: { id: '1', op: 'create', from: 'caller' } },
+      { input: { id: '1', op: 'create', fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', re: '#<HTML:div:1>' }) },
     );
 
@@ -70,13 +70,13 @@ describe('nested template — recursive HTML.X dispatch', () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
     const factory = await page.connectActor('/factory');
 
-    await factory.sendAsync({ id: '1', op: 'create', from: 'caller' });
+    await factory.sendAsync({ id: '1', op: 'create', fr: 'caller' });
 
     await factory.sendAsync({
       id: '2',
       op: [[{ v: 'updated' }], 'bump.'],
       'ty': { v: 'Text' },
-      from: 'caller',
+      fr: 'caller',
     });
 
     const div = await page.connectActor('HTML:div:1');
@@ -92,7 +92,7 @@ describe('nested template — recursive HTML.X dispatch', () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
     const factory = await page.connectActor('/factory');
 
-    await factory.sendAsync({ id: '1', op: 'create', from: 'caller' });
+    await factory.sendAsync({ id: '1', op: 'create', fr: 'caller' });
 
     const p = await page.connectActor('HTML:p:1');
     await expectBehavior(p,

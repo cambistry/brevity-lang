@@ -51,7 +51,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>#{ content }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['hello'] }], '$new'],
           to: 'HTML:div',
@@ -66,7 +66,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>#{ count }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['42'] }], '$new'],
           to: 'HTML:div',
@@ -81,7 +81,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>#{ flag }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['true'] }], '$new'],
           to: 'HTML:div',
@@ -96,7 +96,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>#{ ratio }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['1.0e-1'] }], '$new'],
           to: 'HTML:div',
@@ -115,7 +115,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>#{ content }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['hello'] }], '$new'],
         }) },
@@ -130,7 +130,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>{{ a }} / #{ b }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['#<main:create:@0>', ' / static'] }], '$new'],
           to: 'HTML:div',
@@ -153,7 +153,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>hello #{ name }!</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['hello world!'] }], '$new'],
         }) },
@@ -168,7 +168,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>#{ a }#{ b }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['xy'] }], '$new'],
         }) },
@@ -184,7 +184,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>A #{ pre_val } B {{ reactive }} C #{ post_val } D</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['A p B ', '#<main:create:@0>', ' C q D'] }], '$new'],
         }) },
@@ -202,7 +202,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div><p>hi #{ name }</p></div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['hi Chris'] }], '$new'],
           to: 'HTML:p',
@@ -220,7 +220,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>a \\\\ b</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         // A Text child goes on the wire escaped, by its ty: `\` as `\\`.
         { output: expect.objectContaining({
           op: [[{ children: ['a \\\\ b'] }], '$new'],
@@ -235,7 +235,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>\\{ not a closure }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['{ not a closure }'] }], '$new'],
         }) },
@@ -248,7 +248,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>\\#{ not an interp }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['#{ not an interp }'] }], '$new'],
         }) },
@@ -261,7 +261,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>price: #5</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['price: #5'] }], '$new'],
         }) },
@@ -275,7 +275,7 @@ describe('XML text interpolation `#{expr}`', () => {
         @create = () -> <div>\\\\ \\{ \\#{ #{ x }</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['\\\\ { #{ ok'] }], '$new'],
           ty: { children: ['Text'] },
@@ -324,7 +324,7 @@ describe('non-reactive { expr } collapses to inline text', () => {
       @create = () -> <div>{{ label }}</div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: ['hello'] }], '$new'],
         to: 'HTML:div',
@@ -339,7 +339,7 @@ describe('non-reactive { expr } collapses to inline text', () => {
       @create = () -> <div>hello {{ name }}!</div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: ['hello world!'] }], '$new'],
         to: 'HTML:div',
@@ -354,7 +354,7 @@ describe('non-reactive { expr } collapses to inline text', () => {
       @create = () -> <div>{{ label }}</div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: ['#<main:create:@0>'] }], '$new'],
         to: 'HTML:div',
@@ -370,7 +370,7 @@ describe('non-reactive { expr } collapses to inline text', () => {
       @create = () -> <div>{{ reactive }} / {{ constant }}</div>
     `;
     await expectEmission(script,
-      { input: { id: '1', op: 'create', from: 'c' } },
+      { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
         op: [[{ children: ['#<main:create:@0>', ' / c'] }], '$new'],
         to: 'HTML:div',
@@ -398,7 +398,7 @@ describe('non-reactive {{ expr }} — pure thunk inlining', () => {
     const actor = await compiled.spawn();
 
     // Trigger @create — actor pre-dispatches <p>
-    await actor.sendAsync({ id: '1', op: 'create', from: 'c' });
+    await actor.sendAsync({ id: '1', op: 'create', fr: 'c' });
     const pPost = actor.posts[0];
     expect(pPost).toEqual(expect.objectContaining({
       op: [[{ children: ['Inner'] }], '$new'],

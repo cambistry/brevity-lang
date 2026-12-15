@@ -19,14 +19,14 @@ describe('recursion', () => {
 
   it('recursive drain counts down to 0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[10], '~drainFn'], ty: 'Integer' }, from: 't' } },
+      { input: { id: '1', test: { op: [[10], '~drainFn'], ty: 'Integer' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 0, to: 't' } },
     );
   });
 
   it('recursive factorial computes 5! = 120', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'factorial', from: 'c' } },
+      { input: { id: '2', op: 'factorial', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 120 }, to: 'c' } },
     );
   });

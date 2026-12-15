@@ -21,13 +21,13 @@ function create(binding) {
       if (msg.op === undefined) { waiting.get(msg.id)?.(msg); waiting.delete(msg.id); return; }
       const made = await config();
       if (msg.op === 'where') {
-        binding.post({ id: msg.id, re: made.re, ty: 'File', to: msg.from });
+        binding.post({ id: msg.id, re: made.re, ty: 'File', to: msg.fr });
         return;
       }
       const [[{ text }]] = msg.op;
       const to = made.re.replace(/^#<|>$/g, '');
       const done = await ask({ op: [[text, {}], 'write!'], to });
-      binding.post({ id: msg.id, re: done.re, ty: 'Text', to: msg.from });
+      binding.post({ id: msg.id, re: done.re, ty: 'Text', to: msg.fr });
     },
   };
 }

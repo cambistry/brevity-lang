@@ -8,7 +8,7 @@ harness. These messages are for inspection and controlled mutation.
 Reads actor state:
 
 ```json
-{ "id": "1", "test": { "get": "count" }, "from": "t" }
+{ "id": "1", "test": { "get": "count" }, "fr": "t" }
 ```
 
 Reads a cell by its wire name (`~x`, `x`). A child actor's cell is read with `target`, the run of wire names that reaches it, space-delimited: `{ "get": "~value", "target": "~o ~inner" }`.

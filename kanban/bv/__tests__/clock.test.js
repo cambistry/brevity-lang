@@ -19,7 +19,7 @@ const host = await start([appOf('clock', { root })], { timers });
 const [app] = host.roots;
 const settle = () => new Promise((r) => setImmediate(r));
 await settle();
-const counts = (id) => host.send(app, { id, op: 'counts', from: 'c' });
+const counts = (id) => host.send(app, { id, op: 'counts', fr: 'c' });
 
 describe('clock', () => {
   it('each subscription sets an interval of its seconds', () => {
@@ -41,22 +41,22 @@ describe('clock', () => {
   // by its id and its sender, and nothing is replied (notes/reactive-reads-2026-12-04.md).
   it('a subscription ended by $unsub ticks no more, and its interval is cleared', async () => {
     const CLOCK = '../../../system/clock:every';
-    const first = host.send(app, { id: 't', op: [[{ seconds: 5 }], '$sub.'], ty: { seconds: 'Integer' }, to: CLOCK, from: 'c' });
+    const first = host.send(app, { id: 't', op: [[{ seconds: 5 }], '$sub.'], ty: { seconds: 'Integer' }, to: CLOCK, fr: 'c' });
     await settle();
     intervals[2].fn();
     expect(await first).toEqual({ id: 't', re: '2026-11-29T12:00:00.000Z', ty: 'Text', to: 'c' });
     let said = false;
-    host.send(app, { id: 't', op: '$unsub', to: CLOCK, from: 'c' }).then(() => { said = true; });
+    host.send(app, { id: 't', op: '$unsub', to: CLOCK, fr: 'c' }).then(() => { said = true; });
     await settle();
     expect(cleared).toEqual([3]);
     expect(said).toBe(false);
-    expect(await host.send(app, { id: 't', op: '$unsub', to: CLOCK, from: 'c' }))
+    expect(await host.send(app, { id: 't', op: '$unsub', to: CLOCK, fr: 'c' }))
       .toEqual({ id: 't', ex: { $unsub: 'unhandled' }, to: 'c' });
   });
 
   // A clock has no value now: only `$sub.` takes its ticks (notes/sub-quiet-2026-12-05.md).
   it('a $sub to it fails', async () => {
-    expect(await host.send(app, { id: 'u', op: [[{ seconds: 5 }], '$sub'], ty: { seconds: 'Integer' }, to: '../../../system/clock:every', from: 'c' }))
+    expect(await host.send(app, { id: 'u', op: [[{ seconds: 5 }], '$sub'], ty: { seconds: 'Integer' }, to: '../../../system/clock:every', fr: 'c' }))
       .toEqual({ id: 'u', ex: { $sub: 'unhandled' }, to: 'c' });
   });
 });

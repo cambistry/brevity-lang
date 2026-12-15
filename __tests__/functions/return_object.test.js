@@ -24,19 +24,19 @@ describe('returning a tuple forwards a reply', () => {
 
   it('return r — names reach the caller', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testReturn', from: 'c' } },
+      { input: { id: '1', op: 'testReturn', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 1 }, to: 'c' }) },
     );
   });
   it('implicit r — names reach the caller', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testImplicit', from: 'c' } },
+      { input: { id: '1', op: 'testImplicit', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 2 }, to: 'c' }) },
     );
   });
   it('implicit r in a lambda', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testLambda', from: 'c' } },
+      { input: { id: '1', op: 'testLambda', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 3 }, to: 'c' }) },
     );
   });
@@ -69,25 +69,25 @@ describe('returning a tuple built here spreads its fields', () => {
 
   it('a tuple param returned whole', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testParam', from: 'c' } },
+      { input: { id: '1', op: 'testParam', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [4, 5], to: 'c' }) },
     );
   });
   it('positional tuple spreads its positionals', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testPositional', from: 'c' } },
+      { input: { id: '1', op: 'testPositional', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [100, 200], to: 'c' }) },
     );
   });
   it('mixed tuple spreads both', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testMixed', from: 'c' } },
+      { input: { id: '1', op: 'testMixed', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [1, 2, { x: 'extra' }], to: 'c' }) },
     );
   });
   it('a tuple among several values stays one value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testNotSole', from: 'c' } },
+      { input: { id: '1', op: 'testNotSole', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [[100, 200], 7], to: 'c' }) },
     );
   });

@@ -20,9 +20,9 @@ const script = `
 describe('hydrate — integer state', () => {
   it('acks and state reflects hydrated value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', cam: [{ '~x': 42 }, 'hydrate'], from: 'parent' } },
+      { input: { id: '1', cam: [{ '~x': 42 }, 'hydrate'], fr: 'parent' } },
       { output: { id: '1', re: 'hydrate', to: 'parent' } },
-      { input: { id: '2', test: { get: '~x' }, from: 't' } },
+      { input: { id: '2', test: { get: '~x' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 42, to: 't' } },
     );
   });
@@ -34,21 +34,21 @@ describe('hydrate — multiple types', () => {
   beforeAll(async () => {
     actor = await createActor(script);
     await expectActorBehavior(actor,
-      { input: { id: '1', cam: [{ '~count': 99, '~name': 'restored', '~flag': true }, 'hydrate'], from: 'p' } },
+      { input: { id: '1', cam: [{ '~count': 99, '~name': 'restored', '~flag': true }, 'hydrate'], fr: 'p' } },
       { output: { id: '1', re: 'hydrate', to: 'p' } },
     );
   });
 
   it('integer hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '2', test: { get: '~count' }, from: 't' } }, { output: { id: '2', ty: 'Integer', re: 99, to: 't' } });
+    await expectActorBehavior(actor, { input: { id: '2', test: { get: '~count' }, fr: 't' } }, { output: { id: '2', ty: 'Integer', re: 99, to: 't' } });
   });
 
   it('text hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '3', test: { get: '~name' }, from: 't' } }, { output: { id: '3', ty: 'Text', re: 'restored', to: 't' } });
+    await expectActorBehavior(actor, { input: { id: '3', test: { get: '~name' }, fr: 't' } }, { output: { id: '3', ty: 'Text', re: 'restored', to: 't' } });
   });
 
   it('boolean hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '4', test: { get: '~flag' }, from: 't' } }, { output: { id: '4', ty: 'Boolean', re: true, to: 't' } });
+    await expectActorBehavior(actor, { input: { id: '4', test: { get: '~flag' }, fr: 't' } }, { output: { id: '4', ty: 'Boolean', re: true, to: 't' } });
   });
 });
 
@@ -58,28 +58,28 @@ describe('hydrate — decimal and float', () => {
   beforeAll(async () => {
     actor = await createActor(script);
     await expectActorBehavior(actor,
-      { input: { id: '1', cam: [{ '~price': 9.99, '~ratio': 3.14 }, 'hydrate'], from: 'p' } },
+      { input: { id: '1', cam: [{ '~price': 9.99, '~ratio': 3.14 }, 'hydrate'], fr: 'p' } },
       { output: { id: '1', re: 'hydrate', to: 'p' } },
     );
   });
 
   it('decimal hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '2', test: { get: '~price' }, from: 't' } }, { output: { id: '2', ty: 'Decimal', re: 9.99, to: 't' } });
+    await expectActorBehavior(actor, { input: { id: '2', test: { get: '~price' }, fr: 't' } }, { output: { id: '2', ty: 'Decimal', re: 9.99, to: 't' } });
   });
 
   it('float hydrated', async () => {
-    await expectActorBehavior(actor, { input: { id: '3', test: { get: '~ratio' }, from: 't' } }, { output: { id: '3', ty: 'Float', re: 3.14, to: 't' } });
+    await expectActorBehavior(actor, { input: { id: '3', test: { get: '~ratio' }, fr: 't' } }, { output: { id: '3', ty: 'Float', re: 3.14, to: 't' } });
   });
 });
 
 describe('hydrate — overwrites init values', () => {
   it('hydrated values replace init defaults', async () => {
     await expectBehavior(script,
-      { input: { id: '1', cam: [{ '~z': 1, '~y': 'hydrated' }, 'hydrate'], from: 'p' } },
+      { input: { id: '1', cam: [{ '~z': 1, '~y': 'hydrated' }, 'hydrate'], fr: 'p' } },
       { output: { id: '1', re: 'hydrate', to: 'p' } },
-      { input: { id: '2', test: { get: '~z' }, from: 't' } },
+      { input: { id: '2', test: { get: '~z' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 1, to: 't' } },
-      { input: { id: '3', test: { get: '~y' }, from: 't' } },
+      { input: { id: '3', test: { get: '~y' }, fr: 't' } },
       { output: { id: '3', ty: 'Text', re: 'hydrated', to: 't' } },
     );
   });
@@ -88,13 +88,13 @@ describe('hydrate — overwrites init values', () => {
 describe('hydrate — mutate after hydrate', () => {
   it('mutations apply on top of hydrated state', async () => {
     await expectBehavior(script,
-      { input: { id: '1', cam: [{ '~x': 10 }, 'hydrate'], from: 'p' } },
+      { input: { id: '1', cam: [{ '~x': 10 }, 'hydrate'], fr: 'p' } },
       { output: { id: '1', re: 'hydrate', to: 'p' } },
-      { input: { id: '2', op: 'inc!', from: 'c' } },
+      { input: { id: '2', op: 'inc!', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: { x: 11 } }) },
-      { input: { id: '3', op: 'inc!', from: 'c' } },
+      { input: { id: '3', op: 'inc!', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', re: { x: 12 } }) },
-      { input: { id: '4', test: { get: '~x' }, from: 't' } },
+      { input: { id: '4', test: { get: '~x' }, fr: 't' } },
       { output: { id: '4', ty: 'Integer', re: 12, to: 't' } },
     );
   });
@@ -103,9 +103,9 @@ describe('hydrate — mutate after hydrate', () => {
 describe('hydrate — keys are wire labels', () => {
   it('a bare key is not the cell\'s label', async () => {
     await expectBehavior(script,
-      { input: { id: '1', cam: [{ x: 42 }, 'hydrate'], from: 'p' } },
+      { input: { id: '1', cam: [{ x: 42 }, 'hydrate'], fr: 'p' } },
       { output: { id: '1', re: 'hydrate', to: 'p' } },
-      { input: { id: '2', test: { get: '~x' }, from: 't' } },
+      { input: { id: '2', test: { get: '~x' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
     );
   });

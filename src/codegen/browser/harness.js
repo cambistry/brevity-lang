@@ -274,7 +274,7 @@ export async function loadTestPage(html, opts = {}) {
       return {
         posts,
         async sendAsync(msg) {
-          await wrapper.send({ ...msg, from: testAddr, to: address });
+          await wrapper.send({ ...msg, fr: testAddr, to: address });
         },
       };
     },

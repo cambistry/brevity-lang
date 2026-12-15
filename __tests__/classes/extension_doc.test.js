@@ -225,10 +225,10 @@ describe('the override table, as the child sends it', () => {
     await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['total', 'f', '~count', '~h'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', from: ':B' } },
-        { input: { id: '1', re: [], to: ':B', from: 'svc:A' } },
-        { output: { id: '2', op: [[{ block: ['total', 'f', '~count', '~h', '~k'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', from: ':B' } },
-        { input: { id: '2', re: [], to: ':B', from: 'svc:A' } },
+        { output: { id: '1', op: [[{ block: ['total', 'f', '~count', '~h'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', fr: ':B' } },
+        { input: { id: '1', re: [], to: ':B', fr: 'svc:A' } },
+        { output: { id: '2', op: [[{ block: ['total', 'f', '~count', '~h', '~k'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', fr: ':B' } },
+        { input: { id: '2', re: [], to: ':B', fr: 'svc:A' } },
       ],
     });
   });
@@ -237,15 +237,15 @@ describe('the override table, as the child sends it', () => {
     const actor = await createActor(child, {
       compileOptions: { remotes: [{ path: 'svc', service: DOC }] },
       expects: [
-        { output: { id: '1', op: [[{ block: ['total', 'f', '~count', '~h'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', from: ':B' } },
-        { input: { id: '1', re: [], to: ':B', from: 'svc:A' } },
-        { output: { id: '2', op: [[{ block: ['total', 'f', '~count', '~h', '~k'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', from: ':B' } },
-        { input: { id: '2', re: [], to: ':B', from: 'svc:A' } },
+        { output: { id: '1', op: [[{ block: ['total', 'f', '~count', '~h'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text']] }, to: 'svc:A', fr: ':B' } },
+        { input: { id: '1', re: [], to: ':B', fr: 'svc:A' } },
+        { output: { id: '2', op: [[{ block: ['total', 'f', '~count', '~h', '~k'] }], '$extend'], ty: { block: ['%t', 'List', ['Text', 'Text', 'Text', 'Text', 'Text']] }, as: ':C', to: 'svc:A', fr: ':B' } },
+        { input: { id: '2', re: [], to: ':B', fr: 'svc:A' } },
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '3', op: 'g', to: ':C', from: 'c' } },
-      { output: { id: '3', re: 30, ty: 'Integer', to: 'c', from: ':C' } },
+      { input: { id: '3', op: 'g', to: ':C', fr: 'c' } },
+      { output: { id: '3', re: 30, ty: 'Integer', to: 'c', fr: ':C' } },
     );
   });
 });

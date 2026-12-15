@@ -82,18 +82,18 @@ describe('type defaults — construction', () => {
 
   it('an omitted field takes its default', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'omitted', from: 'c' } },
+      { input: { id: '1', op: 'omitted', fr: 'c' } },
       { output: { id: '1', re: { s: 'plain', z: 12, n: 'none' }, ty: { s: 'Text', z: 'Integer', n: 'Text' }, to: 'c' } },
-      { input: { id: '2', op: 'given', from: 'c' } },
+      { input: { id: '2', op: 'given', fr: 'c' } },
       { output: { id: '2', re: { s: 'bold', z: 9, n: 'x' }, ty: { s: 'Text', z: 'Integer', n: 'Text' }, to: 'c' } },
     );
   });
 
   it('a value built with a default is whole (a null field sent as null), and the same as one given it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'whole', from: 'c' } },
+      { input: { id: '1', op: 'whole', fr: 'c' } },
       { output: { id: '1', re: ['plain', { size: 3, note: null }], ty: ':Prefs', to: 'c' } },
-      { input: { id: '2', op: 'same', from: 'c' } },
+      { input: { id: '2', op: 'same', fr: 'c' } },
       { output: { id: '2', re: { result: true }, ty: { result: 'Boolean' }, to: 'c' } },
     );
   });
@@ -102,28 +102,28 @@ describe('type defaults — construction', () => {
 
     it('?? returns the value when given', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: 'valuePresent', from: 'c' } },
+        { input: { id: '1', op: 'valuePresent', fr: 'c' } },
         { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 5 }, to: 'c' } },
       );
     });
 
     it('?? falls back when the field was omitted', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: 'valueOmitted', from: 'c' } },
+        { input: { id: '1', op: 'valueOmitted', fr: 'c' } },
         { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 99 }, to: 'c' } },
       );
     });
 
     it('(expr)? is true when given', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: 'isPresent', from: 'c' } },
+        { input: { id: '1', op: 'isPresent', fr: 'c' } },
         { output: { id: '1', 'ty': { result: 'Boolean' }, re: { result: true }, to: 'c' } },
       );
     });
 
     it('(expr)? is false when omitted', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: 'isAbsent', from: 'c' } },
+        { input: { id: '1', op: 'isAbsent', fr: 'c' } },
         { output: { id: '1', 'ty': { result: 'Boolean' }, re: { result: false }, to: 'c' } },
       );
     });
@@ -172,16 +172,16 @@ describe('a nullable param defaults to null', () => {
 
   it('a function\'s, so a call may omit it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'short', from: 'c' } },
+      { input: { id: '1', op: 'short', fr: 'c' } },
       { output: { id: '1', re: 'hi friend ann', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: 'long', from: 'c' } },
+      { input: { id: '2', op: 'long', fr: 'c' } },
       { output: { id: '2', re: 'HI dr ann', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a public function\'s, so a request may omit it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'pub'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[1], 'pub'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: { result: 11 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });
@@ -199,7 +199,7 @@ describe('a nullable param defaults to null', () => {
 
     it('reads as null', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: 'write', from: 'c' } },
+        { input: { id: '1', op: 'write', fr: 'c' } },
         { output: { id: '1', re: 'created: c\nx', ty: 'Text', to: 'c' } },
       );
     });

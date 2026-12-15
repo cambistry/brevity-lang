@@ -1123,7 +1123,7 @@ describe('HTML element runtime — service side', () => {
 
     await expectBehavior(dom,
       { input: { id: '1', op: [[{ children: 'Hello' }], '$new'], ty: { children: ['%t', 'List', 'Text'] } } },
-      { output: expect.objectContaining({ id: '1', re: '#<HTML:div:1>', 'ty': 'HTML:div', from: 'HTML' }) },
+      { output: expect.objectContaining({ id: '1', re: '#<HTML:div:1>', 'ty': 'HTML:div', fr: 'HTML' }) },
     );
   });
 
@@ -1303,7 +1303,7 @@ describe('HTML element runtime — service side', () => {
     await page.register('__t_set_inner', m => inbox.push(m));
     await page.send({
       id: 's', op: [['<b>hi</b>'], '$set'], ty: 'Text',
-      to: `${inner}:inner_html`, from: '__t_set_inner',
+      to: `${inner}:inner_html`, fr: '__t_set_inner',
     });
     // Two ticks for round-trip + dispatch.
     await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1321,7 +1321,7 @@ describe('HTML element runtime — service side', () => {
     await page.register('__t_set_tc', m => inbox.push(m));
     await page.send({
       id: 's', op: [['<b>raw</b>'], '$set'], ty: 'Text',
-      to: `${inner}:text_content`, from: '__t_set_tc',
+      to: `${inner}:text_content`, fr: '__t_set_tc',
     });
     await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
     await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1338,7 +1338,7 @@ describe('HTML element runtime — service side', () => {
     await page.register('__t_set_void', m => inbox.push(m));
     await page.send({
       id: 's', op: [['ignored'], '$set'], ty: 'Text',
-      to: `${inner}:inner_html`, from: '__t_set_void',
+      to: `${inner}:inner_html`, fr: '__t_set_void',
     });
     await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
     await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1738,7 +1738,7 @@ describe('HTML element runtime — service side', () => {
       await page.register('__t_node_set', m => inbox.push(m));
       await page.send({
         id: 's', op: [['updated'], '$set'], ty: 'Text',
-        to: textInner, from: '__t_node_set',
+        to: textInner, fr: '__t_node_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1777,7 +1777,7 @@ describe('HTML element runtime — service side', () => {
       await page.register('__t_comm_set', m => inbox.push(m));
       await page.send({
         id: 's', op: [['after'], '$set'], ty: 'Text',
-        to: commentAddr.slice(2, -1), from: '__t_comm_set',
+        to: commentAddr.slice(2, -1), fr: '__t_comm_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1806,7 +1806,7 @@ describe('HTML element runtime — service side', () => {
       await page.register('__t_null_set', m => inbox.push(m));
       await page.send({
         id: 's', op: [[null], '$set'], ty: 'null',
-        to: textAddr.slice(2, -1), from: '__t_null_set',
+        to: textAddr.slice(2, -1), fr: '__t_null_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -1827,7 +1827,7 @@ describe('HTML element runtime — service side', () => {
       await page.register('__t_el_bare_set', m => inbox.push(m));
       await page.send({
         id: 's', op: [['ignored'], '$set'], ty: 'Text',
-        to: elementAddr.slice(2, -1), from: '__t_el_bare_set',
+        to: elementAddr.slice(2, -1), fr: '__t_el_bare_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -2097,7 +2097,7 @@ describe('HTML element runtime — service side', () => {
       await page.register('__t_scroll', m => inbox.push(m));
       await page.send({
         id: 's', op: [[100], '$set'], ty: 'Integer',
-        to: `${inner}:scroll_top`, from: '__t_scroll',
+        to: `${inner}:scroll_top`, fr: '__t_scroll',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -2265,7 +2265,7 @@ describe('HTML element runtime — service side', () => {
       await page.register('__t_void_scroll', m => inbox.push(m));
       await page.send({
         id: 's', op: [[10], '$set'], ty: 'Integer',
-        to: `${inner}:scroll_top`, from: '__t_void_scroll',
+        to: `${inner}:scroll_top`, fr: '__t_void_scroll',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
@@ -2378,7 +2378,7 @@ describe('HTML element runtime — service side', () => {
       await page.register('__t_cl_set', m => inbox.push(m));
       await page.send({
         id: 's', op: [['foo bar'], '$set'], ty: 'Text',
-        to: `${inner}:value`, from: '__t_cl_set',
+        to: `${inner}:value`, fr: '__t_cl_set',
       });
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
       await page.evaluate(() => new Promise(r => setTimeout(r, 0)));

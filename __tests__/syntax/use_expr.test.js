@@ -40,27 +40,27 @@ const script = `
 describe('use("…") — calls reach the dependency', () => {
   it('through a destructure in a function body', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaDestructure', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc', from: ':viaDestructure' } },
-      { input: { id: '1', re: 7, ty: 'Integer', from: './svc' } },
+      { input: { id: '1', op: 'viaDestructure', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './svc', fr: ':viaDestructure' } },
+      { input: { id: '1', re: 7, ty: 'Integer', fr: './svc' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('through an alias in a function body', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaAlias', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc', from: ':viaAlias' } },
-      { input: { id: '1', re: 8, ty: 'Integer', from: './svc' } },
+      { input: { id: '1', op: 'viaAlias', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './svc', fr: ':viaAlias' } },
+      { input: { id: '1', re: 8, ty: 'Integer', fr: './svc' } },
       { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('used directly', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'direct', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc', from: ':direct' } },
-      { input: { id: '1', re: 9, ty: 'Integer', from: './svc' } },
+      { input: { id: '1', op: 'direct', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './svc', fr: ':direct' } },
+      { input: { id: '1', re: 9, ty: 'Integer', fr: './svc' } },
       { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
@@ -78,8 +78,8 @@ describe('use("…") — in a constructor block', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', ty: './thing', from: './thing' } },
-      { input: { id: '99', op: 'go', from: 'caller' } },
+      { input: { id: '1', re: '#<Thing/1>', ty: './thing', fr: './thing' } },
+      { input: { id: '99', op: 'go', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
       { input: { id: '2', re: { value: 42 }, ty: { value: 'Integer' } } },
       { output: expect.objectContaining({ id: '99', re: { value: 42 }, to: 'caller' }) },

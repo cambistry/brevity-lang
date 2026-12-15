@@ -270,7 +270,7 @@ export function rustCellNotifyLines(cell, cellType, childPrefix = null, label = 
       `let _subs_snapshot = self.state.get("${childPrefix}_cell_subs_${wireLabel(label)}").and_then(|v| v.as_array().cloned()).unwrap_or_default();`,
       'for _sub in &_subs_snapshot {',
       '    let _sub_id = _sub.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();',
-      '    let _sub_from = _sub.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string();',
+      '    let _sub_from = _sub.get("fr").and_then(|v| v.as_str()).unwrap_or("").to_string();',
     ];
   lines.push(`    let _cur = self.state.get("${cellKey}").cloned().unwrap_or(Value::Null);`);
   // A subscribe made by an actor of a class declared in this one (outer_subscribe).
@@ -397,14 +397,14 @@ function genRustExpr(expr, typeEnv, eCtx) {
 }
 
 // A direct local call, or one to an instance of ours, names its calling scope first:
-// the callee's \`(:from)\` reads it (notes/receiving-from-2026-11-30.md).
+// the callee's \`(:fr)\` reads it (notes/receiving-from-2026-11-30.md).
 const CALL_SCOPED = new Set(['FunctionCallExpr', 'DotCallExpr', 'DotExpr']);
 function scopedCall(expr, code) {
   if (!CALL_SCOPED.has(expr?.type)) return code;
   const scope = rustCallScope();
   return code.replace(/self\.self_send\(/g, `self.self_send_at(${scope}, `).replace(/self\.bv_call_fn\(/g, `self.bv_call_fn_at(${scope}, `);
 }
-// Before a class's construction, the \`from\` its \`*(x)(:from)\` reads: the calling
+// Before a class's construction, the \`from\` its \`*(x)(:fr)\` reads: the calling
 // scope, or a \`$new\`'s from as it arrived (already the request's).
 export function constructionFrom(cls, call) {
   if (!cls?.requestFields || call?.passesRequestFrom) return '';
@@ -415,11 +415,11 @@ export function rustCallScope() {
   return `self.bv_scope_of(${JSON.stringify(G.ctx.sendFrom ?? '')})`;
 }
 
-// A request's `from`, inserted into the message being built: the scope it's sent
+// A request's `fr`, inserted into the message being built: the scope it's sent
 // from, or nothing for the actor's own code.
 export function rustFrom(msg) {
   const from = G.ctx.sendFrom;
-  return from === undefined ? '' : ` ${msg}.insert("from".to_string(), json!(${JSON.stringify(from)}));`;
+  return from === undefined ? '' : ` ${msg}.insert("fr".to_string(), json!(${JSON.stringify(from)}));`;
 }
 
 function genRustExprBody(expr, typeEnv, eCtx) {
@@ -491,7 +491,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     if (args.length === 0) return JSON.stringify(fmtChunks.join(''));
     return `format!(${rustStrLit(fmtChunks.join(''))}, ${args.join(', ')})`;
   }
-  // A request's from, bound by a function's second group (\`(x)(:from)\`): as it
+  // A request's fr, bound by a function's second group (\`(x)(:fr)\`): as it
   // arrived, or for a call within us (\`__self\`, \`__parent\`) the calling scope.
   if (expr.type === 'RequestFrom') return 'self.req_from.clone()';
   // A live string passed to a class's param it subscribes to: its value now, as a cell

@@ -154,59 +154,59 @@ const pair = {
 describe('a parent here, and in another file', () => {
   it("class blocks: an inherited function runs with the child's override, at each level", async () => {
     await expectLocalAndRemote(pair,
-      { input: { id: '1', op: 'v', from: 'c' } },
+      { input: { id: '1', op: 'v', fr: 'c' } },
       { output: { id: '1', re: 302, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'w', from: 'c' } },
+      { input: { id: '2', op: 'w', fr: 'c' } },
       { output: { id: '2', re: 52, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'x', from: 'c' } },
+      { input: { id: '3', op: 'x', fr: 'c' } },
       { output: { id: '3', re: 53, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("class blocks: base::, super, the parent named explicitly, and the parent's code writing the child's cell", async () => {
     await expectLocalAndRemote(pair,
-      { input: { id: '1', op: 'blockBase', from: 'c' } },
+      { input: { id: '1', op: 'blockBase', fr: 'c' } },
       { output: { id: '1', re: 102, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'blockSuper', from: 'c' } },
+      { input: { id: '2', op: 'blockSuper', fr: 'c' } },
       { output: { id: '2', re: 1005, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'asParent', from: 'c' } },
+      { input: { id: '3', op: 'asParent', fr: 'c' } },
       { output: { id: '3', re: 301, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'bumpW!', from: 'c' } },
+      { input: { id: '4', op: 'bumpW!', fr: 'c' } },
       { output: { id: '4', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("instance layers: the parent's code with the instance's override, its parent's parent's too, and inherited cells", async () => {
     await expectLocalAndRemote(pair,
-      { input: { id: '1', op: 'get', from: 'c' } },
+      { input: { id: '1', op: 'get', fr: 'c' } },
       { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'cells', from: 'c' } },
+      { input: { id: '2', op: 'cells', fr: 'c' } },
       { output: { id: '2', re: 1222, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'levels', from: 'c' } },
+      { input: { id: '3', op: 'levels', fr: 'c' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'param', from: 'c' } },
+      { input: { id: '4', op: 'param', fr: 'c' } },
       { output: { id: '4', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('instance layers: bare super, a redeclared cell, super and base::, two parents', async () => {
     await expectLocalAndRemote(pair,
-      { input: { id: '1', op: 'bare', from: 'c' } },
+      { input: { id: '1', op: 'bare', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'redeclared', from: 'c' } },
+      { input: { id: '2', op: 'redeclared', fr: 'c' } },
       { output: { id: '2', re: 106, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'layerBase', from: 'c' } },
+      { input: { id: '3', op: 'layerBase', fr: 'c' } },
       { output: { id: '3', re: 100, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'parents', from: 'c' } },
+      { input: { id: '4', op: 'parents', fr: 'c' } },
       { output: { id: '4', re: 940, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("a parent class with a block: the instance's layer, and the parent block's code for the child's block", async () => {
     await expectLocalAndRemote(pair,
-      { input: { id: '1', op: 'yGet', from: 'c' } },
+      { input: { id: '1', op: 'yGet', fr: 'c' } },
       { output: { id: '1', re: 15, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'yAll', from: 'c' } },
+      { input: { id: '2', op: 'yAll', fr: 'c' } },
       { output: { id: '2', re: 31, ty: 'Integer', to: 'c' } },
     );
   });

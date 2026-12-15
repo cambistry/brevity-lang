@@ -12,28 +12,28 @@ const [app] = host.roots;
 
 describe('opre — a .bv actor a .bv uses', () => {
   it('a call reaches it, and its reply comes back', async () => {
-    expect(await host.send(app, { id: '1', op: [['jar'], 'put!'], ty: 'Text', from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [['jar'], 'put!'], ty: 'Text', fr: 'c' }))
       .toEqual({ id: '1', re: 1n, ty: 'Integer', to: 'c' });
   });
 
   it('one actor per file, however many use it', async () => {
-    expect(await host.send(app, { id: '2', op: [['pot'], 'put!'], ty: 'Text', from: 'c' }))
+    expect(await host.send(app, { id: '2', op: [['pot'], 'put!'], ty: 'Text', fr: 'c' }))
       .toEqual({ id: '2', re: 2n, ty: 'Integer', to: 'c' });
-    expect(await host.send(app, { id: '3', op: 'count', from: 'c' }))
+    expect(await host.send(app, { id: '3', op: 'count', fr: 'c' }))
       .toEqual({ id: '3', re: 2n, ty: 'Integer', to: 'c' });
   });
 
   it('one a `use` names is made only when a message reaches it: its body runs, then the message', async () => {
-    expect(await host.send(app, { id: '4', op: 'count', from: 'c' }))
+    expect(await host.send(app, { id: '4', op: 'count', fr: 'c' }))
       .toEqual({ id: '4', re: 2n, ty: 'Integer', to: 'c' });
-    expect(await host.send(app, { id: '5', op: 'wake', from: 'c' }))
+    expect(await host.send(app, { id: '5', op: 'wake', fr: 'c' }))
       .toEqual({ id: '5', re: ['pong', 102n], ty: ['Text', 'Integer'], to: 'c' });
-    expect(await host.send(app, { id: '6', op: 'wake', from: 'c' }))
+    expect(await host.send(app, { id: '6', op: 'wake', fr: 'c' }))
       .toEqual({ id: '6', re: ['pong', 102n], ty: ['Text', 'Integer'], to: 'c' });
   });
 
   it('a folder\'s actor, its __main__, has the folder\'s address', async () => {
-    expect(await host.send(app, { id: '9', op: 'kind', to: './parts/kit', from: 'c' }))
+    expect(await host.send(app, { id: '9', op: 'kind', to: './parts/kit', fr: 'c' }))
       .toEqual({ id: '9', re: '#</parts/kit:~Gadget>', ty: '*', to: 'c' });
   });
 

@@ -12,8 +12,8 @@ async function expectEmission(script, ...steps) {
       remotes: [{ path: 'HTML', service: HTML_MANIFEST }],
       // Phase 3: opt in to parent-layer address translation. Without this,
       // posts flow through the harness untouched (raw sender frame). With
-      // it, the harness acts as the parent — fills in missing `from`,
-      // prepends selfAddr to local-form `from`, and rewrites payload
+      // it, the harness acts as the parent — fills in missing `fr`,
+      // prepends selfAddr to local-form `fr`, and rewrites payload
       // `#<:create:@N>` addresses to `#<main:create:@N>`.
       selfAddr: 'main',
     },
@@ -65,7 +65,7 @@ describe('template emission — structured children wire shape', () => {
         @create = () -> <div>hello</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['hello'] }], '$new'],
           to: 'HTML:div',
@@ -83,7 +83,7 @@ describe('template emission — structured children wire shape', () => {
         @create = () -> <div>{{ content }}</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['#<main:create:@0>'] }], '$new'],
           to: 'HTML:div',
@@ -101,7 +101,7 @@ describe('template emission — structured children wire shape', () => {
         @create = () -> <div>pre {{ content }} post</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['pre ', '#<main:create:@0>', ' post'] }], '$new'],
           to: 'HTML:div',
@@ -120,7 +120,7 @@ describe('template emission — structured children wire shape', () => {
         @create = () -> <div>{{ a }}{{ b }}</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['#<main:create:@0>', '#<main:create:@1>'] }], '$new'],
           to: 'HTML:div',
@@ -136,7 +136,7 @@ describe('template emission — structured children wire shape', () => {
         @create = () -> <div>{{ first }} middle {{ last }}</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['#<main:create:@0>', ' middle ', '#<main:create:@1>'] }], '$new'],
           to: 'HTML:div',
@@ -161,7 +161,7 @@ describe('template emission — structured children wire shape', () => {
         @create = () -> <div><h1>Title</h1><p>{{ content }}</p></div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['Title'] }], '$new'],
           to: 'HTML:h1',
@@ -173,9 +173,9 @@ describe('template emission — structured children wire shape', () => {
   // ── Phase 3: parent fills from, prepends local-form from, rewrites payload
   //
   // The harness is the parent of the spawned actor. It translates outbound
-  // messages as they leave the child: fills in `from` if the child omitted
+  // messages as they leave the child: fills in `fr` if the child omitted
   // it (selfAddr = 'main' by convention), prepends selfAddr to local-form
-  // `from` values, and rewrites payload `#<:@N>` addresses to
+  // `fr` values, and rewrites payload `#<:@N>` addresses to
   // `#<selfAddr:@N>` space-inside-angles form.
   describe('parent-layer translation on outbound', () => {
     it('a local-form `from` on outbound (the sending function, `:create`) is prefixed with selfAddr', async () => {
@@ -185,19 +185,19 @@ describe('template emission — structured children wire shape', () => {
         @create = () -> <div>{{ content }}</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['#<main:create:@0>'] }], '$new'],
           to: 'HTML:div',
-          from: 'main:create',
+          fr: 'main:create',
         }) },
       );
     });
 
     it('the self address `#<:>` in a reply is promoted to the sender', async () => {
       await expectEmission('a *Integer = 0\n@inc! = (i Integer) -> { a <- a + i }\n',
-        { input: { id: '1', op: [[1], 'inc!'], 'ty': 'Integer', from: 'c' } },
-        { output: expect.objectContaining({ id: '1', re: '#<main>', from: 'main' }) },
+        { input: { id: '1', op: [[1], 'inc!'], 'ty': 'Integer', fr: 'c' } },
+        { output: expect.objectContaining({ id: '1', re: '#<main>', fr: 'main' }) },
       );
     });
   });
@@ -215,12 +215,12 @@ describe('template emission — structured children wire shape', () => {
         @create = () -> <div>{{ content }}</div>
       `;
       await expectEmission(script,
-        { input: { id: '1', op: 'create', from: 'c' } },
+        { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
           op: [[{ children: ['#<main:create:@0>'] }], '$new'],
           to: 'HTML:div',
         }) },
-        { input: { id: '2', op: '$sub', to: ':create:@0', from: 'c' } },
+        { input: { id: '2', op: '$sub', to: ':create:@0', fr: 'c' } },
         { output: expect.objectContaining({ id: '2', re: 'hello', to: 'c' }) },
       );
     });

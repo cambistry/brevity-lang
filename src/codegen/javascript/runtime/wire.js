@@ -425,14 +425,14 @@ export function _bv_malformed(m) {
 
 // The address a reply names: its one value, `re: '#<…>'`, or the first of its values beside named
 // ones (a Dir's path: `re: ['#<Dir:1>', { path }]`). A reply with no address in it names the
-// sender (`from`). A one-slot reply in brackets names nothing (undefined: malformed).
+// sender (`fr`). A one-slot reply in brackets names nothing (undefined: malformed).
 export function _bv_new_reply_addr(message) {
   const re = message.re;
   if (_bv_bracketed(re, message.ty)) return undefined;
   const named = Array.isArray(re) && re.length === 2 && _bv_plain(re[1]);
   const a = named ? re[0] : re;
   if (typeof a === 'string' && a.startsWith('#<') && a.endsWith('>')) return a.slice(2, -1);
-  return message.from ?? null;
+  return message.fr ?? null;
 }
 
 // A write: `$set` or `$update`, which replies with the address it wrote (`#<:c>`, `#<:[k]>`),

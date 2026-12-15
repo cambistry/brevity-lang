@@ -23,13 +23,13 @@ describe('>> single-value prepend', () => {
   `;
   it('prepends to a non-empty list', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'one', from: 'c' } },
+      { input: { id: '1', op: 'one', fr: 'c' } },
       { output: { id: '1', ty: { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3] }, to: 'c' } },
     );
   });
   it('prepends to an empty list', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'ontoEmpty', from: 'c' } },
+      { input: { id: '2', op: 'ontoEmpty', fr: 'c' } },
       { output: { id: '2', ty: { result: ['%t', 'List', 'Integer'] }, re: { result: 42 }, to: 'c' } },
     );
   });
@@ -51,13 +51,13 @@ describe('>> chained prepends', () => {
   `;
   it('two-value chain — final order matches source order', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'two', from: 'c' } },
+      { input: { id: '1', op: 'two', fr: 'c' } },
       { output: { id: '1', ty: { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } },
     );
   });
   it('three-value chain', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'three', from: 'c' } },
+      { input: { id: '2', op: 'three', fr: 'c' } },
       { output: { id: '2', ty: { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [1, 2, 3, 4] }, to: 'c' } },
     );
   });

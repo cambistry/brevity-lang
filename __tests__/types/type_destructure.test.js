@@ -126,63 +126,63 @@ describe('type destructure — runtime', () => {
 
   it('positional — (x, y) = ...p — paren positional pulls all fields', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'parenPositional', from: 'c' } },
+      { input: { id: '1', op: 'parenPositional', fr: 'c' } },
       { output: { id: '1', 'ty': { rx: 'Integer', ry: 'Integer' }, re: { rx: 1, ry: 2 }, to: 'c' } },
     );
   });
 
   it('positional — x, y = ...p — bare positional (no parens) pulls all fields', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'barePositional', from: 'c' } },
+      { input: { id: '2', op: 'barePositional', fr: 'c' } },
       { output: { id: '2', 'ty': { rx: 'Integer', ry: 'Integer' }, re: { rx: 1, ry: 2 }, to: 'c' } },
     );
   });
 
   it('positional — x, ... = ...p — the first positional, the rest left', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'singlePositional', from: 'c' } },
+      { input: { id: '3', op: 'singlePositional', fr: 'c' } },
       { output: { id: '3', 'ty': { rx: 'Integer' }, re: { rx: 7 }, to: 'c' } },
     );
   });
 
   it('positional — x, ... = m — the rest takes named fields too', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'prefixOfMixed', from: 'c' } },
+      { input: { id: '3', op: 'prefixOfMixed', fr: 'c' } },
       { output: { id: '3', 'ty': { rx: 'Integer' }, re: { rx: 5 }, to: 'c' } },
     );
   });
 
   it('positional — x, _ = ...p — a discard says it is a destructure', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'discardRest', from: 'c' } },
+      { input: { id: '3', op: 'discardRest', fr: 'c' } },
       { output: { id: '3', 'ty': { rx: 'Integer' }, re: { rx: 7 }, to: 'c' } },
     );
   });
 
   it('positional — (x) = ...o — one name, a type of one positional field', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'soleOfOne', from: 'c' } },
+      { input: { id: '3', op: 'soleOfOne', fr: 'c' } },
       { output: { id: '3', 'ty': { rx: 'Integer' }, re: { rx: 9 }, to: 'c' } },
     );
   });
 
   it('positional — x = ...m — one name takes the one positional; named fields may be left', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'soleOfMixed', from: 'c' } },
+      { input: { id: '3', op: 'soleOfMixed', fr: 'c' } },
       { output: { id: '3', 'ty': { rx: 'Integer' }, re: { rx: 5 }, to: 'c' } },
     );
   });
 
   it('(x) = o is x = o: a copy of the whole value', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'copyOfOne', from: 'c' } },
+      { input: { id: '3', op: 'copyOfOne', fr: 'c' } },
       { output: { id: '3', 'ty': { same: 'Boolean' }, re: { same: true }, to: 'c' } },
     );
   });
 
   it('positional — (a, b) = ...p — locals named freely (renamed positions)', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'renamedPositional', from: 'c' } },
+      { input: { id: '4', op: 'renamedPositional', fr: 'c' } },
       { output: { id: '4', 'ty': { ra: 'Integer', rb: 'Integer' }, re: { ra: 1, rb: 2 }, to: 'c' } },
     );
   });
@@ -191,28 +191,28 @@ describe('type destructure — runtime', () => {
 
   it('named — :x, :y = ...p — full named destructure', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'fullNamed', from: 'c' } },
+      { input: { id: '5', op: 'fullNamed', fr: 'c' } },
       { output: { id: '5', 'ty': { rx: 'Integer', ry: 'Integer' }, re: { rx: 1, ry: 2 }, to: 'c' } },
     );
   });
 
   it('named — :x = ...p — selective single-field destructure', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'selectiveNamed', from: 'c' } },
+      { input: { id: '6', op: 'selectiveNamed', fr: 'c' } },
       { output: { id: '6', 'ty': { rx: 'Integer' }, re: { rx: 7 }, to: 'c' } },
     );
   });
 
   it('named — x: alias_x = ...p — rename on extraction', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: 'aliasNamed', from: 'c' } },
+      { input: { id: '7', op: 'aliasNamed', fr: 'c' } },
       { output: { id: '7', 'ty': { rx: 'Integer' }, re: { rx: 7 }, to: 'c' } },
     );
   });
 
   it('named — :y, :x = ...p — order-insensitive', async () => {
     await expectBehavior(script,
-      { input: { id: '8', op: 'reorderedNamed', from: 'c' } },
+      { input: { id: '8', op: 'reorderedNamed', fr: 'c' } },
       { output: { id: '8', 'ty': { rx: 'Integer', ry: 'Integer' }, re: { rx: 1, ry: 2 }, to: 'c' } },
     );
   });
@@ -221,7 +221,7 @@ describe('type destructure — runtime', () => {
 
   it('mixed-form — the positional field by position, the named field by name', async () => {
     await expectBehavior(script,
-      { input: { id: '12', op: 'mixedDeclared', from: 'c' } },
+      { input: { id: '12', op: 'mixedDeclared', fr: 'c' } },
       { output: { id: '12', 'ty': { rc: 'Integer', rl: 'Text' }, re: { rc: 3, rl: 'hi' }, to: 'c' } },
     );
   });
@@ -235,7 +235,7 @@ describe('type destructure — runtime', () => {
     // who wants to use the value as a typed value supplies an explicit
     // `as` cast (or an annotation on the destructure pattern).
     await expectBehavior(script,
-      { input: { id: '13', op: 'optionalPresent', from: 'c' } },
+      { input: { id: '13', op: 'optionalPresent', fr: 'c' } },
       { output: { id: '13', 'ty': { rt: 'Integer' }, re: { rt: 5 }, to: 'c' } },
     );
   });
@@ -244,14 +244,14 @@ describe('type destructure — runtime', () => {
     // Mirrors type_optionality's `?? falls back when omitted` but applied
     // after destructuring a typed value.
     await expectBehavior(script,
-      { input: { id: '14', op: 'optionalFallback', from: 'c' } },
+      { input: { id: '14', op: 'optionalFallback', fr: 'c' } },
       { output: { id: '14', 'ty': { rt: 'Integer' }, re: { rt: 99 }, to: 'c' } },
     );
   });
 
   it('optional — field absent: presence check on destructured local is false', async () => {
     await expectBehavior(script,
-      { input: { id: '15', op: 'optionalPresence', from: 'c' } },
+      { input: { id: '15', op: 'optionalPresence', fr: 'c' } },
       { output: { id: '15', 'ty': { rp: 'Boolean' }, re: { rp: false }, to: 'c' } },
     );
   });
@@ -308,49 +308,49 @@ describe('type destructure — inside its type, and at file level', () => {
 
   it('positional, inside its type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'insidePositional', from: 'c' } },
+      { input: { id: '1', op: 'insidePositional', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('named, inside its type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'insideNamed', from: 'c' } },
+      { input: { id: '1', op: 'insideNamed', fr: 'c' } },
       { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('mixed, inside its type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'insideMixed', from: 'c' } },
+      { input: { id: '1', op: 'insideMixed', fr: 'c' } },
       { output: { id: '1', re: 'seven 7', ty: 'Text', to: 'c' } },
     );
   });
 
   it('positional, at file level', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'filePositional', from: 'c' } },
+      { input: { id: '1', op: 'filePositional', fr: 'c' } },
       { output: { id: '1', re: 123, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('named, at file level, renamed', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fileNamed', from: 'c' } },
+      { input: { id: '1', op: 'fileNamed', fr: 'c' } },
       { output: { id: '1', re: 45, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('mixed, from a cell, in a function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'cell', from: 'c' } },
+      { input: { id: '1', op: 'cell', fr: 'c' } },
       { output: { id: '1', re: { label: 'seven', count: 7 }, ty: { label: 'Text', count: 'Integer' }, to: 'c' } },
     );
   });
 
   it('mixed, at file level, renamed', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fileMixed', from: 'c' } },
+      { input: { id: '1', op: 'fileMixed', fr: 'c' } },
       { output: { id: '1', re: 'seven 7', ty: 'Text', to: 'c' } },
     );
   });

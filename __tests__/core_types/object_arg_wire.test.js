@@ -27,20 +27,20 @@ describe('a tuple in an arg', () => {
 
   it('goes out as its entries, tagged by its shape', async () => {
     await expectBehavior(script,
-      { input: { id: 'n', op: 'named', from: 'c' } },
-      { output: { id: '1', op: [[{ o: [1, 2, { k: 3 }] }], 'take'], ty: { o: ['Integer', 'Integer', { k: 'Integer' }] }, to: 'Sink', from: ':named' } },
-      { input: { id: '1', re: [], ty: [], from: 'Sink' } },
+      { input: { id: 'n', op: 'named', fr: 'c' } },
+      { output: { id: '1', op: [[{ o: [1, 2, { k: 3 }] }], 'take'], ty: { o: ['Integer', 'Integer', { k: 'Integer' }] }, to: 'Sink', fr: ':named' } },
+      { input: { id: '1', re: [], ty: [], fr: 'Sink' } },
       { output: { id: 'n', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: 'p', op: 'positional', from: 'c' } },
-      { output: { id: '2', op: [[1, { k: 'a' }], 'put'], ty: ['Integer', { k: 'Text' }], to: 'Sink', from: ':positional' } },
+      { input: { id: 'p', op: 'positional', fr: 'c' } },
+      { output: { id: '2', op: [[1, { k: 'a' }], 'put'], ty: ['Integer', { k: 'Text' }], to: 'Sink', fr: ':positional' } },
     );
   });
 
   it('comes in so', async () => {
     await expectBehavior(script,
-      { input: { id: 't', op: [[{ o: [1, 2, { k: 3 }] }], 'took'], ty: { o: ['Integer', 'Integer', { k: 'Integer' }] }, from: 'c' } },
+      { input: { id: 't', op: [[{ o: [1, 2, { k: 3 }] }], 'took'], ty: { o: ['Integer', 'Integer', { k: 'Integer' }] }, fr: 'c' } },
       { output: { id: 't', re: 6, ty: 'Integer', to: 'c' } },
-      { input: { id: 'a', op: [[[1, { k: 'a' }], 2], 'at'], ty: [['Integer', { k: 'Text' }], 'Integer'], from: 'c' } },
+      { input: { id: 'a', op: [[[1, { k: 'a' }], 2], 'at'], ty: [['Integer', { k: 'Text' }], 'Integer'], fr: 'c' } },
       { output: { id: 'a', re: 'a3', ty: 'Text', to: 'c' } },
     );
   });

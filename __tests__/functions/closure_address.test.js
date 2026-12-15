@@ -24,8 +24,8 @@ import { expectBehavior } from '../helpers.js';
 //
 // Wire form:
 //
-//   subscriber: { id: '1', op: '@subscribe', to: ':@0', from: 'c' }
-//   publisher:  { id: '1', re: ['initial'], ty: ['Text'], to: 'c', from: ':@0' }
+//   subscriber: { id: '1', op: '@subscribe', to: ':@0', fr: 'c' }
+//   publisher:  { id: '1', re: ['initial'], ty: ['Text'], to: 'c', fr: ':@0' }
 //
 // The reply is tagged with its value's type, as a public function's is.
 //
@@ -40,28 +40,28 @@ describe('closure-as-address — primitive', () => {
 
   it('subscribe to @0 receives initial closure value', async () => {
     await expectBehavior(singleClosure,
-      { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: 'initial', ty: 'Text', to: 'c', from: ':@0' } },
+      { input: { id: '1', op: '$sub', to: ':@0', fr: 'c' } },
+      { output: { id: '1', re: 'initial', ty: 'Text', to: 'c', fr: ':@0' } },
     );
   });
 
   it('set of captured ref replays to closure subscriber under same id', async () => {
     await expectBehavior(singleClosure,
-      { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: 'initial', ty: 'Text', to: 'c', from: ':@0' } },
-      { input: { id: '2', op: [[{ v: 'updated' }], 'bump.'], 'ty': { v: 'Text' }, from: 'c' } },
-      { output: { id: '1', re: 'updated', ty: 'Text', to: 'c', from: ':@0' } },
+      { input: { id: '1', op: '$sub', to: ':@0', fr: 'c' } },
+      { output: { id: '1', re: 'initial', ty: 'Text', to: 'c', fr: ':@0' } },
+      { input: { id: '2', op: [[{ v: 'updated' }], 'bump.'], 'ty': { v: 'Text' }, fr: 'c' } },
+      { output: { id: '1', re: 'updated', ty: 'Text', to: 'c', fr: ':@0' } },
     );
   });
 
   it('multiple sets each replay with same subscription id', async () => {
     await expectBehavior(singleClosure,
-      { input: { id: '1', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '1', re: 'initial', ty: 'Text', to: 'c', from: ':@0' } },
-      { input: { id: '2', op: [[{ v: 'a' }], 'bump.'], 'ty': { v: 'Text' }, from: 'c' } },
-      { output: { id: '1', re: 'a', ty: 'Text', to: 'c', from: ':@0' } },
-      { input: { id: '3', op: [[{ v: 'b' }], 'bump.'], 'ty': { v: 'Text' }, from: 'c' } },
-      { output: { id: '1', re: 'b', ty: 'Text', to: 'c', from: ':@0' } },
+      { input: { id: '1', op: '$sub', to: ':@0', fr: 'c' } },
+      { output: { id: '1', re: 'initial', ty: 'Text', to: 'c', fr: ':@0' } },
+      { input: { id: '2', op: [[{ v: 'a' }], 'bump.'], 'ty': { v: 'Text' }, fr: 'c' } },
+      { output: { id: '1', re: 'a', ty: 'Text', to: 'c', fr: ':@0' } },
+      { input: { id: '3', op: [[{ v: 'b' }], 'bump.'], 'ty': { v: 'Text' }, fr: 'c' } },
+      { output: { id: '1', re: 'b', ty: 'Text', to: 'c', fr: ':@0' } },
     );
   });
 
@@ -78,13 +78,13 @@ describe('closure-as-address — primitive', () => {
 
   it('second closure binding gets @1', async () => {
     await expectBehavior(twoClosures,
-      { input: { id: 'A', op: '$sub', to: ':@0', from: 'a' } },
-      { output: { id: 'A', re: 'hi', ty: 'Text', to: 'a', from: ':@0' } },
-      { input: { id: 'B', op: '$sub', to: ':@1', from: 'b' } },
-      { output: { id: 'B', re: 'hi', ty: 'Text', to: 'b', from: ':@1' } },
-      { input: { id: 'C', op: [[{ v: 'bye' }], 'bump.'], 'ty': { v: 'Text' }, from: 'c' } },
-      { output: { id: 'A', re: 'bye', ty: 'Text', to: 'a', from: ':@0' } },
-      { output: { id: 'B', re: 'bye', ty: 'Text', to: 'b', from: ':@1' } },
+      { input: { id: 'A', op: '$sub', to: ':@0', fr: 'a' } },
+      { output: { id: 'A', re: 'hi', ty: 'Text', to: 'a', fr: ':@0' } },
+      { input: { id: 'B', op: '$sub', to: ':@1', fr: 'b' } },
+      { output: { id: 'B', re: 'hi', ty: 'Text', to: 'b', fr: ':@1' } },
+      { input: { id: 'C', op: [[{ v: 'bye' }], 'bump.'], 'ty': { v: 'Text' }, fr: 'c' } },
+      { output: { id: 'A', re: 'bye', ty: 'Text', to: 'a', fr: ':@0' } },
+      { output: { id: 'B', re: 'bye', ty: 'Text', to: 'b', fr: ':@1' } },
     );
   });
 
@@ -92,9 +92,9 @@ describe('closure-as-address — primitive', () => {
   // @0 and a public handler at @bump coexist without collision.
   it('numeric @0 and alphabetic @bump dispatch independently', async () => {
     await expectBehavior(singleClosure,
-      { input: { id: '1', op: [[{ v: 'x' }], 'bump.'], 'ty': { v: 'Text' }, from: 'c' } },
-      { input: { id: '2', op: '$sub', to: ':@0', from: 'c' } },
-      { output: { id: '2', re: 'x', ty: 'Text', to: 'c', from: ':@0' } },
+      { input: { id: '1', op: [[{ v: 'x' }], 'bump.'], 'ty': { v: 'Text' }, fr: 'c' } },
+      { input: { id: '2', op: '$sub', to: ':@0', fr: 'c' } },
+      { output: { id: '2', re: 'x', ty: 'Text', to: 'c', fr: ':@0' } },
     );
   });
 });

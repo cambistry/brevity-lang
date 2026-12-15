@@ -65,63 +65,63 @@ describe('void return — runtime', () => {
 
   it('void return — public functions, empty body {} — inline delimited empty body — () { } replies re: []', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'inlineEmpty', from: 'c' } },
+      { input: { id: '1', op: 'inlineEmpty', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [], to: 'c' }) },
     );
   });
 
   it('void return — public functions, empty body — an empty lineal body replies re: []', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'linealHeaderEmpty', from: 'c' } },
+      { input: { id: '2', op: 'linealHeaderEmpty', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [], to: 'c' }) },
     );
   });
 
   it('void return — public functions, () as tail value — delimited body, implicit () tail', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'delimImplicit', from: 'c' } },
+      { input: { id: '1', op: 'delimImplicit', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [], to: 'c' }) },
     );
   });
 
   it('void return — public functions, () as tail value — delimited body, explicit -> ()', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'delimExplicit', from: 'c' } },
+      { input: { id: '2', op: 'delimExplicit', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: [], to: 'c' }) },
     );
   });
 
   it('void return — public functions, () as tail value — delimited body, ->() no space', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'delimTight', from: 'c' } },
+      { input: { id: '3', op: 'delimTight', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', re: [], to: 'c' }) },
     );
   });
 
   it('void return — public functions, () as tail value — single-line inline -> ()', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'inlineArrow', from: 'c' } },
+      { input: { id: '4', op: 'inlineArrow', fr: 'c' } },
       { output: expect.objectContaining({ id: '4', re: [], to: 'c' }) },
     );
   });
 
   it('void return — public functions, () as tail value — lineal body, implicit () tail', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'linealImplicit', from: 'c' } },
+      { input: { id: '5', op: 'linealImplicit', fr: 'c' } },
       { output: expect.objectContaining({ id: '5', re: [], to: 'c' }) },
     );
   });
 
   it('void return — public functions, () as tail value — lineal body, explicit -> ()', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'linealExplicit', from: 'c' } },
+      { input: { id: '6', op: 'linealExplicit', fr: 'c' } },
       { output: expect.objectContaining({ id: '6', re: [], to: 'c' }) },
     );
   });
 
   it('void return — public functions, () as tail value — lineal body, ->() no space', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: 'linealTight', from: 'c' } },
+      { input: { id: '7', op: 'linealTight', fr: 'c' } },
       { output: expect.objectContaining({ id: '7', re: [], to: 'c' }) },
     );
   });
@@ -134,7 +134,7 @@ describe('void return — runtime', () => {
 
   it('void return — private functions, empty body {} — private lambda with empty body — call completes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'callEmptyLambda', from: 'c' } },
+      { input: { id: '1', op: 'callEmptyLambda', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { ack: 'ok' }, to: 'c' }) },
     );
   });
@@ -180,42 +180,42 @@ describe('void return — private functions, () as tail value', () => {
 
   it('lambda { () } — implicit tail', async () => {
     await expectBehavior(lambdaScript,
-      { input: { id: '1', op: 'callDelimImplicit', from: 'c' } },
+      { input: { id: '1', op: 'callDelimImplicit', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { ack: 'ok' }, to: 'c' }) },
     );
   });
 
   it('lambda { return () } — explicit return', async () => {
     await expectBehavior(lambdaScript,
-      { input: { id: '2', op: 'callDelimExplicit', from: 'c' } },
+      { input: { id: '2', op: 'callDelimExplicit', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: { ack: 'ok' }, to: 'c' }) },
     );
   });
 
   it('lambda () -> () — single-line', async () => {
     await expectBehavior(lambdaScript,
-      { input: { id: '3', op: 'callInlineArrow', from: 'c' } },
+      { input: { id: '3', op: 'callInlineArrow', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', re: { ack: 'ok' }, to: 'c' }) },
     );
   });
 
   it('lineal fn — implicit () tail', async () => {
     await expectBehavior(linealScript,
-      { input: { id: '4', test: { op: '~voidImplicit' }, from: 't' } },
+      { input: { id: '4', test: { op: '~voidImplicit' }, fr: 't' } },
       { output: expect.objectContaining({ id: '4', re: [], to: 't' }) },
     );
   });
 
   it('lineal fn — explicit -> ()', async () => {
     await expectBehavior(linealScript,
-      { input: { id: '5', test: { op: '~voidExplicit' }, from: 't' } },
+      { input: { id: '5', test: { op: '~voidExplicit' }, fr: 't' } },
       { output: expect.objectContaining({ id: '5', re: [], to: 't' }) },
     );
   });
 
   it('lineal fn — ->() tight', async () => {
     await expectBehavior(linealScript,
-      { input: { id: '6', test: { op: '~voidTight' }, from: 't' } },
+      { input: { id: '6', test: { op: '~voidTight' }, fr: 't' } },
       { output: expect.objectContaining({ id: '6', re: [], to: 't' }) },
     );
   });

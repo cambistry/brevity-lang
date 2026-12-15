@@ -263,7 +263,7 @@ export function recordFault(path, { actor = null, op = null, message = null, err
 // uses, shared. The host loads each root, and its body runs; any other actor comes into
 // existence with the first message sent to it (notes/a-file-actor-exists-from-its-first-message-2026-12-02.md).
 // A message goes to the actor its `to` names, read from where its sender is; one to no actor
-// here goes to `external`, a call with its sender's address as `from`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
+// here goes to `external`, a call with its sender's address as `fr`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
 // actors see as the process, its timers and its way to run a command (the real ones, or
 // stand-ins in tests); `args`, the app's command-line arguments. `faults`, a log the app names
 // (`opre run --faults <path>`): each fault an actor hands the host is appended to it. `trace`,
@@ -297,34 +297,34 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     appRootOf: (file) => actors.get(file)?.app.dir,
     files,
   });
-  // A sender's \`from\` names a scope of its own (\`:g\`, \`:Box:1:get\`) relative to it: on the
+  // A sender's \`fr\` names a scope of its own (\`:g\`, \`:Box:1:get\`) relative to it: on the
   // way out it goes under the sender's file, so a reply to it comes back there.
   const fromOf = (fromFile, msg) => {
-    const f = msg.from;
+    const f = msg.fr;
     if (f === undefined || f === null || f === ':') return fromFile;
     if (typeof f === 'string' && f.startsWith(':')) return join_([fromFile, ...split(f).slice(1)]);
     return f;
   };
   // A call leaving the host goes with its sender's address, as one delivered here does, so a peer
   // outside can answer it. A reply goes as it is: its \`id\` answers.
-  const leave = (fromFile, msg) => outside(msg.op !== undefined && actors.has(fromFile) ? { ...msg, from: fromOf(fromFile, msg) } : msg);
+  const leave = (fromFile, msg) => outside(msg.op !== undefined && actors.has(fromFile) ? { ...msg, fr: fromOf(fromFile, msg) } : msg);
   const route = (fromFile, msg) => {
     trace?.message?.(fromFile, msg);
     const to = msg.to;
     if (typeof to !== 'string' || to === '') return leave(fromFile, msg);
-    // A reply names its sender's file as it was given: `from`.
+    // A reply names its sender's file as it was given: `fr`.
     if (known.has(to)) return deliver(to, fromFile, msg, []);
     let head, rest;
     try { [head, ...rest] = split(to); } catch { return leave(fromFile, msg); }
     if ((head === 'File' || head === 'Dir') && actors.has(fromFile)) {
       // A host service always exists: \`use!\` of one does nothing.
       if (msg.op === '$use') return;
-      const next = { ...msg, from: fromOf(fromFile, msg) };
+      const next = { ...msg, fr: fromOf(fromFile, msg) };
       const service = head === 'File' ? files : dirs;
       // A one-slot tuple in brackets is refused, as a program refuses it.
       if (_bv_malformed(msg)) {
         const op = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
-        if (msg.id !== undefined && typeof op === 'string') route(head, { id: msg.id, ex: { [op]: 'bad_op' }, to: fromOf(fromFile, msg), from: msg.to });
+        if (msg.id !== undefined && typeof op === 'string') route(head, { id: msg.id, ex: { [op]: 'bad_op' }, to: fromOf(fromFile, msg), fr: msg.to });
         return undefined;
       }
       return queueMicrotask(() => service.receive(next, fromFile, rest));
@@ -356,7 +356,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   const deliver = (file, fromFile, msg, rest) => {
     // \`use!\`'s \`$use\` brings the actor into existence, if it isn't, and is delivered to no one.
     if (msg.op === '$use') return queueMicrotask(() => { exist(file); });
-    const next = { ...msg, from: fromOf(fromFile, msg) };
+    const next = { ...msg, fr: fromOf(fromFile, msg) };
     // What's left of the address is relative to the actor it reaches: `:every`.
     if (rest.length) next.to = join_([null, ...rest]); else delete next.to;
     // Every delivery waits a turn, as a message does. A message waits for its actor's body to
@@ -402,10 +402,10 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     close() { files.close(); dirs.close(); vm?.close(); for (const p of procs) p.close(); },
     // A message from outside, sent within an app: to its root, or to an address of the host
     // its \`to\` names (\`Dir:1\`, \`File:2:read\`), read from the root as the root's own messages
-    // are. Resolves with its first reply, to \`from\`; later ones (a subscription's) go to
+    // are. Resolves with its first reply, to \`fr\`; later ones (a subscription's) go to
     // \`external\`.
     send(rootFile, msg) {
-      const reply = new Promise((resolve) => awaited.set(`${msg.from}\u0000${msg.id}`, resolve));
+      const reply = new Promise((resolve) => awaited.set(`${msg.fr}\u0000${msg.id}`, resolve));
       const toRoot = typeof msg.to !== 'string' || msg.to.startsWith(':');
       queueMicrotask(() => (toRoot ? actors.get(rootFile).actor.receive(msg) : route(rootFile, msg)));
       return reply;

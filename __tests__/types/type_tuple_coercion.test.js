@@ -31,7 +31,7 @@ describe('type coercion — typed assignment', () => {
         return result: x
       }
     `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+      { input: { id: '1', op: 'go', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } },
     );
   });
@@ -45,7 +45,7 @@ describe('type coercion — typed assignment', () => {
         return result: y
       }
     `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+      { input: { id: '1', op: 'go', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 2 }, to: 'c' } },
     );
   });

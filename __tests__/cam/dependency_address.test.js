@@ -42,43 +42,43 @@ const script = `
 describe('dependency addresses', () => {
   it('a call through an alias goes to the source', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaAlias', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc', from: ':viaAlias' } },
-      { input: { id: '1', re: 7, ty: 'Integer', from: './svc' } },
+      { input: { id: '1', op: 'viaAlias', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './svc', fr: ':viaAlias' } },
+      { input: { id: '1', re: 7, ty: 'Integer', fr: './svc' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a source holding a `:` is quoted', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'quoted', from: 'c' } },
-      { output: { id: '1', op: 'n', to: "'a:./b'", from: ':quoted' } },
-      { input: { id: '1', re: 3, ty: 'Integer', from: "'a:./b'" } },
+      { input: { id: '1', op: 'quoted', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: "'a:./b'", fr: ':quoted' } },
+      { input: { id: '1', re: 3, ty: 'Integer', fr: "'a:./b'" } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a destructured member goes to its source', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'member', from: 'c' } },
-      { output: { id: '1', op: [[{ n: 1 }], 'inc'], ty: { n: 'Integer' }, to: './math', from: ':member' } },
-      { input: { id: '1', re: { result: 2 }, ty: { result: 'Integer' }, from: './math' } },
+      { input: { id: '1', op: 'member', fr: 'c' } },
+      { output: { id: '1', op: [[{ n: 1 }], 'inc'], ty: { n: 'Integer' }, to: './math', fr: ':member' } },
+      { input: { id: '1', re: { result: 2 }, ty: { result: 'Integer' }, fr: './math' } },
       { output: { id: '1', re: { result: 2 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });
 
   it('`use("…")` goes to its source', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'inline', from: 'c' } },
-      { output: { id: '1', op: 'n', to: './svc', from: ':inline' } },
-      { input: { id: '1', re: 5, ty: 'Integer', from: './svc' } },
+      { input: { id: '1', op: 'inline', fr: 'c' } },
+      { output: { id: '1', op: 'n', to: './svc', fr: ':inline' } },
+      { input: { id: '1', re: 5, ty: 'Integer', fr: './svc' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a dependency passed as a value is its address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'give.', from: 'c' } },
+      { input: { id: '1', op: 'give.', fr: 'c' } },
       { output: expect.objectContaining({ op: [['#<./svc>'], 'take.'], to: './peer' }) },
     );
   });
@@ -101,8 +101,8 @@ describe('dependency addresses — construction', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<./thing:1>', ty: './thing', from: './thing' } },
-      { input: { id: '99', op: 'go', from: 'c' } },
+      { input: { id: '1', re: '#<./thing:1>', ty: './thing', fr: './thing' } },
+      { input: { id: '99', op: 'go', fr: 'c' } },
       { output: expect.objectContaining({ op: 'get', to: './thing:1' }) },
       { input: { id: '2', re: { value: 42 }, ty: { value: 'Integer' } } },
       { output: expect.objectContaining({ id: '99', re: { value: 42 }, to: 'c' }) },
@@ -118,8 +118,8 @@ describe('dependency addresses — tags', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<./thing:1>', ty: './thing', from: './thing' } },
-      { input: { id: '2', op: 'give.', from: 'c' } },
+      { input: { id: '1', re: '#<./thing:1>', ty: './thing', fr: './thing' } },
+      { input: { id: '2', op: 'give.', fr: 'c' } },
       { output: expect.objectContaining({ ty: './thing', to: './peer' }) },
     );
   });

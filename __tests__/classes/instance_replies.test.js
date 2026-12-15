@@ -75,65 +75,65 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
 
   it('a List of records, a List mapped from them, and a cell of our own', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaGet', from: 'c' } },
+      { input: { id: '1', op: 'viaGet', fr: 'c' } },
       { output: { id: '1', re: { x: { key: 'a', time: 1 } }, ty: { x: ['%t', 'List', ':Entry'] }, to: 'c' } },
-      { input: { id: '2', op: 'viaKeys', from: 'c' } },
+      { input: { id: '2', op: 'viaKeys', fr: 'c' } },
       { output: { id: '2', re: { x: 'a' }, ty: { x: ['%t', 'List', 'Text'] }, to: 'c' } },
-      { input: { id: '3', op: 'fileCell', from: 'c' } },
+      { input: { id: '3', op: 'fileCell', fr: 'c' } },
       { output: { id: '3', re: { x: { key: 'm', time: 2 } }, ty: { x: ['%t', 'List', ':Entry'] }, to: 'c' } },
     );
   });
 
   it('a read of a constructor param it publishes, replied, in a field and as a function\'s value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'param', from: 'c' } },
+      { input: { id: '1', op: 'param', fr: 'c' } },
       { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: 'paramNamed', from: 'c' } },
+      { input: { id: '2', op: 'paramNamed', fr: 'c' } },
       { output: { id: '2', re: { l: 'y' }, ty: { l: 'Text' }, to: 'c' } },
-      { input: { id: '3', op: 'paramWhole', from: 'c' } },
+      { input: { id: '3', op: 'paramWhole', fr: 'c' } },
       { output: { id: '3', re: 'y', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a read of its public cell, in a field and as a function\'s value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaCell', from: 'c' } },
+      { input: { id: '1', op: 'viaCell', fr: 'c' } },
       { output: { id: '1', re: { x: { key: 'a', time: 1 } }, ty: { x: ['%t', 'List', ':Entry'] }, to: 'c' } },
-      { input: { id: '2', op: 'direct', from: 'c' } },
+      { input: { id: '2', op: 'direct', fr: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('read by a lambda local: its published param, its cell braced, bound, as its value, named; in a class\'s function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'lamParam', from: 'c' } },
+      { input: { id: '1', op: 'lamParam', fr: 'c' } },
       { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: 'lamCell', from: 'c' } },
+      { input: { id: '2', op: 'lamCell', fr: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: 'lamBound', from: 'c' } },
+      { input: { id: '3', op: 'lamBound', fr: 'c' } },
       { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'lamWhole', from: 'c' } },
+      { input: { id: '4', op: 'lamWhole', fr: 'c' } },
       { output: { id: '4', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '5', op: 'lamNamed', from: 'c' } },
+      { input: { id: '5', op: 'lamNamed', fr: 'c' } },
       { output: { id: '5', re: { k: 'y' }, ty: { k: 'Text' }, to: 'c' } },
-      { input: { id: '6', op: 'inClassLam', from: 'c' } },
+      { input: { id: '6', op: 'inClassLam', fr: 'c' } },
       { output: { id: '6', re: 'z', ty: 'Text', to: 'c' } },
     );
   });
 
   it('read in a class\'s function, of an instance the class holds: its cell, its published param, a call bound', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'inClassCell', from: 'c' } },
+      { input: { id: '1', op: 'inClassCell', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'inClassNamed', from: 'c' } },
+      { input: { id: '2', op: 'inClassNamed', fr: 'c' } },
       { output: { id: '2', re: { v: 2 }, ty: { v: 'Integer' }, to: 'c' } },
-      { input: { id: '3', op: 'inClassWhole', from: 'c' } },
+      { input: { id: '3', op: 'inClassWhole', fr: 'c' } },
       { output: { id: '3', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: 'inClassBound', from: 'c' } },
+      { input: { id: '4', op: 'inClassBound', fr: 'c' } },
       { output: { id: '4', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '5', op: 'inClassLabel', from: 'c' } },
+      { input: { id: '5', op: 'inClassLabel', fr: 'c' } },
       { output: { id: '5', re: 'z', ty: 'Text', to: 'c' } },
-      { input: { id: '6', op: 'inClassKeys', from: 'c' } },
+      { input: { id: '6', op: 'inClassKeys', fr: 'c' } },
       { output: { id: '6', re: 'a', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
@@ -155,9 +155,9 @@ describe('an instance\'s List reply, replied bare', () => {
 
   it('a List of records from an instance, and a cell of our own', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bareGet', from: 'c' } },
+      { input: { id: '1', op: 'bareGet', fr: 'c' } },
       { output: { id: '1', re: { key: 'a', time: 1 }, ty: ['%t', 'List', ':Entry'], to: 'c' } },
-      { input: { id: '2', op: 'fileBare', from: 'c' } },
+      { input: { id: '2', op: 'fileBare', fr: 'c' } },
       { output: { id: '2', re: { key: 'm', time: 2 }, ty: ['%t', 'List', ':Entry'], to: 'c' } },
     );
   });

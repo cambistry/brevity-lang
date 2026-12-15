@@ -13,13 +13,13 @@ describe('a use name as a value', () => {
 
   it('is its address, tagged as an actor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'get', from: 'c' } },
+      { input: { id: '1', op: 'get', fr: 'c' } },
       { output: { id: '1', re: '#<./loud>', ty: '*', to: 'c' } },
-      { input: { id: '2', op: 'tail', from: 'c' } },
+      { input: { id: '2', op: 'tail', fr: 'c' } },
       { output: { id: '2', re: '#<./loud>', ty: '*', to: 'c' } },
-      { input: { id: '3', op: 'field', from: 'c' } },
+      { input: { id: '3', op: 'field', fr: 'c' } },
       { output: { id: '3', re: { l: '#<./loud>', n: 1 }, ty: { l: '*', n: 'Integer' }, to: 'c' } },
-      { input: { id: '4', op: 'named', from: 'c' } },
+      { input: { id: '4', op: 'named', fr: 'c' } },
       { output: { id: '4', re: { L: '#<./loud>' }, ty: { L: '*' }, to: 'c' } },
     );
   });

@@ -215,23 +215,23 @@ describe('ref — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('ref — declaration and put basics — a *Integer = 0 declares and initialises', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'declInt', from: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 0 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'declInt', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 0 }, to: 'c' } });
   });
 
   it('ref — declaration and put basics — a *Text = "hello" works with Text', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'declText', from: 'c' } }, { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'hello' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'declText', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'hello' }, to: 'c' } });
   });
 
   it('ref — declaration and put basics — a <- 1 updates the ref', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'putSimple', from: 'c' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'putSimple', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
   });
 
   it('ref — declaration and put basics — multiple puts in sequence', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'putMultiple', from: 'c' } }, { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'putMultiple', fr: 'c' } }, { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
   });
 
   it('ref — declaration and put basics — put with expression on RHS', async () => {
-    await expectBehavior(script, { input: { id: '6', op: 'putExpr', from: 'c' } }, { output: { id: '6', 'ty': { result: 'Integer' }, re: { result: 15 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: 'putExpr', fr: 'c' } }, { output: { id: '6', 'ty': { result: 'Integer' }, re: { result: 15 }, to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -239,23 +239,23 @@ describe('ref — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('ref — inner scope reads and puts — if branch reads ref from outer scope', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'readIf', from: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'readIf', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } });
   });
 
   it('ref — inner scope reads and puts — function reads ref from outer scope', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'readFn', from: 'c' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'readFn', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } });
   });
 
   it('ref — inner scope reads and puts — if branch puts to outer ref', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'putIf', from: 'c' } }, { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'putIf', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
   });
 
   it('ref — inner scope reads and puts — function puts to outer ref', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'putFn', from: 'c' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 99 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'putFn', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 99 }, to: 'c' } });
   });
 
   it('ref — inner scope reads and puts — while body puts to outer ref', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'putWhile', from: 'c' } }, { output: { id: '5', 'ty': { counter: 'Integer' }, re: { counter: 3 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'putWhile', fr: 'c' } }, { output: { id: '5', 'ty': { counter: 'Integer' }, re: { counter: 3 }, to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -263,27 +263,27 @@ describe('ref — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('ref — closure put and return value — closure puts to outer ref and returns the new value', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'closurePut', from: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'closurePut', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
   });
 
   it('ref — closure put and return value — closure returns an outer ref by name', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'closureReturnsCell', from: 'c' } }, { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'closureReturnsCell', fr: 'c' } }, { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
   });
 
   it('ref — closure put and return value — closure returns an outer ref under a key', async () => {
-    await expectBehavior(script, { input: { id: '6', op: 'closureReturnsNamedCell', from: 'c' } }, { output: { id: '6', 'ty': { value: 'Integer' }, re: { value: 4 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: 'closureReturnsNamedCell', fr: 'c' } }, { output: { id: '6', 'ty': { value: 'Integer' }, re: { value: 4 }, to: 'c' } });
   });
 
   it('ref — closure put and return value — closure called twice increments ref twice', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'closureTwice', from: 'c' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 2 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'closureTwice', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 2 }, to: 'c' } });
   });
 
   it('ref — closure put and return value — closure reads ref after external put', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'closureAfterPut', from: 'c' } }, { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 15 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'closureAfterPut', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 15 }, to: 'c' } });
   });
 
   it('ref — closure put and return value — two closures sharing the same ref see each others puts', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'closureShared', from: 'c' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 2 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'closureShared', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 2 }, to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -291,23 +291,23 @@ describe('ref — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('ref — pass by reference — fn(ref x) x <- 1 mutates caller ref via *a', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'passRef!', from: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'passRef!', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
   });
 
   it('ref — pass by reference — pass-by-ref with expression: x <- x + 10', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'passRefExpr!', from: 'c' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 15 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'passRefExpr!', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 15 }, to: 'c' } });
   });
 
   it('ref — pass by reference — pass-by-ref called multiple times', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'passRefMulti!', from: 'c' } }, { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'passRefMulti!', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
   });
 
   it('ref — pass by reference — pass-by-ref with additional positional args', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'passRefExtra!', from: 'c' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'passRefExtra!', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } });
   });
 
   it('ref — pass by reference — pass-by-ref with named argument', async () => {
-    await expectBehavior(script, { input: { id: '5', op: 'passRefNamed!', from: 'c' } }, { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: 'passRefNamed!', fr: 'c' } }, { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -316,47 +316,47 @@ describe('ref — runtime', () => {
 
   it('ref — public (@name *Type) — get @val returns initial integer', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'val', from: 'c' } },
+      { input: { id: '1', op: 'val', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 0, to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — get @name returns initial text', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'name', from: 'c' } },
+      { input: { id: '2', op: 'name', fr: 'c' } },
       { output: { id: '2', 'ty': 'Text', re: 'hi', to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — get @flag returns initial boolean', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'flag', from: 'c' } },
+      { input: { id: '3', op: 'flag', fr: 'c' } },
       { output: { id: '3', 'ty': 'Boolean', re: false, to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — set@val then @val reflects new value', async () => {
     await expectBehavior(script,
-      { input: { op: [[7], '$set.'], to: ':val', 'ty': 'Integer', from: 'c' } },
-      { input: { id: '1', op: 'val', from: 'c' } },
+      { input: { op: [[7], '$set.'], to: ':val', 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: 'val', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 7, to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — sequential set@val — last wins', async () => {
     await expectBehavior(script,
-      { input: { op: [[1], '$set.'], to: ':val', 'ty': 'Integer', from: 'c' } },
-      { input: { op: [[2], '$set.'], to: ':val', 'ty': 'Integer', from: 'c' } },
-      { input: { op: [[3], '$set.'], to: ':val', 'ty': 'Integer', from: 'c' } },
-      { input: { id: '1', op: 'val', from: 'c' } },
+      { input: { op: [[1], '$set.'], to: ':val', 'ty': 'Integer', fr: 'c' } },
+      { input: { op: [[2], '$set.'], to: ':val', 'ty': 'Integer', fr: 'c' } },
+      { input: { op: [[3], '$set.'], to: ':val', 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: 'val', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 3, to: 'c' } },
     );
   });
 
   it('ref — public (@name *Type) — set@name on text ref', async () => {
     await expectBehavior(script,
-      { input: { op: [['bye'], '$set.'], to: ':name', 'ty': 'Text', from: 'c' } },
-      { input: { id: '1', op: 'name', from: 'c' } },
+      { input: { op: [['bye'], '$set.'], to: ':name', 'ty': 'Text', fr: 'c' } },
+      { input: { id: '1', op: 'name', fr: 'c' } },
       { output: { id: '1', 'ty': 'Text', re: 'bye', to: 'c' } },
     );
   });
@@ -367,14 +367,14 @@ describe('ref — runtime', () => {
 
   it('ref — public via in-script class — wrapper reads initial from child public ref', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'readInitial', from: 'c' } },
+      { input: { id: '1', op: 'readInitial', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 0 }, to: 'c' } },
     );
   });
 
   it('ref — public via in-script class — wrapper writes via c.val <- n then reads', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'writeThenRead', from: 'c' } },
+      { input: { id: '2', op: 'writeThenRead', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } },
     );
   });
@@ -385,14 +385,14 @@ describe('ref — runtime', () => {
 
   it('ref — public refs initialized from class param — reads ref seeded from named param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fromParam', from: 'c' } },
+      { input: { id: '1', op: 'fromParam', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 100 }, to: 'c' } },
     );
   });
 
   it('ref — public refs initialized from class param — writes to ref that was seeded from param', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'overrideParam', from: 'c' } },
+      { input: { id: '2', op: 'overrideParam', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 101 }, to: 'c' } },
     );
   });
@@ -403,36 +403,36 @@ describe('ref — runtime', () => {
 
   it('ref — bare and @ namespaces are independent — bare val and @val coexist with independent values', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~val8' }, from: 't' } },
+      { input: { id: '1', test: { get: '~val8' }, fr: 't' } },
       { output: { id: '1', ty: 'Integer', re: 11, to: 't' } },
-      { input: { id: '2', test: { get: 'val8' }, from: 't' } },
+      { input: { id: '2', test: { get: 'val8' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 22, to: 't' } },
     );
   });
 
   it('ref — bare and @ namespaces are independent — mutating bare val does not change @val', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bumpBare.', from: 'c' } },
-      { input: { id: '2', test: { get: '~val8' }, from: 't' } },
+      { input: { id: '1', op: 'bumpBare.', fr: 'c' } },
+      { input: { id: '2', test: { get: '~val8' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 111, to: 't' } },
-      { input: { id: '3', test: { get: 'val8' }, from: 't' } },
+      { input: { id: '3', test: { get: 'val8' }, fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 22, to: 't' } },
     );
   });
 
   it('ref — bare and @ namespaces are independent — mutating @val via set@val does not change bare val', async () => {
     await expectBehavior(script,
-      { input: { op: [[99], '$set.'], to: ':val8', 'ty': 'Integer', from: 'c' } },
-      { input: { id: '2', test: { get: '~val8' }, from: 't' } },
+      { input: { op: [[99], '$set.'], to: ':val8', 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '2', test: { get: '~val8' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 11, to: 't' } },
-      { input: { id: '3', test: { get: 'val8' }, from: 't' } },
+      { input: { id: '3', test: { get: 'val8' }, fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 99, to: 't' } },
     );
   });
 
   it('ref — bare and @ namespaces are independent — @val getter is independent of bare val', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'val8', from: 'c' } },
+      { input: { id: '1', op: 'val8', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 22, to: 'c' } },
     );
   });
@@ -443,15 +443,15 @@ describe('ref — runtime', () => {
 
   it('ref — bare idents starting with __ are usable — __foo and __bar are readable as protected refs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'get', from: 'c' } },
+      { input: { id: '1', op: 'get', fr: 'c' } },
       { output: { id: '1', 'ty': { __foo: 'Integer', __bar: 'Text' }, re: { __foo: 42, __bar: 'hi' }, to: 'c' } },
     );
   });
 
   it('ref — bare idents starting with __ are usable — __foo is mutable via <-', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ n: 7 }], 'setFoo.'], 'ty': { n: 'Integer' }, from: 'c' } },
-      { input: { id: '2', op: 'get', from: 'c' } },
+      { input: { id: '1', op: [[{ n: 7 }], 'setFoo.'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: 'get', fr: 'c' } },
       { output: { id: '2', 'ty': { __foo: 'Integer', __bar: 'Text' }, re: { __foo: 7, __bar: 'hi' }, to: 'c' } },
     );
   });

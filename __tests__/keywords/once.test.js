@@ -73,53 +73,53 @@ describe('once', () => {
   it('a cell read only in once is not followed: its writes publish nothing, the others\' read it as it is', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':scaled', from: 'c' } },
-      { output: { id: 's', re: 2, ty: 'Integer', to: 'c', from: ':scaled' } },
-      { input: { op: [[5], 'setRate.'], ty: 'Integer', from: 'c' } },
-      { input: { op: [[3], 'setTotal.'], ty: 'Integer', from: 'c' } },
-      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', from: ':scaled' } },
+      { input: { id: 's', op: '$sub', to: ':scaled', fr: 'c' } },
+      { output: { id: 's', re: 2, ty: 'Integer', to: 'c', fr: ':scaled' } },
+      { input: { op: [[5], 'setRate.'], ty: 'Integer', fr: 'c' } },
+      { input: { op: [[3], 'setTotal.'], ty: 'Integer', fr: 'c' } },
+      { output: { id: 's', re: 15, ty: 'Integer', to: 'c', fr: ':scaled' } },
     );
   });
 
   it('a read in once goes out plain while one beside it goes out as a $sub', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':pair', from: 'c' } },
-      { output: { id: '1', op: '$sub', to: './svc:s:get', from: ':pair' } },
-      { input: { id: '1', re: 1, ty: 'Integer', from: './svc:s:get' } },
-      { output: { id: '2', op: 'n', to: './svc:s', from: ':pair' } },
-      { input: { id: '2', re: 10, ty: 'Integer', from: './svc:s' } },
-      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', from: ':pair' } },
-      { input: { id: '1', re: 5, ty: 'Integer', from: './svc:s:get' } },
-      { output: { id: '4', op: 'n', to: './svc:s', from: ':pair' } },
-      { input: { id: '4', re: 20, ty: 'Integer', from: './svc:s' } },
-      { output: { id: 's', re: 25, ty: 'Integer', to: 'c', from: ':pair' } },
+      { input: { id: 's', op: '$sub', to: ':pair', fr: 'c' } },
+      { output: { id: '1', op: '$sub', to: './svc:s:get', fr: ':pair' } },
+      { input: { id: '1', re: 1, ty: 'Integer', fr: './svc:s:get' } },
+      { output: { id: '2', op: 'n', to: './svc:s', fr: ':pair' } },
+      { input: { id: '2', re: 10, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: 's', re: 11, ty: 'Integer', to: 'c', fr: ':pair' } },
+      { input: { id: '1', re: 5, ty: 'Integer', fr: './svc:s:get' } },
+      { output: { id: '4', op: 'n', to: './svc:s', fr: ':pair' } },
+      { input: { id: '4', re: 20, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: 's', re: 25, ty: 'Integer', to: 'c', fr: ':pair' } },
     );
   });
 
   it('a function declared -> once { … } refuses $sub', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: [[1], '$sub'], ty: 'Integer', to: ':fixed', from: 'c' } },
-      { output: { id: 's', ex: { $sub: 'unhandled' }, to: 'c', from: ':fixed' } },
+      { input: { id: 's', op: [[1], '$sub'], ty: 'Integer', to: ':fixed', fr: 'c' } },
+      { output: { id: 's', ex: { $sub: 'unhandled' }, to: 'c', fr: ':fixed' } },
     );
   });
 
   it('and $sub.', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: [[1], '$sub.'], ty: 'Integer', to: ':fixed', from: 'c' } },
-      { output: { id: 's', ex: { '$sub.': 'unhandled' }, to: 'c', from: ':fixed' } },
+      { input: { id: 's', op: [[1], '$sub.'], ty: 'Integer', to: ':fixed', fr: 'c' } },
+      { output: { id: 's', ex: { '$sub.': 'unhandled' }, to: 'c', fr: ':fixed' } },
     );
   });
 
   it('called, it reads plainly, its cells as they are', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { op: [[5], 'setRate.'], ty: 'Integer', from: 'c' } },
-      { input: { id: 'x', op: [[1], 'fixed'], ty: 'Integer', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':fixed' } },
-      { input: { id: '1', re: 6, ty: 'Integer', from: './svc:s' } },
+      { input: { op: [[5], 'setRate.'], ty: 'Integer', fr: 'c' } },
+      { input: { id: 'x', op: [[1], 'fixed'], ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':fixed' } },
+      { input: { id: '1', re: 6, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
@@ -127,50 +127,50 @@ describe('once', () => {
   it('a call to a once function from a subscribed one reads it plainly, and follows only its own cells', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':viaFixed', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 2 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':fixed' } },
-      { input: { id: '1', re: 3, ty: 'Integer', from: './svc:s' } },
-      { output: { id: 's', re: 4, ty: 'Integer', to: 'c', from: ':viaFixed' } },
-      { input: { op: [[5], 'setRate.'], ty: 'Integer', from: 'c' } },
-      { input: { op: [[2], 'setTotal.'], ty: 'Integer', from: 'c' } },
-      { output: { id: '2', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':fixed' } },
-      { input: { id: '2', re: 6, ty: 'Integer', from: './svc:s' } },
-      { output: { id: 's', re: 8, ty: 'Integer', to: 'c', from: ':viaFixed' } },
+      { input: { id: 's', op: '$sub', to: ':viaFixed', fr: 'c' } },
+      { output: { id: '1', op: [[1, { by: 2 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':fixed' } },
+      { input: { id: '1', re: 3, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: 's', re: 4, ty: 'Integer', to: 'c', fr: ':viaFixed' } },
+      { input: { op: [[5], 'setRate.'], ty: 'Integer', fr: 'c' } },
+      { input: { op: [[2], 'setTotal.'], ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':fixed' } },
+      { input: { id: '2', re: 6, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: 's', re: 8, ty: 'Integer', to: 'c', fr: ':viaFixed' } },
     );
   });
 
   it('a once function that returns early gives the subscription back: the caller\'s next read is its', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':afterGuarded', from: 'c' } },
-      { output: { id: '1', op: '$sub', to: './svc:s:n', from: ':afterGuarded' } },
-      { input: { id: '1', re: 10, ty: 'Integer', from: './svc:s:n' } },
-      { output: { id: 's', re: 10, ty: 'Integer', to: 'c', from: ':afterGuarded' } },
+      { input: { id: 's', op: '$sub', to: ':afterGuarded', fr: 'c' } },
+      { output: { id: '1', op: '$sub', to: './svc:s:n', fr: ':afterGuarded' } },
+      { input: { id: '1', re: 10, ty: 'Integer', fr: './svc:s:n' } },
+      { output: { id: 's', re: 10, ty: 'Integer', to: 'c', fr: ':afterGuarded' } },
     );
   });
 
   it('a private once function reads plainly, and a cell it reads isn\'t followed by its caller', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':viaPrivate', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 1 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':#plain' } },
-      { input: { id: '1', re: 2, ty: 'Integer', from: './svc:s' } },
-      { output: { id: 's', re: 2, ty: 'Integer', to: 'c', from: ':viaPrivate' } },
-      { input: { op: [[5], 'setTotal.'], ty: 'Integer', from: 'c' } },
-      { input: { id: 'x', op: 'viaPrivate', from: 'c' } },
-      { output: { id: '2', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':#plain' } },
+      { input: { id: 's', op: '$sub', to: ':viaPrivate', fr: 'c' } },
+      { output: { id: '1', op: [[1, { by: 1 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':#plain' } },
+      { input: { id: '1', re: 2, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: 's', re: 2, ty: 'Integer', to: 'c', fr: ':viaPrivate' } },
+      { input: { op: [[5], 'setTotal.'], ty: 'Integer', fr: 'c' } },
+      { input: { id: 'x', op: 'viaPrivate', fr: 'c' } },
+      { output: { id: '2', op: [[1, { by: 5 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':#plain' } },
     );
   });
 
   it('a lambda written in once reads plainly as part of it', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: 's', op: '$sub', to: ':mapped', from: 'c' } },
-      { output: { id: '1', op: [[1, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':mapped:@0' } },
-      { input: { id: '1', re: 11, ty: 'Integer', from: './svc:s' } },
-      { output: { id: '2', op: [[2, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', from: ':mapped:@0' } },
-      { input: { id: '2', re: 12, ty: 'Integer', from: './svc:s' } },
-      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', from: ':mapped' } },
+      { input: { id: 's', op: '$sub', to: ':mapped', fr: 'c' } },
+      { output: { id: '1', op: [[1, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mapped:@0' } },
+      { input: { id: '1', re: 11, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: '2', op: [[2, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mapped:@0' } },
+      { input: { id: '2', re: 12, ty: 'Integer', fr: './svc:s' } },
+      { output: { id: 's', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c', fr: ':mapped' } },
     );
   });
 });

@@ -65,7 +65,7 @@ describe('destructure — key: X resolves by scope', () => {
       f = (n Integer) -> { return value: n }
       @go = { value: v Integer = f(7); return result: v }
     `,
-      { input: { id: '1', op: 'go', from: 'c' } },
+      { input: { id: '1', op: 'go', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } },
     );
   });

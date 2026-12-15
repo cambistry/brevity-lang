@@ -55,10 +55,10 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 'a', op: 'build.', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':~Box:1:make' } },
-        { input: { id: 's', op: '@0', to: ':~Box:1:make:@0', from: 'Scene' } },
-        { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', from: ':~Box:1:make:@0' } },
+        { input: { id: 'a', op: 'build.', fr: 'c' } },
+        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { input: { id: 's', op: '@0', to: ':~Box:1:make:@0', fr: 'Scene' } },
+        { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', fr: ':~Box:1:make:@0' } },
       ],
     });
   });
@@ -67,14 +67,14 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 'a', op: 'both.', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':~Box:1:make' } },
-        { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', from: 'Scene:node' } },
-        { output: { id: '2', op: [[{ children: ['#<:~Box:1:shout:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':~Box:1:shout' } },
-        { input: { id: 's', op: '@0', to: ':~Box:1:shout:@0', from: 'Scene' } },
-        { output: { id: 's', re: 'ready!', ty: 'Text', to: 'Scene', from: ':~Box:1:shout:@0' } },
-        { input: { id: 't', op: '@0', to: ':~Box:1:make:@0', from: 'Scene' } },
-        { output: { id: 't', re: 'ready', ty: 'Text', to: 'Scene', from: ':~Box:1:make:@0' } },
+        { input: { id: 'a', op: 'both.', fr: 'c' } },
+        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', fr: 'Scene:node' } },
+        { output: { id: '2', op: [[{ children: ['#<:~Box:1:shout:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:shout' } },
+        { input: { id: 's', op: '@0', to: ':~Box:1:shout:@0', fr: 'Scene' } },
+        { output: { id: 's', re: 'ready!', ty: 'Text', to: 'Scene', fr: ':~Box:1:shout:@0' } },
+        { input: { id: 't', op: '@0', to: ':~Box:1:make:@0', fr: 'Scene' } },
+        { output: { id: 't', re: 'ready', ty: 'Text', to: 'Scene', fr: ':~Box:1:make:@0' } },
       ],
     });
   });
@@ -85,11 +85,11 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 'a', op: 'made', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':~Box:1:make' } },
-        { input: { id: 's', op: '@0', to: ':~Box:1:make:@0', from: 'Scene' } },
-        { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', from: ':~Box:1:make:@0' } },
-        { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', from: 'Scene:node' } },
+        { input: { id: 'a', op: 'made', fr: 'c' } },
+        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { input: { id: 's', op: '@0', to: ':~Box:1:make:@0', fr: 'Scene' } },
+        { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', fr: ':~Box:1:make:@0' } },
+        { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', fr: 'Scene:node' } },
         { output: { id: 'a', re: '#<Scene:node:1>', ty: 'Scene:node', to: 'c' } },
       ],
     });
@@ -100,9 +100,9 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 'a', op: 'forwarded', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':~Box:1:make' } },
-        { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', from: 'Scene:node' } },
+        { input: { id: 'a', op: 'forwarded', fr: 'c' } },
+        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', fr: 'Scene:node' } },
         { output: { id: 'a', re: '#<Scene:node:1>', ty: 'Scene:node', to: 'c' } },
       ],
     });
@@ -113,9 +113,9 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 'a', op: 'made', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':~Box:1:make' } },
-        { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', from: 'Scene:node' } },
+        { input: { id: 'a', op: 'made', fr: 'c' } },
+        { output: { id: '1', op: [[{ children: ['#<:~Box:1:make:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', fr: 'Scene:node' } },
         { output: { id: 'a', re: '#<Scene:node:1>', ty: 'Scene:node', to: 'c' } },
       ],
     });
@@ -126,11 +126,11 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       await createActor(script, {
         compileOptions: { remotes },
         expects: [
-          { input: { id: 'a', op: 'project.', from: 'c' } },
-          { output: { id: '1', op: [[{ children: ['[', '#<:~Shown:1:@0>', ']'] }], '$new'], ty: { children: ['Text', ['%f', { re: ['Text'], writes: false }], 'Text'] }, to: 'Scene:node', from: ':~Shown:1' } },
-          { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Shown:1', from: 'Scene:node' } },
-          { input: { id: 's', op: '@0', to: ':~Shown:1:@0', from: 'Scene' } },
-          { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', from: ':~Shown:1:@0' } },
+          { input: { id: 'a', op: 'project.', fr: 'c' } },
+          { output: { id: '1', op: [[{ children: ['[', '#<:~Shown:1:@0>', ']'] }], '$new'], ty: { children: ['Text', ['%f', { re: ['Text'], writes: false }], 'Text'] }, to: 'Scene:node', fr: ':~Shown:1' } },
+          { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Shown:1', fr: 'Scene:node' } },
+          { input: { id: 's', op: '@0', to: ':~Shown:1:@0', fr: 'Scene' } },
+          { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', fr: ':~Shown:1:@0' } },
         ],
       });
     });
@@ -150,13 +150,13 @@ describe('an element a host\'s class makes', () => {
     await createActor(script, {
       compileOptions: { remotes: [{ path: 'HTML', service: domDocument }] },
       expects: [
-        { input: { id: 'a', op: 'make', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['hi'] }], '$new'], ty: { children: ['Text'] }, to: 'HTML:div', from: ':make' } },
-        { input: { id: '1', re: '#<HTML:div:1>', ty: 'HTML:div', from: 'HTML' } },
+        { input: { id: 'a', op: 'make', fr: 'c' } },
+        { output: { id: '1', op: [[{ children: ['hi'] }], '$new'], ty: { children: ['Text'] }, to: 'HTML:div', fr: ':make' } },
+        { input: { id: '1', re: '#<HTML:div:1>', ty: 'HTML:div', fr: 'HTML' } },
         { output: { id: 'a', re: '#<HTML:div:1>', ty: 'HTML:div', to: 'c' } },
-        { input: { id: 'b', op: 'forwarded', from: 'c' } },
-        { output: { id: '2', op: [[{ children: ['hi'] }], '$new'], ty: { children: ['Text'] }, to: 'HTML:div', from: ':make' } },
-        { input: { id: '2', re: '#<HTML:div:2>', ty: 'HTML:div', from: 'HTML' } },
+        { input: { id: 'b', op: 'forwarded', fr: 'c' } },
+        { output: { id: '2', op: [[{ children: ['hi'] }], '$new'], ty: { children: ['Text'] }, to: 'HTML:div', fr: ':make' } },
+        { input: { id: '2', re: '#<HTML:div:2>', ty: 'HTML:div', fr: 'HTML' } },
         { output: { id: 'b', re: '#<HTML:div:2>', ty: 'HTML:div', to: 'c' } },
       ],
     });

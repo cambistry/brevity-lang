@@ -24,27 +24,27 @@ describe('a handler\'s fault, kept in the log the app names', () => {
   afterEach(() => host.close());
 
   it('with its actor, op, message and stack; its caller\'s ex is as it was', async () => {
-    expect(await host.send(app, { id: '1', op: [[0n], 'divide'], ty: 'Integer', from: 'c' }))
+    expect(await host.send(app, { id: '1', op: [[0n], 'divide'], ty: 'Integer', fr: 'c' }))
       .toEqual({ id: '1', ex: { divide: 'error' }, to: 'c' });
     const [entry] = entries(log);
     expect(entry).toEqual({
       time: expect.any(String),
       actor: '__main__.bv',
       op: 'divide',
-      message: { id: '1', op: [['0'], 'divide'], ty: 'Integer', from: 'c' },
+      message: { id: '1', op: [['0'], 'divide'], ty: 'Integer', fr: 'c' },
       reason: 'Division by zero',
       stack: expect.stringMatching(/^RangeError: Division by zero\n\s+at /),
     });
   });
 
   it('one raised by a handler asserting what a class\'s instance replied', async () => {
-    expect(await host.send(app, { id: '2', op: 'viaBox', from: 'c' }))
+    expect(await host.send(app, { id: '2', op: 'viaBox', fr: 'c' }))
       .toEqual({ id: '2', ex: { viaBox: 'as Integer: got null' }, to: 'c' });
     expect(entries(log)).toEqual([{
       time: expect.any(String),
       actor: '__main__.bv',
       op: 'viaBox',
-      message: { id: '2', op: 'viaBox', from: 'c' },
+      message: { id: '2', op: 'viaBox', fr: 'c' },
       reason: 'as Integer: got null',
       stack: expect.stringMatching(/^Error: as Integer: got null\n/),
     }]);
@@ -53,7 +53,7 @@ describe('a handler\'s fault, kept in the log the app names', () => {
   // A call that replies \`ex\` fails the handler that made it: the call's actor keeps its own fault,
   // and the handler's reads as the ex it got, which names the call and why.
   it('one from a call that failed, as the call\'s ex', async () => {
-    expect(await host.send(app, { id: '4', op: 'viaCalc', from: 'c' }))
+    expect(await host.send(app, { id: '4', op: 'viaCalc', fr: 'c' }))
       .toEqual({ id: '4', ex: { viaCalc: 'error' }, to: 'c' });
     expect(entries(log)).toEqual([
       expect.objectContaining({ actor: 'calc.bv', op: 'half', reason: 'Division by zero' }),
@@ -61,7 +61,7 @@ describe('a handler\'s fault, kept in the log the app names', () => {
         time: expect.any(String),
         actor: '__main__.bv',
         op: 'viaCalc',
-        message: { id: '4', op: 'viaCalc', from: 'c' },
+        message: { id: '4', op: 'viaCalc', fr: 'c' },
         reason: '{"half":"error"}',
         stack: null,
       },
@@ -69,7 +69,7 @@ describe('a handler\'s fault, kept in the log the app names', () => {
   });
 
   it('a handler that doesn\'t fail leaves no entry', async () => {
-    expect(await host.send(app, { id: '3', op: 'fine', from: 'c' })).toEqual({ id: '3', re: 1n, ty: 'Integer', to: 'c' });
+    expect(await host.send(app, { id: '3', op: 'fine', fr: 'c' })).toEqual({ id: '3', re: 1n, ty: 'Integer', to: 'c' });
     expect(fs.existsSync(log)).toBe(false);
   });
 });
@@ -77,7 +77,7 @@ describe('a handler\'s fault, kept in the log the app names', () => {
 describe('with no log named', () => {
   it('a fault is its ex alone', async () => {
     const host = await start([appOf('app', { root })]);
-    expect(await host.send(host.roots[0], { id: '1', op: [[0n], 'divide'], ty: 'Integer', from: 'c' }))
+    expect(await host.send(host.roots[0], { id: '1', op: [[0n], 'divide'], ty: 'Integer', fr: 'c' }))
       .toEqual({ id: '1', ex: { divide: 'error' }, to: 'c' });
     host.close();
   });

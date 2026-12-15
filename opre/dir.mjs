@@ -65,9 +65,9 @@ export function createDirs({ post, appRootOf, files }) {
   const byId = new Map();     // id → representative
   // A reply says where it's from: the address it answers; a push, the one subscribed to.
   // A reply's values, one of them bare (notes/opre-one-slot-inside-2026-12-10.md).
-  const reply = (msg, re, ty) => post({ id: msg.id, ..._bv_reply_of(re, ty), to: msg.from, from: msg.to });
-  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.from, from: msg.to });
-  const push = (s, re, ty) => post({ id: s.id, ..._bv_reply_of(re, ty), to: s.to, from: s.at });
+  const reply = (msg, re, ty) => post({ id: msg.id, ..._bv_reply_of(re, ty), to: msg.fr, fr: msg.to });
+  const fail = (msg, why) => post({ id: msg.id, ex: { [opName(msg)]: why }, to: msg.fr, fr: msg.to });
+  const push = (s, re, ty) => post({ id: s.id, ..._bv_reply_of(re, ty), to: s.to, fr: s.at });
 
   function representative(base, rest) {
     const key = `${base}\u0000${rest.join('/')}`;
@@ -159,7 +159,7 @@ export function createDirs({ post, appRootOf, files }) {
     if (member === 'names' && sub === undefined && op === '$unsub') return files.unsub(dir.nameSubs, msg);
     if (member === 'names' && sub === undefined && (op === '$sub' || op === '$sub.')) {
       watchDisk(dir);
-      dir.nameSubs.push({ id: msg.id, to: msg.from, at: msg.to });
+      dir.nameSubs.push({ id: msg.id, to: msg.fr, at: msg.to });
       return op === '$sub.' ? undefined : reply(msg, [dir.names.map(wireText)], [TEXTS]);
     }
     if (member !== undefined) return fail(msg, 'unhandled');
@@ -167,7 +167,7 @@ export function createDirs({ post, appRootOf, files }) {
       case 'names': return reply(msg, [list(dir).map(wireText)], [TEXTS]);
       case 'path': return reply(msg, [wireText(pathOf(dir, appRootOf(fromFile)))], ['Text']);
       // Each change to an entry, as it comes: nothing now.
-      case '$sub.': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.from, at: msg.to }); return undefined;
+      case '$sub.': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.fr, at: msg.to }); return undefined;
       case '$unsub': return files.unsub(dir.subs, msg);
       default: return fail(msg, 'unhandled');
     }

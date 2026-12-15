@@ -63,8 +63,8 @@ describe('GraphemeText via DI — a constructor document', () => {
     });
 
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<GT/1>', 'ty': 'GraphemeText', from: 'GraphemeText' } },
-      { input: { id: '99', op: 'getSize', from: 'caller' } },
+      { input: { id: '1', re: '#<GT/1>', 'ty': 'GraphemeText', fr: 'GraphemeText' } },
+      { input: { id: '99', op: 'getSize', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'size', to: 'GT/1' }) },
       { input: { id: '2', re: { result: 1 }, ty: { result: 'Integer' } } },
       { output: expect.objectContaining({ id: '99', re: { result: 1 }, to: 'caller' }) },
@@ -80,8 +80,8 @@ describe('GraphemeText via DI — a constructor document', () => {
     });
 
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<GT/1>', 'ty': 'GraphemeText', from: 'GraphemeText' } },
-      { input: { id: '99', op: 'getFirst', from: 'caller' } },
+      { input: { id: '1', re: '#<GT/1>', 'ty': 'GraphemeText', fr: 'GraphemeText' } },
+      { input: { id: '99', op: 'getFirst', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'first', to: 'GT/1' }) },
       { input: { id: '2', re: { result: 'e\u{0301}' }, ty: { result: 'Text' } } },
       // Its reply's Text arrives composed (notes/text-normalization-2026-12-02.md).
@@ -107,19 +107,19 @@ describe('GraphemeText concat/append!/at', () => {
 
   it('gt.concat(b)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'concatRef', from: 'c' } },
+      { input: { id: '1', op: 'concatRef', fr: 'c' } },
       { output: { id: '1', ty: { result: 'GraphemeText' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
   it('gt.append!(b) mutates ref', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'appendBang', from: 'c' } },
+      { input: { id: '2', op: 'appendBang', fr: 'c' } },
       { output: { id: '2', ty: { result: 'GraphemeText' }, re: { result: 'hello world' }, to: 'c' } },
     );
   });
   it('gt.at(1) — grapheme indexed', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'atRef', from: 'c' } },
+      { input: { id: '3', op: 'atRef', fr: 'c' } },
       { output: { id: '3', ty: { result: 'Text' }, re: { result: '\u{1F600}' }, to: 'c' } },
     );
   });

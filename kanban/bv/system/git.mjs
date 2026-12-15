@@ -55,14 +55,14 @@ function create(binding) {
       const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
       const args = plain(raw);
       if (op !== 'run!' || msg.to !== undefined) {
-        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
+        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.fr });
         return;
       }
       const [{ dir, args: list }] = args;
-      const at = resolve(typeof msg.from === 'string' && msg.from.startsWith('/') ? dirname(msg.from) : process.cwd(), dir);
+      const at = resolve(typeof msg.fr === 'string' && msg.fr.startsWith('/') ? dirname(msg.fr) : process.cwd(), dir);
       queue = queue.then(async () => {
         const r = await run(at, listOf(list, msg.ty?.args));
-        binding.post({ id: msg.id, re: wire({ code: BigInt(r.code), out: r.out, err: r.err }), ty: { code: 'Integer', out: 'Text', err: 'Text' }, to: msg.from });
+        binding.post({ id: msg.id, re: wire({ code: BigInt(r.code), out: r.out, err: r.err }), ty: { code: 'Integer', out: 'Text', err: 'Text' }, to: msg.fr });
       });
     },
   };

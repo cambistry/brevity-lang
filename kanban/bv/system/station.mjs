@@ -87,11 +87,11 @@ function create(binding) {
       const tags = t === undefined ? [] : raw.length === 1 ? [t] : t;
       const handler = ops[op];
       if (!handler) {
-        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
+        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.fr });
         return;
       }
       const [value, ty] = handler(args, tags);
-      binding.post({ id: msg.id, re: wire(value), ty, to: msg.from });
+      binding.post({ id: msg.id, re: wire(value), ty, to: msg.fr });
     },
   };
 }

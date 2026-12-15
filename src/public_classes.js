@@ -292,7 +292,7 @@ export function addConstructHandlers(ast) {
   }
 }
 
-// The construction a \`$new\` makes: the class's \`(:from)\` reads the request's \`from\`.
+// The construction a \`$new\` makes: the class's \`(:fr)\` reads the request's \`fr\`.
 function constructionFromRequest(call) {
   Object.defineProperty(call, 'passesRequestFrom', { value: true, configurable: true, enumerable: false });
   return call;

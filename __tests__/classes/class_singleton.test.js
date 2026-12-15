@@ -118,39 +118,39 @@ const script = `
 describe('nested class members', () => {
   it('the constructor reads a private cell of the class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
-      { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
-      { input: { id: '2', op: 'n', to: ':Nested:1', from: 'c' } },
-      { output: { id: '2', re: 11, ty: 'Integer', to: 'c', from: ':Nested:1' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', fr: 'c' } },
+      { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', fr: ':Nested' } },
+      { input: { id: '2', op: 'n', to: ':Nested:1', fr: 'c' } },
+      { output: { id: '2', re: 11, ty: 'Integer', to: 'c', fr: ':Nested:1' } },
     );
   });
 
   it('the class\'s actors share its cells, and write them', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
-      { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
-      { input: { id: '2', op: [[2], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
-      { output: { id: '2', re: '#<:Nested:2>', ty: ':Nested', to: 'c', from: ':Nested' } },
-      { input: { id: '3', op: 'bump!', to: ':Nested:1', from: 'c' } },
-      { output: { id: '3', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested:1' } },
-      { input: { id: '4', op: 'count', to: ':Nested:2', from: 'c' } },
-      { output: { id: '4', re: 11, ty: 'Integer', to: 'c', from: ':Nested:2' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', fr: 'c' } },
+      { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', fr: ':Nested' } },
+      { input: { id: '2', op: [[2], '$new'], ty: 'Integer', to: ':Nested', fr: 'c' } },
+      { output: { id: '2', re: '#<:Nested:2>', ty: ':Nested', to: 'c', fr: ':Nested' } },
+      { input: { id: '3', op: 'bump!', to: ':Nested:1', fr: 'c' } },
+      { output: { id: '3', re: '#<:Nested:1>', ty: ':Nested', to: 'c', fr: ':Nested:1' } },
+      { input: { id: '4', op: 'count', to: ':Nested:2', fr: 'c' } },
+      { output: { id: '4', re: 11, ty: 'Integer', to: 'c', fr: ':Nested:2' } },
     );
   });
 
   it('is built in this process by name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'nested', from: 'c' } },
+      { input: { id: '1', op: 'nested', fr: 'c' } },
       { output: { id: '1', re: 15, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('lineal: the constructor reads a cell of the class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], '$new'], ty: 'Integer', to: ':Lineal', from: 'c' } },
-      { output: { id: '1', re: '#<:Lineal:1>', ty: ':Lineal', to: 'c', from: ':Lineal' } },
-      { input: { id: '2', op: 'n', to: ':Lineal:1', from: 'c' } },
-      { output: { id: '2', re: 22, ty: 'Integer', to: 'c', from: ':Lineal:1' } },
+      { input: { id: '1', op: [[2], '$new'], ty: 'Integer', to: ':Lineal', fr: 'c' } },
+      { output: { id: '1', re: '#<:Lineal:1>', ty: ':Lineal', to: 'c', fr: ':Lineal' } },
+      { input: { id: '2', op: 'n', to: ':Lineal:1', fr: 'c' } },
+      { output: { id: '2', re: 22, ty: 'Integer', to: 'c', fr: ':Lineal:1' } },
     );
   });
 });
@@ -158,29 +158,29 @@ describe('nested class members', () => {
 describe('trailing class members', () => {
   it('the constructor reads a published cell through the class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
-      { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
-      { input: { id: '2', op: 'n', to: ':Trailing:1', from: 'c' } },
-      { output: { id: '2', re: 4, ty: 'Integer', to: 'c', from: ':Trailing:1' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', fr: 'c' } },
+      { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', fr: ':Trailing' } },
+      { input: { id: '2', op: 'n', to: ':Trailing:1', fr: 'c' } },
+      { output: { id: '2', re: 4, ty: 'Integer', to: 'c', fr: ':Trailing:1' } },
     );
   });
 
   it('an actor calls the class, and a later one sees it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
-      { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
-      { input: { id: '2', op: 'bump!', to: ':Trailing:1', from: 'c' } },
-      { output: { id: '2', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing:1' } },
-      { input: { id: '3', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
-      { output: { id: '3', re: '#<:Trailing:2>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
-      { input: { id: '4', op: 'n', to: ':Trailing:2', from: 'c' } },
-      { output: { id: '4', re: 5, ty: 'Integer', to: 'c', from: ':Trailing:2' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', fr: 'c' } },
+      { output: { id: '1', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', fr: ':Trailing' } },
+      { input: { id: '2', op: 'bump!', to: ':Trailing:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', fr: ':Trailing:1' } },
+      { input: { id: '3', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', fr: 'c' } },
+      { output: { id: '3', re: '#<:Trailing:2>', ty: ':Trailing', to: 'c', fr: ':Trailing' } },
+      { input: { id: '4', op: 'n', to: ':Trailing:2', fr: 'c' } },
+      { output: { id: '4', re: 5, ty: 'Integer', to: 'c', fr: ':Trailing:2' } },
     );
   });
 
   it('is built in this process by name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'trailing', from: 'c' } },
+      { input: { id: '1', op: 'trailing', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
@@ -195,28 +195,28 @@ describe('trailing class members', () => {
 describe('class members as a ^ layer', () => {
   it('a singleton head, then a constructor over it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Headed', from: 'c' } },
-      { output: { id: '1', re: '#<:Headed:1>', ty: ':Headed', to: 'c', from: ':Headed' } },
-      { input: { id: '2', op: 'n', to: ':Headed:1', from: 'c' } },
-      { output: { id: '2', re: 8, ty: 'Integer', to: 'c', from: ':Headed:1' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Headed', fr: 'c' } },
+      { output: { id: '1', re: '#<:Headed:1>', ty: ':Headed', to: 'c', fr: ':Headed' } },
+      { input: { id: '2', op: 'n', to: ':Headed:1', fr: 'c' } },
+      { output: { id: '2', re: 8, ty: 'Integer', to: 'c', fr: ':Headed:1' } },
     );
   });
 
   it('a constructor with no params, then its singleton', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Starred', from: 'c' } },
-      { output: { id: '1', re: '#<:Starred:1>', ty: ':Starred', to: 'c', from: ':Starred' } },
-      { input: { id: '2', op: 'n', to: ':Starred:1', from: 'c' } },
-      { output: { id: '2', re: 6, ty: 'Integer', to: 'c', from: ':Starred:1' } },
+      { input: { id: '1', op: '$new', to: ':Starred', fr: 'c' } },
+      { output: { id: '1', re: '#<:Starred:1>', ty: ':Starred', to: 'c', fr: ':Starred' } },
+      { input: { id: '2', op: 'n', to: ':Starred:1', fr: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c', fr: ':Starred:1' } },
     );
   });
 
   it('a parent, a constructor, then a singleton', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Stacked', from: 'c' } },
-      { output: { id: '1', re: '#<:Stacked:1>', ty: ':Stacked', to: 'c', from: ':Stacked' } },
-      { input: { id: '2', op: 'n', to: ':Stacked:1', from: 'c' } },
-      { output: { id: '2', re: 3, ty: 'Integer', to: 'c', from: ':Stacked:1' } },
+      { input: { id: '1', op: '$new', to: ':Stacked', fr: 'c' } },
+      { output: { id: '1', re: '#<:Stacked:1>', ty: ':Stacked', to: 'c', fr: ':Stacked' } },
+      { input: { id: '2', op: 'n', to: ':Stacked:1', fr: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c', fr: ':Stacked:1' } },
     );
   });
 
@@ -255,21 +255,21 @@ describe('class members as a ^ layer', () => {
 describe('trailing class members — private, one line, and in a class', () => {
   it('a private class on one line: its actors share the members', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'counted!', from: 'c' } },
+      { input: { id: '1', op: 'counted!', fr: 'c' } },
       { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('in a class, each actor of it has its own, which reads its params', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Shelf', from: 'c' } },
-      { output: { id: '1', re: '#<:Shelf:1>', ty: ':Shelf', to: 'c', from: ':Shelf' } },
-      { input: { id: '2', op: [[2], '$new'], ty: 'Integer', to: ':Shelf', from: 'c' } },
-      { output: { id: '2', re: '#<:Shelf:2>', ty: ':Shelf', to: 'c', from: ':Shelf' } },
-      { input: { id: '3', op: [[3], 'slot'], ty: 'Integer', to: ':Shelf:1', from: 'c' } },
-      { output: { id: '3', re: 13, ty: 'Integer', to: 'c', from: ':Shelf:1' } },
-      { input: { id: '4', op: [[3], 'slot'], ty: 'Integer', to: ':Shelf:2', from: 'c' } },
-      { output: { id: '4', re: 23, ty: 'Integer', to: 'c', from: ':Shelf:2' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Shelf', fr: 'c' } },
+      { output: { id: '1', re: '#<:Shelf:1>', ty: ':Shelf', to: 'c', fr: ':Shelf' } },
+      { input: { id: '2', op: [[2], '$new'], ty: 'Integer', to: ':Shelf', fr: 'c' } },
+      { output: { id: '2', re: '#<:Shelf:2>', ty: ':Shelf', to: 'c', fr: ':Shelf' } },
+      { input: { id: '3', op: [[3], 'slot'], ty: 'Integer', to: ':Shelf:1', fr: 'c' } },
+      { output: { id: '3', re: 13, ty: 'Integer', to: 'c', fr: ':Shelf:1' } },
+      { input: { id: '4', op: [[3], 'slot'], ty: 'Integer', to: ':Shelf:2', fr: 'c' } },
+      { output: { id: '4', re: 23, ty: 'Integer', to: 'c', fr: ':Shelf:2' } },
     );
   });
 });
@@ -277,35 +277,35 @@ describe('trailing class members — private, one line, and in a class', () => {
 describe('a public class\'s members on the wire', () => {
   it('a public member answers at the class\'s address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'count', to: ':Trailing', from: 'c' } },
-      { output: { id: '1', re: 3, ty: 'Integer', to: 'c', from: ':Trailing' } },
+      { input: { id: '1', op: 'count', to: ':Trailing', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c', fr: ':Trailing' } },
     );
   });
 
   it('a write there is seen by the class\'s next actor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bump!', to: ':Trailing', from: 'c' } },
-      { output: { id: '1', re: '#<:Trailing>', ty: '*', to: 'c', from: ':Trailing' } },
-      { input: { id: '2', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', from: 'c' } },
-      { output: { id: '2', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', from: ':Trailing' } },
-      { input: { id: '3', op: 'n', to: ':Trailing:1', from: 'c' } },
-      { output: { id: '3', re: 5, ty: 'Integer', to: 'c', from: ':Trailing:1' } },
+      { input: { id: '1', op: 'bump!', to: ':Trailing', fr: 'c' } },
+      { output: { id: '1', re: '#<:Trailing>', ty: '*', to: 'c', fr: ':Trailing' } },
+      { input: { id: '2', op: [[1], '$new'], ty: 'Integer', to: ':Trailing', fr: 'c' } },
+      { output: { id: '2', re: '#<:Trailing:1>', ty: ':Trailing', to: 'c', fr: ':Trailing' } },
+      { input: { id: '3', op: 'n', to: ':Trailing:1', fr: 'c' } },
+      { output: { id: '3', re: 5, ty: 'Integer', to: 'c', fr: ':Trailing:1' } },
     );
   });
 
   it('a protected member doesn\'t answer outside the class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$get', to: ':Trailing:~hidden', from: 'c' } },
-      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', from: ':Trailing:~hidden' } },
+      { input: { id: '1', op: '$get', to: ':Trailing:~hidden', fr: 'c' } },
+      { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', fr: ':Trailing:~hidden' } },
     );
   });
 
   it('nested: a public member answers there too', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', from: 'c' } },
-      { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', from: ':Nested' } },
-      { input: { id: '2', op: 'total', to: ':Nested', from: 'c' } },
-      { output: { id: '2', re: 0, ty: 'Integer', to: 'c', from: ':Nested' } },
+      { input: { id: '1', op: [[1], '$new'], ty: 'Integer', to: ':Nested', fr: 'c' } },
+      { output: { id: '1', re: '#<:Nested:1>', ty: ':Nested', to: 'c', fr: ':Nested' } },
+      { input: { id: '2', op: 'total', to: ':Nested', fr: 'c' } },
+      { output: { id: '2', re: 0, ty: 'Integer', to: 'c', fr: ':Nested' } },
     );
   });
 });
@@ -523,25 +523,25 @@ const delegated = `
 describe('class blocks inherit by delegation', () => {
   it("an inherited function runs for the extending block, late-bound, with the cell it redeclares", async () => {
     await expectBehavior(delegated,
-      { input: { id: '1', op: 'inherited', from: 'c' } },
+      { input: { id: '1', op: 'inherited', fr: 'c' } },
       { output: { id: '1', re: 120, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("the block's own function reads its own cell; the parent block is unchanged", async () => {
     await expectBehavior(delegated,
-      { input: { id: '1', op: 'own', from: 'c' } },
+      { input: { id: '1', op: 'own', fr: 'c' } },
       { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'parentStill', from: 'c' } },
+      { input: { id: '2', op: 'parentStill', fr: 'c' } },
       { output: { id: '2', re: 11, ty: 'Integer', to: 'c' } },
     );
   });
 
   it("a cell it doesn't redeclare is the parent block's: read, and written", async () => {
     await expectBehavior(delegated,
-      { input: { id: '1', op: 'pub', from: 'c' } },
+      { input: { id: '1', op: 'pub', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'shared!', from: 'c' } },
+      { input: { id: '2', op: 'shared!', fr: 'c' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
@@ -553,27 +553,27 @@ describe('class blocks inherit by delegation', () => {
 describe('class blocks inherit by delegation — from outside', () => {
   it('reads, writes and subscribes to the parent block\'s cell through the child', async () => {
     await expectBehavior(delegated,
-      { input: { id: '1', op: '$get', to: ':Q:count', from: 'c' } },
-      { output: { id: '1', re: 3, ty: 'Integer', to: 'c', from: ':Q:count' } },
-      { input: { id: '2', op: '$sub', to: ':Q:count', from: 'c' } },
-      { output: { id: '2', re: 3, ty: 'Integer', to: 'c', from: ':Q:count' } },
-      { input: { id: '3', op: [[5], '$set'], ty: 'Integer', to: ':Q:count', from: 'c' } },
+      { input: { id: '1', op: '$get', to: ':Q:count', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c', fr: ':Q:count' } },
+      { input: { id: '2', op: '$sub', to: ':Q:count', fr: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c', fr: ':Q:count' } },
+      { input: { id: '3', op: [[5], '$set'], ty: 'Integer', to: ':Q:count', fr: 'c' } },
       // The subscription's update names the address subscribed to, as its first value does.
-      { output: { id: '2', re: 5, ty: 'Integer', to: 'c', from: ':Q:count' } },
-      { output: { id: '3', re: '#<:Q:count>', ty: '*Integer', to: 'c', from: ':Q:count' } },
-      { input: { id: '4', op: '$get', to: ':P:count', from: 'c' } },
-      { output: { id: '4', re: 5, ty: 'Integer', to: 'c', from: ':P:count' } },
-      { input: { id: '5', op: '$get', to: ':Q:count', from: 'c' } },
-      { output: { id: '5', re: 5, ty: 'Integer', to: 'c', from: ':Q:count' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c', fr: ':Q:count' } },
+      { output: { id: '3', re: '#<:Q:count>', ty: '*Integer', to: 'c', fr: ':Q:count' } },
+      { input: { id: '4', op: '$get', to: ':P:count', fr: 'c' } },
+      { output: { id: '4', re: 5, ty: 'Integer', to: 'c', fr: ':P:count' } },
+      { input: { id: '5', op: '$get', to: ':Q:count', fr: 'c' } },
+      { output: { id: '5', re: 5, ty: 'Integer', to: 'c', fr: ':Q:count' } },
     );
   });
 
   it('subscribes to the parent block\'s own cell, and each update names it', async () => {
     await expectBehavior(delegated,
-      { input: { id: '1', op: '$sub', to: ':P:count', from: 'c' } },
-      { output: { id: '1', re: 3, ty: 'Integer', to: 'c', from: ':P:count' } },
-      { input: { id: '2', op: [[7], '$set'], ty: 'Integer', to: ':P:count', from: 'c' } },
-      { output: { id: '1', re: 7, ty: 'Integer', to: 'c', from: ':P:count' } },
+      { input: { id: '1', op: '$sub', to: ':P:count', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c', fr: ':P:count' } },
+      { input: { id: '2', op: [[7], '$set'], ty: 'Integer', to: ':P:count', fr: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c', fr: ':P:count' } },
     );
   });
 });
@@ -582,10 +582,10 @@ describe('class blocks inherit by delegation — from outside', () => {
 describe('a subscription to a file\'s cell', () => {
   it('names the cell on its first value and each update', async () => {
     await expectBehavior(delegated,
-      { input: { id: '1', op: '$sub', to: ':a', from: 'c' } },
-      { output: { id: '1', re: 1, ty: 'Integer', to: 'c', from: ':a' } },
-      { input: { id: '2', op: 'bump!', from: 'c' } },
-      { output: { id: '1', re: 2, ty: 'Integer', to: 'c', from: ':a' } },
+      { input: { id: '1', op: '$sub', to: ':a', fr: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c', fr: ':a' } },
+      { input: { id: '2', op: 'bump!', fr: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c', fr: ':a' } },
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
     );
   });

@@ -248,42 +248,42 @@ describe('xml tags — runtime', () => {
 
   it('XML tags — runtime — string attribute', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testString', from: 'c' } },
+      { input: { id: '1', op: 'testString', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'hello' }, to: 'c' } },
     );
   });
 
   it('XML tags — runtime — expression attribute', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'testExpr', from: 'c' } },
+      { input: { id: '2', op: 'testExpr', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } },
     );
   });
 
   it('XML tags — runtime — a public class\'s tag', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'testPublic', from: 'c' } },
+      { input: { id: '6', op: 'testPublic', fr: 'c' } },
       { output: { id: '6', 'ty': { result: 'Text' }, re: { result: 'shared' }, to: 'c' } },
     );
   });
 
   it('XML tags — runtime — mixed — string attribute', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'testMixed', from: 'c' } },
+      { input: { id: '3', op: 'testMixed', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: 'world' }, to: 'c' } },
     );
   });
 
   it('XML tags — runtime — mixed — expression attribute', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'testMixedCount', from: 'c' } },
+      { input: { id: '4', op: 'testMixedCount', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } },
     );
   });
 
   it('XML tags — runtime — computed expression in attribute', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'testComputedExpr', from: 'c' } },
+      { input: { id: '5', op: 'testComputedExpr', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 30 }, to: 'c' } },
     );
   });
@@ -292,7 +292,7 @@ describe('xml tags — runtime', () => {
 
   it('XML tags — no attributes — no-attribute tag constructs correctly', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'test', from: 'c' } },
+      { input: { id: '1', op: 'test', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } },
     );
   });
@@ -301,28 +301,28 @@ describe('xml tags — runtime', () => {
 
   it('XML tags — equivalence with function syntax — XML and function call produce same string result', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testXml', from: 'c' } },
+      { input: { id: '1', op: 'testXml', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'localhost' }, to: 'c' } },
     );
   });
 
   it('XML tags — equivalence with function syntax — function call produces same string result', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'testFn', from: 'c' } },
+      { input: { id: '2', op: 'testFn', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'localhost' }, to: 'c' } },
     );
   });
 
   it('XML tags — equivalence with function syntax — XML and function call produce same integer result', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'testXmlPort', from: 'c' } },
+      { input: { id: '3', op: 'testXmlPort', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 8080 }, to: 'c' } },
     );
   });
 
   it('XML tags — equivalence with function syntax — function call produces same integer result', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'testFnPort', from: 'c' } },
+      { input: { id: '4', op: 'testFnPort', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 8080 }, to: 'c' } },
     );
   });
@@ -331,21 +331,21 @@ describe('xml tags — runtime', () => {
 
   it('XML tags — optional params — all attributes provided', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testAllProvided', from: 'c' } },
+      { input: { id: '1', op: 'testAllProvided', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'custom' }, to: 'c' } },
     );
   });
 
   it('XML tags — optional params — no attributes — defaults fill in', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'testDefaults', from: 'c' } },
+      { input: { id: '2', op: 'testDefaults', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'default' }, to: 'c' } },
     );
   });
 
   it('XML tags — optional params — partial attributes — remaining use defaults', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'testPartial', from: 'c' } },
+      { input: { id: '3', op: 'testPartial', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 'c' } },
     );
   });

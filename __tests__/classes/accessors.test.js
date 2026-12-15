@@ -115,37 +115,37 @@ describe('published params — runtime', () => {
 
   it('accessor returns the provided value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testProvided', from: 'c' } },
+      { input: { id: '1', op: 'testProvided', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 2 }, to: 'c' }) },
     );
   });
   it('accessor returns the default when omitted', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testDefault', from: 'c' } },
+      { input: { id: '1', op: 'testDefault', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 99 }, to: 'c' }) },
     );
   });
   it('required param accessor alongside an optional one', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testRequired', from: 'c' } },
+      { input: { id: '1', op: 'testRequired', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 42 }, to: 'c' }) },
     );
   });
   it('aliased named param publishes under its label', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testAliased', from: 'c' } },
+      { input: { id: '1', op: 'testAliased', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 'x' }, to: 'c' }) },
     );
   });
   it('a private param is still bound inside the class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testPrivateInHandler', from: 'c' } },
+      { input: { id: '1', op: 'testPrivateInHandler', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 'xy' }, to: 'c' }) },
     );
   });
   it('an explicit handler renames the public name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'testRenamed', from: 'c' } },
+      { input: { id: '1', op: 'testRenamed', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { result: 7 }, to: 'c' }) },
     );
   });
@@ -163,7 +163,7 @@ describe('published file params — runtime', () => {
   it('a published file param answers its accessor', async () => {
     const actor = await createActor(source, { constructorArgs: [5, { quiet: 6 }] });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'count', from: 'c' } },
+      { input: { id: '1', op: 'count', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
@@ -171,7 +171,7 @@ describe('published file params — runtime', () => {
   it('an unpublished file param has no accessor', async () => {
     const actor = await createActor(source, { constructorArgs: [5, { quiet: 6 }] });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'quiet', from: 'c' } },
+      { input: { id: '1', op: 'quiet', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', ex: { 'quiet': 'unhandled' }, to: 'c' }) },
     );
   });

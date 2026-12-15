@@ -138,21 +138,21 @@ describe('\\\\ inline comments, run', () => {
 
   it('a `\\\\` comment', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2, 3], 'add'], ty: ['Integer', 'Integer'], from: 'c' } },
+      { input: { id: '1', op: [[2, 3], 'add'], ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a run of three, holding a `\\\\`', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2, 3], 'held'], ty: ['Integer', 'Integer'], from: 'c' } },
+      { input: { id: '1', op: [[2, 3], 'held'], ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('after a string holding a `\\\\`', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'path', from: 'c' } },
+      { input: { id: '1', op: 'path', fr: 'c' } },
       { output: { id: '1', re: String.raw`C:\\dir`, ty: 'Text', to: 'c' } },
     );
   });
@@ -178,28 +178,28 @@ describe('\\\\ in an interpolated string, run', () => {
 
   it('two in a quoted string, each one `\\`', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'quoted', from: 'c' } },
+      { input: { id: '1', op: 'quoted', fr: 'c' } },
       { output: { id: '1', re: [String.raw`a \\ b \\ c`, 9], ty: ['Text', 'Integer'], to: 'c' } },
     );
   });
 
   it('between holes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'holes', from: 'c' } },
+      { input: { id: '1', op: 'holes', fr: 'c' } },
       { output: { id: '1', re: [String.raw`Ada\\Ada`, 7], ty: ['Text', 'Integer'], to: 'c' } },
     );
   });
 
   it('in an = fence, leading its line and between holes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'fenced', from: 'c' } },
+      { input: { id: '1', op: 'fenced', fr: 'c' } },
       { output: { id: '1', re: [String.raw`\\ not a comment \\` + '\n' + String.raw`Ada\\Ada`, 25], ty: ['Text', 'Integer'], to: 'c' } },
     );
   });
 
   it('ending a string, with an inline comment after it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'closed', from: 'c' } },
+      { input: { id: '1', op: 'closed', fr: 'c' } },
       { output: { id: '1', re: String.raw`end\\`, ty: 'Text', to: 'c' } },
     );
   });

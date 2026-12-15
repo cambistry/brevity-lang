@@ -32,27 +32,27 @@ describe('an instance\'s public cell, read through a reference', () => {
 
   it('through a lambda\'s param, a getter, and bound from a List', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaCell', from: 'c' } },
+      { input: { id: '1', op: 'viaCell', fr: 'c' } },
       { output: { id: '1', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
-      { input: { id: '2', op: 'viaGet', from: 'c' } },
+      { input: { id: '2', op: 'viaGet', fr: 'c' } },
       { output: { id: '2', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
-      { input: { id: '3', op: 'atCell', from: 'c' } },
+      { input: { id: '3', op: 'atCell', fr: 'c' } },
       { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a published constructor param, through a constructor\'s param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaParam', from: 'c' } },
+      { input: { id: '1', op: 'viaParam', fr: 'c' } },
       { output: { id: '1', re: 'p', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: 'viaParamShown', from: 'c' } },
+      { input: { id: '2', op: 'viaParamShown', fr: 'c' } },
       { output: { id: '2', re: '<p>', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a constructor\'s param built in its args', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'viaBuilt', from: 'c' } },
+      { input: { id: '1', op: 'viaBuilt', fr: 'c' } },
       { output: { id: '1', re: 'q', ty: 'Text', to: 'c' } },
     );
   });
@@ -70,9 +70,9 @@ describe('a function whose value is a call on a service', () => {
   it('replies the call\'s value', async () => {
     const actor = await createActor(script);
     await expectActorBehavior(actor,
-      { input: { id: 'a', op: 'hi', from: 'c' } },
-      { output: { id: '1', op: 'name', to: './svc', from: ':hi' } },
-      { input: { id: '1', re: 'svc', ty: 'Text', from: './svc' } },
+      { input: { id: 'a', op: 'hi', fr: 'c' } },
+      { output: { id: '1', op: 'name', to: './svc', fr: ':hi' } },
+      { input: { id: '1', re: 'svc', ty: 'Text', fr: './svc' } },
       { output: { id: 'a', re: 'svc', ty: 'Text', to: 'c' } },
     );
   });

@@ -133,7 +133,7 @@ describe("file scalar params — runtime (named)", () => {
 
     await expectActorBehavior(
       actor,
-      { input: { id: "1", op: "get", from: "caller" } },
+      { input: { id: "1", op: "get", fr: "caller" } },
       {
         output: expect.objectContaining({
           id: "1",
@@ -151,7 +151,7 @@ describe("file scalar params — runtime (named)", () => {
 
     await expectActorBehavior(
       actor,
-      { input: { id: "1", op: "get_name", from: "caller" } },
+      { input: { id: "1", op: "get_name", fr: "caller" } },
       {
         output: expect.objectContaining({
           id: "1",
@@ -159,7 +159,7 @@ describe("file scalar params — runtime (named)", () => {
           to: "caller",
         }),
       },
-      { input: { id: "2", op: "get_count", from: "caller" } },
+      { input: { id: "2", op: "get_count", fr: "caller" } },
       {
         output: expect.objectContaining({
           id: "2",
@@ -190,7 +190,7 @@ describe("file scalar params — runtime (positional)", () => {
 
     await expectActorBehavior(
       actor,
-      { input: { id: "1", op: "echo", from: "caller" } },
+      { input: { id: "1", op: "echo", fr: "caller" } },
       {
         output: expect.objectContaining({
           id: "1",
@@ -208,7 +208,7 @@ describe("file scalar params — runtime (positional)", () => {
 
     await expectActorBehavior(
       actor,
-      { input: { id: "1", op: "first", from: "caller" } },
+      { input: { id: "1", op: "first", fr: "caller" } },
       {
         output: expect.objectContaining({
           id: "1",
@@ -216,7 +216,7 @@ describe("file scalar params — runtime (positional)", () => {
           to: "caller",
         }),
       },
-      { input: { id: "2", op: "second", from: "caller" } },
+      { input: { id: "2", op: "second", fr: "caller" } },
       {
         output: expect.objectContaining({
           id: "2",

@@ -64,41 +64,41 @@ const script = String.raw`
 describe('@a <- v', () => {
   it('writes at file level', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'bump!', from: 'c' } },
+      { input: { id: '1', op: 'bump!', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:>' }) },
-      { input: { id: '2', op: 'a', from: 'c' } },
+      { input: { id: '2', op: 'a', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 4, to: 'c' }) },
     );
   });
 
   it('writes in a class, and each actor has its own', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'goClass', from: 'c' } },
+      { input: { id: '1', op: 'goClass', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 43, to: 'c' }) },
     );
   });
 
   it('writes a cell inherited from a parent', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'goInherited', from: 'c' } },
+      { input: { id: '1', op: 'goInherited', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 4, to: 'c' }) },
     );
   });
 
   it('writes a cell with no setter', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'add!'], 'ty': 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[5], 'add!'], 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:>' }) },
-      { input: { id: '2', op: 'items', from: 'c' } },
+      { input: { id: '2', op: 'items', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 5, ty: ['%t', 'List', 'Integer'] }) },
     );
   });
 
   it('writes from a branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'set_if!'], 'ty': 'Boolean', from: 'c' } },
+      { input: { id: '1', op: [[true], 'set_if!'], 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:>' }) },
-      { input: { id: '2', op: 'a', from: 'c' } },
+      { input: { id: '2', op: 'a', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 9, to: 'c' }) },
     );
   });
@@ -112,11 +112,11 @@ describe('@a <- v', () => {
 
   it('stays separate from a private cell of the same name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'both', from: 'c' } },
+      { input: { id: '1', op: 'both', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 3, to: 'c' }) },
-      { input: { id: '2', op: 'write!', from: 'c' } },
+      { input: { id: '2', op: 'write!', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: '#<:>' }) },
-      { input: { id: '3', op: 'both', from: 'c' } },
+      { input: { id: '3', op: 'both', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', re: 30, to: 'c' }) },
     );
   });
@@ -125,9 +125,9 @@ describe('@a <- v', () => {
 describe('subscribers', () => {
   it('see the write', async () => {
     await expectBehavior(script,
-      { input: { id: 's', op: '$sub', to: ':a', from: 'sub' } },
+      { input: { id: 's', op: '$sub', to: ':a', fr: 'sub' } },
       { output: expect.objectContaining({ id: 's', re: 3, to: 'sub' }) },
-      { input: { id: '1', op: 'bump!', from: 'c' } },
+      { input: { id: '1', op: 'bump!', fr: 'c' } },
       { output: expect.objectContaining({ id: 's', re: 4, to: 'sub' }) },
       { output: expect.objectContaining({ id: '1', re: '#<:>' }) },
     );
@@ -135,9 +135,9 @@ describe('subscribers', () => {
 
   it('see a function derived from the cell change too', async () => {
     await expectBehavior(script,
-      { input: { id: 's', op: '$sub', to: ':twice', from: 'sub' } },
+      { input: { id: 's', op: '$sub', to: ':twice', fr: 'sub' } },
       { output: expect.objectContaining({ id: 's', re: 6, to: 'sub' }) },
-      { input: { id: '1', op: 'bump!', from: 'c' } },
+      { input: { id: '1', op: 'bump!', fr: 'c' } },
       { output: expect.objectContaining({ id: 's', re: 8, to: 'sub' }) },
       { output: expect.objectContaining({ id: '1', re: '#<:>' }) },
     );
@@ -145,8 +145,8 @@ describe('subscribers', () => {
 
   it('in the same file see a class actor\'s write', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'watch.', from: 'c' } },
-      { input: { id: '2', op: 'go!', from: 'c' } },
+      { input: { id: '1', op: 'watch.', fr: 'c' } },
+      { input: { id: '2', op: 'go!', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 4, to: 'c' }) },
     );
   });

@@ -11,17 +11,17 @@ describe('test.update — single named param via update handler', () => {
 
   it('updates value through `update` dispatch', async () => {
     await expectBehavior(script,
-      { input: { test: { update: { name: 'Alice' } }, from: 't' } },
-      { input: { id: '1', test: { get: '~name' }, from: 't' } },
+      { input: { test: { update: { name: 'Alice' } }, fr: 't' } },
+      { input: { id: '1', test: { get: '~name' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Text', re: 'Alice', to: 't' } },
     );
   });
 
   it('overwrites previous value', async () => {
     await expectBehavior(script,
-      { input: { test: { update: { name: 'Bob' } }, from: 't' } },
-      { input: { test: { update: { name: 'Carol' } }, from: 't' } },
-      { input: { id: '1', test: { get: '~name' }, from: 't' } },
+      { input: { test: { update: { name: 'Bob' } }, fr: 't' } },
+      { input: { test: { update: { name: 'Carol' } }, fr: 't' } },
+      { input: { id: '1', test: { get: '~name' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Text', re: 'Carol', to: 't' } },
     );
   });
@@ -46,9 +46,9 @@ describe('test.update — mixed positional + named args', () => {
 
   it('updates with positional + named args', async () => {
     await expectBehavior(script,
-      { input: { test: { update: [11, { label: 'eleven' }], ty: ['Integer', { label: 'Text' }] }, from: 't' } },
-      { input: { id: '1', test: { get: '~p' }, from: 't' } },
-      { input: { id: '2', test: { get: '~label' }, from: 't' } },
+      { input: { test: { update: [11, { label: 'eleven' }], ty: ['Integer', { label: 'Text' }] }, fr: 't' } },
+      { input: { id: '1', test: { get: '~p' }, fr: 't' } },
+      { input: { id: '2', test: { get: '~label' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 11, to: 't' } },
       { output: { id: '2', 'ty': 'Text', re: 'eleven', to: 't' } },
     );
@@ -85,9 +85,9 @@ const countScript = `
 describe('test.update — then mutate with public function', () => {
   it('update state then increment', async () => {
     await expectBehavior(countScript,
-        { input: { test: { update: 10 }, from: 't' } },
-        { input: { id: '1', test: { op: 'inc!' }, from: 't' } },
-        { input: { id: '2', test: { get: '~count' }, from: 't' } },
+        { input: { test: { update: 10 }, fr: 't' } },
+        { input: { id: '1', test: { op: 'inc!' }, fr: 't' } },
+        { input: { id: '2', test: { get: '~count' }, fr: 't' } },
         { output: expect.objectContaining({ id: '1', re: { count: 11 } }) },
         { output: { id: '2', 'ty': 'Integer', re: 11, to: 't' } },
     );
@@ -98,7 +98,7 @@ describe('test.update — then mutate with public function', () => {
 describe('test.update — child actor via normal dispatch', () => {
   it('update handler works through child dispatch', async () => {
     await expectBehavior(countScript,
-      { input: { id: '1', op: 'updateAndGet', from: 'c' } },
+      { input: { id: '1', op: 'updateAndGet', fr: 'c' } },
       { output: { id: '1', 'ty': { name: 'Text' }, re: { name: 'Alice' }, to: 'c' } },
     );
   });

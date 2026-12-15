@@ -35,10 +35,10 @@ describe('a published derived cell', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: '1', op: 'label', from: 'c' } },
+        { input: { id: '1', op: 'label', fr: 'c' } },
         { output: { id: '1', re: 'Count: 0', ty: 'Text', to: 'c' } },
-        { input: { id: '2', op: 'bump.', from: 'c' } },
-        { input: { id: '3', op: 'read', from: 'c' } },
+        { input: { id: '2', op: 'bump.', fr: 'c' } },
+        { input: { id: '3', op: 'read', fr: 'c' } },
         { output: { id: '3', re: 'Count: 1', ty: 'Text', to: 'c' } },
       ],
     });
@@ -48,10 +48,10 @@ describe('a published derived cell', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: 's', op: '$sub', to: ':typed', from: 'c' } },
-        { output: { id: 's', re: 'Typed: 0', ty: 'Text', to: 'c', from: ':typed' } },
-        { input: { id: '1', op: 'bump.', from: 'c' } },
-        { output: { id: 's', re: 'Typed: 1', ty: 'Text', to: 'c', from: ':typed' } },
+        { input: { id: 's', op: '$sub', to: ':typed', fr: 'c' } },
+        { output: { id: 's', re: 'Typed: 0', ty: 'Text', to: 'c', fr: ':typed' } },
+        { input: { id: '1', op: 'bump.', fr: 'c' } },
+        { output: { id: 's', re: 'Typed: 1', ty: 'Text', to: 'c', fr: ':typed' } },
       ],
     });
   });
@@ -60,10 +60,10 @@ describe('a published derived cell', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: '1', op: 'watch', from: 'c' } },
+        { input: { id: '1', op: 'watch', fr: 'c' } },
         { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-        { input: { id: '2', op: 'bump.', from: 'c' } },
-        { input: { id: '3', op: 'last', from: 'c' } },
+        { input: { id: '2', op: 'bump.', fr: 'c' } },
+        { input: { id: '3', op: 'last', fr: 'c' } },
         { output: { id: '3', re: 'Count: 1!', ty: 'Text', to: 'c' } },
       ],
     });
@@ -73,12 +73,12 @@ describe('a published derived cell', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { input: { id: '1', op: 'content', from: 'c' } },
-        { output: { id: '1', op: [[{ children: ['#<:content:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', from: ':content' } },
-        { input: { id: 's', op: '$sub', to: ':content:@0', from: 'Scene' } },
-        { output: { id: 's', re: 'Typed: 0', ty: 'Text', to: 'Scene', from: ':content:@0' } },
-        { input: { id: '2', op: 'bump.', from: 'c' } },
-        { output: { id: 's', re: 'Typed: 1', ty: 'Text', to: 'Scene', from: ':content:@0' } },
+        { input: { id: '1', op: 'content', fr: 'c' } },
+        { output: { id: '1', op: [[{ children: ['#<:content:@0>'] }], '$new'], ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':content' } },
+        { input: { id: 's', op: '$sub', to: ':content:@0', fr: 'Scene' } },
+        { output: { id: 's', re: 'Typed: 0', ty: 'Text', to: 'Scene', fr: ':content:@0' } },
+        { input: { id: '2', op: 'bump.', fr: 'c' } },
+        { output: { id: 's', re: 'Typed: 1', ty: 'Text', to: 'Scene', fr: ':content:@0' } },
       ],
     });
   });

@@ -66,52 +66,52 @@ const script = `
 describe('a class writes its enclosing actor\'s cells', () => {
   it('writes a file cell', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W' } },
-      { input: { id: '2', op: 'bump!', to: ':W:1', from: 'c' } },
-      { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W:1' } },
-      { input: { id: '3', test: { get: '~total' }, from: 't' } },
+      { input: { id: '1', op: '$new', to: ':W', fr: 'c' } },
+      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W' } },
+      { input: { id: '2', op: 'bump!', to: ':W:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W:1' } },
+      { input: { id: '3', test: { get: '~total' }, fr: 't' } },
       { output: { id: '3', re: 1, ty: 'Integer', to: 't' } },
     );
   });
 
   it('writes a published file cell', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W' } },
-      { input: { id: '2', op: 'tally!', to: ':W:1', from: 'c' } },
-      { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W:1' } },
-      { input: { id: '3', op: 'tally', from: 'c' } },
+      { input: { id: '1', op: '$new', to: ':W', fr: 'c' } },
+      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W' } },
+      { input: { id: '2', op: 'tally!', to: ':W:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W:1' } },
+      { input: { id: '3', op: 'tally', fr: 'c' } },
       { output: { id: '3', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('reads its own write', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W' } },
-      { input: { id: '2', op: 'readsOwnWrite!', to: ':W:1', from: 'c' } },
-      { output: { id: '2', re: 100, ty: 'Integer', to: 'c', from: ':W:1' } },
+      { input: { id: '1', op: '$new', to: ':W', fr: 'c' } },
+      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W' } },
+      { input: { id: '2', op: 'readsOwnWrite!', to: ':W:1', fr: 'c' } },
+      { output: { id: '2', re: 100, ty: 'Integer', to: 'c', fr: ':W:1' } },
     );
   });
 
   it('writes from its constructor block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Made!', from: 'c' } },
-      { output: { id: '1', re: '#<:Made!:1>', ty: ':Made!', to: 'c', from: ':Made!' } },
-      { input: { id: '2', test: { get: '~total' }, from: 't' } },
+      { input: { id: '1', op: '$new', to: ':Made!', fr: 'c' } },
+      { output: { id: '1', re: '#<:Made!:1>', ty: ':Made!', to: 'c', fr: ':Made!' } },
+      { input: { id: '2', test: { get: '~total' }, fr: 't' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 't' } },
     );
   });
 
   it('writes a cell of the class it\'s declared in', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Outer', from: 'c' } },
-      { output: { id: '1', re: '#<:Outer:1>', ty: ':Outer', to: 'c', from: ':Outer' } },
-      { input: { id: '2', op: 'bump!', to: ':Outer:1', from: 'c' } },
-      { output: { id: '2', re: '#<:Outer:1>', ty: ':Outer', to: 'c', from: ':Outer:1' } },
-      { input: { id: '3', op: 'n', to: ':Outer:1', from: 'c' } },
-      { output: { id: '3', re: 1, ty: 'Integer', to: 'c', from: ':Outer:1' } },
+      { input: { id: '1', op: '$new', to: ':Outer', fr: 'c' } },
+      { output: { id: '1', re: '#<:Outer:1>', ty: ':Outer', to: 'c', fr: ':Outer' } },
+      { input: { id: '2', op: 'bump!', to: ':Outer:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:Outer:1>', ty: ':Outer', to: 'c', fr: ':Outer:1' } },
+      { input: { id: '3', op: 'n', to: ':Outer:1', fr: 'c' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 'c', fr: ':Outer:1' } },
     );
   });
 });
@@ -119,59 +119,59 @@ describe('a class writes its enclosing actor\'s cells', () => {
 describe('a class calls its enclosing actor\'s functions', () => {
   it('calls a private file function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W' } },
-      { input: { id: '2', op: 'viaHelper', to: ':W:1', from: 'c' } },
-      { output: { id: '2', re: 10, ty: 'Integer', to: 'c', from: ':W:1' } },
+      { input: { id: '1', op: '$new', to: ':W', fr: 'c' } },
+      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W' } },
+      { input: { id: '2', op: 'viaHelper', to: ':W:1', fr: 'c' } },
+      { output: { id: '2', re: 10, ty: 'Integer', to: 'c', fr: ':W:1' } },
     );
   });
 
   it('calls a public file function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W' } },
-      { input: { id: '2', op: 'viaTwice', to: ':W:1', from: 'c' } },
-      { output: { id: '2', re: 42, ty: 'Integer', to: 'c', from: ':W:1' } },
+      { input: { id: '1', op: '$new', to: ':W', fr: 'c' } },
+      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W' } },
+      { input: { id: '2', op: 'viaTwice', to: ':W:1', fr: 'c' } },
+      { output: { id: '2', re: 42, ty: 'Integer', to: 'c', fr: ':W:1' } },
     );
   });
 
   it('calls a file function that writes', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':W', from: 'c' } },
-      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W' } },
-      { input: { id: '2', op: 'viaInc!', to: ':W:1', from: 'c' } },
-      { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', from: ':W:1' } },
-      { input: { id: '3', test: { get: '~total' }, from: 't' } },
+      { input: { id: '1', op: '$new', to: ':W', fr: 'c' } },
+      { output: { id: '1', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W' } },
+      { input: { id: '2', op: 'viaInc!', to: ':W:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:W:1>', ty: ':W', to: 'c', fr: ':W:1' } },
+      { input: { id: '3', test: { get: '~total' }, fr: 't' } },
       { output: { id: '3', re: 1, ty: 'Integer', to: 't' } },
     );
   });
 
   it('calls from its constructor block, after its write', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Made!', from: 'c' } },
-      { output: { id: '1', re: '#<:Made!:1>', ty: ':Made!', to: 'c', from: ':Made!' } },
-      { input: { id: '2', op: 'seen', to: ':Made!:1', from: 'c' } },
-      { output: { id: '2', re: 8, ty: 'Integer', to: 'c', from: ':Made!:1' } },
+      { input: { id: '1', op: '$new', to: ':Made!', fr: 'c' } },
+      { output: { id: '1', re: '#<:Made!:1>', ty: ':Made!', to: 'c', fr: ':Made!' } },
+      { input: { id: '2', op: 'seen', to: ':Made!:1', fr: 'c' } },
+      { output: { id: '2', re: 8, ty: 'Integer', to: 'c', fr: ':Made!:1' } },
     );
   });
 
   it('calls from a param default', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':Defaulted', from: 'c' } },
-      { output: { id: '1', re: '#<:Defaulted:1>', ty: ':Defaulted', to: 'c', from: ':Defaulted' } },
-      { input: { id: '2', op: 'b', to: ':Defaulted:1', from: 'c' } },
-      { output: { id: '2', re: 3, ty: 'Integer', to: 'c', from: ':Defaulted:1' } },
+      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':Defaulted', fr: 'c' } },
+      { output: { id: '1', re: '#<:Defaulted:1>', ty: ':Defaulted', to: 'c', fr: ':Defaulted' } },
+      { input: { id: '2', op: 'b', to: ':Defaulted:1', fr: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c', fr: ':Defaulted:1' } },
     );
   });
 
   it('calls a private function of the class it\'s declared in', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: '$new', to: ':Outer', from: 'c' } },
-      { output: { id: '1', re: '#<:Outer:1>', ty: ':Outer', to: 'c', from: ':Outer' } },
-      { input: { id: '2', op: 'bump!', to: ':Outer:1', from: 'c' } },
-      { output: { id: '2', re: '#<:Outer:1>', ty: ':Outer', to: 'c', from: ':Outer:1' } },
-      { input: { id: '3', op: 'f', to: ':Outer:1', from: 'c' } },
-      { output: { id: '3', re: 101, ty: 'Integer', to: 'c', from: ':Outer:1' } },
+      { input: { id: '1', op: '$new', to: ':Outer', fr: 'c' } },
+      { output: { id: '1', re: '#<:Outer:1>', ty: ':Outer', to: 'c', fr: ':Outer' } },
+      { input: { id: '2', op: 'bump!', to: ':Outer:1', fr: 'c' } },
+      { output: { id: '2', re: '#<:Outer:1>', ty: ':Outer', to: 'c', fr: ':Outer:1' } },
+      { input: { id: '3', op: 'f', to: ':Outer:1', fr: 'c' } },
+      { output: { id: '3', re: 101, ty: 'Integer', to: 'c', fr: ':Outer:1' } },
     );
   });
 });

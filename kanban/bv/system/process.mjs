@@ -49,7 +49,7 @@ const today = (d = new Date()) =>
 function create(binding) {
   const proc = binding.process;
   for (const [signal, code] of Object.entries(SIGNALS)) proc.on(signal, () => proc.exit(code));
-  const reply = (msg, re, ty) => binding.post({ id: msg.id, re: wire(re), ty, to: msg.from });
+  const reply = (msg, re, ty) => binding.post({ id: msg.id, re: wire(re), ty, to: msg.fr });
   const ops = {
     env: (msg, [{ name, fallback }]) => {
       const v = proc.env[name];
@@ -76,7 +76,7 @@ function create(binding) {
       const args = plain(raw);
       const handler = ops[op];
       if (!handler) {
-        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.from });
+        if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.fr });
         return;
       }
       handler(msg, args);

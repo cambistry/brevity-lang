@@ -123,7 +123,7 @@ one is that element, `re: 5` with `["%t", "List", "Integer"]`.
 {
   "id": "100",
   "op": [[{ "url": "https://example.com" }], "get"],
-  "from": "Primary",
+  "fr": "Primary",
   "ty": { "url": "Text" }
 }
 ```
@@ -137,13 +137,13 @@ one is that element, `re: 5` with `["%t", "List", "Integer"]`.
 }
 ```
 
-The `id` is the correlation key. `from` and `to` describe routing. `ty`
+The `id` is the correlation key. `fr` and `to` describe routing. `ty`
 carries Brevity's type attestation for the message payload or reply.
 
 An operation with no payload can be just a selector:
 
 ```json
-{ "id": "1", "op": "ping", "from": "Tester" }
+{ "id": "1", "op": "ping", "fr": "Tester" }
 ```
 
 and its reply can still be structured:
@@ -161,7 +161,7 @@ that later messages can target:
 ```
 
 ```json
-{ "id": "1", "re": "#<WebView:1>", "ty": "WebView", "from": "WebView" }
+{ "id": "1", "re": "#<WebView:1>", "ty": "WebView", "fr": "WebView" }
 ```
 
 After that, ordinary messages go to the returned actor address:
@@ -180,7 +180,7 @@ For a value subscription, the request is the intrinsic `$sub`, with the
 cell named by the last token of `to`:
 
 ```json
-{ "id": "9", "op": "$sub", "to": ". val", "from": "Subscriber" }
+{ "id": "9", "op": "$sub", "to": ". val", "fr": "Subscriber" }
 ```
 
 The first reply carries the current value:

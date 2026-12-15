@@ -39,14 +39,14 @@ const script = `
 describe('a function\'s own cells', () => {
   it('a called function\'s cell of the same name leaves the caller\'s', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'outer!', from: 'c' } },
+      { input: { id: '1', op: 'outer!', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('each call of a recursive function has its own', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'sumDown!'], ty: 'Integer', from: 'c' } },
+      { input: { id: '1', op: [[3], 'sumDown!'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
@@ -99,14 +99,14 @@ const places = `
 describe('a function\'s own cells, in a class and a lambda', () => {
   it('a class\'s function calling one of its own', async () => {
     await expectBehavior(places,
-      { input: { id: '1', op: 'inClass', from: 'c' } },
+      { input: { id: '1', op: 'inClass', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a lambda returning its own cell, called in a cell\'s new value', async () => {
     await expectBehavior(places,
-      { input: { id: '1', op: 'viaLambda', from: 'c' } },
+      { input: { id: '1', op: 'viaLambda', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });

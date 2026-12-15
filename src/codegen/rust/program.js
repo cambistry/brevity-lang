@@ -529,7 +529,7 @@ ${sourceArms}
   structFields.push('    last_reply_ty: Option<Value>');
   newArgs.push('last_self_ty: None');
   newArgs.push('last_reply_ty: None');
-  // The scope a direct local call is made from: the callee's \`(:from)\` reads it
+  // The scope a direct local call is made from: the callee's \`(:fr)\` reads it
   // (notes/receiving-from-2026-11-30.md).
   structFields.push('    call_scope: String');
   newArgs.push('call_scope: ":".to_string()');
@@ -1141,7 +1141,7 @@ ${bodyLines}
         }
         if let Some(cam) = message.get("cam") {
             let id = message.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let from = message.get("from").and_then(|v| v.as_str()).unwrap_or("");
+            let from = message.get("fr").and_then(|v| v.as_str()).unwrap_or("");
             if cam.as_str() == Some("capture") {
                 let mut resp = Map::new();
                 resp.insert("id".to_string(), json!(id));
@@ -1166,7 +1166,7 @@ ${bodyLines}
         }
         if let Some(test) = message.get("test") {
             let id = message.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let from = message.get("from").and_then(|v| v.as_str()).unwrap_or("");
+            let from = message.get("fr").and_then(|v| v.as_str()).unwrap_or("");
             self.handle_test(test, id, from);
             return;
         }
@@ -1174,7 +1174,7 @@ ${bodyLines}
 
   // Handle op — shared match logic for dispatch and self_send
   const handleOpMethod = `    fn handle_op(&mut self, op_name: &str, message: &Value, payload: &Value, from: &str, id: &str) -> (Option<Value>, Option<Value>, bool) {
-        // The request's from, as a function's \`(:from)\` reads it: as it arrived, or for
+        // The request's fr, as a function's \`(:fr)\` reads it: as it arrived, or for
         // a call within us (\`__self\`, \`__parent\`) the calling scope.
         self.req_from = if from.starts_with("__") { self.call_scope.clone() } else { from.to_string() };
         // \`$get\` to one of our names (bv_get_key): a public cell answers anyone,
@@ -1605,7 +1605,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
     // A cell a class block inherits, read and written at its base.
     #[allow(dead_code)]
     // A message to another actor across the wire, as from the class block we're
-    // running (\`from\`, under our address), waited for unless \`wait\` is false. \`op\`
+    // running (\`fr\`, under our address), waited for unless \`wait\` is false. \`op\`
     // is an arm key: "$get ~x" goes to \`to:~x\`.
     #[allow(dead_code)]
     fn bv_wire_call(&mut self, to: &str, op: &str, payload: &Value, from: &str, as_: Option<&str>, wait: bool) -> Value {
@@ -1650,7 +1650,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
             _ => { msg.insert("op".to_string(), json!(wire_op)); }
         }
         msg.insert("to".to_string(), json!(to));
-        msg.insert("from".to_string(), json!(from));
+        msg.insert("fr".to_string(), json!(from));
         if let Some(a) = as_ { msg.insert("as".to_string(), json!(a)); }
         let msg = Value::Object(msg);
         self.bv_note_sent(&msg);
@@ -1768,7 +1768,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
             msg.insert("op".to_string(), json!("$new"));
         }
         msg.insert("to".to_string(), json!(address));
-        msg.insert("from".to_string(), json!(me.clone()));
+        msg.insert("fr".to_string(), json!(me.clone()));
         msg.insert("as".to_string(), json!(me));
         let msg = Value::Object(msg);
         self.bv_note_sent(&msg);
@@ -1808,8 +1808,8 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         let st = self.state_of_mut(owner).unwrap_or_else(|| panic!("$extend: no actor {:?}", owner));
         let mut recs = st.get("__extenders").and_then(|v| v.as_array().cloned()).unwrap_or_default();
         // One record per context: a \`$extend\` again replaces it.
-        recs.retain(|r| !(r.get("from").and_then(|v| v.as_str()) == Some(from) && r.get("as").and_then(|v| v.as_str()) == Some(as_)));
-        recs.push(json!({ "from": from, "as": as_, "table": table, "owner": from_owner }));
+        recs.retain(|r| !(r.get("fr").and_then(|v| v.as_str()) == Some(from) && r.get("as").and_then(|v| v.as_str()) == Some(as_)));
+        recs.push(json!({ "fr": from, "as": as_, "table": table, "owner": from_owner }));
         st.insert("__extenders".to_string(), Value::Array(recs));
     }
 
@@ -1876,7 +1876,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         let as_ = ctx.get("as").and_then(|v| v.as_str()).unwrap_or("").to_string();
         // An extender in another actor: across the wire, to its address.
         if owner.is_empty() {
-            let to = ctx.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let to = ctx.get("fr").and_then(|v| v.as_str()).unwrap_or("").to_string();
             return self.bv_wire_call_ty(&to, op, payload, &me, Some(&as_), !op.starts_with("$set. "), ty);
         }
         // In this actor, a one-way write runs as its \`$set\`, its args with their tags (bv_op_arg).
@@ -1943,7 +1943,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         let name = op.split_once(' ').map(|(_, t)| t.to_string()).unwrap_or_else(|| op.to_string());
         // From the instance that built us as its layer: run in its context, always.
         if let Some(lc) = self.state.get("__layer_ctx").cloned() {
-            if lc.get("from").and_then(|v| v.as_str()) == Some(from) && lc.get("as").and_then(|v| v.as_str()) == Some(as_) {
+            if lc.get("fr").and_then(|v| v.as_str()) == Some(from) && lc.get("as").and_then(|v| v.as_str()) == Some(as_) {
                 return self.bv_dispatch_ctx(op, payload, lc);
             }
         }
@@ -1955,7 +1955,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
             if in_table(&rec) { return self.bv_callback(&rec, op, payload); }
             return self.bv_dispatch_ctx(op, payload, rec);
         }
-        let rec = recs.iter().find(|r| r.get("from").and_then(|v| v.as_str()) == Some(from) && r.get("as").and_then(|v| v.as_str()) == Some(as_)).cloned().unwrap_or_else(|| panic!("{}", "bv_as:unknown_context"));
+        let rec = recs.iter().find(|r| r.get("fr").and_then(|v| v.as_str()) == Some(from) && r.get("as").and_then(|v| v.as_str()) == Some(as_)).cloned().unwrap_or_else(|| panic!("{}", "bv_as:unknown_context"));
         if !op.starts_with('$') && !own.contains(&op) {
             let remote = self.bv_remote(bv_inherited_owner(&class, op));
             if !remote.is_empty() { return self.bv_wire_call(&remote, op, payload, &me, Some(as_), true); }
@@ -1978,9 +1978,9 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
     // Whether \`from\` is a recorded extender of the block we're running, or under one.
     #[allow(dead_code)]
     fn bv_is_extender(&self, from: &str) -> bool {
-        if self.state.get("__layer_ctx").and_then(|c| c.get("from")).and_then(|v| v.as_str()) == Some(from) { return true; }
+        if self.state.get("__layer_ctx").and_then(|c| c.get("fr")).and_then(|v| v.as_str()) == Some(from) { return true; }
         self.state.get("__extenders").and_then(|v| v.as_array()).map(|a| a.iter().any(|r| {
-            let k = r.get("from").and_then(|v| v.as_str()).unwrap_or("");
+            let k = r.get("fr").and_then(|v| v.as_str()).unwrap_or("");
             !k.is_empty() && (from == k || from.starts_with(&format!("{}:", k)))
         })).unwrap_or(false)
     }
@@ -2037,7 +2037,7 @@ ${[...(fileClassNeedsSelfPool ? ['            "self" => self.self_instances.get(
         let key = format!("{}_cell_subs_{}", class, token);
         let state = self.state_of_mut(&owner).unwrap_or_else(|| panic!("subscribe to {}: no actor {:?}", token, owner));
         let mut subs = state.get(&key).and_then(|v| v.as_array().cloned()).unwrap_or_default();
-        subs.push(json!({ "id": seq.to_string(), "from": from }));
+        subs.push(json!({ "id": seq.to_string(), "fr": from }));
         state.insert(key, Value::Array(subs));
     }
 
@@ -2163,7 +2163,7 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
     #[allow(dead_code)]
     fn bv_note_sent(&mut self, msg: &Value) {
         if msg.get("op").is_none() { return; }
-        let (Some(id), Some(from)) = (msg.get("id").and_then(|v| v.as_str()), msg.get("from").and_then(|v| v.as_str())) else { return };
+        let (Some(id), Some(from)) = (msg.get("id").and_then(|v| v.as_str()), msg.get("fr").and_then(|v| v.as_str())) else { return };
         let key = self.bv_sent_key(id);
         self.sent_from.insert(key, from.to_string());
     }
@@ -2231,7 +2231,7 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
             if let Some(v) = d.value.clone() { self.bv_kept.insert(id, v); return None; }
             return Some(Value::Object(m));
         }
-        st.deps.push(BvDep { key, id: id.clone(), to: sub_to.clone(), from: m.get("from").and_then(|v| v.as_str()).map(String::from), value: None });
+        st.deps.push(BvDep { key, id: id.clone(), to: sub_to.clone(), from: m.get("fr").and_then(|v| v.as_str()).map(String::from), value: None });
         self.bv_dep_of.insert(id, sub);
         m.insert("op".to_string(), if args.is_null() { json!("$sub") } else { json!([args, "$sub"]) });
         m.insert("to".to_string(), json!(sub_to));
@@ -2285,7 +2285,7 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
         }
         let class = sub.0.split('/').next().unwrap_or("");
         self.state.get(&format!("{}_cell_subs_{}", class, sub.1)).and_then(|v| v.as_array())
-            .and_then(|v| v.iter().find(|s| s.get("id").and_then(|v| v.as_str()) == Some(sub.2.as_str()) && s.get("from").and_then(|v| v.as_str()) == Some(sub.3.as_str())))
+            .and_then(|v| v.iter().find(|s| s.get("id").and_then(|v| v.as_str()) == Some(sub.2.as_str()) && s.get("fr").and_then(|v| v.as_str()) == Some(sub.3.as_str())))
             .map(|s| (s.get("args").cloned().unwrap_or(Value::Null), s.get("ty").cloned().unwrap_or(Value::Null)))
     }
 
@@ -2414,7 +2414,7 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
             m.insert("id".to_string(), json!(d.id));
             m.insert("op".to_string(), json!("$unsub"));
             m.insert("to".to_string(), json!(d.to));
-            if let Some(f) = d.from { m.insert("from".to_string(), json!(f)); }
+            if let Some(f) = d.from { m.insert("fr".to_string(), json!(f)); }
             let _ = self.binding.send(Value::Object(m));
         }
     }
@@ -2428,12 +2428,12 @@ ${G.ctx.readsOuter ? `
         let at = match self.bv_owner_at() { Some(a) => a, None => return msg };
         match msg {
             Value::Object(mut m) if m.contains_key("op") => {
-                let from = match m.get("from").and_then(|v| v.as_str()) {
+                let from = match m.get("fr").and_then(|v| v.as_str()) {
                     Some(f) if f.starts_with(':') => format!("{}{}", at, f),
                     Some(f) => f.to_string(),
                     None => at,
                 };
-                m.insert("from".to_string(), json!(from));
+                m.insert("fr".to_string(), json!(from));
                 Value::Object(m)
             }
             other => other,
@@ -2472,7 +2472,7 @@ ${ownerAtArms}        None
         if scope.is_empty() { if at.is_empty() { ":".to_string() } else { at.to_string() } } else { format!("{}{}", at, scope) }
     }
 
-    // A local call from \`scope\`, which the callee's \`(:from)\` reads.
+    // A local call from \`scope\`, which the callee's \`(:fr)\` reads.
     #[allow(dead_code)]
     fn self_send_at(&mut self, scope: String, op_name: &str, payload: &Value) -> Value { self.call_scope = scope; self.self_send(op_name, payload) }
     #[allow(dead_code)]
@@ -2581,7 +2581,7 @@ use std::str::FromStr;
 // What an actor sends goes out, except a reply to a message it sent itself (one to
 // an actor it holds under it, \`#<:x>\`, see bv_held_send): that reply, addressed
 // \`__loop\`, is kept for it.
-// A reply's \`from\` is the \`to\` its request named (note_reply_from): by sender and id,
+// A reply's \`fr\` is the \`to\` its request named (note_reply_from): by sender and id,
 // kept for a subscription's updates.
 // writes: the writes received and not yet answered, by (from, id): a quiet one (\`$set.\`) none,
 // one that replies (\`$set\`) the address it wrote and its tag (notes/writes-are-one-way-2026-12-07.md).
@@ -2609,10 +2609,10 @@ impl Binding {
             // An \`$unsub\` that failed: from where it named, its subscription's as it was.
             let unsub = (key.0.clone(), format!("$unsub {}", key.1));
             if msg.get("ex").and_then(|e| e.get("$unsub")).is_some() {
-                if let Some((to, _)) = map.remove(&unsub) { if let Some(m) = msg.as_object_mut() { m.insert("from".to_string(), json!(to)); } }
+                if let Some((to, _)) = map.remove(&unsub) { if let Some(m) = msg.as_object_mut() { m.insert("fr".to_string(), json!(to)); } }
             } else if let Some((to, keep)) = map.get(&key).cloned() {
                 if !keep || msg.get("ex").is_some() { map.remove(&key); }
-                if let Some(m) = msg.as_object_mut() { m.insert("from".to_string(), json!(to)); }
+                if let Some(m) = msg.as_object_mut() { m.insert("fr".to_string(), json!(to)); }
             }
         }
         self.tx.send(msg)
@@ -2624,18 +2624,18 @@ impl Binding {
         // A test's own message (\`test: { op }\`) is answered as from anyone.
         if let Some(test) = message.get("test").filter(|t| t.get("op").is_some()) {
             let mut inner = test.clone();
-            if let (Some(o), Some(f)) = (inner.as_object_mut(), message.get("from")) { o.insert("from".to_string(), f.clone()); }
+            if let (Some(o), Some(f)) = (inner.as_object_mut(), message.get("fr")) { o.insert("fr".to_string(), f.clone()); }
             if let Some(i) = message.get("id") { if let Some(o) = inner.as_object_mut() { o.insert("id".to_string(), i.clone()); } }
             let t = self.note_write(&inner)?;
             let mut m = message.clone();
             let mut t = t;
-            if let Some(o) = t.as_object_mut() { o.remove("from"); o.remove("id"); }
+            if let Some(o) = t.as_object_mut() { o.remove("fr"); o.remove("id"); }
             m.as_object_mut()?.insert("test".to_string(), t);
             return Some(m);
         }
         let op = match message.get("op") { Some(Value::String(s)) => s.clone(), Some(Value::Array(a)) => a.last().and_then(|v| v.as_str()).unwrap_or("").to_string(), _ => return None };
         let quiet = match op.as_str() { "$set." | "$update." => true, "$set" | "$update" => false, _ => return None };
-        let from = message.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let from = message.get("fr").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let id = message.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
         if quiet {
             self.writes.borrow_mut().insert((from, id), None);
@@ -2653,7 +2653,7 @@ impl Binding {
     }
     fn note_reply_from(&self, message: &Value) {
         let op = match message.get("op") { Some(Value::String(s)) => s.clone(), Some(Value::Array(a)) => a.last().and_then(|v| v.as_str()).unwrap_or("").to_string(), _ => return };
-        let (Some(to), Some(from), Some(id)) = (message.get("to").and_then(|v| v.as_str()), message.get("from").and_then(|v| v.as_str()), message.get("id").and_then(|v| v.as_str())) else { return };
+        let (Some(to), Some(from), Some(id)) = (message.get("to").and_then(|v| v.as_str()), message.get("fr").and_then(|v| v.as_str()), message.get("id").and_then(|v| v.as_str())) else { return };
         if to.is_empty() || to == ":" || from.starts_with("__") { return; }
         // An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
         if op == "$unsub" { self.reply_from.borrow_mut().insert((from.to_string(), format!("$unsub {}", id)), (to.to_string(), false)); return; }
@@ -2662,7 +2662,7 @@ impl Binding {
     // A subscription ended by its \`$unsub\`: neither is kept.
     #[allow(dead_code)]
     fn forget_reply_from(&self, message: &Value) {
-        let (Some(from), Some(id)) = (message.get("from").and_then(|v| v.as_str()), message.get("id").and_then(|v| v.as_str())) else { return };
+        let (Some(from), Some(id)) = (message.get("fr").and_then(|v| v.as_str()), message.get("id").and_then(|v| v.as_str())) else { return };
         let mut map = self.reply_from.borrow_mut();
         map.remove(&(from.to_string(), id.to_string()));
         map.remove(&(from.to_string(), format!("$unsub {}", id)));
@@ -2674,7 +2674,7 @@ impl Binding {
 // reply that collapses, in brackets, is malformed (null).
 #[allow(dead_code)]
 fn bv_new_reply_addr(msg: &Value) -> Value {
-    let from = || msg.get("from").cloned().unwrap_or(Value::Null);
+    let from = || msg.get("fr").cloned().unwrap_or(Value::Null);
     let addr = |v: &Value| v.as_str().filter(|s| s.starts_with("#<") && s.ends_with('>')).map(|s| Value::String(s[2..s.len() - 1].to_string()));
     match msg.get("re") {
         Some(re) if bv_bracketed_one(re, msg.get("ty")) => Value::Null,
@@ -3790,7 +3790,7 @@ ${captureMethod}
         }
         // A write the turn left unanswered: a quiet one is done with; one that replies
         // answers with the address it wrote (Binding::note_write).
-        let key = (message.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string(), message.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string());
+        let key = (message.get("fr").and_then(|v| v.as_str()).unwrap_or("").to_string(), message.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string());
         let left = self.binding.writes.borrow_mut().remove(&key);
         if let Some(Some((at, tag))) = left {
             let _ = self.binding.send(json!({ "id": key.1, "re": at, "ty": tag, "to": key.0 }));
@@ -3799,13 +3799,13 @@ ${captureMethod}
     }
 
     fn bv_receive(&mut self, message: &Value) {
-        // A bracketed \`to\`, \`from\` or \`ty\` is malformed: rejected, never routed.
+        // A bracketed \`to\`, \`fr\` or \`ty\` is malformed: rejected, never routed.
         if bv_bad_address(message) {
             let op = message.get("op").and_then(|o| o.as_str().map(str::to_string).or_else(|| o.as_array().and_then(|a| a.last()).and_then(|v| v.as_str()).map(str::to_string)));
             if let (Some(id), Some(op)) = (message.get("id").and_then(|v| v.as_str()), op) {
                 let mut ex = Map::new();
                 ex.insert(op, json!("bad_address"));
-                let from = bv_addr_to(message.get("from").and_then(|v| v.as_str()).unwrap_or(""));
+                let from = bv_addr_to(message.get("fr").and_then(|v| v.as_str()).unwrap_or(""));
                 let _ = self.binding.send(json!({ "id": id, "ex": Value::Object(ex), "to": from }));
             }
             return;
@@ -3855,7 +3855,7 @@ ${(G.ctx.armMethods || []).join('\n\n')}
         let _entry_msg = bv_entry_msg(message);
         let message: &Value = _entry_msg.as_ref().unwrap_or(message);
         let id = message.get("id").and_then(|v| v.as_str()).unwrap_or("");
-        let from = message.get("from").and_then(|v| v.as_str()).unwrap_or("");
+        let from = message.get("fr").and_then(|v| v.as_str()).unwrap_or("");
         let op_val = message.get("op").unwrap();
         let (op_name, raw_payload): (String, Option<Value>) = if let Some(s) = op_val.as_str() {
             (s.to_string(), None)
@@ -3936,7 +3936,7 @@ ${publishesClasses ? `        // An actor made by \`#new\` has its own address (
             resp.insert("id".to_string(), json!(id));
             resp.insert("ex".to_string(), Value::Object(ex));
             resp.insert("to".to_string(), json!(from));
-${publishesClasses ? `            if let Some(addr) = &_inst_addr { resp.insert("from".to_string(), json!(format!(":{}", addr))); }
+${publishesClasses ? `            if let Some(addr) = &_inst_addr { resp.insert("fr".to_string(), json!(format!(":{}", addr))); }
 ` : ''}            let _ = self.binding.send(Value::Object(resp));
             return;
         }
@@ -3957,7 +3957,7 @@ ${publishesClasses ? `            if let Some(addr) = &_inst_addr { resp.insert(
                 if ok {
                     let key = format!("__class_ext_{}", t);
                     let mut recs = self.bv_file_state().get(&key).and_then(|v| v.as_array().cloned()).unwrap_or_default();
-                    recs.push(json!({ "from": from, "as": message.get("as").cloned().unwrap_or(json!(from)), "instance": instance }));
+                    recs.push(json!({ "fr": from, "as": message.get("as").cloned().unwrap_or(json!(from)), "instance": instance }));
                     self.bv_file_state().insert(key, Value::Array(recs));
                     resp.insert("re".to_string(), json!([]));
                 } else {
@@ -3976,8 +3976,8 @@ ${publishesClasses ? `            if let Some(addr) = &_inst_addr { resp.insert(
             if let (true, Some(as_)) = (bv_class_ext(t).is_some() || block_recs.is_some(), message.get("as").and_then(|v| v.as_str())) {
                 let under = |k: &str| from == k || from.starts_with(&format!("{}:", k));
                 let recs = match &block_recs { Some(r) => r.clone(), None => self.bv_file_state().get(&format!("__class_ext_{}", t)).and_then(|v| v.as_array().cloned()).unwrap_or_default() };
-                match recs.iter().find(|r| r.get("from").and_then(|v| v.as_str()).is_some_and(under)) {
-                    Some(rec) => { self.bv_file_state().insert("__pending_layer".to_string(), json!({ "from": from, "as": as_, "table": rec.get("instance").cloned().unwrap_or(json!([])), "owner": "" })); }
+                match recs.iter().find(|r| r.get("fr").and_then(|v| v.as_str()).is_some_and(under)) {
+                    Some(rec) => { self.bv_file_state().insert("__pending_layer".to_string(), json!({ "fr": from, "as": as_, "table": rec.get("instance").cloned().unwrap_or(json!([])), "owner": "" })); }
                     None => {
                         let mut resp = Map::new();
                         resp.insert("id".to_string(), json!(id));
@@ -4014,7 +4014,7 @@ ${publishesClasses ? `            if let Some(addr) = &_inst_addr { resp.insert(
             let mut resp = Map::new();
             resp.insert("id".to_string(), json!(id));
             resp.insert("to".to_string(), json!(from));
-            resp.insert("from".to_string(), json!(format!(":{}", addr)));
+            resp.insert("fr".to_string(), json!(format!(":{}", addr)));
             // A call can arrive while another waits on a reply, so each restores the last's.
             let saved_msg = std::mem::replace(&mut self.wire_msg, message.clone());
             self.wire_tag = None;
@@ -4089,7 +4089,7 @@ ${(allActors || []).some(a => a.name && G.ctx.actorInfo?.has(a.name)) ? `       
         if let Some(t) = ty.clone() { msg.insert("ty".to_string(), t); }
         if !to.starts_with(':') {
             // Sent from the scope that sends it, as every other send names it.
-            msg.insert("from".to_string(), json!(self.call_scope.clone()));
+            msg.insert("fr".to_string(), json!(self.call_scope.clone()));
             self.bv_send(Value::Object(msg));
             if matches!(op.as_array().and_then(|a| a.last()).and_then(|v| v.as_str()), Some("$set.") | Some("$update.")) { return Value::Null; }
             return self.await_response(&id);
@@ -4106,7 +4106,7 @@ ${heldSingletonArms}            _ => None,
             self.bv_run_deferred();
             return self.child_dispatch(&child, &op_name, &payload, "", "__parent");
         }
-` : ''}        msg.insert("from".to_string(), json!("__loop"));
+` : ''}        msg.insert("fr".to_string(), json!("__loop"));
         // A one-way write (\`$set.\`, a granted cell's or entry's, src/entry_grants.js): delivered, not waited on.
         if matches!(op.as_array().and_then(|a| a.last()).and_then(|v| v.as_str()), Some("$set.") | Some("$update.")) {
             self.receive(&Value::Object(msg));
@@ -4215,7 +4215,7 @@ ${heldSingletonArms}            _ => None,
 
     fn await_new_response_in(&mut self, target_id: &str) -> Value {
         // Like await_response, but returns the actor address from
-        // angle-delimited \`re\` field (falls back to \`from\`).
+        // angle-delimited \`re\` field (falls back to \`fr\`).
         let want = self.sent_from.remove(&self.bv_sent_key(target_id));
         loop {
             let Some(msg) = self.bv_next_msg(target_id) else { return Value::Null };

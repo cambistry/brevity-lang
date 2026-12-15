@@ -75,8 +75,8 @@ describe('remote actor — method calls after init', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<WebView/1>', 'ty': 'WebView', from: 'WebView' } },
-      { input: { id: '99', op: 'open.', from: 'caller' } },
+      { input: { id: '1', re: '#<WebView/1>', 'ty': 'WebView', fr: 'WebView' } },
+      { input: { id: '99', op: 'open.', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'open.', to: 'WebView/1' }) },
     );
   });
@@ -90,8 +90,8 @@ describe('remote actor — sequential calls to actor', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<WebView/42>', 'ty': 'WebView', from: 'WebView' } },
-      { input: { id: '100', op: 'workflow!', from: 'caller' } },
+      { input: { id: '1', re: '#<WebView/42>', 'ty': 'WebView', fr: 'WebView' } },
+      { input: { id: '100', op: 'workflow!', fr: 'caller' } },
       // `open.` and `close.` are silent: nothing replies, and nothing waits.
       { output: expect.objectContaining({ op: 'open.', to: 'WebView/42' }) },
       { output: expect.objectContaining({ op: 'getTitle', to: 'WebView/42' }) },
@@ -108,11 +108,11 @@ describe('a call used as a statement waits for its reply', () => {
   it('and returns only once the reply comes', async () => {
     const actor = await createActor(singleViewSource);
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'wait!', from: 'c' } },
+      { input: { id: '1', op: 'wait!', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', op: 'ping!', to: './svc' }) },
-      { input: { id: '3', op: 'bump!', from: 'c' } },
+      { input: { id: '3', op: 'bump!', fr: 'c' } },
       { output: expect.objectContaining({ id: '3', to: 'c' }) },
-      { input: { id: '2', re: '#<Svc>', from: './svc', ty: '*' } },
+      { input: { id: '2', re: '#<Svc>', fr: './svc', ty: '*' } },
       { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -122,7 +122,7 @@ describe('a call that doesn\'t wait for a reply', () => {
   it('a doc\'s silent function, and a launched one, don\'t wait', async () => {
     const actor = await createActor(singleViewSource);
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'go!', from: 'c' } },
+      { input: { id: '1', op: 'go!', fr: 'c' } },
       { output: expect.objectContaining({ op: [['x'], 'log'], to: './svc' }) },
       { output: expect.objectContaining({ op: [['z'], 'note.'], to: './svc' }) },
       { output: expect.objectContaining({ op: 'ping!', to: './svc' }) },
@@ -156,7 +156,7 @@ describe('a call that doesn\'t wait for a reply', () => {
   it('nor from a class', async () => {
     const actor = await createActor(singleViewSource);
     await expectActorBehavior(actor,
-      { input: { id: '1', op: 'inClass!', from: 'c' } },
+      { input: { id: '1', op: 'inClass!', fr: 'c' } },
       { output: expect.objectContaining({ op: [['y'], 'log'], to: './svc' }) },
       { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
@@ -171,9 +171,9 @@ describe('remote actor — a reply nobody is waiting for', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<WebView/42>', 'ty': 'WebView', from: 'WebView' } },
-      { input: { id: '77', re: {}, from: 'WebView/42', ty: {} } },
-      { input: { id: '100', op: 'status', from: 'caller' } },
+      { input: { id: '1', re: '#<WebView/42>', 'ty': 'WebView', fr: 'WebView' } },
+      { input: { id: '77', re: {}, fr: 'WebView/42', ty: {} } },
+      { input: { id: '100', op: 'status', fr: 'caller' } },
       { output: expect.objectContaining({ id: '100', re: { ok: 'ready' }, to: 'caller' }) },
     );
   });
@@ -205,15 +205,15 @@ describe('remote actor — multiple actors', () => {
     });
     await expectActorBehavior(actor,
       // Replies in seq order: id '1' = v1, id '2' = v2
-      { input: { id: '1', re: '#<WebView/a1>', 'ty': 'WebView', from: 'WebView' } },
-      { input: { id: '2', re: '#<WebView/b1>', 'ty': 'WebView', from: 'WebView' } },
+      { input: { id: '1', re: '#<WebView/a1>', 'ty': 'WebView', fr: 'WebView' } },
+      { input: { id: '2', re: '#<WebView/b1>', 'ty': 'WebView', fr: 'WebView' } },
       // v1
-      { input: { id: '10', op: 'open_a', from: 'caller' } },
+      { input: { id: '10', op: 'open_a', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'open', to: 'WebView/a1' }) },
       { input: { id: '3', re: { ok: 'A' }, ty: { ok: 'Text' } } },
       { output: expect.objectContaining({ id: '10', re: { ok: 'A' }, to: 'caller' }) },
       // v2
-      { input: { id: '20', op: 'open_b', from: 'caller' } },
+      { input: { id: '20', op: 'open_b', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'open', to: 'WebView/b1' }) },
       { input: { id: '4', re: { ok: 'B' }, ty: { ok: 'Text' } } },
       { output: expect.objectContaining({ id: '20', re: { ok: 'B' }, to: 'caller' }) },
@@ -243,8 +243,8 @@ describe('remote actor — named class args', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Database/1>', 'ty': 'Database', from: 'Database' } },
-      { input: { id: '99', op: 'ping', from: 'caller' } },
+      { input: { id: '1', re: '#<Database/1>', 'ty': 'Database', fr: 'Database' } },
+      { input: { id: '99', op: 'ping', fr: 'caller' } },
       { output: expect.objectContaining({ op: 'ping', to: 'Database/1' }) },
       { input: { id: '2', re: { ok: 'pong' }, ty: { ok: 'Text' } } },
       { output: expect.objectContaining({ id: '99', re: { ok: 'pong' }, to: 'caller' }) },

@@ -32,7 +32,7 @@ describe('type actorization — *Point state cell', () => {
   it('@get returns wire-formatted Point with a . Point ty', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: '1', op: 'get', from: 'c' } },
+        { input: { id: '1', op: 'get', fr: 'c' } },
         { output: { id: '1', 'ty': { coords: ':Point' }, re: { coords: [0, 0] }, to: 'c' } },
       ],
     });
@@ -41,9 +41,9 @@ describe('type actorization — *Point state cell', () => {
   it('@shift! mutates the cell via `coords <- Point(...)`; reply reflects new value', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: '1', op: [[3, 4], 'shift!'], 'ty': ['Integer', 'Integer'], from: 'c' } },
+        { input: { id: '1', op: [[3, 4], 'shift!'], 'ty': ['Integer', 'Integer'], fr: 'c' } },
         { output: { id: '1', 'ty': { coords: ':Point' }, re: { coords: [3, 4] }, to: 'c' } },
-        { input: { id: '2', op: 'get', from: 'c' } },
+        { input: { id: '2', op: 'get', fr: 'c' } },
         { output: { id: '2', 'ty': { coords: ':Point' }, re: { coords: [3, 4] }, to: 'c' } },
       ],
     });
@@ -52,11 +52,11 @@ describe('type actorization — *Point state cell', () => {
   it('$sub on get hears it again when coords changes', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: 'sub-1', op: '$sub', to: ':get', from: 'c' } },
-        { output: { id: 'sub-1', 'ty': { coords: ':Point' }, re: { coords: [0, 0] }, to: 'c', from: ':get' } },
-        { input: { id: '2', op: [[1, 2], 'shift!'], 'ty': ['Integer', 'Integer'], from: 'c' } },
+        { input: { id: 'sub-1', op: '$sub', to: ':get', fr: 'c' } },
+        { output: { id: 'sub-1', 'ty': { coords: ':Point' }, re: { coords: [0, 0] }, to: 'c', fr: ':get' } },
+        { input: { id: '2', op: [[1, 2], 'shift!'], 'ty': ['Integer', 'Integer'], fr: 'c' } },
         // Handler-body re-emit fires before the handler's own reply.
-        { output: { id: 'sub-1', 'ty': { coords: ':Point' }, re: { coords: [1, 2] }, to: 'c', from: ':get' } },
+        { output: { id: 'sub-1', 'ty': { coords: ':Point' }, re: { coords: [1, 2] }, to: 'c', fr: ':get' } },
         { output: { id: '2', 'ty': { coords: ':Point' }, re: { coords: [1, 2] }, to: 'c' } },
       ],
     });
@@ -65,9 +65,9 @@ describe('type actorization — *Point state cell', () => {
   it('whole-cell replace via `coords <- Point(0, 0)` resets the slot', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: '1', op: [[5, 6], 'shift!'], 'ty': ['Integer', 'Integer'], from: 'c' } },
+        { input: { id: '1', op: [[5, 6], 'shift!'], 'ty': ['Integer', 'Integer'], fr: 'c' } },
         { output: { id: '1', 'ty': { coords: ':Point' }, re: { coords: [5, 6] }, to: 'c' } },
-        { input: { id: '2', op: 'reset!', from: 'c' } },
+        { input: { id: '2', op: 'reset!', fr: 'c' } },
         { output: { id: '2', 'ty': { coords: ':Point' }, re: { coords: [0, 0] }, to: 'c' } },
       ],
     });

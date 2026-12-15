@@ -18,15 +18,15 @@ state *Text = "ready"
 @echo = (text: Text) -> :text
 ```
 
-## The Request's `from`
+## The Request's `fr`
 
-A second group after the params binds fields of the request. Only `from`, a Text: the address as
+A second group after the params binds fields of the request. Only `fr`, a Text: the address as
 it arrived, or the calling scope's for a direct local call. The caller doesn't pass it.
 
 ```brevity
-@make = (kind Text)(:from) -> { return kind + " for " + from }
-@who = ()(from: f) -> f
-Box = *(value Integer)(:from) -> { maker Text = from }
+@make = (kind Text)(:fr) -> { return kind + " for " + fr }
+@who = ()(fr: f) -> f
+Box = *(value Integer)(:fr) -> { maker Text = fr }
 ```
 
 ## Lineal Handler

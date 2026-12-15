@@ -189,22 +189,22 @@ describe('a self-call in a constructor block — validation', () => {
 describe('a self-call in a constructor block', () => {
   it('runs in the file\'s constructor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~a' }, from: 't' } },
+      { input: { id: '1', test: { get: '~a' }, fr: 't' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 't' } },
-      { input: { id: '2', test: { get: '~b' }, from: 't' } },
+      { input: { id: '2', test: { get: '~b' }, fr: 't' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 't' } },
-      { input: { id: '3', test: { get: '~d' }, from: 't' } },
+      { input: { id: '3', test: { get: '~d' }, fr: 't' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 't' } },
-      { input: { id: '4', test: { get: '~e' }, from: 't' } },
+      { input: { id: '4', test: { get: '~e' }, fr: 't' } },
       { output: { id: '4', re: 9, ty: 'Integer', to: 't' } },
-      { input: { id: '5', test: { get: '~f' }, from: 't' } },
+      { input: { id: '5', test: { get: '~f' }, fr: 't' } },
       { output: { id: '5', re: 8, ty: 'Integer', to: 't' } },
     );
   });
 
   it('runs in a class\'s constructor, in order', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'childCalls', from: 'c' } },
+      { input: { id: '1', op: 'childCalls', fr: 'c' } },
       { output: { id: '1', re: 6, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -222,18 +222,18 @@ describe('a write in a constructor block — validation', () => {
 describe('a write in a constructor block', () => {
   it('runs in the file\'s constructor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~count' }, from: 't' } },
+      { input: { id: '1', test: { get: '~count' }, fr: 't' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 't' } },
-      { input: { id: '2', test: { get: 'p' }, from: 't' } },
+      { input: { id: '2', test: { get: 'p' }, fr: 't' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 't' } },
-      { input: { id: '3', test: { get: '~chained' }, from: 't' } },
+      { input: { id: '3', test: { get: '~chained' }, fr: 't' } },
       { output: { id: '3', re: 2, ty: 'Integer', to: 't' } },
     );
   });
 
   it('runs in a class\'s constructor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'childWrites', from: 'c' } },
+      { input: { id: '1', op: 'childWrites', fr: 'c' } },
       { output: { id: '1', re: 11, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -242,7 +242,7 @@ describe('a write in a constructor block', () => {
 describe('a class calling its file\'s dependency', () => {
   it('is made by its file actor', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'made!', from: 'c' } },
+      { input: { id: '1', op: 'made!', fr: 'c' } },
       { output: expect.objectContaining({ op: 'note.', to: './svc' }) },
       { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
     );
@@ -253,9 +253,9 @@ describe('a class calling its file\'s dependency', () => {
   // reply waits for Svc's.
   it('gets its reply back at its function\'s address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'called!', from: 'c' } },
-      { output: { id: '1', op: 'ping!', to: './svc', from: ':~P:1:get!' } },
-      { input: { id: '1', re: '#<Svc>', to: ':~P:1:get!', from: './svc', ty: '*' } },
+      { input: { id: '1', op: 'called!', fr: 'c' } },
+      { output: { id: '1', op: 'ping!', to: './svc', fr: ':~P:1:get!' } },
+      { input: { id: '1', re: '#<Svc>', to: ':~P:1:get!', fr: './svc', ty: '*' } },
       { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -264,11 +264,11 @@ describe('a class calling its file\'s dependency', () => {
   // tells the two apart.
   it('goes out under an id of its own, beside the file actor\'s', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'both!', from: 'c' } },
-      { output: { id: '1', op: 'ping!', to: './svc', from: ':both!' } },
-      { input: { id: '1', re: '#<Svc>', to: ':both!', from: './svc', ty: '*' } },
-      { output: { id: '1', op: 'ping!', to: './svc', from: ':~P:1:get!' } },
-      { input: { id: '1', re: '#<Svc>', to: ':~P:1:get!', from: './svc', ty: '*' } },
+      { input: { id: '1', op: 'both!', fr: 'c' } },
+      { output: { id: '1', op: 'ping!', to: './svc', fr: ':both!' } },
+      { input: { id: '1', re: '#<Svc>', to: ':both!', fr: './svc', ty: '*' } },
+      { output: { id: '1', op: 'ping!', to: './svc', fr: ':~P:1:get!' } },
+      { input: { id: '1', re: '#<Svc>', to: ':~P:1:get!', fr: './svc', ty: '*' } },
       { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -277,13 +277,13 @@ describe('a class calling its file\'s dependency', () => {
 describe('a class using an actor it got from a dependency', () => {
   it('constructs it and calls it, from its function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'run!', from: 'c' } },
-      { output: { id: '1', op: 'ping!', to: './svc', from: ':~W:1:go!' } },
-      { input: { id: '1', re: '#<Svc>', to: ':~W:1:go!', from: './svc', ty: '*' } },
-      { output: { id: '2', op: '$new', to: './svc:Thing', from: ':~W:1:go!' } },
-      { input: { id: '2', re: '#<./svc:Thing:1>', 'ty': './svc:Thing', to: ':~W:1:go!', from: './svc' } },
-      { output: { id: '3', op: 'poke!', to: './svc:Thing:1', from: ':~W:1:go!' } },
-      { input: { id: '3', re: '#<./svc:Thing:1>', to: ':~W:1:go!', from: './svc:Thing:1', ty: '*' } },
+      { input: { id: '1', op: 'run!', fr: 'c' } },
+      { output: { id: '1', op: 'ping!', to: './svc', fr: ':~W:1:go!' } },
+      { input: { id: '1', re: '#<Svc>', to: ':~W:1:go!', fr: './svc', ty: '*' } },
+      { output: { id: '2', op: '$new', to: './svc:Thing', fr: ':~W:1:go!' } },
+      { input: { id: '2', re: '#<./svc:Thing:1>', 'ty': './svc:Thing', to: ':~W:1:go!', fr: './svc' } },
+      { output: { id: '3', op: 'poke!', to: './svc:Thing:1', fr: ':~W:1:go!' } },
+      { input: { id: '3', re: '#<./svc:Thing:1>', to: ':~W:1:go!', fr: './svc:Thing:1', ty: '*' } },
       { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -292,20 +292,20 @@ describe('a class using an actor it got from a dependency', () => {
 describe('an if statement in a constructor block', () => {
   it('runs the branch its condition picks', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':C', from: 'c' } },
-      { output: { id: '1', re: '#<:C:1>', ty: ':C', to: 'c', from: ':C' } },
-      { input: { id: '2', op: 'n', to: ':C:1', from: 'c' } },
-      { output: { id: '2', re: 6, ty: 'Integer', to: 'c', from: ':C:1' } },
-      { input: { id: '3', op: [[0], '$new'], ty: 'Integer', to: ':C', from: 'c' } },
-      { output: { id: '3', re: '#<:C:2>', ty: ':C', to: 'c', from: ':C' } },
-      { input: { id: '4', op: 'n', to: ':C:2', from: 'c' } },
-      { output: { id: '4', re: 1, ty: 'Integer', to: 'c', from: ':C:2' } },
+      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':C', fr: 'c' } },
+      { output: { id: '1', re: '#<:C:1>', ty: ':C', to: 'c', fr: ':C' } },
+      { input: { id: '2', op: 'n', to: ':C:1', fr: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c', fr: ':C:1' } },
+      { input: { id: '3', op: [[0], '$new'], ty: 'Integer', to: ':C', fr: 'c' } },
+      { output: { id: '3', re: '#<:C:2>', ty: ':C', to: 'c', fr: ':C' } },
+      { input: { id: '4', op: 'n', to: ':C:2', fr: 'c' } },
+      { output: { id: '4', re: 1, ty: 'Integer', to: 'c', fr: ':C:2' } },
     );
   });
 
   it('in the file', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { get: '~m' }, from: 't' } },
+      { input: { id: '1', test: { get: '~m' }, fr: 't' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 't' } },
     );
   });
@@ -316,7 +316,7 @@ describe('an if statement in a constructor block', () => {
 describe('a call on a new instance in a loop condition', () => {
   it('runs the class\'s constructor block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'loop', from: 'c' } },
+      { input: { id: '1', op: 'loop', fr: 'c' } },
       { output: { id: '1', re: 5, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -329,8 +329,8 @@ describe('a cell in a class\'s constructor block set from another actor\'s reply
   it('holds the reply\'s value', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: 'a', op: 'make', from: 'c' } },
-        { output: { id: '1', op: 'one', to: 'svc', from: ':~R:1' } },
+        { input: { id: 'a', op: 'make', fr: 'c' } },
+        { output: { id: '1', op: 'one', to: 'svc', fr: ':~R:1' } },
         { input: { id: '1', re: 4, ty: 'Integer', to: ':~R:1' } },
         { output: { id: 'a', re: 4, ty: 'Integer', to: 'c' } },
       ],
@@ -340,8 +340,8 @@ describe('a cell in a class\'s constructor block set from another actor\'s reply
   it('fails the construction when the reply isn\'t its type', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: 'a', op: 'make', from: 'c' } },
-        { output: { id: '1', op: 'one', to: 'svc', from: ':~R:1' } },
+        { input: { id: 'a', op: 'make', fr: 'c' } },
+        { output: { id: '1', op: 'one', to: 'svc', fr: ':~R:1' } },
         { input: { id: '1', re: 'x', ty: 'Text', to: ':~R:1' } },
         { output: { id: 'a', ex: { make: 'error' }, to: 'c' } },
       ],
@@ -372,7 +372,7 @@ describe('the file\'s constructor block: a cell set from another actor\'s reply,
         { output: { id: '1', op: 'one', to: 'svc' } },
         { input: { id: '1', re: 4, ty: 'Integer' } },
         { output: { id: '2', op: [['up!'], 'note.'], ty: 'Text', to: 'log' } },
-        { input: { id: 'g', test: { get: '~n' }, from: 't' } },
+        { input: { id: 'g', test: { get: '~n' }, fr: 't' } },
         { output: { id: 'g', re: 4, ty: 'Integer', to: 't' } },
       ],
     });
@@ -385,7 +385,7 @@ describe('the file\'s constructor block: a cell set from another actor\'s reply,
         { input: { id: '1', re: 'x', ty: 'Text' } },
       ],
     });
-    await expect(actor.sendAsync({ id: 'g', test: { get: '~n' }, from: 't' })).rejects.toThrow();
+    await expect(actor.sendAsync({ id: 'g', test: { get: '~n' }, fr: 't' })).rejects.toThrow();
   });
 
   it('an actor it binds with no type is sent as the actor (notes/opre-text-and-addresses-2026-11-27.md)', async () => {
@@ -394,8 +394,8 @@ describe('the file\'s constructor block: a cell set from another actor\'s reply,
         { output: { id: '1', op: 'one', to: 'svc' } },
         { input: { id: '1', re: 4, ty: 'Integer' } },
         { output: { id: '2', op: [['up!'], 'note.'], ty: 'Text', to: 'log' } },
-        { input: { id: 'g', op: 'go.', from: 'c' } },
-        { output: { id: '3', op: [['#<:~C:1>'], 'see.'], ty: ':~C', to: 'log', from: ':go.' } },
+        { input: { id: 'g', op: 'go.', fr: 'c' } },
+        { output: { id: '3', op: [['#<:~C:1>'], 'see.'], ty: ':~C', to: 'log', fr: ':go.' } },
       ],
     });
   });

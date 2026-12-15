@@ -251,7 +251,7 @@ export function erlCellNotifyLines(ctx, cell, cellType, I, sfx = '', label = '@'
     // A subscriber from the wire, handed to us by our file actor: told from the address it subscribed to.
     `${I}        {wire, WTo${sfx}_, WAt${sfx}_} ->`,
     `${I}            WResp${sfx}_ = bv_re_msg_(#{<<"id">> => SubId${sfx}_, <<"re">> => ${value}, <<"to">> => WTo${sfx}_${tyPart}}),`,
-    `${I}            io:put_chars([json_encode(case WAt${sfx}_ of null -> WResp${sfx}_; _ -> WResp${sfx}_#{<<"from">> => WAt${sfx}_} end), $\\n]);`,
+    `${I}            io:put_chars([json_encode(case WAt${sfx}_ of null -> WResp${sfx}_; _ -> WResp${sfx}_#{<<"fr">> => WAt${sfx}_} end), $\\n]);`,
     `${I}        _ ->`,
     `${I}            Resp${sfx}_ = bv_re_msg_(#{<<"id">> => SubId${sfx}_, <<"re">> => ${value}, <<"to">> => SubFrom${sfx}_${tyPart}}),`,
     `${I}            io:put_chars([json_encode(bv_reply_from_(Resp${sfx}_)), $\\n])`,
@@ -353,7 +353,7 @@ function genExpr(ctx, expr, typeEnv, sCtx) {
 }
 
 // A direct local call, or one to an instance of ours, names its calling scope first:
-// the callee's \`(:from)\` reads it (notes/receiving-from-2026-11-30.md).
+// the callee's \`(:fr)\` reads it (notes/receiving-from-2026-11-30.md).
 const LOCAL_CALL = /\b(?:\w+_)?self_send(?:_re)?\(|\bbv_inst_call_\(|\bbv_child_call_\(|! \{bv_dispatch, self\(\)/
 function scopedCall(ctx, expr, code) {
   if (!CALL_SCOPED.has(expr?.type) || !LOCAL_CALL.test(code)) return code;
@@ -368,13 +368,13 @@ export function erlCallScope(ctx) {
   return erlString(at ?? ':');
 }
 
-// A request's `from` entry, for the map being built: the scope it's sent from, or
+// A request's `fr` entry, for the map being built: the scope it's sent from, or
 // nothing for the actor's own code.
 export function erlFrom(ctx) {
   // An instance's scope is under the address it was made with.
-  if (ctx.scopeAtRuntime) return `, <<"from">> => bv_from_(${erlString(ctx.sendFrom ?? '')})`;
+  if (ctx.scopeAtRuntime) return `, <<"fr">> => bv_from_(${erlString(ctx.sendFrom ?? '')})`;
   const from = ctx.scopeAt === undefined ? ctx.sendFrom : ctx.scopeAt + (ctx.sendFrom ?? '');
-  return from === undefined ? '' : `, <<"from">> => ${erlString(from)}`;
+  return from === undefined ? '' : `, <<"fr">> => ${erlString(from)}`;
 }
 
 function genExprBody(ctx, expr, typeEnv, sCtx) {
@@ -515,7 +515,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'BoolLiteral') return expr.value ? 'true' : 'false';
   if (expr.type === 'NullLiteral') return 'null';
 
-  // A request's from, bound by a function's second group (\`(x)(:from)\`).
+  // A request's fr, bound by a function's second group (\`(x)(:fr)\`).
   if (expr.type === 'RequestFrom') return 'bv_req_from_()';
   // A cell a class's construction waits on has its value (src/init_order.js).
   if (expr.type === 'CellReady') return `bv_cell_ready_(${erlString(wireLabel(expr.name))})`;
@@ -1372,8 +1372,8 @@ export function erlDownArgs(initArgsExpr) {
 //
 // A class block that extends its parent's (src/singleton_classes.js) reads the parent
 // block first, and its parent, each in the home's cell; so does a class whose block it is.
-// The outer context a construction passes, with its \`from\` when the class reads it
-// (\`*(x)(:from)\`): the calling scope, or a \`$new\`'s from as it arrived.
+// The outer context a construction passes, with its \`fr\` when the class reads it
+// (\`*(x)(:fr)\`): the calling scope, or a \`$new\`'s from as it arrived.
 // It's held by the actor building it, which a function value it's given is under (\`#<..:r:@0>\`).
 export function erlSpawnCtx(ctx, cls, call) {
   const node = ctx.actorInfo?.get(cls)?.actor ?? ctx.program?.actors?.find(a => a.name === cls);

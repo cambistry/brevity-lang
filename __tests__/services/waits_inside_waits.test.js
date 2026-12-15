@@ -23,15 +23,15 @@ describe('a wait inside a wait', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     // The id each target gives a call's send: its reply names it.
     const [first, second] = await expectActorBehavior(actor,
-      { input: { id: '1', op: [['x'], 'fetch.'], ty: 'Text', from: 'c' } },
-      { output: { id: expect.any(String), op: [['x'], 'label'], ty: 'Text', from: ':fetch.', to: '/store' } },
-      { input: { id: '2', op: [['y'], 'fetch.'], ty: 'Text', from: 'c' } },
-      { output: { id: expect.any(String), op: [['y'], 'label'], ty: 'Text', from: ':fetch.', to: '/store' } },
+      { input: { id: '1', op: [['x'], 'fetch.'], ty: 'Text', fr: 'c' } },
+      { output: { id: expect.any(String), op: [['x'], 'label'], ty: 'Text', fr: ':fetch.', to: '/store' } },
+      { input: { id: '2', op: [['y'], 'fetch.'], ty: 'Text', fr: 'c' } },
+      { output: { id: expect.any(String), op: [['y'], 'label'], ty: 'Text', fr: ':fetch.', to: '/store' } },
     );
     await expectActorBehavior(actor,
-      { input: { id: first.id, re: 'X', ty: 'Text', from: '/store', to: ':fetch.' } },
-      { input: { id: second.id, re: 'Y', ty: 'Text', from: '/store', to: ':fetch.' } },
-      { input: { id: '3', op: 'got', from: 'c' } },
+      { input: { id: first.id, re: 'X', ty: 'Text', fr: '/store', to: ':fetch.' } },
+      { input: { id: second.id, re: 'Y', ty: 'Text', fr: '/store', to: ':fetch.' } },
+      { input: { id: '3', op: 'got', fr: 'c' } },
       { output: { id: '3', re: expect.arrayContaining(['X', 'Y']), ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });

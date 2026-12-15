@@ -105,91 +105,91 @@ describe('reduce', () => {
 
   it('reduce(0, nums, &add) sums with initial', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'sumWithInit', from: 'c' } },
+      { input: { id: '1', op: 'sumWithInit', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 'c' } },
     );
   });
 
   it('reduce(1, nums) (acc, item) block computes product', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: 'productBlock', from: 'c' } },
+      { input: { id: '2', op: 'productBlock', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 24 }, to: 'c' } },
     );
   });
 
   it('reduce(nums, &add) sums without initial', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: 'sumNoInit', from: 'c' } },
+      { input: { id: '3', op: 'sumNoInit', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 60 }, to: 'c' } },
     );
   });
 
   it('reduce(nums) trailing block sums without initial', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: 'sumBlockNoInit', from: 'c' } },
+      { input: { id: '4', op: 'sumBlockNoInit', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 60 }, to: 'c' } },
     );
   });
 
   it('reduce on single-element list returns the element', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: 'singleElement', from: 'c' } },
+      { input: { id: '5', op: 'singleElement', fr: 'c' } },
       { output: { id: '5', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } },
     );
   });
 
   it('reduce on empty list returns null', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'emptyList', from: 'c' } },
+      { input: { id: '6', op: 'emptyList', fr: 'c' } },
       { output: { id: '6', 'ty': { result: 'null' }, re: { result: null }, to: 'c' } },
     );
   });
 
   it('reduce with an initial value on an empty list returns the initial value', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: 'seededEmpty', from: 'c' } },
+      { input: { id: '6', op: 'seededEmpty', fr: 'c' } },
       { output: { id: '6', 'ty': { sum: 'Integer', seeded: 'Integer' }, re: { sum: 0, seeded: 5 }, to: 'c' } },
     );
   });
 
   it('reduce 0, nums, &add — no parens with initial', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: 'noParenInit', from: 'c' } },
+      { input: { id: '7', op: 'noParenInit', fr: 'c' } },
       { output: { id: '7', 'ty': { result: 'Integer' }, re: { result: 15 }, to: 'c' } },
     );
   });
 
   it('reduce nums, &add — no parens no initial', async () => {
     await expectBehavior(script,
-      { input: { id: '8', op: 'noParenNoInit', from: 'c' } },
+      { input: { id: '8', op: 'noParenNoInit', fr: 'c' } },
       { output: { id: '8', 'ty': { result: 'Integer' }, re: { result: 15 }, to: 'c' } },
     );
   });
 
   it('reduce(1, nums), a trailing block on the next line — product with initial', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: 'spaciousWithInit', from: 'c' } },
+      { input: { id: '9', op: 'spaciousWithInit', fr: 'c' } },
       { output: { id: '9', 'ty': { result: 'Integer' }, re: { result: 24 }, to: 'c' } },
     );
   });
 
   it('reduce(nums), a trailing block on the next line — sum without initial', async () => {
     await expectBehavior(script,
-      { input: { id: '10', op: 'spaciousNoInit', from: 'c' } },
+      { input: { id: '10', op: 'spaciousNoInit', fr: 'c' } },
       { output: { id: '10', 'ty': { result: 'Integer' }, re: { result: 60 }, to: 'c' } },
     );
   });
 
   it('reduce 0, nums, a trailing block on the next line — no parens with initial', async () => {
     await expectBehavior(script,
-      { input: { id: '11', op: 'spaciousNoParenInit', from: 'c' } },
+      { input: { id: '11', op: 'spaciousNoParenInit', fr: 'c' } },
       { output: { id: '11', 'ty': { result: 'Integer' }, re: { result: 10 }, to: 'c' } },
     );
   });
 
   it('a function with statements before its `return`', async () => {
     await expectBehavior(script,
-      { input: { id: '12', op: 'statementsFirst', from: 'c' } },
+      { input: { id: '12', op: 'statementsFirst', fr: 'c' } },
       { output: { id: '12', 'ty': { result: 'Integer' }, re: { result: 12 }, to: 'c' } },
     );
   });
@@ -224,25 +224,25 @@ describe('reduce — replied as a value', () => {
 
   it('seeded, and not', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'seeded', from: 'c' } },
+      { input: { id: '1', op: 'seeded', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: 'unseeded', from: 'c' } },
+      { input: { id: '2', op: 'unseeded', fr: 'c' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('unseeded of an empty List, and by a named function in a named field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'empty', from: 'c' } },
+      { input: { id: '1', op: 'empty', fr: 'c' } },
       { output: { id: '1', re: null, ty: 'null', to: 'c' } },
-      { input: { id: '2', op: 'named', from: 'c' } },
+      { input: { id: '2', op: 'named', fr: 'c' } },
       { output: { id: '2', re: { r: 6 }, ty: { r: 'Integer' }, to: 'c' } },
     );
   });
 
   it('as a function\'s last line, its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: 'whole', from: 'c' } },
+      { input: { id: '1', op: 'whole', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });

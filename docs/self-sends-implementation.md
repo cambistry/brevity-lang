@@ -22,19 +22,19 @@ Self-sends use the same op format as external messages:
 
 ```
 // No args
-{ id, op: "functionName", from: "__self" }
+{ id, op: "functionName", fr: "__self" }
 
 // Positional args
-{ id, op: [[arg1, arg2], "functionName"], from: "__self" }
+{ id, op: [[arg1, arg2], "functionName"], fr: "__self" }
 
 // Named-only args
-{ id, op: [[{ key: value }], "functionName"], from: "__self" }
+{ id, op: [[{ key: value }], "functionName"], fr: "__self" }
 
 // Mixed positional + named
-{ id, op: [[pos1, pos2, { key: value }], "functionName"], from: "__self" }
+{ id, op: [[pos1, pos2, { key: value }], "functionName"], fr: "__self" }
 ```
 
-The `from: "__self"` marker tells dispatch to:
+The `fr: "__self"` marker tells dispatch to:
 - Skip schema/ty validation (self knows its own types)
 - Skip type matching guards (the caller already resolved the right handler)
 - Route the reply back internally rather than to the external binding
@@ -46,7 +46,7 @@ The `from: "__self"` marker tells dispatch to:
 JS actors are classes with `#dispatch(message)` as the central routing method. Self-sends add a `#selfSend(op)` method that:
 
 1. Creates a pending promise keyed by a unique ID
-2. Calls `#dispatch` directly (awaited) with `from: "__self"`
+2. Calls `#dispatch` directly (awaited) with `fr: "__self"`
 3. Dispatch executes the handler, builds the reply, and routes it back through `receive()`
 4. `receive()` resolves the pending promise with the `re` value
 5. The caller wraps the result in `BvObject.pack()` to get a tuple
@@ -55,14 +55,14 @@ JS actors are classes with `#dispatch(message)` as the central routing method. S
 async #selfSend(op) {
     const id = String(++this.#nextId);
     const p = new Promise(resolve => this.#pending.set(id, resolve));
-    await this.#dispatch({ id, op, from: '__self' });
+    await this.#dispatch({ id, op, fr: '__self' });
     return p;
 }
 ```
 
 ### Dispatch Routing
 
-The reply routing in `#dispatch` checks `from`:
+The reply routing in `#dispatch` checks `fr`:
 
 ```javascript
 const _route = from === '__self'
@@ -112,11 +112,11 @@ The `from === '__self'` check bypasses type matching — the caller already know
 
 ### Key Challenge: Async Timing
 
-The initial implementation used `this.receive({ id, op, from: '__self' })` inside the promise constructor. But `receive()` calls `#dispatch()` without `await`, so dispatch hadn't completed when the promise caller continued. The fix: call `#dispatch` directly with `await`:
+The initial implementation used `this.receive({ id, op, fr: '__self' })` inside the promise constructor. But `receive()` calls `#dispatch()` without `await`, so dispatch hadn't completed when the promise caller continued. The fix: call `#dispatch` directly with `await`:
 
 ```javascript
 const p = new Promise(resolve => this.#pending.set(id, resolve));
-await this.#dispatch({ id, op, from: '__self' });  // must await
+await this.#dispatch({ id, op, fr: '__self' });  // must await
 return p;
 ```
 

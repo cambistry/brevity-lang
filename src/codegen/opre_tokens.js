@@ -116,21 +116,21 @@ export function _opre_map_bracketed(s, f) {
 }
 
 // An address value (`#<…>`, as in a payload) as the bare address a `to`,
-// `from` or `ty` holds: the brackets gone, and the escapes inside them (`\>`,
+// `fr` or `ty` holds: the brackets gone, and the escapes inside them (`\>`,
 // `\\`) undone. Anything else is returned as it is.
 export function _opre_unbracket(v) {
   if (typeof v !== 'string' || !v.startsWith('#<') || !v.endsWith('>')) return v;
   return v.slice(2, -1).replace(/\\([\s\S])/g, '$1');
 }
 
-// Is a received message malformed in its address fields? `to` and `from` hold a
+// Is a received message malformed in its address fields? `to` and `fr` hold a
 // bare address and `ty` bare tags: an address value's `#<…>` belongs only in a
 // payload. A receiver rejects such a message and never routes it.
 export function _opre_bad_address(message) {
   const bracketed = (v) => typeof v === 'string' && v.startsWith('#<');
   const anyTag = (v) => (bracketed(v) || (Array.isArray(v) ? v.some(anyTag)
     : (v !== null && typeof v === 'object' && Object.values(v).some(anyTag))));
-  return bracketed(message?.to) || bracketed(message?.from) || anyTag(message?.ty);
+  return bracketed(message?.to) || bracketed(message?.fr) || anyTag(message?.ty);
 }
 
 // The functions above, for the JS runtime preamble.
