@@ -26,7 +26,6 @@ Want:
    param when a clause takes its args; the `%f` wire tag carries every profile.
 5. Calling a tuple of function values (`h = (&f, &g); h(1)`) tries its slots in order;
    destructuring still reads them as data.
-6. Errors and docs say "overload".
 
 Runtime tests on every target for each.
 
