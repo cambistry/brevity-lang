@@ -24,3 +24,9 @@ instance's function to `@viaClass`. On `main` before that ticket, erlang didn't 
 
 Want: `re: [5]`, `ty: ['Integer']` to `caller` on every target. Tests: beside
 `packed_replies.test.js`'s "through a reference field of a positional param", every target.
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. No test passes a term whose callback field holds an outside address to an instance's function. Wants: one; the callback's reply goes to the post's `fr` (`:~Holder:1:call`), then the caller gets `re: 5, ty: 'Integer'`.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

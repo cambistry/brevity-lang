@@ -21,3 +21,9 @@ through (other `<name>_fn` methods of the runtime, a handler's name), and test t
 
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
 - `a call of a function named call`
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. No test defines a function named `call` (only the report-only `HARVESTED` row). Wants: one, run on every target, and the runtime's other `<name>_fn` names.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

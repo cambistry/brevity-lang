@@ -33,3 +33,9 @@ Want: both reply `re: [5]` after the callback's reply, on every target. A lambda
 as a function's is (its last line, a `return`, a tail `if`'s branches), and a `return` of an `if`
 whose branch is such a call builds on rust. Tests: beside `packed_replies.test.js`'s "through a
 reference field of a positional param", every target.
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. `packed_replies.test.js:137` has the tail-if (`if (n == 0) 0 else r.f()`), not `return if`, and no lambda. Wants: `@retIf` (`return if (n == 0) 0 else r.f()`, n 1 and 0) and `@lam` (`h = () -> { return r.f() }; h()`) on a term's callback field.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

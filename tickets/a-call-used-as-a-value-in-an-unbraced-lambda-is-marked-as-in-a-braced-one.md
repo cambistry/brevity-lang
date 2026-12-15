@@ -24,3 +24,9 @@ use Carry = "/carry"
 Want: an unbraced lambda's expression walked as a braced lambda's body is (its value the tail, each
 value it uses one). Tests on every target, run: the shape above, and a lambda local `w = () -> …`,
 beside `__tests__/types/typed_uses_of_replies.test.js`'s map case.
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. `typed_uses_of_replies.test.js` tests only the braced lambda. Wants: the unbraced map lambda and a lambda local (`w = () -> if (Carry.keyed(k) == 1) "one" else "many"`), each replying "one".
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

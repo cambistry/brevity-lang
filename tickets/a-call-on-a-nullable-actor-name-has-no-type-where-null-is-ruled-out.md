@@ -49,3 +49,9 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 - `an if of a call on a nullable actor, given null`
 - `program: a call on a nullable actor after a guard, given an instance`
 - `program: a call on a nullable actor after a guard, given null`
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it in full. Covered: `maybe` (`public_class.test.js:139`, `packed_replies.test.js:102`), `@guarded` as a private function (`receiver_class.test.js:42`), `@both` given an instance (`receiver_class.test.js:48`). Wants: `@both` given null; `@guarded` as a public function.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

@@ -25,3 +25,9 @@ shown = (created: Text) -> created
 ## Want
 
 `['2026-12-07']`, typed `List[Text]`, on every target, with a test on every target.
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. No map lambda ends in a local bound to a named-arg call. Wants: one, replying `'2026-12-07'`, and two elements replying `['a', 'b']`.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

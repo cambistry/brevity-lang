@@ -25,3 +25,9 @@ Expected, as `return k: pair()` says it: "'pair()' replies Integer, Integer, and
 value" (`markCallValues`' `oneValue`, src/validate.js, which meets only an own call in a reply's
 field or a typed bind; `typeUntypedBinds` refuses the untyped bind first). The matrix lists each
 with today's message (`types/reply_shape_matrix.test.js`, `REFUSED`): change it there with the fix.
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it at run time; `@b` (`k: b.pair()`) and `@c` (`k: w()`) are refused with "'…' replies Integer, Integer, and this takes one value", covered at compile level by `reply_shape_matrix.test.js` (rows 153, 155 of `reply_shapes.js`). `@a` (`v = pair()`, an untyped bind) still says "'v' needs a type: nothing gives its value one", which the matrix's `bound` row expects: whether that is the wanted error is the user's call.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

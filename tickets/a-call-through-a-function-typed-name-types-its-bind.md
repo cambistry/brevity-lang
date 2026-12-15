@@ -22,3 +22,9 @@ reply), and `repliedTypes` puts no name the body binds in scope for the replies 
 are easy on the validate side (tried), but then codegen doesn't carry the bind's type: the reply
 goes out with no `ty` (js), as data types a call replies are the call-typing passes'
 (src/call_types.js). So the fix is there too, on every target.
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it in full. Covered: an untyped bind of a call through a function-typed param with no args (`lambda_value.test.js:115`, `re: 2`). Wants: the ticket's param with one arg; a caller's untyped bind (`r = apply(…)`) of a function replying an untyped name it bound (`y = f(n); return y`).
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

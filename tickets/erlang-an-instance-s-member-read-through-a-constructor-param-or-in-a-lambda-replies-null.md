@@ -54,3 +54,9 @@ Want: each replies `2` on every target. Tests: runtime, every target, the read a
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
 - `program: an instance's cell read through a class's constructor param`
 - `program: an instance's cell read in a class's lambda local`
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it in full. Covered: the call forms (`subclass_interface.test.js:284`, `forwarded_reply.test.js:185`) and published-param reads (`instance_cell_reads.test.js:44`, `instance_replies.test.js:107`). Wants: the two cell reads the bug is about, `K = *(b Box) -> { @f = { return b.n } }` and `g = () -> { return kb.n }` in a class's function.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

@@ -32,3 +32,9 @@ Want: wire form on every target. Tests: the case above, runtime, every target.
 
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
 - `program: a named term reply forwarded from an instance's guard`
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. `term_value_replies.test.js:80` covers the file-level forms. Wants: an instance's own function forwarding its own call from a guard (`Maker`'s `@guard` with `if b { return mq() }`, called as `m.guard(true)`), replying `re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }`.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

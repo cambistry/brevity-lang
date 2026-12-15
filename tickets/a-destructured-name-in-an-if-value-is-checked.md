@@ -21,3 +21,9 @@ doesn't reach that check; `t Text = a` and `t Text = a + 1` are refused since th
 
 Want: refused as the typed name's case is. Probe the neighbours: a branch's block value, an
 `else if`, a `return if`. Tests: compile errors beside `types/checks_meet_types.test.js`'s.
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. `checks_meet_types.test.js` refuses a destructured name bound directly, in an operand, a block and a lambda, never in an `if` value. Wants: `t Text = if (c) a else "n"` refused, and its neighbours (an `else if`, a braced branch, a `return if` under `: Text`).
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

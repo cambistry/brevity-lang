@@ -66,3 +66,9 @@ test on every target in `classes/receiver_class.test.js`, with the bound and typ
 Waits on `one-lookup-for-a-receiver-s-class` (in Review), which fixes and tests every case here.
 Nothing of its own to do: once that lands, this is done (its tests are in
 `classes/receiver_class.test.js`).
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it in full. Covered in `receiver_class.test.js` (`guarded`, `either`, `eitherBound`, `eitherTyped`, `differ`, `@both` given an instance). Wants: `@both` given null.
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.

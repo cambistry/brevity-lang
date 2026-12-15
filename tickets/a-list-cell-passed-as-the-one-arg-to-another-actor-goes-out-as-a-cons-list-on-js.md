@@ -28,3 +28,9 @@ arg wrapped as a one-slot tuple, and the cell's list sent as it's held. The same
 `__tests__/functions/own_call_as_send_arg.test.js` does) sends the plain list.
 
 Not checked: erlang and rust for the same shape. Related: `a-one-slot-tuple-is-its-value-inside-each-runtime`.
+
+## Rechecked 2026-12-15
+
+Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. No test passes a `*List[…]` cell, or a `List.map` of one, as a `use` service call's arg. Wants: one, asserting the op goes out as a plain List (`op: [[['a', 'b']], 'count'], ty: ['%t', 'List', ['Text', 'Text']]`).
+
+What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
