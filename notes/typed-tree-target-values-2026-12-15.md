@@ -49,21 +49,36 @@ Through `id = (x Anything) -> x` unless said:
 | inbound `4` tagged `Float` | `ty: "Integer"` |
 | inbound `1.5` tagged `Decimal` | `ty: "Float"` |
 | a declared Decimal `1.10` (no `Anything`) | `re: 1.1`; `12345678901234567.89` leaves as `12345678901234568`, read back an Integer |
-| a Decimal held as `Anything` | its object, `{"c":15,"s":1}` |
 | inbound `"#<abc>"` tagged `*` | `ty: "Text"`, escaped: an actor became Text |
 | a Blob | `ty: "Text"` |
 | `&g` | `ty: "Tuple"`, no `re` |
 | a lambda | `re: "~_lambda_0", ty: "Text"` |
 | `Q(3)` | `re: 3, ty: "Integer"`: the term gone |
 | `P(x: 1, y: 2)` | `ty: [[{…}]]`, bracketed: malformed |
-| a Tuple `(1, k: "a")` | its internal object as `re` |
-| a Tuple `(head: 1, tail: 2)`, no `Anything` | `re: [1, null], ty: ["Integer"]`: a List cell, bracketed |
+| a Tuple `(head: 1, tail: 2)`, no `Anything` | `re: [1, null]`, a List cell (its `ty`, `{ head: "Integer", tail: "Integer" }`, right) |
 
-Erlang and rust weren't run; by their code the same holds wherever a value's kind is read off it:
+Rechecked on `main` 2a9102cb, after the typing pass: a Decimal held as `Anything` and a Tuple
+`(1, k: "a")` reply as they should (`re: 1.5, ty: "Decimal"`;
+`re: [1, { k: "a" }], ty: ["Integer", { k: "Text" }]`), so they're left out above. A term keeps its
+tag bound to an `Anything` local (`v Anything = Q(3)` replies `ty: ":Q"`) and loses it through an
+`Anything` param: the loss is at the crossing, not in the binding. On erlang, a declared Float
+`4.0` replies `re: 4, ty: "Float"`, a Decimal `2.00` `re: 2`, an inbound `4` tagged `Float`
+`ty: "Integer"`, as on js.
+
+Erlang and rust weren't run otherwise; by their code the same holds wherever a value's kind is read off it:
 a whole Float tagged Integer (erlang `bv_as_kind`, rust `bv_as_kind`; rust's `bv_wire_own_ty`
 says Float, so the two disagree), a Decimal losing its scale (`json_encode`, `BvDecimal::to_value`),
 a Blob tagged Text, a Text `#<…` taken for an address. Rust publishes any string shaped `box/7`
 as an actor (`bv_wire_own`); erlang encodes a pid or a fun not converted first as `null`.
+
+## null is no List
+
+Settled: an empty List is `[]` (`opre-list-tags-2026-12-10.md`: `return []` is `re: []`,
+`ty: ["%t", "List"]`), and `null` isn't one. js still takes it for one, the gap
+`session-2026-11-01-as-renders-or-fails.md` names: `null as List[Integer]` passes (an inbound
+`null`, its `List.size` 0), where erlang refuses it; a param typed `List[Integer]` refuses `null` on
+js. In memory js ends a List's cells with `null`, and erlang and rust let `null` fit `List` (read,
+not run). Rust's `as` not run.
 
 ## The number lexeme, broken everywhere
 
@@ -118,5 +133,4 @@ only at the crossing:
 - **An in-process call as a message.** js runs its own function calls through the message path;
   whether the one crossing takes them off it (values passed) or keeps the round trip with values
   that don't convert is a design choice for the js ticket.
-- **null ends a List** on js, and fits `List` on erlang and rust: whether `null` may stand for an
-  empty List anywhere. By `opre-list-tags-2026-12-10.md` an empty List is `re: []`; read as no.
+
