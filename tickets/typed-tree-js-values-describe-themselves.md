@@ -15,14 +15,13 @@ tuple, a List and a term's wire form are told by their keys (`_bvAsKind`, `BvObj
 |---|---|---|
 | a Float `4.0` | `re: 4, ty: "Integer"` | `re: 4e0, ty: "Float"` |
 | a Decimal `1.10`, declared | `re: 1.1` | `re: 1.10, ty: "Decimal"` |
-| a Decimal held as `Anything` | `re: {"c":15,"s":1}` | `re: 1.5, ty: "Decimal"` |
 | inbound `"#<abc>"` tagged `*` | `ty: "Text"`, escaped | an actor |
 | a Blob | `ty: "Text"` | `ty: "Blob"` |
 | `&g` | `ty: "Tuple"`, no `re` | the function value, its `%f` tag |
 | `Q(3)` (a term of one field) | `re: 3, ty: "Integer"` | `ty: ":Q"` |
 | `P(x: 1, y: 2)` | `ty: [[{…}]]` (bracketed) | `ty: ":P"` |
-| a Tuple `(1, k: "a")` | its internal object | `re: [1, { k: "a" }], ty: ["Integer", { k: "Text" }]` |
-| a Tuple `(head: 1, tail: 2)` | `re: [1, null], ty: ["Integer"]` | `re: { head: 1, tail: 2 }, ty: { head: "Integer", tail: "Integer" }` |
+| a Tuple `(head: 1, tail: 2)` | `re: [1, null]` (its `ty` right) | `re: { head: 1, tail: 2 }, ty: { head: "Integer", tail: "Integer" }` |
+| inbound `null`, `x as List[Integer]` | passes, `List.size` 0 | refused, as on erlang: `[]` is the empty List |
 
 Want:
 - Representations of their own for an address, a function value, a tuple, a List and a term; a
@@ -35,3 +34,11 @@ Want:
 - Decide (the note's Open): an own function's call passes values, or keeps its message round trip.
 
 Each row above a runtime test on every target. Waits on a Blob's wire form for its row.
+
+## Rechecked (2026-12-15, after the typing pass, 0921876c)
+
+At review of the investigation: a Decimal held as `Anything` and a Tuple `(1, k: "a")` already
+reply as wanted, so their rows are gone from the table; `(head: 1, tail: 2)`'s `ty` is right, its
+`re` still a List cell. Added `null` taken as a List (the gap of
+`session-2026-11-01-as-renders-or-fails.md`; erlang refuses it). A term loses its tag through an
+`Anything` param, not bound to an `Anything` local (`notes/typed-tree-target-values-2026-12-15.md`).
