@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-condition-refuses-a-nullable-boolean
 ---
 # A condition refuses a nullable Boolean
 
