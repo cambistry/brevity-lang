@@ -129,8 +129,8 @@ export const PLACES = [
   { name: 'braced lambda', tested: true, body: (r, f) => `w = () -> { return ${r.expr} }\n${f.body('w()', r.type)}` },
   { name: 'lambda', tested: true, body: (r, f) => `w = () -> ${r.expr}\n${f.body('w()', r.type)}` },
   { name: 'braced lambda\'s body', body: (r, f) => `w = () -> {\n${indent(f.body(r.expr, r.type))}\n}\nreturn w()` },
-  { name: 'guard', fits: (r, f) => !f.tail,
-    body: (r, f) => `if (1 < 2) {\n${indent(f.body(r.expr, r.type))}\n}\n${f.body(r.expr, r.type, 'u')}` },
+  { name: 'guard', fits: (r, f) => !f.tail, body: (r, f) => guarded(r, f, '1 < 2') },
+  { name: 'guard\'s fall-through', fits: (r, f) => !f.tail, body: (r, f) => guarded(r, f, '2 < 1') },
   { name: 'capture', fits: (r) => !several(r),
     body: (r, f) => `held = ${r.expr}\nw = () -> held\n${f.body('w()', r.type)}` },
   { name: 'instance\'s function', fits: (r) => r.type !== null,
@@ -138,6 +138,9 @@ export const PLACES = [
     members: (r) => `${echo(r).toLowerCase()} = ${echo(r)}()`,
     body: (r, f) => f.body(`${echo(r).toLowerCase()}.echo(${r.expr})`, r.type) },
 ];
+// The form guarded by `cond`, then again after the guard: the guarded path runs where `cond`
+// holds, the fall-through where it doesn't.
+const guarded = (r, f, cond) => `if (${cond}) {\n${indent(f.body(r.expr, r.type))}\n}\n${f.body(r.expr, r.type, 'u')}`;
 // A read of several values, not one tuple.
 const several = (r) => r.type === null && !r.tuple;
 // One echoing class a type, named for it.
