@@ -1,6 +1,9 @@
 ---
 created: 2026-12-09
 ---
+
+**Folded into `typed-tree-codegen-reads-only-ty`** (the user, 2026-12-15), with the other two
+targets' tickets: `typed-tree-bindings-and-one-typing-pass` made every codegen read `ty`.
 # Typed tree: erlang codegen reads ty
 
 Phase 2 of `notes/typed-tree-2026-12-09.md` (decision 6). Waits on phase 1

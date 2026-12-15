@@ -22,3 +22,6 @@ q-which-bv-board-behaviours-should-board-mjs-adopt
 reactive-holes-in-text-literals
 board-search-should-match-on-both-visible-title-and-slug
 typed-tree-check-mode-compares-inference-with-ty
+typed-tree-js-codegen-reads-ty
+typed-tree-erlang-codegen-reads-ty
+typed-tree-rust-codegen-reads-ty
