@@ -311,3 +311,39 @@ The report runs each row's code: none worse (above). Run, the shapes compiling o
 
 Not probed: shapes outside the matrix's reads, forms and places; programs the suite holds (run by
 `npm run test`).
+
+## Sent back from review (2026-12-14)
+
+A regression: the branch doesn't build the bv board, which `main` builds and prints on every
+target. `node opre/opre.mjs run kanban/bv --print` stops at compile: "'and' takes Booleans: this
+operand is 'Boolean | null'", at `kanban/bv/__main__.bv:1349–1351`:
+
+```brevity
+mine = i >= 0 and List.at(claimOwn, i)
+if s != "" and here == "active" and mine {
+```
+
+The typer types `mine` `Boolean | null` (rightly: `List.at` can miss), and the `and` check
+(src/validate.js, `node.boolOp`) refuses a nullable operand. That's against
+`notes/nullable-reads-2026-12-04.md`, "Not judged": a `T?` as a condition, a comparison operand and
+an `and`/`or` operand each takes a null as it is. A direct operand still passes, through
+validate's own `typeEnv`. Reduced, js, erlang and rust alike, `main` (f061336d) beside the branch
+(4b80dc49):
+
+| Shape | `main` | branch |
+|---|---|---|
+| `if s != "" and List.at(own, i) { … }` | compiles | compiles |
+| `mine = i >= 0 and List.at(own, i)`, then `if s != "" and mine` | compiles | refused |
+| `e = List.at(own, i)`, then `if s != "" and e` | compiles | refused |
+| `mine = …`, then `if (mine) 1 else 0` | compiles | compiles |
+
+With that throw made a warning in a scratch copy, it's the board's only stop: the branch's
+`--print` is `main`'s line for line on js and on erlang (1058 lines). `npm run test` doesn't
+compile the board, which is why the suite was green.
+
+Before readying again:
+1. The `and`/`or`/`not` check takes a nullable operand as it is, per the note, written directly or
+   bound to a name first. Tests on every target: both forms, compiled and run.
+2. Build the board on every target before readying: `--print` on js, erlang and rust, each the
+   same as `main`'s.
+3. A section saying how each point of this send-back was addressed.
