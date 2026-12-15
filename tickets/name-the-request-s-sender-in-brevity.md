@@ -15,3 +15,9 @@ breaks.
 
 `(:fr)` (the user, 2026-12-15): the group follows the key. Done on `change-opre-from-to-fr`'s
 branch, with the key's rename.
+
+## Done
+
+By e9d0d8c2 ("A message names its sender fr"): a function's request group binds the sender,
+`()(:fr)` and `()(fr: f)`. Covered by `__tests__/functions/request_from.test.js`. Closed
+2026-12-15 on that test.
