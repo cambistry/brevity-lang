@@ -1,6 +1,6 @@
 ---
 created: 2026-12-12
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-several-values-reply-in-a-named-field-is-refused-with-one-error-everywhere
+commit: https://github.com/cambistry/brevity-lang/commit/7be6f761aa6ae28ab5a2d628461c9cbfbada2a7d
 ---
 # A several-values reply in a named field is refused with one error everywhere
 
