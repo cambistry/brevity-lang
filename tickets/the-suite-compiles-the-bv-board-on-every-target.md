@@ -28,3 +28,58 @@ Want:
   typing ticket: identical, 1058-1060 lines).
 - The test-scoping rules that name the projects (`memory/testing.md`, `refresh.mjs`'s choice of
   tests) say that `npm run test` includes the board.
+
+## Done
+
+- **`npm run test` runs `test:board`** after `test:opre`, each a run of its own. The board's
+  project stays its own (`jest.config.js`); `memory/testing.md`, `work.md`'s readying step and
+  `refreshTestsFor`'s comment (kanban/branch.mjs) say the suite includes it.
+- **The board is built and run on every target:** `kanban/bv/__tests__/print.test.js` runs its
+  `--print` cases on js, erlang and rust, each expecting the same literal output. Building
+  `__main__` builds all 11 `.bv` files of the app (each is reached from it), through each target's
+  own compiler; a codegen error names its file, a cargo or erlc failure its file and messages.
+  Decided: `--print` is compared on every target, by the same expectations.
+- **Its builds are kept** in `kanban/bv/__tests__/.opre-build` (ignored), linked into each run's
+  root, so cargo's dependencies stay built.
+- **A binary is rebuilt only when its generated code changed** (`opre/built_from.mjs`): `<binary>.from`
+  holds the hash of the code it was built from, written once the binary is built. `build` reports
+  `built`. This also fixes `opre-an-interrupted-build-marks-its-old-binaries-current` (Exterminate):
+  a binary whose build stopped doesn't match its code, and is built again (test in
+  `__tests__/opre/build`).
+- **Generated code is its source's alone:** five module counters (`fileSeq`, `__tuple_slot`,
+  erlang's `LV`/`WireE`, rust's `_lfcall_`) kept counting across compiles, so a file's names
+  depended on what the process compiled before it, and 4 of the board's files changed code on
+  every rebuild. `src/name_counters.js` restarts them at each program's parse; test
+  `__tests__/compile/generated_names.test.js` on every target.
+- **A closed erlang host dropped nothing:** a message on its way after `close` hit a null VM
+  (`Cannot read properties of null (reading 'stdin')`), found by the print test's second erlang
+  run. A closed VM drops it, as a rust actor does, and isn't started again. `host.close()` settles
+  once the VM and rust processes have exited, so opre's erlang target test no longer leaves its
+  jest worker running.
+
+### Cost (this station, 2026-12-15)
+
+| Board build | erlang | rust |
+|---|---|---|
+| Nothing kept (cargo's dependencies too) | 31 s | 342 s |
+| A compiler change, every file's code changed | 27 s | 338 s |
+| A compiler change, the code unchanged | 3.7 s | 2.8 s |
+| Kept, nothing changed (the print file whole) | 2.8 s, all three targets |
+
+The second row is filed: `opre-builds-an-app-s-rust-binaries-in-one-cargo-run` (top of To Do).
+
+### Probed
+
+| Shape | `main` | branch |
+|---|---|---|
+| Board `--print`, js | passes (the suite's only target) | passes |
+| Board `--print`, erlang | not built by the suite | passes; a second run in one process passes (failed before the VM fix) |
+| Board `--print`, rust | not built by the suite | passes |
+| A file compiled again after another (js, erlang, rust) | code differs (`__tuple_slot1`→`6`→`11`) | identical |
+| A compiler change, same code: binaries built (erlang, rust) | all 11 | none |
+| A build whose beam step failed, then built again | the stale beam reused | the beam built |
+| `npm run test` | — | green: 37269, opre 103, board 299 |
+
+Not probed: the board on `main` under erlang and rust (the suite never built it there; the typing
+ticket's hand comparison found them identical). The board project's own leaking worker is on
+`main` too: filed `a-board-test-leaves-its-jest-worker-running` (Inbox).
