@@ -2025,7 +2025,9 @@ function genRustCondition(expr, typeEnv, eCtx) {
   // (\`a and b\` of a cell's), of whatever Rust type its branches made it.
   if (expr.type === 'FunctionCallExpr' || expr.type === 'IfExpr') return `{ let _c = bv_val(${raw}); _c != Value::Null && _c != json!(false) }`;
   // A field's or an element's value is a Value; a computed Boolean a bool: either is read so.
-  if (expr.type === 'DotAccessExpr' || expr.type === 'ListMethodExpr' || expr.type === 'DotCallExpr') return `(${raw}).bv_truthy()`;
+  // So is a \`??\`'s, a Value of either side.
+  if (expr.type === 'DotAccessExpr' || expr.type === 'ListMethodExpr' || expr.type === 'DotCallExpr'
+    || (expr.type === 'BinaryExpr' && expr.op === '??')) return `(${raw}).bv_truthy()`;
   return raw;
 }
 

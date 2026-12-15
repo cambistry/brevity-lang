@@ -449,6 +449,22 @@ field is `name: Type`, filled and read by name. Type field access is local
 value access, not a CAM round trip. A `Point(1, 2)`
 is a value. An `*Point(1, 2)` is an actor with the same shape.
 
+## Conditions
+
+A condition (`if`, `repeat while`, each operand of `and`, `or`, `not`) takes a
+`Boolean`, its truth, or a value that may be null of another type, a presence
+test that narrows the name. A `Boolean?` is refused, since null and false would
+read alike: say which is meant. `and`, `or` and `not` give a `Boolean`.
+
+```brevity
+b = List.first(boxes)            \ b Box?
+if (b) { return b.who() }        \ present: b is a Box inside
+f = List.at(flags, i)            \ f Boolean?
+if (f == true) { … }             \ or 'f ?? false', or 'f != null'
+```
+
+See [notes/boolean-conditions-2026-12-15.md](./notes/boolean-conditions-2026-12-15.md).
+
 ## Data and Collections
 
 Core scalar and collection behavior is documented beside the tests:

@@ -1,6 +1,6 @@
 # A condition takes a Boolean or a presence test, never a `Boolean?` — 2026-12-15
 
-Decided with the user, not implemented (ticket `a-condition-refuses-a-nullable-boolean`).
+Decided with the user (ticket `a-condition-refuses-a-nullable-boolean`).
 Supersedes, in `nullable-reads-2026-12-04.md`, "Not judged" for a condition and an `and`/`or`
 operand: a `T?` there takes a null as it is except when `T` is Boolean. A comparison operand and a
 lookup's needle stay not judged.
@@ -67,8 +67,8 @@ doesn't narrow `List.at`'s reply: the type knows no index range.
 
 ## Open
 
-- **`Anything` in a condition.** It may hold a Boolean or a null. Either it keeps the runtime
-  reading (`null` and `false` both fail), or it's refused until narrowed (`as Boolean`,
-  `!= null`).
-- **`not f` of a `Boolean?`.** `not t` of another `T?` is an absence test; for a `Boolean?` it has
-  the same two readings, so it's refused too: `f != true`, `f == false` or `f == null`.
+Each taken as a default in building it, the user's to confirm:
+
+- **`Anything` in a condition** keeps the runtime reading: `null` and `false` both fail. The
+  other reading, refused until narrowed (`as Boolean`, `!= null`), is open.
+- **`not f` of a `Boolean?`** is refused, as leaned: `f != true`, `f == false` or `f == null`.

@@ -237,12 +237,12 @@ dim, the handle in its station's colour between dim brackets.
 claimStyled = (slug Text, ls List[Text]) -> {
   i = List.index_of(claimSlugs, slug)
   if i < 0 { ls } else {
-    bold = if (List.at(claimOwn, i)) "\u{1b}[1m" else ""
-    dim = if (List.at(claimStale, i)) "\u{1b}[2m" else ""
+    bold = if (List.at(claimOwn, i) == true) "\u{1b}[1m" else ""
+    dim = if (List.at(claimStale, i) == true) "\u{1b}[2m" else ""
     cs = "#{bold}#{dim}"
     handle = List.at(claimHandles, i) as Text
     colour = List.at(claimColours, i) as Integer
-    says = if (List.at(claimBlocked, i)) ": Blocked" else ""
+    says = if (List.at(claimBlocked, i) == true) ": Blocked" else ""
     l = List.last(ls) as Text
     at = Text.index_of(l, " [#{handle}#{says}]")
     after = at + 3 + Text.size(handle) + Text.size(says)

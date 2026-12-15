@@ -15,7 +15,7 @@ import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEn
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
 import { inferType, markFunctionValues, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
-import { lowerTypeValueReads } from './type_value_reads.js';
+import { lowerTypeValueReads, shownExpr } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { addressShown, dependencyAliases } from './type_shown.js';
 import { renderType } from './type_tree.js';
@@ -33,7 +33,7 @@ import { checkInitOrder } from './init_order.js';
 import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
-import { BUILTIN_TYPE_NAMES, launchStatement } from './ast.js';
+import { BUILTIN_TYPE_NAMES, launchStatement, binaryExpr, nullLiteral } from './ast.js';
 import { LIST_METHODS } from './list_methods.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX } from './subclass.js';
 import { buildsBase } from './super_calls.js';
@@ -380,6 +380,62 @@ function walkGuarded(ast, visit) {
       walk(fn.body, new Set());
     }
   }
+}
+
+// The first line a value's parts were written on, if any holds one.
+const lineIn = (e, seen = new Set()) => {
+  if (!e || typeof e !== 'object' || seen.has(e)) return undefined;
+  seen.add(e);
+  if (e.loc?.line) return e.loc.line;
+  for (const v of Object.values(e)) { const l = Array.isArray(v) ? v.map(x => lineIn(x, seen)).find(Boolean) : lineIn(v, seen); if (l) return l; }
+  return undefined;
+};
+
+// A condition (notes/boolean-conditions-2026-12-15.md): an `if`'s, a `repeat while`'s or
+// `until`'s, and each operand of `and`, `or` and `not`. It takes a Boolean, its truth; a value
+// that may be null of a type not Boolean, a presence test; `Anything`, as it holds. A `Boolean?`
+// is refused: null and false would read alike. Each is judged by its type (src/typing.js), written
+// in place or bound first alike. `and` and `or` give a Boolean: an operand that is their value,
+// a presence test, is made `!= null`.
+function checkConditions(ast) {
+  const seen = new WeakSet();
+  const judge = (e, op) => {
+    const t = e?.ty;
+    if (t === undefined || t === 'Boolean' || t === 'Anything') return 'truth';
+    const present = encMembers(t).filter(m => m !== null);
+    if (present.length < encMembers(t).length && !present.includes('Boolean')) return 'presence';
+    const name = shownExpr(e);
+    const line = lineIn(e);
+    const at = line ? ` (line ${line})` : '';
+    if (present.length === 1 && present[0] === 'Boolean') {
+      throw new Error(op === 'not'
+        ? `'${name}' may be null or false: write '${name} != true', '${name} == false' or '${name} == null'${at}`
+        : `'${name}' may be null or false: write '${name} == true', '${name} ?? false' or '${name} != null'${at}`);
+    }
+    if (op === 'if' || op === 'repeat') throw new Error(`A condition takes a Boolean, or a value that may be null: '${name}' is '${shown(t)}'${at}`);
+    throw new Error(`'${op}' takes Booleans: this operand is '${shown(t)}'${at}`);
+  };
+  const presence = (e) => typed(binaryExpr('!==', e, typed(nullLiteral(), null)), 'Boolean');
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    // Inner first: an `and` an `if` tests gives its Boolean before the `if` is judged.
+    for (const v of Object.values(n)) {
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === 'object' && v.type) walk(v);
+    }
+    if (n.type === 'IfExpr' && n.boolOp === 'and') {
+      judge(n.cond, 'and');
+      if (judge(n.then.expr, 'and') === 'presence') n.then.expr = presence(n.then.expr);
+      typed(n, 'Boolean');
+    } else if (n.type === 'IfExpr' && n.boolOp === 'or') {
+      judge(n.cond, 'or');
+      if (judge(n.else.expr, 'or') === 'presence') n.else.expr = presence(n.else.expr);
+      typed(n, 'Boolean');
+    } else if (n.type === 'IfExpr' && n.boolOp === 'not') judge(n.cond, 'not');
+    else if (n.type === 'IfExpr' || n.type === 'WhileStatement') judge(n.cond, n.type === 'IfExpr' ? 'if' : 'repeat');
+  };
+  for (const actor of ast.actors || []) walk(actor);
 }
 
 // A value that may be null used where a value is needed: an operand of arithmetic or an
@@ -1292,6 +1348,7 @@ function validateProgram(ast, options = {}) {
   // A file binding of an actor, typed by it, as the typer reads it.
   typeFileActorBindings(ast);
   const untyped = typeProgram(ast, remotesParsed, options.remotes);
+  checkConditions(ast);
 
   // ── Template tags must be imported as destructured elements from a service ──
   // An XML `<tag>…</tag>` is a service-agnostic language form: it lowers to a
@@ -4644,19 +4701,6 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const params = node.decl.fields.map(f => ({ positional: !f.named, name: f.name, typeEnc: f.paramTypeEnc }));
       const label = node.typeNameEnc?.startsWith?.(':') ? shown(node.typeNameEnc) : node.typeName;
       checkClauseTypes({ params }, extractCallArgs(node), `Type construction '${label}(...)'`);
-    }
-    // `and`, `or`, `not` take Booleans: an operand of another known type is an error.
-    if (node.type === 'IfExpr' && node.boolOp) {
-      const operands = node.boolOp === 'and' ? [node.cond, node.then.expr] : node.boolOp === 'or' ? [node.cond, node.else.expr] : [node.cond];
-      for (const operand of operands) {
-        const t = argTypeOf(operand);
-        // `not t` of a value that may be null asks whether it's absent, as `if (t)` asks
-        // whether it's present (a null guard, checkNullGuards).
-        if (node.boolOp === 'not' && t !== undefined && t !== null && encMembers(t).includes(null)) continue;
-        if (t !== undefined && t !== null && t !== 'Anything' && !acceptsArg(t, 'Boolean')) {
-          throw new Error(`'${node.boolOp}' takes Booleans: this operand is '${shown(t)}'`);
-        }
-      }
     }
     for (const val of Object.values(node)) {
       if (Array.isArray(val)) {

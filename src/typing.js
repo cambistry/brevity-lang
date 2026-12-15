@@ -694,6 +694,8 @@ class Typer {
     if (!node.else) types.push(null);
     if (recursed && !types.length) throw new Recursion();
     if (recursed && ctx.fn) ctx.fn.recursed = true;
+    // `and`, `or` and `not` give a Boolean, never an operand's value (src/validate.js checkConditions).
+    if (node.boolOp) return 'Boolean';
     const joined = joinBranchTypes(types);
     if (joined !== undefined || types.includes(undefined)) return joined;
     // Branches of whole replies (`if (c) pair() else mixed()`): their union. Of values that

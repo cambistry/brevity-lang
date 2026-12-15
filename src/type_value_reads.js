@@ -133,7 +133,13 @@ export function lowerTypeValueReads(ast, decls) {
   }
 }
 
-const shownExpr = (e) => e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name
+// A value as a message names it: a name, a call by what it calls; else `…`.
+const BUILT_IN_NAMESPACE = { ListMethodExpr: 'List', TextMethodExpr: 'Text', BlobMethodExpr: 'Blob', GraphemeTextMethodExpr: 'Text', MathMethodExpr: 'Math' };
+export const shownExpr = (e) => e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name
+  : e?.type === 'StringLiteral' ? JSON.stringify(e.value)
+  : ['IntLiteral', 'DecimalLiteral', 'BoolLiteral'].includes(e?.type) ? String(e.value)
   : e?.type === 'TypeConstruction' ? `${typeShown(e.typeNameEnc)}(…)`
+  : BUILT_IN_NAMESPACE[e?.type] ? `${BUILT_IN_NAMESPACE[e.type]}.${e.method}(…)`
+  : e?.type === 'DotAccessExpr' && e.object?.type === 'Identifier' ? `${e.object.name}.${e.property}`
   : e?.type === 'DotCallExpr' && e.object?.type === 'Identifier' ? `${e.object.name}.${e.method}()`
   : e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? `${e.callee.name}()` : '…';

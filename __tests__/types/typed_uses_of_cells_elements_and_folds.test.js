@@ -29,7 +29,7 @@ const script = `
     if (Text.contains(line, /^[a-z]+$/)) Text.replace(line, /[aeiou]+/, "-") else Text.after(line, /#[ \\t]+/)
   }
   @own = (i Integer) -> {
-    own = i >= 0 and List.at(flags, i)
+    own = i >= 0 and List.at(flags, i) == true
     own
   }
   @scrolled = (hs List[Integer], start Integer) -> {

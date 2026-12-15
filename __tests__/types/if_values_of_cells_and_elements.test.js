@@ -10,7 +10,7 @@ const script = `
   dragging *Boolean = true
   busy *Boolean = false
   @dim = (i Integer) -> {
-    d Text = if (List.at(stale, i)) "\\u{1b}[2m" else ""
+    d Text = if (List.at(stale, i) == true) "\\u{1b}[2m" else ""
     return d
   }
   @who = (agent Boolean) -> {

@@ -31,9 +31,10 @@ Types are honest, and caught at compile time; `as T` is the one checked narrowin
 
 ## Not judged
 
-A `T?` as a condition (`if List.at(flags, i) { … }`), a comparison operand (`==`, `!=`), an
-`and`/`or` operand, and a lookup's needle (`List.index_of(xs, v)`, `List.contains`): each takes
-a null as it is.
+A comparison operand (`==`, `!=`) and a lookup's needle (`List.index_of(xs, v)`,
+`List.contains`): each takes a null as it is. A condition and an `and`/`or`/`not` operand are
+judged by `boolean-conditions-2026-12-15.md`: a `T?` there is a presence test, a `Boolean?`
+refused.
 
 ## Open
 

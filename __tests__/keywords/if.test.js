@@ -10,10 +10,6 @@ describe('if — runtime', () => {
         result Integer = if (cond) 1 else 0
         return :result
       end @nullFalsy
-      @zeroTruthy = () -->
-        result Integer = if (0) 1 else 99
-        return :result
-      end @zeroTruthy
 
     \ Comparison operators
       @eqTrue = () -->
@@ -703,13 +699,6 @@ describe('if — runtime', () => {
     );
   });
 
-  it('Boolean literals — 0 (integer zero) is truthy', async () => {
-    await expectBehavior(script,
-      { input: { id: '4', op: 'zeroTruthy', fr: 'c' } },
-      { output: { id: '4', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } },
-    );
-  });
-
   // ═══════════════════════════════════════════════════════════════════════════════
   // Comparison operators
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -1333,6 +1322,12 @@ describe('if — runtime', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('if — compile errors', () => {
+  it('a condition of a type neither Boolean nor one that may be null', () => {
+    expect(() => compileSource(`
+      @test = { result Integer = if (0) 1 else 99; return :result }
+    `)).toThrow("A condition takes a Boolean, or a value that may be null: '0' is 'Integer'");
+  });
+
   it('plain assignment to outer-scope variable inside block → compile error', () => {
     expect(() => compileSource(`
       @test = () -->
@@ -1701,7 +1696,7 @@ describe('if — where the condition ends', () => {
 describe('if — parens around the condition', () => {
   const script = `
     @inline = (a Integer, b Integer) -> {
-      x Integer = if (a + b) 1 else 0
+      x Integer = if (a < b) 1 else 0
       y Integer = if (a > b) (a - b) else (b - a)
       return (x, y)
     }
