@@ -28,3 +28,22 @@ leaves it. Folds `typed-tree-js-codegen-reads-ty`, `typed-tree-erlang-codegen-re
 Gate as the one-typer ticket's: generated code identical to `main` per target over every matrix
 shape and program, or each difference a report row turned green, named; the reply-shape report, no
 row worse; `npm run test` green; more lines deleted than added.
+
+## Progress
+
+Working notes (the branch `t/typed-tree-codegen-reads-only-ty`):
+- The gate: `$S/gennorm.mjs <root> <target> <out>` hashes each matrix shape's and program's
+  generated code; compared with a hash of `main`'s per target. Differences so far: `a mixed List
+  held as anything | bound | guard` and its fall-through on js and erlang (the env typed `v`
+  `List[Integer]` for `[1, "a"]`; its binding says `List[Integer | Text]`; the row fails on `main`
+  too).
+- `src/shape_holds.js` `nameTy(node)` (a name's binding's type; a rest param's none, as the env
+  gave) and `captureTy(fn, name)` (a capture's, read where the lambda reads it).
+- js: done. `ctx.currentTypeEnv`, `buildTypeEnv` and `bindLocalType` gone; `declaredNames` (a Set)
+  seeds each body's SSA scope, which is all the env's keys were for.
+- erlang: every `typeEnv.get` reads a binding; `ctx.currentTypeEnv` is `ctx.fnValuesSelfSent` (in a
+  handler's body, a function value is called by its address: the env was set only there). The
+  env is still built (`buildTypeEnv`) for its `.has` reads and `genLocals`'s loop finding locals
+  that hold an address (`localInstanceVars`, a receiver found by form): next, the receivers by `ty`,
+  then the env a Set of names.
+- rust: not started.
