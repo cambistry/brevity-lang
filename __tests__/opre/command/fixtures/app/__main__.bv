@@ -1,4 +1,5 @@
 use Command
+use cwd: here = Command
 
 line List[Text] = Command.args
 
@@ -14,4 +15,13 @@ line List[Text] = Command.args
 
 @mode = {
   return List.first(line)
+}
+
+@cwd = {
+  d Text = Command.cwd
+  return d
+}
+
+@here = {
+  return here
 }

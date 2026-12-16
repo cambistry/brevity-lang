@@ -3654,7 +3654,8 @@ function readDestructuredReads(ast, remotesParsed) {
     if (!d) return null;
     const loc = n.loc ?? undefined;
     const object = { type: 'Identifier', name: d.name, ...(loc && { loc }) };
-    point(object, d.declares);
+    // The dependency's binding: its own, or, where a `use` of the name came first, that one's.
+    point(object, d.declares ?? d.binding);
     return { type: 'DotAccessExpr', object, property: n.binding.decl.remote, ...(loc && { loc }) };
   };
   const shorthand = (f) => !f.expr && !f.value && f.binding;

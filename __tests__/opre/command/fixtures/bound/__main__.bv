@@ -1,4 +1,4 @@
-use :args, :program = Command
+use :args, :program, :cwd = Command
 
 line List[Text] = args
 
@@ -17,4 +17,8 @@ line List[Text] = args
 
 @mode = {
   return List.first(line)
+}
+
+@folder = {
+  return cwd
 }

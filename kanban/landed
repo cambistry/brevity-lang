@@ -745,3 +745,4 @@ the-suite-compiles-the-bv-board-on-every-target
 the-board-s-kept-builds-are-shared-and-keyed-by-everything-they-re-built-from
 typed-tree-codegen-reads-only-ty
 a-command-service-gives-a-program-its-command-line
+should-command-answer-the-folder-it-was-run-from
