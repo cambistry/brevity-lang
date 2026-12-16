@@ -83,3 +83,24 @@ Want:
 A branch from `main` (`typed-tree-codegen-reads-only-ty` landed, f1c06081): js's representations (address, function value, tuple, List, term; Blob a
 `Uint8Array`) and erlang's wrappers, the one conversion each way per target, the table's rows as
 runtime tests on every target.
+
+## Progress
+
+Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
+- The rows are `__tests__/values/values_describe_themselves.test.js`, on every target. At the
+  start: Float and Decimal pass everywhere (the lexeme ticket); `null` as a List passes on erlang
+  and rust; the rest fail on all three (rust's are `typed-tree-rust-values-describe-themselves`'s).
+  The Decimal row wants `re: 1.1`: whether `1.10` keeps its scale is
+  `decide-whether-a-decimal-keeps-its-scale`'s.
+- Found: a reply's tag of an expression is read off \`re\` after \`_bv_to_wire\` (genTyBody's
+  \`inReply\`), so \`id(Q(3))\` is tagged \`Integer\`; \`~id\` itself tags right, from \`x\`.
+- Plan, each step green on js and erlang before the next:
+  1. js: a reply's values raw in the handler, its tags off them, the wire form made after.
+  2. js: a List its own class (its cells), so a Tuple named \`head\`/\`tail\` is no List.
+  3. js: an address (an actor held remotely), a function value, a Blob (\`Uint8Array\`) each its own.
+  4. js: \`null\` no List (\`as\`, a param).
+  5. js: one conversion out (a value to its JSON and tag, by what it is) at the crossing, one in;
+     \`wireValue\`, \`argWireVal\`, \`genReBody\`'s wire forms and \`#send\`/\`#fire\`/\`#childSend\`/
+     \`#sendNew\`/\`#_wireOwn\`'s repeats go; an own call carries values unconverted.
+  6. erlang: the wrappers, one conversion each way.
+
