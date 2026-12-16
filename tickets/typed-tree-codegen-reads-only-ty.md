@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/typed-tree-codegen-reads-only-ty
 ---
 # Typed tree: codegen reads only `ty`
 
