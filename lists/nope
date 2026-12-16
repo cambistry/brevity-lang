@@ -25,3 +25,4 @@ typed-tree-check-mode-compares-inference-with-ty
 typed-tree-js-codegen-reads-ty
 typed-tree-erlang-codegen-reads-ty
 typed-tree-rust-codegen-reads-ty
+typed-tree-erlang-values-describe-themselves
