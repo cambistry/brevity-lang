@@ -72,3 +72,49 @@ of the value.
   `op: [[buildEventValue(ev)], selector]`) becomes `op: { [selector]: event }`, `ty: "HTML:Event"`.
 - **The refusals reply as errors,** each saying what was malformed: two keys, an empty or
   bracketed one-slot arg tuple, an array.
+
+## Decisions
+
+- **The refusal codes** (a default, 2026-12-15; the ticket asks only that each say what's
+  malformed): an array `op` is `bad_op`, as a malformed op was; an object of no key or several
+  `op_keys`, keyed `op`; `{ f: [] }` `op_no_args`; `{ f: [x] }` `op_one_bracketed`, whatever its
+  tag (a List of one travels as its element, so `[x]` is never one value's form).
+- **Where:** at each target's crossing, as the ticket's Work names. Inside, each runtime holds a
+  call as `[args, name]`; the values tickets rework that hold.
+
+## Done
+
+On `t/opre-op-args-as-a-call-object`, on 59d1c3d5. The rule in
+`notes/opre-op-call-object-2026-12-15.md`, superseding the `op` column of the 12-11 note.
+
+- **js** (src/codegen/javascript/runtime/wire.js): `_bv_op_in` (wire to held, or the refusal) and
+  `_bv_op_out` (held to wire, idempotent). An actor's public `receive` is its host's entry: it
+  translates, refuses there, and hands on to `_receive`, which every internal delivery calls (a
+  child, a held actor, the outer chain, self); its posts leave through `_bv_op_out`
+  (`#_withReplyFrom`). A child's `post` reaches its parent's `receive` as a wire message.
+  `_bv_message_map` reads a call object's args by `ty` (the wire text's lexemes).
+- **erlang:** `bv_take_wire_` after the one decode (`bv_op_in_`, the refusal written there);
+  every line out through `json_line_` (`bv_op_out_`), the fault line on stderr apart.
+- **rust:** `Actor::bv_off_wire` at the three decode sites (`bv_op_in`, the refusal sent there);
+  `bv_op_out` in the writer thread.
+- **browser:** the page's bus holds `[args, name]`: `inward` translates in, an actor's and the
+  host's handlers out. The event route reaches its handler as `{ <selector>: event }`, tagged
+  `HTML:Event` (asserted in `__tests__/html/event.dom.test.js`). Posts cross from the page as wire
+  text, as messages in do (Playwright's serializer drops an own `__proto__` key).
+- **opre:** `host.mjs` hands `File` and `Dir` the held form (they reply only); the board's system
+  actors (`kanban/bv/system/*.mjs`) and the opre fixtures read the call object;
+  `opre/README.md` to the rule.
+- **The key is data:** read as the object's one own key on every target. Copies that assigned keys
+  (`_bv_sorted`, the browser host's address and tag rewrites, the harnesses' `normalizeBigInts`)
+  define them, so a `__proto__` key stays a key (`__tests__/exceptions/unhandled.test.js`: a call
+  named `__proto__`, `constructor` or `toString` is unhandled, on every target).
+- **Tests:** 2361 messages rewritten by a codemod (`[[a], 'f']` to `{ f: a }`, `[[a, b], 'f']` to
+  `{ f: [a, b] }`, `[[], 'f']` to `'f'`); the refusals in `__tests__/cam/one_slot_inside.test.js`
+  (an array, two keys, `{ f: [] }`, `{ f: [x] }`, a tag in brackets), each on every target; the
+  reply-shape matrix's `wireMessage` builds the call form (`_bv_op_out`) and checks each row's
+  message by `_bv_op_in`.
+- **`ty` unchanged:** a one-slot arg's tag collapses on every target (`'Integer'`, checked by the
+  existing one-slot tests).
+- Each runtime's held-form checks (`_bv_malformed`, `bv_bad_wire_`, `bv_bad_args`) stay general
+  over several arg tuples: no array reaches them from the wire, and chains, when built, are the
+  12-15 proposal's.
