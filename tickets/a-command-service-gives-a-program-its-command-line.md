@@ -101,6 +101,7 @@ A stand-in `.mjs` actor with `Command`'s document (so `main` compiles the same s
 | call shorthand `Echo.echo(:program)` | no build¹ | no build¹ | no build¹ | ✓ | ✓ | ✓ |
 | guard `if (…) { return program }`, then a tail | no build¹ | no build¹ | no build¹ | ✓ | ✓ | ✓ |
 | `args()`, a call | no build¹ | no build¹ | no build¹ | ✓ | ✓ | ✓ |
+| a class's function: `return program`; `xs List[Text] = args` (own app) | ✗ ex; ✓ | no build | no build | ✓ | ✓ | ✓ |
 | `return :program` (own app) | ✗ ex | ✗ `"program"` | no build | ✓ | ✓ | no build³ |
 | `use Command`: `Command.args`, `.program`, file level (`__tests__/opre/command`) | — | — | — | ✓ | ✓ | ✓ |
 
@@ -114,6 +115,5 @@ A stand-in `.mjs` actor with `Command`'s document (so `main` compiles the same s
 Found writing the tests: two apps in one erlang host share a root module,
 `erlang-two-apps-in-one-host-share-a-root-module` (Exterminate); the test starts one host per app.
 
-Not probed: a destructured read inside a class's function or a class's block (no class shape
-here), a spread `return ...args`, named args to a builtin, the deferred path. A param can't share
+Not probed: a class's block, a spread `return ...args`, named args to a builtin, the deferred path. A param can't share
 a destructured name (the parser reserves it), so no shadowing shape exists.
