@@ -51,13 +51,14 @@ path a program is given on its command line is outside the app: the board's fold
 
 ### Probed
 
-One app, absolute paths under a scratch folder outside it (`P/far`), run on `main` and the branch.
+One app, absolute paths under a scratch folder outside it (`P/far`), run on `main` and the branch
+(rust, both, without the lambda, which fails its build: ²).
 
 | Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
 |---|---|---|---|---|---|---|
 | file level `top = File("/…/one.txt")`, read as Text | ✗¹ | ✗¹ | ✗¹ | ✓ | ✓ | ✓ |
 | in a handler, interpolated `File("#{far}/two.txt")` | ✗¹ | ✗¹ | ✗¹ | ✓ | ✓ | ✓ |
-| `:path = top` | `null`¹ | `null`¹ | ✓ build, `null`¹ | ✓ absolute | ✓ absolute | ✓ absolute |
+| `:path = top` | `null`¹ | `null`¹ | `null`¹ | ✓ absolute | ✓ absolute | ✓ absolute |
 | file level `Dir("/…/*.txt")`, `:names` | `[]`¹ | `[]`¹ | `[]`¹ | ✓ | ✓ | ✓ |
 | in a lambda's body, `File("#{far}/#{n}")` read as Text | ✗ ex | ✗ ex | no build² | ✓ | ✓ | no build² |
 | relative `File("../far/one.txt")`, its `path` | `/../far/one.txt` | same | same | ✓ absolute | ✓ absolute | ✓ absolute |
