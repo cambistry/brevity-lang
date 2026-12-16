@@ -78,12 +78,6 @@ Want:
 
 - **Before `opre-op-args-as-a-call-object`** (the user, 2026-12-15: the typed-tree work first).
 
-## Next
-
-A branch from `main` (`typed-tree-codegen-reads-only-ty` landed, f1c06081): js's representations (address, function value, tuple, List, term; Blob a
-`Uint8Array`) and erlang's wrappers, the one conversion each way per target, the table's rows as
-runtime tests on every target.
-
 ## Progress
 
 Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
@@ -177,10 +171,46 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
   spread reply and a List function's writer tail stay held (`bv_re_held_`). An own call's args are
   tagged by their types where it's made, on js (`genCallTags`, `#selfSend`/`#_ctxSend`'s `tags`)
   and rust (`bv_call_tagged`), a dynamic slot by its value. The note's table and Open updated.
-- Next (the user, 2026-12-15: all of it in this ticket, one probe run): step 5, one conversion out
-  and one in per target; the per-site packing (`wireValue`, `argWireVal`, `posWire`/`genReWire`,
-  erlang's `erlTypeWireWrap`/`genReplyFieldWire`, rust's `genRustReWireOne`) and the runtime's
-  repeats (`#send`, `#fire`, `#childSend`, `#sendNew`, `#_wireOwn`, `_bv_wire_lists`,
-  `_bv_reply_of`; erlang's reply chain and shape guesses) go; an actor held remotely, and erlang's
-  and rust's Blob, values of their own everywhere. Then the reports on all three targets, once.
+
+## Done
+
+On `t/typed-tree-js-values-describe-themselves`. js: a List's cell marked, a Blob a `Uint8Array`,
+an actor held remotely a `BvAddr` everywhere, a function value its address and signature, `null`
+no List; one conversion out (`_bv_out`) where a value leaves, an own call's args tagged by their
+types (`genCallTags`). erlang: a Blob `{bv_dyn, B, <<"Blob">>}` everywhere, a tuple held as its
+pair `{Pos, Named}` (Named a sorted keyword list) to the crossing, one conversion out (`bv_out_`),
+own-call args tagged by type (`erlCallArgTyped`); every shape guess gone (`bv_object_untyped_`),
+only what is untagged by design passing untagged. rust: an own call's args tagged by type
+(`bv_call_tagged`). The rows are `__tests__/values/values_describe_themselves.test.js`, on every
+target. Design in `notes/typed-tree-values-held-2026-12-15.md`. Left to
+`typed-tree-rust-values-describe-themselves`: rust's Blob and actor their own values outside a
+dynamic slot, its per-site wire forms; erlang's actor is its own value only in a dynamic slot
+(the note's Open).
+
+### Probed
+
+`npm run report:shapes` (`__tests__/types/reply_shapes.js`: every read × form × place, with the
+wire rows and the programs, 4617 rows), `main` (f1c06081, a scratch worktree) beside the branch:
+
+| target | main | branch | worse | better |
+|---|---|---|---|---|
+| js | 4187 | 4367 | 0 | 180: a rest param, bare and in parens (82); a call of a lambda, braced or not, replying its rest param (26); a term held by an `Anything` param (63); a recursive local function replying several values (8); the program of a rest param bound, then replied |
+| erlang | 3986 | 4050 | 0 | 64: a term held by an `Anything` param, in every place and form |
+| rust | 3335 | 3363 | 0 | 28: a term held by an `Anything` param |
+
+- The first branch run had 2 worse on erlang: a lambda local's term value through an instance's
+  function, bare and whole (`{"0":0,"__type":":Qn","n":1}` for `[0,{"n":1}]`). A handler's reply,
+  held as its pair, was read by a caller's `self_send` as a term's wire form and made field `"0"`.
+  Fixed: `bv_unwire_slot` leaves a held pair as it is. Tested in
+  `__tests__/types/term_value_replies.test.js` (`viaEchoed`, every target; it fails on erlang
+  without the fix). Erlang re-run after: 0 worse, 4050.
+- Every row still failing fails on `main` too, by the same cause; each cause is an open ticket from
+  the report's earlier runs (e.g. `a-rest-param-replied-whole`,
+  `a-recursive-local-function-replying-several-values`,
+  `erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs`,
+  `a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust`,
+  `a-rebound-actor-name-is-an-internal-error`, `a-cell-typed-as-a-function-s-signature-isn-t-called`,
+  `rust-a-recursive-local-function-passed-by-reference-doesn-t-build`, and rust's
+  `typed-tree-rust-values-describe-themselves`).
+- Not probed: browser and dom (the js target in a page; the suite runs every shared test there).
 
