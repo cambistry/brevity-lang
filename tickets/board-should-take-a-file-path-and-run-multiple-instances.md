@@ -13,8 +13,8 @@ This will require a github config file at the least.
 
 ## Blocked
 
-Waits on `a-command-service-gives-a-program-its-command-line` landing (in Review: it gives
-`Command.args`, the ticket's "System.args"), and on these questions:
+Waits on these questions. (`Command.args`, the ticket's "System.args", is on `main`:
+`a-command-service-gives-a-program-its-command-line` landed.)
 
 1. **How does a path from the command line reach `File` and `Dir`?** Every model file opens
    `.kanban` by a literal path at file level (`Dir[TicketFile]("../../../.kanban/tickets/*.md")`
@@ -38,5 +38,5 @@ Waits on `a-command-service-gives-a-program-its-command-line` landing (in Review
 4. **Several instances at once:** one process per board (each `opre run`), or one process
    serving several boards? Leaning: one process per board, which needs only 1 to 3.
 
-Done: nothing on a branch yet. Next: once answered and the Command ticket has landed, a worktree
-from `main` and the paths made runtime.
+Done: nothing on a branch yet. Next: once answered, a worktree from `main` and the paths made
+runtime.
