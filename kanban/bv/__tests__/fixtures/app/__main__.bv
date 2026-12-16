@@ -22,11 +22,6 @@ use Process = "../../../system/process"
   return code: c, err: e
 }
 
-@args = {
-  xs List[Text] = Process.args()
-  return xs
-}
-
 @say! = (text: Text) -> {
   Process.write(:text)...
   return done: true

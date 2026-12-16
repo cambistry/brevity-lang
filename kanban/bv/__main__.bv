@@ -18,7 +18,7 @@ use Clock = "/system/clock"
 use Terminal = "/system/terminal"
 use Process = "/system/process"
 use Git = "/system/git"
-use File, Dir
+use File, Dir, Command
 
 ------------------------------------------------------------------------
 .kanban's git: a folder in a clone, a file (its link) in a worktree.
@@ -1924,7 +1924,7 @@ print! = (only List[Text]) -> {
   Process.exit(code: 0)...
 }
 
-args = Process.args
+args = Command.args
 mode = if (List.size(args) > 0) List.first(args) as Text else ""
 printing = mode == "--print"
 watching = mode == "--watch"

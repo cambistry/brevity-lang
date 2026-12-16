@@ -5,7 +5,7 @@
 //                         builds the actor, the app's root, to its folder's .opre-build
 //   opre run [--target <t>] [--faults <log>] [--trace <log>] <actor> [args…]
 //                         builds it, then loads it, which runs the app; the app reads the
-//                         args through its Process. With --faults, each fault (a handler's
+//                         args through Command (opre/command.mjs). With --faults, each fault (a handler's
 //                         exception, and a crash of the process) is appended to <log>, read
 //                         from the app's folder (notes/board-faults-2026-12-02.md). With
 //                         --trace, each message the host routes between actors, and each file

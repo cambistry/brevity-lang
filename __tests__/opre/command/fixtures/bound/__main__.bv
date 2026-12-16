@@ -1,0 +1,20 @@
+use :args, :program = Command
+
+line List[Text] = args
+
+@rest = {
+  xs List[Text] = args
+  return List.from(xs, 1)
+}
+
+@name = {
+  return program
+}
+
+@whole = {
+  return args
+}
+
+@mode = {
+  return List.first(line)
+}

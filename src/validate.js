@@ -25,7 +25,7 @@ import { lowerPublicClassCalls, addConstructHandlers } from './public_classes.js
 import { resolveTypePaths, checkTypeClassConflicts } from './type_paths.js';
 import { lowerOwnCellWrites } from './published_cells.js';
 import { markOuterReads } from './outer_reads.js';
-import { resolveNames } from './names.js';
+import { resolveNames, point } from './names.js';
 import { typeProgram, typed } from './typing.js';
 import { resolveTypeNames } from './type_names.js';
 import { markForwardedReplies, markReplyShapes } from './call_types.js';
@@ -1299,6 +1299,7 @@ function validateProgram(ast, options = {}) {
 
   // ── Every name in value position is bound (src/names.js) ───────────────
   resolveNames(ast);
+  readDestructuredReads(ast, remotesParsed);
 
   // ── Imported-type binding (slice 15) ────────────────────────────────────
   // A destructured-imported name whose remote names a type declared in the
@@ -3630,6 +3631,57 @@ function callServiceFunctionsInInitializers(ast, members) {
     visit(actor.initBody);
     visit(actor.constructorBody);
   }
+}
+
+// A name a \`use\` destructure binds to a read (\`use :args = Command\`, a member whose every clause
+// takes no args and writes nothing) is that read wherever it's used: \`args\` is \`Command.args\`,
+// as a name, a reply's shorthand (\`return args\`, \`return :args\`) and a call's (\`f(:args)\`). A
+// call of it (\`args()\`) stays a call. Run after names resolve: a name's binding says what it names.
+function readDestructuredReads(ast, remotesParsed) {
+  const reads = new Map();
+  for (const d of ast.dependencies || []) {
+    const doc = remotesParsed[d.name];
+    if (!doc || !Array.isArray(d.destructures)) continue;
+    for (const entry of d.destructures) {
+      const sigs = doc[entry.remote];
+      if (entry.local && Array.isArray(sigs) && sigs.length && sigs.every(sig => sig.effect === 'read' && !sig.params?.length)) reads.set(entry, d);
+    }
+  }
+  if (!reads.size) return;
+  // The read a node names, if it names one: \`Command.args\`.
+  const readOf = (n) => {
+    const d = reads.get(n.binding?.decl);
+    if (!d) return null;
+    const loc = n.loc ?? undefined;
+    const object = { type: 'Identifier', name: d.name, ...(loc && { loc }) };
+    point(object, d.declares);
+    return { type: 'DotAccessExpr', object, property: n.binding.decl.remote, ...(loc && { loc }) };
+  };
+  const shorthand = (f) => !f.expr && !f.value && f.binding;
+  const visit = (n) => {
+    if (!n || typeof n !== 'object') return n;
+    if (Array.isArray(n)) { n.forEach((x, i) => { n[i] = visit(x); }); return n; }
+    if ((n.type === 'Reply' || n.type === 'Return') && Array.isArray(n.fields)) {
+      n.fields = n.fields.map((f) => {
+        const read = f && typeof f === 'object' && !f.spread && shorthand(f) ? readOf(f) : null;
+        if (!read) return f;
+        return typeof f.sigil === 'string' ? { key: f.sigil, value: read, type: f.type ?? null } : { expr: read, type: null, positional: true };
+      });
+    }
+    if ((n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr') && Array.isArray(n.args)) {
+      for (const a of n.args) {
+        const read = a && typeof a === 'object' && a.type === undefined && typeof a.name === 'string' && shorthand(a) ? readOf(a) : null;
+        if (read) a.expr = read;
+      }
+    }
+    for (const [k, v] of Object.entries(n)) {
+      if (!v || typeof v !== 'object' || k === 'loc') continue;
+      if (k === 'callee' && n.type === 'FunctionCallExpr' && v.type === 'Identifier') continue;
+      n[k] = visit(v);
+    }
+    return n.type === 'Identifier' ? readOf(n) ?? n : n;
+  };
+  for (const actor of ast.actors || []) visit(actor);
 }
 
 // The actor being validated (\`run.actor\`) is set only while it is.

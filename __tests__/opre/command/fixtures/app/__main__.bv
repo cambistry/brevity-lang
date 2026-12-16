@@ -1,0 +1,17 @@
+use Command
+
+line List[Text] = Command.args
+
+@args = {
+  xs List[Text] = Command.args
+  return xs
+}
+
+@program = {
+  p Text = Command.program
+  return p
+}
+
+@mode = {
+  return List.first(line)
+}
