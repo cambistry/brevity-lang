@@ -29,7 +29,9 @@ In `.kanban`, `git pull --rebase` first; then `git fetch origin` in the main che
    `commit:` and whether that is on `origin/main`; a ticket settled by another's landing is
    checked against the tests on `main`.
 3. Against the ticket: each case it names has a test, a runtime one on every target where codegen
-   reads the change; nothing it asks for was dropped without being filed and named.
+   reads the change; nothing it asks for was dropped without being filed and named. Each of its
+   Decisions is checked against what was built: a departure (a new actor, file or shape where a
+   decision said otherwise), even one the worker wrote in as "Built", is the user's to confirm.
 4. The notes its rule rests on (`notes/`, newest wins), where the change makes or leans on a
    language rule. A rule the ticket didn't ask for is flagged as the user's to confirm.
 
