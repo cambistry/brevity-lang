@@ -43,3 +43,60 @@ Want:
 
 - **The term is "overload"** in errors and docs, from this stage on ("In an overload, …").
 - **`= ()` and `Function()`** both spell the typed empty overload.
+
+## Done
+
+- **Parser** (src/parser.js): the `(` branch takes clauses (`clauseGroupAhead`, `parseClauseGroup`
+  → `lowerClauseList`): a group whose first entry is a clause, and either a pattern (a literal, a
+  condition, `else`, a literal among params `(0, y)`) or one of several entries, a line or a comma
+  apart. One function alone in parens, on one line or a line of its own, is that function (bound
+  to a name, `unwrapLoneFunction`: `f = ((x Integer) -> x * 2)` failed on `main`). `[ … ]` lost its
+  clauses: `[ "a" -> 1 ]` is an ordinary parse error. `@op = ( … )` and `|> ( … )` take a group;
+  `|> &fn` calls `fn`.
+- **`()`** is the empty tuple wherever a value stands (an `ObjectConstructor` of no args, typed `()`;
+  replied `re: [], ty: []` on every target). Bound whole (`f = ()`, `f (Integer) -> (Text) = ()`, `@f = ()`),
+  it's the empty overload, as `Function()` is. `f(())` and `() |> f` are `f()`: only the empty
+  tuple, since `a-tuple-alone-in-a-call-s-parens-is-its-args` (not landed) collides with
+  `sum((n, 2))` in `__tests__/core_types/tuple_parens.test.js`; that ticket keeps the general rule.
+  A `()` followed by more is no empty reply (`return () |> fn`, `-> () |> fn`).
+- **Errors** say "overload" (src/clause_lists.js, src/validate.js); "a clause of names alone is the
+  last" checked after the arity and type checks. A List is never called: an encoded List type is
+  caught too, so `fns = [&f, &g]` at file level is "'fns' is a List, which isn't called: an overload
+  is written in parens, '(head -> value, …)'" (was `No type for this FunctionCallExpr`).
+- **Fixed on the way** (each a `main` gap): a tuple bound to a scalar or a List type is refused
+  (`y Integer = (1, 2)` compiled); arithmetic on a function or a tuple is the operator's error
+  (`1 + &f` was `No type for this BinaryExpr`); rust copies a name passed to an inlined local
+  call (`f(n) + h(n)` moved `n`).
+- **Migrated:** clause_lists, slot_lambda_params, if, return_unhandled, super and void_return
+  tests (the last: `()` is a value, so its "non-assignable" cases became the empty tuple's errors),
+  `__tests__/functions/overload.md`, `__tests__/classes/index.md`, `kanban/speculative/board.bv` and README.
+- **Gate:** main's scripts in the migrated test files, compiled by `main`, beside the same in parens
+  compiled by the branch: 42 of 57 byte-identical on js, erlang and rust; the 15 others differ only
+  in the renamed error text.
+- **Follow-ups filed:** `a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled` (a call
+  of `none (Integer) -> (Text) = ()` with no clause: refused as on `main`; public `@nothing = ()` is
+  unhandled), `an-untyped-empty-overload-has-no-type` (To Do);
+  `a-local-overload-called-as-the-reply-replies-ty-f`,
+  `rust-a-lambda-passed-to-a-local-function-s-function-param-doesn-t-build` (Exterminate).
+
+### Probed
+
+`main` is the `[ … ]` form (or `Function()`), the branch the `( … )` form. "same code": generated
+code byte-identical on all three targets.
+
+| Shape | main js / erlang / rust | branch js / erlang / rust |
+|---|---|---|
+| `\|> ( … )` in a class's function, a lambda, a whole function value, an untyped bind, a guard and a tail, a named reply | compile; same code | run: 1, 2, 3, 4, 9 / 5, `n: 6`, 0 on all three |
+| file-level and public overload, one per line (`clause_lists.test.js`) | run | run, same code |
+| one line, comma-separated: `((0, y Integer) -> y, else -> 0)` | error | run: 7, 0 on all three |
+| one function in parens, bound at file level, public, in a body, on a line of its own | error | run: 13, 8, 12, 38 on all three |
+| `() \|> fn`, `() \|> &fn`, `fn(())`, `x = () \|> fn` at file level and in a body | error | run: `"winning"`/`"w"` on all three |
+| `@nothing = ()` called | error | `unhandled` on all three |
+| `return result: ()` | error | `re: { result: [] }, ty: { result: [] }` on all three |
+| `f = ()` / `= Function()` in a body, appended, called as the reply | `ty: 'f'` (js, erlang) | same: filed |
+| `y Integer = ()`, `1 + ()`, `noop(())` | error | error, each its rule's message |
+| `[&f, &g]` called, file level and body | internal error / error | List error |
+| a lambda passed to a local function's function param (rust) | doesn't build | same: filed |
+
+Not probed: an overload in parens as a call's arg beside others, and `<<` of a group (Stage B
+makes a group an overload value).
