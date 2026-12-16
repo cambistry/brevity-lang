@@ -133,6 +133,28 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
     and `genReplyFieldWire` are gone; a lone Tuple arg still goes as its entries at the call site
     (they are the args).
   - Rust's per-site forms stay the rust ticket's (`genRustReWireOne` for the rows here).
+- After the user chose "do both" (2026-12-16):
+  - js: an actor held remotely is a `BvAddr` everywhere (inbound by tag, `_bvByTag`; one under us,
+    `#<:…>`/`#<..…>`, stays its string); every address-taking runtime method and the opre token
+    functions unwrap it; `argsTy`'s guess that a `#<…>` string is an actor is gone. js green.
+  - erlang: a Blob is `{bv_dyn, B, <<"Blob">>}` everywhere (`bv_blob_`; `as Blob`, inbound by tag,
+    the Blob method dispatch unwraps its args and wraps a Blob result). erlang green.
+  - erlang: an own call's args are tagged by their types at the call site (`erlCallArgTyped`,
+    `{bv_arg, Args, Ty}`), in a handler, a lambda body and a List function's per-element call
+    (`erlEachCall` by the element's type), never by what the values look like (the user: an
+    internal message carries its `ty` as a wire one does). A spread reply is tagged by its
+    binding's shape. Named values tagged `[#{…}]` are read by that tag.
+  - erlang's shape-reading fallback (`bv_object_untyped_` in `bv_tuple_vals_`, `bv_object_args`)
+    is set to raise, letting through only what is untagged by design (a void reply, null, a
+    self-return, no args): 7 erlang tests still reach a lambda/instance path (forwarded replies,
+    function values). Committed as WIP, erlang red.
+- Decided (the user, 2026-12-16), in `notes/typed-tree-values-held-2026-12-15.md`: on erlang a tuple
+  is always held as its pair `{Pos, Named}` in the process, never flattened (`structure_splat`,
+  `bv_object_wire` only at the crossing, `bv_out_`); its named part a sorted keyword list
+  `[{Name, Value}]`, not a map (the wire unchanged). Next: that rework (producers and readers
+  together, the crossing converting a map to the list in and back out), the fallback deleted;
+  then js's `#selfSend` (`BvObject.argsTy` tags by value) and rust's `bv_call_in` tagged by type;
+  the note's Open item updated; then the reply-shape reports on all three targets, once.
 - Next (the user, 2026-12-15: all of it in this ticket, one probe run): step 5, one conversion out
   and one in per target; the per-site packing (`wireValue`, `argWireVal`, `posWire`/`genReWire`,
   erlang's `erlTypeWireWrap`/`genReplyFieldWire`, rust's `genRustReWireOne`) and the runtime's
