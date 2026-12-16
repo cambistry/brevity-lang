@@ -12,7 +12,9 @@ namespace and wire tag. This note keeps the name for the form and its namespace 
   every call's args, every reply, a destructure's source and a declared type's stored fields.
   "Tuple" names the form. There is no type called `Tuple` (nor `Object`).
 - **Shapes are types.** `(Text, n: Integer)` is a type, written in the form. A declared type is a
-  shape with a name and constraints (`positional-type-fields-2026-11-26.md`).
+  shape with a name and constraints (`positional-type-fields-2026-11-26.md`). (Superseded by
+  `a-tuple-shape-types-only-a-function-2026-12-16.md`: a shape types a function's args and reply,
+  never a bound name; a tuple a name holds takes a `term`.)
 - **Parens build one.** `(1, k: 2)` is a tuple wherever a value may stand. `(5)` is `5`; `(k: 1)`
   is a tuple (the ticket's rule). There is no `Tuple(…)` constructor.
 - **A bind of one binds it** (the user, 2026-12-07): `a = (x: 1, y: 2)` binds the tuple, typed by
