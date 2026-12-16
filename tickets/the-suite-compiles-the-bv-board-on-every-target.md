@@ -1,6 +1,6 @@
 ---
 created: 2026-12-14
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-suite-compiles-the-bv-board-on-every-target
+commit: https://github.com/cambistry/brevity-lang/commit/e30178e62af9abf55953fa3de3cfe157c21d1913
 ---
 # npm run test runs the board's suite, and it builds the board on every target
 
