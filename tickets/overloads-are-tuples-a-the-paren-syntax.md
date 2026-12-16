@@ -67,6 +67,10 @@ Want:
   (`y Integer = (1, 2)` compiled); arithmetic on a function or a tuple is the operator's error
   (`1 + &f` was `No type for this BinaryExpr`); rust copies a name passed to an inlined local
   call (`f(n) + h(n)` moved `n`).
+- **Settled for the suite** (red after the rebase, two full runs):
+  `erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update`, a race on `main`;
+  a class block drains a forwarded subscription's update before answering a write it passed to
+  its base (src/codegen/erlang/preambles.js, `bv_base_set_local_`).
 - **Migrated:** clause_lists, slot_lambda_params, if, return_unhandled, super and void_return
   tests (the last: `()` is a value, so its "non-assignable" cases became the empty tuple's errors),
   `__tests__/functions/overload.md`, `__tests__/classes/index.md`, `kanban/speculative/board.bv` and README.

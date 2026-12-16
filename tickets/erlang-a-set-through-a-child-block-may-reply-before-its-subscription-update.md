@@ -21,3 +21,12 @@ It passes run alone (three runs). The parent block's notify and the child's repl
 different paths, so their order isn't fixed. Want: a defined order (the update before the write's
 reply, as on js and rust) or a test that doesn't depend on one, decided by which the runtime
 promises. Met readying `overloads-are-tuples-a-the-paren-syntax`, which changes no runtime.
+
+## Done (on `t/overloads-are-tuples-a-the-paren-syntax`)
+
+It failed in two full runs in a row (seeds -1460366371, -675499501), so it was settled there as a
+red suite after a rebase. Cause: `Q` holds the forwarded subscription (`bv_forward_sub_`), so `P`'s
+update reaches `Q` as `{bv_notify, …}`, before `P`'s reply to the write. `bv_base_set_local_` took
+the reply and answered at once; `Q` wrote the update afterwards from its loop, racing the file
+actor writing the `$set` reply. It drains its notifications after the reply (`bv_drain_notify_`):
+a pair of processes' messages stay in order, so the update is written first, always.
