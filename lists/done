@@ -759,3 +759,4 @@ audit-test-suites
 a-typed-destructure-item-doesn-t-check-its-value
 a-list-s-tag-is-its-elements-types-by-position
 name-the-request-s-sender-in-brevity
+rust-a-param-instance-s-reply-returned-named-from-a-guard-goes-out-as-a-list
