@@ -57,7 +57,14 @@ It fetches, brings `main` up to `origin/main` (fast-forward), makes `.kanban` (t
 
 (Before the branch is on origin, the first machine creates it with `git worktree add --orphan -b kanban .kanban`.)
 
-Run `npm run board`.
+Run `npm run board`: the board over this checkout's `.kanban`. Any board runs from the same app, one process a board, by naming its folder first: `node opre/opre.mjs run kanban/bv <board> [--print [status…] | --watch [status…]]`, a relative folder read from where it's run. A board syncs with `origin`'s `kanban`, or with what its `<board>/.config.yml` names:
+
+```
+remote: origin   # the remote it pulls from and pushes to
+branch: kanban   # the branch there
+```
+
+It is YAML's flat mapping, read by the board itself: a `key: value` a line, the value quoted or not, comments and blank lines skipped. A line of another shape stops the sync, and the board says which.
 
 - Arrows move the cursor; up/down wrap around a column, left/right wrap from the last column to the first and back, carrying a card too; Home/End (or `[`/`]`) and PgUp/PgDn jump. `{`/`}` go to the leftmost and rightmost columns, carrying a card too (to the rightmost it can be filed in).
 - Columns are 40–50 characters wide, as many as fit (two hold, narrower, down to a 45-wide screen), refitting on resize; moving past the edge scrolls them (`‹`/`›` mark hidden ones). A column's header shows its count; the cursor's column shows the position too, as `Inbox 3 / 16`.

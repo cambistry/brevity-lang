@@ -1,12 +1,66 @@
 ========================================================================
-The board's sync with GitHub, on `kanban` in .kanban (kanban/board.mjs's
+The board's sync with GitHub, on its branch in the board's folder (kanban/board.mjs's
 `change`, `integrate` and `poll`): other stations' changes fetched and
 rebased onto, then this board's own committed and pushed. Git runs one
 command at a time, in order. What a sync did is its `status`, which a
 view subscribes to; the tickets current with `main`, its `current`.
 ========================================================================
+use File
 use Git = "/system/git"
 use Lists = "/model/lists"
+use Place = "/model/place"
+
+board Text = Place.folder
+
+------------------------------------------------------------------------
+What it syncs with, from <board>/.config.yml: the remote and the branch
+on it, `origin` and `kanban` when the file, or a key, is absent. The file
+is YAML's flat mapping, read here by hand: a `key: value` a line, a value
+quoted or not, a `#` comment (on its own line, or after a value) and a
+blank line skipped. Read again before each sync; a line of any other shape,
+or a key but those two, is said (`problem`), and nothing is synced until
+it's mended.
+------------------------------------------------------------------------
+remote *Text = "origin"
+branch *Text = "kanban"
+problem *Text = ""
+
+configure! = {
+  config = File("#{board}/.config.yml")
+  text, version = config.read
+  t Text = text ?? ""
+  lines List[Text] = Text.lines(t)
+  found *Text = ""
+  r *Text = "origin"
+  b *Text = "kanban"
+  i *Integer = 0
+  repeat while i < List.size(lines) and found == "" {
+    line Text = uncommented(List.at(lines, i) as Text)
+    key Text = Text.trim(Text.before(line, ":"))
+    value Text = unquoted(Text.trim(Text.after(line, ":")))
+    shaped Boolean = line == "" or (Text.contains(line, ":") and Text.contains(key, /^[A-Za-z_][A-Za-z0-9_-]*$/))
+    known Boolean = line == "" or key == "remote" or key == "branch"
+    found <- if (not shaped) ".config.yml line #{i + 1} is no `key: value`"
+      else if (not known) ".config.yml line #{i + 1} names `#{key}`: it knows remote and branch"
+      else ""
+    if shaped and key == "remote" { r <- value }
+    if shaped and key == "branch" { b <- value }
+    i <- i + 1
+  }
+  problem <- found
+  remote <- r
+  branch <- b
+}
+\ A line without its comment: a `#` leading it, or after a space.
+uncommented = (line Text) : Text -> {
+  t Text = Text.trim(line)
+  if (Text.starts_with(t, "#")) "" else if (Text.contains(t, " #")) Text.trim(Text.before(t, " #")) else t
+}
+\ A value without the quotes around it, `"origin"` or `'origin'`.
+unquoted = (v Text) : Text -> {
+  quoted Boolean = Text.size(v) >= 2 and ((Text.starts_with(v, "\"") and Text.ends_with(v, "\"")) or (Text.starts_with(v, "'") and Text.ends_with(v, "'")))
+  if (quoted) Text.slice(v, 1, Text.size(v) - 1) else v
+}
 
 ------------------------------------------------------------------------
 What the last sync did: "order pushed", "order synced from origin",
@@ -15,26 +69,26 @@ What the last sync did: "order pushed", "order synced from origin",
 @status *Text = ""
 
 ------------------------------------------------------------------------
-A git command in .kanban: its exit code, its output, or "" when it
+A git command in the board's folder: its exit code, its output, or "" when it
 worked and else the first line of why it didn't.
 ------------------------------------------------------------------------
 code! = (args List[Text]) -> {
-  :code, :out, :err = Git.run!(dir: "../../../.kanban", args: args)
+  :code, :out, :err = Git.run!(dir: board, args: args)
   return code
 }
 out! = (args List[Text]) -> {
-  :code, :out, :err = Git.run!(dir: "../../../.kanban", args: args)
+  :code, :out, :err = Git.run!(dir: board, args: args)
   return out
 }
 did! = (args List[Text]) : Text -> {
-  :code, :out, :err = Git.run!(dir: "../../../.kanban", args: args)
+  :code, :out, :err = Git.run!(dir: board, args: args)
   c Integer = code
   e Text = Text.trim(Text.before("#{err}\n", "\n"))
   if (c == 0) "" else if (e == "") "git #{List.first(args)} failed" else e
 }
 hasOrigin! = () : Boolean -> {
   remotes = out!(["remote"])
-  List.contains(Text.lines(remotes), "origin")
+  List.contains(Text.lines(remotes), remote)
 }
 
 ------------------------------------------------------------------------
@@ -52,10 +106,10 @@ integrate! = (n Integer) : Text -> {
   there Boolean = hasOrigin!()
   if not there { return "" }
   stuck List[Text] = unmerged!()
-  if List.size(stuck) > 0 { return "unmerged in .kanban: #{List.join(stuck, ", ")}; resolve them" }
-  fetched Integer = code!(["fetch", "-q", "origin", "kanban"])
+  if List.size(stuck) > 0 { return "unmerged in the board: #{List.join(stuck, ", ")}; resolve them" }
+  fetched Integer = code!(["fetch", "-q", remote, branch])
   if fetched != 0 { return "" }
-  behind Integer = code!(["merge-base", "--is-ancestor", "origin/kanban", "HEAD"])
+  behind Integer = code!(["merge-base", "--is-ancestor", "#{remote}/#{branch}", "HEAD"])
   if behind == 0 { return "" }
   Lists.hold!
   if n > 0 {
@@ -64,13 +118,13 @@ integrate! = (n Integer) : Text -> {
     code!(["clean", "-fdq", "--", "lists"])
   }
   before Text = stashTop!()
-  why Text = did!(["rebase", "-q", "--autostash", "origin/kanban"])
+  why Text = did!(["rebase", "-q", "--autostash", "#{remote}/#{branch}"])
   if why != "" { code!(["rebase", "--abort"]) }
   after Text = stashTop!()
   left Text = if (after != before) settle!(after) else ""
   if n > 0 { Lists.replay! }
   Lists.release!
-  if why != "" { return "order conflicts with origin; resolve in .kanban" }
+  if why != "" { return "order conflicts with #{remote}; resolve in the board" }
   if left != "" { return "origin's kept, this edit in git stash #{Text.take(after, 7)}: #{left}" }
   "moved"
 }
@@ -160,9 +214,9 @@ with each sync and poll, the branches it no longer has dropped.
 @current *List[Text] = []
 
 current! = {
-  fetched Integer = code!(["fetch", "-q", "--prune", "origin", "+refs/heads/main:refs/remotes/origin/main", "+refs/heads/t/*:refs/remotes/origin/t/*"])
+  fetched Integer = code!(["fetch", "-q", "--prune", remote, "+refs/heads/main:refs/remotes/#{remote}/main", "+refs/heads/t/*:refs/remotes/#{remote}/t/*"])
   if fetched == 0 {
-    refs = out!(["for-each-ref", "--contains", "refs/remotes/origin/main", "--format=%(refname:lstrip=4)", "refs/remotes/origin/t/"])
+    refs = out!(["for-each-ref", "--contains", "refs/remotes/#{remote}/main", "--format=%(refname:lstrip=4)", "refs/remotes/#{remote}/t/"])
     now List[Text] = List.filter(Text.lines(refs)) (l) -> { l != "" }
     if now != @current { @current <- now }
   }
@@ -236,11 +290,11 @@ it didn't.
 push! = () : Text -> {
   there Boolean = hasOrigin!()
   if not there { return "" }
-  :code, :out, :err = Git.run!(dir: "../../../.kanban", args: ["rev-list", "--count", "origin/kanban..HEAD"])
+  :code, :out, :err = Git.run!(dir: board, args: ["rev-list", "--count", "#{remote}/#{branch}..HEAD"])
   c Integer = code
   n = Text.trim(out)
   if c == 0 and n == "0" { return "" }
-  pushed Text = did!(["push", "-q", "-u", "origin", "kanban"])
+  pushed Text = did!(["push", "-q", "-u", remote, branch])
   pushed
 }
 
@@ -277,8 +331,10 @@ run! = (kind Text) -> {
   }
 }
 step! = (kind Text) -> {
+  configure!
   inside Integer = code!(["rev-parse", "--is-inside-work-tree"])
-  if inside == 0 {
+  if problem != "" { @status <- "sync: #{problem}" }
+  else if inside == 0 {
     if (kind == "sync") sync! else poll!
   }
 }

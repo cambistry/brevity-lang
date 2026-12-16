@@ -11,7 +11,7 @@
     "test:coverage": "jest --coverage",
     "board:js": "node kanban/board.mjs",
     "board:setup": "node kanban/setup.mjs",
-    "board": "node opre/opre.mjs run --faults .scratch/faults.log --trace .scratch/trace.log kanban/bv",
+    "board": "node opre/opre.mjs run --faults .scratch/faults.log --trace .scratch/trace.log kanban/bv .kanban",
     "profile:bv": "node kanban/profile-bv.mjs",
     "lint": "eslint src/ __tests__/ index.js",
     "test:js": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js --no-coverage --randomize",

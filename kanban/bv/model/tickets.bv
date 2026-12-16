@@ -1,8 +1,11 @@
 ========================================================================
-The board's tickets: .kanban/tickets/<slug>.md, each front matter then a
+The board's tickets: <board>/tickets/<slug>.md, each front matter then a
 body.
 ========================================================================
 use Dir
+use Place = "/model/place"
+
+board Text = Place.folder
 
 term TicketMeta(created: Text | null, commit: Text | null)
 
@@ -105,7 +108,7 @@ term TicketFile(Text) {
 }
 
 
-tickets = Dir[TicketFile]("../../../.kanban/tickets/*.md")
+tickets = Dir[TicketFile]("#{board}/tickets/*.md")
 
 fileOf = (slug Text) -> "#{slug}.md"  \ A slug's file, and a file's slug.
 slugOf = (name Text) -> Text.before(name, ".md")

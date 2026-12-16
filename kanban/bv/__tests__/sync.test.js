@@ -7,7 +7,8 @@ import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
 // The board's sync with GitHub (kanban/bv/model/sync.bv), against repositories of its own: an
-// origin, the board's .kanban cloned from it on `kanban`, and another station's clone. Its clock
+// origin, the board's .kanban cloned from it on `kanban`, and another station's clone. What it
+// syncs with is its .config.yml's, `origin` and `kanban` without one. Its clock
 // is a stand-in, ticked by hand. A reversed run (the cursor) shows as «…», a carried card as […].
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-sync-'));
@@ -46,7 +47,7 @@ const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, 
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 9, write: (s) => { written.push(s); if (s.startsWith('\x1b[H')) painted.push(s); return true; } });
 const exits = [];
 const proc = { env: {}, stdin, stdout, on() {}, exit: (code) => { exits.push(code); } };
-const host = await start([appOf('kanban/bv', { root })], { process: proc, timers, spawn: () => ({ status: 0 }) });
+const host = await start([appOf('kanban/bv', { root })], { args: [join(root, '.kanban')], process: proc, timers, spawn: () => ({ status: 0 }) });
 
 // The cursor's card as «…» and a carried one as […]: each style runs to the reset that doesn't
 // start it again (a claim's colours inside it reset and restart it).
@@ -238,7 +239,7 @@ describe('the board\'s sync', () => {
     intervals[0].fn();
     await until(() => painted.some((p) => p.includes('unmerged in')));
     const said = painted.map((p) => marked(p).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).find((p) => p.includes('unmerged in'));
-    expect(said).toContain('sync: unmerged in .kanban: tickets/alpha.md; resolve them');
+    expect(said).toContain('sync: unmerged in the board: tickets/alpha.md; resolve them');
     expect(git(kanban, 'rev-parse', 'HEAD')).toBe(head);
     git(kanban, 'reset', '-q', '--', 'tickets/alpha.md');
   });
@@ -263,6 +264,32 @@ describe('the board\'s sync', () => {
     git(seed, 'push', '-q', 'origin', ':refs/heads/t/zeta');
     git(kanban, 'update-ref', '-d', 'refs/remotes/origin/t/zeta');
     git(kanban, 'update-ref', '-d', 'refs/heads/main');
+  });
+
+  it('syncs with the remote and branch its .config.yml names, and says a line of any other shape, or another key', async () => {
+    git(kanban, 'remote', 'add', 'hub', origin);
+    writeFileSync(join(kanban, '.config.yml'), '# where it syncs\nremote: hub   # the clone\'s other name\n\nbranch: "kanban"\n');
+    const before = git(root, '--git-dir', origin, 'rev-parse', 'kanban');
+    await key(' ');
+    await key('\x1b[D');
+    await key('\r');
+    await until(() => git(root, '--git-dir', origin, 'rev-parse', 'kanban') !== before);
+    expect(git(kanban, 'rev-parse', 'refs/remotes/hub/kanban')).toBe(git(root, '--git-dir', origin, 'rev-parse', 'kanban'));
+    expect(git(root, '--git-dir', origin, 'log', '-1', '--format=%s', 'kanban')).toBe('order');
+    writeFileSync(join(kanban, '.config.yml'), 'remote: hub\nbranch kanban\n');
+    painted.length = 0;
+    intervals[0].fn();
+    await until(() => painted.some((p) => p.includes('.config.yml')));
+    const said = painted.map((p) => marked(p).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).find((p) => p.includes('.config.yml'));
+    expect(said).toContain('sync: .config.yml line 2 is no `key: value`');
+    writeFileSync(join(kanban, '.config.yml'), 'remote: hub\nbrnach: kanban\n');
+    painted.length = 0;
+    intervals[0].fn();
+    await until(() => painted.some((p) => p.includes('brnach')));
+    const named = painted.map((p) => marked(p).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).find((p) => p.includes('brnach'));
+    expect(named).toContain('sync: .config.yml line 2 names `brnach`: it knows remote and branch');
+    rmSync(join(kanban, '.config.yml'));
+    git(kanban, 'remote', 'remove', 'hub');
   });
 
   it('q waits for the last sync, and leaves only its failure on the screen', async () => {

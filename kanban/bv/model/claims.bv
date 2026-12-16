@@ -1,5 +1,5 @@
 ========================================================================
-The board's claims: .kanban/claims/<slug>, each saying which station
+The board's claims: <board>/claims/<slug>, each saying which station
 works the ticket (kanban/station.mjs): its station, whether an agent's
 session there made it, since when, and its last activity.
 
@@ -8,21 +8,24 @@ session there made it, since when, and its last activity.
   since: 2026-12-01T12:00:00.000Z
   last: 2026-12-01T12:30:00.000Z
 
-And the tickets in WIP flagged blocked: .kanban/blocked, one slug per
+And the tickets in WIP flagged blocked: <board>/blocked, one slug per
 line. A flagged ticket stays in WIP, claimed (kanban/claim.mjs `block`).
 ========================================================================
 use Dir, File
 use Station = "/system/station"
+use Place = "/model/place"
+
+board Text = Place.folder
 
 term Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
 
 term ClaimFile(Text)
 
-claims = Dir[ClaimFile]("../../../.kanban/claims/*")
+claims = Dir[ClaimFile]("#{board}/claims/*")
 
 term Flags(Text)
 
-flags = File[Flags]("../../../.kanban/blocked")
+flags = File[Flags]("#{board}/blocked")
 
 flagged *List[Text] = []
 

@@ -1,0 +1,28 @@
+========================================================================
+The board's folder, named first on its command line
+(`opre run kanban/bv <board> [--print …|--watch …]`): a relative one is
+read from the folder it was run from (Command's `cwd`). And what follows
+it: the board's mode and its statuses. One process is one board. Each is
+read from Command as it's asked for.
+========================================================================
+use Command
+
+------------------------------------------------------------------------
+The board's folder, absolute; "" when none was named (no first argument,
+or one that is a flag, `--print`).
+------------------------------------------------------------------------
+@folder = () : Text -> {
+  line List[Text] = Command.args
+  first Text = if (List.size(line) > 0) List.first(line) as Text else ""
+  given Text = if (Text.starts_with(first, "-")) "" else first
+  here Text = Command.cwd
+  if (given == "" or Text.starts_with(given, "/")) given else "#{here}/#{given}"
+}
+
+------------------------------------------------------------------------
+The arguments after it.
+------------------------------------------------------------------------
+@rest = () : List[Text] -> {
+  line List[Text] = Command.args
+  if (List.size(line) > 1) List.from(line, 1) else []
+}

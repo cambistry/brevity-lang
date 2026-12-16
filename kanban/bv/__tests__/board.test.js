@@ -30,7 +30,7 @@ writeFileSync(join(tickets, 'also.md'), '---\ncreated: 2026-12-01\n---\n# Also\n
 const stdin = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 80, rows: 24, write: () => true });
 const proc = { env: {}, stdin, stdout, on() {}, exit() {} };
-const host = await start([appOf('kanban/bv', { root })], { process: proc });
+const host = await start([appOf('kanban/bv', { root })], { args: [join(root, '.kanban')], process: proc });
 const [main] = host.roots;
 // A condition awaited, for up to 10 s: a loaded machine is slow to answer.
 const until = async (check) => {

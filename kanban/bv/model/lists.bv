@@ -1,8 +1,11 @@
 ========================================================================
-The board's order: .kanban/lists/<status>, one slug per line; and its
-columns file, .kanban/columns.
+The board's order: <board>/lists/<status>, one slug per line; and its
+columns file, <board>/columns.
 ========================================================================
 use Dir, File
+use Place = "/model/place"
+
+board Text = Place.folder
 
 ------------------------------------------------------------------------
 A file of lines: its blank lines dropped, each line trimmed.
@@ -46,8 +49,8 @@ term Lines(Text) {
   }
 }
 
-lists = Dir[Lines]("../../../.kanban/lists/*")
-columns = File[Lines]("../../../.kanban/columns")
+lists = Dir[Lines]("#{board}/lists/*")
+columns = File[Lines]("#{board}/columns")
 
 ------------------------------------------------------------------------
 How many changes its watch has heard: what a view of the lists

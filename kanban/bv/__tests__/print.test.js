@@ -62,7 +62,7 @@ const BUILD = 900000;
 
 describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) => {
   it('writes every column, its name, its status and its count, then a line per card, and ends', async () => {
-    expect(await run(['--print'], target)).toEqual({
+    expect(await run([join(root, '.kanban'), '--print'], target)).toEqual({
       code: 0,
       out: [
         // Inbox: the tickets no other list holds, newest first, then any its list names
@@ -85,7 +85,7 @@ describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) =>
   }, BUILD);
 
   it('writes only the statuses named', async () => {
-    expect(await run(['--print', 'active', 'review'], target)).toEqual({
+    expect(await run([join(root, '.kanban'), '--print', 'active', 'review'], target)).toEqual({
       code: 0,
       out: '## Active (active, 1)\n* Beta  [beta] [pro3]\n\n## Review (review, 2)\n- Gamma  [gamma] [mini] !rejected\n- Epsilon `\\`, `\\\\` and #< as written  [epsilon]\n\n',
     });

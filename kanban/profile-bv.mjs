@@ -129,7 +129,7 @@ let t = performance.now();
 await build(appOf('kanban/bv', { root }), { target });
 console.log(`build ${(performance.now() - t).toFixed(0)} ms`);
 t = performance.now();
-const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: () => ({ status: 0 }), trace, target });
+const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: () => ({ status: 0 }), trace, target, args: [join(root, '.kanban')] });
 await painted(1);
 console.log(`first paint ${(performance.now() - t).toFixed(0)} ms`);
 const startup = await quiet(t);

@@ -38,7 +38,7 @@ const ran = [];
 let editing = () => {};
 let copying = { status: 0, stderr: '' };
 const proc = { env: { TERM_PROGRAM: 'iTerm.app' }, stdin, stdout, on() {}, exit: (code) => { exits.push(code); } };
-const host = await start([appOf('kanban/bv', { root })], { process: proc, spawn: (command, opts) => {
+const host = await start([appOf('kanban/bv', { root })], { args: [join(root, '.kanban')], process: proc, spawn: (command, opts) => {
   if (opts.cwd === undefined) { ran.push({ command, input: opts.input }); return copying; }
   ran.push({ command, cwd: opts.cwd });
   editing(join(opts.cwd, command.match(/"(.*)"/)[1]));

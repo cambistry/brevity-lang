@@ -6,8 +6,9 @@ import { basename, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, build, start } from '../../../opre/host.mjs';
 
-// How the board starts (kanban/bv/__main__.bv): over a .kanban worktree and on a terminal, or it
-// says why not and ends 1; with `--watch`, its print again on each change. Each over a root of
+// How the board starts (kanban/bv/__main__.bv): over the board named first on its command line,
+// a relative one read from the folder it was run from, and on a terminal; or it says why not and
+// ends (1, or 2 for no board named); with `--watch`, its print again on each change. Each over a root of
 // its own: `link` makes .kanban a worktree's (a `.git` file in it), `repo` the root a checkout.
 // The app is built once, in a root of its own, and each root starts with that build: its record
 // is the source's, the compiler's and each file's address in the app, none of them the root.
@@ -30,8 +31,9 @@ const rootWith = ({ link, repo }) => {
   return root;
 };
 
-// The app run over a root, on a terminal or not: what it writes, to each stream, and its exit.
-const run = (root, { tty = true, args = [] } = {}) => {
+// The app run, on a terminal or not, with these args (by default, the root's .kanban), from this
+// folder: what it writes, to each stream, and its exit.
+const run = (root, { tty = true, args = [join(root, '.kanban')], cwd = root } = {}) => {
   const seen = { out: '', err: '', exits: [] };
   const stdin = Object.assign(new EventEmitter(), { isTTY: tty, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
   const proc = {
@@ -42,7 +44,7 @@ const run = (root, { tty = true, args = [] } = {}) => {
     on() {},
     exit: (code) => { seen.exits.push(code); },
   };
-  return { seen, host: start([appOf('kanban/bv', { root })], { process: proc, args }) };
+  return { seen, host: start([appOf('kanban/bv', { root })], { process: proc, args, cwd }) };
 };
 const SLOW = 30000;
 // A condition awaited, for up to 25 s, within the case's SLOW.
@@ -65,11 +67,35 @@ afterAll(async () => {
 });
 
 describe('the board starting', () => {
-  it('ends 1 with the setup to run when .kanban is no worktree', async () => {
-    const { seen, host } = run(rootWith({ link: false }));
+  it('ends 2 with how to run it when no board is named', async () => {
+    const { seen, host } = run(rootWith({ link: true }), { args: [] });
     hosts.push(host);
     await until(() => seen.exits.length > 0);
-    expect(seen).toEqual({ out: '', err: 'board: no .kanban worktree. Set up with:\n  git fetch origin kanban\n  git worktree add .kanban kanban\n', exits: [1] });
+    expect(seen).toEqual({ out: '', err: 'usage: opre run kanban/bv <board> [--print [status...] | --watch [status...]]\n', exits: [2] });
+  }, SLOW);
+
+  it('ends 2 with how to run it when a flag comes where the board goes', async () => {
+    const { seen, host } = run(rootWith({ link: true }), { args: ['--print'] });
+    hosts.push(host);
+    await until(() => seen.exits.length > 0);
+    expect(seen).toEqual({ out: '', err: 'usage: opre run kanban/bv <board> [--print [status...] | --watch [status...]]\n', exits: [2] });
+  }, SLOW);
+
+  it('ends 1 when the board\'s folder holds nothing', async () => {
+    const root = rootWith({ link: true });
+    const { seen, host } = run(root, { tty: false, args: [join(root, 'nowhere'), '--print'] });
+    hosts.push(host);
+    await until(() => seen.exits.length > 0);
+    expect(seen).toEqual({ out: '', err: `board: no board at ${join(root, 'nowhere')}\n`, exits: [1] });
+  }, SLOW);
+
+  it('ends 1 with the setup to run when the board is no worktree', async () => {
+    const root = rootWith({ link: false });
+    const { seen, host } = run(root);
+    hosts.push(host);
+    await until(() => seen.exits.length > 0);
+    const board = join(root, '.kanban');
+    expect(seen).toEqual({ out: '', err: `board: ${board} is no git worktree. Set up with:\n  git fetch origin kanban\n  git worktree add ${board} kanban\n`, exits: [1] });
   }, SLOW);
 
   it('ends 1 when stdin is no terminal, naming --print', async () => {
@@ -89,7 +115,7 @@ describe('the board starting', () => {
 
   it('--watch prints the board, then again as it changes, each print ending with a line "."', async () => {
     const root = rootWith({ link: false });
-    const { seen, host } = run(root, { tty: false, args: ['--watch'] });
+    const { seen, host } = run(root, { tty: false, args: [join(root, '.kanban'), '--watch'] });
     hosts.push(host);
     await until(() => seen.out.endsWith('.\n'));
     expect(seen.out).toBe('## Inbox (inbox, 1)\n- Alpha  [alpha]\n\n.\n');
@@ -97,5 +123,17 @@ describe('the board starting', () => {
     await until(() => seen.out.split('.\n').length > 2);
     expect(seen.out).toBe('## Inbox (inbox, 1)\n- Alpha  [alpha]\n\n.\n## Inbox (inbox, 2)\n- Alpha  [alpha]\n- Beta  [beta]\n\n.\n');
     expect(seen.exits).toEqual([]);
+  }, SLOW);
+
+  it('reads a relative board from the folder it was run from', async () => {
+    const root = rootWith({ link: false });
+    mkdirSync(join(root, 'boards', 'two', 'lists'), { recursive: true });
+    mkdirSync(join(root, 'boards', 'two', 'tickets'));
+    writeFileSync(join(root, 'boards', 'two', 'columns'), 'inbox   Inbox\n');
+    writeFileSync(join(root, 'boards', 'two', 'tickets', 'gamma.md'), '# Gamma\n');
+    const { seen, host } = run(root, { tty: false, args: ['two', '--watch'], cwd: join(root, 'boards') });
+    hosts.push(host);
+    await until(() => seen.out.endsWith('.\n'));
+    expect(seen.out).toBe('## Inbox (inbox, 1)\n- Gamma  [gamma]\n\n.\n');
   }, SLOW);
 });

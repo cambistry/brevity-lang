@@ -33,7 +33,7 @@ const written = [];
 const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {}, setEncoding() {} });
 const stdout = Object.assign(new EventEmitter(), { columns: 90, rows: 12, write: (s) => { written.push(s); return true; } });
 const proc = { env: { BREVITY_STATION: 'Christophers-MacBook-Pro-3', KANBAN_STALE_HOURS: '1.5' }, stdin, stdout, on() {}, exit() {} };
-const host = await start([appOf('kanban/bv', { root })], { process: proc, timers, spawn: () => ({ status: 0 }) });
+const host = await start([appOf('kanban/bv', { root })], { args: [join(root, '.kanban')], process: proc, timers, spawn: () => ({ status: 0 }) });
 
 // The cursor's card as «…» and a carried one as […]: each style runs to the reset that doesn't
 // start it again (a claim's colours inside it reset and restart it).
