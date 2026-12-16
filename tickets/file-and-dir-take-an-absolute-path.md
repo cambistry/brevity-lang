@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/file-and-dir-take-an-absolute-path
+commit: https://github.com/cambistry/brevity-lang/commit/6b9a824c5958486b9c8beba1118f74ce35c0dc80
 ---
 # `File` and `Dir` take an absolute path
 
