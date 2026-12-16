@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/board-should-take-a-file-path-and-run-multiple-instances
 ---
 # board should take a file path and run multiple instances
 
