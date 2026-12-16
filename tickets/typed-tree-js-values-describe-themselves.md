@@ -77,11 +77,9 @@ Want:
 ## Decisions (order)
 
 - **Before `opre-op-args-as-a-call-object`** (the user, 2026-12-15: the typed-tree work first).
-- **Built on `t/typed-tree-codegen-reads-only-ty`** while that waits in Review (both rewrite the same
-  codegen): this branch rebases `--onto main` once it lands.
 
 ## Next
 
-A branch on `t/typed-tree-codegen-reads-only-ty`: js's representations (address, function value, tuple, List, term; Blob a
+A branch from `main` (`typed-tree-codegen-reads-only-ty` landed, f1c06081): js's representations (address, function value, tuple, List, term; Blob a
 `Uint8Array`) and erlang's wrappers, the one conversion each way per target, the table's rows as
 runtime tests on every target.
