@@ -2,7 +2,7 @@ use File
 use Writer = "./writer"
 
 config = File("./config.json")
-missing = File("/missing.json")
+missing = File("./missing.json")
 last *Text = ""
 
 sub config.read, (t Text | null, v Text | null) -> { last <- t ?? "" }
@@ -57,7 +57,12 @@ columns = File[Lines]("./columns")
   f = File("./config.json")
   return f
 }
-@rooted = () -> File("/config.json")
+@absolute = (p: Text) -> File(p)
+@outside = (p: Text) -> {
+  f = File(p)
+  t Text = f
+  return t
+}
 @created = {
   :created_at = config
   return created_at

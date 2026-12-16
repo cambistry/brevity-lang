@@ -3,6 +3,7 @@
 // so every call in a chain is a plain call on a bound name.
 
 import { resolveSuperclassChain } from './subclass.js';
+import { Binding, declare, point } from './names.js';
 
 const isCtorCall = (node, actorNames) =>
   node?.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && actorNames.has(node.callee.name);
@@ -24,27 +25,6 @@ export function returnsOnlySelf(fn) {
   };
   walk(fn.body);
   return only;
-}
-
-// Whether every return path of a function puts self in one slot of its reply,
-// `(self, n)` or `(me: self, n: n)`: a destructured name bound from that slot is
-// a handle to the receiver. `item` is a destructure pattern item.
-export function slotOnlySelf(fn, item) {
-  let any = false;
-  let only = true;
-  const walk = (n) => {
-    if (!n || typeof n !== 'object' || n.type === 'Function') return;
-    if (Array.isArray(n)) { n.forEach(walk); return; }
-    if (n.type === 'Reply' || n.type === 'Return') {
-      any = true;
-      const fields = n.fields ?? [];
-      const f = item.positional ? fields.filter(x => x.positional)[item.idx] : fields.find(x => x.key === (item.key ?? item.name));
-      if (!f || f.selfReturn || (f.expr ?? f.value)?.type !== 'SelfValue') only = false;
-    }
-    for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
-  };
-  walk(fn.body);
-  return any && only;
 }
 
 // A member of a chain needs a receiver. On a class in this file a `!` function that
@@ -174,6 +154,24 @@ export function lowerChains(program, options = {}) {
   const isReceiver = options.isReceiver ?? ((node) => isChainReceiver(node, actorNames));
   const prefix = options.prefix ?? 'chain_tmp';
   let nextTemp = 0;
+  // Each temp is bound as any name is (src/names.js), its type its value's: the bind declares it,
+  // a read of it points to it.
+  const temps = new Map();
+  const temp = (name, value) => {
+    const node = { type: 'Assign', name, value };
+    const b = new Binding('value', name, node);
+    b.ty = value?.ty;
+    temps.set(name, b);
+    declare(node, b);
+    return node;
+  };
+  const read = (name) => {
+    const n = { type: 'Identifier', name };
+    const b = temps.get(name);
+    if (b.ty !== undefined) Object.defineProperty(n, 'ty', { value: b.ty, writable: true, configurable: true, enumerable: false });
+    point(n, b);
+    return n;
+  };
   // Hoists the receivers in `node` into temps pushed onto `hoisted`, in order.
   const hoistIn = (node, hoisted) => {
     if (!node || typeof node !== 'object' || node.type === 'Function') return;
@@ -186,16 +184,16 @@ export function lowerChains(program, options = {}) {
     if ((node.type === 'DotCallExpr' || node.type === 'DotAccessExpr') && isReceiver(node.object)) {
       hoistIn(node.object, hoisted);
       const name = `${prefix}${nextTemp++}`;
-      hoisted.push({ type: 'Assign', name, value: node.object });
-      node.object = { type: 'Identifier', name };
+      hoisted.push(temp(name, node.object));
+      node.object = read(name);
     }
     if (options.isCallArgOf?.(node)) {
       const hoistArg = (holder, key) => {
         if (holder[key]?.type !== 'DotCallExpr') return;
         hoistIn(holder[key], hoisted);
         const name = `${prefix}${nextTemp++}`;
-        hoisted.push({ type: 'Assign', name, value: holder[key] });
-        holder[key] = { type: 'Identifier', name };
+        hoisted.push(temp(name, holder[key]));
+        holder[key] = read(name);
       };
       node.args.forEach((arg, i) => {
         if (arg.type === 'NamedArgsBag') Object.keys(arg.fields).forEach(k => hoistArg(arg.fields, k));

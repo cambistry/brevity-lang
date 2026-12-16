@@ -22,6 +22,7 @@ import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_t
 import { _bv_malformed } from '../src/codegen/javascript/runtime/wire.js';
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
+import { document as COMMAND_DOCUMENT, createCommand } from './command.mjs';
 import { compileBeams, erlangVm } from './erlang.mjs';
 import { compileBinaries, rustActorOf } from './rust.mjs';
 import { KEPT, fetchKept, isBuilt, keep, keyOf, toolchainOf } from './kept_builds.mjs';
@@ -41,7 +42,7 @@ const isFilePath = (p) => p.startsWith('./') || p.startsWith('../') || p.startsW
 // The services opre provides itself, as a browser provides `HTML`: by a bare name, to a
 // program (`use File`) and to an actor beside it (a message to `File`) alike
 // (notes/file-and-dir-are-host-services-2026-11-29.md).
-const HOST_SERVICES = { File: FILE_DOCUMENT, Dir: DIR_DOCUMENT };
+const HOST_SERVICES = { File: FILE_DOCUMENT, Dir: DIR_DOCUMENT, Command: COMMAND_DOCUMENT };
 
 // The one actor a path names. With a language opre loads as its extension (`./factory.bv`),
 // that file exactly, beside any other language's of the same name. Without one (`./factory`),
@@ -82,14 +83,15 @@ function resolveFolderRoot(folder) {
 
 // The app a CLI path names: the actor at that path, as a \`use\` path names one (a file, or a
 // folder's \`__main__\`), read from \`root\`. The actor's folder is the app's: where its \`/\` paths
-// start, and where its opre.json and its build are.
+// start, and where its opre.json and its build are. \`path\` is the path as it was given, the
+// program's name on its command line (opre/command.mjs).
 export function appOf(path, { root }) {
   const at = resolve(root, path);
   if (isDir(at) && !resolveFolderRoot(at)) throw new Error(`'${relative(root, at) || '.'}' has no actor: a ${ROOT_NAME}.bv`);
   const main = resolveActor(path, { from: root, appRoot: root });
   if (extname(main) !== '.bv') throw new Error(`'${path}' is ${basename(main)}, and opre runs a .bv`);
   const dir = dirname(main);
-  return { dir, main };
+  return { dir, main, path };
 }
 
 // A file's address in its app: its path from the app's folder, without its extension. A
@@ -277,11 +279,12 @@ export function recordFault(path, { actor = null, op = null, message = null, err
 // A message goes to the actor its `to` names, read from where its sender is; one to no actor
 // here goes to `external`, a call with its sender's address as `fr`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
 // actors see as the process, its timers and its way to run a command (the real ones, or
-// stand-ins in tests); `args`, the app's command-line arguments. `faults`, a log the app names
+// stand-ins in tests); `args`, the arguments of its command line, and `cwd`, the folder it was run
+// from, which `Command` answers. `faults`, a log the app names
 // (`opre run --faults <path>`): each fault an actor hands the host is appended to it. `trace`,
 // for measuring (kanban/profile-bv.mjs): its `message(fromFile, msg)` hears each message as
 // it's routed, and its `read(path)` each file File reads from disk.
-export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], external = () => {}, faults = null, trace = null, target = 'js' } = {}) {
+export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], cwd = globalThis.process.cwd(), external = () => {}, faults = null, trace = null, target = 'js' } = {}) {
   // Every actor the apps use, by file: how to make it. Built at launch, made on demand.
   const known = new Map();    // file → { app, dir, load: () => Promise<Actor> }
   // The actors that exist, by file. `ready` settles once its body has run.
@@ -300,15 +303,22 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   // The host's File: replies and pushes go to the actors that asked, by their file.
   const files = createFiles({
     post: (msg) => route('File', msg),
-    appRootOf: (file) => actors.get(file)?.app.dir,
     onRead: trace?.read,
   });
   // Its Dir, whose entries are File's representatives.
   const dirs = createDirs({
     post: (msg) => route('Dir', msg),
-    appRootOf: (file) => actors.get(file)?.app.dir,
     files,
   });
+  // Its Command: the command line, the same for the whole run.
+  const command = createCommand({
+    post: (msg) => route('Command', msg),
+    args,
+    cwd,
+    programOf: (file) => actors.get(file)?.app.path ?? '',
+  });
+  // The host's services, by the name a program uses (HOST_SERVICES).
+  const services = { File: files, Dir: dirs, Command: command };
   // A sender's \`fr\` names a scope of its own (\`:g\`, \`:Box:1:get\`) relative to it: on the
   // way out it goes under the sender's file, so a reply to it comes back there.
   const fromOf = (fromFile, msg) => {
@@ -328,11 +338,11 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     if (known.has(to)) return deliver(to, fromFile, msg, []);
     let head, rest;
     try { [head, ...rest] = split(to); } catch { return leave(fromFile, msg); }
-    if ((head === 'File' || head === 'Dir') && actors.has(fromFile)) {
+    if (Object.hasOwn(services, head) && actors.has(fromFile)) {
       // A host service always exists: \`use!\` of one does nothing.
       if (msg.op === '$use') return;
       const next = { ...msg, fr: fromOf(fromFile, msg) };
-      const service = head === 'File' ? files : dirs;
+      const service = services[head];
       // A one-slot tuple in brackets is refused, as a program refuses it.
       if (_bv_malformed(msg)) {
         const op = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
@@ -386,7 +396,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   };
   // `created` hands us the actor before its construction runs, so a reply to what it
   // asks while it's built (a File it makes at file level) reaches it.
-  const bindingOf = (file) => ({ post: (msg) => route(file, msg), fault: (f) => fault(file, f), process: proc, timers, spawn, args, created: (actor) => { actors.get(file).actor = actor; } });
+  const bindingOf = (file) => ({ post: (msg) => route(file, msg), fault: (f) => fault(file, f), process: proc, timers, spawn, created: (actor) => { actors.get(file).actor = actor; } });
   // A `.bv` actor runs its build (a fresh import, one per host); an `.mjs` one is an opre actor itself.
   // An `.mjs` actor takes its messages as they are, a one-slot tuple its value. An erlang one runs
   // in the host's one VM, as its module; a rust one as a process of its own.

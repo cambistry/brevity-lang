@@ -27,10 +27,9 @@ import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
 import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey } from './expressions.js';
-import { bindLocalType } from '../../type_infer.js';
 import { heldTy } from '../../shape_holds.js';
+import { localNames, bindLocalName } from '../local_names.js';
 import {
-  buildTypeEnv,
   buildSSAEnv,
   branchSSAEnv,
   resolveSSAName,
@@ -114,7 +113,7 @@ function makeErlFnReturnThrow(ctx, fields, typeEnv, sCtx) {
 // for if-guards with block bodies containing Return nodes.
 //
 // guards:       ImplicitReturn(IfExpr) nodes in source order
-// typeEnv/sCtx: typing context for genExpr
+// typeEnv/sCtx: the names in scope, and the statement context for genExpr
 // I:            base indentation (e.g. '    ') for the outermost case
 // makeRet:      (fields) => string — Erlang expression for a Return/Reply node's fields
 // makeFinalRet: () => string — Erlang expression for the fallthrough after all guards
@@ -123,12 +122,6 @@ function makeErlFnReturnThrow(ctx, fields, typeEnv, sCtx) {
 // (kept duplicated so program.js doesn't depend on statements internals).
 function classNeedsSpawnedInstancesProgram(actor) {
   return !!actor;
-}
-
-// The file's constructor-block children (cells holding an instance pid),
-// dispatched like any spawned instance. Not in a child class's own handlers.
-function fileChildRefs(ctx) {
-  return new Set(ctx.childStatePrefix ? [] : (ctx.childVarToActor?.keys() || []));
 }
 
 // `tail`: the guard that ends the body, whose branches reply with their own tail value.
@@ -165,8 +158,8 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
     const stmtIdx = outer.stmtIdx + 1;
     const ssaEnv = branchSSAEnv(ctx, effects, outer.stmtIdx, outer.ssaEnv);
     // The branch's binds are typed as its statements read them (a typed value taken apart).
-    const branchEnv = new Map(outer.typeEnv);
-    for (const s of effects) if (s.type === 'TypedAssign' || s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'ListDestructure') bindLocalType(branchEnv, s);
+    const branchEnv = new Set(outer.typeEnv);
+    for (const s of effects) if (s.type === 'TypedAssign' || s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'ListDestructure') bindLocalName(branchEnv, s);
     const code = effects.length ? genLocals(ctx, effects, branchEnv, { ...outer, stmtIdx, ssaEnv, inBranch: true }, indent).map(l => `${l.trim()}\n${indent}`).join('') : '';
     const scope = { ...outer, stmtIdx: stmtIdx + effects.length, ssaEnv, typeEnv: branchEnv };
     return code + (genBranchBody(branchBody, indent, scope, isTail) ?? otherwise());
@@ -305,7 +298,7 @@ function genPublicFn(ctx, fn) {
 
 function genFn(ctx, fn) {
   const { name: op, params, body: rawBody } = fn;
-  const typeEnv = buildTypeEnv(params, rawBody);
+  const typeEnv = localNames(params, rawBody);
   const reply = rawBody.find(s => s.type === 'Reply');
   const hasSilentFn = rawBody.some(s => s.type === 'SilentTerminator');
   let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilentFn)) ?? null : null;
@@ -319,14 +312,14 @@ function genFn(ctx, fn) {
   const restVars = new Set();
   const refVars = new Set();
   const childActorRefs = new Map();
-  const sCtx = { restVars, refVars, childActorRefs, selfSpawnedRefs: fileChildRefs(ctx), ssaEnv: buildSSAEnv(body) };
+  const sCtx = { restVars, refVars, childActorRefs, ssaEnv: buildSSAEnv(body) };
 
   // Destructure from Tuple arg
   const paramLines = [];
   const posAt = new Map();
   let posCount = 0;
   for (const p of params) if (p.positional) posAt.set(p, posCount++);
-  const paramTypes = new Map(params.map(p => [p.name, p.typeEnc]));
+  const paramTypes = new Set(params.map(p => p.name));
   // An expression default runs only when the arg is missing.
   const dvOf = p => isLiteralDefault(p.defaultValue)
     ? genErlDefaultValue(p.defaultValue)
@@ -803,7 +796,7 @@ function withOwnCells(body, inner) {
 
 function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false, instance = false } = {}) {
   const { params, body: rawBody } = fn;
-  const typeEnv = buildTypeEnv(params, rawBody);
+  const typeEnv = localNames(params, rawBody);
   const reply = rawBody.find(s => s.type === 'Reply');
   // Trailing ExprStatement in braced body acts as implicit return (unless explicitly silent)
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
@@ -878,16 +871,14 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
     if (p.rest) restVars.add(p.name);
   }
   const childActorRefs = new Map();
-  // A param typed as a class of this file holds one of its actors.
-  const classParams = params.filter(p => ctx.actorInfo?.has(classNameOf(p.typeEnc))).map(p => p.name);
-  const sCtx = { restVars, refVars, childActorRefs, selfSpawnedRefs: new Set([...fileChildRefs(ctx), ...classParams]), ssaEnv: buildSSAEnv(body) };
+  const sCtx = { restVars, refVars, childActorRefs, ssaEnv: buildSSAEnv(body) };
 
   const paramLines = genParamDestructure(params, I, { ctx, message: 'Message' });
   lines.push(...paramLines);
-  const savedTypeEnv = ctx.currentTypeEnv;
+  const savedSelfSent = ctx.fnValuesSelfSent;
   // Merge state var types so function-typed state vars are detected
-  for (const [k, v] of ctx.stateVarTypeEnv) typeEnv.set(k, v);
-  ctx.currentTypeEnv = typeEnv;
+  for (const k of ctx.stateVarTypeEnv.keys()) typeEnv.add(k);
+  ctx.fnValuesSelfSent = true;
   // subscribe registration is handled by the generic prologue clause in
   // handle_op (see genSubscribePrologue). No per-fn registration code here.
   // While-body early return: throws `{__brevity_op_return__, Re, Ty}` from
@@ -1028,7 +1019,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
   }
   ctx.whileEarlyThrow = savedWhileEarlyThrow;
 
-  ctx.currentTypeEnv = savedTypeEnv;
+  ctx.fnValuesSelfSent = savedSelfSent;
 
   if (arityCheck) {
     // For overloaded functions: hoist bv_object_pack before the condition,
@@ -1074,12 +1065,8 @@ function onceBody(fn, body, I) {
 function genCamInit(ctx, actor) {
   const initBody = actor.initBody || [];
   const initParams = actor.initParams || [];
-  const stateVarDecls = actor.stateVarDecls || [];
 
-  const stateVarEnv = new Map(stateVarDecls.map(d => ['$' + d.name, d.typeNameEnc]));
-  const typeEnv = buildTypeEnv(initParams, initBody);
-  // Merge state var types into typeEnv
-  for (const [k, v] of stateVarEnv) typeEnv.set(k, v);
+  const typeEnv = localNames(initParams, initBody);
 
   const I = '    ';
   const lines = [];
@@ -1276,7 +1263,7 @@ function genChildInit(ctx, actor) {
   lines.push(...paramLines);
   if (pendingCells.length) lines.push(`${I}bv_pending_cells_([${pendingCells.map(n => erlString(wireLabel(n))).join(', ')}]),`);
 
-  const typeEnv = buildTypeEnv(constructorParams, initBody);
+  const typeEnv = localNames(constructorParams, initBody);
   const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(initBody) };
   lines.push(...genLocals(ctx, initBody, typeEnv, sCtx, I));
 
@@ -1377,7 +1364,7 @@ function genChildActorCode(ctx, actors) {
     const savedActorInfo = ctx.actorInfo.get(name);
     ctx.actorInfo.set(name, { ...savedActorInfo, actor: mergedActor });
 
-    // Set state var names and type env for this child actor
+    // Set state var names for this child actor
     const childStateDecls = mergedActor.stateVarDecls || [];
     const childParams = mergedActor.initParams || [];
     const childCoercions = (mergedActor.constructorBody || []).filter(s => s.type === 'ServiceCoercion');
@@ -1560,12 +1547,12 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   // tail it's a statement, and the function gives nothing back.
   const tailSub = (s) => s?.type === 'ImplicitReturn' && s.expr?.type === 'SubscribeCall';
   const body = (fnNode.body || []).map(s => (tailSub(s) ? { type: 'ExprStatement', expr: s.expr } : s));
-  const typeEnv = buildTypeEnv(params, body);
+  const typeEnv = localNames(params, body);
   // A capture is of its type where the lambda was made; a cell of the actor, of its own.
-  for (const c of captures || []) if (c.typeEnc !== undefined && !typeEnv.has(c.name)) typeEnv.set(c.name, c.typeEnc);
-  for (const [k, t] of ctx.stateVarTypeEnv || []) if (t !== undefined && !typeEnv.has(k)) typeEnv.set(k, t);
-  const savedTypeEnv = ctx.currentTypeEnv;
-  ctx.currentTypeEnv = typeEnv;
+  for (const c of captures || []) if (c.typeEnc !== undefined) typeEnv.add(c.name);
+  for (const [k, t] of ctx.stateVarTypeEnv || []) if (t !== undefined) typeEnv.add(k);
+  const savedSelfSent = ctx.fnValuesSelfSent;
+  ctx.fnValuesSelfSent = true;
   // Its body is generated in the body it was made in: a call by name there is that body's local
   // function, or one of its own (erlRestoreCaptures).
   const saved = { body: ctx._lambdaBody, scope: ctx._lambdaScope, held: ctx._lambdaHeld };
@@ -1579,7 +1566,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     const implicitReturn = bodyValue(body);
     const ssaEnv = buildSSAEnv(body);
     const restVars = new Set([...params.filter(p => p.rest), ...(captures || []).filter(c => c.rest)].map(r => r.name));
-    const sCtx = { restVars, refVars: new Set(), childActorRefs: new Map(), selfSpawnedRefs: fileChildRefs(ctx), ssaEnv };
+    const sCtx = { restVars, refVars: new Set(), childActorRefs: new Map(), ssaEnv };
     // Lambdas dispatch through handle_op so their early returns share the
     // op_return throw shape; the wrap below catches it and produces {ok,Re,Ty}.
     const lambdaHasEarlyWhile = bodyHasErlWhileEarlyReturn(body);
@@ -1666,7 +1653,12 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       lines.push(`${I}end`);
     }
   } else if (fnNode.expr) {
-    const retExpr = genExpr(ctx, fnNode.expr, typeEnv, { stmtIdx: 0 });
+    // A value written in place: its params are reached as their values, as an inline lambda's are
+    // (holdsAddress).
+    const savedInline = ctx.inlineParams;
+    ctx.inlineParams = new Set([...(savedInline || []), ...params]);
+    let retExpr;
+    try { retExpr = genExpr(ctx, fnNode.expr, typeEnv, { stmtIdx: 0 }); } finally { ctx.inlineParams = savedInline; }
     if (fnNode.returnType === '.') {
       lines.push(`${I}${retExpr},`);
       lines.push(`${I}{ok, null, null}`);
@@ -1677,7 +1669,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     lines.push(`${I}{ok, null, null}`);
   }
 
-  ctx.currentTypeEnv = savedTypeEnv;
+  ctx.fnValuesSelfSent = savedSelfSent;
   ctx._lambdaBody = saved.body;
   ctx._lambdaScope = saved.scope;
   ctx._lambdaHeld = saved.held;
@@ -2696,7 +2688,7 @@ function createErlContext() {
     lambdaHandlers: [],             // { name, varName, fn, captures }
     lambdaVarNames: new Set(),      // variable names holding lambda label binaries
     lambdaCaptureKeys: [],          // process dictionary keys for captures
-    currentTypeEnv: null,           // set during handler codegen for function-typed param detection
+    fnValuesSelfSent: false,        // in a handler's body: a function value is called by its address (self_send)
     stateVarTypeEnv: new Map(),     // state var name → type, for function-typed detection
     childStatePrefix: '',           // set during child actor codegen for state key namespacing
     childConstructorParams: null,   // set of constructor param names (shared with parent, not prefixed)

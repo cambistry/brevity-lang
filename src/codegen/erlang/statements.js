@@ -12,9 +12,7 @@ import { argForParam } from '../../call_args.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
-import { returnsOnlySelf, slotOnlySelf } from '../../chains.js';
-import { bindLocalType } from '../../type_infer.js';
-import { heldTy } from '../../shape_holds.js';
+import { heldTy, nameTy } from '../../shape_holds.js';
 import {
   inferLiteralType,
   buildSSAEnv,
@@ -30,6 +28,7 @@ import {
   erlSlotTag,
   erlTypeWireWrap,
 } from './types.js';
+import { bindLocalName } from '../local_names.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import {
@@ -57,6 +56,7 @@ import {
   erlFrom,
   erlOneOf, erlOneCall, erlReplySlots,
   genStatementExpr,
+  heldHere, holdsAddress, isLocalFn,
 } from './expressions.js';
 
 // Subscribe call-site codegen. `c.field.subscribe |v| { body }` emits:
@@ -113,19 +113,18 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
 
   // Build the body's Erlang fun() — params destructured from Re_ positional.
   const params = expr.params || [];
-  const bodyTypeEnv = new Map();
+  const bodyTypeEnv = new Set();
   for (const p of params) {
-    if (p.name && !p.rest) bodyTypeEnv.set(p.name, p.typeEnc);
+    if (p.name && !p.rest) bodyTypeEnv.add(p.name);
   }
   const bodySCtx = {
     restVars: new Set(),
     refVars: new Set(),
     childActorRefs: new Map(),
-    selfSpawnedRefs: new Set(),
     ssaEnv: buildSSAEnv(expr.body),
   };
-  const savedTypeEnv = ctx.currentTypeEnv;
-  ctx.currentTypeEnv = bodyTypeEnv;
+  const savedSelfSent = ctx.fnValuesSelfSent;
+  ctx.fnValuesSelfSent = true;
   // A param hides a cell of its name inside the handler: its name reads the param.
   const savedStateNames = ctx.stateVarNames;
   const paramNames = new Set(params.map(p => p?.name).filter(Boolean));
@@ -136,7 +135,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   // statement (an \`if\` or an \`over\` there is a statement).
   const handlerBody = (expr.body || []).map(st => (st.type === 'ImplicitReturn' && st.expr ? { type: 'ExprStatement', expr: st.expr, ...(st.loc && { loc: st.loc }) } : st));
   try { bodyLines = genLocals(ctx, handlerBody, bodyTypeEnv, bodySCtx, funI); } finally {
-    ctx.currentTypeEnv = savedTypeEnv;
+    ctx.fnValuesSelfSent = savedSelfSent;
     ctx.stateVarNames = savedStateNames;
   }
 
@@ -251,7 +250,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     outLines.push(`${I}${V('Sub_to_')} = <<(bv_to_addr_(${addr}))/binary, ${entry}${member}>>,`);
     outLines.push(`${I}${V('Sub_msg_')} = bv_op_msg_(#{<<"id">> => ${V('Sub_id_')}, <<"op">> => ${wireOpExpr}, <<"to">> => ${V('Sub_to_')}${tyField}${erlFrom(ctx)}}),`);
     outLines.push(`${I}io:put_chars([json_encode(bv_reply_from_(${V('Sub_msg_')})), $\\n]),`);
-  } else if (childActorType || _sCtx?.selfSpawnedRefs?.has(objectName)) {
+  } else if (childActorType || (objectName && heldHere(ctx, target.object))) {
     // Instance process: subscribe there; its later notifications come back
     // as {bv_notify, ...} messages and run the fun stored here.
     const pid = genExpr(ctx, { type: _sCtx?.refVars?.has(objectName) ? 'RefRead' : 'Identifier', name: objectName }, _typeEnv, _sCtx);
@@ -344,18 +343,9 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
   // The body a lambda bound here is made in (its handler's \`scope\`).
   const savedLambdaBody = ctx._lambdaBody;
   ctx._lambdaBody = body;
-  // Per-handler-body local actor vars from dep constructor calls
-  // A branch's statements read the names bound before it, so they count from past
-  // the enclosing body, and they keep its local actors.
-  // Nothing says what an untyped param holds, and one typed as a class from another
-  // file holds an address, so a call on either goes to its value.
-  if (!sCtx.inBranch) {
-    ctx.localInstanceVars = new Set();
-    for (const [name, t] of typeEnv) {
-      const holdsAddress = t === null || t === 'Anything' || (ctx.remoteClassNames?.has(t) && !ctx.actorInfo?.has(t));
-      if (holdsAddress && !ctx.stateVarNames.has(name)) ctx.localInstanceVars.add(name);
-    }
-  }
+  // A body's local actors made from a dependency's constructor (holdsAddress); a branch keeps the
+  // enclosing body's.
+  if (!sCtx.inBranch) ctx.localInstanceVars = new Set();
 
   // Each statement is sent from its own scope (src/codegen/send_scopes.js).
   const savedSendFrom = ctx.sendFrom;
@@ -399,7 +389,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         if (existing) {
           const lambdaName = existing.name;
           const captures = erlCollectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v))
-            .map(v => erlCapture(v, `${lambdaName}_ov${ctx.lambdaCounter}`, typeEnv, sCtx));
+            .map(v => erlCapture(s.value, v, `${lambdaName}_ov${ctx.lambdaCounter}`, sCtx));
           for (const c of captures) {
             const capKey = `_cap_${c.lambdaName}_${c.name}`;
             ctx.lambdaCaptureKeys.push(capKey);
@@ -430,7 +420,6 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && s.value.callee.name === 'class') {
         const argList = s.value.args.map(a => genExpr(ctx, a, typeEnv, stmtCtx)).join(', ');
         lines.push(`${I}${varName} = spawn(?MODULE, start_internal, [[${argList}]]),`);
-        sCtx.selfSpawnedRefs?.add(s.name);
         continue;
       }
 
@@ -445,8 +434,6 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           s.value.type !== 'Identifier') {
         const raw = genExpr(ctx, s.value, typeEnv, stmtCtx);
         lines.push(`${I}${varName} = ${raw},`);
-        sCtx.selfSpawnedRefs?.add(s.name);
-        if (sCtx.selfSpawnedClassMap) sCtx.selfSpawnedClassMap.set(s.name, classNameOf(s.typeNameEnc));
         continue;
       }
 
@@ -505,7 +492,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         continue;
       }
       // ...or from an instance process.
-      if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && stmtCtx.selfSpawnedRefs?.has(s.value.name)) {
+      if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && heldHere(ctx, s.value)) {
         const pid = genExpr(ctx, { type: stmtCtx.refVars?.has(s.value.name) ? 'RefRead' : 'Identifier', name: s.value.name }, typeEnv, stmtCtx);
         lines.push(`${I}${varName} = bv_object_one(bv_object_pack(bv_inst_call_(${pid}, <<"$as">>, {bv_arg, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"Type">>}))),`);
         continue;
@@ -518,7 +505,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         continue;
       }
       // Typed assign from local actor ref (handler-scoped): n Integer = t → send [Type, as]
-      if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.localInstanceVars?.has(s.value.name)) {
+      if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && holdsAddress(ctx, s.value)) {
         const resolved = resolveSSAName(s.value.name, stmtIdx, ssaEnv);
         const target = erlVarName(resolved);
         genErlMaybeAsSend(ctx, varName, s.typeNameEnc, target, I, lines);
@@ -597,7 +584,6 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             initArgsExpr = `[${s.value.args.map(a => genExpr(ctx, a, typeEnv, stmtCtx)).join(', ')}]`;
           }
           lines.push(`${I}${varName} = bv_spawn_sync_(spawn(?MODULE, start_internal_${actorName.toLowerCase()}, [${erlDownArgs(initArgsExpr)}, ${erlSpawnCtx(ctx, actorName, s.value)}])),`);
-          sCtx.selfSpawnedRefs?.add(s.name);
           // If any named arg corresponds to a host state cell AND the
           // class declared a SubscribeCall on that constructor param,
           // register the subscription with the host's cell_subs and
@@ -680,7 +666,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       } else if (s.value?.type === 'FunctionCallExpr' && genHeldNewCall(ctx, s.value, typeEnv, stmtCtx)) {
         lines.push(`${I}${varName} = ${genHeldNewCall(ctx, s.value, typeEnv, stmtCtx)},`);
       } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && (ctx.lambdaVarNames.has(s.value.callee.name) || (() => {
-        const ct = ctx.currentTypeEnv?.get(s.value.callee.name);
+        const ct = ctx.fnValuesSelfSent && !isLocalFn(s.value.callee) ? nameTy(s.value.callee) : undefined;
         return ct === 'Function' || isFn(ct);
       })())) {
         // A call through a function value: a Tuple bind keeps its reply whole (a reply that
@@ -703,7 +689,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           const selector = existing?.selector ?? `@${n}`;
           ctx.lambdaVarNames.add(s.name);
           const captures = erlCollectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v))
-            .map(v => erlCapture(v, lambdaName, typeEnv, stmtCtx));
+            .map(v => erlCapture(s.value, v, lambdaName, stmtCtx));
           for (const c of captures) {
             const capKey = `_cap_${lambdaName}_${c.name}`;
             if (!existing) ctx.lambdaCaptureKeys.push(capKey);
@@ -720,11 +706,11 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         const reply = genChildDotCallAwait(ctx, s.value, typeEnv, stmtCtx);
         lines.push(`${I}${varName} = ${s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier'
-          && (stmtCtx.childActorRefs?.has(s.value.object.name) || stmtCtx.selfSpawnedRefs?.has(s.value.object.name))) {
+          && (stmtCtx.childActorRefs?.has(s.value.object.name) || heldHere(ctx, s.value.object))) {
         // Bare field read on a child actor: v = c.val — same shape as no-args DotCallExpr
         lines.push(`${I}${varName} = bv_object_one(${genExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
       } else if (s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
-          && stmtCtx.selfSpawnedRefs?.has(s.value.object.name)) {
+          && heldHere(ctx, s.value.object)) {
         // Self-spawned PID: the dispatch awaits and packs the reply. A Tuple bind keeps it whole;
         // any other binds its sole positional.
         const reply = genExpr(ctx, s.value, typeEnv, stmtCtx);
@@ -734,8 +720,8 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         const dotObj = s.value.object;
         const dotObjName = dotObj.type === 'RefRead' ? dotObj.name : (dotObj.type === 'Identifier' ? dotObj.name : null);
         const needsAwait = isOpreAddressed(s.value)
-          || (dotObjName && (ctx.remoteInstanceVars.has(dotObjName) || ctx.localInstanceVars?.has(dotObjName)))
-          || refFieldInvocationErl(ctx, dotObj, s.value.method, typeEnv)?.discipline === 'callback';
+          || (dotObjName && (ctx.remoteInstanceVars.has(dotObjName) || holdsAddress(ctx, dotObj)))
+          || refFieldInvocationErl(ctx, dotObj, s.value.method)?.discipline === 'callback';
         if (needsAwait && s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') {
           lines.push(`${I}${varName} = ${genDotCallAwait(ctx, s.value, typeEnv, stmtCtx)},`);
         } else if (needsAwait) {
@@ -748,30 +734,12 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
     }
 
-    // `d = c.inc!(5)` where every path of `inc!` returns self: the result is a
-    // handle to the receiver, so the new name dispatches the same way. The handle
-    // set doesn't record classes, so every class declaring `inc!` must agree.
+    // A remote's self-return (\`d = c.inc!(5)\`) yields an address, so the new name is an instance.
     {
       const src = s.value ?? s.source;
       const bound = s.name ?? (s.pattern?.length === 1 ? s.pattern[0].name : null);
-      if (bound && (s.type === 'Assign' || s.type === 'DestructureAssign') && (src?.type === 'DotCallExpr' || src?.type === 'DotAccessExpr')
-          && src.object?.type === 'Identifier' && stmtCtx.selfSpawnedRefs?.has(src.object.name)) {
-        const member = '@' + (src.method ?? src.property);
-        const declared = [...(ctx.actorInfo?.values() || [])].flatMap(i => i.actor?.functions || []).filter(f => f.name === member);
-        if (member.endsWith('!') && declared.every(returnsOnlySelf)) stmtCtx.selfSpawnedRefs.add(bound);
-      }
-      // `(a, n) = c.pair()` where every path of `pair` has self in a's slot: `a` is a
-      // handle to the receiver too.
-      if (s.type === 'DestructureAssign' && src?.type === 'DotCallExpr' && src.object?.type === 'Identifier'
-          && (stmtCtx.selfSpawnedRefs?.has(src.object.name) || stmtCtx.childActorRefs?.has(src.object.name))) {
-        const declared = [...(ctx.actorInfo?.values() || [])].flatMap(i => i.actor?.functions || []).filter(f => f.name === '@' + src.method);
-        for (const item of s.pattern) {
-          if (item.name && item.typeEnc === undefined && !item.discard && declared.length > 0 && declared.every(fn => slotOnlySelf(fn, item))) stmtCtx.selfSpawnedRefs?.add(item.name);
-        }
-      }
-      // A remote's self-return yields an address, so the new name is an instance.
       if (bound && (s.type === 'Assign' || s.type === 'DestructureAssign') && src?.type === 'DotCallExpr' && src.method?.endsWith('!')
-          && src.object?.type === 'Identifier' && (ctx.remoteInstanceVars.has(src.object.name) || ctx.localInstanceVars?.has(src.object.name))) {
+          && src.object?.type === 'Identifier' && (ctx.remoteInstanceVars.has(src.object.name) || holdsAddress(ctx, src.object))) {
         ctx.localInstanceVars?.add(bound);
       }
     }
@@ -811,7 +779,6 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.callee.name)) {
         // A fresh instance process; the ref cell holds its pid.
         lines.push(`${I}put(${erlSetTarget(ctx, s.name)}, ${genExpr(ctx, s.value, typeEnv, stmtCtx)}),`);
-        sCtx.selfSpawnedRefs?.add(s.name);
       } else {
         const val = s.value ? genExpr(ctx, s.value, typeEnv, stmtCtx) : 'null';
         lines.push(`${I}put(${erlSetTarget(ctx, s.name)}, ${val}),`);
@@ -855,7 +822,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       // Synthetic in-process id/from: set is silent (no reply awaited) so
       // Id is unused; From=<<"__parent">> marks in-process routing, which
       // the child's cell_subs notification recognizes for local dispatch.
-      if (sCtx.selfSpawnedRefs?.has(s.objectName)) {
+      if (heldHere(ctx, { type: 'Identifier', name: s.objectName, ty: s.binding?.ty })) {
         // Instance process (a local, ref or constructor-block cell): send the
         // set and await it, so its notifications are drained in order.
         const pidExpr = genExpr(ctx, { type: sCtx.refVars?.has(s.objectName) ? 'RefRead' : 'Identifier', name: s.objectName }, typeEnv, stmtCtx);
@@ -871,7 +838,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // Remote dep: post to stdout with bare verb + angle-delimited alias + sel.
         // Include `ty` so the remote's schema_required check passes.
         const typeHint = s.value?.type === 'Identifier'
-          ? typeEnv.get(s.value.name)
+          ? nameTy(s.value)
           : inferLiteralType(s.value);
         // A union or `Anything` is tagged from the value (named, so it is read once).
         // The value is bound first: a value with no tag known is tagged as it is.
@@ -900,7 +867,6 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       if (s.value?.type === 'FunctionCallExpr' && ctx.actorInfo?.has(s.value.callee?.name)) {
         // Local child actor construction — a fresh instance; the cell holds its pid
         lines.push(`${I}put(${erlStateKey(ctx, s.name)}, ${genExpr(ctx, s.value, typeEnv, stmtCtx)}),`);
-        sCtx.selfSpawnedRefs?.add(s.name);
       } else {
         // A cell set from a call is bound to a local first (src/as_check.js).
         if (s.value?.type === 'DotCallExpr') throw new Error(`internal: the block's cell '${s.name}' is set from a call that wasn't bound first`);
@@ -940,7 +906,7 @@ function buildErlWhileGuardCase(ctx, ifExpr, typeEnv, sCtx, makeThrow) {
     const exprs = [];
     const baseIdx = (sCtx.stmtIdx ?? 0) + 1;
     const ssaEnv = branchSSAEnv(ctx, branchBody, baseIdx - 1, sCtx.ssaEnv);
-    const env = new Map(typeEnv);
+    const env = new Set(typeEnv);
     branchBody.forEach((s, i) => {
       const scope = { ...sCtx, stmtIdx: baseIdx + i, ssaEnv };
       if (s.type === 'Return') {
@@ -950,7 +916,7 @@ function buildErlWhileGuardCase(ctx, ifExpr, typeEnv, sCtx, makeThrow) {
       } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
         const bind = genLocals(ctx, [s], env, { ...scope, inBranch: true }, '');
         exprs.push(bind.map(l => l.trim()).join(' ').replace(/,$/, ''));
-        bindLocalType(env, s);
+        bindLocalName(env, s);
       } else if (s.type === 'SetStatement') {
         const val = genExpr(ctx, s.value, env, scope);
         exprs.push(`put(${erlSetTarget(ctx, s.name)}, ${s.soleValue ? `bv_object_one(${val})` : val})`);
@@ -1167,7 +1133,7 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
   // enclosing names, so a bind takes a name of its own.
   const baseIdx = (sCtx.stmtIdx ?? 0) + 1;
   const ssaEnv = branchSSAEnv(ctx, node.body, baseIdx - 1, sCtx.ssaEnv);
-  const env = new Map(typeEnv);
+  const env = new Set(typeEnv);
   const bodyLines = [];
   node.body.forEach((s, i) => {
     const scope = { ...sCtx, stmtIdx: baseIdx + i, ssaEnv };
@@ -1206,12 +1172,12 @@ function genWhileStatement(ctx, node, typeEnv, sCtx, indent) {
     } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
       const bind = genLocals(ctx, [s], env, { ...scope, inBranch: true }, '');
       bodyLines.push(`${I}            ${bind.map(l => l.trim()).join(' ').replace(/,$/, '')}`);
-      bindLocalType(env, s);
+      bindLocalName(env, s);
     } else if (s.type === 'DestructureAssign') {
       // A reply's values taken apart, as in a body.
       const bind = genLocals(ctx, [s], env, { ...scope, inBranch: true }, '');
       bodyLines.push(`${I}            ${bind.map(l => l.trim()).join(' ').replace(/,$/, '')}`);
-      bindLocalType(env, s);
+      bindLocalName(env, s);
     } else if (s.type === 'Return' && makeThrow) {
       bodyLines.push(`${I}            ${makeThrow(s.fields, { ...scope, typeEnv: env })}`);
     } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && makeThrow) {
@@ -1503,7 +1469,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const wrapParam = (expr, p, at) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
     : p.typeEnc === 'Tuple' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
     : builtByClass(p) ? `bv_held_pid_(${expr})` : expr;
-  const typeEnv = new Map(params.map(p => [p.name, p.typeEnc]));
+  const typeEnv = new Set(params.map(p => p.name));
   // An expression default runs only when the arg is missing.
   const isExprDefault = p => p.defaultValue && !isLiteralDefault(p.defaultValue);
   const exprDefault = p => {
@@ -1614,7 +1580,7 @@ function erlValuesTy(fields, re) {
 
 function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
   const slotType = f.typeEnc
-    ?? (f.name ? typeEnv?.get(f.name) : undefined)
+    ?? (f.name && typeEnv ? nameTy(f) : undefined)
     ?? (f.expr ? heldTy(f.expr) : undefined);
   // A Tuple goes in its wire form; in a union or \`Anything\` slot, when its value is one.
   const wireWrap = (raw) => {
@@ -1665,7 +1631,7 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
       else if (sCtx?.ssaEnv && sCtx.stmtIdx !== undefined && sCtx.ssaEnv.assignments.some(a => a.name === f.sigil)) val = erlVarName(resolveSSAName(f.sigil, sCtx.stmtIdx, sCtx.ssaEnv));
       else if (typeEnv?.has(f.sigil)) val = erlVarName(f.sigil);
       else val = erlString(f.sigil);
-      const slotType = f.typeEnc ?? typeEnv?.get(f.sigil);
+      const slotType = f.typeEnc ?? (typeEnv ? nameTy(f) : undefined);
       return `${erlString(f.sigil)} => ${wireWrap(val, slotType)}`;
     }
     if (f.key !== undefined) {
@@ -1675,7 +1641,7 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
       const val = f.value ? genExprScalar(ctx, f.value, typeEnv, sCtx) : erlVarName(f.key);
       ctx.bindName = savedBindName;
       const slotType = f.typeEnc
-        ?? (f.value?.type === 'Identifier' || f.value?.type === 'RefRead' ? typeEnv?.get(f.value.name) : undefined)
+        ?? (typeEnv && (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? nameTy(f.value) : undefined)
         ?? heldTy(f.value);
       return `${erlString(f.key)} => ${wireWrap(val, slotType)}`;
     }
@@ -1698,7 +1664,9 @@ function mayHoldBuiltActor(ctx, p) {
 // slot whose value is an expression.
 function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   // A name's type; a cell read by name (a private function's \`return n\`), its declared type.
-  const nameType = (name) => (typeEnv.has(name) ? typeEnv.get(name) : (ctx.stateVarDecls || []).find(d => d.name === name)?.typeNameEnc);
+  // The null type is \`null\`: \`??\` would take it for unknown.
+  const known = (t, or) => (t !== undefined ? t : or());
+  const nameType = (node) => known(nameTy(node), () => (ctx.stateVarDecls || []).find(d => d.name === node.name)?.typeNameEnc);
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
@@ -1736,7 +1704,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(erlString(selfSlotTag(ctx.childStatePrefix ? { name: ctx.childStatePrefix } : null))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(erlJson(f.wireTag)); continue; }
-    const t = f.typeEnc ?? (f.name ? nameType(f.name) : undefined) ?? (f.expr || f.value ? heldTy(f.expr || f.value) : f.binding?.ty);
+    const t = f.typeEnc ?? (f.name ? nameType(f) : undefined) ?? (f.expr || f.value ? heldTy(f.expr || f.value) : f.binding?.ty);
     // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
     if (t === undefined) throw new Error(`internal: a reply's value reached erlang codegen with no type`);
     const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && (pos.length === 1 && named.length === 0 ? reply : `lists:nth(${i + 1}, ${reply})`));
@@ -1751,12 +1719,12 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     if (f.wireTag !== undefined) { namedTypes.push(`${erlString(f.key ?? f.sigil)} => ${erlJson(f.wireTag)}`); continue; }
     if ('sigil' in f) {
       key = f.sigil;
-      t = f.typeEnc ?? f.binding?.ty ?? nameType(f.sigil);
+      t = known(f.typeEnc, () => known(f.binding?.ty, () => nameType(f)));
       varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
       varName = f.value?.type === 'Identifier' ? f.value.name : (f.value?.type === 'RefRead' ? f.value.name : null);
-      t = f.typeEnc ?? (varName ? nameType(varName) : undefined) ?? heldTy(f.value);
+      t = f.typeEnc ?? (varName ? nameType(f.value) : undefined) ?? heldTy(f.value);
     }
     if (!key) return null;
     if (t === undefined) throw new Error(`internal: a reply's '${key}' reached erlang codegen with no type`);

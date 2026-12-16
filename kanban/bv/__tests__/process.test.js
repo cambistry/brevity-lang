@@ -12,7 +12,7 @@ const proc = { env: { HOME: '/home/ada' }, stdout: { write: (t) => { said.push(t
 // Commands run here go to a stand-in: it records each, and exits 0 but for `false`.
 const ran = [];
 const spawn = (command, opts) => { ran.push({ command, input: opts.input }); return command === 'false' ? { status: 127, stderr: 'false: not found\n' } : { status: 0, stderr: '' }; };
-const host = await start([appOf('app', { root })], { process: proc, spawn, args: ['--print', 'inbox'] });
+const host = await start([appOf('app', { root })], { process: proc, spawn });
 const [app] = host.roots;
 
 describe('process', () => {
@@ -37,11 +37,6 @@ describe('process', () => {
     expect(await host.send(app, { id: '6', op: [[{ command: 'false', input: '' }], 'run!'], ty: { command: 'Text', input: 'Text' }, fr: 'c' }))
       .toEqual({ id: '6', re: { code: 127n, err: 'false: not found' }, ty: { code: 'Integer', err: 'Text' }, to: 'c' });
     expect(ran).toEqual([{ command: 'pbcopy', input: 'A title' }, { command: 'false', input: '' }]);
-  });
-
-  it('args are the app\'s command-line arguments', async () => {
-    expect(await host.send(app, { id: '7', op: 'args', fr: 'c' }))
-      .toEqual({ id: '7', re: ['--print', 'inbox'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' });
   });
 
   it('write writes to stdout', async () => {

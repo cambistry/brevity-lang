@@ -1,3 +1,4 @@
+import { heldTy, rustNameTy } from '../../shape_holds.js';
 import { wireDefault } from '../../type_defaults.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
@@ -210,7 +211,7 @@ import {
   needsDotCallAwait,
   rustIdent, convertFromValue, stateKey, classNeedsSpawnedInstances, classRefersToSelf,
   rustSlotTag,
-  instDispatchAt, cellInsert, cellTypes, buildTypeEnv } from './types.js';
+  instDispatchAt, cellInsert, scopeNames } from './types.js';
 import {
   genRustExpr, genRustFnMethod, genRustFnCallExpr,
   rustNewOpInserts,
@@ -667,9 +668,9 @@ ${sourceArms}
   }
   // The file's body runs at construction, cells or none: a file may be all body.
   if (mainActorStateful || (actor.initBody || []).length) {
-    const initTypeEnv = new Map();
+    const initTypeEnv = new Set();
     for (const d of (actor.stateVarDecls || [])) {
-      initTypeEnv.set(d.name, d.typeNameEnc);
+      initTypeEnv.add(d.name);
     }
     const initBody = withDeferredRuns(actor.initBody || [], actor);
     // A cell the body made by \`$new\` holds the made actor's address only once its reply is in:
@@ -749,7 +750,7 @@ ${sourceArms}
           const positionalArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
           const namedBag = s.value.args.find(a => a.type === 'NamedArgsBag');
           // There's no `self` in main: a cell an arg reads is read through `actor`.
-          const argJson = (a) => forceJsonWrap(toJsonValue(genRustExpr(a, initTypeEnv), inferLiteralType(a))).replace(/\bself\./g, 'actor.');
+          const argJson = (a) => forceJsonWrap(toJsonValue(genRustExpr(a, initTypeEnv), inferLiteralType(a) ?? heldTy(a))).replace(/\bself\./g, 'actor.');
           // Named args go in the constructor's param order, as at any other construction.
           let argsJson;
           if (namedBag && childActor?.initParams) {
@@ -792,7 +793,7 @@ ${sourceArms}
           // the value is bound before `actor.state` is borrowed.
           // Renamed after it's wrapped, since the wrapping knows a `self.state` read is a Value.
           const val = genRustExpr(s.value, initTypeEnv);
-          const t = initTypeEnv.get(s.name);
+          const t = rustNameTy(s);
           stateInitLines.push(`    { ${cellInsert(s.name, val, t).replace(/\bself\./g, 'actor.')} }`);
         }
       }
@@ -814,7 +815,7 @@ ${sourceArms}
 ${[...G.ctx.stateVarNames].map(n => {
   // Each value as its cell's type holds it: a captured number by its lexeme, a Float's or a
   // Decimal's read into its kind.
-  const t = cellTypes().get(n);
+  const t = G.ctx.stateVarDecls?.find(d => d.name === n)?.typeNameEnc;
   const v = t === 'Float' ? 'if v.is_number() { bv_float_value(v.as_f64().unwrap_or(0.0)) } else { v.clone() }'
     : t === 'Decimal' ? 'if v.is_number() { BvDecimal::from_value(v).to_value() } else { v.clone() }' : 'v.clone()';
   return `        if let Some(v) = state.get(${JSON.stringify(wireLabel(n))}) { self.state.insert("${stateKey(n)}".to_string(), ${v}); }`;
@@ -1058,11 +1059,11 @@ ${[...G.ctx.stateVarNames].map(n => {
 ${subSlots.map(s => {
   // Each param from the reply: a positional one by its place, a named one by its name
   // (a reply's named values are its last element, `re: [{ … }]`).
-  const subTypeEnv = new Map();
+  const subTypeEnv = new Set();
   let at = 0;
   const binds = (s.params || []).filter(p => p?.name).map(p => {
     const t = orAny(envTypeOf(p));
-    subTypeEnv.set(p.name, t);
+    subTypeEnv.add(p.name);
     const read = p.positional === false
       ? `_p.named.get(${JSON.stringify(p.key ?? p.name)}).cloned().unwrap_or(Value::Null)`
       : `_p.positional.get(${at++}).cloned().unwrap_or(Value::Null)`;
@@ -1070,9 +1071,9 @@ ${subSlots.map(s => {
   });
   // A param hides a cell of its name inside the handler: its name reads the param.
   const paramNames = new Set((s.params || []).map(p => p?.name).filter(Boolean));
-  for (const d of (G.ctx.stateVarDecls || [])) if (!paramNames.has(d.name)) subTypeEnv.set(d.name, d.typeNameEnc);
+  for (const d of (G.ctx.stateVarDecls || [])) if (!paramNames.has(d.name)) subTypeEnv.add(d.name);
   // Its own binds, as a handler's are typed.
-  for (const [n, t] of buildTypeEnv([], s.body || [], subTypeEnv)) subTypeEnv.set(n, t);
+  for (const n of scopeNames([], s.body || [], subTypeEnv)) subTypeEnv.add(n);
   // Compile body using genRustLocals
   const savedScope = G.ctx.ssaScope;
   const savedCounts = G.ctx.ssaCounts;

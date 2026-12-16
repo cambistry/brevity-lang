@@ -6,7 +6,6 @@
 //   home = Process.env(name: "HOME", fallback: "")
 //   Process.exit(code: 0)...
 //   :code, :err = Process.run!(command: "pbcopy", input: title)   // its exit code (-1 if it can't run), and why it failed: "" when it didn't
-//   as List[Text] = Process.args()            // the app's command-line arguments (opre run <app> …)
 //   Process.write(text: t)...                 // to stdout
 //   Process.error(text: t)...                 // to stderr
 //   ok Boolean = Process.tty                  // whether stdin is a terminal
@@ -17,7 +16,6 @@ export const document = {
     today: [{ re: ['Text'], writes: false }],
     'exit.': [{ args: [{ code: 'Integer' }], writes: true }],
     'run!': [{ args: [{ command: 'Text', input: 'Text' }], re: [{ code: 'Integer', err: 'Text' }], writes: true }],
-    args: [{ re: [['%t', 'List', ['Text']]], writes: false }],
     'write.': [{ args: [{ text: 'Text' }], writes: true }],
     'error.': [{ args: [{ text: 'Text' }], writes: true }],
     tty: [{ re: ['Boolean'], writes: false }],
@@ -38,10 +36,6 @@ const walk = (f) => function go(v) {
 const plain = walk((t) => t.replace(/\\(\\|#<)/g, '$1'));
 const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
 
-// A List of Text as its message holds it: its value, and its tag, its elements' types by position.
-// A List of one is that element.
-const textsOf = (xs) => (xs.length === 1 ? [xs[0], ['%t', 'List', 'Text']] : [xs, ['%t', 'List', ...(xs.length ? [xs.map(() => 'Text')] : [])]]);
-
 // The local date, `YYYY-MM-DD`.
 const today = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -57,7 +51,6 @@ function create(binding) {
     },
     today: (msg) => reply(msg, today(), 'Text'),
     'exit.': (_msg, [{ code }]) => proc.exit(Number(code)),
-    args: (msg) => reply(msg, ...textsOf([...(binding.args ?? [])])),
     'write.': (_msg, [{ text }]) => { proc.stdout.write(text); },
     'error.': (_msg, [{ text }]) => { proc.stderr?.write(text); },
     tty: (msg) => reply(msg, proc.stdin?.isTTY === true, 'Boolean'),

@@ -12,13 +12,13 @@ import { returnsOnlySelf } from '../../chains.js';
 import { argForParam } from '../../call_args.js';
 import { asDescriptor } from '../../as_check.js';
 import { bodyValue } from '../../type_infer.js';
-import { heldTy } from '../../shape_holds.js';
+import { heldTy, rustNameTy } from '../../shape_holds.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
-  buildTypeEnv, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustArgTag, rustTypeWireWrap,
-  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert } from './types.js';
+  scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustArgTag, rustTypeWireWrap,
+  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { valueArray } from './int_repr.js';
 import {
@@ -30,7 +30,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, rustObjectOf, instanceReceiverClass, heldInstance, rustDownArgs, rustUpArm, rustInitArgs, instancePackedReplies } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, rustObjectOf, instanceReceiverClass, heldInstance, rustDownArgs, rustUpArm, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -100,7 +100,7 @@ function handleTypedAssign_ChildActorRef(s, sCtx, I, lines) {
   const flat = sCtx.childActorRefs?.get(s.value.name);
   const childCall = flat
     ? `self.child_${flat.toLowerCase()}_dispatch("$as", &json!({"%arg": ["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "%ty": "Type"}), "", "__parent")`
-    : `self.${instDispatchAt(sCtx.selfSpawnedRefs.get(s.value.name).toLowerCase(), rustSsaResolve(s.value.name))}"$as", &json!({"%arg": ["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "%ty": "Type"}), "", "__parent")`;
+    : `self.${instDispatchAt(spawnedClassOf(s.value).toLowerCase(), rustSsaResolve(s.value.name))}"$as", &json!({"%arg": ["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "%ty": "Type"}), "", "__parent")`;
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`bv_as_reply(${childCall}.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null))`, s.typeNameEnc)};`);
   return true;
 }
@@ -182,8 +182,8 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
   if (needsSpawn) {
     // Spawn-needing class: allocate an instance id, init at that id, and
     // bind the variable to the id (u32). Downstream dispatch routes via
-    // child_<class>_dispatch_at(id, ...). Track in selfSpawnedRefs so
-    // dispatch sites pick the per-instance path. If a Self-bearing param
+    // child_<class>_dispatch_at(id, ...), the name's type saying so
+    // (spawnedClassOf). If a Self-bearing param
     // arg references a host state cell, register the new actor as an
     // in-process subscriber and immediately deliver the cell's current
     // value via the synthesized @__sub_<param> callback.
@@ -215,8 +215,7 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
     if (subRegLines.length > 0) lines.push(...subRegLines);
     lines.push(`${I}    bv_inst_ref(${JSON.stringify(lc)}, _id)`);
     lines.push(`${I}};`);
-    if (!sCtx.selfSpawnedRefs) sCtx.selfSpawnedRefs = new Map();
-    sCtx.selfSpawnedRefs.set(s.name, actorName);
+    constructed(s, actorName);
     return true;
   }
 
@@ -318,7 +317,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     for (const pp of fnParams) if (!fnFunctionParams.has(pp.name)) G.ctx.ssaScope.set(pp.name, rustIdent(pp.name));
     for (const bs of fnBody) if ((bs.type === 'TypedAssign' || bs.type === 'Assign') && typeof bs.name === 'string') G.ctx.ssaScope.set(bs.name, rustIdent(bs.name));
     // Process fn body statements
-    const fnTypeEnv = buildTypeEnv(fnParams, fnBody);
+    const fnTypeEnv = scopeNames(fnParams, fnBody);
     // Helper to resolve function params in nested expressions
     function genExprResolvingFunctions(expr) {
       if (expr.type === 'FunctionCallExpr') {
@@ -419,7 +418,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
 // Branch 10: Tuple type assign
 function handleTypedAssign_ObjectType(s, typeEnv, sCtx, I, lines) {
   const dotName = s.value.type === 'DotCallExpr' && (s.value.object.type === 'RefRead' || s.value.object.type === 'Identifier') ? s.value.object.name : null;
-  if (isOpreAddressed(s.value) || (dotName && (G.ctx.remoteInstanceVars.has(dotName) || G.ctx.localInstanceVars?.has(dotName)))) {
+  if (isOpreAddressed(s.value) || (dotName && (G.ctx.remoteInstanceVars.has(dotName) || holdsAddress(s.value.object)))) {
     const reply = genRustRemoteDotCallAwait(s.value, typeEnv, I, lines);
     // Split by the tags it came with (notes/object-model-2026-12-02.md): its last tag a map, its
     // last value is its named part.
@@ -441,9 +440,9 @@ function handleTypedAssign_ObjectConstructor(s, typeEnv, I, lines) {
 
 // An inlined lambda's arg for a param of \`paramType\`: a cell's read, or a call of the actor's
 // own function (a send), is a Value, and a typed param takes its scalar.
-function paramArg(arg, argExpr, paramType, typeEnv) {
+function paramArg(arg, argExpr, paramType) {
   // A name or a literal already of the param's Rust type is taken as it is.
-  const own = arg?.type === 'Identifier' ? typeEnv?.get(arg.name) : inferLiteralType(arg);
+  const own = arg?.type === 'Identifier' ? rustNameTy(arg) : inferLiteralType(arg);
   if (own !== undefined && rustType(own) === rustType(paramType) && !(arg?.type === 'Identifier' && /^self\.(refs|state)\.get\(/.test(argExpr))) return argExpr;
   // Any other arg is made a Value, whatever its Rust form (a scalar, a cell's read, a field, a
   // send's reply), and read as the param's type.
@@ -560,13 +559,13 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
           }
           continue;
         }
-        const paramType = param.typeEnc || inferLiteralType(arg) || (arg?.type === 'Identifier' ? typeEnv.get(arg.name) : null) || (param.defaultValue ? inferLiteralType(param.defaultValue) : null);
+        const paramType = param.typeEnc || inferLiteralType(arg) || (arg?.type === 'Identifier' ? rustNameTy(arg) : null) || (param.defaultValue ? inferLiteralType(param.defaultValue) : null);
         let argExpr = arg ? genRustExpr(arg, typeEnv) : (param.defaultValue ? genRustDefaultExpr(param, typeEnv) : 'Value::Null');
         if (paramType) {
           if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
-          argExpr = paramArg(arg, argExpr, paramType, typeEnv);
+          argExpr = paramArg(arg, argExpr, paramType);
           blockLines.push(`${I}    let ${rustIdent(param.name)}: ${rustType(paramType)} = ${argExpr};`);
-          typeEnv.set(param.name, paramType);
+          typeEnv.add(param.name);
         } else {
           blockLines.push(`${I}    let ${rustIdent(param.name)} = ${argExpr};`);
         }
@@ -635,7 +634,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
             let nfPosIdx = 0;
             for (const np of nfParams) {
               const narg = nfArgs[nfPosIdx++];
-              const ntype = np.typeEnc || inferLiteralType(narg) || (narg?.type === 'Identifier' ? typeEnv.get(narg.name) : null) || (np.defaultValue ? inferLiteralType(np.defaultValue) : null);
+              const ntype = np.typeEnc || inferLiteralType(narg) || (narg?.type === 'Identifier' ? rustNameTy(narg) : null) || (np.defaultValue ? inferLiteralType(np.defaultValue) : null);
               const nexpr = narg ? genRustExpr(narg, typeEnv) : (np.defaultValue ? genRustDefaultExpr(np, typeEnv) : 'Value::Null');
               if (ntype) {
                 nfLines.push(`${I}        let ${rustIdent(np.name)}: ${rustType(ntype)} = ${nexpr};`);
@@ -681,7 +680,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
               let iposIdx = 0;
               for (const ip of innerParams) {
                 const iarg = innerArgs[iposIdx++];
-                const itype = ip.typeEnc || inferLiteralType(iarg) || (iarg?.type === 'Identifier' ? typeEnv.get(iarg.name) : null) || (ip.defaultValue ? inferLiteralType(ip.defaultValue) : null);
+                const itype = ip.typeEnc || inferLiteralType(iarg) || (iarg?.type === 'Identifier' ? rustNameTy(iarg) : null) || (ip.defaultValue ? inferLiteralType(ip.defaultValue) : null);
                 const iexpr = iarg ? genRustExpr(iarg, typeEnv) : (ip.defaultValue ? genRustDefaultExpr(ip, typeEnv) : 'Value::Null');
                 if (itype) {
                   innerLines.push(`${I}        let ${rustIdent(ip.name)}: ${rustType(itype)} = ${iexpr};`);
@@ -715,7 +714,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
               const innerArgs = bs.value.args.filter(a => a.type !== 'NamedArgsBag');
               const argVals = innerArgs.map(a => {
                 const raw = genRustExpr(a, typeEnv);
-                const t = a.type === 'Identifier' ? typeEnv.get(a.name) : inferLiteralType(a);
+                const t = a.type === 'Identifier' ? rustNameTy(a) : inferLiteralType(a);
                 return forceJsonWrap(toJsonValue(raw, t));
               });
               const rtype = bs.type === 'TypedAssign' ? bs.typeNameEnc : null;
@@ -755,18 +754,18 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
           blockLines.push(genRustWhileStatement(bs, typeEnv, `${I}    `, G.ctx.makeRetExpr));
         } else if (bs.type === 'StateAssign') {
           const bsVal = genRustExpr(bs.value, typeEnv);
-          const t = typeEnv.get('$' + bs.name) || inferLiteralType(bs.value);
+          const t = inferLiteralType(bs.value);
           blockLines.push(`${I}    ${cellInsert(bs.name, bsVal, t)}`);
         } else if (bs.type === 'SetStatement') {
           const bsVal = genRustExpr(bs.value, typeEnv);
-          const t = typeEnv.get(bs.name) || inferLiteralType(bs.value);
+          const t = rustNameTy(bs) || inferLiteralType(bs.value);
           const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
           blockLines.push(`${I}    ${storeInsert(rsStore(bs.name), bk, forceJsonWrap(toJsonValue(bsVal, t)))}`);
         } else if (bs.type === 'RefDecl' && !bs.pointer) {
           // A cell of the body's own: its first value, as a write of it.
           const bsVal = bs.value ? genRustExpr(bs.value, typeEnv) : 'Value::Null';
           const t = bs.typeNameEnc ?? inferLiteralType(bs.value);
-          if (t !== undefined) typeEnv.set(bs.name, t);
+          if (t !== undefined) typeEnv.add(bs.name);
           const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
           blockLines.push(`${I}    ${storeInsert(rsStore(bs.name), bk, forceJsonWrap(toJsonValue(bsVal, t)))}`);
         } else if (bs.type === 'ActorSetStatement') {
@@ -891,7 +890,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
     const isIterExpr = s.value.type === 'OverExpr' || s.value.type === 'ReduceExpr';
     const isFnCall = s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier';
     const calleeFnTyped = isFnCall && (() => {
-      const ct = typeEnv.get(s.value.callee.name);
+      const ct = rustNameTy(s.value.callee);
       if (ct === 'Function' || isFn(ct)) return true;
       // Lambda vars dispatch through bv_call_fn and return Value
       if (G.ctx.lambdaVarNames.has(s.value.callee.name)) return true;
@@ -934,7 +933,7 @@ function isStateChildCall(expr) {
   // declared in: genRustExpr dispatches to that actor's per-instance handler
   // and yields the reply Value.
   const t = classOfNullable(o.outer ? o.outerTypeEnc
-    : (G.ctx.stateVarNames?.has(o.name) ? G.ctx.stateVarDecls?.find(d => d.name === o.name)?.typeNameEnc : undefined));
+    : (G.ctx.stateVarNames?.has(o.name) ? rustNameTy(o) : undefined));
   return G.ctx.actorInfo?.has(t) && classNeedsSpawnedInstances(G.ctx.actorInfo.get(t)?.actor);
 }
 
@@ -959,7 +958,7 @@ function handleTypedAssign_RefFieldCall(s, typeEnv, I, lines) {
 // ours (\`#<:~own>\`) answers here, with its args as they are (as the expression's path sends
 // them, expressions.js); any other address is posted to and waited on.
 function refCallbackReply(expr, typeEnv, I) {
-  const ref = refFieldInvocationRust(expr.object, expr.method, typeEnv);
+  const ref = refFieldInvocationRust(expr.object, expr.method);
   const positional = expr.args.filter(a => a.positional);
   const { opExpr, ty } = rustCallOp(rustArgSlots(positional, [], typeEnv), 'json!(bv_sel(&_addr))');
   const posVals = positional.map(a => toJsonValue(genRustExpr(a.expr, typeEnv), orAny(inferLiteralType(a.expr) ?? heldTy(a.expr)))).join(', ');
@@ -1155,7 +1154,7 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
 
       // Branch 4: child actor ref assign
       if (s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && (sCtx?.childActorRefs?.has(s.value.name)
-          || (sCtx?.selfSpawnedRefs?.has(s.value.name) && sCtx.selfSpawnedRefs.get(s.value.name) !== '__self__'))) {
+          || (!!spawnedClassOf(s.value) && spawnedClassOf(s.value) !== '__self__'))) {
         return handleTypedAssign_ChildActorRef(s, sCtx, I, lines);
       }
 
@@ -1165,7 +1164,7 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
       }
 
       // Branch 6: local actor var assign
-      if (s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && G.ctx.localInstanceVars?.has(s.value.name)) {
+      if (s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && holdsAddress(s.value)) {
         return handleTypedAssign_LocalInstanceVar(s, I, lines);
       }
 
@@ -1183,16 +1182,14 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
         lines.push(`${I}    self.self_init_at(_id, &${argsExpr});`);
         lines.push(`${I}    json!(_id)`);
         lines.push(`${I}};`);
-        if (!sCtx.selfSpawnedRefs) sCtx.selfSpawnedRefs = new Map();
-        sCtx.selfSpawnedRefs.set(s.name, '__self__');
+        constructed(s, '__self__');
         return true;
       }
 
       // Branch 6.6: typed-assign to a spawn-needing class from any other
       // expression (e.g. `p Peer = peers.first`). The source returns the
       // instance ref Value; p binds it.
-      // Tracks the var as selfSpawnedRefs so subsequent .method() calls
-      // route via dispatch_at.
+      // Its type routes later .method() calls via dispatch_at (spawnedClassOf).
       if (s.type === 'TypedAssign' && G.ctx.actorInfo?.has(classNameOf(s.typeNameEnc)) &&
           classNeedsSpawnedInstances(G.ctx.actorInfo.get(classNameOf(s.typeNameEnc))?.actor) &&
           s.value && s.value.type !== 'FunctionCallExpr' &&
@@ -1200,8 +1197,6 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
         const raw = genRustExpr(s.value, typeEnv);
         const idVar = mintRustSsa(s.name);
         lines.push(`${I}let ${idVar}: Value = (${raw}).clone();`);
-        if (!sCtx.selfSpawnedRefs) sCtx.selfSpawnedRefs = new Map();
-        sCtx.selfSpawnedRefs.set(s.name, classNameOf(s.typeNameEnc));
         return true;
       }
 
@@ -1221,19 +1216,19 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
         handleTypedAssign_ObjectConstructor(s, typeEnv, I, lines);
       } else if (s.value.type === 'FunctionCallExpr') {
         handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines);
-      } else if (s.value?.type === 'DotCallExpr' && refFieldInvocationRust(s.value.object, s.value.method, typeEnv)?.discipline === 'callback') {
+      } else if (s.value?.type === 'DotCallExpr' && refFieldInvocationRust(s.value.object, s.value.method)?.discipline === 'callback') {
         handleTypedAssign_RefFieldCall(s, typeEnv, I, lines);
       } else if (s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
-          && sCtx?.selfSpawnedRefs?.has(s.value.object.name)) {
+          && !!spawnedClassOf(s.value.object)) {
         // Self-spawned actor: same dispatch as a destructure, binding the sole positional.
         genRustDestructureAssign({ type: 'DestructureAssign', source: s.value, pattern: [{ positional: true, idx: 0, name: s.name, typeEnc: s.typeNameEnc }] }, typeEnv, sCtx, I, lines, i, fnDefs);
       } else if (s.value?.type === 'DotCallExpr' && (() => {
         const dotObj = s.value.object;
         const dn = dotObj.type === 'RefRead' ? dotObj.name : (dotObj.type === 'Identifier' ? dotObj.name : null);
-        return isOpreAddressed(s.value) || (dn && (G.ctx.remoteInstanceVars.has(dn) || G.ctx.localInstanceVars?.has(dn)));
+        return isOpreAddressed(s.value) || (dn && (G.ctx.remoteInstanceVars.has(dn) || holdsAddress(dotObj)));
       })()) {
         handleTypedAssign_DotCallExpr(s, typeEnv, I, lines);
-      } else if (s.value.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier' && sCtx?.selfSpawnedRefs?.has(s.value.object.name)) {
+      } else if (s.value.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier' && !!spawnedClassOf(s.value.object)) {
         // A member read on an instance is a call: bind the sole positional.
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc)};`);
       } else if (s.value?.type === 'DotCallExpr' && s.value.object?.type === 'DotCallExpr') {
@@ -1244,7 +1239,7 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
         // and bind the sole positional.
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv)}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc)};`);
       } else if (s.value?.type === 'DotCallExpr' && (((s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
-          && heldActorValue(s.value.object, typeEnv))
+          && heldActorValue(s.value.object))
           || (s.value.object.type === 'FunctionCallExpr' && G.ctx.actorInfo.has(s.value.object.callee?.name)))) {
         // A message to an actor held as a value, or one just made: its reply's sole positional.
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`{ let _r = ${genRustExpr(s.value, typeEnv, sCtx)}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc)};`);
@@ -1256,8 +1251,8 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
 
 // A name holding an actor's address as a value: typed as an actor (`Actor`, a
 // constructor profile, an interface), or untyped and not anything else we know.
-function heldActorValue(obj, typeEnv) {
-  const t = typeEnv.get(obj.name);
+function heldActorValue(obj) {
+  const t = rustNameTy(obj);
   // An actor, or an instance of a class a function replied (\`p = mk()\`), or a union of them
   // (\`b @Box | @Bin\`, null dropped: receiverClassesBy): its address.
   if (t !== undefined && receiverClassesBy(t, (m) => (m === 'Actor' || isInstance(m) ? m : null)).length) return true;
@@ -1372,11 +1367,11 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             } else if (namedArgsBagD && namedArgsBagD.fields && lookupKey in namedArgsBagD.fields) {
               arg = namedArgsBagD.fields[lookupKey];
             }
-            const paramType = param.typeEnc || inferLiteralType(arg) || (arg?.type === 'Identifier' ? typeEnv.get(arg.name) : null) || (param.defaultValue ? inferLiteralType(param.defaultValue) : null);
+            const paramType = param.typeEnc || inferLiteralType(arg) || (arg?.type === 'Identifier' ? rustNameTy(arg) : null) || (param.defaultValue ? inferLiteralType(param.defaultValue) : null);
             let argExpr = arg ? genRustExpr(arg, typeEnv) : (param.defaultValue ? genRustDefaultExpr(param, typeEnv) : 'Value::Null');
             if (paramType) {
               if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
-              argExpr = paramArg(arg, argExpr, paramType, typeEnv);
+              argExpr = paramArg(arg, argExpr, paramType);
               blockLines.push(`${I}    let ${rustIdent(param.name)}: ${rustType(paramType)} = ${argExpr};`);
             } else {
               blockLines.push(`${I}    let ${rustIdent(param.name)} = ${argExpr};`);
@@ -1398,14 +1393,14 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               }
             } else if (bs.type === 'SetStatement') {
               const bsVal = genRustExpr(bs.value, typeEnv);
-              const t = typeEnv.get(bs.name) || inferLiteralType(bs.value);
+              const t = rustNameTy(bs) || inferLiteralType(bs.value);
               const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
               blockLines.push(`${I}    ${storeInsert(rsStore(bs.name), bk, forceJsonWrap(toJsonValue(bsVal, t)))}`);
             } else if (bs.type === 'ActorSetStatement') {
               blockLines.push(`${I}    ${genRustActorSet(bs, typeEnv, sCtx)}`);
             } else if (bs.type === 'StateAssign') {
               const bsVal = genRustExpr(bs.value, typeEnv);
-              const t = typeEnv.get('$' + bs.name) || inferLiteralType(bs.value);
+              const t = inferLiteralType(bs.value);
               blockLines.push(`${I}    ${cellInsert(bs.name, bsVal, t)}`);
             } else if (bs.type === 'WhileStatement') {
               blockLines.push(genRustWhileStatement(bs, typeEnv, `${I}    `));
@@ -1478,7 +1473,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
       } else if (s.source.type === 'DotCallExpr') {
         const expr = s.source;
         const dotName = (expr.object.type === 'RefRead' || expr.object.type === 'Identifier') ? expr.object.name : null;
-        const _refCb = refFieldInvocationRust(expr.object, expr.method, typeEnv);
+        const _refCb = refFieldInvocationRust(expr.object, expr.method);
         // Reference-field callback bound to a typed local: send to the address
         // the field holds (selector via bv_sel), await the reply, destructure.
         if (_refCb && _refCb.discipline === 'callback') {
@@ -1499,9 +1494,9 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
         // A local bound to one is read as itself; a cell holding one (or a pointer, an \`over\`
         // loop's element) as the expression path reads it (heldInstance); a call replying one, by
         // its value, read first.
-        const local = !!dotName && !!sCtx?.selfSpawnedRefs?.has(dotName);
+        const local = !!dotName && !!spawnedClassOf(expr.object);
         const held = !local && dotName ? heldInstance(expr.object, dotName) : null;
-        const receiverClass = local ? sCtx.selfSpawnedRefs.get(dotName) : held ? held.t : instanceReceiverClass(expr.object);
+        const receiverClass = local ? spawnedClassOf(expr.object) : held ? held.t : instanceReceiverClass(expr.object);
         if (receiverClass) {
           const spawnClass = receiverClass;
           const method = JSON.stringify(wireOpOf(expr));
@@ -1541,7 +1536,6 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           }
           if (handleName) {
             lines.push(`${I}let ${mintRustSsa(handleName)}: Value = ${tempName};`);
-            sCtx.selfSpawnedRefs.set(handleName, spawnClass);
             return;
           }
           // Destructure the response: named/key items read the named field,
@@ -1618,7 +1612,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
         const srcExpr = rustObjectOf(s.source, typeEnv);
         for (const item of s.pattern) {
           if (item.discard) continue;
-          const itemType = typeEnv.get(item.name);
+          const itemType = rustNameTy(item);
           const rType = rustType(itemType);
           if (item.named) {
             const accessor = `bv_named_at(&${srcExpr}, ${JSON.stringify(item.name)}, ${JSON.stringify(item.name)})`;
@@ -1743,7 +1737,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
           fnDefs.set(s.name, { node: retFunction.node, defIdx: i });
         } else {
           // Normal function call through Tuple
-          const knownType = typeEnv.get(s.name);
+          const knownType = rustNameTy(s);
           if (knownType === 'Tuple') {
             // A Tuple bind keeps the reply whole (a reply that forwards it).
             lines.push(`${I}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`);
@@ -1812,10 +1806,10 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
           }
         } else if (tracked) {
           // A local function's call: its body inlined, as a typed bind's is.
-          handleTypedAssign_FunctionCallExpr({ ...s, typeNameEnc: typeEnv.get(s.name) ?? 'Anything' }, typeEnv, fnDefs, I, lines);
+          handleTypedAssign_FunctionCallExpr({ ...s, typeNameEnc: rustNameTy(s) ?? 'Anything' }, typeEnv, fnDefs, I, lines);
         } else {
           // Normal function call in Assign
-          const knownType = typeEnv.get(s.name);
+          const knownType = rustNameTy(s);
           if (knownType) {
             let val = genRustExpr(s.value, typeEnv);
             if ((knownType === 'Text' || knownType === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
@@ -1832,7 +1826,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
 // Handles Assign/TypedAssign + DotCallExpr on remote actors.
 
 function genRustAssignRemoteDotCall(s, typeEnv, I, lines) {
-      const knownType = typeEnv.get(s.name);
+      const knownType = rustNameTy(s);
       const reply = genRustRemoteDotCallAwait(s.value, typeEnv, I, lines);
       const accessor = `BvObject::pack(&${reply})${rustOne()}`;
       if (knownType) {
@@ -1847,7 +1841,7 @@ function genRustAssignRemoteDotCall(s, typeEnv, I, lines) {
 function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       const dotObjName = (expr.object.type === 'RefRead' || expr.object.type === 'Identifier') ? expr.object.name : null;
       const isRemoteInst = dotObjName && G.ctx.remoteInstanceVars.has(dotObjName);
-      const isLocalInst = dotObjName && G.ctx.localInstanceVars?.has(dotObjName);
+      const isLocalInst = dotObjName && holdsAddress(expr.object);
       const named = expr.args.filter(a => !a.positional);
       // The address the front end worked out (src/opre.js), or a value holding one.
       // The receiver's value, as the address is worked out from it (a held read's, below).
@@ -1862,7 +1856,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       const method = JSON.stringify(wireOpOf(expr));
       const positional = expr.args.filter(a => a.positional);
       // A name is cloned: a union's tag reads it again after the op is built.
-      const genArgValW = a => { const v0 = a.expr ? genRustExpr(a.expr, typeEnv) : genRustExpr({ type: 'Identifier', name: a.name }, typeEnv); const v = (!a.expr || a.expr.type === 'Identifier') && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v0) ? `${v0}.clone()` : v0; const t = a.typeEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? heldTy(a.expr)) : typeEnv.get(a.name)); const jv = toJsonValue(v, orAny(t)); return rustTypeWireWrap(`(${jv})`, t) || jv; };
+      const genArgValW = a => { const v0 = a.expr ? genRustExpr(a.expr, typeEnv) : genRustExpr({ type: 'Identifier', name: a.name }, typeEnv); const v = (!a.expr || a.expr.type === 'Identifier') && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v0) ? `${v0}.clone()` : v0; const t = a.typeEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? heldTy(a.expr)) : rustNameTy(a)); const jv = toJsonValue(v, orAny(t)); return rustTypeWireWrap(`(${jv})`, t) || jv; };
       let opJson;
       if (positional.length === 0 && named.length === 0) {
         opJson = `json!(${method})`;
@@ -1922,7 +1916,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
       if (positional.length > 0 || named.length > 0) {
         // A union or `Anything` arg is tagged from its value, read again only when it is a name.
-        const argType = a => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? heldTy(a.expr)) : typeEnv.get(a.name));
+        const argType = a => a.typeEnc ?? a.typeNameEnc ?? (a.expr ? (inferLiteralType(a.expr) ?? heldTy(a.expr)) : rustNameTy(a));
         // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
         const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustArgTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
           ? `bv_val(${rustSsaResolve(a.expr?.name ?? a.name)}.clone())` : null);
@@ -1974,7 +1968,7 @@ function genRustActorSet(s, typeEnv, sCtx) {
         self.bv_send(Value::Object(send_msg));${s.waits ? ' let _ = self.await_response(&seq.to_string());' : ''} }`;
   }
   const isFlatChild = sCtx?.childActorRefs?.has(s.name);
-  const isInstance = sCtx?.selfSpawnedRefs?.has(s.name) && sCtx.selfSpawnedRefs.get(s.name) !== '__self__';
+  const isInstance = !!spawnedClassOf({ type: 'Identifier', name: s.name, binding: s.binding }) && spawnedClassOf({ type: 'Identifier', name: s.name, binding: s.binding }) !== '__self__';
   if (!isFlatChild && !isInstance && !s.className) throw new Error(`Cannot set '${s.name}': it doesn't name an actor`);
   const wireOp = s.updateOp === '<|' ? '$update' : '$set';
   const held = () => genRustExpr({ type: G.ctx.refNames?.has(s.name) || G.ctx.stateVarNames.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv);
@@ -1982,7 +1976,7 @@ function genRustActorSet(s, typeEnv, sCtx) {
   const dispatch = (payload0) => { const payload = `&bv_call_in((${payload0.replace(/^&/, '')}).clone())`; return isFlatChild
     ? `self.child_${sCtx.childActorRefs.get(s.name).toLowerCase()}_dispatch("${wireOp}", ${payload}, "", "__parent")`
     : isInstance
-      ? `self.${instDispatchAt(sCtx.selfSpawnedRefs.get(s.name).toLowerCase(), rustSsaResolve(s.name))}"${wireOp}", ${payload}, "", "__parent")`
+      ? `self.${instDispatchAt(spawnedClassOf({ type: 'Identifier', name: s.name, binding: s.binding }).toLowerCase(), rustSsaResolve(s.name))}"${wireOp}", ${payload}, "", "__parent")`
       : `{ let _held: Value = ${held()}.clone(); let _p: Value = ${payload.replace(/^&/, '')}; self.child_dispatch_ref("${s.className.toLowerCase()}", &_held, "${wireOp}", &_p, "", "__parent") }`; };
   const arg = (e) => toJsonValue(genRustExpr(e, typeEnv), orAny(inferLiteralType(e) ?? heldTy(e)));
   const posArgExprs = s.args.filter(a => a.positional).map(a => arg(a.expr));
@@ -2048,7 +2042,7 @@ function rustOwnClassCell(target) {
 // caller scopes what the branch binds.
 function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns, makeRetExpr = null, enclosing = null) {
   const { fnDefs, skipSet, capturePoints } = functionAnalysis;
-  const sCtx = enclosing || { childActorRefs: new Map(), selfSpawnedRefs: new Map(G.ctx.classParams || []) };
+  const sCtx = enclosing || { childActorRefs: new Map() };
   if (!enclosing) G.ctx.enclosingLocals = sCtx;
   const lines = [];
   const I = indent || '                ';
@@ -2059,14 +2053,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     // Fresh SSA scope for this body walk
     G.ctx.ssaScope = new Map();
     G.ctx.ssaCounts = new Map();
-    // Per-handler-body local actor vars from dep constructor calls. Nothing says what
-    // an untyped param holds, and one typed as a class from another file holds an
-    // address, so a call on either goes to its value.
+    // A body's local actors made from a dependency's constructor (holdsAddress).
     G.ctx.localInstanceVars = new Set();
-    for (const [name, t] of typeEnv) {
-      const holdsAddress = t === undefined || t === 'Anything' || (G.ctx.remoteClassNames?.has(typeText(t, G.ctx.depAliases)) && !G.ctx.actorInfo?.has(classNameOf(t)));
-      if (holdsAddress && !G.ctx.stateVarNames.has(name)) G.ctx.localInstanceVars.add(name);
-    }
   }
   // Stash the active early-return expression maker on the context so nested
   // helpers (e.g. handleTypedAssign_FunctionCallExpr → inlined lambdas with a
@@ -2113,7 +2101,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       const src = s.value ?? s.source;
       const bound = s.name ?? (s.pattern?.length === 1 ? s.pattern[0].name : null);
       if (bound && (s.type === 'Assign' || s.type === 'DestructureAssign') && src?.type === 'DotCallExpr' && src.method?.endsWith('!')
-          && src.object?.type === 'Identifier' && (G.ctx.remoteInstanceVars.has(src.object.name) || G.ctx.localInstanceVars?.has(src.object.name))) {
+          && src.object?.type === 'Identifier' && (G.ctx.remoteInstanceVars.has(src.object.name) || holdsAddress(src.object))) {
         G.ctx.localInstanceVars?.add(bound);
       }
     }
@@ -2232,17 +2220,6 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       continue;
     }
 
-    // A name of an instance of a class of ours in the pool, by its type, bound from a call or an
-    // \`if\` (\`c = mk()\`, \`c Counter = mk()\`): it holds the instance ref, and dispatches as a
-    // construction's does. (A call's own receiver, \`mk().get()\`: instanceReceiverClass.)
-    if ((s.type === 'Assign' || s.type === 'TypedAssign') && typeof s.name === 'string' && (s.value?.type === 'FunctionCallExpr' || s.value?.type === 'IfExpr')) {
-      const t = s.type === 'TypedAssign' ? s.typeNameEnc : heldTy(s.value);
-      const cls = isInstance(t) ? classNameOf(t) : null;
-      if (cls && G.ctx.actorInfo?.has(cls) && classNeedsSpawnedInstances(G.ctx.actorInfo.get(cls)?.actor) && !G.ctx.actorInfo.has(s.value.callee?.name)) {
-        if (!sCtx.selfSpawnedRefs) sCtx.selfSpawnedRefs = new Map();
-        sCtx.selfSpawnedRefs.set(s.name, cls);
-      }
-    }
     if (s.type === 'TypedAssign') {
       if (genRustTypedAssign(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutableVars, fns, functionAnalysis)) continue;
     } else if (s.type === 'DestructureAssign') {
@@ -2252,21 +2229,21 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if (s.type === 'Assign' && isStateChildCall(s.value)) {
       lines.push(`${I}let ${mintRustSsa(s.name)} = { let _r = ${genRustExpr(s.value, typeEnv)}; BvObject::pack(&_r)${rustOne()} };`);
     } else if (s.type === 'Assign' && s.value?.type === 'DotCallExpr' && (s.value.object.type === 'Identifier' || s.value.object.type === 'RefRead')
-        && sCtx.selfSpawnedRefs?.has(s.value.object.name)) {
+        && !!spawnedClassOf(s.value.object)) {
       // Instance method call bound untyped: same dispatch as a destructure,
       // binding the sole positional.
       genRustDestructureAssign({ type: 'DestructureAssign', source: s.value, pattern: [{ positional: true, idx: 0, name: s.name }] }, typeEnv, sCtx, I, lines, i, fnDefs);
     } else if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier'
-        && (sCtx.childActorRefs.has(s.value.object.name) || (sCtx.selfSpawnedRefs?.has(s.value.object.name) && sCtx.selfSpawnedRefs.get(s.value.object.name) !== '__self__'))) {
+        && (sCtx.childActorRefs.has(s.value.object.name) || (spawnedClassOf(s.value.object) && spawnedClassOf(s.value.object) !== '__self__'))) {
       // Bare field read on a child actor: v = c.val — dispatch the synthesized
       // getter "@field" and pack the wire reply to extract the single positional.
       const objName = s.value.object.name;
       const method = JSON.stringify(memberOp(s.value.property));
       const childCall = sCtx.childActorRefs.has(objName)
         ? `self.child_${sCtx.childActorRefs.get(objName).toLowerCase()}_dispatch(${method}, &json!({}), "", "__parent")`
-        : `self.${instDispatchAt(sCtx.selfSpawnedRefs.get(objName).toLowerCase(), rustSsaResolve(objName))}${method}, &json!({}), "", "__parent")`;
+        : `self.${instDispatchAt(spawnedClassOf(s.value.object).toLowerCase(), rustSsaResolve(objName))}${method}, &json!({}), "", "__parent")`;
       const accessor = `{ let _cr = ${childCall}; let _cs = BvObject::pack(&_cr); _cs${rustOne()} }`;
-      const knownType = (s.type === 'TypedAssign') ? s.typeNameEnc : typeEnv.get(s.name);
+      const knownType = (s.type === 'TypedAssign') ? s.typeNameEnc : rustNameTy(s);
       if (knownType) {
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${convertFromValue(accessor, knownType)};`);
       } else {
@@ -2275,7 +2252,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'DotCallExpr' && (() => {
       const dotObj = s.value.object;
       const dn = dotObj.type === 'RefRead' ? dotObj.name : (dotObj.type === 'Identifier' ? dotObj.name : null);
-      const match = dn && (G.ctx.remoteInstanceVars.has(dn) || G.ctx.localInstanceVars?.has(dn));
+      const match = dn && (G.ctx.remoteInstanceVars.has(dn) || holdsAddress(dotObj));
       return match;
     })()) {
       genRustAssignRemoteDotCall(s, typeEnv, I, lines);
@@ -2285,8 +2262,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const rhs = genRustExpr(s.value, typeEnv);
         lines.push(`${I}let ${mintRustSsa(s.name)} = ${rhs};`);
       } else {
-        // Use known type from typeEnv for proper Rust type
-        const knownType = typeEnv.get(s.name);
+        // Its type, its binding's, for its Rust type
+        const knownType = rustNameTy(s);
         const cellRead = (s.value.type === 'Identifier' || s.value.type === 'RefRead') && G.ctx.stateVarNames?.has(s.value.name);
         if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead || cellRead)) {
           // An \`if\`, a read made once, or a read of the actor's cell (a Value), of a known type:
@@ -2307,7 +2284,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           const computed = ['BinaryExpr', 'IntLiteral', 'DecimalLiteral', 'FloatLiteral', 'BoolLiteral', 'StringLiteral'].includes(s.value.type)
             ? heldTy(s.value)
             : null;
-          if (computed) typeEnv.set(s.name, computed);
+          if (computed) typeEnv.add(s.name);
           if (s.value.type === 'StringLiteral') val += '.to_string()';
           // Arithmetic whose type isn't known gives what its operands make (a BigInt, a Value):
           // as a Value.
@@ -2317,7 +2294,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       }
     } else if (s.type === 'StateAssign') {
       const val = genRustExpr(s.value, typeEnv);
-      const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
+      const t = inferLiteralType(s.value) ?? heldTy(s.value);
       lines.push(`${I}${cellInsert(s.name, val, t)}`);
     } else if (s.type === 'WhileStatement') {
       lines.push(genRustWhileStatement(s, typeEnv, I, makeRetExpr));
@@ -2380,7 +2357,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}${rsStore(s.name)}.insert("${kk}".to_string(), Value::Array(vec![${elemNames.map(n => `bv_val(${n})`).join(', ')}]));`);
         } else {
           const val = genRustExpr(s.value, typeEnv);
-          const t = typeEnv.get(s.name) || inferLiteralType(s.value);
+          const t = rustNameTy(s) || inferLiteralType(s.value);
           const kk = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
           lines.push(`${I}${storeInsert(rsStore(s.name), kk, forceJsonWrap(toJsonValue(val, t)))}`);
         }
@@ -2424,13 +2401,13 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       const internalSetSelector = '$set ' + wireLabel('@' + s.fieldName);
       const toSelector = s.fieldName;
       const val = genRustExpr(s.value, typeEnv);
-      if (sCtx.selfSpawnedRefs?.has(s.objectName)) {
+      if (spawnedClassOf({ type: 'Identifier', name: s.objectName, binding: s.binding })) {
         // Spawn-needing actor: dispatch the set via the per-instance
         // handler. The set is silent; we discard the return value.
         // The value being assigned may itself be an instance ref (a Value).
-        const spawnClass = sCtx.selfSpawnedRefs.get(s.objectName);
+        const spawnClass = spawnedClassOf({ type: 'Identifier', name: s.objectName, binding: s.binding });
         const idVar = rustSsaResolve(s.objectName);
-        const valIsSpawnRef = s.value?.type === 'Identifier' && sCtx.selfSpawnedRefs?.has(s.value.name);
+        const valIsSpawnRef = s.value?.type === 'Identifier' && !!spawnedClassOf(s.value);
         const valWrapped = valIsSpawnRef
           ? `${val}.clone()`
           : toJsonValue(val, orAny((inferLiteralType(s.value) ?? heldTy(s.value))));
@@ -2454,7 +2431,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         // check passes. Route val through toJsonValue so typed RHS (e.g.
         // BigInt) lands as a serializable Value in the op payload.
         const typeHint = s.value?.type === 'Identifier'
-          ? typeEnv.get(s.value.name)
+          ? rustNameTy(s.value)
           : inferLiteralType(s.value);
         const valAsValue = toJsonValue(val, orAny(typeHint));
         // A union or `Anything` is tagged from the value (named, so it is read once).
@@ -2485,13 +2462,13 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         // per element as a plain loop.
         const fn = s.expr.fn;
         const param = fn.params?.[0];
-        const loopEnv = new Map(typeEnv);
+        const loopEnv = new Set(typeEnv);
         const coll = genRustExpr(s.expr.collection, typeEnv);
         lines.push(`${I}if let Some(_arr) = ${coll}.as_array().cloned() {`);
         lines.push(`${I}    for (_ix, _el) in _arr.into_iter().enumerate() {`);
         if (param && hasType(param)) {
           lines.push(`${I}        let ${rustIdent(param.name)}: ${rustType(envTypeOf(param))} = ${convertFromValue('_el.clone()', envTypeOf(param))};`);
-          loopEnv.set(param.name, envTypeOf(param));
+          loopEnv.add(param.name);
         } else if (param) {
           lines.push(`${I}        let ${rustIdent(param.name)} = _el.clone();`);
         }
@@ -2499,16 +2476,12 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const ixParam = takesIndex(s.expr) ? fn.params[1] : null;
         if (ixParam) {
           lines.push(`${I}        let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue('json!(_ix as i64)', 'Integer')};`);
-          loopEnv.set(ixParam.name, 'Integer');
+          loopEnv.add(ixParam.name);
         }
         const stmts = fn.body.map(b => b.type === 'ImplicitReturn' ? { type: 'ExprStatement', expr: b.expr } : b);
-        // An element typed with a class of this file holds an instance: calls on it go to it.
-        const cls = param && hasType(param) ? classOfNullable(envTypeOf(param)) : undefined;
-        const saved = G.ctx.instanceLocals;
-        if (cls && G.ctx.actorInfo?.has(cls)) G.ctx.instanceLocals = new Map(saved ?? []).set(param.name, cls);
-        try {
-          lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, null, 'return')));
-        } finally { G.ctx.instanceLocals = saved; }
+        // An element typed with a class of this file holds an instance: calls on it go to it
+        // (spawnedClassOf).
+        lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, null, 'return')));
         lines.push(`${I}    }`);
         lines.push(`${I}}`);
         continue;
@@ -2749,12 +2722,12 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       }
       if (s.expr.type === 'DotCallExpr' && (() => {
         const dotObjName = s.expr.object.type === 'RefRead' ? s.expr.object.name : (s.expr.object.type === 'Identifier' ? s.expr.object.name : null);
-        return dotObjName && sCtx.selfSpawnedRefs?.has(dotObjName);
+        return dotObjName && !!spawnedClassOf(s.expr.object);
       })()) {
         // Fire-and-forget DotCallExpr on a spawn-needing actor.
         const expr = s.expr;
         const dotObjName = expr.object.type === 'RefRead' ? expr.object.name : expr.object.name;
-        const spawnClass = sCtx.selfSpawnedRefs.get(dotObjName);
+        const spawnClass = spawnedClassOf(expr.object);
         const idVar = rustSsaResolve(dotObjName);
         const method = JSON.stringify(wireOpOf(expr));
         const positional = expr.args.filter(a => a.positional);
@@ -2851,11 +2824,11 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
               }
               continue;
             }
-            const paramType = param.typeEnc || inferLiteralType(arg) || (arg?.type === 'Identifier' ? typeEnv.get(arg.name) : null) || (param.defaultValue ? inferLiteralType(param.defaultValue) : null);
+            const paramType = param.typeEnc || inferLiteralType(arg) || (arg?.type === 'Identifier' ? rustNameTy(arg) : null) || (param.defaultValue ? inferLiteralType(param.defaultValue) : null);
             let argExpr = arg ? genRustExpr(arg, typeEnv) : (param.defaultValue ? genRustDefaultExpr(param, typeEnv) : 'Value::Null');
             if (paramType) {
               if (paramType === 'Text' && arg?.type === 'StringLiteral') argExpr += '.to_string()';
-              argExpr = paramArg(arg, argExpr, paramType, typeEnv);
+              argExpr = paramArg(arg, argExpr, paramType);
               blockLines.push(`${I}let ${rustIdent(param.name)}: ${rustType(paramType)} = ${argExpr};`);
             } else {
               blockLines.push(`${I}let ${rustIdent(param.name)} = ${argExpr};`);
@@ -2888,13 +2861,13 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
                 const refName = refParamMap.get(bs.name) || bs.name;
                 const rewritten = rewriteRefReads(bs.value);
                 const bsVal = genRustExpr(rewritten, typeEnv);
-                const t = typeEnv.get(refName) || typeEnv.get(bs.name) || inferLiteralType(bs.value);
+                const t = rustNameTy(bs) || inferLiteralType(bs.value);
                 const ek = G.ctx.stateVarNames.has(refName) ? stateKey(refName) : refName;
                 blockLines.push(`${I}${storeInsert(rsStore(refName), ek, forceJsonWrap(toJsonValue(bsVal, t)))}`);
               }
             } else if (bs.type === 'StateAssign') {
               const bsVal = genRustExpr(bs.value, typeEnv);
-              const t = typeEnv.get('$' + bs.name) || inferLiteralType(bs.value);
+              const t = inferLiteralType(bs.value);
               blockLines.push(`${I}${cellInsert(bs.name, bsVal, t)}`);
             } else if (bs.type === 'ExprStatement' && bs.expr.type === 'SubscribeCall') {
               blockLines.push(genRustLocals([bs], typeEnv, { ...functionAnalysis, skipSet: new Set(), capturePoints: new Map() }, mutableVars, I, fns, null, sCtx));
@@ -2936,7 +2909,7 @@ function genRustWhileStatement(node, typeEnv, I, makeRetExpr = null) {
   const retKeyword = G.ctx.whileRetKeyword || 'return';
   lines.push(`${I}loop {`);
   lines.push(`${I}    if !(${whileCond}) { break; }`);
-  lines.push(...inRustBranchScope(() => genRustWhileBody(node.body, new Map(typeEnv), I, makeRetExpr, retKeyword)));
+  lines.push(...inRustBranchScope(() => genRustWhileBody(node.body, new Set(typeEnv), I, makeRetExpr, retKeyword)));
   lines.push(`${I}}`);
   return lines.join('\n');
 }
@@ -2965,11 +2938,11 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
   }
   if (s.type === 'StateAssign') {
     const val = genRustExpr(s.value, typeEnv);
-    const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
+    const t = inferLiteralType(s.value);
     lines.push(`${I}    ${cellInsert(s.name, val, t)}`);
   } else if (s.type === 'SetStatement') {
     const val = genRustExpr(s.value, typeEnv);
-    const t = typeEnv.get(s.name) || inferLiteralType(s.value);
+    const t = rustNameTy(s) || inferLiteralType(s.value);
     const sk2 = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
     lines.push(`${I}    ${storeInsert(rsStore(s.name), sk2, forceJsonWrap(toJsonValue(val, t)))}`);
   } else if (s.type === 'TypedAssign' || s.type === 'Assign') {
@@ -2982,7 +2955,7 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
     // A cell declared in a branch's or a loop's body, as a body's is.
     const val = s.value ? genRustExpr(s.value, typeEnv) : 'Value::Null';
     const t = s.typeNameEnc ?? inferLiteralType(s.value);
-    if (t !== undefined) typeEnv.set(s.name, t);
+    if (t !== undefined) typeEnv.add(s.name);
     lines.push(`${I}    ${storeInsert(rsStore(s.name), s.name, forceJsonWrap(toJsonValue(val, t)))}`);
   } else if (s.type === 'ImplicitReturn' && s.expr && !(s.expr.type === 'IfExpr' && isRustGuardIf(s.expr))) {
     // A loop's body has no value: its last statement is a statement, as any other in it.
@@ -3033,7 +3006,7 @@ function buildWhileGuardBlock(ifExpr, typeEnv, indent, makeRetExpr, retKeyword) 
 
   const genBranchLines = (branchBody, branchIndent) => inRustBranchScope(() => {
     const out = [];
-    const env = new Map(typeEnv);
+    const env = new Set(typeEnv);
     for (const s of branchBody) {
       if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr)) {
         out.push(buildWhileGuardBlock(s.expr, env, branchIndent, makeRetExpr, retKeyword));
@@ -3138,12 +3111,12 @@ export function genRustCatchBodyStmt(s, typeEnv, I) {
   }
   if (s.type === 'StateAssign') {
     const val = genRustExpr(s.value, typeEnv);
-    const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
+    const t = inferLiteralType(s.value);
     return `${I}${cellInsert(s.name, val, t)}`;
   }
   if (s.type === 'SetStatement') {
     const val = genRustExpr(s.value, typeEnv);
-    const t = typeEnv.get(s.name) || inferLiteralType(s.value);
+    const t = rustNameTy(s) || inferLiteralType(s.value);
     const sk = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
     return `${I}${storeInsert(rsStore(s.name), sk, forceJsonWrap(toJsonValue(val, t)))}`;
   }
@@ -3212,7 +3185,7 @@ function coerceToCatchType(rawExpr, exprNode, typeEnv, targetType) {
   if (rustType(targetType) === 'Value') return rawExpr;
   // RefRead and StateVar emit Value-typed expressions; route through the
   // standard convertFromValue helper.
-  if (exprNode?.type === 'Identifier' && typeEnv?.get(exprNode.name) === targetType) return rawExpr;
+  if (exprNode?.type === 'Identifier' && rustNameTy(exprNode) === targetType) return rawExpr;
   if (exprNode?.type === 'RefRead' || exprNode?.type === 'StateVar' || exprNode?.type === 'Identifier'
       || exprNode?.type === 'OverExpr' || exprNode?.type === 'ReduceExpr') {
     return convertFromValue(rawExpr, targetType);
@@ -3320,7 +3293,7 @@ function genRustListDestructure(node, typeEnv, I) {
 }
 
 function genRustIfStatementBody(branch, typeEnv, I) {
-  return inRustBranchScope(() => genRustIfStatementLines(branch, new Map(typeEnv), I));
+  return inRustBranchScope(() => genRustIfStatementLines(branch, new Set(typeEnv), I));
 }
 
 function genRustIfStatementLines(branch, typeEnv, I) {
@@ -3331,12 +3304,12 @@ function genRustIfStatementLines(branch, typeEnv, I) {
       lines.push(`${I}${genRustActorSet(s, typeEnv, G.ctx.enclosingLocals)}`);
     } else if (s.type === 'SetStatement') {
       const val = genRustExpr(s.value, typeEnv);
-      const t = typeEnv.get(s.name) || inferLiteralType(s.value);
+      const t = rustNameTy(s) || inferLiteralType(s.value);
       const sk3 = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
       lines.push(`${I}${storeInsert(rsStore(s.name), sk3, forceJsonWrap(toJsonValue(val, t)))}`);
     } else if (s.type === 'StateAssign') {
       const val = genRustExpr(s.value, typeEnv);
-      const t = typeEnv.get('$' + s.name) || inferLiteralType(s.value);
+      const t = inferLiteralType(s.value) ?? heldTy(s.value);
       lines.push(`${I}${cellInsert(s.name, val, t)}`);
     } else if (s.type === 'ExprStatement' || s.type === 'ImplicitReturn') {
       // A statement `if` has no value: its branch's last expression runs for its effect.
@@ -3420,9 +3393,9 @@ function genRustReBody(fields, typeEnv, refNames) {
     const cellType = (n) => G.ctx.stateVarDecls?.find(d => d.name === n)?.typeNameEnc;
     const read = f.name ?? (f.expr?.type === 'Identifier' || f.expr?.type === 'RefRead' ? f.expr.name : null);
     const slotType = f.typeEnc
-      ?? (f.name ? typeEnv?.get(f.name) : undefined)
+      ?? (f.name ? rustNameTy(f) : undefined)
       ?? (f.expr ? heldTy(f.expr) : undefined)
-      ?? (read && !typeEnv?.has(read) ? cellType(read) : undefined);
+      ?? (read && rustNameTy(f.name ? f : f.expr) === undefined ? cellType(read) : undefined);
     if (f.name) {
       const resolved = resolveFieldName(f.name);
       const base = resolved || `bv_val(${rustSsaResolve(f.name)}.clone())`;
@@ -3451,7 +3424,7 @@ function genRustReBody(fields, typeEnv, refNames) {
     const namedInserts = named.map(f => {
       if ('sigil' in f) {
         const val = resolveFieldName(f.sigil) || rustSsaResolve(f.sigil);
-        const t = f.typeEnc ?? typeEnv.get(f.sigil);
+        const t = f.typeEnc ?? rustNameTy(f);
         const wrapped = toJsonValue(val, t);
         const needsClone = wrapped === val && /^[a-z_]\w*$/i.test(val);
         return `_nm.insert("${f.sigil}".to_string(), ${needsClone ? `${val}.clone()` : wrapped});`;
@@ -3478,7 +3451,7 @@ function genRustReBody(fields, typeEnv, refNames) {
           // Use bv_val() universally — handles both BigInt and Value
           const isSimpleVar = /^[a-z_]\w*$/i.test(val);
           const wrapped = `bv_val(${isSimpleVar ? `${val}.clone()` : val})`;
-          const slotType = f.typeEnc ?? typeEnv.get(f.sigil);
+          const slotType = f.typeEnc ?? rustNameTy(f);
           const typed = typeWireWrap(`(${wrapped})`, slotType);
           inserts.push(`_re_map.insert("${f.sigil}".to_string(), ${typed || wrapped});`);
         } else if (f.key !== undefined) {
@@ -3490,7 +3463,7 @@ function genRustReBody(fields, typeEnv, refNames) {
           const isSimpleVar = /^[a-z_]\w*$/i.test(val);
           const wrapped = `bv_val(${isSimpleVar ? `${val}.clone()` : val})`;
           const slotType = f.typeEnc
-            ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? typeEnv.get(f.value.name) : undefined)
+            ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? rustNameTy(f.value) : undefined)
             ?? heldTy(f.value);
           const typed = typeWireWrap(`(${wrapped})`, slotType);
           inserts.push(`_re_map.insert("${f.key}".to_string(), ${typed || wrapped});`);
@@ -3539,7 +3512,7 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(G.ctx.childStatePrefix ? { name: G.ctx.childStatePrefix } : null))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(JSON.stringify(f.wireTag)); continue; }
-    const t = f.typeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? heldTy(f.expr);
+    const t = f.typeEnc ?? (f.name ? rustNameTy(f) : undefined) ?? heldTy(f.expr);
     if (t === undefined) return null;
     const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `${reply}[${i}].clone()`);
     if (tag === null) return null;
@@ -3553,11 +3526,11 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
     if (f.wireTag !== undefined) { namedTypes.push(`${JSON.stringify(f.key ?? f.sigil)}: ${JSON.stringify(f.wireTag)}`); continue; }
     if ('sigil' in f) {
       key = f.sigil;
-      t = f.typeEnc ?? typeEnv.get(f.sigil);
+      t = f.typeEnc ?? rustNameTy(f);
       varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
-      t = f.typeEnc ?? (f.value?.type === 'Identifier' || f.value?.type === 'RefRead' ? typeEnv.get(f.value.name) : undefined) ?? (f.value?.type === 'StateVar' ? typeEnv.get('$' + f.value.name) : undefined) ?? heldTy(f.value);
+      t = f.typeEnc ?? (f.value?.type === 'Identifier' || f.value?.type === 'RefRead' ? rustNameTy(f.value) : undefined) ?? heldTy(f.value);
       varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
     }
     if (!key || t === undefined) return null;
@@ -3578,9 +3551,9 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
 export function genRustBlockBind(run, initTypeEnv, I) {
   const locals = run.slice(0, -1);
   const store = run[run.length - 1];
-  const bound = genRustLocals(locals, initTypeEnv, analyzeFunctions(locals, new Set(), initTypeEnv), findMutableVars(locals), I + '    ');
-  const env = new Map([...initTypeEnv, ...locals.map(l => [l.name, l.typeNameEnc])]);
-  const t = initTypeEnv.get(store.name);
+  const bound = genRustLocals(locals, initTypeEnv, analyzeFunctions(locals, new Set()), findMutableVars(locals), I + '    ');
+  const env = new Set([...initTypeEnv, ...locals.map(l => l.name)]);
+  const t = rustNameTy(store);
   const val = genRustExpr(store.value, env);
   return `${I}{\n${bound}\n${I}    ${cellInsert(store.name, val, t)}\n${I}}`;
 }

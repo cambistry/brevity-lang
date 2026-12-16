@@ -1,5 +1,5 @@
 import { nameCounter } from '../../name_counters.js';
-import { isShapeEnc, held, heldTy } from '../../shape_holds.js';
+import { isShapeEnc, heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { lambdaValue } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -7,12 +7,11 @@ import { exitsOuterLabel } from '../label_exits.js';
 
 import { erlStateKey, erlString, erlJson, erlVarName } from './preambles.js';
 import { wireLabel } from '../wire_labels.js';
-import { isFn, isList, listElement } from '../../type_enc.js';
+import { isList, listElement } from '../../type_enc.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
-import { typeTag, typeText, envTypeOf } from '../enc_names.js';
+import { typeTag } from '../enc_names.js';
 
-// The Erlang generator reads encoded types (src/type_enc.js): a type env maps a
-// name to its encoded type, and `typeDecls` keys a declared type by its address.
+// The Erlang generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by its address.
 
 // Wire tag for a type-valued slot (src/codegen/enc_names.js, typeTag). Returns a
 // plain JS string; the caller applies erlString.
@@ -74,28 +73,6 @@ function inferLiteralType(expr) {
   }
 }
 
-// A scope's names and their types: each one's binding's (src/names.js `declares`, typed by
-// src/typing.js), else its type written, a shape held as a Tuple. A param with no type is in scope,
-// untyped; so is a local function, which is called as one.
-function buildTypeEnv(params, body) {
-  const env = new Map();
-  const tyOf = (d, written) => {
-    const t = d.declares?.ty ?? written;
-    return t === undefined ? undefined : held(t);
-  };
-  const add = (name, t) => { if (t !== undefined) env.set(name, t); };
-  for (const p of params) if (p.name && !p.rest) env.set(p.name, tyOf(p, envTypeOf(p)));
-  for (const s of body) {
-    if (s.type === 'TypedAssign') env.set(s.name, tyOf(s, s.typeNameEnc));
-    else if (s.type === 'Assign' && typeof s.name === 'string' && s.value?.type !== 'Function') {
-      const t = tyOf(s, heldTy(s.value));
-      if (t !== 'Function' && !isFn(t)) add(s.name, t);
-    } else if (s.type === 'DestructureAssign' || s.type === 'ListDestructure') {
-      for (const item of s.pattern) if (!item.discard && item.name) add(item.name, tyOf(item, item.typeEnc));
-    } else if (s.type === 'RefDecl' || s.type === 'BareTypeDecl') add(s.name, tyOf(s, s.typeNameEnc));
-  }
-  return env;
-}
 
 // ── SSA name mangling ───────────────────────────────────────────────────────
 
@@ -161,9 +138,9 @@ function getSSANameForAssignment(name, stmtIdx, ssaEnv) {
 }
 
 // An expression's encoded type; undefined when unknown.
-function exprType(expr, typeEnv, _ctx) {
+function exprType(expr) {
   if (!expr) return undefined;
-  if (expr.type === 'RefRead') return typeEnv.get(expr.name);
+  if (expr.type === 'RefRead') return nameTy(expr);
   return heldTy(expr);
 }
 
@@ -276,8 +253,8 @@ function erlCollectFreeVars(ctx, funcNode) {
 
 // What a lambda captures of a name, and what it holds it as: a cell's value; a rest param's two
 // parts, as it's held (\`{Args_pos, Args_named}\`); else the name's value.
-function erlCapture(v, lambdaName, typeEnv, sCtx) {
-  return { name: v, lambdaName, typeEnc: typeEnv?.get(v), rest: !!sCtx?.restVars?.has(v) };
+function erlCapture(fn, v, lambdaName, sCtx) {
+  return { name: v, lambdaName, typeEnc: captureTy(fn, v), rest: !!sCtx?.restVars?.has(v) };
 }
 function erlCaptureSource(ctx, cap, typeEnv, sCtx) {
   if (ctx.stateVarNames.has(cap.name)) return `get(${erlStateKey(ctx, cap.name)})`;
@@ -363,7 +340,7 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
   const lambdaName = existing?.name ?? `_lambda_${n}`;
   const selector = existing ? existing.selector : (wire ? `@${n}` : null);
   const freeVars = erlCollectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
-  const captures = freeVars.map(v => erlCapture(v, lambdaName, typeEnv, sCtx));
+  const captures = freeVars.map(v => erlCapture(funcNode, v, lambdaName, sCtx));
   if (!existing) {
     for (const v of freeVars) ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
     ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures });
@@ -379,7 +356,6 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
 
 export {
   inferLiteralType,
-  buildTypeEnv,
   buildSSAEnv,
   branchSSAEnv,
   resolveSSAName,

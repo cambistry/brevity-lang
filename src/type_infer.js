@@ -147,23 +147,6 @@ function promoteNumeric(a, b) {
   return undefined;
 }
 
-// What a block-local bind makes its name, in the block's own copy of the env. A value
-// that can't be inferred leaves no entry, not the outer name's type.
-export function bindLocalType(env, s) {
-  // A destructure's items: each as validation typed it (a List's, its element or the List).
-  if (s.type === 'DestructureAssign' || s.type === 'ListDestructure') {
-    for (const it of s.pattern || []) {
-      if (it.discard || typeof it.name !== 'string') continue;
-      if (known(it.typeEnc)) env.set(it.name, it.typeEnc);
-      else env.delete(it.name);
-    }
-    return;
-  }
-  const type = s.type === 'TypedAssign' ? s.typeNameEnc : inferType(s.value, env);
-  if (known(type)) env.set(s.name, type);
-  else env.delete(s.name);
-}
-
 // The type of `lt op rt` for any operator but `??`; unknown when either side is, or
 // the pair has no rule (`Text + Integer`).
 export function binaryResultType(op, lt, rt) {

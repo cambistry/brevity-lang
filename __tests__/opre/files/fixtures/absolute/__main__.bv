@@ -1,0 +1,25 @@
+use File, Dir
+
+@read = (p: Text) -> {
+  f = File(p)
+  t Text = f
+  return t
+}
+
+@write! = (p: Text, t: Text) -> {
+  f = File(p)
+  r Text = f.write!(t)
+  return r
+}
+
+@names = (g: Text) -> {
+  d = Dir(g)
+  :names = d
+  return names
+}
+
+@path = (p: Text) -> {
+  f = File(p)
+  :path = f
+  return path
+}

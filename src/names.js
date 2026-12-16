@@ -79,13 +79,17 @@ class Scope {
     this.kinds.set(name, binding);
     // The node that binds it points to it too (`declares`), as a read of it does: a target reads
     // a local's type there.
-    if (decl && typeof decl === 'object' && !decl.declares) Object.defineProperty(decl, 'declares', { value: binding, writable: true, configurable: true, enumerable: false });
+    if (decl && typeof decl === 'object' && !decl.declares) declare(decl, binding);
   }
 }
 
 // A name node points to its binding: not enumerable, so no copy of the tree carries it stale.
 export const point = (node, binding) => {
   if (binding) Object.defineProperty(node, 'binding', { value: binding, writable: true, configurable: true, enumerable: false });
+};
+// The node that binds a name points to its binding too (`declares`).
+export const declare = (node, binding) => {
+  Object.defineProperty(node, 'declares', { value: binding, writable: true, configurable: true, enumerable: false });
 };
 
 // The items a destructure pattern binds, each with its name.
@@ -245,6 +249,8 @@ export function resolveNames(program) {
     // A default may read any param, a later one too.
     for (const p of fn.params || []) {
       scope.bind('value', p?.name, p);
+      // A lambda's param: a target reaches its value as given (src/codegen/rust/types.js holdsAddress).
+      if (fn.type === 'Function' && scope.kinds.get(p?.name)) scope.kinds.get(p.name).lambdaParam = true;
       for (const item of p?.pattern ? patternItems(p.pattern) : []) scope.bind('value', item.name, item);
     }
     for (const p of fn.params || []) if (p?.defaultValue) visit(p.defaultValue, scope);
@@ -334,12 +340,18 @@ export function resolveNames(program) {
           point(node, node.type === 'RefRead' ? scope.cell(node.name) ?? scope.binding(node.name) : scope.binding(node.name));
         }
         return;
+      // A cell's entry's address (`m[k]`'s): its object's binding.
+      case 'EntryAddress':
+        point(node, scope.binding(node.object));
+        break;
       case 'SetStatement': case 'ActorSetStatement':
         check(node.name, scope, node);
         point(node, scope.binding(node.name));
         break;
+      // A field's set (`x.f = v`): its object's binding.
       case 'ActorFieldSet':
         check(node.objectName, scope, node);
+        point(node, scope.binding(node.objectName));
         break;
       case 'Reply': case 'Return':
         visitFields(node, scope);

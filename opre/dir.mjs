@@ -3,13 +3,13 @@
 // naming the same glob, from wherever it is, reaches the same one.
 //
 // A glob is `*` (any name, or part of one) and `**` (any depth of folders), a path as File
-// takes one: `./` and `../` from the file that names it, `/` from the app's root. Its
+// takes one: `./` and `../` from the file that names it, `/` from the file system's root. Its
 // **base** is its longest leading folder with no wildcard, and a **key** is a matching
 // file's path from the base, extension and all: `../tickets/**/*.md` keys `a/b/x.md`.
 //
 //   $new(glob)        the address, and `path`
 //   names             the keys, sorted
-//   path              the base, from the root of the app that asks
+//   path              the base, its absolute path
 //   $sub.             (key, text) for every change to an entry, text null once it's deleted;
 //                     a change has no value now, so a \`$sub\` to it fails
 //   names $sub        the keys now, then on every create, delete or rename
@@ -60,7 +60,7 @@ function keyPattern(segments) {
 const fits = (dir, key) => typeof key === 'string' && key.split('/').every(s => s !== '' && s !== '.' && s !== '..') && dir.pattern.test(key);
 
 // The host's Dir service, over its File service `files` (opre/file.mjs).
-export function createDirs({ post, appRootOf, files }) {
+export function createDirs({ post, files }) {
   const byGlob = new Map();   // absolute base + pattern → representative
   const byId = new Map();     // id → representative
   // A reply says where it's from: the address it answers; a push, the one subscribed to.
@@ -97,7 +97,7 @@ export function createDirs({ post, appRootOf, files }) {
     return found.sort();
   };
   const entry = (dir, key) => files.at(join(dir.base, ...key.split('/')));
-  const pathOf = (dir, appRoot) => '/' + relative(appRoot, dir.base).split(sep).join('/');
+  const pathOf = (dir) => dir.base.split(sep).join('/');
 
   // What changed since last looked: the listing, to its watchers; each entry whose content
   // did (`only`, when the change names one), to the Dir's.
@@ -139,14 +139,14 @@ export function createDirs({ post, appRootOf, files }) {
       if (op !== '$new') return fail(msg, 'unhandled');
       const [[glob]] = msg.op;
       if (typeof glob !== 'string' || !/^(\.\.?\/|\/)/.test(glob)) return fail(msg, 'path');
-      const appRoot = appRootOf(fromFile);
       const segments = glob.split('/');
       const first = segments.findIndex(s => WILD.test(s));
       if (first === -1 || segments.slice(first).some(s => s === '' || s === '.' || s === '..')) return fail(msg, 'path');
-      const lead = segments.slice(0, first).join('/') || '.';
-      const base = lead.startsWith('/') ? join(appRoot, lead.slice(1)) : resolve(dirname(fromFile), lead);
+      // A glob under the file system's root (`/*.md`) has `/` for its base.
+      const lead = segments.slice(0, first).join('/') || (glob.startsWith('/') ? '/' : '.');
+      const base = resolve(dirname(fromFile), lead);
       const dir = representative(base, segments.slice(first));
-      return reply(msg, [`#<Dir:${dir.id}>`, { path: pathOf(dir, appRoot) }], ['Dir', { path: 'Text' }]);
+      return reply(msg, [`#<Dir:${dir.id}>`, { path: pathOf(dir) }], ['Dir', { path: 'Text' }]);
     }
     const dir = byId.get(String(rest[0]));
     if (!dir) return fail(msg, 'unhandled');
@@ -165,7 +165,7 @@ export function createDirs({ post, appRootOf, files }) {
     if (member !== undefined) return fail(msg, 'unhandled');
     switch (op) {
       case 'names': return reply(msg, [list(dir).map(wireText)], [TEXTS]);
-      case 'path': return reply(msg, [wireText(pathOf(dir, appRootOf(fromFile)))], ['Text']);
+      case 'path': return reply(msg, [wireText(pathOf(dir))], ['Text']);
       // Each change to an entry, as it comes: nothing now.
       case '$sub.': watchDisk(dir); dir.subs.push({ id: msg.id, to: msg.fr, at: msg.to }); return undefined;
       case '$unsub': return files.unsub(dir.subs, msg);
