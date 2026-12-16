@@ -3,7 +3,6 @@ file-and-dir-reach-only-what-the-host-grants
 codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
 rust-cache-expires-by-last-use
 opre-builds-an-app-s-rust-binaries-in-one-cargo-run
-overloads-are-tuples-a-the-paren-syntax
 overloads-are-tuples-b-the-semantics
 run-the-reply-shape-report-s-programs-in-the-suite
 overloads-are-tuples
