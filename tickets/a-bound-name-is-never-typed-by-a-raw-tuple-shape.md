@@ -77,6 +77,17 @@ overloaded (`fn = (f, g)`); composite types (`Integer | Text`, `List[Text]`, `Te
   string, so the untyped bind this rule points to failed, `o = (n, n + 1)` ("Expected ',' between
   elements"). Any value stands in each slot (src/parser.js, `parseRHSObjectElem`). A stray token
   is still an error where it's met (`tokens_accounted`'s message is the expression parser's).
+- **Two rust gaps `main` had, fixed** (src/codegen/rust/statements.js, the function inlined into
+  a destructure, `:x Integer = g(n)` in a local function, `:x, :y = fn()`), which the migrated
+  forms reach: its body kept only a fixed list of statement kinds and dropped the rest silently (a
+  destructure there was lost, its names undefined: the build failed); a destructure, a List
+  destructure and an expression statement are generated as a body's are, and any other kind is an
+  error. And a tuple built and bound untyped there was declared `Value` (the build failed): it's
+  held as built, as a body's bind holds it.
+- **Filed:** `a-term-s-value-spread-into-a-reply-keeps-its-type` (Exterminate; `main` too): a
+  `term`'s value spread into a reply isn't taken apart (js leaks `__type`, erlang keeps one slot).
+  `object_names`' `both` takes its term arg apart with a destructure, its subject being the reply's
+  name order.
 - **Tests migrated:** `tuple_parens` (to `term Pair`, `term Keyed`, untyped binds; its
   shape-param describe is the refusals, one source each, and a term is nominal), `object_arg_wire`
   and `object_names` (term values on the wire: `ty: ':Trio'`, `ty: [':Tagged', 'Integer']`),
