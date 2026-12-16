@@ -29,43 +29,55 @@ Gate as the one-typer ticket's: generated code identical to `main` per target ov
 shape and program, or each difference a report row turned green, named; the reply-shape report, no
 row worse; `npm run test` green; more lines deleted than added.
 
-## Progress
+## Done
 
-Working notes (the branch `t/typed-tree-codegen-reads-only-ty`):
-- The gate: the scratchpad's `gennorm.mjs <root> <target> <out>` hashes each matrix shape's and
-  program's generated code, compared with `main`'s per target.
-- `src/shape_holds.js`: `nameTy(node)` (a name's binding's type; a rest param's none, as the env
-  gave), `findBinding`/`captureTy(fn, name)` (a capture's, where the lambda reads it),
-  `rustNameTy` (rust's: a rest param `Tuple`, a local function `Function`, a compiler-written
-  declaration its written type). src/as_check.js binds the locals it writes (`declare`, `point`,
-  src/names.js); `ActorFieldSet` and `EntryAddress` point to their object's binding.
-- js: done. `ctx.currentTypeEnv`, `buildTypeEnv`, `bindLocalType` gone; `declaredNames` (a Set)
-  seeds each body's SSA scope, all the env's keys were for.
-- erlang: done for envs and receivers. Reads by binding; `ctx.currentTypeEnv` is
-  `ctx.fnValuesSelfSent` (in a handler's body a function value is called by its address: the env
-  was set only there); the env a Set of names (`src/codegen/local_names.js`, shared with rust);
-  `selfSpawnedRefs` gone (`heldInstance` by `ty`, `heldHere` where the set alone was read); the
-  blocks inferring a self-returning call's bind by form gone; `localInstanceVars`'s loop is
-  `holdsAddress(ctx, node)` at each read.
-- rust: envs done. Reads by `rustNameTy`; envs are Sets (`scopeNames`, `cellNames`);
-  `holdsAddress(node)`; the never-written `'$' + name` reads gone.
-- Rebased onto 47edd1e8 (the number lexeme). Rust receivers done: `selfSpawnedRefs`,
-  `classParams`, `instanceLocals` gone (`spawnedClassOf(node)`, by `ty`; `ownClassNamed` maps a
-  `!` class's type to its actor). The typer types a call of a `!` function whose every path
-  returns self as its receiver (src/typing.js `send`); `lowerChains`'s temps and as_check's reads
-  are bound (src/names.js `declare`/`point`). rust `toJsonValue` throws on no type; each site
-  passes its value's `ty` where it took a literal's only.
-- Full suite at that point: 946 failures (rust, erlang), down to 16 rust: lambda captures per call
-  (Float), instance lists (filter/map), List destructure sources, constructor overloads, `[h, ...t]`,
-  null literal, `W` vs `@W!`. Being fixed.
-- Generated code against `main`: js 2 differ, erlang 50, rust 47.
-  - js and erlang: `a mixed List held as anything | bound | guard` and its fall-through: the env
-    typed `v` `List[Integer]` for `[1, "a"]`; its binding says `List[Integer | Text]` (the row
-    fails on `main` too).
-  - erlang, 48 more: a file-level cell holding an instance, read in a lambda: `bv_child_call_` on
-    `main`, `bv_inst_call_` here, the same pid (the old set missed the name only there). The
-    erlang report: no row worse, none better.
-  - rust, 47: a call on an instance in a guard's branch, whose bind the old block env didn't
-    hold (`asraw` typed `Value` there, its type here). Report not yet run.
-- Left: rust's receivers by form; validate's copies (`typeLambdaParams`, `typeUntypedBinds`:
-  codegen reads `p.typeEnc`/`s.typeNameEnc`); fallbacks to throw; js's dead `outerEnv` threading.
+On `t/typed-tree-codegen-reads-only-ty`, on 47edd1e8; +724 −727 lines.
+
+- **Scopes:** every target reads a name's type from its binding (src/shape_holds.js `nameTy`,
+  `captureTy`, `rustNameTy`). js's `buildTypeEnv`, `ctx.currentTypeEnv`, `bindLocalType` and the
+  `outerEnv` threading gone; erlang's and rust's envs are Sets of the names a scope holds
+  (src/codegen/local_names.js `localNames`, `bindLocalName`, shared by the three). Compiler-written
+  names are bound as the user's are: src/as_check.js's locals and reads, src/chains.js's temps
+  (src/names.js `declare`, `point`); `ActorFieldSet` and `EntryAddress` point to their object's
+  binding; a lambda's params are marked `lambdaParam`.
+- **Receivers by `ty`:** erlang's `selfSpawnedRefs`, `mayHoldBuiltActor`'s form tests and the
+  blocks typing a self-returning call's bind gone (`heldInstance` by `ty`, `heldHere`,
+  `holdsAddress`); rust's `selfSpawnedRefs`, `classParams`, `instanceLocals` gone
+  (`spawnedClassOf`, `holdsAddress`). `ownClassNamed` maps a `!` class's type to its actor; the
+  typer types a call of a `!` function whose every path returns self as its receiver (src/typing.js
+  `send`), and a private class's address by its `:~name` form.
+- **Fallbacks:** a reply's slot with no type throws as a compiler bug on js and erlang (`genTyBody`)
+  as rust's `toJsonValue` does; each rust site passes its value's `ty` where it took a literal's.
+- **Validate's copies** (`typeLambdaParams`, `typeUntypedBinds`, read as `p.typeEnc` and
+  `s.typeNameEnc`) stay: filed as `codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding`
+  (To Do). rust's `fnValueTyped` is its own codegen's mark (a call's reply held as it comes), not
+  validate's.
+- **Fixes** `rust-a-param-instance-s-reply-returned-named-from-a-guard-goes-out-as-a-list`: its case
+  a runtime test on every target (`__tests__/classes/instance_replies.test.js`), failing on `main`'s
+  rust (`k: [2]`).
+
+`npm run test` green (37317, opre 101) before the last test was added; that test on js, erlang,
+rust and browser green.
+
+### Probed
+
+The reply-shape report (`npm run report:shapes -- <target>`): every shape in each place (handler,
+private, class, braced lambda, lambda, braced lambda's body, guard, guard's fall-through, capture,
+instance's function; bare, named, whole, bound, typed; on the wire where a shape has one) and the
+17 programs, built and run on `main` (47edd1e8) and the branch.
+
+| Target | `main` | Branch | Worse | Better |
+|---|---|---|---|---|
+| js | 4187 of 4617 | 4187 of 4617 | 0 | 0 |
+| erlang | 3986 of 4617 | 3986 of 4617 | 0 | 0 |
+| rust | 3333 of 4617 | 3335 of 4617 | 0 | 2: `a param of a class` and `…, its published param`, named, guard |
+
+Generated code against `main` over the same 3551 shapes and programs (hash per shape):
+
+| Target | Differ | Each, named |
+|---|---|---|
+| js | 2 | `a mixed List held as anything \| bound \| guard` and its fall-through: tagged `List[Integer \| Text]` from the binding, where the env said `List[Integer]` (fails on both) |
+| erlang | 50 | those 2; 48 a file-level cell's instance read in a lambda: `bv_inst_call_` for `bv_child_call_`, the same pid (pass on both) |
+| rust | 207 | those 2; 144 `reduce`, `a map`, `a map's concat of a call on an actor`: a lambda's value converted by its type (`bv_bigint_to_value`, `json!`) for `bv_val` (pass on both); 30 `a call of a braced lambda replying its rest param`: its tuple read as a tuple (fails on both, the same refusal wanted); 31 a call on an instance in a guard's branch or a braced lambda's body (`a cell of an instance`, `a published constructor param of an instance`, `a param of a class`, `a forwarded reply of a union`, `an if of an instance's published param`): the bind typed as the unguarded path's, the 2 better rows among them |
+
+Not probed: the board's tests (no `kanban/` change).
