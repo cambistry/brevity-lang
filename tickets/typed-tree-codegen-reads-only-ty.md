@@ -31,7 +31,7 @@ row worse; `npm run test` green; more lines deleted than added.
 
 ## Done
 
-On `t/typed-tree-codegen-reads-only-ty`, on 47edd1e8; +724 −727 lines.
+On `t/typed-tree-codegen-reads-only-ty`, on 59d1c3d5; `src/` +724 −727 lines, a test +24.
 
 - **Scopes:** every target reads a name's type from its binding (src/shape_holds.js `nameTy`,
   `captureTy`, `rustNameTy`). js's `buildTypeEnv`, `ctx.currentTypeEnv`, `bindLocalType` and the
