@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-command-service-gives-a-program-its-command-line
 ---
 # A `Command` service gives a program its command line
 
