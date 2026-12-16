@@ -741,3 +741,4 @@ typed-tree-each-target-s-values-describe-themselves
 a-condition-refuses-a-nullable-boolean
 a-several-values-reply-in-a-named-field-is-refused-with-one-error-everywhere
 every-target-writes-and-reads-a-number-by-its-lexeme
+the-suite-compiles-the-bv-board-on-every-target

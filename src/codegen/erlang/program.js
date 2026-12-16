@@ -1,3 +1,4 @@
+import { nameCounter } from '../../name_counters.js';
 import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
@@ -1509,9 +1510,9 @@ const lambdaValueReply = (expr, code, replyTag) => (expr?.type === 'DotCallExpr'
   : expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && expr.callee.name.endsWith('!')
   ? `begin {ReS_, TyS_} = bv_splat_reply_(${code}), {ok, ReS_, TyS_} end`
   // One value; with no type known, tagged as it is.
-  : replyTag === 'null' ? `begin LV${++lambdaValueSeq}_ = ${oneOfCall(expr, code)}, {ok, LV${lambdaValueSeq}_, bv_ty_of(LV${lambdaValueSeq}_, [])} end`
+  : replyTag === 'null' ? ((n) => `begin LV${n}_ = ${oneOfCall(expr, code)}, {ok, LV${n}_, bv_ty_of(LV${n}_, [])} end`)(lambdaValueSeq.next())
   : `{ok, ${oneOfCall(expr, code)}, ${replyTag}}`);
-let lambdaValueSeq = 0;
+const lambdaValueSeq = nameCounter();
 
 // What a lambda's own name holds inside it: its address when it's a value (`#<:@N>`),
 // else its local dispatch key.

@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { cpSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -6,6 +6,11 @@ import { appOf, start } from '../../../opre/host.mjs';
 
 // The board's print (kanban/bv/view/print.bv), `opre run kanban/bv --print [status…]`: the board as
 // text on stdout, then the end. Over a .kanban of its own, this station named by BREVITY_STATION.
+// On every target: the board is the largest Brevity program, and building it (each target's
+// compiler, `erlc` and `cargo`, after codegen) and running its print is how the suite sees a
+// compiler change break it. Its builds are kept beside this file (`.opre-build`, ignored): a
+// binary is built again only when its generated code has changed (opre/built_from.mjs), and
+// cargo's dependencies stay built.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-print-'));
 const app = join(root, 'kanban', 'bv');
@@ -15,6 +20,9 @@ const claims = join(root, '.kanban', 'claims');
 for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
+const builds = join(bv, '__tests__', '.opre-build');
+mkdirSync(builds, { recursive: true });
+symlinkSync(builds, join(app, '.opre-build'));
 writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\nreview  Review\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\ngone\n');
 writeFileSync(join(lists, 'active'), 'beta\n');
@@ -28,23 +36,32 @@ writeFileSync(join(tickets, 'epsilon.md'), '# Epsilon `\\`, `\\\\` and #< as wri
 writeFileSync(join(claims, 'beta'), 'station: Christophers-MacBook-Pro-3\nsince: 2026-12-02T10:00:00.000Z\nlast: 2026-12-02T10:00:00.000Z\n');
 writeFileSync(join(claims, 'gamma'), 'station: Chriss-Mac-mini\nsince: 2026-12-02T10:00:00.000Z\nlast: 2026-12-02T10:00:00.000Z\n');
 
-// The app run with these args: what it writes, and how it ends.
-const run = (args) => new Promise((resolve) => {
+// The app run with these args, on a target: what it writes, and how it ends. Its host closes
+// as it ends; the erlang VM and the rust processes exit before the file's end.
+const closing = [];
+const run = (args, target) => new Promise((resolve) => {
   let out = '';
+  let host;
   const proc = {
     env: { BREVITY_STATION: 'Christophers-MacBook-Pro-3' },
     stdout: { write: (s) => { out += s; return true; } },
     on() {},
-    exit: (code) => resolve({ out, code }),
+    exit: (code) => { closing.push(host.then((h) => h.close())); resolve({ out, code }); },
   };
-  start([appOf('kanban/bv', { root })], { process: proc, args });
+  host = start([appOf('kanban/bv', { root })], { process: proc, args, target });
 });
 
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(async () => {
+  await Promise.all(closing);
+  rmSync(root, { recursive: true, force: true });
+});
 
-describe('the board\'s print', () => {
+// The first run on a target builds the board: a rust build with nothing kept takes minutes.
+const BUILD = 900000;
+
+describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) => {
   it('writes every column, its name, its status and its count, then a line per card, and ends', async () => {
-    expect(await run(['--print'])).toEqual({
+    expect(await run(['--print'], target)).toEqual({
       code: 0,
       out: [
         // Inbox: the tickets no other list holds, newest first, then any its list names
@@ -64,10 +81,10 @@ describe('the board\'s print', () => {
         '',
       ].join('\n'),
     });
-  });
+  }, BUILD);
 
   it('writes only the statuses named', async () => {
-    expect(await run(['--print', 'active', 'review'])).toEqual({
+    expect(await run(['--print', 'active', 'review'], target)).toEqual({
       code: 0,
       out: '## Active (active, 1)\n* Beta  [beta] [pro3]\n\n## Review (review, 2)\n- Gamma  [gamma] [mini] !rejected\n- Epsilon `\\`, `\\\\` and #< as written  [epsilon]\n\n',
     });

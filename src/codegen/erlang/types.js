@@ -1,3 +1,4 @@
+import { nameCounter } from '../../name_counters.js';
 import { isShapeEnc, held, heldTy } from '../../shape_holds.js';
 import { lambdaValue } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
@@ -35,11 +36,11 @@ function erlSlotTag(ctx, t, valueExpr) {
 
 // Wrap a value expression with `bv_to_wire` when its type is a type decl;
 // null otherwise so the caller keeps the plain value.
-let erlWireSeq = 0;
+const erlWireSeq = nameCounter();
 function erlTypeWireWrap(ctx, valueExpr, t) {
   // A List of a type: each element in its wire form.
   if (isList(t)) {
-    const v = `WireE${++erlWireSeq}_`;
+    const v = `WireE${erlWireSeq.next()}_`;
     const inner = erlTypeWireWrap(ctx, v, listElement(t));
     return inner ? `[${inner} || ${v} <- ${valueExpr}]` : null;
   }

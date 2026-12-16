@@ -16,6 +16,7 @@
 // and returns it. On a plain value neither is a form. A protected (bare) or private (`#`)
 // member is reached only inside the block.
 import { ownCallType } from './call_types.js';
+import { nameCounter } from './name_counters.js';
 import { returnShapes, withTailReply } from './return_shapes.js';
 import { isFn, isList, ownNames, unionOf } from './type_enc.js';
 import { inferType } from './type_infer.js';
@@ -991,7 +992,7 @@ const storedText = (k) => ({ type: 'DestructureAssign', spreadRead: true, spread
 
 const FILE_OPS = new Set(['read', 'write!', 'created_at', 'modified', 'path']);
 
-let fileSeq = 0;
+const fileSeq = nameCounter();
 function lowerFileViews(body, outer, ctx) {
   if (!Array.isArray(body)) return;
   const files = new Map(outer);
@@ -1029,7 +1030,7 @@ function lowerFileViews(body, outer, ctx) {
       then: branch({ type: 'NullLiteral' }), else: branch({ type: 'TypeConstruction', typeName: c.name, typeNameEnc: c.enc, args: [id(t)] }) };
   };
   const readEntry = (e, pre) => {
-    const k = ++fileSeq;
+    const k = fileSeq.next();
     const t = `file${k}_text`;
     pre.push({ type: 'DestructureAssign', pattern: [{ positional: true, name: t, idx: 0, typeEnc: MAYBE_TEXT }, { positional: true, name: `file${k}_version`, idx: 1, typeEnc: MAYBE_TEXT }], source: entryCall(e, 'read', []) });
     return contentOfText(e.dir, t);
@@ -1038,7 +1039,7 @@ function lowerFileViews(body, outer, ctx) {
   const asText = (dir, value, pre) => {
     const c = files.get(dir);
     if (c.plain) return value;
-    const k = ++fileSeq;
+    const k = fileSeq.next();
     pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: c.enc, value });
     pre.push(storedText(k));
     return id(`file${k}_text`);
@@ -1057,7 +1058,7 @@ function lowerFileViews(body, outer, ctx) {
     // the address takes its value, not the call's reply.
     const bindKey = (key) => {
       if (!key || ['Identifier', 'RefRead', 'StringLiteral'].includes(key.type)) return key;
-      const name = `file${++fileSeq}_key`;
+      const name = `file${fileSeq.next()}_key`;
       pre.push({ type: 'TypedAssign', name, typeNameEnc: 'Text', value: key });
       return id(name);
     };
@@ -1105,7 +1106,7 @@ function lowerFileViews(body, outer, ctx) {
       // `sub ds[k], (d C) -> { … }`: the entry's `read`, each change read as C.
       const sub = s.expr;
       const e = entryOf(sub.target);
-      const k = ++fileSeq;
+      const k = fileSeq.next();
       const t = `file${k}_text`;
       const [param] = sub.params || [];
       sub.target = { type: 'DotAccessExpr', object: id(e.dir), property: 'read', entryKey: e.key, heldRemote: 'Dir' };
@@ -1120,7 +1121,7 @@ function lowerFileViews(body, outer, ctx) {
       // no value now, so only the quiet form takes it.
       const sub = s.expr;
       if (!sub.quiet) throw new Error(`'sub ${sub.target.name}': a Dir's changes have no value now; 'sub... ${sub.target.name}' hears each one`);
-      const k = ++fileSeq;
+      const k = fileSeq.next();
       const t = `file${k}_text`;
       const [keyParam, param] = sub.params || [];
       sub.target = { type: 'DotAccessExpr', object: id(sub.target.name), property: '', whole: true, heldRemote: 'Dir' };
@@ -1177,7 +1178,7 @@ function lowerFileViews(body, outer, ctx) {
 
   // `__t, __v = f.read()` and `__c *C = C(__t)`: a cell of the File's content.
   const readInto = (f, pre) => {
-    const k = ++fileSeq;
+    const k = fileSeq.next();
     const t = `file${k}_text`, v = `file${k}_version`, c = `file${k}_cell`;
     const { name, enc } = contentOf(f);
     // An entry's reply is typed by no document: its text and version are File's `read`'s.
@@ -1188,7 +1189,7 @@ function lowerFileViews(body, outer, ctx) {
   };
   // The cell's text back to the File, if its version is the one read.
   const writeBack = (f, { v, c }, post) => {
-    const k = ++fileSeq;
+    const k = fileSeq.next();
     const t2 = `file${k}_new`, r = `file${k}_written`;
     post.push({ type: 'DestructureAssign', spreadRead: true, spreadSource: true, pattern: [{ positional: true, name: t2, idx: 0, typeEnc: 'Text' }], source: { type: 'RefRead', name: c } });
     post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true, typeNameEnc: 'Text' }, { name: 'if', expr: id(v), positional: false, typeNameEnc: MAYBE_TEXT }]) });
@@ -1246,7 +1247,7 @@ function lowerFileViews(body, outer, ctx) {
     }
     if (s.type === 'DestructureAssign' && s.source?.contentType != null) {
       const c = fileContent(s.source, ctx);
-      const name = `file${++fileSeq}_file`;
+      const name = `file${fileSeq.next()}_file`;
       fileContent(s.source, { ...ctx, strip: true });
       body.splice(i, 0, { type: 'Assign', name, value: s.source });
       s.source = id(name);
@@ -1275,7 +1276,7 @@ function lowerFileViews(body, outer, ctx) {
       && ctx.replacesAll(files.get(s.name).enc, s.type === 'SetStatement' ? [{ expr: s.value, positional: true }] : s.args)) {
       // `f <| args` replacing every field: a whole new value, so one unconditional write, with
       // nothing read ("the wire should optimize").
-      const k = ++fileSeq;
+      const k = fileSeq.next();
       const { enc } = files.get(s.name);
       const given = s.type === 'SetStatement' ? [{ expr: s.value, positional: true }] : s.args;
       pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: enc, value: ctx.construction(enc, given) });
@@ -1289,7 +1290,7 @@ function lowerFileViews(body, outer, ctx) {
       writeBack(f, cell, post);
     } else if (s.type === 'SetStatement' && isFile({ type: 'Identifier', name: s.name })) {
       // `f <- v`: v, a C, written whole.
-      const k = ++fileSeq;
+      const k = fileSeq.next();
       const { name, enc } = files.get(s.name);
       pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: enc, value: s.value });
       pre.push(storedText(k));
@@ -1326,7 +1327,7 @@ function lowerFileViews(body, outer, ctx) {
       // `sub f, (x T) -> { … }`: each change, read as the content.
       const sub = s.expr;
       const f = sub.target.name;
-      const k = ++fileSeq;
+      const k = fileSeq.next();
       const { name, enc } = files.get(f);
       const [param] = sub.params || [];
       const t = `file${k}_text`, c = `file${k}_cell`;

@@ -1,3 +1,4 @@
+import { restartNameCounters } from './name_counters.js';
 import { withInstanceTypes } from './type_enc.js';
 import { LIVE_DECLARED, liveJoin } from './live_text.js';
 import { lowerTypePatterns } from './type_patterns.js';
@@ -158,6 +159,9 @@ export function typeNamesIn(text) {
 // then with each chain decided. So is `D = A ^ "x"`: when `A` is a class, what
 // follows `^` must be a layer.
 export function parse(tokensIn, options = {}) {
+  // A program's names are numbered from 1 (src/name_counters.js); a type's text, parsed in the
+  // middle of a compile, leaves the count where it is.
+  if (!options.typeOnly) restartNameCounters();
   checkBareKeywordNames(tokensIn);
   return parseProgram(tokensIn, options);
 }

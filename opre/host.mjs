@@ -24,6 +24,7 @@ import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
 import { compileBeams, erlangVm } from './erlang.mjs';
 import { compileBinaries, rustActorOf } from './rust.mjs';
+import { isBuilt } from './built_from.mjs';
 
 // A folder's own actor: the entry when the folder is run or used, named by the folder.
 const ROOT_NAME = '__main__';
@@ -157,7 +158,8 @@ const readRecord = (file) => { try { return JSON.parse(readFileSync(file, 'utf8'
 // Builds the app's root to js, with each actor it uses resolved: a `.mjs` actor's
 // document is the dependency's type; a `.bv` actor is built as the root is, and its interface
 // is. Returns the root's build and every actor it uses, near or far, each once, an actor
-// before the ones that use it; `compiled`, the files this build compiled. A file whose
+// before the ones that use it; `compiled`, the files this build compiled; `built`, those whose
+// binary (erlang's, rust's) it built. A file whose
 // source, compiler and the interfaces it uses are those of its last build reuses that build.
 // `compiler`: the compiler's hash (\`compilerHash()\`, or a test's stand-in).
 export async function build(app, { compiler = compilerHash(), target = 'js' } = {}) {
@@ -166,9 +168,10 @@ export async function build(app, { compiler = compilerHash(), target = 'js' } = 
   const compiled = [];
   const binaries = [];
   const root = await buildFile(app, app.main, new Map(), deps, [], { compiler, compiled, target, binaries });
-  if (target === 'erlang') compileBeams(binaries);
-  if (target === 'rust') compileBinaries(binaries, join(app.dir, BUILD_DIR, 'rust'));
-  return { ...root, deps, compiled };
+  const pairs = binaries.map(([out, binary]) => [out, binary]);
+  if (target === 'erlang') compileBeams(pairs);
+  if (target === 'rust') compileBinaries(pairs, join(app.dir, BUILD_DIR, 'rust'));
+  return { ...root, deps, compiled, built: binaries.map(([, , file]) => file) };
 }
 
 // One `.bv` file built to js: its build, after each `.bv` it uses (`built`, by file), each
@@ -182,7 +185,7 @@ async function buildFile(app, file, built, deps, using, run) {
   const sourceHash = hashOf(source);
   // Its uses are its source's: with the same source, the last build's list stands.
   const last = readRecord(recordFile);
-  const sameSource = last && last.source === sourceHash && last.compiler === run.compiler && existsSync(out) && existsSync(binaryOf(out, run.target));
+  const sameSource = last && last.source === sourceHash && last.compiler === run.compiler && existsSync(out);
   const uses = sameSource ? last.uses : (await loadCompiler()).extract(source).ast.dependencies.map(d => ({ path: d.path, interface: !!d.interface }));
   const remotes = [];
   for (const d of uses) {
@@ -223,11 +226,13 @@ async function buildFile(app, file, built, deps, using, run) {
     service = iface?.service;
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, code);
-    // An erlang build is loaded as its .beam, a rust one run as its binary: each made here.
-    if (run.target !== 'js') run.binaries.push([out, binaryOf(out, run.target)]);
     writeFileSync(recordFile, wire({ source: sourceHash, compiler: run.compiler, key, uses, warnings, service }));
     run.compiled.push(file);
   }
+  // An erlang build is loaded as its .beam, a rust one run as its binary: each made here, unless
+  // the one there was built from this code (opre/built_from.mjs). A compiler change that
+  // generates the same code builds no binary.
+  if (run.target !== 'js' && !isBuilt(out, binaryOf(out, run.target))) run.binaries.push([out, binaryOf(out, run.target), file]);
   // What compiled but is likely a mistake, each time it's built or reused. A warning never fails the build.
   for (const w of warnings) process.stderr.write(`warning: ${w.message} (${relative(app.dir, file)}${w.line === undefined ? '' : `:${w.line}`})\n`);
   const result = { file, out, ...(run.target !== 'js' && { binary: binaryOf(out, run.target) }), warnings, service };
@@ -398,8 +403,12 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   return {
     roots,
     // Stops watching the files any actor here subscribed to, and ends the actors that run as
-    // processes of their own (rust's) and erlang's VM.
-    close() { files.close(); dirs.close(); vm?.close(); for (const p of procs) p.close(); },
+    // processes of their own (rust's) and erlang's VM. Settles once those have exited.
+    close() {
+      files.close();
+      dirs.close();
+      return Promise.all([vm?.close(), ...procs.map((p) => p.close())]).then(() => {});
+    },
     // A message from outside, sent within an app: to its root, or to an address of the host
     // its \`to\` names (\`Dir:1\`, \`File:2:read\`), read from the root as the root's own messages
     // are. Resolves with its first reply, to \`fr\`; later ones (a subscription's) go to

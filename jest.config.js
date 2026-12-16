@@ -82,8 +82,8 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
 }
 
 // opre (opre/host.mjs): its build, run and messaging, against fixture projects.
-// The board: its app (kanban/board.mjs) and its own actors (kanban/bv/), likewise.
-// Neither is part of `npm run test`.
+// The board: its app (kanban/board.mjs) and its own actors (kanban/bv/), likewise, its print
+// built and run on every target. `npm run test` runs each as a run of its own, after the targets'.
 for (const [displayName, dirs] of [['opre', ['__tests__/opre']], ['board', ['kanban/__tests__', 'kanban/bv/__tests__']]]) {
   projects.push({
     displayName,

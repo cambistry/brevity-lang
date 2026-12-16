@@ -8,6 +8,7 @@ import { createInterface } from 'readline';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { wireParse, wireStringify } from '../src/codegen/wire_json.js';
+import { markBuilt } from './built_from.mjs';
 
 const CARGO_TOML = join(dirname(fileURLToPath(import.meta.url)), '..', 'rust', 'Cargo.toml');
 
@@ -28,6 +29,7 @@ export function compileBinaries(pairs, dir) {
     copyFileSync(join(dir, 'target', 'release', 'brevity-actor'), partial);
     chmodSync(partial, 0o755);
     renameSync(partial, binary);
+    markBuilt(rs, binary);
   }
 }
 
@@ -38,7 +40,13 @@ export function rustActorOf(binary) {
   let child = null;
   return {
     // Its stdin ended: it reads the end and exits.
-    close() { child?.stdin.end(); },
+    // Settles once the process has exited.
+    close() {
+      if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+      const ended = new Promise((resolve) => child.once('exit', () => resolve()));
+      child.stdin.end();
+      return ended;
+    },
     async create(binding) {
       child = spawn(binary, [], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, BREVITY_READY: '1' } });
       // The host runs while its actors do, as while erlang's VM does: one waiting on a reply

@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -114,6 +114,42 @@ describe('opre build — reuse', () => {
     await build(app);
     rmSync(buildPathOf(app, app.main));
     expect((await build(app)).compiled).toEqual([join(dir, '__main__.bv')]);
+  });
+});
+
+// A binary (erlang's beam here; rust's alike) is built again only when the code it was built
+// from has changed: not for another compiler that generates the same code, and always after a
+// build whose binary step stopped.
+describe('opre build — reuse of a binary', () => {
+  let dir;
+  const fresh = () => {
+    dir = mkdtempSync(join(tmpdir(), 'opre-reuse-'));
+    cpSync(join(root, 'reuse'), dir, { recursive: true });
+    rmSync(join(dir, '.opre-build'), { recursive: true, force: true });
+    return appOf('.', { root: dir });
+  };
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('another compiler that generates the same code builds no binary', async () => {
+    const app = fresh();
+    expect((await build(app, { target: 'erlang' })).built).toEqual([join(dir, 'part.bv'), join(dir, '__main__.bv')]);
+    const again = await build(app, { target: 'erlang', compiler: 'another' });
+    expect({ compiled: again.compiled, built: again.built }).toEqual({ compiled: [join(dir, 'part.bv'), join(dir, '__main__.bv')], built: [] });
+  });
+
+  it('a build whose binary step stopped builds that binary the next time', async () => {
+    const app = fresh();
+    await build(app, { target: 'erlang' });
+    const file = join(dir, '__main__.bv');
+    writeFileSync(file, readFileSync(file, 'utf8').replace('v Integer = Part.double(n)', 'v Integer = Part.double(n + 1)'));
+    // Its beam can't be written: the build stops after its code is written, before its binary.
+    const beam = join(dirname(buildPathOf(app, file, 'erlang')), 'build.beam');
+    chmodSync(beam, 0o444);
+    try {
+      await expect(build(app, { target: 'erlang' })).rejects.toThrow('erlang compile failed');
+    } finally { chmodSync(beam, 0o644); }
+    const again = await build(app, { target: 'erlang' });
+    expect({ compiled: again.compiled, built: again.built }).toEqual({ compiled: [], built: [file] });
   });
 });
 

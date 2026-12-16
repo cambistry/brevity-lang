@@ -3,12 +3,14 @@
 // name, on every target (notes/tuple-2026-12-06.md). A call isn't moved: a Tuple bind of a call
 // takes its whole reply.
 
-let seq = 0;
+import { nameCounter } from './name_counters.js';
+
+const seq = nameCounter();
 
 export function bindTupleSlots(ast) {
   const built = (e) => e?.type === 'ObjectConstructor';
   const bind = (expr, pre) => {
-    const name = `__tuple_slot${++seq}`;
+    const name = `__tuple_slot${seq.next()}`;
     pre.push({ type: 'TypedAssign', name, typeNameEnc: 'Tuple', value: expr });
     return { type: 'Identifier', name };
   };

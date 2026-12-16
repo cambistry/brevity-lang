@@ -10,6 +10,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { RUNTIME_MODULE } from '../src/codegen/erlang/preambles.js';
 import { wireParse, wireStringify } from '../src/codegen/wire_json.js';
+import { markBuilt } from './built_from.mjs';
 
 const ROUTER_ERL = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'codegen', 'erlang', 'brevity_router.erl');
 
@@ -17,7 +18,8 @@ const newer = (a, b) => existsSync(a) && statSync(a).mtimeMs >= statSync(b).mtim
 
 // Compiles modules' sources (`[erl, beam]` pairs) to their `.beam`s in one VM, optimised, each
 // module named in its source whatever its file's name. A compile error is thrown with every
-// file's messages, and no beam of a file that failed is written.
+// file's messages, and no beam of a file that failed is written. Each beam is marked built from
+// its source once all have compiled.
 export function compileBeams(pairs) {
   if (!pairs.length) return;
   const script = `Loc = fun({L, C}) -> io_lib:format("~p:~p", [L, C]); (L) -> io_lib:format("~p", [L]) end,
@@ -31,6 +33,7 @@ export function compileBeams(pairs) {
     halt(case lists:member(error, Rs) of true -> 1; false -> 0 end).`;
   const r = spawnSync('erl', ['-noshell', '-eval', script], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`erlang compile failed:\n${r.stderr || r.error?.message}`);
+  for (const [erl, beam] of pairs) markBuilt(erl, beam);
 }
 
 // The router and the shared runtime, built once into the app's build folder.
@@ -53,6 +56,9 @@ function support(dir) {
 // runtime are built.
 export function erlangVm(dir) {
   let vm = null;
+  // Once closed, its actors are ended: a message still on its way to one is dropped, as a rust
+  // actor's is once its stdin has ended.
+  let closed = false;
   const sinks = new Map();      // actor id → { out(msg), ready(), exited() }
   const loads = new Map();      // module → { resolve, reject }, while it loads
   const loaded = new Map();     // module → its load
@@ -89,7 +95,7 @@ export function erlangVm(dir) {
       else if (ev.ev === 'exited') sink.exited(ev.reason);
     });
   };
-  const send = (cmd) => vm.stdin.write(`${JSON.stringify(cmd)}\n`);
+  const send = (cmd) => { if (!closed) vm.stdin.write(`${JSON.stringify(cmd)}\n`); };
   let seq = 0;
   return {
     // An actor made from a module's beam: its body runs as it's made, and `create` settles
@@ -97,7 +103,8 @@ export function erlangVm(dir) {
     actorOf(mod, beam) {
       return {
         async create(binding) {
-          if (!vm) begin();
+          // A closed VM isn't started again: an actor asked for after the close is never made.
+          if (!vm && !closed) begin();
           if (!loaded.has(mod)) {
             loaded.set(mod, new Promise((resolve, reject) => loads.set(mod, { resolve, reject })));
             send({ cmd: 'load_beam', mod, file: beam });
@@ -122,6 +129,14 @@ export function erlangVm(dir) {
         },
       };
     },
-    close() { if (vm) { vm.stdin.end(); vm = null; } },
+    // Settles once the VM has exited (about a second after its stdin ends).
+    close() {
+      closed = true;
+      if (!vm || vm.exitCode !== null || vm.signalCode !== null) { vm = null; return Promise.resolve(); }
+      const ended = new Promise((resolve) => vm.once('exit', () => resolve()));
+      vm.stdin.end();
+      vm = null;
+      return ended;
+    },
   };
 }

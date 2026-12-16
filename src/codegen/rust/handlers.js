@@ -1,3 +1,4 @@
+import { nameCounter } from '../../name_counters.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { bodyValue } from '../../return_shapes.js';
 import { replyFieldsOf } from '../../call_types.js';
@@ -93,7 +94,7 @@ const classParamsOf = (params = []) => params.filter(p => G.ctx.actorInfo?.has(c
 // A call of a local function with params, in a reply: inlined into a bind of its type, as a
 // typed bind of the call is (handleTypedAssign_FunctionCallExpr), and the reply reads that.
 // Whether it was.
-let inlineSeq = 0;
+const inlineSeq = nameCounter();
 function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   // Else its type is the function's: declared, or its last value's, its params typed.
   const fnNode = functionAnalysis.fnDefs.get(expr.callee.name)?.node;
@@ -105,7 +106,7 @@ function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   const own = () => declaredReturn(fnNode) ?? (last ? heldTy(last) : undefined);
   const t = expectedType ?? heldTy(expr) ?? own();
   if (t === undefined || t === null) return false;
-  const tmp = `_lfcall_${inlineSeq++}`;
+  const tmp = `_lfcall_${inlineSeq.next() - 1}`;
   handleTypedAssign_FunctionCallExpr({ type: 'TypedAssign', name: tmp, typeNameEnc: t, value: expr }, typeEnv, functionAnalysis.fnDefs, '                ', lines);
   markPrecomputed(expr, rustSsaResolve(tmp));
   return true;

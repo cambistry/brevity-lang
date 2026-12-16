@@ -174,9 +174,9 @@ caught; the send-backs cost a cycle each.)
    the main checkout shows none of it. (A `cd` that carried back to the main checkout once left a
    ticket's edits there.)
 4. From the main checkout: `node kanban/review.mjs <slug> --test "<command>"`.
-   - The full suite, `npm run test`, for compiler and target work.
-   - `npm run test && npm run test:board` when it changes the compiler and the board. A branch
-     changing only `kanban/` runs the board's tests alone, chosen by the script.
+   - The full suite, `npm run test`, for compiler and target work: it runs the board's tests too,
+     building the board on every target. A branch changing only `kanban/` runs the board's tests
+     alone, chosen by the script.
    - A test-only branch: only its tests, on every project that runs them (memory/testing.md).
 
    It brings `main` up to `origin/main`, rebases the branch onto it, runs the tests, pushes

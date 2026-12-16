@@ -31,7 +31,7 @@ export function testsFor(files, command) {
 // whole when the branch changes their own code (the browser's: the page's, and the front end it
 // shares with the rest, src/compile_ast.js), or else the test files it changes; opre's when it
 // changes opre/ or its tests; and the board's as well when it changes kanban/. Landing runs the
-// full suite.
+// full suite, which runs the board's (`npm run test`).
 export function refreshTestsFor(files) {
   const read = files.filter(f => !UNREAD.test(f));
   if (read.length === 0) return null;
