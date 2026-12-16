@@ -1,4 +1,5 @@
 typed-tree-js-values-describe-themselves
 typed-tree-rust-values-describe-themselves
 opre-op-args-as-a-call-object
+should-command-answer-the-folder-it-was-run-from
 board-should-take-a-file-path-and-run-multiple-instances
