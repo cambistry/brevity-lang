@@ -56,3 +56,31 @@ Where to look:
 - rust: the init's reply from another app actor is not taken as the read's value.
 
 Done when the table reads `7 7 7` on every target, as an opre test.
+
+## Done
+
+- erlang (`src/codegen/erlang/program.js`, `preambles.js`): `start`/`main` set `bv_in_body_` while the
+  body runs. While it's set, `bv_await_line_loop_` keeps a request that comes during a wait in
+  `bv_line_q_`, which the idle loop takes first, instead of dispatching it.
+- rust (`src/codegen/rust/program.js`): `bv_in_body` and `bv_held`. While the body runs,
+  `await_response_in` and `await_new_response_in` hold a request that comes during a wait. `main`
+  takes the held requests in order once the body has run, then reads stdin. The rust failure was
+  the same cause: the three `n` were handled mid-body.
+- Classes are untouched: an instance's address reaches its caller only after its construction,
+  so no message can reach one mid-body.
+- Test: `__tests__/opre/body/body.test.js`, on js, erlang and rust. Three messages reach `/model/m`
+  while its body waits on `/model/p`; one more goes through the root.
+- Filed in Inbox: `js-a-main-of-only-use-lines-builds-no-actor` (on `main`).
+
+### Probed
+
+| shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| body reads another app actor, 3 messages meanwhile | `7 7 7` | `null null null` | panic, destructure got 0 values | `7 7 7` | `7 7 7` | `7 7 7` |
+| body reads a host service (`Command.args`), 3 messages meanwhile | `7 7 7` | `7 7 7` | `7 7 7` | `7 7 7` | `7 7 7` | `7 7 7` |
+| through the root (`@go = () : Integer -> M.n`) | 7 | not run | not run | 7 | 7 | 7 |
+| a body's read that calls back (`m` uses `p`, `p` uses `m`) | refused: "uses itself" | refused | refused | refused | refused | refused |
+| the bv board `--print active` with `board-should-take-…`'s branch merged in | not run | hangs ("no actor answers null") | not run | prints | prints | prints |
+
+A body waiting on a construction while messages come is in the board row: `model/lists.bv` makes its Dir and File in its body while the board asks it. A main of only `use` lines fails on js on both `main` and the branch: the
+Inbox ticket above.
