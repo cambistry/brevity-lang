@@ -16,8 +16,9 @@ A message whose slots are all scalars carries no `ty`.
   too, and keeps its tag.
 - **An untagged string is Text.** It arrives escaped, as today. A raw `#<` in an untagged string
   is an address missing its tag: malformed.
-- **Everything else keeps its tag:** an address, a typed value, a List, a Tuple (its shape, with
-  its scalar entries skipped), a function.
+- **Everything else keeps its tag:** an address, a Blob (its base64 is a JSON string, not a Text:
+  `blob-wire-form-2026-12-15.md`), a typed value, a List, a Tuple (its shape, with its scalar
+  entries skipped), a function.
 - **Named and positional stay decidable.** A Tuple's tag is always a list, so a Tuple is never
   skipped: an untagged trailing object in an arg list can only be the named args.
 

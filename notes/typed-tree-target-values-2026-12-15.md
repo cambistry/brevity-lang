@@ -128,8 +128,8 @@ only at the crossing:
 
 ## Open
 
-- **A Blob's wire form.** No note gives one: today it leaves as a JSON string, and erlang emits
-  bytes that aren't UTF-8 raw (invalid JSON). It needs one before a Blob can be told apart there.
+- **A Blob's wire form.** Settled by `blob-wire-form-2026-12-15.md`: base64 in a JSON string,
+  always tagged `Blob`.
 - **An in-process call as a message.** js runs its own function calls through the message path;
   whether the one crossing takes them off it (values passed) or keeps the round trip with values
   that don't convert is a design choice for the js ticket.
