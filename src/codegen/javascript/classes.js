@@ -21,7 +21,7 @@ import { publicLabel } from '../../singleton_classes.js';
 import { classSites } from '../class_sites.js';
 import { shake, jsStarts, jsIsComment } from '../shake.js';
 import { LIST_PREAMBLE, OBJECT_PREAMBLE, AS_PREAMBLE, TEXT_PREAMBLE, MATH_PREAMBLE, DECIMAL_PREAMBLE, STRING_PREAMBLE, EQUALITY_PREAMBLE, WIRE_PREAMBLE } from './preambles.js';
-import { buildTypeEnv } from './types.js';
+import { localNames } from '../local_names.js';
 import { readRemote } from '../../validate.js';
 export { parseInterface } from '../../parser_interface.js';
 import {
@@ -82,7 +82,6 @@ function createContext() {
     lambdaHandlers: [],
     lambdaVarNames: new Set(),
     lambdaCaptureFields: [],
-    currentTypeEnv: null,
     // Active catch labels — outermost first. Each entry:
     //   { brevityName: '#label', jsName: '_lbl_label_<n>' }
     // LabelInvoke codegen looks up by brevityName to find its target jsName.
@@ -102,7 +101,7 @@ const ONCE_ANS = '\n        const _bv_ans = null;';
 // A tail value's type: a tuple taken as one value is read by its value (\`Anything\`).
 const tailTy = (e) => { const t = heldTy(e); return t === 'Tuple' ? 'Anything' : t; };
 
-function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateVarEnv = null) {
+function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateNames = []) {
   // Skip actorDef constructor clauses — dispatched via actor construction, not message dispatch
   if (actorDef) return null;
   // Skip empty Function() initializers — they produce no dispatch arm
@@ -120,16 +119,14 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     }
   }
   const destructure = genDestructure(ctx, params);
-  const typeEnv = buildTypeEnv(params, body, stateVarEnv);
-  const savedTypeEnv = ctx.currentTypeEnv;
-  ctx.currentTypeEnv = typeEnv;
+  const declared = new Set([...stateNames, ...localNames(params, body, { fns: true })]);
   // Save SSA scope: genLocals sets ctx.ssaScope/ssaCounts and leaves them
   // set so the reply/return emission below sees the right SSA names. Restore
   // at end.
   const savedSsaScope = ctx.ssaScope;
   const savedSsaCounts = ctx.ssaCounts;
   ctx.tailIfVar = null;
-  const locals = genLocals(ctx, body, typeEnv);
+  const locals = genLocals(ctx, body, declared);
   const tailIf = ctx.tailIfVar;
   const isPrivate = !name.startsWith('@') && name !== 'set' && name !== 'update' && name !== 'new' && !name.startsWith('set@') && !name.startsWith('new@');
   let reLine;
@@ -138,7 +135,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     const cls = name === 'new' ? 'null' : JSON.stringify(name.slice('new@'.length));
     reLine = `\n        ({ re, ty: _ty_re } = this.#_newReply(${cls}, ${genExpr(ctx, AST.identifier('_inst'))}));`;
   } else if (reply) {
-    reLine = `\n        re = ${genReBody(ctx, reply.fields, typeEnv)};`;
+    reLine = `\n        re = ${genReBody(ctx, reply.fields)};`;
   } else if (implicitReturn) {
     if (implicitReturn.expr?.type === 'IfExpr' && hasBlockBodies(implicitReturn.expr)) {
       // genLocals ran the branches into a local; a branch that returns has replied.
@@ -173,13 +170,13 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
       // BvObject.splat reshapes the args: a named-only arg list \`[{k: t}]\` replies as \`{k: t}\`.
       if (!spread.localObject && (params || []).some(p => p?.name === spread.name && p.rest)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
-      else if (reply.forwardFields) tyLine = `\n        _ty_re = ${genTyBody(ctx, reply.forwardFields, typeEnv)};`;
+      else if (reply.forwardFields) tyLine = `\n        _ty_re = ${genTyBody(ctx, reply.forwardFields)};`;
       // Any other Tuple spread (a local's): tagged by its values, as they were made.
       else {
         tyLine = `\n        _ty_re = BvObject.splatTy(BvObject.pack(${genExpr(ctx, spread.expr ?? { type: 'Identifier', name: spread.name })}));`;
       }
     } else {
-      const tyBody = genTyBody(ctx, reply.fields, typeEnv, 're');
+      const tyBody = genTyBody(ctx, reply.fields, 're');
       if (tyBody !== null) {
         tyLine = `\n        _ty_re = ${tyBody};`;
       }
@@ -187,7 +184,6 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   }
   ctx.ssaScope = savedSsaScope;
   ctx.ssaCounts = savedSsaCounts;
-  ctx.currentTypeEnv = savedTypeEnv;
   const typeCondition = genTypeCondition(ctx, params);
   // For overloaded functions (multiple clauses with same name), add arity check
   const hasOverloads = ctx._allDispatchFns && ctx._allDispatchFns.filter(f => f.name === name).length > 1;
@@ -256,7 +252,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     if (rawBody.some(s => s.type === 'SilentTerminator')) {
       return { condition, block: `${once ? ONCE_ANS : ''}${destructure}\n        await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        _handled = true;` };
     }
-    return { condition, block: `${once ? ONCE_ANS : ''}${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine, typeEnv)}\n        _handled = true;` };
+    return { condition, block: `${once ? ONCE_ANS : ''}${destructure}\n        const _fnResult = await this.#${jsName}Fn(${arg}${ctx.inBlock ? ', _ctx' : ', null'}, _reqFrom, _bv_ans);\n        re = BvObject.splat(_fnResult);${delegatedTyLine(ctx, rawBody, tyLine)}\n        _handled = true;` };
   }
   return { condition, block: `${once ? ONCE_ANS : ''}${destructure}${locals}${reLine}${tyLine}${notifyBlock}\n        _handled = true;` };
 }
@@ -264,7 +260,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
 // A delegated body can return from several paths, and only one tag is computed
 // up front. When any path returns self or forwards a reply, which carries no tag,
 // the reply's tag is decided per path.
-function delegatedTyLine(ctx, rawBody, tyLine, typeEnv) {
+function delegatedTyLine(ctx, rawBody, tyLine) {
   const returns = [];
   const walk = (n) => {
     if (!n || typeof n !== 'object' || n.type === 'Function') return;
@@ -276,12 +272,12 @@ function delegatedTyLine(ctx, rawBody, tyLine, typeEnv) {
   const forwards = (r) => r.fields?.some(f => f.localObject);
   if (!returns.some(r => r.fields?.[0]?.selfReturn || forwards(r))) return `${tyLine}\n        if (_fnResult.pathTag !== undefined) _ty_re = _fnResult.pathTag ?? undefined;`;
   const valued = returns.find(r => r.fields?.length && !r.fields[0].selfReturn && !forwards(r));
-  const other = valued ? genTyBody(ctx, valued.fields, typeEnv) : null;
+  const other = valued ? genTyBody(ctx, valued.fields) : null;
   // A forwarded reply's tag is its path's when it has one (genPackedReturn).
   return `\n        _ty_re = _fnResult.selfReturn ? undefined : _fnResult.forwarded ? _fnResult.pathTag ?? undefined : _fnResult.pathTag !== undefined ? _fnResult.pathTag ?? undefined : ${other ?? 'undefined'};`;
 }
 
-function genFnMethod(ctx, { name, params, body: rawBody, once }, stateVarEnv = null) {
+function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []) {
   const reply = rawBody.find(s => s.type === 'Reply');
   let implicitReturn = !reply ? bodyValue(rawBody) : null;
   let body = rawBody;
@@ -291,17 +287,15 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateVarEnv = n
     body = rawBody.slice(0, -1);
   }
   const destructure = genDestructure(ctx, params);
-  const typeEnv = buildTypeEnv(params, body, stateVarEnv);
+  const declared = new Set([...stateNames, ...localNames(params, body, { fns: true })]);
   const savedSsaScope = ctx.ssaScope;
   const savedSsaCounts = ctx.ssaCounts;
-  const savedTypeEnv = ctx.currentTypeEnv;
-  ctx.currentTypeEnv = typeEnv;
   ctx.tailIfVar = null;
-  const locals = genLocals(ctx, body, typeEnv);
+  const locals = genLocals(ctx, body, declared);
   const tailIf = ctx.tailIfVar;
   let reLine;
   if (reply) {
-    reLine = `\n        re = ${genReBody(ctx, reply.fields, typeEnv)};`;
+    reLine = `\n        re = ${genReBody(ctx, reply.fields)};`;
   } else if (implicitReturn) {
     if (implicitReturn.expr?.type === 'IfExpr' && hasBlockBodies(implicitReturn.expr)) {
       // genLocals ran the branches into a local; a branch that returns has replied.
@@ -317,14 +311,13 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateVarEnv = n
   }
   ctx.ssaScope = savedSsaScope;
   ctx.ssaCounts = savedSsaCounts;
-  ctx.currentTypeEnv = savedTypeEnv;
   const jsName = methodNameFor(name);
   // In an actor that runs in a context, the call's goes along (blockExtension).
   // Evaluated for a subscription (\`_bv_ans\`), its reads are the subscription's, as the
   // dispatch chain's are.
   return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null, _bv_ans = null) {${once ? '\n        _bv_ans = null;' : ''}${destructure}${answeringReads(locals)}
     let re;${reLine}
-    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields, typeEnv) : reply?.fields?.some(f => f.localObject) ? `Object.assign(BvObject.pack(re), { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields, typeEnv)}` : ''} })` : 'BvObject.pack(re)'};
+    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields) : reply?.fields?.some(f => f.localObject) ? `Object.assign(BvObject.pack(re), { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields)}` : ''} })` : 'BvObject.pack(re)'};
   }`;
 }
 
@@ -819,12 +812,13 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   for (const s of serviceCoercions) {
     ctx.wrappedChildParams.add(s.name);
   }
-  const stateVarEnv = new Map([
-    // The file's names a class reads (src/outer_reads.js); its own come after, and win.
-    ...(actor.name && ctx.readsOuter ? [...outerNamesFor(ctx.program, actor)].filter(([, t]) => t !== undefined) : []),
-    ...stateVarDecls.map(v => [v.name, v.typeNameEnc]),
-    ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))]),
-  ]);
+  // The actor's names a function's body sees: the file's names a class reads (src/outer_reads.js),
+  // its cells and its constructor's params.
+  const stateNames = [
+    ...(actor.name && ctx.readsOuter ? [...outerNamesFor(ctx.program, actor)].filter(([, t]) => t !== undefined).map(([n]) => n) : []),
+    ...stateVarDecls.map(v => v.name),
+    ...constructorParams.map(p => p.name),
+  ];
 
   // Ref-captured-by map: which non-silent public fns reference each ref in
   // their body. Set@<cell>'s notifyBlock uses this to fire re-evaluation
@@ -849,7 +843,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // All functions (public + private) go through dispatch as self-send targets
   const allDispatchFns = [...publicFns, ...privateFns];
   ctx._allDispatchFns = allDispatchFns;
-  const publicFnParts = allDispatchFns.map(h => genPublicFn(ctx, h, stateVarEnv)).filter(Boolean);
+  const publicFnParts = allDispatchFns.map(h => genPublicFn(ctx, h, stateNames)).filter(Boolean);
 
   // Init-body codegen runs BEFORE the lambda-arm loop so any `over(...)` (or
   // other lambda-emitting forms) inside subscribe handlers / construction-time
@@ -938,11 +932,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // The body's sends tag their args from its cells' and locals' types, as a function's do. A
   // binding it gives no type goes untagged: tagged from its value, an actor it holds (an
   // element) would read as Text.
-  const savedTypeEnv = ctx.currentTypeEnv;
-  const unknown = new Set(stateVarDecls.filter(v => v.typeUnknown && v.typeNameEnc === 'Anything').map(v => v.name));
-  ctx.currentTypeEnv = new Map([...buildTypeEnv(constructorParams, initBody, stateVarEnv)].filter(([n]) => !unknown.has(n)));
   const bodyLines = initBody.map(genOneInitLine);
-  ctx.currentTypeEnv = savedTypeEnv;
   const coercionInitLines = serviceCoercions.map(s => {
     const refName = s.ref?.name || s.ref;
     return `    this.#${stateKey(s.name)} = ${ctx.stateVarNames.has(refName) ? `this.#${stateKey(refName)}` : genExpr(ctx, s.ref)};`;
@@ -976,10 +966,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     // Generate body using genFunctionBodyCode-style to support all assignment forms
     // A silent local function (`h. = () -> { … }`) gives no reply, as `-> .` doesn't.
     const silentLambda = fnNode.returnType === '.' || !!lVarName?.endsWith('.');
-    // Its captures are in scope with their types where it was made.
-    const capTypes = new Map((captures || []).filter(c => c.typeEnc !== undefined).map(c => [c.name, c.typeEnc]));
     if (fnNode.body) {
-      const fnCode = genFunctionBodyCode(ctx, params, fnNode.body, null, fnNode.returnType, capTypes);
+      const fnCode = genFunctionBodyCode(ctx, params, fnNode.body, fnNode.returnType);
       if (silentLambda) {
         // Silent lambda — no reply
         block += `\n        await (${fnCode})(_s);`;
@@ -994,9 +982,6 @@ function genClass(ctx, actor, exportKw, remotes = null) {
         block += `\n        { const _r = await (${fnCode})(_s); re = _r === undefined ? "#<:>" : BvObject.splat(_r); if (_r !== undefined) _ty_re = BvObject.splatTy(_r); }`;
       }
     } else if (fnNode.expr) {
-      // Its params are in scope with their types, as a body's are.
-      const savedTypeEnv = ctx.currentTypeEnv;
-      ctx.currentTypeEnv = new Map([...(savedTypeEnv ?? []), ...capTypes, ...buildTypeEnv(params, [])]);
       if (silentLambda) {
         block += `\n        ${genExpr(ctx, fnNode.expr)};`;
       } else {
@@ -1013,12 +998,11 @@ function genClass(ctx, actor, exportKw, remotes = null) {
             ? `\n        { const _r = ${code}; re = BvObject.splat(_r); _ty_re = BvObject.splatTy(_r); }`
             : `\n        re = [${code}]; _ty_re = [_bvTyOf(re[0], [])];`;
       }
-      ctx.currentTypeEnv = savedTypeEnv;
     }
     // Its reply tagged as a function's is, when its type is known (src/call_types.js).
     if (!silentLambda && fnNode.returnType !== '()' && !lVarName?.endsWith('!')) {
       const fields = replyFieldsOf(fnNode);
-      const tag = fields ? genTyBody(ctx, fields, new Map()) : null;
+      const tag = fields ? genTyBody(ctx, fields) : null;
       if (tag !== null) block += `\n        _ty_re = ${tag};`;
     }
     block += '\n        _handled = true;';
@@ -1121,7 +1105,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     return true;
   });
   const fnMethods = [...uniquePrivateFns, ...publicFnsNeedingMethod]
-    .map(f => genFnMethod(ctx, f, stateVarEnv)).join('\n\n');
+    .map(f => genFnMethod(ctx, f, stateNames)).join('\n\n');
   const fnSection = fnMethods ? '\n\n' + fnMethods : '';
   // Detect any `this.#childSend(` emission across all generated body code,
   // so the helper is declared even for named classes that don't use Self()

@@ -21,14 +21,14 @@ import { outerNamesFor, unsubscribableNames } from '../../outer_reads.js';
 import { withDeferredRuns } from '../../init_order.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
-  G, rustOne, markPrecomputed, withPrecomputeScope, buildTypeEnv, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
+  G, rustOne, markPrecomputed, withPrecomputeScope, scopeNames, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
   toJsonValue, forceJsonWrap, stateKey, analyzeFunctions,
   findMutableVars, classNeedsSpawnedInstances, rustSlotTag, rustTypeWireWrap,
-  cellInsert, cellTypes,
+  cellInsert, cellNames,
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
-import { heldTy } from '../../shape_holds.js';
+import { heldTy, rustNameTy } from '../../shape_holds.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
@@ -89,7 +89,6 @@ function handlerValue(rawBody, reply) {
   return { implicitReturn: { type: 'ImplicitReturn', expr: value.expr, typeName: null }, body: rawBody.filter(s => s !== value) };
 }
 
-const classParamsOf = (params = []) => params.filter(p => G.ctx.actorInfo?.has(classNameOf(p.typeEnc))).map(p => [p.name, classNameOf(p.typeEnc)]);
 
 // A call of a local function with params, in a reply: inlined into a bind of its type, as a
 // typed bind of the call is (handleTypedAssign_FunctionCallExpr), and the reply reads that.
@@ -139,14 +138,14 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   const reply = rawBody.find(s => s.type === 'Reply');
   const { implicitReturn, body } = handlerValue(rawBody, reply);
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
-  const typeEnv = buildTypeEnv(params, body);
+  const typeEnv = scopeNames(params, body);
   // Merge state var types for function-typed state var detection
   for (const n of G.ctx.stateVarNames) {
     const decl = G.ctx.stateVarDecls?.find(d => d.name === n);
-    if (decl?.typeNameEnc !== undefined) typeEnv.set(n, decl.typeNameEnc);
+    if (decl?.typeNameEnc !== undefined) typeEnv.add(n);
   }
   const mutableVars = findMutableVars(body);
-  const functionAnalysis = analyzeFunctions(body, mutableVars, typeEnv);
+  const functionAnalysis = analyzeFunctions(body, mutableVars);
   // Its value isn't among its statements: what that calls of its local functions is read there.
   functionAnalysis.tailValue = implicitReturn?.expr ?? null;
   const refNames = new Set(body.filter(s => s.type === 'RefDecl').map(s => s.name));
@@ -272,9 +271,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   }
   if (leadingGuardLines) lines.push(leadingGuardLines);
 
-  G.ctx.classParams = classParamsOf(params);
   const locals = genRustLocals(body, typeEnv, functionAnalysis, mutableVars, undefined, fns, publicRetExpr);
-  G.ctx.classParams = null;
   if (locals) lines.push(locals);
 
   if (trailingGuards.length > 0) {
@@ -372,7 +369,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         const fieldExpr = f.expr || f.value;
         if (fieldExpr) precomputeExprCalls(fieldExpr, f.typeEnc);
         if (fieldExpr?.type === 'FunctionCallExpr' && fieldExpr.callee?.type === 'Identifier') {
-          const calleeTy = typeEnv.get(fieldExpr.callee.name);
+          const calleeTy = rustNameTy(fieldExpr.callee);
           if (isFnType(calleeTy) && !fieldExpr._precomputed) {
             const tmpVar = `_fncall_${precomputeIdx++}`;
             const callExpr = hoisted(f, fieldExpr);
@@ -477,10 +474,10 @@ function genRustChildDispatchSub(cls) {
     const paramName = s.params?.[0]?.name ? rustIdent(s.params[0].name) : '_sub_arg';
     const paramType = orAny((s.params?.[0] && envTypeOf(s.params[0])));
     const bindV = convertFromValue('re.as_array().and_then(|a| a.get(0)).cloned().unwrap_or(Value::Null)', paramType);
-    const outside = new Map((G.ctx.stateVarDecls || []).map(d => [d.name, d.typeNameEnc]));
-    if (s.params?.[0]?.name) outside.set(s.params[0].name, paramType);
+    const outside = (G.ctx.stateVarDecls || []).map(d => d.name);
+    if (s.params?.[0]?.name) outside.push(s.params[0].name);
     // Its own binds, as a handler's are typed.
-    const env = buildTypeEnv([], s.body || [], outside);
+    const env = scopeNames([], s.body || [], outside);
     const savedScope = G.ctx.ssaScope;
     const savedCounts = G.ctx.ssaCounts;
     // A callback replies nothing: its last line, a value read as its reply elsewhere, runs as a
@@ -555,12 +552,12 @@ function genRustLambdaArms(start, privateFns) {
     }
 
     // Generate body — use full body codegen for multi-statement lambdas
-    const capTypeEnv = new Map([
-      ...cellTypes(),
-      ...params.map(p => [p.name, envTypeOf(p)]),
-      ...(captures || []).map(c => [c.name, c.isFn || c.typeEnc === undefined ? 'Integer' : c.typeEnc]),
+    const capTypeEnv = new Set([
+      ...cellNames(),
+      ...params.map(p => p.name),
+      ...(captures || []).map(c => c.name),
       // The names its body binds, as a handler's are.
-      ...buildTypeEnv([], fnNode.body || []),
+      ...scopeNames([], fnNode.body || []),
     ]);
     if (fnNode.body && fnNode.body.length > 0) {
       const reply = fnNode.body.find(s => s.type === 'Reply');
@@ -568,7 +565,7 @@ function genRustLambdaArms(start, privateFns) {
         s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr),
       );
       const mutableVars = findMutableVars(fnNode.body);
-      const functionAnalysis = analyzeFunctions(fnNode.body, mutableVars, capTypeEnv);
+      const functionAnalysis = analyzeFunctions(fnNode.body, mutableVars);
       // The lambda's own cells, read from their places, as a handler's are.
       const lambdaCells = new Set(fnNode.body.filter(s => s.type === 'RefDecl').map(s => s.name));
       const savedSsaScope = G.ctx.ssaScope;
@@ -603,7 +600,7 @@ function genRustLambdaArms(start, privateFns) {
 
         const genBranchLines = (branchBody, branchIndent) => inRustBranchScope(() => {
           const out = [];
-          const env = new Map(capTypeEnv);
+          const env = new Set(capTypeEnv);
           for (const bs of branchBody) {
             if (bs.type === 'ImplicitReturn' && bs.expr?.type === 'IfExpr' && isRustGuardIf(bs.expr)) {
               out.push(genGuardBlock(bs.expr, branchIndent));
@@ -707,9 +704,9 @@ function genRustLambdaArms(start, privateFns) {
 }
 
 // What an `as` clause reads: the actor's cells and constructor params.
-const asClauseEnv = (decls, params) => new Map([
-  ...(decls || []).map(d => [d.name, d.typeNameEnc]),
-  ...(params || []).map(p => [p.name, envTypeOf(p)]),
+const asClauseEnv = (decls, params) => new Set([
+  ...(decls || []).map(d => d.name),
+  ...(params || []).map(p => p.name),
 ]);
 
 function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructorParams = [], asClauses = []) {
@@ -807,8 +804,8 @@ function rustGuardBlock(ifExpr, bI, typeEnv, makeReturnLines, makeRetExpr = null
   const enclosing = G.ctx.enclosingLocals || { childActorRefs: new Map() };
   const branch = (branchBody) => inRustBranchScope(() => {
     const out = [];
-    const env = new Map(typeEnv);
-    const walk = (bs) => genRustLocals([bs], env, analyzeFunctions([bs], new Set(), env), findMutableVars([bs]), bII, undefined, null, enclosing);
+    const env = new Set(typeEnv);
+    const walk = (bs) => genRustLocals([bs], env, analyzeFunctions([bs], new Set()), findMutableVars([bs]), bII, undefined, null, enclosing);
     for (const bs of branchBody) {
       if (bs.type === 'ImplicitReturn' && bs.expr?.type === 'IfExpr' && isRustGuardIf(bs.expr)) {
         out.push(rustGuardBlock(bs.expr, bII, env, makeReturnLines, makeRetExpr));
@@ -910,10 +907,10 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   const reply = rawBody.find(s => s.type === 'Reply');
   const { implicitReturn, body } = handlerValue(rawBody, reply);
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
-  const typeEnv = buildTypeEnv(params, body);
-  for (const [n, t] of classTypes) if (!typeEnv.has(n)) typeEnv.set(n, t);
+  const typeEnv = scopeNames(params, body);
+  for (const n of classTypes.keys()) typeEnv.add(n);
   const mutableVars = findMutableVars(body);
-  const functionAnalysis = analyzeFunctions(body, mutableVars, typeEnv);
+  const functionAnalysis = analyzeFunctions(body, mutableVars);
   functionAnalysis.tailValue = implicitReturn?.expr ?? null;
   const refNames = new Set(body.filter(s => s.type === 'RefDecl').map(s => s.name));
   G.ctx.refNames = refNames;
@@ -939,9 +936,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   const genChildGuard = (g) => rustGuardBlock(g.expr, '                ', typeEnv, (fields, bI, env = typeEnv) => `${bI}return ${childReply(fields, env)};`);
   const leadingChildGuard = body[0] === childGuards[0] ? childGuards[0] : null;
   if (leadingChildGuard) lines.push(genChildGuard(leadingChildGuard));
-  G.ctx.classParams = classParamsOf(params);
   const locals = genRustLocals(body, typeEnv, functionAnalysis, mutableVars, undefined, undefined, childReply);
-  G.ctx.classParams = null;
   if (locals) lines.push(locals);
   for (const g of childGuards) if (g !== leadingChildGuard) lines.push(genChildGuard(g));
 
@@ -1345,14 +1340,14 @@ function genRustChildInit(actor) {
   }
 
   // Constructor block statements
-  const initTypeEnv = new Map();
+  const initTypeEnv = new Set();
   for (const d of actor.stateVarDecls || []) {
-    initTypeEnv.set(d.name, d.typeNameEnc);
+    initTypeEnv.add(d.name);
   }
   for (const p of constructorParams) {
-    initTypeEnv.set(p.name, envTypeOf(p));
+    initTypeEnv.add(p.name);
   }
-  for (const [n, t] of outerTypesOf(actor)) if (t !== undefined && !initTypeEnv.has(n)) initTypeEnv.set(n, t);
+  for (const [n, t] of outerTypesOf(actor)) if (t !== undefined) initTypeEnv.add(n);
 
 
   for (let bi = 0; bi < initBody.length; bi++) {
@@ -1379,14 +1374,15 @@ function genRustChildInit(actor) {
         const childName = s.value.callee.name.toLowerCase();
         const positionalArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
         const argsJson = positionalArgs.length > 0
-          ? `json!([${positionalArgs.map(a => forceJsonWrap(toJsonValue(genRustExpr(a, initTypeEnv), inferLiteralType(a)))).join(', ')}])`
+          ? `json!([${positionalArgs.map(a => forceJsonWrap(toJsonValue(genRustExpr(a, initTypeEnv), inferLiteralType(a) ?? heldTy(a)))).join(', ')}])`
           : 'json!([])';
         lines.push(`        self.child_${childName}_init(&${argsJson});`);
       } else {
         // A cell set from a call is bound to a local first (src/as_check.js).
         if (s.value?.type === 'DotCallExpr') throw new Error(`internal: the block's cell '${s.name}' is set from a call that wasn't bound first`);
         const val = genRustExpr(s.value, initTypeEnv);
-        const t = initTypeEnv.get(s.name);
+        // A cell its class inherits is a copy, bound to nothing: its declaration's type.
+        const t = rustNameTy(s) ?? (actor.stateVarDecls || []).find(d => d.name === s.name)?.typeNameEnc;
         lines.push(`        { ${cellInsert(s.name, val, t)} }`);
       }
     }

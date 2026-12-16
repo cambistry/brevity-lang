@@ -1,15 +1,15 @@
+import { localNames } from '../local_names.js';
 // types.js — Pure helpers and type utilities for Rust codegen
 import { INT_TYPE, intFromValue, intToValue, isIntValue } from './int_repr.js';
 import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
-import { heldTy, held } from '../../shape_holds.js';
+import { findBinding, rustNameTy } from '../../shape_holds.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
-import { typeTag, typeText, envTypeOf, classNameOf } from '../enc_names.js';
+import { typeTag, typeText, classNameOf } from '../enc_names.js';
 
-// The Rust generator reads encoded types (src/type_enc.js): a type env maps a name
-// to its encoded type, and `typeDecls` keys a declared type by its address. A
-// scalar's encoding is its name, so `rustType('Integer')` reads one as before.
+// The Rust generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by
+// its address. A scalar's encoding is its name, so `rustType('Integer')` reads one.
 const TYPE_MEMBER_OF_FN = `fn type_member_of(actual: &str, expected: &str) -> bool {
     if actual == expected { return true; }
     // \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged
@@ -1192,6 +1192,8 @@ export const rustOne = () => (G.bindName != null ? `.one_as(${JSON.stringify(G.b
 // A reply's one value as code, named or not (rustOne): anywhere in \`code\`, and at its end.
 export const RUST_ONE = /\.(?:one(\(\)|_as\("(?:[^"\\]|\\.)*"\))|reply_one\(\))/;
 export const RUST_ONE_END = new RegExp(`${RUST_ONE.source}$`);
+// A call's one value, taken last or last in a block; inside another call it's that call's value.
+const RUST_ONE_LAST = new RegExp(`${RUST_ONE.source}(\\s*\\})?$`);
 // The same, where a writer that returned self gives null.
 export const rustOneOrNull = () => (G.bindName != null ? `.one_or_null_as(${JSON.stringify(G.bindName)})` : '.one_or_null()');
 
@@ -1282,31 +1284,26 @@ export function rustTypeWireWrap(valueExpr, t) {
   return `{ let _w: Value = ${valueExpr}; match _w.get("__type").and_then(|t| t.as_str()) { ${arms} _ => _w.clone() } }`;
 }
 
-// The actor's cells, by their declared types.
-export const cellTypes = () => new Map((G.ctx.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => [d.name, d.typeNameEnc]));
+// A name holding an actor's address, a call on it going to its value: a dependency's construction
+// it binds (localInstanceVars), or a local whose type says nothing of what it holds (none, or
+// \`Anything\`), or names a class of another file.
+export function holdsAddress(node) {
+  if (node?.type !== 'Identifier' && node?.type !== 'RefRead') return false;
+  if (G.ctx.localInstanceVars?.has(node.name)) return true;
+  const b = node.binding;
+  // A lambda's param holds what it's given, an instance's ref or an address: reached as its value.
+  if (!b || b.kind !== 'value' || b.lambdaParam || G.ctx.stateVarNames.has(node.name)) return false;
+  const t = rustNameTy(node);
+  return t === undefined || t === 'Anything' || (!!G.ctx.remoteClassNames?.has(typeText(t, G.ctx.depAliases)) && !G.ctx.actorInfo?.has(classNameOf(t)));
+}
 
-// A scope's names and their types: each one's binding's (src/names.js `declares`, typed by
-// src/typing.js), else its type written, a shape held as a Tuple. A rest param is a Tuple, a local
-// function a Function; a destructured name with no type is in scope as a Value. \`base\`: the names
-// the body sees from outside it (the actor's cells), by their types.
-function buildTypeEnv(params, body, base = new Map()) {
-  const env = new Map(base);
-  const tyOf = (d, written) => {
-    const t = d.declares?.ty ?? written;
-    return t === undefined ? undefined : held(t);
-  };
-  const add = (name, t) => { if (t !== undefined) env.set(name, t); };
-  for (const p of params) if (p.name) env.set(p.name, p.rest ? 'Tuple' : tyOf(p, envTypeOf(p)));
-  for (const s of body) {
-    if (s.type === 'TypedAssign') env.set(s.name, tyOf(s, s.typeNameEnc));
-    else if (s.type === 'Assign' && typeof s.name === 'string') add(s.name, s.value?.type === 'Function' ? 'Function' : tyOf(s, inferLiteralType(s.value) ?? heldTy(s.value)));
-    else if (s.type === 'DestructureAssign') {
-      for (const item of s.pattern) if (!item.discard && item.name) env.set(item.name, tyOf(item, item.typeEnc));
-    } else if (s.type === 'ListDestructure') {
-      for (const item of s.pattern) if (!item.discard && item.name) add(item.name, tyOf(item, item.typeEnc));
-    } else if ((s.type === 'RefDecl' || s.type === 'BareTypeDecl') && s.name) add(s.name, tyOf(s, s.typeNameEnc ?? inferLiteralType(s.value)));
-  }
-  return env;
+// The actor's cells, typed as declared.
+export const cellNames = () => new Set((G.ctx.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => d.name));
+
+// The names a body's scope holds: those it's given (\`base\`: the actor's cells, a lambda's
+// captures), its params, a rest param among them, and the names it binds, a local function too.
+function scopeNames(params, body, base = []) {
+  return new Set([...base, ...localNames(params, body, { fns: true, rest: true })]);
 }
 
 // A literal's encoded type; undefined for anything else.
@@ -1452,7 +1449,7 @@ function toJsonValue(expr, brevityType) {
         // SSA-resolved state/ref reads: e.g. _s.positional.get(...).cloned()...
         || (expr.startsWith('_') && expr.includes('.cloned().unwrap_or('))
         // bv_call_fn results (not arithmetic on them, `(&a + &b)`, which is a number)
-        || (RUST_ONE.test(expr) && !expr.startsWith('(&'))) return expr;
+        || (RUST_ONE_LAST.test(expr) && !expr.startsWith('(&'))) return expr;
     return intToValue(expr);
   }
   if (brevityType === 'Decimal') {
@@ -1460,7 +1457,7 @@ function toJsonValue(expr, brevityType) {
         || expr.startsWith('bv_val(') || expr.startsWith('json!(') || expr.startsWith('Value::')
         || expr.startsWith('bv_decimal_to_value(')
         || (expr.startsWith('_') && expr.includes('.cloned().unwrap_or('))
-        || RUST_ONE.test(expr)) return expr;
+        || RUST_ONE_LAST.test(expr)) return expr;
     const numMatch = matchIntLiteral(expr);
     if (numMatch) return `json!(${numMatch}.0)`;
     return decToValue(expr);
@@ -1479,7 +1476,8 @@ function toJsonValue(expr, brevityType) {
   if (brevityType === 'Text' || brevityType === 'Blob') {
     return jsonOf(expr);
   }
-  if (brevityType === 'Anything' || brevityType === undefined) {
+  if (brevityType === undefined) throw new Error('internal: a value reached rust codegen with no type');
+  if (brevityType === 'Anything') {
     // A local is read, not moved: it may be read again after.
     return /^[A-Za-z_]\w*$/.test(expr) ? `bv_val(${expr}.clone())` : `bv_val(${expr})`;
   }
@@ -1619,7 +1617,7 @@ function substituteCaptures(expr, captures) {
   return expr;
 }
 
-function analyzeFunctions(body, mutableVars, typeEnv) {
+function analyzeFunctions(body, mutableVars) {
   const fnDefs = new Map();
   const skipSet = new Set();
   const capturePoints = new Map();
@@ -1718,7 +1716,7 @@ function analyzeFunctions(body, mutableVars, typeEnv) {
         const capName = `_cap_${name}_${v}`;
         captures.set(v, capName);
         if (!capturePoints.has(info.defIdx)) capturePoints.set(info.defIdx, []);
-        const t = typeEnv.get(v);
+        const t = rustNameTy({ binding: findBinding(info.node, v) });
         capturePoints.get(info.defIdx).push({ varName: v, capName, rustType: rustType(t) });
       }
     }
@@ -1879,5 +1877,5 @@ function classRefersToSelf(actor) {
 
 export {
   TYPE_MEMBER_OF_FN, TAG_MATCHES_FN, MATCH_TYPES_FN, MATCH_TYPES_POSITIONAL_FN, RUST_OBJECT_PREAMBLE, RUST_WIRE_HELPERS, BV_TY_OF_FN,
-  RUST_KEYWORDS, outerRead, buildTypeEnv, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, resolveVarExpr, isFunctionArg, isFunctionOnlyConstructor, createRustContext, rsStore, stateKey, cellInsert, findRsAsClauseMatch, findFreeVarsSimple, substituteCaptures, analyzeFunctions, findMutableVars, needsJsonWrap, convertBranchExpr, isBoolExpr, forceJsonWrap, needsObject, fnReturnsFunction, needsDotCallAwait, classNeedsSpawnedInstances, classRefersToSelf,
+  RUST_KEYWORDS, outerRead, scopeNames, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, resolveVarExpr, isFunctionArg, isFunctionOnlyConstructor, createRustContext, rsStore, stateKey, cellInsert, findRsAsClauseMatch, findFreeVarsSimple, substituteCaptures, analyzeFunctions, findMutableVars, needsJsonWrap, convertBranchExpr, isBoolExpr, forceJsonWrap, needsObject, fnReturnsFunction, needsDotCallAwait, classNeedsSpawnedInstances, classRefersToSelf,
 };

@@ -7,6 +7,7 @@ import { wireDefault } from './type_defaults.js';
 // remote replies, whose docs are only claims. See notes/session-2026-11-01-as-renders-or-fails.md.
 import { inferType, oneTy } from './type_infer.js';
 import { typed } from './typing.js';
+import { Binding, declare, point } from './names.js';
 import { ownCallShapes } from './return_shapes.js';
 import { members, isUnion, isList, listElement, isFn, isInstance, ownPath } from './type_enc.js';
 import { typeShown } from './type_shown.js';
@@ -156,9 +157,15 @@ export function lowerAs(ast) {
   // into, a local it binds the type it's bound as.
   const asExpr = (expr, t, desc) => typed({ type: 'AsExpr', expr, typeNameEnc: t, desc }, t);
   const localTypes = new Map();
-  const typedAssign = (name, t, value) => { localTypes.set(name, t); return { type: 'TypedAssign', name, typeNameEnc: t, value }; };
-  const assign = (name, value) => { localTypes.set(name, value?.ty); return { type: 'Assign', name, value }; };
-  const local = (name) => typed({ type: 'Identifier', name }, localTypes.get(name));
+  // Each local it binds is bound as any name is (src/names.js): the bind declares it, a read of it
+  // points to it, its type the bind's.
+  const locals = new Map();
+  const bindLocal = (node, t) => { const b = new Binding('value', node.name, node); b.ty = t; locals.set(node.name, b); declare(node, b); return node; };
+  const typedAssign = (name, t, value) => { localTypes.set(name, t); return bindLocal({ type: 'TypedAssign', name, typeNameEnc: t, value }, t); };
+  const assign = (name, value) => { localTypes.set(name, value?.ty); return bindLocal({ type: 'Assign', name, value }, value?.ty); };
+  // A read of a name bound already, pointing to its binding as a read the source wrote would.
+  const nameRead = (name, binding, ty = binding?.ty) => { const n = typed({ type: 'Identifier', name }, ty); point(n, binding); return n; };
+  const local = (name) => { const n = typed({ type: 'Identifier', name }, localTypes.get(name)); point(n, locals.get(name)); return n; };
   const OBJECT = 'Tuple';
   // A local, so a cell's sigil (\`@o *Integer = f()\`) is no part of its name.
   const raw = (name) => `asraw${++seq}_${name.replace(/^[@#]/, '')}`;
@@ -283,7 +290,7 @@ export function lowerAs(ast) {
 
   const lowerField = (f, env, pre) => {
     if (f.selfReturn || f.spread || f.typeEnc === undefined) return;
-    const source = f.expr ?? f.value ?? (f.name ? typed({ type: 'Identifier', name: f.name }, f.binding?.ty)
+    const source = f.expr ?? f.value ?? (f.name ? nameRead(f.name, f.binding)
       : f.sigil ? typed({ type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, f.binding?.ty) : null);
     if (!source || source.type === 'StateVar') return;
     if (f.typeEnc === 'Tuple' && SCALARS.has(inferType(source, env))) { delete f.typeEnc; return; }
@@ -513,14 +520,14 @@ export function lowerAs(ast) {
     const flush = () => { if (run.length) parts.push({ type: 'ObjectLiteral', args: run }); run = []; };
     for (const f of s.fields) {
       if (f.spread) {
-        const part = f.expr ?? typed({ type: 'Identifier', name: f.name }, f.binding?.ty);
+        const part = f.expr ?? nameRead(f.name, f.binding);
         checkSpreadable(part, env);
         flush(); parts.push(part); continue;
       }
       if (f.positional) run.push({ positional: true, expr: f.expr, type: null });
       else if (f.key !== undefined) run.push({ key: f.key, expr: f.value ?? f.expr, type: null });
       else if (f.sigil !== undefined) run.push({ key: f.sigil, expr: typed({ type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, f.binding?.ty), type: null });
-      else run.push({ key: f.name, expr: typed({ type: 'Identifier', name: f.name }, f.binding?.ty), type: null });
+      else run.push({ key: f.name, expr: nameRead(f.name, f.binding), type: null });
     }
     flush();
     const name = raw('m');
@@ -587,7 +594,7 @@ export function lowerAs(ast) {
       if (!p?.name || p.rest || p.defaultValue || assigned.has(p.name) || p.typeEnc === undefined || p.typeEnc === 'Tuple') continue;
       const desc = asDescriptor(p.typeEnc, typeDecls);
       // The param is the checked value: the check reads the wire form into the type's own (a List, …).
-      if (desc !== null) checks.push(typedAssign(p.name, p.typeEnc, asExpr(typed({ type: 'Identifier', name: p.name }, p.typeEnc), p.typeEnc, desc)));
+      if (desc !== null) checks.push(typedAssign(p.name, p.typeEnc, asExpr(nameRead(p.name, p.declares, p.typeEnc), p.typeEnc, desc)));
     }
     // Before the body's first statement. The checks are binds, so none becomes the reply,
     // in a body of only its params too.

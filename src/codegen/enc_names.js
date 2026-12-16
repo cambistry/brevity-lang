@@ -74,6 +74,15 @@ export function tagForm(t, leaf) {
 }
 
 // The class a type names, through a union with null (`T | null` names `T`).
+// The class of ours a type's class name names, by the name it's held under (`actorInfo`'s key): a
+// class named with `!` (`W!`) is held as `W`, its `sourceName` the name its type gives.
+export function ownClassNamed(actorInfo, cls) {
+  if (cls === undefined || !actorInfo) return undefined;
+  if (actorInfo.has(cls)) return cls;
+  for (const [name, info] of actorInfo) if (info?.actor?.sourceName === cls) return name;
+  return undefined;
+}
+
 export function classOfNullable(t) {
   const [one, ...more] = receiverClassesBy(t, classNameOf);
   return more.length ? undefined : one;
@@ -128,7 +137,7 @@ export const valueFitType = (p, aliases) => (p.typeEnc === undefined ? 'Anything
 // profile or an interface, included).
 export const hasType = (p) => p.typeEnc !== undefined || !!p.typeUnencoded;
 
-// A param's type as a type env holds it: a constructor profile, which has no
+// A param's type as written: a constructor profile, which has no
 // encoding, takes any actor with a `new`, so it's `Actor`.
 export const envTypeOf = (p) => (p.typeEnc !== undefined ? p.typeEnc : p.typeKind === 'ctor' ? 'Actor' : undefined);
 

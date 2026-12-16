@@ -19,6 +19,7 @@ import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
 import { typeByRules, joinBranchTypes, withoutNull, nullableElement, bodyValue, bodyTail } from './type_infer.js';
+import { returnsOnlySelf } from './chains.js';
 import {
   intern, fnOf, isFn, fnSignature, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
   genericOf, unionOf, members, replyUnionOf, isUnion,
@@ -323,6 +324,10 @@ class Typer {
 
   // An instance's type, of a class here.
   classAddress(actor) {
+    // A private class's own address names it with a `~` (`:~W`): a public class of its name, `:W`,
+    // isn't it.
+    const own = `:~${actor.sourceName ?? actor.name}`;
+    if (!actor.isPublic && this.ast.instanceTypes?.has?.(own) && this.classOf(own) === actor) return own;
     for (const t of this.ast.instanceTypes || []) if (this.classOf(t) === actor) return t;
     // Encoded by its name as written (\`W!\`, private: \`:~W!\`), as an annotation of it is.
     return classEncIn(this.ast, actor.sourceName ?? actor.name) ?? `:${actor.name}`;
@@ -830,6 +835,8 @@ class Typer {
     const fns = found?.fns || [];
     if (fns.length) {
       this.args(args, fns[0].params || [], ctx);
+      // A function every path of which returns the actor (`inc!`) replies the receiver.
+      if (typeof t === 'string' && method.endsWith('!') && fns.every(returnsOnlySelf)) return [t];
       return joinReplies(fns.map(f => this.fnReply(f)));
     }
     // A silent field's call (`s.dismiss.`) is of the field stored without its `.`, and replies nothing.

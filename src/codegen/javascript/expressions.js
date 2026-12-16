@@ -1,4 +1,4 @@
-import { isShapeEnc, heldTy } from '../../shape_holds.js';
+import { isShapeEnc, heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue } from '../send_scopes.js';
@@ -425,7 +425,7 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
   const lambdaName = existing?.name ?? `_lambda_${n}`;
   const selector = existing ? existing.selector : wire ? `@${n}` : null;
   const freeVars = collectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
-  const captures = freeVars.map(v => ({ name: v, lambdaName, typeEnc: ctx.currentTypeEnv?.get(v) }));
+  const captures = freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(funcNode, v) }));
   if (!existing) {
     for (const v of freeVars) {
       const fieldName = `_cap_${lambdaName}_${jsIdent(v)}`;
@@ -681,7 +681,7 @@ export function genExpr(ctx, expr) {
   }
   if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outer) return `(await this.#outerRead(${JSON.stringify(wireLabel(expr.name))}, ${expr.outerLevel ?? 1}))`;
   // A dependency as a value is its address (src/codegen/dep_address.js), as `Self` is.
-  if (expr.type === 'Identifier' && isDependencyValue(ctx, expr.name, ctx.currentTypeEnv)) return JSON.stringify('#<' + ctx.depAddress(expr.name) + '>');
+  if (expr.type === 'Identifier' && isDependencyValue(ctx, expr)) return JSON.stringify('#<' + ctx.depAddress(expr.name) + '>');
   if (expr.type === 'Identifier')     return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : ssaResolve(ctx, expr.name);
   if (expr.type === 'RefRead')        return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : `${jsIdent(expr.name)}.value`;
   if (expr.type === 'RefArg')        return expr.name;
@@ -1159,7 +1159,7 @@ export function genExpr(ctx, expr) {
     // An actor held as a value (`k Actor`, `k *(…) -> { … }`, a cell): `k(args)` is
     // `$new` to it, answered with the new actor's address.
     if ((expr.callee?.type === 'Identifier' || expr.callee?.type === 'RefRead')
-        && ctx.currentTypeEnv?.get(expr.callee.name) === 'Actor') {
+        && nameTy(expr.callee) === 'Actor') {
       return `BvObject.pack([await ${genSendNew(ctx, expr.args, genExpr(ctx, expr.callee), expr)}])`;
     }
     // If callee is a local variable, it may hold a string label (lambda) or closure at runtime
@@ -1220,7 +1220,7 @@ export function genExpr(ctx, expr) {
         // A label exit inside it crosses this function (genLabelExit).
         ctx.fnDepth = (ctx.fnDepth || 0) + 1;
         try {
-          return wrapWithCapture(ctx, ctx.genFunctionBodyCode(ctx, expr.params, expr.body, null, expr.returnType), expr);
+          return wrapWithCapture(ctx, ctx.genFunctionBodyCode(ctx, expr.params, expr.body, expr.returnType), expr);
         } finally { ctx.fnDepth--; }
       }
       if (expr.returnType === '.') {
@@ -1392,7 +1392,7 @@ export function genExpr(ctx, expr) {
     // An instance of one of our classes is named by us (#_wireOwn); any other actor value is
     // its address already.
     const v = genExpr(ctx, { type: 'Identifier', name: expr.object });
-    const t = ctx.currentTypeEnv?.get(expr.object) ?? (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.typeNameEnc
+    const t = nameTy(expr) ?? (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.typeNameEnc
       ?? (ctx.currentActor?.initBody || []).find(s => s?.type === 'StateAssign' && s.name === expr.object)?.value?.callee?.name;
     const ours = typeof t === 'string' && (ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
     return `('#<' + _opre_unbracket(${ours ? `this.#_wireOwn(${v})` : v}) + ':' + _opre_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
@@ -1600,18 +1600,18 @@ export function wireValue(ctx, expr, t) {
 // A reply slot's type: as declared or inferred, or a Tuple's for a Tuple built in place.
 const replySlotType = (t, expr) => (t !== undefined ? t : expr?.type === 'ObjectConstructor' ? 'Tuple' : undefined);
 
-export function genReplyField(ctx, field, typeEnv) {
+export function genReplyField(ctx, field) {
   const wrapForReply = (expr, t) => wireValue(ctx, expr, t);
   if ('sigil' in field) {
     const name = field.sigil;
-    const t = field.typeEnc ?? typeEnv?.get(name);
+    const t = field.typeEnc ?? nameTy(field);
     let val = ctx.stateVarNames.has(name) ? `this.#${stateKey(name)}` : (field.ref ? `${jsIdent(name)}.value` : ssaResolve(ctx, name));
     val = wrapForReply(val, t);
     return `${name}: ${val}`;
   }
   const valueCode = genValue(ctx, field.value, field.key);
   const t = replySlotType(field.typeEnc
-    ?? (typeEnv && field.value?.type === 'Identifier' ? typeEnv.get(field.value.name) : undefined)
+    ?? (field.value?.type === 'Identifier' ? nameTy(field.value) : undefined)
     ?? heldTy(field.value), field.value);
   const finalCode = wrapForReply(valueCode, t);
   return `${field.key}: ${finalCode}`;
@@ -1708,11 +1708,11 @@ export function genDefaultValue(node) {
 
 // Resolve a call argument's declared/inferred type for wire tagging. Covers
 // the destructure-shorthand arg (`Sink.take(:p)` — no `expr`, type in the
-// enclosing typeEnv), an explicit `expr`, and a literal.
+// name's binding), an explicit `expr`, and a literal.
 export function argTypeOf(ctx, a) {
   if (a.typeNameEnc !== undefined) return a.typeNameEnc;
   if (a.expr) return replySlotType(heldTy(a.expr) ?? inferLiteralType(a.expr), a.expr);
-  return ctx.currentTypeEnv?.get(a.name);
+  return nameTy(a);
 }
 
 // A call argument's value expression, wire-serialized when it is a type value
@@ -1791,7 +1791,7 @@ export function genSendNew(ctx, args, to, node) {
 
 // \`reply\`: the reply's value as code, when it's set before the tag (\`re\`), to tag a union slot
 // whose value is an expression.
-export function genTyBody(ctx, fields, typeEnv, reply = null) {
+export function genTyBody(ctx, fields, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const pos = fields.filter(f => f.positional);
@@ -1817,7 +1817,7 @@ export function genTyBody(ctx, fields, typeEnv, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(ctx.currentActor))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(JSON.stringify(f.wireTag)); continue; }
-    const t = replySlotType(f.typeEnc ?? (f.name ? typeEnv.get(f.name) : undefined) ?? (f.expr ? heldTy(f.expr) : f.binding?.ty), f.expr);
+    const t = replySlotType(f.typeEnc ?? (f.name ? nameTy(f) : undefined) ?? (f.expr ? heldTy(f.expr) : f.binding?.ty), f.expr);
     // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
     if (t === undefined) throw new Error(`internal: a reply's value reached js codegen with no type`);
     // A function is tagged with its signature (typeTag), or `Function` when it has none.
@@ -1832,10 +1832,10 @@ export function genTyBody(ctx, fields, typeEnv, reply = null) {
     if (f.value?.type === 'SelfValue') { namedTypes.push(`${JSON.stringify(f.key)}: ${JSON.stringify(selfSlotTag(ctx.currentActor))}`); continue; }
     if (f.wireTag !== undefined) { namedTypes.push(`${JSON.stringify(f.key ?? f.sigil)}: ${JSON.stringify(f.wireTag)}`); continue; }
     if ('sigil' in f) {
-      key = f.sigil; t = f.typeEnc ?? f.binding?.ty ?? typeEnv.get(f.sigil); varName = f.sigil;
+      key = f.sigil; t = f.typeEnc ?? f.binding?.ty; varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
-      t = replySlotType(f.typeEnc ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? typeEnv.get(f.value.name) : undefined) ?? heldTy(f.value), f.value);
+      t = replySlotType(f.typeEnc ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? nameTy(f.value) : undefined) ?? heldTy(f.value), f.value);
       varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
     }
     if (t === undefined) throw new Error(`internal: a reply's '${key}' reached js codegen with no type`);
@@ -1872,7 +1872,7 @@ export function jsSlotTag(ctx, t, read) {
 
 // What a function body returns: a packed Tuple, marked when it's a self-return
 // so the handler can tag the reply on that path.
-export function genPackedReturn(ctx, fields, typeEnv, forwardFields) {
+export function genPackedReturn(ctx, fields, forwardFields) {
   if (fields[0]?.selfReturn) return '{ positional: [], named: {}, positional_types: null, named_types: null, selfReturn: true }';
   // Its shape is known: a lone spread is that Tuple; else its last value is the named ones
   // exactly when a field is named.
@@ -1880,15 +1880,15 @@ export function genPackedReturn(ctx, fields, typeEnv, forwardFields) {
   const named = fields.some(f => !f.positional && !f.spread);
   // A forwarded reply of fields known goes out in its wire form, as genReBody puts it.
   const ff = spread ? fields[0].forwardFields ?? forwardFields : null;
-  const packed = !spread ? `BvObject.shaped(${genReBody(ctx, fields, typeEnv)}, ${named})`
-    : ff?.length ? `BvObject.shaped(${genReBody(ctx, [{ ...fields[0], forwardFields: ff }], typeEnv)}, ${ff.some(f => !f.positional)})`
+  const packed = !spread ? `BvObject.shaped(${genReBody(ctx, fields)}, ${named})`
+    : ff?.length ? `BvObject.shaped(${genReBody(ctx, [{ ...fields[0], forwardFields: ff }])}, ${ff.some(f => !f.positional)})`
     : `BvObject.pack(${ssaResolve(ctx, fields[0].name)})`;
   // A call's reply forwarded whole: tagged as the call's, when that's known.
-  const tag = forwardFields ? genTyBody(ctx, forwardFields, typeEnv) : null;
+  const tag = forwardFields ? genTyBody(ctx, forwardFields) : null;
   return fields.some(f => f.localObject) ? `Object.assign(${packed}, { forwarded: true${tag !== null ? `, pathTag: ${tag}` : ''} })` : packed;
 }
 
-export function genReBody(ctx, fields, typeEnv) {
+export function genReBody(ctx, fields) {
   // Empty fields → Void return on the wire (`re: []`).
   if (fields.length === 0) return '[]';
   // Self-return: the bare local self address. The parent promotes it.
@@ -1918,7 +1918,7 @@ export function genReBody(ctx, fields, typeEnv) {
     const name = f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null);
     // A send to an actor (`return b.get()`) replies with what it answers.
     if (f.expr && isSendCode(raw)) raw = awaitSendValue(raw, name ?? 'value');
-    const t = replySlotType(f.typeEnc ?? (typeEnv && name ? typeEnv.get(name) : undefined) ?? heldTy(f.expr), f.expr);
+    const t = replySlotType(f.typeEnc ?? (name ? nameTy(f.name ? f : f.expr) : undefined) ?? heldTy(f.expr), f.expr);
     // A call's reply is its one value. A call to ourself hands it back read into its type,
     // so a value of a type is put in its wire form again (a wire form passes through).
     if (f.expr && CALL_LIKE.has(f.expr.type) && t !== 'Decimal') {
@@ -1937,11 +1937,11 @@ export function genReBody(ctx, fields, typeEnv) {
     return raw;
   };
   if (pos.length > 0 && named.length > 0) {
-    return `[${pos.map(posVal).join(', ')}, { ${named.map(f => genReplyField(ctx, f, typeEnv)).join(', ')} }]`;
+    return `[${pos.map(posVal).join(', ')}, { ${named.map(f => genReplyField(ctx, f)).join(', ')} }]`;
   } else if (pos.length > 0) {
     return `[${pos.map(posVal).join(', ')}]`;
   } else {
-    return `{ ${named.map(f => genReplyField(ctx, f, typeEnv)).join(', ')} }`;
+    return `{ ${named.map(f => genReplyField(ctx, f)).join(', ')} }`;
   }
 }
 

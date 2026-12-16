@@ -25,9 +25,10 @@ export function dependencyAddressing(ast) {
   return { source, address, isDependency: (name) => byName.has(name) };
 }
 
-// Is `name`, read as a value, a dependency (not a local, a cell or a member)?
-export function isDependencyValue(ctx, name, typeEnv) {
-  if (!ctx.depIsDependency?.(name) || ctx.stateVarNames?.has(name)) return false;
-  if (ctx.destructuredMembers?.has(name)) return false;
-  return !(typeEnv && typeof typeEnv.has === 'function' && typeEnv.has(name));
+// Is a name read as a value (`node`) a dependency (not a local, a cell or a member)?
+export function isDependencyValue(ctx, node) {
+  if (!ctx.depIsDependency?.(node.name) || ctx.stateVarNames?.has(node.name)) return false;
+  if (ctx.destructuredMembers?.has(node.name)) return false;
+  // A local of the name hides it.
+  return !node.binding || node.binding.decl?.type === 'Dependency';
 }

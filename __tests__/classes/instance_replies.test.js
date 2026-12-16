@@ -12,6 +12,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       @get = { @es }
       @keys = { List.map(@es) (e Entry) -> { e.key } }
       @n *Integer = start
+      @two = { return 2 }
     }
     b = Box(1)
     mine *List[Entry] = [Entry(key: "m", time: 2)]
@@ -71,6 +72,20 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     @inClassLabel = { return k.label() }
     @inClassKeys = { return k.keysBound() }
     @inClassLam = { return k.lamLabel() }
+    @guardCall = (bx Box) -> {
+      if (1 < 2) {
+        return k: bx.two()
+      }
+      return k: bx.two()
+    }
+    @guardLabel = (bx Box) -> {
+      if (1 < 2) {
+        return k: bx.label
+      }
+      return k: bx.label
+    }
+    @viaGuardCall = { return @guardCall(Box(1, label: "y")) }
+    @viaGuardLabel = { return @guardLabel(Box(1, label: "y")) }
   `;
 
   it('a List of records, a List mapped from them, and a cell of our own', async () => {
@@ -135,6 +150,15 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { output: { id: '5', re: 'z', ty: 'Text', to: 'c' } },
       { input: { id: '6', op: 'inClassKeys', fr: 'c' } },
       { output: { id: '6', re: 'a', ty: ['%t', 'List', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('a param\'s instance, its call and its published param, returned named from a guard', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaGuardCall', fr: 'c' } },
+      { output: { id: '1', re: { k: 2 }, ty: { k: 'Integer' }, to: 'c' } },
+      { input: { id: '2', op: 'viaGuardLabel', fr: 'c' } },
+      { output: { id: '2', re: { k: 'y' }, ty: { k: 'Text' }, to: 'c' } },
     );
   });
 });
