@@ -2325,13 +2325,19 @@ handle_result(_, _Id, _From, _OpName) ->
     newReplyHandler = `{ok, _} ->\n                            Re_msg_id_ = maps:get(<<"id">>, Message, <<>>),\n                            ${subscribeReplyCheck},\n                            ${checks.join(',\n                            ')}`;
   }
   // Each entry point records its module: brevity_rt calls back into it.
+  // While its body runs, a message that comes as it waits on a reply is kept for after it
+  // (bv_in_body_): a message waits for its actor's body, as opre's host has it.
   const mainLoop = `start(StartArgs_) ->
     put(bv_mod, ?MODULE),
-${startInitSection}    read_loop().
+    put(bv_in_body_, true),
+${startInitSection}    erase(bv_in_body_),
+    read_loop().
 
 main() ->
     put(bv_mod, ?MODULE),
-${stateInitSection}    read_loop().
+    put(bv_in_body_, true),
+${stateInitSection}    erase(bv_in_body_),
+    read_loop().
 
 %% Internal entry for Self()-spawned actors. Initializes state from Erlang
 %% args (no env-var path), then enters a direct Erlang-message loop.

@@ -1,0 +1,6 @@
+use P = "/model/p"
+
+f Text = P.folder
+n *Integer = 7
+
+@n = () -> n

@@ -597,6 +597,10 @@ ${sourceArms}
   // The waits under way, innermost last, and the replies to outer ones that came during inner ones.
   structFields.push('    bv_waiting: Vec<String>', '    bv_arrived: std::collections::HashMap<String, Value>');
   newArgs.push('bv_waiting: Vec::new()', 'bv_arrived: std::collections::HashMap::new()');
+  // While its body runs, a message that comes as it waits on a reply is kept for after it: a
+  // message waits for its actor's body, as opre's host has it.
+  structFields.push('    bv_in_body: bool', '    bv_held: Vec<Value>');
+  newArgs.push('bv_in_body: true', 'bv_held: Vec::new()');
   // A silent or launched call into one of our classes: run once this turn ends.
   structFields.push('    bv_deferred: std::collections::VecDeque<Box<dyn FnOnce(&mut Actor)>>');
   newArgs.push('bv_deferred: std::collections::VecDeque::new()');
@@ -4223,6 +4227,7 @@ ${heldSingletonArms}            _ => None,
             if msg.get("ex").is_some() && msg_id == target_id && mine {
                 panic!("ex_response");
             }
+            if self.bv_in_body && msg.get("op").is_some() { self.bv_held.push(msg); continue; }
             self.receive(&msg);
         }
     }
@@ -4247,6 +4252,7 @@ ${heldSingletonArms}            _ => None,
                 // The actor it made, held as a value: its address, #<…>, as it goes on the wire.
                 return match bv_new_reply_addr(&msg) { Value::String(a) => json!(format!("#<{}>", a)), v => v };
             }
+            if self.bv_in_body && msg.get("op").is_some() { self.bv_held.push(msg); continue; }
             self.receive(&msg);
         }
     }` : ''}
@@ -4276,6 +4282,12 @@ ${constructorParams.map((p, i) => `                if let Some(v) = arr.get(${i}
         }
     }
 ` : ''}${stateInitLines.length > 0 ? stateInitLines.join('\n') + '\n' : ''}    actor.bv_run_deferred();
+    // The body has run: what came while it waited is taken first, in order.
+    actor.bv_in_body = false;
+    for message in std::mem::take(&mut actor.bv_held) {
+        actor.receive(&message);
+        actor.bv_run_deferred();
+    }
 ${hasDotCallAwait ? `    let mut buf = String::new();
     loop {
         buf.clear();

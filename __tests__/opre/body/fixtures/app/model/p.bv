@@ -1,0 +1,7 @@
+use Command
+
+@folder = () : Text -> {
+  l List[Text] = Command.args
+  t = List.first(l) as Text
+  t
+}

@@ -2967,7 +2967,8 @@ bv_outer_send_(Msg, Silent) ->
     bv_put_request_(bv_wire_out_(Msg#{<<"id">> => Id_})),
     case Silent of true -> null; false -> await_response_(Id_) end.
 %% The reply to a message this actor sent on the wire: {re, Message}, {ex, Message}
-%% or eof. Anything else that comes meanwhile is handled as it comes.
+%% or eof. Anything else that comes meanwhile is handled as it comes, or, while the body
+%% runs, kept for after it.
 bv_await_line_(Id) ->
     To_ = erase({bv_sent_from_, Id}),
     case bv_outer_() of
@@ -3008,8 +3009,13 @@ bv_await_line_loop_(To, Id) ->
                                 %% Another reply isn't this wait's: it's queued for the idle loop, which may
                                 %% be waiting on it (the reply to a construction made as the file starts).
                                 true -> put(bv_line_q_, bv_line_q_() ++ [{line, M_}]), bv_want_line_(), bv_await_line_loop_(To, Id);
-                                %% A call served while this waits may itself wait, and queue this wait's reply.
-                                false -> (bv_mod_()):dispatch(M_), bv_await_queued_(To, Id)
+                                false ->
+                                    case get(bv_in_body_) of
+                                        %% While the body runs, a message waits for it to end.
+                                        true -> put(bv_line_q_, bv_line_q_() ++ [{line, M_}]), bv_want_line_(), bv_await_line_loop_(To, Id);
+                                        %% A call served while this waits may itself wait, and queue this wait's reply.
+                                        _ -> (bv_mod_()):dispatch(M_), bv_await_queued_(To, Id)
+                                    end
                             end
                     end
             end;
