@@ -103,4 +103,19 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
      `wireValue`, `argWireVal`, `genReBody`'s wire forms and `#send`/`#fire`/`#childSend`/
      `#sendNew`/`#_wireOwn`'s repeats go; an own call carries values unconverted.
   6. erlang: the wrappers, one conversion each way.
+- js done so far, the js project green (9167), every row passing on js:
+  - A List's cell is marked (`_bv_cell`, `Symbol.for('bv.cell')`): a Tuple named `head`/`tail` is no
+    List. The walkers that rebuild plain objects (`mine`, `local`, `#_wireOwn`) keep the mark.
+  - A Blob is a `Uint8Array`: its methods on its bytes, or on its UTF-8 read for a pattern, a trim, a
+    split; a Text in a Blob slot its UTF-8 (`_bv_blob_of`); in by its tag (`_bvByTag`), out as its
+    text (`_bv_sorted`); `as` either way; equal byte by byte.
+  - An actor held by its address is a `BvAddr` (address and tag) where it enters a slot of `Anything`
+    or a union (`_bvDyn`, genDestructure); the sends take it (`#send`, `#fire`, `#sendNew`,
+    `#childSend`); out as its address. Typed slots keep the address string: their type says it.
+  - An own function as a value carries its address and signature (`_bvFn`); out as its address.
+  - `null` is refused as a List (`_bvAsTry`).
+  - A handler's reply is held, its tags read off it, then put in its wire form (`genReBody`'s `held`,
+    `genReWire`). A private function's body and a packed `return` (a guard's) still wire in place.
+- Next: erlang's rows (address, Blob, function value, the two terms); then the browser project; then
+  step 5's rest (one conversion out and in; the per-site packing and the runtime's repeats).
 
