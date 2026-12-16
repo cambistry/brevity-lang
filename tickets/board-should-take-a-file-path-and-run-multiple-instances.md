@@ -11,32 +11,31 @@ Want: Run multiple boards from the same application source.
 
 This will require a github config file at the least.
 
+## Decisions
+
+- **The board's location is positional, and always given:** `opre run kanban/bv <board>
+  [--print …|--watch …]`. No default. (2026-12-16)
+- **Its sync settings are in `<board>/.config`:** what it needs to pull from and push to the
+  GitHub sync branch (the remote and the branch). Its format: leaning the plain `key value` lines
+  of `columns`. (2026-12-16)
+- **One process per board:** each board's actors hold its state. (2026-12-16)
+
 ## Blocked
 
-Waits on these questions. (`Command.args`, the ticket's "System.args", is on `main`:
-`a-command-service-gives-a-program-its-command-line` landed.)
+Waits on one question (2026-12-16): **what a relative board location is relative to, and which
+service gives the folder.**
 
-1. **How does a path from the command line reach `File` and `Dir`?** Every model file opens
-   `.kanban` by a literal path at file level (`Dir[TicketFile]("../../../.kanban/tickets/*.md")`
-   in `model/tickets.bv`, likewise `lists.bv`, `claims.bv`, `__main__.bv`). `File`/`Dir` take
-   `./`, `../` from the file and `/` from the app's root, nothing outside the app. Options:
-   - (a) `File`/`Dir` take an absolute filesystem path too, and a relative one in `args` is
-     resolved against the folder `opre run` was run from: needs `Command`'s `cwd`
-     (`should-command-answer-the-folder-it-was-run-from`, To Do).
-   - (b) The host maps a named root (`opre run --root kanban=<dir> kanban/bv`), and the board
-     opens `kanban:/tickets/*.md`; no absolute paths in programs.
-   - Leaning: (a), with `cwd` in `Command`; the paths become `"#{board}/tickets/*.md"`,
-     the board's folder passed down to the model actors (a `use` param or a message).
-2. **The argument's form.** A positional path (`opre run kanban/bv <dir> [--print …]`), or a flag
-   (`--board <dir>`)? Default when absent: today's `.kanban` beside the repo. Leaning: a flag, so
-   `--print`/`--watch` keep their place.
-3. **"A github config file at the least": what does it hold?** Today the board finds its repo by
-   `git rev-parse` from `../..` and syncs `.kanban`'s own git. Is the config the remote and
-   branch to sync (`origin`/`kanban`), the station's name, the columns, or the repo a board
-   whose folder isn't a git worktree belongs to? Where does it live: in the board's folder
-   (`<dir>/board.json`)?
-4. **Several instances at once:** one process per board (each `opre run`), or one process
-   serving several boards? Leaning: one process per board, which needs only 1 to 3.
+- The user's answer: a relative location on the command line; an actor gets a folder and
+  concatenates. Is it `Command`, or a `use Application`?
+- Suggested: relative to the folder `opre run` was run from (as any CLI path is), not the app's
+  root. One source, several boards: `~/code/kulakanban` runs this checkout's `kanban/bv` with its
+  own `.kanban` beside it; from the app's root that board is `../../../kulakanban/.kanban`.
+- So the folder is the invocation's, `Command.cwd` (`should-command-answer-the-folder-it-was-run-from`,
+  To Do), beside `args`. An `Application` service would be for what belongs to the app whatever
+  the command line (its root folder; `program` could move there): not needed here.
+- Either way `File` and `Dir` must take an absolute path (today only `./`, `../` and `/` from
+  the app's root), and the model actors' literal `../../../.kanban/…` paths become
+  `"#{board}/tickets/*.md"`, the folder passed down to them.
 
-Done: nothing on a branch yet. Next: once answered, a worktree from `main` and the paths made
-runtime.
+Done: nothing on a branch yet. Next: once answered, a worktree from `main`, `Command.cwd` and
+absolute paths in File/Dir (or their own tickets first), then the board's paths made runtime.
