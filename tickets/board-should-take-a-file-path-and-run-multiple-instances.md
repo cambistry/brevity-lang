@@ -20,9 +20,9 @@ This will require a github config file at the least.
   the folder is the invocation's. (2026-12-16)
 - **Its sync settings are in `<board>/.config.yml`,** YAML: what it needs to pull from and push
   to the GitHub sync branch (the remote and the branch). (2026-12-16)
-  - Default, as nothing in the repo reads YAML: a File codec in the board for the subset it
-    needs, a flat mapping of `key: value` lines (comments and blank lines skipped, anything else
-    an error naming the line). A full YAML reader can replace it.
+  - Read by hand in Brevity, no YAML parser ported (2026-12-16): a File codec in the board for
+    the subset it needs, a flat mapping of `key: value` lines (comments and blank lines skipped,
+    anything else an error naming the line).
 - **One process per board:** each board's actors hold its state. (2026-12-16)
 - The model actors' literal `../../../.kanban/…` paths become the board's folder, passed down to
   them.

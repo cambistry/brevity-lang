@@ -11,7 +11,7 @@ columns file (`columns`, `key  Title` lines) and the lists (`lists/<status>`, on
 ## Open
 
 - Which files: `columns`, `lists/`, or both; one file or one a column.
-- A YAML reader: the board's first is a subset codec for `.config.yml`; these would want more of
-  YAML (sequences, at least).
+- Their reader, by hand in Brevity as `.config.yml`'s is (no YAML parser ported, 2026-12-16):
+  these would want more of YAML than its flat mapping (sequences, at least).
 - Every station's board and the ticket scripts (`kanban/*.mjs`) read these files: they move
   together.
