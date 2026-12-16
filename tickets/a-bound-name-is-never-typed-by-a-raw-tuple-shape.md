@@ -45,14 +45,19 @@ overloaded (`fn = (f, g)`); composite types (`Integer | Text`, `List[Text]`, `Te
   param still run.
 - Clears `a-tuple-alone-in-a-call-s-parens-is-its-args`'s one collision (`sum((n, 2))`).
 
-## Decided in building it (defaults; the user may overturn)
+## Decided (the user, 2026-12-16)
 
-- **`x = f() as (Integer, Integer)` stands,** in a body and at file level: the shape shapes the
-  call's reply, which a shape may do, and the name takes it. `notes/every-name-is-typed-2026-12-08.md`
-  gives it as the way to bind several values as one ("A bind of several values as one is a tuple"),
-  and an untyped bind of a call of several values is still refused ("'x' needs a type"). The
-  2026-12-16 note doesn't name `as`; this keeps both decisions. To go in the note when it's
-  committed (it is the user's, uncommitted on `main`).
+- **`x = two() as (Integer, Integer)` is refused:** a shape after `as` is no coercion, and it made
+  a call's several values bindable to one name. A bind takes one value: `x = two()` fails to
+  compile ("'x' needs a type"), as it did; several values are taken apart (`a, b = two()`), the
+  first alone explicitly (`a Integer, ... = two()`). The error: "'x = … as (Integer, Integer)': a
+  bind takes one value, and 'as' a tuple shape makes no several values one; take them apart:
+  'a, b = …'". This supersedes `notes/every-name-is-typed-2026-12-08.md`'s "A bind of several
+  values as one is a tuple (`x = two() as (Integer, Integer)`)"; to go in the 2026-12-16 note
+  (the user's, uncommitted on `main`).
+
+## Decided in building it (defaults)
+
 - **A one-slot unnamed shape is its slot,** `(o (Integer | Text))`: `(x)` is `x`.
 - **A List of shapes** (`List[(Integer, Integer)]`) was already refused ("a List's elements are
   values, never a tuple"); the overview's example of it was wrong and is gone.
@@ -64,8 +69,9 @@ overloaded (`fn = (f, g)`); composite types (`Integer | Text`, `List[Text]`, `Te
 - **The refusal** (src/parser_types.js, as each type is encoded): a name's type that is a shape
   of more than one slot or a named one, alone, in a union, or under a cell: a param (handler, file
   function, class function, lambda), a local, a file-level constant or cell, an interface's named
-  param. "'o (Integer, Integer)': a name isn't typed by a tuple shape, which types a function's
-  args and reply; a tuple it holds takes a type of its own, 'term Pair(Integer, Integer)'".
+  param, and a bind by `as`, in a body or at file level (its own message, above). "'o (Integer,
+  Integer)': a name isn't typed by a tuple shape, which types a function's args and reply; a tuple
+  it holds takes a type of its own, 'term Pair(Integer, Integer)'".
   validate.js's `refuseShapeCells` ("a tuple has no address") could no longer be reached: removed.
 - **A gap `main` had, fixed:** a tuple's slots after the first took only a name, a number or a
   string, so the untyped bind this rule points to failed, `o = (n, n + 1)` ("Expected ',' between
@@ -76,14 +82,18 @@ overloaded (`fn = (f, g)`); composite types (`Integer | Text`, `List[Text]`, `Te
   and `object_names` (term values on the wire: `ty: ':Trio'`, `ty: [':Tagged', 'Integer']`),
   `tuple_spread`, `tuple_wire_tag`, `object_reply_built`, `structure_literal` (typed duplicates
   dropped), `object_reply_named`, `named_returns`, `forwarded_reply`, `implicit_return`,
-  `lineal_form`, `return_object`, `object_values` (to `as`, or untyped; its param cases dropped),
+  `lineal_form`, `return_object`, `object_values` (to a destructure or a tuple built untyped; the
+  cases whose subject was a bind by `as` or a shape param dropped: `return_actor_call`'s "bound by
+  its shape first", `named_returns`' two, `type_coercion`'s whole-reply and named-tuple cases,
+  which are compile errors there now),
   `generated_names`, `syntax/names`, `type_union` (a shape in a union refused), `object_put_get`.
   `tuple_spread`'s "a spread in an argument" has no form until
   `a-tuple-alone-in-a-call-s-parens-is-its-args`: written onto that ticket. The ticket's other
   files (`bang`, `public`, `body_arrow`, `types/reply_shapes.js`, `opre_type_encoding`,
   `lambda_param_inference`, `typing_pass`) shape only function types and replies: unchanged.
   The board and LANGUAGE_FEATURES.md use none; LANGUAGE_OVERVIEW.md's tuple section says the rule.
-- **Kept:** the `shapeEnc` handling (src/shape_holds.js) still serves `as` binds, so it stays.
+- **Kept:** the `shapeEnc` handling (src/shape_holds.js): an untyped bind of a tuple takes its
+  shape as its inferred type, and is held so (probed: made to throw, it's reached by 110 tests).
 
 ### Probed
 
@@ -102,13 +112,14 @@ Compiled on js, erlang and rust, `main` (fd4bbbbf) beside the branch; alike on a
 | file cell `o *(Integer, Integer)` | "a tuple has no address" | refused |
 | interface named param `take (o: (Integer, Integer))` | OK | refused |
 | one slot `(o (Integer \| Text))` | OK | OK |
-| `x = two() as (Integer, Integer)`, body | OK | OK |
-| `x = two() as (Integer, Integer)`, file level | OK | OK |
+| `x = two() as (Integer, Integer)`, body | OK | refused |
+| `x = two() as (Integer, Integer)`, file level | OK | refused |
 | `term Pair` param, `sum(Pair(n, 2))` | OK | OK |
 | reply shape `: (Integer, k: Integer)` | OK | OK |
 | untyped `o = (n, n + 1, k: n * 2)` | parse error | OK |
 | `List[(Integer, Integer)]` | refused | refused |
 
 Run (the migrated runtime tests, js, before the suite): the term params, the untyped tuple binds
-(`@bound` replies 454 for 4), the `as` binds and the term values on the wire. Not probed: a
+(`@bound` replies 454 for 4), the destructures that replace `as` binds, and the term values on
+the wire. Not probed: a
 function type's unnamed arg slot (filed above).
