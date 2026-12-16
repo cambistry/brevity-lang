@@ -155,6 +155,17 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
   together, the crossing converting a map to the list in and back out), the fallback deleted;
   then js's `#selfSend` (`BvObject.argsTy` tags by value) and rust's `bv_call_in` tagged by type;
   the note's Open item updated; then the reply-shape reports on all three targets, once.
+- The held pair, done so far (erlang green, 9167): a reply, a forwarded or spread reply and a
+  reply's destructure stay the pair (`structure_splat` gone from them; a destructure reads the
+  pair `self_send` gives, by the reply's known shape). The fallbacks in `bv_tuple_vals_` and
+  `bv_object_args` raise, letting through only what is untagged by design (void, null, a
+  self-return, no args), and the whole suite passes so.
+- Left: `bv_object_pack`'s own guess (`bv_object_untyped_`). Made to raise, 413 erlang tests fail:
+  values sent between processes bare, not as `{bv_re, Re, Ty}` (an instance's call reply already
+  is): a cell's `$get`, a subscription's kept value (`bv_child_sub_`'s `{kept, V}`), an outer read,
+  a grant. 13 senders of `{bv_reply, …}`, 17 receivers. Next: each sends its value with its tag
+  (a cell's its declared type's), so every receiver reads by `bv_tuple_vals_`; then the guess is
+  deleted.
 - Next (the user, 2026-12-15: all of it in this ticket, one probe run): step 5, one conversion out
   and one in per target; the per-site packing (`wireValue`, `argWireVal`, `posWire`/`genReWire`,
   erlang's `erlTypeWireWrap`/`genReplyFieldWire`, rust's `genRustReWireOne`) and the runtime's
