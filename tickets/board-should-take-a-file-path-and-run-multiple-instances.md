@@ -27,14 +27,3 @@ This will require a github config file at the least.
 - The model actors' literal `../../../.kanban/…` paths become the board's folder, passed down to
   them.
 - Out: the board's own files (`columns`, `lists/`) as YAML: `the-board-s-files-as-yaml` (Inbox).
-
-## Blocked
-
-Waits on two tickets landing, queued ahead of it:
-
-- `should-command-answer-the-folder-it-was-run-from`: `Command.cwd`.
-- `file-and-dir-take-an-absolute-path`: `File` and `Dir` open a path outside the app.
-
-Done: nothing on a branch yet. Next: once both land, a worktree from `main`; the positional
-board, its folder passed to the model actors, `.config.yml` read for the sync, and the board's
-tests run over a board folder of their own.
