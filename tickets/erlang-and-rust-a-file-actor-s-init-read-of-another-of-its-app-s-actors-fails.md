@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-and-rust-a-file-actor-s-init-read-of-another-of-its-app-s-actors-fails
 ---
 # erlang and rust: a file actor's init read of another of its app's actors fails
 
