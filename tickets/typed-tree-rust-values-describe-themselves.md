@@ -12,7 +12,7 @@ a `Number` (a Decimal's trailing zeros stripped, `BvDecimal::to_value`; `bv_as_k
 Float an Integer, `bv_wire_own_ty` a Float); Text, Blob, an instance (`"box/N"`), an address and a
 function value are each a `String` (`bv_wire_own` publishes any string shaped `box/N` as an actor);
 a tuple has five `Value` forms (`%tuple`, `%arg`, `%re`, a cell's side tag, a splat); null fits
-`List`. Read, not run: the js ticket's table (`typed-tree-js-values-describe-themselves`) is the
+`List`. Read, not run: the js ticket's table (`typed-tree-js-values-describe-themselves`, js and erlang) is the
 cases, run here.
 
 Want:
@@ -24,13 +24,10 @@ Want:
 - One conversion out (from reply, test `get`, publish and request alike: a request's Text escaped
   as a reply's is) and one in, numbers by their lexeme.
 
-The largest of the three; may want splitting by kind once started. The js ticket's rows as
+The largest of the typed-tree values work; may want splitting by kind once started. The js ticket's rows as
 runtime tests on every target.
 
-## Blocked
+## Next
 
-Waits on:
-- `decide-a-blob-s-wire-form` landing (decided; being built), for the Blob wrapper and its cases.
-
-Done: nothing on a branch yet. Next, once it has landed (the number lexeme has, 47edd1e8): a branch from `main`, the wrappers and
-the one conversion each way, the js ticket's rows as runtime tests on every target.
+A branch from `main` once the js and erlang ticket has landed. A Blob is its own variant and keeps
+its tag, its wire string as today: base64 is `decide-a-blob-s-wire-form`'s, after this ticket.

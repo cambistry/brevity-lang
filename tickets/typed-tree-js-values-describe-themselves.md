@@ -1,11 +1,13 @@
 ---
 created: 2026-12-15
 ---
-# Typed tree: js values describe themselves, crossing in one place
+# Typed tree: js and erlang values describe themselves, crossing in one place
 
-Phase 3 of `notes/typed-tree-2026-12-09.md` (decisions 7 and 8) for js and the browser, from
-`notes/typed-tree-target-values-2026-12-15.md`. Filed by
-`typed-tree-each-target-s-values-describe-themselves`.
+Phase 3 of `notes/typed-tree-2026-12-09.md` (decisions 7 and 8) for js, the browser and erlang,
+from `notes/typed-tree-target-values-2026-12-15.md`. Filed by
+`typed-tree-each-target-s-values-describe-themselves`. Folds
+`typed-tree-erlang-values-describe-themselves` (the user, 2026-12-15): one branch, one
+reply-shape run for both targets. The erlang half is under [Erlang](#erlang).
 
 Today a string is Text, a Blob, an address or a lambda's label; a whole `number` is an Integer; a
 tuple, a List and a term's wire form are told by their keys (`_bvAsKind`, `BvObject.pack`,
@@ -16,7 +18,7 @@ tuple, a List and a term's wire form are told by their keys (`_bvAsKind`, `BvObj
 | a Float `4.0` | `re: 4, ty: "Integer"` | `re: 4e0, ty: "Float"` |
 | a Decimal `1.10`, declared | `re: 1.1` | `re: 1.10, ty: "Decimal"` |
 | inbound `"#<abc>"` tagged `*` | `ty: "Text"`, escaped | an actor |
-| a Blob | `ty: "Text"` | `ty: "Blob"` |
+| a Blob | `ty: "Text"` | `ty: "Blob"`, its wire form as today |
 | `&g` | `ty: "Tuple"`, no `re` | the function value, its `%f` tag |
 | `Q(3)` (a term of one field) | `re: 3, ty: "Integer"` | `ty: ":Q"` |
 | `P(x: 1, y: 2)` | `ty: [[{…}]]` (bracketed) | `ty: ":P"` |
@@ -33,7 +35,9 @@ Want:
   `#fire`, `#childSend`, `#sendNew`, `#_wireOwn`) go.
 - Decide (the note's Open): an own function's call passes values, or keeps its message round trip.
 
-Each row above a runtime test on every target. Waits on a Blob's wire form for its row.
+Each row above a runtime test on every target. A Blob's wire form (base64) is
+`decide-a-blob-s-wire-form`'s, after this ticket: here a Blob is its own kind and keeps its tag, its
+wire string as today.
 
 ## Rechecked (2026-12-15, after the typing pass, 0921876c)
 
@@ -52,12 +56,27 @@ reply as wanted, so their rows are gone from the table; `(head: 1, tail: 2)`'s `
 - Values a message shares are never changed in place by either side: a runtime mark on a value
   (`_bvFirst`'s `_ty`) is the value's own, the same whoever reads it, or goes.
 
-## Blocked
+## Erlang
 
-Waits on:
-- `decide-a-blob-s-wire-form` landing (decided; being built), for the Blob row and how a
-  `Uint8Array` crosses.
+From the folded ticket. Today a binary is Text, a Blob, an address or a function value
+(`bv_as_kind` calls each Text); a whole float is an Integer (`bv_as_kind`, `json_encode` writes
+`4`); a pid and a fun have no kind (`Tuple`) and encode as `null`; a tuple is a `{Pos, Named}` pair
+only while bound, a flat list with a trailing map once replied or passed; a term is put in its wire
+form at each reply site (`erlTypeWireWrap`, eight sites); a Decimal leaves as a bare number and
+comes back one unless the param says exactly `Decimal`. The table above is the cases, run on
+erlang.
 
-Done: nothing on a branch yet. Next, once it has landed (the number lexeme has, 47edd1e8): a branch from `main`, the representations
-(address, function value, tuple, List, term; Blob a `Uint8Array`), the one conversion each way,
-the table's rows as runtime tests on every target.
+Want:
+- Wrappers for an address, a Blob, a function value and a tuple (`{bv_addr, B}`, `{bv_blob, B}`,
+  `{bv_fn, …}`, the pair kept through replies and args), so a bare binary is Text and a bare list a
+  List; a float a Float whatever its value; a term a map to the crossing.
+- One conversion out and one in, numbers by their lexeme; `bv_to_wire` per site, the shape guesses
+  (`bv_wire_split_`, `bv_type_tuple_`, `bv_object_untyped_`, the `#<` prefix tests) and
+  `bv_wire_call_`'s `Anything` tag for an untagged arg go.
+
+## Next
+
+A branch from `main` once `typed-tree-codegen-reads-only-ty` has landed (the number lexeme has,
+47edd1e8): js's representations (address, function value, tuple, List, term; Blob a
+`Uint8Array`) and erlang's wrappers, the one conversion each way per target, the table's rows as
+runtime tests on every target.

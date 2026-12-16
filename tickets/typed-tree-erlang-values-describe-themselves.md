@@ -1,6 +1,9 @@
 ---
 created: 2026-12-15
 ---
+
+**Folded into `typed-tree-js-values-describe-themselves`** (the user, 2026-12-15): one branch
+and one reply-shape run for js and erlang.
 # Typed tree: erlang values describe themselves, crossing in one place
 
 Phase 3 of `notes/typed-tree-2026-12-09.md` (decisions 7 and 8) for erlang, from

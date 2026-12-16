@@ -37,4 +37,12 @@ Options: a JSON string of its bytes in base64 or hex, told by its `Blob` tag (`B
 - **Tests:** about 60 expectations write a Blob's `re` as its text (`re: { result: 'hel' }`);
   each becomes its base64 (`'aGVs'`).
 
-Next: the form in a note (and the 12-09 note's tag rule), each target's codec, the tests.
+## Order
+
+Built after the values tickets (`typed-tree-js-values-describe-themselves`, js and erlang;
+`typed-tree-rust-values-describe-themselves`), the user, 2026-12-15: each target then converts a
+value in one place each way, so a Blob's base64 is one change per target at its crossings. Until
+then a Blob keeps its tag and today's wire string.
+
+Next: the form in a note (and the 12-09 note's tag rule), each target's codec at its crossings, the
+tests.
