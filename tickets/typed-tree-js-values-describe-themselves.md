@@ -215,3 +215,32 @@ wire rows and the programs, 4617 rows), `main` (f1c06081, a scratch worktree) be
   `typed-tree-rust-values-describe-themselves`).
 - Not probed: browser and dom (the js target in a page; the suite runs every shared test there).
 
+
+## Sent back from review (2026-12-16)
+
+Probed on js and erlang, the branch (63f792d8) beside `main` (6b9a824c):
+
+| Shape | main js | main erlang | branch js | branch erlang |
+|---|---|---|---|---|
+| `a Blob = "x" as Blob; b Blob = "x" as Blob; return a == b` | `true` | `true` | **`false`** | `true` |
+| `return id((head: 1, tail: 2))` (`id = (x Anything) -> x`) | `{named, positional…}` | `ex: error` | **`re: [{head,tail}], ty: [[{…}]]`** | `ex: error` |
+| `@union = (v Text \| Blob) -> v`, sent `[['hi'], 'union']`, `ty: 'Blob'` | `ty: Text` | `ty: Text` | `ty: Blob` | **`ty: Text`** |
+
+1. **Regression, js:** two equal Blobs compare `false`. `_bv_eq` compares Uint8Arrays byte by
+   byte, so the compiled `==` of two typed Blobs doesn't reach it. No test compares two Blobs.
+2. **A tuple through `Anything`:** the row `@pair` replies the tuple directly; through `id` js
+   replies it bracketed (a one-slot tuple, invalid everywhere) and erlang errors.
+3. **erlang, a Blob into a union slot** is tagged `Text`; js tags it `Blob`.
+4. **Asks neither done nor filed:** the conversion in (the note still says "Decision 8, one
+   conversion each way, is still to come"); erlang's `bv_wire_split_`, `bv_type_tuple_` and
+   `bv_dyn_`'s `#<` prefix test; js `BvObject.pack`'s untagged path (array positional, object
+   named), where erlang now raises; erlang's actor and function value wrapped only in a dynamic
+   slot (the note's Open), with no ticket owning it.
+
+Before readying again:
+1. Fix Blob `==` on js; a runtime test of two equal Blobs and two unequal, on every target.
+2. A tuple through `Anything` replies `re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail:
+   'Integer' }` on js and erlang: a row in `values_describe_themselves.test.js`.
+3. erlang tags a Blob arriving in a union slot `Blob`: a row.
+4. Each ask in point 4 done, or filed and named in Done; the note's "still to come" line made
+   true.
