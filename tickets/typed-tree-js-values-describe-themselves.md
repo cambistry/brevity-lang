@@ -166,6 +166,12 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
   a grant. 13 senders of `{bv_reply, …}`, 17 receivers. Next: each sends its value with its tag
   (a cell's its declared type's), so every receiver reads by `bv_tuple_vals_`; then the guess is
   deleted.
+- Done (erlang green, 9167): the guess is deleted (`bv_object_untyped_` gone). A reply read from
+  another process by the tag of the type the caller expects (`bv_object_typed_`, `packTyped`); an
+  instance's constructor args by the class's declared params (`bv_object_shaped`); only nothing
+  (`null`, `[]`, `#{}`) and a self-return pass untagged, as designed, and anything else raises.
+- Next: the named part a sorted keyword list; js's `#selfSend` and rust's `bv_call_in` tagged by
+  type; the reports.
 - Next (the user, 2026-12-15: all of it in this ticket, one probe run): step 5, one conversion out
   and one in per target; the per-site packing (`wireValue`, `argWireVal`, `posWire`/`genReWire`,
   erlang's `erlTypeWireWrap`/`genReplyFieldWire`, rust's `genRustReWireOne`) and the runtime's
