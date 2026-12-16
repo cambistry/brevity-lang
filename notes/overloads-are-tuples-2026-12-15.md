@@ -39,7 +39,11 @@ val |> (
 - **A group of one clause is that function:** `("a" -> 1)` is the lambda.
 - **The arrow-params rule stands:** several bare heads (`0, y -> y`) only as a whole line of a
   multi-line group; on one line, `((0, y) -> y, else -> 0)`.
-- **The typed empty overload** is `f (Integer) -> (Text) = ()`. `Function()` stays.
+- **`()` is a value wherever a value stands** (the user, 2026-12-15): the empty tuple, which is
+  the empty overload; calling it is `unhandled`. The typed empty overload is
+  `f (Integer) -> (Text) = ()`, and `Function()` stays beside it. `() |> fn` is `fn(())`, which is
+  `fn()` (a tuple alone in a call's parens is its args): with `fn = () -> "winning"`, `"winning"`.
+- **The term is "overload"** in errors and docs (the user, 2026-12-15).
 - **A List of functions is data.** `[&f, &g]` is a List; calling it is a type error, as calling
   any non-function is.
 
@@ -135,4 +139,3 @@ Stage A turns the second and third into ordinary errors; Stage B's 1 and 4 make 
 - Whether `to` and a chain prefix are one thing (`{ to: "&:kid", op: … }` against
   `["kid", …]`), which ties this to `$tap` (`opre-call-objects-and-tap-2026-12-15.md`).
 - Destructuring a named overload into its clauses (`a, b = fn`): refused, or allowed.
-- The term in errors and docs: "clause list" through Stage A, "overload" after?
