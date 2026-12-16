@@ -244,3 +244,8 @@ Before readying again:
 3. erlang tags a Blob arriving in a union slot `Blob`: a row.
 4. Each ask in point 4 done, or filed and named in Done; the note's "still to come" line made
    true.
+
+Decided (the user, 2026-12-16): point 4 is done on this branch, not filed: js's `BvObject.pack`
+untagged path raises (its callers send their tags); one conversion in per target, erlang's
+`bv_wire_split_`, `bv_type_tuple_` and `bv_dyn_`'s `#<` test gone; erlang's actor and function
+value their own values everywhere.
