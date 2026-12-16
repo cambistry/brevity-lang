@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/typed-tree-js-values-describe-themselves
 ---
 # Typed tree: js and erlang values describe themselves, crossing in one place
 
