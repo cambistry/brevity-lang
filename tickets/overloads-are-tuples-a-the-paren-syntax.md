@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/overloads-are-tuples-a-the-paren-syntax
 ---
 # Overloads are tuples, Stage A: clause lists in parens
 
