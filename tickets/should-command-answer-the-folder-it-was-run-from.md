@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/should-command-answer-the-folder-it-was-run-from
 ---
 # `Command` answers the folder it was run from
 
