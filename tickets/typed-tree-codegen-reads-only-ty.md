@@ -31,7 +31,7 @@ row worse; `npm run test` green; more lines deleted than added.
 
 ## Done
 
-On `t/typed-tree-codegen-reads-only-ty`, on 59d1c3d5; `src/` +724 −727 lines, a test +24.
+On `t/typed-tree-codegen-reads-only-ty`, on 59d1c3d5; `src/` +728 −729 lines, tests +39.
 
 - **Scopes:** every target reads a name's type from its binding (src/shape_holds.js `nameTy`,
   `captureTy`, `rustNameTy`). js's `buildTypeEnv`, `ctx.currentTypeEnv`, `bindLocalType` and the
@@ -48,6 +48,11 @@ On `t/typed-tree-codegen-reads-only-ty`, on 59d1c3d5; `src/` +724 −727 lines, 
   `send`), and a private class's address by its `:~name` form.
 - **Fallbacks:** a reply's slot with no type throws as a compiler bug on js and erlang (`genTyBody`)
   as rust's `toJsonValue` does; each rust site passes its value's `ty` where it took a literal's.
+- **A lambda's value converted by its type** (rust, where `bv_val` took any): a call's one value
+  passes as a Value only when taken last (`RUST_ONE_LAST`, src/codegen/rust/types.js), so
+  `List.size(f(x))` in a map's lambda is converted (the board's `heightsOf!` didn't build); a
+  runtime test on every target (`__tests__/functions/lambda_tail_own_call.test.js`), failing on
+  rust without it. No matrix shape's code changed.
 - **Validate's copies** (`typeLambdaParams`, `typeUntypedBinds`, read as `p.typeEnc` and
   `s.typeNameEnc`) stay: filed as `codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding`
   (To Do). rust's `fnValueTyped` is its own codegen's mark (a call's reply held as it comes), not
@@ -56,8 +61,7 @@ On `t/typed-tree-codegen-reads-only-ty`, on 59d1c3d5; `src/` +724 −727 lines, 
   a runtime test on every target (`__tests__/classes/instance_replies.test.js`), failing on `main`'s
   rust (`k: [2]`).
 
-`npm run test` green (37317, opre 101) before the last test was added; that test on js, erlang,
-rust and browser green.
+`npm run test` green, the board's on every target included (`review.mjs`).
 
 ### Probed
 
