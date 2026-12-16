@@ -116,6 +116,15 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
   - `null` is refused as a List (`_bvAsTry`).
   - A handler's reply is held, its tags read off it, then put in its wire form (`genReBody`'s `held`,
     `genReWire`). A private function's body and a packed `return` (a guard's) still wire in place.
-- Next: erlang's rows (address, Blob, function value, the two terms); then the browser project; then
-  step 5's rest (one conversion out and in; the per-site packing and the runtime's repeats).
+- erlang and rust: a one-value reply held, tagged, then wired; a Blob, an address or a function
+  value in a dynamic slot wrapped (`{bv_dyn, V, T}`; rust `{"%dyn": v, "%dt": t}`), by its tag off
+  the wire or its type in an own call; unwrapped by `as`, equality, a send's address
+  (`bv_addr_str`), the wire. Every row passes on every target; js, erlang, rust, browser and dom
+  projects green. The design in `notes/typed-tree-values-held-2026-12-15.md` (on the branch).
+- Next (the user, 2026-12-15: all of it in this ticket, one probe run): step 5, one conversion out
+  and one in per target; the per-site packing (`wireValue`, `argWireVal`, `posWire`/`genReWire`,
+  erlang's `erlTypeWireWrap`/`genReplyFieldWire`, rust's `genRustReWireOne`) and the runtime's
+  repeats (`#send`, `#fire`, `#childSend`, `#sendNew`, `#_wireOwn`, `_bv_wire_lists`,
+  `_bv_reply_of`; erlang's reply chain and shape guesses) go; an actor held remotely, and erlang's
+  and rust's Blob, values of their own everywhere. Then the reports on all three targets, once.
 

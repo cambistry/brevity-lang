@@ -1,6 +1,9 @@
 ---
 created: 2026-12-15
 ---
+
+**Folded back into `typed-tree-js-values-describe-themselves`** (the user, 2026-12-15: one probe
+run for all of it).
 # Typed tree: each target's values cross in one place
 
 Follow-up of `typed-tree-js-values-describe-themselves` (js and erlang), which made values describe
