@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-board-s-kept-builds-are-shared-and-keyed-by-everything-they-re-built-from
 ---
 # The board's kept builds are shared, and keyed by everything they're built from
 
