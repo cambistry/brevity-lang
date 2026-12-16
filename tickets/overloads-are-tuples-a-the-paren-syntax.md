@@ -105,3 +105,35 @@ code byte-identical on all three targets.
 
 Not probed: an overload in parens as a call's arg beside others, and `<<` of a group (Stage B
 makes a group an overload value).
+
+## Sent back from review (2026-12-16)
+
+**A tuple led by a lambda is read as an overload where it's replied.** The branch takes a group
+as an overload when its first entry is a clause and it has several entries; the note says a
+clause group is one "whose entries are clauses", every one. Precedence isn't in question: a
+lambda's body ends at the comma in both readings (the user, 2026-12-16). Probed on js; the errors
+are the parser's, so every target:
+
+| Shape | main | branch |
+|---|---|---|
+| `return (() -> 1, 2)` | compiles | "Unexpected token in expression: RPAREN" |
+| `return ((x Integer) -> x + 1, 2)` | compiles | "Every entry of an overload is a clause: 'head -> value'" |
+| `@go = (n Integer) -> (() -> 1, 2)` | compiles | "Unexpected token in expression: RPAREN" |
+| `t = (() -> 1, 2)`, `a, b = t`, `return b` | 2 | 2 |
+| `t = ((x Integer) -> x + 1, k: 2)`, `a, k: k = t`, `return a(n) + k` | 8 (n = 5) | 8 |
+
+**`fn(())` for the empty tuple only stands** (the user, 2026-12-16). The general rule, a tuple
+alone in a call's parens is its args, collided with `tuple_parens.test.js`'s
+`sum = (o (Integer, Integer))` called `sum((n, 2))`. That param is no longer a legal form: a raw
+tuple shape types only a function's args and reply, never a bound name
+(`notes/a-tuple-shape-types-only-a-function-2026-12-16.md`). Removing such forms is
+`a-bound-name-is-never-typed-by-a-raw-tuple-shape` (To Do); the general rule stays
+`a-tuple-alone-in-a-call-s-parens-is-its-args`'s, after it. Not this ticket's.
+
+Before readying again:
+1. A group is an overload only when every entry is a clause; any entry that's a value makes it a
+   tuple, wherever it stands: bound, replied, a lambda's whole body, an argument.
+2. Tests: `return (() -> 1, 2)` and `-> ((x Integer) -> x + 1, 2)` reply their tuples (a runtime
+   test, every target); a group of clauses only, on one line and one per line, is still an
+   overload.
+3. The decisions record `fn(())` for the empty tuple only, the user's, 2026-12-16.

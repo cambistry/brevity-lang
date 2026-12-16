@@ -16,3 +16,11 @@ Found by `opre-a-one-slot-tuple-should-travel-as-its-value`.
 Done when: a parenthesized tuple that is a call's whole content is that call's args, on every
 target, with a test that `f((1, 2))` and `f(1, 2)` reply alike, and one that an overload on arity
 1 against arity 2 picks arity 2 for both.
+
+## Note (2026-12-16)
+
+Building it collides with `__tests__/core_types/tuple_parens.test.js`: `sum = (o (Integer,
+Integer))` called `sum((n, 2))`, arity 1 today, arity 2 by this rule. That param is no longer a
+legal form (`notes/a-tuple-shape-types-only-a-function-2026-12-16.md`): its removal is
+`a-bound-name-is-never-typed-by-a-raw-tuple-shape` (To Do), after which this rule has nothing to
+collide with. `overloads-are-tuples-a-the-paren-syntax` built only `f(())` as `f()`.
