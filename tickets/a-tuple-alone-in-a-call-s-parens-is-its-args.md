@@ -24,3 +24,11 @@ Integer))` called `sum((n, 2))`, arity 1 today, arity 2 by this rule. That param
 legal form (`notes/a-tuple-shape-types-only-a-function-2026-12-16.md`): its removal is
 `a-bound-name-is-never-typed-by-a-raw-tuple-shape` (To Do), after which this rule has nothing to
 collide with. `overloads-are-tuples-a-the-paren-syntax` built only `f(())` as `f()`.
+
+## A case for it (2026-12-16)
+
+`a-bound-name-is-never-typed-by-a-raw-tuple-shape` dropped `tuple_spread.test.js`'s "a spread in
+an argument" (`total((...a, z: 3))`, `total` taking a param of a shape): with no shape param,
+a tuple a spread builds in a call's parens has no form until this rule. Add it back here, against
+named params: `total = (x: Integer, y: Integer, z: Integer) -> x + y + z`, `a = (x: n, y: 2)`,
+`total((...a, z: 3))` replies `n + 5`.
