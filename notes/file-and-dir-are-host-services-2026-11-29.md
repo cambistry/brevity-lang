@@ -40,7 +40,7 @@ the host's.
 | `use X = "./x"` | the actor `x`, in whatever language | no extension |
 | `File("./x.json")` | that file | its extension |
 
-Both read `./` and `../` from the file that uses them, and `/` from the app's root.
+Both read `./` and `../` from the file that uses them, and `/` from the app's root (superseded for `/` by file-and-dir-absolute-paths-2026-12-16.md: the file system's root).
 
 ## Grants
 

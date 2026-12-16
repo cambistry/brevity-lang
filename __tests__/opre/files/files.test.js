@@ -34,9 +34,9 @@ describe('opre File', () => {
     // Held in a cell, by the app and by another app naming it from where it is.
     expect(await host.send(app, { id: '1', op: 'where', fr: 'c' })).toEqual({ id: '1', ...file });
     expect(await host.send(two, { id: '2', op: 'where', fr: 'c' })).toEqual({ id: '2', ...file });
-    // Bound in a function; made in place, from the app's root.
+    // Bound in a function; made in place, from the file system's root.
     expect(await host.send(app, { id: '3', op: 'local', fr: 'c' })).toEqual({ id: '3', ...file });
-    expect(await host.send(app, { id: '4', op: 'rooted', fr: 'c' })).toEqual({ id: '4', ...file });
+    expect(await host.send(app, { id: '4', op: [[{ p: configPath }], 'absolute'], ty: { p: 'Text' }, fr: 'c' })).toEqual({ id: '4', ...file });
     // By an actor beside the app.
     expect(await host.send(app, { id: '5', op: 'writer_where', fr: 'c' })).toEqual({ id: '5', ...file });
   });
@@ -68,17 +68,24 @@ describe('opre File', () => {
     expect(await host.send(app, { id: '1', op: 'missing', fr: 'c' })).toEqual({ id: '1', re: [null, null], ty: ['null', 'null'], to: 'c' });
   });
 
-  it('its metadata is read by name: its path from the app\'s root, its times ISO-8601', async () => {
+  it('a file outside the app is reached by its absolute path', async () => {
+    const outside = join(root, 'outside.txt');
+    writeFileSync(outside, 'beyond');
+    expect(await host.send(app, { id: '1', op: [[{ p: outside }], 'outside'], ty: { p: 'Text' }, fr: 'c' }))
+      .toEqual({ id: '1', re: 'beyond', ty: 'Text', to: 'c' });
+  });
+
+  it('its metadata is read by name: its absolute path, its times ISO-8601', async () => {
     writeFileSync(configPath, '{"a":1}');
     expect(await host.send(app, { id: '1', op: 'meta', fr: 'c' }))
-      .toEqual({ id: '1', re: ['/config.json', statSync(configPath).mtime.toISOString()], ty: ['Text', 'Text'], to: 'c' });
+      .toEqual({ id: '1', re: [configPath, statSync(configPath).mtime.toISOString()], ty: ['Text', 'Text'], to: 'c' });
     expect(await host.send(app, { id: '2', op: 'created', fr: 'c' }))
       .toEqual({ id: '2', re: statSync(configPath).birthtime.toISOString(), ty: 'Text', to: 'c' });
   });
 
-  it('its path is from the root of the app that asks', async () => {
+  it('its path is the same, whichever app asks', async () => {
     writeFileSync(configPath, '{"a":1}');
-    expect(await host.send(two, { id: '1', op: 'path', fr: 'c' })).toEqual({ id: '1', re: '/../app/config.json', ty: 'Text', to: 'c' });
+    expect(await host.send(two, { id: '1', op: 'path', fr: 'c' })).toEqual({ id: '1', re: configPath, ty: 'Text', to: 'c' });
   });
 
   it('<- writes the file whole, by a rename, and its watchers see it', async () => {

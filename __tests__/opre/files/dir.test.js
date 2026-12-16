@@ -13,9 +13,12 @@ import { appOf, start } from '../../../opre/host.mjs';
 const root = mkdtempSync(join(tmpdir(), 'opre-dir-'));
 const appDir = join(root, 'app');
 const tickets = join(appDir, 'tickets');
+const outside = join(root, 'outside');
 const version = (text) => createHash('sha256').update(text).digest('hex');
 
 mkdirSync(join(tickets, 'old'), { recursive: true });
+mkdirSync(outside);
+writeFileSync(join(outside, 'far.txt'), 'far');
 writeFileSync(join(appDir, '__main__.bv'), '@f = () -> 1\n');
 writeFileSync(join(tickets, 'b.md'), '# B\n');
 writeFileSync(join(tickets, 'a.md'), '# A\n');
@@ -67,16 +70,23 @@ describe('opre File delete!', () => {
 });
 
 describe('opre Dir', () => {
-  it('a glob gives its Dir and its base, the path from the app\'s root', async () => {
+  it('a glob gives its Dir and its base, its absolute path', async () => {
     expect(await host.send(app, { id: '1', op: [['./tickets/*.md'], '$new'], to: 'Dir', fr: 'c' }))
-      .toEqual({ id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], to: 'c', fr: 'Dir' });
-    // The same glob from the root is the same Dir; another glob is another.
-    expect(await host.send(app, { id: '2', op: [['/tickets/*.md'], '$new'], to: 'Dir', fr: 'c' }))
-      .toEqual({ id: '2', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], to: 'c', fr: 'Dir' });
+      .toEqual({ id: '1', re: ['#<Dir:1>', { path: tickets }], ty: ['Dir', { path: 'Text' }], to: 'c', fr: 'Dir' });
+    // The same glob from the file system's root is the same Dir; another glob is another.
+    expect(await host.send(app, { id: '2', op: [[`${tickets}/*.md`], '$new'], to: 'Dir', fr: 'c' }))
+      .toEqual({ id: '2', re: ['#<Dir:1>', { path: tickets }], ty: ['Dir', { path: 'Text' }], to: 'c', fr: 'Dir' });
     expect(await host.send(app, { id: '3', op: [['./tickets/**/*.md'], '$new'], to: 'Dir', fr: 'c' }))
-      .toEqual({ id: '3', re: ['#<Dir:2>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], to: 'c', fr: 'Dir' });
+      .toEqual({ id: '3', re: ['#<Dir:2>', { path: tickets }], ty: ['Dir', { path: 'Text' }], to: 'c', fr: 'Dir' });
     expect(await host.send(app, { id: '4', op: 'path', to: 'Dir:1', fr: 'c' }))
-      .toEqual({ id: '4', re: '/tickets', ty: 'Text', to: 'c', fr: 'Dir:1' });
+      .toEqual({ id: '4', re: tickets, ty: 'Text', to: 'c', fr: 'Dir:1' });
+  });
+
+  it('a glob outside the app names the files there', async () => {
+    expect(await host.send(app, { id: '1', op: [[`${outside}/*.txt`], '$new'], to: 'Dir', fr: 'c' }))
+      .toEqual({ id: '1', re: ['#<Dir:3>', { path: outside }], ty: ['Dir', { path: 'Text' }], to: 'c', fr: 'Dir' });
+    expect(await host.send(app, { id: '2', op: 'names', to: 'Dir:3', fr: 'c' }))
+      .toEqual({ id: '2', re: 'far.txt', ty: ['%t', 'List', 'Text'], to: 'c', fr: 'Dir:3' });
   });
 
   it('a glob with no wildcard, or one that climbs after it, is no Dir', async () => {

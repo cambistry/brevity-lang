@@ -303,13 +303,11 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   // The host's File: replies and pushes go to the actors that asked, by their file.
   const files = createFiles({
     post: (msg) => route('File', msg),
-    appRootOf: (file) => actors.get(file)?.app.dir,
     onRead: trace?.read,
   });
   // Its Dir, whose entries are File's representatives.
   const dirs = createDirs({
     post: (msg) => route('Dir', msg),
-    appRootOf: (file) => actors.get(file)?.app.dir,
     files,
   });
   // Its Command: the command line, the same for the whole run.

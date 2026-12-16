@@ -4,8 +4,9 @@
 // beside it, so the writes through it are serialised and its watchers see every change,
 // through it or on disk.
 //
-// A path keeps its extension: `./` and `../` from the file that names it, `/` from the
-// app's root. A representative holds the file's bytes and answers:
+// A path keeps its extension: `./` and `../` from the file that names it, `/` from the file
+// system's root (notes/file-and-dir-absolute-paths-2026-12-16.md). A representative holds the
+// file's bytes and answers:
 //
 //   read            (text, version): null, null for a missing file
 //   write!(t, if:)  "ok", or "conflict" when the file's version isn't `if` (null: absent)
@@ -14,8 +15,7 @@
 //                   address written, typed `*Text`
 //   $set.(t)        the same write, one-way (`f <- t`): nothing is replied
 //   $as Text        the text
-//   created_at, modified, path   its metadata: ISO-8601 times, the path from the root of the
-//                                app that asks
+//   created_at, modified, path   its metadata: ISO-8601 times, its absolute path
 //   $sub on read    the text and version now, then on every change (null, null once deleted)
 //   $sub. on read   every change, and nothing now
 //   $unsub on read  the end of that subscription, by its id: nothing is replied
@@ -24,7 +24,7 @@
 // writer outside the host (an editor, git).
 import { readFileSync, writeFileSync, renameSync, statSync, existsSync, mkdirSync, unlinkSync, watch } from 'fs';
 import { createHash } from 'crypto';
-import { dirname, basename, join, relative, resolve, sep } from 'path';
+import { dirname, basename, join, resolve, sep } from 'path';
 import { _bv_text_esc, _bv_text_unesc, _bv_reply_of, _bv_args_of, _bv_op_tys } from '../src/codegen/javascript/runtime/wire.js';
 import { unionOf, optionalOf } from '../src/type_enc.js';
 
@@ -56,9 +56,9 @@ export const diskText = (t) => (typeof t === 'string' ? _bv_text_unesc(t) : t);
 const RECHECK_MS = 250;
 const versionOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-// The host's File service. `post` sends a message from it; `appRootOf(file)` is the root of
-// the app a sender's file is in; `onRead(path)`, if given, hears each read from disk.
-export function createFiles({ post, appRootOf, onRead }) {
+// The host's File service. `post` sends a message from it; `onRead(path)`, if given, hears each
+// read from disk.
+export function createFiles({ post, onRead }) {
   const byPath = new Map();   // absolute path → representative
   const byId = new Map();     // id → representative
   const listeners = [];       // told of each path whose content changes (a Dir)
@@ -132,10 +132,9 @@ export function createFiles({ post, appRootOf, onRead }) {
     changed(rep);
   };
 
-  // The path is from the root of the app that asks, whichever app named the file first.
-  const meta = (rep, name, appRoot) => {
+  const meta = (rep, name) => {
     if (!existsSync(rep.abs)) return null;
-    if (name === 'path') return '/' + relative(appRoot, rep.abs).split(sep).join('/');
+    if (name === 'path') return rep.abs.split(sep).join('/');
     const st = statSync(rep.abs);
     return (name === 'created_at' ? st.birthtime : st.mtime).toISOString();
   };
@@ -147,8 +146,7 @@ export function createFiles({ post, appRootOf, onRead }) {
       if (op !== '$new') return fail(msg, 'unhandled');
       const [[path]] = msg.op;
       if (typeof path !== 'string' || !/^(\.\.?\/|\/)/.test(path)) return fail(msg, 'path');
-      const appRoot = appRootOf(fromFile);
-      const abs = path.startsWith('/') ? join(appRoot, path.slice(1)) : resolve(dirname(fromFile), path);
+      const abs = resolve(dirname(fromFile), path);
       const rep = representative(abs);
       return post({ id: msg.id, re: `#<File:${rep.id}>`, ty: 'File', to: msg.fr, fr: msg.to });
     }
@@ -189,7 +187,7 @@ export function createFiles({ post, appRootOf, onRead }) {
         changed(rep);
         return reply(msg, ['ok']);
       }
-      case 'created_at': case 'modified': case 'path': return reply(msg, [wireText(meta(rep, op, appRootOf(fromFile)))]);
+      case 'created_at': case 'modified': case 'path': return reply(msg, [wireText(meta(rep, op))]);
       default: return fail(msg, 'unhandled');
     }
   }
