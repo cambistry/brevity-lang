@@ -74,17 +74,14 @@ Want:
   (`bv_wire_split_`, `bv_type_tuple_`, `bv_object_untyped_`, the `#<` prefix tests) and
   `bv_wire_call_`'s `Anything` tag for an untagged arg go.
 
-## Blocked
+## Decisions (order)
 
-Waits on:
-- `typed-tree-codegen-reads-only-ty` landing (in Review): both rewrite the same codegen (`genReBody`,
-  the reply and wire sites).
-
-Done: nothing on a branch yet. Next: as below.
+- **Before `opre-op-args-as-a-call-object`** (the user, 2026-12-15: the typed-tree work first).
+- **Built on `t/typed-tree-codegen-reads-only-ty`** while that waits in Review (both rewrite the same
+  codegen): this branch rebases `--onto main` once it lands.
 
 ## Next
 
-A branch from `main` once `typed-tree-codegen-reads-only-ty` has landed (the number lexeme has,
-47edd1e8): js's representations (address, function value, tuple, List, term; Blob a
+A branch on `t/typed-tree-codegen-reads-only-ty`: js's representations (address, function value, tuple, List, term; Blob a
 `Uint8Array`) and erlang's wrappers, the one conversion each way per target, the table's rows as
 runtime tests on every target.
