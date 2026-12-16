@@ -183,10 +183,13 @@ pair `{Pos, Named}` (Named a sorted keyword list) to the crossing, one conversio
 own-call args tagged by type (`erlCallArgTyped`); every shape guess gone (`bv_object_untyped_`),
 only what is untagged by design passing untagged. rust: an own call's args tagged by type
 (`bv_call_tagged`). The rows are `__tests__/values/values_describe_themselves.test.js`, on every
-target. Design in `notes/typed-tree-values-held-2026-12-15.md`. Left to
-`typed-tree-rust-values-describe-themselves`: rust's Blob and actor their own values outside a
-dynamic slot, its per-site wire forms; erlang's actor is its own value only in a dynamic slot
-(the note's Open).
+target. Design in `notes/typed-tree-values-held-2026-12-15.md`. After the send-back: an actor
+and a function value are their own values on erlang everywhere, decided by their tags (never a
+`#<` prefix) on js and erlang; js's `BvObject.pack` refuses untagged values (every caller sends
+its tags: private functions, lambdas, a lambda's args, actor creation, live text, a forwarded
+reply, the browser host's replies); one conversion in on js and erlang, nothing inside reading a
+wire form. Left to `typed-tree-rust-values-describe-themselves`: rust's Blob and actor their own
+values outside a dynamic slot, its per-site wire forms (the note's Open).
 
 ### Probed
 
@@ -195,7 +198,7 @@ wire rows and the programs, 4617 rows), `main` (f1c06081, a scratch worktree) be
 
 | target | main | branch | worse | better |
 |---|---|---|---|---|
-| js | 4187 | 4367 | 0 | 180: a rest param, bare and in parens (82); a call of a lambda, braced or not, replying its rest param (26); a term held by an `Anything` param (63); a recursive local function replying several values (8); the program of a rest param bound, then replied |
+| js | 4187 | 4373 | 0 | 186: a rest param, bare and in parens (82); a call of a lambda, braced or not, replying its rest param (26); a term held by an `Anything` param (63); a recursive local function replying several values (10); a forwarded reply of a union, in a guard and its fall-through (4); the program of a rest param bound, then replied |
 | erlang | 3986 | 4050 | 0 | 64: a term held by an `Anything` param, in every place and form |
 | rust | 3335 | 3363 | 0 | 28: a term held by an `Anything` param |
 
@@ -249,3 +252,34 @@ Decided (the user, 2026-12-16): point 4 is done on this branch, not filed: js's 
 untagged path raises (its callers send their tags); one conversion in per target, erlang's
 `bv_wire_split_`, `bv_type_tuple_` and `bv_dyn_`'s `#<` test gone; erlang's actor and function
 value their own values everywhere.
+
+### Answered (2026-12-16)
+
+1. **Blob `==` on js:** `==` compiles to JS `===` only where a side is a Text, a Boolean or null;
+   any other value compares by `_bv_eq`. Rows: two equal Blobs and two unequal (`blobEq`), every
+   target.
+2. **A tuple through `Anything`:** replies `re: { head: 1, tail: 2 }, ty: { head: 'Integer',
+   tail: 'Integer' }` on js, erlang and rust (row `pairThrough`). A Tuple as a reply's one value is
+   the reply: its shape's tag reduced (js `_bv_reply_of`, erlang `bv_held_ty_`, rust
+   `bv_reply_held`); on erlang a call of `Anything` passes its reply on as held (`bv_re_held_`).
+3. **A Blob into a union slot** is tagged `Blob` on erlang and rust: `bv_as` keeps a value held
+   with its tag where the union names it. Rows for `Blob` and `Text` arriving.
+4. **Done here, as decided:**
+   - js `BvObject.pack` raises on untagged values (only nothing passes untagged); every caller
+     sends its tags.
+   - One conversion in: erlang's test-message args come in as a message's do
+     (`bv_unwire_payload`); a term's fields come in by their declared types (js and erlang); a
+     reply tagged with a type the program doesn't know comes in as the type its call expects
+     (`bv_object_typed_`, `_bvReplyAs`). `as` reads a term only as its map (object): the
+     flattened readings in erlang's `bv_as` and js's `_bvAsFields` are deleted.
+   - `bv_wire_split_` and `bv_type_tuple_` (js `_bv_type_tuple`) are **not deleted**: they read
+     the wire form `opre-one-slot-tuple-2026-12-09.md` decides (a type of one positional field
+     travels as that field's value, `[]` stays `[[]]`, the named part last), and now run only in
+     the conversion in, nowhere inside the process.
+   - `bv_dyn_`'s `#<` test is gone, and js `_bvDyn`'s too: a value is an actor by its tag (a tag
+     naming no type, not Text, a Blob or a scalar; a tag spelled under its sender read as the
+     sender's type).
+   - erlang's actor and function value are their own values everywhere (`bv_unwire_slot`). Rows:
+     an actor through a typed slot into a List, and `==` of two (`held`, `sameActor`).
+   - The note's line on decision 8 is true: a Crossing section says where each way happens.
+
