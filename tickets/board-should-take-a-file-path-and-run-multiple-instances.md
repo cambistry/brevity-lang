@@ -32,3 +32,55 @@ This will require a github config file at the least.
   and `branch` (defaults `origin`, `kanban`). Any other key, or a line of any other shape, is a
   sync status naming the line, and nothing syncs until it's mended. The file is read before each
   sync or poll. (2026-12-16)
+
+## Done
+
+- `model/place.bv`: the board's folder (`folder`) and the arguments after it (`rest`), read from
+  `Command` when asked. A relative folder is read from `Command.cwd`. A first argument that is a
+  flag (`--print`) is no folder.
+- `__main__.bv` and `model/{lists,tickets,claims,sync}.bv`: every `.kanban` path is the board's
+  folder. With no folder, or a flag where it goes, the board prints its usage and ends 2. A folder
+  that holds nothing, or isn't there: `board: no board at <folder>`, and it ends 1. No worktree:
+  the setup, naming the folder.
+- `model/sync.bv`: the remote and branch come from `<board>/.config.yml`, read before each sync
+  or poll (`configure!`). It makes the File inside `configure!`, working around
+  `js-a-child-actor-s-file-level-service-made-and-read-only-in-a-function-hangs` (Exterminate).
+  Its messages say "the board" where they said `.kanban`.
+- `npm run board` passes `.kanban`, and `profile-bv.mjs` passes its copy. The README documents
+  `<board>` and `.config.yml`.
+- Tests: every bv test passes its board's folder.
+  - `start.test`: usage with no board and with a flag, a folder that holds nothing, the setup
+    naming the folder, and a relative board read from `cwd`.
+  - `sync.test`: the `.config.yml` case (remote `hub`, a quoted branch, comments, a malformed line,
+    an unknown key).
+- `npm run test:board`: 301 passed, `print.test` on js, erlang and rust included. Then
+  `start.test` alone, 8 passed, after its last three cases were added.
+- `~/code/kulakanban` runs a copy of `kanban/` on this checkout's opre: it needs its board's
+  folder on its command line once this lands.
+
+### Probed
+
+`opre run --target <t> kanban/bv …`, from the checkout's root:
+
+| args | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| `.kanban --print active` | exit 1, "needs a terminal" (`.kanban` taken as the mode) | same | same | prints, exit 0 | prints, exit 0 | prints, exit 0 |
+| `<abs>/.kanban --print active` | exit 1, as above | same | same | prints | prints | prints |
+| (none) | exit 1, "needs a terminal" | same | same | usage, exit 2 | usage, exit 2 | usage, exit 2 |
+| `--print active` | prints, exit 0 | prints | prints | usage, exit 2 | usage, exit 2 | usage, exit 2 |
+| `nowhere --print active` | exit 1, "needs a terminal" | same | same | "no board at …", exit 1 | same | same |
+
+Before the "no board" check, `nowhere` gave `opre: undefined` on js, hung on erlang and panicked
+on rust: fixed.
+
+The sync over a scratch origin, with `.config.yml` (status and the clone's log), on the branch:
+
+| `.config.yml` | js | erlang | rust |
+|---|---|---|---|
+| none | "order pushed" | same | same |
+| comments, `'origin'`, `"kanban"` | "order pushed" | same | same |
+| `colour: red` on line 2 | "sync: .config.yml line 2 names `colour`: it knows remote and branch", nothing committed | same | same |
+| `remote origin` | "sync: .config.yml line 1 is no `key: value`", nothing committed | same | same |
+
+`main` reads no `.config.yml`. Not probed: the TUI on erlang and rust, which no test drives
+there. Its start path is the one the table runs, `print!` aside.
