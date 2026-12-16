@@ -74,6 +74,14 @@ Want:
   (`bv_wire_split_`, `bv_type_tuple_`, `bv_object_untyped_`, the `#<` prefix tests) and
   `bv_wire_call_`'s `Anything` tag for an untagged arg go.
 
+## Blocked
+
+Waits on:
+- `typed-tree-codegen-reads-only-ty` landing (in Review): both rewrite the same codegen (`genReBody`,
+  the reply and wire sites).
+
+Done: nothing on a branch yet. Next: as below.
+
 ## Next
 
 A branch from `main` once `typed-tree-codegen-reads-only-ty` has landed (the number lexeme has,

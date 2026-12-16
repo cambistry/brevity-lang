@@ -27,6 +27,14 @@ Want:
 The largest of the typed-tree values work; may want splitting by kind once started. The js ticket's rows as
 runtime tests on every target.
 
+## Blocked
+
+Waits on:
+- `typed-tree-js-values-describe-themselves` (js and erlang) landing, and with it
+  `typed-tree-codegen-reads-only-ty`.
+
+Done: nothing on a branch yet. Next: as below.
+
 ## Next
 
 A branch from `main` once the js and erlang ticket has landed. A Blob is its own variant and keeps
