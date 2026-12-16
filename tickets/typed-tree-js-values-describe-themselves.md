@@ -121,6 +121,18 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
   the wire or its type in an own call; unwrapped by `as`, equality, a send's address
   (`bv_addr_str`), the wire. Every row passes on every target; js, erlang, rust, browser and dom
   projects green. The design in `notes/typed-tree-values-held-2026-12-15.md` (on the branch).
+- Step 5, done so far (js and erlang projects green, 9167 each):
+  - js: `_bv_out` (src/codegen/javascript/runtime/wire.js) converts a value by what it is (a term,
+    a List's cells, a packed Tuple, a Decimal); it runs where a reply leaves (the dispatch tail's
+    `_wire`, a subscription's replay too: a route that posts out is marked `wire`), at the test
+    `get`, at a cell's notice, and in `#send`/`#fire`/`#sendNew` for args. Handlers, private
+    functions and packed returns reply values as held; `argWireVal` gives the held value.
+    `wireValue`, `wireList`, `posWire`/`genReWire` are gone.
+  - erlang: `bv_out_` (preambles.js) likewise, run in `handle_result`, the replay writer
+    (`bv_publish_`), `bv_forward_` and `bv_op_msg_` (args), and the test `get`. `erlTypeWireWrap`
+    and `genReplyFieldWire` are gone; a lone Tuple arg still goes as its entries at the call site
+    (they are the args).
+  - Rust's per-site forms stay the rust ticket's (`genRustReWireOne` for the rows here).
 - Next (the user, 2026-12-15: all of it in this ticket, one probe run): step 5, one conversion out
   and one in per target; the per-site packing (`wireValue`, `argWireVal`, `posWire`/`genReWire`,
   erlang's `erlTypeWireWrap`/`genReplyFieldWire`, rust's `genRustReWireOne`) and the runtime's
