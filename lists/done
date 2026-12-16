@@ -1,3 +1,4 @@
+opre-an-interrupted-build-marks-its-old-binaries-current
 the-suite-compiles-the-bv-board-on-every-target
 every-target-writes-and-reads-a-number-by-its-lexeme
 a-several-values-reply-in-a-named-field-is-refused-with-one-error-everywhere

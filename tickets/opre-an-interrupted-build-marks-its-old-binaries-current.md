@@ -20,3 +20,11 @@ Text`). Nothing said the build was stale.
 A record is written only once its binary is built from the code it names (or a binary carries its
 key, and a mismatch rebuilds). A test: a build whose binary step fails, then a build that must
 rebuild.
+
+## Done
+
+Fixed in `the-suite-compiles-the-bv-board-on-every-target` (e30178e6), which needed it for binary
+reuse. Each binary carries `<binary>.from`, the hash of the generated code it was built from
+(`opre/built_from.mjs`), written only after `erlc` or cargo succeeds; `build` rebuilds a binary
+whose `.from` is missing or differs, whatever the file's record says. Test: "a build whose binary
+step stopped builds that binary the next time" (`__tests__/opre/build/build.test.js`, erlang).
