@@ -22,7 +22,7 @@ tuple, a List and a term's wire form are told by their keys (`_bvAsKind`, `BvObj
 | `&g` | `ty: "Tuple"`, no `re` | the function value, its `%f` tag |
 | `Q(3)` (a term of one field) | `re: 3, ty: "Integer"` | `ty: ":Q"` |
 | `P(x: 1, y: 2)` | `ty: [[{…}]]` (bracketed) | `ty: ":P"` |
-| a Tuple `(head: 1, tail: 2)` | `re: [1, null]` (its `ty` right) | `re: { head: 1, tail: 2 }, ty: { head: "Integer", tail: "Integer" }` |
+| a tuple `(head: 1, tail: 2)` | `re: [1, null]` (its `ty` right) | `re: { head: 1, tail: 2 }, ty: { head: "Integer", tail: "Integer" }` |
 | inbound `null`, `x as List[Integer]` | passes, `List.size` 0 | refused, as on erlang: `[]` is the empty List |
 
 Want:
@@ -41,7 +41,7 @@ wire string as today.
 
 ## Rechecked (2026-12-15, after the typing pass, 0921876c)
 
-At review of the investigation: a Decimal held as `Anything` and a Tuple `(1, k: "a")` already
+At review of the investigation: a Decimal held as `Anything` and a tuple `(1, k: "a")` already
 reply as wanted, so their rows are gone from the table; `(head: 1, tail: 2)`'s `ty` is right, its
 `re` still a List cell. Added `null` taken as a List (the gap of
 `session-2026-11-01-as-renders-or-fails.md`; erlang refuses it). A term loses its tag through an
@@ -96,7 +96,7 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
   `inReply`), so `id(Q(3))` is tagged `Integer`; `~id` itself tags right, from `x`.
 - Plan, each step green on js and erlang before the next:
   1. js: a reply's values raw in the handler, its tags off them, the wire form made after.
-  2. js: a List its own class (its cells), so a Tuple named `head`/`tail` is no List.
+  2. js: a List its own class (its cells), so a tuple named `head`/`tail` is no List.
   3. js: an address (an actor held remotely), a function value, a Blob (`Uint8Array`) each its own.
   4. js: `null` no List (`as`, a param).
   5. js: one conversion out (a value to its JSON and tag, by what it is) at the crossing, one in;
@@ -104,7 +104,7 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
      `#sendNew`/`#_wireOwn`'s repeats go; an own call carries values unconverted.
   6. erlang: the wrappers, one conversion each way.
 - js done so far, the js project green (9167), every row passing on js:
-  - A List's cell is marked (`_bv_cell`, `Symbol.for('bv.cell')`): a Tuple named `head`/`tail` is no
+  - A List's cell is marked (`_bv_cell`, `Symbol.for('bv.cell')`): a tuple named `head`/`tail` is no
     List. The walkers that rebuild plain objects (`mine`, `local`, `#_wireOwn`) keep the mark.
   - A Blob is a `Uint8Array`: its methods on its bytes, or on its UTF-8 read for a pattern, a trim, a
     split; a Text in a Blob slot its UTF-8 (`_bv_blob_of`); in by its tag (`_bvByTag`), out as its
@@ -123,7 +123,7 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
   projects green. The design in `notes/typed-tree-values-held-2026-12-15.md` (on the branch).
 - Step 5, done so far (js and erlang projects green, 9167 each):
   - js: `_bv_out` (src/codegen/javascript/runtime/wire.js) converts a value by what it is (a term,
-    a List's cells, a packed Tuple, a Decimal); it runs where a reply leaves (the dispatch tail's
+    a List's cells, a packed tuple, a Decimal); it runs where a reply leaves (the dispatch tail's
     `_wire`, a subscription's replay too: a route that posts out is marked `wire`), at the test
     `get`, at a cell's notice, and in `#send`/`#fire`/`#sendNew` for args. Handlers, private
     functions and packed returns reply values as held; `argWireVal` gives the held value.
@@ -172,6 +172,11 @@ Working notes (`t/typed-tree-js-values-describe-themselves`, from f1c06081):
   (`null`, `[]`, `#{}`) and a self-return pass untagged, as designed, and anything else raises.
 - Next: the named part a sorted keyword list; js's `#selfSend` and rust's `bv_call_in` tagged by
   type; the reports.
+- Done (erlang 9167, js 9167 green): erlang's named part is a sorted keyword list in the process
+  (`bv_kw_`), a map only on the wire (`structure_splat` at the crossing) and as a term's fields; a
+  spread reply and a List function's writer tail stay held (`bv_re_held_`). An own call's args are
+  tagged by their types where it's made, on js (`genCallTags`, `#selfSend`/`#_ctxSend`'s `tags`)
+  and rust (`bv_call_tagged`), a dynamic slot by its value. The note's table and Open updated.
 - Next (the user, 2026-12-15: all of it in this ticket, one probe run): step 5, one conversion out
   and one in per target; the per-site packing (`wireValue`, `argWireVal`, `posWire`/`genReWire`,
   erlang's `erlTypeWireWrap`/`genReplyFieldWire`, rust's `genRustReWireOne`) and the runtime's
