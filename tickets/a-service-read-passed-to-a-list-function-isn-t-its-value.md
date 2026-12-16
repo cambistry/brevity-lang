@@ -4,7 +4,7 @@ created: 2026-12-15
 # A service read passed straight to a List function isn't its value
 
 A read of a service (`Command.args`, a Dir's `names`, an `.mjs` actor's no-arg read) written as a
-List function's arg reaches it as the reply, not the value, on js and erlang. Bound first
+List function's arg reaches it as the reply, not the value, on every target. Bound first
 (`xs List[Text] = Svc.args`), it works everywhere. Found probing
 `a-command-service-gives-a-program-its-command-line`; `main` has it, with an `.mjs` actor of the
 same document standing in for `Command`.
@@ -31,7 +31,8 @@ mode Text = List.first(Command.args)         // erlang: function_clause in brevi
   only a call's args and an operation's operands, not a List function's (`ListMethodExpr`,
   `SizeExpr`, `OverExpr` …), and `markFunctionValues` walks only functions, not the file-level
   block.
-- **rust:** these build and reply right.
+- **rust:** they build, and reply wrong: `List.size(C.args)` over `["x", "yy"]` is `1`, and
+  `List.first(C.args)` the whole list: the List function takes the reply as a list of one.
 
 ## Work
 
