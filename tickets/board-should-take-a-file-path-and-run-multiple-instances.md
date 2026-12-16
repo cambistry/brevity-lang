@@ -15,27 +15,26 @@ This will require a github config file at the least.
 
 - **The board's location is positional, and always given:** `opre run kanban/bv <board>
   [--print …|--watch …]`. No default. (2026-12-16)
-- **Its sync settings are in `<board>/.config`:** what it needs to pull from and push to the
-  GitHub sync branch (the remote and the branch). Its format: leaning the plain `key value` lines
-  of `columns`. (2026-12-16)
+- **A relative location is read from the folder `opre run` was run from:** `Command.cwd`, the
+  board's folder `"#{Command.cwd}/#{board}"` (an absolute `board` as it is). Not `Application`:
+  the folder is the invocation's. (2026-12-16)
+- **Its sync settings are in `<board>/.config.yml`,** YAML: what it needs to pull from and push
+  to the GitHub sync branch (the remote and the branch). (2026-12-16)
+  - Default, as nothing in the repo reads YAML: a File codec in the board for the subset it
+    needs, a flat mapping of `key: value` lines (comments and blank lines skipped, anything else
+    an error naming the line). A full YAML reader can replace it.
 - **One process per board:** each board's actors hold its state. (2026-12-16)
+- The model actors' literal `../../../.kanban/…` paths become the board's folder, passed down to
+  them.
+- Out: the board's own files (`columns`, `lists/`) as YAML: `the-board-s-files-as-yaml` (Inbox).
 
 ## Blocked
 
-Waits on one question (2026-12-16): **what a relative board location is relative to, and which
-service gives the folder.**
+Waits on two tickets landing, queued ahead of it:
 
-- The user's answer: a relative location on the command line; an actor gets a folder and
-  concatenates. Is it `Command`, or a `use Application`?
-- Suggested: relative to the folder `opre run` was run from (as any CLI path is), not the app's
-  root. One source, several boards: `~/code/kulakanban` runs this checkout's `kanban/bv` with its
-  own `.kanban` beside it; from the app's root that board is `../../../kulakanban/.kanban`.
-- So the folder is the invocation's, `Command.cwd` (`should-command-answer-the-folder-it-was-run-from`,
-  To Do), beside `args`. An `Application` service would be for what belongs to the app whatever
-  the command line (its root folder; `program` could move there): not needed here.
-- Either way `File` and `Dir` must take an absolute path (today only `./`, `../` and `/` from
-  the app's root), and the model actors' literal `../../../.kanban/…` paths become
-  `"#{board}/tickets/*.md"`, the folder passed down to them.
+- `should-command-answer-the-folder-it-was-run-from`: `Command.cwd`.
+- `file-and-dir-take-an-absolute-path`: `File` and `Dir` open a path outside the app.
 
-Done: nothing on a branch yet. Next: once answered, a worktree from `main`, `Command.cwd` and
-absolute paths in File/Dir (or their own tickets first), then the board's paths made runtime.
+Done: nothing on a branch yet. Next: once both land, a worktree from `main`; the positional
+board, its folder passed to the model actors, `.config.yml` read for the sync, and the board's
+tests run over a board folder of their own.

@@ -1,13 +1,24 @@
 ---
 created: 2026-12-15
 ---
-# Should `Command` answer the folder it was run from?
+# `Command` answers the folder it was run from
 
-Left open by `a-command-service-gives-a-program-its-command-line`, which kept it out
-(notes/command-is-a-host-service-2026-12-15.md, "Out").
+Decided 2026-12-16: `Command` answers **`cwd`**, `Text`, the absolute folder `opre run` was run
+from, beside `args` and `program` (notes/command-is-a-host-service-2026-12-15.md, which kept it
+out until now). A relative path in `args` is read from it, as any command-line path is:
 
-- **`cwd`**: `Text`, the folder `opre run` was run from, so a relative path in `args` can be
-  resolved. In `Command`, beside `args` and `program`, or kept out so the service is the command
-  line alone (a service of its own, with `Env`, or nothing)?
-- A path in `args` is read from the shell's folder; `File` reads `./` from the file that names it
-  and `/` from the app's root. Either way a program needs the folder to open a path it was given.
+```brevity
+use Command
+board = "#{Command.cwd}/#{List.first(Command.args)}"
+```
+
+Blocks `board-should-take-a-file-path-and-run-multiple-instances` (one app source, several
+boards, each named on its command line).
+
+## Work
+
+- `cwd` in `Command`'s document (a read, `Text`) and the host's answer: `start` takes it as it
+  takes `args` (the real `process.cwd()` from `opre run`, a stand-in in tests).
+- The note: `cwd` moves from "Out" into the shape.
+- Tests: `cwd` replied, with its `ty`, on js, erlang and rust through opre, and as a
+  destructured read (`use :cwd = Command`).
