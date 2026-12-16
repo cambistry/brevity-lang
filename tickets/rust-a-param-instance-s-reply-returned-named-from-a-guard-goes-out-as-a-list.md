@@ -28,3 +28,9 @@ call's reply packed. Same for `bx.label` (`k: ["y"]`).
 The report's rows `a param of a class | named | guard` and `a param of a class, its published
 param | named | guard` (`npm run report:shapes -- rust`). Test: the case above, runtime, every
 target.
+
+## Fixed by `typed-tree-codegen-reads-only-ty` (2026-12-15)
+
+Its branch replies `k: 2` and `k: "y"` on rust, with this ticket's case a runtime test on every
+target (`__tests__/classes/instance_replies.test.js`, failing on `main`'s rust). Done when that
+ticket lands.
