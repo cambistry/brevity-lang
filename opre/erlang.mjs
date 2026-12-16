@@ -10,7 +10,6 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { RUNTIME_MODULE } from '../src/codegen/erlang/preambles.js';
 import { wireParse, wireStringify } from '../src/codegen/wire_json.js';
-import { markBuilt } from './built_from.mjs';
 
 const ROUTER_ERL = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'codegen', 'erlang', 'brevity_router.erl');
 
@@ -18,9 +17,9 @@ const newer = (a, b) => existsSync(a) && statSync(a).mtimeMs >= statSync(b).mtim
 
 // Compiles modules' sources (`[erl, beam]` pairs) to their `.beam`s in one VM, optimised, each
 // module named in its source whatever its file's name. A compile error is thrown with every
-// file's messages, and no beam of a file that failed is written. Each beam is marked built from
-// its source once all have compiled.
-export function compileBeams(pairs) {
+// file's messages, and no beam of a file that failed is written. `built(pair)` follows each
+// one once all have compiled.
+export function compileBeams(pairs, built) {
   if (!pairs.length) return;
   const script = `Loc = fun({L, C}) -> io_lib:format("~p:~p", [L, C]); (L) -> io_lib:format("~p", [L]) end,
     One = fun(Erl, Beam) ->
@@ -33,7 +32,7 @@ export function compileBeams(pairs) {
     halt(case lists:member(error, Rs) of true -> 1; false -> 0 end).`;
   const r = spawnSync('erl', ['-noshell', '-eval', script], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`erlang compile failed:\n${r.stderr || r.error?.message}`);
-  for (const [erl, beam] of pairs) markBuilt(erl, beam);
+  for (const pair of pairs) built(pair);
 }
 
 // The router and the shared runtime, built once into the app's build folder.

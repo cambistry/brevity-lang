@@ -8,9 +8,10 @@ import { appOf, start } from '../../../opre/host.mjs';
 // text on stdout, then the end. Over a .kanban of its own, this station named by BREVITY_STATION.
 // On every target: the board is the largest Brevity program, and building it (each target's
 // compiler, `erlc` and `cargo`, after codegen) and running its print is how the suite sees a
-// compiler change break it. Its builds are kept beside this file (`.opre-build`, ignored): a
-// binary is built again only when its generated code has changed (opre/built_from.mjs), and
-// cargo's dependencies stay built.
+// compiler change break it. Its builds are kept beside this file (`.opre-build`, ignored), and
+// cargo's dependencies stay built there. Its binaries are kept in `rust/cache` too, shared by every
+// worktree (opre/kept_builds.mjs): one is built again only when its code or its toolchain has
+// changed, and a new worktree builds none whose code it hasn't changed.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-print-'));
 const app = join(root, 'kanban', 'bv');
@@ -56,7 +57,7 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-// The first run on a target builds the board: a rust build with nothing kept takes minutes.
+// A run on a target with none of the board's binaries kept builds them: on rust, minutes.
 const BUILD = 900000;
 
 describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) => {

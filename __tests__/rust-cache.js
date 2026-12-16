@@ -19,6 +19,9 @@
 //   rust/cache/<hash>       — compiled binary (statically linked, runs from anywhere)
 //   rust/cache/<hash>.meta  — JSON provenance: { testFile, createdAt }
 //
+// opre keeps the binaries it builds here too, as their entries are (opre/kept_builds.mjs), and
+// this sweep sweeps them.
+//
 // The hash is the first 16 hex chars of SHA-256(generated_rust_code). This
 // means any change to the Brevity source, parser, or codegen that alters the
 // generated Rust output automatically invalidates the cache — no manual
@@ -107,15 +110,15 @@ mkdirSync(RUST_CACHE, { recursive: true });
  * This is a conservative default; if provenance detection fails, the entry
  * persists until manually cleared.
  */
-export function sweepRustCache() {
+export function sweepRustCache(cache = RUST_CACHE) {
   let files;
-  try { files = readdirSync(RUST_CACHE); } catch { return; }
+  try { files = readdirSync(cache); } catch { return; }
 
   for (const file of files) {
     if (!file.endsWith('.meta')) continue;
 
-    const metaPath = join(RUST_CACHE, file);
-    const binaryPath = join(RUST_CACHE, file.slice(0, -5)); // strip ".meta"
+    const metaPath = join(cache, file);
+    const binaryPath = join(cache, file.slice(0, -5)); // strip ".meta"
 
     try {
       const meta = JSON.parse(readFileSync(metaPath, 'utf-8'));

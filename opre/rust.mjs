@@ -8,19 +8,23 @@ import { createInterface } from 'readline';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { wireParse, wireStringify } from '../src/codegen/wire_json.js';
-import { markBuilt } from './built_from.mjs';
 
-const CARGO_TOML = join(dirname(fileURLToPath(import.meta.url)), '..', 'rust', 'Cargo.toml');
+const RUST = join(dirname(fileURLToPath(import.meta.url)), '..', 'rust');
 
 // Builds programs (`[rs, binary]` pairs) to their binaries, optimised, one after another in a
-// cargo workspace of the app's (`dir`): its dependencies are built once, there. A build that
-// fails is thrown with cargo's messages, naming its file.
-export function compileBinaries(pairs, dir) {
+// cargo workspace of the app's (`dir`), on the repo's manifest and lockfile: its dependencies
+// are built once, there. `built(pair)` follows each one built. A build that fails is thrown
+// with cargo's messages, naming its file.
+export function compileBinaries(pairs, dir, built) {
   if (!pairs.length) return;
   mkdirSync(join(dir, 'src'), { recursive: true });
-  const toml = join(dir, 'Cargo.toml');
-  if (!existsSync(toml) || readFileSync(toml, 'utf8') !== readFileSync(CARGO_TOML, 'utf8')) copyFileSync(CARGO_TOML, toml);
-  for (const [rs, binary] of pairs) {
+  for (const name of ['Cargo.toml', 'Cargo.lock']) {
+    const from = join(RUST, name);
+    const to = join(dir, name);
+    if (!existsSync(to) || readFileSync(to, 'utf8') !== readFileSync(from, 'utf8')) copyFileSync(from, to);
+  }
+  for (const pair of pairs) {
+    const [rs, binary] = pair;
     copyFileSync(rs, join(dir, 'src', 'main.rs'));
     const r = spawnSync('cargo', ['build', '--release', '--quiet'], { cwd: dir, encoding: 'utf8', env: { ...process.env, RUSTFLAGS: '-A warnings' } });
     if (r.status !== 0) throw new Error(`rust build failed: ${rs}\n${r.stderr || r.error?.message}`);
@@ -29,7 +33,7 @@ export function compileBinaries(pairs, dir) {
     copyFileSync(join(dir, 'target', 'release', 'brevity-actor'), partial);
     chmodSync(partial, 0o755);
     renameSync(partial, binary);
-    markBuilt(rs, binary);
+    built(pair);
   }
 }
 

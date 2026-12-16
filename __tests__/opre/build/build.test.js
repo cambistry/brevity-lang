@@ -1,13 +1,16 @@
 import { jest } from '@jest/globals';
-import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { dirname, join } from 'path';
+import { dirname, join, relative } from 'path';
 import { fileURLToPath } from 'url';
 import { appOf, build, buildPathOf, resolveActor } from '../../../opre/host.mjs';
+import { toolchainOf } from '../../../opre/kept_builds.mjs';
+import { sweepRustCache } from '../../rust-cache.js';
 
 // `opre build <actor>`: an app is the actor a path names, a file or a folder's `__main__.bv`,
 // and its folder; its root builds to a hidden folder there, one folder per source file.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 describe('opre build', () => {
   it('builds the root to .opre-build/__main__.bv.build/build.mjs', async () => {
@@ -117,39 +120,96 @@ describe('opre build — reuse', () => {
   });
 });
 
-// A binary (erlang's beam here; rust's alike) is built again only when the code it was built
-// from has changed: not for another compiler that generates the same code, and always after a
-// build whose binary step stopped.
+// A binary (erlang's beam here; rust's alike) is built again only when what it's built from has
+// changed: its code, its target, its toolchain. Not for another compiler that generates the same
+// code, nor in another root (another worktree) whose code is the same: it's kept, shared
+// (opre/kept_builds.mjs). Always after a build whose binary step stopped.
 describe('opre build — reuse of a binary', () => {
-  let dir;
+  let dir, kept;
   const fresh = () => {
     dir = mkdtempSync(join(tmpdir(), 'opre-reuse-'));
-    cpSync(join(root, 'reuse'), dir, { recursive: true });
-    rmSync(join(dir, '.opre-build'), { recursive: true, force: true });
-    return appOf('.', { root: dir });
+    cpSync(join(root, 'reuse'), join(dir, 'app'), { recursive: true });
+    rmSync(join(dir, 'app', '.opre-build'), { recursive: true, force: true });
+    kept = join(dir, 'checkout', 'rust', 'cache');
+    return appOf('.', { root: join(dir, 'app') });
   };
+  // Another root of the same app, as another worktree's: its own builds, the same kept binaries.
+  const another = () => {
+    cpSync(join(root, 'reuse'), join(dir, 'other'), { recursive: true });
+    rmSync(join(dir, 'other', '.opre-build'), { recursive: true, force: true });
+    return appOf('.', { root: join(dir, 'other') });
+  };
+  const files = (app, ...names) => names.map((n) => join(app.dir, n));
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   it('another compiler that generates the same code builds no binary', async () => {
     const app = fresh();
-    expect((await build(app, { target: 'erlang' })).built).toEqual([join(dir, 'part.bv'), join(dir, '__main__.bv')]);
-    const again = await build(app, { target: 'erlang', compiler: 'another' });
-    expect({ compiled: again.compiled, built: again.built }).toEqual({ compiled: [join(dir, 'part.bv'), join(dir, '__main__.bv')], built: [] });
+    expect((await build(app, { target: 'erlang', kept })).built).toEqual(files(app, 'part.bv', '__main__.bv'));
+    const again = await build(app, { target: 'erlang', kept, compiler: 'another' });
+    expect({ compiled: again.compiled, built: again.built }).toEqual({ compiled: files(app, 'part.bv', '__main__.bv'), built: [] });
+  });
+
+  it('another root with the same code builds no binary: the kept one is put in place', async () => {
+    await build(fresh(), { target: 'erlang', kept });
+    const other = another();
+    const again = await build(other, { target: 'erlang', kept });
+    expect({ compiled: again.compiled, built: again.built }).toEqual({ compiled: files(other, 'part.bv', '__main__.bv'), built: [] });
+    expect(existsSync(join(dirname(buildPathOf(other, join(other.dir, '__main__.bv'), 'erlang')), 'build.beam'))).toBe(true);
+  });
+
+  it('another toolchain builds every binary whose code is unchanged', async () => {
+    const app = fresh();
+    await build(app, { target: 'erlang', kept });
+    const again = await build(app, { target: 'erlang', kept, toolchain: 'another' });
+    expect({ compiled: again.compiled, built: again.built }).toEqual({ compiled: [], built: files(app, 'part.bv', '__main__.bv') });
+  });
+
+  it("rust's toolchain is its manifest and lockfile too", () => {
+    const crate = mkdtempSync(join(tmpdir(), 'opre-crate-'));
+    try {
+      for (const f of ['Cargo.toml', 'Cargo.lock']) cpSync(join(repo, 'rust', f), join(crate, f));
+      expect(toolchainOf('rust', crate)).toBe(toolchainOf('rust'));
+      const edited = mkdtempSync(join(tmpdir(), 'opre-crate-'));
+      cpSync(crate, edited, { recursive: true });
+      writeFileSync(join(edited, 'Cargo.toml'), `${readFileSync(join(edited, 'Cargo.toml'), 'utf8')}\n# another manifest\n`);
+      expect(toolchainOf('rust', edited)).not.toBe(toolchainOf('rust'));
+      rmSync(edited, { recursive: true, force: true });
+    } finally { rmSync(crate, { recursive: true, force: true }); }
   });
 
   it('a build whose binary step stopped builds that binary the next time', async () => {
     const app = fresh();
-    await build(app, { target: 'erlang' });
-    const file = join(dir, '__main__.bv');
+    await build(app, { target: 'erlang', kept });
+    const [file] = files(app, '__main__.bv');
     writeFileSync(file, readFileSync(file, 'utf8').replace('v Integer = Part.double(n)', 'v Integer = Part.double(n + 1)'));
     // Its beam can't be written: the build stops after its code is written, before its binary.
     const beam = join(dirname(buildPathOf(app, file, 'erlang')), 'build.beam');
     chmodSync(beam, 0o444);
     try {
-      await expect(build(app, { target: 'erlang' })).rejects.toThrow('erlang compile failed');
+      await expect(build(app, { target: 'erlang', kept })).rejects.toThrow('erlang compile failed');
     } finally { chmodSync(beam, 0o644); }
-    const again = await build(app, { target: 'erlang' });
+    const again = await build(app, { target: 'erlang', kept });
     expect({ compiled: again.compiled, built: again.built }).toEqual({ compiled: [], built: [file] });
+  });
+
+  // A kept binary's provenance is the test that built it, in the checkout it's kept in (here
+  // `checkout`, standing for the main one): the rust tests' sweep removes it once that test
+  // changes after it, or is gone.
+  it('the sweep removes a kept binary once the test that built it has changed', async () => {
+    await build(fresh(), { target: 'erlang', kept });
+    const metas = readdirSync(kept).filter((f) => f.endsWith('.meta'));
+    expect(metas).toHaveLength(2);
+    const test = join(realpathSync(dir), 'checkout', relative(repo, fileURLToPath(import.meta.url)));
+    expect(metas.map((m) => JSON.parse(readFileSync(join(kept, m), 'utf8')).testFile)).toEqual([test, test]);
+    mkdirSync(dirname(test), { recursive: true });
+    writeFileSync(test, '');
+    const past = new Date(Date.now() - 60000);
+    utimesSync(test, past, past);
+    sweepRustCache(kept);
+    expect(readdirSync(kept)).toHaveLength(4);
+    writeFileSync(test, 'changed');
+    sweepRustCache(kept);
+    expect(readdirSync(kept)).toEqual([]);
   });
 });
 

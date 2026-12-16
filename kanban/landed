@@ -742,3 +742,4 @@ a-condition-refuses-a-nullable-boolean
 a-several-values-reply-in-a-named-field-is-refused-with-one-error-everywhere
 every-target-writes-and-reads-a-number-by-its-lexeme
 the-suite-compiles-the-bv-board-on-every-target
+the-board-s-kept-builds-are-shared-and-keyed-by-everything-they-re-built-from

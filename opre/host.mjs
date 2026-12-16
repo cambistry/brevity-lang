@@ -24,7 +24,7 @@ import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
 import { compileBeams, erlangVm } from './erlang.mjs';
 import { compileBinaries, rustActorOf } from './rust.mjs';
-import { isBuilt } from './built_from.mjs';
+import { KEPT, fetchKept, isBuilt, keep, keyOf, toolchainOf } from './kept_builds.mjs';
 
 // A folder's own actor: the entry when the folder is run or used, named by the folder.
 const ROOT_NAME = '__main__';
@@ -159,18 +159,21 @@ const readRecord = (file) => { try { return JSON.parse(readFileSync(file, 'utf8'
 // document is the dependency's type; a `.bv` actor is built as the root is, and its interface
 // is. Returns the root's build and every actor it uses, near or far, each once, an actor
 // before the ones that use it; `compiled`, the files this build compiled; `built`, those whose
-// binary (erlang's, rust's) it built. A file whose
-// source, compiler and the interfaces it uses are those of its last build reuses that build.
-// `compiler`: the compiler's hash (\`compilerHash()\`, or a test's stand-in).
-export async function build(app, { compiler = compilerHash(), target = 'js' } = {}) {
+// binary (erlang's, rust's) it built, neither beside it nor kept (opre/kept_builds.mjs). A file
+// whose source, compiler and the interfaces it uses are those of its last build reuses that
+// build. `compiler`: the compiler's hash (\`compilerHash()\`, or a test's stand-in);
+// `toolchain`, what else a binary is built from (`toolchainOf(target)`, or a stand-in); `kept`,
+// where binaries are kept.
+export async function build(app, { compiler = compilerHash(), target = 'js', toolchain, kept = KEPT } = {}) {
   if (!Object.hasOwn(TARGETS, target)) throw new Error(`'${target}' is no target opre builds: ${Object.keys(TARGETS).join(', ')}`);
   const deps = [];
   const compiled = [];
   const binaries = [];
-  const root = await buildFile(app, app.main, new Map(), deps, [], { compiler, compiled, target, binaries });
-  const pairs = binaries.map(([out, binary]) => [out, binary]);
-  if (target === 'erlang') compileBeams(pairs);
-  if (target === 'rust') compileBinaries(pairs, join(app.dir, BUILD_DIR, 'rust'));
+  if (target !== 'js') toolchain ??= toolchainOf(target);
+  const root = await buildFile(app, app.main, new Map(), deps, [], { compiler, compiled, target, binaries, toolchain, kept });
+  const done = ([, binary, file, key]) => keep(kept, key, binary, file);
+  if (target === 'erlang') compileBeams(binaries, done);
+  if (target === 'rust') compileBinaries(binaries, join(app.dir, BUILD_DIR, 'rust'), done);
   return { ...root, deps, compiled, built: binaries.map(([, , file]) => file) };
 }
 
@@ -230,9 +233,13 @@ async function buildFile(app, file, built, deps, using, run) {
     run.compiled.push(file);
   }
   // An erlang build is loaded as its .beam, a rust one run as its binary: each made here, unless
-  // the one there was built from this code (opre/built_from.mjs). A compiler change that
-  // generates the same code builds no binary.
-  if (run.target !== 'js' && !isBuilt(out, binaryOf(out, run.target))) run.binaries.push([out, binaryOf(out, run.target), file]);
+  // the one there or one kept is built from this code and toolchain (opre/kept_builds.mjs). A
+  // compiler change that generates the same code builds no binary.
+  if (run.target !== 'js') {
+    const binary = binaryOf(out, run.target);
+    const binaryKey = keyOf(out, run.target, run.toolchain);
+    if (!isBuilt(binary, binaryKey) && !fetchKept(run.kept, binaryKey, binary)) run.binaries.push([out, binary, file, binaryKey]);
+  }
   // What compiled but is likely a mistake, each time it's built or reused. A warning never fails the build.
   for (const w of warnings) process.stderr.write(`warning: ${w.message} (${relative(app.dir, file)}${w.line === undefined ? '' : `:${w.line}`})\n`);
   const result = { file, out, ...(run.target !== 'js' && { binary: binaryOf(out, run.target) }), warnings, service };
