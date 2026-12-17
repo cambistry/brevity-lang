@@ -1,132 +1,143 @@
 # Brevity
 
-Brevity is a language for writing actors that speak Plover, a JSON message
-protocol.
+**A language for programs that talk.**
 
-Actors are the center of the project: software is a tree of actors, actors
-communicate by Plover messages, and every actor is understood in the context
-that hosts it. Brevity is the source language that makes that model small enough
-to write directly.
+Brevity is a general-purpose programming language with one firm opinion: a
+program is a society of **actors**. Each actor keeps its own state, and actors
+work together only by sending one another messages. Every message is plain
+JSON, in a protocol called **Plover**.
 
-The file is the actor. Its public surface is the set of messages it accepts.
-Its dependencies are actors in its surrounding context. Its state can be
-captured, hydrated, moved, tested, and compiled across runtimes without changing
-the conceptual model.
+That opinion isn't a framework you adopt or a library you import. It is the
+grammar.
 
-Brevity currently compiles to JavaScript, Rust, Erlang, and a browser-oriented
-JavaScript host.
+## Architecture in the punctuation
 
-## Why Actors and Plover
+In most languages, the important facts about a function live in comments and
+conventions: who may call it, whether it changes anything, whether anyone
+waits for its answer. In Brevity they are part of the name, and the compiler
+holds you to them.
 
-Most application code has to cross boundaries: process boundaries, language
-boundaries, trust boundaries, device boundaries, and time boundaries between
-state capture and replay. Brevity treats those boundaries as the ordinary shape
-of the program instead of as exceptional infrastructure.
+| You write | It means |
+| --- | --- |
+| `@balance` | public: other actors can send this message |
+| `deposit!` | changes state |
+| `notify.` | changes state and sends no reply; nobody waits for it |
+| `balance *Integer` | a cell: state that can change, owned by one actor |
+| `use Store = "…"` | a dependency: an actor this one may talk to |
 
-In Brevity's model:
+A function that changes state without a `!` doesn't compile. Neither does one
+that asks another actor to change, through that actor's `!` function, without
+being marked itself. Read a program's names and you know where its effects are.
 
-- an actor is the unit of behavior
-- a message is the unit of interaction
-- an actor's context defines what it can address
-- public handlers define the actor's message surface
-- actor state can be captured and hydrated through the same model
-- foreign runtimes are just actors that speak Plover
-
-Brevity exists to make that model feel local while keeping the boundary visible.
-Calling another actor can read like a function call, but the source still knows
-that a message is being sent to a declared participant.
-
-## What Brevity Adds
-
-Brevity is intentionally narrow. It is not trying to replace JavaScript, Rust,
-or Erlang as a general-purpose language. It is for the application layer of
-actor-shaped systems: handlers, state transitions, dependencies, replies, and
-typed message contracts.
-
-The language keeps a small center of gravity:
-
-- `@name` defines a public message handler
-- `use` declares the file singleton's DI: its dependencies and load-time params
-- `Name = *(...) -> { ... }` declares an actor with a `new` (which builds actors)
-- `term Name(...)` declares a value type (constructs values)
-- `*Type` marks a mutable cell or actor-shaped binding
-- `*Name(...)` asks the named actor's `new` for an actor
-- replies are explicit data shapes
-- local and remote interaction share one message-oriented model
-
-That is the philosophical bet: if the language is honest about actors and
-messages at the source level, then distribution, interop, testing, and
-serialization can become normal language concerns rather than framework glue.
-
-## Tiny Example
+## A small bank
 
 ```brevity
-count *Integer = 0
+Account = *(@owner: Text, opening: Integer = 0) -> {
+  balance *Integer = opening
 
-@inc! = {
-  count <- count + 1
-  return value: count
+  @deposit! = (amount Integer) -> { balance <- balance + amount }
+  @withdraw! = (amount Integer) -> { balance <- balance - amount }
+  @balance = () -> balance
 }
 
-@get = () -> value: count
+alice = Account(owner: "Alice", opening: 100)
+bob = Account(owner: "Bob")
+
+@pay! = (amount Integer) -> {
+  alice.withdraw!(amount)
+  bob.deposit!(amount)
+}
+
+@balances = () -> (alice: alice.balance(), bob: bob.balance())
 ```
 
-The file hosts one actor. `@inc!` and `@get` are public messages. `count` is
-an actor cell — the `*` prefix marks it as a mutable, actor-shaped binding
-rather than a plain Integer value.
+`Account` describes a kind of actor, and each `Account(…)` builds a new one.
+Alice and Bob are separate actors, each with a `balance` that only its own
+account can change. Everyone else has to ask, by calling a public function.
 
-## Boundary Example
+The file is an actor too, and `@pay!` and `@balances` are its public
+functions. `@pay!` needs its `!`: it changes two accounts. Leave the `!` off
+and the compiler refuses, with `'@pay' writes (bob.deposit!(…)), so it must be
+named '@pay!' or '@pay.'`.
+
+From the outside, each call is a JSON message and its reply (abridged):
+
+```
+→ { "id": "1", "op": { "pay!": 30 }, "ty": "Integer" }
+→ { "id": "2", "op": "balances" }
+← { "id": "2", "re": { "alice": 70, "bob": 30 } }
+```
+
+So anything that can send JSON can use the bank: a web page, a test, another
+service, a program written in another language. No client library and no glue
+code. Inside the file, `alice.withdraw!(amount)` is the same kind of message,
+sent from one actor to another.
+
+## A page that keeps itself current
 
 ```brevity
-use Store = "/services/store" as {
-  get (key: Text) -> (value: Text)
-}
+use document
+use :div, :p, :button = HTML
 
-@fetch = (key: Text) -> {
-  :value Text = Store.get(:key)
-  return :value
-}
+clicks *Integer = 0
+
+panel = <div>
+  <p>Clicked {{ clicks }} times</p>
+  <button onclick={ clicks <- clicks + 1 }>Click me</button>
+</div>
+
+body = document.body()
+body.append!(panel)
 ```
 
-`Store.get(...)` looks direct, but `Store` is declared in the actor's context.
-The call is a typed message across an explicit boundary.
+The page is an actor (`document`), and so is every element on it. Writing
+`<div>` asks the `HTML` actor for a new one, the way `Account(…)` asked for an
+account.
 
-## Repository Map
+Double braces make a value live. `{{ clicks }}` subscribes to the `clicks`
+cell, so each click changes the cell and that one piece of text updates.
+Nothing else is redrawn, and nothing sits in between: no virtual DOM and no
+state library, just actors sending messages.
 
-- [docs/README.md](./docs/README.md) is the documentation index.
-- [docs/PLOVER.md](./docs/PLOVER.md) introduces Brevity's actor model and the
-  Plover protocol.
-- [docs/VALUES_AND_ACTORS.md](./docs/VALUES_AND_ACTORS.md) explains the
-  value/actor runtime axis.
-- [LANGUAGE_OVERVIEW.md](./LANGUAGE_OVERVIEW.md) gives the compact language
-  model.
-- [docs/LLM_WRITING_BREVITY.md](./docs/LLM_WRITING_BREVITY.md) gives agents a
-  fast path for generating current Brevity source.
-- [docs/SYNTAX_CRIB.md](./docs/SYNTAX_CRIB.md) is a compact current syntax
-  pattern sheet.
-- [LANGUAGE_FEATURES.md](./LANGUAGE_FEATURES.md) indexes implemented feature
-  notes and test-backed examples.
-- [USAGE.md](./USAGE.md) documents the host API, compile targets, and wire
-  format.
-- [docs/NOTES.md](./docs/NOTES.md) indexes the design-note archive.
-- [docs/PUBLIC_RELEASE.md](./docs/PUBLIC_RELEASE.md) tracks remaining
-  public-release hygiene.
+## What falls out of the model
 
-## Current Status
+- **Tests are conversations.** A test sends an actor messages and checks its
+  replies, the same JSON it would exchange with anything else.
+- **State you can hold in your hand.** An actor's state can be captured as a
+  JSON snapshot and poured into a new actor, which carries on from there. A
+  snapshot is a backup, a clone, or a starting point.
+- **Values stay values.** Numbers, text, lists and records are plain data:
+  copied, never changed in place. Anything with identity and changing state is
+  an actor, reached only by its address. Shared mutable memory has nowhere to
+  hide.
+- **One program, many runtimes.** The same source compiles to JavaScript,
+  Erlang, Rust and the browser, and the tests run against each.
 
-Brevity is early, experimental language infrastructure. The compiler, runtime
-targets, tests, and design notes are moving together. Public readers should
-start with Plover and the language overview before treating individual notes as
-settled specification.
+## Status
 
-## Development
+Brevity is young and moving quickly. The compiler, the runtimes and the tests
+move together, and the tests are the specification: where a note and a test
+disagree, the test wins.
+
+## Learn more
+
+- [Plover](./docs/PLOVER.md): the actor model and the protocol.
+- [Language overview](./LANGUAGE_OVERVIEW.md): the language in one sitting.
+- [Values and actors](./docs/VALUES_AND_ACTORS.md): the two kinds of thing.
+- [Syntax crib](./docs/SYNTAX_CRIB.md): current forms at a glance.
+- [Feature notes](./LANGUAGE_FEATURES.md), each beside the tests that back it.
+- [Usage](./USAGE.md): the host API, compile targets and wire format.
+- [Writing Brevity with an LLM](./docs/LLM_WRITING_BREVITY.md).
+- [Documentation index](./docs/README.md) and [design notes](./docs/NOTES.md).
+
+## Try it
 
 ```bash
 npm install
 npm test
 ```
 
-The package exports a small JavaScript host API:
+From JavaScript:
 
 ```js
 import { extract, compile } from 'brevity-lang';
@@ -135,5 +146,5 @@ const { ast, interface: iface } = extract(source);
 const output = compile(ast, { target: 'js' });
 ```
 
-`extract()` parses source and returns host-facing metadata. `compile()` validates
-the AST and emits code for a target runtime.
+`extract()` parses a file and describes its public surface; `compile()`
+checks it and emits code for a target runtime.
