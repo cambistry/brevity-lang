@@ -128,3 +128,62 @@ Run, `main` (5e367f58) beside the branch, js / erlang / rust. "=" : the three ag
 
 Not probed: a group as a named arg's value; a public `@f = ( … )` of mixed profiles in its
 service document.
+
+## Sent back from review (2026-12-17)
+
+Reviewed at `15d0a43e`, on `main` 40faedff. Probed with 14 more shapes on js, erlang and rust:
+the three targets agree everywhere. Literal-union heads, `return unhandled` in a clause, a
+recursive group, a group as a named or positional arg, a condition head under `|>`, a public
+`@f` of three profiles (its service document lists all three), a `!` group writing a cell,
+`(() -> "none", else -> "some")` with 0, 1 and 2 args, and an untyped name beside a literal all
+answer as they should.
+
+1. **Regression: a group bound to a function-typed name is refused.**
+
+   ```brevity
+   f (Integer) -> (Text) = (0 -> "z", else -> "o")
+   ```
+
+   | Form, in a body or at file level | `main` | branch |
+   |---|---|---|
+   | `(0 -> "z", else -> "o")` | `z` / `o`, all three targets | "function signature mismatch: expected (Integer) -> (Text), got () -> (Text)" |
+   | `(0 -> "z", (m Integer) -> "a")` | compiles | same refusal |
+   | `((m Integer) -> "a", else -> "o")` | refused (else not last, by `main`'s old rule) | same refusal |
+
+   The group is typed by its empty `functionNode([], null)`, not its clauses. An untyped
+   `g = ( … )` passed as `&g` to a `(Integer) -> (Text)` param compiles, so Want 4's rule
+   exists; the typed binding doesn't use it.
+
+2. **A group's value shows its hidden name on the wire.**
+
+   ```brevity
+   @mk = { return (0 -> "z", (s Text) -> s) }
+   ```
+
+   replies `re: "#<:~__clauses0>"` on every target (its `ty`, both profiles, is right). Stage A's
+   review flagged `__clause` names leaking into errors; the errors here are clean.
+
+3. **A clause after a union that takes it isn't refused.**
+
+   ```brevity
+   f = (
+     (x Integer | Text) -> "either"
+     (x Integer) -> "int"
+   )
+   ```
+
+   compiles; clause 2 never matches. `shadows` (src/clause_lists.js) compares types with `===`,
+   so a union or a type node is never seen to take a later clause's.
+
+Not probed: a group as a cell's value.
+
+### Before readying again
+
+1. A group bound to a function-typed name, in a body and at file level, is checked by the rule
+   a function-typed param uses (a clause takes each of the type's args and gives what it gives).
+   A runtime test on every target, `main`'s two compiling forms among its cases.
+2. A group's value has an address with no `__clauses` in it, as a lambda's value has; asserted in
+   `overload_values.test.js`.
+3. `shadows` sees an earlier union, or `Anything`, taking a later clause's types, with a
+   compile-error test. If that's more than a narrow change, file it at the top of To Do and name
+   it here.
