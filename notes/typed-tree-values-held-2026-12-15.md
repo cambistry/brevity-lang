@@ -77,9 +77,7 @@ representation with. A value's tag in such a slot is read off the value, never o
   unique and unordered, their canonical order sorted (`object-model-2026-12-02.md`); the wire is
   unchanged. A map is then only ever a term's fields, never a tuple's names.
 
-## Open
+## Settled
 
-- On rust, a slot typed `Integer`, `Text`, `Blob`, `Decimal`, `Float` or `Boolean` holds a native
-  Rust value, its type saying what it is: a Blob there is a `String`, as a Text is. Whether those
-  slots hold `Value` too (the value saying what it is everywhere, as on js and erlang) or keep
-  their natives is open: the cost is the backend's typed arithmetic and method tables.
+- On rust, whether a typed slot holds `Value` or keeps its native: it keeps its native, and a Blob
+  is held as its bytes (`notes/rust-typed-slots-hold-natives-2026-12-16.md`).
