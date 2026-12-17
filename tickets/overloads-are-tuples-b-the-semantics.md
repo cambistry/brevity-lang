@@ -116,3 +116,10 @@ Run, `main` (5e367f58) beside the branch, js / erlang / rust. "=" : the three ag
 
 Not probed: a group as a named arg's value; a public `@f = ( … )` of mixed profiles in its
 service document.
+
+## Blocked
+
+On `local-and-remote-still-times-out-under-full-suite-load` (Queued): the readying's full suite
+fails on that test's js timeout four runs in five (the same on `main`, under load). Everything else
+is done and green: the branch is rebased on `main` d24d2b16 (the call-object ops), its tests take
+the call object, 58/58 on js, erlang, rust and browser. Next: once that lands, `review.mjs` again.
