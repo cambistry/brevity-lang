@@ -1381,12 +1381,18 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             if (bs.type === 'TypedAssign') {
               if (bs.typeNameEnc === 'Tuple' && bs.value.type === 'FunctionCallExpr') {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bs.value, typeEnv)};`);
+              } else if (bs.typeNameEnc === 'Tuple' && (bs.value.type === 'ObjectConstructor' || bs.value.type === 'ObjectLiteral')) {
+                // A tuple built here is held as built, as a body's bind holds it.
+                blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
               } else {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${rustInlineTypedValue(bs, typeEnv, `${I}    `, blockLines)};`);
               }
             } else if (bs.type === 'Assign') {
               const knownType = inferLiteralType(bs.value);
-              if (knownType) {
+              if (bs.value.type === 'ObjectConstructor' || bs.value.type === 'ObjectLiteral') {
+                // A tuple built here is held as built, as a body's bind holds it.
+                blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
+              } else if (knownType) {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(knownType)} = ${genRustExpr(bs.value, typeEnv)};`);
               } else {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
@@ -1404,6 +1410,14 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               blockLines.push(`${I}    ${cellInsert(bs.name, bsVal, t)}`);
             } else if (bs.type === 'WhileStatement') {
               blockLines.push(genRustWhileStatement(bs, typeEnv, `${I}    `));
+            } else if (bs.type === 'DestructureAssign') {
+              genRustDestructureAssign(bs, typeEnv, sCtx, `${I}    `, blockLines, 0, fnDefs);
+            } else if (bs.type === 'ListDestructure') {
+              blockLines.push(genRustListDestructure(bs, typeEnv, `${I}    `));
+            } else if (bs.type === 'ExprStatement') {
+              blockLines.push(`${I}    ${genRustExpr(bs.expr, typeEnv).replace(/\.one\(\)$/, '')};`);
+            } else {
+              throw new Error(`rust: a '${bs.type}' statement in a function inlined into a destructure has no code`);
             }
           }
           if (fnReturnNode) {

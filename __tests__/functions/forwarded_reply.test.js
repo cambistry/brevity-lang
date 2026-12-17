@@ -59,8 +59,8 @@ describe('a reply that forwards one call', () => {
     tp = (c Counter) -> { return c.get() }
     tv = (c Counter) -> { c.get() }
     tb = (c Counter) -> {
-      v (value: Integer) = c.get()
-      return v
+      :value Integer = c.get()
+      return :value
     }
     @viaReturn = {
       :value Integer = tp(Counter(10))

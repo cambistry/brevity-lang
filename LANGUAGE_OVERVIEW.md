@@ -106,19 +106,19 @@ the same message-shaped idea.
 
 That bundle is a tuple: positionals, then named fields, in parens. Parens build
 one wherever a value stands, and its type is its shape, written in the same
-form. `Tuple` names nothing: there is no tuple type or constructor beyond the
-shape.
+form. A shape types a function's args and reply, never a bound name: a name
+holds a tuple built and bound untyped, or a value of a named type
+(`term Pair(Integer, Integer)`, then `o Pair`). A bind takes one value: a
+call's several are taken apart (`a, :k = f(n)`). `Tuple` names
+nothing: there is no tuple type or constructor beyond the shape.
 
 ```brevity
 p = (1, k: "a")                        \ a tuple, of the shape (Integer, k: Text)
-pts List[(Integer, Integer)] = [(1, 2), (3, 4)]
-r = f(n) as (Integer, k: Text)         \ a whole reply, as its shape
 n, :k = p                              \ taken apart by a destructure
 ```
 
 `(5)` is `5`; `(k: 1)` is a tuple. A tuple travels by value and has no address:
-a cell of a shape is a compile error, and state that groups values takes a
-named type (`term Pos(x: Integer, y: Integer)`, `pos *Pos`). Keys computed at
+state that groups values takes a named type (`term Pos(x: Integer, y: Integer)`, `pos *Pos`). Keys computed at
 run time are Map's.
 
 ## Surface Forms and Effects

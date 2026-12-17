@@ -338,8 +338,7 @@ const edgeCaseScript = `
 
 
   @fooStruct = () -->
-    s (result: Integer) = square(10)
-    result: x Integer = s
+    result: x Integer = square(10)
     return :x
   end @fooStruct
 

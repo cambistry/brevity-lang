@@ -1,35 +1,38 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 // Parens build a tuple wherever a value may stand (notes/tuple-is-a-form-2026-12-07.md): a comma
-// or a leading name inside them makes one; `(x)` is `x`. A shape is a type, in a bind, a param and
-// a union, and a destructure of a value of one takes its entries' types. A List's elements are
-// values, never tuples (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+// or a leading name inside them makes one; `(x)` is `x`. A name holding one is bound untyped, or
+// typed by a `term`: a shape types only a function's args and reply
+// (notes/a-tuple-shape-types-only-a-function-2026-12-16.md). A List's elements are values, never
+// tuples (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
 describe('parens build a tuple', () => {
   const script = `
-    sum = (o (Integer, Integer)) -> {
-      a, b = o
+    term Pair(Integer, Integer)
+    term Keyed(Integer, k: Integer)
+    sum = (o Pair) -> {
+      a, b = ...o
       return a + b
     }
-    named = (o (Integer, k: Integer)) -> {
-      a, k: k = o
+    named = (o Keyed) -> {
+      a, k: k = ...o
       return a * 10 + k
     }
     @bound = (n Integer) -> {
-      o (Integer, Integer) = (n, n + 1)
-      p (k: Integer) = (k: n)
+      o = (n, n + 1)
+      p = (k: n)
       a, b = o
       k: k = p
       return a * 100 + b * 10 + k
     }
     @args = (n Integer) -> {
-      return a: sum((n, 2)), b: named((n, k: 3))
+      return a: sum(Pair(n, 2)), b: named(Keyed(n, k: 3))
     }
     @chosen = (n Integer) -> {
-      o (Integer, k: Integer) | null = if (n > 0) (n, k: 1) else null
+      o Keyed | null = if (n > 0) Keyed(n, k: 1) else null
       return o == null
     }
     @piped = (n Integer) -> {
-      r Integer = (n, 2) |> sum
+      r Integer = Pair(n, 2) |> sum
       return r
     }
     @grouped = (n Integer) -> {
@@ -38,7 +41,7 @@ describe('parens build a tuple', () => {
     }
     @read = (n Integer) -> {
       o = (n, a: "x")
-      p (Integer, a: Text) = (n, a: "y")
+      p = (n, a: "y")
       return a: o.a, b: p.a
     }
   `;
@@ -65,7 +68,7 @@ describe('parens build a tuple', () => {
     );
   });
 
-  it('a field read by name, bound with its shape or without', async () => {
+  it('a field read by name', async () => {
     await expectBehavior(script,
       { input: { id: '8', op: [[4], 'read'], ty: 'Integer', fr: 'c' } },
       { output: { id: '8', re: { a: 'x', b: 'y' }, ty: { a: 'Text', b: 'Text' }, to: 'c' } },
@@ -73,55 +76,90 @@ describe('parens build a tuple', () => {
   });
 });
 
-// A tuple passed to a param of a shape is checked against it, written in the call or bound first
-// with no type: its shape is the literal's, and a rebind keeps it. A typed bind of it is checked too.
-describe('a tuple passed to a shape param — compile errors', () => {
+// A tuple shape types no bound name: a param, a local, a cell, an interface's param or a union's
+// member, positional or named, nor a call's reply bound by `as`. A one-slot shape is its slot's
+// type.
+describe('a name typed by a tuple shape — compile errors', () => {
+  const refused = "a name isn't typed by a tuple shape, which types a function's args and reply";
+
+  it('a param', () => {
+    expect(() => compileSource(`
+      sum = (o (Integer, Integer)) -> 1
+      @f = { return sum(1) }
+    `)).toThrow(refused);
+  });
+
+  it('a named param', () => {
+    expect(() => compileSource(`
+      @f = (o (k: Integer)) -> 1
+    `)).toThrow(refused);
+  });
+
+  it('a local', () => {
+    expect(() => compileSource(`
+      @f = (n Integer) -> {
+        o (Integer, Integer) = (n, n + 1)
+        return 1
+      }
+    `)).toThrow(refused);
+  });
+
+  it('a member of a union', () => {
+    expect(() => compileSource(`
+      @f = (n Integer) -> {
+        o (Integer, k: Integer) | null = null
+        return 1
+      }
+    `)).toThrow(refused);
+  });
+
+  it('a cell', () => {
+    expect(() => compileSource(`
+      o *(Integer, Integer) = (1, 2)
+      @f = { return 1 }
+    `)).toThrow(refused);
+  });
+
+
+  it("an interface's param", () => {
+    expect(() => compileSource(`
+      use Sink = "Sink" as { take (o: (Integer, Integer)) -> () }
+      @f = { return 1 }
+    `)).toThrow(refused);
+  });
+
+  it("a call's reply bound by as: a bind takes one value", () => {
+    expect(() => compileSource(`
+      two = () -> (1, 2)
+      @f = {
+        x = two() as (Integer, Integer)
+        return ...x
+      }
+    `)).toThrow("a bind takes one value, and 'as' a tuple shape makes no several values one");
+  });
+
+  it('a one-slot shape is its slot', () => {
+    expect(() => compileSource(`
+      @f = (o (Integer | Text)) -> 1
+    `)).not.toThrow();
+  });
+});
+
+// A term is nominal: a tuple of its shape is not one.
+describe('a tuple passed to a term param — compile errors', () => {
   it('written in the call', () => {
     expect(() => compileSource(`
-      g = (o (Integer, n: Integer)) -> 1
-      @f = { return g((1, 2)) }
-    `)).toThrow("'g()' positional arg 1: '(Integer, Integer)' is not assignable to '(Integer, n: Integer)'");
+      term Keyed(Integer, n: Integer)
+      g = (o Keyed) -> 1
+      @f = { return g((1, n: 2)) }
+    `)).toThrow("'g()' positional arg 1: '(Integer, n: Integer)' is not assignable to 'Keyed'");
   });
 
-  it('bound first with no type', () => {
+  it('one built by the term is taken', () => {
     expect(() => compileSource(`
-      g = (o (Integer, n: Integer)) -> 1
-      @f = {
-        o = (1, 2)
-        return g(o)
-      }
-    `)).toThrow("'g()' positional arg 1: '(Integer, Integer)' is not assignable to '(Integer, n: Integer)'");
-  });
-
-  it('rebound to another shape', () => {
-    expect(() => compileSource(`
-      g = (o (Integer, n: Integer)) -> 1
-      @f = {
-        o = (1, 2)
-        o = (3, n: 4)
-        return g(o)
-      }
-    `)).toThrow("'g()' positional arg 1: '(Integer, Integer)' is not assignable to '(Integer, n: Integer)'");
-  });
-
-  it('bound to a typed local', () => {
-    expect(() => compileSource(`
-      g = (o (Integer, n: Integer)) -> 1
-      @f = {
-        o = (1, 2)
-        p (Integer, n: Integer) = o
-        return g(p)
-      }
-    `)).toThrow("Cannot bind 'p (Integer, n: Integer)' to a value that is (Integer, Integer)");
-  });
-
-  it('one of its shape is taken', () => {
-    expect(() => compileSource(`
-      g = (o (Integer, n: Integer)) -> 1
-      @f = {
-        o = (1, n: 2)
-        return g(o)
-      }
+      term Keyed(Integer, n: Integer)
+      g = (o Keyed) -> 1
+      @f = { return g(Keyed(1, n: 2)) }
     `)).not.toThrow();
   });
 });

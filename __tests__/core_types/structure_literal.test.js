@@ -23,13 +23,6 @@ describe('RHS object literal', () => {
       return ...s
     end @posThree
 
-    @posTyped = () -->
-      a Integer = 7
-      b Integer = 8
-      s (Integer, Integer) = (a, b)
-      return ...s
-    end @posTyped
-
     \ named
 
     @namedSigil = () -->
@@ -82,13 +75,6 @@ describe('RHS object literal', () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'posThree', fr: 'c' } },
       { output: { id: '2', re: [1, 2, 3], ty: ['Integer', 'Integer', 'Integer'], to: 'c' } },
-    );
-  });
-
-  it('s (Integer, Integer) = (a, b) — typed by its shape', async () => {
-    await expectBehavior(script,
-      { input: { id: '3', op: 'posTyped', fr: 'c' } },
-      { output: { id: '3', re: [7, 8], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
@@ -151,14 +137,6 @@ describe('a tuple in parens on a bind', () => {
       x = (1, b: 2)
       return x
     }
-    @typedPositional = {
-      x (Integer, Integer) = (1, 2)
-      return ...x
-    }
-    @typedKeyed = {
-      x (a: Integer) = (a: 1)
-      return ...x
-    }
     @typedBare = {
       x = a: 1
       return ...x
@@ -220,20 +198,6 @@ describe('a tuple in parens on a bind', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed', fr: 'c' } },
       { output: { id: '1', re: [1, { b: 2 }], ty: ['Integer', { b: 'Integer' }], to: 'c' } },
-    );
-  });
-
-  it('typed: x (Integer, Integer) = (1, 2)', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'typedPositional', fr: 'c' } },
-      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-    );
-  });
-
-  it('typed: x (a: Integer) = (a: 1)', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'typedKeyed', fr: 'c' } },
-      { output: { id: '1', re: { a: 1 }, ty: { a: 'Integer' }, to: 'c' } },
     );
   });
 

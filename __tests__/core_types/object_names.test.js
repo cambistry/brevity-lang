@@ -15,14 +15,17 @@ describe('a tuple\'s names, sorted on the wire', () => {
       return z: inner, y: "y"
     }
 
-    @last = (n Integer, o (a: Integer)) -> {
+    term A(a: Integer)
+    term M(m: Integer)
+    @last = (n Integer, o A) -> {
       return o
     }
-    both = (a (m: Integer)) -> {
-      return ...a, n: 1
+    both = (a M) -> {
+      :m Integer = ...a
+      return :m, n: 1
     }
     @viaFn = {
-      given = (m: 2)
+      given = M(m: 2)
       :m Integer, :n Integer = both(given)
       return :m, :n
     }
@@ -49,13 +52,13 @@ describe('a tuple\'s names, sorted on the wire', () => {
     );
   });
 
-  // A tuple is unpacked by the shape the compiler knows or by the message's `ty`, never by
-  // looking at the value: a tuple last among positional values is one of them.
-  describe('a tuple, a positional value', () => {
+  // A value of fields is unpacked by the type the compiler knows or by the message's `ty`, never
+  // by looking at the value: a term's value last among positional values is one of them.
+  describe('a term\'s value, a positional value', () => {
     it('last among an op\'s args', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: ['Integer', [{ a: 'Integer' }]], fr: 'c' } },
-        { output: { id: '1', re: { a: 2 }, to: 'c', ty: { a: 'Integer' } } },
+        { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: ['Integer', ':A'], fr: 'c' } },
+        { output: { id: '1', re: { a: 2 }, to: 'c', ty: ':A' } },
       );
     });
 

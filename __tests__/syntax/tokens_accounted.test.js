@@ -90,7 +90,7 @@ describe('input the parser dropped is an error', () => {
   });
 
   it('a stray token in a tuple', () => {
-    expect(() => compileSource('@f = {\n  s = (1, +, 2)\n  return 1\n}\n')).toThrow("Expected RPAREN, got PLUS '+'");
+    expect(() => compileSource('@f = {\n  s = (1, +, 2)\n  return 1\n}\n')).toThrow("Unexpected token in expression: PLUS '+'");
   });
 
   it('`end Name` that names another class', () => {

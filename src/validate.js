@@ -1,6 +1,5 @@
 import { assignable, widenLiteral, literalsType } from './assignable.js';
 import { isShapeEnc, heldTy, held } from './shape_holds.js';
-import { typeShown } from './type_shown.js';
 import { bindTupleSlots } from './tuple_slots.js';
 import { typeParamsFromDefaults } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
@@ -1342,7 +1341,6 @@ function validateProgram(ast, options = {}) {
   validateCrossModuleTypeRefs(ast, dependencyNames, remotesParsed);
   // ── Every name in type position is a type (src/type_names.js) ──────────
   resolveTypeNames(ast, remotesParsed);
-  refuseShapeCells(ast);
   // ── Every value and binding typed (src/typing.js) ───────────────────────
   // An element's type first: its document's, what the calls that reply one take.
   markElementTypes(ast, remotesParsed);
@@ -2062,26 +2060,6 @@ function typeHoleReplies(ast) {
         }
       }
     }
-  }
-}
-
-// A tuple has no address (notes/tuple-is-a-form-2026-12-07.md): a cell or a local ref of a shape,
-// or of a union holding one, is refused. A group of values kept as state is a named type.
-function refuseShapeCells(ast) {
-  const holdsShape = (t) => isShapeEnc(t) || (Array.isArray(t) && t[0] === '%or' && t.slice(1).some(isShapeEnc));
-  const refuse = (name, t) => {
-    const shape = isShapeEnc(t) ? t : t.slice(1).find(isShapeEnc);
-    throw new Error(`'${name}' is a cell of ${typeShown(t)}: a tuple has no address. Declare a value type for it: 'term T${typeShown(shape)}'`);
-  };
-  const visit = (n) => {
-    if (!n || typeof n !== 'object') return;
-    if (Array.isArray(n)) { n.forEach(visit); return; }
-    if (n.type === 'RefDecl' && holdsShape(n.typeNameEnc)) refuse(n.name, n.typeNameEnc);
-    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
-  };
-  for (const actor of ast.actors || []) {
-    for (const d of actor.stateVarDecls || []) if (d.isRef && holdsShape(d.typeNameEnc)) refuse(d.name, d.typeNameEnc);
-    visit(actor.functions);
   }
 }
 

@@ -1,22 +1,21 @@
 import { expectBehavior } from '../helpers.js';
 
-// Returning a sole tuple-typed value returns it as the reply: its
-// positional and named fields spread, exactly like `return ...r`. This makes
-// `r (x: Integer) = f(); return r` a transparent forward of f's reply (a bind
-// typed by a shape takes the whole reply). Explicit and implicit forms agree.
+// Returning a sole tuple value returns it as the reply: its positional and named fields
+// spread, exactly like `return ...r`. A named reply taken apart and replied, `:x Integer = f();
+// return :x`, reaches the caller under its name. Explicit and implicit forms agree.
 
 describe('returning a tuple forwards a reply', () => {
   const script = `
     g = (n Integer) -> { return x: n }
-    f = (n Integer) -> { r (x: Integer) = g(n); return r }
-    fi = (n Integer) -> { r (x: Integer) = g(n); r }
+    f = (n Integer) -> { :x Integer = g(n); return :x }
+    fi = (n Integer) -> { :x Integer = g(n); :x }
 
     @testReturn = { :x Integer = f(1); return result: x }
 
     @testImplicit = { :x Integer = fi(2); return result: x }
 
     @testLambda = {
-      fl = () -> { r (x: Integer) = g(3); r }
+      fl = () -> { x: v Integer = g(3); x: v }
       :x Integer = fl()
       return result: x
     }
@@ -44,13 +43,6 @@ describe('returning a tuple forwards a reply', () => {
 
 describe('returning a tuple built here spreads its fields', () => {
   const script = `
-    fp = (r (Integer, Integer)) -> { r }
-    @testParam = {
-      p = (4, 5)
-      t (Integer, Integer) = fp(p)
-      return t
-    }
-
     @testPositional = {
       r = (100, 200)
       return r
@@ -67,12 +59,6 @@ describe('returning a tuple built here spreads its fields', () => {
     }
   `;
 
-  it('a tuple param returned whole', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'testParam', fr: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [4, 5], to: 'c' }) },
-    );
-  });
   it('positional tuple spreads its positionals', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'testPositional', fr: 'c' } },

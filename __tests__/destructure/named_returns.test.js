@@ -129,20 +129,6 @@ describe('named destructure — accepted', () => {
     );
   });
 
-  it('a bind typed by a shape takes the whole reply', () => {
-    expect(() => compileSource(`
-      f = (n Integer) -> { return value: n }
-      @run = { r (value: Integer) = f(7); return r }
-    `)).not.toThrow();
-  });
-
-  it('callee returns a tuple bound by its shape', () => {
-    expect(() => compileSource(`
-      g = (n Integer) -> { return x: n }
-      f = (n Integer) -> { r (x: Integer) = g(n); return r }
-      @test = { :x Integer = f(1); return result: x }
-    `)).not.toThrow();
-  });
 });
 
 describe('positional result — bind by position', () => {

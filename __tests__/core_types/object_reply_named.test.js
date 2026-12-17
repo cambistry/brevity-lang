@@ -1,14 +1,13 @@
 import { expectBehavior } from '../helpers.js';
 
 // A reply that is a tuple is unpacked by its `ty` (notes/object-model-2026-12-02.md): its last
-// tag a map, its last value is its named part. Bound typed by its shape, its named values are
-// there, one holding null as one holding a value.
+// tag a map, its last value is its named part. Taken apart, its named values are there, one
+// holding null as one holding a value.
 describe('a tuple a reply holds, its named values', () => {
   const script = `
     use Svc = "Svc" as { get () -> (Integer?, Integer, k: Integer?) }
     @got = {
-      o (Integer?, Integer, k: Integer?) = Svc.get()
-      _, p Integer, :k Integer? = o
+      _, p Integer, :k Integer? = Svc.get()
       return v: k, p: p
     }
   `;

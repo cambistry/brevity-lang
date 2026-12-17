@@ -195,22 +195,23 @@ describe('General unions — valid syntax', () => {
   });
 });
 
-// After a `|`, any type: a tuple, a structure, a function type, as before it.
+// After a `|`, any type a name may hold: a function type, as before it. A tuple shape types no
+// name, alone or in a union (notes/a-tuple-shape-types-only-a-function-2026-12-16.md).
 describe('General unions — a member after the bar is any type', () => {
-  it('a tuple, in a param', () => {
-    expect(() => compileSource(`@f = (x Integer | (Integer, Integer)) -> 1\n`)).not.toThrow();
+  it('a tuple, in a param: refused', () => {
+    expect(() => compileSource(`@f = (x Integer | (Integer, Integer)) -> 1\n`)).toThrow("a name isn't typed by a tuple shape");
   });
 
-  it('a structure, in a cell: a tuple has no address', () => {
-    expect(() => compileSource(`c *Integer | (a: Integer, b: Text) = 1\n@get = () -> 1\n`)).toThrow('a tuple has no address');
+  it('a structure, in a cell: refused', () => {
+    expect(() => compileSource(`c *Integer | (a: Integer, b: Text) = 1\n@get = () -> 1\n`)).toThrow("a name isn't typed by a tuple shape");
   });
 
   it('a function type, in a cell', () => {
     expect(() => compileSource(`f *Integer | (Integer) -> (Integer) = 1\n@get = () -> 1\n`)).not.toThrow();
   });
 
-  it('a tuple, in a local', () => {
-    expect(() => compileSource(`@test = { x Integer | (Integer, Integer) = 1; return result: 0 }\n`)).not.toThrow();
+  it('a tuple, in a local: refused', () => {
+    expect(() => compileSource(`@test = { x Integer | (Integer, Integer) = 1; return result: 0 }\n`)).toThrow("a name isn't typed by a tuple shape");
   });
 
   it('a tuple, in a header\'s return type, either side of the bar', () => {

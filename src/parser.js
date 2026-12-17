@@ -4455,18 +4455,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // :name → named field, var name = key name
       return { key: name, expr: AST.identifier(name), type: null };
     }
-    if (peek().type === 'NUMBER') {
-      const numTok = take();
-      let typeName = null;
-      if (isTypeAttestation()) typeName = consumeTypeAttestation();
-      return { positional: true, expr: makeNumLiteral(numTok), type: typeName };
-    }
-    if (peek().type === 'STRING' || peek().type === 'INTERP_STRING') {
-      const expr = consumeStringExpr();
-      let typeName = null;
-      if (isTypeAttestation()) typeName = consumeTypeAttestation();
-      return { positional: true, expr, type: typeName };
-    }
     // IDENT as Type → positional typed variable
     if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1]?.value === 'as') {
       const name = take().value;
@@ -4484,12 +4472,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       return { key, expr, type: typeName };
     }
-    // bare IDENT → positional untyped
-    if (peek().type === 'IDENT') {
-      const name = take().value;
-      return { positional: true, expr: AST.identifier(name), type: null };
-    }
-    return null;
+    // Any other value is positional, as the first is: `(n, n + 1)`.
+    const expr = parseExpr();
+    let typeName = null;
+    if (isTypeAttestation()) typeName = consumeTypeAttestation();
+    return { positional: true, expr, type: typeName };
   }
 
   function isRHSObjectLiteralTerminator() {

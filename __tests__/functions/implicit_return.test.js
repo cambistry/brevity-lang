@@ -392,13 +392,13 @@ describe('implicit return — spread', () => {
     end inner
 
     @spreadNoParens = () -->
-      fn = () -> { args (x: Integer, y: Integer) = inner(3, 4); ...args }
+      fn = () -> { x: a Integer, y: b Integer = inner(3, 4); args = (x: a, y: b); ...args }
       :x, :y = fn()
       return :x, :y
     end @spreadNoParens
 
     @spreadParens = () -->
-      fn = () -> { args (x: Integer, y: Integer) = inner(3, 4); (...args) }
+      fn = () -> { x: a Integer, y: b Integer = inner(3, 4); args = (x: a, y: b); (...args) }
       :x, :y = fn()
       return :x, :y
     end @spreadParens

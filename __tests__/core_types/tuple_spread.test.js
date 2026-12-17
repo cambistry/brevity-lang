@@ -9,27 +9,19 @@ describe('spread and rest build a changed tuple', () => {
     pair = (n Integer) -> {
       return n, k: 1, j: 2
     }
-    total = (t (x: Integer, y: Integer, z: Integer)) -> {
-      x: x, y: y, z: z = t
-      return x + y + z
-    }
     @built = (n Integer) -> {
-      a (x: Integer, y: Integer) = (x: n, y: 2)
-      d (w: Integer) = (w: 7)
+      a = (x: n, y: 2)
+      d = (w: 7)
       b = (...a, z: 3)
       c = (...a, ...d)
       e = (...a, x: 9)
-      p (Integer, k: Integer) = (n, k: 2)
-      q (Integer, j: Integer) = (3, j: 4)
+      p = (n, k: 2)
+      q = (3, j: 4)
       f = (...p, ...q)
       return b: b, c: c, e: e, f: f
     }
-    @placed = (n Integer) -> {
-      a (x: Integer, y: Integer) = (x: n, y: 2)
-      return sum: total((...a, z: 3))
-    }
     @rest = (n Integer) -> {
-      a (Integer, Integer, k: Integer, j: Integer) = (n, 2, k: 3, j: 4)
+      a = (n, 2, k: 3, j: 4)
       :k, ...named = a
       p, ...after = a
       :j, ...replied = pair(n)
@@ -42,13 +34,6 @@ describe('spread and rest build a changed tuple', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[5], 'built'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: { b: { x: 5, y: 2, z: 3 }, c: { x: 5, y: 2, w: 7 }, e: { x: 9, y: 2 }, f: [5, 3, { j: 4, k: 2 }] }, ty: { b: [{ x: 'Integer', y: 'Integer', z: 'Integer' }], c: [{ x: 'Integer', y: 'Integer', w: 'Integer' }], e: [{ x: 'Integer', y: 'Integer' }], f: ['Integer', 'Integer', { j: 'Integer', k: 'Integer' }] }, to: 'c' } },
-    );
-  });
-
-  it('a spread in an argument', async () => {
-    await expectBehavior(script,
-      { input: { id: '2', op: [[5], 'placed'], ty: 'Integer', fr: 'c' } },
-      { output: { id: '2', re: { sum: 10 }, ty: { sum: 'Integer' }, to: 'c' } },
     );
   });
 

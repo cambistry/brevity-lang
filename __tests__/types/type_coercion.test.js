@@ -146,14 +146,6 @@ describe('type coercion — runtime', () => {
       x = oneValue()
       return r: x
     }
-    @objectInField = {
-      x = twoValues() as (Integer, Integer)
-      return r: x
-    }
-    @wholeReply = {
-      x = twoValues() as (Integer, Integer)
-      return ...x
-    }
 
     \ as — remote replies
     term Point(x: Integer, y: Integer)
@@ -181,12 +173,6 @@ describe('type coercion — runtime', () => {
     @point = {
       p Point = Svc.any() as Point
       return r: (p.x + p.y) as Integer
-    }
-    \ a named tuple
-
-    @namedObjectInField = {
-      x = oneNamed() as (a: Integer)
-      return r: x
     }
 
     \ as, then ??
@@ -417,17 +403,23 @@ describe('type coercion — runtime', () => {
         }
       `)).toThrow("'x' needs a type: nothing gives its value one. Write it: 'x T = …'");
     });
-    it('as — values in this file — a positional tuple in a named field goes out in wire form', async () => {
-      await expectBehavior(script,
-        { input: { id: '1', op: 'objectInField', fr: 'c' } },
-        { output: { id: '1', re: { r: [1, 2] }, 'ty': { r: ['Integer', 'Integer'] }, to: 'c' } },
-      );
+    it('as — values in this file — as a shape binds no reply of two positionals', () => {
+      expect(() => compileSource(`
+        twoValues = { return 1, 2 }
+        @whole = {
+          x = twoValues() as (Integer, Integer)
+          return ...x
+        }
+      `)).toThrow("a bind takes one value, and 'as' a tuple shape makes no several values one");
     });
-    it('as — values in this file — as a shape binds the whole reply', async () => {
-      await expectBehavior(script,
-        { input: { id: '1', op: 'wholeReply', fr: 'c' } },
-        { output: expect.objectContaining({ id: '1', re: [1, 2], to: 'c' }) },
-      );
+    it('as — values in this file — as a shape binds no named reply', () => {
+      expect(() => compileSource(`
+        oneNamed = { return a: 1 }
+        @named = {
+          x = oneNamed() as (a: Integer)
+          return r: x
+        }
+      `)).toThrow("a bind takes one value, and 'as' a tuple shape makes no several values one");
     });
   });
 
@@ -559,17 +551,6 @@ describe('type coercion — runtime', () => {
         { output: expect.objectContaining({ id: '1', op: 'any', to: '/s' }) },
         { input: { id: '1', re: 'x', 'ty': 'Text' } },
         { output: { id: '99', ex: { 'point': 'as Point: got Text' }, to: 'c' } },
-      );
-    });
-  });
-
-  // A named shape bound whole from a reply of only named values.
-  describe('a named tuple', () => {
-
-    it('as — values in this file — a named tuple in a named field goes out in wire form', async () => {
-      await expectBehavior(script,
-        { input: { id: '1', op: 'namedObjectInField', fr: 'c' } },
-        { output: { id: '1', re: { r: { a: 1 } }, 'ty': { r: [{ a: 'Integer' }] }, to: 'c' } },
       );
     });
   });

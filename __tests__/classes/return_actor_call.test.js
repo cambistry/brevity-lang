@@ -215,39 +215,6 @@ const branchScript = String.raw`
     }
 `;
 
-// A call's reply bound whole, typed by its shape, and returned: the reply forwarded.
-describe('returning an actor call — bound by its shape first', () => {
-  const script = `
-    @Box = *{
-      @two = { return 1, 2 }
-      @named = { return a: 1 }
-    }
-    @object = {
-      b = @Box()
-      x = b.two() as (Integer, Integer)
-      return x
-    }
-    @objectNamed = {
-      b = @Box()
-      x = b.named() as (a: Integer)
-      return x
-    }
-  `;
-
-  it('positional', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'object', fr: 'c' } },
-      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
-    );
-  });
-  it('named', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'objectNamed', fr: 'c' } },
-      { output: { id: '1', re: { a: 1 }, ty: { a: 'Integer' }, to: 'c' } },
-    );
-  });
-});
-
 describe('a call on an instance inside a branch', () => {
   const script = branchScript;
 

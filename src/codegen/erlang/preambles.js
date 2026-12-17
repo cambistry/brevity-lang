@@ -2735,10 +2735,12 @@ bv_base_set_(Token, Payload, Owner, Tag, WOp) ->
         <<>> -> bv_base_set_local_(Token, Payload);
         RA_ -> bv_wire_call_(RA_, {WOp, Token}, Payload, undefined, false, Tag), ok
     end.
+%% The base publishes the write before it answers, so a subscription we forward to it
+%% (bv_forward_sub_) has its update here already: given on before our own answer.
 bv_base_set_local_(Token, Payload) ->
     Ref_ = make_ref(),
     get(bv_base_) ! {bv_outer_op, self(), (bv_mod_()):bv_block_base_class_(bv_my_class_()), {<<"$set">>, Token}, Payload, Ref_},
-    receive {bv_reply, Ref_, _} -> ok; {bv_error, Ref_, _} -> error(bv_call_failed) end.
+    receive {bv_reply, Ref_, _} -> bv_drain_notify_(), ok; {bv_error, Ref_, _} -> error(bv_call_failed) end.
 %% A message from the wire to a class block: \`$extend\`; a cell it inherits, from an
 %% extender; a protected cell, from an extender (inside); anything else (pass).
 bv_block_wire_(Op, Msg, Payload) ->

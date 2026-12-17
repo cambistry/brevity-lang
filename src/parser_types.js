@@ -81,6 +81,28 @@ export function encodeAstTypes(ast, remotes = null) {
   const root = keyed(scope, '');
   const inside = (sc, name) => keyed(sc.within(name), `${sc.key}/${name}`);
 
+  // A bound name is never typed by a raw tuple shape (notes/a-tuple-shape-types-only-a-function-2026-12-16.md):
+  // not a param, a local, a cell or a field, nor a member of a union, nor by `as`
+  // (`x = two() as (Integer, Integer)`), which binds no call's several values to one name: a bind
+  // takes one value, and several are taken apart. A shape types a function's args and reply.
+  // One slot, unnamed, is that slot's type, `(Integer | Text)`.
+  const tupleShape = (t) => (t.k === 'shape' && (t.fields.length > 1 || t.fields.some(f => f.name)))
+    || (t.k === 'union' && t.members.some(tupleShape)) || (t.k === 'cell' && tupleShape(t.type))
+    || (t.k === 'shape' && t.fields.length === 1 && tupleShape(t.fields[0].type));
+  let shapedByAs = new Set();
+  // A value with an `as`, its type encoded already where the value is shared.
+  const attested = (v) => v?.attestedAs !== undefined || v?.attestedAsEnc !== undefined;
+  const refuseShape = (name, text, byAs = false) => {
+    if (typeof name !== 'string' || !text.includes('(')) return;
+    let tree;
+    try { tree = parseTypeTree(text); } catch { return; }
+    if (tupleShape(tree) && byAs) {
+      throw new Error(`'${name} = … as ${text}': a bind takes one value, and 'as' a tuple shape makes no several values one; take them apart: 'a, b = …'`);
+    }
+    if (tupleShape(tree)) {
+      throw new Error(`'${name} ${text}': a name isn't typed by a tuple shape, which types a function's args and reply; a tuple it holds takes a type of its own, 'term Pair(Integer, Integer)'`);
+    }
+  };
   const visit = (node, sc) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(n => visit(n, sc)); return; }
@@ -91,6 +113,8 @@ export function encodeAstTypes(ast, remotes = null) {
       if (!(k === 'typeName' && node.type === 'TypeConstruction')) delete node[k];
     };
     for (const k of TYPE_KEYS) {
+      const byAs = attested(node.value) || (node.type === undefined && shapedByAs.has(node.name));
+      if (k === 'typeName' && typeof node[k] === 'string' && node.type !== 'TypeConstruction' && node.type !== 'AsExpr') refuseShape(node.name, node[k], byAs);
       if (typeof node[k] === 'string' && !NOT_TYPES.has(node[k])) at(k, k === 'returnType' && /^\w+\s*:/.test(node[k]) ? `(${node[k]})` : node[k]);
     }
     // `Actor` and `Function` are node kinds and types: an actor node has functions,
@@ -98,7 +122,10 @@ export function encodeAstTypes(ast, remotes = null) {
     const isKind = NODE_KINDS.has(node.type)
       && !(node.type === 'Actor' && !Array.isArray(node.functions))
       && !(node.type === 'Function' && !Array.isArray(node.params));
-    if (typeof node.type === 'string' && !isKind && !NOT_TYPES.has(node.type)) at('type', node.type);
+    if (typeof node.type === 'string' && !isKind && !NOT_TYPES.has(node.type)) {
+      refuseShape(node.name, node.type);
+      at('type', node.type);
+    }
     // `*T(…)`'s callee names the type its cell holds.
     if (node.type === 'Identifier' && node.cellType && typeof node.name === 'string') setEnc(node, 'cellType', encode(node.name, sc));
     if (node.type === 'Dependency' && typeof node.interface === 'string') {
@@ -113,6 +140,8 @@ export function encodeAstTypes(ast, remotes = null) {
   };
   for (const a of ast.actors || []) {
     const owner = ownerOf(a);
+    // A file-level bind's value is in the actor's `initBody`, its declaration a `stateVarDecls` entry.
+    shapedByAs = new Set((a.initBody || []).filter(st => (st?.type === 'TypedAssign' || st?.type === 'StateAssign') && attested(st.value)).map(st => st.name));
     visit(a, owner ? inside(root, owner) : root);
   }
   // A pass that makes a type after the parse (a call that is a construction, say)

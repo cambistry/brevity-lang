@@ -55,7 +55,7 @@ describe('a tuple\'s fields by name, and keyed state', () => {
   });
 });
 
-describe('a tuple has no computed key and no address — compile errors', () => {
+describe('a tuple has no computed key — compile errors', () => {
   it('Tuple names nothing: no put or get', () => {
     expect(() => compileSource(`
       @f = (k Text) -> {
@@ -64,12 +64,5 @@ describe('a tuple has no computed key and no address — compile errors', () => 
         return ...p
       }
     `)).toThrow("'Tuple' is not defined");
-  });
-
-  it('a cell of a shape', () => {
-    expect(() => compileSource(`
-      obj *(key: Text) = (key: "val")
-      @f = { obj }
-    `)).toThrow('a tuple has no address');
   });
 });

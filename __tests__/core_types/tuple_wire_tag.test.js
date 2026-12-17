@@ -2,7 +2,7 @@ import { expectBehavior } from '../helpers.js';
 
 // A tuple's tag on the wire is its shape, never a name (notes/tuple-2026-12-06.md): its entries'
 // tags, always a list, the named ones' a map last, so it is never taken for an arg list's named
-// tags. In every slot: typed by its shape, `Anything`, a shape `| null`, a field, an arg, and when
+// tags. In every slot: `Anything`, a tuple `| null`, a field, an arg, and when
 // it is built by an expression there.
 describe('a tuple\'s tag', () => {
   const script = `
@@ -16,7 +16,7 @@ describe('a tuple\'s tag', () => {
       return v: x
     }
     @maybe = (k Integer) -> {
-      x (Integer, b: Text) | null = if (k > 0) (k, b: "x") else null
+      x = if (k > 0) (k, b: "x") else null
       return v: x
     }
     @named = {

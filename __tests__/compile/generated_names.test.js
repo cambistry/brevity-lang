@@ -4,8 +4,8 @@ import { compileSource } from '../helpers.js';
 // file's generated code is its source's alone, whatever was compiled before it: opre reuses a
 // binary while the code it was built from is unchanged (opre/kept_builds.mjs).
 const pair = `
-  f = (p (x: Integer, y: Integer)) -> p.x
-  @g = (n Integer) -> f((x: n, y: 2))
+  f = (x: Integer, y: Integer) -> x
+  @g = (n Integer) -> f(x: n, y: 2)
   @h = (n Integer) -> { return pair: (x: n, y: 1) }
 `;
 const other = `
