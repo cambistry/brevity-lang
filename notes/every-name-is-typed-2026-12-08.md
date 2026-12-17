@@ -134,7 +134,9 @@ Where an unknown type is met, the passes settle it each their own way:
   replying `x` or `x, x`): "'f()' replies Integer or Integer, Integer, and this takes one value",
   by a function value's signature or what the function replies. A reply of varying arity is
   taken by its first value and the rest discarded: `a Integer, ... = f(1)`. A bind of several
-  values as one is a tuple (`x = two() as (Integer, Integer)`).
+  values as one is a tuple (`x = two() as (Integer, Integer)`). (Superseded by
+  `a-tuple-shape-types-only-a-function-2026-12-16.md`: a bind takes one value, and `as` a tuple
+  shape is refused; several values are taken apart, `a, b = two()`.)
 - An element of a rest param's values (`args[0]`, `args["k"]`) is `Anything`, replied with its own
   type, as a bind of it is.
 - **Where a call's value comes from,** each typed: a call through a name of a function type, by

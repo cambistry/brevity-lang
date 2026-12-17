@@ -26,6 +26,16 @@ the form": a shape is not a type a name can hold. The rest of that note stands.
 - **Composite types stand:** `Integer | Text`, `List[Text]`, `Text?`. Only the raw tuple form is
   refused as a name's type.
 
+## `as` a tuple shape (the user, 2026-12-16)
+
+- **`x = two() as (Integer, Integer)` is refused.** A shape after `as` is no coercion, and it made a
+  call's several values bindable to one name. A bind takes one value: `x = two()` fails ("'x'
+  needs a type"); several values are taken apart, `a, b = two()`, the first alone explicitly,
+  `a Integer, ... = two()`. Supersedes, in `every-name-is-typed-2026-12-08.md`, "A bind of several
+  values as one is a tuple".
+- **Open:** a term's field typed by a raw shape (`term T(p: (Integer, Integer))`) still compiles;
+  whether a formal definition's field may be so is `a-term-s-field-typed-by-a-tuple-shape`.
+
 ## Why
 
 `(o (Integer, Integer))` puts a tuple inside the tuple a param list already is, and aliases the

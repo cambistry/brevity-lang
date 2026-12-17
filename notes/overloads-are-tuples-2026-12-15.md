@@ -43,6 +43,10 @@ val |> (
   the empty overload; calling it is `unhandled`. The typed empty overload is
   `f (Integer) -> (Text) = ()`, and `Function()` stays beside it. `() |> fn` is `fn(())`, which is
   `fn()` (a tuple alone in a call's parens is its args): with `fn = () -> "winning"`, `"winning"`.
+  - **Refined (the user, 2026-12-16): `()` is not a value but a zero-length value holder,** the
+    empty tuple. It stands where a tuple stands (a bind, a reply, a call's args, the empty
+    overload), not where only a value may: a List's elements are values, never a tuple, so
+    `[(), ()]` is refused, as `[(1, 2)]` is.
 - **The term is "overload"** in errors and docs (the user, 2026-12-15).
 - **A List of functions is data.** `[&f, &g]` is a List; calling it is a type error, as calling
   any non-function is.
