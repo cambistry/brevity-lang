@@ -31,3 +31,17 @@ runtime tests on every target.
 
 A branch from `main` once the js and erlang ticket has landed. A Blob is its own variant and keeps
 its tag, its wire string as today: base64 is `decide-a-blob-s-wire-form`'s, after this ticket.
+
+## Progress
+
+Working notes (`t/typed-tree-rust-values-describe-themselves`, from 9bf06623). Each stage green on
+the rust project before the next:
+1. Done: the program's own `Value` enum (`src/codegen/rust/value.js`), serde_json's variants and
+   API, its own `json!` (each interpolation through `IntoValue`); `serde_json::Value` only where a
+   line is read (`bv_from_str`, `Value::from_wire`) and written (`to_wire`). rust 9169 green.
+2. Blob, an actor held by its address and a function value their own variants (`Blob`, `Actor`,
+   `Fn`), in place of `{"%dyn", "%dt"}`.
+3. A Tuple its own variant, in place of `%tuple`/`%ty`, `%arg`, `%re`.
+4. Numbers: `Int`, `Dec`, `Float` in place of `Number`, in and out by their lexeme; `bv_as_kind`'s
+   shape reading goes.
+5. Typed slots hold `Value` too: `toJsonValue`, `convertFromValue`, `bv_val`, `bv_to_bigint` go.
