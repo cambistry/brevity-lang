@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bound-name-is-never-typed-by-a-raw-tuple-shape
 ---
 # A bound name is never typed by a raw tuple shape
 
