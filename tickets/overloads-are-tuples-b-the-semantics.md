@@ -68,10 +68,10 @@ The tickets it waited on have landed: `overloads-are-tuples-a-the-paren-syntax` 
    of args past its others, and a clause of no params only a call of none (both wrong on `main`:
    `f << () -> 0` took every call). A rest after other params binds the args past them (`main`:
    js and rust took the whole tuple, erlang didn't build).
-3. **A bare value** is `() -> value`. Default taken: an entry is a value clause only in a group
-   that's an overload by another entry (a literal head, a condition, `else`) or of clauses alone;
-   `(() -> 1, 2)` stays a tuple, as Stage A has it. **Open, for the user:** the note's
-   `((x Integer) -> "success"` / `"failure")` reads as a tuple under that rule.
+3. **A bare value is never a clause** (decided above): a group with one among its entries is a
+   tuple, `((x Integer) -> x + 1, 2)` (`@tupleWhole`); beside a pattern, "Every entry of an
+   overload is a clause". A no-arg clause is `() -> v`. Tests: the profile describe's `() -> "none"`,
+   the refusal in the compile-error describe.
 4. **An overload's value** is typed `['%f', sig1, sig2, …]`, every clause's profile, in the typer
    and on the wire (`fnValueForm`, src/codegen/fn_signature.js). A call, through the value or
    direct, is typed by the first clause its args fit, joined with value heads before it that may
@@ -103,7 +103,7 @@ Run, `main` (5e367f58) beside the branch, js / erlang / rust. "=" : the three ag
 
 | Shape | main | branch |
 |---|---|---|
-| file group: `0`, Integer, Text, arity 2, value `"none"`, `else` | refused: "Every entry … is a clause" | `zero n text two none other` = |
+| file group: `0`, Integer, Text, arity 2, `() -> "none"`, `else` | refused: "Every entry … is a clause" | `zero n text two none other` = |
 | body-local group with `else`, reading a param, `g()`, `g(s, n)` | refused (same) | `10 0 -1 -1` = |
 | `() \|> (else -> 1)`; `n \|> ((x, y) -> 2, else -> 3)` | refused (same) | `1 3` = |
 | group in a `List.map` lambda | refused (same) | `["z","o"]`, tag `%t List [Text,Text]` = |
