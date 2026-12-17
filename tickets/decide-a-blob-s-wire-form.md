@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/decide-a-blob-s-wire-form
+commit: https://github.com/cambistry/brevity-lang/commit/99522e268ebacf7ec11c716edeb71d3863056c69
 ---
 # A Blob travels as base64
 
