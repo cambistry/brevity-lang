@@ -1,3 +1,4 @@
+revise-op-structure
 typed-tree-rust-typed-slots-hold-values
 erlang-a-dependency-s-term-replied-is-refused-as-its-type
 a-function-value-or-tuple-given-to-an-instance-s-anything-param
@@ -21,7 +22,6 @@ boolean-conditions-predicates-anything-and-untyped
 a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one
 validate-s-body-checks-read-ty
 the-null-checks-read-every-value-s-type
-revise-op-structure
 spelled-out-constructor-returns-an-actor-literal
 the-reader-takes-an-unreduced-inner-ty
 the-reply-shape-report-builds-its-programs-in-one-actor
