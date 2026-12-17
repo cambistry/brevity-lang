@@ -42,6 +42,10 @@ Want:
 
 ## Decided (the user, 2026-12-15)
 
+- **`fn(())` is `fn()` for the empty tuple only** (the user, 2026-12-16). The general rule, a tuple
+  alone in a call's parens is its args, is `a-tuple-alone-in-a-call-s-parens-is-its-args`'s, after
+  `a-bound-name-is-never-typed-by-a-raw-tuple-shape`.
+
 - **The term is "overload"** in errors and docs, from this stage on ("In an overload, …").
 - **`= ()` and `Function()`** both spell the typed empty overload.
 
@@ -138,25 +142,3 @@ Before readying again:
    overload.
 3. The decisions record `fn(())` for the empty tuple only, the user's, 2026-12-16.
 
-## Blocked
-
-Waits on `a-bound-name-is-never-typed-by-a-raw-tuple-shape`, the user's word (2026-12-16): that one
-first.
-
-Done for "Sent back from review" (committed `WIP:` on the branch):
-1. A group is an overload only when every entry is a clause, or when one has a pattern (a pattern
-   is never a value, so there a value entry is the "Every entry of an overload is a clause" error).
-   `groupClausesAhead` in src/parser.js, read by `clauseGroupAhead`. Probed on js, erlang, rust:
-   `return (() -> 1, 2)` replies `re: ['#<:one:@0>', 2]`,
-   `ty: [['%f', { re: ['Integer'], writes: false }], 'Integer']`; `@two = (n Integer) ->
-   ((x Integer) -> x + 1, 2)` replies `re: ['#<:two:@0>', 2]`,
-   `ty: [['%f', { args: ['Integer'], re: ['Integer'], writes: false }], 'Integer']`, alike on all
-   three; `n |> ((0) -> "z", (m Integer) -> "n")` still an overload. A tuple `(() -> 1, 2)`
-   destructured and its lambda called fails on rust, on `main` too: filed
-   `rust-a-lambda-destructured-from-a-tuple-and-called-replies-null` (Exterminate).
-
-Next:
-- Item 2: those replies as runtime tests in `__tests__/functions/clause_lists.test.js` (every
-  target), beside a group of clauses only on one line and one per line.
-- Item 3: the Decided section records `fn(())` for the empty tuple only (the user, 2026-12-16).
-- js smoke, self-review (the Probed table gains these rows), `review.mjs … --test "npm run test"`.
