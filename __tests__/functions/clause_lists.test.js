@@ -119,128 +119,128 @@ describe('overloads in parens', () => {
 
   it('literal and union heads, a block body, a condition, else', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['esc', 0], 'key'], ty: ['Text', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { key: ['esc', 0] }, ty: ['Text', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [['r', 4], 'key'], ty: ['Text', 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { key: ['r', 4] }, ty: ['Text', 'Integer'], fr: 'c' } },
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [['x', 6], 'key'], ty: ['Text', 'Integer'], fr: 'c' } },
+      { input: { id: '3', op: { key: ['x', 6] }, ty: ['Text', 'Integer'], fr: 'c' } },
       { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [['x', 1], 'key'], ty: ['Text', 'Integer'], fr: 'c' } },
+      { input: { id: '4', op: { key: ['x', 1] }, ty: ['Text', 'Integer'], fr: 'c' } },
       { output: { id: '4', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('one head per argument; a name binds it; the first match answers', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0, 7], 'pair'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { pair: [0, 7] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[3, 0], 'pair'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { pair: [3, 0] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '2', re: 300, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[3, 4], 'pair'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '3', op: { pair: [3, 4] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a typed head binds a value of that type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'sign'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { sign: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'zero', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[-2], 'sign'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { sign: -2 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 'minus', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a write in a clause belongs to the function that defines it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['up'], 'bump!'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { 'bump!': 'up' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [['down'], 'bump!'], ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { 'bump!': 'down' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('on one line, comma-separated; a group of one function is that function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0, 7], 'one'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { one: [0, 7] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[3, 7], 'one'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { one: [3, 7] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[4], 'lone'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { lone: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 13, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('one function in parens, piped into or called where it stands, is called', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'piped'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { piped: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[3], 'pipedBound'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { pipedBound: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 14, ty: 'Integer', to: 'c' } },
-      { input: { id: '6', op: [[9], 'pipedGuarded'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '6', op: { pipedGuarded: 9 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '6', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '7', op: [[2], 'pipedGuarded'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '7', op: { pipedGuarded: 2 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '7', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[3], 'pipedEmpty'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { pipedEmpty: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [[3], 'calledWhole'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '4', op: { calledWhole: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: 13, ty: 'Integer', to: 'c' } },
-      { input: { id: '5', op: [[3], 'calledBound'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '5', op: { calledBound: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '5', re: 23, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('bound in a body, a handler\'s or a class function\'s, on one line or one per line', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0, 'a'], 'bodyGroup'], ty: ['Integer', 'Text'], fr: 'c' } },
+      { input: { id: '1', op: { bodyGroup: [0, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
       { output: { id: '1', re: ['z', 1, 'Z'], ty: ['Text', 'Integer', 'Text'], to: 'c' } },
-      { input: { id: '2', op: [[3, 'b'], 'bodyGroup'], ty: ['Integer', 'Text'], fr: 'c' } },
+      { input: { id: '2', op: { bodyGroup: [3, 'b'] }, ty: ['Integer', 'Text'], fr: 'c' } },
       { output: { id: '2', re: ['n', 2, 'O'], ty: ['Text', 'Integer', 'Text'], to: 'c' } },
-      { input: { id: '3', op: [[0], 'classGroup'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { classGroup: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 'z', ty: 'Text', to: 'c' } },
-      { input: { id: '4', op: [[5], 'classGroup'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '4', op: { classGroup: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: 'o', ty: 'Text', to: 'c' } },
     );
   });
 
   it('in brackets, a lambda and a bare value are each a List element', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'listed'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { listed: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a group with a value among its entries is a tuple, led by a lambda or not', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'tupleLed'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { tupleLed: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: ['#<:tupleLed:@0>', 2], ty: [['%f', { re: ['Integer'], writes: false }], 'Integer'], to: 'c' } },
-      { input: { id: '2', op: [[0], 'tupleWhole'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { tupleWhole: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: ['#<:tupleWhole:@0>', 2], ty: [['%f', { args: ['Integer'], re: ['Integer'], writes: false }], 'Integer'], to: 'c' } },
     );
   });
 
   it('a group of clauses only, on one line, is an overload', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'lineGroup'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { lineGroup: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'z', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[3], 'lineGroup'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { lineGroup: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 'n', ty: 'Text', to: 'c' } },
     );
   });
 
   it('each paren form keeps its reading: grouping, a tuple, lambda params, a lambda in parens', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'readings'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { readings: 2 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 38, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('no match: a public overload is unhandled; inside a function, the call fails', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['yes'], 'answer'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { answer: 'yes' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [['maybe'], 'answer'], ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { answer: 'maybe' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', ex: { answer: 'unhandled' }, to: 'c' } },
-      { input: { id: '3', op: [['b'], 'strict'], ty: 'Text', fr: 'c' } },
+      { input: { id: '3', op: { strict: 'b' }, ty: 'Text', fr: 'c' } },
       { output: { id: '3', ex: { strict: 'error' }, to: 'c' } },
     );
   });
@@ -409,18 +409,18 @@ describe('the empty overload', () => {
 
   it('a typed () in a class and in a body, and Function()', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'shape'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { shape: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'n', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[1], 'other'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { other: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 'o', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [[1], 'local'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { local: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 'l', ty: 'Text', to: 'c' } },
     );
   });
 
   it('() is a value: an untyped bind, and alone in a call\'s parens, its args', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'some'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { some: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 's', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'piped', fr: 'c' } },
       { output: { id: '2', re: 'winning', ty: 'Text', to: 'c' } },
@@ -428,13 +428,13 @@ describe('the empty overload', () => {
       { output: { id: '3', re: 'winning', ty: 'Text', to: 'c' } },
       { input: { id: '4', op: 'called', fr: 'c' } },
       { output: { id: '4', re: 'winning', ty: 'Text', to: 'c' } },
-      { input: { id: '5', op: [[1], 'nothing'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '5', op: { nothing: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '5', ex: { nothing: 'unhandled' }, to: 'c' } },
       { input: { id: '6', op: 'tuple', fr: 'c' } },
       { output: { id: '6', re: { result: [] }, ty: { result: [] }, to: 'c' } },
-      { input: { id: '7', op: [[1], 'either'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '7', op: { either: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '7', re: [], ty: [], to: 'c' } },
-      { input: { id: '8', op: [[0], 'eitherPair'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '8', op: { eitherPair: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '8', re: [2, { k: 'b' }], ty: ['Integer', { k: 'Text' }], to: 'c' } },
     );
   });

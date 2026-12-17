@@ -71,7 +71,7 @@ describe('remote actor — method calls after init', () => {
   it('`new` emits at init, then method calls route to actor address', async () => {
     const actor = await createActor(singleViewSource, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ path: '/my_view' }], '$new'], to: 'WebView' }) },
+        { output: expect.objectContaining({ op: { $new: { path: '/my_view' } }, to: 'WebView' }) },
       ],
     });
     await expectActorBehavior(actor,
@@ -86,7 +86,7 @@ describe('remote actor — sequential calls to actor', () => {
   it('multiple method calls all route to same address', async () => {
     const actor = await createActor(singleViewSource, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ path: '/my_view' }], '$new'], to: 'WebView' }) },
+        { output: expect.objectContaining({ op: { $new: { path: '/my_view' } }, to: 'WebView' }) },
       ],
     });
     await expectActorBehavior(actor,
@@ -123,8 +123,8 @@ describe('a call that doesn\'t wait for a reply', () => {
     const actor = await createActor(singleViewSource);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'go!', fr: 'c' } },
-      { output: expect.objectContaining({ op: [['x'], 'log'], to: './svc' }) },
-      { output: expect.objectContaining({ op: [['z'], 'note.'], to: './svc' }) },
+      { output: expect.objectContaining({ op: { log: 'x' }, to: './svc' }) },
+      { output: expect.objectContaining({ op: { 'note.': 'z' }, to: './svc' }) },
       { output: expect.objectContaining({ op: 'ping!', to: './svc' }) },
       { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
     );
@@ -157,7 +157,7 @@ describe('a call that doesn\'t wait for a reply', () => {
     const actor = await createActor(singleViewSource);
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'inClass!', fr: 'c' } },
-      { output: expect.objectContaining({ op: [['y'], 'log'], to: './svc' }) },
+      { output: expect.objectContaining({ op: { log: 'y' }, to: './svc' }) },
       { output: { id: '1', re: 2, 'ty': 'Integer', to: 'c' } },
     );
   });
@@ -167,7 +167,7 @@ describe('remote actor — a reply nobody is waiting for', () => {
   it('is ignored, and the actor carries on', async () => {
     const actor = await createActor(singleViewSource, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ path: '/my_view' }], '$new'], to: 'WebView' }) },
+        { output: expect.objectContaining({ op: { $new: { path: '/my_view' } }, to: 'WebView' }) },
       ],
     });
     await expectActorBehavior(actor,
@@ -199,8 +199,8 @@ describe('remote actor — multiple actors', () => {
       end @open_b
     `, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ path: '/a' }], '$new'], to: 'WebView' }) },
-        { output: expect.objectContaining({ op: [[{ path: '/b' }], '$new'], to: 'WebView' }) },
+        { output: expect.objectContaining({ op: { $new: { path: '/a' } }, to: 'WebView' }) },
+        { output: expect.objectContaining({ op: { $new: { path: '/b' } }, to: 'WebView' }) },
       ],
     });
     await expectActorBehavior(actor,
@@ -237,7 +237,7 @@ describe('remote actor — named class args', () => {
     `, {
       expects: [
         { output: expect.objectContaining({
-          op: [[{ host: 'localhost', port: 5432 }], '$new'],
+          op: { $new: { host: 'localhost', port: 5432 } },
           to: 'Database',
         }) },
       ],

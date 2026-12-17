@@ -381,7 +381,7 @@ describe("set — public refs (set@name, silent)", () => {
   it("set@val then @val reads the new value", async () => {
     await expectBehavior(
       script,
-      { input: { op: [[42], "$set."], to: ":val", "ty": 'Integer', fr: "c" } },
+      { input: { op: { "$set.": 42 }, to: ":val", "ty": 'Integer', fr: "c" } },
       { input: { id: "1", op: "val", fr: "c" } },
       { output: { id: "1", "ty": "Integer", re: 42, to: "c" } },
     );
@@ -390,7 +390,7 @@ describe("set — public refs (set@name, silent)", () => {
   it("set@val emits no reply (next output is the subsequent get)", async () => {
     await expectBehavior(
       script,
-      { input: { op: [[99], "$set."], to: ":val", "ty": 'Integer', fr: "c" } },
+      { input: { op: { "$set.": 99 }, to: ":val", "ty": 'Integer', fr: "c" } },
       { input: { id: "g1", op: "val", fr: "c" } },
       { output: { id: "g1", "ty": "Integer", re: 99, to: "c" } },
     );
@@ -399,7 +399,7 @@ describe("set — public refs (set@name, silent)", () => {
   it("set@name on text field", async () => {
     await expectBehavior(
       script,
-      { input: { op: [["hello"], "$set."], to: ":name", "ty": 'Text', fr: "c" } },
+      { input: { op: { "$set.": "hello" }, to: ":name", "ty": 'Text', fr: "c" } },
       { input: { id: "1", op: "name", fr: "c" } },
       { output: { id: "1", "ty": "Text", re: "hello", to: "c" } },
     );

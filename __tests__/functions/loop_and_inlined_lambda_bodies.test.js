@@ -41,21 +41,21 @@ const script = `
 describe('a loop\'s body, an if\'s block and an inlined lambda\'s', () => {
   it('an if statement last in a loop\'s body', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'retried'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { retried: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a cell declared in an if\'s block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'drain'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { drain: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a List function\'s lambda writes a cell of the body around it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['a', 'b', 'a']], 'fresh'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
+      { input: { id: '1', op: { fresh: ['a', 'b', 'a'] }, ty: ['%t', 'List', ['Text', 'Text', 'Text']], fr: 'c' } },
       { output: { id: '1', re: [true, true, false], ty: ['%t', 'List', ['Boolean', 'Boolean', 'Boolean']], to: 'c' } },
     );
   });

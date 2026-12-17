@@ -22,7 +22,7 @@ view = *WebView(path: "/my_view")
 Construction sends a `$new` message:
 
 ```json
-{ "op": [[{ "path": "/my_view" }], "$new"], "to": "WebView" }
+{ "op": { "$new": { "path": "/my_view" } }, "to": "WebView" }
 ```
 
 The reply supplies the actor address:

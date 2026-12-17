@@ -32,14 +32,14 @@ describe('a reply comes from where its request went', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':a', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c', fr: ':a' } },
-      { input: { id: '2', op: [[5], 'put!'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { 'put!': 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c', fr: ':a' } },
     );
   });
 
   it('a new actor: from the class; its cell: from the cell', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '1', op: { $new: 7 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
       { input: { id: '2', op: '$get', to: ':Box:1:n', fr: 'c' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c', fr: ':Box:1:n' } },

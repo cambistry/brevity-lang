@@ -19,16 +19,16 @@ describe('unary minus', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'literal', fr: 'c' } },
       { output: { id: '1', re: -1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[5], 'negate'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { negate: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: -5, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[2, 3], 'group'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '3', op: { group: [2, 3] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '3', re: -5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an operand of *, and below ^', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2, 3], 'operand'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { operand: [2, 3] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: -6, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'power', fr: 'c' } },
       { output: { id: '2', re: -4, ty: 'Integer', to: 'c' } },
@@ -37,7 +37,7 @@ describe('unary minus', () => {
 
   it('a Float', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.5], 'float'], ty: 'Float', fr: 'c' } },
+      { input: { id: '1', op: { float: 1.5 }, ty: 'Float', fr: 'c' } },
       { output: { id: '1', re: -1.5, ty: 'Float', to: 'c' } },
     );
   });
@@ -53,7 +53,7 @@ describe('unary minus', () => {
 
   it('after an operand, `-` subtracts', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'subtract'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { subtract: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });

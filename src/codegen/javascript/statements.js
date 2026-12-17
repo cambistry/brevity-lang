@@ -108,7 +108,7 @@ export function genSubscribeCall(ctx, expr) {
   if ((target?.type === 'Identifier' || target?.type === 'RefRead') && target.outer) {
     return `{${pendingSetup}
           const _owner = this.#chain[${target.outerLevel ?? 1} - 1];
-          queueMicrotask(() => _owner.receive({ id: _sub_id, ${opField}, to: ${JSON.stringify(':' + wireLabel(target.name))}, fr: '__inner', _route: (msg) => this.receive(msg) }));
+          queueMicrotask(() => _owner._receive({ id: _sub_id, ${opField}, to: ${JSON.stringify(':' + wireLabel(target.name))}, fr: '__inner', _route: (msg) => this._receive(msg) }));
         }`;
   }
 
@@ -120,7 +120,7 @@ export function genSubscribeCall(ctx, expr) {
     const toExpr = JSON.stringify(selfAddress(target.name));
     return `
         {${pendingSetup}
-          this.receive({ id: _sub_id, ${opField}, to: ${toExpr}, fr: '__parent', _route: (msg) => this.receive(msg) });
+          this._receive({ id: _sub_id, ${opField}, to: ${toExpr}, fr: '__parent', _route: (msg) => this._receive(msg) });
         }`;
   }
   // Cell-handle subscribe: target is a state var holding `{host, cell}`. The
@@ -139,7 +139,7 @@ export function genSubscribeCall(ctx, expr) {
           _parts.forEach((p, i) => { if (p instanceof _BvHole) this.#_holeRead(p, '$sub', async (_re) => { _vals[i] = _re[0]; _wait.delete(i); await _joined(); }); });
           if (!_wait.size) await _joined();
         } else {${pendingSetup}
-          ${handle}.host.receive({ id: _sub_id, ${opField}, to: (':' + ${handle}.cell), fr: '__parent', _route: (msg) => this.receive(msg) });
+          ${handle}.host._receive({ id: _sub_id, ${opField}, to: (':' + ${handle}.cell), fr: '__parent', _route: (msg) => this._receive(msg) });
         }`;
   }
   // Remote dep (declared via `*( "Alias": Alias { ... } ) -> { }`): post through
@@ -175,7 +175,7 @@ export function genSubscribeCall(ctx, expr) {
   const toExpr = JSON.stringify(joinAddress([null, toSelector]));
   return `
         {${pendingSetup}
-          ${childTarget}.receive({ id: _sub_id, ${opField}, to: ${toExpr}, fr: '__parent', _route: (msg) => this.receive(msg) });
+          ${childTarget}._receive({ id: _sub_id, ${opField}, to: ${toExpr}, fr: '__parent', _route: (msg) => this._receive(msg) });
         }`;
 }
 
@@ -1249,8 +1249,8 @@ function genActorFieldSet(ctx, s) {
   }
   // Child actor: relative to the child, the receiver: `:field`.
   const toExpr = JSON.stringify(joinAddress([null, toSelector]));
-  if (!s.waits) return `\n        ${target}.receive({ ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, fr: '__parent', _route: () => {} });`;
-  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: _bvLocalId(), ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, fr: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
+  if (!s.waits) return `\n        ${target}._receive({ ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, fr: '__parent', _route: () => {} });`;
+  return `\n        await new Promise((_ok, _no) => ${target}._receive({ id: _bvLocalId(), ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, fr: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
 }
 
 // `a <- v` where `a` names an actor: `$set` (or `$update`) to it, its `set`.
@@ -1282,8 +1282,8 @@ function genActorSet(ctx, s) {
   } else {
     payload = `[${pos.join(', ')}]`;
   }
-  if (!s.waits) return `\n        ${target}.receive({ ..._bv_call_msg([${payload}, "${wireOp}"]), fr: '__parent', _route: () => {} });`;
-  return `\n        await new Promise((_ok, _no) => ${target}.receive({ id: _bvLocalId(), ..._bv_call_msg([${payload}, "${wireOp}"]), fr: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
+  if (!s.waits) return `\n        ${target}._receive({ ..._bv_call_msg([${payload}, "${wireOp}"]), fr: '__parent', _route: () => {} });`;
+  return `\n        await new Promise((_ok, _no) => ${target}._receive({ id: _bvLocalId(), ..._bv_call_msg([${payload}, "${wireOp}"]), fr: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
 }
 
 // A write to a cell or a local ref. A cell holding an actor stores the new one; its

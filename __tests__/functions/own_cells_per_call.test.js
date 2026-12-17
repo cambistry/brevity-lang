@@ -46,7 +46,7 @@ describe('a function\'s own cells', () => {
 
   it('each call of a recursive function has its own', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'sumDown!'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { 'sumDown!': 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });

@@ -14,9 +14,9 @@ describe('a Text function of a value a call gives', () => {
 
   it("a list's first and last element", async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['ab', 'c']], 'first'], ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { input: { id: '1', op: { first: ['ab', 'c'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[['ab', 'c']], 'last'], ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { input: { id: '2', op: { last: ['ab', 'c'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
       { output: { id: '2', re: 'C', ty: 'Text', to: 'c' } },
     );
   });

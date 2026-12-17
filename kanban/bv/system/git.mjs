@@ -48,11 +48,21 @@ const run = (dir, args) => new Promise((done) => {
   });
 });
 
+// A call on the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
+const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+const call = (msg) => {
+  if (msg.op === null || typeof msg.op !== 'object') return [[], msg.op];
+  const [op] = Object.keys(msg.op);
+  const a = msg.op[op];
+  return [Array.isArray(a) && !lone(msg.ty) ? a : [a], op];
+};
+
 function create(binding) {
   let queue = Promise.resolve();
   return {
     receive(msg) {
-      const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [raw, op] = call(msg);
       const args = plain(raw);
       if (op !== 'run!' || msg.to !== undefined) {
         if (msg.id !== undefined) binding.post({ id: msg.id, ex: { [op]: 'unhandled' }, to: msg.fr });

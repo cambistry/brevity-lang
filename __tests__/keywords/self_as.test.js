@@ -185,7 +185,7 @@ describe('as — CAM message (file-level actor)', () => {
 
   it('as Integer — file-level actor responds to [[Integer], $as] op', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['Integer'], '$as'], ty: 'Type', fr: 'c' } },
+      { input: { id: '1', op: { $as: 'Integer' }, ty: 'Type', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 42, to: 'c' } },
     );
   });
@@ -194,7 +194,7 @@ describe('as — CAM message (file-level actor)', () => {
     await expectBehavior(script,
       { input: { id: '1', op: ['Integer', '$as'], ty: 'Type', fr: 'c' } },
       { output: { id: '1', ex: { $as: 'bad_op' }, to: 'c' } },
-      { input: { id: '2', op: [['Integer'], '$as'], fr: 'c' } },
+      { input: { id: '2', op: { $as: 'Integer' }, fr: 'c' } },
       { output: { id: '2', ex: { $as: 'schema_required' }, to: 'c' } },
     );
   });
@@ -212,21 +212,21 @@ describe('as — CAM message (file-level, multiple clauses)', () => {
 
   it('as Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['Integer'], '$as'], ty: 'Type', fr: 'c' } },
+      { input: { id: '1', op: { $as: 'Integer' }, ty: 'Type', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 42, to: 'c' } },
     );
   });
 
   it('as Text', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [['Text'], '$as'], ty: 'Type', fr: 'c' } },
+      { input: { id: '2', op: { $as: 'Text' }, ty: 'Type', fr: 'c' } },
       { output: { id: '2', 'ty': 'Text', re: 'forty-two', to: 'c' } },
     );
   });
 
   it('as Boolean', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [['Boolean'], '$as'], ty: 'Type', fr: 'c' } },
+      { input: { id: '3', op: { $as: 'Boolean' }, ty: 'Type', fr: 'c' } },
       { output: { id: '3', 'ty': 'Boolean', re: false, to: 'c' } },
     );
   });
@@ -240,14 +240,14 @@ describe('as — CAM message (file-level, negated catch-all)', () => {
 
   it('negated catch-all responds to any type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['Integer'], '$as'], ty: 'Type', fr: 'c' } },
+      { input: { id: '1', op: { $as: 'Integer' }, ty: 'Type', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 0, to: 'c' } },
     );
   });
 
   it('negated catch-all responds to Text', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [['Text'], '$as'], ty: 'Type', fr: 'c' } },
+      { input: { id: '2', op: { $as: 'Text' }, ty: 'Type', fr: 'c' } },
       { output: { id: '2', 'ty': 'Text', re: 0, to: 'c' } },
     );
   });

@@ -85,7 +85,7 @@ describe('Q2: non-reactive attr wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], class: 'basic' }], '$new'],
+        op: { $new: { children: [], class: 'basic' } },
         to: 'HTML:div',
       }) },
     );
@@ -99,7 +99,7 @@ describe('Q2: non-reactive attr wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], id: 'main', class: 'card' }], '$new'],
+        op: { $new: { children: [], id: 'main', class: 'card' } },
         to: 'HTML:div',
       }) },
     );
@@ -113,7 +113,7 @@ describe('Q2: non-reactive attr wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['hello'], class: 'static' }], '$new'],
+        op: { $new: { children: ['hello'], class: 'static' } },
         to: 'HTML:div',
       }) },
     );
@@ -127,7 +127,7 @@ describe('Q2: non-reactive attr wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['hello'] }], '$new'],
+        op: { $new: { children: ['hello'] } },
         to: 'HTML:div',
       }) },
     );
@@ -146,7 +146,7 @@ describe('Q3: reactive attr wire encoding as closure address', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], class: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: [], class: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -161,7 +161,7 @@ describe('Q3: reactive attr wire encoding as closure address', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], id: 'root', class: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: [], id: 'root', class: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -179,7 +179,7 @@ describe('Q3: reactive attr wire encoding as closure address', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['#<main:create:@0>'], class: '#<main:create:@1>' }], '$new'],
+        op: { $new: { children: ['#<main:create:@0>'], class: '#<main:create:@1>' } },
         to: 'HTML:div',
       }) },
     );
@@ -201,7 +201,7 @@ describe('Q4: reactive attr closure subscription', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], class: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: [], class: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
       { input: { id: 'sub1', op: '$sub', to: ':create:@0', fr: 'c' } },
@@ -219,12 +219,12 @@ describe('Q4: reactive attr closure subscription', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], class: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: [], class: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
       { input: { id: 'sub1', op: '$sub', to: ':create:@0', fr: 'c' } },
       { output: expect.objectContaining({ id: 'sub1', re: 'active' }) },
-      { input: { id: 'b1', op: [[{ v: 'highlighted' }], 'bump.'], 'ty': { v: 'Text' }, fr: 'c' } },
+      { input: { id: 'b1', op: { 'bump.': { v: 'highlighted' } }, 'ty': { v: 'Text' }, fr: 'c' } },
       { output: expect.objectContaining({ id: 'sub1', re: 'highlighted' }) },
     );
   });
@@ -239,14 +239,14 @@ describe('Q4: reactive attr closure subscription', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], class: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: [], class: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
       { input: { id: 'sub1', op: '$sub', to: ':create:@0', fr: 'c' } },
       { output: expect.objectContaining({ id: 'sub1', re: 'a' }) },
-      { input: { id: 'b1', op: [[{ v: 'b' }], 'bump.'], 'ty': { v: 'Text' }, fr: 'c' } },
+      { input: { id: 'b1', op: { 'bump.': { v: 'b' } }, 'ty': { v: 'Text' }, fr: 'c' } },
       { output: expect.objectContaining({ id: 'sub1', re: 'b' }) },
-      { input: { id: 'b2', op: [[{ v: 'c' }], 'bump.'], 'ty': { v: 'Text' }, fr: 'c' } },
+      { input: { id: 'b2', op: { 'bump.': { v: 'c' } }, 'ty': { v: 'Text' }, fr: 'c' } },
       { output: expect.objectContaining({ id: 'sub1', re: 'c' }) },
     );
   });
@@ -286,7 +286,7 @@ describe('integration: reactive attr in real DOM', () => {
 
     await factory.sendAsync({
       id: 'b1',
-      op: [[{ v: 'updated' }], 'bump.'],
+      op: { 'bump.': { v: 'updated' } },
       'ty': { v: 'Text' },
       fr: 'caller',
     });

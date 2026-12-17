@@ -25,21 +25,21 @@ describe('a local function\'s captures', () => {
 
   it('a name in interpolation', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['v'], 'interpolated'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { interpolated: 'v' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 'xva', ty: 'Text', to: 'c' } },
     );
   });
 
   it('an index\'s key', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'indexKey'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { indexKey: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 20, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a unary operand', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'negated'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { negated: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: -4, ty: 'Integer', to: 'c' } },
     );
   });

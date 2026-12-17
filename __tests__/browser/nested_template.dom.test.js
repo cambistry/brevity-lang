@@ -74,7 +74,7 @@ describe('nested template — recursive HTML.X dispatch', () => {
 
     await factory.sendAsync({
       id: '2',
-      op: [[{ v: 'updated' }], 'bump.'],
+      op: { 'bump.': { v: 'updated' } },
       'ty': { v: 'Text' },
       fr: 'caller',
     });

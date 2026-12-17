@@ -278,7 +278,7 @@ describe('type is an ordinary name', () => {
 
   it('a field and a param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['b'], 'kind'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { kind: 'b' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 'b', ty: 'Text', to: 'c' } },
     );
   });
@@ -292,7 +292,7 @@ describe('type is an ordinary name', () => {
 
   it('a named param', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ type: 'f' }], 'named'], ty: { type: 'Text' }, fr: 'c' } },
+      { input: { id: '1', op: { named: { type: 'f' } }, ty: { type: 'Text' }, fr: 'c' } },
       { output: { id: '1', re: 'f', ty: 'Text', to: 'c' } },
     );
   });
@@ -324,7 +324,7 @@ describe('type names a cell', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', fr: 'c' } },
       { output: { id: '1', re: 'c', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [['x'], 'put!'], ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { 'put!': 'x' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: 'get', fr: 'c' } },
       { output: { id: '3', re: 'x', ty: 'Text', to: 'c' } },

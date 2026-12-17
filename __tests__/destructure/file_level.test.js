@@ -23,7 +23,7 @@ describe('a destructure at file level', () => {
 
   it('each is a cell of its own: a write to one is read back, the others as they were', async () => {
     await expectBehavior(script,
-      { input: { op: [[7], 'setA.'], ty: 'Integer', fr: 'c' } },
+      { input: { op: { 'setA.': 7 }, ty: 'Integer', fr: 'c' } },
       { input: { id: '1', op: 'getA', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'get', fr: 'c' } },

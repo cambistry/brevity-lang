@@ -8,7 +8,7 @@ export const document = {
 function create(binding) {
   return {
     receive(msg) {
-      const [[{ code }]] = msg.op;
+      const [{ code }] = Object.values(msg.op);
       binding.process.exit(Number(code));
     },
   };

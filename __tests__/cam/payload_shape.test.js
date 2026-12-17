@@ -31,7 +31,7 @@ describe('payload shape — named-only args are [{k: v}]', () => {
   it('a construction', async () => {
     await createActor(source, {
       expects: [
-        { output: { id: '1', op: [[{ a: 5 }], '$new'], ty: { a: 'Integer' }, to: './thing' } },
+        { output: { id: '1', op: { $new: { a: 5 } }, ty: { a: 'Integer' }, to: './thing' } },
       ],
     });
   });
@@ -41,7 +41,7 @@ describe('payload shape — named-only args are [{k: v}]', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '90', op: 'go', fr: 'c' } },
-      { output: { id: '2', op: [[{ k: 1 }], 'put'], ty: { k: 'Integer' }, to: 'Thing/1', fr: ':go' } },
+      { output: { id: '2', op: { put: { k: 1 } }, ty: { k: 'Integer' }, to: 'Thing/1', fr: ':go' } },
       { input: { id: '2', re: { value: 42 }, ty: { value: 'Integer' } } },
       { output: { id: '90', re: { value: 42 }, 'ty': { value: 'Integer' }, to: 'c' } },
     );
@@ -52,7 +52,7 @@ describe('payload shape — named-only args are [{k: v}]', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '91', op: 'note.', fr: 'c' } },
-      { output: expect.objectContaining({ op: [[{ k: 2 }], 'ping.'], to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: { 'ping.': { k: 2 } }, to: 'Thing/1' }) },
     );
   });
 
@@ -82,7 +82,7 @@ describe('payload shape — mixed is [p, {k: v}]', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '94', op: 'sum', fr: 'c' } },
-      { output: expect.objectContaining({ op: [[7, { k: 8 }], 'add'], to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: { add: [7, { k: 8 }] }, to: 'Thing/1' }) },
     );
   });
 
@@ -91,7 +91,7 @@ describe('payload shape — mixed is [p, {k: v}]', () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '93', op: 'both.', fr: 'c' } },
-      { output: expect.objectContaining({ op: [[7, { k: 8 }], 'mix.'], to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: { 'mix.': [7, { k: 8 }] }, to: 'Thing/1' }) },
     );
   });
 });

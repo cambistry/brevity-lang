@@ -116,7 +116,7 @@ describe('List construction + destructure', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'untypedLocal', fr: 'c' } },
       { output: { id: '1', re: [4, 5], ty: ['Integer', ['%t', 'List', 'Integer']], to: 'c' } },
-      { input: { id: '2', op: [[['a', 'b']], 'untypedParam'], ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { input: { id: '2', op: { untypedParam: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
       { output: { id: '2', re: ['a', 'b'], ty: ['Text', ['%t', 'List', 'Text']], to: 'c' } },
     );
   });
@@ -175,11 +175,11 @@ describe('List type matching + Anything + BV-A', () => {
   `;
 
   it('List[Integer] param — type match dispatches', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[{ nums: [3, 4] }], 'sum'], 'ty': { nums: ['%t', 'List', ['Integer', 'Integer']] }, fr: 'c' } }, { output: { id: '1', 'ty': { total: 'Integer' }, re: { total: 7 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: { sum: { nums: [3, 4] } }, 'ty': { nums: ['%t', 'List', ['Integer', 'Integer']] }, fr: 'c' } }, { output: { id: '1', 'ty': { total: 'Integer' }, re: { total: 7 }, to: 'c' } });
   });
 
   it('List[Integer] param — type mismatch → unhandled', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[{ nums: 'a' }], 'sum'], 'ty': { nums: ['%t', 'List', 'Text'] }, fr: 'c' } }, { output: { id: '2', ex: { 'sum': 'unhandled' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: { sum: { nums: 'a' } }, 'ty': { nums: ['%t', 'List', 'Text'] }, fr: 'c' } }, { output: { id: '2', ex: { 'sum': 'unhandled' }, to: 'c' } });
   });
 
   it('List[Anything] — mixed elements, head destructure', async () => {
@@ -195,7 +195,7 @@ describe('List type matching + Anything + BV-A', () => {
   });
 
   it('List param accepts a List tagged by its elements\' tags by position', async () => {
-    await expectBehavior(script, { input: { id: '6', op: [[{ items: [42, 'hello'] }], 'run'], 'ty': { items: ['%t', 'List', ['Integer', 'Text']] }, fr: 'c' } }, { output: { id: '6', 'ty': { first: 'Integer' }, re: { first: 42 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: { run: { items: [42, 'hello'] } }, 'ty': { items: ['%t', 'List', ['Integer', 'Text']] }, fr: 'c' } }, { output: { id: '6', 'ty': { first: 'Integer' }, re: { first: 42 }, to: 'c' } });
   });
 
   it('[a, b] = [1,2,3] — under-destructured without discard → runtime error', async () => {

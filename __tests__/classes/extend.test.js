@@ -90,7 +90,7 @@ describe('$extend — the record', () => {
     await expectBehavior(blocks,
       { input: { id: '1', op: '$get', to: ':A:~count', fr: 'c' } },
       { output: { id: '1', ex: { $get: 'unhandled' }, to: 'c', fr: ':A:~count' } },
-      { input: { id: '2', op: [[{ block: '~count' }], '$extend'], to: ':A', fr: 'c', ty: { block: ['%t', 'List', 'Text'] } } },
+      { input: { id: '2', op: { $extend: { block: '~count' } }, to: ':A', fr: 'c', ty: { block: ['%t', 'List', 'Text'] } } },
       { output: { id: '2', re: [], to: 'c', fr: ':A' } },
       { input: { id: '3', op: '$get', to: ':A:~count', fr: 'c' } },
       { output: { id: '3', re: 10, ty: 'Integer', to: 'c', fr: ':A:~count' } },
@@ -99,7 +99,7 @@ describe('$extend — the record', () => {
 
   it("a table naming a name the block doesn't declare fails, and records nothing", async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: [[{ block: ['~count', '~nope'] }], '$extend'], to: ':A', fr: 'c', ty: { block: ['%t', 'List', ['Text', 'Text']] } } },
+      { input: { id: '1', op: { $extend: { block: ['~count', '~nope'] } }, to: ':A', fr: 'c', ty: { block: ['%t', 'List', ['Text', 'Text']] } } },
       { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'c', fr: ':A' } },
       { input: { id: '2', op: '$get', to: ':A:~count', fr: 'c' } },
       { output: { id: '2', ex: { $get: 'unhandled' }, to: 'c', fr: ':A:~count' } },
@@ -108,9 +108,9 @@ describe('$extend — the record', () => {
 
   it("an instance section naming a name the class's instances don't declare fails", async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: [[{ block: [], instance: '~nope' }], '$extend'], to: ':I', fr: 'c', ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] } } },
+      { input: { id: '1', op: { $extend: { block: [], instance: '~nope' } }, to: ':I', fr: 'c', ty: { block: ['%t', 'List'], instance: ['%t', 'List', 'Text'] } } },
       { output: { id: '1', ex: { $extend: 'unknown_name' }, to: 'c', fr: ':I' } },
-      { input: { id: '2', op: [[{ block: '~c', instance: '~step' }], '$extend'], to: ':I', fr: 'c', ty: { block: ['%t', 'List', 'Text'], instance: ['%t', 'List', 'Text'] } } },
+      { input: { id: '2', op: { $extend: { block: '~c', instance: '~step' } }, to: ':I', fr: 'c', ty: { block: ['%t', 'List', 'Text'], instance: ['%t', 'List', 'Text'] } } },
       { output: { id: '2', re: [], to: 'c', fr: ':I' } },
     );
   });

@@ -61,7 +61,7 @@ describe('dependency addresses', () => {
   it('a destructured member goes to its source', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'member', fr: 'c' } },
-      { output: { id: '1', op: [[{ n: 1 }], 'inc'], ty: { n: 'Integer' }, to: './math', fr: ':member' } },
+      { output: { id: '1', op: { inc: { n: 1 } }, ty: { n: 'Integer' }, to: './math', fr: ':member' } },
       { input: { id: '1', re: { result: 2 }, ty: { result: 'Integer' }, fr: './math' } },
       { output: { id: '1', re: { result: 2 }, ty: { result: 'Integer' }, to: 'c' } },
     );
@@ -79,7 +79,7 @@ describe('dependency addresses', () => {
   it('a dependency passed as a value is its address', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'give.', fr: 'c' } },
-      { output: expect.objectContaining({ op: [['#<./svc>'], 'take.'], to: './peer' }) },
+      { output: expect.objectContaining({ op: { 'take.': '#<./svc>' }, to: './peer' }) },
     );
   });
 });
@@ -97,7 +97,7 @@ describe('dependency addresses — construction', () => {
   it('`$new` goes to the source, and calls to the address in the reply', async () => {
     const actor = await createActor(made, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+        { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,
@@ -114,7 +114,7 @@ describe('dependency addresses — tags', () => {
   it('an actor of a dependency\'s class is tagged with the class\'s address', async () => {
     const actor = await createActor(made, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+        { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,

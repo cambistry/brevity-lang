@@ -31,7 +31,7 @@ describe('bracketed address fields are rejected', () => {
 
   it('a bracketed `ty` tag', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'take'], ty: '#<Integer>', fr: 'c' } },
+      { input: { id: '1', op: { take: 5 }, ty: '#<Integer>', fr: 'c' } },
       { output: { id: '1', ex: { take: 'bad_address' }, to: 'c' } },
     );
   });

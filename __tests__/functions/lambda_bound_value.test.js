@@ -80,17 +80,17 @@ describe('a local lambda, bound', () => {
 
   it('passed, aliased, recursive, untyped, given a list element or a field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'passed'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { passed: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[4], 'aliased'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { aliased: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[4], 'recursive'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { recursive: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 24, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [[4], 'fromList'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '4', op: { fromList: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: 12, ty: 'Integer', to: 'c' } },
-      { input: { id: '5', op: [[4], 'untyped'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '5', op: { untyped: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '5', re: { v: 4 }, ty: { v: 'Integer' }, to: 'c' } },
-      { input: { id: '6', op: [[4], 'fromField'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '6', op: { fromField: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '6', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
@@ -99,24 +99,24 @@ describe('a local lambda, bound', () => {
   // local function, beside another handler's of the same name.
   it('beside another function\'s of the same name: recursive, called by another local function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'fact'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { fact: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 24, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[4], 'other'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { other: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[4], 'sibling'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { sibling: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 28, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('reading a field: of a term it captures, bare and braced; of a term param; of anything', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'termLocal'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { termLocal: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[4], 'termLocalBraced'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { termLocalBraced: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[5], 'termParam'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { termParam: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [[6], 'ofAnything'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '4', op: { ofAnything: 6 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: 6, ty: 'Integer', to: 'c' } },
     );
   });

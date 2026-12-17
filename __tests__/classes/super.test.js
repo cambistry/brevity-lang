@@ -140,7 +140,7 @@ const constructors = String.raw`
 describe('super — in a constructor', () => {
   it('passes an arg as is', async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':Same', fr: 'c' } },
+      { input: { id: '1', op: { $new: 3 }, ty: 'Integer', to: ':Same', fr: 'c' } },
       { output: { id: '1', re: '#<:Same:1>', ty: ':Same', to: 'c', fr: ':Same' } },
       { input: { id: '2', op: 'seen', to: ':Same:1', fr: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c', fr: ':Same:1' } },
@@ -149,7 +149,7 @@ describe('super — in a constructor', () => {
 
   it("passes an amended arg; the parent's param and the subclass's are apart", async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [['hi', 3], '$new'], ty: ['Text', 'Integer'], to: ':Doubled', fr: 'c' } },
+      { input: { id: '1', op: { $new: ['hi', 3] }, ty: ['Text', 'Integer'], to: ':Doubled', fr: 'c' } },
       { output: { id: '1', re: '#<:Doubled:1>', ty: ':Doubled', to: 'c', fr: ':Doubled' } },
       { input: { id: '2', op: 'seen', to: ':Doubled:1', fr: 'c' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c', fr: ':Doubled:1' } },
@@ -162,11 +162,11 @@ describe('super — in a constructor', () => {
 
   it('bare super passes the args as received; super() passes none', async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':Bare', fr: 'c' } },
+      { input: { id: '1', op: { $new: 4 }, ty: 'Integer', to: ':Bare', fr: 'c' } },
       { output: { id: '1', re: '#<:Bare:1>', ty: ':Bare', to: 'c', fr: ':Bare' } },
       { input: { id: '2', op: 'seen', to: ':Bare:1', fr: 'c' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 'c', fr: ':Bare:1' } },
-      { input: { id: '3', op: [[4], '$new'], ty: 'Integer', to: ':Defaulted', fr: 'c' } },
+      { input: { id: '3', op: { $new: 4 }, ty: 'Integer', to: ':Defaulted', fr: 'c' } },
       { output: { id: '3', re: '#<:Defaulted:1>', ty: ':Defaulted', to: 'c', fr: ':Defaulted' } },
       { input: { id: '4', op: 'seen', to: ':Defaulted:1', fr: 'c' } },
       { output: { id: '4', re: 7, ty: 'Integer', to: 'c', fr: ':Defaulted:1' } },
@@ -175,11 +175,11 @@ describe('super — in a constructor', () => {
 
   it('named args: bare super passes them by name; a left-out one takes its default', async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[{ a: 1, b: 2 }], '$new'], ty: { a: 'Integer', b: 'Integer' }, to: ':NamedBare', fr: 'c' } },
+      { input: { id: '1', op: { $new: { a: 1, b: 2 } }, ty: { a: 'Integer', b: 'Integer' }, to: ':NamedBare', fr: 'c' } },
       { output: { id: '1', re: '#<:NamedBare:1>', ty: ':NamedBare', to: 'c', fr: ':NamedBare' } },
       { input: { id: '2', op: 'sum', to: ':NamedBare:1', fr: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c', fr: ':NamedBare:1' } },
-      { input: { id: '3', op: [[{ a: 1 }], '$new'], ty: { a: 'Integer' }, to: ':NamedSome', fr: 'c' } },
+      { input: { id: '3', op: { $new: { a: 1 } }, ty: { a: 'Integer' }, to: ':NamedSome', fr: 'c' } },
       { output: { id: '3', re: '#<:NamedSome:1>', ty: ':NamedSome', to: 'c', fr: ':NamedSome' } },
       { input: { id: '4', op: 'sum', to: ':NamedSome:1', fr: 'c' } },
       { output: { id: '4', re: 102, ty: 'Integer', to: 'c', fr: ':NamedSome:1' } },
@@ -188,7 +188,7 @@ describe('super — in a constructor', () => {
 
   it("the parent's body runs at the super line", async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[5], '$new'], ty: 'Integer', to: ':Ordered', fr: 'c' } },
+      { input: { id: '1', op: { $new: 5 }, ty: 'Integer', to: ':Ordered', fr: 'c' } },
       { output: { id: '1', re: '#<:Ordered:1>', ty: ':Ordered', to: 'c', fr: ':Ordered' } },
       { input: { id: '2', op: 'got', to: ':Ordered:1', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c', fr: ':Ordered:1' } },
@@ -199,7 +199,7 @@ describe('super — in a constructor', () => {
 
   it('each of two parents is built with its own super[P]', async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[2], '$new'], ty: 'Integer', to: ':AB', fr: 'c' } },
+      { input: { id: '1', op: { $new: 2 }, ty: 'Integer', to: ':AB', fr: 'c' } },
       { output: { id: '1', re: '#<:AB:1>', ty: ':AB', to: 'c', fr: ':AB' } },
       { input: { id: '2', op: 'x', to: ':AB:1', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c', fr: ':AB:1' } },
@@ -214,13 +214,13 @@ describe('super — in a constructor', () => {
 describe('super — in a constructor, on the branches of an if', () => {
   it('as a statement: the branch taken builds the base, and reads it after', async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':IV', fr: 'c' } },
+      { input: { id: '1', op: { $new: 4 }, ty: 'Integer', to: ':IV', fr: 'c' } },
       { output: { id: '1', re: '#<:IV:1>', ty: ':IV', to: 'c', fr: ':IV' } },
       { input: { id: '2', op: 'n', to: ':IV:1', fr: 'c' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 'c', fr: ':IV:1' } },
       { input: { id: '3', op: 'y', to: ':IV:1', fr: 'c' } },
       { output: { id: '3', re: 8, ty: 'Integer', to: 'c', fr: ':IV:1' } },
-      { input: { id: '4', op: [[0], '$new'], ty: 'Integer', to: ':IV', fr: 'c' } },
+      { input: { id: '4', op: { $new: 0 }, ty: 'Integer', to: ':IV', fr: 'c' } },
       { output: { id: '4', re: '#<:IV:2>', ty: ':IV', to: 'c', fr: ':IV' } },
       { input: { id: '5', op: 'n', to: ':IV:2', fr: 'c' } },
       { output: { id: '5', re: 5, ty: 'Integer', to: 'c', fr: ':IV:2' } },
@@ -231,13 +231,13 @@ describe('super — in a constructor, on the branches of an if', () => {
 
   it('in an expression: the branch taken builds the base, and its value reads it', async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':IU', fr: 'c' } },
+      { input: { id: '1', op: { $new: 3 }, ty: 'Integer', to: ':IU', fr: 'c' } },
       { output: { id: '1', re: '#<:IU:1>', ty: ':IU', to: 'c', fr: ':IU' } },
       { input: { id: '2', op: 'n', to: ':IU:1', fr: 'c' } },
       { output: { id: '2', re: 30, ty: 'Integer', to: 'c', fr: ':IU:1' } },
       { input: { id: '3', op: 'x', to: ':IU:1', fr: 'c' } },
       { output: { id: '3', re: 31, ty: 'Integer', to: 'c', fr: ':IU:1' } },
-      { input: { id: '4', op: [[-1], '$new'], ty: 'Integer', to: ':IU', fr: 'c' } },
+      { input: { id: '4', op: { $new: -1 }, ty: 'Integer', to: ':IU', fr: 'c' } },
       { output: { id: '4', re: '#<:IU:2>', ty: ':IU', to: 'c', fr: ':IU' } },
       { input: { id: '5', op: 'n', to: ':IU:2', fr: 'c' } },
       { output: { id: '5', re: 0, ty: 'Integer', to: 'c', fr: ':IU:2' } },
@@ -644,7 +644,7 @@ describe('super — in a function', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':U', fr: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', fr: ':U' } },
-      { input: { id: '2', op: [[4], 'useH'], ty: 'Integer', to: ':U:1', fr: 'c' } },
+      { input: { id: '2', op: { useH: 4 }, ty: 'Integer', to: ':U:1', fr: 'c' } },
       { output: { id: '2', re: 50, ty: 'Integer', to: 'c', fr: ':U:1' } },
     );
   });
@@ -653,7 +653,7 @@ describe('super — in a function', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':U', fr: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', fr: ':U' } },
-      { input: { id: '2', op: [[4], 'a'], ty: 'Integer', to: ':U:1', fr: 'c' } },
+      { input: { id: '2', op: { a: 4 }, ty: 'Integer', to: ':U:1', fr: 'c' } },
       { output: { id: '2', re: 10, ty: 'Integer', to: 'c', fr: ':U:1' } },
     );
   });
@@ -662,7 +662,7 @@ describe('super — in a function', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':U', fr: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', fr: ':U' } },
-      { input: { id: '2', op: [[1], 'c'], ty: 'Integer', to: ':U:1', fr: 'c' } },
+      { input: { id: '2', op: { c: 1 }, ty: 'Integer', to: ':U:1', fr: 'c' } },
       { output: { id: '2', re: 1020, ty: 'Integer', to: 'c', fr: ':U:1' } },
     );
   });
@@ -671,11 +671,11 @@ describe('super — in a function', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':U', fr: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', fr: ':U' } },
-      { input: { id: '2', op: [[5], 'd'], ty: 'Integer', to: ':U:1', fr: 'c' } },
+      { input: { id: '2', op: { d: 5 }, ty: 'Integer', to: ':U:1', fr: 'c' } },
       { output: { id: '2', re: 103, ty: 'Integer', to: 'c', fr: ':U:1' } },
-      { input: { id: '3', op: [[5], 'e'], ty: 'Integer', to: ':U:1', fr: 'c' } },
+      { input: { id: '3', op: { e: 5 }, ty: 'Integer', to: ':U:1', fr: 'c' } },
       { output: { id: '3', re: 105, ty: 'Integer', to: 'c', fr: ':U:1' } },
-      { input: { id: '4', op: [[{ k: 1 }], 'nm'], ty: { k: 'Integer' }, to: ':U:1', fr: 'c' } },
+      { input: { id: '4', op: { nm: { k: 1 } }, ty: { k: 'Integer' }, to: ':U:1', fr: 'c' } },
       { output: { id: '4', re: 2, ty: 'Integer', to: 'c', fr: ':U:1' } },
     );
   });
@@ -684,7 +684,7 @@ describe('super — in a function', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':U', fr: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', fr: ':U' } },
-      { input: { id: '2', op: [[1], 'o'], ty: 'Integer', to: ':U:1', fr: 'c' } },
+      { input: { id: '2', op: { o: 1 }, ty: 'Integer', to: ':U:1', fr: 'c' } },
       { output: { id: '2', re: 12, ty: 'Integer', to: 'c', fr: ':U:1' } },
     );
   });
@@ -693,7 +693,7 @@ describe('super — in a function', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':U', fr: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', fr: ':U' } },
-      { input: { id: '2', op: [[1], 'lam'], ty: 'Integer', to: ':U:1', fr: 'c' } },
+      { input: { id: '2', op: { lam: 1 }, ty: 'Integer', to: ':U:1', fr: 'c' } },
       { output: { id: '2', re: 8, ty: 'Integer', to: 'c', fr: ':U:1' } },
     );
   });
@@ -702,7 +702,7 @@ describe('super — in a function', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':V', fr: 'c' } },
       { output: { id: '1', re: '#<:V:1>', ty: ':V', to: 'c', fr: ':V' } },
-      { input: { id: '2', op: [[4], 'useH'], ty: 'Integer', to: ':V:1', fr: 'c' } },
+      { input: { id: '2', op: { useH: 4 }, ty: 'Integer', to: ':V:1', fr: 'c' } },
       { output: { id: '2', re: 53, ty: 'Integer', to: 'c', fr: ':V:1' } },
     );
   });
@@ -820,18 +820,18 @@ describe('super — in a function — compile errors', () => {
 describe('super — never called: no base', () => {
   it("builds with none of the parent's state, and doesn't run its constructor", async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':NU', fr: 'c' } },
+      { input: { id: '1', op: { $new: 4 }, ty: 'Integer', to: ':NU', fr: 'c' } },
       { output: { id: '1', re: '#<:NU:1>', ty: ':NU', to: 'c', fr: ':NU' } },
       { input: { id: '2', op: 'get', to: ':NU:1', fr: 'c' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 'c', fr: ':NU:1' } },
-      { input: { id: '3', op: [[1], 'add'], ty: 'Integer', to: ':NU:1', fr: 'c' } },
+      { input: { id: '3', op: { add: 1 }, ty: 'Integer', to: ':NU:1', fr: 'c' } },
       { output: { id: '3', re: 5, ty: 'Integer', to: 'c', fr: ':NU:1' } },
     );
   });
 
   it("reaches the parent's class block", async () => {
     await expectBehavior(constructors,
-      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':NU', fr: 'c' } },
+      { input: { id: '1', op: { $new: 4 }, ty: 'Integer', to: ':NU', fr: 'c' } },
       { output: { id: '1', re: '#<:NU:1>', ty: ':NU', to: 'c', fr: ':NU' } },
       { input: { id: '2', op: 'fromBlock', to: ':NU:1', fr: 'c' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c', fr: ':NU:1' } },
@@ -1253,7 +1253,7 @@ describe('class::base', () => {
 
   it("a subclass with no base reaches its parent's class block", async () => {
     await expectBehavior(blocks,
-      { input: { id: '1', op: [[5], '$new'], ty: 'Integer', to: ':N', fr: 'c' } },
+      { input: { id: '1', op: { $new: 5 }, ty: 'Integer', to: ':N', fr: 'c' } },
       { output: { id: '1', re: '#<:N:1>', ty: ':N', to: 'c', fr: ':N' } },
       { input: { id: '2', op: 'who', to: ':N:1', fr: 'c' } },
       { output: { id: '2', re: 15, ty: 'Integer', to: 'c', fr: ':N:1' } },
@@ -1321,7 +1321,7 @@ describe('<< on an inherited name', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':LU', fr: 'c' } },
       { output: { id: '1', re: '#<:LU:1>', ty: ':LU', to: 'c', fr: ':LU' } },
-      { input: { id: '2', op: [[4], 'o'], ty: 'Integer', to: ':LU:1', fr: 'c' } },
+      { input: { id: '2', op: { o: 4 }, ty: 'Integer', to: ':LU:1', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c', fr: ':LU:1' } },
     );
   });
@@ -1330,9 +1330,9 @@ describe('<< on an inherited name', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':LU', fr: 'c' } },
       { output: { id: '1', re: '#<:LU:1>', ty: ':LU', to: 'c', fr: ':LU' } },
-      { input: { id: '2', op: [['a'], 'o'], ty: 'Text', to: ':LU:1', fr: 'c' } },
+      { input: { id: '2', op: { o: 'a' }, ty: 'Text', to: ':LU:1', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c', fr: ':LU:1' } },
-      { input: { id: '3', op: [[true], 'o'], ty: 'Boolean', to: ':LU:1', fr: 'c' } },
+      { input: { id: '3', op: { o: true }, ty: 'Boolean', to: ':LU:1', fr: 'c' } },
       { output: { id: '3', re: 106, ty: 'Integer', to: 'c', fr: ':LU:1' } },
     );
   });
@@ -1341,9 +1341,9 @@ describe('<< on an inherited name', () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':LU', fr: 'c' } },
       { output: { id: '1', re: '#<:LU:1>', ty: ':LU', to: 'c', fr: ':LU' } },
-      { input: { id: '2', op: [[3], 'useH'], ty: 'Integer', to: ':LU:1', fr: 'c' } },
+      { input: { id: '2', op: { useH: 3 }, ty: 'Integer', to: ':LU:1', fr: 'c' } },
       { output: { id: '2', re: 30, ty: 'Integer', to: 'c', fr: ':LU:1' } },
-      { input: { id: '3', op: [['t'], 'useHt'], ty: 'Text', to: ':LU:1', fr: 'c' } },
+      { input: { id: '3', op: { useHt: 't' }, ty: 'Text', to: ':LU:1', fr: 'c' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c', fr: ':LU:1' } },
     );
   });

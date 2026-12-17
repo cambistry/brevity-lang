@@ -51,7 +51,7 @@ describe('a value through `Anything` keeps its kind', () => {
 
   it('an actor\'s address, a Blob, a function value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['#<abc>'], 'actor'], ty: '*', fr: 'c' } },
+      { input: { id: '1', op: { actor: '#<abc>' }, ty: '*', fr: 'c' } },
       { output: { id: '1', re: '#<abc>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'blob', fr: 'c' } },
       { output: { id: '2', re: 'hel', ty: 'Blob', to: 'c' } },
@@ -62,11 +62,11 @@ describe('a value through `Anything` keeps its kind', () => {
 
   it('an actor held by its address in a typed slot: in a List, equal by its address', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['#<abc>'], 'held'], ty: '*', fr: 'c' } },
+      { input: { id: '1', op: { held: '#<abc>' }, ty: '*', fr: 'c' } },
       { output: { id: '1', re: ['#<abc>', '#<abc>'], ty: ['%t', 'List', ['*', '*']], to: 'c' } },
-      { input: { id: '2', op: [['#<abc>', '#<abc>'], 'sameActor'], ty: ['*', '*'], fr: 'c' } },
+      { input: { id: '2', op: { sameActor: ['#<abc>', '#<abc>'] }, ty: ['*', '*'], fr: 'c' } },
       { output: { id: '2', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '3', op: [['#<abc>', '#<x>'], 'sameActor'], ty: ['*', '*'], fr: 'c' } },
+      { input: { id: '3', op: { sameActor: ['#<abc>', '#<x>'] }, ty: ['*', '*'], fr: 'c' } },
       { output: { id: '3', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
@@ -75,9 +75,9 @@ describe('a value through `Anything` keeps its kind', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'blobEq', fr: 'c' } },
       { output: { id: '1', re: [true, false], ty: ['Boolean', 'Boolean'], to: 'c' } },
-      { input: { id: '2', op: [['hi'], 'union'], ty: 'Blob', fr: 'c' } },
+      { input: { id: '2', op: { union: 'hi' }, ty: 'Blob', fr: 'c' } },
       { output: { id: '2', re: 'hi', ty: 'Blob', to: 'c' } },
-      { input: { id: '3', op: [['hi'], 'union'], ty: 'Text', fr: 'c' } },
+      { input: { id: '3', op: { union: 'hi' }, ty: 'Text', fr: 'c' } },
       { output: { id: '3', re: 'hi', ty: 'Text', to: 'c' } },
     );
   });
@@ -97,9 +97,9 @@ describe('a value through `Anything` keeps its kind', () => {
 
   it('null as a List is refused: the empty List is []', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[null], 'asList'], ty: 'null', fr: 'c' } },
+      { input: { id: '1', op: { asList: null }, ty: 'null', fr: 'c' } },
       { output: { id: '1', ex: { asList: 'as List[Integer]: got null' }, to: 'c' } },
-      { input: { id: '2', op: [[[]], 'asList'], ty: ['%t', 'List'], fr: 'c' } },
+      { input: { id: '2', op: { asList: [] }, ty: ['%t', 'List'], fr: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });

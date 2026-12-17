@@ -74,7 +74,7 @@ describe('use("…") — in a constructor block', () => {
       @go = { :value Integer = t.get(); return :value }
     `, {
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+        { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
       ],
     });
     await expectActorBehavior(actor,

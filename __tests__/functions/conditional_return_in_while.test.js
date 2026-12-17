@@ -193,25 +193,25 @@ describe('conditional return in while — runtime', () => {
 
   it('conditional return inside repeat while — lineal — lineal — repeat while guard fires', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[10], '~scan'], ty: 'Integer' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~scan': 10 }, ty: 'Integer' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Text', re: 'found', to: 't' } });
   });
 
   it('conditional return inside repeat while — lineal — lineal — repeat while guard never fires, falls through', async () => {
     await expectBehavior(script,
-      { input: { id: '2', test: { op: [[2], '~scan'], ty: 'Integer' }, fr: 't' } },
+      { input: { id: '2', test: { op: { '~scan': 2 }, ty: 'Integer' }, fr: 't' } },
       { output: { id: '2', 'ty': 'Text', re: 'none', to: 't' } });
   });
 
   it('conditional return inside repeat while — lineal — lineal — repeat until guard fires', async () => {
     await expectBehavior(script,
-      { input: { id: '3', test: { op: [[10], '~scanUntil'], ty: 'Integer' }, fr: 't' } },
+      { input: { id: '3', test: { op: { '~scanUntil': 10 }, ty: 'Integer' }, fr: 't' } },
       { output: { id: '3', 'ty': 'Text', re: 'found', to: 't' } });
   });
 
   it('conditional return inside repeat while — lineal — lineal — repeat until guard never fires, falls through', async () => {
     await expectBehavior(script,
-      { input: { id: '4', test: { op: [[2], '~scanUntil'], ty: 'Integer' }, fr: 't' } },
+      { input: { id: '4', test: { op: { '~scanUntil': 2 }, ty: 'Integer' }, fr: 't' } },
       { output: { id: '4', 'ty': 'Text', re: 'none', to: 't' } });
   });
 });

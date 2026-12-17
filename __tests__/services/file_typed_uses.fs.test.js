@@ -36,14 +36,14 @@ describe('typed uses of a File\'s read', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./log.txt'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './log.txt' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { output: { id: '2', op: '$sub', to: 'File:1:read' } },
         { input: { id: '2', re: ['a\n', 'v1'], ty: ['Text', 'Text'] } },
         { input: { id: '2', re: ['a\nb\n', 'v2'], ty: ['Text', 'Text'] } },
         { input: { id: 'b', test: { get: '~last' }, fr: 't' } },
         { output: { id: 'b', re: 'b', ty: 'Text', to: 't' } },
-        { input: { id: 'c', op: [[1], 'reread'], ty: 'Integer', fr: 't' } },
+        { input: { id: 'c', op: { reread: 1 }, ty: 'Integer', fr: 't' } },
         { output: { id: '3', op: 'read', to: 'File:1', fr: ':reread' } },
         { input: { id: '3', re: [null, null], ty: [null, null] } },
         { output: { id: 'c', re: '', ty: 'Text', to: 't' } },

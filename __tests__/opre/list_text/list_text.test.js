@@ -14,7 +14,7 @@ afterAll(() => host.close());
 describe('a List of Text sent to another actor of the host', () => {
   // \`a\\\\b\` (two backslashes) and \`\\#<\` (a backslash and #<), on the wire \`a\\\\\\\\b\` and \`\\\\\\#<\`.
   it('keeps each \\ and #< as it was', async () => {
-    expect(await host.send(app, { id: '1', op: [['a\\\\\\\\b', '\\\\\\#<'], 'pass!'], ty: ['Text', 'Text'], fr: 'c' }))
+    expect(await host.send(app, { id: '1', op: { 'pass!': ['a\\\\\\\\b', '\\\\\\#<'] }, ty: ['Text', 'Text'], fr: 'c' }))
       .toEqual({ id: '1', re: [4n, 3n], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' });
   });
 });

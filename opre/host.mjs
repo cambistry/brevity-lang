@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { spawnSync } from 'child_process';
 import { createHash } from 'crypto';
 import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_tokens.js';
-import { _bv_malformed } from '../src/codegen/javascript/runtime/wire.js';
+import { _bv_malformed, _bv_op_in, _bv_op_out } from '../src/codegen/javascript/runtime/wire.js';
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
 import { document as COMMAND_DOCUMENT, createCommand } from './command.mjs';
@@ -259,12 +259,12 @@ const REAL_TIMERS = {
 };
 
 // A fault's entry in a log: one JSON object to a line, when, where (the actor, the op and the
-// message that raised it, or \`crash\` for the process), why, and the stack.
+// message that raised it, as the wire has it, or \`crash\` for the process), why, and the stack.
 const wire = (v) => JSON.stringify(v, (k, x) => (typeof x === 'bigint' ? x.toString() : typeof x === 'function' ? undefined : x));
 export function recordFault(path, { actor = null, op = null, message = null, error, crash = false }) {
   const entry = {
     time: new Date().toISOString(),
-    ...(crash ? { crash: true } : { actor, op, message: message && JSON.parse(wire(message)) }),
+    ...(crash ? { crash: true } : { actor, op, message: message && JSON.parse(wire(_bv_op_out(message))) }),
     // A thrown value that isn't an Error is a call's \`ex\` (\`{ op: why }\`): it names the call that failed.
     reason: error?.bvEx ?? error?.message ?? (error !== null && typeof error === 'object' ? wire(error) : String(error)),
     stack: error?.stack ?? null,
@@ -341,11 +341,17 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     if (Object.hasOwn(services, head) && actors.has(fromFile)) {
       // A host service always exists: \`use!\` of one does nothing.
       if (msg.op === '$use') return;
-      const next = { ...msg, fr: fromOf(fromFile, msg) };
+      // A service holds a call as a program does (_bv_op_in): \`[args, name]\`.
+      const held = _bv_op_in(msg);
+      if (held.refused) {
+        if (msg.id !== undefined) route(head, { id: msg.id, ex: { [held.refused.key]: held.refused.code }, to: fromOf(fromFile, msg), fr: msg.to });
+        return undefined;
+      }
+      const next = { ...held, fr: fromOf(fromFile, msg) };
       const service = services[head];
       // A one-slot tuple in brackets is refused, as a program refuses it.
-      if (_bv_malformed(msg)) {
-        const op = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
+      if (_bv_malformed(held)) {
+        const op = Array.isArray(held.op) ? held.op[held.op.length - 1] : held.op;
         if (msg.id !== undefined && typeof op === 'string') route(head, { id: msg.id, ex: { [op]: 'bad_op' }, to: fromOf(fromFile, msg), fr: msg.to });
         return undefined;
       }

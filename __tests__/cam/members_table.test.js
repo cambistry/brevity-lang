@@ -33,7 +33,7 @@ describe('a * cell', () => {
 
   it('answers $set', async () => {
     await expectBehavior(script,
-      { input: { op: [[5], '$set.'], ty: 'Integer', to: ':val', fr: 'c' } },
+      { input: { op: { '$set.': 5 }, ty: 'Integer', to: ':val', fr: 'c' } },
       { input: { id: '1', op: '$get', to: ':val', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c', fr: ':val' } },
     );
@@ -43,7 +43,7 @@ describe('a * cell', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':val', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c', fr: ':val' } },
-      { input: { op: [[5], '$set.'], ty: 'Integer', to: ':val', fr: 'c' } },
+      { input: { op: { '$set.': 5 }, ty: 'Integer', to: ':val', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c', fr: ':val' } },
     );
   });
@@ -59,7 +59,7 @@ describe('a & cell', () => {
 
   it('doesn\'t answer $set', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.5], '$set'], ty: 'Float', to: ':ratio', fr: 'c' } },
+      { input: { id: '1', op: { $set: 2.5 }, ty: 'Float', to: ':ratio', fr: 'c' } },
       { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c', fr: ':ratio' } },
       { input: { id: '2', op: '$get', to: ':ratio', fr: 'c' } },
       { output: { id: '2', re: 0.5, ty: 'Float', to: 'c', fr: ':ratio' } },
@@ -84,7 +84,7 @@ describe('a function', () => {
 
   it('doesn\'t answer $set', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], '$set'], ty: 'Integer', to: ':double', fr: 'c' } },
+      { input: { id: '1', op: { $set: 7 }, ty: 'Integer', to: ':double', fr: 'c' } },
       { output: { id: '1', ex: { $set: 'unhandled' }, to: 'c', fr: ':double' } },
     );
   });
@@ -93,7 +93,7 @@ describe('a function', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':double', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c', fr: ':double' } },
-      { input: { op: [[5], '$set.'], ty: 'Integer', to: ':val', fr: 'c' } },
+      { input: { op: { '$set.': 5 }, ty: 'Integer', to: ':val', fr: 'c' } },
       { output: { id: '1', re: 10, ty: 'Integer', to: 'c', fr: ':double' } },
     );
   });
@@ -102,7 +102,7 @@ describe('a function', () => {
 describe('a prop', () => {
   it('is read as an op', async () => {
     await expectBehavior(script,
-      { input: { id: '0', op: [[7], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '0', op: { $new: 7 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: expect.objectContaining({ id: '0', re: '#<:Box:1>' }) },
       { input: { id: '1', op: 'start', to: ':Box:1', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', fr: ':Box:1', to: 'c' } },
@@ -111,7 +111,7 @@ describe('a prop', () => {
 
   it('isn\'t an address: $get is unhandled', async () => {
     await expectBehavior(script,
-      { input: { id: '0', op: [[7], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '0', op: { $new: 7 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: expect.objectContaining({ id: '0', re: '#<:Box:1>' }) },
       { input: { id: '1', op: '$get', to: ':Box:1:start', fr: 'c' } },
       { output: { id: '1', ex: { $get: 'unhandled' }, fr: ':Box:1:start', to: 'c' } },
@@ -120,7 +120,7 @@ describe('a prop', () => {
 
   it('isn\'t an address: $sub is unhandled', async () => {
     await expectBehavior(script,
-      { input: { id: '0', op: [[7], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '0', op: { $new: 7 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: expect.objectContaining({ id: '0', re: '#<:Box:1>' }) },
       { input: { id: '1', op: '$sub', to: ':Box:1:start', fr: 'c' } },
       { output: { id: '1', ex: { $sub: 'unhandled' }, fr: ':Box:1:start', to: 'c' } },
@@ -214,7 +214,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(caller, {
       expects: [
         { input: { id: '1', op: 'watchSum.', fr: 'c' } },
-        { output: expect.objectContaining({ op: [[{ a: 2 }], '$sub'], to: './remote:sum' }) },
+        { output: expect.objectContaining({ op: { $sub: { a: 2 } }, to: './remote:sum' }) },
       ],
     });
   });
@@ -223,7 +223,7 @@ describe('a caller reads, subscribes to and sets what the document declares', ()
     await createActor(caller, {
       expects: [
         { input: { id: '1', op: 'setSlot.', fr: 'c' } },
-        { output: expect.objectContaining({ op: [[5], '$set.'], to: './remote:slot' }) },
+        { output: expect.objectContaining({ op: { '$set.': 5 }, to: './remote:slot' }) },
       ],
     });
   });

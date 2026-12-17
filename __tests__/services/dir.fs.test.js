@@ -77,7 +77,7 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
         { input: { id: 'a', op: 'names', fr: 'c' } },
         { output: { id: '2', op: 'names', to: 'Dir:1', fr: ':names' } },
@@ -95,13 +95,13 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md'], 'body'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { body: 'a.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':body' } },
         { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
         { output: { id: 'a', re: '# A', ty: 'Text', to: 'c' } },
-        { input: { id: 'b', op: [['zz.md'], 'body'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'b', op: { body: 'zz.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '3', op: 'read', to: 'Dir:1:[zz.md]', fr: ':body' } },
         { input: { id: '3', re: [null, null], ty: ['null', 'null'] } },
         { output: { id: 'b', re: 'none', ty: 'Text', to: 'c' } },
@@ -113,9 +113,9 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a:b.md'], 'body'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { body: 'a:b.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: 'read', to: "Dir:1:'[a:b.md]'", fr: ':body' } },
         { input: { id: '2', re: [null, null], ty: ['null', 'null'] } },
         { output: { id: 'a', re: 'none', ty: 'Text', to: 'c' } },
@@ -127,9 +127,9 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a'], 'bySlug'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { bySlug: 'a' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':bySlug' } },
         { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
         { output: { id: 'a', re: '# A', ty: 'Text', to: 'c' } },
@@ -141,10 +141,10 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['c.md', '# C'], 'put!'], ty: ['Text', 'Text'], fr: 'c' } },
-        { output: { id: '2', op: [['# C'], 'write!'], ty: 'Text', to: 'Dir:1:[c.md]', fr: ':put!' } },
+        { input: { id: 'a', op: { 'put!': ['c.md', '# C'] }, ty: ['Text', 'Text'], fr: 'c' } },
+        { output: { id: '2', op: { 'write!': '# C' }, ty: 'Text', to: 'Dir:1:[c.md]', fr: ':put!' } },
         { input: { id: '2', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
@@ -155,10 +155,10 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md', '# A'], 'create!'], ty: ['Text', 'Text'], fr: 'c' } },
-        { output: { id: '2', op: [['# A', { if: null }], 'write!'], ty: ['Text', { if: 'null' }], to: 'Dir:1:[a.md]', fr: ':create!' } },
+        { input: { id: 'a', op: { 'create!': ['a.md', '# A'] }, ty: ['Text', 'Text'], fr: 'c' } },
+        { output: { id: '2', op: { 'write!': ['# A', { if: null }] }, ty: ['Text', { if: 'null' }], to: 'Dir:1:[a.md]', fr: ':create!' } },
         { input: { id: '2', re: 'conflict', ty: 'Text' } },
         { output: { id: 'a', re: 'conflict', ty: 'Text', to: 'c' } },
       ],
@@ -169,12 +169,12 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', test: { op: [['a.md', 'x'], '~unlist!'], ty: ['Text', 'Text'] }, fr: 't' } },
+        { input: { id: 'a', test: { op: { '~unlist!': ['a.md', 'x'] }, ty: ['Text', 'Text'] }, fr: 't' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':~unlist!' } },
         { input: { id: '2', re: ['x\ny', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['y'], 'write!'], ty: 'Text', to: 'Dir:1:[a.md]', fr: ':~unlist!:@3' } },
+        { output: { id: '3', op: { 'write!': 'y' }, ty: 'Text', to: 'Dir:1:[a.md]', fr: ':~unlist!:@3' } },
         { input: { id: '3', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 't' } },
       ],
@@ -185,19 +185,19 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [[['a.md', 'zz.md']], 'bang!'], ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
+        { input: { id: 'a', op: { 'bang!': ['a.md', 'zz.md'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':bang!:@0' } },
         { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['# A!'], 'write!'], ty: 'Text', to: 'Dir:1:[a.md]', fr: ':bang!:@0' } },
+        { output: { id: '3', op: { 'write!': '# A!' }, ty: 'Text', to: 'Dir:1:[a.md]', fr: ':bang!:@0' } },
         { input: { id: '3', re: 'ok', ty: 'Text' } },
         { output: { id: '4', op: 'read', to: 'Dir:1:[zz.md]', fr: ':bang!:@0' } },
         { input: { id: '4', re: [null, null], ty: ['null', 'null'] } },
-        { output: { id: '5', op: [['none!'], 'write!'], ty: 'Text', to: 'Dir:1:[zz.md]', fr: ':bang!:@0' } },
+        { output: { id: '5', op: { 'write!': 'none!' }, ty: 'Text', to: 'Dir:1:[zz.md]', fr: ':bang!:@0' } },
         { input: { id: '5', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
-        { input: { id: 'b', op: [['a.md'], 'clear!'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'b', op: { 'clear!': 'a.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '6', op: 'delete!', to: 'Dir:1:[a.md]', fr: ':clear!:drop!' } },
         { input: { id: '6', re: 'ok', ty: 'Text' } },
         { output: { id: 'b', re: '#<:>', ty: '*', to: 'c' } },
@@ -209,9 +209,9 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md'], 'raw'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { raw: 'a.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':raw' } },
         { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
         { output: { id: 'a', re: ['# A', 'v1'], ty: ['Text', 'Text'], to: 'c' } },
@@ -223,9 +223,9 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md'], 'drop!'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { 'drop!': 'a.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: 'delete!', to: 'Dir:1:[a.md]', fr: ':drop!' } },
         { input: { id: '2', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: 'ok', ty: 'Text', to: 'c' } },
@@ -237,9 +237,9 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md'], 'watch.'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { 'watch.': 'a.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: '$sub', to: 'Dir:1:[a.md]:read', fr: ':watch.' } },
         { input: { id: '2', re: ['# A', 'v1'], ty: ['Text', 'Text'] } },
         { input: { id: 'b', test: { get: '~last' }, fr: 't' } },
@@ -255,7 +255,7 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
         { input: { id: 'a', op: 'watch_all.', fr: 'c' } },
         { output: { id: '2', op: '$sub.', to: 'Dir:1', fr: ':watch_all.' } },
@@ -270,7 +270,7 @@ describe('a Dir, through the host', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
         { input: { id: 'a', op: 'watch_names.', fr: 'c' } },
         { output: { id: '2', op: '$sub', to: 'Dir:1:names', fr: ':watch_names.' } },

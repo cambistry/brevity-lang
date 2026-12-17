@@ -18,21 +18,21 @@ describe('Text on the wire', () => {
 
   it('an escaped #< arrives as a plain #<', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['a \\#<b>'], 'size'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { size: 'a \\#<b>' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 6, to: 'c' } },
     );
   });
 
   it('an escaped backslash arrives as one backslash', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [['a\\\\b'], 'size'], ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { size: 'a\\\\b' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', ty: 'Integer', re: 3, to: 'c' } },
     );
   });
 
   it('a Text goes back out escaped as it came', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [['a \\#<b> \\\\'], 'echo'], ty: 'Text', fr: 'c' } },
+      { input: { id: '3', op: { echo: 'a \\#<b> \\\\' }, ty: 'Text', fr: 'c' } },
       { output: { id: '3', ty: 'Text', re: 'a \\#<b> \\\\', to: 'c' } },
     );
   });
@@ -47,7 +47,7 @@ describe('Text on the wire', () => {
   it('a Text in a request goes out escaped, as a reply\'s does', async () => {
     await expectBehavior(script,
       { input: { id: '5', op: 'tell', fr: 'c' } },
-      { output: expect.objectContaining({ op: [[{ t: 'see \\#<:x>' }], 'note'], ty: { t: 'Text' }, to: './svc' }) },
+      { output: expect.objectContaining({ op: { note: { t: 'see \\#<:x>' } }, ty: { t: 'Text' }, to: './svc' }) },
     );
   });
 });

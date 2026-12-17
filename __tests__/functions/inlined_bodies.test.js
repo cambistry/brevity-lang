@@ -37,7 +37,7 @@ describe('a body inlined at its call', () => {
 
   it('a recursive local function runs its statements, and its return is its value', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[5], 'recursive'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { recursive: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', ty: { result: 'Integer' }, re: { result: 120 }, to: 'c' } },
     );
   });

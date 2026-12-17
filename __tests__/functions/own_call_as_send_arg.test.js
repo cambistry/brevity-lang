@@ -30,7 +30,7 @@ describe('an own call as the arg of a call to another actor', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'go', fr: 'c' } },
-        { output: { id: '1', op: [[['a', 'b']], 'count'], ty: ['%t', 'List', ['Text', 'Text']], to: 'svc', fr: ':go' } },
+        { output: { id: '1', op: { count: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], to: 'svc', fr: ':go' } },
         { input: { id: '1', re: 2, ty: 'Integer' } },
         { output: { id: 'a', re: 2, ty: 'Integer', to: 'c' } },
       ],

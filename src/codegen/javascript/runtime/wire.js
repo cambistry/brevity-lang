@@ -153,6 +153,14 @@ export function _bv_message_map(msg, f) {
       return t === undefined ? a : _bv_scalar_map(a, t, f);
     });
     if (op.some((a, i) => a !== msg.op[i])) out = { ...out, op };
+  } else if (msg.op !== null && typeof msg.op === 'object' && msg.ty !== undefined) {
+    // A call object's args, one value where its tag is lone or it isn't an array.
+    const keys = Object.keys(msg.op);
+    if (keys.length === 1) {
+      const x = msg.op[keys[0]];
+      const y = !Array.isArray(x) || _bv_lone_tag(msg.ty) ? _bv_scalar_map(x, msg.ty, f) : _bv_scalar_map(x, _bv_arg_tags(x, msg.ty), f);
+      if (y !== x) out = { ...out, op: { [keys[0]]: y } };
+    }
   }
   return out;
 }
@@ -169,9 +177,8 @@ export function _bv_sorted(v) {
   // A function value as its address.
   if (typeof v === 'function' && v[Symbol.for('bv.fn')]) return v[Symbol.for('bv.fn')].address;
   if (v === null || typeof v !== 'object' || Object.getPrototypeOf(v) !== Object.prototype) return v;
-  const out = {};
-  for (const k of Object.keys(v).sort()) out[k] = _bv_sorted(v[k]);
-  return out;
+  // Each key defined: one named \`__proto__\` is a key, not a prototype.
+  return Object.fromEntries(Object.keys(v).sort().map(k => [k, _bv_sorted(v[k])]));
 }
 
 // A List's tag: `['%t', 'List', T]`, `T` its elements' types by position, a tuple: one element's
@@ -467,6 +474,43 @@ export function _bv_reply_of(re, ty) {
   // A Tuple as the reply's one value is the reply: its shape's tag reduced as a reply's is.
   if (_bv_tuple_value(re[0]) && Array.isArray(one) && one.length === 1 && !_bv_lone_tag(one)) return { re: re[0], ty: one[0] };
   return { re: re[0], ty: one };
+}
+// A call as it crosses the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a
+// one-key object, its key the name, its value the arg tuple collapsed as a reply is. Inside, a
+// runtime holds `[args, name]`. In: a message's `op` (and its `test`'s) as held, or the refusal
+// `{ refused: { key, code } }`; the args read by `ty`, a lone tag one value, and the name as the
+// object's one own key.
+export function _bv_op_in(msg) {
+  if (msg === null || typeof msg !== 'object') return msg;
+  let out = msg;
+  const op = msg.op;
+  if (Array.isArray(op)) return { refused: { key: typeof op[op.length - 1] === 'string' ? op[op.length - 1] : 'op', code: 'bad_op' } };
+  if (op !== null && typeof op === 'object') {
+    const keys = Object.keys(op);
+    if (keys.length !== 1) return { refused: { key: 'op', code: 'op_keys' } };
+    const name = keys[0], x = op[name];
+    // One value in brackets is never a value's form: a List of one travels as its element.
+    if (Array.isArray(x) && x.length === 1) return { refused: { key: name, code: 'op_one_bracketed' } };
+    let args = [x];
+    if (Array.isArray(x) && (msg.ty === undefined || !_bv_lone_tag(msg.ty))) {
+      if (x.length === 0) return { refused: { key: name, code: 'op_no_args' } };
+      args = x;
+    }
+    out = { ...msg, op: [args, name] };
+  }
+  if (out.test !== null && typeof out.test === 'object' && out.test.op !== undefined) {
+    const test = _bv_op_in(out.test);
+    if (test.refused) return test;
+    out = { ...out, test };
+  }
+  return out;
+}
+// Out: a held call as the wire takes it; any other `op` as it is.
+export function _bv_op_out(msg) {
+  if (msg === null || typeof msg !== 'object' || !Array.isArray(msg.op) || msg.op.length !== 2 || !Array.isArray(msg.op[0])) return msg;
+  const [args, name] = msg.op;
+  if (args.length === 0) { const { ty, ...rest } = msg; return { ...rest, op: name }; }
+  return { ...msg, op: { [name]: args.length === 1 ? args[0] : args } };
 }
 // An arg tuple's values: the list its message holds.
 export function _bv_args_of(a) {

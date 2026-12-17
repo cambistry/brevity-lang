@@ -1401,11 +1401,68 @@ bv_take_line_(Ref, Data) ->
                     case unicode:characters_to_binary(string:trim(Data)) of
                         <<>> -> taken;
                         Bin_ ->
-                            bv_take_message_(json_decode(Bin_))
+                            bv_take_wire_(json_decode(Bin_))
                     end
             end;
         _ -> taken
     end.
+%% A call as it crosses the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a
+%% one-key map, its key the name, its value the arg tuple collapsed as a reply is. Inside, a
+%% message holds [Args, Name]. A message off the wire with its call (and its test's) as held, or
+%% refused: an error naming what's malformed.
+bv_take_wire_(Raw_) ->
+    case bv_op_in_(Raw_) of
+        {bv_refused, Key_, Code_} ->
+            case maps:get(<<"id">>, Raw_, undefined) of
+                undefined -> ok;
+                Id_ ->
+                    Fr_ = case maps:get(<<"to">>, Raw_, <<>>) of T_ when is_binary(T_), T_ =/= <<>> -> #{<<"fr">> => T_}; _ -> #{} end,
+                    io:put_chars([json_line_(Fr_#{<<"id">> => Id_, <<"ex">> => #{Key_ => Code_}, <<"to">> => bv_to_addr_(maps:get(<<"fr">>, Raw_, <<>>))}), $\n])
+            end,
+            taken;
+        M_ -> bv_take_message_(M_)
+    end.
+bv_op_in_(M) when is_map(M) ->
+    case bv_op_in_op_(maps:get(<<"op">>, M, undefined), maps:get(<<"ty">>, M, undefined)) of
+        {bv_refused, _, _} = R_ -> R_;
+        undefined -> bv_op_in_test_(M);
+        Op_ -> bv_op_in_test_(M#{<<"op">> => Op_})
+    end;
+bv_op_in_(M) -> M.
+bv_op_in_test_(#{<<"test">> := #{<<"op">> := _} = T} = M) ->
+    case bv_op_in_(T) of
+        {bv_refused, _, _} = R_ -> R_;
+        T2_ -> M#{<<"test">> => T2_}
+    end;
+bv_op_in_test_(M) -> M.
+%% The args read by ty: a lone tag one value. One value in brackets is never a value's form (a
+%% List of one travels as its element).
+bv_op_in_op_(undefined, _) -> undefined;
+bv_op_in_op_(Op, _) when is_list(Op) ->
+    {bv_refused, case Op of [_ | _] -> case lists:last(Op) of N_ when is_binary(N_) -> N_; _ -> <<"op">> end; _ -> <<"op">> end, <<"bad_op">>};
+bv_op_in_op_(Op, Ty) when is_map(Op) ->
+    case maps:to_list(Op) of
+        [{Name_, [_]}] -> {bv_refused, Name_, <<"op_one_bracketed">>};
+        [{Name_, X_}] when is_list(X_) ->
+            case Ty =/= undefined andalso Ty =/= null andalso bv_lone_tag_(Ty) of
+                true -> [[X_], Name_];
+                false when X_ =:= [] -> {bv_refused, Name_, <<"op_no_args">>};
+                false -> [X_, Name_]
+            end;
+        [{Name_, X_}] -> [[X_], Name_];
+        _ -> {bv_refused, <<"op">>, <<"op_keys">>}
+    end;
+bv_op_in_op_(Op, _) -> Op.
+%% A held call as the wire takes it; any other op as it is.
+bv_op_out_(#{<<"op">> := [Args_, Name_]} = M) when is_list(Args_), is_binary(Name_) ->
+    case Args_ of
+        [] -> maps:remove(<<"ty">>, M#{<<"op">> => Name_});
+        [A_] -> M#{<<"op">> => #{Name_ => A_}};
+        _ -> M#{<<"op">> => #{Name_ => Args_}}
+    end;
+bv_op_out_(M) -> M.
+%% A message's line on the wire.
+json_line_(M) -> json_encode(bv_op_out_(M)).
 %% A message off the wire (bv_mark_bad_). A reply holding a bracketed
 %% one-slot tuple is malformed: its re is bv_malformed, which fails whatever waits on it; a
 %% request holding one is refused where it is dispatched (bv_bad_tuple_).
@@ -2673,7 +2730,7 @@ bv_wire_call_(To, Op, Payload, As, Wait, TyOver) ->
         true -> bv_outer_() ! {bv_await_line, self(), Self_, Id_};
         false -> ok
     end,
-    io:put_chars([json_encode(bv_reply_from_(Msg_)), $\n]),
+    io:put_chars([json_line_(bv_reply_from_(Msg_)), $\n]),
     case Wait of true -> bv_block_await_(Id_); false -> null end.
 bv_block_await_(Id) ->
     receive
@@ -2782,7 +2839,7 @@ bv_forward_sub_(T, Id, To, Sub) ->
         {FRe_, FTy_} = bv_tag_re_({bv_re_of_(Re_), Ty_}),
         Resp0_ = #{<<"id">> => Id, <<"re">> => FRe_, <<"to">> => To},
         Resp_ = case Sub of S_ when is_binary(S_) -> Resp0_#{<<"fr">> => S_}; _ -> Resp0_ end,
-        io:put_chars([json_encode(bv_reply_from_(case FTy_ of null -> Resp_; _ -> Resp_#{<<"ty">> => FTy_} end)), $\n])
+        io:put_chars([json_line_(bv_reply_from_(case FTy_ of null -> Resp_; _ -> Resp_#{<<"ty">> => FTy_} end)), $\n])
     end),
     Ref_ = make_ref(),
     get(bv_base_) ! {bv_outer_sub, self(), T, Key_, Ref_},
@@ -2950,7 +3007,7 @@ bv_class_handshake_(From, Address, Inst) ->
     Msg0_ = #{<<"id">> => Id_, <<"op">> => [[#{<<"block">> => [], <<"instance">> => Inst}], <<"$extend">>], <<"to">> => Address, <<"fr">> => From,
         <<"ty">> => #{<<"block">> => [<<"%t">>, <<"List">>, [<<"Text">>]], <<"instance">> => [<<"%t">>, <<"List">>, [<<"Text">>]]}},
     Msg_ = bv_op_msg_(Msg0_),
-    io:put_chars([json_encode(bv_reply_from_(Msg_)), $\n]),
+    io:put_chars([json_line_(bv_reply_from_(Msg_)), $\n]),
     await_response_(Id_),
     ok.
 %% A record from a class block of ours: one per context, a \`$extend\` again replacing it.
@@ -3015,7 +3072,7 @@ bv_outer_call_(Msg, Silent) ->
 %% The message is out before we ask for the next line, which says we're idle.
 bv_outer_post_(Pid, Msg, Silent) ->
     Out_ = bv_text_msg_(bv_wire_out_(bv_lift_(Pid, Msg)), fun bv_text_esc_/1),
-    io:put_chars([json_encode(Out_), $\n]),
+    io:put_chars([json_line_(Out_), $\n]),
     %% A class's $sub: each later reply is the class's (bv_notify), until its $unsub.
     case {maps:get(<<"op">>, Out_, null), Silent} of
         {[_, <<"$sub">>], false} -> put({pending_subscribe, maps:get(<<"id">>, Out_)}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
@@ -3306,7 +3363,7 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
     RFrom_ = case maps:get(<<"to">>, Message, null) of T0_ when is_binary(T0_), T0_ =/= <<>>, T0_ =/= <<":">> -> T0_; _ -> <<":", Addr/binary>> end,
     Base_ = #{<<"id">> => Id, <<"to">> => From, <<"fr">> => RFrom_},
     case Payload =/= #{} andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, Message) andalso bv_wire_op_(Op) =/= <<"$extend">> andalso not maps:is_key(<<"as">>, Message) of
-        true -> io:put_chars([json_encode(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => <<"schema_required">>}})), $\n]);
+        true -> io:put_chars([json_line_(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => <<"schema_required">>}})), $\n]);
         false ->
             %% At the instance's entry (\`C:1:[k]\`): its [...] handler, the key first, as for ours.
             {EOp_, EMsg_, EPay_} = bv_entry_op_(Op, Message, Payload),
@@ -3319,11 +3376,11 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
                 _ when Write_ =:= quiet -> ok;
                 {ok, _, _} when is_tuple(Write_), element(1, Write_) =:= reply ->
                     {reply, WA_, WT_} = Write_,
-                    io:put_chars([json_encode(bv_reply_from_(Base_#{<<"re">> => WA_, <<"ty">> => WT_})), $\n]);
+                    io:put_chars([json_line_(bv_reply_from_(Base_#{<<"re">> => WA_, <<"ty">> => WT_})), $\n]);
                 {ok, null, null} -> ok;
                 %% A self-return: we made this actor, so we name it and its class, as for #new.
                 {ok, <<"#<:>"/utf8>>, _} ->
-                    io:put_chars([json_encode(bv_reply_from_(Base_#{<<"re">> => <<"#<:", Addr/binary, ">">>, <<"ty">> => bv_addr_class_(Addr)})), $\n]);
+                    io:put_chars([json_line_(bv_reply_from_(Base_#{<<"re">> => <<"#<:", Addr/binary, ">">>, <<"ty">> => bv_addr_class_(Addr)})), $\n]);
                 %% Its relative addresses, "me" among them, go under it.
                 %% An actor of ours it names is named by us, with its type.
                 {ok, V_, Tag_} ->
@@ -3336,8 +3393,8 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
                         null -> Base_#{<<"re">> => Re_};
                         T_ -> Base_#{<<"re">> => Re_, <<"ty">> => T_}
                     end,
-                    io:put_chars([json_encode(bv_reply_from_(Resp_)), $\n]);
-                {failed, F_} -> io:put_chars([json_encode(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => F_}})), $\n])
+                    io:put_chars([json_line_(bv_reply_from_(Resp_)), $\n]);
+                {failed, F_} -> io:put_chars([json_line_(bv_reply_from_(Base_#{<<"ex">> => #{bv_ex_key_(Op) => F_}})), $\n])
             end
     end.
 %% A subscribe carries its whole message (op args, ty) and its id.
@@ -3513,7 +3570,7 @@ await_response_(Id) ->
 bv_put_request_(M) ->
     case bv_sub_read_(M) of
         kept -> ok;
-        M2_ -> io:put_chars([json_encode(bv_reply_from_(M2_)), $\n])
+        M2_ -> io:put_chars([json_line_(bv_reply_from_(M2_)), $\n])
     end.
 bv_sub_read_(M) ->
     case get(bv_ans_) of
@@ -3670,7 +3727,7 @@ bv_publish_(SId_, SFrom_, Re_, Ty_) ->
             R0_ = #{<<"id">> => SId_, <<"re">> => W_, <<"to">> => To_},
             R1_ = case At_ of null -> R0_; _ -> R0_#{<<"fr">> => At_} end,
             R2_ = case WTy_ of null -> R1_; _ -> R1_#{<<"ty">> => WTy_} end,
-            io:put_chars([json_encode(bv_reply_from_(R2_)), $\n])
+            io:put_chars([json_line_(bv_reply_from_(R2_)), $\n])
     end.
 %% A subscription's first answer. A publish asked for while it ran gives the latest.
 bv_first_answer_(Sub_, Fun) ->
@@ -3706,7 +3763,7 @@ bv_unsub_dep_({_, DId_, SubTo_, From_, _}) ->
     M_ = case From_ of undefined -> M0_; _ -> M0_#{<<"fr">> => From_} end,
     %% A class's goes out through the actor that sent its $sub.
     case bv_outer_() of
-        Self_ when Self_ =:= self() -> io:put_chars([json_encode(M_), $\n]);
+        Self_ when Self_ =:= self() -> io:put_chars([json_line_(M_), $\n]);
         Outer_ -> Outer_ ! {bv_outer_post, self(), M_, true}
     end.
 %% An incoming request is answered for itself, not as part of an evaluation it arrived in.

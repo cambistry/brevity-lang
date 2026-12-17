@@ -1092,7 +1092,7 @@ function genCamInit(ctx, actor) {
 
   lines.push(`${I}put(bv_initialized_, true),`);
   lines.push(`${I}Resp = #{<<"id">> => Id, <<"re">> => <<"init">>, <<"to">> => From},`);
-  lines.push(`${I}io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]).`);
+  lines.push(`${I}io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]).`);
 
   return lines.join('\n');
 }
@@ -1915,7 +1915,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
       blockLines.push(`    New_seq_${v.name} = bv_next_seq_()`);
       blockLines.push(`    New_id_${v.name} = integer_to_binary(New_seq_${v.name})`);
       blockLines.push(`    New_msg_${v.name} = bv_op_msg_(#{<<"id">> => New_id_${v.name}, ${erlNewOpEntries(ctx, s.value.args, new Map(), {})}, <<"to">> => ${erlString(callee)}})`);
-      blockLines.push(`    io:put_chars([json_encode(bv_reply_from_(New_msg_${v.name})), $\\n])`);
+      blockLines.push(`    io:put_chars([json_line_(bv_reply_from_(New_msg_${v.name})), $\\n])`);
       blockLines.push(`    put(pending_new_${v.name}, New_id_${v.name})`);
       blockLines.push(`    put(${erlStateKey(ctx, v.name)}, null)`);
       newsSent.push(v.name);
@@ -2060,7 +2060,7 @@ ${getClauses}                            _ -> {null, <<"null">>}
                         {TVal1, TType1} = bv_tag_re_({TVal, TType}),
                         TResp0 = #{<<"id">> => Id, <<"re">> => TVal1, <<"to">> => From},
                         TResp = case TType1 of null -> TResp0; _ -> TResp0#{<<"ty">> => TType1} end,
-                        io:put_chars([json_encode(bv_reply_from_(TResp)), $\n]);
+                        io:put_chars([json_line_(bv_reply_from_(TResp)), $\n]);
                     error ->
                         case maps:find(<<"set">>, Test) of
                             {ok, TSV} ->
@@ -2084,7 +2084,7 @@ ${fnTyClauses}                                            _ -> TTy0
                                         {TRe1, TTy1} = bv_tag_re_(bv_wrap_reply_(TRe, TTy)),
                                         TOpResp0 = #{<<"id">> => Id, <<"re">> => TRe1, <<"to">> => From},
                                         TOpResp = case TTy1 of null -> TOpResp0; _ -> TOpResp0#{<<"ty">> => TTy1} end,
-                                        io:put_chars([json_encode(bv_reply_from_(TOpResp)), $\n]);
+                                        io:put_chars([json_line_(bv_reply_from_(TOpResp)), $\n]);
                                     error -> ok
                                 end
                         end
@@ -2120,7 +2120,7 @@ ${testTypeClauses || '                _ -> <<"null">>'};
             Raw_ = bv_text_out_(Val1_, Tag0_),
             Resp0 = #{<<"id">> => Id, <<"re">> => bv_wire_own_(Raw_), <<"to">> => From},
             Resp = case bv_wire_own_ty_(Raw_, Tag0_) of null -> Resp0; TyW_ -> Resp0#{<<"ty">> => TyW_} end,
-            io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
+            io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);
         error ->
     case maps:find(<<"set">>, Test) of
         {ok, SetVal} ->
@@ -2145,7 +2145,7 @@ ${testTypeClauses || '                _ -> <<"null">>'};
             end,
             case bv_bad_tuple_(TestW_) of
                 true ->
-                    io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{OpName0 => <<"bad_op">>}, <<"to">> => From})), $\n]);
+                    io:put_chars([json_line_(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{OpName0 => <<"bad_op">>}, <<"to">> => From})), $\n]);
                 false ->
             %% An intrinsic with a to names its target, as on the wire.
             OpName = bv_op_key_(OpName0, maps:get(<<"to">>, Test, null)),
@@ -2153,7 +2153,7 @@ ${testTypeClauses || '                _ -> <<"null">>'};
             TestMsg = case maps:find(<<"ty">>, Test) of {ok, TestTy} -> #{<<"ty">> => TestTy}; error -> #{} end,
             case is_list(Payload) andalso Payload =/= [] andalso not maps:is_key(<<"ty">>, TestMsg) of
                 true ->
-                    io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(OpName0) => <<"schema_required">>}, <<"to">> => From})), $\n]);
+                    io:put_chars([json_line_(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(OpName0) => <<"schema_required">>}, <<"to">> => From})), $\n]);
                 false ->
                     %% Its args come in as a message's do (bv_unwire_payload).
                     Result3 = handle_op(OpName, TestMsg, bv_unwire_payload(TestMsg, Payload), Id, <<"__test">>),
@@ -2177,7 +2177,7 @@ ${testTypeClauses || '                _ -> <<"null">>'};
         true ->
             Ex = #{bv_ex_key_(OpName) => <<"schema_required">>},
             Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},
-            io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
+            io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);
         false ->
             Payload2 = bv_unwire_payload(Message, Payload),
             Result = handle_op(OpName, Message, Payload2, Id, From),
@@ -2205,7 +2205,7 @@ bv_reject_address_(Message0) ->
     end,
     case {maps:get(<<"id">>, Message0, null), Op_} of
         {Id_, OpB_} when Id_ =/= null, is_binary(OpB_) ->
-            io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id_, <<"ex">> => #{OpB_ => <<"bad_address">>}, <<"to">> => bv_to_addr_(maps:get(<<"fr">>, Message0, <<>>))})), $\n]);
+            io:put_chars([json_line_(bv_reply_from_(#{<<"id">> => Id_, <<"ex">> => #{OpB_ => <<"bad_address">>}, <<"to">> => bv_to_addr_(maps:get(<<"fr">>, Message0, <<>>))})), $\n]);
         _ -> ok
     end.
 
@@ -2215,7 +2215,7 @@ bv_dispatch_checked_(Message0) ->
     case maps:get(<<"op">>, Message0, null) of
         [_ | [_ | _]] = Op_ ->
             case bv_bad_tuple_(Message0) of
-                true -> io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => maps:get(<<"id">>, Message0, <<>>), <<"ex">> => #{lists:last(Op_) => <<"bad_op">>}, <<"to">> => maps:get(<<"fr">>, Message0, <<>>)})), $\n]);
+                true -> io:put_chars([json_line_(bv_reply_from_(#{<<"id">> => maps:get(<<"id">>, Message0, <<>>), <<"ex">> => #{lists:last(Op_) => <<"bad_op">>}, <<"to">> => maps:get(<<"fr">>, Message0, <<>>)})), $\n]);
                 false -> bv_dispatch_(Message0)
             end;
         _ -> bv_dispatch_(Message0)
@@ -2241,7 +2241,7 @@ bv_dispatch_(Message) ->
         {InstAddr_, InstPid_} ->
             %% A layer, to anyone but the actor that built it, isn't there.
             case bv_layer_hidden_(InstAddr_, From) of
-                true -> io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(bv_op_key_(OpName0, To_)) => <<"unhandled">>}, <<"to">> => From})), $\n]);
+                true -> io:put_chars([json_line_(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(bv_op_key_(OpName0, To_)) => <<"unhandled">>}, <<"to">> => From})), $\n]);
                 false -> bv_forward_(InstPid_, InstAddr_, bv_op_key_under_(OpName0, To_, InstAddr_), Message, bv_unwire_payload(Message, Payload), Id, From)
             end;
         none ->
@@ -2259,13 +2259,13 @@ handle_result({ok, Re0, TyRe0}, Id, From, _OpName) when Re0 =/= null; TyRe0 =/= 
         null -> Resp0;
         TyW_ -> Resp0#{<<"ty">> => TyW_}
     end,
-    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
+    io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);
 handle_result({ok, null, null}, _Id, _From, _OpName) ->
     ok;
 handle_result({error, UnhandledOp}, Id, From, _OpName) ->
     Ex = #{bv_ex_key_(UnhandledOp) => <<"unhandled">>},
     Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},
-    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
+    io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);
 handle_result(_, _Id, _From, _OpName) ->
     ok.`;
 
@@ -2276,7 +2276,7 @@ handle_result(_, _Id, _From, _OpName) ->
       '            Payload2 = bv_unwire_payload(Message, Payload),\n            {EOp_, EMsg_, EPay_} = bv_entry_op_(OpName, Message, Payload2),\n            Result = bv_entry_ex_(try handle_op(EOp_, EMsg_, EPay_, Id, From)\n            catch error:{bv_as, AsMsg_} ->\n                {caught_error, OpName, AsMsg_};\n            Class_:Reason_:Stack_ ->\n                bv_fault_(OpName, Message, Class_, Reason_, Stack_),\n                {caught_error, OpName}\n            end, OpName),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
     ).replace(
       'handle_result(_, _Id, _From, _OpName) ->\n    ok.',
-      'handle_result({caught_error, Op, Msg}, Id, From, _OpName) ->\n    Resp = #{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(Op) => Msg}, <<"to">> => From},\n    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);\nhandle_result({caught_error, Op}, Id, From, _OpName) ->\n    Ex = #{bv_ex_key_(Op) => <<"error">>},\n    Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},\n    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);\nhandle_result(_, _Id, _From, _OpName) ->\n    ok.',
+      'handle_result({caught_error, Op, Msg}, Id, From, _OpName) ->\n    Resp = #{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(Op) => Msg}, <<"to">> => From},\n    io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);\nhandle_result({caught_error, Op}, Id, From, _OpName) ->\n    Ex = #{bv_ex_key_(Op) => <<"error">>},\n    Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},\n    io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);\nhandle_result(_, _Id, _From, _OpName) ->\n    ok.',
     );
   }
 
@@ -2387,7 +2387,7 @@ read_loop() ->
                                     From = maps:get(<<"fr">>, Message, <<>>),
                                     %% Its cells by name: a reply of named values only, their map.
                                     Resp = #{<<"id">> => Id, <<"re">> => capture(), <<"to">> => From},
-                                    io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
+                                    io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);
                                 CamList when is_list(CamList) ->
                                     case lists:last(CamList) of
                                         <<"hydrate">> ->
@@ -2396,7 +2396,7 @@ read_loop() ->
                                             State = hd(CamList),
                                             hydrate(State),
                                             Resp = #{<<"id">> => Id, <<"re">> => <<"hydrate">>, <<"to">> => From},
-                                            io:put_chars([json_encode(bv_reply_from_(Resp)), $\n]);
+                                            io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);
                                         _ -> dispatch(Message)
                                     end;
                                 _ ->
@@ -2527,7 +2527,7 @@ bv_held_reply_(To, Op, Ty) ->
         _ ->
             Seq_ = bv_next_seq_(),
             Out_ = #{<<"id">> => integer_to_binary(Seq_), <<"op">> => Op, <<"to">> => Addr_},
-            io:put_chars([json_encode(bv_reply_from_(case Ty of null -> Out_; _ -> bv_op_msg_(Out_#{<<"ty">> => Ty}) end)), $\n]),
+            io:put_chars([json_line_(bv_reply_from_(case Ty of null -> Out_; _ -> bv_op_msg_(Out_#{<<"ty">> => Ty}) end)), $\n]),
             await_response_(integer_to_binary(Seq_))
     end.
 

@@ -113,7 +113,7 @@ describe('a request is sent from its scope', () => {
   it('a block of an if, after its function\'s own call', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: 'a', op: [[true], 'branch'], ty: 'Boolean', fr: 'c' } },
+        { input: { id: 'a', op: { branch: true }, ty: 'Boolean', fr: 'c' } },
         { output: { id: '1', op: 'one', to: 'svc', fr: ':branch' } },
         { input: { id: '1', re: 1, ty: 'Integer', to: ':branch' } },
         { output: { id: '2', op: 'one', to: 'svc', fr: ':branch:@0' } },
@@ -147,7 +147,7 @@ describe('a request is sent from its scope', () => {
     await createActor(script, {
       expects: [
         { input: { id: 'a', op: 'put.', fr: 'c' } },
-        { output: { op: [[3], '$set.'], to: 'svc:val', ty: 'Integer', fr: ':put.' } },
+        { output: { op: { '$set.': 3 }, to: 'svc:val', ty: 'Integer', fr: ':put.' } },
       ],
     });
   });

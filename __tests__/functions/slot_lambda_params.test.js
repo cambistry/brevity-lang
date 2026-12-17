@@ -32,9 +32,9 @@ describe('slot lambdas — run with the types their slot gives', () => {
   // The element a find gives, replied as it is: a P, in its wire form, or null.
   it('find over a List of a type replies the element, typed', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['x'], 'findP'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { findP: 'x' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: { a: 'x' }, ty: ':P', to: 'c' } },
-      { input: { id: '2', op: [['z'], 'findP'], ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { findP: 'z' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', re: null, ty: 'null', to: 'c' } },
     );
   });
@@ -52,7 +52,7 @@ describe('slot lambdas — run with the types their slot gives', () => {
   });
 
   it('an overload in parens: an untyped head takes the subject', async () => {
-    await expectBehavior(script, { input: { id: '4', op: [[2], 'piped'], ty: 'Integer', fr: 'c' } }, { output: { id: '4', ty: 'Integer', re: 3, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: { piped: 2 }, ty: 'Integer', fr: 'c' } }, { output: { id: '4', ty: 'Integer', re: 3, to: 'c' } });
   });
 });
 

@@ -765,16 +765,16 @@ describe('if — runtime', () => {
 
   it('if/else expression — a braced body that ends in an if replies with its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'tailIf'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { tailIf: 0 }, 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 'zero', to: 'c' }) },
-      { input: { id: '2', op: [[3], 'tailIf'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { tailIf: 3 }, 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'more', to: 'c' }) },
     );
   });
 
   it('if/else expression — a braced body that ends in an if replies with a call\'s value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'tailIfCall'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { tailIfCall: 3 }, 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 6, to: 'c' }) },
     );
   });
@@ -795,7 +795,7 @@ describe('if — runtime', () => {
 
   it('if/else expression — an if ending a branch\'s block is the branch\'s value, bound', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[5, 3], 'ifInBranch'], 'ty': ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '3', op: { ifInBranch: [5, 3] }, 'ty': ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '3', 'ty': ['Integer', 'Integer'], re: [1, 3], to: 'c' } },
     );
   });
@@ -845,97 +845,97 @@ describe('if — runtime', () => {
 
   it('a new name inside a branch — returns a new name holding a plain value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'plain'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { plain: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 2, to: 'c' } },
     );
   });
   it('a new name inside a branch — a new name leaves the path that skips the branch alone', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'plain'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { plain: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
   it('a new name inside a branch — returns a new name bound from an instance call', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'instance'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { instance: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
     );
   });
   it('a new name inside a branch — an instance call leaves the path that skips the branch alone', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'instance'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { instance: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
   it('a new name inside a branch — reads the outer name on the right of a new name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'fromItself'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { fromItself: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 6, to: 'c' }) },
     );
   });
   it('a new name inside a branch — rebinds a new name within its branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'twice'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { twice: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 3, to: 'c' }) },
     );
   });
   it('a new name inside a branch — reads the new name inside an expression', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'inExpression'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inExpression: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 12, to: 'c' }) },
     );
   });
   it('a new name inside a branch — binds a new name in an else branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'elseBranch'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { elseBranch: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name inside a branch — the then branch still reads the outer value when else binds a new name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'elseBranch'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { elseBranch: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
   it('a new name inside a branch — binds a new name in an else-if branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'elseIf5'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { elseIf5: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name inside a branch — binds a new name in a nested branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'nested'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { nested: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 3, to: 'c' }) },
     );
   });
   it('a new name inside a branch — a nested branch that is skipped leaves the enclosing name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'nestedOuter'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { nestedOuter: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name inside a branch — a new name stays inside its branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'fallsThrough'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { fallsThrough: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
   it('a new name inside a branch — works in a handler on an instance', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'onInstance'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { onInstance: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name inside a branch — works in a private function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[true], '~rebound'], ty: 'Boolean' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~rebound': true }, ty: 'Boolean' }, fr: 't' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 't' }) },
     );
   });
   it('a new name inside a branch — works with an instance call in a private function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[true], '~reboundCall'], ty: 'Boolean' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~reboundCall': true }, ty: 'Boolean' }, fr: 't' } },
       { output: expect.objectContaining({ id: '1', re: 1, to: 't' }) },
     );
   });
@@ -947,88 +947,88 @@ describe('if — runtime', () => {
   });
   it('a new name inside a branch — an untyped bind from an instance call takes the call\'s type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'instanceTag'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { instanceTag: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
   it('a new name inside a branch — returns the new name by name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'byName'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { byName: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', 'ty': { s: 'Integer' }, re: { s: 2 }, to: 'c' } },
     );
   });
   it('a new name inside a branch — the path that skips the branch returns the outer value by name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'byName'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { byName: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { r: 5 }, to: 'c' }) },
     );
   });
 
   it('a new name inside a branch of a lambda — works in a lambda', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'inLambda'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inLambda: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name inside a branch of a lambda — works in a lambda whose result is bound', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'inLambdaBound'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inLambdaBound: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name inside a branch of a lambda — works in a lambda returned from a private function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[true], '~viaLambda'], ty: 'Boolean' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~viaLambda': true }, ty: 'Boolean' }, fr: 't' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 't' }) },
     );
   });
   it('a new name inside a branch of a lambda — a returned lambda call with a branch and no new name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'lambdaGuardNoRebind'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { lambdaGuardNoRebind: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
 
   it('a new name in a loop — works directly in a loop body', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'inLoopBody'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inLoopBody: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name in a loop — a loop body that never runs leaves the outer value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'inLoopBody'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inLoopBody: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
   it('a new name in a loop — reads the outer name on the right of a new name in a loop body', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'fromOuterInLoopBody'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { fromOuterInLoopBody: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 6, to: 'c' }) },
     );
   });
   it('a new name in a loop — binds a new name in a loop body', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'freshInLoopBody'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { freshInLoopBody: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name in a loop — works in a branch inside a loop', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'inLoop'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inLoop: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a new name in a loop — a loop that never runs leaves the outer value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'inLoop'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inLoop: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
 
   it('a bind after a branch — a statement call after a branch that returns does not run', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'statement!'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'statement!': true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
       { input: { id: '2', test: { get: '~n' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
@@ -1036,13 +1036,13 @@ describe('if — runtime', () => {
   });
   it('a bind after a branch — a statement call after a branch runs on the path past it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'statement!'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'statement!': false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [5, 1], to: 'c' }) },
     );
   });
   it('a bind after a branch — a write after a branch that returns does not run', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'written!'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'written!': true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
       { input: { id: '2', test: { get: '~n' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
@@ -1056,43 +1056,43 @@ describe('if — runtime', () => {
   });
   it('a bind after a branch — the branch reads the value from before it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'rebound'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { rebound: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
   it('a bind after a branch — the path past the branch reads the later value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'rebound'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { rebound: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 6, to: 'c' }) },
     );
   });
   it('a bind after a branch — the branch reads the earlier value inside an expression', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'reboundInExpression'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { reboundInExpression: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 15, to: 'c' }) },
     );
   });
   it('a bind after a branch — the first of two branches', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true, false], 'twoBranches'], 'ty': ['Boolean', 'Boolean'], fr: 'c' } },
+      { input: { id: '1', op: { twoBranches: [true, false] }, 'ty': ['Boolean', 'Boolean'], fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
     );
   });
   it('a bind after a branch — the second of two branches', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false, true], 'twoBranches'], 'ty': ['Boolean', 'Boolean'], fr: 'c' } },
+      { input: { id: '1', op: { twoBranches: [false, true] }, 'ty': ['Boolean', 'Boolean'], fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 2, to: 'c' }) },
     );
   });
   it('a bind after a branch — past both branches', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false, false], 'twoBranches'], 'ty': ['Boolean', 'Boolean'], fr: 'c' } },
+      { input: { id: '1', op: { twoBranches: [false, false] }, 'ty': ['Boolean', 'Boolean'], fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 3, to: 'c' }) },
     );
   });
   it('a bind after a branch — a call after a branch that returns does not run', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'effect!'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'effect!': true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 0, to: 'c' }) },
       { input: { id: '2', test: { get: '~n' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
@@ -1100,7 +1100,7 @@ describe('if — runtime', () => {
   });
   it('a bind after a branch — a call after a branch runs on the path past it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'effect!'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'effect!': false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
       { input: { id: '2', test: { get: '~n' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 1, to: 't' } },
@@ -1108,7 +1108,7 @@ describe('if — runtime', () => {
   });
   it('a bind after a branch — a call after a branch that reads an earlier bind does not run', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'effectAfterBind!'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'effectAfterBind!': true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
       { input: { id: '2', test: { get: '~n' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 0, to: 't' } },
@@ -1117,32 +1117,32 @@ describe('if — runtime', () => {
 
   it('a literal return in a branch — is tagged for that path', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'mixed'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { mixed: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', 'ty': 'Text', re: 'x', to: 'c' } },
     );
   });
   it('a literal return in a branch — leaves the other path its own tag', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'mixed'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { mixed: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 9, to: 'c' } },
     );
   });
 
   it('a new name of another type inside a branch — returns a new name of another type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'otherType'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { otherType: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', 'ty': 'Text', re: 'x', to: 'c' } },
     );
   });
   it('a new name of another type inside a branch — the path that skips the branch returns the outer value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'otherType'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { otherType: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 5, to: 'c' } },
     );
   });
   it('a new name of another type inside a branch — binds another type in a private function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[true], '~otherType'], ty: 'Boolean' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~otherType': true }, ty: 'Boolean' }, fr: 't' } },
       { output: expect.objectContaining({ id: '1', re: 'x', to: 't' }) },
     );
   });
@@ -1163,110 +1163,110 @@ describe('if — runtime', () => {
   });
   it('a function param named like an outer name — a handler param can reuse a name from the file', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], 'handlerParam'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { handlerParam: 7 }, 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 7, to: 'c' }) },
     );
   });
   it('a function param named like an outer name — keeps its name in a reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], 'handlerParamByName'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { handlerParamByName: 7 }, 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: { k: 7 }, to: 'c' }) },
     );
   });
   it('a function param named like an outer name — is the param inside a branch too', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], 'handlerParamInBranch'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { handlerParamInBranch: 7 }, 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 7, to: 'c' }) },
     );
   });
   it('a function param named like an outer name — a named handler param keeps its key', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ k: 7 }], 'handlerNamed'], 'ty': { k: 'Integer' }, fr: 'c' } },
+      { input: { id: '1', op: { handlerNamed: { k: 7 } }, 'ty': { k: 'Integer' }, fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 7, to: 'c' }) },
     );
   });
   it('a function param named like an outer name — a param shadowing a ref cell reads as a value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ held: 7 }], 'refShadowed'], 'ty': { held: ':Holder' }, fr: 'c' } },
+      { input: { id: '1', op: { refShadowed: { held: 7 } }, 'ty': { held: ':Holder' }, fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 7, to: 'c' }) },
     );
   });
 
   it('a function bound in a branch — runs, with a param named like an outer name', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'inBranch'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inBranch: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [5, 11], to: 'c' }) },
     );
   });
   it('a function bound in a branch — the path that skips it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'inBranch'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inBranch: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) },
     );
   });
   it('a function bound in a branch — returns its call', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'returned'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { returned: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 11, to: 'c' }) },
     );
   });
   it('a function bound in a branch — returns past it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'returned'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { returned: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 0, to: 'c' }) },
     );
   });
   it('a function bound in a branch — its call bound with a type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'untyped12'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { untyped12: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 11, to: 'c' }) },
     );
   });
   it('a function bound in a branch — works in arrow form', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'arrow12'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { arrow12: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 11, to: 'c' }) },
     );
   });
   it('a function bound in a branch — captures outer and branch names', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'captures'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { captures: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 17, to: 'c' }) },
     );
   });
   it('a function bound in a branch — works in an else branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'inElse'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inElse: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 11, to: 'c' }) },
     );
   });
   it('a function bound in a branch — separate branches keep their own: then', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'siblings'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { siblings: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 11, to: 'c' }) },
     );
   });
   it('a function bound in a branch — separate branches keep their own: else', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'siblings'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { siblings: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 12, to: 'c' }) },
     );
   });
   it('a function bound in a branch — can be called from a nested branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'calledInNested'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { calledInNested: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 11, to: 'c' }) },
     );
   });
   it('a function bound in a branch — works in a loop body', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'inLoop12'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inLoop12: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 11, to: 'c' }) },
     );
   });
   it('a function bound in a branch — can write a cell', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'writes!'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'writes!': true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1, to: 'c' }) },
       { input: { id: '2', test: { get: '~n' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 1, to: 't' } },
@@ -1275,25 +1275,25 @@ describe('if — runtime', () => {
 
   it('a typed bind of an if whose branch is a call reads the reply into its type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'typedFromIf'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { typedFromIf: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[false], 'typedFromIf'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { typedFromIf: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('and so does one whose call is in an else if', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'typedFromElseIf'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { typedFromElseIf: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a call as a condition is its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['b'], 'condCall'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { condCall: 'b' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: { r: 'no', q: false }, ty: { r: 'Text', q: 'Boolean' }, to: 'c' } },
-      { input: { id: '2', op: [['a'], 'condCall'], ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { condCall: 'a' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', re: { r: 'yes', q: true }, ty: { r: 'Text', q: 'Boolean' }, to: 'c' } },
       { input: { id: '3', op: 'whileCall', fr: 'c' } },
       { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
@@ -1309,7 +1309,7 @@ describe('if — runtime', () => {
 
   it('a typed value bound and read as its text in an if block', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['hi'], 'labelIf!'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { 'labelIf!': 'hi' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~lastLabel' }, fr: 't' } },
       { output: { id: '2', re: 'hi', ty: 'Text', to: 't' } },
@@ -1729,47 +1729,47 @@ describe('if — parens around the condition', () => {
 
   it('an inline condition in parens; the group ends it, so a paren value follows', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2, 5], 'inline'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { inline: [2, 5] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: [1, 3], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('a `{` ends it: parens or not, and a group can open a longer condition', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4, 2], 'block'], ty: ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { block: [4, 2] }, ty: ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: [1, 1], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
   it('a branch on the next line: the line break ends the condition, parens or not', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[15], 'nextLine!'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { 'nextLine!': 15 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[25], 'nextLine!'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { 'nextLine!': 25 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an early return: if (c) return v, else return v', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[11], 'early'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { early: 11 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'big', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[3], 'early'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { early: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 'positive', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [[0], 'early'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { early: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 'non-positive', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a value on the condition\'s line, as a body\'s last line: the if\'s value, as with braces', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[11], 'last'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { last: 11 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'big', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[3], 'last'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { last: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 'positive', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [[0], 'last'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { last: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 'non-positive', ty: 'Text', to: 'c' } },
-      { input: { id: '4', op: [[2], 'told!'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '4', op: { 'told!': 2 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: 'set', ty: 'Text', to: 'c' } },
     );
   });
@@ -1976,14 +1976,14 @@ describe('if — a branch of null beside a value', () => {
 
   it('gives the value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['x'], 'go'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { go: 'x' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
     );
   });
 
   it('gives null', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[''], 'go'], ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { go: '' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', re: null, ty: 'null', to: 'c' } },
     );
   });

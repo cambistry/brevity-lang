@@ -141,7 +141,7 @@ describe('silent name — on the wire', () => {
 
   it('a silent public handler is addressed with its dot and sends no reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'put.'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { 'put.': 5 }, 'ty': 'Integer', fr: 'c' } },
       { input: { id: '2', test: { get: '~x' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 5, to: 't' } },
     );

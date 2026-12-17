@@ -112,7 +112,7 @@ describe('base — layers', () => {
     await expectBehavior(layers,
       { input: { id: '1', op: '$new', to: ':U', fr: 'c' } },
       { output: { id: '1', re: '#<:U:1>', ty: ':U', to: 'c', fr: ':U' } },
-      { input: { id: '2', op: [[4], 'viaAdd'], ty: 'Integer', to: ':U:1', fr: 'c' } },
+      { input: { id: '2', op: { viaAdd: 4 }, ty: 'Integer', to: ':U:1', fr: 'c' } },
       { output: { id: '2', re: 13, ty: 'Integer', to: 'c', fr: ':U:1' } },
     );
   });
@@ -143,7 +143,7 @@ describe('base — layers', () => {
 
   it('base[T]:: picks among two parents', async () => {
     await expectBehavior(layers,
-      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':C', fr: 'c' } },
+      { input: { id: '1', op: { $new: 3 }, ty: 'Integer', to: ':C', fr: 'c' } },
       { output: { id: '1', re: '#<:C:1>', ty: ':C', to: 'c', fr: ':C' } },
       { input: { id: '2', op: 'both', to: ':C:1', fr: 'c' } },
       { output: { id: '2', re: 15, ty: 'Integer', to: 'c', fr: ':C:1' } },

@@ -8,7 +8,7 @@ export const document = {
 function create(binding) {
   return {
     receive(msg) {
-      const [[{ name }]] = msg.op;
+      const [{ name }] = Object.values(msg.op);
       binding.post({ id: msg.id, re: `hello, ${name}`, ty: 'Text', to: msg.fr });
     },
   };

@@ -29,7 +29,7 @@ describe('parallel assignment declaring cells', () => {
       { output: { id: '1', re: { solo: 7, offset: 0, height: 7, depth: 2, n: 5, left: 3, top: 4 }, ty: { solo: 'Integer', offset: 'Integer', height: 'Integer', depth: 'Integer', n: 'Integer', left: 'Integer', top: 'Integer' }, to: 'c' } },
       { input: { id: '2', op: 'height', fr: 'c' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[9], 'body'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { body: 9 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: { a: 9, b: 1, c: 3, d: 4, p: 10 }, ty: { a: 'Integer', b: 'Integer', c: 'Integer', d: 'Integer', p: 'Integer' }, to: 'c' } },
     );
   });

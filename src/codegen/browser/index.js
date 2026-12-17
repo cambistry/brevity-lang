@@ -8,7 +8,7 @@
 import { codegen } from '../javascript/classes.js';
 import { callHarness, getHarness } from './harness.js';
 import { isList } from '../../type_enc.js';
-import { wireStringify } from '../wire_json.js';
+import { wireStringify, wireParse } from '../wire_json.js';
 
 // Normalize BigInt values for test output consistency with JSON-based targets.
 function normalizeBigInts(val) {
@@ -18,9 +18,8 @@ function normalizeBigInts(val) {
   }
   if (Array.isArray(val)) return val.map(normalizeBigInts);
   if (val !== null && typeof val === 'object') {
-    const out = {};
-    for (const [k, v] of Object.entries(val)) out[k] = normalizeBigInts(v);
-    return out;
+    // Its own keys, each defined: one named `__proto__` is a key, not a prototype.
+    return Object.fromEntries(Object.entries(val).map(([k, v]) => [k, normalizeBigInts(v)]));
   }
   return val;
 }
@@ -49,7 +48,7 @@ async function liveActor(id) {
   let built = false;
   let failed = null;
   const take = (drained) => {
-    posts.push(...drained.posts.map(normalizeBigInts));
+    posts.push(...drained.posts.map(p => normalizeBigInts(wireParse(p))));
     built = drained.built;
     if (drained.failed && !failed) failed = new Error(drained.failed);
   };
@@ -82,7 +81,7 @@ export default {
 
     async runActor(_ctx, { source, compileOptions = {}, receive }) {
       const posts = await callHarness('runActor', { source, compileOptions, receive: receive.map(m => toWire(m)) });
-      return posts.map(normalizeBigInts);
+      return posts.map(p => normalizeBigInts(wireParse(p)));
     },
 
     async createActor(ctx, source, { compileOptions = {}, constructorArgs = null } = {}) {

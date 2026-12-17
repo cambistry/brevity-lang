@@ -50,76 +50,76 @@ describe('a Boolean? resolved, and a presence test', () => {
 
   it('== true: a missing flag is off', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[true, false], 0], 'onTrue'], ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { onTrue: [[true, false], 0] }, ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 'on', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[[true, false], 1], 'onTrue'], ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { onTrue: [[true, false], 1] }, ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
       { output: { id: '2', re: 'off', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [[[true, false], 5], 'onTrue'], ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
+      { input: { id: '3', op: { onTrue: [[true, false], 5] }, ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
       { output: { id: '3', re: 'off', ty: 'Text', to: 'c' } },
     );
   });
 
   it('?? false, written in place', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[true, false], 0], 'defaulted'], ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { defaulted: [[true, false], 0] }, ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 'on', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[[true, false], 5], 'defaulted'], ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { defaulted: [[true, false], 5] }, ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
       { output: { id: '2', re: 'off', ty: 'Text', to: 'c' } },
     );
   });
 
   it('!= null: a Boolean inside', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[true, false], 0], 'present'], ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { present: [[true, false], 0] }, ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 'true', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[[true, false], 1], 'present'], ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { present: [[true, false], 1] }, ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
       { output: { id: '2', re: 'false', ty: 'Text', to: 'c' } },
-      { input: { id: '3', op: [[[true, false], 5], 'present'], ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
+      { input: { id: '3', op: { present: [[true, false], 5] }, ty: [['%t', 'List', ['Boolean', 'Boolean']], 'Integer'], fr: 'c' } },
       { output: { id: '3', re: 'missing', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a repeat while of one resolved', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[true, true, false]], 'counted'], ty: ['%t', 'List', ['Boolean', 'Boolean', 'Boolean']], fr: 'c' } },
+      { input: { id: '1', op: { counted: [true, true, false] }, ty: ['%t', 'List', ['Boolean', 'Boolean', 'Boolean']], fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[[true, true]], 'counted'], ty: ['%t', 'List', ['Boolean', 'Boolean']], fr: 'c' } },
+      { input: { id: '2', op: { counted: [true, true] }, ty: ['%t', 'List', ['Boolean', 'Boolean']], fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a Text? is a presence test that narrows, an empty Text present', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['', 'b'], 0], 'who'], ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { who: [['', 'b'], 0] }, ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: '!', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[['', 'b'], 5], 'who'], ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { who: [['', 'b'], 5] }, ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
       { output: { id: '2', re: 'nobody', ty: 'Text', to: 'c' } },
     );
   });
 
   it('and gives a Boolean, of a Text? its presence', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['a', 'b'], 1], 'both'], ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { both: [['a', 'b'], 1] }, ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [[['a', 'b'], 5], 'both'], ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { both: [['a', 'b'], 5] }, ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
       { output: { id: '2', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('or gives a Boolean, of a Text? its presence', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['a', 'b'], 1], 'either'], ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { either: [['a', 'b'], 1] }, ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [[['a', 'b'], 4], 'either'], ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { either: [['a', 'b'], 4] }, ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
       { output: { id: '2', re: false, ty: 'Boolean', to: 'c' } },
     );
   });
 
   it('not gives a Boolean, of a Text? its absence', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[['a', 'b'], 4], 'absent'], ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { absent: [['a', 'b'], 4] }, ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
       { output: { id: '1', re: true, ty: 'Boolean', to: 'c' } },
-      { input: { id: '2', op: [[['a', 'b'], 0], 'absent'], ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { absent: [['a', 'b'], 0] }, ty: [['%t', 'List', ['Text', 'Text']], 'Integer'], fr: 'c' } },
       { output: { id: '2', re: false, ty: 'Boolean', to: 'c' } },
     );
   });

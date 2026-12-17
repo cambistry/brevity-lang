@@ -43,9 +43,9 @@ describe('a chain through a Dir entry\'s views', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md'], 'status'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { status: 'a.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':status' } },
         { input: { id: '2', re: ['inbox\n# A', 'v1'], ty: ['Text', 'Text'] } },
         { output: { id: 'a', re: 'inbox', ty: 'Text', to: 'c' } },
@@ -57,12 +57,12 @@ describe('a chain through a Dir entry\'s views', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md'], 'review!'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { 'review!': 'a.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':review!' } },
         { input: { id: '2', re: ['inbox\n# A', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['review\n# A', { if: 'v1' }], 'write!'], ty: ['Text', { if: 'Text' }], to: 'Dir:1:[a.md]', fr: ':review!' } },
+        { output: { id: '3', op: { 'write!': ['review\n# A', { if: 'v1' }] }, ty: ['Text', { if: 'Text' }], to: 'Dir:1:[a.md]', fr: ':review!' } },
         { input: { id: '3', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
@@ -73,12 +73,12 @@ describe('a chain through a Dir entry\'s views', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md', '# B'], 'edit!'], ty: ['Text', 'Text'], fr: 'c' } },
+        { input: { id: 'a', op: { 'edit!': ['a.md', '# B'] }, ty: ['Text', 'Text'], fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':edit!' } },
         { input: { id: '2', re: ['inbox\n# A', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['inbox\n# B', { if: 'v1' }], 'write!'], ty: ['Text', { if: 'Text' }], to: 'Dir:1:[a.md]', fr: ':edit!' } },
+        { output: { id: '3', op: { 'write!': ['inbox\n# B', { if: 'v1' }] }, ty: ['Text', { if: 'Text' }], to: 'Dir:1:[a.md]', fr: ':edit!' } },
         { input: { id: '3', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
@@ -89,12 +89,12 @@ describe('a chain through a Dir entry\'s views', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./tickets/*.md'], '$new'], ty: 'Text', to: 'Dir' } },
+        { output: { id: '1', op: { $new: './tickets/*.md' }, ty: 'Text', to: 'Dir' } },
         { input: { id: '1', re: ['#<Dir:1>', { path: '/tickets' }], ty: ['Dir', { path: 'Text' }], fr: 'Dir' } },
-        { input: { id: 'a', op: [['a.md'], 'file!'], ty: 'Text', fr: 'c' } },
+        { input: { id: 'a', op: { 'file!': 'a.md' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'Dir:1:[a.md]', fr: ':file!' } },
         { input: { id: '2', re: ['inbox\n# A', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['done\n# A', { if: 'v1' }], 'write!'], ty: ['Text', { if: 'Text' }], to: 'Dir:1:[a.md]', fr: ':file!' } },
+        { output: { id: '3', op: { 'write!': ['done\n# A', { if: 'v1' }] }, ty: ['Text', { if: 'Text' }], to: 'Dir:1:[a.md]', fr: ':file!' } },
         { input: { id: '3', re: 'conflict', ty: 'Text' } },
         { output: { id: 'a', ex: { 'file!': 'conflict' }, to: 'c' } },
       ],

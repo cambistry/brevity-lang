@@ -51,15 +51,15 @@ describe('test.op — runtime', () => {
 
   it('test.op — private function — dispatches private function directly', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[5], '~double'], ty: 'Integer' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~double': 5 }, ty: 'Integer' }, fr: 't' } },
       { output: expect.objectContaining({ id: '1', re: 10 }) },
     );
   });
 
   it('test.op — with args — passes args to op', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[{ n: 3 }], 'add!'], ty: { n: 'Integer' } }, fr: 't' } },
-      { input: { id: '2', test: { op: [[{ n: 7 }], 'add!'], ty: { n: 'Integer' } }, fr: 't' } },
+      { input: { id: '1', test: { op: { 'add!': { n: 3 } }, ty: { n: 'Integer' } }, fr: 't' } },
+      { input: { id: '2', test: { op: { 'add!': { n: 7 } }, ty: { n: 'Integer' } }, fr: 't' } },
       { input: { id: '3', test: { get: '~x' }, fr: 't' } },
       { output: expect.objectContaining({ id: '1', re: { x: 3 } }) },
       { output: expect.objectContaining({ id: '2', re: { x: 10 } }) },
@@ -69,7 +69,7 @@ describe('test.op — runtime', () => {
 
   it('test.op — an op with args and no ty is refused, as from anyone', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[{ msg: 'hello' }], 'echo'] }, fr: 't' } },
+      { input: { id: '1', test: { op: { echo: { msg: 'hello' } } }, fr: 't' } },
       { output: { id: '1', ex: { echo: 'schema_required' }, to: 't' } },
     );
   });

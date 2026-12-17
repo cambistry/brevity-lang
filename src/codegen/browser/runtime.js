@@ -9,7 +9,7 @@
  */
 
 import { domDocument, documentDocument, jsDocument } from './dom_documents.js';
-import { _bv_text_map, _bv_text_unesc, _bv_args_of, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag } from '../javascript/runtime/wire.js';
+import { _bv_text_map, _bv_text_unesc, _bv_args_of, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
 import { _opre_split as split, _opre_join as join, _opre_quote as quote, _opre_is_relative as isRelative, _opre_resolve as resolve, _opre_map_bracketed as mapBracketed, _opre_unbracket as unbracket, _opre_bad_address as badAddress } from '../opre_tokens.js';
 
 const documentDI = 'use document\n';
@@ -330,7 +330,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       const { id, op, fr: from } = msg;
       const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
       try {
-        // `set value: (Text)` — wire shape `{op: [[v], '$set'], to: ':value'}`.
+        // `set value: (Text)` — held as `{op: [[v], '$set'], to: ':value'}` (inward).
         if (opName === '$set') {
           const sel = typeof msg.to === 'string' ? msg.to : '';
           const fieldName = fieldOf(sel);
@@ -545,7 +545,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           return;
         }
         const cls = tagClassification(tag);
-        // Bare `set` op carries the field in `to`. Wire form is
+        // Bare `set` op carries the field in `to`. Held as
         // `{op: [[v], '$set'], to: '<addr>:<field>'}`; route() hands it to us
         // as `to: ':<field>'`. Maps to a DOM IDL property write per
         // ELEMENT_SETTERS, then replies `self`. Our own address is no field.
@@ -711,7 +711,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
       try {
         // Bare `set` directed at the node itself (no field selector in `to`)
-        // writes through to nodeValue. Wire form: `{op: [[v], '$set'], to:
+        // writes through to nodeValue. Held as `{op: [[v], '$set'], to:
         // '<addr>'}`: route() delivers it here with
         // `to: undefined`. Distinct from the element field-set form, which
         // carries `to: ':<field>'`. Text and Comment have nodeValue as
@@ -1371,9 +1371,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     }
     if (Array.isArray(v)) return v.map(el => stripMatchingAlias(el, alias));
     if (v && typeof v === 'object') {
-      const out = {};
-      for (const k of Object.keys(v)) out[k] = stripMatchingAlias(v[k], alias);
-      return out;
+      // Each key defined: one named `__proto__` is a key, not a prototype.
+      return Object.fromEntries(Object.keys(v).map(k => [k, stripMatchingAlias(v[k], alias)]));
     }
     return v;
   }
@@ -1398,7 +1397,15 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     if (typeof x === 'number' || typeof x === 'bigint') return Number.isInteger(Number(x)) ? 'Integer' : 'Float';
     return 'Anything';
   }
-  function inward(msg) {
+  // A message onto the page's bus, its call as the wire has it (_bv_op_in): held as
+  // \`[args, name]\` here, and as the wire has it again where it leaves for an actor or the host
+  // (_bv_op_out).
+  function inward(wire) {
+    const msg = _bv_op_in(wire);
+    if (msg.refused) {
+      if (wire.id !== undefined) Promise.resolve().then(() => route({ id: wire.id, ex: { [msg.refused.key]: msg.refused.code }, to: wire.fr }));
+      return;
+    }
     if (!_bv_malformed(msg)) { route(msg); return; }
     const name = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
     if ('op' in msg && msg.id !== undefined && typeof name === 'string') {
@@ -1569,9 +1576,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     if (typeof v === 'string') return mapBracketed(v, (a) => resolve(a, selfAddr));
     if (Array.isArray(v)) return v.map(el => rewriteAddressStrings(el, selfAddr));
     if (v && typeof v === 'object') {
-      const out = {};
-      for (const k of Object.keys(v)) out[k] = rewriteAddressStrings(v[k], selfAddr);
-      return out;
+      // Each key defined: one named `__proto__` is a key, not a prototype.
+      return Object.fromEntries(Object.keys(v).map(k => [k, rewriteAddressStrings(v[k], selfAddr)]));
     }
     return v;
   }
@@ -1579,9 +1585,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     if (typeof v === 'string') return resolve(v, selfAddr);
     if (Array.isArray(v)) return v.map(x => rewriteTyTags(x, selfAddr));
     if (v && typeof v === 'object') {
-      const out = {};
-      for (const k of Object.keys(v)) out[k] = rewriteTyTags(v[k], selfAddr);
-      return out;
+      // Each key defined: one named `__proto__` is a key, not a prototype.
+      return Object.fromEntries(Object.keys(v).map(k => [k, rewriteTyTags(v[k], selfAddr)]));
     }
     return v;
   }
@@ -1621,7 +1626,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       created(inst) {
         // Register address as soon as the instance exists (before #init),
         // so deferred replies during init can reach the actor.
-        addresses.set(addr, msg => inst.receive(msg));
+        addresses.set(addr, msg => inst.receive(_bv_op_out(msg)));
       },
     };
     await ActorClass.create(binding, ...fileActorArgs);
@@ -1630,7 +1635,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   return {
     send: inward,
     register(id, handler) {
-      addresses.set(id, msg => handler(msg));
+      addresses.set(id, msg => handler(_bv_op_out(msg)));
     },
   };
 }

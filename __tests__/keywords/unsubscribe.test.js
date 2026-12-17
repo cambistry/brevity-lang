@@ -26,10 +26,10 @@ describe('$unsub ends a subscription', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':val', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 0, to: 'c', fr: ':val' } },
-      { input: { op: [[7], '$set.'], to: ':val', ty: 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 7 }, to: ':val', ty: 'Integer', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 7, to: 'c', fr: ':val' } },
       { input: { id: '1', op: '$unsub', to: ':val', fr: 'c' } },
-      { input: { op: [[8], '$set.'], to: ':val', ty: 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 8 }, to: ':val', ty: 'Integer', fr: 'c' } },
       { input: { id: '2', op: 'val', fr: 'c' } },
       { output: { id: '2', ty: 'Integer', re: 8, to: 'c' } },
     );
@@ -42,7 +42,7 @@ describe('$unsub ends a subscription', () => {
       { input: { id: 'B', op: '$sub', to: ':val', fr: 'b' } },
       { output: { id: 'B', ty: 'Integer', re: 0, to: 'b', fr: ':val' } },
       { input: { id: 'A', op: '$unsub', to: ':val', fr: 'a' } },
-      { input: { op: [[3], '$set.'], to: ':val', ty: 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 3 }, to: ':val', ty: 'Integer', fr: 'c' } },
       { output: { id: 'B', ty: 'Integer', re: 3, to: 'b', fr: ':val' } },
     );
   });
@@ -51,10 +51,10 @@ describe('$unsub ends a subscription', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':pub', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 0, to: 'c', fr: ':pub' } },
-      { input: { op: [[{ n: 2 }], 'bump.'], ty: { n: 'Integer' }, fr: 'c' } },
+      { input: { op: { 'bump.': { n: 2 } }, ty: { n: 'Integer' }, fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 4, to: 'c', fr: ':pub' } },
       { input: { id: '1', op: '$unsub', to: ':pub', fr: 'c' } },
-      { input: { op: [[{ n: 3 }], 'bump.'], ty: { n: 'Integer' }, fr: 'c' } },
+      { input: { op: { 'bump.': { n: 3 } }, ty: { n: 'Integer' }, fr: 'c' } },
       { input: { id: '2', op: 'pub', fr: 'c' } },
       { output: { id: '2', ty: 'Integer', re: 6, to: 'c' } },
     );
@@ -65,7 +65,7 @@ describe('$unsub ends a subscription', () => {
       { input: { id: '1', op: '$sub', to: ':@0', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 0, to: 'c', fr: ':@0' } },
       { input: { id: '1', op: '$unsub', to: ':@0', fr: 'c' } },
-      { input: { op: [[{ n: 4 }], 'bump.'], ty: { n: 'Integer' }, fr: 'c' } },
+      { input: { op: { 'bump.': { n: 4 } }, ty: { n: 'Integer' }, fr: 'c' } },
       { input: { id: '2', op: '$sub', to: ':@0', fr: 'c' } },
       { output: { id: '2', ty: 'Integer', re: 2, to: 'c', fr: ':@0' } },
     );
@@ -73,12 +73,12 @@ describe('$unsub ends a subscription', () => {
 
   it('one of two subscriptions to a function with args ends, by its id', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ p: 10 }], '$sub'], ty: { p: 'Integer' }, to: ':scaled', fr: 'c' } },
+      { input: { id: '1', op: { $sub: { p: 10 } }, ty: { p: 'Integer' }, to: ':scaled', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 10, to: 'c', fr: ':scaled' } },
-      { input: { id: '2', op: [[{ p: 20 }], '$sub'], ty: { p: 'Integer' }, to: ':scaled', fr: 'c' } },
+      { input: { id: '2', op: { $sub: { p: 20 } }, ty: { p: 'Integer' }, to: ':scaled', fr: 'c' } },
       { output: { id: '2', ty: 'Integer', re: 20, to: 'c', fr: ':scaled' } },
       { input: { id: '1', op: '$unsub', to: ':scaled', fr: 'c' } },
-      { input: { op: [[{ n: 1 }], 'bump.'], ty: { n: 'Integer' }, fr: 'c' } },
+      { input: { op: { 'bump.': { n: 1 } }, ty: { n: 'Integer' }, fr: 'c' } },
       { output: { id: '2', ty: 'Integer', re: 21, to: 'c', fr: ':scaled' } },
     );
   });
@@ -88,7 +88,7 @@ describe('$unsub ends a subscription', () => {
       { input: { id: '1', op: '$sub', to: ':[k]', fr: 'c' } },
       { output: { id: '1', re: 'k:0', ty: 'Text', to: 'c', fr: ':[k]' } },
       { input: { id: '1', op: '$unsub', to: ':[k]', fr: 'c' } },
-      { input: { id: '2', op: [['w'], '$set'], ty: 'Text', to: ':[k]', fr: 'c' } },
+      { input: { id: '2', op: { $set: 'w' }, ty: 'Text', to: ':[k]', fr: 'c' } },
       { output: { id: '2', re: '#<:[k]>', ty: '*Text', to: 'c', fr: ':[k]' } },
     );
   });
@@ -105,7 +105,7 @@ describe('$unsub ends a subscription', () => {
       { output: { id: '1', ex: { $unsub: 'unhandled' }, to: 'd', fr: ':val' } },
       { input: { id: '1', op: '$unsub', to: ':[j]', fr: 'c' } },
       { output: { id: '1', ex: { $unsub: 'unhandled' }, to: 'c', fr: ':[j]' } },
-      { input: { op: [[4], '$set.'], to: ':val', ty: 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 4 }, to: ':val', ty: 'Integer', fr: 'c' } },
       { output: { id: '1', ty: 'Integer', re: 4, to: 'c', fr: ':val' } },
     );
   });
@@ -123,12 +123,12 @@ describe('$unsub ends a subscription to a class', () => {
 
   it('an instance\'s cell tells it nothing more', async () => {
     await expectBehavior(script,
-      { input: { id: '0', op: [[7], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '0', op: { $new: 7 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: { id: '0', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
       { input: { id: '1', op: '$sub', to: ':Box:1:n', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c', fr: ':Box:1:n' } },
       { input: { id: '1', op: '$unsub', to: ':Box:1:n', fr: 'c' } },
-      { input: { id: '2', op: [[8], '$set.'], ty: 'Integer', to: ':Box:1:n', fr: 'c' } },
+      { input: { id: '2', op: { '$set.': 8 }, ty: 'Integer', to: ':Box:1:n', fr: 'c' } },
       { input: { id: '3', op: '$get', to: ':Box:1:n', fr: 'c' } },
       { output: { id: '3', re: 8, ty: 'Integer', to: 'c', fr: ':Box:1:n' } },
     );
@@ -136,7 +136,7 @@ describe('$unsub ends a subscription to a class', () => {
 
   it('one that names no subscription of the instance isn\'t there', async () => {
     await expectBehavior(script,
-      { input: { id: '0', op: [[7], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '0', op: { $new: 7 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: { id: '0', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
       { input: { id: '1', op: '$unsub', to: ':Box:1:n', fr: 'c' } },
       { output: { id: '1', ex: { $unsub: 'unhandled' }, to: 'c', fr: ':Box:1:n' } },
@@ -148,7 +148,7 @@ describe('$unsub ends a subscription to a class', () => {
       { input: { id: '1', op: '$sub', to: ':P:count', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c', fr: ':P:count' } },
       { input: { id: '1', op: '$unsub', to: ':P:count', fr: 'c' } },
-      { input: { id: '2', op: [[7], '$set.'], ty: 'Integer', to: ':P:count', fr: 'c' } },
+      { input: { id: '2', op: { '$set.': 7 }, ty: 'Integer', to: ':P:count', fr: 'c' } },
       { input: { id: '3', op: '$get', to: ':P:count', fr: 'c' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c', fr: ':P:count' } },
     );
@@ -161,7 +161,7 @@ describe('$unsub ends a subscription to a class', () => {
       { input: { id: '2', op: '$sub', to: ':P:count', fr: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c', fr: ':P:count' } },
       { input: { id: '1', op: '$unsub', to: ':Q:count', fr: 'c' } },
-      { input: { id: '3', op: [[5], '$set.'], ty: 'Integer', to: ':Q:count', fr: 'c' } },
+      { input: { id: '3', op: { '$set.': 5 }, ty: 'Integer', to: ':Q:count', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c', fr: ':P:count' } },
       { input: { id: '4', op: '$unsub', to: ':Q:count', fr: 'c' } },
       { output: { id: '4', ex: { $unsub: 'unhandled' }, to: 'c', fr: ':Q:count' } },

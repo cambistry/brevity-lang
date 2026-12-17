@@ -20,9 +20,8 @@ function normalizeBigInts(val) {
   }
   if (Array.isArray(val)) return val.map(normalizeBigInts);
   if (val !== null && typeof val === 'object') {
-    const out = {};
-    for (const [k, v] of Object.entries(val)) out[k] = normalizeBigInts(v);
-    return out;
+    // Its own keys, each defined: one named \`__proto__\` is a key, not a prototype.
+    return Object.fromEntries(Object.entries(val).map(([k, v]) => [k, normalizeBigInts(v)]));
   }
   return val;
 }

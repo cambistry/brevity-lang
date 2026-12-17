@@ -43,14 +43,14 @@ describe('Text on the wire, in a message and an own call', () => {
 
     it('go out escaped', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['a\\\\b \\#<c'], 'make'], ty: 'Text', fr: 'c' } },
+        { input: { id: '1', op: { make: 'a\\\\b \\#<c' }, ty: 'Text', fr: 'c' } },
         { output: { id: '1', re: { title: 'a\\\\b \\#<c' }, ty: ':Note', to: 'c' } },
       );
     });
 
     it('come in plain', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[{ title: 'a\\\\b \\#<c' }], 'title'], ty: ':Note', fr: 'c' } },
+        { input: { id: '1', op: { title: { title: 'a\\\\b \\#<c' } }, ty: ':Note', fr: 'c' } },
         { output: { id: '1', re: 'a\\\\b \\#<c', ty: 'Text', to: 'c' } },
       );
     });
@@ -62,14 +62,14 @@ describe('Text on the wire, in a message and an own call', () => {
 
     it('a pair of backslashes and a #< come back as they went, through a typed value', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['a\\\\b \\\\\\\\c \\#<d'], 'titled'], ty: 'Text', fr: 'c' } },
+        { input: { id: '1', op: { titled: 'a\\\\b \\\\\\\\c \\#<d' }, ty: 'Text', fr: 'c' } },
         { output: { id: '1', re: 'a\\\\b \\\\\\\\c \\#<d', ty: 'Text', to: 'c' } },
       );
     });
 
     it('and as a Text alone', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['a\\\\b \\\\\\\\c \\#<d'], 'echoed'], ty: 'Text', fr: 'c' } },
+        { input: { id: '1', op: { echoed: 'a\\\\b \\\\\\\\c \\#<d' }, ty: 'Text', fr: 'c' } },
         { output: { id: '1', re: 'a\\\\b \\\\\\\\c \\#<d', ty: 'Text', to: 'c' } },
       );
     });
@@ -81,11 +81,11 @@ describe('Text on the wire, in a message and an own call', () => {
 
     it('keeps its backslashes as they were, bound or passed straight on', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [['a\\\\\\\\b'], 'one'], ty: 'Text', fr: 'c' } },
+        { input: { id: '1', op: { one: 'a\\\\\\\\b' }, ty: 'Text', fr: 'c' } },
         { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
-        { input: { id: '2', op: [['a\\\\\\\\b'], 'two'], ty: 'Text', fr: 'c' } },
+        { input: { id: '2', op: { two: 'a\\\\\\\\b' }, ty: 'Text', fr: 'c' } },
         { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
-        { input: { id: '3', op: [['a\\\\\\\\b'], 'three'], ty: 'Text', fr: 'c' } },
+        { input: { id: '3', op: { three: 'a\\\\\\\\b' }, ty: 'Text', fr: 'c' } },
         { output: { id: '3', re: 4, ty: 'Integer', to: 'c' } },
       );
     });

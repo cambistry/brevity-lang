@@ -79,8 +79,8 @@ describe('capture/hydrate round-trip — multiple types', () => {
 
   beforeAll(async () => {
     const original = await createActor(source);
-    await original.sendAsync({ id: '1', op: [[{ val: 'player1' }], 'setLabel!'], 'ty': { val: 'Text' }, fr: 'c' });
-    await original.sendAsync({ id: '2', op: [[{ val: 42 }], 'setScore!'], 'ty': { val: 'Integer' }, fr: 'c' });
+    await original.sendAsync({ id: '1', op: { 'setLabel!': { val: 'player1' } }, 'ty': { val: 'Text' }, fr: 'c' });
+    await original.sendAsync({ id: '2', op: { 'setScore!': { val: 42 } }, 'ty': { val: 'Integer' }, fr: 'c' });
     await original.sendAsync({ id: '3', cam: 'capture', fr: 'p' });
     const snapshot = original.posts.find(o => o.id === '3').re;
 
@@ -143,7 +143,7 @@ describe('capture/hydrate round-trip — function reference', () => {
   beforeAll(async () => {
     const original = await createActor(source);
     await original.sendAsync({ id: '1', op: 'useDouble.', fr: 'c' });
-    await original.sendAsync({ id: '2', op: [[{ n: 7 }], 'apply'], 'ty': { n: 'Integer' }, fr: 'c' });
+    await original.sendAsync({ id: '2', op: { apply: { n: 7 } }, 'ty': { n: 'Integer' }, fr: 'c' });
     // Verify double is active (useDouble is silent, no output)
     expect(original.posts.find(o => o.id === '2')).toEqual(expect.objectContaining({ re: { result: 14 } }));
 
@@ -156,7 +156,7 @@ describe('capture/hydrate round-trip — function reference', () => {
 
   it('hydrated actor uses the captured behavior', async () => {
     await expectActorBehavior(restored,
-      { input: { id: '2', op: [[{ n: 3 }], 'apply'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { apply: { n: 3 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: expect.objectContaining({ re: { result: 6 } }) },
     );
   });

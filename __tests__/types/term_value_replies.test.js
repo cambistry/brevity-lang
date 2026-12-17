@@ -65,13 +65,13 @@ describe('a term value as a function\'s value', () => {
 
   it('an if\'s branch, a class\'s function, a List of them, a class\'s from a guard, an own call\'s, a handler\'s', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'branched'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { branched: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: [1, { n: 1 }], ty: ':Q', to: 'c' } },
       { input: { id: '2', op: 'inClass', fr: 'c' } },
       { output: { id: '2', re: [2, { n: 3 }], ty: ':Q', to: 'c' } },
       { input: { id: '3', op: 'listed', fr: 'c' } },
       { output: { id: '3', re: [0, { n: 1 }], ty: ['%t', 'List', ':Q'], to: 'c' } },
-      { input: { id: '4', op: [[true], 'guardedInClass'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '4', op: { guardedInClass: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '4', re: [2, { n: 3 }], ty: ':Q', to: 'c' } },
       { input: { id: '5', op: 'ownTail', fr: 'c' } },
       { output: { id: '5', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
@@ -84,11 +84,11 @@ describe('a term value as a function\'s value', () => {
 
   it('a named one forwarded from a call, from a guard, as the last line and by return', async () => {
     await expectBehavior(named,
-      { input: { id: '1', op: [[true], 'guarded'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { guarded: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
-      { input: { id: '2', op: [[false], 'guarded'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { guarded: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: { q: [0, { n: 0 }] }, ty: { q: ':Q' }, to: 'c' } },
-      { input: { id: '3', op: [[true], 'guardedOwn'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '3', op: { guardedOwn: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '3', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
       { input: { id: '4', op: 'tail', fr: 'c' } },
       { output: { id: '4', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },

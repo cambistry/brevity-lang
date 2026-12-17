@@ -19,7 +19,7 @@ describe('recursion', () => {
 
   it('recursive drain counts down to 0', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[10], '~drainFn'], ty: 'Integer' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~drainFn': 10 }, ty: 'Integer' }, fr: 't' } },
       { output: { id: '1', 'ty': 'Integer', re: 0, to: 't' } },
     );
   });

@@ -69,7 +69,7 @@ describe('a literal written where a wider type is declared', () => {
   });
 
   it('an expression of literals, converted: a term\'s field and an if\'s branch', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[true], 'expressionField'], ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: [3, 3, 3], ty: ['Decimal', 'Float', 'Float'], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: { expressionField: true }, ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: [3, 3, 3], ty: ['Decimal', 'Float', 'Float'], to: 'c' } });
   });
 
   it('an expression of literals, converted: a cell, declared and written', async () => {
@@ -144,26 +144,26 @@ const ifs = `
 
 describe('an if of literals written where a wider type is declared', () => {
   it('a bind', async () => {
-    await expectBehavior(ifs, { input: { id: '1', op: [[false], 'bind'], ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: [2.5, 0.625], ty: ['Decimal', 'Float'], to: 'c' } });
+    await expectBehavior(ifs, { input: { id: '1', op: { bind: false }, ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: [2.5, 0.625], ty: ['Decimal', 'Float'], to: 'c' } });
   });
 
   it('an arg', async () => {
-    await expectBehavior(ifs, { input: { id: '1', op: [[true], 'arg'], ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: [1.5, 0.25], ty: ['Decimal', 'Float'], to: 'c' } });
+    await expectBehavior(ifs, { input: { id: '1', op: { arg: true }, ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: [1.5, 0.25], ty: ['Decimal', 'Float'], to: 'c' } });
   });
 
   it('a return', async () => {
-    await expectBehavior(ifs, { input: { id: '1', op: [[true], 'return'], ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: 0.25, ty: 'Float', to: 'c' } });
+    await expectBehavior(ifs, { input: { id: '1', op: { return: true }, ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: 0.25, ty: 'Float', to: 'c' } });
   });
 
   it('a term\'s field', async () => {
-    await expectBehavior(ifs, { input: { id: '1', op: [[false], 'field'], ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: [2.5, 0.625], ty: ['Decimal', 'Float'], to: 'c' } });
+    await expectBehavior(ifs, { input: { id: '1', op: { field: false }, ty: 'Boolean', fr: 'c' } }, { output: { id: '1', re: [2.5, 0.625], ty: ['Decimal', 'Float'], to: 'c' } });
   });
 
   it('a cell, declared and written', async () => {
     await expectBehavior(ifs,
       { input: { id: '1', op: 'cell', fr: 'c' } },
       { output: { id: '1', re: 0.25, ty: 'Float', to: 'c' } },
-      { input: { id: '2', op: [[false], 'set.'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { 'set.': false }, ty: 'Boolean', fr: 'c' } },
       { input: { id: '3', op: 'cell', fr: 'c' } },
       { output: { id: '3', re: 0.625, ty: 'Float', to: 'c' } },
     );
@@ -172,36 +172,36 @@ describe('an if of literals written where a wider type is declared', () => {
   // Each branch's literal on its own: kept where the union holds its type, else widened.
   it('into a union, each branch\'s literal keeps its own type where the union holds it: a bind', async () => {
     await expectBehavior(ifs,
-      { input: { id: '1', op: [[true], 'unionBind'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { unionBind: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[false], 'unionBind'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { unionBind: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 2.5, ty: 'Decimal', to: 'c' } },
     );
   });
 
   it('into a union: a return', async () => {
     await expectBehavior(ifs,
-      { input: { id: '1', op: [[true], 'unionReturn'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { unionReturn: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[false], 'unionReturn'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { unionReturn: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 2.5, ty: 'Decimal', to: 'c' } },
     );
   });
 
   it('into a union: an arg', async () => {
     await expectBehavior(ifs,
-      { input: { id: '1', op: [[true], 'unionArg'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { unionArg: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[false], 'unionArg'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { unionArg: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 2.5, ty: 'Decimal', to: 'c' } },
     );
   });
 
   it('into a union, a literal it doesn\'t hold widened to a member that takes it', async () => {
     await expectBehavior(ifs,
-      { input: { id: '1', op: [[true], 'unionFloat'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { unionFloat: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[false], 'unionFloat'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { unionFloat: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 2.5, ty: 'Float', to: 'c' } },
     );
   });

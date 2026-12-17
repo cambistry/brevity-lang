@@ -271,28 +271,28 @@ describe('List methods', () => {
   });
 
   it('List.range — from 0 to n-1', async () => {
-    await expectBehavior(script, { input: { id: '1', op: [[4], 'range'], 'ty': 'Integer', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 1, 2, 3] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: { range: 4 }, 'ty': 'Integer', fr: 'c' } }, { output: { id: '1', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 1, 2, 3] }, to: 'c' } });
   });
   it('List.range — 0 is empty', async () => {
-    await expectBehavior(script, { input: { id: '2', op: [[0], 'range'], 'ty': 'Integer', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: { range: 0 }, 'ty': 'Integer', fr: 'c' } }, { output: { id: '2', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.range — from a to b-1', async () => {
-    await expectBehavior(script, { input: { id: '3', op: [[2, 5], 'rangeAB'], 'ty': ['Integer', 'Integer'], fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: { rangeAB: [2, 5] }, 'ty': ['Integer', 'Integer'], fr: 'c' } }, { output: { id: '3', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer']] }, re: { result: [2, 3, 4] }, to: 'c' } });
   });
   it('List.range — b at or below a is empty', async () => {
-    await expectBehavior(script, { input: { id: '4', op: [[5, 2], 'rangeAB'], 'ty': ['Integer', 'Integer'], fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: { rangeAB: [5, 2] }, 'ty': ['Integer', 'Integer'], fr: 'c' } }, { output: { id: '4', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.range — by a step', async () => {
-    await expectBehavior(script, { input: { id: '5', op: [[0, 10, 3], 'rangeBy'], 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '5', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 3, 6, 9] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '5', op: { rangeBy: [0, 10, 3] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '5', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 3, 6, 9] }, to: 'c' } });
   });
   it('List.range — down by a negative step', async () => {
-    await expectBehavior(script, { input: { id: '6', op: [[5, 0, -1], 'rangeBy'], 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '6', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [5, 4, 3, 2, 1] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '6', op: { rangeBy: [5, 0, -1] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '6', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [5, 4, 3, 2, 1] }, to: 'c' } });
   });
   it('List.range — a negative step with b above a is empty', async () => {
-    await expectBehavior(script, { input: { id: '7', op: [[0, 5, -1], 'rangeBy'], 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '7', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: { rangeBy: [0, 5, -1] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '7', 'ty': { result: ['%t', 'List'] }, re: { result: [] }, to: 'c' } });
   });
   it('List.range — a step of 0 is an error', async () => {
-    await expectBehavior(script, { input: { id: '8', op: [[0, 3, 0], 'rangeBy'], 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '8', ex: { rangeBy: 'error' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '8', op: { rangeBy: [0, 3, 0] }, 'ty': ['Integer', 'Integer', 'Integer'], fr: 'c' } }, { output: { id: '8', ex: { rangeBy: 'error' }, to: 'c' } });
   });
   it('List.range — a counted loop is over a range', async () => {
     await expectBehavior(script, { input: { id: '9', op: 'squares', fr: 'c' } }, { output: { id: '9', 'ty': { result: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']] }, re: { result: [0, 1, 4, 9] }, to: 'c' } });

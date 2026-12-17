@@ -183,7 +183,7 @@ describe('private functions — lineal forms', () => {
 
   it('#fn\\n=\\nparams\\n=\\nbody. (lineal with params)', async () => {
     await expectBehavior(laterScript,
-      { input: { id: '1', test: { op: [[7], '#double'], ty: 'Integer' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '#double': 7 }, ty: 'Integer' }, fr: 't' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 14 }, to: 't' } },
     );
   });

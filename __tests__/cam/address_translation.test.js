@@ -69,23 +69,23 @@ describe('child to parent', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
-      { input: { id: '2', op: [['#<main:x>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '2', op: { echo: '#<main:x>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '2', re: '#<main:x>', ty: fn, to: 'c', fr: ':Box:1' } },
-      { input: { id: '3', op: [['#<.hidden.file:x>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '3', op: { echo: '#<.hidden.file:x>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '3', re: '#<.hidden.file:x>', ty: fn, to: 'c', fr: ':Box:1' } },
-      { input: { id: '4', op: [['#<@foreign:y>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '4', op: { echo: '#<@foreign:y>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '4', re: '#<@foreign:y>', ty: fn, to: 'c', fr: ':Box:1' } },
-      { input: { id: '5', op: [['#<#tag:x>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '5', op: { echo: '#<#tag:x>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '5', re: '#<#tag:x>', ty: fn, to: 'c', fr: ':Box:1' } },
-      { input: { id: '6', op: [['#<~x:y>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '6', op: { echo: '#<~x:y>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '6', re: '#<~x:y>', ty: fn, to: 'c', fr: ':Box:1' } },
-      { input: { id: '7', op: [['#<$x:y>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '7', op: { echo: '#<$x:y>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '7', re: '#<$x:y>', ty: fn, to: 'c', fr: ':Box:1' } },
-      { input: { id: '8', op: [['#<@:xyz>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '8', op: { echo: '#<@:xyz>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '8', re: '#<@:xyz>', ty: fn, to: 'c', fr: ':Box:1' } },
-      { input: { id: '9', op: [['#<main:@foreign:~x:#tag:$x>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '9', op: { echo: '#<main:@foreign:~x:#tag:$x>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '9', re: '#<main:@foreign:~x:#tag:$x>', ty: fn, to: 'c', fr: ':Box:1' } },
-      { input: { id: '10', op: [['#<has space:x>'], 'echo'], ty: fn, to: ':Box:1', fr: 'c' } },
+      { input: { id: '10', op: { echo: '#<has space:x>' }, ty: fn, to: ':Box:1', fr: 'c' } },
       { output: { id: '10', re: '#<has space:x>', ty: fn, to: 'c', fr: ':Box:1' } },
     );
   });
@@ -124,7 +124,7 @@ describe('grandchild to child to parent', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
-      { input: { id: '2', op: [['#<main:@foreign:~x:#tag:$x>'], 'echo'], ty: fn, to: ':Box:1:tally', fr: 'c' } },
+      { input: { id: '2', op: { echo: '#<main:@foreign:~x:#tag:$x>' }, ty: fn, to: ':Box:1:tally', fr: 'c' } },
       { output: { id: '2', re: '#<main:@foreign:~x:#tag:$x>', ty: fn, to: 'c', fr: ':Box:1:tally' } },
     );
   });
@@ -143,7 +143,7 @@ describe('grandchild to child to parent', () => {
       { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
       { input: { id: '2', op: 'tell', to: ':Box:1:tally', fr: 'c' } },
-      { output: expect.objectContaining({ op: [[{ r: '#<:Box:1:tally:~x>' }], 'take'], ty: { r: fn }, to: './svc' }) },
+      { output: expect.objectContaining({ op: { take: { r: '#<:Box:1:tally:~x>' } }, ty: { r: fn }, to: './svc' }) },
     );
   });
 
@@ -152,7 +152,7 @@ describe('grandchild to child to parent', () => {
       { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
       { input: { id: '2', op: 'say', to: ':Box:1:tally', fr: 'c' } },
-      { output: expect.objectContaining({ op: [[{ t: '\\#<:x>' }], 'note'], ty: { t: 'Text' }, to: './svc' }) },
+      { output: expect.objectContaining({ op: { note: { t: '\\#<:x>' } }, ty: { t: 'Text' }, to: './svc' }) },
     );
   });
 });

@@ -31,19 +31,19 @@ describe('a term\'s value in an arg', () => {
   it('goes out as its fields, tagged by its type', async () => {
     await expectBehavior(script,
       { input: { id: 'n', op: 'named', fr: 'c' } },
-      { output: { id: '1', op: [[{ o: [1, 2, { k: 3 }] }], 'take'], ty: { o: ':Trio' }, to: 'Sink', fr: ':named' } },
+      { output: { id: '1', op: { take: { o: [1, 2, { k: 3 }] } }, ty: { o: ':Trio' }, to: 'Sink', fr: ':named' } },
       { input: { id: '1', re: [], ty: [], fr: 'Sink' } },
       { output: { id: 'n', re: 1, ty: 'Integer', to: 'c' } },
       { input: { id: 'p', op: 'positional', fr: 'c' } },
-      { output: { id: '2', op: [[[1, { k: 'a' }]], 'put'], ty: ':Tagged', to: 'Sink', fr: ':positional' } },
+      { output: { id: '2', op: { put: [1, { k: 'a' }] }, ty: ':Tagged', to: 'Sink', fr: ':positional' } },
     );
   });
 
   it('comes in so', async () => {
     await expectBehavior(script,
-      { input: { id: 't', op: [[{ o: [1, 2, { k: 3 }] }], 'took'], ty: { o: ':Trio' }, fr: 'c' } },
+      { input: { id: 't', op: { took: { o: [1, 2, { k: 3 }] } }, ty: { o: ':Trio' }, fr: 'c' } },
       { output: { id: 't', re: 6, ty: 'Integer', to: 'c' } },
-      { input: { id: 'a', op: [[[1, { k: 'a' }], 2], 'at'], ty: [':Tagged', 'Integer'], fr: 'c' } },
+      { input: { id: 'a', op: { at: [[1, { k: 'a' }], 2] }, ty: [':Tagged', 'Integer'], fr: 'c' } },
       { output: { id: 'a', re: 'a3', ty: 'Text', to: 'c' } },
     );
   });

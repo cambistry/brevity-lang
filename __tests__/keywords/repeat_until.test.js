@@ -48,7 +48,7 @@ describe('repeat until', () => {
   });
 
   it('accumulator — repeat until x >= limit', async () => {
-    await expectBehavior(script, { input: { id: '4', op: [[5], 'accumulator'], 'ty': 'Integer', fr: 'c' } }, { output: { id: '4', 'ty': { x: 'Integer' }, re: { x: 5 }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: { accumulator: 5 }, 'ty': 'Integer', fr: 'c' } }, { output: { id: '4', 'ty': { x: 'Integer' }, re: { x: 5 }, to: 'c' } });
   });
 });
 

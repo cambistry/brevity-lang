@@ -43,17 +43,17 @@ describe('binds in a block', () => {
 
   it('an untyped bind of a reply in a branch takes its type, and a send carries it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'pass.'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'pass.': true }, ty: 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ op: 'today', to: 'svc' }) },
       { input: { id: '1', re: 'monday', ty: 'Text', fr: 'svc' } },
-      { output: expect.objectContaining({ op: [['monday'], 'take.'], ty: 'Text', to: 'svc' }) },
+      { output: expect.objectContaining({ op: { 'take.': 'monday' }, ty: 'Text', to: 'svc' }) },
     );
   });
 
   it('a destructure of a reply in a branch reads its fields from the one reply', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: [[true], 'code'], ty: 'Boolean', fr: 'c' } },
-      { output: expect.objectContaining({ op: [['x'], 'run'], to: 'svc' }) },
+      { input: { id: '9', op: { code: true }, ty: 'Boolean', fr: 'c' } },
+      { output: expect.objectContaining({ op: { run: 'x' }, to: 'svc' }) },
       { input: { id: '1', re: { code: 3, err: '' }, ty: { code: 'Integer', err: 'Text' }, fr: 'svc' } },
       { output: { id: '9', re: 3, ty: 'Integer', to: 'c' } },
     );
@@ -61,10 +61,10 @@ describe('binds in a block', () => {
 
   it('a destructure of a reply in a loop\'s body reads each reply', async () => {
     await expectBehavior(script,
-      { input: { id: '9', op: [[2], 'looped'], ty: 'Integer', fr: 'c' } },
-      { output: expect.objectContaining({ op: [['x'], 'run'], to: 'svc' }) },
+      { input: { id: '9', op: { looped: 2 }, ty: 'Integer', fr: 'c' } },
+      { output: expect.objectContaining({ op: { run: 'x' }, to: 'svc' }) },
       { input: { id: '1', re: { code: 3, err: '' }, ty: { code: 'Integer', err: 'Text' }, fr: 'svc' } },
-      { output: expect.objectContaining({ op: [['x'], 'run'], to: 'svc' }) },
+      { output: expect.objectContaining({ op: { run: 'x' }, to: 'svc' }) },
       { input: { id: '2', re: { code: 4, err: '' }, ty: { code: 'Integer', err: 'Text' }, fr: 'svc' } },
       { output: { id: '9', re: 7, ty: 'Integer', to: 'c' } },
     );

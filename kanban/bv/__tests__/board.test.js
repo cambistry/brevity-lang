@@ -60,7 +60,7 @@ describe('the board\'s model', () => {
   });
 
   it('place moves a card to a column, at a row of it: out of the list that held it, into that column\'s', async () => {
-    expect(await host.send(main, { id: '1', op: [['beta', 'todo', 1], 'place!'], ty: ['Text', 'Text', 'Integer'], to: './model/board', fr: 'c' }))
+    expect(await host.send(main, { id: '1', op: { 'place!': ['beta', 'todo', 1] }, ty: ['Text', 'Text', 'Integer'], to: './model/board', fr: 'c' }))
       .toEqual({ id: '1', re: '#<:>', ty: '*', to: 'c' });
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('alpha\n');
     expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('gamma\nbeta\nalpha\n');
@@ -109,14 +109,14 @@ describe('the board\'s model', () => {
     writeFileSync(join(lists, 'done'), `${many.join('\n')}\n`);
     const done = async () => (await columns('n')).re[2].cards;
     await until(async () => (await done()).length === 400);
-    await host.send(main, { id: '1', op: [['gamma', 'done', 0], 'place!'], ty: ['Text', 'Text', 'Integer'], to: './model/board', fr: 'c' });
+    await host.send(main, { id: '1', op: { 'place!': ['gamma', 'done', 0] }, ty: ['Text', 'Text', 'Integer'], to: './model/board', fr: 'c' });
     await until(async () => (await done()).length === 401);
     const cs = (await columns('2')).re;
     expect([cs[1], cs[2].cards.slice(0, 2)]).toEqual([{ slug: 'todo', name: 'To Do', cards: ['beta', 'alpha'] }, ['gamma', 'd0']]);
   });
 
   it('a card placed in Inbox is out of every list: Inbox has it by its date', async () => {
-    await host.send(main, { id: '1', op: [['alpha', 'inbox', 0], 'place!'], ty: ['Text', 'Text', 'Integer'], to: './model/board', fr: 'c' });
+    await host.send(main, { id: '1', op: { 'place!': ['alpha', 'inbox', 0] }, ty: ['Text', 'Text', 'Integer'], to: './model/board', fr: 'c' });
     expect(readFileSync(join(lists, 'todo'), 'utf8')).toBe('beta\n');
     expect(readFileSync(join(lists, 'inbox'), 'utf8')).toBe('');
     // Undated, by slug: \`delta\`'s list went with the long one above.

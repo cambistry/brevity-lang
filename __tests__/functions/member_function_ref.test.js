@@ -27,9 +27,9 @@ describe('a service\'s function as a value', () => {
   it('given to a List function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'all', fr: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: [['a'], 'echo'], to: './echo' }) },
+      { output: expect.objectContaining({ id: '1', op: { echo: 'a' }, to: './echo' }) },
       { input: { id: '1', re: 'A', ty: 'Text', to: ':all:@0' } },
-      { output: expect.objectContaining({ id: '2', op: [['b'], 'echo'], to: './echo' }) },
+      { output: expect.objectContaining({ id: '2', op: { echo: 'b' }, to: './echo' }) },
       { input: { id: '2', re: 'B', ty: 'Text', to: ':all:@0' } },
       { output: { id: '1', re: ['A', 'B'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
@@ -38,7 +38,7 @@ describe('a service\'s function as a value', () => {
   it('held, and called through', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'held', fr: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: [['c'], 'echo'], to: './echo' }) },
+      { output: expect.objectContaining({ id: '1', op: { echo: 'c' }, to: './echo' }) },
       { input: { id: '1', re: 'C', ty: 'Text', to: ':held:f' } },
       { output: { id: '1', re: 'C', ty: 'Text', to: 'c' } },
     );
@@ -47,7 +47,7 @@ describe('a service\'s function as a value', () => {
   it('as a lambda written to call it does', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'written', fr: 'c' } },
-      { output: expect.objectContaining({ id: '1', op: [['d'], 'echo'], to: './echo' }) },
+      { output: expect.objectContaining({ id: '1', op: { echo: 'd' }, to: './echo' }) },
       { input: { id: '1', re: 'D', ty: 'Text', to: ':written:f' } },
       { output: { id: '1', re: 'D', ty: 'Text', to: 'c' } },
     );

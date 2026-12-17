@@ -78,7 +78,7 @@ describe('a typed value\'s List fields on the wire', () => {
 
   it('a List field read from an arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ slug: 's', cards: ['a', 'b', 'c'] }], 'count'], ty: ':Column', fr: 'c' } },
+      { input: { id: '1', op: { count: { slug: 's', cards: ['a', 'b', 'c'] } }, ty: ':Column', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });
@@ -113,7 +113,7 @@ describe('a typed value\'s List fields on the wire', () => {
 
   it('a field of another type read from an arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ name: 'n', first: [{ slug: 's', cards: ['a', 'z'] }], columns: [] }], 'last'], ty: ':Board', fr: 'c' } },
+      { input: { id: '1', op: { last: { name: 'n', first: [{ slug: 's', cards: ['a', 'z'] }], columns: [] } }, ty: ':Board', fr: 'c' } },
       { output: { id: '1', re: 'z', ty: 'Text', to: 'c' } },
     );
   });
@@ -138,14 +138,14 @@ describe('a List given by a type\'s function', () => {
 
   it('with items', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['a\n\nb'], 'cards'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { cards: 'a\n\nb' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: ['a', 'b'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
   it('empty', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[''], 'cards'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { cards: '' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: [], ty: ['%t', 'List'], to: 'c' } },
     );
   });

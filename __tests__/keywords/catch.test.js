@@ -398,18 +398,18 @@ describe('catch — exiting through over and reduce', () => {
 
   it('a value exit from over, and falling through it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'overValue'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { overValue: 2 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 30, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[9], 'overValue'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { overValue: 9 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a value exit from reduce, and falling through it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'reduceValue'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { reduceValue: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[99], 'reduceValue'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { reduceValue: 99 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 10, ty: 'Integer', to: 'c' } },
     );
   });

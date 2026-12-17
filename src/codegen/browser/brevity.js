@@ -21,7 +21,7 @@ import { runExtractPasses } from '../../extract_passes.js';
 import { withInstanceTypes } from '../../type_enc.js';
 import { collectWarnings } from '../../warnings.js';
 import { compileAst } from '../../compile_ast.js';
-import { wireParse } from '../wire_json.js';
+import { wireParse, wireStringify } from '../wire_json.js';
 import { _bv_cell } from '../javascript/runtime/wire.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -35,9 +35,8 @@ function normalizeBigInts(val) {
   if (Array.isArray(val)) return val.map(normalizeBigInts);
   if (val !== null && typeof val === 'object') {
     if (typeof val.toNumber === 'function' && 'c' in val && 's' in val) return val.toNumber();
-    const out = {};
-    for (const [k, v] of Object.entries(val)) out[k] = normalizeBigInts(v);
-    return out;
+    // Its own keys, each defined: one named `__proto__` is a key, not a prototype.
+    return Object.fromEntries(Object.entries(val).map(([k, v]) => [k, normalizeBigInts(v)]));
   }
   return val;
 }
@@ -139,7 +138,7 @@ async function runActor({ source, compileOptions = {}, receive = [] }) {
     actor.receive(offWire(msg));
     await tick();
   }
-  return posts.map(normalizeBigInts);
+  return posts.map(wireStringify);
 }
 
 async function createActor({ source, compileOptions = {}, args = [] }) {
@@ -168,11 +167,12 @@ async function spawn(ActorClass, selfAddr, args) {
   return id;
 }
 
-// Posts since the last drain, and whether construction has finished or failed.
+// Posts since the last drain, each as wire text (read in Node as a target's line is), and whether
+// construction has finished or failed.
 function drain(h) {
   const fresh = h.posts.slice(h.drained);
   h.drained = h.posts.length;
-  return { posts: fresh.map(normalizeBigInts), built: h.built, failed: h.failed };
+  return { posts: fresh.map(wireStringify), built: h.built, failed: h.failed };
 }
 
 // An actor whose construction failed is gone: the send it fails on resolves, and

@@ -337,7 +337,7 @@ describe('ref — runtime', () => {
 
   it('ref — public (@name *Type) — set@val then @val reflects new value', async () => {
     await expectBehavior(script,
-      { input: { op: [[7], '$set.'], to: ':val', 'ty': 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 7 }, to: ':val', 'ty': 'Integer', fr: 'c' } },
       { input: { id: '1', op: 'val', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 7, to: 'c' } },
     );
@@ -345,9 +345,9 @@ describe('ref — runtime', () => {
 
   it('ref — public (@name *Type) — sequential set@val — last wins', async () => {
     await expectBehavior(script,
-      { input: { op: [[1], '$set.'], to: ':val', 'ty': 'Integer', fr: 'c' } },
-      { input: { op: [[2], '$set.'], to: ':val', 'ty': 'Integer', fr: 'c' } },
-      { input: { op: [[3], '$set.'], to: ':val', 'ty': 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 1 }, to: ':val', 'ty': 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 2 }, to: ':val', 'ty': 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 3 }, to: ':val', 'ty': 'Integer', fr: 'c' } },
       { input: { id: '1', op: 'val', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 3, to: 'c' } },
     );
@@ -355,7 +355,7 @@ describe('ref — runtime', () => {
 
   it('ref — public (@name *Type) — set@name on text ref', async () => {
     await expectBehavior(script,
-      { input: { op: [['bye'], '$set.'], to: ':name', 'ty': 'Text', fr: 'c' } },
+      { input: { op: { '$set.': 'bye' }, to: ':name', 'ty': 'Text', fr: 'c' } },
       { input: { id: '1', op: 'name', fr: 'c' } },
       { output: { id: '1', 'ty': 'Text', re: 'bye', to: 'c' } },
     );
@@ -422,7 +422,7 @@ describe('ref — runtime', () => {
 
   it('ref — bare and @ namespaces are independent — mutating @val via set@val does not change bare val', async () => {
     await expectBehavior(script,
-      { input: { op: [[99], '$set.'], to: ':val8', 'ty': 'Integer', fr: 'c' } },
+      { input: { op: { '$set.': 99 }, to: ':val8', 'ty': 'Integer', fr: 'c' } },
       { input: { id: '2', test: { get: '~val8' }, fr: 't' } },
       { output: { id: '2', ty: 'Integer', re: 11, to: 't' } },
       { input: { id: '3', test: { get: 'val8' }, fr: 't' } },
@@ -450,7 +450,7 @@ describe('ref — runtime', () => {
 
   it('ref — bare idents starting with __ are usable — __foo is mutable via <-', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ n: 7 }], 'setFoo.'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '1', op: { 'setFoo.': { n: 7 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { input: { id: '2', op: 'get', fr: 'c' } },
       { output: { id: '2', 'ty': { __foo: 'Integer', __bar: 'Text' }, re: { __foo: 7, __bar: 'hi' }, to: 'c' } },
     );

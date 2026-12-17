@@ -71,22 +71,22 @@ describe('use', () => {
   it('a second binding', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'logged.', fr: 'c' } },
-      { output: { id: '1', op: [['hi'], 'note.'], ty: 'Text', to: './log', fr: ':logged.' } },
+      { output: { id: '1', op: { 'note.': 'hi' }, ty: 'Text', to: './log', fr: ':logged.' } },
     );
   });
 
   it('a field of a typed lambda param, as an arg, goes out typed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'each.', fr: 'c' } },
-      { output: { id: '1', op: [['x'], 'note.'], ty: 'Text', to: './log', fr: expect.any(String) } },
+      { output: { id: '1', op: { 'note.': 'x' }, ty: 'Text', to: './log', fr: expect.any(String) } },
     );
   });
 
   it('a call of its own function, as an arg, goes out as its value, typed', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'called.', fr: 'c' } },
-      { output: { id: '1', op: [['up!'], 'note.'], ty: 'Text', to: './log', fr: ':called.' } },
-      { output: { id: '2', op: [['down.'], 'note.'], ty: 'Text', to: './log', fr: ':called.' } },
+      { output: { id: '1', op: { 'note.': 'up!' }, ty: 'Text', to: './log', fr: ':called.' } },
+      { output: { id: '2', op: { 'note.': 'down.' }, ty: 'Text', to: './log', fr: ':called.' } },
     );
   });
 

@@ -840,18 +840,18 @@ describe('at runtime', () => {
 
   it('each path returns its own value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'f'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { f: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1 }) },
-      { input: { id: '2', op: [[false], 'f'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { f: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'x' }) },
     );
   });
 
   it('a union annotation holds either', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'union'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { union: true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 1 }) },
-      { input: { id: '2', op: [[false], 'union'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { union: false }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 'x' }) },
     );
   });
@@ -887,9 +887,9 @@ describe('a reply\'s tag', () => {
   describe('positional', () => {
     it('tags each path in a file handler', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[true], 'positional'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '1', op: { positional: true }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '1', re: 'x', 'ty': 'Text', to: 'c' } },
-        { input: { id: '2', op: [[false], 'positional'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '2', op: { positional: false }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '2', re: 9, 'ty': 'Integer', to: 'c' } },
       );
     });
@@ -897,9 +897,9 @@ describe('a reply\'s tag', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
-        { input: { id: '2', op: [[true], 'positional'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '2', op: { positional: true }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '2', re: 'x', 'ty': 'Text', to: 'c', fr: ':Box:1' } },
-        { input: { id: '3', op: [[false], 'positional'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '3', op: { positional: false }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '3', re: 9, 'ty': 'Integer', to: 'c', fr: ':Box:1' } },
       );
     });
@@ -908,9 +908,9 @@ describe('a reply\'s tag', () => {
   describe('named', () => {
     it('tags each path in a file handler', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[true], 'named'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '1', op: { named: true }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '1', re: { n: 'x' }, 'ty': { n: 'Text' }, to: 'c' } },
-        { input: { id: '2', op: [[false], 'named'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '2', op: { named: false }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '2', re: { n: 9 }, 'ty': { n: 'Integer' }, to: 'c' } },
       );
     });
@@ -918,9 +918,9 @@ describe('a reply\'s tag', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
-        { input: { id: '2', op: [[true], 'named'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '2', op: { named: true }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '2', re: { n: 'x' }, 'ty': { n: 'Text' }, to: 'c', fr: ':Box:1' } },
-        { input: { id: '3', op: [[false], 'named'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '3', op: { named: false }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '3', re: { n: 9 }, 'ty': { n: 'Integer' }, to: 'c', fr: ':Box:1' } },
       );
     });
@@ -929,9 +929,9 @@ describe('a reply\'s tag', () => {
   describe('elseBranch', () => {
     it('tags each path in a file handler', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[true], 'elseBranch'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '1', op: { elseBranch: true }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '1', re: 'x', 'ty': 'Text', to: 'c' } },
-        { input: { id: '2', op: [[false], 'elseBranch'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '2', op: { elseBranch: false }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '2', re: 9, 'ty': 'Integer', to: 'c' } },
       );
     });
@@ -939,9 +939,9 @@ describe('a reply\'s tag', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
-        { input: { id: '2', op: [[true], 'elseBranch'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '2', op: { elseBranch: true }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '2', re: 'x', 'ty': 'Text', to: 'c', fr: ':Box:1' } },
-        { input: { id: '3', op: [[false], 'elseBranch'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '3', op: { elseBranch: false }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '3', re: 9, 'ty': 'Integer', to: 'c', fr: ':Box:1' } },
       );
     });
@@ -950,9 +950,9 @@ describe('a reply\'s tag', () => {
   describe('nested', () => {
     it('tags each path in a file handler', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[true], 'nested'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '1', op: { nested: true }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '1', re: 'x', 'ty': 'Text', to: 'c' } },
-        { input: { id: '2', op: [[false], 'nested'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '2', op: { nested: false }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '2', re: 9, 'ty': 'Integer', to: 'c' } },
       );
     });
@@ -960,9 +960,9 @@ describe('a reply\'s tag', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
-        { input: { id: '2', op: [[true], 'nested'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '2', op: { nested: true }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '2', re: 'x', 'ty': 'Text', to: 'c', fr: ':Box:1' } },
-        { input: { id: '3', op: [[false], 'nested'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '3', op: { nested: false }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '3', re: 9, 'ty': 'Integer', to: 'c', fr: ':Box:1' } },
       );
     });
@@ -971,9 +971,9 @@ describe('a reply\'s tag', () => {
   describe('inLoop', () => {
     it('tags each path in a file handler', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[true], 'inLoop'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '1', op: { inLoop: true }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '1', re: 'x', 'ty': 'Text', to: 'c' } },
-        { input: { id: '2', op: [[false], 'inLoop'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '2', op: { inLoop: false }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: '2', re: 9, 'ty': 'Integer', to: 'c' } },
       );
     });
@@ -981,9 +981,9 @@ describe('a reply\'s tag', () => {
       await expectBehavior(script,
         { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
         { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
-        { input: { id: '2', op: [[true], 'inLoop'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '2', op: { inLoop: true }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '2', re: 'x', 'ty': 'Text', to: 'c', fr: ':Box:1' } },
-        { input: { id: '3', op: [[false], 'inLoop'], 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
+        { input: { id: '3', op: { inLoop: false }, 'ty': 'Boolean', to: ':Box:1', fr: 'c' } },
         { output: { id: '3', re: 9, 'ty': 'Integer', to: 'c', fr: ':Box:1' } },
       );
     });
@@ -993,9 +993,9 @@ describe('a reply\'s tag', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', 'ty': ':Box', to: 'c', fr: ':Box' } },
-      { input: { id: '2', op: [[true, 'x', 9], 'fromParam'], 'ty': ['Boolean', 'Text', 'Integer'], to: ':Box:1', fr: 'c' } },
+      { input: { id: '2', op: { fromParam: [true, 'x', 9] }, 'ty': ['Boolean', 'Text', 'Integer'], to: ':Box:1', fr: 'c' } },
       { output: { id: '2', re: 'x', 'ty': 'Text', to: 'c', fr: ':Box:1' } },
-      { input: { id: '3', op: [[false, 'x', 9], 'fromParam'], 'ty': ['Boolean', 'Text', 'Integer'], to: ':Box:1', fr: 'c' } },
+      { input: { id: '3', op: { fromParam: [false, 'x', 9] }, 'ty': ['Boolean', 'Text', 'Integer'], to: ':Box:1', fr: 'c' } },
       { output: { id: '3', re: 9, 'ty': 'Integer', to: 'c', fr: ':Box:1' } },
     );
   });
@@ -1056,16 +1056,16 @@ describe('an unannotated bind of a computed value', () => {
 
   it('arithmetic and a comparison', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'arith'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { arith: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: [9, true], ty: ['Integer', 'Boolean'], to: 'c' } },
     );
   });
 
   it('an if whose branches agree, and interpolated text', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'choice'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { choice: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[3], 'text'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { text: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 'k=3', ty: 'Text', to: 'c' } },
     );
   });
@@ -1077,45 +1077,45 @@ describe('an unannotated bind of a computed value', () => {
 describe('a value in a tail branch', () => {
   it('branches of different types', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'mixed'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { mixed: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[false], 'mixed'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { mixed: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('branches of the same type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'same'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { same: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('an else if chain', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[20], 'chain'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { chain: 20 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'big', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[7], 'chain'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { chain: 7 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[1], 'chain'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { chain: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 'small', ty: 'Text', to: 'c' } },
     );
   });
 
   it('a nested if', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true, false], 'tailNested'], ty: ['Boolean', 'Boolean'], fr: 'c' } },
+      { input: { id: '1', op: { tailNested: [true, false] }, ty: ['Boolean', 'Boolean'], fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[false, true], 'tailNested'], ty: ['Boolean', 'Boolean'], fr: 'c' } },
+      { input: { id: '2', op: { tailNested: [false, true] }, ty: ['Boolean', 'Boolean'], fr: 'c' } },
       { output: { id: '2', re: 'no', ty: 'Text', to: 'c' } },
     );
   });
 
   it('beside a branch that returns', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[20], 'withReturn'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { withReturn: 20 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'early', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[3], 'withReturn'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { withReturn: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
@@ -1124,9 +1124,9 @@ describe('a value in a tail branch', () => {
   // (a-forwarded-reply-of-a-union-is-tagged-by-its-value).
   it('in a class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'tailInClass'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { tailInClass: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[false], 'tailInClass'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { tailInClass: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
@@ -1137,18 +1137,18 @@ describe('a value in a tail branch', () => {
 describe('a tail value after a guard', () => {
   it('one guard', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'one'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { one: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[true], 'one'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { one: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
     );
   });
 
   it('several guards', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[7], 'two'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { two: 7 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'mid', ty: 'Text', to: 'c' } },
-      { input: { id: '2', op: [[2], 'two'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { two: 2 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
@@ -1156,16 +1156,16 @@ describe('a tail value after a guard', () => {
   // A call's reply takes the type of the function's one return.
   it('a call as the tail value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'call'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { call: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('in a class', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'guardInClass'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { guardInClass: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[true], 'guardInClass'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '2', op: { guardInClass: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
     );
   });

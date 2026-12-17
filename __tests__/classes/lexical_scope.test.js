@@ -1086,7 +1086,7 @@ describe('boundaries', () => {
 describe('boundaries — a name reused where it may be', () => {
   it('a class\'s own param wins over the file\'s name', async () => {
     await expectBehavior(bodyScript,
-      { input: { id: '1', op: [[4], '$new'], ty: 'Integer', to: ':C', fr: 'c' } },
+      { input: { id: '1', op: { $new: 4 }, ty: 'Integer', to: ':C', fr: 'c' } },
       { output: { id: '1', re: '#<:C:1>', ty: ':C', to: 'c', fr: ':C' } },
       { input: { id: '2', op: 'get', to: ':C:1', fr: 'c' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 'c', fr: ':C:1' } },
@@ -1095,7 +1095,7 @@ describe('boundaries — a name reused where it may be', () => {
 
   it('a function\'s param reuses the file\'s name', async () => {
     await expectBehavior(bodyScript,
-      { input: { id: '1', test: { op: [[5], '~bump'], ty: 'Integer' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~bump': 5 }, ty: 'Integer' }, fr: 't' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 't' } },
     );
   });

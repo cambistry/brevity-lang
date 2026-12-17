@@ -5,7 +5,7 @@ describe('destructure', () => {
 
   it('@echo — destructures and reflects arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ text: 'abc' }], 'echo'], 'ty': { text: 'Text' }, fr: 'c' } },
+      { input: { id: '1', op: { echo: { text: 'abc' } }, 'ty': { text: 'Text' }, fr: 'c' } },
       { output: { id: '1', 'ty': { text: 'Text' }, re: { text: 'abc' }, to: 'c' } },
     );
   });
@@ -31,21 +31,21 @@ describe('destructure of a tuple led by a name', () => {
 
   it('(n + 0, 2)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'led'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { led: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: { a: 5, b: 2 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
     );
   });
 
   it('(n, k: 1)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'named'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { named: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: { a: 5, k: 1 }, ty: { a: 'Integer', k: 'Integer' }, to: 'c' } },
     );
   });
 
   it('n, n * 2, bare', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'bare'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { bare: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: { a: 5, b: 10 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
     );
   });

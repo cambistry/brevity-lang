@@ -285,7 +285,7 @@ describe('zero-arity calls at a file\'s top level, in a handler and ending a wri
       { output: expect.objectContaining({ id: '2', to: 'c' }) },
       { input: { id: '3', op: 'x', fr: 'c' } },
       { output: { id: '3', re: 12, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [['k'], 'key!'], ty: 'Text', fr: 'c' } },
+      { input: { id: '4', op: { 'key!': 'k' }, ty: 'Text', fr: 'c' } },
       { output: expect.objectContaining({ id: '4', to: 'c' }) },
       { input: { id: '5', op: 'x', fr: 'c' } },
       { output: { id: '5', re: 101, ty: 'Integer', to: 'c' } },

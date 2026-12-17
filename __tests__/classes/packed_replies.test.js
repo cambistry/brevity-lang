@@ -136,19 +136,19 @@ describe('a function whose value is a call on an actor', () => {
 
   it('through a reference field of a positional param: the last line, a return, the last line after a guard, a branch of a tail if', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[[0, { f: '#<caller:cb>' }]], 'tail'], ty: ':R', fr: 'caller' } },
+      { input: { id: '1', op: { tail: [0, { f: '#<caller:cb>' }] }, ty: ':R', fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '1', re: 5, ty: 'Integer' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'caller' } },
-      { input: { id: '2', op: [[[0, { f: '#<caller:cb>' }]], 'returned'], ty: ':R', fr: 'caller' } },
+      { input: { id: '2', op: { returned: [0, { f: '#<caller:cb>' }] }, ty: ':R', fr: 'caller' } },
       { output: expect.objectContaining({ id: '2', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '2', re: 6, ty: 'Integer' } },
       { output: { id: '2', re: 6, ty: 'Integer', to: 'caller' } },
-      { input: { id: '3', op: [[[0, { f: '#<caller:cb>' }], 1], 'guarded'], ty: [':R', 'Integer'], fr: 'caller' } },
+      { input: { id: '3', op: { guarded: [[0, { f: '#<caller:cb>' }], 1] }, ty: [':R', 'Integer'], fr: 'caller' } },
       { output: expect.objectContaining({ id: '3', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '3', re: 7, ty: 'Integer' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'caller' } },
-      { input: { id: '4', op: [[[0, { f: '#<caller:cb>' }], 1], 'branched'], ty: [':R', 'Integer'], fr: 'caller' } },
+      { input: { id: '4', op: { branched: [[0, { f: '#<caller:cb>' }], 1] }, ty: [':R', 'Integer'], fr: 'caller' } },
       { output: expect.objectContaining({ id: '4', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '4', re: 8, ty: 'Integer' } },
       { output: { id: '4', re: 8, ty: 'Integer', to: 'caller' } },
@@ -176,7 +176,7 @@ describe('a function whose value is a call on an actor', () => {
 
   it('through a reference field', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ r: [0, { f: '#<caller:cb>' }] }], 'field'], ty: { r: ':R' }, fr: 'caller' } },
+      { input: { id: '1', op: { field: { r: [0, { f: '#<caller:cb>' }] } }, ty: { r: ':R' }, fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '1', re: 5, ty: 'Integer' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'caller' } },
@@ -221,9 +221,9 @@ describe('a function whose value is a call on an actor', () => {
 
   it('through a reference field built here: a guard\'s return, a branch, an arg, an operand, a bind, a destructure', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0], 'builtGuarded'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { builtGuarded: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[0], 'builtBranch'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { builtBranch: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: 'builtArg', fr: 'c' } },
       { output: { id: '3', re: 6, ty: 'Integer', to: 'c' } },

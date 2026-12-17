@@ -69,7 +69,7 @@ describe('factory end-to-end', () => {
     // Mutate content via the public @bump setter.
     await factory.sendAsync({
       id: '2',
-      op: [[{ v: 'updated' }], 'bump.'],
+      op: { 'bump.': { v: 'updated' } },
       'ty': { v: 'Text' },
       fr: 'caller',
     });
@@ -93,7 +93,7 @@ describe('factory end-to-end', () => {
     for (const [seq, value] of [['a', 'first'], ['b', 'second'], ['c', 'third']]) {
       await factory.sendAsync({
         id: seq,
-        op: [[{ v: value }], 'bump.'],
+        op: { 'bump.': { v: value } },
         'ty': { v: 'Text' },
         fr: 'caller',
       });

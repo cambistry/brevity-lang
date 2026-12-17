@@ -40,6 +40,16 @@ const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
 const today = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+// A call on the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
+const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+const call = (msg) => {
+  if (msg.op === null || typeof msg.op !== 'object') return [[], msg.op];
+  const [op] = Object.keys(msg.op);
+  const a = msg.op[op];
+  return [Array.isArray(a) && !lone(msg.ty) ? a : [a], op];
+};
+
 function create(binding) {
   const proc = binding.process;
   for (const [signal, code] of Object.entries(SIGNALS)) proc.on(signal, () => proc.exit(code));
@@ -65,7 +75,7 @@ function create(binding) {
   };
   return {
     receive(msg) {
-      const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [raw, op] = call(msg);
       const args = plain(raw);
       const handler = ops[op];
       if (!handler) {

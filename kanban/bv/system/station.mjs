@@ -56,6 +56,16 @@ const textsOf = (xs) => (xs.length === 1 ? [xs[0], ['%t', 'List', 'Text']] : [xs
 // Read from this file's folder: in a checkout, its `git config kanban.station`.
 const here = dirname(fileURLToPath(import.meta.url));
 
+// A call on the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
+const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+const call = (msg) => {
+  if (msg.op === null || typeof msg.op !== 'object') return [[], msg.op];
+  const [op] = Object.keys(msg.op);
+  const a = msg.op[op];
+  return [Array.isArray(a) && !lone(msg.ty) ? a : [a], op];
+};
+
 function create(binding) {
   const { timers, process: proc } = binding;
   const since = (iso) => timers.now() - Date.parse(iso);
@@ -79,10 +89,10 @@ function create(binding) {
   };
   return {
     receive(msg) {
-      const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [raw, op] = call(msg);
       // An arg tuple is a list, and its \`ty\` reduced: one value's tag is that tag alone
       // (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
-      const t = Array.isArray(msg.op) && msg.op.length === 2 ? msg.ty : undefined;
+      const t = typeof msg.op === 'object' && msg.op !== null ? msg.ty : undefined;
       const args = plain(raw);
       const tags = t === undefined ? [] : raw.length === 1 ? [t] : t;
       const handler = ops[op];

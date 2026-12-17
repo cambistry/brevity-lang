@@ -33,11 +33,11 @@ async function forwardingActor(selfAddr) {
 describe('type authority tag — perspective translation (browser)', () => {
   it('a relative . Name tag gets the boundary address on the way out', async () => {
     const actor = await forwardingActor('main');
-    await actor.sendAsync({ id: '1', op: [[{ p: [3, 4] }], 'fwd'], fr: 'Tester', 'ty': { p: ':Point' } });
+    await actor.sendAsync({ id: '1', op: { fwd: { p: [3, 4] } }, fr: 'Tester', 'ty': { p: ':Point' } });
     // The boundary ('main') resolves the self token: `. Point` → `main Point`.
     // Payload stays wire-shaped.
     expect(actor.posts[0]).toEqual(expect.objectContaining({
-      op: [[{ p: [3, 4] }], 'take'],
+      op: { take: { p: [3, 4] } },
       to: 'Sink',
       'ty': { p: 'main:Point' },
     }));
@@ -45,7 +45,7 @@ describe('type authority tag — perspective translation (browser)', () => {
 
   it('without a parent frame the tag stays relative (same-process)', async () => {
     const actor = await forwardingActor(undefined);
-    await actor.sendAsync({ id: '1', op: [[{ p: [3, 4] }], 'fwd'], fr: 'Tester', 'ty': { p: ':Point' } });
+    await actor.sendAsync({ id: '1', op: { fwd: { p: [3, 4] } }, fr: 'Tester', 'ty': { p: ':Point' } });
     expect(actor.posts[0]).toEqual(expect.objectContaining({
       'ty': { p: ':Point' },
     }));

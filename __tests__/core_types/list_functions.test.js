@@ -80,9 +80,9 @@ describe('List.map, filter, find, sum', () => {
 
   it('find: the first match, or null', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'found'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { found: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[20], 'found'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { found: 20 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: null, ty: 'null', to: 'c' } },
     );
   });

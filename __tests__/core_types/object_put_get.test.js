@@ -38,7 +38,7 @@ describe('a tuple\'s fields by name, and keyed state', () => {
 
   it('a cell of a declared type is replaced whole', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['z'], 'set!'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { 'set!': 'z' }, ty: 'Text', fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'read', fr: 'c' } },
       { output: { id: '2', re: 'z', ty: 'Text', to: 'c' } },
@@ -47,7 +47,7 @@ describe('a tuple\'s fields by name, and keyed state', () => {
 
   it('computed keys: a List of pairs', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['b', 'x'], 'add!'], ty: ['Text', 'Text'], fr: 'c' } },
+      { input: { id: '1', op: { 'add!': ['b', 'x'] }, ty: ['Text', 'Text'], fr: 'c' } },
       { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'list', fr: 'c' } },
       { output: { id: '2', re: [['key', 'val'], ['b', 'x']], ty: ['%t', 'List', [':Pair', ':Pair']], to: 'c' } },

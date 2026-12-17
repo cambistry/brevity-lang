@@ -25,17 +25,27 @@ export const document = {
   },
 };
 
+// A call on the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
+const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+const call = (msg) => {
+  if (msg.op === null || typeof msg.op !== 'object') return [[], msg.op];
+  const [op] = Object.keys(msg.op);
+  const a = msg.op[op];
+  return [Array.isArray(a) && !lone(msg.ty) ? a : [a], op];
+};
+
 function create(binding) {
   const { timers } = binding;
   const tick = (sub) => binding.post({ id: sub.id, re: wire(new Date(timers.now()).toISOString()), ty: 'Text', to: sub.to });
   const subs = [];
   return {
     receive(msg) {
-      const [args, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [args, op] = call(msg);
       // `$unsub` ends the subscription it names by its id and its sender, and carries
       // nothing else: its interval is cleared and nothing is said back.
       if (msg.to === ':every' && op === '$unsub') {
-        const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : subs.findIndex((s) => s.id === msg.id && s.to === msg.fr);
+        const at = typeof msg.op !== 'string' || 'ty' in msg ? -1 : subs.findIndex((s) => s.id === msg.id && s.to === msg.fr);
         if (at < 0) { binding.post({ id: msg.id, ex: { $unsub: 'unhandled' }, to: msg.fr }); return; }
         timers.clearInterval(subs[at].timer);
         subs.splice(at, 1);

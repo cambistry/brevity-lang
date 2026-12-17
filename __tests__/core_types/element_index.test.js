@@ -73,7 +73,7 @@ describe('a function given the element\'s index', () => {
 
   it('List.map, filter and find', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'mapped'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { mapped: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: [1, 7, 15], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'filtered', fr: 'c' } },
       { output: { id: '2', re: { v: ['a', 'c'], f: 'c' }, ty: { v: ['%t', 'List', ['Text', 'Text']], f: 'Text' }, to: 'c' } },

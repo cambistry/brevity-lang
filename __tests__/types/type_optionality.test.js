@@ -181,7 +181,7 @@ describe('a nullable param defaults to null', () => {
 
   it('a public function\'s, so a request may omit it', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1], 'pub'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { pub: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: { result: 11 }, ty: { result: 'Integer' }, to: 'c' } },
     );
   });

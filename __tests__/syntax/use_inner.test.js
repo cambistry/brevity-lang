@@ -100,7 +100,7 @@ describe('use in inner scopes — calls reach the dependency', () => {
 
   it('in a branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'branch'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { branch: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', op: 'n', to: './b', fr: ':branch:@0' } },
       { input: { id: '1', re: 3, ty: 'Integer', fr: './b' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },

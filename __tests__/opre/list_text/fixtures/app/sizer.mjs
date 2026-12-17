@@ -21,9 +21,9 @@ function create(binding) {
   let sizes = [];
   return {
     receive(msg) {
-      const op = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
+      const op = typeof msg.op === 'string' ? msg.op : Object.keys(msg.op)[0];
       const one = (t) => Array.isArray(t) && t.length === 3 && typeof t[2] === 'string';
-      if (op === 'take.') sizes = (one(msg.ty.ts) ? [msg.op[0][0].ts] : items(msg.op[0][0].ts)).map(t => BigInt([...plain(t)].length));
+      if (op === 'take.') sizes = (one(msg.ty.ts) ? [Object.values(msg.op)[0].ts] : items(Object.values(msg.op)[0].ts)).map(t => BigInt([...plain(t)].length));
       else binding.post({ id: msg.id, re: sizes.length === 1 ? sizes[0] : sizes, ty: ['%t', 'List', ...(sizes.length === 0 ? [] : [sizes.length === 1 ? 'Integer' : sizes.map(() => 'Integer')])], to: msg.fr });
     },
   };

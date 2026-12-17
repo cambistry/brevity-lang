@@ -191,28 +191,28 @@ describe('locals — runtime', () => {
 
   it('locals — header arg access — direct return of header arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ n: 42 }], 'echoNamed'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '1', op: { echoNamed: { n: 42 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: { id: '1', 'ty': { n: 'Integer' }, re: { n: 42 }, to: 'c' } },
     );
   });
 
   it('locals — header arg access — header arg used in expression', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[{ n: 7 }], 'doubleArg'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { doubleArg: { n: 7 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 14 }, to: 'c' } },
     );
   });
 
   it('locals — header arg access — header arg read from lambda', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[{ offset: 100 }], 'argInLambda'], 'ty': { offset: 'Integer' }, fr: 'c' } },
+      { input: { id: '3', op: { argInLambda: { offset: 100 } }, 'ty': { offset: 'Integer' }, fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 110 }, to: 'c' } },
     );
   });
 
   it('locals — header arg access — multiple header args in expression', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[{ a: 3, b: 4 }], 'multiArg'], 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
+      { input: { id: '4', op: { multiArg: { a: 3, b: 4 } }, 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
       { output: { id: '4', 'ty': { sum: 'Integer' }, re: { sum: 7 }, to: 'c' } },
     );
   });
@@ -223,7 +223,7 @@ describe('locals — runtime', () => {
 
   it('locals — nested lambda with header arg — header arg read from nested lambda', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ seed: 50 }], 'argNested'], 'ty': { seed: 'Integer' }, fr: 'c' } },
+      { input: { id: '1', op: { argNested: { seed: 50 } }, 'ty': { seed: 'Integer' }, fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 51 }, to: 'c' } },
     );
   });

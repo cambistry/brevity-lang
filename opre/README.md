@@ -42,10 +42,11 @@ export default { document, create(binding) { return { receive(msg) { binding.pos
 tick and run by hand. An actor answers a subscription by replying
 on its id, once per change (`kanban/bv/system/clock.mjs`, `kanban/bv/system/terminal.mjs`). A List arrives
 as its cells (`head`, `tail`), not an array. Messages pass
-as objects: an Integer is a BigInt. An op's args are always a list, `msg.op[0]`, and its `ty` reduced: one
-arg's tag alone (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md). A reply collapses: one
-value is `re: v, ty: t`, named values only `re: { k: v }, ty: { k: t }`; one in brackets is
-refused. Apps in one host share an actor they both use.
+as objects: an Integer is a BigInt. A call of no args is its name, `op: 'f'`; one with args a
+one-key object, `op: { f: args }`, its args collapsed as a reply is and its `ty` reduced: one arg
+is `{ f: v }` with its tag alone, several `{ f: [a, b] }` (notes/opre-op-call-object-2026-12-15.md).
+A reply collapses: one value is `re: v, ty: t`, named values only `re: { k: v }, ty: { k: t }`;
+one in brackets is refused. Apps in one host share an actor they both use.
 
 ## Services opre provides
 

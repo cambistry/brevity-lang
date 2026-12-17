@@ -19,7 +19,7 @@ export const ANY = Object.freeze({ any: 'value' });
 // sent to the shape where it's a handler; `args: []` sends its bare name. A row's `note` says what
 // its wanted reply rests on. A written message the runtimes refuse as malformed, or a `ty` holding
 // an unreduced `[T]` at any level, throws as this module loads, naming its row.
-import { _bv_malformed } from '../../src/codegen/javascript/runtime/wire.js';
+import { _bv_malformed, _bv_op_in, _bv_op_out } from '../../src/codegen/javascript/runtime/wire.js';
 
 export const DECLS = `
   term P(k: Integer)
@@ -625,10 +625,9 @@ export const PROGRAMS = [
 
 ];
 
-// A shape's message on the wire: its args, as its read writes them, to `id`.
-export const wireMessage = (read, id) => (read.wire.args.length
-  ? { op: [read.wire.args, id], ty: read.wire.ty }
-  : { op: id });
+// A shape's message on the wire: its args, as its read writes them, to `id`, the call as the wire
+// has it (_bv_op_out).
+export const wireMessage = (read, id) => _bv_op_out({ op: [read.wire.args, id], ty: read.wire.ty });
 
 // Whether a `ty` holds `[T]` anywhere: a tuple of one tag, which reduces to the tag.
 const tagged = (t) => typeof t[0] === 'string' && t[0].startsWith('%');
@@ -637,10 +636,11 @@ const unreduced = (t) => Array.isArray(t)
   : t !== null && typeof t === 'object' && Object.values(t).some(unreduced);
 
 // Each written message as a runtime reads it: one it refuses (a one-slot tuple or named values alone
-// in brackets, an op's args not a list) is no message, and the row is wrong.
+// in brackets, a call's args malformed) is no message, and the row is wrong.
 for (const row of [...READS, ...HARVESTED, ...PROGRAMS]) {
   const bad = (m, what) => {
-    if (_bv_malformed(m) || unreduced(m.ty)) throw new Error(`reply_shapes: ${row.name}: ${what} ${JSON.stringify(m)} is malformed`);
+    const held = _bv_op_in(m);
+    if (held.refused || _bv_malformed(held) || unreduced(m.ty)) throw new Error(`reply_shapes: ${row.name}: ${what} ${JSON.stringify(m)} is malformed`);
   };
   if (row.re !== ANY) bad({ re: row.re, ty: row.ty }, 'reply');
   if (row.wire) bad(wireMessage(row, 'f'), 'message');

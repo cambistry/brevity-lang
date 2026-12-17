@@ -142,35 +142,35 @@ describe('type wire — outbound payload + ty', () => {
 describe('type wire — inbound payload reconstruction', () => {
   it('all-required type: positional payload + type tag rebuilds the tagged value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ p: [1, 2] }], 'get_x'], 'ty': { p: ':Point' }, fr: 'c' } },
+      { input: { id: '1', op: { get_x: { p: [1, 2] } }, 'ty': { p: ':Point' }, fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } },
     );
   });
 
   it('optional-bearing type: a named field reads directly', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[{ g: { turn: 7 } }], 'get_turn'], 'ty': { g: ':Game' }, fr: 'c' } },
+      { input: { id: '2', op: { get_turn: { g: { turn: 7 } } }, 'ty': { g: ':Game' }, fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } },
     );
   });
 
   it('positional values, then the named object, rebuild both kinds of field', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[{ g: [true, { turn: 7 }] }], 'readGame'], 'ty': { g: ':Game' }, fr: 'c' } },
+      { input: { id: '4', op: { readGame: { g: [true, { turn: 7 }] } }, 'ty': { g: ':Game' }, fr: 'c' } },
       { output: { id: '4', 'ty': { s: 'Boolean', t: 'Integer' }, re: { s: true, t: 7 }, to: 'c' } },
     );
   });
 
   it('a nullable field the sender omitted reads as null', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[{ g: [] }], 'get_turn_or_99'], 'ty': { g: ':Game' }, fr: 'c' } },
+      { input: { id: '3', op: { get_turn_or_99: { g: [] } }, 'ty': { g: ':Game' }, fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 99 }, to: 'c' } },
     );
   });
 
   it('a field the sender omitted takes its default', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[{ p: { size: 20 } }], 'readPrefs'], 'ty': { p: ':Prefs' }, fr: 'c' } },
+      { input: { id: '5', op: { readPrefs: { p: { size: 20 } } }, 'ty': { p: ':Prefs' }, fr: 'c' } },
       { output: { id: '5', 'ty': { s: 'Text', z: 'Integer', b: 'Boolean' }, re: { s: 'plain', z: 20, b: false }, to: 'c' } },
     );
   });
@@ -183,23 +183,23 @@ describe('type wire — outbound argument payload + ty', () => {
   // arg-slot follow-up in notes/type-authority-address-tags-2026-10-26.
   it('forwarded type value → positional payload + authority tag', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ p: [3, 4] }], 'fwdPoint'], fr: 'Tester', 'ty': { p: ':Point' } } },
-      { output: { id: '1', op: [[{ p: [3, 4] }], 'takePoint'], 'ty': { p: ':Point' }, to: 'Sink', fr: ':fwdPoint' } },
+      { input: { id: '1', op: { fwdPoint: { p: [3, 4] } }, fr: 'Tester', 'ty': { p: ':Point' } } },
+      { output: { id: '1', op: { takePoint: { p: [3, 4] } }, 'ty': { p: ':Point' }, to: 'Sink', fr: ':fwdPoint' } },
     );
   });
 
   it('optional-bearing type arg → list payload + authority tag', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ g: { turn: 5 } }], 'fwdGame'], fr: 'Tester', 'ty': { g: ':Game' } } },
-      { output: { id: '1', op: [[{ g: [null, { turn: 5 }] }], 'takeGame'], 'ty': { g: ':Game' }, to: 'Sink', fr: ':fwdGame' } },
+      { input: { id: '1', op: { fwdGame: { g: { turn: 5 } } }, fr: 'Tester', 'ty': { g: ':Game' } } },
+      { output: { id: '1', op: { takeGame: { g: [null, { turn: 5 }] } }, 'ty': { g: ':Game' }, to: 'Sink', fr: ':fwdGame' } },
     );
   });
 
   // The primitive slot stays a bare tag; only the type slot is an address.
   it('primitive args keep bare tags; type arg carries authority tag (mixed)', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ p: [3, 4] }], 'fwdMixed'], fr: 'Tester', 'ty': { p: ':Point' } } },
-      { output: { id: '1', op: [[{ n: 7, p: [3, 4] }], 'takeMixed'], 'ty': { n: 'Integer', p: ':Point' }, to: 'Sink', fr: ':fwdMixed' } },
+      { input: { id: '1', op: { fwdMixed: { p: [3, 4] } }, fr: 'Tester', 'ty': { p: ':Point' } } },
+      { output: { id: '1', op: { takeMixed: { n: 7, p: [3, 4] } }, 'ty': { n: 'Integer', p: ':Point' }, to: 'Sink', fr: ':fwdMixed' } },
     );
   });
 });
@@ -237,21 +237,21 @@ describe('type wire — null fields', () => {
 
   it('and comes back as it went: each null in its own field', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: [[{ o: [null, 5, { k: null }] }], 'readOpts'], 'ty': { o: ':Opts' }, fr: 'c' } },
+      { input: { id: '7', op: { readOpts: { o: [null, 5, { k: null }] } }, 'ty': { o: ':Opts' }, fr: 'c' } },
       { output: { id: '7', 'ty': { f: 'Boolean', n: 'Boolean', k: 'Integer' }, re: { f: false, n: true, k: 0 }, to: 'c' } },
     );
   });
 
   it('a lone named object decodes as named values, its positionals absent', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[{ o: { k: 7 } }], 'readOpts'], 'ty': { o: ':Opts' }, fr: 'c' } },
+      { input: { id: '4', op: { readOpts: { o: { k: 7 } } }, 'ty': { o: ':Opts' }, fr: 'c' } },
       { output: { id: '4', 'ty': { f: 'Boolean', n: 'Boolean', k: 'Integer' }, re: { f: false, n: false, k: 7 }, to: 'c' } },
     );
   });
 
   it('one positional, then the named object, decodes each to its own field', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[{ o: [true, { k: 7 }] }], 'readOpts'], 'ty': { o: ':Opts' }, fr: 'c' } },
+      { input: { id: '5', op: { readOpts: { o: [true, { k: 7 }] } }, 'ty': { o: ':Opts' }, fr: 'c' } },
       { output: { id: '5', 'ty': { f: 'Boolean', n: 'Boolean', k: 'Integer' }, re: { f: true, n: false, k: 7 }, to: 'c' } },
     );
   });
@@ -277,7 +277,7 @@ describe('type wire — a List of a type', () => {
   it('sent as an arg', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'send', fr: 'c' } },
-      { output: { id: '1', op: [[{ ts: { a: 'x' } }], 'take'], ty: { ts: ['%t', 'List', ':T'] }, to: 'Sink', fr: ':send' } },
+      { output: { id: '1', op: { take: { ts: { a: 'x' } } }, ty: { ts: ['%t', 'List', ':T'] }, to: 'Sink', fr: ':send' } },
     );
   });
 });

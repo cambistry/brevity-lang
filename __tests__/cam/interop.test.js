@@ -97,15 +97,15 @@ const script = String.raw`
 describe('interop — two-actor request-reply', () => {
   it('remote replies to get request', async () => {
     await expectBehavior(script,
-      { input: { id: 'R1', op: [[{ url: 'http://example.com' }], 'get'], fr: 'Primary', 'ty': { url: 'Text' } } },
+      { input: { id: 'R1', op: { get: { url: 'http://example.com' } }, fr: 'Primary', 'ty': { url: 'Text' } } },
       { output: expect.objectContaining({ id: 'R1', re: { response: 'hello from remote' }, to: 'Primary' }) },
     );
   });
 
   it('primary sends get to Remote and forwards response', async () => {
     await expectBehavior(script,
-      { input: { id: '100', op: [[{ url: 'http://example.com' }], 'call_remote'], fr: 'Tester', 'ty': { url: 'Text' } } },
-      { output: expect.objectContaining({ op: [[{ url: 'http://example.com' }], 'get'], to: 'Remote' }) },
+      { input: { id: '100', op: { call_remote: { url: 'http://example.com' } }, fr: 'Tester', 'ty': { url: 'Text' } } },
+      { output: expect.objectContaining({ op: { get: { url: 'http://example.com' } }, to: 'Remote' }) },
       { input: { id: '1', re: { response: 'hello from remote' }, ty: { response: 'Text' } } },
       { output: expect.objectContaining({ id: '100', re: { response: 'hello from remote' }, to: 'Tester' }) },
     );
@@ -117,15 +117,15 @@ describe('interop — two-actor request-reply', () => {
 describe('interop — cross-call to silent public function', () => {
   it('caller launches notify and replies ack', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ msg: 'hello' }], 'send_notify!'], fr: 'Tester', 'ty': { msg: 'Text' } } },
-      { output: expect.objectContaining({ op: [[{ msg: 'hello' }], 'notify.'], to: 'Store' }) },
+      { input: { id: '1', op: { 'send_notify!': { msg: 'hello' } }, fr: 'Tester', 'ty': { msg: 'Text' } } },
+      { output: expect.objectContaining({ op: { 'notify.': { msg: 'hello' } }, to: 'Store' }) },
       { output: expect.objectContaining({ id: '1', re: { ack: 'ok' }, to: 'Tester' }) },
     );
   });
 
   it('store handles silent notify and check', async () => {
     await expectBehavior(script,
-      { input: { id: 'N1', op: [[{ msg: 'hello' }], 'notify.'], fr: 'Caller', 'ty': { msg: 'Text' } } },
+      { input: { id: 'N1', op: { 'notify.': { msg: 'hello' } }, fr: 'Caller', 'ty': { msg: 'Text' } } },
       { input: { id: '2', op: 'check', fr: 'Tester' } },
       { output: expect.objectContaining({ id: '2', re: { last: 'hello' }, to: 'Tester' }) },
     );
@@ -137,15 +137,15 @@ describe('interop — cross-call to silent public function', () => {
 describe('interop — three-actor chain', () => {
   it('backend computes n * 2', async () => {
     await expectBehavior(script,
-      { input: { id: 'B1', op: [[{ n: 5 }], 'compute'], fr: 'Middle', 'ty': { n: 'Integer' } } },
+      { input: { id: 'B1', op: { compute: { n: 5 } }, fr: 'Middle', 'ty': { n: 'Integer' } } },
       { output: expect.objectContaining({ id: 'B1', re: { result: 10 }, to: 'Middle' }) },
     );
   });
 
   it('middle sends compute to Backend and adds one', async () => {
     await expectBehavior(script,
-      { input: { id: 'M1', op: [[{ n: 5 }], 'process'], fr: 'Front', 'ty': { n: 'Integer' } } },
-      { output: expect.objectContaining({ op: [[{ n: 5 }], 'compute'], to: 'Backend' }) },
+      { input: { id: 'M1', op: { process: { n: 5 } }, fr: 'Front', 'ty': { n: 'Integer' } } },
+      { output: expect.objectContaining({ op: { compute: { n: 5 } }, to: 'Backend' }) },
       { input: { id: '1', re: { result: 10 }, ty: { result: 'Integer' } } },
       { output: expect.objectContaining({ id: 'M1', re: { result: 11 }, to: 'Front' }) },
     );
@@ -153,8 +153,8 @@ describe('interop — three-actor chain', () => {
 
   it('front sends process to Middle and replies answer', async () => {
     await expectBehavior(script,
-      { input: { id: 'F1', op: [[{ n: 5 }], 'start'], fr: 'Tester', 'ty': { n: 'Integer' } } },
-      { output: expect.objectContaining({ op: [[{ n: 5 }], 'process'], to: 'Middle' }) },
+      { input: { id: 'F1', op: { start: { n: 5 } }, fr: 'Tester', 'ty': { n: 'Integer' } } },
+      { output: expect.objectContaining({ op: { process: { n: 5 } }, to: 'Middle' }) },
       { input: { id: '1', re: { result: 11 }, ty: { result: 'Integer' } } },
       { output: expect.objectContaining({ id: 'F1', re: { answer: 11 }, to: 'Tester' }) },
     );

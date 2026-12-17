@@ -104,42 +104,42 @@ describe('public params — runtime', () => {
 
   it('@params — delimited (pipe) — single named param :n : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ n: 42 }], 'singleNamed'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '1', op: { singleNamed: { n: 42 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: { id: '1', 'ty': { n: 'Integer' }, re: { n: 42 }, to: 'c' } },
     );
   });
 
   it('@params — delimited (pipe) — two named params :n : Integer, :m : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[{ n: 3, m: 4 }], 'twoNamed'], 'ty': { n: 'Integer', m: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { twoNamed: { n: 3, m: 4 } }, 'ty': { n: 'Integer', m: 'Integer' }, fr: 'c' } },
       { output: { id: '2', 'ty': { sum: 'Integer' }, re: { sum: 7 }, to: 'c' } },
     );
   });
 
   it('@params — delimited (pipe) — positional param n : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[99], 'singlePos'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { singlePos: 99 }, 'ty': 'Integer', fr: 'c' } },
       { output: { id: '3', 'ty': 'Integer', re: 99, to: 'c' } },
     );
   });
 
   it('@params — delimited (pipe) — two positional params a : Integer, b : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[5, 6], 'twoPos'], 'ty': ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '4', op: { twoPos: [5, 6] }, 'ty': ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '4', 'ty': { sum: 'Integer' }, re: { sum: 11 }, to: 'c' } },
     );
   });
 
   it('@params — delimited (pipe) — key-mapped a: x : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[{ a: 77 }], 'keyMapped'], 'ty': { a: 'Integer' }, fr: 'c' } },
+      { input: { id: '5', op: { keyMapped: { a: 77 } }, 'ty': { a: 'Integer' }, fr: 'c' } },
       { output: { id: '5', 'ty': 'Integer', re: 77, to: 'c' } },
     );
   });
 
   it('@params — delimited (pipe) — mixed positional + named', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: [[3, { b: 4 }], 'mixedPosNamed'], 'ty': ['Integer', { b: 'Integer' }], fr: 'c' } },
+      { input: { id: '6', op: { mixedPosNamed: [3, { b: 4 }] }, 'ty': ['Integer', { b: 'Integer' }], fr: 'c' } },
       { output: { id: '6', 'ty': { sum: 'Integer' }, re: { sum: 7 }, to: 'c' } },
     );
   });
@@ -157,42 +157,42 @@ describe('public params — runtime', () => {
 
   it('@params — lineal form — single param :n : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[{ n: 10 }], 'singleParam'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { singleParam: { n: 10 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: { id: '2', 'ty': { n: 'Integer' }, re: { n: 10 }, to: 'c' } },
     );
   });
 
   it('@params — lineal form — two params :a : Integer, :b : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[{ a: 10, b: 20 }], 'twoParams'], 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
+      { input: { id: '3', op: { twoParams: { a: 10, b: 20 } }, 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
       { output: { id: '3', 'ty': { sum: 'Integer' }, re: { sum: 30 }, to: 'c' } },
     );
   });
 
   it('@params — lineal form — key-mapped a: x : Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[{ a: 55 }], 'keyMappedOpen'], 'ty': { a: 'Integer' }, fr: 'c' } },
+      { input: { id: '4', op: { keyMappedOpen: { a: 55 } }, 'ty': { a: 'Integer' }, fr: 'c' } },
       { output: { id: '4', 'ty': 'Integer', re: 55, to: 'c' } },
     );
   });
 
   it('@params — lineal form — mixed positional + named', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[3, { m: 4 }], 'mixedOpen'], 'ty': ['Integer', { m: 'Integer' }], fr: 'c' } },
+      { input: { id: '5', op: { mixedOpen: [3, { m: 4 }] }, 'ty': ['Integer', { m: 'Integer' }], fr: 'c' } },
       { output: { id: '5', 'ty': { sum: 'Integer' }, re: { sum: 7 }, to: 'c' } },
     );
   });
 
   it('@params — lineal form — multiple functions — @foo', async () => {
     await expectBehavior(script,
-      { input: { id: '6', op: [[{ x: 1 }], 'foo'], 'ty': { x: 'Integer' }, fr: 'c' } },
+      { input: { id: '6', op: { foo: { x: 1 } }, 'ty': { x: 'Integer' }, fr: 'c' } },
       { output: { id: '6', 'ty': { x: 'Integer' }, re: { x: 1 }, to: 'c' } },
     );
   });
 
   it('@params — lineal form — multiple functions — @bar', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: [[{ y: 2 }], 'bar'], 'ty': { y: 'Integer' }, fr: 'c' } },
+      { input: { id: '7', op: { bar: { y: 2 } }, 'ty': { y: 'Integer' }, fr: 'c' } },
       { output: { id: '7', 'ty': { y: 'Integer' }, re: { y: 2 }, to: 'c' } },
     );
   });
@@ -203,35 +203,35 @@ describe('public params — runtime', () => {
 
   it('@params — optional args — delimited (pipe) — positional default — both provided', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3, 7], 'posOpt'], 'ty': ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { posOpt: [3, 7] }, 'ty': ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', 'ty': { sum: 'Integer' }, re: { sum: 10 }, to: 'c' } },
     );
   });
 
   it('@params — optional args — delimited (pipe) — positional default — omitted', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[3], 'posOpt'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { posOpt: 3 }, 'ty': 'Integer', fr: 'c' } },
       { output: { id: '2', 'ty': { sum: 'Integer' }, re: { sum: 3 }, to: 'c' } },
     );
   });
 
   it('@params — optional args — delimited (pipe) — named default — both provided', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[{ a: 3, b: 7 }], 'namedOpt'], 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
+      { input: { id: '3', op: { namedOpt: { a: 3, b: 7 } }, 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
       { output: { id: '3', 'ty': { sum: 'Integer' }, re: { sum: 10 }, to: 'c' } },
     );
   });
 
   it('@params — optional args — delimited (pipe) — named default — omitted', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[{ a: 3 }], 'namedOpt'], 'ty': { a: 'Integer' }, fr: 'c' } },
+      { input: { id: '4', op: { namedOpt: { a: 3 } }, 'ty': { a: 'Integer' }, fr: 'c' } },
       { output: { id: '4', 'ty': { sum: 'Integer' }, re: { sum: 102 }, to: 'c' } },
     );
   });
 
   it('@params — optional args — delimited (pipe) — mixed — named omitted uses default', async () => {
     await expectBehavior(script,
-      { input: { id: '5', op: [[10], 'mixedOpt'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '5', op: { mixedOpt: 10 }, 'ty': 'Integer', fr: 'c' } },
       { output: { id: '5', 'ty': { sum: 'Integer' }, re: { sum: 60 }, to: 'c' } },
     );
   });
@@ -242,28 +242,28 @@ describe('public params — runtime', () => {
 
   it('@params — optional args — lineal form — lineal positional default — both provided', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5, 3], 'posOptOpen'], 'ty': ['Integer', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { posOptOpen: [5, 3] }, 'ty': ['Integer', 'Integer'], fr: 'c' } },
       { output: { id: '1', 'ty': { sum: 'Integer' }, re: { sum: 8 }, to: 'c' } },
     );
   });
 
   it('@params — optional args — lineal form — lineal positional default — omitted', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[5], 'posOptOpen'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { posOptOpen: 5 }, 'ty': 'Integer', fr: 'c' } },
       { output: { id: '2', 'ty': { sum: 'Integer' }, re: { sum: 5 }, to: 'c' } },
     );
   });
 
   it('@params — optional args — lineal form — lineal named default — both provided', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[{ a: 5, b: 3 }], 'namedOptOpen'], 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
+      { input: { id: '3', op: { namedOptOpen: { a: 5, b: 3 } }, 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
       { output: { id: '3', 'ty': { sum: 'Integer' }, re: { sum: 8 }, to: 'c' } },
     );
   });
 
   it('@params — optional args — lineal form — lineal named default — omitted', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[{ a: 5 }], 'namedOptOpen'], 'ty': { a: 'Integer' }, fr: 'c' } },
+      { input: { id: '4', op: { namedOptOpen: { a: 5 } }, 'ty': { a: 'Integer' }, fr: 'c' } },
       { output: { id: '4', 'ty': { sum: 'Integer' }, re: { sum: 104 }, to: 'c' } },
     );
   });

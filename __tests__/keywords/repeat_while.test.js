@@ -128,11 +128,11 @@ describe('repeat while — a call of a dependency\'s, and a launch, are statemen
 
 describe('repeat while — lexical scope', () => {
   it('reads and writes actor state inside block body', async () => {
-    await expectBehavior(statefulScript, { input: { id: '1', op: [[3], 'lexicalBlock!'], 'ty': 'Integer', fr: 'c' } }, { output: expect.objectContaining({ id: '1', re: 9, to: 'c' }) });
+    await expectBehavior(statefulScript, { input: { id: '1', op: { 'lexicalBlock!': 3 }, 'ty': 'Integer', fr: 'c' } }, { output: expect.objectContaining({ id: '1', re: 9, to: 'c' }) });
   });
 
   it('reads and writes actor state inside single-line body', async () => {
-    await expectBehavior(statefulScript, { input: { id: '1', op: [[5], 'lexicalSingleLine!'], 'ty': 'Integer', fr: 'c' } }, { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) });
+    await expectBehavior(statefulScript, { input: { id: '1', op: { 'lexicalSingleLine!': 5 }, 'ty': 'Integer', fr: 'c' } }, { output: expect.objectContaining({ id: '1', re: 5, to: 'c' }) });
   });
 });
 

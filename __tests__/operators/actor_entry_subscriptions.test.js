@@ -27,7 +27,7 @@ describe('an actor\'s entry, subscribed to on the wire', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':[k]', fr: 'c' } },
       { output: { id: '1', re: 'k:0', ty: 'Text', to: 'c', fr: ':[k]' } },
-      { input: { id: '2', op: [['w'], '$set'], ty: 'Text', to: ':[k]', fr: 'c' } },
+      { input: { id: '2', op: { $set: 'w' }, ty: 'Text', to: ':[k]', fr: 'c' } },
       { output: { id: '1', re: 'k:1', ty: 'Text', to: 'c', fr: ':[k]' } },
       { output: { id: '2', re: '#<:[k]>', ty: '*Text', to: 'c', fr: ':[k]' } },
     );
@@ -37,7 +37,7 @@ describe('an actor\'s entry, subscribed to on the wire', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':[k]', fr: 'c' } },
       { output: { id: '1', re: 'k:0', ty: 'Text', to: 'c', fr: ':[k]' } },
-      { input: { id: '2', op: [['v'], '$set'], ty: 'Text', to: ':[j]', fr: 'c' } },
+      { input: { id: '2', op: { $set: 'v' }, ty: 'Text', to: ':[j]', fr: 'c' } },
       { output: { id: '2', re: '#<:[j]>', ty: '*Text', to: 'c', fr: ':[j]' } },
       { input: { id: '3', op: 'clear!', fr: 'c' } },
       { output: { id: '3', re: '#<:>', ty: '*', to: 'c' } },
@@ -67,7 +67,7 @@ describe('an actor\'s entry, subscribed to by the actor that made it', () => {
 
   it('the entry now', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['k'], 'watch.'], ty: 'Text', fr: 'c' } },
+      { input: { id: '1', op: { 'watch.': 'k' }, ty: 'Text', fr: 'c' } },
       { input: { id: '2', test: { get: '~last' }, fr: 't' } },
       { output: { id: '2', ty: 'Text', re: 'k:0', to: 't' } },
     );
@@ -75,12 +75,12 @@ describe('an actor\'s entry, subscribed to by the actor that made it', () => {
 
   it('again after a write at its key, and not after one at another', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['k'], 'watch.'], ty: 'Text', fr: 'c' } },
-      { input: { id: '2', op: [['k', 'v'], 'put!'], ty: ['Text', 'Text'], fr: 'c' } },
+      { input: { id: '1', op: { 'watch.': 'k' }, ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { 'put!': ['k', 'v'] }, ty: ['Text', 'Text'], fr: 'c' } },
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', test: { get: '~last' }, fr: 't' } },
       { output: { id: '3', ty: 'Text', re: 'k:1', to: 't' } },
-      { input: { id: '4', op: [['j', 'w'], 'put!'], ty: ['Text', 'Text'], fr: 'c' } },
+      { input: { id: '4', op: { 'put!': ['j', 'w'] }, ty: ['Text', 'Text'], fr: 'c' } },
       { output: { id: '4', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '5', test: { get: '~last' }, fr: 't' } },
       { output: { id: '5', ty: 'Text', re: 'k:1', to: 't' } },

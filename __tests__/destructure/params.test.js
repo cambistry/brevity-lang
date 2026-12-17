@@ -324,11 +324,11 @@ describe('destructure params — outgoing messages', () => {
     const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'go'], fr: 'caller', 'ty': { name: 'Text' } });
+    await actor.sendAsync({ id: '1', op: { go: { name: 'Alice' } }, fr: 'caller', 'ty': { name: 'Text' } });
 
     const outgoing = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
-      (Array.isArray(p.op) && p.op.includes('greet'))
+      (p.op !== null && typeof p.op === 'object' && 'greet' in p.op)
     ));
     expect(outgoing).toBeDefined();
   });
@@ -351,11 +351,11 @@ describe('destructure params — full roundtrip', () => {
     const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '42', op: [[{ name: 'Alice' }], 'hello'], fr: 'caller', 'ty': { name: 'Text' } });
+    await actor.sendAsync({ id: '42', op: { hello: { name: 'Alice' } }, fr: 'caller', 'ty': { name: 'Text' } });
 
     const outgoing = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
-      (Array.isArray(p.op) && p.op.includes('greet'))
+      (p.op !== null && typeof p.op === 'object' && 'greet' in p.op)
     ));
     expect(outgoing).toBeDefined();
 
@@ -429,10 +429,10 @@ describe('destructure params — uniform addressable ops', () => {
 
     const actor = await compiled.spawn();
 
-    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'useFunction'], fr: 'caller', 'ty': { name: 'Text' } });
+    await actor.sendAsync({ id: '1', op: { useFunction: { name: 'Alice' } }, fr: 'caller', 'ty': { name: 'Text' } });
     const fnOut = actor.posts.find(p => p.op && (
       (typeof p.op === 'string' && p.op === 'greet') ||
-      (Array.isArray(p.op) && p.op.includes('greet'))
+      (p.op !== null && typeof p.op === 'object' && 'greet' in p.op)
     ));
     expect(fnOut).toBeDefined();
 

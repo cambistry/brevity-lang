@@ -27,7 +27,7 @@ describe('a one-slot tuple travels as its value', () => {
 
   it('a lone arg travels in its list and the reply\'s one value bare, each tag alone', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'inc'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { inc: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
@@ -36,21 +36,21 @@ describe('a one-slot tuple travels as its value', () => {
     await expectBehavior(script,
       { input: { id: '1', op: [5, 'inc'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', ex: { inc: 'bad_op' }, to: 'c' } },
-      { input: { id: '2', op: [[5], 'inc'], ty: ['Integer'], fr: 'c' } },
+      { input: { id: '2', op: { inc: 5 }, ty: ['Integer'], fr: 'c' } },
       { output: { id: '2', ex: { inc: 'bad_op' }, to: 'c' } },
     );
   });
 
   it('a List of one, by its List tag, is a lone arg', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'first'], ty: ['%t', 'List', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { first: 5 }, ty: ['%t', 'List', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 
   it('a type of one positional field travels as that field\'s value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['bo'], 'echo'], ty: ':Name', fr: 'c' } },
+      { input: { id: '1', op: { echo: 'bo' }, ty: ':Name', fr: 'c' } },
       { output: { id: '1', re: 'bo', ty: ':Name', to: 'c' } },
       { input: { id: '2', op: 'name', fr: 'c' } },
       { output: { id: '2', re: 'ann', ty: ':Name', to: 'c' } },
@@ -65,7 +65,7 @@ describe('a one-slot tuple travels as its value', () => {
       { output: { id: '1', re: [], ty: ':Bag', to: 'c' } },
       { input: { id: '2', op: 'none', fr: 'c' } },
       { output: { id: '2', re: [], ty: ['%t', 'List'], to: 'c' } },
-      { input: { id: '3', op: [[[]], 'first'], ty: ['%t', 'List'], fr: 'c' } },
+      { input: { id: '3', op: { first: [] }, ty: ['%t', 'List'], fr: 'c' } },
       { output: { id: '3', re: null, ty: 'null', to: 'c' } },
     );
   });

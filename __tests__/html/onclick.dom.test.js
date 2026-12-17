@@ -48,7 +48,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], onclick: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: [], onclick: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -63,7 +63,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['click me'], onclick: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: ['click me'], onclick: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -78,7 +78,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['#<main:create:@0>'], onclick: '#<main:create:@1>' }], '$new'],
+        op: { $new: { children: ['#<main:create:@0>'], onclick: '#<main:create:@1>' } },
         to: 'HTML:div',
       }) },
     );
@@ -92,7 +92,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['hello'] }], '$new'],
+        op: { $new: { children: ['hello'] } },
         to: 'HTML:div',
       }) },
     );
@@ -107,7 +107,7 @@ describe('Q1: onclick wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], class: 'counter', onclick: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: [], class: 'counter', onclick: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -165,7 +165,7 @@ describe('Q2: click in real DOM', () => {
 // ── Q3: External set on host ref cell updates DOM ───────────────────────────
 //
 // `@count *Integer = 0` declares a public ref cell. An outside actor sends
-// `{ op: [[v], '#set'], to: 'fileaddr:count' }` — no click, no internal
+// `{ op: { '#set': v }, to: 'fileaddr:count' }` — no click, no internal
 // handler — and the reactive template closure re-evaluates.
 
 describe('Q3: external set on host ref cell', () => {
@@ -191,14 +191,14 @@ describe('Q3: external set on host ref cell', () => {
 
   it('external set on @count updates DOM to 1', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': constructorSource } });
-    await page.send({ id: '1', op: [[1], '$set'], to: '/factory:count', fr: 'test', 'ty': 'Integer' });
+    await page.send({ id: '1', op: { $set: 1 }, to: '/factory:count', fr: 'test', 'ty': 'Integer' });
     const text = await page.evaluate(() => document.querySelector('div').textContent);
     expect(text).toBe('1');
   });
 
   it('external set on @count updates DOM to 5', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': constructorSource } });
-    await page.send({ id: '1', op: [[5], '$set'], to: '/factory:count', fr: 'test', 'ty': 'Integer' });
+    await page.send({ id: '1', op: { $set: 5 }, to: '/factory:count', fr: 'test', 'ty': 'Integer' });
     const text = await page.evaluate(() => document.querySelector('div').textContent);
     expect(text).toBe('5');
   });

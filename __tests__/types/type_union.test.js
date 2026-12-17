@@ -88,11 +88,11 @@ describe('Type | null — runtime behaviour', () => {
     await expectBehavior(script,
       { input: { id: '1', test: { get: '~last' }, fr: 't' } },
       { output: { id: '1', ty: 'null', re: null, to: 't' } },
-      { input: { id: 'k1', op: [['hi'], 'keep!'], ty: 'Text', fr: 'c' } },
+      { input: { id: 'k1', op: { 'keep!': 'hi' }, ty: 'Text', fr: 'c' } },
       { output: { id: 'k1', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '2', test: { get: '~last' }, fr: 't' } },
       { output: { id: '2', ty: 'Text', re: 'hi', to: 't' } },
-      { input: { id: 'k2', op: [[null], 'keep!'], ty: 'null', fr: 'c' } },
+      { input: { id: 'k2', op: { 'keep!': null }, ty: 'null', fr: 'c' } },
       { output: { id: 'k2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', test: { get: '~last' }, fr: 't' } },
       { output: { id: '3', ty: 'null', re: null, to: 't' } },
@@ -102,9 +102,9 @@ describe('Type | null — runtime behaviour', () => {
   // An operator in an \`if\` used as a value: \`??\`, a Text \`+\` and \`%\` as anywhere else.
   it('?? in a branch of an if used as a value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [['d', 4], 'branch'], ty: ['Text', 'Integer'], fr: 'c' } },
+      { input: { id: '1', op: { branch: ['d', 4] }, ty: ['Text', 'Integer'], fr: 'c' } },
       { output: { id: '1', re: ['d', 'd!', 1], ty: ['Text', 'Text', 'Integer'], to: 'c' } },
-      { input: { id: '2', op: [[null, 0], 'branch'], ty: ['null', 'Integer'], fr: 'c' } },
+      { input: { id: '2', op: { branch: [null, 0] }, ty: ['null', 'Integer'], fr: 'c' } },
       { output: { id: '2', re: ['n', 'n', 0], ty: ['Text', 'Text', 'Integer'], to: 'c' } },
     );
   });
@@ -298,14 +298,14 @@ describe('General unions — runtime behaviour', () => {
 
   it('Integer | Text public param accepts an Integer', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: [[99], 'echo'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { echo: 99 }, 'ty': 'Integer', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Integer' }, re: { result: 99 }, to: 'c' } },
     );
   });
 
   it('Integer | Text public param accepts a Text', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [['hi'], 'echo'], 'ty': 'Text', fr: 'c' } },
+      { input: { id: '4', op: { echo: 'hi' }, 'ty': 'Text', fr: 'c' } },
       { output: { id: '4', 'ty': { result: 'Text' }, re: { result: 'hi' }, to: 'c' } },
     );
   });

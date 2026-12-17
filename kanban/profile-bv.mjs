@@ -90,7 +90,7 @@ const toOf = (to) => nameOf(String(to ?? '').split(':')[0]).replace(/^\/|\.(bv|m
 const trace = {
   message(from, msg) {
     messages++;
-    const op = msg.re !== undefined || msg.ex !== undefined ? '(reply)' : [msg.op].flat().pop();
+    const op = msg.re !== undefined || msg.ex !== undefined ? '(reply)' : (typeof msg.op === 'string' ? msg.op : Object.keys(msg.op ?? {})[0]);
     const k = `${nameOf(from)} → ${toOf(msg.to)} ${op}`;
     counts.set(k, (counts.get(k) ?? 0) + 1);
   },

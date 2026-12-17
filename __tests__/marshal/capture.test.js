@@ -124,7 +124,7 @@ describe('capture — function reference state', () => {
     const actor = await createActor(script);
     await actor.sendAsync({ id: '1', op: 'useDouble.', fr: 'c' });
     await expectActorBehavior(actor,
-      { input: { id: '2', op: [[{ n: 5 }], 'apply'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { apply: { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: expect.objectContaining({ re: { result: 10 } }) },
     );
   });
@@ -145,7 +145,7 @@ describe('capture — function reference state', () => {
     const actor = await createActor(script);
     await actor.sendAsync({ id: '1', op: 'useNegate.', fr: 'c' });
     await expectActorBehavior(actor,
-      { input: { id: '2', op: [[{ n: 5 }], 'apply'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { apply: { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: expect.objectContaining({ re: { result: -5 } }) },
     );
   });

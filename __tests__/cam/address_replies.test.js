@@ -27,7 +27,7 @@ describe('replies that carry an address', () => {
 
   it('`$new` replies with the new actor\'s address, tagged with its maker', async () => {
     await expectActorBehavior(await createActor(script),
-      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '1', op: { $new: 3 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
     );
   });
@@ -41,7 +41,7 @@ describe('replies that carry an address', () => {
 
   it('a built actor\'s self-return is its address, tagged with its maker', async () => {
     await expectActorBehavior(await createActor(script),
-      { input: { id: '1', op: [[3], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '1', op: { $new: 3 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
       { input: { id: '2', op: 'bump!', to: ':Box:1', fr: 'c' } },
       { output: { id: '2', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box:1' } },
@@ -67,7 +67,7 @@ describe('a dependency\'s reply to `$new`', () => {
   it('names the new actor in its one value', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', fr: 'c' } },
-      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: { tag: 'Text' }, to: './thing', fr: ':make' } },
+      { output: { id: '1', op: { $new: { tag: 'x' } }, ty: { tag: 'Text' }, to: './thing', fr: ':make' } },
       { input: { id: '1', re: '#<./thing:9>', ty: './thing', fr: './thing' } },
       { output: { id: '2', op: 'ping', to: './thing:9', fr: ':make' } },
       { input: { id: '2', re: { ok: 'pong' }, ty: { ok: 'Text' }, fr: './thing:9' } },
@@ -78,7 +78,7 @@ describe('a dependency\'s reply to `$new`', () => {
   it('a one-slot `re` in brackets is malformed: the construction fails', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', fr: 'c' } },
-      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: { tag: 'Text' }, to: './thing', fr: ':make' } },
+      { output: { id: '1', op: { $new: { tag: 'x' } }, ty: { tag: 'Text' }, to: './thing', fr: ':make' } },
       { input: { id: '1', re: ['#<./thing:9>'], ty: ['./thing'], fr: './thing' } },
       { output: { id: '1', ex: { make: 'error' }, to: 'c' } },
     );
@@ -87,7 +87,7 @@ describe('a dependency\'s reply to `$new`', () => {
   it('a one-slot `re` in brackets to an ordinary call is malformed: the call fails', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', fr: 'c' } },
-      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: { tag: 'Text' }, to: './thing', fr: ':make' } },
+      { output: { id: '1', op: { $new: { tag: 'x' } }, ty: { tag: 'Text' }, to: './thing', fr: ':make' } },
       { input: { id: '1', re: '#<./thing:9>', ty: './thing', fr: './thing' } },
       { output: { id: '2', op: 'ping', to: './thing:9', fr: ':make' } },
       { input: { id: '2', re: ['pong'], ty: ['Text'], fr: './thing:9' } },
@@ -98,7 +98,7 @@ describe('a dependency\'s reply to `$new`', () => {
   it('named values alone in brackets are malformed: the call fails', async () => {
     await expectActorBehavior(await createActor(script),
       { input: { id: '1', op: 'make', fr: 'c' } },
-      { output: { id: '1', op: [[{ tag: 'x' }], '$new'], ty: { tag: 'Text' }, to: './thing', fr: ':make' } },
+      { output: { id: '1', op: { $new: { tag: 'x' } }, ty: { tag: 'Text' }, to: './thing', fr: ':make' } },
       { input: { id: '1', re: '#<./thing:9>', ty: './thing', fr: './thing' } },
       { output: { id: '2', op: 'ping', to: './thing:9', fr: ':make' } },
       { input: { id: '2', re: [{ ok: 'pong' }], ty: [{ ok: 'Text' }], fr: './thing:9' } },

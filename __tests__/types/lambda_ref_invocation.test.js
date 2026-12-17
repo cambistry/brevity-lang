@@ -71,7 +71,7 @@ describe('lambda ref invocation — service-hosted type callback field', () => {
   it('invokes a generic lambda assigned to the field (fires to the carried address)', async () => {
     const actor = await (await compileActor(fixture, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [[{ sig: sigWire }], 'generic.'], 'ty': { sig: sigTag }, fr: 'caller' } },
+      { input: { id: '1', op: { 'generic.': { sig: sigWire } }, 'ty': { sig: sigTag }, fr: 'caller' } },
       { output: { id: expect.any(String), op: 'd', to: 'caller:d', fr: ':generic.:@0' } },
     );
   });
@@ -79,7 +79,7 @@ describe('lambda ref invocation — service-hosted type callback field', () => {
   it('invokes a correctly-typed lambda assigned to the field', async () => {
     const actor = await (await compileActor(fixture, { compileOptions: { remotes } })).spawn();
     await expectActorBehavior(actor,
-      { input: { id: '2', op: [[{ sig: sigWire }], 'typed.'], 'ty': { sig: sigTag }, fr: 'caller' } },
+      { input: { id: '2', op: { 'typed.': { sig: sigWire } }, 'ty': { sig: sigTag }, fr: 'caller' } },
       { output: { id: expect.any(String), op: 'd', to: 'caller:d', fr: ':typed.:@0' } },
     );
   });
@@ -101,19 +101,19 @@ describe('lambda ref invocation — service method callback param (CAM round-tri
   it('hands the remote a routable self-reference to the lambda', async () => {
     const actor = await (await compileActor(fixture, { compileOptions: { remotes } })).spawn();
     await actor.sendAsync({ id: '1', op: 'go.', fr: 'caller' });
-    const watch = actor.posts.find(p => Array.isArray(p.op) && p.op[p.op.length - 1] === 'watch.');
+    const watch = actor.posts.find(p => p.op !== null && typeof p.op === 'object' && 'watch.' in p.op);
     expect(watch).toBeTruthy();
     expect(watch.to).toBe('Widget');
     // The callback arg is the lambda's relative self-address, under `go.`: a
     // reference the host promotes to #<selfAddr:go.:@0> so the remote can route back.
-    expect(watch.op[0][0].on).toBe('#<:go.:@0>');
+    expect(watch.op['watch.'].on).toBe('#<:go.:@0>');
   });
 
   it('runs the lambda when the remote invokes the reference through CAM', async () => {
     const actor = await (await compileActor(fixture, { compileOptions: { remotes } })).spawn();
     await actor.sendAsync({ id: '1', op: 'go.', fr: 'caller' });
-    const watch = actor.posts.find(p => Array.isArray(p.op) && p.op[p.op.length - 1] === 'watch.');
-    expect(watch.op[0][0].on).toBe('#<:go.:@0>');
+    const watch = actor.posts.find(p => p.op !== null && typeof p.op === 'object' && 'watch.' in p.op);
+    expect(watch.op['watch.'].on).toBe('#<:go.:@0>');
 
     const before = actor.posts.length;
     // The host promoted our reference to a fully-qualified address; the remote
@@ -122,7 +122,7 @@ describe('lambda ref invocation — service method callback param (CAM round-tri
     // to us. The value arrives as a wire Signal.
     await actor.sendAsync({
       id: '2',
-      op: [[sigWire], '@0'],
+      op: { '@0': sigWire },
       'ty': sigTag,
       to: ':go.:@0',
       fr: 'Widget',

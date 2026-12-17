@@ -58,7 +58,7 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'specs', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':specs' } },
@@ -72,7 +72,7 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'raw', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':raw' } },
@@ -86,7 +86,7 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'lines', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':lines' } },
@@ -100,12 +100,12 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'set_lines!', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':set_lines!' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['x\ny', { if: 'v1' }], 'write!'], ty: ['Text', { if: 'Text' }], to: 'File:1', fr: ':set_lines!' } },
+        { output: { id: '3', op: { 'write!': ['x\ny', { if: 'v1' }] }, ty: ['Text', { if: 'Text' }], to: 'File:1', fr: ':set_lines!' } },
         { input: { id: '3', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
@@ -116,12 +116,12 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'bang!', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':bang!' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['z', { if: 'v1' }], 'write!'], ty: ['Text', { if: 'Text' }], to: 'File:1', fr: ':bang!' } },
+        { output: { id: '3', op: { 'write!': ['z', { if: 'v1' }] }, ty: ['Text', { if: 'Text' }], to: 'File:1', fr: ':bang!' } },
         { input: { id: '3', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
@@ -132,12 +132,12 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'set_lines!', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':set_lines!' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['x\ny', { if: 'v1' }], 'write!'], ty: ['Text', { if: 'Text' }], to: 'File:1', fr: ':set_lines!' } },
+        { output: { id: '3', op: { 'write!': ['x\ny', { if: 'v1' }] }, ty: ['Text', { if: 'Text' }], to: 'File:1', fr: ':set_lines!' } },
         { input: { id: '3', re: 'conflict', ty: 'Text' } },
         { output: { id: 'a', ex: { 'set_lines!': 'conflict' }, to: 'c' } },
       ],
@@ -148,12 +148,12 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'append!', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':append!' } },
         { input: { id: '2', re: ['a\nb', 'v1'], ty: ['Text', 'Text'] } },
-        { output: { id: '3', op: [['a\nb\nz', { if: 'v1' }], 'write!'], ty: ['Text', { if: 'Text' }], to: 'File:1', fr: ':append!' } },
+        { output: { id: '3', op: { 'write!': ['a\nb\nz', { if: 'v1' }] }, ty: ['Text', { if: 'Text' }], to: 'File:1', fr: ':append!' } },
         { input: { id: '3', re: 'ok', ty: 'Text' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
@@ -164,10 +164,10 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'whole!', fr: 'c' } },
-        { output: { id: '2', op: [['w'], '$set.'], ty: 'Text', to: 'File:1', fr: ':whole!' } },
+        { output: { id: '2', op: { '$set.': 'w' }, ty: 'Text', to: 'File:1', fr: ':whole!' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
     });
@@ -177,7 +177,7 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'snap', fr: 'c' } },
         { output: { id: '2', op: 'read', to: 'File:1', fr: ':snap' } },
@@ -193,7 +193,7 @@ describe('a File of a type', () => {
     await createActor(script, {
       compileOptions: { remotes },
       expects: [
-        { output: { id: '1', op: [['./columns'], '$new'], ty: 'Text', to: 'File' } },
+        { output: { id: '1', op: { $new: './columns' }, ty: 'Text', to: 'File' } },
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'watch.', fr: 'c' } },
         { output: { id: '2', op: '$sub', to: 'File:1:read', fr: ':watch.' } },

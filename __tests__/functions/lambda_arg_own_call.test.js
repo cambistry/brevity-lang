@@ -26,11 +26,11 @@ describe('a lambda given a call of its actor\'s function', () => {
 
   it('takes the value as its param\'s type', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'go'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { go: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
-      { input: { id: '4', op: [[3], 'bound'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '4', op: { bound: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: 8, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [['a'], 'text'], ty: 'Text', fr: 'c' } },
+      { input: { id: '2', op: { text: 'a' }, ty: 'Text', fr: 'c' } },
       { output: { id: '2', re: '<a>!', ty: 'Text', to: 'c' } },
     );
   });

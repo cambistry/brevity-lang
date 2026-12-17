@@ -56,43 +56,43 @@ describe('a number replied and received by its lexeme', () => {
   });
   it('a whole Float received', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'float'], ty: 'Float', fr: 'c' } },
+      { input: { id: '1', op: { float: 4 }, ty: 'Float', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Float', to: 'c' } },
     );
   });
   it('a whole Decimal received', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'decimal'], ty: 'Decimal', fr: 'c' } },
+      { input: { id: '1', op: { decimal: 2 }, ty: 'Decimal', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Decimal', to: 'c' } },
     );
   });
   it('an Integer past 2^64 received', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[18446744073709551617n], 'integer'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { integer: 18446744073709551617n }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 18446744073709551617n, ty: 'Integer', to: 'c' } },
     );
   });
   it('a whole Float received as Anything', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'anything'], ty: 'Float', fr: 'c' } },
+      { input: { id: '1', op: { anything: 4 }, ty: 'Float', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Float', to: 'c' } },
     );
   });
   it('a fractional Float received as Anything', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.5], 'anything'], ty: 'Float', fr: 'c' } },
+      { input: { id: '1', op: { anything: 1.5 }, ty: 'Float', fr: 'c' } },
       { output: { id: '1', re: 1.5, ty: 'Float', to: 'c' } },
     );
   });
   it('a whole Decimal received as Anything', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2], 'anything'], ty: 'Decimal', fr: 'c' } },
+      { input: { id: '1', op: { anything: 2 }, ty: 'Decimal', fr: 'c' } },
       { output: { id: '1', re: 2, ty: 'Decimal', to: 'c' } },
     );
   });
   it('an Integer past 2^64 received as Anything', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[18446744073709551617n], 'anything'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { anything: 18446744073709551617n }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 18446744073709551617n, ty: 'Integer', to: 'c' } },
     );
   });

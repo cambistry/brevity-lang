@@ -1008,7 +1008,7 @@ export function genExpr(ctx, expr) {
     // block, to the base that holds the cell) sends it as from itself.
     const t = expr.outerTypeEnc;
     const ty = t !== undefined && !isDynamicTy(t) ? `[[${JSON.stringify(typeTag(ctx, t))}]]` : 'undefined';
-    const send = (route) => `this.#_up(${expr.outerLevel}).receive({ id: String(++this.#nextId), ..._bv_call_msg([[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], ${ty}), to: ${JSON.stringify(':' + wireLabel(expr.name))}, _route: ${route} })`;
+    const send = (route) => `this.#_up(${expr.outerLevel})._receive({ id: String(++this.#nextId), ..._bv_call_msg([[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], ${ty}), to: ${JSON.stringify(':' + wireLabel(expr.name))}, _route: ${route} })`;
     if (!expr.waits) return send('() => {}');
     return `(await new Promise((_ok, _no) => ${send("(m) => ('ex' in m ? _no(m.ex) : _ok(m.re))")}))`;
   }

@@ -88,7 +88,7 @@ describe('a typed read of a type\'s value', () => {
 
   it('a param of the type, its first field read from its spread', async () => {
     await expectBehavior(script,
-      { input: { id: '1', test: { op: [[[5, 6]], '~first'], ty: ':Point' }, fr: 't' } },
+      { input: { id: '1', test: { op: { '~first': [5, 6] }, ty: ':Point' }, fr: 't' } },
       { output: { id: '1', re: 5, ty: 'Integer', to: 't' } },
     );
   });

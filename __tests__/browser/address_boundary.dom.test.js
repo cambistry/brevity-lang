@@ -57,9 +57,9 @@ describe('global boundary', () => {
 
   it('a global address passes through, whatever its head', async () => {
     const actor = await boundary();
-    await actor.sendAsync({ id: '2', op: [['#<.hidden.file:x>'], 'echo'], ty: fn, to: ':Box:1:tally', fr: 'Tester' });
+    await actor.sendAsync({ id: '2', op: { echo: '#<.hidden.file:x>' }, ty: fn, to: ':Box:1:tally', fr: 'Tester' });
     expect(actor.posts[1]).toEqual({ id: '2', re: '#<.hidden.file:x>', ty: fn, to: 'Tester', fr: '/app:Box:1:tally' });
-    await actor.sendAsync({ id: '3', op: [['#<@foreign:y>'], 'echo'], ty: fn, to: ':Box:1:tally', fr: 'Tester' });
+    await actor.sendAsync({ id: '3', op: { echo: '#<@foreign:y>' }, ty: fn, to: ':Box:1:tally', fr: 'Tester' });
     expect(actor.posts[2]).toEqual({ id: '3', re: '#<@foreign:y>', ty: fn, to: 'Tester', fr: '/app:Box:1:tally' });
   });
 
@@ -73,7 +73,7 @@ describe('global boundary', () => {
     const actor = await boundary();
     await actor.sendAsync({ id: '2', op: 'tell', to: ':Box:1:tally', fr: 'Tester' });
     expect(actor.posts[1]).toEqual(expect.objectContaining({
-      op: [[{ r: '#</app:Box:1:tally:~x>' }], 'take'],
+      op: { take: { r: '#</app:Box:1:tally:~x>' } },
       to: './svc',
     }));
   });

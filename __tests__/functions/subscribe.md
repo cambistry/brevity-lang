@@ -65,7 +65,7 @@ Parameterized subscribe carries args:
 
 ```text
 to: "Pub:pub_w_params"
-op: [[{ p: 100 }], "$sub"]
+op: { "$sub": { p: 100 } }
 ```
 
 Later `re` messages with the same id update subscriber state.

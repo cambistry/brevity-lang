@@ -240,7 +240,7 @@ describe('an actor of ours leaves as an arg', () => {
   it('as its address and type, and the same one when it leaves again', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'forward', fr: 'c' } },
-      { output: { id: '1', op: [[{ b: '#<:Box:1>' }], 'take'], ty: { b: ':Box' }, to: 'Sink', fr: ':forward' } },
+      { output: { id: '1', op: { take: { b: '#<:Box:1>' } }, ty: { b: ':Box' }, to: 'Sink', fr: ':forward' } },
       { input: { id: '1', re: [], fr: 'Sink' } },
       { output: { id: '9', re: '#<:Box:1>', ty: ':Box', to: 'c' } },
     );
@@ -249,7 +249,7 @@ describe('an actor of ours leaves as an arg', () => {
   it('from a send an actor of ours makes', async () => {
     await expectBehavior(script,
       { input: { id: '9', op: 'byAnInstance', fr: 'c' } },
-      { output: expect.objectContaining({ op: [[{ b: '#<:Box:1>' }], 'take'], ty: { b: ':Box' }, to: 'Sink' }) },
+      { output: expect.objectContaining({ op: { take: { b: '#<:Box:1>' } }, ty: { b: ':Box' }, to: 'Sink' }) },
     );
   });
 });

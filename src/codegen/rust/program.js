@@ -3864,6 +3864,23 @@ ${captureMethod}
         self.bv_ans = saved;
     }
 
+    // A message off the wire, its call as held (bv_op_in), its Text unescaped: one whose call is
+    // malformed is refused, and goes no further.
+    fn bv_off_wire(&self, raw: Value) -> Option<Value> {
+        match bv_op_in(raw.clone()) {
+            Ok(m) => Some(bv_in_msg(m)),
+            Err((key, code)) => {
+                if let Some(id) = raw.get("id").and_then(|v| v.as_str()) {
+                    let mut ex = Map::new();
+                    ex.insert(key, json!(code));
+                    let mut r = json!({ "id": id, "ex": Value::Object(ex), "to": bv_addr_to(raw.get("fr").and_then(|v| v.as_str()).unwrap_or("")) });
+                    if let Some(to) = raw.get("to").and_then(|v| v.as_str()).filter(|t| !t.is_empty()) { r["fr"] = json!(to); }
+                    let _ = self.binding.send(r);
+                }
+                None
+            }
+        }
+    }
     fn bv_receive(&mut self, message: &Value) {
         // A bracketed \`to\`, \`fr\` or \`ty\` is malformed: rejected, never routed.
         if bv_bad_address(message) {
@@ -4228,7 +4245,7 @@ ${heldSingletonArms}            _ => None,
                     let line = buf.trim();
                     if line.is_empty() { continue; }
                     let Ok(msg) = bv_from_str(line) else { continue };
-                    let msg = bv_in_msg(msg);
+                    let Some(msg) = self.bv_off_wire(msg) else { continue };
                     let id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
                     if msg.get("op").is_none() && id != target_id && self.bv_waiting.iter().any(|w| *w == id) {
                         self.bv_arrived.insert(id, msg);
@@ -4307,8 +4324,9 @@ fn main() {
         let stdout = io::stdout();
         let mut out = stdout.lock();
         for msg in rx {
-            // A hole of live text's parts leaves as its address; every value in its wire form.
-            let msg = Actor::bv_live_holes(msg);
+            // A hole of live text's parts leaves as its address; its call as the wire has it
+            // (bv_op_out); every value in its wire form.
+            let msg = bv_op_out(Actor::bv_live_holes(msg));
             serde_json::to_writer(&mut out, &msg.to_wire()).unwrap();
             out.write_all(b"\\n").unwrap();
             out.flush().unwrap();
@@ -4338,8 +4356,7 @@ ${hasDotCallAwait ? `    let mut buf = String::new();
             Ok(_) => {
                 let line = buf.trim();
                 if line.is_empty() { continue; }
-                let message: Value = bv_in_msg(bv_from_str(line).unwrap());
-                actor.receive(&message);
+                if let Some(message) = actor.bv_off_wire(bv_from_str(line).unwrap()) { actor.receive(&message); }
                 actor.bv_run_deferred();
             }
             Err(_) => break,
@@ -4354,8 +4371,7 @@ ${hasDotCallAwait ? `    let mut buf = String::new();
             Ok(_) => {
                 let line = buf.trim();
                 if line.is_empty() { continue; }
-                let message: Value = bv_in_msg(bv_from_str(line).unwrap());
-                actor.receive(&message);
+                if let Some(message) = actor.bv_off_wire(bv_from_str(line).unwrap()) { actor.receive(&message); }
                 actor.bv_run_deferred();
             }
             Err(_) => break,

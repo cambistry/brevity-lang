@@ -221,10 +221,10 @@ describe('explicit form — actor routing', () => {
       compileOptions,
       expects: [
         // The actor's construction emissions and its cell's request, then the test's replies
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
-        { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
+        { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
+        { output: expect.objectContaining({ op: { $new: { tag: 'first' } }, to: './tagged' }) },
+        { output: expect.objectContaining({ op: { $new: { tag: 'second' } }, to: './tagged' }) },
+        { output: { id: '4', op: { double: 2 }, ty: 'Integer', to: 'Doubler' } },
       ],
     });
     await expectActorBehavior(actor,
@@ -248,10 +248,10 @@ describe('explicit form — actor routing', () => {
     const actor = await createActor(STARTING, {
       compileOptions,
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
-        { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
+        { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
+        { output: expect.objectContaining({ op: { $new: { tag: 'first' } }, to: './tagged' }) },
+        { output: expect.objectContaining({ op: { $new: { tag: 'second' } }, to: './tagged' }) },
+        { output: { id: '4', op: { double: 2 }, ty: 'Integer', to: 'Doubler' } },
       ],
     });
     await expectActorBehavior(actor,
@@ -270,10 +270,10 @@ describe('explicit form — multiple actors', () => {
     const actor = await createActor(STARTING, {
       compileOptions,
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
-        { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
+        { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
+        { output: expect.objectContaining({ op: { $new: { tag: 'first' } }, to: './tagged' }) },
+        { output: expect.objectContaining({ op: { $new: { tag: 'second' } }, to: './tagged' }) },
+        { output: { id: '4', op: { double: 2 }, ty: 'Integer', to: 'Doubler' } },
       ],
     });
     await expectActorBehavior(actor,
@@ -300,10 +300,10 @@ describe('explicit form — full roundtrip', () => {
   it('construct, call method with arg, mock reply, return to caller', async () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '7', op: [[{ n: 5 }], 'compute'], fr: 'tester', 'ty': { n: 'Integer' } } },
-      { output: expect.objectContaining({ op: [[{ base: 0 }], '$new'], to: './calc' }) },
+      { input: { id: '7', op: { compute: { n: 5 } }, fr: 'tester', 'ty': { n: 'Integer' } } },
+      { output: expect.objectContaining({ op: { $new: { base: 0 } }, to: './calc' }) },
       { input: { id: '1', re: '#<Calc/1>', 'ty': './calc', fr: './calc' } },
-      { output: expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Calc/1' }) },
+      { output: expect.objectContaining({ op: { double: { n: 5 } }, to: 'Calc/1' }) },
       { input: { id: '2', re: { result: 10 }, ty: { result: 'Integer' } } },
       { output: expect.objectContaining({ id: '7', re: { answer: 11 }, to: 'tester' }) },
     );
@@ -315,7 +315,7 @@ describe('explicit form — deferred (function-body) construction', () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'spawn.', fr: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+      { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
     );
   });
@@ -324,7 +324,7 @@ describe('explicit form — deferred (function-body) construction', () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'spawnAndGet', fr: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+      { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
       { input: { id: '1', re: '#<Thing/42>', 'ty': './thing', fr: './thing' } },
       { output: expect.objectContaining({ op: 'get', to: 'Thing/42' }) },
       { input: { id: '2', re: { value: 17 }, ty: { value: 'Integer' } } },
@@ -513,7 +513,7 @@ describe('an unclaimed dependency — document from options.remotes', () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '50', op: 'unclaimed', fr: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './unclaimed' }) },
+      { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './unclaimed' }) },
       { input: { id: '1', re: '#<Unclaimed/9>', 'ty': './unclaimed', fr: './unclaimed' } },
       { output: expect.objectContaining({ op: 'get', to: 'Unclaimed/9' }) },
       { input: { id: '2', re: { value: 17 }, ty: { value: 'Integer' } } },
@@ -570,7 +570,7 @@ describe('coercion to typed class — runtime', () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '7', op: 'coerced', fr: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './raw' }) },
+      { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './raw' }) },
       // `new` is addressed to the underlying dep 'Raw', so the reply
       // arrives under id '1' and supplies the actor address.
       { input: { id: '1', re: '#<Raw/42>', 'ty': './raw', fr: './raw' } },
@@ -801,7 +801,7 @@ describe('spread `(...)` — runtime routing', () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '42', op: 'spread', fr: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: [[{ n: 5 }], 'double'], to: 'Math' }) },
+      { output: expect.objectContaining({ id: '1', op: { double: { n: 5 } }, to: 'Math' }) },
       { input: { id: '1', re: { result: 10 }, ty: { result: 'Integer' } } },
       { output: expect.objectContaining({ id: '42', re: { result: 10 }, to: 'caller' }) },
     );
@@ -813,7 +813,7 @@ describe('spread `(...)` — runtime routing', () => {
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '9', op: 'aliased', fr: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ n: 3 }], 'double'], to: 'Math2' }) },
+      { output: expect.objectContaining({ op: { double: { n: 3 } }, to: 'Math2' }) },
     );
   });
 });
@@ -912,7 +912,7 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
       const actor = await createActor(BODY_FORM, { compileOptions });
       await expectActorBehavior(actor,
         { input: { id: '1', op: 'bodySpread', fr: 'caller' } },
-        { output: expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Math' }) },
+        { output: expect.objectContaining({ op: { double: { n: 5 } }, to: 'Math' }) },
       );
     });
 
@@ -920,7 +920,7 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
       const actor = await createActor(BODY_FORM, { compileOptions });
       await expectActorBehavior(actor,
         { input: { id: '1', op: 'bodyAliased', fr: 'caller' } },
-        { output: expect.objectContaining({ op: [[{ n: 7 }], 'double'], to: 'Math' }) },
+        { output: expect.objectContaining({ op: { double: { n: 7 } }, to: 'Math' }) },
       );
     });
 
@@ -928,7 +928,7 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
       const actor = await createActor(BODY_FORM, { compileOptions });
       await expectActorBehavior(actor,
         { input: { id: '1', op: 'namespace', fr: 'caller' } },
-        { output: expect.objectContaining({ op: [[{ n: 5 }], 'inc'], to: 'Math' }) },
+        { output: expect.objectContaining({ op: { inc: { n: 5 } }, to: 'Math' }) },
       );
     });
   });
@@ -941,10 +941,10 @@ describe('a function of a service, called in a cell\'s initializer', () => {
     const actor = await createActor(STARTING, {
       compileOptions,
       expects: [
-        { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'first' }], '$new'], to: './tagged' }) },
-        { output: expect.objectContaining({ op: [[{ tag: 'second' }], '$new'], to: './tagged' }) },
-        { output: { id: '4', op: [[2], 'double'], ty: 'Integer', to: 'Doubler' } },
+        { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
+        { output: expect.objectContaining({ op: { $new: { tag: 'first' } }, to: './tagged' }) },
+        { output: expect.objectContaining({ op: { $new: { tag: 'second' } }, to: './tagged' }) },
+        { output: { id: '4', op: { double: 2 }, ty: 'Integer', to: 'Doubler' } },
         { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
         { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
         { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },

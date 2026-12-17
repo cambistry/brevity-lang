@@ -67,7 +67,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['hello'] }], '$new'],
+          op: { $new: { children: ['hello'] } },
           to: 'HTML:div',
         }) },
       );
@@ -85,7 +85,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:create:@0>'] }], '$new'],
+          op: { $new: { children: ['#<main:create:@0>'] } },
           to: 'HTML:div',
         }) },
       );
@@ -103,7 +103,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['pre ', '#<main:create:@0>', ' post'] }], '$new'],
+          op: { $new: { children: ['pre ', '#<main:create:@0>', ' post'] } },
           to: 'HTML:div',
         }) },
       );
@@ -122,7 +122,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:create:@0>', '#<main:create:@1>'] }], '$new'],
+          op: { $new: { children: ['#<main:create:@0>', '#<main:create:@1>'] } },
           to: 'HTML:div',
         }) },
       );
@@ -138,7 +138,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:create:@0>', ' middle ', '#<main:create:@1>'] }], '$new'],
+          op: { $new: { children: ['#<main:create:@0>', ' middle ', '#<main:create:@1>'] } },
           to: 'HTML:div',
         }) },
       );
@@ -163,7 +163,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['Title'] }], '$new'],
+          op: { $new: { children: ['Title'] } },
           to: 'HTML:h1',
         }) },
       );
@@ -187,7 +187,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:create:@0>'] }], '$new'],
+          op: { $new: { children: ['#<main:create:@0>'] } },
           to: 'HTML:div',
           fr: 'main:create',
         }) },
@@ -196,7 +196,7 @@ describe('template emission — structured children wire shape', () => {
 
     it('the self address `#<:>` in a reply is promoted to the sender', async () => {
       await expectEmission('a *Integer = 0\n@inc! = (i Integer) -> { a <- a + i }\n',
-        { input: { id: '1', op: [[1], 'inc!'], 'ty': 'Integer', fr: 'c' } },
+        { input: { id: '1', op: { 'inc!': 1 }, 'ty': 'Integer', fr: 'c' } },
         { output: expect.objectContaining({ id: '1', re: '#<main>', fr: 'main' }) },
       );
     });
@@ -217,7 +217,7 @@ describe('template emission — structured children wire shape', () => {
       await expectEmission(script,
         { input: { id: '1', op: 'create', fr: 'c' } },
         { output: expect.objectContaining({
-          op: [[{ children: ['#<main:create:@0>'] }], '$new'],
+          op: { $new: { children: ['#<main:create:@0>'] } },
           to: 'HTML:div',
         }) },
         { input: { id: '2', op: '$sub', to: ':create:@0', fr: 'c' } },

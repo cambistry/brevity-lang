@@ -46,7 +46,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['click me'], style: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: ['click me'], style: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -60,7 +60,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['click me'], class: 'btn', style: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: ['click me'], class: 'btn', style: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -74,7 +74,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: ['hello'], class: 'plain' }], '$new'],
+        op: { $new: { children: ['hello'], class: 'plain' } },
         to: 'HTML:div',
       }) },
     );
@@ -88,7 +88,7 @@ describe('Q1: reactive element wire encoding', () => {
     await expectEmission(script,
       { input: { id: '1', op: 'create', fr: 'c' } },
       { output: expect.objectContaining({
-        op: [[{ children: [], style: '#<main:create:@0>' }], '$new'],
+        op: { $new: { children: [], style: '#<main:create:@0>' } },
         to: 'HTML:div',
       }) },
     );
@@ -147,7 +147,7 @@ describe('Q2: reactive element renders initial state', () => {
 //
 // @color *Text = "black" inside the element attr block is hoisted to the
 // parent file actor as a public ref. An outside actor can set it via
-// { op: [[v], '#set'], to: '/factory:color' } and the reactive style
+// { op: { '#set': v }, to: '/factory:color' } and the reactive style
 // attr re-evaluates.
 
 describe('Q3: external set on lifted ref cell', () => {
@@ -172,14 +172,14 @@ describe('Q3: external set on lifted ref cell', () => {
 
   it('external set on @color updates style to red', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    await page.send({ id: '1', op: [['red'], '$set'], to: '/factory:color', fr: 'test', 'ty': 'Text' });
+    await page.send({ id: '1', op: { $set: 'red' }, to: '/factory:color', fr: 'test', 'ty': 'Text' });
     const style = await page.evaluate(() => document.querySelector('div').getAttribute('style'));
     expect(style).toBe('color: red');
   });
 
   it('external set on @color updates style to blue', async () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
-    await page.send({ id: '1', op: [['blue'], '$set'], to: '/factory:color', fr: 'test', 'ty': 'Text' });
+    await page.send({ id: '1', op: { $set: 'blue' }, to: '/factory:color', fr: 'test', 'ty': 'Text' });
     const style = await page.evaluate(() => document.querySelector('div').getAttribute('style'));
     expect(style).toBe('color: blue');
   });

@@ -355,7 +355,7 @@ describe('text interpolation — runtime', () => {
   it('Text interpolation — Integer values — negative integer (via param)', async () => {
     await expectBehavior(
       script,
-      { input: { id: '3', op: [[-3], 'intParam'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { intParam: -3 }, 'ty': 'Integer', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: '-3' }, to: 'c' } },
     );
   });
@@ -393,7 +393,7 @@ describe('text interpolation — runtime', () => {
   it('Text interpolation — Decimal values — negative decimal (via param)', async () => {
     await expectBehavior(
       script,
-      { input: { id: '3', op: [[-2.5], 'decParam'], 'ty': 'Decimal', fr: 'c' } },
+      { input: { id: '3', op: { decParam: -2.5 }, 'ty': 'Decimal', fr: 'c' } },
       { output: { id: '3', 'ty': { result: 'Text' }, re: { result: '-2.5' }, to: 'c' } },
     );
   });
@@ -409,42 +409,42 @@ describe('text interpolation — runtime', () => {
 
   it('Text interpolation — Float values (e-notation) — 1.5 → "1.5e+0"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.5e0], 'fltParam'], 'ty': 'Float', fr: 'c' } },
+      { input: { id: '1', op: { fltParam: 1.5e0 }, 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '1.5e+0' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — 1.0e-10 → "1.0e-10"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0e-10], 'fltParam'], 'ty': 'Float', fr: 'c' } },
+      { input: { id: '1', op: { fltParam: 1.0e-10 }, 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '1.0e-10' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — 2.5e+10 → "2.5e+10"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[2.5e10], 'fltParam'], 'ty': 'Float', fr: 'c' } },
+      { input: { id: '1', op: { fltParam: 2.5e10 }, 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '2.5e+10' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — negative: -3.0e+2 → "-3.0e+2"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[-3.0e2], 'fltParam'], 'ty': 'Float', fr: 'c' } },
+      { input: { id: '1', op: { fltParam: -3.0e2 }, 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '-3.0e+2' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — integer-valued float keeps required decimal: 1.0 → "1.0e+0"', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.0], 'fltParam'], 'ty': 'Float', fr: 'c' } },
+      { input: { id: '1', op: { fltParam: 1.0 }, 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '1.0e+0' }, to: 'c' } },
     );
   });
 
   it('Text interpolation — Float values (e-notation) — float with surrounding text', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[1.5e0], 'fltWithText'], 'ty': 'Float', fr: 'c' } },
+      { input: { id: '1', op: { fltWithText: 1.5e0 }, 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'v=1.5e+0' }, to: 'c' } },
     );
   });
@@ -455,7 +455,7 @@ describe('text interpolation — runtime', () => {
   // one of them must appear in the output.
   it('Text interpolation — Float values (e-notation) — full precision preserved — no truncation on 0.1 + 0.2', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[0.1 + 0.2], 'fltParam'], 'ty': 'Float', fr: 'c' } },
+      { input: { id: '1', op: { fltParam: 0.1 + 0.2 }, 'ty': 'Float', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '3.0000000000000004e-1' }, to: 'c' } },
     );
   });

@@ -60,7 +60,7 @@ describe('line breaks in brackets', () => {
 
   it('a next line starting with - or ( is a new item; a line ending in + continues', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'list'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { list: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: [5, -1, 5, 6], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer', 'Integer']], to: 'c' } },
     );
   });
@@ -74,21 +74,21 @@ describe('line breaks in brackets', () => {
 
   it('a grouped reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'reply'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { reply: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: { a: 5, b: 6 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
     );
   });
 
   it('else on the next line continues an inline if', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[false], 'inlineIf'], ty: 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { inlineIf: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 
   it('a line ending in an operator continues, outside brackets too', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'statement'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { statement: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 11, ty: 'Integer', to: 'c' } },
     );
   });

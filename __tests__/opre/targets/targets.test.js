@@ -36,13 +36,13 @@ describe.each([
   });
 
   it('a call reaches an .mjs actor beside it', async () => {
-    expect(await host.send(app, { id: '1', op: [[{ name: 'ada' }], 'greet'], ty: { name: 'Text' }, fr: 'c' }))
+    expect(await host.send(app, { id: '1', op: { greet: { name: 'ada' } }, ty: { name: 'Text' }, fr: 'c' }))
       .toEqual({ id: '1', re: 'hello, ada', ty: 'Text', to: 'c' });
   });
 
   it('a call reaches another actor of the app, which keeps its cell between calls', async () => {
-    expect(await host.send(app, { id: '2', op: [[20], 'next!'], ty: 'Integer', fr: 'c' })).toEqual({ id: '2', re: 42n, ty: 'Integer', to: 'c' });
-    expect(await host.send(app, { id: '3', op: [[20], 'next!'], ty: 'Integer', fr: 'c' })).toEqual({ id: '3', re: 43n, ty: 'Integer', to: 'c' });
+    expect(await host.send(app, { id: '2', op: { 'next!': 20 }, ty: 'Integer', fr: 'c' })).toEqual({ id: '2', re: 42n, ty: 'Integer', to: 'c' });
+    expect(await host.send(app, { id: '3', op: { 'next!': 20 }, ty: 'Integer', fr: 'c' })).toEqual({ id: '3', re: 43n, ty: 'Integer', to: 'c' });
   });
 
   // The host runs while the app does: its body waits on a reply, then ends the process.

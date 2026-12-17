@@ -87,7 +87,7 @@ describe('@a <- v', () => {
 
   it('writes a cell with no setter', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[5], 'add!'], 'ty': 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { 'add!': 5 }, 'ty': 'Integer', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:>' }) },
       { input: { id: '2', op: 'items', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 5, ty: ['%t', 'List', 'Integer'] }) },
@@ -96,7 +96,7 @@ describe('@a <- v', () => {
 
   it('writes from a branch', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[true], 'set_if!'], 'ty': 'Boolean', fr: 'c' } },
+      { input: { id: '1', op: { 'set_if!': true }, 'ty': 'Boolean', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:>' }) },
       { input: { id: '2', op: 'a', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 9, to: 'c' }) },

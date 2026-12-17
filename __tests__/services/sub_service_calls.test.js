@@ -126,7 +126,7 @@ describe('a call through a sub-service', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'args', fr: 'c' } },
-      { output: { id: '1', op: [[2, { by: 3 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':args' } },
+      { output: { id: '1', op: { add: [2, { by: 3 }] }, ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':args' } },
       { input: { id: '1', re: 5, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: 5, ty: 'Integer', to: 'c' } },
     );
@@ -159,9 +159,9 @@ describe('a lambda\'s call through a sub-service', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'mapped', fr: 'c' } },
-      { output: { id: '1', op: [[1], 'twice'], ty: 'Integer', to: './svc:s', fr: ':mapped:@0' } },
+      { output: { id: '1', op: { twice: 1 }, ty: 'Integer', to: './svc:s', fr: ':mapped:@0' } },
       { input: { id: '1', re: 2, ty: 'Integer', fr: './svc:s' } },
-      { output: { id: '2', op: [[2], 'twice'], ty: 'Integer', to: './svc:s', fr: ':mapped:@0' } },
+      { output: { id: '2', op: { twice: 2 }, ty: 'Integer', to: './svc:s', fr: ':mapped:@0' } },
       { input: { id: '2', re: 4, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: [2, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
@@ -171,9 +171,9 @@ describe('a lambda\'s call through a sub-service', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'mappedNamed', fr: 'c' } },
-      { output: { id: '1', op: [[1, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mappedNamed:@0' } },
+      { output: { id: '1', op: { add: [1, { by: 10 }] }, ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mappedNamed:@0' } },
       { input: { id: '1', re: 11, ty: 'Integer', fr: './svc:s' } },
-      { output: { id: '2', op: [[2, { by: 10 }], 'add'], ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mappedNamed:@0' } },
+      { output: { id: '2', op: { add: [2, { by: 10 }] }, ty: ['Integer', { by: 'Integer' }], to: './svc:s', fr: ':mappedNamed:@0' } },
       { input: { id: '2', re: 12, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: [11, 12], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
@@ -183,9 +183,9 @@ describe('a lambda\'s call through a sub-service', () => {
     const actor = await createActor(script, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'mappedBraced', fr: 'c' } },
-      { output: { id: '1', op: [[1], 'twice'], ty: 'Integer', to: './svc:s', fr: ':mappedBraced:@0' } },
+      { output: { id: '1', op: { twice: 1 }, ty: 'Integer', to: './svc:s', fr: ':mappedBraced:@0' } },
       { input: { id: '1', re: 2, ty: 'Integer', fr: './svc:s' } },
-      { output: { id: '2', op: [[2], 'twice'], ty: 'Integer', to: './svc:s', fr: ':mappedBraced:@0' } },
+      { output: { id: '2', op: { twice: 2 }, ty: 'Integer', to: './svc:s', fr: ':mappedBraced:@0' } },
       { input: { id: '2', re: 4, ty: 'Integer', fr: './svc:s' } },
       { output: { id: 'x', re: [2, 4], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
@@ -315,7 +315,7 @@ describe('a call through a sub-service from a class', () => {
   it('goes to the sub-service\'s address', async () => {
     const actor = await createActor(classScript, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
-      { input: { id: '1', op: [[10], '$new'], ty: 'Integer', to: ':Box', fr: 'c' } },
+      { input: { id: '1', op: { $new: 10 }, ty: 'Integer', to: ':Box', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:Box:1>' }) },
       { input: { id: '2', op: 'get', to: ':Box:1', fr: 'c' } },
       { output: expect.objectContaining({ op: 'get', to: './svc:s' }) },
@@ -359,13 +359,13 @@ describe('a call through a sub-service of a class\'s actor', () => {
     const actor = await createActor(instScript, {
       compileOptions: { remotes },
       expects: [
-        { output: expect.objectContaining({ op: [[5], '$new'], to: './svc:Box' }) },
+        { output: expect.objectContaining({ op: { $new: 5 }, to: './svc:Box' }) },
         { input: { id: '1', re: '#<./svc:Box:1>', ty: './svc:Box', fr: './svc' } },
       ],
     });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'local', fr: 'c' } },
-      { output: expect.objectContaining({ op: [[1], '$new'], to: './svc:Box' }) },
+      { output: expect.objectContaining({ op: { $new: 1 }, to: './svc:Box' }) },
       { input: { id: '2', re: '#<./svc:Box:2>', ty: './svc:Box', fr: './svc' } },
       { output: { id: '3', op: 'get', to: './svc:Box:2:tally', fr: ':local' } },
       { input: { id: '3', re: 4, ty: 'Integer', fr: './svc:Box:2:tally' } },
@@ -377,7 +377,7 @@ describe('a call through a sub-service of a class\'s actor', () => {
     const actor = await createActor(instScript, {
       compileOptions: { remotes },
       expects: [
-        { output: expect.objectContaining({ op: [[5], '$new'], to: './svc:Box' }) },
+        { output: expect.objectContaining({ op: { $new: 5 }, to: './svc:Box' }) },
         { input: { id: '1', re: '#<./svc:Box:1>', ty: './svc:Box', fr: './svc' } },
       ],
     });

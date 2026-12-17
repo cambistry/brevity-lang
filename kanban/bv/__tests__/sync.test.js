@@ -246,7 +246,7 @@ describe('the board\'s sync', () => {
 
   it('a slug gone beyond kanban, which a rename can\'t follow: a t/<slug> branch, here or on origin, or a line of main\'s kanban/landed', async () => {
     const [main] = host.roots;
-    const escaped = async (slug) => (await host.send(main, { id: '1', op: [[slug], 'escaped!'], ty: 'Text', to: './model/sync', fr: 'c' })).re;
+    const escaped = async (slug) => (await host.send(main, { id: '1', op: { 'escaped!': slug }, ty: 'Text', to: './model/sync', fr: 'c' })).re;
     git(kanban, 'branch', 't/alpha');
     // Zeta's branch is origin's, fetched: a sync's poll beside the case fetches t/* with --prune,
     // and drops a remote ref origin hasn't.

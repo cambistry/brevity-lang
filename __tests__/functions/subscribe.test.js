@@ -120,7 +120,7 @@ describe('subscribe — runtime', () => {
   it('subscribe — in-file fns — set on captured ref replays to every subscription', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doSubs.', fr: 'c' } },
-      { input: { id: '2', op: [[{ n: 5 }], 'bump.'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { 'bump.': { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { input: { id: '3', test: { get: '~lastPub' }, fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 10, to: 't' } },
       { input: { id: '4', test: { get: '~lastPriv' }, fr: 't' } },
@@ -133,14 +133,14 @@ describe('subscribe — runtime', () => {
   it('subscribe — in-file fns — a write in a branch or a loop replays too', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doSubs.', fr: 'c' } },
-      { input: { id: '2', op: [[{ n: 5 }], 'bumpIf.'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { 'bumpIf.': { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { input: { id: '3', test: { get: '~lastPub' }, fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 10, to: 't' } },
       { input: { id: '4', test: { get: '~lastPriv' }, fr: 't' } },
       { output: { id: '4', ty: 'Integer', re: 6, to: 't' } },
       { input: { id: '5', test: { get: '~lastParam' }, fr: 't' } },
       { output: { id: '5', ty: 'Integer', re: 105, to: 't' } },
-      { input: { id: '6', op: [[{ n: 2 }], 'bumpLoop.'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '6', op: { 'bumpLoop.': { n: 2 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { input: { id: '7', test: { get: '~lastPub' }, fr: 't' } },
       { output: { id: '7', ty: 'Integer', re: 14, to: 't' } },
       { input: { id: '8', test: { get: '~lastPriv' }, fr: 't' } },
@@ -163,7 +163,7 @@ describe('subscribe — runtime', () => {
   it('subscribe — in-file fns — a fn that calls others replays when a cell they capture is set', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doCallSubs.', fr: 'c' } },
-      { input: { id: '2', op: [[{ n: 3 }], 'bump.'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { 'bump.': { n: 3 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { input: { id: '3', test: { get: '~lastCalls' }, fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 12, to: 't' } },
       { input: { id: '4', test: { get: '~lastArgs' }, fr: 't' } },
@@ -178,7 +178,7 @@ describe('subscribe — runtime', () => {
     // Each must re-evaluate against its own args on dep change.
     await expectBehavior(script,
       { input: { id: '1', op: 'doTwoSubs.', fr: 'c' } },
-      { input: { id: '2', op: [[{ n: 3 }], 'bump.'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '2', op: { 'bump.': { n: 3 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { input: { id: '3', test: { get: '~lastA' }, fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 13, to: 't' } },
       { input: { id: '4', test: { get: '~lastB' }, fr: 't' } },
@@ -202,7 +202,7 @@ describe('subscribe — runtime', () => {
   it('subscribe — in-script fns (local child actor) — sub c.pub — replays on set of captured body ref', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doPubSub.', fr: 'caller' } },
-      { input: { id: '2', op: [[{ n: 5 }], 'bumpC.'], 'ty': { n: 'Integer' }, fr: 'caller' } },
+      { input: { id: '2', op: { 'bumpC.': { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'caller' } },
       { input: { id: '3', test: { get: '~last' }, fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 10, to: 't' } },
     );
@@ -219,7 +219,7 @@ describe('subscribe — runtime', () => {
   it('subscribe — in-script fns (local child actor) — sub c.pub_w_params — replays with stored args on dep change', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'doParamSub.', fr: 'caller' } },
-      { input: { id: '2', op: [[{ n: 5 }], 'bumpC.'], 'ty': { n: 'Integer' }, fr: 'caller' } },
+      { input: { id: '2', op: { 'bumpC.': { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'caller' } },
       { input: { id: '3', test: { get: '~last' }, fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 105, to: 't' } },
     );
@@ -245,7 +245,7 @@ describe('subscribe — runtime', () => {
       expects: [
         { input: { id: '1', op: 'doParamSub3.', fr: 'caller' } },
         { output: expect.objectContaining({
-          op: [[{ p: 100 }], '$sub'],
+          op: { $sub: { p: 100 } },
           'ty': { p: 'Integer' },
           to: 'Pub:pub_w_params',
         }) },
@@ -300,7 +300,7 @@ describe('subscribe — runtime', () => {
         { input: { id: '1', op: 'doParamSub3.', fr: 'caller' } },
         { output: expect.objectContaining({
           id: '1',
-          op: [[{ p: 100 }], '$sub'],
+          op: { $sub: { p: 100 } },
           to: 'Pub:pub_w_params',
         }) },
         { input: { id: '1', re: 100, ty: 'Integer' } },
@@ -364,7 +364,7 @@ describe('subscribe — interop fn (two actors, manually shepherded)', () => {
     subPrev = sub.posts.length;
 
     // 2. Set: caller -> sub. sub posts set@body(5) to Pub. body <- 5 -> @pub re-evaluates -> re:[10].
-    await sub.sendAsync({ id: '2', op: [[{ n: 5 }], 'setRemote.'], 'ty': { n: 'Integer' }, fr: 'caller' });
+    await sub.sendAsync({ id: '2', op: { 'setRemote.': { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'caller' });
     await routeNew(sub, subPrev, 'pub', 'sub', pub);
     await routeNew(pub, pubPrev, 'sub', 'pub', sub);
     subPrev = sub.posts.length;
@@ -388,7 +388,7 @@ describe('subscribe — interop fn (two actors, manually shepherded)', () => {
     pubPrev = await routeNew(pub, pubPrev, 'sub', 'pub', sub);
     subPrev = sub.posts.length;
 
-    await sub.sendAsync({ id: '2', op: [[{ n: 5 }], 'setRemote.'], 'ty': { n: 'Integer' }, fr: 'caller' });
+    await sub.sendAsync({ id: '2', op: { 'setRemote.': { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'caller' });
     await routeNew(sub, subPrev, 'pub', 'sub', pub);
     await routeNew(pub, pubPrev, 'sub', 'pub', sub);
     subPrev = sub.posts.length;

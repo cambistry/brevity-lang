@@ -58,7 +58,7 @@ describe('GraphemeText via DI — a constructor document', () => {
     const actor = await createActor(source, {
       compileOptions: { remotes: { GT: GT_MANIFEST } },
       expects: [
-        { output: expect.objectContaining({ op: expect.arrayContaining(['$new']), to: 'GraphemeText' }) },
+        { output: expect.objectContaining({ op: { $new: { text: 'é' } }, to: 'GraphemeText' }) },
       ],
     });
 
@@ -75,7 +75,7 @@ describe('GraphemeText via DI — a constructor document', () => {
     const actor = await createActor(source, {
       compileOptions: { remotes: { GT: GT_MANIFEST } },
       expects: [
-        { output: expect.objectContaining({ op: expect.arrayContaining(['$new']), to: 'GraphemeText' }) },
+        { output: expect.objectContaining({ op: { $new: { text: 'é' } }, to: 'GraphemeText' }) },
       ],
     });
 

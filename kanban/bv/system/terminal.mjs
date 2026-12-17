@@ -114,6 +114,16 @@ const itemsOf = (l) => {
 // by position, so a List of one is that element (notes/opre-list-tags-2026-12-10.md).
 const listOf = (v, t) => (Array.isArray(t) && t.length === 3 && (typeof t[2] === 'string' || (Array.isArray(t[2]) && typeof t[2][0] === 'string' && t[2][0].startsWith('%'))) ? [v] : itemsOf(v));
 
+// A call on the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
+const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
+const call = (msg) => {
+  if (msg.op === null || typeof msg.op !== 'object') return [[], msg.op];
+  const [op] = Object.keys(msg.op);
+  const a = msg.op[op];
+  return [Array.isArray(a) && !lone(msg.ty) ? a : [a], op];
+};
+
 function create(binding) {
   const proc = binding.process;
   const { stdin, stdout } = proc;
@@ -193,7 +203,7 @@ function create(binding) {
 
   return {
     receive(msg) {
-      const [raw, op] = Array.isArray(msg.op) ? msg.op : [[], msg.op];
+      const [raw, op] = call(msg);
       const args = plain(raw);
       // A subscription to a member, `:key`, `:mouse` or `:size`. A key or a click has no
       // value now: only `$sub.` takes them. A size has one, sent at once to a `$sub`.
@@ -205,7 +215,7 @@ function create(binding) {
       const watched = { ':key': keyWatchers, ':mouse': mouseWatchers, ':size': sizeWatchers };
       if (op === '$unsub' && Object.hasOwn(watched, msg.to)) {
         const watchers = watched[msg.to];
-        const at = Array.isArray(msg.op) || 'ty' in msg ? -1 : watchers.findIndex((w) => w.id === msg.id && w.fr === msg.fr);
+        const at = typeof msg.op !== 'string' || 'ty' in msg ? -1 : watchers.findIndex((w) => w.id === msg.id && w.fr === msg.fr);
         if (at < 0) { binding.post({ id: msg.id, ex: { $unsub: 'unhandled' }, to: msg.fr }); return; }
         watchers.splice(at, 1);
         return;

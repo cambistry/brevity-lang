@@ -29,8 +29,8 @@ describe('opre trace', () => {
     messages.length = 0;
     reads.length = 0;
     expect(await host.send(app, { id: '1', op: 'text', fr: 'c' })).toEqual({ id: '1', re: '{"a":1}', ty: 'Text', to: 'c' });
-    expect(messages.map(({ from, msg }) => [from === app ? 'app' : from, msg.re !== undefined ? 'reply' : [msg.op].flat().pop()])).toEqual([
-      ['app', '$as'],
+    expect(messages.map(({ from, msg }) => [from === app ? 'app' : from, msg.re !== undefined ? 'reply' : msg.op])).toEqual([
+      ['app', { $as: 'Text' }],
       ['File', 'reply'],
       ['app', 'reply'],
     ]);

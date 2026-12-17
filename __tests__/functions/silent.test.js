@@ -110,14 +110,14 @@ describe('silent functions — runtime', () => {
 
   it('silent public functions + type matching — replying function still works alongside silent function', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ a: 3, b: 4 }], 'add'], 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
+      { input: { id: '1', op: { add: { a: 3, b: 4 } }, 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
       { output: { id: '1', 'ty': { sum: 'Integer' }, re: { sum: 7 }, to: 'c' } },
     );
   });
 
   it('silent public functions + type matching — overloaded — Text message gets reply', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[{ msg: 'hello' }], 'overloaded'], 'ty': { msg: 'Text' }, fr: 'c' } },
+      { input: { id: '2', op: { overloaded: { msg: 'hello' } }, 'ty': { msg: 'Text' }, fr: 'c' } },
       { output: { id: '2', 'ty': { ack: 'Text' }, re: { ack: 'noted' }, to: 'c' } },
     );
   });
@@ -146,7 +146,7 @@ describe('silent functions — runtime', () => {
 
   it('silent public functions + type matching — type mismatch → unhandled', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: [[{ msg: 42 }], 'notify.'], 'ty': { msg: 'Integer' }, fr: 'c' } },
+      { input: { id: '4', op: { 'notify.': { msg: 42 } }, 'ty': { msg: 'Integer' }, fr: 'c' } },
       { output: { id: '4', ex: { 'notify.': 'unhandled' }, to: 'c' } },
     );
   });
@@ -164,7 +164,7 @@ describe('silent functions — runtime', () => {
 
   it('stateful silent functions + lambdas — dot on same line — store is silent, state persists', async () => {
     await expectBehavior(script,
-      { input: { id: 's1', op: [[{ msg: 'hello' }], 'store.'], 'ty': { msg: 'Text' }, fr: 'c' } },
+      { input: { id: 's1', op: { 'store.': { msg: 'hello' } }, 'ty': { msg: 'Text' }, fr: 'c' } },
       { input: { id: 'c1', test: { get: '~last' }, fr: 't' } },
       { output: { id: 'c1', ty: 'Text', re: 'hello', to: 't' } },
     );

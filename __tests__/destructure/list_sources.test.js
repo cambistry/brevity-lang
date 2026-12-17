@@ -99,11 +99,11 @@ describe('a List\'s destructure, of each source', () => {
 
   it('a call\'s reply in a branch, a param past a guard, and a call\'s taken whole', async () => {
     await expectBehavior(script,
-      { input: { id: '7', op: [[1], 'inBranch'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '7', op: { inBranch: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '7', re: 4, ty: 'Integer', to: 'c' } },
-      { input: { id: '8', op: [[[7, 8]], 'pastGuard'], ty: ['%t', 'List', ['Integer', 'Integer']], fr: 'c' } },
+      { input: { id: '8', op: { pastGuard: [7, 8] }, ty: ['%t', 'List', ['Integer', 'Integer']], fr: 'c' } },
       { output: { id: '8', re: 7, ty: 'Integer', to: 'c' } },
-      { input: { id: '9', op: [[[]], 'pastGuard'], ty: ['%t', 'List'], fr: 'c' } },
+      { input: { id: '9', op: { pastGuard: [] }, ty: ['%t', 'List'], fr: 'c' } },
       { output: { id: '9', re: 0, ty: 'Integer', to: 'c' } },
       { input: { id: '10', op: 'noRest', fr: 'c' } },
       { output: { id: '10', re: 9, ty: 'Integer', to: 'c' } },

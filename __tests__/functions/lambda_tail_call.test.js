@@ -45,11 +45,11 @@ describe('a handler replying a call of its own lambda', () => {
 
   it('replies its value', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[3], 'tail'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { tail: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
-      { input: { id: '2', op: [[3], 'returned'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { returned: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
-      { input: { id: '3', op: [[3], 'within'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '3', op: { within: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
     );
   });

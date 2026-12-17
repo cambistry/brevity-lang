@@ -82,7 +82,7 @@ describe('type dependency — grounded -> types', () => {
 
   it('remote replies to get', async () => {
     await expectBehavior(caller,
-      { input: { id: 'R1', op: [[{ url: 'http://example.com' }], 'get'], fr: 'Caller', 'ty': { url: 'Text' } } },
+      { input: { id: 'R1', op: { get: { url: 'http://example.com' } }, fr: 'Caller', 'ty': { url: 'Text' } } },
       { output: expect.objectContaining({ id: 'R1', re: { response: 'hello' }, to: 'Caller' }) },
     );
   });
@@ -90,25 +90,25 @@ describe('type dependency — grounded -> types', () => {
   it('caller fetches from Remote with explicit types', async () => {
     const actor = await createActor(caller);
     // Send the request — it will produce an outbound message to Remote
-    await actor.sendAsync({ id: '1', op: [[{ url: 'http://example.com' }], 'fetch'], fr: 'Tester', 'ty': { url: 'Text' } });
+    await actor.sendAsync({ id: '1', op: { fetch: { url: 'http://example.com' } }, fr: 'Tester', 'ty': { url: 'Text' } });
     // Simulate Remote's reply
     await actor.sendAsync({ id: '1', re: { response: 'hello' }, ty: { response: 'Text' } });
-    expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ url: 'http://example.com' }], 'get'], to: 'Remote' }));
+    expect(actor.posts[0]).toEqual(expect.objectContaining({ op: { get: { url: 'http://example.com' } }, to: 'Remote' }));
     expect(actor.posts[1]).toEqual(expect.objectContaining({ id: '1', re: { response: 'hello' }, to: 'Tester' }));
   });
 
   it('math actor doubles a number', async () => {
     await expectBehavior(caller,
-      { input: { id: 'M1', op: [[{ n: 5 }], 'double'], fr: 'Caller', 'ty': { n: 'Integer' } } },
+      { input: { id: 'M1', op: { double: { n: 5 } }, fr: 'Caller', 'ty': { n: 'Integer' } } },
       { output: expect.objectContaining({ id: 'M1', re: { result: 10 }, to: 'Caller' }) },
     );
   });
 
   it('caller computes with explicit -> type, intermediate from remote', async () => {
     const actor = await createActor(caller);
-    await actor.sendAsync({ id: '1', op: [[{ n: 5 }], 'compute'], fr: 'Tester', 'ty': { n: 'Integer' } });
+    await actor.sendAsync({ id: '1', op: { compute: { n: 5 } }, fr: 'Tester', 'ty': { n: 'Integer' } });
     await actor.sendAsync({ id: '1', re: { result: 10 }, ty: { result: 'Integer' } });
-    expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ n: 5 }], 'double'], to: 'Math' }));
+    expect(actor.posts[0]).toEqual(expect.objectContaining({ op: { double: { n: 5 } }, to: 'Math' }));
     expect(actor.posts[1]).toEqual(expect.objectContaining({ id: '1', re: { answer: 11 }, to: 'Tester' }));
   });
 });
@@ -147,8 +147,8 @@ describe('type dependency — a remote\'s reply typed by its document', () => {
     await createActor(script, {
       compileOptions: { remotes: [{ path: 'Remote', service: remoteIface }] },
       expects: [
-        { input: { id: '1', op: [[{ url: 'x' }], 'fetch'], ty: { url: 'Text' }, fr: 'Tester' } },
-        { output: expect.objectContaining({ op: [[{ url: 'x' }], 'get'], ty: { url: 'Text' }, to: 'Remote' }) },
+        { input: { id: '1', op: { fetch: { url: 'x' } }, ty: { url: 'Text' }, fr: 'Tester' } },
+        { output: expect.objectContaining({ op: { get: { url: 'x' } }, ty: { url: 'Text' }, to: 'Remote' }) },
         { input: { id: '1', re: { response: 'hello' }, ty: { response: 'Text' } } },
         { output: { id: '1', re: { response: 'hello' }, ty: { response: 'Text' }, to: 'Tester' } },
       ],
@@ -157,9 +157,9 @@ describe('type dependency — a remote\'s reply typed by its document', () => {
 
   it('caller compiles and runs with remote interface inference', async () => {
     const actor = await createActor(script, { compileOptions: { remotes: [{ path: 'Remote', service: remoteIface }] } });
-    await actor.sendAsync({ id: '1', op: [[{ url: 'http://example.com' }], 'fetchAs'], fr: 'Tester', 'ty': { url: 'Text' } });
+    await actor.sendAsync({ id: '1', op: { fetchAs: { url: 'http://example.com' } }, fr: 'Tester', 'ty': { url: 'Text' } });
     await actor.sendAsync({ id: '1', re: { response: 'hello' }, ty: { response: 'Text' } });
-    expect(actor.posts[0]).toEqual(expect.objectContaining({ op: [[{ url: 'http://example.com' }], 'get'], to: 'Remote' }));
+    expect(actor.posts[0]).toEqual(expect.objectContaining({ op: { get: { url: 'http://example.com' } }, to: 'Remote' }));
     expect(actor.posts[1]).toEqual(expect.objectContaining({ id: '1', re: { response: 'hello' }, to: 'Tester' }));
   });
 });

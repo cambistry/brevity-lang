@@ -50,7 +50,7 @@ const compileOptions = { remotes: [{ path: './counter', service: { public: { cou
 describe('remote actor (constructor-block construction)', () => {
   it('x T = r.m() binds a one-element positional reply', async () => {
     const actor = await createActor(CONSTRUCTED, {
-      expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
+      expects: [{ output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) }],
     });
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
@@ -63,7 +63,7 @@ describe('remote actor (constructor-block construction)', () => {
 
   it('x = r.m() (untyped) binds the unnamed reply', async () => {
     const actor = await createActor(CONSTRUCTED, {
-      expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
+      expects: [{ output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) }],
     });
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
@@ -76,7 +76,7 @@ describe('remote actor (constructor-block construction)', () => {
 
   it(':x T = r.m() destructures a named reply', async () => {
     const actor = await createActor(CONSTRUCTED, {
-      expects: [{ output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) }],
+      expects: [{ output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) }],
     });
     await expectActorBehavior(actor,
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
@@ -93,7 +93,7 @@ describe('remote actor (handler-local construction)', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'typed', fr: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+      { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
       { output: expect.objectContaining({ to: 'Thing/1' }) },
       { input: { id: '2', re: 17, 'ty': 'Integer' } },
@@ -105,7 +105,7 @@ describe('remote actor (handler-local construction)', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'untyped', fr: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+      { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
       { output: expect.objectContaining({ to: 'Thing/1' }) },
       { input: { id: '2', re: 17, 'ty': 'Integer' } },
@@ -117,7 +117,7 @@ describe('remote actor (handler-local construction)', () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'named', fr: 'caller' } },
-      { output: expect.objectContaining({ op: [[{ a: 5 }], '$new'], to: './thing' }) },
+      { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
       { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
       { output: expect.objectContaining({ to: 'Thing/1' }) },
       { input: { id: '2', re: { x: 17 }, ty: { x: 'Integer' } } },
@@ -175,8 +175,8 @@ describe('reference-field callback — typed bind', () => {
   it('binds the unnamed reply', async () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '50', op: [[{ c: [200, { fn: '#<caller:cb>' }] }], 'call'], 'ty': { c: ':Call' }, fr: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: [[200], 'cb'], to: 'caller:cb' }) },
+      { input: { id: '50', op: { call: { c: [200, { fn: '#<caller:cb>' }] } }, 'ty': { c: ':Call' }, fr: 'caller' } },
+      { output: expect.objectContaining({ id: '1', op: { cb: 200 }, to: 'caller:cb' }) },
       { input: { id: '1', re: 999, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '50', re: { a1: 999 }, to: 'caller' }) },
     );
@@ -185,8 +185,8 @@ describe('reference-field callback — typed bind', () => {
   it('a reply carrying only a field named like the local is not a single value', async () => {
     const actor = await createActor(script, { compileOptions });
     await expectActorBehavior(actor,
-      { input: { id: '50', op: [[{ c: [200, { fn: '#<caller:cb>' }] }], 'call'], 'ty': { c: ':Call' }, fr: 'caller' } },
-      { output: expect.objectContaining({ id: '1', op: [[200], 'cb'], to: 'caller:cb' }) },
+      { input: { id: '50', op: { call: { c: [200, { fn: '#<caller:cb>' }] } }, 'ty': { c: ':Call' }, fr: 'caller' } },
+      { output: expect.objectContaining({ id: '1', op: { cb: 200 }, to: 'caller:cb' }) },
       { input: { id: '1', re: { out: 999 }, ty: { out: 'Integer' } } },
       { output: expect.objectContaining({ id: '50', ex: { call: "'out': the destructure got 0 values for 1" }, to: 'caller' }) },
     );

@@ -14,14 +14,14 @@ describe('a tuple built in a reply', () => {
 
   it('built in the reply', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[4], 'f'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '1', op: { f: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: [4, { b: 5 }], ty: ['Integer', { b: 'Integer' }], to: 'c' } },
     );
   });
 
   it('bound to a name', async () => {
     await expectBehavior(script,
-      { input: { id: '2', op: [[4], 'g'], ty: 'Integer', fr: 'c' } },
+      { input: { id: '2', op: { g: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: [4, { b: 5 }], ty: ['Integer', { b: 'Integer' }], to: 'c' } },
     );
   });

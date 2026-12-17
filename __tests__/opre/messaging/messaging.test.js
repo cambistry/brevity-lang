@@ -11,17 +11,17 @@ const [app, two] = host.roots;
 
 describe('opre messaging', () => {
   it('a call reaches the actor beside the root, and its reply comes back', async () => {
-    expect(await host.send(app, { id: '1', op: [[{ name: 'ada' }], 'greet'], ty: { name: 'Text' }, fr: 'c' }))
+    expect(await host.send(app, { id: '1', op: { greet: { name: 'ada' } }, ty: { name: 'Text' }, fr: 'c' }))
       .toEqual({ id: '1', re: 'hello, ada', ty: 'Text', to: 'c' });
   });
 
   it('a path from the app\'s root reaches the same actor', async () => {
-    expect(await host.send(app, { id: '2', op: [[{ name: 'bo' }], 'rooted'], ty: { name: 'Text' }, fr: 'c' }))
+    expect(await host.send(app, { id: '2', op: { rooted: { name: 'bo' } }, ty: { name: 'Text' }, fr: 'c' }))
       .toEqual({ id: '2', re: 'hello, bo', ty: 'Text', to: 'c' });
   });
 
   it('a reply to a scope of its sender (fr: \':waiting\') comes back to that scope', async () => {
-    expect(await host.send(app, { id: '6', op: [[{ name: 'cy' }], 'relayed'], ty: { name: 'Text' }, fr: 'c' }))
+    expect(await host.send(app, { id: '6', op: { relayed: { name: 'cy' } }, ty: { name: 'Text' }, fr: 'c' }))
       .toEqual({ id: '6', re: 'hello, cy, at :waiting', ty: 'Text', to: 'c' });
   });
 

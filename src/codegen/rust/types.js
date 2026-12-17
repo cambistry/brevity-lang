@@ -859,6 +859,53 @@ fn bv_reply_values(re: &Value, ty: Option<&Value>) -> (Value, Option<Value>) {
         None => (re.clone(), None),
     }
 }
+// A call as it crosses the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a
+// one-key object, its key the name, its value the arg tuple collapsed as a reply is. Inside, a
+// message holds \`[args, name]\`. In: the message with its call (and its test's) as held, or what's
+// malformed, its key and code. The args are read by \`ty\`, a lone tag one value; one value in
+// brackets is never a value's form (a List of one travels as its element).
+#[allow(dead_code)]
+fn bv_op_in(m: Value) -> Result<Value, (String, &'static str)> {
+    let Value::Object(mut o) = m else { return Ok(m) };
+    let lone = o.get("ty").is_some_and(bv_lone_tag);
+    match o.get("op").cloned() {
+        Some(Value::Array(a)) => return Err((a.last().and_then(|n| n.as_str()).unwrap_or("op").to_string(), "bad_op")),
+        Some(Value::Object(c)) => {
+            if c.len() != 1 { return Err(("op".to_string(), "op_keys")); }
+            let (name, x) = c.into_iter().next().unwrap();
+            let held = match x {
+                Value::Array(xs) if xs.len() == 1 => return Err((name, "op_one_bracketed")),
+                Value::Array(xs) if !lone => {
+                    if xs.is_empty() { return Err((name, "op_no_args")); }
+                    json!([xs, name])
+                }
+                x => json!([[x], name]),
+            };
+            o.insert("op".to_string(), held);
+        }
+        _ => {}
+    }
+    if let Some(t) = o.get("test").filter(|t| t.get("op").is_some()).cloned() { o.insert("test".to_string(), bv_op_in(t)?); }
+    Ok(Value::Object(o))
+}
+// Out: a held call as the wire takes it; any other \`op\` as it is.
+#[allow(dead_code)]
+fn bv_op_out(m: Value) -> Value {
+    let Value::Object(mut o) = m else { return m };
+    if let Some(Value::Array(a)) = o.get("op").cloned() {
+        if let (2, Some(Value::Array(args)), Some(Value::String(name))) = (a.len(), a.first().cloned(), a.get(1).cloned()) {
+            if args.is_empty() {
+                o.insert("op".to_string(), Value::String(name));
+                o.remove("ty");
+            } else {
+                let mut c = Map::new();
+                c.insert(name, if args.len() == 1 { args[0].clone() } else { Value::Array(args) });
+                o.insert("op".to_string(), Value::Object(c));
+            }
+        }
+    }
+    Value::Object(o)
+}
 // A message's values, mapped leaf by leaf by their tags: its reply's, its op's args'.
 #[allow(dead_code)]
 fn bv_msg_map(m: Value, leaf: &dyn Fn(&str, &Value) -> Option<Value>) -> Value {

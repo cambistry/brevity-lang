@@ -110,10 +110,10 @@ describe('file-level DI — outgoing CAM messages', () => {
 
   it('call with args sends correct outgoing message', async () => {
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '1', op: [[{ name: 'Alice' }], 'greet'], fr: 'c', 'ty': { name: 'Text' } });
+    await actor.sendAsync({ id: '1', op: { greet: { name: 'Alice' } }, fr: 'c', 'ty': { name: 'Text' } });
     const outgoing = actor.posts.find(p => p.to === '/services/remote');
     expect(outgoing).toBeDefined();
-    expect(outgoing.op).toEqual([[{ name: 'Alice' }], 'greet']);
+    expect(outgoing.op).toEqual({ greet: { name: 'Alice' } });
   });
 });
 
@@ -148,11 +148,11 @@ describe('file-level DI — full roundtrip', () => {
 
   it('call out, mock response, return to caller', async () => {
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '42', op: [[{ key: 'color' }], 'fetch'], fr: 'caller', 'ty': { key: 'Text' } });
+    await actor.sendAsync({ id: '42', op: { fetch: { key: 'color' } }, fr: 'caller', 'ty': { key: 'Text' } });
 
     const outgoing = actor.posts.find(p => p.to === '/services/db');
     expect(outgoing).toBeDefined();
-    expect(outgoing.op).toEqual([[{ key: 'color' }], 'lookup']);
+    expect(outgoing.op).toEqual({ lookup: { key: 'color' } });
 
     await actor.sendAsync({ id: outgoing.id, re: { value: 'blue' }, ty: { value: 'Text' } });
 
@@ -164,10 +164,10 @@ describe('file-level DI — full roundtrip', () => {
 
   it('call out, transform result, return to caller', async () => {
     const actor = await compiled.spawn();
-    await actor.sendAsync({ id: '7', op: [[{ n: 5 }], 'compute'], fr: 'tester', 'ty': { n: 'Integer' } });
+    await actor.sendAsync({ id: '7', op: { compute: { n: 5 } }, fr: 'tester', 'ty': { n: 'Integer' } });
 
     const outgoing = actor.posts.find(p => p.to === '/services/math');
-    expect(outgoing.op).toEqual([[{ n: 5 }], 'double']);
+    expect(outgoing.op).toEqual({ double: { n: 5 } });
 
     await actor.sendAsync({ id: outgoing.id, re: { result: 10 }, ty: { result: 'Integer' } });
 

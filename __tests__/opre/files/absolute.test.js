@@ -29,24 +29,24 @@ describe.each(['js', 'erlang', 'rust'])('an absolute path on %s', (target) => {
   afterAll(() => host.close());
 
   it('reads a file outside the app', async () => {
-    expect(await host.send(app, { id: '1', op: [[{ p: join(far, 'one.txt') }], 'read'], ty: { p: 'Text' }, fr: 'c' }))
+    expect(await host.send(app, { id: '1', op: { read: { p: join(far, 'one.txt') } }, ty: { p: 'Text' }, fr: 'c' }))
       .toEqual({ id: '1', re: 'one', ty: 'Text', to: 'c' });
   });
 
   it('writes a file outside the app', async () => {
     const file = join(root, target, 'written.txt');
-    expect(await host.send(app, { id: '2', op: [[{ p: file, t: 'written' }], 'write!'], ty: { p: 'Text', t: 'Text' }, fr: 'c' }))
+    expect(await host.send(app, { id: '2', op: { 'write!': { p: file, t: 'written' } }, ty: { p: 'Text', t: 'Text' }, fr: 'c' }))
       .toEqual({ id: '2', re: 'ok', ty: 'Text', to: 'c' });
     expect(readFileSync(file, 'utf8')).toBe('written');
   });
 
   it('a Dir of a glob outside the app names its files', async () => {
-    expect(await host.send(app, { id: '3', op: [[{ g: `${far}/*.txt` }], 'names'], ty: { g: 'Text' }, fr: 'c' }))
+    expect(await host.send(app, { id: '3', op: { names: { g: `${far}/*.txt` } }, ty: { g: 'Text' }, fr: 'c' }))
       .toEqual({ id: '3', re: ['one.txt', 'two.txt'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' });
   });
 
   it('a file\'s path is its absolute path', async () => {
-    expect(await host.send(app, { id: '4', op: [[{ p: join(far, 'one.txt') }], 'path'], ty: { p: 'Text' }, fr: 'c' }))
+    expect(await host.send(app, { id: '4', op: { path: { p: join(far, 'one.txt') } }, ty: { p: 'Text' }, fr: 'c' }))
       .toEqual({ id: '4', re: join(far, 'one.txt'), ty: 'Text', to: 'c' });
   });
 });

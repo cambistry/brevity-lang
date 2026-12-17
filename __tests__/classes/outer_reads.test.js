@@ -176,7 +176,7 @@ describe('a class reads its file\'s cells', () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':W', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: '#<:W:1>' }) },
-      { input: { id: '2', op: [[7], 'param'], 'ty': 'Integer', to: ':W:1', fr: 'c' } },
+      { input: { id: '2', op: { param: 7 }, 'ty': 'Integer', to: ':W:1', fr: 'c' } },
       { output: expect.objectContaining({ id: '2', re: 7, to: 'c' }) },
     );
   });
@@ -246,15 +246,15 @@ describe('a class reaches its file actor while the file actor is idle', () => {
     @bump! = { @n <- @n + 1 }
   `;
 
-  const made = (actor) => actor.posts.filter(p => Array.isArray(p.op) && p.op[1] === '$new');
-  const notes = (actor) => actor.posts.filter(p => Array.isArray(p.op) && p.op[1] === 'note.');
+  const made = (actor) => actor.posts.filter(p => p.op !== null && typeof p.op === 'object' && '$new' in p.op);
+  const notes = (actor) => actor.posts.filter(p => p.op !== null && typeof p.op === 'object' && 'note.' in p.op);
   const replies = (actor) => actor.posts.filter(p => p.to === 'c');
 
   it('a launched call reads a file cell', async () => {
     const actor = await (await compileActor(idle)).spawn();
     await actor.sendAsync({ id: '1', op: 'read', fr: 'c' });
     const [log] = made(actor);
-    expect(log).toEqual(expect.objectContaining({ op: [[4], '$new'], to: './svc:Log' }));
+    expect(log).toEqual(expect.objectContaining({ op: { $new: 4 }, to: './svc:Log' }));
     await actor.sendAsync({ id: log.id, re: '#<Svc:Log:1>', 'ty': './svc:Log', to: log.fr, fr: './svc' });
     expect(replies(actor)).toEqual([{ id: '1', re: 1, 'ty': 'Integer', to: 'c' }]);
   });
@@ -262,7 +262,7 @@ describe('a class reaches its file actor while the file actor is idle', () => {
   it('a launched call calls a file dependency', async () => {
     const actor = await (await compileActor(idle)).spawn();
     await actor.sendAsync({ id: '1', op: 'call!', fr: 'c' });
-    expect(notes(actor)).toEqual([expect.objectContaining({ op: [[4], 'note.'], to: './svc' })]);
+    expect(notes(actor)).toEqual([expect.objectContaining({ op: { 'note.': 4 }, to: './svc' })]);
     expect(replies(actor)).toEqual([{ id: '1', re: 1, 'ty': 'Integer', to: 'c' }]);
   });
 
@@ -270,11 +270,11 @@ describe('a class reaches its file actor while the file actor is idle', () => {
     const actor = await (await compileActor(idle)).spawn();
     await actor.sendAsync({ id: '1', op: 'watchRead', fr: 'c' });
     const [first] = made(actor);
-    expect(first).toEqual(expect.objectContaining({ op: [[4], '$new'], to: './svc:Log' }));
+    expect(first).toEqual(expect.objectContaining({ op: { $new: 4 }, to: './svc:Log' }));
     await actor.sendAsync({ id: first.id, re: '#<Svc:Log:1>', 'ty': './svc:Log', to: first.fr, fr: './svc' });
     await actor.sendAsync({ id: '2', op: 'bump!', fr: 'c' });
     const [, second] = made(actor);
-    expect(second).toEqual(expect.objectContaining({ op: [[5], '$new'], to: './svc:Log' }));
+    expect(second).toEqual(expect.objectContaining({ op: { $new: 5 }, to: './svc:Log' }));
     await actor.sendAsync({ id: second.id, re: '#<Svc:Log:2>', 'ty': './svc:Log', to: second.fr, fr: './svc' });
     expect(replies(actor)).toEqual([
       { id: '1', re: 1, 'ty': 'Integer', to: 'c' },
@@ -287,8 +287,8 @@ describe('a class reaches its file actor while the file actor is idle', () => {
     await actor.sendAsync({ id: '1', op: 'watchCall', fr: 'c' });
     await actor.sendAsync({ id: '2', op: 'bump!', fr: 'c' });
     expect(notes(actor)).toEqual([
-      expect.objectContaining({ op: [[4], 'note.'], to: './svc' }),
-      expect.objectContaining({ op: [[5], 'note.'], to: './svc' }),
+      expect.objectContaining({ op: { 'note.': 4 }, to: './svc' }),
+      expect.objectContaining({ op: { 'note.': 5 }, to: './svc' }),
     ]);
   });
 });

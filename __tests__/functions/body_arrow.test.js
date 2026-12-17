@@ -146,7 +146,7 @@ describe('the arrow before a braced body — compiles and runs', () => {
 
   it('public handler with arrow-brace body replies', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ a: 3, b: 4 }], 'add'], 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
+      { input: { id: '1', op: { add: { a: 3, b: 4 } }, 'ty': { a: 'Integer', b: 'Integer' }, fr: 'c' } },
       { output: { id: '1', 'ty': { sum: 'Integer' }, re: { sum: 7 }, to: 'c' } },
     );
   });

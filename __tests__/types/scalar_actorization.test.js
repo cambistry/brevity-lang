@@ -41,7 +41,7 @@ describe('scalar actorization — *Integer state cell', () => {
   it('@inc! mutates the cell via `n <- n + delta`; reply reflects new value', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: '1', op: [[5], 'inc!'], 'ty': 'Integer', fr: 'c' } },
+        { input: { id: '1', op: { 'inc!': 5 }, 'ty': 'Integer', fr: 'c' } },
         { output: { id: '1', 'ty': { n: 'Integer' }, re: { n: 5 }, to: 'c' } },
         { input: { id: '2', op: 'get', fr: 'c' } },
         { output: { id: '2', 'ty': { n: 'Integer' }, re: { n: 5 }, to: 'c' } },
@@ -54,7 +54,7 @@ describe('scalar actorization — *Integer state cell', () => {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', fr: 'c' } },
         { output: { id: 'sub-1', 'ty': { n: 'Integer' }, re: { n: 0 }, to: 'c', fr: ':get' } },
-        { input: { id: '2', op: [[3], 'inc!'], 'ty': 'Integer', fr: 'c' } },
+        { input: { id: '2', op: { 'inc!': 3 }, 'ty': 'Integer', fr: 'c' } },
         // Cell-mutation re-emit fires before the handler's own reply.
         { output: { id: 'sub-1', 'ty': { n: 'Integer' }, re: { n: 3 }, to: 'c', fr: ':get' } },
         { output: { id: '2', 'ty': { n: 'Integer' }, re: { n: 3 }, to: 'c' } },
@@ -65,7 +65,7 @@ describe('scalar actorization — *Integer state cell', () => {
   it('whole-cell replace via `n <- 0` resets the slot', async () => {
     await createActor(script, {
       expects: [
-        { input: { id: '1', op: [[7], 'inc!'], 'ty': 'Integer', fr: 'c' } },
+        { input: { id: '1', op: { 'inc!': 7 }, 'ty': 'Integer', fr: 'c' } },
         { output: { id: '1', 'ty': { n: 'Integer' }, re: { n: 7 }, to: 'c' } },
         { input: { id: '2', op: 'reset!', fr: 'c' } },
         { output: { id: '2', 'ty': { n: 'Integer' }, re: { n: 0 }, to: 'c' } },
@@ -100,7 +100,7 @@ describe('scalar actorization — *Text state cell', () => {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', fr: 'c' } },
         { output: { id: 'sub-1', 'ty': { label: 'Text' }, re: { label: 'ready' }, to: 'c', fr: ':get' } },
-        { input: { id: '2', op: [['done'], 'set_label!'], 'ty': 'Text', fr: 'c' } },
+        { input: { id: '2', op: { 'set_label!': 'done' }, 'ty': 'Text', fr: 'c' } },
         { output: { id: 'sub-1', 'ty': { label: 'Text' }, re: { label: 'done' }, to: 'c', fr: ':get' } },
         { output: { id: '2', 'ty': { label: 'Text' }, re: { label: 'done' }, to: 'c' } },
       ],
@@ -134,7 +134,7 @@ describe('scalar actorization — *Boolean state cell', () => {
       expects: [
         { input: { id: 'sub-1', op: '$sub', to: ':get', fr: 'c' } },
         { output: { id: 'sub-1', 'ty': { flag: 'Boolean' }, re: { flag: false }, to: 'c', fr: ':get' } },
-        { input: { id: '2', op: [[true], 'set_flag!'], 'ty': 'Boolean', fr: 'c' } },
+        { input: { id: '2', op: { 'set_flag!': true }, 'ty': 'Boolean', fr: 'c' } },
         { output: { id: 'sub-1', 'ty': { flag: 'Boolean' }, re: { flag: true }, to: 'c', fr: ':get' } },
         { output: { id: '2', 'ty': { flag: 'Boolean' }, re: { flag: true }, to: 'c' } },
       ],

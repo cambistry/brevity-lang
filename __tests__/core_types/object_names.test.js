@@ -57,7 +57,7 @@ describe('a tuple\'s names, sorted on the wire', () => {
   describe('a term\'s value, a positional value', () => {
     it('last among an op\'s args', async () => {
       await expectBehavior(script,
-        { input: { id: '1', op: [[1, { a: 2 }], 'last'], ty: ['Integer', ':A'], fr: 'c' } },
+        { input: { id: '1', op: { last: [1, { a: 2 }] }, ty: ['Integer', ':A'], fr: 'c' } },
         { output: { id: '1', re: { a: 2 }, to: 'c', ty: ':A' } },
       );
     });

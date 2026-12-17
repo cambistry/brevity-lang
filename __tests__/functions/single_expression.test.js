@@ -104,7 +104,7 @@ describe('single-expression functions — runtime', () => {
 
   it('single-expression — public function forms — @op = (n: Integer) -> :n', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: [[{ n: 7 }], 'echo'], 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '1', op: { echo: { n: 7 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
       { output: { id: '1', 'ty': { n: 'Integer' }, re: { n: 7 }, to: 'c' } },
     );
   });
