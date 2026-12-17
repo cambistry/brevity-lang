@@ -1,7 +1,7 @@
 ---
 created: 2026-12-17
 ---
-# Inter-actor sockets
+# Investigate: Inter-actor sockets
 
 Something I had implemented back in the old CAM days.
 
