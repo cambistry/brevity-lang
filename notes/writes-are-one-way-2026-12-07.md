@@ -57,6 +57,8 @@ asked for. From tickets `questioning-c-n` and `design-a-fire-and-forget-write-to
   no reply, as `$sub.` and a silent `f.` are. `<--` sends `$set` and `<||` sends `$update`, and
   each replies with the target's address, not its content. So for every target: another actor's
   cell, an entry (`c:[k]`), a granted ref.
+  - Refined (the user, 2026-12-17): `$set` replies with the address when the request came with
+    an `id`.
 
 ## Reasons
 

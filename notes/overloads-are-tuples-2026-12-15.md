@@ -62,19 +62,22 @@ val |> (
   a clause that can already be written, as `else` in `if` is. It comes last. The overload's
   profile then includes `(...Anything)`: no call to it is wrong by type or count, and its reply is
   the union of its clauses'.
-- **A bare value entry is a clause of profile `()`:** a value is already a zero-arity function
-  (uniform access, `zero-arity-calls-2026-11-06.md`). It answers the call with no args only; it is
-  never a catch-all.
+- ~~A bare value entry is a clause of profile `()`.~~ **Superseded (the user, 2026-12-17): an
+  overload holds only functions** (clauses, pattern matchers). A value among a group's entries
+  makes it a tuple, `((x Integer) -> "success", "failure")`, which isn't called; beside a pattern
+  it's an error. A no-arg clause is `() -> v`.
+- **The fallback is `else -> …`** (the user, 2026-12-17). `_ -> …` takes one arg of any type;
+  `... -> { … }` any args, as `else` does.
 
   ```brevity
   fn = (
     (x Integer) -> "success"
-    "failure"              \ fn() only
+    else -> "failure"
   )
   ```
 
-  `fn(5)` is `"success"`, `fn()` is `"failure"`, `fn("a")` a compile error. A fallback for calls
-  with args is `else`.
+  `fn(5)` is `"success"`; `fn()` and `fn("a")` are `"failure"`. With `"failure"` bare in place of
+  the `else` clause, the group is a tuple (above, "Entries").
 - **Calling a value with args stays an error** everywhere outside this: `count(5)` on an Integer
   `count` is refused. The any-arity reading (a value ignores its args, the constant function) was
   weighed and set aside: it silently accepts a call of a non-function, at every call site and on
