@@ -30,3 +30,50 @@ Want:
 Related, not this ticket: `wireParse` reads a Decimal as a js Number, so
 `12345678901234567.89` is rounded crossing the js host (as on `main`); it belongs with
 `typed-tree-js-values-describe-themselves`.
+
+## Done
+
+- **The writers, `4e0`:** js `floatLexeme` (`toExponential`, its `+` dropped); erlang
+  `bv_wire_float` (its Text's digits, no `.0`, no `+`), `json_encode`'s; rust `{:e}` in
+  `to_wire`, and its lines by `bv_write_line`: serde_json signs a number's exponent (`4e0` it
+  writes `4e+0`, even with `arbitrary_precision`), so rust's line writer walks the message,
+  serde_json writing each string, and a number's text unsigned. Text of a Float is unchanged.
+- **A value in a union slot is tagged with its own type** (`notes/opre-list-tags-2026-12-10.md`:
+  no `ty` holds `%or`): js `_bv_tagged` (by `_bvAsKind`, a js Number a Float) and erlang
+  `bv_msg_tagged_` (by `bv_as_kind`) tag a `List[Integer | Float]`'s `[1, 4e0]` as
+  `['Integer', 'Float']`, as rust did. The ticket's `%or` per element (js and erlang) was that bug.
+- **`lexemeIn`:** a js Number under a tag that allows a Float is a Float (an Integer is a BigInt).
+- **The tests read the form:** the runners' strict read (`wireParse`'s `check`, erlang's and
+  rust's, and js's own crossing) refuses a Float not in its compact form, so every Float reply and
+  input in the suite checks its writer.
+- **Found in probing: erlang wrote a Float literal with an exponent and no fraction as it came**
+  (`1e-10` as `1e-10.0`, which Erlang doesn't read: the module didn't compile; the same on `main`).
+  `erlFloat` writes `1.0e-10`, at each of the four literal sites.
+- **Tests** (`number_lexeme.test.js`, every target): a fractional Float received; a fractional
+  Decimal received, declared and as `Anything`; a whole Float in `List[Integer | Float]` replied
+  (`['Integer', 'Float']`) and received (each element's Text, `1 4.0e+0`).
+- The note: the Float form written in as decided, its Open item gone (a Decimal's scale stays
+  open).
+
+Not this ticket, filed: `js-a-guard-in-a-handler-of-a-union-param-reads-an-undefined-name`,
+`js-a-list-in-interpolation-is-object-object` (Exterminate), both on `main` too. The Decimal
+`1.10` the ticket names travels as `1.1` (a js Number has no scale); a Decimal's scale is the
+note's open item.
+
+### Probed
+
+One script, js / erlang / rust, `main` at 9ee8c030 beside the branch. Each shape's param is
+`Integer | Float`, sent `4` tagged Float and `4n` tagged Integer.
+
+| Shape | main | branch |
+|---|---|---|
+| bare, named `(n: x)`, a file function's whole value, a lambda, a class's function, deferred, named arg | js, rust: each its kind (`Float`, `Integer`); erlang: no build (below) | the same on all three |
+| guard `if (x > 100) { return x }` | js `ex: error`; rust answers | js `ex: error` (filed); erlang, rust answer |
+| typed `v Integer \| Float = 4e0`, untyped `if (true) 4e0 else 1` | `4` `Float` | same |
+| `[1, 4e0, 2.5e10, 1e-10]` replied | js `%or` per element; rust `['Integer', 'Float', 'Float', 'Float']` | all three `['Integer', 'Float', 'Float', 'Float']` |
+| `id([1, 4e0])` through `Anything` | `['Integer', 'Float']` | same |
+| `"#{x}"` | `4.0e+0` / `4` | same |
+| a List in `"#{…}"` | js `[object Object]`, rust `[1,2]` | js the same (filed), erlang and rust `[1,2]` |
+| erlang, the whole script | doesn't compile: `1e-10.0` | compiles |
+
+Not probed: the browser project apart (it runs `number_lexeme` in the suite).
