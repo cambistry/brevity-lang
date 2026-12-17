@@ -73,13 +73,6 @@ of the value.
 - **The refusals reply as errors,** each saying what was malformed: two keys, an empty or
   bracketed one-slot arg tuple, an array.
 
-## Next
-
-Both values tickets have landed (`typed-tree-js-values-describe-themselves`, 9bf06623;
-`typed-tree-rust-values-describe-themselves`, 11e0df69). Rebase onto them, put `_bv_op_in`/
-`_bv_op_out` and their erlang and rust twins in those crossings, the full suite, the reply-shape
-reports on js, erlang and rust against `main`, the `### Probed` table, readying.
-
 ## Decisions
 
 - **The refusal codes** (a default, 2026-12-15; the ticket asks only that each say what's
@@ -91,7 +84,9 @@ reports on js, erlang and rust against `main`, the `### Probed` table, readying.
 
 ## Done
 
-On `t/opre-op-args-as-a-call-object`, on 59d1c3d5. The rule in
+On `t/opre-op-args-as-a-call-object`, rebased onto `main` 11e0df69 (both values tickets): the
+crossings are the values tickets' (`bv_off_wire` calls `bv_in_msg`; the rust writer is
+`bv_op_out`, then `to_wire`). The rule in
 `notes/opre-op-call-object-2026-12-15.md`, superseding the `op` column of the 12-11 note.
 
 - **js** (src/codegen/javascript/runtime/wire.js): `_bv_op_in` (wire to held, or the refusal) and
@@ -125,3 +120,24 @@ On `t/opre-op-args-as-a-call-object`, on 59d1c3d5. The rule in
 - Each runtime's held-form checks (`_bv_malformed`, `bv_bad_wire_`, `bv_bad_args`) stay general
   over several arg tuples: no array reaches them from the wire, and chains, when built, are the
   12-15 proposal's.
+
+### Probed
+
+The reply-shape report (`npm run report:shapes`), on a scratch worktree of `main` 11e0df69 and on
+the branch (`--against` main's): 4617 rows, each shape in its places (handler and file level, a
+class's function, a lambda; bare, named and as a function's whole value; typed and untyped binds;
+guard and tail; positional and named args; deferred), compiled and run, each row's request
+crossing as the call object.
+
+| Target | `main` | branch | Rows that differ |
+|---|---|---|---|
+| js | 4373 of 4617 | 4373 of 4617 | none |
+| erlang | 4050 of 4617 | 4050 of 4617 | none |
+| rust | 3365 of 4617 | 3365 of 4617 | none |
+| browser | 4415 of 4617 | 4415 of 4617 | none |
+
+Every row fails or passes alike, with the same reply or error. The failing rows are `main`'s
+existing gaps, not this ticket's. The refusals (an array `op`, two keys, `{ f: [] }`, `{ f: [x] }`)
+are compared nowhere on `main`, which reads the old form: they run in
+`__tests__/cam/one_slot_inside.test.js` on every target. Not probed: chains and `$tap` (the 12-15
+proposal, out of scope).
