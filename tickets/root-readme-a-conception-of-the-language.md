@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/commit/9ee8c030e9723ce6b59ffce6b4f61e9d3412b791
 ---
 # Root README: a conception of the language
 
