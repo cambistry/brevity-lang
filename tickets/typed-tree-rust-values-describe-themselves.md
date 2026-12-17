@@ -48,11 +48,15 @@ On `t/typed-tree-rust-values-describe-themselves`; design in
   (`bv_under_held`, `bv_lift`). Erlang had the same gap, a Text holding `#<` rewritten by a
   class's hop, and sent a request's Text unescaped: its requests are escaped where they leave
   (`bv_reply_from_`, `bv_outer_post_`), and its lift passes over Text.
+- A dependency's reply of its own types (`:Ticket`) has its Text read plain, under where the
+  request went (rust `sent_to`, erlang `{bv_sent_to_, Id}`), as a subscription's publish
+  already was. It came in escaped on both, on `main` too, which the unescaped requests above
+  cancelled: the board's print showed it once requests were escaped.
 - The in-process call and reply envelopes are held forms, never values or wire: `Value::Arg`,
   `Value::Re`, in place of `{"%arg", "%ty"}`, `{"%re", "%ty"}`.
 - Tests: `values/values_describe_themselves` (an actor built here, a Text spelled as one),
   `cam/address_translation` (a request's Text through two hops), `cam/text_escape` (a request's
-  Text), every target.
+  Text), `types/type_wire_text` (a dependency's terms replied in a List), every target.
 
 Follow-ups:
 - `typed-tree-rust-typed-slots-hold-values` (To Do): this ticket's want that typed slots hold
@@ -62,6 +66,8 @@ Follow-ups:
   union member's.
 - `js-a-tuple-of-a-text-through-anything-replies-bracketed` (To Do): found by the probe, js only,
   the same on `main`.
+- `erlang-a-dependency-s-term-replied-is-refused-as-its-type` (To Do): found writing that test,
+  erlang only, the same on `main`.
 - `a-function-value-or-tuple-given-to-an-instance-s-anything-param` (To Do): found by the probe's
   deferred rows, rust and erlang, the same on `main`: an instance call's args aren't held as an
   own call's are.
