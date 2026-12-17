@@ -47,6 +47,10 @@ val |> (
     empty tuple. It stands where a tuple stands (a bind, a reply, a call's args, the empty
     overload), not where only a value may: a List's elements are values, never a tuple, so
     `[(), ()]` is refused, as `[(1, 2)]` is.
+  - **A call that can never match is a compile error** (the user, 2026-12-16, accepting the
+    branch): a local or file-level `f = ()` with no clause ever added (`f << …`), called by name.
+    An op's empty overload (`@f = ()`) still answers a call `unhandled`, and a call inside a
+    function that matches no clause fails as any overload's does.
 - **The term is "overload"** in errors and docs (the user, 2026-12-15).
 - **A List of functions is data.** `[&f, &g]` is a List; calling it is a type error, as calling
   any non-function is.

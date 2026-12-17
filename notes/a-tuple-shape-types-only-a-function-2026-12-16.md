@@ -36,6 +36,14 @@ the form": a shape is not a type a name can hold. The rest of that note stands.
 - **Open:** a term's field typed by a raw shape (`term T(p: (Integer, Integer))`) still compiles;
   whether a formal definition's field may be so is `a-term-s-field-typed-by-a-tuple-shape`.
 
+## A tuple is no term (the user, 2026-12-16)
+
+A tuple fits no declared type but a function's shape: `p Point = (1, 2)` and `p Point = 1, 2` are
+refused, as `x Integer | null = (1, 2)` is. A term is its own type
+(`term-declares-a-value-type-2026-12-08.md`), so a value of one is constructed: `Point(1, 2)`.
+This drops the coercion of a tuple into a term at a typed bind (slice 9 of
+`types-implementation-plan-2026-04-27`).
+
 ## Why
 
 `(o (Integer, Integer))` puts a tuple inside the tuple a param list already is, and aliases the
