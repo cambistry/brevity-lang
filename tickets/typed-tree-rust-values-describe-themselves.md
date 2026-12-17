@@ -39,9 +39,15 @@ the rust project before the next:
 1. Done: the program's own `Value` enum (`src/codegen/rust/value.js`), serde_json's variants and
    API, its own `json!` (each interpolation through `IntoValue`); `serde_json::Value` only where a
    line is read (`bv_from_str`, `Value::from_wire`) and written (`to_wire`). rust 9169 green.
-2. Blob, an actor held by its address and a function value their own variants (`Blob`, `Actor`,
-   `Fn`), in place of `{"%dyn", "%dt"}`.
-3. A Tuple its own variant, in place of `%tuple`/`%ty`, `%arg`, `%re`.
-4. Numbers: `Int`, `Dec`, `Float` in place of `Number`, in and out by their lexeme; `bv_as_kind`'s
-   shape reading goes.
-5. Typed slots hold `Value` too: `toJsonValue`, `convertFromValue`, `bv_val`, `bv_to_bigint` go.
+2. Done: a Blob, an actor held by its address and a function value their own variants (`Blob`,
+   `Actor`, `Fn`), in place of `{"%dyn", "%dt"}`. rust green.
+3. Done: a Tuple held as one value its own variant (`Tuple(entries, tags)`), in place of
+   `{"%tuple", "%ty"}`. rust green.
+4. Done: numbers `Int`, `Dec`, `Float` in place of `Number`; a lexeme read only in `from_wire`
+   (`bv_lexeme_kind`), written only in `to_wire`. rust green.
+5. Messages inside the process hold values as their variants; one conversion out at the writer
+   (Text escaped by being a String, an actor its address, a Tuple its entries), one in at the
+   reader (by `ty`: Text unescaped, an actor's tag an `Actor`, a Blob, a function value); the
+   per-site `bv_text_out`s and `#<` prefix tests go; a looped reply is no longer left escaped.
+   The in-process envelopes (`%arg`, `%re`) held forms, not objects.
+6. Typed slots hold `Value` too: `toJsonValue`, `convertFromValue`, `bv_val`, `bv_to_bigint` go.
