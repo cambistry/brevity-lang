@@ -86,3 +86,54 @@ One script, `/+4=` (ff ee, no UTF-8) in, js / erlang / rust; `main` at d24d2b16.
 
 The two that differ are the fix. Not probed: the dom and browser projects separately (the browser
 runs `blob_wire` in the suite).
+
+## Decided (the user, 2026-12-17, at review)
+
+- **A Blob in `"#{…}"` is a compile error,** naming `b as Text`, `Blob.to_hex(b)` and
+  `Blob.to_base64(b)`: bytes become Text only by an explicit conversion, as `Blob as Text` is.
+  Written into `notes/blob-wire-form-2026-12-15.md` on this branch.
+
+## Sent back from review (2026-12-17)
+
+Reviewed at `828654ec`, on `main` 9ee8c030. Probed with 19 shapes on js, erlang and rust: the
+three agree on a Blob through `Anything` and `Text | Blob`, in a `List[Anything]`, as an outgoing
+call's arg (typed and `Anything`), a public Blob cell's write, read and `$sub`, `== ("hi" as Blob)`,
+`Blob.from_base64` / `to_base64`, and a Text-tagged arg to a Blob param (`unhandled`, as on `main`).
+
+1. **Base64 that doesn't decode, in a Blob slot, takes the actor down.**
+
+   ```brevity
+   @size = (b Blob) -> Blob.size(b)
+   ```
+
+   `{ id: '1', op: { size: '!!!' }, ty: 'Blob', fr: 'c' }` (and `'abc'`):
+
+   | Target | `main` | branch |
+   |---|---|---|
+   | js | `re: 3` (the raw string's length) | throws "Invalid character" out of the actor; each message after it, a valid one too, throws |
+   | erlang | `re: 3` | no reply; the actor exits |
+   | rust | `re: 3` | decodes it anyway, `re: 2` |
+
+2. **A Blob in `"#{…}"` doesn't build on rust.**
+
+   ```brevity
+   @interp = (b Blob) -> "#{b}"
+   ```
+
+   | Target | `main` | branch |
+   |---|---|---|
+   | rust | `"aGk="` | build fails: `no method named bv_str found for reference &BvBlob` |
+   | js | `"97,71,107,61"` | `"104,105"` (the bytes, comma-joined) |
+   | erlang | `{bv_dyn,<<"aGk=">>,<<"Blob">>}` | `{bv_dyn,<<"hi">>,<<"Blob">>}` |
+
+Not probed: the browser project apart, a Blob inside a term in an `Anything` slot, a Blob map key.
+
+### Before readying again
+
+1. Base64 that doesn't decode (standard padded, RFC 4648 §4), in a slot tagged `Blob`, is refused
+   with an error reply naming the arg, as the other malformed messages are, and the actor goes on:
+   js, erlang and rust (rust strictly, not lenient). A runtime test on every target: the refusal,
+   then a valid message answered.
+2. A Blob interpolated (`"#{b}"`, any Blob-typed value) is a compile error naming `b as Text`,
+   `Blob.to_hex(b)` and `Blob.to_base64(b)` (decided above), on every target, with a compile-error
+   test; the rule in `notes/blob-wire-form-2026-12-15.md`.
