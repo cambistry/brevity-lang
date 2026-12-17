@@ -73,17 +73,12 @@ of the value.
 - **The refusals reply as errors,** each saying what was malformed: two keys, an empty or
   bracketed one-slot arg tuple, an array.
 
-## Blocked
+## Next
 
-Waits on (the user, 2026-12-15: the typed-tree work first):
-- `typed-tree-js-values-describe-themselves` (js and erlang) and
-  `typed-tree-rust-values-describe-themselves` landing. Each makes one conversion out and one in per
-  target, where this ticket's translation belongs.
-
-Done: the branch below, `npm run test` green but `__tests__/html/event.dom.test.js` (fixed after,
-its file green). Next: rebase onto the values tickets, put `_bv_op_in`/`_bv_op_out` and their
-erlang and rust twins in those crossings, the full suite, the reply-shape reports on js, erlang and
-rust against `main`, the `### Probed` table, readying.
+Both values tickets have landed (`typed-tree-js-values-describe-themselves`, 9bf06623;
+`typed-tree-rust-values-describe-themselves`, 11e0df69). Rebase onto them, put `_bv_op_in`/
+`_bv_op_out` and their erlang and rust twins in those crossings, the full suite, the reply-shape
+reports on js, erlang and rust against `main`, the `### Probed` table, readying.
 
 ## Decisions
 
