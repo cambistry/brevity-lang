@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bound-name-is-never-typed-by-a-raw-tuple-shape
+commit: https://github.com/cambistry/brevity-lang/commit/24f74135af805e57a34cd8c36fa87b2bd0ebea0d
 ---
 # A bound name is never typed by a raw tuple shape
 
