@@ -106,11 +106,22 @@ code byte-identical on all three targets.
 | `y Integer = ()`, `1 + ()`, `noop(())` | error | error, each its rule's message |
 | `[&f, &g]` called, file level and body | internal error / error | List error |
 | a lambda passed to a local function's function param (rust) | doesn't build | same: filed |
+| `return (() -> 1, 2)` (a tuple led by a lambda; review) | `re: ['#<:…:@0>', 2]` | same, js erlang rust |
+| `-> ((x Integer) -> x + 1, 2)`, a whole value | same tuple, `%f` with args | same, js erlang rust |
+| `n \|> ((0) -> "z", (m Integer) -> "n")`, clauses only on a line | an error (`[ ]` form there) | overload: "z", "n" |
+| `t = (() -> 1, 2)`, `a, b = t`, `a() + b` | rust: "as Integer: got null" | same: filed `rust-a-lambda-destructured-from-a-tuple-and-called-replies-null` |
 
 Not probed: an overload in parens as a call's arg beside others, and `<<` of a group (Stage B
 makes a group an overload value).
 
-## Sent back from review (2026-12-16)
+## Answered: sent back from review (2026-12-16)
+
+Done: 1. a group is an overload only when every entry is a clause, or one has a pattern
+(`groupClausesAhead`, src/parser.js); 2. runtime tests on every target in
+`__tests__/functions/clause_lists.test.js` ("a group with a value among its entries is a tuple",
+"a group of clauses only, on one line, is an overload"); 3. the decision recorded above.
+
+### As sent
 
 **A tuple led by a lambda is read as an overload where it's replied.** The branch takes a group
 as an overload when its first entry is a clause and it has several entries; the note says a
