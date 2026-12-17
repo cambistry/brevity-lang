@@ -84,7 +84,8 @@ of the value.
 
 ## Done
 
-On `t/opre-op-args-as-a-call-object`, rebased onto `main` 11e0df69 (both values tickets): the
+On `t/opre-op-args-as-a-call-object`, rebased onto `main` 5e367f58 (both values tickets; the overloads in parens, whose new
+`clause_lists` test and `USAGE.md`'s example take the call object): the
 crossings are the values tickets' (`bv_off_wire` calls `bv_in_msg`; the rust writer is
 `bv_op_out`, then `to_wire`). The rule in
 `notes/opre-op-call-object-2026-12-15.md`, superseding the `op` column of the 12-11 note.
@@ -124,7 +125,7 @@ crossings are the values tickets' (`bv_off_wire` calls `bv_in_msg`; the rust wri
 ### Probed
 
 The reply-shape report (`npm run report:shapes`), on a scratch worktree of `main` 11e0df69 and on
-the branch (`--against` main's): 4617 rows, each shape in its places (handler and file level, a
+the branch rebased onto it (`--against` main's): 4617 rows, each shape in its places (handler and file level, a
 class's function, a lambda; bare, named and as a function's whole value; typed and untyped binds;
 guard and tail; positional and named args; deferred), compiled and run, each row's request
 crossing as the call object.
