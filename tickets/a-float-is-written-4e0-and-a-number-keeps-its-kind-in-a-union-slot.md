@@ -78,3 +78,48 @@ One script, js / erlang / rust, `main` at 9ee8c030 beside the branch. Each shape
 | erlang, the whole script | doesn't compile: `1e-10.0` | compiles |
 
 Not probed: the browser project apart (it runs `number_lexeme` in the suite).
+
+## Sent back from review (2026-12-17)
+
+Reviewed at `5742a28f`, on `main` 9ee8c030 (`main` is now 99522e26, the Blob landing; the branch
+merges with it cleanly). Probed on js, erlang and rust: a Decimal and a Float through
+`Decimal | Float`, `-1.5e0`, `1e21`, `5e-324`, a Decimal through `Anything`, `Integer | Decimal`
+all keep their kind and their compact form on the three; erlang builds a script with `1e-10` that
+`main` couldn't (`syntax error before: e`).
+
+1. **js writes a Decimal in a slot that allows Float as a Float**, the ticket's own case:
+
+   | Shape | js, `main` | js, branch | erlang, rust, branch |
+   |---|---|---|---|
+   | `@lit = { return [1.5, 2.5e0] }` | `%or` per element | `['%t', 'List', ['Float', 'Float']]` | `['Decimal', 'Float']` |
+   | `xs List[Decimal \| Float] = [1.5, 2.5e0]`, replied | `%or` | `['Float', 'Float']` | `['Decimal', 'Float']` |
+   | `@fromArg = (d Decimal) -> [d, 2.5e0]`, sent `{ fromArg: 1.5 }` tagged `Decimal` | `%or` | `['Float', 'Float']` | `['Decimal', 'Float']` |
+   | `@viaUnion = (x Decimal \| Float) -> [x]`, sent a Decimal | — | `['%t', 'List', 'Float']` | `['%t', 'List', 'Decimal']` |
+
+   A value read in as a Decimal leaves as a Float: js holds it as a Number in a union slot, and
+   `_bvAsKind` and the new `lexemeIn` (`kinds.includes('Float') ? 'Float'`) call any Number there a
+   Float. The receiver then reads `1.5` as a Float. (`[1.5]` alone, a `List[Decimal]`, is right.)
+
+2. **Negative zero:** erlang and rust write `-0e0`; js's `floatLexeme(-0)` (`toExponential`) drops
+   the sign, so js writes `0e0`, and the strict reader (`wireParse` `check`) refuses `-0e0` as
+   "a Float, its compact form 0e0".
+
+   ```brevity
+   @negZero = {
+     z Float = 0.0e0 * -1.0e0
+     return z
+   }
+   ```
+
+   js `re: 0` (the sign lost); erlang and rust `re: "-0e0: a Float, its compact form 0e0"` (the
+   harness's refusal of a correct reply). `main` wrote `0` on js and rust.
+
+Not probed: the browser project apart.
+
+### Before readying again
+
+1. On js, a Decimal in a slot that allows Float (a literal, an arg, a value read in, through a
+   union param) is held as a Decimal and tagged `Decimal`, as on erlang and rust: a runtime test on
+   every target with the four shapes above.
+2. Negative zero goes as `-0e0` on every target, `floatLexeme` and the strict check included,
+   with a test.
