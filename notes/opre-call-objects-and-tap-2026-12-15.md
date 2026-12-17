@@ -68,8 +68,10 @@ method names: a message is what `$tap` takes.
   A same-target step is a call object, never a message.
 - **No shorthand** `{ $tap: "pop!" }`: an op is itself an object (`{ $set: 100 }`), so the arg's
   being a message is what keeps it unambiguous.
-- **A chain continues only through actors** (`opre-op-chains-2026-11-15.md`: every step but the
-  last yields an address). To act on the subject after a step that yields a value, tap the step.
+- **A chain continues through whatever a step returns** (the user, 2026-12-17; `self` is the
+  common case, not a rule): a value or an address, the next step its method, so
+  `["val", { "$as": "Text" }]` coerces `val`'s reply. To act on the subject again after a step,
+  tap the step.
 
 A flat target shift (`["$new", { $target: "&:child" }, { $set: 100 }]`) was weighed and set aside:
 it has no end, so a reader tracks the current target through the chain, and a scope end

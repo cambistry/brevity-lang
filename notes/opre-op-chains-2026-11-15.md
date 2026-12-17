@@ -25,11 +25,13 @@ today's messages are already chains.
 - **Each step's subject is the previous step's result.** The subject changes from result to
   result: in the last example `first_child` runs on the new actor, `created_at` on the child it
   returned, and the reply is a scalar.
-- **Every step but the last must yield an address.** There is nothing else to send the next step
-  to. A non-address result before the last step is an error.
-- **The last step may yield a value** or an address. The chain's reply is the last step's result.
-- **Usually** the chained steps are `!` methods returning self, but nothing in Opre requires
-  that; a step returning another actor's address moves the chain to that actor.
+- ~~Every step but the last must yield an address.~~ **Superseded (the user, 2026-12-17): a
+  chain continues through whatever a step returns,** a value or an address; the next step is
+  that result's method (`["val", { "$as": "Text" }]` coerces `val`'s reply).
+- The chain's reply is the last step's result.
+- **Usually** the chained steps are `!` methods returning self, the common case, but nothing in
+  Opre requires that; a step returning another actor's address moves the chain to that actor, and
+  one returning a value moves it to that value.
 
 ```js
 { id: "1", op: ["$new", [123], "tweak!"], to: "Class", ty: [["Integer"]] }
