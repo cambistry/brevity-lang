@@ -110,9 +110,25 @@ code byte-identical on all three targets.
 | `-> ((x Integer) -> x + 1, 2)`, a whole value | same tuple, `%f` with args | same, js erlang rust |
 | `n \|> ((0) -> "z", (m Integer) -> "n")`, clauses only on a line | an error (`[ ]` form there) | overload: "z", "n" |
 | `t = (() -> 1, 2)`, `a, b = t`, `a() + b` | rust: "as Integer: got null" | same: filed `rust-a-lambda-destructured-from-a-tuple-and-called-replies-null` |
+| `n \|> ((x Integer) -> x + 1)`, bound, on a line of its own, a guarded block; `() \|> (() -> n)`; `((x Integer) -> x + 10)(n)` whole and bound (second review) | error ("The right of '\|>'…"); the call bound fails on `main` too | 4, 14, 1/4, 3, 13, 23 on all three |
+| `f = (0 -> "z", else -> "o")` and the like bound in a handler's body, a class function's; one per line in a body | error; `f = [ … ]` in a body: js `#<:>`, rust doesn't build | "z"/"o", 1/2, "n", "Z"/"O" on all three |
+| a group of lambdas alone, at file level, in a body, replied, a whole body, piped, one per line | error (a parse error) | "a clause that takes any value … is the last", each |
+| `return if (n > 0) () else ()`, `… (1, k: "a") else (2, k: "b")` | error | `re: [], ty: []`; `ty: ['Integer', {k: 'Text'}]` on all three |
+| `x = ()` then `x == ()`; `x () = ()`, `c *() = ()`; `[(), ()]` | error | each refused, its rule's message |
+| `() == ()`, `a == b` of two tuples | `a == b`: js false, erlang true, rust doesn't build | same: filed `two-tuples-compared-with-differ-by-target` |
+| `h (Integer) -> (Text) = ()` / `k = ()` at file level, `f = ()` in a body, called, never added to | `Function()`: "'()' is not a value" | "… is the empty overload, and no clause is added to it …" |
+| `[(x Integer) -> x * 2, n]`, its size | compiles | 2 on all three |
+| `[&f, n]` replied | rust tags the function `Text` | same: filed `rust-a-function-in-a-list-of-mixed-types-is-tagged-text` |
+| `xs[1]` of a List | js error, erlang and rust don't build | same: filed `a-list-indexed-with-brackets-compiles-to-broken-code` |
+| `[&f](n)`; `f (Integer) -> (Text) = []` | internal error; "function signature mismatch" | "A List isn't called …"; "… got a List, which isn't a function: the empty overload is '()'" |
+| `x Integer \| null = (1, 2)`; `p Point = (1, 2)` / `= 1, 2` | compile (`Point` coerced to `Point(1, 2)`) | "Cannot bind …" |
+| `((0, y) -> y, else -> 0)`; `(a, b) \|> ((0, y Integer) -> y, else -> 0)`; `a \|> (0 -> 1, else -> 2)` of a Text | "Param '__clause1' …", "'__clauses0()' call …" | "Argument 2 of the overload 'one' …", "An overload in parens doesn't match …", "the overload passes its argument 1 a Text …" |
+| a class function's param named as a file cell, given to a local function | js and rust `error` | same: filed `a-class-function-s-param-named-as-a-file-cell-reads-the-cell-in-a-local-call` |
 
 Not probed: an overload in parens as a call's arg beside others, and `<<` of a group (Stage B
-makes a group an overload value).
+makes a group an overload value); browser and dom (the full suite runs them); `() |> (else -> 1)`,
+an `else`-only group given no args, still refused ("An overload in parens doesn't match …"): `else`
+taking any arity is Stage B's (the note's "Entries").
 
 ## Answered: sent back from review (2026-12-16)
 
@@ -154,7 +170,36 @@ Before readying again:
 3. The decisions record `fn(())` for the empty tuple only, the user's, 2026-12-16.
 
 
-## Sent back from review (2026-12-16, second)
+## Answered: sent back from review (2026-12-16, second)
+
+1. A function in parens called where it's written, `|>` or `(…)(n)`, is lifted as an overload
+   is (`settleClauseCalls`, src/parser.js; a lambda of one value replies it); runtime tests on
+   every target. `if.test.js`'s case stays `toThrow`: it tests `if (c) -> v`, no form, and fails
+   there.
+2. A clause group wins over a tuple in a body's bind (`atParenObject`). An overload's body is a
+   `Return`, as a lambda's, and a `Reply` where it becomes a named function (`asNamedBody`,
+   src/clause_lists.js): a body-bound overload replied `#<:>` on js and didn't build on rust,
+   one per line and on `main` too. Runtime tests, a handler's and a class function's.
+3. A typed name takes any value in its argument (the heads share a type), so the "takes any value
+   is last" check counts it, unless its clause can `return unhandled`. A group of lambdas alone is
+   that error wherever it stands: tests in six positions.
+4. A tuple built in a reply is tagged from its value on erlang and rust (`ty: []` for `()`). A
+   bare read of an empty overload is refused (src/bare_calls.js); `x ()`/`c *()` are raw shapes;
+   `[(), ()]` refused. Tests for each.
+5. A call by name of an empty overload never added to is a compile error (`checkEmptyOverloadCalls`,
+   src/validate.js), so rust has nothing to emit; the file-level `'()' is not a value` is gone.
+   `overload.md`: unhandled from outside (`@f = ()`), a failed call inside a function, as any
+   overload's unmatched call.
+6. A List's lambda element is a function value on rust (its `expr` was taken for the element).
+   Tests: a lambda and a bare value in brackets are two elements; `[&f](n)`; the `= []` message.
+7. A tuple fits no declared type but a shape: a union, a term (the "Slice 9" coercion of
+   `p Point = (1, 2)` into `Point(1, 2)` removed, src/extract_passes.js:
+   `notes/term-declares-a-value-type-2026-12-08.md`, a term is its own type). Tests.
+8. Errors name an overload's args by place and an overload in parens by its form; `overload.md`'s
+   example is `((0, y Integer) -> y, else -> 0)`. Tests.
+9. The section heading reads "Overloads in parens".
+
+### As sent
 
 The first send-back's three steps are done (`79f01076`). An independent review of `79f01076`
 against `origin/main` (bracket form on `main`), plus my check of findings 1–3 on js, found:
