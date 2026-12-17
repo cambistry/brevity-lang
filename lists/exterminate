@@ -1,3 +1,4 @@
+opre-a-file-removed-between-its-stat-and-its-read-throws-in-a-dir-s-watch
 an-overload-piped-inside-another-overload-s-clause-fails
 a-list-indexed-with-brackets-compiles-to-broken-code
 rust-a-function-in-a-list-of-mixed-types-is-tagged-text
