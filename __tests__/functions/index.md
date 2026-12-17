@@ -58,8 +58,9 @@ next line: `n Integer =` then `40 + 2`.
 - Return forms include implicit tail expressions, `return value`, `return :name`, named
   replies, positional replies, and silent `name.` functions (`=> .` in docs).
 - A function that writes is named `!` or `.`; no mark means read-only. A `!` function
-  has no tail return: falling off the end returns `self`, `return v` returns `v`
-  (`bang.test.js`).
+  with no return type in its header has no tail return: falling off the end returns `self`,
+  `return v` returns `v` (`bang.test.js`); one with a type (`: T`) replies its tail
+  (`return_types.test.js`).
 - Docs and function types state the effect in the arrow: `->` reads, `=>` writes,
   `~>` claims to read. `=> self` and `=> .` are the self-returning and silent forms.
 - `untracked` cells, functions and nested actors don't count as writes.

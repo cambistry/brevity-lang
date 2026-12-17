@@ -12,6 +12,8 @@ environment.
 - Factory-style end-to-end browser workflows.
 - Nested templates.
 - XML/text interpolation in browser-hosted output.
+- `use JS::eval` as the grant for running JavaScript (`document` has no eval).
+- The global address boundary and the page router's bare `to`/`fr`/`ty` fields.
 
 ## LLM Rules
 

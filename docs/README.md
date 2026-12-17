@@ -35,7 +35,7 @@ The feature notes are written alongside tests. They are useful when you want to
 see how a language idea behaves in concrete cases.
 
 - [Plover / Interop](../__tests__/cam/index.md)
-- [Classes](../__tests__/constructors/index.md)
+- [Classes](../__tests__/classes/index.md)
 - [Functions](../__tests__/functions/index.md)
 - [Keywords](../__tests__/keywords/index.md)
 - [Operators](../__tests__/operators/index.md)

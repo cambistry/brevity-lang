@@ -34,7 +34,7 @@ describe('type authority tag — perspective translation (browser)', () => {
   it('a relative . Name tag gets the boundary address on the way out', async () => {
     const actor = await forwardingActor('main');
     await actor.sendAsync({ id: '1', op: { fwd: { p: [3, 4] } }, fr: 'Tester', 'ty': { p: ':Point' } });
-    // The boundary ('main') resolves the self token: `. Point` → `main Point`.
+    // The boundary ('main') fills in the leading colon: `:Point` → `main:Point`.
     // Payload stays wire-shaped.
     expect(actor.posts[0]).toEqual(expect.objectContaining({
       op: { take: { p: [3, 4] } },

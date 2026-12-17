@@ -137,10 +137,9 @@ describe('repeat while — lexical scope', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Tail-repeat as Void return — a function whose tail is `repeat …` answers
-// `re: []` on the wire (loops yield no value). Works for public handlers and
-// private lambdas alike. The loop runs for its side effects; the void return
-// is implicit.
+// Tail repeat — a loop yields no value, so a `!` function whose tail is `repeat …`
+// answers itself (`re: '#<:>'`) on the wire, and a private lambda's call completes
+// with nothing to take. The loop runs for its side effects.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('repeat while — tail repeat in a `!` function → self', () => {
@@ -197,8 +196,8 @@ describe('repeat while — tail repeat in a `!` function → self', () => {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Compile errors — repeat is unassignable. Like the bare `()` literal, it
-// cannot appear in expression position. The implicit-tail return is a
-// "nothing here" report on the wire, not a value.
+// cannot appear in expression position, and a lambda whose tail is a loop
+// gives no value to bind.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('repeat while — compile errors (repeat is non-assignable)', () => {

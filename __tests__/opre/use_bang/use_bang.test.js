@@ -78,7 +78,7 @@ describe('opre — use!', () => {
     const open = outside.find((m) => m.op === 'open');
     expect(open).toEqual(expect.objectContaining({ op: 'open', to: 'gate' }));
     expect(await count('n')).toBe(111n);
-    // The body's own call names no \`fr\`: its reply goes to the actor's file.
+    // The body's own call names no `fr`: its reply goes to the actor's file.
     host.send(app, { id: open.id, re: 'open', ty: 'Text', to: join(root, 'app', 'slow.bv') });
     expect(await host.send(app, { id: '17', op: 'ping', to: './slow', fr: 'c' }))
       .toEqual({ id: '17', re: 'pong', ty: 'Text', to: 'c' });

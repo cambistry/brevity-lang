@@ -38,8 +38,9 @@ another actor, another handler or a function. The actors keep their state and go
 answering.
 
 A failed `as` in a class's constructor block fails the construction: the calling handler
-reports `error`, and so does `$new`, under `$new`. No actor is made and no address
-is taken.
+reports `error`, and so does `$new`, under `$new`. No actor is made, though its ID
+is spent: the failed address answers nothing, and the next `$new` takes the ID
+after it (`:Good:2`).
 
 ## LLM Rules
 

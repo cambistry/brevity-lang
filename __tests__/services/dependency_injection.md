@@ -28,7 +28,6 @@ Meaning:
 ## Tested Behavior
 
 - Single and multiple dependency entries compile.
-- Comma-separated dependency entries compile.
 - Bare dependency declarations parse, but `compile()` rejects them unless the
   host supplies an interface through `options.remotes`.
 - Silent calls send outgoing messages and do not wait for a value.

@@ -21,19 +21,19 @@ Use `@name` for public operations.
 ```brevity
 @status = () -> ok: "ready"
 
-@echo = (text: Text) ->(:text)
+@echo = (text: Text) -> :text
 ```
 
 A longer handler can use lineal form:
 
 ```brevity
-@add
-  =
+@add = (
   a: Integer
   b: Integer
-  =
+) -->
   sum Integer = a + b
   return :sum
+end @add
 ```
 
 ## Dependencies
@@ -41,7 +41,7 @@ A longer handler can use lineal form:
 Declare dependencies with `use`: one or more entries, comma-separated.
 
 ```brevity
-use "/services/db": DB {
+use DB = "/services/db" as {
   lookup (key: Text) -> (value: Text)
 }
 ```
@@ -49,7 +49,7 @@ use "/services/db": DB {
 Then call through the alias:
 
 ```brevity
-@query = (key: Text) {
+@query = (key: Text) -> {
   :value Text = DB.lookup(:key)
   return :value
 }
@@ -60,7 +60,7 @@ Then call through the alias:
 Construct a remote-declared class with `*Alias(...)`.
 
 ```brevity
-use "WebView": WebView *(path: Text) -> {
+use WebView = "WebView" as *(path: Text) -> {
   open. () => .
   close. () => .
 }
@@ -79,8 +79,8 @@ A `*Type` cell holds mutable state. Write it with `<-`.
 ```brevity
 content *Text = "initial"
 
-@set_content! = (v: Text) { content <- v }   \ writes, returns self
-@bump. = (v: Text) { content <- v }          \ writes, silent
+@set_content! = (v: Text) -> { content <- v }   \ writes, returns self
+@bump. = (v: Text) -> { content <- v }          \ writes, silent
 ```
 
 Prefer public mutation handlers instead of hidden writes.
@@ -100,7 +100,7 @@ Prefer public mutation handlers instead of hidden writes.
 count *Integer = 0
 
 @total = () -> count
-@inc! = (by: Integer) { count <- count + by }
+@inc! = (by: Integer) -> { count <- count + by }
 @take! = {
   v Integer = count
   count <- 0
@@ -113,16 +113,14 @@ first: `v Integer = c.take!()`.
 
 ## DOM / Factory Shape
 
-A factory-style actor can return DOM-like structures from a public handler.
+A factory-style actor can return DOM-like structures from a public handler. Each tag is imported from the host's `HTML` service, whose document the host supplies.
 
 ```brevity
-use "DOM": DOM {
-  div. () => .
-}
+use HTML::div
 
 content *Text = "initial"
 
-@bump. = (v: Text) { content <- v }
+@bump. = (v: Text) -> { content <- v }
 @create = () -> <div>{{ content }}</div>
 ```
 

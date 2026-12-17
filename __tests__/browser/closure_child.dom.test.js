@@ -45,9 +45,9 @@ async function expectEmission(script, ...steps) {
 //
 // Addresses in local form (`#<:create:@0>` as the sender emits) get the sender's
 // address prepended by the parent routing layer (harness) on outbound —
-// `#<main:create:@0>`. Global form (word-char start
-// inside the angles) is left alone. The discriminator is the leading char:
-// non-word = local, word = global.
+// `#<main:create:@0>`. Global form (anything not starting with `:` inside the
+// angles, even `.` or `@`) is left alone. The discriminator is the leading `:`:
+// `:` = local, anything else = global (address_boundary.dom.test.js).
 //
 // Tests here use a capture-only harness (no HTML responder). Only the first
 // outbound `$new` lands in posts before the await chain blocks on a reply;
@@ -148,7 +148,7 @@ describe('template emission — structured children wire shape', () => {
   // ── Nested elements: pre-dispatched, addresses placed in parent children ─
   //
   // Codegen walks nested DomConstructors with sequential awaits. Each nested
-  // `new` posts before its await resolves; the returned address is placed
+  // `$new` posts before its await resolves; the returned address is placed
   // into the parent's children array. Here the capture-only harness never
   // replies, so only the first pre-dispatch lands in posts — the inner <h1>
   // (source-first nested element). End-to-end nesting (all posts flowing,
@@ -175,8 +175,8 @@ describe('template emission — structured children wire shape', () => {
   // The harness is the parent of the spawned actor. It translates outbound
   // messages as they leave the child: fills in `fr` if the child omitted
   // it (selfAddr = 'main' by convention), prepends selfAddr to local-form
-  // `fr` values, and rewrites payload `#<:@N>` addresses to
-  // `#<selfAddr:@N>` space-inside-angles form.
+  // `fr` values, and rewrites payload local addresses (`#<:create:@N>`) to
+  // `#<selfAddr:create:@N>`.
   describe('parent-layer translation on outbound', () => {
     it('a local-form `from` on outbound (the sending function, `:create`) is prefixed with selfAddr', async () => {
       const script = `
@@ -204,7 +204,7 @@ describe('template emission — structured children wire shape', () => {
 
   // ── Integration with Phase 1: the emitted closure is subscribable ───────
   //
-  // Once the `new` op is emitted with `#<:create:@0>` in children, the hole is a
+  // Once the `$new` op is emitted with `#<:create:@0>` in children, the hole is a
   // real subscribable handler on the enclosing actor, at that address. A caller
   // who has learned the address can subscribe to it directly.
   describe('emitted closure address is independently subscribable', () => {

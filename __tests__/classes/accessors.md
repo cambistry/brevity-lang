@@ -64,11 +64,12 @@ File params publish the same way:
   `value Integer = box.value()`. `:value Integer = box.value()` is a compile
   error.
 - The service document lists published params as props (read-only fields; not addresses, so not subscribable)
-  (`value Integer`), on the class entry or at the top level for file params.
+  (`value: [{ re: ['Integer'], writes: false }]`), under the class entry's
+  `instance.public` or at the top level for file params.
 - A published param and a handler of the same name is a compile error.
 - `@` on a function or handler param is a compile error.
 - A subclass may override an inherited accessor, keeping its type.
-- Retired, each a parse error with a hint: `(name) Type`,
+- Retired, each a parse error: `(name) Type`,
   `(name) :accessor Type`, `name: :accessor Type`,
   `name: (alias) :accessor Type`.
 

@@ -149,7 +149,7 @@ describe('public function return — lineal form', () => {
       :a
     end @spaciousSingle
 
-    \ two named fields, blank-line terminated
+    \ two named fields, one per line
 
     @spaciousTwo = (
       a: Integer
@@ -172,7 +172,7 @@ describe('public function return — lineal form', () => {
         result: 99
     end part
 
-    \ ->() empty parens — next function follows immediately
+    \ return () — next function follows immediately
 
     @emptyParens = () -->
       return ()
@@ -181,7 +181,7 @@ describe('public function return — lineal form', () => {
       return answer: "pong"
     end @afterEmpty
 
-    \ whitespace-only blank line terminates
+    \ a whitespace-only line between functions
 
     @greet = () -->
       return

@@ -2,9 +2,9 @@ import { expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // >> prepend operator — mutates a stateful list ref by adding the LHS value to
-// the head. Right-associative; the chain `a >> b >> *list` is equivalent to
-// concatenating [a, b] onto the front of *list (final: [a, b, ...orig]).
-// Statement-level only: validate.js rejects `>>` used as a sub-expression.
+// the head. Right-associative; the chain `a >> b >> list` is equivalent to
+// concatenating [a, b] onto the front of list (final: [a, b, ...orig]).
+// Statement-level only: `>>` used as a sub-expression doesn't compile.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('>> single-value prepend', () => {

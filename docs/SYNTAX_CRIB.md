@@ -206,7 +206,7 @@ view = *WebView(path: "/main")
 
 Inside an actor these are three different names, for functions and declared actors alike. Each may be
 declared beside the others, and a call reaches only the one it spells. Outside, only `@a` is
-exposed: it's `@a` on the wire, and `.a` in the Brevity that calls it.
+exposed: it's `a` on the wire (`a` is `~a` and `#a` is `#a`, both in-process only), and `.a` in the Brevity that calls it.
 
 ```brevity
 @Box = *{ @who = () -> "public" }

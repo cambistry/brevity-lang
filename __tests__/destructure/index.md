@@ -50,12 +50,14 @@ Multiple `_` entries create no bindings.
 a, ... = args            \ the first positional, at any arity
 ```
 
-One name takes a value of one positional value and nothing else. Of a declared type with more
-fields it is a compile error; of a tuple whose shape isn't known here (a rest param's), it fails where it runs:
+One name takes a value's one positional value; named values beside it are left. A declared
+type's value is taken apart from its spread (`...p`); `(a) = p` is `a = p`, the whole value. Of a
+spread with more positional fields it is a compile error; of a tuple whose shape isn't known here
+(a rest param's), it fails where it runs:
 
 ```brevity
-(a) = One(7)             \ 7
-(a) = Point(1, 2)        \ compile error: write `a, ... = p`, or `a = p` for the whole value
+(a) = ...One(7)          \ 7
+(a) = ...Point(1, 2)     \ compile error: write `a, ... = ...p` or `a, _ = ...p` for the first
 ```
 
 ## File-Level Dependency Destructure
@@ -104,8 +106,9 @@ a Integer, n: Integer = f(1)
 ## Interface Requirement
 
 Destructured dependencies need a remote service document at compile time unless
-the interface is otherwise known. Tests pass remote service strings through
-`compileSource(..., { remotes: [...] })`.
+the interface is claimed inline (`use :greet = "./greeter" as { … }`); without either it
+is a compile error (`has no type`). Tests pass service documents through
+`compileSource(..., { remotes: [{ path, service }] })`.
 
 ## LLM Rules
 

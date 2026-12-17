@@ -1,6 +1,8 @@
 # Values
 
-LLM orientation: this directory covers local bindings and public constants.
+LLM orientation: this directory covers local bindings (typed, inferred from their value, and a
+name being a local or a cell in one block, not both), public constants, and values keeping
+their kind through an `Anything` param.
 
 ## Locals
 

@@ -17,7 +17,7 @@ and then compile with the resolved context.
   rendering, unresolved remotes, extract-to-compile round trips.
 - `interface.test.js`: public handler signatures, silent functions, overloads,
   optional args, private helper exclusion.
-- `constructor_interface.test.js`: public class signatures and the actor
+- `actor_interface.test.js`: public class signatures and the actor
   method surfaces they produce.
 - `subclass_interface.test.js`: subclass class surfaces, parent spreads,
   multi-parent rendering (`C A ^ B ^ *(c: Integer) -> { … }`).
@@ -73,7 +73,8 @@ Coerced = Other as *(a: Integer) -> { get () -> (value: Integer) }
 - Public service documents omit `@` from handler names.
 - Entries have no colon: `name (params) -> (returns)`, `Name *(params) -> { … }`.
 - Silent handlers render with their dot: `notify. (Text) => .`.
-- Optional args render with `?`.
+- Optional args render as `["%opt", T]` in the JSON document, bracketed (`(Text, [Text])`) in
+  the text notation.
 - Private `#name` and bare helper functions do not appear in service docs.
 - Public classes use `@Name = ...` when they should be exported through the
   service interface.

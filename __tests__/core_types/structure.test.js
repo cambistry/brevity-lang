@@ -206,7 +206,7 @@ describe('structure — runtime', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Runtime errors (deferred)
+// Compile errors
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('Tuple destructuring — compile errors', () => {

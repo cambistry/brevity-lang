@@ -2,8 +2,9 @@ import { expectBehavior } from '../helpers.js';
 
 // Wire serialization and ty annotation for typed payloads. A typed value goes
 // on the wire as a list (notes/positional-type-fields-2026-11-26.md): its
-// positional values, then its present named values in one trailing object:
-// `Point(1, 2)` → `[1, 2]`, `Game(true, turn: 5)` → `[true, { turn: 5 }]`.
+// positional values, then its named values in one trailing object:
+// `Point(1, 2)` → `[1, 2]`, `Game(true, turn: 5)` → `[true, { turn: 5 }]`; a lone value is
+// itself and named values alone their object (`T(a: "x")` → `{ a: 'x' }`).
 // A value is whole: a field a construction omits holds its default. A field holding null is
 // sent as null, absent not being null: `Game(turn: 3)` → `[null, { turn: 3 }]`. Coming in,
 // the positional values are a prefix, and a field the sender omitted takes its default.
@@ -258,7 +259,8 @@ describe('type wire — null fields', () => {
 });
 
 // A List of a type goes out as a list, each element in the wire form one value of the type
-// has: `[T(a: "x")]` → `[[{ a: 'x' }]]`, tagged `List[T]`.
+// has, tagged `List[T]`: `[T(a: "z"), T(a: "w")]` → `[{ a: 'z' }, { a: 'w' }]`; a List of one
+// collapses to its element, `[T(a: "x")]` → `{ a: 'x' }`, tagged `['%t', 'List', ':T']`.
 describe('type wire — a List of a type', () => {
   it('replied from a cell', async () => {
     await expectBehavior(script,

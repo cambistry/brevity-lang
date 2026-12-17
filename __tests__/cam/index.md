@@ -25,7 +25,7 @@ construction, callback flow, and outgoing wire messages.
 - `interop.test.js`: request/reply, silent cross-actor calls, three-actor chains,
   and callbacks.
 - `protected_labels.test.js`: a protected label on the wire takes a leading
-  `~` (`~val`, `~double`); `$set` to `. ~val` is answered from inside only, and
+  `~` (`~val`, `~double`); `$set` to `:~val` is answered from inside only, and
   `$set` to a token that isn't a cell answers unhandled.
 - `remote_instance.test.js`: `*Name(...)` sends `$new`; the returned
   `#<Type:id>` address (`#<./thing:9>`) is used for later method calls on the actor.

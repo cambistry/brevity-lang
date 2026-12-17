@@ -3,10 +3,10 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 // End to end: an element a script makes, its text a reactive hole.
 //
-//   `{{ content }}` is a closure of the factory's, at `:@0`, so `<div>{{ content }}</div>`
-//   sends `$new` to HTML with `children: ['#<:@0>']`. Leaving the factory, an address in
-//   a message is read from the factory's own: `#</factory:@0>`.
-//   HTML makes the element and sends `$sub` to `/factory:@0`; the closure replies with
+//   `{{ content }}` is a closure of `create`'s, at `:create:@0`, so `<div>{{ content }}</div>`
+//   sends `$new` to HTML with `children: ['#<:create:@0>']`. Leaving the factory, an address in
+//   a message is read from the factory's own: `#</factory:create:@0>`.
+//   HTML makes the element and sends `$sub` to `/factory:create:@0`; the closure replies with
 //   its value, and HTML sets the text node.
 //   A write to `content` runs the closure again, and its new `re` goes to the same
 //   subscription: HTML updates the text node.
@@ -42,9 +42,9 @@ describe('factory end-to-end', () => {
     const page = await loadPage(html, { sources: { '/factory.bv': factorySource } });
     const factory = await page.connectActor('/factory');
 
-    // The factory's @create sends `$new` to HTML with children ['#<:@0>'], which
-    // leaves as ['#</factory:@0>']; HTML makes the element, sends `$sub` to
-    // `/factory:@0`, receives the value ("initial") and sets the text node before
+    // The factory's @create sends `$new` to HTML with children ['#<:create:@0>'], which
+    // leaves as ['#</factory:create:@0>']; HTML makes the element, sends `$sub` to
+    // `/factory:create:@0`, receives the value ("initial") and sets the text node before
     // the factory's reply (the element's address) reaches the caller.
     await expectBehavior(factory,
       { input: { id: '1', op: 'create', fr: 'caller' } },

@@ -4,9 +4,10 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 // *List[class] — peers hold an actor-ref to a list of their own kind.
 //
 // Each Peer is constructed with `P: peers`, where `peers` is the outer
-// list-actor. P is a live ref (shared identity, snapshot on read), so when
-// Aaron's @names runs `over(P) (p) -> p.name`, P reads the current list
-// contents — including refs back to Aaron, Betsy, and Charlie themselves.
+// list-actor. Each Peer subscribes to P (`sub P, (p List) -> { peers <- p }`)
+// and keeps its own copy, so when Aaron's @names runs `over(peers) (p) -> { p.name() }`,
+// it iterates the current list contents — including refs back to Aaron, Betsy,
+// and Charlie themselves.
 //
 // The entry that is Aaron's own ref routes back to Aaron through the parent
 // dispatcher (parent owns address resolution; child does not know its own
@@ -15,7 +16,7 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 // Coverage:
 //   - `*List[class]` as a class param type
 //   - `peers <- [Peer(...), ...]` — typed list-actor write of actor refs
-//   - `over(<remote-list-ref>)` — fetch contents from list-actor, iterate locally
+//   - `sub P, …` — subscribe to the list-actor, then `over(peers)` iterates the local copy
 //   - Published class param (`@name: Text` → @name reply)
 //   - class-routing via parent (one of the iterated peers is the caller itself)
 // ═══════════════════════════════════════════════════════════════════════════════

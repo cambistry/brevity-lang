@@ -301,7 +301,7 @@ describe('subscribe — interop (two actors, manually shepherded)', () => {
     const pub = await createActor(script);
     const sub = await createActor(subscriber);
 
-    // 1. Subscribe: caller -> sub. sub posts $sub to pub; pub replies with re:[0],
+    // 1. Subscribe: caller -> sub. sub posts $sub to pub; pub replies with re: 0,
     //    and sub's persistent handler runs, last <- 0.
     await expectActorBehavior(sub,
       { input: { id: '1', op: 'subPub.', fr: 'caller' } },
@@ -315,8 +315,8 @@ describe('subscribe — interop (two actors, manually shepherded)', () => {
       { input: { id: '1', 'ty': 'Integer', re: 0, to: 'sub', fr: 'pub' } },
     );
 
-    // 2. Set: caller -> sub. sub posts $set(77) to pub; pub notifies sub with
-    //    re:[77] on the subscription id, and sub's handler runs, last <- 77.
+    // 2. Set: caller -> sub. sub posts $set. 77 to pub; pub notifies sub with
+    //    re: 77 on the subscription id, and sub's handler runs, last <- 77.
     await expectActorBehavior(sub,
       { input: { id: '2', op: { 'setPub.': { n: 77 } }, 'ty': { n: 'Integer' }, fr: 'caller' } },
       { output: expect.objectContaining({ op: { '$set.': 77 }, to: 'pub:val', 'ty': 'Integer' }) },

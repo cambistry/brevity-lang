@@ -54,7 +54,7 @@ describe('a List\'s []', () => {
   });
 
   // A chain through an entry, by the view-chain rules: `c[k].a` reads through `[…]`, and
-  // `c[k].a <- v` puts `a` into the entry, the entry back by `set […]`, and writes the cell.
+  // `c[k].a <- v` puts `a` into the entry, the entry back by `set @[…]`, and writes the cell.
   describe('a chain through an entry', () => {
     it('a read through the entry', async () => {
       await expectBehavior(script,
@@ -76,8 +76,8 @@ describe('a List\'s []', () => {
   });
 });
 
-// A type's `[k K] = (v) -> …`: the key in the brackets, the value in the parens.
-// `set [k K] = (v, x X) -> T` puts an entry, and `c[k] <- x` on a cell writes through it. A local
+// A type's `@[k K] = (v) -> …`: the key in the brackets, the value in the parens.
+// `set @[k K] = (v, x X) -> T` puts an entry, and `c[k] <- x` on a cell writes through it. A local
 // bound to the type's value with no type written is of the type: its `[k]` is the entry.
 describe('a type\'s []', () => {
   const script = `

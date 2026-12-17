@@ -24,7 +24,7 @@ describe('function return — all forms', () => {
       return :result
     end @implicitAssign
 
-    \ explicit positional — ->(x as Integer)
+    \ explicit positional — return (x as Integer)
 
     @explicitPos = () -->
       fn = (a Integer) -> {
@@ -43,7 +43,7 @@ describe('function return — all forms', () => {
       return :x, :y
     end @explicitMultiPos
 
-    \ explicit named — ->(:x), ->(result: expr)
+    \ explicit named — return (:x), return (result: expr)
 
     @explicitNamed = () -->
       fn = (a Integer) -> {

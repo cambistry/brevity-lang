@@ -46,7 +46,7 @@ describe('silent functions — runtime', () => {
     a *Integer = 0
     b *Integer = 0
 
-    \ store: dot on same line as state mutation
+    \ store: a silent lineal handler that writes state
 
     @store. = (
       msg: Text
@@ -199,7 +199,7 @@ describe('silent functions — runtime', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Empty lineal silent body: the blank line after `=` ends it
+  // Empty lineal silent body: `-->` then its closer, `end fireEmpty`
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('silent function — empty lineal body — lineal private function — empty body is silent', async () => {

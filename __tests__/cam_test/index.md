@@ -8,7 +8,7 @@ harness. These messages are for inspection and controlled mutation.
 Reads actor state:
 
 ```json
-{ "id": "1", "test": { "get": "count" }, "fr": "t" }
+{ "id": "1", "test": { "get": "~count" }, "fr": "t" }
 ```
 
 Reads a cell by its wire name (`~x`, `x`). A child actor's cell is read with `target`, the run of wire names that reaches it, space-delimited: `{ "get": "~value", "target": "~o ~inner" }`.
@@ -28,12 +28,13 @@ Exercises an actor's `update` path through the test harness.
 
 ## `test.op`
 
-Dispatches public or private ops directly for tests. It bypasses normal schema
-validation in tested cases, so no `ty` is required.
+Dispatches public or private ops directly for tests. It does not bypass schema
+validation: an op with args still needs a `ty`, or it is refused with
+`schema_required`, as from anyone.
 
 A protected op is spelled with a leading `~` (`~double`), as on the wire. A `to`
 is forwarded, so a protected cell is set from inside by
-`{ "test": { "op": { "$set": 5 }, "to": ":~val" } }`.
+`{ "test": { "op": { "$set": 5 }, "ty": "Integer", "to": ":~val" } }`.
 
 ## LLM Rules
 

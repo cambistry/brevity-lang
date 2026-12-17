@@ -7,10 +7,11 @@ forms in the browser target.
 
 - Element parsing and tags.
 - Attributes and attribute validation.
-- Dependency-injection spread into element/browser contexts.
+- Dependency-injection spread into element/browser contexts, and DI tag validation.
 - Reactive elements.
 - `onclick` handling.
-- Text interpolation.
+- `<style>` sheets, per-tag manifest smoke tests, and native DOM events (`HTML::Event`).
+  Text interpolation itself is tested in `xml/`.
 
 ## LLM Rules
 

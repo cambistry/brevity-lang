@@ -12,7 +12,7 @@ const { ast, interface: iface } = extract(source)
 Returned fields used by tests:
 
 - `ast`: parsed program.
-- `interface.params`: compact file-level class/dependency summary.
+- `interface.params`: compact summary of the file's construction-time params and dependencies.
 - `interface.service`: public service document for handlers and public
   classes.
 
@@ -24,7 +24,6 @@ types only.
 
 - `"/db": { … }`: service dependency with an inline interface.
 - `"./thing": *( … ) -> { … }`: class dependency with an inline profile.
-- `"./thing": #`: class dependency; the profile comes from the remote.
 - `"/db":`: dependency; its type comes from the remote.
 - `"name": Type`: named scalar param (a renamed param shows its key).
 - `Type`: positional scalar param.

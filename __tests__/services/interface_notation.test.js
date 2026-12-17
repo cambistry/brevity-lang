@@ -8,9 +8,10 @@ import { documentShape } from '../../src/service_doc.js';
 //   term Point(Integer, Integer)        value type declaration
 //   my_func (Type) -> (Type)              function
 //   Counter *(k: Type) -> { … }           constructor (body always written)
-//   set name (Type)                       settable field
-//   cell *Type                            ref cell
-//   name Type                             read-only field
+//   set name (Type)                       write-only cell
+//   cell *Type                            writable cell
+//   cell &Type                            read-only cell
+//   name Type                             prop (read-only, not a cell)
 
 describe('service document — entry forms', () => {
   it('function: name (params) -> (returns)', () => {

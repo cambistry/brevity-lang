@@ -297,7 +297,7 @@ describe('xml tags — runtime', () => {
     );
   });
 
-  // ── R:untime XML equivalent to function call syntax ─────────────────────────
+  // ── Runtime: XML equivalent to function call syntax ─────────────────────────
 
   it('XML tags — equivalence with function syntax — XML and function call produce same string result', async () => {
     await expectBehavior(script,

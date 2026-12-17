@@ -7,7 +7,7 @@ const opIn = (node, name) => node?.public?.[name]
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // A `!` function writes. Its return paths say what it yields: falling off the end
-// returns self, `return v` returns v, and there is no tail return. A self-return
+// returns self, `return v` returns v, and, with no type in its header, there is no tail return. A self-return
 // is `{ re: '#<:>', ty: '*' }`, with the parent promoting the address.
 // Design: notes/mutation-suffix-2026-10-31.md.
 // ═══════════════════════════════════════════════════════════════════════════════

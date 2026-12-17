@@ -4,7 +4,7 @@ import { expectBehavior } from '../helpers.js';
 // Implicit return from curly-brace functions
 //
 // In a { body } block, the last expression is the return value.
-// The syntax is the same as what would follow -> in an explicit return.
+// The syntax is the same as what would follow `return` in an explicit return.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // ── Fixture 1: lambda returns: single and multi-value, sigil, spread, and

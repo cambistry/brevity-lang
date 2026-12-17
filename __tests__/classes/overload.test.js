@@ -419,7 +419,7 @@ describe('class overload — runtime', () => {
   // Constructor optional args and overloading
   // ═══════════════════════════════════════════════════════════════════════════════
   
-  // ── Delimited form: *(params) { body } ───────────────────────────────────────
+  // ── Delimited form: *(params) -> { body } ────────────────────────────────────
 
   it('constructor optional args — delimited form — typed positional — both provided', async () => {
     await expectBehavior(script,

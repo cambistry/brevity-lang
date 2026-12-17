@@ -431,7 +431,7 @@ The returned actor address remains messageable.
 
 ## Types
 
-Types declare value shapes with `::`:
+Types declare value shapes with `term`:
 
 ```brevity
 term Point(Integer, Integer)

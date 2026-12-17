@@ -50,7 +50,7 @@ describe('a handler\'s fault, kept in the log the app names', () => {
     }]);
   });
 
-  // A call that replies \`ex\` fails the handler that made it: the call's actor keeps its own fault,
+  // A call that replies `ex` fails the handler that made it: the call's actor keeps its own fault,
   // and the handler's reads as the ex it got, which names the call and why.
   it('one from a call that failed, as the call\'s ex', async () => {
     expect(await host.send(app, { id: '4', op: 'viaCalc', fr: 'c' }))

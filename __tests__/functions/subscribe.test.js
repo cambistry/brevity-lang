@@ -88,16 +88,14 @@ describe('subscribe — runtime', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
   // Subscribe on functions and closures — same multi-re protocol as cells.
   //
-  // Public (@), private (#), and parameterized functions are auto-provisioned
-  // with @subscribe. Subscribers receive an initial `re` (current computed
+  // Public (@), private (#), and parameterized functions all answer `$sub`.
+  // Subscribers receive an initial `re` (current computed
   // value) and subsequent `re`s whenever any `*` ref captured by the body
   // changes. Parameterized fns carry the caller's args on the subscribe; each
   // (subscriber, args) tuple is its own subscription on the publisher side.
   //
-  // Type disambiguator on the wire (`subscribe@pub<Type>`) only appears when the
-  // publisher casts as multiple types and the caller must pick one. In the
-  // single-projection cases exercised here, the service interface resolves the
-  // shape on both ends and no inlined <Type> is emitted.
+  // A `$sub` names no reply type: the service interface gives the shape on
+  // both ends. A parameterized one tags its args (`ty: { p: 'Integer' }`).
   // ═══════════════════════════════════════════════════════════════════════════════
   
   // ─── Section 1 ─────────────────────────────────────────────────────────────────
@@ -226,8 +224,8 @@ describe('subscribe — runtime', () => {
   });
 
   // ─── Section 3 ─────────────────────────────────────────────────────────────────
-  // Remote with stubbed publisher — subscriber imports via DI alias. Tests capture
-  // the outbound `subscribe@<field>` on the wire, inject stubbed `re` replies,
+  // Remote with stubbed publisher — subscriber imports via a `use` alias. Tests capture
+  // the outbound `$sub` to `Pub:<member>` on the wire, inject stubbed `re` replies,
   // and verify subscriber state.
   // ───────────────────────────────────────────────────────────────────────────────
 
@@ -314,7 +312,7 @@ describe('subscribe — runtime', () => {
 
 // ─── Section 4 ─────────────────────────────────────────────────────────────────
 // Interop — two actors compiled separately, messages manually shepherded.
-// Mirrors keywords/subscribe.test.js:224-277 for cells.
+// Mirrors the interop section of keywords/subscribe.test.js for cells.
 // ───────────────────────────────────────────────────────────────────────────────
 
 describe('subscribe — interop fn (two actors, manually shepherded)', () => {
@@ -356,14 +354,14 @@ describe('subscribe — interop fn (two actors, manually shepherded)', () => {
     let pubPrev = pub.posts.length;
     let subPrev = sub.posts.length;
 
-    // 1. Subscribe: caller -> sub. sub posts subscribe@pub to Pub.
+    // 1. Subscribe: caller -> sub. sub posts `$sub` to Pub's pub.
     await sub.sendAsync({ id: '1', op: 'doPubSub.', fr: 'caller' });
     await routeNew(sub, subPrev, 'pub', 'sub', pub);
-    //    pub replies with re:[0] addressed back to sub.
+    //    pub replies with re: 0 addressed back to sub.
     pubPrev = await routeNew(pub, pubPrev, 'sub', 'pub', sub);
     subPrev = sub.posts.length;
 
-    // 2. Set: caller -> sub. sub posts set@body(5) to Pub. body <- 5 -> @pub re-evaluates -> re:[10].
+    // 2. Set: caller -> sub. sub sets Pub's body to 5. body <- 5 -> @pub re-evaluates -> re: 10.
     await sub.sendAsync({ id: '2', op: { 'setRemote.': { n: 5 } }, 'ty': { n: 'Integer' }, fr: 'caller' });
     await routeNew(sub, subPrev, 'pub', 'sub', pub);
     await routeNew(pub, pubPrev, 'sub', 'pub', sub);

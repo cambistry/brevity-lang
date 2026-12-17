@@ -8,7 +8,7 @@ import { compileSource, createActor, expectBehavior } from '../helpers.js';
 //
 // Otherwise it is `use`. It runs where it is evaluated, as a one-way `$use` to the actor's
 // address, and doesn't wait for the actor's body. The host makes the actor if it doesn't
-// exist, and delivers the message to no one (opre: __tests__/opre/use_bang). Bringing an actor
+// exist, and delivers the message to no one (Plover: __tests__/opre/use_bang). Bringing an actor
 // into existence is an effect, so a function holding one writes.
 // See notes/a-file-actor-exists-from-its-first-message-2026-12-02.md.
 // ═══════════════════════════════════════════════════════════════════════════════

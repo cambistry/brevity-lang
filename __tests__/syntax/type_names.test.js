@@ -2,7 +2,7 @@ import { compileSource } from '../helpers.js';
 
 // Every name in type position is a type, or it's `'X' is not a type`
 // (src/type_names.js). Types read with the type grammar, so a function type's
-// field names aren't types and `of`, `|`, `::` parts are.
+// field names aren't types and `List[…]`, `|`, `::` parts are.
 
 const SVC_DOC = {
   public: { origin: [{ re: [':Point'], writes: false }] },

@@ -12,7 +12,9 @@ before generating keyword examples.
 - `over`: list mapping.
 - `reduce`: list folding.
 - `repeat while` / `repeat until`: loop forms.
-- `as` clause: typed actor projection.
+- `as` clause: typed actor projection (`self_as`); `as` on a call's arg, a cell write's
+  value, a subscript's key and a loop condition's operand (`as_in_args`,
+  `as_in_writes_keys_and_conditions`).
 - `size`: size queries.
 - `subscribe`: subscription behavior; `sub...` (`subscribe_quiet`): the first reply is the first change.
 - reactive reads: while a function answers a `$sub`, each read it makes goes out as a `$sub`

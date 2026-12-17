@@ -7,12 +7,12 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 //
 // Cross-actor cell handoff between two user-defined classes (A passing a
 // scalar/type *Type to B's class header and B mutating A's cell) is covered
-// for collection-typed cells under classes/peer_list.test.js. Extending that
+// for collection-typed cells under self/peer_list.test.js. Extending that
 // pattern to scalars/types requires additional codegen plumbing and is
 // scoped to a follow-up commit.
 //
 // Actor references are out of scope for the cap-sigil convention — bare
-// names work as today (see classes/peer.test.js).
+// names work as today (see self/peer.test.js).
 //
 // Read-only (&Type) ref params: functions/readonly_param.test.js.
 // Per notes/capability-sigils-2026-05-06.md.
@@ -93,4 +93,4 @@ describe('class params — file-level *List write-cap', () => {
 });
 
 // ── Inline class with collection cell — peer-list pattern is covered by
-//    classes/peer_list.test.js (the canonical *List-of-class example).
+//    self/peer_list.test.js (the canonical *List-of-class example).

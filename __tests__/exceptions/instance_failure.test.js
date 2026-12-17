@@ -597,7 +597,7 @@ describe('a failed as in a constructor block', () => {
         { output: { id: '1', ex: { '$new': 'error' }, to: 'c', fr: ':Box' } },
       );
     });
-    // Its ID is made as \`new\` is called, so the next takes the one after it.
+    // Its ID is made as `$new` is called, so the next takes the one after it.
     it('leaves its address answering nothing', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: { $new: 'x' }, ty: 'Text', to: ':Good', fr: 'c' } },

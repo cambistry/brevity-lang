@@ -16,6 +16,7 @@ Tested functions include:
 - `sinh`, `cosh`, `tanh`
 - `asinh`, `acosh`, `atanh`
 - `divide`
+- `to_float`, `to_integer` (of a `Text`: the number it reads as)
 
 Constants:
 
@@ -30,6 +31,7 @@ Constants:
 - `pow(Integer, Integer)` can return `Integer`.
 - `pow(Decimal, Integer)` can return `Decimal`.
 - `round` uses half away from zero in tested cases.
+- `ceil` of an `Integer` is a compile error.
 - `Math.divide(a, b, places)` controls decimal places.
 
 ## Receiver Syntax

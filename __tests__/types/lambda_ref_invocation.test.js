@@ -12,9 +12,10 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 //     fully-qualified reference back to it and invokes it through Plover.
 //
 // A lambda in a routed position is lowered to a synthesized dispatch handler
-// `@N` and encoded as a local-form self-address `#<:@N>` — the same convention
-// the DOM closure-prop path uses. The host's perspective translation promotes
-// `#<:@N>` to `#<selfAddr:@N>` as the carrying message leaves the actor, so a
+// `@N` under the function it's written in, and encoded as a local-form self-address
+// `#<:fn:@N>` — the same convention the DOM closure-prop path uses. The host's
+// perspective translation promotes `#<:fn:@N>` to `#<selfAddr:fn:@N>` as the carrying
+// message leaves the actor, so a
 // holder on another actor gets a reference it can route back through. The base
 // runner doesn't relay in-process, so these tests model that promotion
 // explicitly when invoking the reference back.
@@ -87,8 +88,8 @@ describe('lambda ref invocation — service-hosted type callback field', () => {
 
 // ── Carrier 2: a service method callback parameter, invoked through Plover ───────
 // Pass a lambda to `Widget.watch`. The outgoing call must carry a routable
-// self-reference to the lambda (`#<:@N>`), not a bare label. Then — modelling
-// the host promoting it to `#<selfAddr:@N>` and the remote invoking it — a Plover
+// self-reference to the lambda (`#<:go.:@N>`), not a bare label. Then — modelling
+// the host promoting it to `#<selfAddr:go.:@N>` and the remote invoking it — a Plover
 // message routed to that reference runs the lambda.
 
 describe('lambda ref invocation — service method callback param (Plover round-trip)', () => {

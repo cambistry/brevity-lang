@@ -1,9 +1,8 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Decimal arithmetic: +, -, *, /, %
+// Decimal arithmetic: +, -, *, /, %, and ^ with an Integer exponent
 // Decimals are exact (scaled BigInt). No floating-point imprecision.
-// No ^ for Decimal — use Math lib for exponentiation.
 // Integer mixed with Decimal promotes to Decimal.
 // ═══════════════════════════════════════════════════════════════════════════════
 

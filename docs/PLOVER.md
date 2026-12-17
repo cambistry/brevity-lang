@@ -152,7 +152,7 @@ An operation with no payload can be just a selector:
 and its reply can still be structured:
 
 ```json
-{ "id": "1", "re": [{ "status": "ok" }], "to": "Tester" }
+{ "id": "1", "re": { "status": "ok" }, "to": "Tester", "ty": { "status": "Text" } }
 ```
 
 Actor construction is also a message. The construction operation is the
@@ -205,7 +205,7 @@ Later changes replay through the same correlation:
 Remote function subscriptions use the same idea with an addressed member:
 
 ```json
-{ "id": "1", "op": "$sub", "to": "#<Remote val>" }
+{ "id": "1", "op": "$sub", "to": "Remote:val" }
 ```
 
 The important point is that subscription does not introduce a second protocol.

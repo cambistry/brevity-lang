@@ -19,7 +19,7 @@ Lineal silent handler:
 @log. = (
   info: Text
 ) -->
-end @log.
+end @log
 ```
 
 Silent private/helper function:
@@ -30,7 +30,7 @@ count *Integer = 0
 fire. = { count <- count + 1 }
 ```
 
-A body never ends in `.` — that is an error naming the fix. A bare `return`
+A named function's body never ends in `.` — that is a parse error (`Unexpected '.'`). A bare `return`
 exits early; `return value` is an error:
 
 ```brevity
@@ -72,7 +72,7 @@ last *Text = ""
   msg: Text
 ) -->
   last <- msg
-end @store.
+end @store
 ```
 
 ## Compile-Time Restrictions

@@ -3,7 +3,8 @@ import { createActor, expectActorBehavior, expectBehavior } from '../helpers.js'
 // ═══════════════════════════════════════════════════════════════════════════════
 // GraphemeText — an injected dependency
 //
-// GraphemeText is NOT a built-in type. It's an external actor injected via DI.
+// Here GraphemeText is an external actor injected via DI (the built-in
+// `GraphemeText` type, below, is used as a `*GraphemeText` cell).
 // The actor wraps a Text and provides grapheme-indexed operations.
 // Supports all Text functions except upper/lower (cast to Text for those).
 //

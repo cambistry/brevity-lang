@@ -68,8 +68,8 @@ Statements after `return` in the same block are not evaluated:
 
 ## Arity
 
-Assigning a multi-positional return into a single plain binding is a runtime
-error in the tested case. Destructure multi-value returns:
+Assigning a multi-positional return into a single plain binding is a compile
+error (`'fn()' replies Integer, Integer, and this takes one value`). Destructure multi-value returns:
 
 ```brevity
 @go = {

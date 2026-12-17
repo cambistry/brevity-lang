@@ -12,7 +12,7 @@ import { compileSource, compileActor } from '../helpers.js';
 // concrete service's event type (e.g. the browser's HTML::Event, with its full
 // field set) belongs in a .dom.test.js, not here.
 //
-// `Control` carries an optional field, so it travels as a name-keyed map.
+// `Control`'s fields are all named, so it travels as their object, a name-keyed map.
 
 const WIDGET = {
   types: {

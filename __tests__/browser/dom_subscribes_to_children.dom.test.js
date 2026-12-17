@@ -1,9 +1,9 @@
 import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// HTML element — subscribes to address tokens in `:children`
+// HTML element — subscribes to address tokens in `children`
 //
-// When HTML:div receives `$new` with a `:children` array, it walks each
+// When HTML:div receives `$new` with a `children` array, it walks each
 // entry:
 //   - Bare text run → text node.
 //   - `#<HTML:tag:N>` token referencing an already-live element →
@@ -83,7 +83,7 @@ describe('HTML element — subscribes to address tokens in :children', () => {
     expect(sub).toBeDefined();
 
     // Simulate publisher replying with initial value. Reply addressed to the
-    // element address (HTML @div/1 — what HTML used as the subscribe's from),
+    // element address (HTML:div:1 — what HTML used as the subscribe's from),
     // carrying the sub-id so the element handler can route to the right text
     // node.
     await page.send({ id: sub.id, re: 'initial', to: 'HTML:div:1', fr: 'pub' });

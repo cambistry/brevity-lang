@@ -21,11 +21,8 @@ import { domDocument as HTML_MANIFEST, documentDocument as DOC_MANIFEST } from '
 //      XML syntax should emit the right Plover `$new` and forward the
 //      element address back to its caller.
 //
-// The compile-time tests use a TRIMMED in-test manifest covering one of
-// each typed family (Boolean / Integer / Decimal / Text / Aria /
-// a tuple / List[Text]) — covering the full 70-attribute surface
-// adds nothing since the validator's discipline is the same for one
-// Boolean param as for ten.
+// The compile-time tests run against the real manifest (domDocument; see
+// section 1), one row per attribute of the ~35-attribute Element surface.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // ── Step-list helper for runtime sections (matches expectActorBehavior) ──────
@@ -54,8 +51,8 @@ async function expectBehavior(actor, ...steps) {
 // can omit, and the runtime supplies a default (null for unset attributes).
 // Source-level actor params declare optionality by a default value.
 //
-// Tests import domDocument directly — the same string the browser runtime
-// registers at startup — so we exercise the real ~70-attribute Element and
+// Tests import domDocument directly — the same document the browser runtime
+// registers at startup — so we exercise the real ~35-attribute Element and
 // ~50-attribute Aria surface, not a hand-rolled trimmed copy.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -404,7 +401,7 @@ describe('HTML element compile — unknown attrs (sad path)', () => {
 //
 //   - TextElement < Element accepts `:children List[Text]` only. The
 //     class rejects element references in the list at compile time.
-//     `<textarea>` is the only manifest tag in this bucket today.
+//     `<textarea>` and `<style>` are the manifest tags in this bucket.
 //
 //   - ParentElement < Element accepts `:children List` (List[Anything]),
 //     leaving room for the wire-token mix (texts, address strings) that

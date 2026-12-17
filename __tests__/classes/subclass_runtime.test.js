@@ -209,9 +209,8 @@ describe('subclass runtime — inherited method on subclass value', () => {
 
 // Static narrowing (`u T = U(...)`) is exercised at compile time in
 // subclass_consumption.test.js (the validator rejects subclass-only method
-// calls on a superclass-narrowed value). The runtime currently rejects the
-// narrowed assignment itself with an unrelated error, so that combination
-// is not asserted here.
+// calls on a superclass-narrowed value). The narrowed assignment at runtime
+// is in subclass_in_a_typed_local.test.js.
 
 describe('subclass runtime — override fires on the subclass actor', () => {
   // OverSub overrides @a. A direct call on an OverSub actor runs its implementation,

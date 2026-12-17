@@ -46,8 +46,9 @@ end @bump!
 - Closures sharing the same ref observe each other's updates.
 - `*name` at a call site grants write capability to a `*Type` parameter.
 - Named by-ref parameters are supported: `fn(named: *a)`.
-- `&name` remains the function-reference operator (e.g. `over(list, &double)`)
-  and is unrelated to cell handoff.
+- `&name` remains the function-reference operator (e.g. `over(list, &double)`),
+  not a write grant: `fn!(&a)` to a `*Type` parameter is a compile error that
+  points to `*a`.
 
 ## LLM Rules
 
@@ -55,6 +56,6 @@ end @bump!
 - Use `<-` only for updating refs, not for ordinary binding.
 - Use `*name` at the call site when a function expects a `*Type` parameter.
 - A function that writes (`<-`) is named with `!` (returns a value) or `.`
-  (silent): `inc! = (target *Integer) { … }`, called as `inc!(*value)`.
+  (silent): `inc! = (target *Integer) -> { … }`, called as `inc!(*value)`.
 - Do not describe refs as ordinary reassignable variables; the binding and the
   mutable cell are separate concepts.

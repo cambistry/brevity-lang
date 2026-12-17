@@ -89,7 +89,7 @@ Person = * {
 
 ## Boolean
 
-`and`, `or` and `not` short-circuit and bind loosest of all: `not a == b` is `not (a == b)`,
+`and`, `or` and `not` short-circuit and bind loosest of all but `|>`: `not a == b` is `not (a == b)`,
 and `and` binds tighter than `or`. A prefix `!` negates as `not` does, binding to its operand
 alone: `!a == b` is `(!a) == b`; `if (!t) { return … }` guards a null as `if (not t)` does. A `!`
 ending a name (`bump!`) is the name's (`boolean.test.js`).
@@ -140,7 +140,7 @@ A type with no `@[key]` has no subscript (its `as List[…]` isn't read through)
 `set @[key]` is read-only.
 
 An actor answers at its entries' addresses, `c:[k]`. `@[key Text] = { … }` answers `$get` and
-`set @[key Text] = (v V) { … }` answers `$set`. An actor's entries are public: inside, it reads
+`set @[key Text] = (v V) -> { … }` answers `$set`. An actor's entries are public: inside, it reads
 its own as `self[k]` and writes one as `self[k] <- v`. The token is the key in brackets, so the key
 is Text, and a key holding a colon is quoted (`:'[a:b]'`). From the actor that made it, `c[k]` reads an entry and
 `c[k] <- v` writes one. On an actor reached by its address (a value typed `Actor` or as an
@@ -151,5 +151,6 @@ sends `$set` and waits for its reply, the entry's address
 `$sub` at an entry's address, or `sub c[k], fn` from the actor that made `c`, takes the
 entry now, and again each time the actor's `set @[key]` runs for that key. A change by any
 other path sends nothing ([actor_entry_subscriptions.test.js](actor_entry_subscriptions.test.js)).
-A function can't subscribe to an entry of its param, as it can't to the param. Granting an
-entry to a ref param (`f(*c[k])`) isn't supported.
+A function can't subscribe to an entry of its param, as it can't to the param. An entry is
+granted to a ref param by its address: `f(*c[k])` for writes, `f(&c[k])` for reads, to a
+function of this file or another ([actor_entries.test.js](actor_entries.test.js)).

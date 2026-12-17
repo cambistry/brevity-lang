@@ -571,7 +571,7 @@ describe('coercion to typed class — runtime', () => {
     await expectActorBehavior(actor,
       { input: { id: '7', op: 'coerced', fr: 'caller' } },
       { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './raw' }) },
-      // `new` is addressed to the underlying dep 'Raw', so the reply
+      // `new` is addressed to the underlying dep './raw', so the reply
       // arrives under id '1' and supplies the actor address.
       { input: { id: '1', re: '#<./raw:42>', 'ty': './raw', fr: './raw' } },
       // The actor address came from the Raw reply, not 'Coerced/...'
@@ -582,7 +582,7 @@ describe('coercion to typed class — runtime', () => {
   });
 });
 
-// ─── DI spread operator — `(...)` flattens interface into local scope ───────
+// ─── DI spread operator — `use ... =` flattens interface into local scope ───
 //
 // `use ... = Name` expands at validate time into a destructure entry per op
 // in Name's remote manifest, letting the body call each op bare (no
@@ -809,7 +809,7 @@ describe('spread `(...)` — runtime routing', () => {
 
   it('aliased spread entry routes to the original remote op', async () => {
     // `double: D` — the body calls `D(...)`, but the outbound op is still
-    // `@double` (the remote name), not `@D` (the local binding).
+    // `double` (the remote name), not `D` (the local binding).
     const actor = await createActor(HANDLERS, { compileOptions });
     await expectActorBehavior(actor,
       { input: { id: '9', op: 'aliased', fr: 'caller' } },
@@ -884,7 +884,7 @@ describe('body-form DI destructure — <:Name> + (...) = Name', () => {
 
     it('aliased body form `double: d = Name` routes d to @double', () => {
       // Lowercase alias required in body form — uppercase idents are parsed
-      // as type annotations by parseDestructureAssign.
+      // as type annotations by the parser.
       expect(() => compileSource(`
         use Math
         @go = {

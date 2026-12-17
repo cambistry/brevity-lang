@@ -202,7 +202,7 @@ describe('type coercion — runtime', () => {
     }
   `;
 
-  // ── Asking an actor: a typed bind sends [Type, "as"] ────────────────────────
+  // ── Asking an actor: a typed bind sends `{ $as: Type }` ─────────────────────
 
   it('type coercion — declared in the header — service ref — sends [Integer, as] and replies with the value', async () => {
     await expectBehavior(script,

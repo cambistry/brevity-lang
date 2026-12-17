@@ -10,7 +10,7 @@ import { expectBehavior, expectActorBehavior, createActor } from '../helpers.js'
 //
 //   1. Multi-ref capture — `f = { a + b }` must replay when EITHER dep mutates.
 //   2. Payload-carried closure address — a handler that returns `"#<:@N>"` as
-//      a plain string; the receiver extracts the address and posts subscribe.
+//      a plain string; the receiver extracts the address and posts `$sub`.
 //      This is the protocol that HTML uses to bind text nodes to closures,
 //      generalized to any actor.
 //   3. Inter-actor — two separately compiled actors, the test driver shepherds
@@ -103,7 +103,7 @@ describe('closure-subscribe — multi-ref capture', () => {
   });
 
   // Integer-valued composite — proves the mechanism isn't specific to Text
-  // concatenation. Wire shape uses BigInt per the Integer type contract.
+  // concatenation. Its replies are tagged `ty: 'Integer'`.
   it('Integer composite replays on either dep mutation', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$sub', to: ':@1', fr: 'c' } },
@@ -120,7 +120,7 @@ describe('closure-subscribe — multi-ref capture', () => {
 // ─── Section 2 ─────────────────────────────────────────────────────────────────
 // Payload-carried closure address — a handler returns a closure's address as a
 // value (`&g`, `#<:@2>`) rather than via template interpolation. The caller
-// takes the address's selector and posts a subscribe to it.
+// takes the address's selector and posts a `$sub` to it.
 //
 // This is the wire-level generalization of the Phase 2→4 HTML flow: any actor
 // can hand out a closure address in a reply or payload field, and any receiver
@@ -176,7 +176,7 @@ describe('closure-subscribe — payload-carried address', () => {
 // Inter-actor with manual shepherding — separately spawned actors, the test
 // routes messages between them. Parallels `subscribe.test.js` §4 but for a bare
 // closure on the publisher. Each re the publisher addresses to a subscriber is
-// sent to it as a `@routedRe` call with the re value as :v, in place of the
+// sent to it as a `routedRe.` call with the re value as :v, in place of the
 // subscribe-side runtime logic (which doesn't exist at the user level for bare
 // closures — it's what the HTML runtime provides in the browser target).
 // ───────────────────────────────────────────────────────────────────────────────

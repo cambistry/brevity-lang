@@ -28,7 +28,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Grammar: behavioral field types parse (the silent `-> .` output is the gap)
+// Grammar: behavioral field types parse (the silent `=> .` output is the gap)
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('reference fields — grammar', () => {
@@ -108,8 +108,8 @@ describe('reference fields — captured in the type declaration', () => {
 // assertion, selected by `op` — so the harness compiles the source once.
 //
 // Values with reference fields arrive as typed params on the wire: the param
-// payload is a name-keyed map whose value is the type's wire list (positional
-// values, then the named object), with a parallel `ty: { param: ':Type' }`
+// payload is a name-keyed map whose value is the type's wire form (positional
+// values, then the named object; named fields alone, that object), with a parallel `ty: { param: ':Type' }`
 // tag (mirrors type_wire.test.js).
 // Each reference field slot carries an address string.
 // ─────────────────────────────────────────────────────────────────────────────

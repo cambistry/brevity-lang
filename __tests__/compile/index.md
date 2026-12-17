@@ -18,5 +18,9 @@ Tested behavior:
 Tested behavior:
 
 - `compile(ast, options)` returns emitted source as a string
+- the emitted runtime holds only what the program reaches (js and rust:
+  a program with no List has no List functions)
+- generated names are numbered per program, so recompiling a file after
+  another gives the same output (`generated_names.test.js`)
 
 For detailed host API behavior, use [Services / Host API](../services/index.md).

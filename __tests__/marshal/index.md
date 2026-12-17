@@ -11,10 +11,11 @@ Capture is a Plover lifecycle message:
 { "id": "1", "cam": "capture", "fr": "parent" }
 ```
 
-The actor replies to `fr` with a snapshot in `re`:
+The actor replies to `fr` with a snapshot in `re`, keyed by each cell's wire
+label (protected `count` is `~count`, public `@count` is `count`):
 
 ```json
-{ "id": "1", "re": [{ "count": 42 }], "to": "parent" }
+{ "id": "1", "re": { "~count": 42 }, "to": "parent" }
 ```
 
 Tested captured cells include:
@@ -25,7 +26,8 @@ Tested captured cells include:
 - `*Decimal`
 - `*Float`
 - zero, empty text, and false values
-- `*Function` cells, represented as generated lambda labels
+- `*Function` cells, represented as function addresses (`#<:@1>` for the
+  initial lambda, `#<:useDouble.:transform>` after `useDouble.` writes the cell)
 
 Capture reflects current state after mutation.
 
@@ -34,17 +36,18 @@ Capture reflects current state after mutation.
 Hydrate restores state through Plover:
 
 ```json
-{ "id": "2", "cam": [{ "count": 5 }, "hydrate"], "fr": "parent" }
+{ "id": "2", "cam": [{ "~count": 5 }, "hydrate"], "fr": "parent" }
 ```
 
 The actor acknowledges:
 
 ```json
-{ "id": "2", "re": ["hydrate"], "to": "parent" }
+{ "id": "2", "re": "hydrate", "to": "parent" }
 ```
 
 Hydration overwrites initialization defaults. Later mutations apply on top of
-hydrated state.
+hydrated state. A key that is not a wire label (bare `x` for protected `x`) is
+ignored.
 
 ## Round Trip
 
@@ -56,12 +59,12 @@ Clone behavior is independent after hydrate:
 - clone A can mutate beyond the snapshot
 - clone B can remain at the snapshot
 
-Function cells also round-trip: a captured `*Function` label restores the
+Function cells also round-trip: a captured `*Function` address restores the
 current call behavior in the hydrated actor.
 
 ## LLM Rules
 
 - Describe capture/hydrate as Plover lifecycle traffic.
 - Use `cam: "capture"` and `cam: [snapshot, "hydrate"]` in wire examples.
-- Show hydrate ack as `re: ["hydrate"]`.
+- Show hydrate ack as `re: "hydrate"`.
 - Treat snapshots as actor state, not as source code.

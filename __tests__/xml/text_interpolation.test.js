@@ -8,8 +8,8 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 // the expression evaluates once when the parent element is constructed and
 // is spliced inline as a text run (no closure synthesis, no reactivity).
 //
-// Contrast with `{{expr}}` (reactive closure) which the browser synthesis pass
-// lifts into a `@N` handler; `#{}` passes through as a plain `strinterp`
+// Contrast with `{{expr}}` (reactive closure) which the template synthesis pass
+// (synthesizeTemplateClosures, run by extract) lifts into a `@N` handler; `#{}` passes through as a plain `strinterp`
 // child and any backend that implements XML element emission stringifies
 // the expression inline.
 //
@@ -301,10 +301,10 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // Non-reactive `{{expr}}` collapse — post-extract AST shape
 //
-// After extract(), `{{ expr }}` interpolations whose expression tree contains no
-// RefRead nodes (i.e. no * ref accesses) are collapsed to `strinterp` children
-// rather than synthesized as `@N` closures. Reactive interpolations (those that
-// read at least one * ref) continue to produce `closure_ref` children.
+// After extract(), a `{{ expr }}` interpolation whose expr reads no * ref and is an
+// Identifier bound to a Text is collapsed to a `strinterp` child rather than
+// synthesized as an `@N` closure. Reactive interpolations (those that read at least
+// one * ref), and any other expr (a non-Text binding, say), produce `closure_ref` children.
 //
 // A special case: when the non-reactive expr is an Identifier bound to a
 // zero-arg pure thunk whose body is a DomConstructor, the interp is replaced

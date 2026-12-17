@@ -22,7 +22,7 @@ const output = compile(ast, { target: 'js' });
 - `interface.service`: the Plover service document for the public surface, as JSON
   (`notes/opre-type-encoding-2026-11-21.md`)
 
-`compile()` takes that AST and emits source for `js`, `rust`, or `erlang`.
+`compile()` takes that AST and emits source for `js`, `browser`, `rust`, or `erlang`.
 
 Warnings, for what compiles but is likely a mistake, go to a list the caller passes. Each
 is `{ message, line }`, and none stops the compile:

@@ -1,6 +1,6 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
-// `and`, `or`, `not` on Booleans, short-circuiting. Loosest of all operators:
+// `and`, `or`, `not` on Booleans, short-circuiting. Loosest of all operators but `|>`:
 // `not a == b` is `not (a == b)`, and `and` binds tighter than `or`.
 describe('and, or, not', () => {
   const script = `

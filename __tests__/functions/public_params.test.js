@@ -2,7 +2,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('public params — runtime', () => {
   const script = String.raw`
-    \ @params — delimited (pipe)
+    \ @params — delimited (params on one line)
     \ named sigil
 
     @singleNamed = (n: Integer) -> :n
@@ -75,7 +75,7 @@ describe('public params — runtime', () => {
       return :y
     end @bar
 
-    \ @params — optional args — delimited (pipe)
+    \ @params — optional args — delimited (params on one line)
     @posOpt = (a Integer, b Integer = 0) -> sum: (a + b)
 
     @namedOpt = (a: Integer, b: Integer = 99) -> sum: (a + b)
@@ -99,7 +99,7 @@ describe('public params — runtime', () => {
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Delimited (pipe) param style — @name = (params) ->  body
+  // Delimited param style, params on one line — @name = (params) ->  body
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('@params — delimited (pipe) — single named param :n : Integer', async () => {
@@ -198,7 +198,7 @@ describe('public params — runtime', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Public params with defaults — delimited (pipe) form
+  // Public params with defaults — delimited form
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('@params — optional args — delimited (pipe) — positional default — both provided', async () => {

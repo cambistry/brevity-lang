@@ -196,7 +196,7 @@ describe('service interface — multiple public functions', () => {
   });
 });
 
-// ── Procs excluded ────────────────────────────────────────────────────────────
+// ── Private functions excluded ────────────────────────────────────────────────────────────
 
 describe('service interface — private function excluded', () => {
   it('function does not appear in iface', () => {
@@ -460,7 +460,7 @@ describe('service interface — mixed field and handler decls', () => {
   });
 });
 
-// ── Imported types resolve to backtick-quoted addresses ─────────────────────
+// ── Imported types resolve to their path addresses ──────────────────────────
 
 describe('service interface — imported type address resolution', () => {
   it('return type from dependency renders as backtick address', () => {

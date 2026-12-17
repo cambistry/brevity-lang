@@ -23,7 +23,6 @@ describe('extract — basic', () => {
 //
 //   "path": { iface }              — service dependency, inline interface
 //   "path": *(…) -> { iface }      — class dependency, inline profile
-//   "path": #                      — class dependency, profile from the remote
 //   "path":                        — dependency, type from the remote
 //   "name": Type                   — named scalar param
 //   Type                           — positional scalar param

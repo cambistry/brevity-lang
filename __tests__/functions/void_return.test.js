@@ -17,11 +17,11 @@ describe('void return — runtime', () => {
 
     @delimImplicit = () -> { () }
 
-    \ delimited body, explicit -> () with space
+    \ delimited body, explicit return ()
 
     @delimExplicit = () -> { return () }
 
-    \ delimited body, explicit ->() no space
+    \ delimited body, explicit return () (again: once the no-space ->() form)
 
     @delimTight = () -> { return () }
 
@@ -35,13 +35,13 @@ describe('void return — runtime', () => {
       ()
     end @linealImplicit
 
-    \ lineal body, explicit -> ()
+    \ lineal body, explicit return ()
 
     @linealExplicit = () -->
       return ()
     end @linealExplicit
 
-    \ lineal body, ->() tight
+    \ lineal body, explicit return () (again: once the tight ->() form)
 
     @linealTight = () -->
       return ()
@@ -59,7 +59,7 @@ describe('void return — runtime', () => {
   // Void-returning public functions — wire form is `re: []` (empty positional reply).
   // Two surface forms produce it:
   //   (a) empty body block        `{}`
-  //   (b) empty object value   `()`     (with or without explicit `->`)
+  //   (b) empty tuple value    `()`     (as the tail, or with `return`)
   // Both yield the unassignable type `()`.
   // ═══════════════════════════════════════════════════════════════════════════════
 

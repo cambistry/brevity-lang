@@ -230,8 +230,8 @@ describe('text interpolation — runtime', () => {
   //
   // Interpolation is pure string interpolation: snapshot the value of `expr`,
   // stringify it, and splice it into the surrounding string. Interpolation has
-  // no reactivity semantics of its own — reactivity only arises when the whole
-  // string literal is wrapped in a closure `{ ... }`.
+  // no reactivity semantics of its own — reactivity only arises from a `{{ expr }}`
+  // hole, which makes the whole string live text (`&Text`; see live_text.test.js).
   //
   // Only double-quoted strings support interpolation and backslash escapes.
   // Single-quoted strings are RAW: no interpolation, no backslash escapes;
@@ -532,6 +532,7 @@ describe('text interpolation — runtime', () => {
   //
   // Supported:
   //   \#{   → literal "#{"  (suppresses interpolation)
+  //   \{{   → literal "{{"  (suppresses a live-text hole)
   //   \\    → literal "\"
   //   \"    → literal "
   //   \'    → literal "'"   (courtesy; unnecessary but accepted)

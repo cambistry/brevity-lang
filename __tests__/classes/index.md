@@ -20,7 +20,8 @@ class `T`. "Class" names only that relationship (notes/actors-not-classes-2026-1
 - A subclass's own class block extends its parent's by delegation (`delegation.test.js`, `extend.test.js`): it registers with the parent block (`$extend`); a call for a function it doesn't define, `super` and `base::h()` run at the parent for it (`as`), late-bound through callbacks to its overrides and redeclared cells; `A.f()` runs as the parent; a cell it doesn't redeclare is the parent block's, read and written there (`~` ops), and forwarded for the class's actors.
 - `class::base` is the running class's parent, late-bound: `class::base::h()`, `.f()`, `(…)` (`super.test.js`).
 - An actor is a value: `k = T` holds its address, typed `Actor`, tagged `*` (actor_value.test.js).
-- Remote actors with a `new` use file-level DI and `*Name(...)`; see
+- Remote actors with a `new` come in through file-level DI (`use`) and are
+  constructed with `Name(...)` as local ones are (`dependency_injection.test.js`); see
   `../cam/remote_instance.md`.
 
 ## Canonical Examples
@@ -65,7 +66,6 @@ live. With no params it's `T = *{ ... }`.
   service interface.
 - Do not treat class params as plain record fields; reads are message calls
   when accessed from another actor.
-- For remote actors, use `*Name(...)`, not the unprefixed call form.
 
 ## Documents
 

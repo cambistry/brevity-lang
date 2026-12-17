@@ -193,8 +193,8 @@ describe('a nullable param defaults to null', () => {
     `)).toThrow();
   });
 
-  // A view's setter takes its value in wire form, where a null field isn't sent: it reads it
-  // as null again, its default.
+  // A nullable field the construction omits holds null, its default, and a view's setter
+  // reads it as null.
   describe('type defaults — a null field through a view', () => {
 
     it('reads as null', async () => {

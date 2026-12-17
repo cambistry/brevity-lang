@@ -63,7 +63,7 @@ config <- "{}"                       \ one unconditional write
 r Text = config.write!("{}", if: v)  \ "ok", or "conflict" if the version isn't v
 r Text = config.delete!(if: v)       \ the same; deleting a missing file is "ok"
 :path, :modified = config            \ its metadata (and :created_at)
-sub config.read, (t Text | null, v Text | null) { … }   \ now, and on every change
+sub config.read, (t Text | null, v Text | null) -> { … }   \ now, and on every change
 ```
 
 A File may be given the type of what it holds, `File[Lines]("./columns")`, a type of one Text
@@ -93,9 +93,9 @@ d Doc | null = tickets[k]                    \ an entry, read as a Doc (null whe
 tickets[k] <- d                              \ written whole: created or replaced
 r Text = tickets[k].write!(d, if: null)      \ created only if absent, else "conflict"
 r Text = tickets[k].delete!()
-sub tickets[k], (d Doc | null) { … }         \ one entry, now and on every change
-sub tickets, (k Text, d Doc | null) { … }    \ each entry that changes
-sub tickets.names, (ns List[Text]) { … }     \ the listing
+sub tickets[k], (d Doc | null) -> { … }      \ one entry, now and on every change
+sub tickets, (k Text, d Doc | null) -> { … } \ each entry that changes
+sub tickets.names, (ns List[Text]) -> { … }  \ the listing
 s Text = tickets[k].meta.status              \ through Doc's views, as on a File of Doc
 tickets[k].meta.status!("review")            \ a write on the version read, else conflict
 ```
@@ -130,4 +130,4 @@ app: a file in one language beside files in another is outside it.
 ## Tests
 
 `npm run test:opre` (`__tests__/opre/`: build, run, messaging and targets, against fixture projects) and
-`npm run test:board` (`kanban/bv/__tests__/`). Neither is part of `npm run test`.
+`npm run test:board` (`kanban/bv/__tests__/`). `npm run test` runs both after the compiler's suites.

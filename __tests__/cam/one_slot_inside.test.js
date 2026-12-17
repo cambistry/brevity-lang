@@ -1,9 +1,9 @@
 import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js';
 
 // Inside a runtime as on the wire, a call's args and a reply of one value are that value: a call on
-// an instance and its reply, a class's function, a lambda. A \`ty\` reduces \`[T]\` to \`T\`. Its
+// an instance and its reply, a class's function, a lambda. A `ty` reduces `[T]` to `T`. Its
 // type says what an array is, so a List of one, or an empty List, is never taken for a tuple. An
-// array \`op\`, args of none or of one in brackets, a call object of two keys, or a one-slot tag in
+// array `op`, args of none or of one in brackets, a call object of two keys, or a one-slot tag in
 // brackets is refused, an instance's op as the file's. See notes/opre-one-slot-inside-2026-12-10.md
 // and notes/opre-op-call-object-2026-12-15.md.
 

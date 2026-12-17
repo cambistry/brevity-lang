@@ -117,7 +117,8 @@ describe('RHS object literal', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // A tuple in parens on a bind: the same as its bare form. Parens with a top-level comma, a
 // `key:` or a `:name` hold a tuple; anything else in parens groups. A bind of one binds the
-// tuple, typed by its shape or by the shape written (notes/tuple-is-a-form-2026-12-07.md).
+// tuple, typed by its shape; a shape written on the name is an error (tuple_parens.test.js)
+// (notes/tuple-is-a-form-2026-12-07.md).
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('a tuple in parens on a bind', () => {

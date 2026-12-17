@@ -205,7 +205,7 @@ describe('destructure params — unclaimed source', () => {
   });
 });
 
-// ─── Compilation — bare * without remotes must fail ──────────────────────────
+// ─── Compilation — a destructure without a document must fail ───────────────
 
 describe('destructure params — requires interface', () => {
   it('bare * without remotes throws', () => {
@@ -370,8 +370,8 @@ describe('destructure params — full roundtrip', () => {
 
 // ─── Destructured class — actor routing ──────────────────────────────────────
 
-// Class construction roundtrip for destructured members requires #sendNew
-// routing through the destructure map — deferred to a follow-up.
+// Class construction roundtrip for destructured members (`use :Counter = …`,
+// `Counter(…)` sends `$new`): classes/public_class_across_files.test.js.
 // describe('destructure params — class roundtrip', () => { ... });
 
 // ─── Validation / error cases ────────────────────────────────────────────────

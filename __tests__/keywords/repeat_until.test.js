@@ -53,7 +53,7 @@ describe('repeat until', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Tail-repeat as Void return — symmetrical to repeat_while.
+// Tail repeat: a `!` function answers itself — symmetrical to repeat_while.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('repeat until — tail repeat in a `!` function → self', () => {

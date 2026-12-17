@@ -179,7 +179,7 @@ A field with a default may be omitted, and only one with a default: `term User(i
 Text = "")`. A default is a literal of the field's type, and a named field may take its type from
 it (`size: = 12`); a nullable field defaults to null
 unwritten (`nick: Text?`). An omitted field takes its default where the value is built and where
-it is decoded, so a value is whole; a null field isn't sent. Params work the same way: a
+it is decoded, so a value is whole; a null field is sent as null. Params work the same way: a
 nullable param defaults to null, unless a required positional follows it. Types show optional
 fields and params bracketed, required positional, `[optional positional]`, required named,
 `[optional named]`: `(Text, [Text], x: Integer, [y: Boolean]) -> ()` (`type_optionality.test.js`).
@@ -191,21 +191,23 @@ fields and params bracketed, required positional, `[optional positional]`, requi
 - Field access on typed values (named fields only).
 - Type equality and tag-aware comparison.
 - Type destructuring, including defaulted fields and fallback.
-- Type wire format with `authority Name` tags.
+- Type wire format with address tags (`:Point`, `./svc:Point`).
 - Cross-module type references such as `Geom::Point`.
 - Type coercion, dependencies, matching, unions, and actorization.
 
 ## Wire Notes
 
-- Tagged type values use `authority Name` tags in `ty`.
-- A typed value travels as a list: its positional values, then its present
-  named values in one trailing object. Absent named fields are omitted.
+- Tagged type values carry an address tag in `ty`: `:Point` for the file's own
+  type, `:~W:X` for one declared in a protected class `W`, `./svc:Point` for another service's.
+- A typed value travels as a list: its positional values, then its named values
+  in one trailing object (a lone value is itself, named values alone their object).
+  A value is whole: every field is sent, a null one as null.
 
 ## LLM Rules
 
 - Use `term Name(...)` for value type declarations.
 - Use `Name(args)` for value construction.
-- Do not confuse values with actors. A `Point(1, 2)` is a value; `*Point(1, 2)`
-  is an actor with the same shape.
+- Do not confuse values with cells. A `Point(1, 2)` is a value; `*Point(1, 2)`
+  is a cell holding one.
 - Field access on type values is local, not a Plover message hop.
-- Use `*Name(args)` when constructing an actor rather than a value.
+- Use `*Name(args)` when declaring a cell of the type rather than a value.

@@ -1121,7 +1121,6 @@ describe('subclasses — ^ forms — compilation', () => {
     `)).toThrow();
   });
 
-  // Skipped until name resolution: undeclared names in an expression aren't caught yet.
   it('a chain of names whose head is not a class, or a value, is an error', () => {
     expect(() => compileSource(`
       D = Nope ^ Other

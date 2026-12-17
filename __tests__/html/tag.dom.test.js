@@ -10,7 +10,7 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 // domDocument:
 //
 //   1. is reachable as a typed class (`tag()` compiles with no args
-//      because every Element field is declared `?` optional and tags inherit
+//      because every Element field is declared optional and tags inherit
 //      via `Element ^ *{}`),
 //   2. accepts its own tag-specific attributes (where present),
 //   3. rejects an unknown attribute,
@@ -21,7 +21,8 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 const compileWithHTML = (src) =>
   compileSource(src, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] });
 
-// All 57 concrete tags exposed by domDocument. Listed in manifest order.
+// The 57 concrete tags of domDocument other than `style` (tested in style.dom.test.js).
+// Listed in manifest order.
 const ALL_TAGS = [
   'html', 'head', 'body',
   'header', 'footer', 'main', 'nav', 'section', 'article', 'aside',
