@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/documentation-prose-accuracy
+commit: https://github.com/cambistry/brevity-lang/commit/40faedffc19dca6ab2ee9180c87b5480fe2a423b
 ---
 # Documentation prose accuracy
 
