@@ -3,7 +3,7 @@ import { sendTail, fromField, selfScope } from './send_from.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
-import { nameTy, captureTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn, isList as isListEnc } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
@@ -14,7 +14,7 @@ import {
   genListDestructureAssign, genPackedReturn, genTyBody, jsSlotTag, jsTyOf,
   collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
-  jsOne, genDestructureSource, snapshotCaptures,
+  jsOne, genDestructureSource, snapshotCaptures, genOneHeld,
 } from './expressions.js';
 
 // Escape a string for use inside a #<...> wire address.
@@ -135,7 +135,7 @@ export function genSubscribeCall(ctx, expr) {
           const _parts = Array.isArray(${handle}) ? ${handle} : _List.toArray(${handle});
           const _vals = _parts.map(p => (p instanceof _BvHole ? undefined : p));
           const _wait = new Set(_parts.flatMap((p, i) => (p instanceof _BvHole ? [i] : [])));
-          const _joined = async () => { if (!_wait.size) await (${fnCode})(BvObject.pack([_vals.map(_bv_str).join('')])); };
+          const _joined = async () => { if (!_wait.size) await (${fnCode})(BvObject.byTy([_vals.map(_bv_str).join('')], ['Text'])); };
           _parts.forEach((p, i) => { if (p instanceof _BvHole) this.#_holeRead(p, '$sub', async (_re) => { _vals[i] = _re[0]; _wait.delete(i); await _joined(); }); });
           if (!_wait.size) await _joined();
         } else {${pendingSetup}
@@ -279,12 +279,14 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
   let _ldIdx = 0;
   const counters = { ifIdx: 0 };
   let _lastTypedName = null;
+  let _lastTypedTy = null;
   let _lastSetName = null;
   for (const s of body) {
     // Value-carrying catch in assignment / function-tail positions — emit
     // a hoisted JS local, run the labeled block, then thread the result.
     if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
       _lastTypedName = s.type === 'TypedAssign' ? s.name : null;
+      _lastTypedTy = s.type === 'TypedAssign' ? s.typeNameEnc : null;
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
       code += genCatchValueIntoTemp(ctx, s.value, '  ', counters, tmp);
@@ -297,7 +299,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
       code += genCatchValueIntoTemp(ctx, s.expr, '  ', counters, tmp);
-      code += `\n  return BvObject.pack([${tmp}]);`;
+      code += `\n  return ${genOneHeld(ctx, tmp, heldTy(s.expr))};`;
       continue;
     }
     const catchCode = tryGenCatchOrLabelStmt(ctx, s, '  ', counters);
@@ -347,7 +349,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
             if (s.value.returnType === '.') {
               code += emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr2}\n  ${genExpr(ctx, s.value.expr)};\n}`, s.value, s.name));
             } else {
-              code += emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr2}\n  return BvObject.pack([${genExpr(ctx, s.value.expr)}]);\n}`, s.value, s.name));
+              code += emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr2}\n  return ${genOneHeld(ctx, genExpr(ctx, s.value.expr), heldTy(s.value.expr))};\n}`, s.value, s.name));
             }
           }
         } else {
@@ -372,6 +374,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       }
     } else if (s.type === 'TypedAssign') {
       _lastTypedName = s.name;
+      _lastTypedTy = s.typeNameEnc;
       _lastSetName = null;
       code += genTypedAssignStmt(ctx, s, emitBinding, '  ', counters);
     } else if (s.type === 'DestructureAssign') {
@@ -419,7 +422,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
         code += `\n  let ${tmpVar} = null;\n  ${chainCode}`;
         // The body's tail is its value; a branch that returns has returned.
         if (!hasBlockBodies(s.expr) || s === body[body.length - 1]) {
-          code += `\n  return BvObject.pack([${tmpVar}]);`;
+          code += `\n  return ${genOneHeld(ctx, tmpVar, heldTy(s.expr))};`;
         }
       } else if (declaredReturnType === '.') {
         code += `\n  ${genExpr(ctx, s.expr)};`;
@@ -432,7 +435,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
         // assignment context, extract its single positional value.
         if (isChildSend && s.expr.type === 'DotCallExpr') {
           const key = JSON.stringify(s.expr.method);
-          code += `\n  return BvObject.pack([BvObject.one(BvObject.pack(await ${exprCode}), ${key})]);`;
+          code += `\n  return ${genOneHeld(ctx, `BvObject.one(BvObject.pack(await ${exprCode}), ${key})`, heldTy(s.expr))};`;
         } else if (s.expr.type === 'DotCallExpr' && exprCode.startsWith('this.#send(')) {
           // Another actor's reply is the value, as it is a function's.
           code += `\n  return BvObject.pack(await ${exprCode});`;
@@ -441,7 +444,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
           // held in a local): the value, as it is.
           code += `\n  return ${exprCode};`;
         } else {
-          code += `\n  return BvObject.pack([${needsAwait ? 'await ' : ''}${exprCode}]);`;
+          code += `\n  return ${genOneHeld(ctx, `${needsAwait ? 'await ' : ''}${exprCode}`, heldTy(s.expr))};`;
         }
       }
     } else if (s.type === 'ActorFieldSet' || s.type === 'ActorSetStatement') {
@@ -455,10 +458,10 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
     if (_lastTypedName !== null) {
       // Resolve through SSA scope so the return references the latest binding.
       const resolved = ctx.ssaScope?.get(_lastTypedName) || jsIdent(_lastTypedName);
-      code += `\n  return BvObject.pack([${resolved}]);`;
+      code += `\n  return ${genOneHeld(ctx, resolved, _lastTypedTy)};`;
     } else if (_lastSetName !== null) {
-      // The set cell's new value: a local ref or an actor cell, read as such.
-      code += `\n  return BvObject.pack([${genExpr(ctx, AST.refRead(_lastSetName))}]);`;
+      // The set cell's new value: a local ref or an actor cell, read as such, tagged by its value.
+      code += `\n  return ${genOneHeld(ctx, genExpr(ctx, AST.refRead(_lastSetName)), 'Anything')};`;
     }
   }
   ctx.stateVarNames = savedStateNames;
@@ -987,7 +990,7 @@ export function genLocals(ctx, body, declared) {
       const key = genExpr(ctx, s.key);
       return s.gets.map(g => `
         { const _fnSubs = this.#_cellSubs?.get(${JSON.stringify(wireLabel(g))}); if (_fnSubs) for (const _sub of _fnSubs) if (_sub.args != null && _bv_args_of(_sub.args, _sub.ty)[0] === ${key}) {
-          this.#_answer({ id: _sub.id, op: [_sub.args, ${JSON.stringify(wireLabel(g))}], ty: 'Text', fr: '__parent', _replyTo: _sub.fr, _sub, _route: _sub.route || ((m) => this.#binding.post(m)) });
+          this.#_answer({ id: _sub.id, op: [_sub.args, ${JSON.stringify(wireLabel(g))}], ty: 'Text', fr: '__parent', _replyTo: _sub.fr, _sub, _route: _sub.route || Object.assign((m) => this.#binding.post(m), { wire: true }) });
         } }`).join('');
     }
     if (s.type === 'ActorFieldSet') return genActorFieldSet(ctx, s);
@@ -1141,7 +1144,7 @@ function genClosureBind(ctx, s, emitBinding) {
   if (s.value.returnType === '.') {
     return emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr}\n  ${genExpr(ctx, s.value.expr)};\n}`, s.value, s.name));
   }
-  return emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr}\n  return BvObject.pack([${genExpr(ctx, s.value.expr)}]);\n}`, s.value, s.name));
+  return emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr}\n  return ${genOneHeld(ctx, genExpr(ctx, s.value.expr), heldTy(s.value.expr))};\n}`, s.value, s.name));
 }
 
 // Any other function becomes a handler. Captures go in actor private fields, read

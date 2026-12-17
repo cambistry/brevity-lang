@@ -39,6 +39,8 @@ export function _opre_quote(token) {
 // The tokens of an address, self as `null`. Throws on a malformed address: an unclosed quote, a
 // quoted token that needn't be, an empty token, or text right after a quote.
 export function _opre_split(address) {
+  // An actor held by its address (BvAddr) is that address.
+  if (address != null && address[Symbol.for('bv.addr')] === true) address = address.address;
   if (typeof address !== 'string') throw new Error('opre: an address is a string');
   const tokens = [];
   if (address === '') return tokens;
@@ -112,6 +114,7 @@ export function _opre_resolve(address, self) {
 // brackets, and outside them `\#<` (a literal `#<`, not an address) and `\\`.
 // See notes/address-delimiter-change-plan-2026-04-23.md.
 export function _opre_map_bracketed(s, f) {
+  if (s != null && s[Symbol.for('bv.addr')] === true) s = s.address;
   return s.replace(/\\[\s\S]|#<((?:[^>\\]|\\[\s\S])*)>/g, (m, a) => a === undefined ? m : '#<' + f(a) + '>');
 }
 
@@ -119,6 +122,7 @@ export function _opre_map_bracketed(s, f) {
 // `fr` or `ty` holds: the brackets gone, and the escapes inside them (`\>`,
 // `\\`) undone. Anything else is returned as it is.
 export function _opre_unbracket(v) {
+  if (v != null && v[Symbol.for('bv.addr')] === true) v = v.address;
   if (typeof v !== 'string' || !v.startsWith('#<') || !v.endsWith('>')) return v;
   return v.slice(2, -1).replace(/\\([\s\S])/g, '$1');
 }

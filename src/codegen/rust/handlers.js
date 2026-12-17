@@ -36,7 +36,7 @@ import {
   rustCellNotifyLines, genRustFnCallExpr, instancePackedReplies, rustOwnCall,
 } from './expressions.js';
 import {
-  genRustLocals, genRustReBody, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
+  genRustLocals, genRustReBody, genRustReWireOne, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
   handleTypedAssign_FunctionCallExpr,
 } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
@@ -385,10 +385,20 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
           markPrecomputed(f, tmpVar);
         }
       }
-      lines.push(`                re = Some(${genRustReBody(reply.fields, typeEnv, refNames)});`);
-      const ty = genRustTyBody(reply.fields, typeEnv, refNames, 're.as_ref().unwrap()');
-      if (ty) {
-        lines.push(`                ty_re = Some(${ty});`);
+      // One value: held, its tag read off it, then in its wire form (genRustReWireOne).
+      const one = reply.fields.length === 1 && reply.fields[0].positional && !reply.fields[0].selfReturn ? reply.fields[0] : null;
+      const wire = one && genRustReWireOne(one, '_re_held[0].clone()');
+      if (wire) {
+        lines.push(`                let _re_held: Value = ${genRustReBody(reply.fields, typeEnv, refNames, { held: true })};`);
+        const ty = genRustTyBody(reply.fields, typeEnv, refNames, '_re_held');
+        lines.push(`                re = Some(Value::Array(vec![${wire}]));`);
+        if (ty) lines.push(`                ty_re = Some(${ty});`);
+      } else {
+        lines.push(`                re = Some(${genRustReBody(reply.fields, typeEnv, refNames)});`);
+        const ty = genRustTyBody(reply.fields, typeEnv, refNames, 're.as_ref().unwrap()');
+        if (ty) {
+          lines.push(`                ty_re = Some(${ty});`);
+        }
       }
     }
   } else if (implicitReturn && guards.length === 0) {
@@ -906,7 +916,6 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   const { name, params, body: rawBody } = fn;
   const reply = rawBody.find(s => s.type === 'Reply');
   const { implicitReturn, body } = handlerValue(rawBody, reply);
-  const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
   const typeEnv = scopeNames(params, body);
   for (const n of classTypes.keys()) typeEnv.add(n);
   const mutableVars = findMutableVars(body);

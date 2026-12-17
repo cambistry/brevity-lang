@@ -26,7 +26,6 @@ import {
   erlTypeTag,
   erlTyOf,
   erlSlotTag,
-  erlTypeWireWrap,
 } from './types.js';
 import { bindLocalName } from '../local_names.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -153,7 +152,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   outLines.push(`${funI}_ = ${V('Sub_p_')}, _ = ${V('Sub_n_')},`);
   for (const p of bound) {
     const read = p.positional === false
-      ? `maps:get(${erlString(p.key ?? p.name)}, ${V('Sub_n_')}, null)`
+      ? `bv_kw_get_(${erlString(p.key ?? p.name)}, ${V('Sub_n_')}, null)`
       : `case length(${V('Sub_p_')}) > ${subAt} of true -> lists:nth(${++subAt}, ${V('Sub_p_')}); false -> null end`;
     outLines.push(`${funI}${erlVarName(p.name)} = ${read},`);
   }
@@ -1277,7 +1276,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
       const ssaName = getSSANameForAssignment(item.name, stmtIdx, ssaEnv);
       const varName = erlVarName(ssaName);
       const key = item.key || item.name;
-      lines.push(`${I}${varName} = maps:get(${erlString(key)}, element(2, bv_object_pack(${reVar})), null),`);
+      lines.push(`${I}${varName} = bv_kw_get_(${erlString(key)}, element(2, bv_object_pack(${reVar})), null),`);
     }
     return;
   }
@@ -1318,15 +1317,14 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
   const shape = erlReplySlots(ctx, s.source);
   if (shape && s.pattern.every(it => it.discard || (it.positional ? it.idx < shape.pos : shape.named.includes(it.key ?? it.name)))
       && (!s.sole || (shape.pos === 1 && shape.named.length === 0))) {
+    // The reply as held, its pair (self_send reads it by its tags): its values taken by position
+    // and name, by the reply's known shape.
     const tempName = `Tmp_${stmtIdx}`;
-    lines.push(`${I}${tempName} = ${genActorFnCallExpr(ctx, s.source, typeEnv, sCtx, true)},`);
-    const named = shape.pos === 0 ? tempName : `lists:nth(${shape.pos + 1}, ${tempName})`;
+    lines.push(`${I}{${tempName}_pos, ${tempName}_named} = ${genActorFnCallExpr(ctx, s.source, typeEnv, sCtx)},`);
     for (const item of s.pattern) {
       if (item.discard) continue;
       const varName = erlVarName(getSSANameForAssignment(item.name, stmtIdx, ssaEnv));
-      // One value and no named part: the reply is that value.
-      const one = shape.pos === 1 && shape.named.length === 0;
-      lines.push(`${I}${varName} = ${item.positional ? (one ? tempName : `lists:nth(${item.idx + 1}, ${tempName})`) : `maps:get(${erlString(item.key ?? item.name)}, ${named})`},`);
+      lines.push(`${I}${varName} = ${item.positional ? `lists:nth(${item.idx + 1}, ${tempName}_pos)` : `bv_kw_get_(${erlString(item.key ?? item.name)}, ${tempName}_named, null)`},`);
     }
     return;
   }
@@ -1466,9 +1464,11 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
 
   const builtByClass = (p) => mayHoldBuiltActor(ctx, p);
   // A Tuple comes as its entries, split by its tag on the message (\`at\`: where its tag is).
+  // A slot of Anything or a union: a positional arg held as what its tag says it is (bv_dyn_).
+  const dyn = (expr, p, at) => (message && typeof at === 'number' && isDynamicTy(p.typeEnc) && !p.ref ? `bv_dyn_(${expr}, bv_pos_tag_(${message}, S_pos, S_named, ${at}))` : expr);
   const wrapParam = (expr, p, at) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
     : p.typeEnc === 'Tuple' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
-    : builtByClass(p) ? `bv_held_pid_(${expr})` : expr;
+    : builtByClass(p) ? dyn(`bv_held_pid_(${expr})`, p, at) : dyn(expr, p, at);
   const typeEnv = new Set(params.map(p => p.name));
   // An expression default runs only when the arg is missing.
   const isExprDefault = p => p.defaultValue && !isLiteralDefault(p.defaultValue);
@@ -1476,9 +1476,10 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
     if (!ctx) throw new Error(`Param '${p.name}': an expression default isn't supported here yet`);
     return genErlExprDefault(ctx, p, typeEnv);
   };
+  // The named part as held, a keyword list sorted by name (bv_kw_).
   const fromMap = (map, key, p) => isExprDefault(p)
-    ? `case maps:find(${erlString(key)}, ${map}) of {ok, Given_${erlVarName(p.name)}} -> Given_${erlVarName(p.name)}; error -> ${exprDefault(p)} end`
-    : `maps:get(${erlString(key)}, ${map}, ${p.defaultValue ? genErlDefaultValue(p.defaultValue) : 'null'})`;
+    ? `case bv_kw_find_(${erlString(key)}, ${map}) of {ok, Given_${erlVarName(p.name)}} -> Given_${erlVarName(p.name)}; error -> ${exprDefault(p)} end`
+    : `bv_kw_get_(${erlString(key)}, ${map}, ${p.defaultValue ? genErlDefaultValue(p.defaultValue) : 'null'})`;
 
   const posAt = new Map();
   let k = 0;
@@ -1495,7 +1496,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
       } else if (soleTuple) {
         // A function of one Tuple: one arg is it, and several are it whole, as \`f((1, 2))\` is
         // \`f(1, 2)\` (notes/opre-one-slot-tuple-2026-12-09.md).
-        lines.push(`${I}${erlVarName(p.name)} = case {S_pos, S_named} of {[One_], N_} when map_size(N_) =:= 0 -> ${wrapParam('One_', p, posIdx)}; All_ -> All_ end,`);
+        lines.push(`${I}${erlVarName(p.name)} = case {S_pos, S_named} of {[One_], []} -> ${wrapParam('One_', p, posIdx)}; All_ -> All_ end,`);
       } else {
         const raw = `lists:nth(${posIdx + 1}, S_pos)`;
         lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(raw, p, posIdx)},`);
@@ -1525,6 +1526,7 @@ function findErlAsClauseMatch(ctx, targetType, actorName) {
 
 // ── Reply field codegen ─────────────────────────────────────────────────────
 
+// A reply's values, as held: their wire forms are made where the reply leaves (bv_out_).
 function genReplyBody(ctx, fields, typeEnv, sCtx) {
   // Self-return: the bare local self address. The parent promotes it.
   if (fields[0]?.selfReturn) return '<<"#<:>"/utf8>>';
@@ -1533,12 +1535,12 @@ function genReplyBody(ctx, fields, typeEnv, sCtx) {
   const spread = fields.find(f => f.spread);
   if (spread) {
     if (sCtx?.restVars?.has(spread.name)) {
-      return `structure_splat({${erlVarName(spread.name)}_pos, ${erlVarName(spread.name)}_named})`;
+      return `{${erlVarName(spread.name)}_pos, ${erlVarName(spread.name)}_named}`;
     }
     const resolved = sCtx?.ssaEnv && sCtx.stmtIdx !== undefined
       ? resolveSSAName(spread.name, sCtx.stmtIdx, sCtx.ssaEnv)
       : spread.name;
-    return `structure_splat(${erlVarName(resolved)})`;
+    return erlVarName(resolved);
   }
 
   const pos = fields.filter(f => f.positional);
@@ -1578,17 +1580,10 @@ function erlValuesTy(fields, re) {
   return `bv_values_ty_(${re}, ${named.length > 0})`;
 }
 
+// A positional reply value, as held: its tag is read off it, and its wire form is made where the
+// reply leaves (bv_out_).
 function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
-  const slotType = f.typeEnc
-    ?? (f.name && typeEnv ? nameTy(f) : undefined)
-    ?? (f.expr ? heldTy(f.expr) : undefined);
-  // A Tuple goes in its wire form; in a union or \`Anything\` slot, when its value is one.
-  const wireWrap = (raw) => {
-    if (slotType === 'Tuple') return `bv_object_wire(${raw})`;
-    const typed = erlTypeWireWrap(ctx, raw, slotType);
-    if (isDynamicTy(slotType)) return `bv_object_wire(${typed || raw})`;
-    return typed || raw;
-  };
+  const wireWrap = (raw) => raw;
   // A returned local cell carries a read of the cell: its name isn't a variable.
   if (f.name && f.expr?.type !== 'RefRead') {
     let raw;
@@ -1604,8 +1599,12 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
     try {
       const raw = genExpr(ctx, f.expr, typeEnv, sCtx);
       // Wrap self_send calls in bv_object_one to unwrap Tuple to scalar; a type's value then goes
-      // in its wire form, as any other's.
-      if (raw.includes('self_send(')) return wireWrap(erlOneOf(ctx, raw));
+      // in its wire form, as any other's. A call of Anything or a union replies whatever it is,
+      // a tuple as one value: its reply as held.
+      if (raw.includes('self_send(')) {
+        const t = heldTy(f.expr);
+        return wireWrap(f.expr.type === 'FunctionCallExpr' && t !== undefined && t !== null && isDynamicTy(t) ? `bv_re_held_(${raw})` : erlOneOf(ctx, raw));
+      }
       // A member read of an instance (\`b.label\`) is a message to it, its reply packed: its one
       // value.
       if (f.expr.type === 'DotAccessExpr' && packedReplies.has(f.expr)) return wireWrap(erlOneOf(ctx, raw));
@@ -1616,12 +1615,7 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
 }
 
 function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
-  const wireWrap = (raw, slotType) => {
-    if (slotType === 'Tuple') return `bv_object_wire(${raw})`;
-    const typed = erlTypeWireWrap(ctx, raw, slotType);
-    if (isDynamicTy(slotType)) return `bv_object_wire(${typed || raw})`;
-    return typed || raw;
-  };
+  const wireWrap = (raw) => raw;
   const entries = named.map(f => {
     if ('sigil' in f) {
       let val;
@@ -1672,7 +1666,13 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   const spread = fields.find(f => f.spread);
   // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
   if (spread?.forwardFields) return genTyBody(ctx, spread.forwardFields, typeEnv, sCtx);
-  if (spread) return null; // handled separately
+  // A spread of a name of a known shape: tagged by that shape. An open one (a rest param's) is
+  // tagged where it's handled, by its values.
+  if (spread) {
+    const t = spread.binding?.ty ?? (spread.value ? heldTy(spread.value) : undefined);
+    // Its tags reduced, as a reply's are: a names-only shape's is its map.
+    return t !== undefined && t !== null && t !== 'Tuple' && !isDynamicTy(t) ? `bv_reduce_ty_(${erlSlotTag(ctx, t, null)})` : null;
+  }
 
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && !f.spread);

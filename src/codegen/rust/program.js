@@ -2850,6 +2850,8 @@ fn bv_in_process(from: &str) -> bool {
 }
 
 fn bv_as_kind(v: &Value) -> String {
+    // A value held with what it is (bv_dyn): its tag.
+    if let (Some(_), Some(Value::String(t))) = (v.get("%dyn"), v.get("%dt")) { return t.clone(); }
     match v {
         Value::Null => "null".to_string(),
         Value::Bool(_) => "Boolean".to_string(),
@@ -2932,6 +2934,12 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
 
 // Renders v as the type d describes, or ends the enclosing call with an ex naming both.
 fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
+    // A value held with what it is (bv_dyn) is that value, where a type says what it is; in a
+    // union naming its tag, it stays held so, as the union says nothing of what it is.
+    if let (Some(inner), Some(t)) = (v0.get("%dyn"), v0.get("%dt")) {
+        if d.get("u").and_then(|u| u.as_array()).is_some_and(|ms| ms.contains(t)) { return v0.clone(); }
+        return bv_as(inner, d, name);
+    }
     let is_list = d.get("l").is_some();
     let v = match v0 {
         Value::Array(a) if a.len() == 1 && !is_list => &a[0],
@@ -3607,6 +3615,8 @@ fn bv_blob_ct_eq(a: &str, b: &str) -> bool {
 // BvDecimal alignment (1 == 1.0 == 1.00); arrays recurse; objects use
 // PartialEq for identity / structural fallback.
 fn bv_eq(a: &Value, b: &Value) -> bool {
+    if let Some(x) = a.get("%dyn").filter(|_| a.get("%dt").is_some()) { return bv_eq(x, b); }
+    if let Some(y) = b.get("%dyn").filter(|_| b.get("%dt").is_some()) { return bv_eq(a, y); }
     if let (Value::Array(aa), Value::Array(bb)) = (a, b) {
         if aa.len() != bb.len() { return false; }
         return aa.iter().zip(bb.iter()).all(|(x, y)| bv_eq(x, y));
@@ -4267,7 +4277,7 @@ fn main() {
         for msg in rx {
             // A hole of live text's parts leaves as its address; a Tuple held as a Value, as its
             // entries (bv_untuple).
-            let msg = bv_untuple(Actor::bv_live_holes(msg));
+            let msg = bv_undyn(bv_untuple(Actor::bv_live_holes(msg)));
             serde_json::to_writer(&mut out, &msg).unwrap();
             out.write_all(b"\\n").unwrap();
             out.flush().unwrap();
@@ -4436,6 +4446,7 @@ function codegenRust(ast, options = {}) {
   }
   // Set publicFnNames for bare-name self-send routing
   const mainActor0 = active.find(a => !a.name) || active[0];
+  G.ctx.actorFnDecls = new Map(mainActor0.functions.filter(f => f.name && !f.actorDef).map(f => [f.name, f]));
   G.ctx.publicFnNames = new Set(mainActor0.functions.filter(f => _isPublic(f) && !f.actorDef).map(f => f.name));
   for (const a of active) {
     a.functions.filter(f => _isPublic(f) && !f.actorDef).forEach(f => G.ctx.publicFnNames.add(f.name));

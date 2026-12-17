@@ -707,12 +707,17 @@ fn bv_call_in(values: Value) -> Value {
     let Value::Array(a) = &values else { return values };
     if a.is_empty() { return values; }
     let n = a.len();
-    let named = |v: &Value| v.as_object().is_some_and(|o| !o.contains_key("__type") && !o.contains_key("%tuple") && !o.contains_key("%arg"));
+    let named = |v: &Value| v.as_object().is_some_and(|o| !o.contains_key("__type") && !o.contains_key("%tuple") && !o.contains_key("%arg") && !o.contains_key("%dyn"));
     let tags: Vec<Value> = a.iter().enumerate().map(|(i, v)| match v {
         Value::Object(o) if i + 1 == n && named(v) => Value::Object(o.iter().map(|(k, x)| (k.clone(), bv_ty_of(x, &[]))).collect()),
         _ => bv_ty_of(v, &[]),
     }).collect();
-    let (arg, t) = bv_op_arg(values, Some(Value::Array(tags)));
+    bv_call_tagged(values, Value::Array(tags))
+}
+// A call within the program, its values and their tags from the args' types (an own call's).
+#[allow(dead_code)]
+fn bv_call_tagged(values: Value, tags: Value) -> Value {
+    let (arg, t) = bv_op_arg(values, Some(tags));
     json!({"%arg": arg, "%ty": t})
 }
 // A call within the program read where it's dispatched: its values by its tags, as an op's
@@ -801,6 +806,12 @@ fn bv_reply_held(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
             if !bv_lone_tag(&t) && !t.is_object() {
                 if let Some(Value::Array(mut es)) = t.as_array().filter(|x| x.len() == 1).map(|_| bv_untuple(v.clone())) {
                     if es.len() == 1 { return (es.remove(0), t.as_array().and_then(|x| x.first()).cloned()); }
+                }
+                // A Tuple of named values only as the reply's one value is the reply: their map,
+                // tagged by their tags' map.
+                if let Some(nt) = t.as_array().filter(|x| x.len() == 1 && x[0].is_object()).map(|x| x[0].clone()) {
+                    let u = bv_untuple(v.clone());
+                    if u.is_object() && u.get("__type").is_none() { return (u, Some(nt)); }
                 }
                 if v.get("%tuple").is_none() { v = json!({"%tuple": v, "%ty": t}); }
             }
@@ -939,6 +950,11 @@ fn bv_local_tokens(to: &str) -> Vec<String> {
 
 // The address a value holds, for a to: without the brackets that mark it as
 // an address in a payload (a self-return's reply).
+// An actor's address held as a Value: a String, or one held with what it is (bv_dyn).
+#[allow(dead_code)]
+fn bv_addr_str(v: &Value) -> &str {
+    v.get("%dyn").unwrap_or(v).as_str().unwrap_or("")
+}
 #[allow(dead_code)]
 fn bv_addr_to(v: &str) -> String {
     v.strip_prefix("#<").and_then(|t| t.strip_suffix('>')).unwrap_or(v).to_string()
@@ -1108,8 +1124,36 @@ fn bv_object_ty(v: &Value) -> Value {
     let named = v.as_array().and_then(|a| a.last()).is_some_and(|l| l.is_object() && l.get("__type").is_none());
     bv_values_ty(v, named).unwrap_or_else(|| json!([]))
 }
+// A value bound to a slot of Anything or a union, where its type says nothing of what it is
+// (notes/typed-tree-target-values-2026-12-15.md): a String that is an actor's address, a Blob or a
+// function value, held with its tag (\`%dyn\`, \`%dt\`), never taken for a Text. Its tag is the
+// message's (an arg from the wire) or its type's (an arg of ours).
+#[allow(dead_code)]
+fn bv_dyn(v: Value, t: Option<&Value>) -> Value {
+    let wrap = match (&v, t) {
+        (Value::String(_), Some(Value::String(t))) if t == "Blob" => true,
+        (Value::String(s), Some(Value::String(t))) if t != "Text" && t != "Anything" => s.starts_with("#<") && s.ends_with('>'),
+        (Value::String(_), Some(Value::Array(t))) => t.first().and_then(|x| x.as_str()) == Some("%f"),
+        _ => false,
+    };
+    if wrap { json!({ "%dyn": v, "%dt": t.cloned().unwrap_or(Value::Null) }) } else { v }
+}
+// The values a message holds, each held with what it is (bv_dyn) as the value itself: on the wire.
+#[allow(dead_code)]
+fn bv_undyn(v: Value) -> Value {
+    match v {
+        Value::Object(mut m) => {
+            if m.contains_key("%dyn") && m.contains_key("%dt") { return m.remove("%dyn").unwrap_or(Value::Null); }
+            Value::Object(m.into_iter().map(|(k, x)| (k, bv_undyn(x))).collect())
+        }
+        Value::Array(a) => Value::Array(a.into_iter().map(bv_undyn).collect()),
+        v => v,
+    }
+}
 #[allow(dead_code)]
 fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
+    // A value held with what it is (bv_dyn): its tag.
+    if let (Some(_), Some(t)) = (v.get("%dyn"), v.get("%dt")) { return t.clone(); }
     // A Tuple held as a Value: its values' tags, laid out as it is (bv_tuple_value).
     if let (Some(_), Some(t)) = (v.get("%tuple"), v.get("%ty")) { return t.clone(); }
     let k = bv_as_kind(v);

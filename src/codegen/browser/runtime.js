@@ -1384,7 +1384,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // are a tuple of names only, `[{ … }]`.
   function hostRe(v) {
     if (_bv_plain(v)) return { re: [v] };
-    if (!Array.isArray(v)) return { re: v };
+    // One value, tagged by its kind: every reply carries its tags.
+    if (!Array.isArray(v)) return { re: v, 'ty': hostTag(v) };
     // A List: its elements' tags by position, a List of one that element.
     const tags = v.map(hostTag);
     return { re: v.length === 1 ? v[0] : v, 'ty': _bv_list_tag(tags) };

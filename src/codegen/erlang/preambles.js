@@ -67,6 +67,14 @@ bv_wire_field_(#{<<"__type">> := K} = M) ->
         Fs -> bv_to_wire(M, Fs)
     end;
 bv_wire_field_(X) -> X.
+%% A value as the wire takes it, by what it is (notes/typed-tree-2026-12-09.md decision 8): a term
+%% in its type's form, a Tuple held as its pair as its entries, a List element by element; inside a
+%% value, the same. Made where a reply leaves (handle_result), not where it's written.
+bv_out_(L) when is_list(L) -> [bv_out_(X) || X <- L];
+bv_out_(#{<<"__type">> := _} = M) -> bv_wire_field_(M);
+bv_out_({Pos, Named} = V) when is_list(Pos), is_list(Named) -> bv_out_(bv_object_wire(V));
+bv_out_(M) when is_map(M) -> maps:map(fun(_, X) -> bv_out_(X) end, M);
+bv_out_(X) -> X.
 %% A typed value's wire list, split: its positional values and its named map.
 %% A type with named fields (more fields than Pos) reads a trailing map as them.
 bv_wire_split_([], _Pos, _NFields) -> {[], #{}};
@@ -109,6 +117,7 @@ bv_any_bracketed_(V) when is_list(V) -> lists:any(fun bv_any_bracketed_/1, V);
 bv_any_bracketed_(V) when is_map(V) -> lists:any(fun bv_any_bracketed_/1, maps:values(V));
 bv_any_bracketed_(_) -> false.
 %% An address value used as a to: the address without the #<…> that marks it.
+bv_to_addr_({bv_dyn, A, _}) -> bv_to_addr_(A);
 bv_to_addr_(<<"#<", _/binary>> = A) when byte_size(A) >= 3 ->
     case binary:at(A, byte_size(A) - 1) of $> -> binary:part(A, 2, byte_size(A) - 3); _ -> A end;
 bv_to_addr_(A) -> A.
@@ -298,11 +307,19 @@ bv_pow(Base, Exp, Acc) ->
     bv_pow(Base, Exp - 1, Acc * Base).
 
 %% ── Float helpers ──────────────────────────────────────────────────────
+%% A value held with what it is (bv_dyn_) is that value, where a type says what it is; in a union
+%% naming its tag, it stays held so, as the union says nothing of what it is.
+bv_as({bv_dyn, V, T} = W, D, Name) ->
+    case D of
+        {u, Ms} when is_list(Ms) -> case lists:member(T, Ms) of true -> W; false -> bv_as(V, D, Name) end;
+        _ -> bv_as(V, D, Name)
+    end;
 bv_as(V0, D, Name) ->
     V = case V0 of
-        {[Only_], M0_} when is_map(M0_), map_size(M0_) =:= 0 -> Only_;
-        {[], M0_} when is_map(M0_) -> M0_;
-        {P0_, M0_} when is_list(P0_), is_map(M0_), map_size(M0_) =:= 0 -> P0_;
+        {[Only_], []} -> Only_;
+        %% Named values alone, as the fields a type reads.
+        {[], [_ | _] = M0_} -> maps:from_list(M0_);
+        {P0_, []} when is_list(P0_) -> P0_;
         _ -> V0
     end,
     case bv_as_try(V, D) of
@@ -320,8 +337,8 @@ bv_sole(Pos, _, Name) -> error({bv_as, iolist_to_binary([<<"Arity mismatch: ("/u
 bv_pos_at_(Pos, _, _, N, true) when is_list(Pos), length(Pos) > N -> error({bv_as, iolist_to_binary([<<"Arity mismatch: the destructure takes ">>, integer_to_binary(N), <<" positional values, and got ">>, integer_to_binary(length(Pos))])});
 bv_pos_at_(Pos, I, _, _, _) when is_list(Pos), length(Pos) >= I -> lists:nth(I, Pos);
 bv_pos_at_(Pos, _, Name, N, _) -> error({bv_as, iolist_to_binary([<<"Arity mismatch: '">>, Name, <<"': the destructure got ">>, integer_to_binary(case Pos of L when is_list(L) -> length(L); _ -> 0 end), <<" values for ">>, integer_to_binary(N)])}).
-bv_named_at_(Named, Key, Name) when is_map(Named) ->
-    case maps:find(Key, Named) of
+bv_named_at_(Named, Key, Name) when is_list(Named) ->
+    case bv_kw_find_(Key, Named) of
         {ok, V} -> V;
         error -> error({bv_as, iolist_to_binary([<<"'">>, bv_bound_name_(Name), <<"': no field ">>, Key, <<" to destructure">>])})
     end;
@@ -329,6 +346,8 @@ bv_named_at_(_, Key, Name) -> error({bv_as, iolist_to_binary([<<"'">>, bv_bound_
 %% A declared type's value that isn't a D: its first positional field, if that is one.
 bv_as_field_(#{<<"__type">> := _, <<"0">> := F}, D) -> bv_as_try(F, D);
 bv_as_field_(_, _) -> no.
+%% A value in a slot of Anything or a union, held with what it is (bv_dyn_): its tag.
+bv_as_kind({bv_dyn, _, T}) -> T;
 bv_as_kind(null) -> <<"null">>;
 bv_as_kind(true) -> <<"Boolean">>;
 bv_as_kind(false) -> <<"Boolean">>;
@@ -339,6 +358,27 @@ bv_as_kind({bv_decimal, _, _}) -> <<"Decimal">>;
 bv_as_kind(V) when is_list(V) -> <<"List">>;
 bv_as_kind(#{<<"__type">> := T}) -> T;
 bv_as_kind(_) -> <<"Tuple">>.
+%% A value bound to a slot of Anything or a union, where its type says nothing of what it is
+%% (notes/typed-tree-target-values-2026-12-15.md): a binary that is an actor's address, a Blob or
+%% a function value held with its tag, never taken for a Text. Its tag is the message's (an arg
+%% from the wire) or its type's (an arg of ours).
+%% By its tag alone: a type's value is its map by here, so a binary tagged as no type of ours
+%% (\`*\`, a class's tag) is an actor's address.
+bv_dyn_(V, T) when is_binary(V), is_binary(T), T =/= <<"Text">>, T =/= <<"Anything">>, T =/= <<"null">>, T =/= <<"Type">>, T =/= <<"Tuple">> ->
+    case T =:= <<"Blob">> orelse (bv_mod_()):bv_type_name(T) =:= undefined of
+        true -> {bv_dyn, V, T};
+        false -> V
+    end;
+bv_dyn_(V, [<<"%f">> | _] = T) when is_binary(V) -> {bv_dyn, V, T};
+bv_dyn_(V, _) -> V.
+%% The value itself, where a type says what it is.
+bv_undyn_({bv_dyn, V, _}) -> V;
+bv_undyn_(V) -> V.
+%% A Blob, its bytes held as one (notes/typed-tree-values-held-2026-12-15.md), never taken for a
+%% Text; a List of them, each.
+bv_blob_(B) when is_binary(B) -> {bv_dyn, B, <<"Blob">>};
+bv_blob_(L) when is_list(L) -> [bv_blob_(X) || X <- L];
+bv_blob_(V) -> V.
 %% A kind as an error names it: a tuple is a form, not a type.
 bv_as_shown(<<"Tuple">>) -> <<"a tuple">>;
 bv_as_shown(K) -> K.
@@ -354,7 +394,8 @@ bv_as_try({bv_decimal, _, _} = V, <<"Decimal">>) -> {ok, V};
 bv_as_try(V, <<"Decimal">>) when is_number(V) -> {ok, bv_dec_from_number(V)};
 bv_as_try(V, <<"Text">>) when is_binary(V) ->
     case unicode:characters_to_binary(V) of B when is_binary(B) -> {ok, V}; _ -> no end;
-bv_as_try(V, <<"Blob">>) when is_binary(V) -> {ok, V};
+bv_as_try({bv_dyn, _, <<"Blob">>} = V, <<"Blob">>) -> {ok, V};
+bv_as_try(V, <<"Blob">>) when is_binary(V) -> {ok, bv_blob_(V)};
 bv_as_try(V, <<"Boolean">>) when is_boolean(V) -> {ok, V};
 bv_as_try(null, <<"null">>) -> {ok, null};
 bv_as_try(V, {u, Ms}) ->
@@ -371,18 +412,9 @@ bv_as_try(V, {l, E}) when is_list(V) ->
         false -> {ok, [R || {ok, R} <- Rs]}
     end;
 bv_as_try(V, {t, Name, Fields}) when is_map(V) -> bv_as_fields(V, Name, Fields);
-bv_as_try(V0, {t, Name, Fields}) ->
-    Keys = [K || {K, _, _, _} <- Fields],
-    %% A type of one positional field comes as that field's value, unless it is a tuple.
-    ListField = case Fields of [{_, {l, _}, _, _} | _] -> true; _ -> false end,
-    V = case bv_pos_(Keys) =:= 1 andalso not bv_type_tuple_(V0, ListField, length(Keys)) of true -> [V0]; false -> V0 end,
-    bv_as_wire_(V, Name, Fields, Keys);
+%% A term is its map in the process: any other value is none.
+bv_as_try(_, {t, _, _}) -> no;
 bv_as_try(_, _) -> no.
-bv_as_wire_(V, _Name, _Fields, _Keys) when not is_list(V) -> no;
-bv_as_wire_(V, Name, Fields, Keys) ->
-    {PosVals, Named} = bv_wire_split_(V, bv_pos_(Keys), length(Keys)),
-    N = min(bv_pos_(Keys), length(PosVals)),
-    bv_as_fields(maps:merge(Named, maps:from_list(lists:zip(lists:sublist(Keys, N), lists:sublist(PosVals, N)))), Name, Fields).
 bv_as_first(_, []) -> no;
 bv_as_first(V, [M | Ms]) ->
     case bv_as_try(V, M) of
@@ -934,7 +966,7 @@ bv_list_tag_(Ts) -> [<<"%t">>, <<"List">>, Ts].
 %% form already (a List not matching its tag's count) is as it is.
 %% A Tuple held packed of one positional value and no named part is that value, its shape's one
 %% tag its tag.
-bv_msg_tagged_({[X], N}, T) when is_map(N), map_size(N) =:= 0 ->
+bv_msg_tagged_({[X], []}, T) ->
     bv_msg_tagged_(X, case T of [T1] when not is_map(T1) -> case bv_lone_tag_(T) of true -> T; false -> T1 end; _ -> T end);
 bv_msg_tagged_(V, T) ->
     case bv_is_list_tag_(T) of
@@ -1002,9 +1034,12 @@ bv_mark_bad_(M) when is_map(M) ->
 bv_mark_bad_(M) -> M.
 %% An op's message as it is built, from its arg tuple as the program holds it (a list) and its
 %% ty entry (bv_call_tagged_).
+%% A request as it leaves: its args as the wire takes them, by what they are (bv_out_), made here,
+%% not where they're written; then in their message form by their tags.
 bv_op_msg_(#{<<"op">> := [Arg_, Name_], <<"ty">> := Ty_} = M) when Ty_ =/= null, is_list(Arg_) ->
-    {Arg2_, Ty2_} = bv_call_tagged_(Arg_, Ty_),
+    {Arg2_, Ty2_} = bv_call_tagged_(bv_out_(Arg_), Ty_),
     M#{<<"op">> => [Arg2_, Name_], <<"ty">> => Ty2_};
+bv_op_msg_(#{<<"op">> := [Arg_, Name_]} = M) when is_list(Arg_) -> M#{<<"op">> => [bv_out_(Arg_), Name_]};
 bv_op_msg_(M) -> M.
 %% An arg tuple and its ty entry in their message form: each value so (bv_msg_tagged_), the tags
 %% reduced, a one-value tuple's that value's alone.
@@ -1040,6 +1075,8 @@ json_encode({bv_decimal, C, 0}) -> <<(integer_to_binary(C))/binary, ".0">>;
 json_encode({bv_decimal, C, S}) -> bv_dec_to_iodata(C, S);
 %% A hole of live text's parts (notes/live-text-holes-2026-12-05.md): its address under us.
 json_encode({bv_hole, N, _}) -> json_encode_string(<<"#<:", N/binary, ">">>);
+%% A value held with what it is (bv_dyn_): the value.
+json_encode({bv_dyn, V, _}) -> json_encode(V);
 json_encode(I) when is_integer(I) -> integer_to_binary(I);
 json_encode(F) when is_float(F) -> bv_str_float(F);
 json_encode(B) when is_binary(B) -> json_encode_string(B);
@@ -1072,13 +1109,42 @@ json_escape(<<C/utf8, R/binary>>, Acc) when C > 127 ->
 json_escape(<<C, R/binary>>, Acc) -> json_escape(R, [C|Acc]).
 
 %% ── Tuple helpers ───────────────────────────────────────────────────────
-bv_object_pack({Pos_, Named_}) when is_list(Pos_), is_map(Named_) -> {Pos_, Named_};
+%% A tuple's named part as held: its names and values, a keyword list sorted by name
+%% (notes/typed-tree-values-held-2026-12-15.md), not a map: a map is a term's fields, or the
+%% named part of a message as it came (a JSON object). From such a map, or as it is.
+bv_kw_(M) when is_map(M) -> lists:keysort(1, maps:to_list(M));
+bv_kw_(L) when is_list(L) -> L.
+bv_kw_get_(K, KW, D) -> case lists:keyfind(K, 1, KW) of {_, V} -> V; false -> D end.
+bv_kw_find_(K, KW) -> case lists:keyfind(K, 1, KW) of {_, V} -> {ok, V}; false -> error end.
+%% Two sorted named parts as one; a name in both, B's.
+bv_kw_merge_(A, B) -> lists:ukeymerge(1, B, A).
+bv_kw_without_(Ks, KW) -> [E || {K, _} = E <- KW, not lists:member(K, Ks)].
+%% Each value's tag, the tags' map, as a ty holds them.
+bv_kw_tys_(KW) -> maps:from_list([{K, bv_ty_of(V, [])} || {K, V} <- KW]).
+bv_object_pack({Pos_, Named_}) when is_list(Pos_), is_list(Named_) -> {Pos_, Named_};
 %% A reply or an arg as a message holds it, with its tag (bv_re_, bv_arg_).
 bv_object_pack({bv_re, Re_, Ty_}) -> bv_tuple_vals_(Re_, Ty_);
 bv_object_pack({bv_arg, P_, T_}) -> bv_arg_vals_(P_, T_);
 bv_object_pack({bv_varg, P_, T_}) -> bv_arg_vals_(P_, T_);
-%% Untagged values are positional: nothing is read from them (notes/object-model-2026-12-02.md).
-bv_object_pack(V) -> bv_object_untyped_(V).
+%% Untagged by design: nothing (null, a void reply, no args), and a self-return.
+bv_object_pack(null) -> {[], []};
+bv_object_pack(<<"#<:>">> = V) -> {[V], []};
+bv_object_pack(V) when V =:= []; V =:= #{} -> {[], []};
+bv_object_pack(V) -> erlang:error({bv_untyped_pack, V}).
+%% A reply read where its type is known: as it came when it carries its tags (a pair, bv_re_),
+%% else by the tag of that type, never by its shape.
+bv_object_typed_({Pos_, Named_} = V, _) when is_list(Pos_), is_list(Named_) -> V;
+%% A reply tagged with a type this program doesn't know (a dependency's tag spelled with its local
+%% name, an unknown authority) comes in as the type the caller expects.
+bv_object_typed_({bv_re, Re, Ty} = V, Want) when is_binary(Ty), is_binary(Want) ->
+    case binary:match(Ty, <<":">>) =/= nomatch andalso (bv_mod_()):bv_type_name(Ty) =:= undefined
+            andalso (bv_mod_()):bv_type_name(Want) =/= undefined of
+        true -> bv_object_pack({bv_re, (bv_mod_()):bv_unwire_reply(Re, Want), Want});
+        false -> bv_object_pack(V)
+    end;
+bv_object_typed_({bv_re, _, _} = V, _) -> bv_object_pack(V);
+bv_object_typed_(V, Ty) when Ty =/= null, Ty =/= undefined -> bv_tuple_vals_(V, Ty);
+bv_object_typed_(V, _) -> bv_object_pack(V).
 
 %% ── Calls in a program ──────────────────────────────────────────────────
 %% A call's arg tuple as a message holds it (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md):
@@ -1087,8 +1153,9 @@ bv_object_pack(V) -> bv_object_untyped_(V).
 %% {bv_arg, Arg, Tag} carries the tags it was given; {bv_varg, Arg, Tag} a call's in this program,
 %% tagged by its values as they are, which picks an overload by its values (bv_tagged_).
 bv_arg_(V) -> {bv_varg, [V], bv_ty_of(V, [])}.
-bv_args_(Pos, Named) when map_size(Named) =:= 0 -> {bv_varg, Pos, bv_reduce_ty_([bv_ty_of(X_, []) || X_ <- Pos])};
-bv_args_(Pos, Named) -> {bv_varg, Pos ++ [Named], bv_reduce_ty_([bv_ty_of(X_, []) || X_ <- Pos] ++ [bv_named_ty_(Named)])}.
+%% Named, the call's named args: a map as codegen writes them, or a pair's named part as held.
+bv_args_(Pos, Named) when Named =:= #{}; Named =:= [] -> {bv_varg, Pos, bv_reduce_ty_([bv_ty_of(X_, []) || X_ <- Pos])};
+bv_args_(Pos, Named0) -> Named = maps:from_list(bv_kw_(Named0)), {bv_varg, Pos ++ [Named], bv_reduce_ty_([bv_ty_of(X_, []) || X_ <- Pos] ++ [bv_named_ty_(Named)])}.
 bv_named_arg_(Named) -> {bv_varg, [Named], bv_named_ty_(Named)}.
 bv_named_ty_(Named) -> maps:map(fun(_, X_) -> bv_ty_of(X_, []) end, Named).
 %% The message a handler runs with for a call's arg, its tag in ty, and the arg.
@@ -1101,7 +1168,8 @@ bv_test_arg_(V, Test) ->
     case maps:find(<<"ty">>, Test) of
         {ok, T} when T =/= null ->
             A_ = case bv_lone_tag_(T) orelse is_map(T) of true -> [V]; false -> V end,
-            {bv_arg, bv_read_arg_(A_, T), T};
+            %% Off the wire, as a message's args come in (bv_unwire_payload).
+            {bv_arg, (bv_mod_()):bv_unwire_payload(#{<<"ty">> => T}, A_), T};
         _ when is_list(V) -> V;
         _ when is_map(V) -> [V];
         _ -> bv_arg_(V)
@@ -1126,30 +1194,32 @@ bv_re_one_(R) -> case bv_object_pack(R) of {[V_ | _], _} -> V_; _ -> null end.
 %% An arg tuple's values, {Positionals, Named}, from it as held (a list) and its ty entry: one
 %% value's tag alone, named values' only a map; split by a tuple's tags. With none, a map alone
 %% without a type is the named part. No args is #{} or []. A Tuple already bound is as it is.
-bv_arg_vals_({Pos, Named} = O, _) when is_list(Pos), is_map(Named) -> O;
-bv_arg_vals_(P, _) when P =:= []; P =:= #{} -> {[], #{}};
-bv_arg_vals_([V], T) when is_map(T), is_map(V), not is_map_key(<<"__type">>, V) -> {[], V};
-bv_arg_vals_([V], T) when T =/= null, T =/= undefined -> {[V], #{}};
-bv_arg_vals_([V], _) when is_map(V), not is_map_key(<<"__type">>, V) -> {[], V};
+bv_arg_vals_({Pos, Named} = O, _) when is_list(Pos), is_list(Named) -> O;
+bv_arg_vals_(P, _) when P =:= []; P =:= #{} -> {[], []};
+bv_arg_vals_([V], T) when is_map(T), is_map(V), not is_map_key(<<"__type">>, V) -> {[], bv_kw_(V)};
+bv_arg_vals_([V], T) when T =/= null, T =/= undefined -> {[V], []};
+bv_arg_vals_([V], _) when is_map(V), not is_map_key(<<"__type">>, V) -> {[], bv_kw_(V)};
 bv_arg_vals_(P, T) when is_list(P), is_list(T), T =/= [] -> bv_object_tagged(P, T);
-bv_arg_vals_(P, _) when is_list(P) -> {P, #{}}.
+bv_arg_vals_(P, _) when is_list(P) -> {P, []}.
 
 %% A reply's values, {Positionals, Named}, from it as held and its tag: one value when the tag
 %% is a value's own (notes/opre-one-slot-inside-2026-12-10.md); split by a tuple's tags; with
 %% none, a list is positionals, a map without a type the named part, and anything else one
 %% value. A Tuple already bound is as it is.
-bv_tuple_vals_({Pos, Named} = O, _) when is_list(Pos), is_map(Named) -> O;
+bv_tuple_vals_({Pos, Named} = O, _) when is_list(Pos), is_list(Named) -> O;
 bv_tuple_vals_(Re, Ty) ->
     case bv_lone_tag_(Ty) of
-        true -> {[Re], #{}};
+        true -> {[Re], []};
         false when is_list(Re), is_list(Ty), Ty =/= [] -> bv_object_tagged(Re, Ty);
-        false when is_map(Re), is_map(Ty) -> {[], Re};
-        false -> bv_object_untyped_(Re)
+        false when is_map(Re), is_map(Ty) -> {[], bv_kw_(Re)};
+        %% Named values only, their tags as a tuple's slot holds them: [#{…}].
+        false when is_map(Re), is_list(Ty), length(Ty) =:= 1, is_map(hd(Ty)) -> {[], bv_kw_(Re)};
+        %% Untagged by design: nothing (a void reply, null), and a self-return, which the parent
+        %% that made this actor tags with its class.
+        false when Re =:= null; Re =:= [] -> {[], []};
+        false when Re =:= <<"#<:>">> -> {[Re], []};
+        false -> erlang:error({bv_untyped_tuple, Re, Ty})
     end.
-bv_object_untyped_(null) -> {[], #{}};
-bv_object_untyped_(L) when is_list(L) -> {L, #{}};
-bv_object_untyped_(M) when is_map(M), not is_map_key(<<"__type">>, M) -> {[], M};
-bv_object_untyped_(V) -> {[V], #{}}.
 
 %% A reply's values as one Tuple, by the tags it came with (bv_response_).
 bv_object_reply_(R) -> bv_object_pack(R).
@@ -1160,24 +1230,26 @@ bv_object_args(Payload, Message, Named) ->
     case is_map(Message) andalso maps:find(<<"ty">>, Message) of
         {ok, T} when T =/= null -> bv_arg_vals_(Payload, T);
         _ when is_list(Payload) -> bv_object_shaped(Payload, Named);
-        _ -> bv_object_untyped_(Payload)
+        %% No args: nothing to tag.
+        _ when Payload =:= #{} -> {[], []};
+        _ -> erlang:error({bv_untyped_args, Payload})
     end.
 
 %% Values split by a tuple's tags: a tag is never a map, so a trailing map is the named ones'.
 bv_object_tagged(Payload, T) when is_list(Payload), is_map(T) ->
-    {[], case Payload of [M | _] when is_map(M) -> M; _ -> #{} end};
+    {[], case Payload of [M | _] when is_map(M) -> bv_kw_(M); _ -> [] end};
 bv_object_tagged(Payload, T) when is_list(Payload), is_list(T), T =/= [] ->
     case is_map(lists:last(T)) andalso length(Payload) =:= length(T) of
-        true -> {lists:droplast(Payload), lists:last(Payload)};
-        false -> {Payload, #{}}
+        true -> {lists:droplast(Payload), bv_kw_(lists:last(Payload))};
+        false -> {Payload, []}
     end;
 bv_object_tagged(Payload, T) -> bv_tuple_vals_(Payload, T).
 
 %% A reply's tags, from its values as made, by its known shape: \`Named\`, whether its last value
 %% is the named ones. A reply carries its tags (notes/untyped-messages-are-suspect-2026-11-27.md).
 bv_values_ty_(Re, Named) when is_list(Re), Re =/= [] ->
-    {Pos, NamedMap} = bv_object_shaped(Re, Named),
-    [bv_ty_of(V, []) || V <- Pos] ++ case map_size(NamedMap) of 0 -> []; _ -> [maps:map(fun(_, V) -> bv_ty_of(V, []) end, NamedMap)] end;
+    {Pos, NamedKw} = bv_object_shaped(Re, Named),
+    [bv_ty_of(V, []) || V <- Pos] ++ case NamedKw of [] -> []; _ -> [bv_kw_tys_(NamedKw)] end;
 %% Named values only, held as their fields: each one's tag.
 bv_values_ty_(Re, true) when is_map(Re), not is_map_key(<<"__type">>, Re) -> maps:map(fun(_, V) -> bv_ty_of(V, []) end, Re);
 bv_values_ty_(_, _) -> null.
@@ -1185,9 +1257,15 @@ bv_values_ty_(_, _) -> null.
 %% Values of a known shape: the last is the named ones exactly when \`Named\`.
 bv_object_shaped([_ | _] = Payload, true) ->
     case lists:last(Payload) of
-        M when is_map(M) -> {lists:droplast(Payload), M};
-        _ -> {Payload, #{}}
+        M when is_map(M) -> {lists:droplast(Payload), bv_kw_(M)};
+        _ -> {Payload, []}
     end;
+%% By the function's own params: an arg list's values positional when it takes no named ones; a
+%% map alone, the named ones of one that takes only those.
+%% No args: nothing.
+bv_object_shaped(M, _) when M =:= #{} -> {[], []};
+bv_object_shaped(Payload, false) when is_list(Payload) -> {Payload, []};
+bv_object_shaped(M, true) when is_map(M), not is_map_key(<<"__type">>, M) -> {[], bv_kw_(M)};
 bv_object_shaped(Payload, _) -> bv_object_pack(Payload).
 
 %% Tuples as one: their positionals in order, their named fields together. A name two of
@@ -1195,21 +1273,24 @@ bv_object_shaped(Payload, _) -> bv_object_pack(Payload).
 bv_object_merge(Parts) ->
     lists:foldl(fun(Part, {AccPos, AccNamed}) ->
         {Pos, Named} = bv_object_pack(Part),
-        {AccPos ++ Pos, maps:merge(AccNamed, Named)}
-    end, {[], #{}}, Parts).
+        {AccPos ++ Pos, bv_kw_merge_(AccNamed, Named)}
+    end, {[], []}, Parts).
 
 %% A tuple without its first Skip positionals and the fields Names names: a named rest
 %% (\`:k, ...rest = a\`).
 bv_object_rest(V, Skip, Names) ->
     {Pos, Named} = bv_object_pack(V),
-    {lists:nthtail(min(Skip, length(Pos)), Pos), maps:without(Names, Named)}.
+    {lists:nthtail(min(Skip, length(Pos)), Pos), bv_kw_without_(Names, Named)}.
 
 %% A field read on a value nothing types (a reply, say), as JS reads one: a
 %% field of a map or of a Tuple's named slot, and null for anything else.
 bv_dot_(K, M) when is_map(M) -> maps:get(K, M, null);
-bv_dot_(K, {Pos_, Named_}) when is_list(Pos_), is_map(Named_) -> maps:get(K, Named_, null);
+bv_dot_(K, {Pos_, Named_}) when is_list(Pos_), is_list(Named_) -> bv_kw_get_(K, Named_, null);
 bv_dot_(_, _) -> null.
 
+%% A reply that may hold nothing, as a List function's value: its one value, nothing ([]),
+%% or the tuple as held.
+bv_re_held_(R) -> case bv_object_pack(R) of {[V], []} -> V; {[], []} -> []; O -> O end.
 bv_object_one({[V], _}) -> V;
 bv_object_one({Pos, _}) when is_list(Pos) -> error({arity, length(Pos)});
 bv_object_one(V) -> V.
@@ -1669,18 +1750,18 @@ bv_drain_notify_() ->
 
 %% A Tuple nested as one value of a reply: its wire form, if it is still the
 %% packed {Pos, Named} pair.
-bv_object_wire({Pos, Named}) when is_list(Pos), is_map(Named) -> structure_splat({Pos, Named});
+bv_object_wire({Pos, Named}) when is_list(Pos), is_list(Named) -> structure_splat({Pos, Named});
 bv_object_wire(V) -> V.
 %% A Tuple param from a message: its entries split by its tag there (At: its index, or its
 %% name), as an arg list is (bv_object_tagged).
-bv_object_param_({Pos, Named} = O, _, _, _) when is_list(Pos), is_map(Named) -> O;
+bv_object_param_({Pos, Named} = O, _, _, _) when is_list(Pos), is_list(Named) -> O;
 bv_object_param_(V, Message, At, Args) when is_map(Message) ->
     Tag = case maps:find(<<"ty">>, Message) of
         {ok, T} when T =/= null -> bv_arg_tag_(bv_arg_tags_(Args, T), At);
         _ -> null
     end,
     bv_tuple_vals_(V, Tag);
-bv_object_param_(V, _, _, _) -> bv_object_untyped_(V).
+bv_object_param_(V, _, _, _) -> bv_object_pack(V).
 %% One arg's tag in an arg list's tags: a trailing map is the named ones'.
 bv_arg_tag_(T, K) when is_map(T), is_binary(K) -> maps:get(K, T, null);
 bv_arg_tag_(T, K) when is_list(T), T =/= [], is_binary(K) ->
@@ -1688,13 +1769,17 @@ bv_arg_tag_(T, K) when is_list(T), T =/= [], is_binary(K) ->
 bv_arg_tag_(T, I) when is_list(T), is_integer(I), I < length(T) ->
     case lists:nth(I + 1, T) of M when is_map(M), I + 1 =:= length(T) -> null; X -> X end;
 bv_arg_tag_(_, _) -> null.
+%% A message's positional arg's tag (bv_arg_tag_), from its args' tags.
+bv_pos_tag_(Message, Pos, Named, I) ->
+    Args_ = case Named of [] -> Pos; _ -> Pos ++ [maps:from_list(Named)] end,
+    bv_arg_tag_(bv_arg_tags_(Args_, maps:get(<<"ty">>, Message, undefined)), I).
 %% A Tuple's tags, its shape: each value's own, the named ones' last (its wire form's). One of
 %% one positional value and no named part is that value, tagged alone.
-bv_object_ty_({[V], Named}) when map_size(Named) =:= 0 -> bv_ty_of(V, []);
-bv_object_ty_({Pos, Named}) when is_list(Pos), is_map(Named) ->
-    [bv_ty_of(V_, []) || V_ <- Pos] ++ case map_size(Named) of
-        0 -> [];
-        _ -> [maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, Named)]
+bv_object_ty_({[V], []}) -> bv_ty_of(V, []);
+bv_object_ty_({Pos, Named}) when is_list(Pos), is_list(Named) ->
+    [bv_ty_of(V_, []) || V_ <- Pos] ++ case Named of
+        [] -> [];
+        _ -> [bv_kw_tys_(Named)]
     end;
 bv_object_ty_(V) -> bv_ty_of(V, []).
 
@@ -1705,7 +1790,9 @@ bv_tuple_args_(W, T) when is_list(W), is_list(T) ->
 bv_tuple_args_(W, _) -> [W].
 
 %% A Tuple's wire form: one positional value and no named part is that value.
-structure_splat({Pos, Named}) ->
+structure_splat({Pos, Named0}) ->
+    %% Its named part as the wire's object (a JSON object), from the keyword list it's held as.
+    Named = maps:from_list(bv_kw_(Named0)),
     HasPos = length(Pos) > 0,
     HasNamed = map_size(Named) > 0,
     if
@@ -1716,14 +1803,15 @@ structure_splat({Pos, Named}) ->
         %% An empty Tuple's wire form is []; #{} and [#{}] are read as the same.
         true -> []
     end;
-structure_splat(V) -> structure_splat(bv_object_untyped_(V)).
+structure_splat(V) -> structure_splat(bv_object_pack(V)).
 
 %% A Tuple as a reply: its wire form and its tags, each value's own as it was made.
 bv_splat_reply_(V) ->
     O = bv_tuple_vals_(V, null),
-    {structure_splat(O), case O of
-        {[], N_} when map_size(N_) =:= 0 -> null;
-        {[], N_} -> maps:map(fun(_, X_) -> bv_ty_of(X_, []) end, N_);
+    %% The tuple as held, its pair: its entries are made where the reply leaves (bv_out_).
+    {O, case O of
+        {[], []} -> null;
+        {[], N_} -> bv_kw_tys_(N_);
         _ -> bv_object_ty_(O)
     end}.
 
@@ -1785,7 +1873,7 @@ bv_value_fits_one(V, M) ->
 bv_values_fit(Pos, Named, PosTypes, NamedTypes) ->
     Nth = fun(I) -> case I =< length(Pos) of true -> lists:nth(I, Pos); false -> '__bv_absent' end end,
     lists:all(fun({I, T}) -> bv_value_fits(Nth(I), T) end, lists:zip(lists:seq(1, length(PosTypes)), PosTypes))
-        andalso lists:all(fun({K, T}) -> bv_value_fits(maps:get(K, Named, '__bv_absent'), T) end, NamedTypes).
+        andalso lists:all(fun({K, T}) -> bv_value_fits(bv_kw_get_(K, Named, '__bv_absent'), T) end, NamedTypes).
 
 %% ── Truthiness ──────────────────────────────────────────────────────────────
 is_truthy(false) -> false;
@@ -1828,7 +1916,8 @@ list_to_json(L) when is_list(L) -> L.
 %% the value is, else the value's own kind (a list: each element's). M is
 %% [{Kind, Tag}]; <<"*">> is a member taken when no other matches.
 %% A Tuple, held as its pair, is tagged with its shape (bv_object_ty_), never a name.
-bv_ty_of({Pos, Named} = V, _) when is_list(Pos), is_map(Named) -> bv_object_ty_(V);
+bv_ty_of({bv_dyn, _, T}, _) -> T;
+bv_ty_of({Pos, Named} = V, _) when is_list(Pos), is_list(Named) -> bv_object_ty_(V);
 bv_ty_of(V, M) ->
     K = bv_as_kind(V),
     Alt = case K of <<"Integer">> -> [<<"Float">>, <<"Decimal">>]; <<"null">> -> [<<"List">>]; _ -> [] end,
@@ -2077,6 +2166,8 @@ brevity_blob_from_hex(<<H:2/binary, Rest/binary>>, Acc) ->
 
 %% List method helpers. Equality (brevity_eq) handles cross-type Integer/Float
 %% and value-equal Decimals; for everything else falls back to =:=.
+brevity_eq({bv_dyn, A, _}, B) -> brevity_eq(A, B);
+brevity_eq(A, {bv_dyn, B, _}) -> brevity_eq(A, B);
 brevity_eq(A, B) when is_integer(A), is_integer(B) -> A =:= B;
 brevity_eq(A, B) when is_integer(A), is_float(B) -> float(A) == B;
 brevity_eq(A, B) when is_float(A), is_integer(B) -> A == float(B);
@@ -2230,14 +2321,17 @@ bv_from_wire_(Name, Pos, Payload, Fields) ->
     {PosFs, NamedFs} = lists:split(Pos, Fields),
     {PosVals, Named} = bv_wire_split_(Payload, Pos, length(Fields)),
     N = min(Pos, length(PosVals)),
+    %% Each field comes in by its declared type, as the value it holds: a term's, a List's.
+    Tys = case (bv_mod_()):bv_type_tys(Name) of L_ when is_list(L_), length(L_) =:= length(Fields) -> maps:from_list(lists:zip(Fields, L_)); _ -> #{} end,
+    In = fun(F, V) -> case maps:find(F, Tys) of {ok, T} -> (bv_mod_()):bv_unwire_reply(V, T); error -> V end end,
     Base = lists:foldl(fun
         ({_F, null}, Acc) -> Acc;
-        ({F, V}, Acc) -> Acc#{F => V}
+        ({F, V}, Acc) -> Acc#{F => In(F, V)}
     end, #{<<"__type">> => Name}, lists:zip(lists:sublist(PosFs, N), lists:sublist(PosVals, N))),
     Got = lists:foldl(fun(F, Acc) ->
         case maps:get(F, Named, undefined) of
             undefined -> Acc;
-            V -> Acc#{F => V}
+            V -> Acc#{F => In(F, V)}
         end
     end, Base, NamedFs),
     %% A field the sender omitted takes its default.
@@ -3149,6 +3243,11 @@ bv_tag_re_({Re, Ty}) -> bv_msg_tagged_(Re, Ty).
 %% tags' map; one value is that value, its tag alone.
 bv_wrap_reply_(<<"#<:>">> = Re, null) -> {Re, <<"*">>};
 bv_wrap_reply_(Re, Ty) -> {Re, Ty}.
+%% A reply's tag, by the reply as held: a tuple as its one value is the reply, its shape's tag
+%% reduced as a reply's is.
+bv_held_ty_({Pos, Named}, [T]) when is_list(Pos), is_list(Named) ->
+    case bv_lone_tag_([T]) of true -> [T]; false -> T end;
+bv_held_ty_(_, Ty) -> Ty.
 %% A request from another actor that names where it went: its reply comes from there
 %% (bv_reply_from_), each update of a subscription's too.
 bv_note_reply_from_(M) when is_map(M) ->
@@ -3219,7 +3318,8 @@ bv_forward_(Pid, Addr, Op, Message, Payload, Id, From) ->
                 %% Its relative addresses, "me" among them, go under it.
                 %% An actor of ours it names is named by us, with its type.
                 {ok, V_, Tag_} ->
-                    {W0_, WTag_} = bv_tag_re_(bv_wrap_reply_(V_, Tag_)),
+                    %% Leaving us, each value as the wire takes it (bv_out_).
+                    {W0_, WTag_} = bv_tag_re_(bv_wrap_reply_(bv_out_(V_), Tag_)),
                     W_ = bv_text_out_(W0_, WTag_),
                     U_ = bv_under_payload_(W_, Addr),
                     Re_ = bv_wire_own_(U_),
@@ -3555,7 +3655,8 @@ bv_publish_(SId_, SFrom_, Re_, Ty_) ->
             case get({pending_subscribe, SId_}) of F_ when is_function(F_) -> F_(bv_re_(Re_, Ty_)); _ -> ok end;
         P_ when is_pid(P_) -> P_ ! {bv_notify, SId_, bv_re_(Re_, Ty_)};
         _ ->
-            {W_, WTy_} = bv_tag_re_(bv_wrap_reply_(Re_, case Ty_ of undefined -> null; _ -> Ty_ end)),
+            %% Leaving us, each value as the wire takes it (bv_out_).
+            {W_, WTy_} = bv_tag_re_(bv_wrap_reply_(bv_out_(Re_), case Ty_ of undefined -> null; _ -> Ty_ end)),
             {To_, At_} = case SFrom_ of {wire, WT_, WA_} -> {WT_, WA_}; _ -> {SFrom_, null} end,
             R0_ = #{<<"id">> => SId_, <<"re">> => W_, <<"to">> => To_},
             R1_ = case At_ of null -> R0_; _ -> R0_#{<<"fr">> => At_} end,
@@ -3751,6 +3852,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'bv_unwire_payload/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

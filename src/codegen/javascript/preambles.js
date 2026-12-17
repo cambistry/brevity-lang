@@ -1,5 +1,5 @@
 import { _bv_eq } from './runtime/equality.js';
-import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_scalar_map, _bv_message_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_op_tys, _bv_named_list, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple } from './runtime/wire.js';
+import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_scalar_map, _bv_message_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_op_tys, _bv_named_list, _bv_cell, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple, _bv_out } from './runtime/wire.js';
 import { OPRE_TOKENS_PREAMBLE } from '../opre_tokens.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
@@ -26,6 +26,7 @@ export const WIRE_PREAMBLE = [
   _bv_tagged.toString(),
   _bv_op_tys.toString(),
   _bv_named_list.toString(),
+  _bv_cell.toString(),
   _bv_is_cell.toString(),
   _bv_sorted.toString(),
   _bv_plain.toString(),
@@ -45,6 +46,7 @@ export const WIRE_PREAMBLE = [
   _bv_bracketed.toString(),
   _bv_malformed.toString(),
   _bv_to_wire.toString().replace(', _bv_types)', ')'),
+  _bv_out.toString().replaceAll(', _bv_types)', ')'),
   _bv_type_name.toString().replace(', _bv_types)', ')'),
   _bv_type_tuple.toString(),
   _bv_from_wire.toString().replace(', _bv_types)', ')'),
@@ -60,9 +62,9 @@ export const WIRE_PREAMBLE = [
 
 export const LIST_PREAMBLE = `const _List = {
   empty: _L_NIL,
-  cons(head, tail) { return { head, tail }; },
+  cons(head, tail) { return _bv_cell(head, tail); },
   // A List read off a message by its tag comes in as its cells (_bv_from_wire): it is one already.
-  from(arr) { if (arr === null) return null; if (!Array.isArray(arr)) return arr; return arr.reduceRight((tail, head) => ({ head, tail }), _L_NIL); },
+  from(arr) { if (arr === null) return null; if (!Array.isArray(arr)) return arr; return arr.reduceRight((tail, head) => _bv_cell(head, tail), _L_NIL); },
   // A List read from a reply comes in as an array (_bv_from_wire): it is one already.
   toArray(list) { if (Array.isArray(list)) return list; if (_L_END(list)) return []; const a = []; while (!_L_END(list)) { a.push(list.head); list = list.tail; } return a; },
   // indexed: the function takes each element's index from 0 too, an Integer.
@@ -158,7 +160,7 @@ function _bv_list_slice(l, start, end) {
 }
 function _bv_list_reverse(l) {
   let acc = _L_NIL;
-  while (!_L_END(l)) { acc = { head: l.head, tail: acc }; l = l.tail; }
+  while (!_L_END(l)) { acc = _bv_cell(l.head, acc); l = l.tail; }
   return acc;
 }
 // From a up to b, not b, by step: down when step is negative. A step of 0 is an error.
@@ -183,14 +185,14 @@ function _bv_list_concat(a, b) {
 }
 function _bv_list_append(l, v) {
   // Single-element append. O(n) — walks to end. concat for list+list.
-  if (_L_END(l)) return { head: v, tail: _L_NIL };
+  if (_L_END(l)) return _bv_cell(v, _L_NIL);
   const out = _List.toArray(l);
   out.push(v);
   return _List.from(out);
 }
 function _bv_list_prepend(l, v) {
   // Single-element prepend. O(1).
-  return { head: v, tail: l };
+  return _bv_cell(v, l);
 }
 function _bv_list_index_of(l, v) {
   let i = 0n; let cur = l;
@@ -316,59 +318,53 @@ function _bv_grapheme_index_of(s, needle) {
   if (idx === -1) return -1;
   return _bv_graphemes(s.slice(0, idx)).length;
 }
-function _bv_blob_index_of_re(s, re) {
-  const m = s.match(re);
+function _bv_blob_index_of_re(t, re) {
+  const m = t.match(re);
   if (!m) return -1;
-  return _bv_enc.encode(s.slice(0, m.index)).length;
+  return _bv_enc.encode(t.slice(0, m.index)).length;
 }
 const _bv_enc = new TextEncoder();
 const _bv_dec = new TextDecoder();
-function _bv_blob_to_hex(s) {
-  const buf = _bv_enc.encode(s);
-  return Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
+// A Blob's bytes: a Text given for one is its UTF-8.
+function _bv_blob_of(v) {
+  return typeof v === 'string' ? _bv_enc.encode(v) : v;
+}
+function _bv_blob_concat(...bs) {
+  const out = new Uint8Array(bs.reduce((n, b) => n + b.length, 0));
+  let at = 0;
+  for (const b of bs) { out.set(b, at); at += b.length; }
+  return out;
+}
+function _bv_blob_starts(b, prefix) {
+  if (prefix.length > b.length) return false;
+  for (let i = 0; i < prefix.length; i++) if (b[i] !== prefix[i]) return false;
+  return true;
+}
+function _bv_blob_to_hex(b) {
+  return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 }
 function _bv_blob_from_hex(hex) {
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
-  return _bv_dec.decode(bytes);
+  return bytes;
 }
 function _bv_blob_xor(a, b) {
-  const ab = _bv_enc.encode(a);
-  const bb = _bv_enc.encode(b);
-  const out = new Uint8Array(ab.length);
-  for (let i = 0; i < ab.length; i++) out[i] = ab[i] ^ bb[i];
-  return _bv_dec.decode(out);
+  const out = new Uint8Array(a.length);
+  for (let i = 0; i < a.length; i++) out[i] = a[i] ^ b[i];
+  return out;
 }
 function _bv_blob_ct_eq(a, b) {
-  const ab = _bv_enc.encode(a);
-  const bb = _bv_enc.encode(b);
-  if (ab.length !== bb.length) return false;
+  if (a.length !== b.length) return false;
   let diff = 0;
-  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
 }
-function _bv_blob_slice(s, start, end) {
-  const buf = _bv_enc.encode(s);
-  return _bv_dec.decode(buf.subarray(start, end));
+function _bv_blob_last(b) {
+  return b.length === 0 ? b.slice() : b.slice(b.length - 1);
 }
-function _bv_blob_first(s) {
-  if (s.length === 0) return "";
-  return _bv_dec.decode(_bv_enc.encode(s).subarray(0, 1));
-}
-function _bv_blob_last(s) {
-  if (s.length === 0) return "";
-  const buf = _bv_enc.encode(s);
-  return _bv_dec.decode(buf.subarray(buf.length - 1));
-}
-function _bv_blob_reverse(s) {
-  const buf = _bv_enc.encode(s);
-  return _bv_dec.decode(buf.slice().reverse());
-}
-function _bv_blob_index_of(s, needle) {
-  const buf = _bv_enc.encode(s);
-  const nbuf = _bv_enc.encode(needle);
-  outer: for (let i = 0; i <= buf.length - nbuf.length; i++) {
-    for (let j = 0; j < nbuf.length; j++) { if (buf[i+j] !== nbuf[j]) continue outer; }
+function _bv_blob_index_of(b, needle) {
+  outer: for (let i = 0; i <= b.length - needle.length; i++) {
+    for (let j = 0; j < needle.length; j++) { if (b[i + j] !== needle[j]) continue outer; }
     return i;
   }
   return -1;
@@ -608,12 +604,43 @@ const _bvFirst = (re) => {
 // A number off a message, by its tag: an Integer a BigInt, a Decimal a BvDecimal, a Float a
 // Number. Its tag says its kind, as its lexeme does on the wire
 // (notes/opre-untagged-scalars-2026-12-09.md).
-const _bvByTag = (v, t) => {
+// An actor held by its address, a remote one's (notes/typed-tree-target-values-2026-12-15.md): its
+// bracketed address and its tag, apart from a Text. Told by \`Symbol.for\`'s mark, the same in every
+// module; on the wire, its address (_bv_sorted).
+class BvAddr {
+  constructor(address, ty) { this.address = address; this.ty = ty; }
+  get [Symbol.for('bv.addr')]() { return true; }
+  toString() { return this.address; }
+}
+const _bv_is_addr = (v) => v != null && v[Symbol.for('bv.addr')] === true;
+// A function value: the function, its address and its signature's tag beside it, under
+// \`Symbol.for\`'s mark; on the wire, its address (_bv_sorted).
+const _bvFn = (f, address, ty) => Object.defineProperty(f, Symbol.for('bv.fn'), { value: { address, ty } });
+// A reply tagged with a type this program doesn't know (a dependency's tag spelled with its local
+// name, an unknown authority) comes in as the type the caller expects.
+const _bvReplyAs = (r, want) => {
+  const t = Array.isArray(r) && Array.isArray(r._ty) && r._ty.length === 1 ? r._ty[0] : undefined;
+  if (typeof t !== 'string' || !t.includes(':') || _bv_type_name(t) || !_bv_type_name(want)) return r;
+  return Object.defineProperty([_bv_from_wire(want, r[0])], '_ty', { value: [want] });
+};
+const _bvByTag = (v, t, fr) => {
   if (t === 'Integer') return typeof v === 'number' && Number.isInteger(v) ? BigInt(v) : v;
   if (t === 'Decimal') return typeof v === 'bigint' ? BvDecimal.fromInt(v) : typeof v === 'number' ? BvDecimal.from(v) : v;
   if (t === 'Float') return typeof v === 'bigint' ? Number(v) : v;
-  return v;
+  // A Blob is its bytes; on the wire, their UTF-8 text (_bv_sorted).
+  if (t === 'Blob') return typeof v === 'string' ? _bv_enc.encode(v) : v;
+  // An actor held remotely, by its address: the actor (BvAddr), never a Text. One under us
+  // (\`#<:…>\`, \`#<..…>\`) is ours, held as itself.
+  return typeof v === 'string' && !v.startsWith('#<:') && !v.startsWith('#<..') ? _bvDyn(v, t, fr) : v;
 };
+// An arg bound to a slot of \`Anything\` or a union, where its type says nothing of what it is: an
+// address tagged as an actor (\`*\`, a class's tag) is held so, never as a Text.
+// By its tag alone: a string tagged as no type (\`*\`, a class's tag) is an actor's address. A tag
+// spelled under its sender (\`:Note\` from \`./svc:note\`) names the sender's type.
+const _BV_NOT_ACTOR = new Set(['Text', 'Blob', 'Anything', 'null', 'Integer', 'Float', 'Decimal', 'Boolean', 'Type', 'Tuple']);
+const _bvIsTypeTag = (t, fr) => !!_bv_type_name(t)
+  || (typeof fr === 'string' && !fr.startsWith('#<') && t.startsWith(':') && !!_bv_type_name(fr.split(':')[0] + t));
+const _bvDyn = (v, t, fr) => (typeof t === 'string' && typeof v === 'string' && !_BV_NOT_ACTOR.has(t) && !_bvIsTypeTag(t, fr) ? new BvAddr(v, t) : v);
 const _bvAsKind = (v) => {
   if (v === null || v === undefined) return 'null';
   if (typeof v === 'bigint') return 'Integer';
@@ -622,10 +649,13 @@ const _bvAsKind = (v) => {
   if (typeof v === 'string') return 'Text';
   if (typeof v === 'boolean') return 'Boolean';
   if (v instanceof BvDecimal) return 'Decimal';
+  if (v instanceof Uint8Array) return 'Blob';
+  if (_bv_is_addr(v)) return v.ty;
+  if (typeof v === 'function' && v[Symbol.for('bv.fn')]) return v[Symbol.for('bv.fn')].ty;
   if (typeof v.__type === 'string') return v.__type;
   // A Tuple's entries keep its shape beside them (BvObject.wire, _bvFirst): a Tuple, not a List.
   if (Array.isArray(v) && v._ty !== undefined) return 'Tuple';
-  if (Array.isArray(v) || ('head' in v && 'tail' in v)) return 'List';
+  if (Array.isArray(v) || _bv_is_cell(v)) return 'List';
   return 'Tuple';
 };
 // Whether an arg value with no tag of its own on the message can be a param of type
@@ -658,6 +688,10 @@ const _bvValuesFit = (s, pos, named) =>
 // the value is, else the value's own kind (a list: each element's). \`m\` is
 // [kind, tag] pairs; \`*\` is a member taken when no other matches.
 const _bvTyOf = (v, m) => {
+  // An actor held by its address is tagged as it came.
+  if (_bv_is_addr(v)) return v.ty;
+  // A function value by its signature.
+  if (typeof v === 'function' && v[Symbol.for('bv.fn')]) return v[Symbol.for('bv.fn')].ty;
   const k = _bvAsKind(v);
   const pick = (kind) => m.find(e => e[0] === kind);
   // A type's value already in its wire form is an array with items, or its named values' object:
@@ -676,7 +710,7 @@ const _bvTyOf = (v, m) => {
   // Only a Tuple's own value has one: a plain object, or entries keeping their shape.
   const tupleValue = k === 'Tuple' && typeof BvObject !== 'undefined' && v !== null && typeof v === 'object'
     && ((Array.isArray(v) && v._ty !== undefined) || Object.getPrototypeOf(v) === Object.prototype);
-  const shape = () => BvObject.shapeTy(BvObject.pack(v));
+  const shape = () => BvObject.shapeTy(Array.isArray(v) || (Array.isArray(v.positional) && 'named' in v) ? BvObject.pack(v) : BvObject.shaped(v, true));
   if (hit) return hit[1] === 'Tuple' && tupleValue ? shape() : hit[1];
   // A List carries the List form, never its elements' tags alone: a plain list of tags is a
   // tuple's (notes/opre-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
@@ -697,13 +731,8 @@ const _bvAsFields = (v, d) => {
   };
   let src = v;
   if (Array.isArray(v.positional) && 'named' in v) src = fill(v.positional, v.named);
-  else if (Array.isArray(v)) {
-    // A typed value's wire list: its positional values, then its named object.
-    const pos = d.f.filter(([name], i) => name === String(i)).length;
-    const last = v[v.length - 1];
-    const hasNamed = pos < d.f.length && last != null && typeof last === 'object' && !Array.isArray(last);
-    src = fill((hasNamed ? v.slice(0, -1) : v).slice(0, pos), hasNamed ? last : {});
-  }
+  // A term is its object in the process, a Tuple its packed form: a list is neither.
+  else if (Array.isArray(v)) return _BV_AS_NO;
   const out = { __type: d.t };
   for (const f of d.f) {
     const [name, fd, optional] = f;
@@ -739,7 +768,9 @@ function _bvAsTry(v, d) {
         if (typeof v === 'bigint') return BvDecimal.fromInt(v);
         if (typeof v === 'number') { try { return BvDecimal.from(v); } catch { return _BV_AS_NO; } }
         return _BV_AS_NO;
-      case 'Text': case 'Blob': return typeof v === 'string' ? v : _BV_AS_NO;
+      // Text over a Blob is its UTF-8 (notes/file-views-and-codecs-2026-11-27.md).
+      case 'Text': return typeof v === 'string' ? v : v instanceof Uint8Array ? _bv_dec.decode(v) : _BV_AS_NO;
+      case 'Blob': return v instanceof Uint8Array ? v : typeof v === 'string' ? _bv_enc.encode(v) : _BV_AS_NO;
       case 'Boolean': return typeof v === 'boolean' ? v : _BV_AS_NO;
       case 'null': return v === null || v === undefined ? null : _BV_AS_NO;
       default: return v;
@@ -752,16 +783,17 @@ function _bvAsTry(v, d) {
     return _BV_AS_NO;
   }
   if ('l' in d) {
-    if (v === null) return null;
+    // null is no List: the empty List is \`[]\` (notes/opre-list-tags-2026-12-10.md).
+    if (v === null || v === undefined) return _BV_AS_NO;
     let items;
     if (Array.isArray(v)) items = v;
-    else if (typeof v === 'object' && 'head' in v && 'tail' in v) { items = []; for (let c = v; !_L_END(c); c = c.tail) items.push(c.head); }
+    else if (_bv_is_cell(v)) { items = []; for (let c = v; !_L_END(c); c = c.tail) items.push(c.head); }
     else return _BV_AS_NO;
     let tail = _L_NIL;
     for (let i = items.length - 1; i >= 0; i--) {
       const r = d.l === null ? items[i] : _bvAsTry(items[i], d.l);
       if (r === _BV_AS_NO) return _BV_AS_NO;
-      tail = { head: r, tail };
+      tail = _bv_cell(r, tail);
     }
     return tail;
   }
@@ -852,8 +884,14 @@ const BvObject = {
   byTy(payload, ty) {
     const none = { positional: [], named: {}, positional_types: null, named_types: null };
     if (ty !== undefined && _bv_lone_tag(ty)) return { ...none, positional: [payload] };
-    if (!Array.isArray(payload)) return BvObject.pack(payload);
     const isMap = (t) => t !== null && typeof t === 'object' && !Array.isArray(t);
+    if (!Array.isArray(payload)) {
+      // A Tuple held packed is as it is; named values only, held as their map, are by their tags'
+      // map or a Tuple's shape of them.
+      if (payload !== null && typeof payload === 'object' && Array.isArray(payload.positional) && 'named' in payload) return BvObject.pack(payload);
+      if (isMap(ty) || (Array.isArray(ty) && ty.length === 1 && isMap(ty[0]))) return { ...none, named: payload ?? {} };
+      return BvObject.pack(payload);
+    }
     if (isMap(ty)) return { ...none, named: payload[0] ?? {} };
     if (!Array.isArray(ty)) return BvObject.pack(payload);
     if (ty.length > 0 && isMap(ty[ty.length - 1]) && payload.length === ty.length) {
@@ -877,17 +915,17 @@ const BvObject = {
     named = named || (last !== null && typeof last === 'object' && last[_BV_NAMED_ARGS] === true);
     const pos = named ? args.slice(0, -1) : args;
     // An actor is tagged with its maker's address (a class's \`_bvTag\`), else as any actor; one
-    // held by its address (\`#<…>\`) too, never as Text, which would go out escaped.
+    // held by its address as it came (BvAddr). A Text is a Text.
     const tag = (v) => (v !== null && typeof v?.receive === 'function' ? v.constructor?._bvTag ?? '*'
-      : typeof v === 'string' && v.startsWith('#<') && v.endsWith('>') ? '*' : _bvTyOf(v, []));
+      : _bv_is_addr(v) ? v.ty : _bvTyOf(v, []));
     const tags = pos.map(tag);
     if (named) tags.push(Object.fromEntries(Object.entries(args[args.length - 1] ?? {}).map(([k, v]) => [k, tag(v)])));
     return tags;
   },
   // Values of a known shape: the last is the named ones exactly when \`named\`.
   shaped(values, named) {
-    if (!Array.isArray(values)) return BvObject.pack(values);
     const none = { positional: [], named: {}, positional_types: null, named_types: null };
+    if (!Array.isArray(values)) return named ? { ...none, named: values ?? {} } : BvObject.pack(values);
     return named && values.length ? { ...none, positional: values.slice(0, -1), named: values[values.length - 1] ?? {} } : { ...none, positional: values };
   },
   // An arg list's tags: a tag is never a map, so a trailing map is the named ones' tags.
@@ -906,9 +944,10 @@ const BvObject = {
     if (Array.isArray(payload.positional) && 'named' in payload && 'positional_types' in payload) return payload;
     // A self-return's value: an actor handle or an address.
     if (typeof payload === 'string' || typeof payload.receive === 'function') return { positional: [payload], named: {}, positional_types: null, named_types: null };
-    // Untagged values are positional: nothing is read from them (notes/object-model-2026-12-02.md).
-    if (Array.isArray(payload)) return { positional: payload, named: {}, positional_types: null, named_types: null };
-    return { positional: [], named: payload, positional_types: null, named_types: null };
+    // Untagged by design: nothing. Any other value comes with its tags (byTy), never read by its
+    // shape (notes/typed-tree-values-held-2026-12-15.md).
+    if ((Array.isArray(payload) && payload.length === 0) || (typeof payload === 'object' && Object.keys(payload).length === 0)) return { positional: [], named: {}, positional_types: null, named_types: null };
+    throw new Error('untagged values');
   },
   one(s, name) {
     // A class constructed in place: the actor itself.

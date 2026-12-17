@@ -28,8 +28,7 @@ import {
   genExpr, genTailValue, isSendCode, genDestructure, genReBody, genTyBody,
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
   genPackedReturn, genCellNotify, jsSlotTag, jsTyOf,
-  genSendNew, jsIdent,
-  wireValue,
+  genSendNew, jsIdent, ssaResolve,
 } from './expressions.js';
 import {
   genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genStatementIf,
@@ -135,6 +134,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     const cls = name === 'new' ? 'null' : JSON.stringify(name.slice('new@'.length));
     reLine = `\n        ({ re, ty: _ty_re } = this.#_newReply(${cls}, ${genExpr(ctx, AST.identifier('_inst'))}));`;
   } else if (reply) {
+    // Its values as held: its tags are read off them, and its wire form is made where it leaves (_bv_out).
     reLine = `\n        re = ${genReBody(ctx, reply.fields)};`;
   } else if (implicitReturn) {
     if (implicitReturn.expr?.type === 'IfExpr' && hasBlockBodies(implicitReturn.expr)) {
@@ -146,10 +146,8 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
       // value; assign `re = []` so the handler still posts a reply.
       reLine = '';
     } else {
-      // The value goes out in its wire form, as \`return\` sends it: a List as an array, a term's
-      // value in its wire shape. An own call's comes back as held, and goes out so too.
-      const tailT = tailTy(implicitReturn.expr);
-      reLine = `\n        re = [${wireValue(ctx, genTailValue(ctx, implicitReturn.expr), tailT)}];`;
+      // The value as held, as \`return\` gives it: its wire form is made where it leaves (_bv_out).
+      reLine = `\n        re = [${genTailValue(ctx, implicitReturn.expr)}];`;
     }
   } else if (hasSilent) {
     reLine = '';
@@ -273,8 +271,14 @@ function delegatedTyLine(ctx, rawBody, tyLine) {
   if (!returns.some(r => r.fields?.[0]?.selfReturn || forwards(r))) return `${tyLine}\n        if (_fnResult.pathTag !== undefined) _ty_re = _fnResult.pathTag ?? undefined;`;
   const valued = returns.find(r => r.fields?.length && !r.fields[0].selfReturn && !forwards(r));
   const other = valued ? genTyBody(ctx, valued.fields) : null;
-  // A forwarded reply's tag is its path's when it has one (genPackedReturn).
-  return `\n        _ty_re = _fnResult.selfReturn ? undefined : _fnResult.forwarded ? _fnResult.pathTag ?? undefined : _fnResult.pathTag !== undefined ? _fnResult.pathTag ?? undefined : ${other ?? 'undefined'};`;
+  // A forwarded reply's tag is its path's when it has one (genPackedReturn), else the tags it came with.
+  return `\n        _ty_re = _fnResult.selfReturn ? undefined : _fnResult.forwarded ? _fnResult.pathTag ?? BvObject.splatTy(_fnResult) : _fnResult.pathTag !== undefined ? _fnResult.pathTag ?? undefined : ${other ?? 'undefined'};`;
+}
+
+// A reply forwarded whole from a local (a call's, bound): its values with the tags it came with.
+function forwardedHeld(ctx, fields) {
+  const spread = fields.find(f => f.localObject && f.spread);
+  return spread ? `BvObject.byTy(re, BvObject.splatTy(BvObject.pack(${ssaResolve(ctx, spread.name)})))` : 'BvObject.pack(re)';
 }
 
 function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []) {
@@ -301,14 +305,21 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
       // genLocals ran the branches into a local; a branch that returns has replied.
       reLine = tailIf ? `\n        re = [${tailIf}];` : '';
     } else {
-      // The value goes out in its wire form, as \`return\` sends it: a List as an array, a term's
-      // value in its wire shape. An own call's comes back as held, and goes out so too.
-      const tailT = heldTy(implicitReturn.expr);
-      reLine = `\n        re = [${wireValue(ctx, genTailValue(ctx, implicitReturn.expr), tailT)}];`;
+      // The value as held: a private function's body hands it back so, in process.
+      reLine = `\n        re = [${genTailValue(ctx, implicitReturn.expr)}];`;
     }
   } else {
     reLine = '\n        re = [];';
   }
+  // Its values go back with their tags, made as a handler's reply's are.
+  let fnTy = null;
+  if (reply && !reply.fields.some(f => f.spread)) fnTy = genTyBody(ctx, reply.fields, 're');
+  else if (reply?.forwardFields) fnTy = genTyBody(ctx, reply.forwardFields);
+  else if (!reply && implicitReturn) {
+    const t = tailTy(implicitReturn.expr);
+    fnTy = `(re.length === 1 ? [${jsSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, 're[0]')}] : undefined)`;
+  }
+  const forwarded = reply?.fields?.some(f => f.localObject) ? forwardedHeld(ctx, reply.fields) : null;
   ctx.ssaScope = savedSsaScope;
   ctx.ssaCounts = savedSsaCounts;
   const jsName = methodNameFor(name);
@@ -317,7 +328,7 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
   // dispatch chain's are.
   return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null, _bv_ans = null) {${once ? '\n        _bv_ans = null;' : ''}${destructure}${answeringReads(locals)}
     let re;${reLine}
-    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields) : reply?.fields?.some(f => f.localObject) ? `Object.assign(BvObject.pack(re), { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields)}` : ''} })` : 'BvObject.pack(re)'};
+    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields) : forwarded ? `Object.assign(${forwarded}, { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields)}` : ''} })` : fnTy ? `BvObject.byTy(re, ${fnTy})` : 'BvObject.pack(re)'};
   }`;
 }
 
@@ -498,10 +509,10 @@ function blockExtension(ctx, actor) {
 
   // A call of one of our functions, in a context: at the extender that overrides it,
   // here (in the same context), or at our base, for one we inherit or \`super\`.
-  async #_ctxSend(ctx, op, direct = false, owner = null) {
+  async #_ctxSend(ctx, op, direct = false, owner = null, tags = undefined) {
     const name = Array.isArray(op) ? op[op.length - 1] : op;
-    // Its args tagged as they were made, one of them that value.
-    const call = _bv_call_msg(op, Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0])] : undefined);
+    // Its args tagged by their types (genCallTags).
+    const call = _bv_call_msg(op, Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [tags ? tags(op[0]) : BvObject.argsTy(op[0])] : undefined);
     if (!direct && ctx && ctx.table.includes(name)) return this.#_await(ctx.send, { ...call, fr: ${SELF}, as: ctx.as });
     if (!direct && !${J(inheritedFns)}.includes(name)) {
       const id = _bvLocalId();
@@ -520,6 +531,7 @@ function blockExtension(ctx, actor) {
 
   // A send to \`target\`, a wire one if \`target\` is across the wire.
   #_via(target) {
+    if (_bv_is_addr(target)) target = target.address;
     return Object.assign((m) => target.receive(m), { wire: !!target.receive.wire });
   }
 
@@ -568,9 +580,10 @@ ${!isBlock && layers.length ? `
   // \`super(args)\` for a parent in another file: \`$new\` there, \`as\` us, makes our layer
   // and runs its constructor; its reply is the layer's address.
   async #_newLayer(address, op, ty) {
+    if (_bv_is_addr(address)) address = address.address;
     const re = await this.#_await(Object.assign((m) => this.#_wireSend(m), { wire: true }), { ..._bv_call_msg(op, ty), to: address, fr: ${SELF}, as: ${SELF} });
     const v = Array.isArray(re) ? re[0] : re;
-    return typeof v === 'string' ? _opre_unbracket(v) : v;
+    return _opre_unbracket(v);
   }
 ` : ''}${hasBase ? `
   // A cell we inherit, read at our base.
@@ -628,6 +641,7 @@ function homeExtension(ctx) {
 
   // A class of ours extends one in another file: its \`$extend\` there, waited for.
   #_classExtend(selector, address, instance) {
+    if (_bv_is_addr(address)) address = address.address;
     const id = String(++this.#nextId);
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve, reject });
@@ -638,6 +652,7 @@ function homeExtension(ctx) {
   // \`$extend\` to a class of ours (one with no block; a block records its own), and
   // \`$new\` with \`as\`. Anything else goes on to dispatch.
   #_classHandshake(message, opName, target, from, replyTo) {
+    if (_bv_is_addr(target)) target = target.address;
     const classes = ${J(classes)};
     if (target === null || !Object.hasOwn(classes, target)) return false;
     const route = message._route || ((m) => this.#binding.post(m));
@@ -725,6 +740,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
 
   // `@x(…)` names the function itself, so it routes as a private function does.
   ctx.actorFnNames = new Set([...privateFns, ...publicFns.filter(f => f.name.startsWith('@'))].map(f => f.name));
+  ctx.actorFnDecls = new Map([...privateFns, ...publicFns].map(f => [f.name, f]));
   // Identify silent functions (no reply, no implicit return, has SilentTerminator)
   const silentFnNames = new Set();
   for (const fn of [...publicFns, ...privateFns]) {
@@ -1084,9 +1100,6 @@ function genClass(ctx, actor, exportKw, remotes = null) {
         ? `\n    const _types = _ty != null ? BvObject.argTags(payload, _ty[0] ?? null) : null;\n    if (_types && _s) Object.assign(_s, _bv_unwire_packed(_s, _types));`
         : '');
 
-  // Generate remote ref from-check for payload validation bypass
-  const remoteRefChecks = [...ctx.remoteInstanceVars].map(n => `from !== _opre_unbracket(this.#${stateKey(n)} ?? '')`).join(' && ');
-
   // Deduplicate private functions for method generation — overloaded functions
   // go through dispatch, only the first clause needs a method stub
   const seenPrivateNames = new Set();
@@ -1280,6 +1293,7 @@ ${actor.spawnable ? `
 ` : ''}
   // A private singleton of ours, by its address (\`:~s\`), or null.
   #_heldAt(addr) {
+    if (_bv_is_addr(addr)) addr = addr.address;
     const held = { ${heldAtCases} };
     return Object.hasOwn(held, addr) ? held[addr]() : null;
   }
@@ -1296,8 +1310,8 @@ ${actor.spawnable ? `
     // A quiet one (\`$sub.\`) is evaluated now, for what it reads, and its value isn't sent.
     if (sub.quiet) {
       sub.quiet = false;
-      const say = message._route || ((m) => this.#binding.post({ to: sub.fr, ...m }));
-      message = { ...message, _route: (m) => { if (!('re' in m)) say(m); } };
+      const say = message._route || Object.assign((m) => this.#binding.post({ to: sub.fr, ...m }), { wire: true });
+      message = { ...message, _route: Object.assign((m) => { if (!('re' in m)) say(m); }, { wire: say.wire === true }) };
     }
     try { await this.#dispatch({ ...message, _ans: ans }); }
     finally {
@@ -1311,7 +1325,7 @@ ${actor.spawnable ? `
   // A subscription evaluated again, for its subscriber, as a replay is.
   #_republish(sub) {
     const op = sub.args != null ? [sub.args, sub.target] : sub.target;
-    this.#_answer({ id: sub.id, op, ...(sub.args != null && sub.ty !== undefined ? { ty: sub.ty } : {}), fr: '__parent', _replyTo: sub.fr, _sub: sub, _route: sub.route || ((m) => this.#binding.post(m)) });
+    this.#_answer({ id: sub.id, op, ...(sub.args != null && sub.ty !== undefined ? { ty: sub.ty } : {}), fr: '__parent', _replyTo: sub.fr, _sub: sub, _route: sub.route || Object.assign((m) => this.#binding.post(m), { wire: true }) });
   }
 
   #_endDeps(sub) {
@@ -1333,6 +1347,7 @@ ${actor.spawnable ? `
   // each later one evaluates the subscription again. One the last evaluation made is
   // kept, and its latest reply is its value. Any other send is a send.
   #_read(ans, op, to, ty, from) {
+    if (_bv_is_addr(to)) to = to.address;
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     if (!ans || ans.sub.ended || typeof name !== 'string' || typeof to !== 'string' || /^#<(?:[.][.])?:/.test(to)
         || name.endsWith('!') || name.endsWith('.') || (name.startsWith('$') && name !== '$get')) return this.#send(op, to, ty, from);
@@ -1369,11 +1384,15 @@ ${actor.spawnable ? `
 
   // A call to a function of ours made while a subscription is answered is evaluated as
   // part of it: its reads are the subscription's.
-  #_selfRead(ans, op, scope, named = false) {
-    return this.#selfSend(op, scope, named, ans);
+  #_selfRead(ans, op, scope, named = false, tags = undefined) {
+    return this.#selfSend(op, scope, named, tags, ans);
   }
 
   async #send(op, to, ty, from) {
+    // An actor held by its address is sent to there.
+    if (_bv_is_addr(to)) to = to.address;
+    // Its args as the wire takes them, by what they are (_bv_out): made here, not where they're written.
+    if (Array.isArray(op) && op.length > 1) op = [_bv_out(op[0]), ...op.slice(1)];
     ({ op, ty } = _bv_call_op(op, _bvTupleTags(op, ty)));
     const id = String(++this.#nextId);
     // A Text arg goes on the wire escaped (_bv_text_map).
@@ -1401,6 +1420,10 @@ ${actor.spawnable ? `
   }
 
   #fire(op, to, ty, from) {
+    // An actor held by its address is sent to there.
+    if (_bv_is_addr(to)) to = to.address;
+    // Its args as the wire takes them, by what they are (_bv_out): made here, not where they're written.
+    if (Array.isArray(op) && op.length > 1) op = [_bv_out(op[0]), ...op.slice(1)];
     // Fire-and-forget: post with no pending and no reply awaited. Used for
     // silent reference-field invocations (v.endpoint!) -- there is no reply
     // to consume, and unlike #send the caller never suspends on one.
@@ -1446,6 +1469,7 @@ ${actor.spawnable ? `
   }
 
   async #sendRef(op, to, ty, from) {
+    if (_bv_is_addr(to)) to = to.address;
     ({ op, ty } = _bv_call_op(op, ty));
     const id = String(++this.#nextId);
     return new Promise((resolve, reject) => {
@@ -1459,6 +1483,9 @@ ${actor.spawnable ? `
   }
 
   async #sendNew(args, to, ty, from) {
+    // An actor held by its address is sent to there.
+    if (_bv_is_addr(to)) to = to.address;
+    if (args !== undefined) args = _bv_out(args);
     const id = String(++this.#nextId);
     let op = args === undefined ? '$new' : [args, '$new'];
     ({ op, ty } = _bv_call_op(op, ty));
@@ -1528,6 +1555,7 @@ ${actor.spawnable ? `
         for (const [k, x] of d) o[k] = x;
         return o;
       }
+      if (_bv_is_addr(v)) v = v.address;
       if (typeof v !== 'string' || !v.startsWith('#<') || !v.endsWith('>')) return v;
       const at = v.slice(2, -1);
       if (at.startsWith('..:')) return '#<..:' + at + '>';
@@ -1538,6 +1566,8 @@ ${actor.spawnable ? `
 
   // \`tags\`: the args' tags, where their values don't say them (\`$as\`'s type).
   async #childSend(child, op, scope, named = false, tags = undefined) {
+    // An actor held by its address is sent to there.
+    if (_bv_is_addr(child)) child = child.address;
     if (typeof child !== 'string') op = this.#_down(op);
     // A self-return from a remote yields an address, not a handle: \`to\` is
     // the address itself (#out drops the brackets that mark it as a value).
@@ -1554,6 +1584,7 @@ ${actor.spawnable ? `
         if (v === '#<:>') return child;
         if (typeof v === 'string') return this.#_fnUp(v);
         if (Array.isArray(v)) return v.map(mine);
+        if (_bv_is_cell(v)) return _bv_cell(mine(v.head), mine(v.tail));
         if (v && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mine(x)]));
         return v;
       };
@@ -1568,6 +1599,7 @@ ${actor.spawnable ? `
   // A launched call, or one to a silent function: nothing waits for a reply, so
   // any that comes is dropped.
   #childFire(child, op, scope, named = false) {
+    if (_bv_is_addr(child)) child = child.address;
     if (typeof child !== 'string') op = this.#_down(op);
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
     if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty); return; }
@@ -1578,11 +1610,13 @@ ${actor.spawnable ? `
   // A call on the result of a call. The receiver is whatever the first call
   // yielded: a child handle, or an address from a self-return.
   async #childSendChain(recv, op) {
+    if (_bv_is_addr(recv)) recv = recv.address;
     const r = BvObject.pack(await recv);
     return this.#childSend(r.selfReturn ? '#<:>' : r.positional[0], op);
   }
 
   async #childSendRead(recv, prop) {
+    if (_bv_is_addr(recv)) recv = recv.address;
     const r = BvObject.pack(await recv);
     const v = r.selfReturn ? '#<:>' : r.positional[0];
     if (typeof v === 'string' || typeof v?.receive === 'function') return BvObject.one(BvObject.pack(await this.#childSend(v, prop)), prop);
@@ -1594,6 +1628,7 @@ ${actor.spawnable ? `
   // A read on an actor we hold (a class instance), made while a subscription is
   // answered: a \`$sub\` to it, kept and ended as #_read's are. Any other send is a send.
   #_childRead(ans, child, op, scope, named = false) {
+    if (_bv_is_addr(child)) child = child.address;
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     if (!ans || ans.sub.ended || typeof child?.receive !== 'function' || typeof name !== 'string'
         || name.endsWith('!') || name.endsWith('.') || name.startsWith('$')) return this.#childSend(child, op, scope, named);
@@ -1663,8 +1698,8 @@ ${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state)
       return;
     }
     if ('get' in t) {
-      // A cell reads as a handler replying it would: its wire form (wireValue).
-      const _vals = {${[...[...allFieldNames].map(n => { const t = stateVarDecls.find(v => v.name === n)?.typeNameEnc ?? (constructorParams.some(p => p.name === n) ? envTypeOf(constructorParams.find(p => p.name === n)) : undefined); return ` ${JSON.stringify(wireLabel(n))}: ${wireValue(ctx, `this.#${stateKey(n)}`, t)}`; }), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: ${JSON.stringify(fnAddress(f))}`)].join(',')} };
+      // A cell reads as a handler replying it would: held, and in its wire form as it leaves (_bv_out).
+      const _vals = {${[...[...allFieldNames].map(n => ` ${JSON.stringify(wireLabel(n))}: this.#${stateKey(n)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: ${JSON.stringify(fnAddress(f))}`)].join(',')} };
       const _types = {${[...stateVarDecls.map(v => ` ${JSON.stringify(wireLabel(v.name))}: ${JSON.stringify(v.typeNameEnc === undefined ? undefined : typeText(v.typeNameEnc, ctx.depAliases))}`), ...constructorParams.map(p => ` ${JSON.stringify(wireLabel(p.name))}: ${JSON.stringify(typeText(orAny(envTypeOf(p)), ctx.depAliases))}`)].join(',')} };
       const _tyOf = {${[...[...stateVarDecls.map(v => [v.name, v.typeNameEnc]), ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))])].map(([n, ty]) => ` ${JSON.stringify(wireLabel(n))}: () => ${jsSlotTag(ctx, ty, `this.#${stateKey(n)}`)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: () => (${JSON.stringify(fnSignatureForm(f))})`)].join(',')} };
       const _v = t.get in _vals ? _vals[t.get] : null;
@@ -1672,7 +1707,7 @@ ${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state)
       // No cell of that label: its value is null, tagged so.
       const _tag0 = t.get in _vals ? _tyOf[t.get]?.() : 'null';
       // Named first: naming an actor of ours publishes it, and its type with it.
-      const _re = ${publishesClasses ? 'this.#_wireOwn([_v])' : '[_v]'};
+      const _re = _bv_out(${publishesClasses ? 'this.#_wireOwn([_v])' : '[_v]'});
       const _tag = ${publishesClasses ? 'this.#_wireOwnTy([_v], _tag0 != null ? [_tag0] : undefined)' : '_tag0 != null ? [_tag0] : undefined'};
       const _one = _bv_reply_of(_re, _tag);
       const _post = { id: message.id, re: _one.re, to: message.fr };
@@ -1743,6 +1778,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
 
   // A child constructed without waiting; the block's end waits for it.
   #_join(child) {
+    if (_bv_is_addr(child)) child = child.address;
     this.#_joins.push(child._ready);
     return child;
   }
@@ -1760,7 +1796,9 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   // A \`$get\` through a granted address: a \`&Text\` param holding live text's parts, not an
   // address, reads as their join.
   #_sendHeld(op, to, ...rest) {
-    return typeof to === 'string' ? this.#send(op, to, ...rest) : this.#_liveJoin(to).then(v => [v]);
+    if (_bv_is_addr(to)) to = to.address;
+    // Live text held here is read joined: a Text, tagged so.
+    return typeof to === 'string' ? this.#send(op, to, ...rest) : this.#_liveJoin(to).then(v => Object.defineProperty([v], '_ty', { value: ['Text'] }));
   }
 
   // A hole of live text, sent \`op\` (\`$get\`, \`$sub\`): ours by its address under us, another actor's
@@ -1775,7 +1813,8 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
 
   // \`named\`: whether the args' last value is the named ones. An op with args carries their tags,
   // as made (notes/untyped-messages-are-suspect-2026-11-27.md).
-  async #selfSend(op, scope, named = false, ans = null) {${actor.name ? `
+  // \`tags\`: the args' tags from their types (genCallTags), a function of the args as made.
+  async #selfSend(op, scope, named = false, tags = undefined, ans = null) {${actor.name ? `
     // A function value of an actor that holds us, or one further up (\`#<..:r:@0>\`, #_down): sent
     // up to it.
     const _fn = Array.isArray(op) ? op[op.length - 1] : op;
@@ -1792,7 +1831,7 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
     const _opName = Array.isArray(op) ? op[op.length - 1] : op;
-    let ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
+    let ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [tags ? tags(op[0]) : BvObject.argsTy(op[0], named)] : undefined;
     ({ op, ty } = _bv_call_op(op, ty));
     // Its Text goes escaped by its tags, as any message's does: the arm reads it back plain.
     if (ty !== undefined) op = [_bv_text_map(op[0], _bv_arg_tags(op[0], _bv_op_tys({ op, ty })[0]), _bv_text_esc), ...op.slice(1)];
@@ -1837,6 +1876,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   // Publish an actor of ours under the tokens \`addr\`, its class tagged \`tag\`:
   // \`C:N\` / \`:C\` for one made by \`#new\`, \`s\` / \`*\` for a singleton (no \`new\` built it).
   #_publishAt(addr, tag, inst) {
+    if (_bv_is_addr(addr)) addr = addr.address;
     this.#_instances.set(addr, inst);
     this.#_addrOf.set(inst, addr);
     this.#_tyOf.set(inst, tag);
@@ -1845,6 +1885,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     const local = (v) => {
       if (typeof v === 'string') return _opre_map_bracketed(v, (a) => _opre_under(a, addr));
       if (Array.isArray(v)) return v.map(local);
+      if (_bv_is_cell(v)) return _bv_cell(local(v.head), local(v.tail));
       // An actor (not a plain object) is named by us as it leaves (#_wireOwn).
       if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, local(x)]));
       return v;
@@ -1991,13 +2032,14 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     if (!addr && v && typeof v === 'object' && this.#_classes.has(v.constructor)) addr = this.#_publishBuilt(v);
     if (addr) return '#<:' + addr + '>';
     if (Array.isArray(v)) return v.map(x => this.#_wireOwn(x));
+    if (_bv_is_cell(v)) return _bv_cell(this.#_wireOwn(v.head), this.#_wireOwn(v.tail));
     if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, this.#_wireOwn(x)]));
     return v;
   }
 
 ` : ''}  receive(message) {
-    // Each number by its tag (_bvByTag): an Integer a BigInt, a Decimal a BvDecimal.
-    message = _bv_message_map(message, _bvByTag);
+    // Each scalar by its tag (_bvByTag): an Integer a BigInt, a Decimal a BvDecimal, a Blob its bytes.
+    message = _bv_message_map(message, (v, t) => _bvByTag(v, t, message.fr));
     // A bracketed \`to\`, \`fr\` or \`ty\` is malformed: rejected, never routed.
     if (_opre_bad_address(message)) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
@@ -2303,8 +2345,11 @@ ${answeringReads(ifChain)}
         re = [re];
         if (_ty_re !== undefined && !Array.isArray(_ty_re)) _ty_re = [_ty_re];
       }
-      const _wire = !(message._route || from === '__self');
-      ${publishesClasses ? 'if (_wire) { const _own = this.#_wireOwn(re); _ty_re = this.#_wireOwnTy(re, _ty_re); re = _own; }\n      ' : ''}if (_wire) re = _bv_wire_lists(re);
+      // A route that posts out (\`wire\`, a subscription's replay) leaves us as a post does.
+      const _wire = message._route ? message._route.wire === true : from !== '__self';
+      // Leaving us, each value as the wire takes it, by what it is (_bv_out): here only.
+      if (_wire) re = _bv_out(re);
+      ${publishesClasses ? 'if (_wire) { const _own = this.#_wireOwn(re); _ty_re = this.#_wireOwnTy(re, _ty_re); re = _own; }\n      ' : ''}
       ({ re, ty: _ty_re } = _bv_reply_of(re, _ty_re));
       const _post = { id, re, to: _replyTo };
       if (_ty_re !== undefined) { _post['ty'] = _ty_re; _post.re = _bv_text_map(_post.re, _ty_re, _bv_text_esc); }

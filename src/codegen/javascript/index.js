@@ -2,6 +2,7 @@ export { codegen, parseInterface } from './classes.js';
 import { codegen } from './classes.js';
 import { isList } from '../../type_enc.js';
 import { wireStringify, wireParse } from '../wire_json.js';
+import { _bv_cell } from './runtime/wire.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -26,10 +27,10 @@ function normalizeBigInts(val) {
 // lexemes, as each target reads them (wire_json.js).
 const offWire = (v) => (v === undefined ? v : wireParse(wireStringify(v)));
 
-// Cons-cell conversion: array → { head, tail }
+// Cons-cell conversion: array → its cells (_bv_cell)
 function _toConsList(arr) {
   if (arr === null || arr === undefined) return null;
-  return arr.reduceRight((tail, head) => ({ head, tail }), null);
+  return arr.reduceRight((tail, head) => _bv_cell(head, tail), null);
 }
 
 function _coerceArg(value, type) {

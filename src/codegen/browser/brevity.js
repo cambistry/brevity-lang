@@ -22,6 +22,7 @@ import { withInstanceTypes } from '../../type_enc.js';
 import { collectWarnings } from '../../warnings.js';
 import { compileAst } from '../../compile_ast.js';
 import { wireParse } from '../wire_json.js';
+import { _bv_cell } from '../javascript/runtime/wire.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -126,7 +127,7 @@ function wrapBindingPost(posts, selfAddr) {
 function offWire(w) {
   if (w === null || typeof w !== 'object' || typeof w.wire !== 'string') return w;
   const v = wireParse(w.wire);
-  return w.list && Array.isArray(v) ? v.reduceRight((tail, head) => ({ head, tail }), null) : v;
+  return w.list && Array.isArray(v) ? v.reduceRight((tail, head) => _bv_cell(head, tail), null) : v;
 }
 
 async function runActor({ source, compileOptions = {}, receive = [] }) {

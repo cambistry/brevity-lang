@@ -32,14 +32,23 @@ export function _bv_eq(a, b) {
   if (aDec && bDec) return a.cmp(b) === 0;
   if (aDec || bDec) return false;
 
+  // An actor held by its address: the same actor when the address is the same.
+  if (a[Symbol.for('bv.addr')] === true && b[Symbol.for('bv.addr')] === true) return a.address === b.address;
+
+  // Blob: its bytes, compared byte by byte.
+  const aBlob = a instanceof Uint8Array, bBlob = b instanceof Uint8Array;
+  if (aBlob && bBlob) return a.length === b.length && a.every((x, i) => x === b[i]);
+  if (aBlob || bBlob) return false;
+
   // Integer cross-type: BigInt vs whole Number compare by BigInt value.
   const aInt = typeof a === 'bigint' || (typeof a === 'number' && Number.isInteger(a));
   const bInt = typeof b === 'bigint' || (typeof b === 'number' && Number.isInteger(b));
   if (aInt && bInt) return BigInt(a) === BigInt(b);
 
   // List cons cells: walk in lockstep, recurse on heads.
-  const aList = typeof a === 'object' && 'head' in a && 'tail' in a;
-  const bList = typeof b === 'object' && 'head' in b && 'tail' in b;
+  // A cell is marked as one (wire.js _bv_cell): a Tuple named \`head\` and \`tail\` is no List.
+  const aList = typeof a === 'object' && a[Symbol.for('bv.cell')] === true;
+  const bList = typeof b === 'object' && b[Symbol.for('bv.cell')] === true;
   if (aList && bList) {
     let la = a, lb = b;
     // A list ends in the empty List (a frozen empty array) or, in a cell's tail, null.

@@ -1,4 +1,5 @@
 import { _bv_eq } from '../../src/codegen/javascript/runtime/equality.js';
+import { _bv_cell } from '../../src/codegen/javascript/runtime/wire.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // _bv_eq — canonical structural equality (JS reference impl).
@@ -12,7 +13,7 @@ import { _bv_eq } from '../../src/codegen/javascript/runtime/equality.js';
 // JS class. The shape match here is the same one the runtime relies on.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const list = (...vals) => vals.reduceRight((tail, head) => ({ head, tail }), null);
+const list = (...vals) => vals.reduceRight((tail, head) => _bv_cell(head, tail), null);
 
 // Stand-in for the runtime BvDecimal — keeps the c/s/cmp contract.
 function dec(c, s) {
@@ -97,8 +98,9 @@ describe('_bv_eq — actor refs / unknown objects (identity only)', () => {
     const b = { kind: 'actor', addr: 'a-1' };
     expect(_bv_eq(a, b)).toBe(false);
   });
-  it('plain objects without head/tail/c+s+cmp fall to identity', () => {
+  it('plain objects without c+s+cmp fall to identity, one named head and tail among them: no List cell', () => {
     expect(_bv_eq({ x: 1 }, { x: 1 })).toBe(false);
+    expect(_bv_eq({ head: 1, tail: null }, { head: 1, tail: null })).toBe(false);
   });
 });
 

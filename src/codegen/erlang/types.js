@@ -1,5 +1,4 @@
-import { nameCounter } from '../../name_counters.js';
-import { isShapeEnc, heldTy, nameTy, captureTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { lambdaValue } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -7,8 +6,7 @@ import { exitsOuterLabel } from '../label_exits.js';
 
 import { erlStateKey, erlString, erlJson, erlVarName } from './preambles.js';
 import { wireLabel } from '../wire_labels.js';
-import { isList, listElement } from '../../type_enc.js';
-import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
+import { isDynamicTy, tyMembers } from '../ty_tags.js';
 import { typeTag } from '../enc_names.js';
 
 // The Erlang generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by its address.
@@ -31,31 +29,6 @@ function erlSlotTag(ctx, t, valueExpr) {
   if (t === 'Tuple' && valueExpr) return `bv_object_ty_(${valueExpr})`;
   if (!isDynamicTy(t)) { const tag = erlTypeTag(ctx, t); return tag ? erlJson(tag) : 'null'; }
   return valueExpr ? erlTyOf(ctx, t, valueExpr) : 'null';
-}
-
-// Wrap a value expression with `bv_to_wire` when its type is a type decl;
-// null otherwise so the caller keeps the plain value.
-const erlWireSeq = nameCounter();
-function erlTypeWireWrap(ctx, valueExpr, t) {
-  // A List of a type: each element in its wire form.
-  if (isList(t)) {
-    const v = `WireE${erlWireSeq.next()}_`;
-    const inner = erlTypeWireWrap(ctx, v, listElement(t));
-    return inner ? `[${inner} || ${v} <- ${valueExpr}]` : null;
-  }
-  // A tuple (\`(Integer, k: Text)\`, held as its pair): its entries.
-  if (t === 'Tuple' || isShapeEnc(t)) return `bv_object_wire(${valueExpr})`;
-  const types = wireTypes(t, ctx.typeDecls);
-  if (types.length === 0) return null;
-  const wire = (v, name) => {
-    const decl = ctx.typeDecls.get(name);
-    const fieldList = (decl.fields || []).map(fl => erlString(fl.name)).join(', ');
-    return `bv_to_wire(${v}, [${fieldList}])`;
-  };
-  if (ctx.typeDecls.has(t)) return wire(valueExpr, t);
-  // A union: the value's own `__type` says which type's fields to send.
-  const arms = [...new Map(types.map(n => [ctx.typeDecls.get(n).key, n])).entries()].map(([k, n]) => `#{<<"__type">> := ${erlString(k)}} -> ${wire('W_', n)}`).join('; ');
-  return `(fun(W_) -> case W_ of ${arms}; _ -> W_ end end)(${valueExpr})`;
 }
 
 // A literal's encoded type; undefined for anything else.
@@ -367,7 +340,6 @@ export {
   erlLambdaUsesOuterRefs,
   erlGenLambdaArgLabel,
   erlTypeTag,
-  erlTypeWireWrap,
   erlTyOf,
   erlSlotTag,
 };

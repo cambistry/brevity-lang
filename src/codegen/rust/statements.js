@@ -769,7 +769,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
           const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
           blockLines.push(`${I}    ${storeInsert(rsStore(bs.name), bk, forceJsonWrap(toJsonValue(bsVal, t)))}`);
         } else if (bs.type === 'ActorSetStatement') {
-          blockLines.push(`${I}    ${genRustActorSet(bs, typeEnv, sCtx)}`);
+          blockLines.push(`${I}    ${genRustActorSet(bs, typeEnv)}`);
         } else if (bs.type === 'ExprStatement') {
           if (bs.expr.type === 'IfExpr') {
             blockLines.push(genRustIfStatement(bs.expr, typeEnv, `${I}    `));
@@ -1656,7 +1656,7 @@ function genRustDepConstructorAsAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    let mut as_msg = Map::new();`);
   lines.push(`${I}    as_msg.insert("id".to_string(), json!(as_id.clone()));`);
   lines.push(`${I}    as_msg.insert("op".to_string(), json!([["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "$as"])); as_msg.insert("ty".to_string(), json!("Type"));${rustFrom('as_msg')}`);
-  lines.push(`${I}    as_msg.insert("to".to_string(), json!(bv_addr_to(addr.as_str().unwrap_or(""))));`);
+  lines.push(`${I}    as_msg.insert("to".to_string(), json!(bv_addr_to(bv_addr_str(&addr))));`);
   lines.push(`${I}    let _ = self.binding.send(Value::Object(as_msg));`);
   lines.push(`${I}    let _re = self.await_response(&as_id);`);
   lines.push(`${I}    let _as_val: Value = if let Some(arr) = _re.as_array() { arr.first().cloned().unwrap_or(Value::Null) } else { Value::Null };`);
@@ -1677,7 +1677,7 @@ function genRustDepConstructorAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(new_id.clone()));`);
   lines.push(`${I}    ${rustNewOpInserts(s.value.args, typeEnv)}`);
   const toJson = s.value.viaInstance
-    ? `json!(format!("{}:${s.value.viaSelector}", bv_addr_to(${rustSsaResolve(s.value.viaInstance)}.as_str().unwrap_or(""))))`
+    ? `json!(format!("{}:${s.value.viaSelector}", bv_addr_to(bv_addr_str(&${rustSsaResolve(s.value.viaInstance)}))))`
     : `json!(${JSON.stringify(targetName)})`;
   lines.push(`${I}    send_msg.insert("to".to_string(), ${toJson});`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
@@ -1849,7 +1849,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       const to = isOpreAddressed(expr)
         ? rustOpreTo(expr, (root) => (rootCode = genRustExpr(root, typeEnv)))
         : isLocalInst
-        ? `bv_addr_to(${rustSsaResolve(dotObjName)}.as_str().unwrap_or(""))`
+        ? `bv_addr_to(bv_addr_str(&${rustSsaResolve(dotObjName)}))`
         : isRemoteInst
           ? `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`
           : rustOpreTo(expr, (root) => genRustExpr(root, typeEnv));
@@ -2693,7 +2693,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    self.send_seq.set(seq + 1);`);
           lines.push(`${I}    let sub_id = seq.to_string();`);
           lines.push(`${I}    self.sub_slots.insert(format!("{}", sub_id), json!(${slot}));`);
-          lines.push(`${I}    let _at = bv_addr_to(${addr}.as_str().unwrap_or(""));`);
+          lines.push(`${I}    let _at = bv_addr_to(bv_addr_str(&${addr}));`);
           lines.push(`${I}    let mut sub_msg = Map::new();`);
           lines.push(`${I}    sub_msg.insert("id".to_string(), json!(sub_id));`);
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});${rustFrom('sub_msg')}`);
@@ -3349,7 +3349,25 @@ function genRustIfStatement(expr, typeEnv, I) {
   return code;
 }
 
-function genRustReBody(fields, typeEnv, refNames) {
+// A positional reply slot's type: as declared or inferred, a cell of ours read bare as declared.
+function rustReSlotType(f) {
+  const cellType = (n) => G.ctx.stateVarDecls?.find(d => d.name === n)?.typeNameEnc;
+  const read = f.name ?? (f.expr?.type === 'Identifier' || f.expr?.type === 'RefRead' ? f.expr.name : null);
+  return f.typeEnc
+    ?? (f.name ? rustNameTy(f) : undefined)
+    ?? (f.expr ? heldTy(f.expr) : undefined)
+    ?? (read && rustNameTy(f.name ? f : f.expr) === undefined ? cellType(read) : undefined);
+}
+
+// One positional reply value held (\`at\`), in its wire form by its slot's type; null when it is its
+// own wire form.
+export function genRustReWireOne(f, at) {
+  return rustTypeWireWrap(`(${at})`, rustReSlotType(f)) || null;
+}
+
+// A reply's values; with \`held\` (one positional value), as held: its tag is read off it, and
+// genRustReWireOne puts it in its wire form after.
+function genRustReBody(fields, typeEnv, refNames, { held = false } = {}) {
   refNames = refNames || new Set();
   // Empty fields → Void return on the wire (`re: []`).
   if (fields.length === 0) return 'Value::Array(vec![])';
@@ -3386,7 +3404,7 @@ function genRustReBody(fields, typeEnv, refNames) {
   // Slice 12: type-valued reply slot — wrap its value with `bv_to_wire`
   // (positional list when all-required, named map when any optional). A union
   // slot picks the type from the value's `__type` (see rustTypeWireWrap).
-  const typeWireWrap = (rawExpr, t) => rustTypeWireWrap(rawExpr, t);
+  const typeWireWrap = (rawExpr, t) => (held ? null : rustTypeWireWrap(rawExpr, t));
 
   function reFieldVal(f) {
     // A cell of ours read bare is typed as declared.

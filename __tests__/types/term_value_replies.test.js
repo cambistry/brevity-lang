@@ -7,6 +7,7 @@ describe('a term value as a function\'s value', () => {
     term Q(Integer, n: Integer)
     Maker = *{
       @make = { Q(2, n: 3) }
+      @echo = (x Q) -> { return x }
     }
     m = Maker()
     @tail = { Q(0, n: 1) }
@@ -26,6 +27,8 @@ describe('a term value as a function\'s value', () => {
     fl = () -> { [Q(0, n: 1)] }
     @ownTail = { f() }
     @ownListTail = { fl() }
+    @echoed = { return m.echo(f()) }
+    @viaEchoed = { return @echoed() }
   `;
 
   // A reply of a named term value, forwarded from a call: the instance's and an own function's,
@@ -60,7 +63,7 @@ describe('a term value as a function\'s value', () => {
     );
   });
 
-  it('an if\'s branch, a class\'s function, a List of them, a class\'s from a guard, an own call\'s', async () => {
+  it('an if\'s branch, a class\'s function, a List of them, a class\'s from a guard, an own call\'s, a handler\'s', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[true], 'branched'], ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: [1, { n: 1 }], ty: ':Q', to: 'c' } },
@@ -74,6 +77,8 @@ describe('a term value as a function\'s value', () => {
       { output: { id: '5', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
       { input: { id: '6', op: 'ownListTail', fr: 'c' } },
       { output: { id: '6', re: [0, { n: 1 }], ty: ['%t', 'List', ':Q'], to: 'c' } },
+      { input: { id: '7', op: 'viaEchoed', fr: 'c' } },
+      { output: { id: '7', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
     );
   });
 

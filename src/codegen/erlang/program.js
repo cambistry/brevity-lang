@@ -33,7 +33,6 @@ import {
   buildSSAEnv,
   branchSSAEnv,
   resolveSSAName,
-  erlTypeWireWrap,
   erlSlotTag,
 } from './types.js';
 import {
@@ -103,7 +102,7 @@ function makeErlOpReturnThrow(ctx, fields, typeEnv, sCtx) {
 }
 
 // Build the throw for an early return inside a while body in a private _fn
-// method. The carried value is `{[positional], #{named}}`.
+// method. The carried value is `{[positional], Named}`, Named a sorted keyword list.
 function makeErlFnReturnThrow(ctx, fields, typeEnv, sCtx) {
   const ret = makeErlFnRet(ctx, fields, typeEnv, sCtx);
   return `throw({'__brevity_fn_return__', ${ret}})`;
@@ -205,7 +204,7 @@ function genReturnValue(ctx, expr, typeEnv, replyCtx, name = null) {
   } finally { ctx.bindName = savedBindName; }
 }
 
-// makeRet callback for genFn context: returns {[posVals], #{namedPairs}}
+// makeRet callback for genFn context: returns {[posVals], NamedKeywordList}
 function makeErlFnRet(ctx, fields, typeEnv, replyCtx) {
   const spread = fields.find(f => f.spread);
   if (spread) return genExpr(ctx, { type: 'Identifier', name: spread.name }, typeEnv, replyCtx);
@@ -221,22 +220,22 @@ function makeErlFnRet(ctx, fields, typeEnv, replyCtx) {
     if (f.key !== undefined) return `${erlString(f.key)} => ${genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key)}`;
     return '';
   }).filter(Boolean);
-  return `{[${posVals.join(', ')}], #{${namedPairs.join(', ')}}}`;
+  return `{[${posVals.join(', ')}], bv_kw_(#{${namedPairs.join(', ')}})}`;
 }
 
 // A Tuple's values as a reply. A call's reply forwarded whole, of fields known (call_types
 // markForwardedReplies): each value in its wire form, as a tail value's is (erlTailReply); a call
 // on an instance of ours gives its values as held.
 function forwardedSplat(ctx, code, fwd) {
-  return `structure_splat(${forwardedTuple(ctx, code, fwd)})`;
+  return forwardedTuple(ctx, code, fwd);
 }
 // The same Tuple, bound.
 function forwardedTuple(ctx, code, fwd) {
-  const at = (v, t) => erlTypeWireWrap(ctx, v, t) || v;
+  const at = (v) => v;
   const posVals = (fwd || []).filter(f => f.positional).map((f, i) => at(`lists:nth(${i + 1}, element(1, Fw_))`, f.typeEnc));
-  const namedVals = (fwd || []).filter(f => !f.positional).map(f => `${erlString(f.key)} => ${at(`maps:get(${erlString(f.key)}, element(2, Fw_), null)`, f.typeEnc)}`);
+  const namedVals = (fwd || []).filter(f => !f.positional).map(f => `${erlString(f.key)} => ${at(`bv_kw_get_(${erlString(f.key)}, element(2, Fw_), null)`, f.typeEnc)}`);
   return [...posVals, ...namedVals].some(v => v.includes('bv_to_wire('))
-    ? `begin Fw_ = bv_object_pack(${code}), {[${posVals.join(', ')}], #{${namedVals.join(', ')}}} end`
+    ? `begin Fw_ = bv_object_pack(${code}), {[${posVals.join(', ')}], bv_kw_(#{${namedVals.join(', ')}})} end`
     : `bv_object_pack(${code})`;
 }
 
@@ -245,11 +244,8 @@ function forwardedTuple(ctx, code, fwd) {
 function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
   // A value goes out in its wire form, as a tail value's does (erlTailReply): a term's value in its
   // wire shape. A call's value is its reply, in the callee's wire form already.
-  const wired = (expr, code, typeEnc) => {
-    if (['DotCallExpr', 'FunctionCallExpr', 'DotAccessExpr'].includes(expr?.type)) return code;
-    const t = typeEnc ?? heldTy(expr);
-    return (t === undefined || t === null ? null : erlTypeWireWrap(ctx, code, t)) || code;
-  };
+  // As held: the reply's wire form is made where it leaves (bv_out_).
+  const wired = (expr, code) => code;
   // A call's reply forwarded whole is tagged as the call's (genTyBody); another spread isn't.
   const spread = fields.find(f => f.spread);
   if (spread?.localObject && spread.forwardFields?.length) {
@@ -344,8 +340,8 @@ function genFn(ctx, fn) {
       const key = p.key || p.name;
       const v = erlVarName(p.name);
       paramLines.push(p.defaultValue && !isLiteralDefault(p.defaultValue)
-        ? `${I}${v} = case maps:find(${erlString(key)}, S_named) of {ok, Given_${v}} -> Given_${v}; error -> ${dvOf(p)} end,`
-        : `${I}${v} = maps:get(${erlString(key)}, S_named, ${p.defaultValue ? genErlDefaultValue(p.defaultValue) : 'null'}),`);
+        ? `${I}${v} = case bv_kw_find_(${erlString(key)}, S_named) of {ok, Given_${v}} -> Given_${v}; error -> ${dvOf(p)} end,`
+        : `${I}${v} = bv_kw_get_(${erlString(key)}, S_named, ${p.defaultValue ? genErlDefaultValue(p.defaultValue) : 'null'}),`);
     }
   }
 
@@ -392,7 +388,7 @@ function genFn(ctx, fn) {
         }
         return '';
       }).filter(Boolean).join(', ');
-      makeFinalRet = () => `{[${posVals}], #{${namedPairs}}}`;
+      makeFinalRet = () => `{[${posVals}], bv_kw_(#{${namedPairs}})}`;
     } else {
       const nonGuardImpl = rawBody.filter(s =>
         s.type === 'ImplicitReturn' && !(s.expr?.type === 'IfExpr' && hasErlBlockBodies(s.expr)),
@@ -402,9 +398,9 @@ function genFn(ctx, fn) {
         const raw = genExpr(ctx, nonGuardImpl.expr, typeEnv, fnReplyCtx);
         const isCall = nonGuardImpl.expr.type === 'FunctionCallExpr';
         const val = isCall ? `bv_object_one(${raw})` : raw;
-        makeFinalRet = () => `{[${val}], #{}}`;
+        makeFinalRet = () => `{[${val}], []}`;
       } else {
-        makeFinalRet = () => '{[], #{}}';
+        makeFinalRet = () => '{[], []}';
       }
     }
 
@@ -427,15 +423,15 @@ function genFn(ctx, fn) {
       }
       return '';
     }).filter(Boolean).join(', ');
-    retExpr = `{[${posVals}], #{${namedPairs}}}`;
+    retExpr = `{[${posVals}], bv_kw_(#{${namedPairs}})}`;
   } else if (implicitReturn) {
     const fnReplyCtx = { ...sCtx, stmtIdx: body.length };
     const raw = genExpr(ctx, implicitReturn.expr, typeEnv, fnReplyCtx);
     const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
     const val = isCall ? `bv_object_one(${raw})` : raw;
-    retExpr = `{[${val}], #{}}`;
+    retExpr = `{[${val}], []}`;
   } else {
-    retExpr = '{[], #{}}';
+    retExpr = '{[], []}';
   }
 
   const allLines = [];
@@ -470,9 +466,8 @@ function erlTailReply(ctx, expr, typeEnv, val) {
   // an instance of ours, its one value whatever its type: the packed reply is no value.
   const packedKind = expr ? packedReplies.get(expr) : undefined;
   if (packedKind === 'instance' || (packedKind === 'call' && typeof t === 'string')) val = `bv_object_one(${val})`;
-  // A type's value goes in its wire form, tagged from the value as it was.
-  const wire = (t === undefined || t === null ? null : erlTypeWireWrap(ctx, v, t)) || v;
-  return `begin ${v} = ${val}, {ok, ${wire}, ${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}} end`;
+  // As held, tagged from the value: its wire form is made where it leaves (bv_out_).
+  return `begin ${v} = ${val}, {ok, ${v}, ${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}} end`;
 }
 
 // The names an actor answers `$get` for, by wire token, with the state key each
@@ -777,7 +772,7 @@ function erlValueFit(ctx, params) {
   };
   const classChecks = [
     ...params.filter(p => p.positional).flatMap((p, i) => ofClass(p, `(case length(S_pos) > ${i} of true -> lists:nth(${i + 1}, S_pos); false -> null end)`)),
-    ...params.filter(p => !p.positional).flatMap(p => ofClass(p, `maps:get(${erlString(p.key || p.name)}, S_named, null)`)),
+    ...params.filter(p => !p.positional).flatMap(p => ofClass(p, `bv_kw_get_(${erlString(p.key || p.name)}, S_named, null)`)),
   ];
   return [`bv_values_fit(S_pos, S_named, [${pos.map(erlString).join(', ')}], [${named.map(([k, t]) => `{${erlString(k)}, ${erlString(t)}}`).join(', ')}])`, ...classChecks].join(' andalso ');
 }
@@ -858,8 +853,8 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
         checks.push(`length(S_pos) >= ${requiredPosCount} andalso length(S_pos) =< ${posCount}`);
       }
     }
-    for (const k of namedKeys) checks.push(`maps:is_key(${erlString(k)}, S_named)`);
-    if (namedParams.length > 0) checks.push(`maps:size(S_named) =< ${totalNamedCount}`);
+    for (const k of namedKeys) checks.push(`lists:keymember(${erlString(k)}, 1, S_named)`);
+    if (namedParams.length > 0) checks.push(`length(S_named) =< ${totalNamedCount}`);
     if (checks.length > 0) arityCheck = checks.join(' andalso ');
   }
 
@@ -929,11 +924,12 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
       } else {
         spreadTuple = forwardedTuple(ctx, sn, spreadField.forwardFields);
       }
-      replyExpr = `structure_splat(${spreadTuple})`;
+      // The tuple as held, its pair: its entries are made where the reply leaves (bv_out_).
+      replyExpr = spreadTuple;
       tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
     } else {
       replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
-      // Bound to \`Re\` before its tag (replyBlock below).
+      // Bound to \`Re\`, as held, before its tag (replyBlock below).
       tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx, 'Re');
     }
   }
@@ -1026,7 +1022,6 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
     // remove it from param lines, and add arity check to condition
     const bodyLines = lines.filter(l => !/bv_object_(args|pack|shaped)\(Payload/.test(l));
     const bodyBlock = onceBody(fn, bodyLines.length > 0 ? bodyLines.join('\n') + '\n' + replyBlock : replyBlock, I);
-    const hasPositional = params.some(p => p.positional && !p.rest);
     const rest = params.find(p => p.rest);
     const named = params.some(p => p.positional === false && !p.rest);
     const structPackLine = rest
@@ -1512,9 +1507,6 @@ function lambdaSelfRef(ctx, lName) {
   const lh = ctx.lambdaHandlers.find(h => h.name === lName && h.selector);
   return lh ? erlString(lambdaValue(lh.selector, lh.fn)) : erlOp(lName);
 }
-
-// Whether a reply's last value is its named ones: a field of it is named.
-const namedOf = (fields) => fields.some(f => !f.positional && !f.spread);
 
 function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const params = fnNode.params || [];
@@ -2006,9 +1998,7 @@ ${putLines},
   const testGetClauses = [
     // A cell reads as a handler replying it would: its wire form.
     ...allStateNames.map(n => {
-      const raw = `get(${erlStateKey(ctx, n)})`;
-      const t = stateTypeMap.get(n);
-      return `        ${erlOp(n)} -> ${t === 'Tuple' ? `bv_object_wire(${raw})` : (erlTypeWireWrap(ctx, raw, t) || raw)}`;
+      return `        ${erlOp(n)} -> bv_out_(get(${erlStateKey(ctx, n)}))`;
     }),
     ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlString(fnAddress(f))}`),
   ].join(';\n');
@@ -2053,8 +2043,7 @@ ${putLines},
       // type's, else what it holds).
       const getClauses = r.stateVars.map(v => {
         const raw = `bv_inst_get_(${pid}, ${erlStateKey(childCtx, v.name)})`;
-        const wire = v.typeNameEnc === undefined ? null : erlTypeWireWrap(ctx, 'TRaw', v.typeNameEnc);
-        return `                            ${erlOp(v.name)} -> TRaw = ${raw}, {${wire || 'TRaw'}, ${erlSlotTag(ctx, orAny(v.typeNameEnc), 'TRaw')}};\n`;
+        return `                            ${erlOp(v.name)} -> TRaw = ${raw}, {bv_out_(TRaw), ${erlSlotTag(ctx, orAny(v.typeNameEnc), 'TRaw')}};\n`;
       }).join('');
       // What each of its functions replies, when one clause says it.
       const byName = new Map();
@@ -2166,7 +2155,8 @@ ${testTypeClauses || '                _ -> <<"null">>'};
                 true ->
                     io:put_chars([json_encode(bv_reply_from_(#{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(OpName0) => <<"schema_required">>}, <<"to">> => From})), $\n]);
                 false ->
-                    Result3 = handle_op(OpName, TestMsg, bv_read_arg_(Payload, maps:get(<<"ty">>, TestMsg, null)), Id, <<"__test">>),
+                    %% Its args come in as a message's do (bv_unwire_payload).
+                    Result3 = handle_op(OpName, TestMsg, bv_unwire_payload(TestMsg, Payload), Id, <<"__test">>),
                     handle_result(bv_write_result_(TestWrite_, Result3), Id, From, OpName)
             end
             end;
@@ -2261,7 +2251,8 @@ ${dispatchInner}
 
 %% A reply of one null value is tagged; null untagged is no reply.
 handle_result({ok, Re0, TyRe0}, Id, From, _OpName) when Re0 =/= null; TyRe0 =/= null ->
-    {Re1, TyRe} = bv_tag_re_(bv_wrap_reply_(Re0, TyRe0)),
+    %% Leaving us, each value as the wire takes it, by what it is (bv_out_): here only.
+    {Re1, TyRe} = bv_tag_re_(bv_wrap_reply_(bv_out_(Re0), bv_held_ty_(Re0, TyRe0))),
     Re = bv_text_out_(Re1, TyRe),
     Resp0 = #{<<"id">> => Id, <<"re">> => bv_wire_own_(Re), <<"to">> => From},
     Resp = case bv_wire_own_ty_(Re, TyRe) of
@@ -2488,7 +2479,7 @@ bv_grant_at_(Addr, Op, Args) ->
         <<"[", _/binary>> ->
             Key_ = binary:part(Last_, 1, byte_size(Last_) - 2),
             {case Op of <<"$get">> -> <<"at__">>; _ -> <<"set_at__!">> end, case bv_object_pack(Args) of
-                {[], N_} when map_size(N_) =:= 0 -> bv_arg_(Key_);
+                {[], []} -> bv_arg_(Key_);
                 {KPos_, KNamed_} -> bv_args_([Key_ | KPos_], KNamed_)
             end};
         _ -> {{Op, Last_}, Args}
@@ -2591,10 +2582,18 @@ bv_held_addr_(A_) -> A_.
   const bvTypeFieldsBlock = `${typeArms}\n\n` +
 `%% A reply's re and its parallel ty, in wire shape: a positional reply tags per
 %% slot, with named slots in a trailing map, and a named reply tags per key.
+%% A tuple as held, its pair, is no wire form: as it is.
+bv_unwire_slot(_, {Pos, Named} = V) when is_list(Pos), is_list(Named) -> V;
+bv_unwire_slot(<<"Blob">>, V) -> bv_blob_(V);
+%% An actor held remotely, and a function value, is a value of its own, by its tag (bv_dyn_); one
+%% under us (#<:…>, #<..…>) is ours, held as itself.
+bv_unwire_slot(_, <<"#<:", _/binary>> = V) -> V;
+bv_unwire_slot(_, <<"#<..", _/binary>> = V) -> V;
+bv_unwire_slot([<<"%f">> | _] = Tag, V) when is_binary(V) -> bv_dyn_(V, Tag);
 bv_unwire_slot(Tag, V) when is_list(Tag); is_map(Tag) -> bv_unwire_reply(V, Tag);
 bv_unwire_slot(Tag, V) when is_binary(Tag) ->
     case bv_type_name(Tag) of
-        undefined -> V;
+        undefined -> bv_dyn_(V, Tag);
         Name ->
             case bv_type_fields(Name) of
                 undefined -> V;
@@ -2810,6 +2809,7 @@ export function codegenErlang(ast, options = {}) {
   const _isPrivate = f => f.name && !f.name.startsWith('@') && f.name !== 'set' && f.name !== 'update';
   const _isPublicFn = f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update');
   ctx.actorFnNames = new Set(mainActor.functions.filter(_isPrivate).map(f => f.name));
+  ctx.actorFnDecls = new Map(mainActor.functions.map(f => [f.name, f]));
   ctx.publicFnNames = new Set(mainActor.functions.filter(f => _isPublicFn(f) && !f.actorDef).map(f => f.name));
   for (const a of active) {
     a.functions.filter(_isPrivate).forEach(f => ctx.actorFnNames.add(f.name));
