@@ -171,8 +171,8 @@ js, erlang and rust, `main` (40faedff) beside the branch:
 | a group beside a lambda in one reply | n/a | `#<:both:@0>`, `#<:both:@1>` |
 | `h = ( … ); k = &h; k(n), k(t), k` | n/a | `z`, `q`, `#<:through:@0>` with both profiles, all three |
 | `k = &g; return k(n), k` (one clause) | js `#<:~g>`; erlang, rust `"~g"` | `#<:~g>`, all three |
-| `(x Integer \| Text)` before `(x Integer)`; `\| null`; members reordered; `Integer \| Anything` before `Text` | compiles | refused: "clause 2 can never match" |
-| `(x Integer)` before `(x Integer \| Text)`; `List[Integer \| Text]` before `Integer`; arity differs | compiles | compiles |
+| `(x Integer \| Text)` before `(x Integer)`; `\| null`; members reordered; `Integer \| Anything` before `Text` | refused: "the heads for one argument share a type" | refused: "clause 2 can never match" |
+| `(x Integer)` before `(x Integer \| Text)`; `List[Integer \| Text]` before `Integer`; arity differs | refused: "share a type" (the first probed) | compiles |
 
 Not probed: a typed group as a cell's value (`*` bind), a group's value sent to another actor and
 called back.
