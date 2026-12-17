@@ -3,8 +3,8 @@ local-and-remote-still-times-out-under-full-suite-load
 opre-op-args-as-a-call-object
 overloads-are-tuples-a-the-paren-syntax
 typed-tree-rust-values-describe-themselves
-a-bound-name-is-never-typed-by-a-raw-tuple-shape
 typed-tree-js-values-describe-themselves
+a-bound-name-is-never-typed-by-a-raw-tuple-shape
 board-should-take-a-file-path-and-run-multiple-instances
 erlang-and-rust-a-file-actor-s-init-read-of-another-of-its-app-s-actors-fails
 file-and-dir-take-an-absolute-path
