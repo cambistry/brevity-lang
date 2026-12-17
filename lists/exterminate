@@ -1,3 +1,4 @@
+an-overload-piped-inside-another-overload-s-clause-fails
 a-list-indexed-with-brackets-compiles-to-broken-code
 rust-a-function-in-a-list-of-mixed-types-is-tagged-text
 two-tuples-compared-with-differ-by-target

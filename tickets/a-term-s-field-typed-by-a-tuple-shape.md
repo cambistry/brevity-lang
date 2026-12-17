@@ -35,4 +35,8 @@ included, types no name: both refused.
 - Once decided: the term field refused (one source per case: positional, named) or a test that it
   stands, on every target.
 - `as` a shape on a tuple value: the shape-type message; a call's several values keep theirs.
-- `x ()` and `c *()` refused as raw shapes, one source each, on every target.
+
+## Note (2026-12-16)
+
+`x ()` and `c *()` are refused by `overloads-are-tuples-a-the-paren-syntax` (accepted): no longer
+this ticket's. The paragraph above on them is their history.
