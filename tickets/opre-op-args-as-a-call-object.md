@@ -104,7 +104,8 @@ crossings are the values tickets' (`bv_off_wire` calls `bv_in_msg`; the rust wri
   host's handlers out. The event route reaches its handler as `{ <selector>: event }`, tagged
   `HTML:Event` (asserted in `__tests__/html/event.dom.test.js`). Posts cross from the page as wire
   text, as messages in do (Playwright's serializer drops an own `__proto__` key).
-- **opre:** `host.mjs` hands `File` and `Dir` the held form (they reply only); the board's system
+- **opre:** `host.mjs` hands `File` and `Dir` the held form (they reply only); a fault's log
+  entry keeps its message as the wire has it (`recordFault`, every target's); the board's system
   actors (`kanban/bv/system/*.mjs`) and the opre fixtures read the call object;
   `opre/README.md` to the rule.
 - **The key is data:** read as the object's one own key on every target. Copies that assigned keys
