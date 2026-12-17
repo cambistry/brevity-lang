@@ -40,9 +40,11 @@ Runtime tests on every target for each.
 ## Blocked
 
 Waits on tickets that must land first:
-- `overloads-are-tuples-a-the-paren-syntax` (in Review, 2026-12-16): the paren syntax this builds on.
-- `typed-tree-js-values-describe-themselves`, `typed-tree-rust-values-describe-themselves` (in WIP,
-  another station): a value's runtime type, which mixed types in one process need (item 1).
+- `overloads-are-tuples-a-the-paren-syntax` (in Review again, 2026-12-16): the paren syntax this
+  builds on.
+- `typed-tree-rust-values-describe-themselves` (in WIP, another station): a value's runtime type,
+  which mixed types in one process need (item 1). `typed-tree-js-values-describe-themselves` has
+  landed (9bf06623).
 
 And on one question a default can't settle:
 - **The `%f` tag's form for several profiles** (item 4): the ticket has it designed beside the
