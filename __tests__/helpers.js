@@ -180,18 +180,30 @@ export async function runActors(actors, { messages = [] } = {}) {
 //     { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
 //   );
 
-export async function expectLocalAndRemote({ local, parent, child, path = 'svc' }, ...steps) {
-  await expectActorBehavior(await createActor(local), ...steps);
-  const net = await runActors({
-    [path]: { source: parent },
-    main: { source: child, compileOptions: { remotes: [{ path, service: extract(parent).interface.service }] } },
-  });
+export async function expectLocalAndRemote(pair, ...steps) {
+  await expectActorBehavior(await createActor(pair.local), ...steps);
+  const net = await localAndRemote(pair);
   let seen = 0;
   for (const { input, output } of steps) {
     if (input) await net.send('main', input);
     else expect(net.external[seen++]).toEqual(output);
   }
   expect(net.external.length).toBe(seen);
+}
+
+// The pair's two files, run together: the parent at `path`, the child compiled against its doc.
+function localAndRemote({ parent, child, path = 'svc' }) {
+  return runActors({
+    [path]: { source: parent },
+    main: { source: child, compileOptions: { remotes: [{ path, service: extract(parent).interface.service }] } },
+  });
+}
+
+// The pair's three files compiled before its cases (in a `beforeAll`): a target keeps a compile
+// (the js runner by its source, rust by its code), so the first case doesn't pay for all three.
+export async function compileLocalAndRemote(pair) {
+  await createActor(pair.local);
+  await localAndRemote(pair);
 }
 
 // ── createActor: compile once, send many ────────────────────────────────────

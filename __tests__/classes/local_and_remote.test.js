@@ -1,4 +1,4 @@
-import { expectLocalAndRemote } from '../helpers.js';
+import { expectLocalAndRemote, compileLocalAndRemote } from '../helpers.js';
 
 // A parent in another file behaves as one in the same file: each case runs both ways,
 // the child's code the same in both. Class blocks (`V = K ^ { … }`) and instance
@@ -152,6 +152,10 @@ const pair = {
 };
 
 describe('a parent here, and in another file', () => {
+  // Its sources compiled once, before the cases: under a full suite's load, a case that compiled
+  // all three ran past the timeout.
+  beforeAll(() => compileLocalAndRemote(pair), 120000);
+
   it("class blocks: an inherited function runs with the child's override, at each level", async () => {
     await expectLocalAndRemote(pair,
       { input: { id: '1', op: 'v', fr: 'c' } },
