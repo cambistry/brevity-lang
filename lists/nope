@@ -27,3 +27,4 @@ typed-tree-erlang-codegen-reads-ty
 typed-tree-rust-codegen-reads-ty
 typed-tree-erlang-values-describe-themselves
 typed-tree-values-cross-in-one-place
+docs-self-sends-implementation-describes-selfsend-and-fr-self
