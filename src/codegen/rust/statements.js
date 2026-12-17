@@ -99,8 +99,8 @@ function handleTypedAssign_DepServiceRef(s, I, lines) {
 function handleTypedAssign_ChildActorRef(s, sCtx, I, lines) {
   const flat = sCtx.childActorRefs?.get(s.value.name);
   const childCall = flat
-    ? `self.child_${flat.toLowerCase()}_dispatch("$as", &json!({"%arg": ["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "%ty": "Type"}), "", "__parent")`
-    : `self.${instDispatchAt(spawnedClassOf(s.value).toLowerCase(), rustSsaResolve(s.value.name))}"$as", &json!({"%arg": ["${typeText(s.typeNameEnc, G.ctx.depAliases)}"], "%ty": "Type"}), "", "__parent")`;
+    ? `self.child_${flat.toLowerCase()}_dispatch("$as", &Value::Arg(Box::new(json!(["${typeText(s.typeNameEnc, G.ctx.depAliases)}"])), Box::new(json!("Type"))), "", "__parent")`
+    : `self.${instDispatchAt(spawnedClassOf(s.value).toLowerCase(), rustSsaResolve(s.value.name))}"$as", &Value::Arg(Box::new(json!(["${typeText(s.typeNameEnc, G.ctx.depAliases)}"])), Box::new(json!("Type"))), "", "__parent")`;
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(`bv_as_reply(${childCall}.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null))`, s.typeNameEnc)};`);
   return true;
 }
@@ -127,8 +127,8 @@ function handleTypedAssign_LocalInstanceVar(s, I, lines) {
   } else {
     const sent = [];
     genRustAsSend('_as_sent', s.typeNameEnc, `${src}.as_str().unwrap_or("")`, '', sent);
-    // An actor is its address (\`#<…>\`); a Text value is a value.
-    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = if ${src}.as_str().is_some_and(|a| a.starts_with("#<")) {`);
+    // An actor is asked for the type; any other value is checked here.
+    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = if matches!(${src}, Value::Actor(..)) {`);
     for (const l of sent) lines.push(`${I}    ${l}`);
     lines.push(`${I}    _as_sent`);
     lines.push(`${I}} else {`);
@@ -3386,7 +3386,7 @@ function genRustReBody(fields, typeEnv, refNames, { held = false } = {}) {
   // Empty fields → Void return on the wire (`re: []`).
   if (fields.length === 0) return 'Value::Array(vec![])';
   // Self-return: the bare local self address. The parent promotes it.
-  if (fields[0].selfReturn) return 'json!("#<:>")';
+  if (fields[0].selfReturn) return 'bv_self_addr()';
   const spread = fields.find(f => f.spread);
   if (spread) {
     const whole = `bv_val(&${rustSsaResolve(spread.name)})`;

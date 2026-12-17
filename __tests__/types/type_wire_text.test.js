@@ -92,23 +92,42 @@ describe('Text on the wire, in a message and an own call', () => {
   });
 });
 
-// A subscription's publishes are replies too: a typed value's Text fields come in plain, its type
-// read as the dependency's (`:Note` from ./svc is `./svc:Note`), alone or in a List.
-describe('a typed value published to a subscription', () => {
+// A dependency's reply and its subscription's publishes: a typed value's Text fields come in
+// plain, its type read as the dependency's (`:Note` from ./svc is `./svc:Note`), alone or in a List.
+describe('a typed value a dependency replies or publishes', () => {
   const remotes = [{ path: './svc', service: {
-    public: { note: [{ re: [':Note'], writes: false }], notes: [{ re: [['%t', 'List', [':Note']]], writes: false }] },
-    types: { ':Note': ['Text'] },
+    public: {
+      note: [{ re: [':Note'], writes: false }],
+      notes: [{ re: [['%t', 'List', [':Note']]], writes: false }],
+      memos: [{ re: [['%t', 'List', [':Memo']]], writes: false }],
+    },
+    types: { ':Note': ['Text'], ':Memo': [{ title: 'Text' }] },
   } }];
   const script = `
     use Svc = "./svc"
     last *Svc::Note = Svc::Note("")
     @one. = { sub Svc.note, (n Svc::Note) -> { last <- n } }
     @many. = { sub Svc.notes, (ns List[Svc::Note]) -> { last <- List.first(ns) as Svc::Note } }
+    @asked = () -> {
+      ms List[Svc::Memo] = Svc.memos()
+      m = List.first(ms) as Svc::Memo
+      return Text.size(m.title)
+    }
     @size = () -> {
       (t) = ...last
       return Text.size(t)
     }
   `;
+
+  it('replied in a List, comes in with its Text plain', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'a', op: 'asked', fr: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: 'memos', to: './svc' }) },
+      { input: { id: '1', re: [{ title: 'a\\\\b \\#<c' }, { title: 'd' }], ty: ['%t', 'List', [':Memo', ':Memo']], to: ':asked', fr: './svc' } },
+      { output: { id: 'a', re: 7, ty: 'Integer', to: 'c' } },
+    );
+  });
 
   it('comes in with its Text plain', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });

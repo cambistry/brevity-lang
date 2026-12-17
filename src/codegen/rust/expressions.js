@@ -571,10 +571,9 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         ${attrs}
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
-        // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js): a Text goes escaped.
+        // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js), by which a Text goes escaped.
         let _ty: Value = json!(${JSON.stringify(domNewTy(dc, G.ctx.program, rustDomHostAddr))});
         let (_args, _t) = bv_op_arg(Value::Array(vec![Value::Object(_payload)]), _ty.get(0).cloned());
-        let _args = bv_text_out(&_args, &_t.as_ref().map(|t| bv_arg_tags(Some(&_args), t)));
         send_msg.insert("op".to_string(), Value::Array(vec![_args, json!("$new")]));
         if let Some(_t) = _t { send_msg.insert("ty".to_string(), _t); }${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), json!(${JSON.stringify(rustDomHostAddr(dc.tag))}));
@@ -603,9 +602,9 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     if (G.ctx.stateVarNames.has(expr.name)) return `self.state.get("${stateKey(expr.name)}").cloned().unwrap_or(Value::Null)`;
     // `Self` in expression position resolves to the class wire address.
     // fileName is enforced by validate() whenever the AST uses Self as a value.
-    if (expr.name === 'class') return `Value::String(${JSON.stringify('#<' + quoteToken(G.ctx.fileName) + '>')}.to_string())`;
+    if (expr.name === 'class') return `bv_actor(${JSON.stringify('#<' + quoteToken(G.ctx.fileName) + '>')}.to_string())`;
     // A dependency as a value is its address (src/codegen/dep_address.js), as `Self` is.
-    if (isDependencyValue(G.ctx, expr)) return `Value::String(${JSON.stringify('#<' + G.ctx.depAddress(expr.name) + '>')}.to_string())`;
+    if (isDependencyValue(G.ctx, expr)) return `bv_actor(${JSON.stringify('#<' + G.ctx.depAddress(expr.name) + '>')}.to_string())`;
     return rustSsaResolve(expr.name);
   }
   if (expr.type === 'BinaryExpr') {
@@ -932,7 +931,7 @@ ${subRegLines.join('\n')}
     const w = JSON.stringify(wireLabel(expr.name));
     const owner = expr.outerClass ? `Some(${JSON.stringify(expr.outerClass)})` : 'None';
     // Tagged with the cell's type, which a base in another file checks.
-    const tag = expr.outerTypeEnc !== undefined && !isDynamicTy(expr.outerTypeEnc) ? `Some(serde_json::from_str::<Value>(${JSON.stringify(JSON.stringify(rustTypeTag(expr.outerTypeEnc)))}).unwrap())` : 'None';
+    const tag = expr.outerTypeEnc !== undefined && !isDynamicTy(expr.outerTypeEnc) ? `Some(bv_from_str(${JSON.stringify(JSON.stringify(rustTypeTag(expr.outerTypeEnc)))}).unwrap())` : 'None';
     if (expr.ctxCell && G.ctx.inBlock) return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_ctx_set_of(${w}, _v, ${!!expr.outerBase}, ${owner}, ${tag}); }`;
     return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_base_set_of(${w}, _v, ${owner}, ${tag}); }`;
   }
@@ -1596,7 +1595,7 @@ ${subRegLines.join('\n')}
     const coll = genRustExpr(expr.collection, typeEnv, eCtx);
     let fn = expr.fn;
     // Special-case: lambda body is `|p| { p.method() }` — each element may
-    // be a u32 instance id (encoded as Value::Number) for a spawn-needing
+    // be a u32 instance id (encoded as Value::Int) for a spawn-needing
     // class. Detect at runtime and dispatch via the right handler. The
     // self-routing case (id refers to one of our own instances) calls the
     // local handler directly to avoid recursion through an external loop.
@@ -1635,8 +1634,8 @@ ${subRegLines.join('\n')}
             for _el in _arr {
                 // An instance ref "<class>/<id>"; a bare number is the file's Self pool.
                 let (_class, _id): (String, u32) = match _el {
-                    Value::String(_s) => match _s.split_once('/') { Some((c, i)) => (c.to_string(), i.parse().unwrap_or(0)), None => { _result.push(Value::Null); continue; } },
-                    Value::Number(_n) => (String::new(), _n.as_u64().unwrap_or(0) as u32),
+                    Value::Actor(_s, _) => match _s.split_once('/') { Some((c, i)) => (c.to_string(), i.parse().unwrap_or(0)), None => { _result.push(Value::Null); continue; } },
+                    Value::Int(_n) => (String::new(), _n.to_u32().unwrap_or(0)),
                     _ => { _result.push(Value::Null); continue; }
                 };
                 ${fileSelfArm}
@@ -1872,7 +1871,7 @@ ${subRegLines.join('\n')}
     }
     throw new Error(`Unsupported Rust DotAccessExpr on ${expr.object?.type}`);
   }
-  if (expr.type === 'SelfValue') return 'json!("#<:>")';
+  if (expr.type === 'SelfValue') return 'bv_self_addr()';
   // A granted address (src/entry_grants.js): an actor's entry, \`c:[k]\`, or a cell of ours,
   // relative to us as \`self\` is (\`#<:~count>\`). An instance of one of our classes is named by
   // us (bv_wire_own); any other actor value is its address already.
@@ -1886,7 +1885,7 @@ ${subRegLines.join('\n')}
   if (expr.type === 'CellAddress') return `json!(${JSON.stringify(`#<:${wireLabel(expr.name)}>`)})`;
   // A Tuple bound into an \`Anything\` or union slot, its layout beside it (bv_tuple_value).
   if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;
-  if (expr.type === 'ActorValue') return `json!(${JSON.stringify(actorAddress(G.ctx.fileName, expr))})`;
+  if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(actorAddress(G.ctx.fileName, expr))}.to_string())`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return `json!(${JSON.stringify(expr.address)})`;
   throw new Error(`Unsupported Rust expression: ${expr.type}`);
@@ -2507,7 +2506,7 @@ function rustDynArg(calleeName, i, node, code) {
   const param = (decl?.params || []).filter(p => p.positional)[i];
   if (!param || !isDynamicTy(param.typeEnc)) return code;
   if (node?.type === 'FnRef' && G.ctx.actorFnNames.has(node.name)) {
-    return `json!({ "%dyn": ${JSON.stringify(fnAddressOf(node.name))}, "%dt": ${JSON.stringify(fnSignatureForm(G.ctx.actorFnDecls.get(node.name)))} })`;
+    return `Value::Fn(${JSON.stringify(fnAddressOf(node.name))}.to_string(), Box::new(json!(${JSON.stringify(fnSignatureForm(G.ctx.actorFnDecls.get(node.name)))})))`;
   }
   const t = heldTy(node);
   if (t === 'Blob') return `bv_dyn(${code}, Some(&json!("Blob")))`;

@@ -104,3 +104,25 @@ describe('a value through `Anything` keeps its kind', () => {
     );
   });
 });
+
+// An actor of ours, built here, is one by what it is; a Text spelled as one is Text.
+describe('an actor built here and a Text spelled as one', () => {
+  const script = `
+    Box = *{ @get = () -> 1 }
+    id = (x Anything) -> x
+    @made = {
+      b = Box()
+      return b, id(b)
+    }
+    @spelled = { return "box/1", id("box/1") }
+  `;
+
+  it('the actor leaves as its address, the Text as Text', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'made', fr: 'c' } },
+      { output: { id: '1', re: ['#<:~Box:1>', '#<:~Box:1>'], ty: [':~Box', ':~Box'], to: 'c' } },
+      { input: { id: '2', op: 'spelled', fr: 'c' } },
+      { output: { id: '2', re: ['box/1', 'box/1'], ty: ['Text', 'Text'], to: 'c' } },
+    );
+  });
+});

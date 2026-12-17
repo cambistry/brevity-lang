@@ -1666,7 +1666,7 @@ ${G.ctx.readsOuter ? `    // A call into it from the actor holding it: a functio
         // A self-return replies with the bare local self address.
         // We're the parent, so its address, in our frame, is this handle.
         if result.as_str() == Some("#<:>") { return bv_inst_ref("${lc}", instance_id); }
-        bv_swap_self(&result, &json!("#<:>"), &bv_inst_ref("${lc}", instance_id))
+        bv_swap_self(&result, &bv_self_addr(), &bv_inst_ref("${lc}", instance_id))
     }
 
     // Allocate a fresh instance, run init, register any subscribe-on-param

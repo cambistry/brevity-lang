@@ -7,9 +7,13 @@ import { expectBehavior } from '../helpers.js';
 
 describe('Text on the wire', () => {
   const script = `
+    use Svc = "./svc" as {
+      note (t: Text) -> ()
+    }
     @size = (t Text) -> { k Integer = Text.size(t); return k }
     @echo = (t Text) -> t
     @say = () -> "see #<:x>"
+    @tell = { Svc.note(t: "see #<:x>") }
   `;
 
   it('an escaped #< arrives as a plain #<', async () => {
@@ -37,6 +41,13 @@ describe('Text on the wire', () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'say', fr: 'c' } },
       { output: { id: '4', ty: 'Text', re: 'see \\#<:x>', to: 'c' } },
+    );
+  });
+
+  it('a Text in a request goes out escaped, as a reply\'s does', async () => {
+    await expectBehavior(script,
+      { input: { id: '5', op: 'tell', fr: 'c' } },
+      { output: expect.objectContaining({ op: [[{ t: 'see \\#<:x>' }], 'note'], ty: { t: 'Text' }, to: './svc' }) },
     );
   });
 });

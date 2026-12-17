@@ -3014,7 +3014,7 @@ bv_outer_call_(Msg, Silent) ->
     end.
 %% The message is out before we ask for the next line, which says we're idle.
 bv_outer_post_(Pid, Msg, Silent) ->
-    Out_ = bv_wire_out_(bv_lift_(Pid, Msg)),
+    Out_ = bv_text_msg_(bv_wire_out_(bv_lift_(Pid, Msg)), fun bv_text_esc_/1),
     io:put_chars([json_encode(Out_), $\n]),
     %% A class's $sub: each later reply is the class's (bv_notify), until its $unsub.
     case {maps:get(<<"op">>, Out_, null), Silent} of
@@ -3034,7 +3034,8 @@ bv_lift_(Pid, Msg0) ->
     Msg = bv_name_holes_(Pid, Msg0),
     case get({bv_addr_of, Pid}) of
         undefined -> Msg;
-        A_ -> maps:map(fun(<<"to">>, V_) -> V_; (<<"ty">>, V_) -> bv_local_tag_(V_, A_); (_, V_) -> bv_under_payload_(V_, A_) end, Msg)
+        A_ -> bv_text_msg_(maps:map(fun(<<"to">>, V_) -> V_; (<<"ty">>, V_) -> bv_local_tag_(V_, A_); (_, V_) -> bv_under_payload_(V_, A_) end,
+                  bv_text_msg_(Msg, fun bv_text_esc_/1)), fun bv_text_unesc_/1)
     end.
 %% A reactive hole of a class's ({bv_hole, Name}) is its closure, #<:Name>, which the
 %% lift names under its address: published first, as it's first needed.
@@ -3226,17 +3227,19 @@ bv_text_zip_(Vs, _, _) -> Vs.
 bv_text_out_(V, null) -> V;
 bv_text_out_(V, T) -> bv_text_map_(V, T, fun bv_text_esc_/1).
 %% A message off the wire: its reply's re, and its request's args, by their ty.
-bv_text_in_msg_(M) when is_map(M) ->
+bv_text_in_msg_(M) -> bv_text_msg_(M, fun bv_text_unesc_/1).
+%% Each Text in a message, its reply's re and its request's args, by their ty, through F.
+bv_text_msg_(M, F) when is_map(M) ->
     Ty = maps:get(<<"ty">>, M, null),
     M1 = case {maps:find(<<"re">>, M), Ty} of
-        {{ok, Re}, T} when T =/= null -> M#{<<"re">> => bv_text_map_(Re, T, fun bv_text_unesc_/1)};
+        {{ok, Re}, T} when T =/= null -> M#{<<"re">> => bv_text_map_(Re, T, F)};
         _ -> M
     end,
     case {maps:find(<<"op">>, M1), Ty} of
-        {{ok, [Args, Name]}, TA} when TA =/= null, is_list(Args) -> M1#{<<"op">> => [bv_text_map_(Args, bv_arg_tags_(Args, TA), fun bv_text_unesc_/1), Name]};
+        {{ok, [Args, Name]}, TA} when TA =/= null, is_list(Args) -> M1#{<<"op">> => [bv_text_map_(Args, bv_arg_tags_(Args, TA), F), Name]};
         _ -> M1
     end;
-bv_text_in_msg_(M) -> M.
+bv_text_msg_(M, _) -> M.
 %% A reply's values and tags as its message holds them (bv_msg_tagged_), from them as the
 %% program holds them: none, with no tags, as they are.
 bv_tag_re_({Re, null}) -> {Re, null};
@@ -3265,9 +3268,13 @@ bv_note_reply_from_(M) when is_map(M) ->
         _ -> ok
     end;
 bv_note_reply_from_(_) -> ok.
+%% A request as it leaves, its Text escaped by its tags (bv_text_msg_); where it went is kept, under
+%% which its reply's own types are read (bv_response_).
 bv_reply_from_(#{<<"op">> := _, <<"id">> := Id_} = M) ->
     put({bv_sent_from_, Id_}, maps:get(<<"fr">>, M, undefined)),
-    M;
+    put({bv_sent_to_, Id_}, maps:get(<<"to">>, M, undefined)),
+    bv_text_msg_(M, fun bv_text_esc_/1);
+bv_reply_from_(#{<<"op">> := _} = M) -> bv_text_msg_(M, fun bv_text_esc_/1);
 bv_reply_from_(M) when is_map(M) ->
     case (not maps:is_key(<<"op">>, M)) andalso (maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M)) andalso not maps:is_key(<<"fr">>, M) of
         true ->
@@ -3717,7 +3724,13 @@ bv_response_(Line) ->
         {re, #{<<"re">> := bv_malformed} = Message} -> error({ex_response, Message});
         {re, Message} ->
             Ty_ = maps:get(<<"ty">>, Message, null),
-            bv_re_(bv_self_reply_(maps:get(<<"re">>, Message), Message), Ty_);
+            %% Text came in plain where its tag was known (bv_text_in_msg_): a value of the
+            %% dependency's own types only now, read under where it was sent.
+            Re_ = case {erase({bv_sent_to_, maps:get(<<"id">>, Message, null)}), Ty_} of
+                {At_, T_} when is_binary(At_), T_ =/= null -> bv_text_map_(maps:get(<<"re">>, Message), bv_own_tags_(T_, At_), fun bv_text_unesc_/1);
+                _ -> maps:get(<<"re">>, Message)
+            end,
+            bv_re_(bv_self_reply_(Re_, Message), Ty_);
         {ex, Message} -> error({ex_response, Message});
         eof -> null
     end.

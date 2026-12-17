@@ -15,9 +15,9 @@ representation with. A value's tag in such a slot is read off the value, never o
 | Kind | js | erlang | rust |
 |---|---|---|---|
 | a List | its cells, marked (`Symbol.for('bv.cell')`): a Tuple named `head` and `tail` is no List | a list | an array |
-| a Blob | a `Uint8Array`, everywhere | `{bv_dyn, B, <<"Blob">>}`, everywhere | in a dynamic slot, `{"%dyn": b, "%dt": "Blob"}` |
-| an actor held by its address | a `BvAddr` (its address and tag), everywhere; one under us (`#<:…>`, `#<..…>`) is ours, as itself | `{bv_dyn, A, T}`, everywhere; one under us is ours, as itself | in a dynamic slot, `{"%dyn": a, "%dt": t}` |
-| one of the actor's own functions as a value | the function, its address and signature beside it (`Symbol.for('bv.fn')`) | `{bv_dyn, A, ['%f', …]}`, everywhere | `{"%dyn": a, "%dt": ['%f', …]}` |
+| a Blob | a `Uint8Array`, everywhere | `{bv_dyn, B, <<"Blob">>}`, everywhere | `Value::Blob`, wherever the value says what it is (a dynamic slot, a message); a `String` in a slot typed `Blob` |
+| an actor held by its address | a `BvAddr` (its address and tag), everywhere; one under us (`#<:…>`, `#<..…>`) is ours, as itself | `{bv_dyn, A, T}`, everywhere; one under us is ours, as itself | `Value::Actor(address, tag)`, everywhere: one of ours by its handle (`box/N`), published as it leaves; `self`, `class`, a dependency, a `$new`'s actor |
+| one of the actor's own functions as a value | the function, its address and signature beside it (`Symbol.for('bv.fn')`) | `{bv_dyn, A, ['%f', …]}`, everywhere | `Value::Fn(address, signature)`, wherever the value says what it is; its address, a `String`, in a slot typed by its signature |
 
 - **Where a value is wrapped:** arriving over the wire, by its tag on the message; made in the
   process (a Blob method's result, `as`); passed by an own call, by the arg's type, where the
@@ -49,6 +49,24 @@ representation with. A value's tag in such a slot is read off the value, never o
   one positional field travels as that field's value, `[]` stays `[[]]`, the named part last) run
   only in the conversion in.
 
+## On rust
+
+- **One value type,** the program's own `Value` enum: `Null`, `Bool`, `Int`, `Dec`, `Float`, `String`
+  (Text), `Array` (a List), `Object` (named values; a term's, with its `__type`), `Blob`, `Actor`,
+  `Fn`, `Tuple(entries, tags)`. Its tag is read off its variant. `serde_json` is only the wire:
+  a line read (`bv_from_str`, `Value::from_wire`, a number by its lexeme) and written (`to_wire`,
+  a number its lexeme, each held value its string, a Tuple its entries).
+- **In:** `bv_in_msg`, where a line is read: by its tags, Text unescaped, a Blob, an actor and a
+  function value held as what they are. A tag spelled under its sender (`:C`) is read where the
+  sender is known (`bv_tags_at`), as a reply or a publish arrives: a reply's under where its
+  request went, a publish's under its subscription's dependency.
+- **Out:** `bv_out_msg`, in `Binding::send`, every message that leaves, a request's Text escaped
+  as a reply's.
+- **A hop** rewrites the addresses a value holds, and never a Text: a held address keeps its
+  variant (`Value::map_addr`); a Text, by its tag, is passed over.
+- **Calls and replies inside the process** are held forms, never values and never on the wire:
+  `Value::Arg(args, tags)` and `Value::Re(values, tags)`.
+
 ## A tuple on erlang (the user, 2026-12-16)
 
 - **Held, never flattened.** In the process a tuple is always its pair, `{Pos, Named}`: replied, passed
@@ -61,4 +79,7 @@ representation with. A value's tag in such a slot is read off the value, never o
 
 ## Open
 
-- On rust, a Blob and an actor held remotely are values of their own only in a dynamic slot.
+- On rust, a slot typed `Integer`, `Text`, `Blob`, `Decimal`, `Float` or `Boolean` holds a native
+  Rust value, its type saying what it is: a Blob there is a `String`, as a Text is. Whether those
+  slots hold `Value` too (the value saying what it is everywhere, as on js and erlang) or keep
+  their natives is open: the cost is the backend's typed arithmetic and method tables.

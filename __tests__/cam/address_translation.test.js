@@ -25,6 +25,7 @@ const fn = ['%f', { re: ['Integer'], writes: false }];
 const script = `
   use Svc = "./svc" as {
     take (r: () -> (Integer)) -> ()
+    note (t: Text) -> ()
   }
   @Box = *{
     @tally = actor {
@@ -34,6 +35,7 @@ const script = `
       @echo = (a () -> (Integer)) -> a
       @text = { return lit: "#<:x>" }
       @tell = { Svc.take(r: &x) }
+      @say = { Svc.note(t: "#<:x>") }
     }
 
     x = () -> 1
@@ -142,6 +144,15 @@ describe('grandchild to child to parent', () => {
       { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
       { input: { id: '2', op: 'tell', to: ':Box:1:tally', fr: 'c' } },
       { output: expect.objectContaining({ op: [[{ r: '#<:Box:1:tally:~x>' }], 'take'], ty: { r: fn }, to: './svc' }) },
+    );
+  });
+
+  it('a call to a dependency: a Text holding #< goes out escaped, and no hop rewrites it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },
+      { output: { id: '1', re: '#<:Box:1>', ty: ':Box', to: 'c', fr: ':Box' } },
+      { input: { id: '2', op: 'say', to: ':Box:1:tally', fr: 'c' } },
+      { output: expect.objectContaining({ op: [[{ t: '\\#<:x>' }], 'note'], ty: { t: 'Text' }, to: './svc' }) },
     );
   });
 });

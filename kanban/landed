@@ -751,3 +751,4 @@ erlang-and-rust-a-file-actor-s-init-read-of-another-of-its-app-s-actors-fails
 board-should-take-a-file-path-and-run-multiple-instances
 typed-tree-js-values-describe-themselves
 a-bound-name-is-never-typed-by-a-raw-tuple-shape
+typed-tree-rust-values-describe-themselves

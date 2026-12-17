@@ -559,9 +559,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       // The element's value is its address, its \`$new\`'s reply. A class's goes out
       // through the file actor, which names a hole of its own by the class's address
       // (bv_lift_).
-      // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js): a Text goes escaped.
+      // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js).
       const ty = domNewTy(dc, ctx.program, (tag) => erlDomHostAddr(ctx, tag));
-      return `bv_object_one(bv_object_pack(bv_outer_call_(bv_op_msg_(#{<<"op">> => [bv_text_out_([#{${payloadPairs.join(', ')}}], ${erlJson(ty[0])}), ${erlString('$new')}], <<"ty">> => ${erlJson(ty[0][0])}, <<"to">> => ${to}${erlFrom(ctx)}}), false)))`;
+      return `bv_object_one(bv_object_pack(bv_outer_call_(bv_op_msg_(#{<<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"ty">> => ${erlJson(ty[0][0])}, <<"to">> => ${to}${erlFrom(ctx)}}), false)))`;
     }
     return domSend(expr);
   }

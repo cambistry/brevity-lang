@@ -38,11 +38,11 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     if expected == "&Text" && bv_is_list_tag(tag) && bv_list_el(tag).is_none() { return bv_list_tags(tag).iter().all(|x| x == "Text" || x == "&Text"); }
     // A function is tagged with its signature (["%f", sig]): the same one, or any for Function.
     if tag.get(0).and_then(|h| h.as_str()) == Some("%f") {
-        return expected == "Function" || serde_json::from_str::<Value>(expected).map(|e| &e == tag).unwrap_or(false);
+        return expected == "Function" || bv_from_str(expected).map(|e| &e == tag).unwrap_or(false);
     }
     // A tagged form or a shape, as its JSON text (notes/opre-tagged-forms-2026-11-24.md).
     if expected.starts_with('[') {
-        return serde_json::from_str::<Value>(expected).map(|e| tag_fits(tag, &e)).unwrap_or(false);
+        return bv_from_str(expected).map(|e| tag_fits(tag, &e)).unwrap_or(false);
     }
     // A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.
     if expected == "Tuple" && (tag.is_object() || (tag.is_array() && !bv_is_tagged(tag))) { return true; }
@@ -246,7 +246,7 @@ impl BvObject {
     fn args(payload: &Value, ty: Option<&Value>, named: bool) -> Self {
         let arr = match payload.as_array() { Some(a) => a, None => return BvObject::pack(payload) };
         // One Tuple, held as one (bv_op_arg): the one value, whatever its shape's tags.
-        if arr.len() == 1 && arr[0].get("%tuple").is_some() { return BvObject { positional: arr.clone(), named: BvNamed::new() }; }
+        if arr.len() == 1 && arr[0].is_tuple() { return BvObject { positional: arr.clone(), named: BvNamed::new() }; }
         match ty {
             Some(Value::Object(_)) => BvObject { positional: vec![], named: BvNamed::of(arr.first()) },
             Some(Value::Array(ts)) => {
@@ -279,7 +279,7 @@ impl BvObject {
             return BvObject::empty();
         }
         // A Tuple held as a Value, its layout beside it (bv_tuple_value): split by it.
-        if let (Some(e), Some(t)) = (payload.get("%tuple"), payload.get("%ty")) {
+        if let Value::Tuple(e, t) = payload {
             return BvObject::args(e, Some(t), false);
         }
         if let Some(arr) = payload.as_array() {
@@ -375,7 +375,7 @@ impl IntoValue for &BvObject {
 fn bv_value_fits(v: Option<&Value>, t: &str) -> bool {
     let v = match v { Some(v) => v, None => return true };
     t.split('|').any(|m| match m.trim() {
-        "Integer" => v.is_i64() || v.is_u64(),
+        "Integer" => matches!(v, Value::Int(_)),
         "Text" => v.is_string(),
         "Boolean" => v.is_boolean(),
         "Float" | "Decimal" => v.is_number(),
@@ -420,29 +420,55 @@ fn bv_text_unesc(s: &str) -> String {
     // Text off the wire is NFC, as all Text in a program is (notes/text-normalization-2026-12-02.md).
     out.nfc().collect()
 }
+// Whether a tag says Text (a union holding Text included); a String leaf by it escaped for the
+// wire, or unescaped off it.
 #[allow(dead_code)]
-fn bv_text_map(v: &Value, tag: &Value, f: &dyn Fn(&str) -> String) -> Value {
+fn bv_is_text_tag(t: &Value) -> bool {
+    t == "Text" || t.as_array().is_some_and(|ts| ts.first().is_some_and(|h| h == "%or") && ts.iter().any(|m| m == "Text"))
+}
+#[allow(dead_code)]
+fn bv_esc_leaf(s: &str, t: &Value) -> Option<Value> { if bv_is_text_tag(t) { Some(Value::String(bv_text_esc(s))) } else { None } }
+#[allow(dead_code)]
+fn bv_unesc_leaf(s: &str, t: &Value) -> Option<Value> { if bv_is_text_tag(t) { Some(Value::String(bv_text_unesc(s))) } else { None } }
+// An actor's tag: \`*\`, or its maker's address (\`./svc:C\`), which names no type. One spelled under
+// its sender (\`:C\`, \`:Note\`) names the sender's class or type: read where the sender is known
+// (bv_tags_at).
+#[allow(dead_code)]
+fn bv_actor_tag(n: &str) -> bool { bv_type_name(n).is_none() && (n == "*" || (!n.starts_with(':') && (n.contains(':') || n.contains('.')))) }
+// A value coming in (notes/typed-tree-values-held-2026-12-15.md): a Text read off the wire; a Blob,
+// an actor's address and a function value held as what they are.
+#[allow(dead_code)]
+fn bv_in_leaf(s: &str, t: &Value) -> Option<Value> {
+    if bv_is_text_tag(t) { return Some(Value::String(bv_text_unesc(s))); }
+    match t {
+        Value::String(n) if n == "Blob" => Some(Value::Blob(s.to_string())),
+        Value::String(n) if bv_actor_tag(n) => Some(Value::Actor(s.to_string(), Box::new(t.clone()))),
+        Value::Array(ts) if ts.first().is_some_and(|h| h == "%f") => Some(Value::Fn(s.to_string(), Box::new(t.clone()))),
+        _ => None,
+    }
+}
+#[allow(dead_code)]
+fn bv_tag_map(v: &Value, tag: &Value, f: &dyn Fn(&str, &Value) -> Option<Value>) -> Value {
+    if let Value::String(s) = v { if let Some(x) = f(s, tag) { return x; } }
     match (v, tag) {
-        (Value::String(s), Value::String(t)) if t == "Text" => Value::String(f(s)),
         (Value::Null, _) => Value::Null,
         // A List's tag: its elements' by position (a List of one is that element, or one item as
         // the program holds it), or a List type's, each element an el.
         (_, _) if bv_is_list_tag(tag) => match bv_list_el(tag) {
-            Some(el) => match v { Value::Array(a) => Value::Array(a.iter().map(|x| bv_text_map(x, el, f)).collect()), _ => v.clone() },
+            Some(el) => match v { Value::Array(a) => Value::Array(a.iter().map(|x| bv_tag_map(x, el, f)).collect()), _ => v.clone() },
             None => {
                 let ts = bv_list_tags(tag);
                 match (v, ts.len()) {
                     (_, 0) => v.clone(),
-                    (Value::Array(a), 1) if a.len() == 1 => Value::Array(vec![bv_text_map(&a[0], &ts[0], f)]),
-                    (_, 1) => bv_text_map(v, &ts[0], f),
-                    (Value::Array(a), n) if a.len() == n => Value::Array(a.iter().zip(&ts).map(|(x, t)| bv_text_map(x, t, f)).collect()),
+                    (Value::Array(a), 1) if a.len() == 1 => Value::Array(vec![bv_tag_map(&a[0], &ts[0], f)]),
+                    (_, 1) => bv_tag_map(v, &ts[0], f),
+                    (Value::Array(a), n) if a.len() == n => Value::Array(a.iter().zip(&ts).map(|(x, t)| bv_tag_map(x, t, f)).collect()),
                     _ => v.clone(),
                 }
             }
         },
-        // An optional Text: a string there is the Text.
-        (_, Value::Array(ts)) if ts.len() == 2 && ts[0] == "%opt" => bv_text_map(v, &ts[1], f),
-        (Value::String(s), Value::Array(ts)) if ts.first() == Some(&json!("%or")) && ts.iter().any(|t| t == "Text") => Value::String(f(s)),
+        // An optional value: a value there is the value.
+        (_, Value::Array(ts)) if ts.len() == 2 && ts[0] == "%opt" => bv_tag_map(v, &ts[1], f),
         (_, Value::Array(ts)) if ts.first().and_then(|h| h.as_str()).map(|h| h.starts_with('%')).unwrap_or(false) => v.clone(),
         // A typed value in its wire form, its positionals and named object: each field by its type.
         // One of a type of one positional field, with no named part, is that field's value, and one
@@ -454,25 +480,23 @@ fn bv_text_map(v: &Value, tag: &Value, f: &dyn Fn(&str) -> String) -> Value {
             if v.is_object() {
                 if fs.len() == pos { return v.clone(); }
                 let tm: Map<String, Value> = fs.iter().zip(tys.iter()).skip(pos).map(|(k, t)| (k.to_string(), t.clone())).collect();
-                return bv_text_map(v, &Value::Object(tm), f);
+                return bv_tag_map(v, &Value::Object(tm), f);
             }
-            if pos == 1 && !bv_type_tuple(v, fs.len(), bv_list_field(key)) { return tys.first().map_or_else(|| v.clone(), |t| bv_text_map(v, t, f)); }
+            if pos == 1 && !bv_type_tuple(v, fs.len(), bv_list_field(key)) { return tys.first().map_or_else(|| v.clone(), |t| bv_tag_map(v, t, f)); }
             let Value::Array(a) = v else { return v.clone() };
             let (vals, named) = bv_wire_split(a, pos, fs.len());
-            let mut out: Vec<Value> = vals.iter().enumerate().map(|(i, x)| match tys.get(i) { Some(t) => bv_text_map(x, t, f), None => x.clone() }).collect();
+            let mut out: Vec<Value> = vals.iter().enumerate().map(|(i, x)| match tys.get(i) { Some(t) => bv_tag_map(x, t, f), None => x.clone() }).collect();
             if let Some(m) = named {
                 let tm: Map<String, Value> = fs.iter().zip(tys.iter()).skip(pos).map(|(k, t)| (k.to_string(), t.clone())).collect();
-                out.push(bv_text_map(&Value::Object(m.clone()), &Value::Object(tm), f));
+                out.push(bv_tag_map(&Value::Object(m.clone()), &Value::Object(tm), f));
             }
             Value::Array(out)
         }
-        (Value::Array(a), Value::Array(ts)) => Value::Array(a.iter().enumerate().map(|(i, x)| match ts.get(i) { Some(t) => bv_text_map(x, t, f), None => x.clone() }).collect()),
-        (Value::Object(m), Value::Object(tm)) => Value::Object(m.iter().map(|(k, x)| (k.clone(), match tm.get(k) { Some(t) => bv_text_map(x, t, f), None => x.clone() })).collect()),
+        (Value::Array(a), Value::Array(ts)) => Value::Array(a.iter().enumerate().map(|(i, x)| match ts.get(i) { Some(t) => bv_tag_map(x, t, f), None => x.clone() }).collect()),
+        (Value::Object(m), Value::Object(tm)) => Value::Object(m.iter().map(|(k, x)| (k.clone(), match tm.get(k) { Some(t) => bv_tag_map(x, t, f), None => x.clone() })).collect()),
         _ => v.clone(),
     }
 }
-#[allow(dead_code)]
-fn bv_text_out(v: &Value, tag: &Option<Value>) -> Value { match tag { Some(t) => bv_text_map(v, t, &bv_text_esc), None => v.clone() } }
 // An op's arg tuple is always a list, so each \`op\` element's JSON type says what it is; a call of
 // no args is its bare name. A \`ty\` reduces \`[T]\` to \`T\` at every level, an op's included: one
 // arg's tag is that value's alone. A reply collapses: one value is that value, named values only
@@ -588,14 +612,14 @@ fn bv_op_ty(m: &Value) -> Option<&Value> {
 #[allow(dead_code)]
 fn bv_bracketed_one(v: &Value, tag: Option<&Value>) -> bool {
     tag.is_some_and(|t| t.as_array().is_some_and(|a| a.len() == 1))
-        || (!tag.is_some_and(bv_lone_tag) && v.as_array().is_some_and(|a| a.len() == 1 && (!a[0].is_object() || a[0].get("__type").is_some() || a[0].get("%tuple").is_some())))
+        || (!tag.is_some_and(bv_lone_tag) && v.as_array().is_some_and(|a| a.len() == 1 && (!a[0].is_object() || a[0].get("__type").is_some() || a[0].is_tuple())))
 }
 // Whether an arg tuple's tag (one entry of an op's \`ty\`) is malformed for it: one value's in
 // brackets, or a list's not one tag per value. A Tuple held as one (bv_op_arg) keeps its shape in
 // its list.
 #[allow(dead_code)]
 fn bv_bad_arg_ty(a: &[Value], t: &Value) -> bool {
-    if a.len() == 1 { return t.is_array() && !bv_lone_tag(t) && !(a[0].get("%tuple").is_some() && t.as_array().is_some_and(|x| x.len() == 1)); }
+    if a.len() == 1 { return t.is_array() && !bv_lone_tag(t) && !(a[0].is_tuple() && t.as_array().is_some_and(|x| x.len() == 1)); }
     !t.is_array() || bv_lone_tag(t) || t.as_array().is_some_and(|x| x.len() != a.len())
 }
 // Whether a request's op is malformed: an arg tuple not a list, or an empty one (a call of none is
@@ -620,7 +644,7 @@ fn bv_bad_args(m: &Value) -> bool {
 #[allow(dead_code)]
 fn bv_arg_tags(a: Option<&Value>, t: &Value) -> Value {
     match a {
-        Some(Value::Array(x)) if x.len() == 1 && !(x[0].get("%tuple").is_some() && t.is_array() && !bv_lone_tag(t)) => json!([t]),
+        Some(Value::Array(x)) if x.len() == 1 && !(x[0].is_tuple() && t.is_array() && !bv_lone_tag(t)) => json!([t]),
         Some(_) => t.clone(),
         None if bv_lone_tag(t) => json!([t]),
         None => t.clone(),
@@ -639,7 +663,7 @@ fn bv_arg_ty(message: &Value) -> Option<Value> {
 #[allow(dead_code)]
 fn bv_arg_values(arg: &Value, tag: Option<&Value>) -> Value {
     match arg {
-        Value::Array(a) if a.len() == 1 && a[0].get("%tuple").is_some() => arg.clone(),
+        Value::Array(a) if a.len() == 1 && a[0].is_tuple() => arg.clone(),
         // Named values alone, their tags' object: the object, as in process.
         Value::Array(a) if a.len() == 1 && a[0].is_object() && a[0].get("__type").is_none() && tag.is_some_and(|t| t.is_object()) => bv_untagged(&a[0], tag.unwrap()),
         Value::Array(a) if a.len() == 1 => match tag { Some(t) => json!([bv_untagged(&a[0], t)]), None => arg.clone() },
@@ -660,7 +684,7 @@ fn bv_op_arg(values: Value, tags: Option<Value>) -> (Value, Option<Value>) {
         (Value::Array(mut a), Some(Value::Array(mut ts))) if a.len() == 1 && ts.len() == 1 && !bv_lone_tag(&Value::Array(ts.clone())) => {
             let t = ts.remove(0);
             if !bv_lone_tag(&t) && !t.is_object() {
-                if a[0].get("%tuple").is_none() { a[0] = json!({"%tuple": a[0], "%ty": t}); }
+                if !a[0].is_tuple() { let e = a[0].take(); a[0] = Value::Tuple(Box::new(e), Box::new(t.clone())); }
                 return (Value::Array(a), Some(json!([t])));
             }
             (Value::Array(a), Some(t))
@@ -673,7 +697,7 @@ fn bv_op_arg(values: Value, tags: Option<Value>) -> (Value, Option<Value>) {
 #[allow(dead_code)]
 fn bv_op_wire(values: Value, tags: Option<Value>) -> (Option<Value>, Option<Value>) {
     let (a, t) = bv_op_arg(values, tags);
-    let (a, t) = match a.as_array().filter(|x| x.len() == 1).and_then(|x| x[0].get("%tuple")).cloned() {
+    let (a, t) = match a.as_array().filter(|x| x.len() == 1).and_then(|x| match &x[0] { Value::Tuple(e, _) => Some((**e).clone()), _ => None }) {
         Some(x) => {
             let t = match t { Some(Value::Array(mut ts)) if ts.len() == 1 => ts.remove(0), other => other.unwrap_or(Value::Null) };
             let t = match t { Value::Array(mut ts) if ts.len() == 1 => ts.remove(0), other => other };
@@ -700,14 +724,14 @@ fn bv_call_msg(m: &mut Map<String, Value>) {
 }
 // A call within the program (to ourselves, a class's actor, an instance), as its message holds
 // it, from the call's values as made: its arg, each value tagged with its own type, beside its
-// tags (\`%arg\`, \`%ty\`, bv_op_arg); a trailing plain object is the named ones. No values (null,
+// tags (\`Value::Arg\`, bv_op_arg); a trailing plain object is the named ones. No values (null,
 // \`{}\`, \`[]\`), a bare value, or a call already so, is as it is.
 #[allow(dead_code)]
 fn bv_call_in(values: Value) -> Value {
     let Value::Array(a) = &values else { return values };
     if a.is_empty() { return values; }
     let n = a.len();
-    let named = |v: &Value| v.as_object().is_some_and(|o| !o.contains_key("__type") && !o.contains_key("%tuple") && !o.contains_key("%arg") && !o.contains_key("%dyn"));
+    let named = |v: &Value| v.as_object().is_some_and(|o| !o.contains_key("__type"));
     let tags: Vec<Value> = a.iter().enumerate().map(|(i, v)| match v {
         Value::Object(o) if i + 1 == n && named(v) => Value::Object(o.iter().map(|(k, x)| (k.clone(), bv_ty_of(x, &[]))).collect()),
         _ => bv_ty_of(v, &[]),
@@ -718,53 +742,53 @@ fn bv_call_in(values: Value) -> Value {
 #[allow(dead_code)]
 fn bv_call_tagged(values: Value, tags: Value) -> Value {
     let (arg, t) = bv_op_arg(values, Some(tags));
-    json!({"%arg": arg, "%ty": t})
+    Value::Arg(Box::new(arg), Box::new(t.unwrap_or(Value::Null)))
 }
 // A call within the program read where it's dispatched: its values by its tags, as an op's
 // (bv_inbound, bv_arg_values). One with no values (null, \`{}\`) or a bare value is as it is; a
 // list of values without their tags is refused.
 #[allow(dead_code)]
 fn bv_call_values(p: &Value) -> Value {
-    let (Some(a), Some(t)) = (p.get("%arg"), p.get("%ty")) else {
+    let Value::Arg(a, t) = p else {
         if p.as_array().is_some_and(|a| !a.is_empty()) { panic!("a call's values without their tags"); }
         return p.clone();
     };
-    let m = bv_inbound(&json!({"op": [a, ""], "ty": t}));
+    let m = bv_inbound(&json!({"op": [(**a).clone(), ""], "ty": (**t).clone()}));
     let arg = m.get("op").and_then(|o| o.get(0)).cloned().unwrap_or(Value::Null);
     bv_arg_values(&arg, bv_op_ty(&m))
 }
 // A subscription's value, to its subscriber within the program, as its reply holds it
 // (bv_reply_held), from its values as made and their tags (with none given, each value's own; a
 // trailing plain object the named ones): its value tagged, collapsed as a reply is
-// (\`%re\`, \`%ty\`). No values (null), or a value already so, is as it is.
+// (\`Value::Re\`). No values (null), or a value already so, is as it is.
 #[allow(dead_code)]
 fn bv_reply_in(values: Value, ty: Option<Value>) -> Value {
-    if values.is_null() || values.get("%re").is_some() { return values; }
+    if values.is_null() || matches!(values, Value::Re(..)) { return values; }
     let ty = ty.or_else(|| {
         let Value::Array(a) = &values else { return None };
         let n = a.len();
         Some(Value::Array(a.iter().enumerate().map(|(i, v)| match v {
-            Value::Object(o) if i + 1 == n && !o.contains_key("__type") && !o.contains_key("%tuple") => Value::Object(o.iter().map(|(k, x)| (k.clone(), bv_ty_of(x, &[]))).collect()),
+            Value::Object(o) if i + 1 == n && !o.contains_key("__type") => Value::Object(o.iter().map(|(k, x)| (k.clone(), bv_ty_of(x, &[]))).collect()),
             _ => bv_ty_of(v, &[]),
         }).collect()))
     });
     let (re, t) = bv_reply_held(values, ty);
-    match t { Some(t) => json!({"%re": re, "%ty": t}), None => json!({"%re": re}) }
+    Value::Re(Box::new(re), t.map(Box::new))
 }
 // A subscription's value read where its subscriber takes it: its values by its tags
 // (bv_reply_values). Null is no value; values without their tags are refused.
 #[allow(dead_code)]
 fn bv_sub_values(re: &Value) -> Value {
-    match re.get("%re") {
-        Some(r) => bv_reply_values(r, re.get("%ty")).0,
-        None if re.is_null() => Value::Null,
-        None => panic!("a subscription's value without its tags"),
+    match re {
+        Value::Re(r, t) => bv_reply_values(r, t.as_deref()).0,
+        Value::Null => Value::Null,
+        _ => panic!("a subscription's value without its tags"),
     }
 }
 // A call's own arg and tags (an op's, a test's) as a call within the program holds them.
 #[allow(dead_code)]
 fn bv_call_of(arg: &Value, ty: Option<&Value>) -> Value {
-    match ty { Some(t) => json!({"%arg": arg, "%ty": t}), None => bv_call_in(bv_arg_values(arg, None)) }
+    match ty { Some(t) => Value::Arg(Box::new(arg.clone()), Box::new(t.clone())), None => bv_call_in(bv_arg_values(arg, None)) }
 }
 // A reply made from a function's values and their tags, each value in its message form
 // (bv_tagged): one value is that value, its tag alone, and named values only their object, their
@@ -781,8 +805,8 @@ fn bv_reply(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
 // delivered within the program.
 #[allow(dead_code)]
 fn bv_reply_held(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
-    if re.get("%tuple").is_some() {
-        let t = ty.or_else(|| re.get("%ty").cloned()).unwrap_or(Value::Null);
+    if let Value::Tuple(_, rt) = &re {
+        let t = ty.unwrap_or_else(|| (**rt).clone());
         return bv_reply_held(json!([re]), Some(json!([t])));
     }
     if let Some(t) = ty.as_ref().filter(|t| bv_lone_tag(t)) { let (re, t) = bv_tagged(&re, t); return (re, Some(t)); }
@@ -813,7 +837,7 @@ fn bv_reply_held(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
                     let u = bv_untuple(v.clone());
                     if u.is_object() && u.get("__type").is_none() { return (u, Some(nt)); }
                 }
-                if v.get("%tuple").is_none() { v = json!({"%tuple": v, "%ty": t}); }
+                if !v.is_tuple() { v = Value::Tuple(Box::new(v), Box::new(t.clone())); }
             }
             (v, Some(t))
         }
@@ -825,7 +849,7 @@ fn bv_reply_held(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
 #[allow(dead_code)]
 fn bv_reply_values(re: &Value, ty: Option<&Value>) -> (Value, Option<Value>) {
     // One Tuple, held as one (bv_op_arg).
-    if re.get("%tuple").is_some() { return (json!([re]), ty.map(|t| json!([t]))); }
+    if re.is_tuple() { return (json!([re]), ty.map(|t| json!([t]))); }
     match ty {
         Some(t) if bv_lone_tag(t) => (json!([bv_untagged(re, t)]), Some(json!([t]))),
         // Named values only: their object, their tags' object.
@@ -835,23 +859,31 @@ fn bv_reply_values(re: &Value, ty: Option<&Value>) -> (Value, Option<Value>) {
         None => (re.clone(), None),
     }
 }
+// A message's values, mapped leaf by leaf by their tags: its reply's, its op's args'.
 #[allow(dead_code)]
-fn bv_text_in_msg(m: Value) -> Value {
+fn bv_msg_map(m: Value, leaf: &dyn Fn(&str, &Value) -> Option<Value>) -> Value {
     let mut m = m;
     let ty = bv_op_ty(&m).cloned();
     let re_ty = m.get("ty").cloned();
     if let Some(obj) = m.as_object_mut() {
-        if let (Some(re), Some(t)) = (obj.get("re").cloned(), re_ty) { obj.insert("re".to_string(), bv_text_map(&re, &t, &bv_text_unesc)); }
+        if let (Some(re), Some(t)) = (obj.get("re").cloned(), re_ty) { obj.insert("re".to_string(), bv_tag_map(&re, &t, leaf)); }
         if let (Some(Value::Array(op)), Some(ta)) = (obj.get("op").cloned(), ty) {
             if op.len() > 1 {
                 let mut op2 = op.clone();
-                op2[0] = bv_text_map(&op[0], &bv_arg_tags(Some(&op[0]), &ta), &bv_text_unesc);
+                op2[0] = bv_tag_map(&op[0], &bv_arg_tags(Some(&op[0]), &ta), leaf);
                 obj.insert("op".to_string(), Value::Array(op2));
             }
         }
     }
     m
 }
+// The one conversion in: a line read, its values held as what their tags say.
+#[allow(dead_code)]
+fn bv_in_msg(m: Value) -> Value { bv_msg_map(m, &bv_in_leaf) }
+// The one conversion out: a message leaving the process, its Text escaped, a request's as a
+// reply's.
+#[allow(dead_code)]
+fn bv_out_msg(m: Value) -> Value { bv_msg_map(m, &bv_esc_leaf) }
 #[allow(dead_code)]
 fn bv_opre_split(address: &str) -> Vec<Option<String>> {
     let mut out = Vec::new();
@@ -933,9 +965,23 @@ fn bv_under_payload(v: &Value, name: &str) -> Value {
             }
             Value::String(out)
         }
+        Value::Actor(..) | Value::Fn(..) => v.map_addr(&|s| bv_under_payload(&Value::String(s.to_string()), name).as_str().unwrap_or(s).to_string()),
+        Value::Tuple(e, t) => Value::Tuple(Box::new(bv_under_payload(e, name)), t.clone()),
         Value::Array(a) => Value::Array(a.iter().map(|x| bv_under_payload(x, name)).collect()),
         Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), bv_under_payload(x, name))).collect()),
+        Value::Arg(a, t) => Value::Arg(Box::new(bv_under_payload(a, name)), t.clone()),
+        Value::Re(r, t) => Value::Re(Box::new(bv_under_payload(r, name)), t.clone()),
         _ => v.clone(),
+    }
+}
+
+// A held value's relative #<…> as the sender's parent sees it, its Text by its tag left as it is:
+// escaped around the rewrite, which passes over an escaped \\#<.
+#[allow(dead_code)]
+fn bv_under_held(v: &Value, tag: Option<&Value>, name: &str) -> Value {
+    match tag {
+        Some(t) => bv_tag_map(&bv_under_payload(&bv_tag_map(v, t, &bv_esc_leaf), name), t, &bv_unesc_leaf),
+        None => bv_under_payload(v, name),
     }
 }
 
@@ -953,7 +999,7 @@ fn bv_local_tokens(to: &str) -> Vec<String> {
 // An actor's address held as a Value: a String, or one held with what it is (bv_dyn).
 #[allow(dead_code)]
 fn bv_addr_str(v: &Value) -> &str {
-    v.get("%dyn").unwrap_or(v).as_str().unwrap_or("")
+    match v { Value::Actor(a, _) => a, v => v.as_str().unwrap_or("") }
 }
 #[allow(dead_code)]
 fn bv_addr_to(v: &str) -> String {
@@ -996,7 +1042,7 @@ fn bv_bare_to(msg: Value) -> Value {
 #[allow(dead_code)]
 fn bv_named_only(v: &Value, tag: Option<&Value>) -> Option<Value> {
     match v.as_array() {
-        Some(a) if a.len() == 1 && a[0].is_object() && a[0].get("__type").is_none() && a[0].get("%tuple").is_none() && tag.map_or(true, |t| t.is_object()) => Some(a[0].clone()),
+        Some(a) if a.len() == 1 && a[0].is_object() && a[0].get("__type").is_none() && tag.map_or(true, |t| t.is_object()) => Some(a[0].clone()),
         _ => None,
     }
 }
@@ -1077,7 +1123,7 @@ fn bv_entry_msg(m: &Value) -> Option<Value> {
 // (kind, tag) pairs; "*" is a member taken when no other matches.
 const BV_TY_OF_FN = `// A tag carried as text: a tagged form's is its JSON text (notes/opre-tagged-forms-2026-11-24.md).
 #[allow(dead_code)]
-fn bv_tag_value(t: &str) -> Value { if t.starts_with('[') { serde_json::from_str(t).unwrap_or(Value::Null) } else { json!(t) } }
+fn bv_tag_value(t: &str) -> Value { if t.starts_with('[') { bv_from_str(t).unwrap_or(Value::Null) } else { json!(t) } }
 // A reply's tags, from its values as made, by its known shape: \`named\`, whether its last value
 // is the named ones. A reply carries its tags (notes/untyped-messages-are-suspect-2026-11-27.md).
 #[allow(dead_code)]
@@ -1108,11 +1154,11 @@ fn bv_arg_tag(ty: Option<&Value>, at: &Value) -> Option<Value> {
 // values' tags laid out as it is, so it's tagged and unpacked as the Tuple it is. It never leaves
 // the actor: where a message goes out, it is its entries (bv_untuple).
 #[allow(dead_code)]
-fn bv_tuple_value(o: &BvObject) -> Value { json!({"%tuple": o.splat(), "%ty": o.ty()}) }
+fn bv_tuple_value(o: &BvObject) -> Value { Value::Tuple(Box::new(o.splat()), Box::new(o.ty())) }
 #[allow(dead_code)]
 fn bv_untuple(v: Value) -> Value {
     match v {
-        Value::Object(m) if m.contains_key("%tuple") && m.contains_key("%ty") => bv_untuple(m.get("%tuple").cloned().unwrap_or(Value::Null)),
+        Value::Tuple(e, _) => bv_untuple(*e),
         Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, bv_untuple(x))).collect()),
         Value::Array(a) => Value::Array(a.into_iter().map(bv_untuple).collect()),
         x => x,
@@ -1126,36 +1172,23 @@ fn bv_object_ty(v: &Value) -> Value {
 }
 // A value bound to a slot of Anything or a union, where its type says nothing of what it is
 // (notes/typed-tree-target-values-2026-12-15.md): a String that is an actor's address, a Blob or a
-// function value, held with its tag (\`%dyn\`, \`%dt\`), never taken for a Text. Its tag is the
+// function value, held as what it is (\`Value::Blob\`, \`Actor\`, \`Fn\`), never taken for a Text. Its tag is the
 // message's (an arg from the wire) or its type's (an arg of ours).
 #[allow(dead_code)]
 fn bv_dyn(v: Value, t: Option<&Value>) -> Value {
-    let wrap = match (&v, t) {
-        (Value::String(_), Some(Value::String(t))) if t == "Blob" => true,
-        (Value::String(s), Some(Value::String(t))) if t != "Text" && t != "Anything" => s.starts_with("#<") && s.ends_with('>'),
-        (Value::String(_), Some(Value::Array(t))) => t.first().and_then(|x| x.as_str()) == Some("%f"),
-        _ => false,
-    };
-    if wrap { json!({ "%dyn": v, "%dt": t.cloned().unwrap_or(Value::Null) }) } else { v }
-}
-// The values a message holds, each held with what it is (bv_dyn) as the value itself: on the wire.
-#[allow(dead_code)]
-fn bv_undyn(v: Value) -> Value {
-    match v {
-        Value::Object(mut m) => {
-            if m.contains_key("%dyn") && m.contains_key("%dt") { return m.remove("%dyn").unwrap_or(Value::Null); }
-            Value::Object(m.into_iter().map(|(k, x)| (k, bv_undyn(x))).collect())
-        }
-        Value::Array(a) => Value::Array(a.into_iter().map(bv_undyn).collect()),
-        v => v,
+    match (v, t) {
+        (Value::String(s), Some(Value::String(t))) if t == "Blob" => Value::Blob(s),
+        (Value::String(s), Some(Value::String(t))) if bv_actor_tag(t) => Value::Actor(s, Box::new(Value::String(t.clone()))),
+        (Value::String(s), Some(Value::Array(t))) if t.first().and_then(|x| x.as_str()) == Some("%f") => Value::Fn(s, Box::new(Value::Array(t.clone()))),
+        (v, _) => v,
     }
 }
 #[allow(dead_code)]
 fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     // A value held with what it is (bv_dyn): its tag.
-    if let (Some(_), Some(t)) = (v.get("%dyn"), v.get("%dt")) { return t.clone(); }
+    if let Some(t) = v.own_tag() { return t; }
     // A Tuple held as a Value: its values' tags, laid out as it is (bv_tuple_value).
-    if let (Some(_), Some(t)) = (v.get("%tuple"), v.get("%ty")) { return t.clone(); }
+    if let Value::Tuple(_, t) = v { return (**t).clone(); }
     let k = bv_as_kind(v);
     let pick = |kind: &str| m.iter().find(|e| e.0 == kind);
     let hit = pick(k.as_str())
@@ -1170,7 +1203,7 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
         .or_else(|| {
             let types: Vec<&(&str, &str)> = m.iter().filter(|e| e.0 != "null").collect();
             let wire_of_type = types.len() == 1 && types[0].0.starts_with(':') && pick("null").is_some();
-            if (k == "List" || (k == "Tuple" && v.get("%tuple").is_none())) && wire_of_type { Some(types[0]) } else { None }
+            if (k == "List" || (k == "Tuple" && v.is_object())) && wire_of_type { Some(types[0]) } else { None }
         })
         .or_else(|| pick("*"));
     if let Some(e) = hit { return bv_tag_value(e.1); }
@@ -1190,7 +1223,7 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
 // annotation hides its fields' types from the compiler; the values keep theirs.
 #[allow(dead_code)]
 fn bv_splat_values_ty(re: &Value) -> Option<Value> {
-    let named = |o: &serde_json::Map<String, Value>| Value::Object(o.iter().map(|(k, v)| (k.clone(), bv_ty_of(v, &[]))).collect());
+    let named = |o: &Map<String, Value>| Value::Object(o.iter().map(|(k, v)| (k.clone(), bv_ty_of(v, &[]))).collect());
     match re {
         Value::Object(o) if !o.contains_key("__type") => Some(named(o)),
         Value::Array(a) if a.is_empty() => None,
@@ -1503,7 +1536,7 @@ function toJsonValue(expr, brevityType) {
         || (expr.startsWith('_') && expr.includes('.cloned().unwrap_or('))
         || RUST_ONE_LAST.test(expr)) return expr;
     const numMatch = matchIntLiteral(expr);
-    if (numMatch) return `json!(${numMatch}.0)`;
+    if (numMatch) return `Value::Dec(BvDecimal::new(BigInt::from_str("${numMatch}").unwrap(), 0))`;
     return decToValue(expr);
   }
   if (brevityType === 'Float' || brevityType === 'Boolean') {
