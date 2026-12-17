@@ -219,10 +219,12 @@ Before readying again:
 2. A one-line overload bound in a body parses, a handler's and a class function's: a runtime test.
 3. A group of lambdas alone is an overload in every position (bound in a body, at file level,
    replied, a whole body), a later clause no earlier one leaves reachable flagged: tests.
-4. `()`'s `ty` is `[]` on erlang; `x = ()` then `x == ()` works or is refused; `x ()` and `c *()`
-   refused as raw shapes. `[(), ()]` stays refused (the user, 2026-12-16: `()` is not a value but a
-   zero-length value holder, standing where a tuple stands, never as a List element; recorded in
-   `notes/overloads-are-tuples-2026-12-15.md`): a test that it's refused.
+4. `()`'s `ty` is `[]` on erlang, as on js (a reply is a tuple position); a test that `[(), ()]` is
+   refused (the user, 2026-12-16: `()` is not a value but a zero-length value holder, standing
+   where a tuple stands, never as a List element; `notes/overloads-are-tuples-2026-12-15.md`).
+   Not this ticket's: `x () = ()` and `c *() = ()`, names typed by the empty shape, are
+   `a-term-s-field-typed-by-a-tuple-shape`'s; `x == ()`, and `==` of tuples generally
+   (`(n, 2) == (n, 2)` newly compiles), is no part of the paren syntax.
 5. `overload.md` claims `unhandled` for a call of an empty overload only where it's so, naming the
    follow-up that makes the rest so; the file-level message doesn't say `()` is no value.
 6. A test that a bare value in a List is an element; `[&f](n)` an ordinary error; the old `= []`

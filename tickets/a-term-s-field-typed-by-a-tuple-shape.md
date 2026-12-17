@@ -24,8 +24,15 @@ but with the message for a call's several values ("a bind takes one value, and '
 makes no several values one; take them apart"). Where the value `as` reads is one tuple, the
 shape-type message fits: "'x … as (Integer, Integer)': a name isn't typed by a tuple shape, …".
 
+Also missed by the refusal (found reviewing `overloads-are-tuples-a-the-paren-syntax`, 2026-12-16):
+a name typed by the empty shape. `x () = ()` compiles (js runs it; erlang `ex: "'x': the
+destructure got 0 values for 1"`; rust "internal: a value reached rust codegen with no type"), and
+`c *() = ()` compiles; `main` takes `x () = 5` too. Under the rule a raw shape, the empty one
+included, types no name: both refused.
+
 ## Work
 
 - Once decided: the term field refused (one source per case: positional, named) or a test that it
   stands, on every target.
 - `as` a shape on a tuple value: the shape-type message; a call's several values keep theirs.
+- `x ()` and `c *()` refused as raw shapes, one source each, on every target.
