@@ -365,10 +365,10 @@ describe("set operation — compile errors", () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Public refs: set@name wire op (silent)
+// Public refs: `$set.` to `:name` on the wire (silent)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe("set — public refs (set@name, silent)", () => {
+describe("set — public refs ($set. to :name, silent)", () => {
   const script = `
       @val *Integer = 0
       @name *Text = ""
@@ -378,7 +378,7 @@ describe("set — public refs (set@name, silent)", () => {
   // posts[0], posts[1], …. If a set emitted a reply, posts[0] would be
   // the set's reply and the expected get-reply match would fail.
 
-  it("set@val then @val reads the new value", async () => {
+  it("$set. :val then @val reads the new value", async () => {
     await expectBehavior(
       script,
       { input: { op: { "$set.": 42 }, to: ":val", "ty": 'Integer', fr: "c" } },
@@ -387,7 +387,7 @@ describe("set — public refs (set@name, silent)", () => {
     );
   });
 
-  it("set@val emits no reply (next output is the subsequent get)", async () => {
+  it("$set. :val emits no reply (next output is the subsequent get)", async () => {
     await expectBehavior(
       script,
       { input: { op: { "$set.": 99 }, to: ":val", "ty": 'Integer', fr: "c" } },
@@ -396,7 +396,7 @@ describe("set — public refs (set@name, silent)", () => {
     );
   });
 
-  it("set@name on text field", async () => {
+  it("$set. :name on text field", async () => {
     await expectBehavior(
       script,
       { input: { op: { "$set.": "hello" }, to: ":name", "ty": 'Text', fr: "c" } },

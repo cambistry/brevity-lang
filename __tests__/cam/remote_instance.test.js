@@ -5,14 +5,14 @@ import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 //
 // When an actor has `view = *WebView(path: "...")` at the top level
 // (where WebView is a declared dependency), actor initialization emits a
-// `new` message on the wire. The reply carries the new actor's address
+// `$new` message on the wire. The reply carries the new actor's address
 // in angle-delimited `re`, with ty: "Type" (no brackets).
 // Subsequent calls to the actor route to that address.
 //
-// Each test asserts the construction `new` outbound directly via
+// Each test asserts the construction `$new` outbound directly via
 // `createActor`'s `expects` step list (cursor at 0, so file-init emissions
 // are visible). Behavior after construction is asserted via
-// `expectActorBehavior` (cursor at posts.length), which sends the `new`
+// `expectActorBehavior` (cursor at posts.length), which sends the `$new`
 // reply that supplies the actor address and then exercises the actor.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -75,9 +75,9 @@ describe('remote actor — method calls after init', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<WebView/1>', 'ty': 'WebView', fr: 'WebView' } },
+      { input: { id: '1', re: '#<WebView:1>', 'ty': 'WebView', fr: 'WebView' } },
       { input: { id: '99', op: 'open.', fr: 'caller' } },
-      { output: expect.objectContaining({ op: 'open.', to: 'WebView/1' }) },
+      { output: expect.objectContaining({ op: 'open.', to: 'WebView:1' }) },
     );
   });
 });
@@ -90,13 +90,13 @@ describe('remote actor — sequential calls to actor', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<WebView/42>', 'ty': 'WebView', fr: 'WebView' } },
+      { input: { id: '1', re: '#<WebView:42>', 'ty': 'WebView', fr: 'WebView' } },
       { input: { id: '100', op: 'workflow!', fr: 'caller' } },
       // `open.` and `close.` are silent: nothing replies, and nothing waits.
-      { output: expect.objectContaining({ op: 'open.', to: 'WebView/42' }) },
-      { output: expect.objectContaining({ op: 'getTitle', to: 'WebView/42' }) },
+      { output: expect.objectContaining({ op: 'open.', to: 'WebView:42' }) },
+      { output: expect.objectContaining({ op: 'getTitle', to: 'WebView:42' }) },
       { input: { id: '3', re: { title: 'My Page' }, 'ty': { title: 'Text' } } }, // reply to getTitle
-      { output: expect.objectContaining({ op: 'close.', to: 'WebView/42' }) },
+      { output: expect.objectContaining({ op: 'close.', to: 'WebView:42' }) },
       { output: expect.objectContaining({ id: '100', re: { title: 'My Page' }, to: 'caller' }) },
     );
   });
@@ -171,8 +171,8 @@ describe('remote actor — a reply nobody is waiting for', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<WebView/42>', 'ty': 'WebView', fr: 'WebView' } },
-      { input: { id: '77', re: {}, fr: 'WebView/42', ty: {} } },
+      { input: { id: '1', re: '#<WebView:42>', 'ty': 'WebView', fr: 'WebView' } },
+      { input: { id: '77', re: {}, fr: 'WebView:42', ty: {} } },
       { input: { id: '100', op: 'status', fr: 'caller' } },
       { output: expect.objectContaining({ id: '100', re: { ok: 'ready' }, to: 'caller' }) },
     );
@@ -243,9 +243,9 @@ describe('remote actor — named class args', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Database/1>', 'ty': 'Database', fr: 'Database' } },
+      { input: { id: '1', re: '#<Database:1>', 'ty': 'Database', fr: 'Database' } },
       { input: { id: '99', op: 'ping', fr: 'caller' } },
-      { output: expect.objectContaining({ op: 'ping', to: 'Database/1' }) },
+      { output: expect.objectContaining({ op: 'ping', to: 'Database:1' }) },
       { input: { id: '2', re: { ok: 'pong' }, ty: { ok: 'Text' } } },
       { output: expect.objectContaining({ id: '99', re: { ok: 'pong' }, to: 'caller' }) },
     );

@@ -1,11 +1,11 @@
 import { createActor } from '../helpers.js';
 
-// Slice 10 of types-implementation-plan-2026-04-27: type actorization.
+// Type actorization.
 // `*Name` cells participate in the parent's state-slot protocol just like
 // built-in scalars: they store a tagged value, support whole-cell mutation
 // via `<-` inside handlers, and trigger re-emission to any subscribed `@fn`
-// that reads them. Wire flow goes through slices 12+13 (positional/named
-// payload + `. Name` ty tag).
+// that reads them. On the wire the value goes as its positional/named
+// payload, its type's tag in `ty`.
 //
 // Capability sigil is prefix `*Type` per notes/capability-sigils-2026-05-06.md.
 

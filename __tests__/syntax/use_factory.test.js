@@ -4,7 +4,7 @@ import { extract } from '../../index.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 // `use` in a `*` factory file
 //
-// A factory file (the lineal `*` header, `*{ … }`, `*( params ) { … }`) may
+// A factory file (`*( params ) -->`, `*{ … }`, `*( params ) -> { … }`) may
 // declare `use` in its constructor body, as a singleton does: hoisted into the
 // file's manifest, one entry per binding, granted at load. Each instance is its
 // own actor, so a call its code makes goes out from that instance (the host
@@ -13,7 +13,7 @@ import { extract } from '../../index.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 
-// The lineal `*` header, with `use` after the handler that calls it; the two-instance
+// The lineal header, `*( params ) -->`, with `use` after the handler that calls it; the two-instance
 // describe spawns it too.
 const lineal = `
   *(
@@ -26,7 +26,7 @@ const lineal = `
   use Svc = "./svc" as { n () -> (Integer) }
 `;
 
-// `*( params ) { … }`, with an inner `use` in a second handler's body, of its own path.
+// `*( params ) -> { … }`, with an inner `use` in a second handler's body, of its own path.
 const paramsBlock = `
   *( k Integer ) -> {
     use Svc = "./svc" as { n () -> (Integer) }

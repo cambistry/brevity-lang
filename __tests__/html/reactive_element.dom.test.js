@@ -147,7 +147,7 @@ describe('Q2: reactive element renders initial state', () => {
 //
 // @color *Text = "black" inside the element attr block is hoisted to the
 // parent file actor as a public ref. An outside actor can set it via
-// { op: { '#set': v }, to: '/factory:color' } and the reactive style
+// { op: { $set: v }, to: '/factory:color' } and the reactive style
 // attr re-evaluates.
 
 describe('Q3: external set on lifted ref cell', () => {

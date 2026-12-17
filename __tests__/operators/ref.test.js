@@ -335,7 +335,7 @@ describe('ref — runtime', () => {
     );
   });
 
-  it('ref — public (@name *Type) — set@val then @val reflects new value', async () => {
+  it('ref — public (@name *Type) — $set. :val then @val reflects new value', async () => {
     await expectBehavior(script,
       { input: { op: { '$set.': 7 }, to: ':val', 'ty': 'Integer', fr: 'c' } },
       { input: { id: '1', op: 'val', fr: 'c' } },
@@ -343,7 +343,7 @@ describe('ref — runtime', () => {
     );
   });
 
-  it('ref — public (@name *Type) — sequential set@val — last wins', async () => {
+  it('ref — public (@name *Type) — sequential $set. :val — last wins', async () => {
     await expectBehavior(script,
       { input: { op: { '$set.': 1 }, to: ':val', 'ty': 'Integer', fr: 'c' } },
       { input: { op: { '$set.': 2 }, to: ':val', 'ty': 'Integer', fr: 'c' } },
@@ -353,7 +353,7 @@ describe('ref — runtime', () => {
     );
   });
 
-  it('ref — public (@name *Type) — set@name on text ref', async () => {
+  it('ref — public (@name *Type) — $set. :name on text ref', async () => {
     await expectBehavior(script,
       { input: { op: { '$set.': 'bye' }, to: ':name', 'ty': 'Text', fr: 'c' } },
       { input: { id: '1', op: 'name', fr: 'c' } },
@@ -420,7 +420,7 @@ describe('ref — runtime', () => {
     );
   });
 
-  it('ref — bare and @ namespaces are independent — mutating @val via set@val does not change bare val', async () => {
+  it('ref — bare and @ namespaces are independent — mutating @val via $set. :val does not change bare val', async () => {
     await expectBehavior(script,
       { input: { op: { '$set.': 99 }, to: ':val8', 'ty': 'Integer', fr: 'c' } },
       { input: { id: '2', test: { get: '~val8' }, fr: 't' } },

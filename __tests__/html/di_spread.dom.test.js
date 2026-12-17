@@ -2,15 +2,15 @@ import { extract, compile } from '../../index.js';
 import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// DI spread operator — `<HTML: (...)>`
+// DI spread operator — `use ... = HTML`
 //
 // `...` flattens the module's full public interface into local scope, consuming
 // the module's own name. Explicit entries before `...` let you alias or discard
 // specific names; `...` then supplies "everything else" from the remote manifest.
 //
-//   <HTML: (...)>                       // all HTML ops in scope, HTML name gone
-//   <HTML: (div: D, p: Para, ...)>      // div→D, p→Para, everything else as-is
-//   <HTML: (div: _, ...)>               // :div consumed/discarded, rest spread
+//   use ... = HTML                      // all HTML ops in scope, HTML name gone
+//   use div: D, p: Para, ... = HTML     // div→D, p→Para, everything else as-is
+//   use div: _, ... = HTML              // :div consumed/discarded, rest spread
 //
 // Spread is expanded by the shared validator using options.remotes, so downstream
 // (HTML tag check, codegen) sees a fully-resolved destructure list.
@@ -23,7 +23,7 @@ function compileWithHTML(source, extraRemotes = []) {
   });
 }
 
-describe('DI spread operator — <HTML: (...)>', () => {
+describe('DI spread operator — use ... = HTML', () => {
   it('`(...)` spreads the full manifest — any manifest tag compiles', () => {
     const source = `
       use ... = HTML

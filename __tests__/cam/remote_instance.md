@@ -28,13 +28,13 @@ Construction sends a `$new` message:
 The reply supplies the actor address:
 
 ```json
-{ "re": "#<WebView/1>", "ty": "WebView", "fr": "WebView" }
+{ "re": "#<WebView:1>", "ty": "WebView", "fr": "WebView" }
 ```
 
 After that, `view.open...` routes to the returned address:
 
 ```json
-{ "op": "open.", "to": "WebView/1" }
+{ "op": "open.", "to": "WebView:1" }
 ```
 
 ## Tested Cases
@@ -48,6 +48,6 @@ After that, `view.open...` routes to the returned address:
 
 - Use `*Name(...)` for remote actor construction.
 - Use `$new` for the wire-level construction op.
-- Use `#<Type/id>` as the returned actor address token in protocol examples.
+- Use `#<Source:n>` (`#<WebView:1>`, `#<./thing:9>`) as the returned actor address token in protocol examples.
 - Do not describe the returned actor as a local value; it remains an actor
   address reached through messages.

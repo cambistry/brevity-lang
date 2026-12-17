@@ -4,7 +4,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // Subclasses — `^` inheritance syntax
 //
 // U = T ^ *{ … }            inherit from T, and its `new`
-// U = T ^ *(arg: Type) { super(…) … }
+// U = T ^ *(arg: Type) -> { super(…) … }
 //                           a constructor of its own: its own params, and the
 //                           parent's constructor run at `super` (super.test.js)
 // base.a() / base::h()      the parent layer's public `@a` / protected `h`

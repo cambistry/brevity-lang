@@ -6,12 +6,10 @@ with public handlers.
 ## Canonical Form
 
 ```brevity
-One =
-  *
+One = *() -->
   as Integer = () -> 1
   as Text = () -> "one"
   @ping = () -> pong: "ok" as Text
-  .
 end One
 ```
 

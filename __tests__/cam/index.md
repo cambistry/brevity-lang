@@ -6,11 +6,12 @@ construction, callback flow, and outgoing wire messages.
 
 ## Current Tested Model
 
-- Dependencies are declared with `use`: `use Remote`.
-- A dependency entry binds a path or name to a local alias: `"Remote": Remote`.
+- Dependencies are declared with `use`: `use Remote = "Remote"`.
+- A `use` binds a path or name to a local alias: `use R = "Remote"`.
 - Inline service constraints are the safest examples:
-  `"Remote": Remote { get (url: Text) -> (response: Text) }`.
-- Calls to dependency aliases send Plover messages to the alias address.
+  `use Remote = "Remote" as { get (url: Text) -> (response: Text) }`.
+- Calls to dependency aliases send Plover messages to the dependency's source
+  address (`dependency_address.test.js`).
 - Replying calls suspend the current continuation until a matching `re` arrives.
 - Silent calls end in `...` and do not produce a value.
 - Source form for a remote actor binding: `view = *Name(...)`. Construction
@@ -27,7 +28,7 @@ construction, callback flow, and outgoing wire messages.
   `~` (`~val`, `~double`); `$set` to `. ~val` is answered from inside only, and
   `$set` to a token that isn't a cell answers unhandled.
 - `remote_instance.test.js`: `*Name(...)` sends `$new`; the returned
-  `#<Type/id>` address is used for later method calls on the actor.
+  `#<Type:id>` address (`#<./thing:9>`) is used for later method calls on the actor.
 
 ## Boundaries
 

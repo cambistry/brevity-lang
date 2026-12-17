@@ -346,9 +346,9 @@ describe('implicit return — public handler braced body', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // Implicit return — lineal form (no braces)
 //
-// Same patterns as braced body, but in lineal (spacious) form.
+// Same patterns as braced body, but in lineal form (`-->` … `end`).
 // The parser must recognise sigils, paren-wrapped, and mixed returns
-// as implicit returns even without stopToken.
+// as implicit returns there too.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('implicit return — public handler lineal body', () => {

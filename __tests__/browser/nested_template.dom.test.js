@@ -1,27 +1,14 @@
 import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Nested template — HTML.X recursion on inner_html subtrees.
+// Nested template — an element written inside another.
 //
-// When HTML.div receives inner_html containing nested elements, it parses
-// the markup and dispatches recursively:
-//   - Static subtrees (no `#<…>` tokens) → native HTML (innerHTML path).
-//   - Reactive subtrees (element whose inner markup contains `#<…>`) →
-//     recursive `new` to `HTML @<childTag>` with the child's inner_html.
+//   content *Text = "initial"
+//   @create = () -> <div><h1>Title</h1><p>{{ content }}</p></div>
 //
-// Walkthrough case:
-//
-//   Template = <> {
-//     content *Text = "initial"
-//     -> <div><h1>Title</h1><p>{{ content }}</p></div>
-//   }
-//
-// On Template(), HTML.div receives
-//   inner_html: "<h1>Title</h1><p>#</factory:@0></p>"
-// HTML.div handles:
-//   - <h1>Title</h1> inline (no #<…>).
-//   - <p>#</factory:@0></p> → new to HTML @p with inner_html "#</factory:@0>".
-// HTML.p subscribes, receives initial value, sets text.
+// `create` makes a div (`HTML:div:1`) holding a static <h1> and a reactive <p>.
+// A write to `content` updates the <p>, not the <h1>. Both are read back
+// through the div's `inner_html`.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 async function expectBehavior(actor, ...steps) {

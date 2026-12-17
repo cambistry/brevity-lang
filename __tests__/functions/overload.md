@@ -13,19 +13,17 @@ LLM orientation: functions are ordered overloads. `=` creates the first clause;
 Lineal form:
 
 ```brevity
-add
-  =
-  a Integer
-  =
+add = (a Integer) -->
   return result: a
+end add
 
-add <<
-  =
+add << (
   a Integer
   b Integer
-  =
+) -->
   result Integer = a + b
   return result: result
+end add
 ```
 
 ## Dispatch

@@ -1,6 +1,6 @@
 import { extract } from '../../index.js';
 
-// The Opre service document a file publishes: notes/opre-type-encoding-2026-11-21.md
+// The Plover service document a file publishes: notes/opre-type-encoding-2026-11-21.md
 // ("The document"). A tree of addresses; each node has its `public` and `protected`
 // ops and its `types`, nested addresses under colon-prefixed keys. Every op's value
 // is a list of signatures.

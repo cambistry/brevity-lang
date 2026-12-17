@@ -38,12 +38,13 @@ Box = *(value Integer)(:fr) -> { maker Text = fr }
 ) -->
   sum Integer = a + b
   return :sum
-end@add
+end @add
 ```
 
 A lineal body runs from `-->`, which ends its line, to its closer on a line of its own: `end`
-and the binding's name as written (`end@add`; `end#helper` for `#helper` or `helper`), or the
-end of the file. A class's opens the same way: `Box = *(seed Integer) -->` … `end#Box`, and a
+and the binding's name as written (`end @add`; `end #helper` for `#helper`, `end helper` for
+`helper`), or the end of the file. A class's opens the same way: `Box = *(seed Integer) -->` …
+`end Box`, and a
 singleton's with `actor -->` or `^ -->`.
 
 ## Private Helpers
@@ -254,7 +255,7 @@ term Point(Integer, Integer)       \ positional fields: bare types
 term Pair(x: Integer, y: Integer)  \ named fields
 
 @first = {
-  (a, b) = Point(1, 2)            \ positional fields by destructuring
+  a, b = ...Point(1, 2)           \ positional fields from its spread
   return result: a
 }
 @x = () -> result: Pair(x: 1, y: 2).x  \ named fields by name
@@ -285,7 +286,7 @@ name *Text = " ada "
   u Text = Text.upper("hello")
   n Integer = List.size([1, 2, 3])
   h Text = Blob.to_hex("hello")
-  name.trim!()                    \ a built-in `!` method writes the cell
+  name.trim!                      \ a built-in `!` method writes the cell
 }
 ```
 
@@ -413,7 +414,7 @@ use Store = "Store" as {
 n *Integer = 0
 
 run! = (f (Integer) => ()) -> { f(1) }       \ `=>` slot takes a function that writes
-@inc! = (i Integer) -> { n <- n + i }
+inc! = (i Integer) -> { n <- n + i }
 
 @go! = {
   run!(&inc!)                            \ by reference: `&name!`, never a bare name

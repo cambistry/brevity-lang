@@ -5,7 +5,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 // one-slot tuple is (notes/opre-one-slot-tuple-2026-12-09.md).
 //
 //   $new                      re: '#<:Box:1>'   ty: ':Box'   (its maker)
-//   a self-return, the file   re: '#<:>'        ty: '*'      (no `new` built it)
+//   a self-return, the file   re: '#<:>'        ty: '*'      (no `$new` built it)
 //   a self-return, built      re: '#<:Box:1>'   ty: ':Box'   (the parent fills in `:`)
 //
 // Named values alone are a reply's object (`re: { ok: 'pong' }`). Receiving, a reply to `$new`

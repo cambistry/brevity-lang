@@ -10,7 +10,7 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 // lexer does not synthesize a closure for it; the JS codegen emits the
 // stringified value directly into the structured-children wire array.
 //
-// Contrast with `{{expr}}` (the prior form): that lifts `expr` into a
+// Contrast with `{{expr}}`: that lifts `expr` into a
 // synthesized `@N` closure on the enclosing actor and sends the closure
 // address `#<main:create:@N>` on the wire; the HTML runtime subscribes and lives
 // re-renders. Reactivity comes from the closure; `#{}` is a snapshot splice.
@@ -311,12 +311,12 @@ describe('XML text interpolation `#{expr}`', () => {
 // (same wire shape as `#{expr}`). Reactive `{{ expr }}` (reads a * ref) continues
 // to emit a `#<actor:@N>` subscription address.
 //
-// Pure-thunk case: `{ para }` where `para = () -> <p>…</p>` inlines the element —
+// Pure-thunk case: `{{ para }}` where `para = () -> <p>…</p>` inlines the element —
 // the <p> is pre-dispatched before the parent <div>, exactly as if the element
 // were written inline as a nested tag.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('non-reactive { expr } collapses to inline text', () => {
+describe('non-reactive {{ expr }} collapses to inline text', () => {
   it('plain Text binding inlines as text (no closure address)', async () => {
     const script = `
       use HTML::div
@@ -381,7 +381,7 @@ describe('non-reactive { expr } collapses to inline text', () => {
 
 describe('non-reactive {{ expr }} — pure thunk inlining', () => {
   it('{ para } pre-dispatches <p> then delivers its address to <div>', async () => {
-    // para = () -> <p>Inner</p> is a pure thunk; { para } inside <div> inlines the
+    // para = () -> <p>Inner</p> is a pure thunk; {{ para }} inside <div> inlines the
     // DomConstructor. The <p> is pre-dispatched first; once we stub its reply
     // the actor continues and sends <div> with the <p> address in children.
     const script = `

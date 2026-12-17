@@ -1,7 +1,7 @@
 import { compileActor, compileSource, createActor, expectActorBehavior, expectBehavior } from '../helpers.js';
 import { resolve } from '../../src/codegen/opre_tokens.js';
 
-// A public class constructed from another file. `#new` with the class as selector;
+// A public class constructed from another file. `$new` with the class as selector;
 // the reply's address names a sub-actor of whichever actor constructed it.
 
 // The service every caller here is compiled against, and which the end-to-end tests run.
@@ -221,7 +221,7 @@ const HEADER_CALLER = `
 `;
 
 describe('caller side', () => {
-  it('Svc.Counter() sends #new, then calls the address in the reply', async () => {
+  it('Svc.Counter() sends $new, then calls the address in the reply', async () => {
     const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'viaSvc', fr: 'c' } },
@@ -231,7 +231,7 @@ describe('caller side', () => {
     );
   });
 
-  it('a header binding sends #new, then calls the address in the reply', async () => {
+  it('a header binding sends $new, then calls the address in the reply', async () => {
     const actor = await createActor(HEADER_CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'viaHeader', fr: 'c' } },
@@ -246,8 +246,8 @@ describe('caller side', () => {
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'viaInstance!', fr: 'c' } },
       { output: { id: '1', op: '$new', to: './svc', fr: ':viaInstance!' } },
-      { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
-      { output: { id: '2', op: '$new', to: 'Svc/7:W!', fr: ':viaInstance!' } },
+      { input: { id: '1', re: '#<./svc:7>', 'ty': './svc', fr: './svc' } },
+      { output: { id: '2', op: '$new', to: './svc:7:W!', fr: ':viaInstance!' } },
     );
   });
 });
@@ -387,7 +387,7 @@ describe('checks', () => {
 
 // A new actor needn't be bound first: `Svc` is an actor, and this is a message to it.
 describe('a new actor used in place', () => {
-  it('in a chain: #new, then a call to the address in the reply', async () => {
+  it('in a chain: $new, then a call to the address in the reply', async () => {
     const actor = await createActor(CALLER, { compileOptions: { remotes } });
     await expectActorBehavior(actor,
       { input: { id: 'x', op: 'chain', fr: 'c' } },
@@ -423,10 +423,10 @@ describe('a new actor used in place', () => {
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'instanceChain', fr: 'c' } },
         { output: { id: '1', op: '$new', to: './svc', fr: ':instanceChain' } },
-        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
-        { output: { id: '2', op: { $new: [5, { step: 2 }] }, ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', fr: ':instanceChain' } },
-        { input: { id: '2', re: '#<Svc/7:Counter:1>', 'ty': 'Svc/7:Counter', fr: 'Svc/7' } },
-        { output: expect.objectContaining({ id: '3', op: 'get', to: 'Svc/7:Counter:1' }) },
+        { input: { id: '1', re: '#<./svc:7>', 'ty': './svc', fr: './svc' } },
+        { output: { id: '2', op: { $new: [5, { step: 2 }] }, ty: ['Integer', { step: 'Integer' }], to: './svc:7:Counter', fr: ':instanceChain' } },
+        { input: { id: '2', re: '#<./svc:7:Counter:1>', 'ty': './svc:7:Counter', fr: './svc:7' } },
+        { output: expect.objectContaining({ id: '3', op: 'get', to: './svc:7:Counter:1' }) },
       );
     });
 
@@ -435,8 +435,8 @@ describe('a new actor used in place', () => {
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'instanceGive', fr: 'c' } },
         { output: { id: '1', op: '$new', to: './svc', fr: ':instanceGive' } },
-        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
-        { output: { id: '2', op: { $new: [5, { step: 2 }] }, ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', fr: ':instanceGive' } },
+        { input: { id: '1', re: '#<./svc:7>', 'ty': './svc', fr: './svc' } },
+        { output: { id: '2', op: { $new: [5, { step: 2 }] }, ty: ['Integer', { step: 'Integer' }], to: './svc:7:Counter', fr: ':instanceGive' } },
       );
     });
 
@@ -445,8 +445,8 @@ describe('a new actor used in place', () => {
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'instancePass', fr: 'c' } },
         { output: { id: '1', op: '$new', to: './svc', fr: ':instancePass' } },
-        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
-        { output: { id: '2', op: { $new: [5, { step: 2 }] }, ty: ['Integer', { step: 'Integer' }], to: 'Svc/7:Counter', fr: ':instancePass' } },
+        { input: { id: '1', re: '#<./svc:7>', 'ty': './svc', fr: './svc' } },
+        { output: { id: '2', op: { $new: [5, { step: 2 }] }, ty: ['Integer', { step: 'Integer' }], to: './svc:7:Counter', fr: ':instancePass' } },
       );
     });
 
@@ -455,8 +455,8 @@ describe('a new actor used in place', () => {
       await expectActorBehavior(actor,
         { input: { id: 'x', op: 'own', fr: 'c' } },
         { output: { id: '1', op: '$new', to: './svc', fr: ':own' } },
-        { input: { id: '1', re: '#<Svc/7>', 'ty': './svc', fr: './svc' } },
-        { output: expect.objectContaining({ id: '2', op: 'plain', to: 'Svc/7' }) },
+        { input: { id: '1', re: '#<./svc:7>', 'ty': './svc', fr: './svc' } },
+        { output: expect.objectContaining({ id: '2', op: 'plain', to: './svc:7' }) },
       );
     });
   });
@@ -627,7 +627,7 @@ describe('receiver side', () => {
 // Two compiled files talking, on every target: a caller and SVC. The relay plays the parent:
 // it strips the alias from `to`, gives a `ty` tag naming ./svc to ./svc relative to it
 // (`:Point`), and promotes the service's local addresses and `ty` tags as they leave
-// (`./svc:Point`). A relative address starts with `:`; `ty` tags have no `#<…>`. A `#new`
+// (`./svc:Point`). A relative address starts with `:`; `ty` tags have no `#<…>`. A `$new`
 // to `Svc` itself makes a fresh service actor, `Svc/7`. A caller blocks on each call, so
 // it's relayed one message at a time: its next post is only meaningful once the previous
 // one has been answered. It returns what the caller sent on the way, what the service
@@ -669,14 +669,14 @@ async function relay(source, op) {
     if (msg.to === 'c') return { sent, served, received, reply: msg };
     sent.push(msg);
     if (msg.to === './svc' && (Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op) === '$new') {
-      actors['Svc/7'] = { actor: await (await compileActor(SVC)).spawn(), served: 0 };
-      const relayed = { id: msg.id, re: '#<Svc/7>', 'ty': './svc', fr: './svc' };
+      actors['./svc:7'] = { actor: await (await compileActor(SVC)).spawn(), served: 0 };
+      const relayed = { id: msg.id, re: '#<./svc:7>', 'ty': './svc', fr: './svc' };
       served.push(undefined);
       received.push(relayed);
       await caller.sendAsync(relayed);
       continue;
     }
-    const name = msg.to.startsWith('Svc/7') ? 'Svc/7' : './svc';
+    const name = msg.to.startsWith('./svc:7') ? './svc:7' : './svc';
     const target = actors[name];
     const to = msg.to.slice(name.length).trim();
     const arrived = 'ty' in msg ? { ty: localTy(msg.ty, './svc') } : {};

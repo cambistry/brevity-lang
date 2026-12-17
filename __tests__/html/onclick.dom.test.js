@@ -165,7 +165,7 @@ describe('Q2: click in real DOM', () => {
 // ── Q3: External set on host ref cell updates DOM ───────────────────────────
 //
 // `@count *Integer = 0` declares a public ref cell. An outside actor sends
-// `{ op: { '#set': v }, to: 'fileaddr:count' }` — no click, no internal
+// `{ op: { $set: v }, to: 'fileaddr:count' }` — no click, no internal
 // handler — and the reactive template closure re-evaluates.
 
 describe('Q3: external set on host ref cell', () => {

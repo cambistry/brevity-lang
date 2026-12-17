@@ -11,8 +11,8 @@ syntax smoke tests.
 
 ```brevity
 \ a line comment
-PARAMS = a, b   \ to the end of the line
-fn = (a) { a * zed \\ inline \\ }
+total = a + b   \ to the end of the line
+fn = (a Integer) -> a * zed \\ inline \\
 path = f(a \\\ was "C:\\dir" \\\ , b)
 ```
 
@@ -39,38 +39,36 @@ or longer `-` fence; an `=` comment closes on any `=` fence. Each kind can hold 
 A block comment is raw: its lines are not read, so `#{…}` and `\x` in one are never errors. One
 that never closes is a compile error.
 
-A line holding only `\` is not blank, so it does not end a lineal body. Comments inside
-lineal parameter sections are transparent; they do not become the `=` separator between
-params and body.
+A lineal body runs on past a blank line, or a line holding only `\`, to its `end`. A
+comment between a lineal function's params is transparent.
 
 ## Trailing Blocks
 
 Trailing blocks are appended as positional function arguments:
 
 ```brevity
-result Integer = double(5) (x Integer) { x * 2 }
+result Integer = double(5) (x Integer) -> x * 2
 ```
 
 They can follow normal positional/named arguments:
 
 ```brevity
-result Integer = test(3, label: "hi") (n Integer) { n + 1 }
+result Integer = test(3, label: "hi") (n Integer) -> n + 1
 ```
 
 Multiple trailing blocks are appended in order:
 
 ```brevity
-result Integer = both() (x Integer) { x + 1 } (x Integer) { x * 10 }
+result Integer = both() (x Integer) -> { x + 1 } (x Integer) -> { x * 10 }
 ```
 
-Lineal trailing blocks are also tested:
+A trailing block may start on the next line:
 
 ```brevity
 result Integer = double(5)
-  =
-  x Integer
-  =
-  return x * 2
+  (x Integer) -> {
+    return x * 2
+  }
 ```
 
 ## Names

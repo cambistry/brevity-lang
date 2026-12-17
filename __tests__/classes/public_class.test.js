@@ -500,9 +500,9 @@ describe('Box and @Box are different classes', () => {
   });
 });
 
-// A self-return from an actor made by `#new` replies as `#new` did: the actor's
+// A self-return from an actor made by `$new` replies as `$new` did: the actor's
 // address in `re`, its class in `ty`. The file actor made it, so it adds the class.
-describe('a self-return from an actor made by #new', () => {
+describe('a self-return from an actor made by $new', () => {
   it('names the actor and its class', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: '$new', to: ':Box', fr: 'c' } },

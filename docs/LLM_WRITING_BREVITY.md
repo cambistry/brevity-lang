@@ -34,7 +34,7 @@ For the runtime distinction between values and actors, see
 ) -->
   sum Integer = a + b
   return :sum
-end@add
+end @add
 ```
 
 Use named params and named replies when possible. Keep multi-step handlers
@@ -155,7 +155,7 @@ term Pair(x: Integer, y: Integer)
 @make = () -> point: Point(1, 2)
 
 @first = {
-  (a, b) = Point(3, 4)
+  a, b = ...Point(3, 4)
   return result: a
 }
 @x = () -> result: Pair(x: 3, y: 4).x
@@ -177,14 +177,14 @@ items *List[Integer] = [1, 2, 3]
 
 @go! = {
   upper Text = Text.upper("hello")
-  clean Text = name.trim()
+  clean Text = name.trim
   payload Blob = Blob.from_hex("68656c6c6f")
-  name.trim!()
+  name.trim!
   items.append!(4)
 }
 ```
 
-Postfix `!` on a method call (`name.trim!()`, `items.append!(...)`) is the
+Postfix `!` on a method call (`name.trim!`, `items.append!(...)`) is the
 mutate-in-place form for actor cells, and a write like any other — distinct from
 prefix `*`, which is the actorize sigil on types and constructors.
 

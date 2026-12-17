@@ -4,7 +4,7 @@ import { compileSource, createActor, expectActorBehavior } from "../helpers.js";
 // File-level scalar params
 //
 // Every Brevity file with a `*` header is a constructor. Its header can
-// declare plain scalar params (lineal `*` … `*`, or delimited `*( ... ) { }`).
+// declare plain scalar params: `*( … ) -->`, then the file's body.
 // These are parameters the parent actor supplies at construction time (not DI
 // in the service/ctor sense). A file that also takes DI is a singleton: it
 // declares named params with `use name Type = name` beside its dependencies.
@@ -105,13 +105,8 @@ describe("file scalar params — compilation", () => {
 
 // ─── Runtime ─────────────────────────────────────────────────────────────────
 //
-// Construction note: the test helper `createActor` currently spawns the
-// actor with no explicit caller-supplied constructor args. For file-level
-// scalar params, the parent actor would send a `new` message carrying the
-// args. The exact wire shape for delivering scalar args at construction is
-// part of this phase to decide — these tests assume `createActor` grows a
-// `constructorArgs` option (or similar) for providing them. Rename/rework
-// this option freely if the shape lands differently.
+// Construction note: a parent sends `$new` carrying the args. Here
+// `createActor`'s `constructorArgs` option supplies them.
 
 describe("file scalar params — runtime (named)", () => {
   const source = `

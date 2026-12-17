@@ -11,9 +11,9 @@ import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 //
 // Evaluating `class` (no call) yields the address of what builds the file: the
 // file's own, `#<./c>`. It's a declared actor, so its tag is `*`, as any actor
-// no `new` built is (__tests__/classes/actor_value.test.js,
-// notes/actors-not-classes-2026-11-18.md). In an actor a `new` built, `class` is
-// that `new`'s actor.
+// no `$new` built is (__tests__/classes/actor_value.test.js,
+// notes/actors-not-classes-2026-11-18.md). In an actor a `$new` built, `class` is
+// that `$new`'s actor.
 //
 // The handler name is conventional, not reserved: `@class = { class }` is an
 // ordinary public handler returning a value.

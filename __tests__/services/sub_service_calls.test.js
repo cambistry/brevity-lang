@@ -1,8 +1,8 @@
 import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 
 // A call through another file's public singleton (a sub-service): the member path
-// is the address. `Svc.s.get()` is `@get` to `Svc @s`; `Svc.s.inner.ping()` is
-// `@ping` to `Svc @s @inner`. See notes/classes-as-singletons-2026-11-09.md.
+// is the address. `Svc.s.get()` is `get` to `./svc:s`; `Svc.s.inner.ping()` is
+// `ping` to `./svc:s:inner`. See notes/classes-as-singletons-2026-11-09.md.
 
 const DOC = {
   public: { top: [{ re: ['Integer'], writes: false }] },
@@ -336,7 +336,7 @@ describe('what a call through a sub-service does to its caller', () => {
 });
 
 // An actor of a class in the document has its own sub-services (`__types.Box.services`):
-// `b.tally.get()` is `@get` to `<b's address> @tally`.
+// `b.tally.get()` is `get` to `<b's address>:tally`.
 describe('a call through a sub-service of a class\'s actor', () => {
   const instScript = `
     use Svc = "./svc"

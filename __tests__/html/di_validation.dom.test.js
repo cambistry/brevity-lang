@@ -4,8 +4,8 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 // ═══════════════════════════════════════════════════════════════════════════════
 // HTML DI validation — template tag must appear in the destructure list.
 //
-// `<div>…</div>` et al. compile to `new HTML @div`. When the DI destructure
-// `<HTML: (:div, :p)>` names specific element classes, using a tag not
+// `<div>…</div>` et al. compile to a `$new` to `HTML:div`. When the DI destructure
+// `use :div, :p = HTML` names specific element classes, using a tag not
 // in the list is a compile error — the wire never attempts routing against
 // a class the actor didn't import. Aligns with the pivot's principle
 // that DI is authoritative for template resolution.
@@ -74,7 +74,7 @@ describe('HTML DI validation — tag must be in destructure list', () => {
 
   it('no HTML import at all → validation is skipped', () => {
     // Inline scripts may use `<tag>` markup without an explicit HTML import;
-    // the browser runtime dispatches HTML @tag regardless. Validation applies
+    // the browser runtime dispatches HTML:tag regardless. Validation applies
     // only when HTML is imported with a destructure list.
     const source = `
       el = <div>hello</div>

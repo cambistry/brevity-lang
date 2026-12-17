@@ -7,7 +7,7 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 // of the positional→named fallback removed in c6fe13e).
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// A file that constructs `Thing` as it starts: each test first answers that `#new`.
+// A file that constructs `Thing` as it starts: each test first answers that `$new`.
 const CONSTRUCTED = `
   use Thing = "./thing" as *(a: Integer) -> {
     get () -> (Integer)
@@ -53,9 +53,9 @@ describe('remote actor (constructor-block construction)', () => {
       expects: [{ output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '99', op: 'typed', fr: 'caller' } },
-      { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: 'get', to: './thing:1' }) },
       { input: { id: '2', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: { a1: 17 }, to: 'caller' }) },
     );
@@ -66,9 +66,9 @@ describe('remote actor (constructor-block construction)', () => {
       expects: [{ output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '99', op: 'untyped', fr: 'caller' } },
-      { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: 'get', to: './thing:1' }) },
       { input: { id: '2', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: { a1: 17 }, to: 'caller' }) },
     );
@@ -79,9 +79,9 @@ describe('remote actor (constructor-block construction)', () => {
       expects: [{ output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '99', op: 'named', fr: 'caller' } },
-      { output: expect.objectContaining({ op: 'pair', to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: 'pair', to: './thing:1' }) },
       { input: { id: '2', re: { x: 17 }, ty: { x: 'Integer' } } },
       { output: expect.objectContaining({ id: '99', re: { a1: 17 }, to: 'caller' }) },
     );
@@ -94,8 +94,8 @@ describe('remote actor (handler-local construction)', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'typed', fr: 'caller' } },
       { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
-      { output: expect.objectContaining({ to: 'Thing/1' }) },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
+      { output: expect.objectContaining({ to: './thing:1' }) },
       { input: { id: '2', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: { a1: 17 }, to: 'caller' }) },
     );
@@ -106,8 +106,8 @@ describe('remote actor (handler-local construction)', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'untyped', fr: 'caller' } },
       { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
-      { output: expect.objectContaining({ to: 'Thing/1' }) },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
+      { output: expect.objectContaining({ to: './thing:1' }) },
       { input: { id: '2', re: 17, 'ty': 'Integer' } },
       { output: expect.objectContaining({ id: '99', re: { a1: 17 }, to: 'caller' }) },
     );
@@ -118,8 +118,8 @@ describe('remote actor (handler-local construction)', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'named', fr: 'caller' } },
       { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
-      { output: expect.objectContaining({ to: 'Thing/1' }) },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
+      { output: expect.objectContaining({ to: './thing:1' }) },
       { input: { id: '2', re: { x: 17 }, ty: { x: 'Integer' } } },
       { output: expect.objectContaining({ id: '99', re: { a1: 17 }, to: 'caller' }) },
     );

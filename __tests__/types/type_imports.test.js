@@ -1,9 +1,9 @@
 import { extract, compile } from '../../index.js';
 import { parseInterface } from '../../src/parser_interface.js';
 
-// Slice 15 of types-implementation-plan-2026-04-27: import binding plumbing
-// for type imports. Reuses the destructure grammar — `(:Point)` and
-// `(Point: P)` — and routes via the source service's `__typeDecls`.
+// Import binding for types. Reuses the destructure grammar —
+// `use :Point = "./geometry"` and `use Point: P = "./geometry"` — and routes via
+// the source service's `__typeDecls`.
 // Aliases are source-local; the wire tag stays canonical.
 
 const remoteIface = extract(`

@@ -1,7 +1,7 @@
 import { extract, compile } from '../../index.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Bang form validation — `*x.method!()` is a separate method name, not a modifier.
+// Bang form validation — `x.method!` is a separate method name, not a modifier.
 //
 // The bang form exists only on the receiver-ref form, and only when the method's
 // return type matches the receiver type — i.e. there's a same-type result to

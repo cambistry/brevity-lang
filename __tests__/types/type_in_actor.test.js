@@ -3,7 +3,8 @@ import { extract } from '../../index.js';
 
 // A type belongs to the actor whose constructor block declares it. Inside that
 // actor it is bare; elsewhere it is reached through `::` on the actor or its
-// class. Its tag names the class path after the authority: `. W X`.
+// class. Its tag names the class path after the authority: `:~W:X` (`~` for a
+// protected class).
 // See notes/type-keyword-and-actor-scoped-types-2026-11-13.md.
 
 // One script for the two in-file describes.

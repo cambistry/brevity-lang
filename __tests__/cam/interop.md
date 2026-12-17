@@ -11,18 +11,18 @@ use Remote = "Remote" as {
   get (url: Text) -> (response: Text)
 }
 
-@call_remote
-  =
+@call_remote = (
   url: Text
-  =
+) -->
   :response Text = Remote.get(:url)
   return :response
+end @call_remote
 ```
 
 Expected behavior:
 
-- incoming `@call_remote` receives `{ url }`
-- actor emits outgoing `@get` to `Remote`
+- incoming `call_remote` receives `{ url }`
+- actor emits outgoing `get` to `Remote`
 - host or remote actor replies with `re: { response: ... }`
 - original caller receives the handler reply
 
@@ -36,15 +36,15 @@ use Store = "Store" as {
   notify. (msg: Text) => .
 }
 
-@send_notify!
-  =
+@send_notify! = (
   msg: Text
-  =
+) -->
   Store.notify(:msg)...
   return ack: "ok"
+end @send_notify!
 ```
 
-The outgoing `@notify.` message is still sent to `Store`, but the handler does not wait for
+The outgoing `notify.` message is still sent to `Store`, but the handler does not wait for
 a value from `notify`.
 
 ## Tested Patterns

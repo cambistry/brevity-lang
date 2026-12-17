@@ -1,8 +1,8 @@
 import { expectBehavior, expectActorBehavior, createActor, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// subscribe@<cell> — long-lived correlation. Initial `re` is the current value;
-// every subsequent set@<cell> replays a new `re` to each registered subscriber
+// `$sub` to a cell — long-lived correlation. Initial `re` is the current value;
+// every later `$set` of the cell replays a new `re` to each registered subscriber
 // using the stored id.
 //
 // Single combined script keeps the compiled artifact consistent across test
@@ -131,10 +131,10 @@ describe('subscribe — independence from get', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Call-site syntax — `sub <child>.<field>, (v) { body }`
+// Call-site syntax — `sub <child>.<field>, (v) -> { body }`
 //
 // Covers the Brevity source-level subscribe expression against a locally-
-// defined actor. The caller posts `subscribe@<field>` to the child, registers
+// defined actor. The caller posts `$sub` to the child's field, registers
 // a persistent handler on its own side, and each incoming `re` dispatches to
 // the handler body with `v` bound to the new value.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -244,8 +244,8 @@ describe('sub — compile errors', () => {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Cross-file subscription — subscriber script subscribes to a remote actor
-// declared by alias import. Tests capture the outbound subscribe@<field>
-// request on the wire, inject stubbed `re` replies that simulate the remote
+// declared by alias import. Tests capture the outbound `$sub` to the field
+// on the wire, inject stubbed `re` replies that simulate the remote
 // publisher, and verify the subscriber's handler state.
 // ═══════════════════════════════════════════════════════════════════════════════
 

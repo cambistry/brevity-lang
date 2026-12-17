@@ -272,7 +272,7 @@ describe('constructor delimited form — optional args — runtime', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Retired `*(params) { body }` forms — the `*` now marks the body.
+// Invalid forms
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('constructor delimited form — invalid forms', () => {

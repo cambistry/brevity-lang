@@ -13,12 +13,12 @@ import { domDocument as HTML_MANIFEST, documentDocument as DOC_MANIFEST } from '
 //      attribute types against Element + Aria via the manifest, no browser
 //      involved. Drives via compileSource.
 //
-//   2. Service-side runtime — sending raw CAM `new` messages directly to
-//      `HTML div` and asserting the runtime mints addresses, increments
+//   2. Service-side runtime — sending raw Plover `$new` messages directly to
+//      `HTML:div` and asserting the runtime mints addresses, increments
 //      per-tag counters, and surfaces innerHTML.
 //
 //   3. Actor-side runtime — a Brevity actor file using `<div>...</div>`
-//      XML syntax should emit the right CAM `new` and forward the
+//      XML syntax should emit the right Plover `$new` and forward the
 //      element address back to its caller.
 //
 // The compile-time tests use a TRIMMED in-test manifest covering one of
@@ -46,7 +46,7 @@ async function expectBehavior(actor, ...steps) {
 // ═══════════════════════════════════════════════════════════════════════════════
 // 1. Compile-time discipline — typed class against Element + Aria
 //
-// `<HTML: (:div, :Aria)>` destructures into local scope and consumes the HTML
+// `use :div, :Aria = HTML` destructures into local scope and consumes the HTML
 // name. Canonical call form is therefore bare: `div(...)` and `Aria(...)`,
 // not `HTML.div(...)`.
 //
@@ -62,7 +62,7 @@ async function expectBehavior(actor, ...steps) {
 const compileWithHTML = (src) =>
   compileSource(src, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] });
 
-// Some compile tests need `<:document>` to resolve — the document service
+// Some compile tests need `use document` to resolve — the document service
 // declares `document` as a Document, whose parent Node is in HTML.
 // Both manifests must be registered together for cross-service inheritance
 // to walk Node's accessor surface up from the singleton.
@@ -1106,10 +1106,10 @@ describe('HTML element compile — ClassList + Dataset sub-reps', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 2. Service-side runtime — raw CAM `new` to `HTML tag`
+// 2. Service-side runtime — raw Plover `$new` to `HTML:tag`
 //
 // connectActor establishes a com channel to an existing address (like
-// "HTML div") so we can send messages and assert replies.
+// "HTML:div") so we can send messages and assert replies.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('HTML element runtime — service side', () => {
@@ -1717,7 +1717,7 @@ describe('HTML element runtime — service side', () => {
     it('text node accepts bare set; nodeValue updates and reply self', async () => {
       const page = await loadPage(html);
       // Mint a div with a text child via insertAdjacentHTML so the text
-      // node enters the tree without a CAM addr — addrForNode mints one
+      // node enters the tree without a Plover addr — addrForNode mints one
       // on first traversal lookup.
       const dom = await page.connectActor('HTML:div');
       await dom.sendAsync({ id: 'n', op: '$new' });
@@ -1843,7 +1843,7 @@ describe('HTML element runtime — service side', () => {
     async function makeQueryFixture(page) {
       const dom = await page.connectActor('HTML:div');
       // Use insertAdjacentHTML to plant the whole subtree at once — none of
-      // these nodes have CAM addresses yet, exercising on-demand minting.
+      // these nodes have Plover addresses yet, exercising on-demand minting.
       await dom.sendAsync({ id: 'n', op: { $new: { children: 'x' } }, ty: { children: ['%t', 'List', 'Text'] } });
       const parentAddr = dom.posts[0].re;
       const docActor = await page.connectActor('document');
@@ -1861,7 +1861,7 @@ describe('HTML element runtime — service side', () => {
       const page = await loadPage(html);
       const { parent } = await makeQueryFixture(page);
       await parent.sendAsync({ id: 'q', op: { query_selector: 'p' }, ty: 'Text' });
-      // Mints HTML @p/N for the matched element on first lookup.
+      // Mints HTML:p:N for the matched element on first lookup.
       expect(parent.posts[parent.posts.length - 1].re).toMatch(/^#<HTML:p:\d+>$/);
     });
 
@@ -2276,7 +2276,7 @@ describe('HTML element runtime — service side', () => {
   describe('ClassList + Dataset sub-reps', () => {
     // Mint a div, attach to body, fetch the ClassList sub-rep address.
     // Returns both the parent element actor handle and a connected handle
-    // to the ClassList sub-rep, ready for direct CAM messaging.
+    // to the ClassList sub-rep, ready for direct Plover messaging.
     async function makeWithClassList(page) {
       const dom = await page.connectActor('HTML:div');
       await dom.sendAsync({ id: 'n', op: '$new' });
@@ -2474,7 +2474,7 @@ describe('HTML element runtime — service side', () => {
     await domP.sendAsync({ id: '2', op: { $new: { children: 'p-one' } }, ty: { children: ['%t', 'List', 'Text'] } });
     await domDiv.sendAsync({ id: '3', op: { $new: { children: 'div-two' } }, ty: { children: ['%t', 'List', 'Text'] } });
 
-    // HTML @div/1 and HTML @p/1 are distinct elements despite sharing the "/1" suffix.
+    // HTML:div:1 and HTML:p:1 are distinct elements despite sharing the ":1" suffix.
     const div1 = await page.connectActor('HTML:div:1');
     const p1 = await page.connectActor('HTML:p:1');
     const div2 = await page.connectActor('HTML:div:2');
@@ -2497,8 +2497,8 @@ describe('HTML element runtime — service side', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // 3. Actor-side runtime — Brevity actor file using <div> XML syntax
 //
-// A .bv file imports HTML, destructures (:div), and issues <div>Hello</div>.
-// The actor should emit the correct CAM "new" message and forward the
+// A .bv file uses HTML's div and issues <div>Hello</div>.
+// The actor should emit the correct Plover `$new` message and forward the
 // address from the HTML service response.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -2512,7 +2512,7 @@ describe('HTML element runtime — actor side', () => {
 @createDiv = () -> <div>Hello</div>
 `;
 
-  it('actor sends CAM new to HTML div and returns element address', async () => {
+  it('actor sends Plover $new to HTML:div and returns element address', async () => {
     const page = await loadPage(html, { sources: { '/tester.bv': testerSource } });
     const actor = await page.connectActor('/tester');
 
@@ -2542,11 +2542,11 @@ describe('HTML element runtime — actor side', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // 4. DOM render — element actually lands on the page with the right attrs
 //
-// Sends a raw CAM `new` to `HTML div` with the attribute payload, then sends
-// `@append!` to `document body` so the constructed element joins the live
+// Sends a raw Plover `$new` to `HTML:div` with the attribute payload, then sends
+// `append!` to the document's body so the constructed element joins the live
 // document tree. Asserts the resulting DOM via Playwright's page.evaluate
 // (Jest sees a plain object back). Each test starts with a fresh page so the
-// per-tag counters reset and `HTML @<tag>/1` is reliably the just-built node.
+// per-tag counters reset and `HTML:<tag>:1` is reliably the just-built node.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('HTML.div DOM render — every Element attribute lands on the element', () => {
@@ -2554,7 +2554,7 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
     <script type="module" src="/src/codegen/browser/brevity.js"></script>
     </head><body></body></html>`;
 
-  // Construct `HTML @<tag>` with `payload` (the named-args bag of the `new`
+  // Construct `HTML:<tag>` with `payload` (the named-args bag of the `$new`
   // op), append the result to <body>, then run `queryFn` inside the page and
   // return its value. queryFn receives no args and runs in browser context.
   async function renderAndQuery(page, tag, payload, ty, queryFn) {
@@ -2565,7 +2565,7 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
     const docActor = await page.connectActor('document');
     await docActor.sendAsync({ id: 'b', op: 'body' });
     const bodyAddrWrapped = docActor.posts[0].re; // '#<document:body>'
-    const bodyAddr = bodyAddrWrapped.slice(2, -1); // 'document body'
+    const bodyAddr = bodyAddrWrapped.slice(2, -1); // 'document:body'
 
     const body = await page.connectActor(bodyAddr);
     await body.sendAsync({ id: 'a', op: { 'append!': elementAddr }, ty: '*' });

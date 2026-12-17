@@ -26,12 +26,12 @@ x = Integer(123)
 Locals can be read from child scopes:
 
 ```brevity
-@go
-  =
+@go = () -->
   offset Integer = 100
-  fn = (x) ->  offset + x
+  fn = (x Integer) -> offset + x
   result Integer = fn(10)
   return :result
+end @go
 ```
 
 ## Public Constants

@@ -15,8 +15,8 @@ import { expectBehavior, compileSource } from '../helpers.js';
 //
 // Invoking a reference field sends to the address it holds, mirroring the
 // existing closure-route convention: the op is the address's trailing
-// selector, `to` is the full address. With-args form is `[[args], selector]`;
-// no-args is the bare selector.
+// selector, `to` is the full address. With args it's a call object,
+// `{ selector: args }`; with none, the bare selector.
 //
 // Surface: a silent reference field is named with the silent `.`
 // (`push.: () => .`) and invoked fire-and-forget: `v.push...` (no args) or
@@ -109,7 +109,7 @@ describe('reference fields — captured in the type declaration', () => {
 //
 // Values with reference fields arrive as typed params on the wire: the param
 // payload is a name-keyed map whose value is the type's wire list (positional
-// values, then the named object), with a parallel `ty: [[{ param: ':Type' }]]`
+// values, then the named object), with a parallel `ty: { param: ':Type' }`
 // tag (mirrors type_wire.test.js).
 // Each reference field slot carries an address string.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -137,7 +137,7 @@ describe('reference fields — runtime invocation', () => {
   `;
 
   it('bang-invoking a silent reference posts a fire-and-forget to its address', async () => {
-    // push = "#<x:p>"  → selector "@p", addressed to the full address.
+    // push = "#<x:p>"  → selector "p", addressed to the full address.
     await expectBehavior(fixture,
       { input: { id: '1', op: { 'one.': { s: { push: '#<x:p>', flush: '#<x:f>' } } }, 'ty': { s: ':Sink' }, fr: 'caller' } },
       { output: expect.objectContaining({ op: 'p', to: 'x:p' }) },
@@ -166,7 +166,7 @@ describe('reference fields — runtime invocation', () => {
     // internal send ids, which start at '1'.
     await expectBehavior(fixture,
       { input: { id: '50', op: { callback: { c: [200, { fn: '#<caller:cb>' }] } }, 'ty': { c: ':Call' }, fr: 'caller' } },
-      // The callback send: arg 200, selector @cb, addressed to the closure.
+      // The callback send: arg 200, selector cb, addressed to the closure.
       { output: expect.objectContaining({ id: '1', op: { cb: 200 }, to: 'caller:cb' }) },
       // Synthesize the callback's typed reply (internal send id '1'). 999 is an
       // arbitrary value the "remote" computed — not derived from the seed —

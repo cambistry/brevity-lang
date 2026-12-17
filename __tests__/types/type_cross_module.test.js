@@ -1,10 +1,7 @@
 import { extract } from '../../index.js';
 
-// Slice 6 of types-implementation-plan-2026-04-27: parser-side support for
-// `Service::Point` cross-module type references. The full import-binding
-// plumbing (validating that `Service` is an alias and that `Point` is a
-// type it exports) lands in slice 15. This slice just ensures the syntax
-// parses everywhere a type annotation is accepted.
+// Parser-side support for `Service::Point` cross-module type references: the
+// syntax parses everywhere a type annotation is accepted.
 
 describe('type cross-module reference — Foo::Bar', () => {
   it('parses Foo::Bar in a nested type field annotation', () => {

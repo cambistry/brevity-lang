@@ -5,7 +5,7 @@ import { documentDocument, jsDocument } from '../../src/codegen/browser/runtime.
 // ═══════════════════════════════════════════════════════════════════════════════
 // Arbitrary JavaScript is its own grant: `use JS::eval`. `eval` runs a JS string at
 // global scope and replies its stringified result. `document` grants no eval, so a
-// file that can run anything says so in its header.
+// file that can run anything says so with `use JS::eval`.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('browser inline script — JS eval', () => {

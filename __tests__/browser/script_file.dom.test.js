@@ -29,7 +29,7 @@ describe('browser external script — src attribute', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// External script src — explicit document DI via <:document *>
+// External script src — explicit document DI via `use document`
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('browser external script — explicit document DI', () => {
@@ -44,7 +44,7 @@ describe('browser external script — explicit document DI', () => {
     </html>
   `;
 
-  it('reads document.title() when the .bv file requests <:document>', async () => {
+  it('reads document.title() when the .bv file requests `use document`', async () => {
     const page = await loadPage(html, {
       sources: { '/app.bv': `use document\nti Text = document.title()\n` },
     });

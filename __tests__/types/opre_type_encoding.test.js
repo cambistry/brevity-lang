@@ -2,7 +2,7 @@ import { encodeParams, encodeEntries, typeScope } from '../../src/opre_types.js'
 import { encodeTypeText } from '../../src/parser_types.js';
 import { parseTypeTree } from '../../src/parser.js';
 
-// Brevity type notation as an Opre type: notes/opre-type-encoding-2026-11-21.md
+// Brevity type notation as a Plover type: notes/opre-type-encoding-2026-11-21.md
 // ("Types", "Addresses"). Each type the parser accepts, encoded in a file that
 // declares a type `Point`, a type `X` in its class `W`, classes `T` and `@Pub`,
 // and uses a service `Svc` ("./svc") with a class `C` and a binding `:B` of

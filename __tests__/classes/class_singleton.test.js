@@ -5,15 +5,15 @@ import { parseInterface } from '../../src/parser_interface.js';
 // A class can have members of its own: a singleton, built once where the class is
 // declared, that every actor of the class shares.
 //
-//   Nested:   C = actor { members … new = *(params) { constructor } }
-//   Trailing: C = *(params) { constructor } ^ { members }
+//   Nested:   C = actor { members … new = *(params) -> { constructor } }
+//   Trailing: C = *(params) -> { constructor } ^ { members }
 //
 // In the nested form the constructor is inside the singleton, so it closes over it,
 // private cells included. In the trailing form it isn't, so it reaches the members
 // through their public names (`C.count`); after a dot a name is public. Either way an
-// actor of the class is `C n` on the wire, under the actor declaring `C`, and its
-// `ty` names `C`. A public class's public members are messageable at `C` itself:
-// `count` to `. C`. See notes/class-singleton-forms-2026-11-13.md and
+// actor of the class is `:C:n` on the wire, under the actor declaring `C`, and its
+// `ty` names `C` (`:C`). A public class's public members are messageable at `C` itself:
+// `count` to `:C`. See notes/class-singleton-forms-2026-11-13.md and
 // notes/class-scope-and-inheritance-2026-11-16.md (scope in detail:
 // __tests__/classes/class_scope.test.js).
 

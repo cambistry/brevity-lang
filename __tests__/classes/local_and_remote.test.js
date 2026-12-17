@@ -2,7 +2,7 @@ import { expectLocalAndRemote, compileLocalAndRemote } from '../helpers.js';
 
 // A parent in another file behaves as one in the same file: each case runs both ways,
 // the child's code the same in both. Class blocks (`V = K ^ { … }`) and instance
-// layers (`U = T ^ *(…) { super(…) … }`): overrides, a redeclared cell, `super`,
+// layers (`U = T ^ *(…) -> { super(…) … }`): overrides, a redeclared cell, `super`,
 // `base::`, a parent named explicitly, two parents, a parent class with a block. See
 // notes/opre-extend-and-as-2026-11-20.md ("The semantics are layers, local parents
 // included").

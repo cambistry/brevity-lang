@@ -3,17 +3,17 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 // Dependency injection — class form
 //
-// A file declares an external dependency in its *( ... ) header. When the
-// declaration includes a class header, the file can construct actors of
-// that dependency at top level:
+// A file declares an external dependency with `use`. When the declaration
+// includes a constructor profile, the file can construct actors of that
+// dependency at top level:
 //
-//   *( "./thing": Thing *(a: Integer) -> { get: () -> (value: Integer) } )
+//   use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
 //
 //   t = Thing(a: 5)
 //
 //   @go = { :value Integer = t.get(); return :value }
 //
-// Construction emits a ``new`` message addressed to the dependency. The
+// Construction emits a `$new` message addressed to the dependency. The
 // reply carries the new actor's address in angle-delimited `re`.
 // Subsequent method calls on the local handle route to that actor address.
 //
@@ -229,14 +229,14 @@ describe('explicit form — actor routing', () => {
     });
     await expectActorBehavior(actor,
       // Reply to `new` (id '1'), supplying the actor address
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '4', re: 4, ty: 'Integer' } },
       // Trigger the user-facing handler
       { input: { id: '99', op: 'go', fr: 'caller' } },
       // First post after the cursor: t.get() routed to the actor
-      { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: 'get', to: './thing:1' }) },
       // Reply to t.get() with the value
       { input: { id: '5', re: { value: 42 }, ty: { value: 'Integer' } } },
       // Final reply to the original caller
@@ -255,12 +255,12 @@ describe('explicit form — actor routing', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/77>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:77>', 'ty': './thing', fr: './thing' } },
       { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '4', re: 4, ty: 'Integer' } },
       { input: { id: '2', op: 'notify.', fr: 'caller' } },
-      { output: expect.objectContaining({ op: 'ping.', to: 'Thing/77' }) },
+      { output: expect.objectContaining({ op: 'ping.', to: './thing:77' }) },
     );
   });
 });
@@ -278,7 +278,7 @@ describe('explicit form — multiple actors', () => {
     });
     await expectActorBehavior(actor,
       // Reply to the `new`s in seq order: id '2' = a, id '3' = b
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },
       { input: { id: '4', re: 4, ty: 'Integer' } },
@@ -302,8 +302,8 @@ describe('explicit form — full roundtrip', () => {
     await expectActorBehavior(actor,
       { input: { id: '7', op: { compute: { n: 5 } }, fr: 'tester', 'ty': { n: 'Integer' } } },
       { output: expect.objectContaining({ op: { $new: { base: 0 } }, to: './calc' }) },
-      { input: { id: '1', re: '#<Calc/1>', 'ty': './calc', fr: './calc' } },
-      { output: expect.objectContaining({ op: { double: { n: 5 } }, to: 'Calc/1' }) },
+      { input: { id: '1', re: '#<./calc:1>', 'ty': './calc', fr: './calc' } },
+      { output: expect.objectContaining({ op: { double: { n: 5 } }, to: './calc:1' }) },
       { input: { id: '2', re: { result: 10 }, ty: { result: 'Integer' } } },
       { output: expect.objectContaining({ id: '7', re: { answer: 11 }, to: 'tester' }) },
     );
@@ -316,7 +316,7 @@ describe('explicit form — deferred (function-body) construction', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'spawn.', fr: 'caller' } },
       { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
     );
   });
 
@@ -325,8 +325,8 @@ describe('explicit form — deferred (function-body) construction', () => {
     await expectActorBehavior(actor,
       { input: { id: '99', op: 'spawnAndGet', fr: 'caller' } },
       { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) },
-      { input: { id: '1', re: '#<Thing/42>', 'ty': './thing', fr: './thing' } },
-      { output: expect.objectContaining({ op: 'get', to: 'Thing/42' }) },
+      { input: { id: '1', re: '#<./thing:42>', 'ty': './thing', fr: './thing' } },
+      { output: expect.objectContaining({ op: 'get', to: './thing:42' }) },
       { input: { id: '2', re: { value: 17 }, ty: { value: 'Integer' } } },
       { output: expect.objectContaining({ id: '99', re: { value: 17 }, to: 'caller' }) },
     );
@@ -514,8 +514,8 @@ describe('an unclaimed dependency — document from options.remotes', () => {
     await expectActorBehavior(actor,
       { input: { id: '50', op: 'unclaimed', fr: 'caller' } },
       { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './unclaimed' }) },
-      { input: { id: '1', re: '#<Unclaimed/9>', 'ty': './unclaimed', fr: './unclaimed' } },
-      { output: expect.objectContaining({ op: 'get', to: 'Unclaimed/9' }) },
+      { input: { id: '1', re: '#<./unclaimed:9>', 'ty': './unclaimed', fr: './unclaimed' } },
+      { output: expect.objectContaining({ op: 'get', to: './unclaimed:9' }) },
       { input: { id: '2', re: { value: 17 }, ty: { value: 'Integer' } } },
       { output: expect.objectContaining({ id: '50', re: { value: 17 }, to: 'caller' }) },
     );
@@ -573,9 +573,9 @@ describe('coercion to typed class — runtime', () => {
       { output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './raw' }) },
       // `new` is addressed to the underlying dep 'Raw', so the reply
       // arrives under id '1' and supplies the actor address.
-      { input: { id: '1', re: '#<Raw/42>', 'ty': './raw', fr: './raw' } },
+      { input: { id: '1', re: '#<./raw:42>', 'ty': './raw', fr: './raw' } },
       // The actor address came from the Raw reply, not 'Coerced/...'
-      { output: expect.objectContaining({ op: 'get', to: 'Raw/42' }) },
+      { output: expect.objectContaining({ op: 'get', to: './raw:42' }) },
       { input: { id: '2', re: { value: 99 }, ty: { value: 'Integer' } } },
       { output: expect.objectContaining({ id: '7', re: { value: 99 }, to: 'caller' }) },
     );
@@ -584,10 +584,10 @@ describe('coercion to typed class — runtime', () => {
 
 // ─── DI spread operator — `(...)` flattens interface into local scope ───────
 //
-// `<Name: (...)>` expands at validate time into a destructure entry per op
+// `use ... = Name` expands at validate time into a destructure entry per op
 // in Name's remote manifest, letting the body call each op bare (no
 // `Name.op(...)` prefix). Explicit entries before `...` alias or discard
-// specific names; `...` supplies "everything else." The spread variant
+// specific names (`use double: D, ... = Name`, `use dubble: _, ... = Name`); `...` supplies "everything else." The spread variant
 // consumes the module binding — `Name` is no longer in scope.
 //
 // Spread semantics are target-agnostic (everything runs through the shared
@@ -820,7 +820,7 @@ describe('spread `(...)` — runtime routing', () => {
 
 // ─── Body-form DI destructure — `(...) = Name` and `:x = Name` ─────────────
 //
-// The body-form is the counterpart to the header spread. It adds manifest
+// The body-form is the counterpart to `use ... = Name`. It adds manifest
 // names to local scope without consuming the module binding — both the
 // flattened names and the namespace remain callable. This mirrors Ruby's
 // `include` or an explicit import-as-destructure at the call site.
@@ -945,7 +945,7 @@ describe('a function of a service, called in a cell\'s initializer', () => {
         { output: expect.objectContaining({ op: { $new: { tag: 'first' } }, to: './tagged' }) },
         { output: expect.objectContaining({ op: { $new: { tag: 'second' } }, to: './tagged' }) },
         { output: { id: '4', op: { double: 2 }, ty: 'Integer', to: 'Doubler' } },
-        { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+        { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
         { input: { id: '2', re: '#<Tagged/A>', 'ty': './tagged', fr: './tagged' } },
         { input: { id: '3', re: '#<Tagged/B>', 'ty': './tagged', fr: './tagged' } },
         { input: { id: '4', re: 4, ty: 'Integer' } },

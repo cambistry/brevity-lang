@@ -10,12 +10,12 @@ use DB = "/services/db" as {
   lookup (key: Text) -> (value: Text)
 }
 
-@query
-  =
+@query = (
   key: Text
-  =
+) -->
   :value Text = DB.lookup(:key)
   return :value
+end @query
 ```
 
 Meaning:
@@ -23,7 +23,7 @@ Meaning:
 - `"/services/db"` is the dependency path.
 - `DB` is the local alias used in source.
 - The block is the required service interface.
-- `DB.lookup(:key)` sends a Plover message to `DB` with op `@lookup`.
+- `DB.lookup(:key)` sends a Plover message to `"/services/db"` with op `lookup`.
 
 ## Tested Behavior
 

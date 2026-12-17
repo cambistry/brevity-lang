@@ -5,11 +5,11 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 //
 // Companion to lambda_param_inference.test.js, which proves a lambda filling a
 // callback slot infers its parameter type (and implicitly imports it, scoped).
-// Here we prove the lowered lambda actually RUNS through CAM:
+// Here we prove the lowered lambda actually RUNS through Plover:
 //
 //   - assigned to a service-hosted type's callback field, then invoked locally;
 //   - passed to a service method as a callback, where the remote holds a
-//     fully-qualified reference back to it and invokes it through CAM.
+//     fully-qualified reference back to it and invokes it through Plover.
 //
 // A lambda in a routed position is lowered to a synthesized dispatch handler
 // `@N` and encoded as a local-form self-address `#<:@N>` — the same convention
@@ -85,13 +85,13 @@ describe('lambda ref invocation — service-hosted type callback field', () => {
   });
 });
 
-// ── Carrier 2: a service method callback parameter, invoked through CAM ───────
+// ── Carrier 2: a service method callback parameter, invoked through Plover ───────
 // Pass a lambda to `Widget.watch`. The outgoing call must carry a routable
 // self-reference to the lambda (`#<:@N>`), not a bare label. Then — modelling
-// the host promoting it to `#<selfAddr:@N>` and the remote invoking it — a CAM
+// the host promoting it to `#<selfAddr:@N>` and the remote invoking it — a Plover
 // message routed to that reference runs the lambda.
 
-describe('lambda ref invocation — service method callback param (CAM round-trip)', () => {
+describe('lambda ref invocation — service method callback param (Plover round-trip)', () => {
   const fixture = `
     use Widget
     @go. = { Widget.watch(on: (s) -> { s.dismiss... })... }
@@ -109,7 +109,7 @@ describe('lambda ref invocation — service method callback param (CAM round-tri
     expect(watch.op['watch.'].on).toBe('#<:go.:@0>');
   });
 
-  it('runs the lambda when the remote invokes the reference through CAM', async () => {
+  it('runs the lambda when the remote invokes the reference through Plover', async () => {
     const actor = await (await compileActor(fixture, { compileOptions: { remotes } })).spawn();
     await actor.sendAsync({ id: '1', op: 'go.', fr: 'caller' });
     const watch = actor.posts.find(p => p.op !== null && typeof p.op === 'object' && 'watch.' in p.op);
@@ -117,7 +117,7 @@ describe('lambda ref invocation — service method callback param (CAM round-tri
 
     const before = actor.posts.length;
     // The host promoted our reference to a fully-qualified address; the remote
-    // invokes the callback through CAM by sending to it (positional arg, as a
+    // invokes the callback through Plover by sending to it (positional arg, as a
     // callback invocation is lowered), and the host delivers it to us relative
     // to us. The value arrives as a wire Signal.
     await actor.sendAsync({

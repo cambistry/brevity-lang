@@ -151,8 +151,8 @@ describe('capture — function reference state', () => {
   });
 });
 
-// Each cell is keyed by its wire label: a protected cell takes a leading `.`,
-// a public one keeps its `@` (notes/protected-names-dot-prefix-2026-11-11.md).
+// Each cell is keyed by its wire label: a protected cell takes a leading `~`,
+// a public one is its bare name (notes/protected-names-dot-prefix-2026-11-11.md).
 describe('capture — keys are wire labels', () => {
   it('a and @a are different cells', async () => {
     await expectBehavior(script,

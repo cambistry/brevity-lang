@@ -7,7 +7,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 //   - Type position:        @peer *class | null = null   (covered later)
 //   - Expression position:  child = class(args)          (covered here)
 //
-// Anonymous class (file-as-class): a file with a top-level lineal `*` …`*`
+// Anonymous class (file-as-class): a file with a top-level `*( … ) -->`
 // header is a class in its own right; `class` resolves to that file's class.
 // `class(args)` constructs a new actor — a new actor / process — with those
 // args.

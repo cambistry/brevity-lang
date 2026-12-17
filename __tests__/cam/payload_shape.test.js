@@ -1,10 +1,10 @@
 import { createActor, expectActorBehavior } from '../helpers.js';
 
-// The canonical wire shape of a tuple payload. An arg list in `op` is always
-// a list, with any named fields in a trailing object:
-//   named only   → [{k: v}]
-//   mixed        → [p1, p2, {k: v}]
-// and an object in its place is refused (`bad_op`). In `re`:
+// The canonical wire shape of a tuple payload. An op's args are its call
+// object's value, any named fields in a trailing object:
+//   named only   → { put: {k: v} }
+//   mixed        → { add: [p1, p2, {k: v}] }
+// and an array `op` is refused (`bad_op`). In `re`:
 //   empty        → []
 //   named only   → {k: v}
 //   mixed        → [p1, p2, {k: v}]
@@ -27,7 +27,7 @@ const source = `
   @self = { :k Integer = @echo(k: 3); return :k }
 `;
 
-describe('payload shape — named-only args are [{k: v}]', () => {
+describe('payload shape — named-only args are {k: v}', () => {
   it('a construction', async () => {
     await createActor(source, {
       expects: [
@@ -39,9 +39,9 @@ describe('payload shape — named-only args are [{k: v}]', () => {
   it('a call on a remote actor', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '90', op: 'go', fr: 'c' } },
-      { output: { id: '2', op: { put: { k: 1 } }, ty: { k: 'Integer' }, to: 'Thing/1', fr: ':go' } },
+      { output: { id: '2', op: { put: { k: 1 } }, ty: { k: 'Integer' }, to: './thing:1', fr: ':go' } },
       { input: { id: '2', re: { value: 42 }, ty: { value: 'Integer' } } },
       { output: { id: '90', re: { value: 42 }, 'ty': { value: 'Integer' }, to: 'c' } },
     );
@@ -50,13 +50,13 @@ describe('payload shape — named-only args are [{k: v}]', () => {
   it('a silent call on a remote actor', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '91', op: 'note.', fr: 'c' } },
-      { output: expect.objectContaining({ op: { 'ping.': { k: 2 } }, to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: { 'ping.': { k: 2 } }, to: './thing:1' }) },
     );
   });
 
-  it('an object in place of the arg list is refused', async () => {
+  it('an array op is refused', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
       { input: { id: '95', op: [{ k: 1 }, 'echo'], 'ty': { k: 'Integer' }, fr: 'c' } },
@@ -69,7 +69,7 @@ describe('payload shape — a named-only reply is {k: v}', () => {
   it('a reply', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '92', op: 'self', fr: 'c' } },
       { output: { id: '92', re: { k: 3 }, 'ty': { k: 'Integer' }, to: 'c' } },
     );
@@ -80,18 +80,18 @@ describe('payload shape — mixed is [p, {k: v}]', () => {
   it('a call on a remote actor', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '94', op: 'sum', fr: 'c' } },
-      { output: expect.objectContaining({ op: { add: [7, { k: 8 }] }, to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: { add: [7, { k: 8 }] }, to: './thing:1' }) },
     );
   });
 
   it('a silent call on a remote actor', async () => {
     const actor = await createActor(source);
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '93', op: 'both.', fr: 'c' } },
-      { output: expect.objectContaining({ op: { 'mix.': [7, { k: 8 }] }, to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: { 'mix.': [7, { k: 8 }] }, to: './thing:1' }) },
     );
   });
 });

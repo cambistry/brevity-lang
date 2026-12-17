@@ -8,7 +8,7 @@ import { expectBehavior } from '../helpers.js';
 // sent as null, absent not being null: `Game(turn: 3)` → `[null, { turn: 3 }]`. Coming in,
 // the positional values are a prefix, and a field the sender omitted takes its default.
 //
-// The ty channel carries the type tag (`. Name`) per slot, distinguishing
+// The ty channel carries the type tag (`:Name`) per slot, distinguishing
 // type values from primitives (Integer/Boolean/Text). The receiving end
 // uses the tag to reconstruct the tagged object from the wire payload.
 

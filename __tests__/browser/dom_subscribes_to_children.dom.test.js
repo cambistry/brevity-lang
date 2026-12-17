@@ -3,16 +3,16 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 // HTML element — subscribes to address tokens in `:children`
 //
-// When HTML @div receives `new` with a `:children` array, it walks each
+// When HTML:div receives `$new` with a `:children` array, it walks each
 // entry:
 //   - Bare text run → text node.
 //   - `#<HTML:tag:N>` token referencing an already-live element →
 //     appendChild that element.
 //   - `#<actor:@N>` token referencing a closure → empty text node + post
-//     `subscribe` to the address; subsequent `re` replies update the text
+//     `$sub` to the address; subsequent `re` replies update the text
 //     node.
 //
-// The discriminator is the `#<…>` delimiter itself (per the CAM address
+// The discriminator is the `#<…>` delimiter itself (per the Plover address
 // convention), not ty or any out-of-band hint.
 // ═══════════════════════════════════════════════════════════════════════════════
 

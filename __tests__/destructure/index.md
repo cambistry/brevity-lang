@@ -16,12 +16,12 @@ The incoming op payload carries `{ text: "abc" }`, and the handler binds `text`.
 ## Positional Destructure
 
 ```brevity
-@sum
-  =
+@sum = (
   ...args
-  =
+) -->
   a, b = args
   return result: (a + b) as Integer
+end @sum
 ```
 
 Paren form is also tested:
@@ -60,15 +60,15 @@ fields it is a compile error; of a tuple whose shape isn't known here (a rest pa
 
 ## File-Level Dependency Destructure
 
-Dependency headers can destructure public members from a remote service:
+`use` can destructure public members from a remote service:
 
 ```brevity
 use :Point = "./geometry"
 
-@go
-  =
+@go = () -->
   p = Point(1, 2)
   return :p
+end @go
 ```
 
 Multiple members:

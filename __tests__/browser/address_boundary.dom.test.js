@@ -1,13 +1,13 @@
 import { compileActor } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// The global boundary: the node that replaces the self token `.` with its own
-// address. Here it's the browser harness, an actor's host at `selfAddr`
-// (rewriteLocalAddresses in src/codegen/browser/brevity.js). An address whose
-// head token isn't exactly `.` is global and passes through, even one that
+// The global boundary: the node that replaces a relative address's leading `:`
+// with its own address. Here it's the browser harness, an actor's host at `selfAddr`
+// (rewriteLocalAddresses in src/codegen/browser/brevity.js). An address that
+// doesn't start with `:` is global and passes through, even one that
 // starts with a dot or `@` (`.hidden.file`, `@foreign`).
 //
-// Each message crosses every hop: `tally` inside `Box 1` inside the file actor,
+// Each message crosses every hop: `tally` inside `Box:1` inside the file actor,
 // then the boundary. The hops below the boundary are in
 // cam/address_translation.test.js. Every address is a typed value: one the actor
 // makes (`self`, `&x`), or a global one the harness sends in, typed as a function.

@@ -140,7 +140,7 @@ becomes load-bearing:
 On the wire (Plover messages), this distinction is direct:
 
 - Values appear inline in `op`, `re`, and `ty` payloads.
-- Actors appear as address tokens (`#<Type/id>` style).
+- Actors appear as address tokens (`#<./thing:9>`, `#<:Box:1>`).
 
 This is why `Point` and `*Point` are not just two ways to spell the same thing.
 They produce different wire behaviors and different sharing semantics.

@@ -1,7 +1,7 @@
 import { split, join, quote, isRelative, under, resolve, mapBracketed } from '../../src/codegen/opre_tokens.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Opre addresses as tokens: colon-separated, quoted only when they must be, and a
+// Plover addresses as tokens: colon-separated, quoted only when they must be, and a
 // leading `:` that makes an address relative to its sender.
 // See notes/opre-colon-separator-2026-11-14.md.
 // ═══════════════════════════════════════════════════════════════════════════════

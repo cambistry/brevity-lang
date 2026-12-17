@@ -22,7 +22,7 @@ Read positional fields by destructuring, named fields by name:
 ```brevity
 term Pair(x: Integer, y: Integer)
 @first = {
-  (a, b) = Point(7, 8)
+  a, b = ...Point(7, 8)
   return result: a
 }
 @get_x = () -> result: Pair(x: 7, y: 8).x

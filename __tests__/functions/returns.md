@@ -8,14 +8,14 @@ functions. Prefer explicit named returns in generated examples.
 The final expression in a block can be the return value:
 
 ```brevity
-fn = (a) { a + 1 }
+fn = (a Integer) -> { a + 1 }
 ```
 
 With intermediate work:
 
 ```brevity
 @go = {
-  fn = (a) {
+  fn = (a Integer) -> {
     x = a * 2
     x + 1
   }
@@ -28,28 +28,28 @@ With intermediate work:
 Single positional:
 
 ```brevity
-fn = (a) { return a as Integer }
+fn = (a Integer) -> { return a }
 ```
 
 Multiple positional:
 
 ```brevity
-fn = (a, b) { return a, b }
+fn = (a Integer, b Integer) -> { return a, b }
 ```
 
 Named return:
 
 ```brevity
-f = (a) { return :a }
-g = (a) { return result: a }
+f = (a Integer) -> { return :a }
+g = (a Integer) -> { return result: a }
 ```
 
 Paren forms are also tested:
 
 ```brevity
-f = (a) { return (a as Integer) }
-g = (a, b) { return (:a, :b) }
-h = (a) { return (result: (a + 1) as Integer) }
+f = (a Integer) -> { return (a) }
+g = (a Integer, b Integer) -> { return (:a, :b) }
+h = (a Integer) -> { return (result: a + 1) }
 ```
 
 ## Early Return
@@ -58,8 +58,8 @@ Statements after `return` in the same block are not evaluated:
 
 ```brevity
 @go = {
-  fn = (a) {
-    return a as Integer
+  fn = (a Integer) -> {
+    return a
     a + 999
   }
   return result: fn(5)
@@ -73,7 +73,7 @@ error in the tested case. Destructure multi-value returns:
 
 ```brevity
 @go = {
-  fn = (a, b) { return a, b }
+  fn = (a Integer, b Integer) -> { return a, b }
   x, y = fn(3, 4)
   return :x, :y
 }

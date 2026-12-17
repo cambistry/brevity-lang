@@ -1,6 +1,6 @@
 import { expectBehavior } from '../helpers.js';
 
-// A self-return is `re: ['#<:>']`, typed `:*`, `self::class`. The actor's host
+// A self-return is `re: '#<:>'`, typed `:*`, `self::class`. The actor's host
 // knows its class, so the reply leaves under the actor's address with the class's
 // address as its type. A declared actor (a singleton, the file) knows its class is
 // `*`, and says so itself. See notes/class-of-and-self-return-2026-11-23.md.

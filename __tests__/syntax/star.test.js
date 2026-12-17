@@ -20,8 +20,8 @@ import { compileSource } from '../helpers.js';
 //     @Cls = *(params) -> { body }
 //   Service coercion:
 //     Coerced = Thing as *(p: Type) -> { iface }
-//   File-level header:
-//     *( "/path": Alias ) -> { body }  |  *( "/path": Alias ) -->
+//   File-level header (params; DI is `use`):
+//     *( value: Integer ) -> { body }  |  *( value: Integer ) -->
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('class *(params) -> {...} — delimited with-params', () => {

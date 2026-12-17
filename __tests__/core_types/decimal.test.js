@@ -306,7 +306,7 @@ describe('Decimal non-terminating division (compile-time)', () => {
 
 // ─── Exponentiation with Integer exponent ───────────────────────────────────
 // Decimal ^ Integer is allowed. Positive exponent = repeated multiply (exact).
-// Negative exponent = 1/(base^(exp) -> ), same termination check as division.
+// Negative exponent = 1/(base^(-exp)), same termination check as division.
 
 describe('Decimal exponentiation', () => {
   it('2.5 ^ 2 = 6.25', async () => {

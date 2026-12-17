@@ -1,7 +1,7 @@
 import { compileSource, createActor, expectActorBehavior, runActors } from '../helpers.js';
 import { extract } from '../../index.js';
 
-// Instance layers with a parent in another file (`U = T ^ *(…) { super(…) … }`, `T`
+// Instance layers with a parent in another file (`U = T ^ *(…) -> { super(…) … }`, `T`
 // from `use`). Each file is tested alone, the other's side played by the test:
 // - the child's class registers with the parent class as the file starts (`$extend`,
 //   its `instance` section); `super(args)` sends `$new` there, `as` the instance,

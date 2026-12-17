@@ -10,17 +10,16 @@ Silence is in the name: a silent function is named with a glued `.`
 Silent public handler:
 
 ```brevity
-@notify. = (msg: Text) {}
+@notify. = (msg: Text) -> {}
 ```
 
-Lineal silent handler (an empty body ends at the blank line):
+Lineal silent handler:
 
 ```brevity
-@log.
-  =
+@log. = (
   info: Text
-  =
-
+) -->
+end @log.
 ```
 
 Silent private/helper function:
@@ -37,7 +36,7 @@ exits early; `return value` is an error:
 ```brevity
 x *Integer = 0
 
-bump. = (n Integer) {
+bump. = (n Integer) -> {
   if n > 100 {
     return
   }
@@ -52,28 +51,28 @@ ellipsis absorbs the dot: `fire...`, never `fire....`. Elsewhere the dot is
 written: `bump(7)...`, `Log.write(:message)...`.
 
 ```brevity
-@go!
-  =
+@go! = () -->
   fire...
   return answer: "ok"
+end @go!
 
 fire. = {}
 ```
 
 `fn` and `fn.` may both exist; `...` is illegal on a value-returning call, so
 `fn...` always means `fn.`. The dot is part of the name on the wire too: the
-op is `@notify.`.
+op is `notify.`.
 
 Silent functions can mutate refs:
 
 ```brevity
 last *Text = ""
 
-@store.
-  =
+@store. = (
   msg: Text
-  =
+) -->
   last <- msg
+end @store.
 ```
 
 ## Compile-Time Restrictions

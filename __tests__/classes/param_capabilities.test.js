@@ -14,7 +14,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 // Actor references are out of scope for the cap-sigil convention — bare
 // names work as today (see classes/peer.test.js).
 //
-// Read-only (&Type) ref params land in a follow-up commit.
+// Read-only (&Type) ref params: functions/readonly_param.test.js.
 // Per notes/capability-sigils-2026-05-06.md.
 
 // ── File-level *Integer header param ─────────────────────────────────────────

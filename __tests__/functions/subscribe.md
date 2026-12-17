@@ -16,8 +16,8 @@ lastPub *Integer = 0
 lastPriv *Integer = 0
 
 @doSubs. = {
-  sub @pub, (v) { lastPub <- v } ;
-  sub #priv, (v) { lastPriv <- v }
+  sub @pub, (v) -> { lastPub <- v } ;
+  sub #priv, (v) -> { lastPriv <- v }
 }
 ```
 
@@ -26,10 +26,11 @@ Changing `body` re-evaluates subscribers.
 ## Parameterized Subscription
 
 ```brevity
-#parameterized = (p: Integer) { body + p }
+last *Integer = 0
+#parameterized = (p: Integer) -> body + p
 
 @doSub. = {
-  sub #parameterized(p: 100), (v) { last <- v }
+  sub #parameterized(p: 100), (v) -> { last <- v }
 }
 ```
 
@@ -39,7 +40,7 @@ the subscriber's original args.
 ## Child Actor Subscription
 
 ```brevity
-C = * {
+C = *{
   @body *Integer = 0
   @pub = { @body * 2 }
 }
@@ -47,8 +48,8 @@ C = * {
 c = C()
 last *Integer = 0
 
-@doPubSub. = { sub c.pub, (v) { last <- v } }
-@bumpC. = (n: Integer) { c.body <- n }
+@doPubSub. = { sub c.pub, (v) -> { last <- v } }
+@bumpC. = (n: Integer) -> { c.body <- n }
 ```
 
 ## Remote Subscription Wire Shape
@@ -76,7 +77,7 @@ one with no value now (a clock, a key press, a Dir's changes) answers only
 `$sub.`:
 
 ```brevity
-sub... Clock.every(seconds: 15), (now Text) { tick! }
+sub... Clock.every(seconds: 15), (now Text) -> { tick! }
 ```
 
 ```text
@@ -86,8 +87,8 @@ op: "$sub."
 
 ## LLM Rules
 
-- Use `sub subject, (v) { ... }` for a subscription; its args follow the subject: `sub c.pub(p: 1), (v) { … }`.
-- Use `sub... subject, (v) { ... }` when only changes matter, and always for a subject with no value now.
+- Use `sub subject, (v) -> { ... }` for a subscription; its args follow the subject: `sub c.pub(p: 1), (v) -> { … }`.
+- Use `sub... subject, (v) -> { ... }` when only changes matter, and always for a subject with no value now.
 - Keep subscription handlers silent.
 - Store subscription results in `*Type` cells.
-- For remote subscription examples, include the `#<Alias:@member>` address shape.
+- For remote subscription examples, `$sub` goes to the member's address, `Alias:member`.

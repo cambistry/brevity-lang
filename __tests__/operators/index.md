@@ -49,10 +49,10 @@ See [Ref Cells](ref.md) for full ref-cell behavior.
 `<-` can also dispatch to an actor's `set` handler:
 
 ```brevity
-Box = *(seed Integer) {
+Box = *(seed Integer) -> {
   value *Integer = seed
 
-  set = (n Integer) { value <- n }
+  set = (n Integer) -> { value <- n }
 
   @get = () -> value: value
 }
@@ -112,7 +112,7 @@ A List's entry is its element at an Integer index from 0. Out of range, it reads
 
 ```brevity
 xs *List[Integer] = [10, 20, 30]
-@at = (i Integer) { x Integer | null = xs[i]; return x }
+@at = (i Integer) -> { x Integer | null = xs[i]; return x }
 ```
 
 A type declares its `@[key]` in its block, public as an actor's is; a bare `[` there is a
@@ -124,13 +124,13 @@ one more clause, with `<<`:
 ```brevity
 term Bag(List[Text]) {
   @[i Integer] = (b Bag) -> {
-    xs List[Text] = b
+    xs List[Text] = ...b
     x Text | null = xs[i]
     x
   }
   @[name Text] << (b Bag) -> "#{name}?"
   set @[i Integer] = (b Bag, v Text) -> {
-    xs List[Text] = b
+    xs List[Text] = ...b
     Bag(List.concat(List.take(xs, i), [v], List.from(xs, i + 1)))
   }
 }

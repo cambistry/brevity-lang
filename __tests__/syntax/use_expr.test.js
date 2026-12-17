@@ -78,9 +78,9 @@ describe('use("…") — in a constructor block', () => {
       ],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', ty: './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', ty: './thing', fr: './thing' } },
       { input: { id: '99', op: 'go', fr: 'caller' } },
-      { output: expect.objectContaining({ op: 'get', to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: 'get', to: './thing:1' }) },
       { input: { id: '2', re: { value: 42 }, ty: { value: 'Integer' } } },
       { output: expect.objectContaining({ id: '99', re: { value: 42 }, to: 'caller' }) },
     );

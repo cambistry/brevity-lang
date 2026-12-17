@@ -1,6 +1,6 @@
 import { expectBehavior } from '../helpers.js';
 
-// Slice 4 of types-implementation-plan-2026-04-27: tag-aware equality.
+// Tag-aware equality.
 // `Point(1, 2) == Point(1, 2)` is true; `Point(0, 0) == Pair(0, 0)` is
 // false; `Point(0, 0) == (0, 0)` is false (the bare tuple has no tag).
 

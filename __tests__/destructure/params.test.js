@@ -5,14 +5,14 @@ import { extract } from '../../index.js';
 // Destructuring in DI — file-level params
 //
 // Public members can be destructured from injected services using the `:`
-// sigil in the import's alias tuple. From the client's perspective, functions,
+// sigil in a `use`'s target. From the client's perspective, functions,
 // constants, and cells are all the same thing: addressable ops.
 //
 // Forms:
-//   *( "./path": (:Name) )                 single destructure
-//   *( "./path": (:A, :B, :C) )            multiple destructures
-//   *( "./path": (Local: remote) )          aliased destructure
-//   *( "./path": (Local: remote Type) )     aliased with type annotation
+//   use :Name = "./path"                    single destructure
+//   use :A, :B, :C = "./path"               multiple destructures
+//   use remote: local = "./path"            aliased destructure
+//   use remote: local Type = "./path"       aliased with type annotation
 //
 // Destructurable member kinds (all @-prefixed in the source):
 //   @fn = (args) -> result        function
@@ -289,7 +289,7 @@ describe('destructure params — extraction', () => {
   });
 });
 
-// ─── Outgoing CAM messages ───────────────────────────────────────────────────
+// ─── Outgoing Plover messages ───────────────────────────────────────────────────
 
 // One script for the outgoing-message and roundtrip describes.
 const greeterManifest = {

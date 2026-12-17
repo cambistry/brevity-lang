@@ -228,8 +228,8 @@ describe('type coercion — runtime', () => {
     await expectBehavior(script,
       { input: { id: '99', op: 'serviceInt', fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
-      { input: { id: '1', re: '#<Service/1>', 'ty': './service', fr: './service' } },
-      { output: expect.objectContaining({ id: '2', op: { $as: 'Integer' }, ty: 'Type', to: 'Service/1' }) },
+      { input: { id: '1', re: '#<./service:1>', 'ty': './service', fr: './service' } },
+      { output: expect.objectContaining({ id: '2', op: { $as: 'Integer' }, ty: 'Type', to: './service:1' }) },
       { input: { id: '2', re: 42, 'ty': 'Integer' } },
       { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
@@ -239,8 +239,8 @@ describe('type coercion — runtime', () => {
     await expectBehavior(script,
       { input: { id: '99', op: 'serviceText', fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
-      { input: { id: '1', re: '#<Service/1>', 'ty': './service', fr: './service' } },
-      { output: expect.objectContaining({ id: '2', op: { $as: 'Text' }, ty: 'Type', to: 'Service/1' }) },
+      { input: { id: '1', re: '#<./service:1>', 'ty': './service', fr: './service' } },
+      { output: expect.objectContaining({ id: '2', op: { $as: 'Text' }, ty: 'Type', to: './service:1' }) },
       { input: { id: '2', re: 'hello', 'ty': 'Text' } },
       { output: { id: '99', re: 'hello', 'ty': 'Text', to: 'caller' } },
     );
@@ -716,8 +716,8 @@ describe('type coercion — documents supplied through options.remotes', () => {
     await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
       { input: { id: '99', op: 'serviceInt', fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
-      { input: { id: '1', re: '#<Service/1>', 'ty': './service', fr: './service' } },
-      { output: expect.objectContaining({ id: '2', op: { $as: 'Integer' }, ty: 'Type', to: 'Service/1' }) },
+      { input: { id: '1', re: '#<./service:1>', 'ty': './service', fr: './service' } },
+      { output: expect.objectContaining({ id: '2', op: { $as: 'Integer' }, ty: 'Type', to: './service:1' }) },
       { input: { id: '2', re: 42, 'ty': 'Integer' } },
       { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
@@ -727,8 +727,8 @@ describe('type coercion — documents supplied through options.remotes', () => {
     await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
       { input: { id: '99', op: 'serviceText', fr: 'caller' } },
       { output: expect.objectContaining({ id: '1', op: '$new', to: './service' }) },
-      { input: { id: '1', re: '#<Service/1>', 'ty': './service', fr: './service' } },
-      { output: expect.objectContaining({ id: '2', op: { $as: 'Text' }, ty: 'Type', to: 'Service/1' }) },
+      { input: { id: '1', re: '#<./service:1>', 'ty': './service', fr: './service' } },
+      { output: expect.objectContaining({ id: '2', op: { $as: 'Text' }, ty: 'Type', to: './service:1' }) },
       { input: { id: '2', re: 'hello', 'ty': 'Text' } },
       { output: { id: '99', re: 'hello', 'ty': 'Text', to: 'caller' } },
     );
@@ -750,9 +750,9 @@ describe('type coercion — class ref constructed at the top level', () => {
       end @asInt
     `, { expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }] });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Service/1>', 'ty': './service', fr: './service' } },
+      { input: { id: '1', re: '#<./service:1>', 'ty': './service', fr: './service' } },
       { input: { id: '99', op: 'asInt', fr: 'caller' } },
-      { output: expect.objectContaining({ op: { $as: 'Integer' }, ty: 'Type', to: 'Service/1' }) },
+      { output: expect.objectContaining({ op: { $as: 'Integer' }, ty: 'Type', to: './service:1' }) },
       { input: { id: '2', re: 42, 'ty': 'Integer' } },
       { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );
@@ -773,9 +773,9 @@ describe('type coercion — class ref constructed at the top level', () => {
       expects: [{ output: expect.objectContaining({ op: '$new', to: './service' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Service/1>', 'ty': './service', fr: './service' } },
+      { input: { id: '1', re: '#<./service:1>', 'ty': './service', fr: './service' } },
       { input: { id: '99', op: 'asInt', fr: 'caller' } },
-      { output: expect.objectContaining({ op: { $as: 'Integer' }, ty: 'Type', to: 'Service/1' }) },
+      { output: expect.objectContaining({ op: { $as: 'Integer' }, ty: 'Type', to: './service:1' }) },
       { input: { id: '2', re: 42, 'ty': 'Integer' } },
       { output: { id: '99', re: 42, 'ty': 'Integer', to: 'caller' } },
     );

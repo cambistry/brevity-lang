@@ -2,16 +2,9 @@ import { extract } from '../../index.js';
 import { compileSource, expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Arrow + block lambda bodies: `(e) -> { body }` and `e -> { body }`.
-//
-// Previously the parser rejected `->` followed by `{` and required the no-arrow
-// block form `(e) { body }`. The arrow+block spelling is the surface the
-// callback-handler cases want (`onpress=(e) -> { e.stop! }`), so it must parse
-// and produce the SAME Function node a no-arrow block body produces.
-//
-// (A leading-`->` no-param lambda — `-> { body }` — parses inside parseFunction
-// but is not dispatched to from expression/argument position today; it is out of
-// scope for this ticket.)
+// Arrow + block lambda bodies: `(e) -> { body }` and `e -> { body }` parse as a
+// Function with a braced body (`onpress=(e) -> { e.stop! }`). `(e) { body }` is no
+// form, and `->` with nothing before it opens nothing (body_arrow.test.js).
 //
 // Pure-language tests — no browser, no services.
 // ═══════════════════════════════════════════════════════════════════════════

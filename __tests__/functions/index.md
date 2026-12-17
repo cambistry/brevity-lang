@@ -28,24 +28,25 @@ Writing and silent functions:
 
 ```brevity
 n *Integer = 0
-@inc! = (i Integer) { n <- n + i }   \ writes; returns self
+@inc! = (i Integer) -> { n <- n + i }   \ writes; returns self
 @reset. = { n <- 0 }                 \ silent; no reply
 ```
 
 Lineal public handler:
 
 ```brevity
-@add
-  =
+@add = (
   a: Integer
   b: Integer
-  =
+) -->
   sum Integer = a + b
   return :sum
+end @add
 ```
 
-The lineal form opens with `=` alone on the line after the name. An `=` at the end of the
-name's line owes a value on the next line instead: `n Integer =` then `40 + 2`.
+A lineal body starts on the line after `-->` and runs to `end` and the binding's name as
+written (`end @add`), on a line of its own. An `=` at the end of a line owes a value on the
+next line: `n Integer =` then `40 + 2`.
 
 ## Tested Behavior
 

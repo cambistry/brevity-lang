@@ -113,8 +113,8 @@ describe('a class keeps a nested class\'s actor in a cell', () => {
 });
 
 // A public singleton is addressed by its label in the actor that declares it:
-// `@s` in the file is `main @s`, its function `main @s @get`. Its class is
-// itself, so its tag is its label too.
+// `@s` in the file is `:s` on the wire. Its class is itself, so a self-return
+// is tagged `*`.
 const published = `
   @s = actor {
     n *Integer = 0

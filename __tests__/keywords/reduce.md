@@ -7,12 +7,12 @@ LLM orientation: `reduce` folds a list into one accumulated result.
 With an initial value and function reference:
 
 ```brevity
-add
-  =
+add = (
   acc Integer
   item Integer
-  =
+) -->
   return acc + item as Integer
+end add
 
 result Integer = reduce(0, nums, &add)
 ```

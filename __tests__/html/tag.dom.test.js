@@ -370,9 +370,9 @@ describe('HTML tag union overloads — happy variants', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // (6) DOM render — every tag actually lands in the document
 //
-// Sends a raw CAM `new` to `HTML @<tag>`, gets the element address back,
+// Sends a raw Plover `$new` to `HTML:<tag>`, gets the element address back,
 // appends to <body>, then queries the DOM via Playwright. Per-tag counters
-// reset on each fresh page so the just-built node is reliably `HTML @<tag>/1`.
+// reset on each fresh page so the just-built node is reliably `HTML:<tag>:1`.
 //
 // The test page is HTML-fragment territory (no <html>/<head>/<body> wrapper
 // around the constructed tag), so we don't enforce DOM nesting rules — e.g.
@@ -385,7 +385,7 @@ const PAGE_HTML = `<html><head>
   <script type="module" src="/src/codegen/browser/brevity.js"></script>
   </head><body></body></html>`;
 
-// Construct `HTML @<tag>` with `payload`, tagged `ty` (its fields' tags), append the result
+// Construct `HTML:<tag>` with `payload`, tagged `ty` (its fields' tags), append the result
 // to <body>, then run `queryFn` (browser-context) and return its value to the test.
 async function renderAndQuery(page, tag, payload, ty, queryFn) {
   const dom = await page.connectActor('HTML:' + tag);

@@ -108,14 +108,15 @@ execution.
 ## Plover Messages Use `op` and `re`
 
 A normal Plover request names an operation with `op`. If the operation replies, the
-reply comes back as `re` with the same `id`. An op's args are a tuple, always a list
-before its name: positional values in order, named values in a final map
-(`op: [[3], "inc"]`, `op: [[1, { "k": 2 }], "f"]`); an op with no args is its name
-alone. A reply is a tuple too, its return values, and collapses: one positional value
+reply comes back as `re` with the same `id`. An op with args is a call object, its
+name the one key and its args the value: one positional value is that value, named
+values alone are their map, others a list, named values in a final map
+(`op: { "inc": 3 }`, `op: { "put": { "k": 1 } }`, `op: { "add": [7, { "k": 8 }] }`); an op
+with no args is its name alone. A reply is a tuple too, its return values, and collapses: one positional value
 is that value (`re: 3`, an actor by its address `re: "#<WebView:1>"`), named values
 alone are their map (`re: { "result": 10 }`), others a list (`re: [1, 2, { "x": 3 }]`),
 and nothing at all `re: []`. A reply that collapses, sent in brackets, is malformed,
-as is a lone arg out of its list. `ty` reduces `[T]` to `T` at every level: one tag
+as is an array `op`. `ty` reduces `[T]` to `T` at every level: one tag
 alone for one value, the map of named values' tags for named values alone, a list of
 tags otherwise. A List's tag is its elements' types by position,
 `["%t", "List", ["Integer", "Text"]]`, and its elements are a tuple too: a List of
@@ -124,7 +125,7 @@ one is that element, `re: 5` with `["%t", "List", "Integer"]`.
 ```json
 {
   "id": "100",
-  "op": [[{ "url": "https://example.com" }], "get"],
+  "op": { "get": { "url": "https://example.com" } },
   "fr": "Primary",
   "ty": { "url": "Text" }
 }
@@ -159,7 +160,7 @@ intrinsic `$new`, aimed by `to` at the actor whose `new` it is, and the reply su
 that later messages can target:
 
 ```json
-{ "id": "1", "op": [[{ "path": "/main" }], "$new"], "to": "WebView" }
+{ "id": "1", "op": { "$new": { "path": "/main" } }, "to": "WebView" }
 ```
 
 ```json
@@ -169,7 +170,7 @@ that later messages can target:
 After that, ordinary messages go to the returned actor address:
 
 ```json
-{ "id": "2", "op": "open", "to": "WebView 1" }
+{ "id": "2", "op": "open", "to": "WebView:1" }
 ```
 
 ## Subscriptions Are Repeated Replies
@@ -182,7 +183,7 @@ For a value subscription, the request is the intrinsic `$sub`, with the
 cell named by the last token of `to`:
 
 ```json
-{ "id": "9", "op": "$sub", "to": ". val", "fr": "Subscriber" }
+{ "id": "9", "op": "$sub", "to": ":val", "fr": "Subscriber" }
 ```
 
 The first reply carries the current value:

@@ -4,7 +4,7 @@
 
 Private function calls in Brevity are now **self-sends** — they route through the actor's message dispatch rather than being direct method calls. This means every function defined in an actor body is a handler on `self`, addressable by name through the same dispatch path as public `@` functions.
 
-A call like `double(5)` inside a handler body compiles to a message `{op: [[5], "double"]}` sent to `self`. The dispatch finds the `"double"` handler, executes it, and returns the result to the caller.
+A call like `double(5)` inside a handler body compiles to a message `{op: { double: 5 }}` sent to `self`. The dispatch finds the `"double"` handler, executes it, and returns the result to the caller.
 
 ## Motivation
 
@@ -24,14 +24,17 @@ Self-sends use the same op format as external messages:
 // No args
 { id, op: "functionName", fr: "__self" }
 
+// One positional arg
+{ id, op: { functionName: arg1 }, fr: "__self" }
+
 // Positional args
-{ id, op: [[arg1, arg2], "functionName"], fr: "__self" }
+{ id, op: { functionName: [arg1, arg2] }, fr: "__self" }
 
 // Named-only args
-{ id, op: [[{ key: value }], "functionName"], fr: "__self" }
+{ id, op: { functionName: { key: value } }, fr: "__self" }
 
 // Mixed positional + named
-{ id, op: [[pos1, pos2, { key: value }], "functionName"], fr: "__self" }
+{ id, op: { functionName: [pos1, pos2, { key: value }] }, fr: "__self" }
 ```
 
 The `fr: "__self"` marker tells dispatch to:

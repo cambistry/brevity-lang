@@ -111,8 +111,7 @@ describe('conditional return — block-body (lambda) functions', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Lineal functions — -> in block bodies has early-return semantics,
-// top-level -> has reply semantics
+// Lineal functions — `return` in an `if` block returns early
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('conditional return — lineal functions', () => {

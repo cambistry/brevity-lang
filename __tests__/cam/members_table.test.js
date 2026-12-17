@@ -8,7 +8,7 @@ import { createActor, expectBehavior } from '../helpers.js';
 //   function    no     no     yes
 //   prop        not an address
 //
-// A cell is an address: `$get`, `$set` and `$sub` go to `. cell`. A
+// A cell is an address: `$get`, `$set` and `$sub` go to `:cell`. A
 // function is an op, and an address only to `$sub`. A prop (a published
 // param) is read as an op, `{op: 'prop'}`. A built-in that doesn't apply answers
 // unhandled. See notes/at-sigil-internal-and-quoted-names-2026-11-12.md.

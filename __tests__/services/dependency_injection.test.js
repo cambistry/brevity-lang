@@ -2,20 +2,21 @@ import { compileSource, compileActor } from '../helpers.js';
 import { extract, compile } from '../../index.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// File-level dependency injection — class header on the file-as-actor
+// File-level dependency injection — `use` on the file-as-actor
 //
-// The file-actor declares process dependencies in a top-level *( ... ) header.
-// Each dependency is a path → alias mapping with a service constraint.
+// The file actor declares each dependency with `use`: a path bound to an
+// alias, with a service constraint.
 //
 // Forms:
-//   *( "/path": Alias { method: sig } )   inline constraint (required)
-//   *( "/a": A { ... }, "/b": ... )        multiple dependencies
+//   use Alias = "/path" as { method (sig) -> (ret) }   inline constraint
+//   use A = "/a" as { ... }                           one `use` per dependency
+//   use B = "/b" as { ... }
 //
-// The alias is used to call :methods Alias.method(args)
-// Under the hood this produces outgoing CAM messages with to: "Alias"
+// The alias is used to call methods: Alias.method(args).
+// Under the hood this produces outgoing Plover messages to the path.
 //
-// Bare * without a constraint is not supported — all dependencies must
-// declare their interface explicitly.
+// A bare `use Alias = "/path"` has no interface of its own; compile needs one
+// from the host (options.remotes).
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // ─── Compilation ─────────────────────────────────────────────────────────────
@@ -78,9 +79,9 @@ describe('file-level DI — basic compilation', () => {
   });
 });
 
-// ─── Outgoing CAM messages ───────────────────────────────────────────────────
+// ─── Outgoing Plover messages ───────────────────────────────────────────────────
 
-describe('file-level DI — outgoing CAM messages', () => {
+describe('file-level DI — outgoing Plover messages', () => {
   const source = `
     use Remote = "/services/remote" as {
       ping. () => .

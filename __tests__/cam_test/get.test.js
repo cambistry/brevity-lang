@@ -69,7 +69,7 @@ describe('test.get — after mutation', () => {
   });
 });
 
-// A cell is read by its wire label: protected `a` is `.a`, public `@a` is `@a`.
+// A cell is read by its wire label: protected `a` is `~a`, public `@a` is `a`.
 describe('test.get — by wire label', () => {
   const script = cells;
 

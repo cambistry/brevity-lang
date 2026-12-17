@@ -11,21 +11,18 @@ import { expectBehavior } from '../helpers.js';
 // subsequent `re`s under the same subscription id when any dependency
 // mutates.
 //
-// This is Phase 1 of Layer A — the closure primitive in isolation. Phase 2
-// adds payload-carried closure addresses in template `new` ops; Phase 3
-// adds transport-layer translation to tree-global form. This test only
-// exercises the local wire-level behavior.
+// This test exercises the local wire-level behavior of the closure alone.
 //
-// Source shape (what Phase 1 must compile):
+// Source shape:
 //
 //   content *Text = "initial"
 //   f = { content }
-//   @bump. = (v: Text) { content <- v }
+//   @bump. = (v: Text) -> { content <- v }
 //
 // Wire form:
 //
-//   subscriber: { id: '1', op: '@subscribe', to: ':@0', fr: 'c' }
-//   publisher:  { id: '1', re: ['initial'], ty: ['Text'], to: 'c', fr: ':@0' }
+//   subscriber: { id: '1', op: '$sub', to: ':@0', fr: 'c' }
+//   publisher:  { id: '1', re: 'initial', ty: 'Text', to: 'c', fr: ':@0' }
 //
 // The reply is tagged with its value's type, as a public function's is.
 //

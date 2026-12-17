@@ -3,15 +3,15 @@ import { compileActor } from '../helpers.js';
 // Perspective translation of `ty` tags.
 //
 // `ty` is a translated field, like `to` and `fr`, so its tags carry no
-// `#<…>`. A tag whose head token is `.` is relative (`. Point`, `. Box`, `.`
-// alone for "my class"); a parent puts its child in after the `.`, and the
-// global boundary replaces the `.` with its own address. Any other tag is
-// global (`Integer`, `main Point`) and is left alone. This is the Opre
+// `#<…>`. A tag that starts with `:` is relative (`:Point`, `:Box`, `:`
+// alone for "my class"); a parent puts its child in after the `:`, and the
+// global boundary replaces the leading `:` with its own address. Any other tag
+// is global (`Integer`, `main:Point`) and is left alone. This is the Plover
 // convention for addresses too.
 //
 // This exercises the browser harness's parent-layer translation
 // (rewriteLocalAddresses in src/codegen/browser/brevity.js). rust/erlang emit
-// the same local form but defer translation to their external CAM host.
+// the same local form but defer translation to their external Plover host.
 // See notes/at-sigil-internal-and-quoted-names-2026-11-12.md.
 
 async function forwardingActor(selfAddr) {

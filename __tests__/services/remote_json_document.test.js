@@ -63,7 +63,7 @@ describe('a JSON document in remotes', () => {
 });
 
 // A document's addresses are in its service's terms: `:Point` is the service's own.
-// Read here, each is in this file's terms, as any Opre value's addresses are when it
+// Read here, each is in this file's terms, as any Plover value's addresses are when it
 // passes between perspectives.
 describe('a document read from another service', () => {
   const doc = {

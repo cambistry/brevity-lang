@@ -1,7 +1,7 @@
 import { compileSource, expectBehavior } from '../helpers.js';
 
 // An actor's entries: `@[key Text] = { … }` answers `$get` at `:[key]`, and
-// `set @[key Text] = (v V) { … }` answers `$set` there. Entries are public; inside, the
+// `set @[key Text] = (v V) -> { … }` answers `$set` there. Entries are public; inside, the
 // actor reads its own as `self[k]` and writes one as `self[k] <- v`. The token is the key in
 // brackets; a key holding a colon is quoted, brackets and all.
 // notes/bracket-access-2026-11-30.md, "On an actor"; notes/actor-entries-are-public-only-2026-12-01.md.

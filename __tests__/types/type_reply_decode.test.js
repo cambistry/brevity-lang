@@ -147,9 +147,9 @@ describe('a typed reply from a remote', () => {
       expects: [{ output: expect.objectContaining({ op: { $new: { a: 5 } }, to: './thing' }) }],
     });
     await expectActorBehavior(actor,
-      { input: { id: '1', re: '#<Thing/1>', 'ty': './thing', fr: './thing' } },
+      { input: { id: '1', re: '#<./thing:1>', 'ty': './thing', fr: './thing' } },
       { input: { id: '99', op: 'go', fr: 'caller' } },
-      { output: expect.objectContaining({ op: 'pop', to: 'Thing/1' }) },
+      { output: expect.objectContaining({ op: 'pop', to: './thing:1' }) },
       { input: { id: '2', re: { name: 'x' }, 'ty': './thing:Item' } },
       { output: expect.objectContaining({ id: '99', re: 'x', to: 'caller' }) },
     );

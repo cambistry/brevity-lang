@@ -170,7 +170,7 @@ describe('as clauses', () => {
   });
 });
 
-// ── CAM message protocol: [[Type], "$as"], tagged Type ─────────────────────
+// ── Plover message protocol: { $as: Type }, tagged Type ─────────────────────
 
 // One script for both file-level describes with typed clauses.
 const fileLevel = `
@@ -183,7 +183,7 @@ const fileLevel = `
 describe('as — CAM message (file-level actor)', () => {
   const script = fileLevel;
 
-  it('as Integer — file-level actor responds to [[Integer], $as] op', async () => {
+  it('as Integer — file-level actor responds to { $as: Integer } op', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { $as: 'Integer' }, ty: 'Type', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 42, to: 'c' } },
@@ -256,14 +256,14 @@ describe('as — CAM message (file-level, negated catch-all)', () => {
 describe('as — CAM message (two-step: ref then typed assign)', () => {
   const script = classes;
 
-  it('typed assign from ref sends [[Integer], $as] message', async () => {
+  it('typed assign from ref sends { $as: Integer } message', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'refInt', fr: 'c' } },
       { output: { id: '1', 'ty': 'Integer', re: 42, to: 'c' } },
     );
   });
 
-  it('typed assign from ref sends [[Text], $as] message', async () => {
+  it('typed assign from ref sends { $as: Text } message', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'refText', fr: 'c' } },
       { output: { id: '2', 'ty': 'Text', re: 'forty-two', to: 'c' } },

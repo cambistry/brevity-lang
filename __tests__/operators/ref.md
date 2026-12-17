@@ -29,12 +29,12 @@ count <- count + 1
 Pass the ref itself, granting write capability:
 
 ```brevity
-@bump!
-  =
+@bump! = () -->
   value *Integer = 0
-  inc! = (target *Integer) { target <- target + 1 }
+  inc! = (target *Integer) -> { target <- target + 1 }
   inc!(*value)
   return result: value
+end @bump!
 ```
 
 ## Tested Behavior

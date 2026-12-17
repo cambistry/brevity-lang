@@ -4,11 +4,10 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // Wrapped child constructor — * syntax for actor references
 //
 // Forms:
-//   T = <inner *> { body }        positional actor ref
-//   T = <inner*> { body }         sugared (star attached to ident)
-//   T = <:name *> { body }        keyed actor ref
-//   T = <name: alias *> { body} keyed with internal alias
-//   T = <name: alias*> { body }   keyed sugared
+//   T = *(inner *) -> { body }        positional actor ref
+//   T = *(inner*) -> { body }         sugared (star attached to ident)
+//   T = *(name: *) -> { body }        keyed actor ref
+//   T = *(name: alias *) -> { body }  keyed with internal alias
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('wrapped child — positional * syntax — compilation', () => {
@@ -873,7 +872,7 @@ describe('wrapped child — arg types match at construction', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Inline service constraint — <inner { method: (Type) -> (Type) }>
+// Inline service constraint — *(inner { @method (Type) -> (Type) })
 //
 // The constraint is declared in the constructor header. It replaces *
 // with an explicit interface the ref param must satisfy.

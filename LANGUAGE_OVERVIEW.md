@@ -438,7 +438,7 @@ term Point(Integer, Integer)
 term Pair(x: Integer, y: Integer)
 
 @first = {
-  (a, b) = Point(1, 2)
+  a, b = ...Point(1, 2)
   return result: a
 }
 @x = () -> result: Pair(x: 1, y: 2).x

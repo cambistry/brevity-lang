@@ -1,7 +1,7 @@
 import { compileActor } from '../helpers.js';
 import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.js';
 
-// HTML manifest supplied via compileOptions.remotes so <HTML: (:div)>
+// HTML manifest supplied via compileOptions.remotes so `use HTML::div`
 // validates. The in-page runtime auto-injects this for <script
 // type="text/brevity">-loaded scripts; the test harness path compileActor →
 // spawn does not, so we supply it here.
@@ -32,7 +32,7 @@ async function expectEmission(script, ...steps) {
 // ═══════════════════════════════════════════════════════════════════════════════
 // Template emission — structured children wire shape.
 //
-// Templates in handler bodies compile to `new` ops whose payload carries
+// Templates in handler bodies compile to `$new` ops whose payload carries
 // `children: [...]` — an ordered array matching the XML Information Set's
 // `[children]` property. Entries are:
 //
@@ -50,7 +50,7 @@ async function expectEmission(script, ...steps) {
 // non-word = local, word = global.
 //
 // Tests here use a capture-only harness (no HTML responder). Only the first
-// outbound `new` lands in posts before the await chain blocks on a reply;
+// outbound `$new` lands in posts before the await chain blocks on a reply;
 // end-to-end traversal through nested elements is covered by
 // nested_template.dom.test.js and factory_end_to_end.dom.test.js
 // which use the real in-page runtime.
