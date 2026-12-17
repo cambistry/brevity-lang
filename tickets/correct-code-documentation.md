@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/correct-code-documentation
+commit: https://github.com/cambistry/brevity-lang/commit/d3d4e7588ae800b74770c857fe7ace99e48a51c6
 ---
 # correct code documentation
 
