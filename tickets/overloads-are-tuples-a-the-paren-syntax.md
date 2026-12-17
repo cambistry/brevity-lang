@@ -153,3 +153,77 @@ Before readying again:
    overload.
 3. The decisions record `fn(())` for the empty tuple only, the user's, 2026-12-16.
 
+
+## Sent back from review (2026-12-16, second)
+
+The first send-back's three steps are done (`79f01076`). An independent review of `79f01076`
+against `origin/main` (bracket form on `main`), plus my check of findings 1–3 on js, found:
+
+1. **Miscompile: piping into one function in parens.**
+   `@go = (n Integer) -> n |> ((x Integer) -> x + 1)`, also `v Integer = n |> ((x Integer) -> x * 3)`,
+   the lone form on a line of its own, `return () |> (() -> 1)`. `main`: refused ("The right of
+   '|>' is a call or a function"). Branch: compiles on all three, replies `ex: { go: "error" }` on js
+   and erlang. The `|> (` branch takes any Function, but `settleClauseCalls` lifts only a
+   `clauseList` callee: js emits `await ("#<:go:@0>")(…)`. The note's "a group of one clause is that
+   function" makes it the documented form. `if.test.js`'s migrated case is this shape and asserts
+   only `toThrow`. Also newly compiled and failing the same way: `((x Integer) -> x + 1)(n)` as a
+   whole body (`main`: a parse error; `v Integer = ((x Integer) -> x + 1)(n)` fails on `main` too).
+2. **Regression: a one-line overload bound in a body doesn't parse.**
+   `f = (0 -> "z", else -> "o")`, `f = ("a" -> 1, else -> 2)` in a handler's body and a class
+   function's: "Expected RPAREN, got -> '->'" (a typed first clause: "Unexpected token in
+   expression: KEYWORD 'else'"). `main`'s `f = [0 -> "z", else -> "o"]` compiles. In a body
+   `parseRHSValue` → `atParenObject()` sees the top-level comma and takes `parseParenObject` before
+   the clause-group check. Multi-line in a body, a typed bind, file level, class level, `|>`, a reply
+   and a whole body all work; the tests have one-line groups only at file level and under `|>`.
+3. **A group of lambdas reads differently by position.**
+   `return ((x Integer) -> x + 1, (y Integer) -> y * 2)`: `main` a tuple of two functions
+   (`re: ['#<:go:@0>', '#<:go:@1>']`); branch one overload, typed by its first clause, its second
+   unreachable (both take any Integer) and unflagged (the "takes any value is last" check ignores
+   typed heads). Bound, `t = (f1, f2)` is a tuple in a body (finding 2's path) and an overload at
+   file level (`a, b = t` refused, `t(5)` is 6). By the user's rule an overload is a tuple of
+   clauses, so the overload reading is intended: it must hold in every position.
+4. **`()` by target, and uses that fail at run time.**
+   `return if (n > 0) () else ()`: js `re: [], ty: []`; erlang `ty: "Tuple"` (the ticket claims
+   `ty: []` everywhere). `x = ()` then `return x == ()`: compiles, `ex: error` on js and erlang.
+   `x () = ()` (a local typed by the empty shape): js runs, erlang `ex: "'x': the destructure got 0
+   values for 1"`, rust "internal: a value reached rust codegen with no type"; under
+   `a-tuple-shape-types-only-a-function-2026-12-16.md` a raw shape types no name (`main` takes
+   `x () = 5` too). `c *() = ()` compiles. `[(), ()]` is refused ("a List's elements are values,
+   never a tuple"): beside "`()` is a value wherever a value stands", a question for the user.
+5. **A call of the empty overload isn't `unhandled` outside `@op = ()`.** File level `f = ()` then
+   `f(n)`: "Cannot use result of 'f' as a return value — '()' is not a value", against `()` being a
+   value. In a body, `f = ()` or `f (Integer) -> (Text) = ()` called: compiles, `ex: error` on js
+   and erlang (as `Function()` on `main`); the Probed table says "refused as on main".
+   `__tests__/functions/overload.md` says "Calling an empty overload is unhandled."
+6. **Asks without a test or fix.** "A bare value entry in a List is a List element … with a
+   test": none (`xs = [(x Integer) -> x, 2]` compiles, untested). "replacing today's internal error
+   `No type for this FunctionCallExpr`": still there for a List literal called directly,
+   `[&f](n)` (the check covers only an Identifier callee). The old empty form
+   `f (Integer) -> (Text) = []` fails with a bare "function signature mismatch".
+7. **The tuple-bind refusal misses two cases** ("fixed on the way"): `x Integer | null = (1, 2)`
+   compiles; `term Pair(Integer, Integer)` with `x Pair = (1, 2)` compiles (a term is nominal, and a
+   tuple passed to a term param is refused).
+8. **Internal names in errors.** `one = ((0, y) -> y, else -> 0)`, the example in `overload.md` and
+   this ticket: "Param '__clause1' of 'one' needs a type…" (only `(0, y Integer)` works).
+   `f = (⏎ a, b -> a + b ⏎)`: "Param '__clause0'…". `() |> (else -> 1)` and
+   `(a, b) |> ((0, y) -> y, else -> 0)`: "'__clauses0()' call doesn't match…" (the last fails on
+   `main` too).
+9. Nit: `src/parser.js:2189` heads its section "Clause lists".
+
+Not probed: rust at run time (compiled only), browser and dom, the gate's 42 of 57, `<<` of a group
+beyond one compile, a `-->` lineal body in a group.
+
+Before readying again:
+1. `n |> ((x Integer) -> x + 1)` (and the other shapes of finding 1) calls the function, every
+   target: a runtime test, replacing `if.test.js`'s `toThrow`.
+2. A one-line overload bound in a body parses, a handler's and a class function's: a runtime test.
+3. A group of lambdas alone is an overload in every position (bound in a body, at file level,
+   replied, a whole body), a later clause no earlier one leaves reachable flagged: tests.
+4. `()`'s `ty` is `[]` on erlang; `x = ()` then `x == ()` works or is refused; `x ()` and `c *()`
+   refused as raw shapes. `[(), ()]` raised with the user.
+5. `overload.md` claims `unhandled` for a call of an empty overload only where it's so, naming the
+   follow-up that makes the rest so; the file-level message doesn't say `()` is no value.
+6. A test that a bare value in a List is an element; `[&f](n)` an ordinary error; the old `= []`
+   empty form's error saying what it is.
+7. `x Integer | null = (1, 2)` and `x Pair = (1, 2)` refused, with tests.
+8. No `__clause`/`__clauses` name in an error: the user's names, or the form.
