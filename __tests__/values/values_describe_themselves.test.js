@@ -54,7 +54,7 @@ describe('a value through `Anything` keeps its kind', () => {
       { input: { id: '1', op: { actor: '#<abc>' }, ty: '*', fr: 'c' } },
       { output: { id: '1', re: '#<abc>', ty: '*', to: 'c' } },
       { input: { id: '2', op: 'blob', fr: 'c' } },
-      { output: { id: '2', re: 'hel', ty: 'Blob', to: 'c' } },
+      { output: { id: '2', re: 'aGVs', ty: 'Blob', to: 'c' } },
       { input: { id: '3', op: 'fn', fr: 'c' } },
       { output: { id: '3', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
     );
@@ -75,8 +75,8 @@ describe('a value through `Anything` keeps its kind', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'blobEq', fr: 'c' } },
       { output: { id: '1', re: [true, false], ty: ['Boolean', 'Boolean'], to: 'c' } },
-      { input: { id: '2', op: { union: 'hi' }, ty: 'Blob', fr: 'c' } },
-      { output: { id: '2', re: 'hi', ty: 'Blob', to: 'c' } },
+      { input: { id: '2', op: { union: 'aGk=' }, ty: 'Blob', fr: 'c' } },
+      { output: { id: '2', re: 'aGk=', ty: 'Blob', to: 'c' } },
       { input: { id: '3', op: { union: 'hi' }, ty: 'Text', fr: 'c' } },
       { output: { id: '3', re: 'hi', ty: 'Text', to: 'c' } },
     );

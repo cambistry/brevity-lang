@@ -29,6 +29,7 @@ import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
 import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
+import { BLOB_FROM_TEXT } from '../../text_methods.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
 
 // Classify the source numeric type of an operand for coercion
@@ -374,7 +375,7 @@ export function rustStrLit(text) {
   return JSON.stringify(text).replace(/(?<!\\)((?:\\\\)*)\\u([0-9a-fA-F]{4})/g, '$1\\u{$2}');
 }
 
-const NATIVE_TEXT = new Set(['StringLiteral', 'InterpolatedString', 'TextMethodExpr', 'BlobMethodExpr']);
+const NATIVE_TEXT = new Set(['StringLiteral', 'InterpolatedString', 'TextMethodExpr']);
 function textSubject(a0, raw, type) {
   // A function whose first arg isn't text (\`Blob.zeros(5)\`) takes it as it is.
   if (['Integer', 'Float', 'Decimal', 'Boolean'].includes(heldTy(a0))) return raw;
@@ -646,7 +647,9 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     if (expr.op === '+') {
       const lType = exprTypeOf(expr.left);
       const rType = exprTypeOf(expr.right);
-      if (lType === 'Text' || rType === 'Text' || lType === 'Blob' || rType === 'Blob' || lType === 'GraphemeText' || rType === 'GraphemeText') {
+      // Blobs joined are their bytes, one after the other.
+      if (exprTypeOf(expr) === 'Blob') return `bv_blob_concat(&(${left}).bv_bytes(), &(${right}).bv_bytes())`;
+      if (lType === 'Text' || rType === 'Text' || lType === 'GraphemeText' || rType === 'GraphemeText') {
         // Ensure Value operands (state reads, \`a ?? b\`) are extracted as strings, not formatted
         // with quotes
         const isValueExpr = (e) => (e.type === 'Identifier' && G.ctx.stateVarNames.has(e.name))
@@ -1173,7 +1176,7 @@ ${subRegLines.join('\n')}
         const wrapArgX = (e) => {
           const raw = genRustExpr(e, typeEnv, eCtx);
           const tt = orAny(inferLiteralType(e) ?? heldTy(e));
-          if (e.type === 'Identifier' && (tt === 'Text' || tt === 'Blob')) {
+          if (e.type === 'Identifier' && tt === 'Text') {
             return `Value::String(${raw}.clone())`;
           }
           if (e.type === 'Identifier') {
@@ -1531,7 +1534,8 @@ ${subRegLines.join('\n')}
   if (expr.type === 'BlobMethodExpr') {
     const a0 = expr.args[0];
     const raw = genRustExpr(a0, typeEnv, eCtx);
-    const s = textSubject(a0, raw, 'Blob');
+    // Its subject: a Text for a function making a Blob of one, an Integer for \`zeros\`, else bytes.
+    const s = BLOB_FROM_TEXT.has(expr.method) ? textSubject(a0, raw, 'Text') : expr.method === 'zeros' ? raw : `(${raw}).bv_bytes()`;
     return dispatchMethod(RUST_BLOB_METHODS, 'Blob', expr, s, (i) => genRustExpr(expr.args[i], typeEnv, eCtx), intFromI64, intToUsize);
   }
   if (expr.type === 'TextMethodExpr') {
@@ -2169,7 +2173,7 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
     if (s.typeNameEnc === 'Tuple') return `${indent}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`;
     return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
   }
-  if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+  if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += s.typeNameEnc === 'Blob' ? '.bv_bytes()' : '.to_string()';
   // A Value (a fold's, an element's) taken as the bind's type.
   if (isValueCode(val) && rustType(s.typeNameEnc) !== 'Value') val = convertFromValue(val, s.typeNameEnc);
   return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`;

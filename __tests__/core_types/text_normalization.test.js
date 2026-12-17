@@ -57,8 +57,9 @@ describe('Text is NFC where it enters a program', () => {
   });
 
   it('a Blob keeps its bytes', async () => {
+    // `ZcyB`: the bytes of `e` and a combining acute, unnormalised.
     await expectBehavior(script,
-      { input: { id: '1', op: { bytes: 'é' }, ty: 'Blob', fr: 'c' } },
+      { input: { id: '1', op: { bytes: 'ZcyB' }, ty: 'Blob', fr: 'c' } },
       { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
     );
   });

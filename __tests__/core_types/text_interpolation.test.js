@@ -694,6 +694,11 @@ describe('Text — double-quoted string compile errors', () => {
       .toThrow();
   });
 
+  it('a part is one value: anything after it is a compile error', () => {
+    expect(() => compileSource(`@bad = (a Integer, b Integer) -> "#{a b}"\n`))
+      .toThrow("Unexpected");
+  });
+
   it('bare \\ with nothing useful following it is a compile error', () => {
     // "\ " — backslash then space — not a valid escape
     expect(() => compileSource(`@bad = { return result: "a\\ b" }\n`))

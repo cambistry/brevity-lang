@@ -197,6 +197,23 @@ trait BvReply { fn reply_one(&self) -> Value; }
 impl BvReply for Value { fn reply_one(&self) -> Value { self.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null) } }
 
 // Text as a String, from a string as Rust holds it or a Value holding one.
+// A Blob: its bytes (notes/rust-typed-slots-hold-natives-2026-12-16.md), never a String; their
+// base64 only on the wire (notes/blob-wire-form-2026-12-15.md).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
+struct BvBlob(Vec<u8>);
+impl std::ops::Deref for BvBlob { type Target = [u8]; fn deref(&self) -> &[u8] { &self.0 } }
+impl IntoValue for BvBlob { fn into_value(self) -> Value { Value::Blob(self.0) } }
+impl IntoValue for &BvBlob { fn into_value(self) -> Value { Value::Blob(self.0.clone()) } }
+// A Blob function's operand as its bytes: a Blob's own, a Text's UTF-8.
+trait BvBytes { fn bv_bytes(&self) -> BvBlob; }
+impl BvBytes for BvBlob { fn bv_bytes(&self) -> BvBlob { self.clone() } }
+impl BvBytes for String { fn bv_bytes(&self) -> BvBlob { BvBlob(self.as_bytes().to_vec()) } }
+impl BvBytes for &str { fn bv_bytes(&self) -> BvBlob { BvBlob(self.as_bytes().to_vec()) } }
+impl BvBytes for Value {
+    fn bv_bytes(&self) -> BvBlob {
+        match self { Value::Blob(b) => BvBlob(b.clone()), v => BvBlob(v.as_str().unwrap_or("").as_bytes().to_vec()) }
+    }
+}
 trait BvText { fn bv_text(&self) -> String; }
 impl BvText for String { fn bv_text(&self) -> String { self.clone() } }
 impl BvText for &str { fn bv_text(&self) -> String { self.to_string() } }
@@ -441,11 +458,33 @@ fn bv_actor_tag(n: &str) -> bool { bv_type_name(n).is_none() && (n == "*" || (!n
 fn bv_in_leaf(s: &str, t: &Value) -> Option<Value> {
     if bv_is_text_tag(t) { return Some(Value::String(bv_text_unesc(s))); }
     match t {
-        Value::String(n) if n == "Blob" => Some(Value::Blob(s.to_string())),
+        Value::String(n) if n == "Blob" => Some(Value::Blob(bv_base64_decode(s))),
         Value::String(n) if bv_actor_tag(n) => Some(Value::Actor(s.to_string(), Box::new(t.clone()))),
         Value::Array(ts) if ts.first().is_some_and(|h| h == "%f") => Some(Value::Fn(s.to_string(), Box::new(t.clone()))),
         _ => None,
     }
+}
+// A Blob's wire form: standard padded base64 (RFC 4648 §4), strictly, the unused bits of its last
+// digit zero.
+#[allow(dead_code)]
+fn bv_b64_ok(s: &str) -> bool {
+    let b = s.as_bytes();
+    let pad = b.iter().rev().take_while(|&&c| c == b'=').count();
+    let body = &b[..b.len() - pad];
+    if b.len() % 4 != 0 || pad > 2 || !body.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/') { return false; }
+    match (pad, body.last()) {
+        (1, Some(c)) => b"AEIMQUYcgkosw048".contains(c),
+        (2, Some(c)) => b"AQgw".contains(c),
+        _ => true,
+    }
+}
+// Whether a message off the wire holds, under a Blob tag, a string that isn't base64: it is
+// malformed.
+#[allow(dead_code)]
+fn bv_bad_blob(m: &Value) -> bool {
+    let bad = std::cell::Cell::new(false);
+    bv_msg_map(m.clone(), &|s, t| { if matches!(t, Value::String(n) if n == "Blob") && !bv_b64_ok(s) { bad.set(true); } None });
+    bad.get()
 }
 #[allow(dead_code)]
 fn bv_tag_map(v: &Value, tag: &Value, f: &dyn Fn(&str, &Value) -> Option<Value>) -> Value {
@@ -1224,7 +1263,7 @@ fn bv_object_ty(v: &Value) -> Value {
 #[allow(dead_code)]
 fn bv_dyn(v: Value, t: Option<&Value>) -> Value {
     match (v, t) {
-        (Value::String(s), Some(Value::String(t))) if t == "Blob" => Value::Blob(s),
+        (Value::String(s), Some(Value::String(t))) if t == "Blob" => Value::Blob(s.into_bytes()),
         (Value::String(s), Some(Value::String(t))) if bv_actor_tag(t) => Value::Actor(s, Box::new(Value::String(t.clone()))),
         (Value::String(s), Some(Value::Array(t))) if t.first().and_then(|x| x.as_str()) == Some("%f") => Value::Fn(s, Box::new(Value::Array(t.clone()))),
         (v, _) => v,
@@ -1494,7 +1533,7 @@ function rustType(brevityType) {
   if (brevityType === undefined) throw new Error('internal: a value reached rust codegen with no type');
   if (brevityType === 'Integer') return INT_TYPE;
   if (brevityType === 'Text') return 'String';
-  if (brevityType === 'Blob') return 'String';
+  if (brevityType === 'Blob') return 'BvBlob';
   if (brevityType === 'Decimal') return DEC_TYPE;
   if (brevityType === 'Float') return 'f64';
   if (brevityType === 'Boolean') return 'bool';
@@ -1512,7 +1551,7 @@ function convertFromValue(expr, brevityType) {
   }
   if (brevityType === 'Integer') return intFromValue(expr);
   if (brevityType === 'Text') return `${expr}.as_str().unwrap_or("").to_string()`;
-  if (brevityType === 'Blob') return `${expr}.as_str().unwrap_or("").to_string()`;
+  if (brevityType === 'Blob') return `${expr}.bv_bytes()`;
   if (brevityType === 'Decimal') return decFromValue(expr);
   if (brevityType === 'Float') return `${expr}.as_f64().unwrap_or(0.0)`;
   if (brevityType === 'Boolean') return `${expr}.as_bool().unwrap_or(false)`;

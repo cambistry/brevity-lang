@@ -821,10 +821,11 @@ ${sourceArms}
     fn hydrate(&mut self, state: &Value) {
 ${[...G.ctx.stateVarNames].map(n => {
   // Each value as its cell's type holds it: a captured number by its lexeme, a Float's or a
-  // Decimal's read into its kind.
+  // Decimal's read into its kind; a Blob's base64 as its bytes.
   const t = G.ctx.stateVarDecls?.find(d => d.name === n)?.typeNameEnc;
   const v = t === 'Float' ? 'if v.is_number() { bv_float_value(v.as_f64().unwrap_or(0.0)) } else { v.clone() }'
-    : t === 'Decimal' ? 'if v.is_number() { BvDecimal::from_value(v).to_value() } else { v.clone() }' : 'v.clone()';
+    : t === 'Decimal' ? 'if v.is_number() { BvDecimal::from_value(v).to_value() } else { v.clone() }'
+    : t === 'Blob' ? 'match v { Value::String(s) => Value::Blob(bv_base64_decode(s)), v => v.clone() }' : 'v.clone()';
   return `        if let Some(v) = state.get(${JSON.stringify(wireLabel(n))}) { self.state.insert("${stateKey(n)}".to_string(), ${v}); }`;
 }).join('\n')}
     }
@@ -2924,7 +2925,18 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
                 _ => None,
             },
             "Float" | "Decimal" => if v.is_number() { Some(v.clone()) } else { None },
-            "Text" | "Blob" => if v.is_string() { Some(v.clone()) } else { None },
+            // Blob as Text reads its bytes as UTF-8, failing where they aren't; Text as Blob is its
+            // UTF-8 (notes/blob-wire-form-2026-12-15.md).
+            "Text" => match v {
+                Value::String(_) => Some(v.clone()),
+                Value::Blob(b) => String::from_utf8(b.clone()).ok().map(Value::String),
+                _ => None,
+            },
+            "Blob" => match v {
+                Value::Blob(_) => Some(v.clone()),
+                Value::String(s) => Some(Value::Blob(s.as_bytes().to_vec())),
+                _ => None,
+            },
             "Boolean" => if v.is_boolean() { Some(v.clone()) } else { None },
             "null" => if v.is_null() { Some(Value::Null) } else { None },
             _ => Some(v.clone()),
@@ -2983,9 +2995,10 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
 
 // Renders v as the type d describes, or ends the enclosing call with an ex naming both.
 fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
-    // A value held with what it is (bv_dyn) is that value, where a type says what it is; in a
-    // union naming its tag, it stays held so, as the union says nothing of what it is.
-    if let Some(t) = v0.own_tag() {
+    // A value held with what it is (bv_dyn: an actor, a function value) is that value, where a
+    // type says what it is; in a union naming its tag, it stays held so, as the union says nothing
+    // of what it is. A Blob is its bytes, read as itself.
+    if let Some(t) = v0.own_tag().filter(|_| !matches!(v0, Value::Blob(_))) {
         if d.get("u").and_then(|u| u.as_array()).is_some_and(|ms| ms.contains(&t)) { return v0.clone(); }
         return bv_as(&v0.unheld(), d, name);
     }
@@ -3572,20 +3585,26 @@ fn bv_graphemes<'a>(s: &'a str) -> Vec<&'a str> {
     result
 }
 
-fn bv_blob_to_hex(s: &str) -> String {
-    s.as_bytes().iter().map(|b| format!("{:02x}", b)).collect()
+fn bv_blob_to_hex(b: &[u8]) -> String {
+    b.iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-fn bv_blob_from_hex(hex: &str) -> String {
-    let bytes: Vec<u8> = (0..hex.len()).step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i+2], 16).unwrap_or(0))
-        .collect();
-    String::from_utf8_lossy(&bytes).to_string()
+fn bv_blob_from_hex(hex: &str) -> BvBlob {
+    BvBlob((0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i+2], 16).unwrap_or(0)).collect())
 }
 
-fn bv_base64_encode(s: &str) -> String {
+// A Blob's bytes read as text, for a function that works on its text (a pattern, a trim, a
+// split), as js reads them; the result made bytes again by its caller.
+fn bv_blob_text(b: &[u8]) -> String { String::from_utf8_lossy(b).into_owned() }
+fn bv_blob_concat(a: &[u8], b: &[u8]) -> BvBlob { BvBlob([a, b].concat()) }
+// Where a Blob's bytes first hold another's.
+fn bv_blob_find(h: &[u8], n: &[u8]) -> Option<usize> {
+    if n.is_empty() { return Some(0); }
+    h.windows(n.len()).position(|w| w == n)
+}
+
+fn bv_base64_encode(bytes: &[u8]) -> String {
     const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let bytes = s.as_bytes();
     let mut result = String::new();
     for chunk in bytes.chunks(3) {
         let b0 = chunk[0] as u32;
@@ -3624,19 +3643,14 @@ fn bv_base64_decode(s: &str) -> Vec<u8> {
     result
 }
 
-fn bv_blob_xor(a: &str, b: &str) -> String {
-    let ab = a.as_bytes();
-    let bb = b.as_bytes();
-    let out: Vec<u8> = ab.iter().zip(bb.iter()).map(|(x, y)| x ^ y).collect();
-    String::from_utf8_lossy(&out).to_string()
+fn bv_blob_xor(a: &[u8], b: &[u8]) -> BvBlob {
+    BvBlob(a.iter().zip(b.iter()).map(|(x, y)| x ^ y).collect())
 }
 
-fn bv_blob_ct_eq(a: &str, b: &str) -> bool {
-    let ab = a.as_bytes();
-    let bb = b.as_bytes();
-    if ab.len() != bb.len() { return false; }
+fn bv_blob_ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() { return false; }
     let mut diff = 0u8;
-    for (x, y) in ab.iter().zip(bb.iter()) { diff |= x ^ y; }
+    for (x, y) in a.iter().zip(b.iter()) { diff |= x ^ y; }
     diff == 0
 }
 
@@ -3646,6 +3660,12 @@ fn bv_blob_ct_eq(a: &str, b: &str) -> bool {
 // BvDecimal alignment (1 == 1.0 == 1.00); arrays recurse; objects use
 // PartialEq for identity / structural fallback.
 fn bv_eq(a: &Value, b: &Value) -> bool {
+    // A Blob: its bytes, compared byte by byte; equal to no other kind.
+    match (a, b) {
+        (Value::Blob(x), Value::Blob(y)) => return x == y,
+        (Value::Blob(_), _) | (_, Value::Blob(_)) => return false,
+        _ => {}
+    }
     if a.own_tag().is_some() { return bv_eq(&a.unheld(), b); }
     if b.own_tag().is_some() { return bv_eq(a, &b.unheld()); }
     if let (Value::Array(aa), Value::Array(bb)) = (a, b) {
@@ -3865,9 +3885,19 @@ ${captureMethod}
     }
 
     // A message off the wire, its call as held (bv_op_in), its Text unescaped: one whose call is
-    // malformed is refused, and goes no further.
+    // malformed is refused, and goes no further. A Blob that isn't base64 makes a request
+    // malformed, and a reply an error, failing the call waiting on it.
     fn bv_off_wire(&self, raw: Value) -> Option<Value> {
-        match bv_op_in(raw.clone()) {
+        let held = bv_op_in(raw.clone()).and_then(|m| match m.get("op").and_then(|o| o.get(1)).and_then(|n| n.as_str()) {
+            Some(name) if bv_bad_blob(&m) => Err((name.to_string(), "bad_op")),
+            _ => Ok(m),
+        });
+        match held {
+            Ok(Value::Object(mut o)) if o.contains_key("re") && bv_bad_blob(&Value::Object(o.clone())) => {
+                o.remove("re"); o.remove("ty");
+                o.insert("ex".to_string(), json!("bad_op"));
+                Some(Value::Object(o))
+            }
             Ok(m) => Some(bv_in_msg(m)),
             Err((key, code)) => {
                 if let Some(id) = raw.get("id").and_then(|v| v.as_str()) {

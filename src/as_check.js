@@ -709,6 +709,20 @@ export function lowerAs(ast) {
       }
       return;
     }
+    // An interpolation part's own \`as\`: \`"#{b as Text}"\`.
+    if (node.type === 'InterpolatedString') {
+      for (const p of node.parts || []) {
+        if (p?.kind !== 'expr' || !p.expr) continue;
+        visit(p.expr, env);
+        const t = p.expr.attestedAsEnc;
+        if (t === undefined) continue;
+        // In place: a value's type (\`ty\`) isn't a key a copy takes.
+        delete p.expr.attestedAsEnc;
+        delete p.expr.attestedAs;
+        wrapInPlace(p, 'expr', t, env);
+      }
+      return;
+    }
     if (node.type === 'IfBranch' || (node.expr && node.typeNameEnc !== undefined && !STATEMENTS.has(node.type))) {
       visit(node.expr, env);
       if (node.body) visit(node.body, new Map(env));

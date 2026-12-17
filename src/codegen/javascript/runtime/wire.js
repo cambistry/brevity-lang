@@ -165,13 +165,29 @@ export function _bv_message_map(msg, f) {
   return out;
 }
 
+// A Blob's wire form (notes/blob-wire-form-2026-12-15.md): its bytes in standard padded base64,
+// in a string its \`Blob\` tag says is one. Out: the bytes as base64; in: base64 as the bytes.
+export function _bv_blob_b64(b) {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+export function _bv_blob_unb64(s) {
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+// Whether a string is a Blob's wire form: standard padded base64 (RFC 4648 §4), strictly, the
+// unused bits of its last digit zero. Anything else under a \`Blob\` tag is malformed.
+export function _bv_b64_ok(s) {
+  return /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$/.test(s);
+}
+
 // A message as it goes on the wire: every Tuple's names sorted (notes/object-model-2026-12-02.md),
 // as Erlang's maps and Rust's serde maps already are. A value that isn't a plain object or
 // an array (a Decimal) is as it is.
 export function _bv_sorted(v) {
   if (Array.isArray(v)) return v.map(_bv_sorted);
-  // A Blob (its bytes) as its UTF-8 text.
-  if (v instanceof Uint8Array) return new TextDecoder().decode(v);
+  // A Blob (its bytes) as their base64 (notes/blob-wire-form-2026-12-15.md).
+  if (v instanceof Uint8Array) return _bv_blob_b64(v);
   // An actor held by its address as that address.
   if (v != null && v[Symbol.for('bv.addr')] === true) return v.address;
   // A function value as its address.
@@ -259,6 +275,12 @@ export function _bv_type_tuple(p, nFields) {
 
 export function _bv_from_wire(tag, payload, _bv_types) {
   if (tag === 'Text') return _bv_text_map(payload, tag, _bv_text_unesc);
+  if (tag === 'Blob') {
+    if (typeof payload !== 'string') return payload;
+    // Base64 that doesn't decode, where a type's field says Blob: the message is malformed.
+    if (!_bv_b64_ok(payload)) { const e = new Error('bad_op'); e.bvEx = 'bad_op'; throw e; }
+    return _bv_blob_unb64(payload);
+  }
   // A List's elements each come in as their own type: a typed value's Text fields plain too. By
   // its tag, a List of one is that element.
   if (_bv_is_list_tag(tag)) {
@@ -533,7 +555,7 @@ export function _bv_bad_arg_ty(a, t) {
   return !Array.isArray(t) || _bv_lone_tag(t) || t.length !== a.length;
 }
 // Whether a message is malformed: an op's args not a list, or an empty one (a call of none is its
-// name); an op's tags in brackets; a reply that collapses in brackets.
+// name); an op's tags in brackets; a reply that collapses in brackets; a Blob that isn't base64.
 export function _bv_malformed(m) {
   if (m === null || typeof m !== 'object') return false;
   if (Array.isArray(m.op) && m.op.length > 1) {
@@ -546,7 +568,14 @@ export function _bv_malformed(m) {
       if (Array.isArray(tys) && _bv_bad_arg_ty(a, tys[k++])) return true;
     }
   }
-  return 're' in m && ((m.ty !== undefined && Array.isArray(m.ty) && m.ty.length === 1 && (_bv_one_slot(m.ty) || _bv_plain(m.ty[0]))) || _bv_bracketed(m.re, m.ty));
+  return ('re' in m && ((m.ty !== undefined && Array.isArray(m.ty) && m.ty.length === 1 && (_bv_one_slot(m.ty) || _bv_plain(m.ty[0]))) || _bv_bracketed(m.re, m.ty))) || _bv_bad_blob(m);
+}
+// Whether a message holds, under a \`Blob\` tag, a string that isn't base64 (_bv_b64_ok): it came
+// in so, and was left as it came.
+export function _bv_bad_blob(m) {
+  let bad = false;
+  _bv_message_map(m, (v, t) => { if (t === 'Blob' && typeof v === 'string' && !_bv_b64_ok(v)) bad = true; return v; });
+  return bad;
 }
 
 // The address a reply names: its one value, `re: '#<…>'`, or the first of its values beside named

@@ -307,6 +307,12 @@ bv_pow(Base, Exp, Acc) ->
     bv_pow(Base, Exp - 1, Acc * Base).
 
 %% ── Float helpers ──────────────────────────────────────────────────────
+%% A Blob is its bytes, read as itself: as Text, its UTF-8 where they are; as Blob, itself.
+bv_as({bv_dyn, _, <<"Blob">>} = W, D, Name) when D =:= <<"Text">>; D =:= <<"Blob">> ->
+    case bv_as_try(W, D) of
+        {ok, R_} -> R_;
+        no -> error({bv_as, <<"as ", Name/binary, ": got Blob">>})
+    end;
 %% A value held with what it is (bv_dyn_) is that value, where a type says what it is; in a union
 %% naming its tag, it stays held so, as the union says nothing of what it is.
 bv_as({bv_dyn, V, T} = W, D, Name) ->
@@ -394,6 +400,8 @@ bv_as_try({bv_decimal, _, _} = V, <<"Decimal">>) -> {ok, V};
 bv_as_try(V, <<"Decimal">>) when is_number(V) -> {ok, bv_dec_from_number(V)};
 bv_as_try(V, <<"Text">>) when is_binary(V) ->
     case unicode:characters_to_binary(V) of B when is_binary(B) -> {ok, V}; _ -> no end;
+bv_as_try({bv_dyn, B, <<"Blob">>}, <<"Text">>) ->
+    case unicode:characters_to_binary(B) of R_ when is_binary(R_) -> {ok, B}; _ -> no end;
 bv_as_try({bv_dyn, _, <<"Blob">>} = V, <<"Blob">>) -> {ok, V};
 bv_as_try(V, <<"Blob">>) when is_binary(V) -> {ok, bv_blob_(V)};
 bv_as_try(V, <<"Boolean">>) when is_boolean(V) -> {ok, V};
@@ -447,11 +455,16 @@ bv_as_pow10(0) -> 1;
 bv_as_pow10(N) -> 10 * bv_as_pow10(N - 1).
 bv_to_float(V) when is_float(V) -> V;
 bv_to_float(V) when is_integer(V) -> float(V).
-%% A hydrated cell's number as its type holds it.
+%% A hydrated cell's value as its type holds it: a number by its kind, a Blob's base64 as its bytes.
+bv_hydrate_(V, <<"Blob">>) when is_binary(V) -> bv_blob_(base64:decode(V));
 bv_hydrate_(V, <<"Float">>) when is_integer(V) -> float(V);
 bv_hydrate_({bv_decimal, _, _} = V, <<"Float">>) -> bv_dec_to_float(V);
 bv_hydrate_(V, <<"Decimal">>) when is_number(V) -> bv_dec_from_number(V);
 bv_hydrate_(V, _) -> V.
+%% A captured cell's value as its state holds it: a Blob's bytes as their base64.
+bv_capture_({bv_dyn, B, <<"Blob">>}, <<"Blob">>) -> base64:encode(B);
+bv_capture_(B, <<"Blob">>) when is_binary(B) -> base64:encode(B);
+bv_capture_(V, _) -> V.
 
 %% A Text's number (Math.to_float, Math.to_integer of a Text): its digits, spaces around them
 %% dropped; an Integer's are read whole, a Float's truncated toward zero for an Integer.
@@ -891,7 +904,7 @@ bv_bracketed_one_([V], T) when not is_map(V) -> not bv_lone_tag_(T);
 bv_bracketed_one_(_, _) -> false.
 %% Whether a message as it came off the wire is malformed: an op's args not a list, or an empty
 %% one (a call of none is its name); an op's tags in brackets, or a reply's; a reply that
-%% collapses, in brackets.
+%% collapses, in brackets; a Blob that isn't base64.
 bv_bad_wire_(M) when is_map(M) ->
     Ty_ = maps:get(<<"ty">>, M, undefined),
     BadOp_ = case maps:get(<<"op">>, M, null) of
@@ -904,7 +917,7 @@ bv_bad_wire_(M) when is_map(M) ->
         {ok, Re_} -> (is_list(Ty_) andalso length(Ty_) =:= 1) orelse bv_bracketed_one_(Re_, Ty_);
         error -> false
     end,
-    BadOp_ orelse BadRe_;
+    BadOp_ orelse BadRe_ orelse bv_bad_blob_(M);
 bv_bad_wire_(_) -> false.
 %% An op's arg tuples, each with its entry of the op's tags.
 bv_bad_args_([], _) -> false;
@@ -3220,14 +3233,28 @@ bv_local_tag_(T, _) -> T.
 %% Text is plain in a program. On the wire a literal #< is \\#< and a literal \\ is \\\\
 %% (notes/opre-text-and-addresses-2026-11-27.md): a value tagged Text is escaped going
 %% out and unescaped coming in, walked alongside its tag.
+%% A Blob is its bytes; on the wire, their base64 (notes/blob-wire-form-2026-12-15.md), made by
+%% the same walk: a leaf tagged Blob reaches F as {bv_blob, Bytes}, and nothing in it is escaped.
+bv_text_esc_({bv_blob, B}) -> base64:encode(B);
 bv_text_esc_(B) -> binary:replace(binary:replace(B, <<"\\\\">>, <<"\\\\\\\\">>, [global]), <<"#<">>, <<"\\\\#<">>, [global]).
 %% Text off the wire is NFC, as all Text in a program is (notes/text-normalization-2026-12-02.md).
+%% Base64 that doesn't decode is left as it came: the message is malformed (bv_bad_blob_).
+bv_text_unesc_({bv_blob, B}) -> case bv_b64_ok_(B) of true -> base64:decode(B); false -> B end;
 bv_text_unesc_(B) -> unicode:characters_to_nfc_binary(bv_text_unesc_(B, <<>>)).
 bv_text_unesc_(<<"\\\\\\\\", R/binary>>, Acc) -> bv_text_unesc_(R, <<Acc/binary, "\\\\">>);
 bv_text_unesc_(<<"\\\\#<", R/binary>>, Acc) -> bv_text_unesc_(R, <<Acc/binary, "#<">>);
 bv_text_unesc_(<<C, R/binary>>, Acc) -> bv_text_unesc_(R, <<Acc/binary, C>>);
 bv_text_unesc_(<<>>, Acc) -> Acc.
+%% A Blob's wire form: standard padded base64 (RFC 4648 §4), strictly, the unused bits of its last
+%% digit zero.
+bv_b64_ok_(B) -> re:run(B, "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$", [{capture, none}]) =:= match.
+%% Whether a message holds, under a Blob tag, a string that isn't base64: it is malformed.
+bv_bad_blob_(M) ->
+    try bv_text_msg_(M, fun({bv_blob, B}) -> case bv_b64_ok_(B) of true -> B; false -> throw(bv_bad_blob) end; (B) -> B end), false
+    catch throw:bv_bad_blob -> true end.
 bv_text_map_(V, <<"Text">>, F) when is_binary(V) -> F(V);
+bv_text_map_(V, <<"Blob">>, F) when is_binary(V) -> F({bv_blob, V});
+bv_text_map_({bv_dyn, V, <<"Blob">>}, <<"Blob">>, F) when is_binary(V) -> {bv_dyn, F({bv_blob, V}), <<"Blob">>};
 %% A List, by its type (each element an El) or, in a message's form, its tag (its elements' tags
 %% by position; one element's, that element).
 bv_text_map_(V, [<<"%t">>, <<"List">>, _] = T, F) ->

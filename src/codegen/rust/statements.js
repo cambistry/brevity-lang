@@ -64,7 +64,7 @@ function handleTypedAssign_AsClause(s, typeEnv, I, lines) {
   const asClause = findRsAsClauseMatch(s.typeNameEnc, s.value.callee.name);
   if (!asClause) return false;
   let val = genRustExpr(asClause.expr, typeEnv);
-  if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && asClause.expr.type === 'StringLiteral') val += '.to_string()';
+  if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && asClause.expr.type === 'StringLiteral') val += s.typeNameEnc === 'Blob' ? '.bv_bytes()' : '.to_string()';
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`);
   return true;
 }
@@ -915,7 +915,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         : convertFromValue(s.value.fnValueTyped ? toJsonValue(val, heldTy(s.value)) : val, s.typeNameEnc);
     } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(s.typeNameEnc) !== 'Value') {
       val = convertFromValue(val, s.typeNameEnc);
-    } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+    } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += s.typeNameEnc === 'Blob' ? '.bv_bytes()' : '.to_string()';
   // A number written into a Float (\`x Float = 1.5\`) is an f64, not the Decimal its digits read as.
   else if (s.typeNameEnc === 'Float' && (s.value.type === 'DecimalLiteral' || s.value.type === 'IntLiteral')) val = `${s.value.value}_f64`;
     if (!isIterExpr && isUnion(s.typeNameEnc) && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
@@ -1015,7 +1015,7 @@ function handleTypedAssign_Generic(s, typeEnv, fnDefs, I, lines) {
   } else if (s.value.type === 'DotCallExpr' && isWrappedChildCall(s.value) && rustType(s.typeNameEnc) !== 'Value') {
     // A call on a wrapped superclass answers with a Value.
     val = convertFromValue(`BvObject::pack(&${val})${rustOne()}`, s.typeNameEnc);
-  } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+  } else if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += s.typeNameEnc === 'Blob' ? '.bv_bytes()' : '.to_string()';
   // A number written into a Float (\`x Float = 1.5\`) is an f64, not the Decimal its digits read as.
   else if (s.typeNameEnc === 'Float' && (s.value.type === 'DecimalLiteral' || s.value.type === 'IntLiteral')) val = `${s.value.value}_f64`;
   // A bind from another name copies its value: the name may be read again. Into a slot of any
@@ -1738,7 +1738,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
               fnLocalFunctions.set(bs.name, { node: bs.value, defIdx: i });
             } else if (bs.type === 'TypedAssign') {
               let val = rustInlineTypedValue(bs, typeEnv, I, lines);
-              if ((bs.typeNameEnc === 'Text' || bs.typeNameEnc === 'Blob') && bs.value.type === 'StringLiteral') val += '.to_string()';
+              if ((bs.typeNameEnc === 'Text' || bs.typeNameEnc === 'Blob') && bs.value.type === 'StringLiteral') val += bs.typeNameEnc === 'Blob' ? '.bv_bytes()' : '.to_string()';
               lines.push(`${I}let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${val};`);
             } else if (bs.type === 'Assign') {
               lines.push(`${I}let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
@@ -1806,7 +1806,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
               localFnDefs.set(bs.name, { node: bs.value, defIdx: i });
             } else if (bs.type === 'TypedAssign') {
               let val = rustInlineTypedValue(bs, typeEnv, I, lines);
-              if ((bs.typeNameEnc === 'Text' || bs.typeNameEnc === 'Blob') && bs.value.type === 'StringLiteral') val += '.to_string()';
+              if ((bs.typeNameEnc === 'Text' || bs.typeNameEnc === 'Blob') && bs.value.type === 'StringLiteral') val += bs.typeNameEnc === 'Blob' ? '.bv_bytes()' : '.to_string()';
               lines.push(`${I}let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${val};`);
             } else if (bs.type === 'Assign') {
               lines.push(`${I}let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
@@ -1829,7 +1829,7 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
           const knownType = rustNameTy(s);
           if (knownType) {
             let val = genRustExpr(s.value, typeEnv);
-            if ((knownType === 'Text' || knownType === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+            if ((knownType === 'Text' || knownType === 'Blob') && s.value.type === 'StringLiteral') val += knownType === 'Blob' ? '.bv_bytes()' : '.to_string()';
             if (knownType && knownType.includes?.('|') && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
             lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(knownType)} = ${val};`);
           } else {
@@ -2290,7 +2290,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           let val = genRustExpr(s.value, typeEnv);
           // A bind from another name copies its value: the name may be read again.
           if (s.value.type === 'Identifier' && /^[a-z_]\w*$/i.test(val)) val += '.clone()';
-          if ((knownType === 'Text' || knownType === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+          if ((knownType === 'Text' || knownType === 'Blob') && s.value.type === 'StringLiteral') val += knownType === 'Blob' ? '.bv_bytes()' : '.to_string()';
           if (knownType && knownType.includes?.('|') && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
           // A read of an instance's cell is its reply's one value, a Value: as the type it reads.
           if (s.value.type === 'DotAccessExpr' && RUST_ONE_END.test(val.replace(/\s*\}$/, ''))) val = convertFromValue(val, knownType);
@@ -3144,7 +3144,7 @@ export function genRustCatchBodyStmt(s, typeEnv, I) {
   }
   if (s.type === 'TypedAssign') {
     let val = genRustExpr(s.value, typeEnv);
-    if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += '.to_string()';
+    if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += s.typeNameEnc === 'Blob' ? '.bv_bytes()' : '.to_string()';
     return `${I}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`;
   }
   if (s.type === 'ExprStatement') {

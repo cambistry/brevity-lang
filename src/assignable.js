@@ -85,7 +85,8 @@ export function assignable(from, to, opts = {}) {
 }
 
 // A literal that `to` takes by widening, written as a literal of the type that takes it: an
-// Integer literal into a Decimal is a Decimal literal, so each target makes that type's value.
+// Integer literal into a Decimal is a Decimal literal, so each target makes that type's value; a
+// Text literal into a Blob, the Text \`as Blob\`.
 export function widenLiteral(literal, to) {
   if (!literalsOf(literal) || to === undefined || members(to).includes('Anything')) return;
   for (const value of branchValues(literal)) {
@@ -102,6 +103,8 @@ export function widenLiteral(literal, to) {
       if (LITERALS[l.type].own === into) continue;
       if (into === 'Decimal') l.type = 'DecimalLiteral';
       else if (into === 'Float') { l.type = 'FloatLiteral'; l.value = Number(l.value); }
+      // A Text literal a Blob takes is its UTF-8 bytes, as \`as\` makes them: no literal is a Blob's.
+      else if (into === 'Blob') convertInPlace(l, 'Blob');
     }
   }
   retype(literal);

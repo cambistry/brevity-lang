@@ -482,7 +482,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       tokens = tokenize(p.source);
       pos = 0;
       try {
-        const expr = parseExpr();
+        // One value, with the \`as T\` it may carry (\`"#{b as Text}"\`), as an arg's.
+        const expr = parseArgValue();
+        if (peek().type !== 'EOF') throw new Error(`Unexpected '${peek().value ?? peek().type}' after the expression '${p.source}'`);
         return { kind: 'expr', expr };
       } finally {
         tokens = savedTokens;

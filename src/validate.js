@@ -32,6 +32,7 @@ import { checkInitOrder } from './init_order.js';
 import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
+import { BLOB_FROM_TEXT } from './text_methods.js';
 import { BUILTIN_TYPE_NAMES, launchStatement, binaryExpr, nullLiteral } from './ast.js';
 import { LIST_METHODS } from './list_methods.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX } from './subclass.js';
@@ -3456,7 +3457,6 @@ const TEXT_ARGS = {
   Integer: new Set(['take', 'from', 'repeat', 'at', 'slice']),
   Same: new Set(['before', 'after', 'contains', 'starts_with', 'ends_with', 'index_of', 'split', 'concat', 'append', 'prepend', 'replace', 'replace_first', 'xor', 'constant_time_equals']),
 };
-const BLOB_FROM_TEXT = new Set(['from_hex', 'from_base64', 'from_utf8']);
 const NUMBERS = new Set(['Integer', 'Decimal', 'Float']);
 const ARITHMETIC = new Set(['+', '-', '*', '/', '%', '**']);
 
@@ -3508,6 +3508,13 @@ function checkTextArgsAndOperands(ast) {
     if (node.type === 'TextMethodExpr' || node.type === 'BlobMethodExpr') checkMethod(node);
     if (node.type === 'SizeExpr' && node.of) check(node.arg, node.of, `'${node.of}.size'`);
     if (node.type === 'BinaryExpr') checkOperands(node);
+    // A Blob's bytes become Text only by a conversion written (notes/blob-wire-form-2026-12-15.md).
+    if (node.type === 'InterpolatedString') for (const p of node.parts || []) {
+      // A part's own \`as\` is its type (src/as_check.js lowers it after).
+      if (p?.kind !== 'expr' || (p.expr?.attestedAsEnc ?? p.expr?.ty) !== 'Blob') continue;
+      const b = p.expr.type === 'Identifier' ? p.expr.name : 'b';
+      throw new Error(`A Blob in "#{…}" is its bytes: write \`${b} as Text\` (their UTF-8), \`Blob.to_hex(${b})\` or \`Blob.to_base64(${b})\``);
+    }
     for (const k of Object.keys(node)) if (k !== 'type' && k !== 'loc') walk(node[k]);
   };
   for (const actor of ast.actors || []) {

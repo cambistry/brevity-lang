@@ -159,46 +159,46 @@ describe('Blob methods', () => {
   });
 
   it('Blob.slice — slice from index to end', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'sliceFrom', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'ello' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'sliceFrom', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'ZWxsbw==' }, to: 'c' } });
   });
   it('Blob.slice — slice range', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'sliceRange', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'el' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'sliceRange', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'ZWw=' }, to: 'c' } });
   });
   it('Blob.slice — ref.slice', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'sliceRef', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'ab' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'sliceRef', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'YWI=' }, to: 'c' } });
   });
 
   it('Blob.first / Blob.last — first byte', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'first', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'h' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'first', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'aA==' }, to: 'c' } });
   });
   it('Blob.first / Blob.last — last byte', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'last', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'o' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'last', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'bw==' }, to: 'c' } });
   });
   it('Blob.first / Blob.last — first of empty', async () => {
     await expectBehavior(script, { input: { id: '3', op: 'firstEmpty', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: '' }, to: 'c' } });
   });
   it('Blob.first / Blob.last — ref.last', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'lastRef', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Blob' }, re: { result: 'd' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'lastRef', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Blob' }, re: { result: 'ZA==' }, to: 'c' } });
   });
 
   it('Blob.repeat / Blob.reverse — repeat', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'repeat', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'ababab' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'repeat', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'YWJhYmFi' }, to: 'c' } });
   });
   it('Blob.repeat / Blob.reverse — reverse', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'reverse', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'cba' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'reverse', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'Y2Jh' }, to: 'c' } });
   });
   it('Blob.repeat / Blob.reverse — ref.reverse', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'reverseRef', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'zyx' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'reverseRef', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'enl4' }, to: 'c' } });
   });
 
   it('Blob.trim / trim_start / trim_end — trim', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'trim', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'hi' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'trim', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'aGk=' }, to: 'c' } });
   });
   it('Blob.trim / trim_start / trim_end — trim_start', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'trimStart', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'hi  ' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'trimStart', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'aGkgIA==' }, to: 'c' } });
   });
   it('Blob.trim / trim_start / trim_end — trim_end', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'trimEnd', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: '  hi' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'trimEnd', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'ICBoaQ==' }, to: 'c' } });
   });
 
   it('Blob.contains / starts_with / ends_with — contains match', async () => {
@@ -228,26 +228,26 @@ describe('Blob methods', () => {
   });
 
   it('Blob.before / Blob.after — before', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'before', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'hello' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'before', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8=' }, to: 'c' } });
   });
   it('Blob.before / Blob.after — after', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'after', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'world' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'after', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'd29ybGQ=' }, to: 'c' } });
   });
   it('Blob.before / Blob.after — before no match', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'beforeMiss', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'hello' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'beforeMiss', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8=' }, to: 'c' } });
   });
   it('Blob.before / Blob.after — after no match', async () => {
     await expectBehavior(script, { input: { id: '4', op: 'afterMiss', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Blob' }, re: { result: '' }, to: 'c' } });
   });
 
   it('Blob.replace / Blob.replace_first — replace all', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'replaceAll', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'xxbxx' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'replaceAll', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'eHhieHg=' }, to: 'c' } });
   });
   it('Blob.replace / Blob.replace_first — replace_first', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'replaceFirst', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'xabaa' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'replaceFirst', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'eGFiYWE=' }, to: 'c' } });
   });
   it('Blob.replace / Blob.replace_first — ref.replace', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'replaceRef', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'herro' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'replaceRef', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'aGVycm8=' }, to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -272,16 +272,16 @@ describe('Blob methods', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('Blob bang methods — b.reverse!', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'bangReverse', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'olleh' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'bangReverse', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'b2xsZWg=' }, to: 'c' } });
   });
   it('Blob bang methods — b.slice!(0, 5)', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'bangSlice', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'hello' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'bangSlice', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8=' }, to: 'c' } });
   });
   it('Blob bang methods — b.replace!("a", "x")', async () => {
-    await expectBehavior(script, { input: { id: '3', op: 'bangReplace', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'xxbxx' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '3', op: 'bangReplace', fr: 'c' } }, { output: { id: '3', 'ty': { result: 'Blob' }, re: { result: 'eHhieHg=' }, to: 'c' } });
   });
   it('Blob bang methods — b.trim!', async () => {
-    await expectBehavior(script, { input: { id: '4', op: 'bangTrim', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Blob' }, re: { result: 'hi' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '4', op: 'bangTrim', fr: 'c' } }, { output: { id: '4', 'ty': { result: 'Blob' }, re: { result: 'aGk=' }, to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -307,16 +307,16 @@ describe('Blob methods', () => {
     await expectBehavior(script, { input: { id: '6', op: 'indexRe', fr: 'c' } }, { output: { id: '6', 'ty': { result: 'Integer' }, re: { result: 4 }, to: 'c' } });
   });
   it('Blob regex — pattern matching — before regex', async () => {
-    await expectBehavior(script, { input: { id: '7', op: 'beforeRe', fr: 'c' } }, { output: { id: '7', 'ty': { result: 'Blob' }, re: { result: 'hello ' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '7', op: 'beforeRe', fr: 'c' } }, { output: { id: '7', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8g' }, to: 'c' } });
   });
   it('Blob regex — pattern matching — after regex', async () => {
-    await expectBehavior(script, { input: { id: '8', op: 'afterRe', fr: 'c' } }, { output: { id: '8', 'ty': { result: 'Blob' }, re: { result: ' world' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '8', op: 'afterRe', fr: 'c' } }, { output: { id: '8', 'ty': { result: 'Blob' }, re: { result: 'IHdvcmxk' }, to: 'c' } });
   });
   it('Blob regex — pattern matching — replace all with regex', async () => {
-    await expectBehavior(script, { input: { id: '9', op: 'replaceRe', fr: 'c' } }, { output: { id: '9', 'ty': { result: 'Blob' }, re: { result: 'axbxcx' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '9', op: 'replaceRe', fr: 'c' } }, { output: { id: '9', 'ty': { result: 'Blob' }, re: { result: 'YXhieGN4' }, to: 'c' } });
   });
   it('Blob regex — pattern matching — replace_first with regex', async () => {
-    await expectBehavior(script, { input: { id: '10', op: 'replaceFirstRe', fr: 'c' } }, { output: { id: '10', 'ty': { result: 'Blob' }, re: { result: 'axb2c3' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '10', op: 'replaceFirstRe', fr: 'c' } }, { output: { id: '10', 'ty': { result: 'Blob' }, re: { result: 'YXhiMmMz' }, to: 'c' } });
   });
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -324,14 +324,14 @@ describe('Blob methods', () => {
   // ═══════════════════════════════════════════════════════════════════════════════
 
   it('Blob.concat — Blob.concat(a, b)', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'concatFunc', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'hello world' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'concatFunc', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8gd29ybGQ=' }, to: 'c' } });
   });
   it('Blob.concat — ref.concat(b)', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'concatRef', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'hello world' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'concatRef', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8gd29ybGQ=' }, to: 'c' } });
   });
 
   it('Blob.append! — b.append!(v) mutates ref', async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'appendBang', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'hello world' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'appendBang', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8gd29ybGQ=' }, to: 'c' } });
   });
 
   it('Blob.at — Blob.at — returns byte as Integer', async () => {
@@ -353,21 +353,21 @@ describe('Blob methods', () => {
     await expectBehavior(script, { input: { id: '1', op: 'toHex', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Text' }, re: { result: '68656c6c6f' }, to: 'c' } });
   });
   it('Blob.from_hex / Blob.to_hex — from_hex round-trips', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'roundtrip', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'hello' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'roundtrip', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8=' }, to: 'c' } });
   });
 
   it('Blob.from_base64 / Blob.to_base64 — to_base64', async () => {
     await expectBehavior(script, { input: { id: '1', op: 'toB64', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'aGVsbG8=' }, to: 'c' } });
   });
   it('Blob.from_base64 / Blob.to_base64 — from_base64', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'fromB64', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'hello' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'fromB64', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8=' }, to: 'c' } });
   });
 
   it('Blob.from_utf8 / Blob.to_utf8 — to_utf8 — identity for ASCII', async () => {
     await expectBehavior(script, { input: { id: '1', op: 'toUtf8', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Text' }, re: { result: 'hello' }, to: 'c' } });
   });
   it('Blob.from_utf8 / Blob.to_utf8 — from_utf8 — identity for ASCII', async () => {
-    await expectBehavior(script, { input: { id: '2', op: 'fromUtf8', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'hello' }, to: 'c' } });
+    await expectBehavior(script, { input: { id: '2', op: 'fromUtf8', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Blob' }, re: { result: 'aGVsbG8=' }, to: 'c' } });
   });
 
   it('Blob.xor — xor with self produces zeros', async () => {

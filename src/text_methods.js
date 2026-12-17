@@ -71,6 +71,9 @@ export const BLOB_METHODS = new Map([
   ['constant_time_equals', { arity: [2, 2], returns: 'Boolean' }],
 ]);
 
+// The Blob functions that make a Blob of a Text: their subject is the Text.
+export const BLOB_FROM_TEXT = new Set(['from_hex', 'from_base64', 'from_utf8']);
+
 // GraphemeText methods — grapheme-cluster-indexed view on Text.
 export const GRAPHEME_TEXT_METHODS = new Map([
   ['size',          { arity: [1, 1], returns: 'Integer' }],

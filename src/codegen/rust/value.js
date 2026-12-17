@@ -18,9 +18,10 @@ enum Value {
     String(String),
     Array(Vec<Value>),
     Object(Map<String, Value>),
-    // What a String can't say of itself: a Blob (its text), an actor held by its address (its
-    // address and tag), one of the actor's own functions as a value (its address and signature).
-    Blob(String),
+    // A Blob, its bytes (on the wire, their base64: notes/blob-wire-form-2026-12-15.md). What a
+    // String can't say of itself: an actor held by its address (its address and tag), one of the
+    // actor's own functions as a value (its address and signature).
+    Blob(Vec<u8>),
     Actor(String, Box<Value>),
     Fn(String, Box<Value>),
     // A Tuple held as one value (in a List, an \`Anything\` or union slot): its entries, and
@@ -63,7 +64,8 @@ impl Value {
             Value::String(s) => serde_json::Value::String(s.clone()),
             Value::Array(a) => serde_json::Value::Array(a.iter().map(Value::to_wire).collect()),
             Value::Object(o) => serde_json::Value::Object(o.iter().map(|(k, v)| (k.clone(), v.to_wire())).collect()),
-            Value::Blob(s) | Value::Actor(s, _) | Value::Fn(s, _) => serde_json::Value::String(s.clone()),
+            Value::Blob(b) => serde_json::Value::String(bv_base64_encode(b)),
+            Value::Actor(s, _) | Value::Fn(s, _) => serde_json::Value::String(s.clone()),
             Value::Tuple(e, _) => e.to_wire(),
             Value::Arg(..) | Value::Re(..) => panic!("a call or reply held in the process, on the wire"),
         }
@@ -78,9 +80,9 @@ impl Value {
     fn is_u64(&self) -> bool { self.as_u64().is_some() }
     fn is_f64(&self) -> bool { matches!(self, Value::Dec(_) | Value::Float(_)) }
     fn as_bool(&self) -> Option<bool> { if let Value::Bool(b) = self { Some(*b) } else { None } }
-    // The String a value is held as: a Text's, a Blob's text, an actor's or a function's address.
+    // The String a value is held as: a Text's, an actor's or a function's address.
     fn as_str(&self) -> Option<&str> {
-        match self { Value::String(s) | Value::Blob(s) | Value::Actor(s, _) | Value::Fn(s, _) => Some(s), _ => None }
+        match self { Value::String(s) | Value::Actor(s, _) | Value::Fn(s, _) => Some(s), _ => None }
     }
     fn as_i64(&self) -> Option<i64> { if let Value::Int(n) = self { n.to_i64() } else { None } }
     fn as_u64(&self) -> Option<u64> { if let Value::Int(n) = self { n.to_u64() } else { None } }
@@ -106,7 +108,11 @@ impl Value {
     }
     // Its value as the wire has it, where a type says what it is: the String it is held as.
     fn unheld(&self) -> Value {
-        match self { Value::Blob(s) | Value::Actor(s, _) | Value::Fn(s, _) => Value::String(s.clone()), v => v.clone() }
+        match self {
+            Value::Blob(b) => Value::String(bv_base64_encode(b)),
+            Value::Actor(s, _) | Value::Fn(s, _) => Value::String(s.clone()),
+            v => v.clone(),
+        }
     }
     // An address held (an actor, a function value) with its address rewritten by f, still what
     // it is; any other value as it is.

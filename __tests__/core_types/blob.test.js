@@ -26,21 +26,21 @@ describe('Blob — declaration and return', () => {
   it('Blob constant declaration', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'constBlob', fr: 'c' } },
-      { output: { id: '1', ty: { result: 'Blob' }, re: { result: 'hello' }, to: 'c' } },
+      { output: { id: '1', ty: { result: 'Blob' }, re: { result: 'aGVsbG8=' }, to: 'c' } },
     );
   });
 
   it('Blob ref declaration', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'refBlob', fr: 'c' } },
-      { output: { id: '2', ty: { result: 'Blob' }, re: { result: 'hello' }, to: 'c' } },
+      { output: { id: '2', ty: { result: 'Blob' }, re: { result: 'aGVsbG8=' }, to: 'c' } },
     );
   });
 
   it('Blob ref mutation', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: 'refMutate', fr: 'c' } },
-      { output: { id: '3', ty: { result: 'Blob' }, re: { result: 'world' }, to: 'c' } },
+      { output: { id: '3', ty: { result: 'Blob' }, re: { result: 'd29ybGQ=' }, to: 'c' } },
     );
   });
 });

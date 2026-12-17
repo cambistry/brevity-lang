@@ -1012,7 +1012,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   if (expr.type === 'AsExpr') {
-    const inner = genExpr(ctx, expr.expr, typeEnv, sCtx);
+    const code = genExpr(ctx, expr.expr, typeEnv, sCtx);
+    // A Blob, held as one (bv_blob_): its type says what it is, which its binary can't.
+    const inner = heldTy(expr.expr) === 'Blob' ? `bv_blob_(${code})` : code;
     const isCall = expr.expr.type === 'FunctionCallExpr' || expr.expr.type === 'DotCallExpr' || expr.expr.type === 'DotAccessExpr';
     return `bv_as(${isCall ? `bv_object_one(bv_object_pack(${inner}))` : inner}, ${erlAsDesc(expr.desc)}, ${erlString(typeText(expr.typeNameEnc, ctx.depAliases))})`;
   }

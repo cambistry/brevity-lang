@@ -1972,15 +1972,17 @@ ${putLines},
   stateInitLines.push(...blockLines);
 
   // Capture function — serializes actor state, each cell by its wire label (`.val`, `@pub`)
-  const captureFields = allStateNames.map(n => `${erlOp(n)} => get(${erlStateKey(ctx, n)})`).join(', ');
+  // A Blob cell's bytes as their base64 (bv_capture_): its state carries no tag.
+  const cellType = new Map(stateVarDecls.map(d => [d.name, d.typeNameEnc]));
+  const captured = (n) => (cellType.get(n) === 'Blob' ? `bv_capture_(get(${erlStateKey(ctx, n)}), <<"Blob">>)` : `get(${erlStateKey(ctx, n)})`);
+  const captureFields = allStateNames.map(n => `${erlOp(n)} => ${captured(n)}`).join(', ');
   const captureFn = `capture() ->
     #{${captureFields}}.`;
 
   // Hydrate function — restores actor state from captured data
   // Each value as its cell's type holds it: a captured number by its lexeme, a Float's or a
-  // Decimal's read into its kind.
-  const cellType = new Map(stateVarDecls.map(d => [d.name, d.typeNameEnc]));
-  const hydrated = (n) => (['Float', 'Decimal'].includes(cellType.get(n)) ? `bv_hydrate_(V_${erlVarName(n)}, <<"${cellType.get(n)}">>)` : `V_${erlVarName(n)}`);
+  // Decimal's read into its kind; a Blob's base64 as its bytes.
+  const hydrated = (n) => (['Float', 'Decimal', 'Blob'].includes(cellType.get(n)) ? `bv_hydrate_(V_${erlVarName(n)}, <<"${cellType.get(n)}">>)` : `V_${erlVarName(n)}`);
   const hydrateLines = allStateNames.map(n =>
     `    case maps:find(${erlOp(n)}, State) of {ok, V_${erlVarName(n)}} -> put(${erlStateKey(ctx, n)}, ${hydrated(n)}); error -> ok end`,
   );

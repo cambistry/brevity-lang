@@ -1,5 +1,5 @@
 import { _bv_eq } from './runtime/equality.js';
-import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_scalar_map, _bv_message_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_op_tys, _bv_named_list, _bv_cell, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple, _bv_out, _bv_op_in, _bv_op_out } from './runtime/wire.js';
+import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_scalar_map, _bv_message_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_op_tys, _bv_named_list, _bv_cell, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple, _bv_out, _bv_op_in, _bv_op_out, _bv_blob_b64, _bv_blob_unb64, _bv_b64_ok, _bv_bad_blob } from './runtime/wire.js';
 import { OPRE_TOKENS_PREAMBLE } from '../opre_tokens.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
@@ -28,6 +28,9 @@ export const WIRE_PREAMBLE = [
   _bv_named_list.toString(),
   _bv_cell.toString(),
   _bv_is_cell.toString(),
+  _bv_blob_b64.toString(),
+  _bv_blob_unb64.toString(),
+  _bv_b64_ok.toString(),
   _bv_sorted.toString(),
   _bv_plain.toString(),
   _bv_lone_tag.toString(),
@@ -45,6 +48,7 @@ export const WIRE_PREAMBLE = [
   _bv_re_of.toString(),
   _bv_bracketed.toString(),
   _bv_malformed.toString(),
+  _bv_bad_blob.toString(),
   _bv_op_in.toString(),
   _bv_op_out.toString(),
   _bv_to_wire.toString().replace(', _bv_types)', ')'),
@@ -578,6 +582,8 @@ export const STRING_PREAMBLE = `function _bv_str(v) {
 }`;
 
 export const AS_PREAMBLE = `const _BV_AS_NO = Symbol('no');
+// A Blob's bytes read as UTF-8, or _BV_AS_NO where they aren't (Blob as Text).
+const _bv_utf8_of = (b) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return _BV_AS_NO; } };
 // The empty List: never null, so a List | null knows which it holds; a frozen empty array, so
 // it goes on the wire as []. A list ends in it (a cell's tail may also be null).
 const _L_NIL = Object.freeze([]);
@@ -618,19 +624,24 @@ const _bv_is_addr = (v) => v != null && v[Symbol.for('bv.addr')] === true;
 // A function value: the function, its address and its signature's tag beside it, under
 // \`Symbol.for\`'s mark; on the wire, its address (_bv_sorted).
 const _bvFn = (f, address, ty) => Object.defineProperty(f, Symbol.for('bv.fn'), { value: { address, ty } });
-// A reply tagged with a type this program doesn't know (a dependency's tag spelled with its local
-// name, an unknown authority) comes in as the type the caller expects.
+// A reply tagged with a type (a dependency's tag spelled with its local name, an unknown
+// authority, one this program declares too) comes in as the type the caller expects, each field
+// by its declared type (a Blob's from its base64); one typed already is as it is (_bv_from_wire).
 const _bvReplyAs = (r, want) => {
   const t = Array.isArray(r) && Array.isArray(r._ty) && r._ty.length === 1 ? r._ty[0] : undefined;
-  if (typeof t !== 'string' || !t.includes(':') || _bv_type_name(t) || !_bv_type_name(want)) return r;
-  return Object.defineProperty([_bv_from_wire(want, r[0])], '_ty', { value: [want] });
+  if (typeof t !== 'string' || !t.includes(':') || !_bv_type_name(want)) return r;
+  // A Blob field that isn't base64 is a malformed reply: the call fails, as on a bracketed one.
+  let v;
+  try { v = _bv_from_wire(want, r[0]); } catch (err) { if (err?.bvEx === 'bad_op') throw new Error('a Blob not in base64'); throw err; }
+  return Object.defineProperty([v], '_ty', { value: [want] });
 };
 const _bvByTag = (v, t, fr) => {
   if (t === 'Integer') return typeof v === 'number' && Number.isInteger(v) ? BigInt(v) : v;
   if (t === 'Decimal') return typeof v === 'bigint' ? BvDecimal.fromInt(v) : typeof v === 'number' ? BvDecimal.from(v) : v;
   if (t === 'Float') return typeof v === 'bigint' ? Number(v) : v;
-  // A Blob is its bytes; on the wire, their UTF-8 text (_bv_sorted).
-  if (t === 'Blob') return typeof v === 'string' ? _bv_enc.encode(v) : v;
+  // A Blob is its bytes; on the wire, their base64 (_bv_sorted).
+  // Base64 that doesn't decode is left as it came: the message is malformed (_bv_bad_blob).
+  if (t === 'Blob') return typeof v === 'string' && _bv_b64_ok(v) ? _bv_blob_unb64(v) : v;
   // An actor held remotely, by its address: the actor (BvAddr), never a Text. One under us
   // (\`#<:…>\`, \`#<..…>\`) is ours, held as itself.
   return typeof v === 'string' && !v.startsWith('#<:') && !v.startsWith('#<..') ? _bvDyn(v, t, fr) : v;
@@ -771,7 +782,7 @@ function _bvAsTry(v, d) {
         if (typeof v === 'number') { try { return BvDecimal.from(v); } catch { return _BV_AS_NO; } }
         return _BV_AS_NO;
       // Text over a Blob is its UTF-8 (notes/file-views-and-codecs-2026-11-27.md).
-      case 'Text': return typeof v === 'string' ? v : v instanceof Uint8Array ? _bv_dec.decode(v) : _BV_AS_NO;
+      case 'Text': return typeof v === 'string' ? v : v instanceof Uint8Array ? _bv_utf8_of(v) : _BV_AS_NO;
       case 'Blob': return v instanceof Uint8Array ? v : typeof v === 'string' ? _bv_enc.encode(v) : _BV_AS_NO;
       case 'Boolean': return typeof v === 'boolean' ? v : _BV_AS_NO;
       case 'null': return v === null || v === undefined ? null : _BV_AS_NO;

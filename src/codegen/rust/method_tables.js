@@ -7,84 +7,90 @@
 //   intFromI64 — helper from int_repr.js
 //   intToUsize — helper from int_repr.js
 
+// A Blob is its bytes, a `BvBlob` (notes/rust-typed-slots-hold-natives-2026-12-16.md); `s` is
+// them. An operand given where a Blob is wanted is its bytes (`bv_bytes`: a Text's, its UTF-8). A
+// function on its bytes works on them; one on its text (a pattern, a trim, a split) on its UTF-8
+// read (`bv_blob_text`), made bytes again, as js's are.
+const B = (x) => `(${x}).bv_bytes()`;
+const textOf = (x) => `bv_blob_text(&${x})`;
+const bytesOf = (x) => `BvBlob(${x}.into_bytes())`;
+// A needle: a pattern, or a Blob's text.
+const needle = (expr, genArg) => (expr.args[1].type === 'RegexLiteral' ? genArg(1) : `&*${textOf(B(genArg(1)))}`);
 export const RUST_BLOB_METHODS = {
   'size':        ({ s, intFromI64 }) => intFromI64(`(${s}.len() as i64)`),
   'empty?':      ({ s }) => `${s}.is_empty()`,
-  'repeat':      ({ s, genArg, intToUsize }) => `${s}.repeat(${intToUsize(genArg(1))})`,
-  'reverse':     ({ s }) => `String::from_utf8_lossy(&${s}.as_bytes().iter().rev().copied().collect::<Vec<u8>>()).to_string()`,
-  'first':       ({ s }) => `if ${s}.is_empty() { String::new() } else { String::from(${s}.as_bytes()[0] as char) }`,
-  'last':        ({ s }) => `if ${s}.is_empty() { String::new() } else { String::from(*${s}.as_bytes().last().unwrap() as char) }`,
+  'repeat':      ({ s, genArg, intToUsize }) => `BvBlob(${s}.repeat(${intToUsize(genArg(1))}))`,
+  'reverse':     ({ s }) => `BvBlob(${s}.iter().rev().copied().collect())`,
+  'first':       ({ s }) => `BvBlob(${s}.iter().take(1).copied().collect())`,
+  'last':        ({ s }) => `BvBlob(${s}.last().map_or(vec![], |b| vec![*b]))`,
   'slice':       ({ s, expr, genArg, intToUsize }) => {
     const start = genArg(1);
     if (expr.args[2]) {
       const end = genArg(2);
-      return `${s}[${intToUsize(start)}..${intToUsize(end)}].to_string()`;
+      return `BvBlob((${s})[${intToUsize(start)}..${intToUsize(end)}].to_vec())`;
     }
-    return `${s}[${intToUsize(start)}..].to_string()`;
+    return `BvBlob((${s})[${intToUsize(start)}..].to_vec())`;
   },
   // take/from clamp at receiver length to avoid Rust's out-of-bound panic.
-  'take':        ({ s, genArg, intToUsize }) => `${s}.bytes().take(${intToUsize(genArg(1))}).map(|b| b as char).collect::<String>()`,
-  'from':        ({ s, genArg, intToUsize }) => `${s}.bytes().skip(${intToUsize(genArg(1))}).map(|b| b as char).collect::<String>()`,
+  'take':        ({ s, genArg, intToUsize }) => `BvBlob(${s}.iter().take(${intToUsize(genArg(1))}).copied().collect())`,
+  'from':        ({ s, genArg, intToUsize }) => `BvBlob(${s}.iter().skip(${intToUsize(genArg(1))}).copied().collect())`,
   'contains':    ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.is_match(&*(${s}))`;
-    return `${s}.contains(&*${genArg(1)})`;
+    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.is_match(&${textOf(s)})`;
+    return `bv_blob_find(&${s}, &${B(genArg(1))}).is_some()`;
   },
   'starts_with': ({ s, expr, genArg }) => {
-    const needle = expr.args[1];
-    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("^(?:{})", ${JSON.stringify(needle.pattern)})).unwrap().is_match(&*(${s}))`;
-    return `${s}.starts_with(&*${genArg(1)})`;
+    const n = expr.args[1];
+    if (n.type === 'RegexLiteral') return `Regex::new(&format!("^(?:{})", ${JSON.stringify(n.pattern)})).unwrap().is_match(&${textOf(s)})`;
+    return `${s}.starts_with(&${B(genArg(1))})`;
   },
   'ends_with':   ({ s, expr, genArg }) => {
-    const needle = expr.args[1];
-    if (needle.type === 'RegexLiteral') return `Regex::new(&format!("(?:{})$", ${JSON.stringify(needle.pattern)})).unwrap().is_match(&*(${s}))`;
-    return `${s}.ends_with(&*${genArg(1)})`;
+    const n = expr.args[1];
+    if (n.type === 'RegexLiteral') return `Regex::new(&format!("(?:{})$", ${JSON.stringify(n.pattern)})).unwrap().is_match(&${textOf(s)})`;
+    return `${s}.ends_with(&${B(genArg(1))})`;
   },
   'index_of':    ({ s, expr, genArg, intFromI64 }) => {
-    if (expr.args[1].type === 'RegexLiteral') return intFromI64(`${genArg(1)}.find(&*(${s})).map_or(-1i64, |m| m.start() as i64)`);
-    const nv = genArg(1);
-    return intFromI64(`${s}.find(&*${nv}).map_or(-1i64, |i| i as i64)`);
+    if (expr.args[1].type === 'RegexLiteral') return intFromI64(`${genArg(1)}.find(&${textOf(s)}).map_or(-1i64, |m| m.start() as i64)`);
+    return intFromI64(`bv_blob_find(&${s}, &${B(genArg(1))}).map_or(-1i64, |i| i as i64)`);
   },
   'before':      ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(&*(${s})).map_or(${s}.to_string(), |m| ${s}[..m.start()].to_string())`;
-    const nv = genArg(1);
-    return `(|_s: &str, _n: &str| _s.find(_n).map_or(_s.to_string(), |i| _s[..i].to_string()))(&*${s}, &*${nv})`;
+    if (expr.args[1].type === 'RegexLiteral') return bytesOf(`(|_s: String| ${genArg(1)}.find(&_s).map_or(_s.clone(), |m| _s[..m.start()].to_string()))(${textOf(s)})`);
+    return bytesOf(`(|_s: &str, _n: &str| _s.find(_n).map_or(_s.to_string(), |i| _s[..i].to_string()))(&${textOf(s)}, ${needle(expr, genArg)})`);
   },
   'after':       ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.find(&*(${s})).map_or(String::new(), |m| ${s}[m.end()..].to_string())`;
-    const nv = genArg(1);
-    return `(|_s: &str, _n: &str| _s.find(_n).map_or(String::new(), |i| _s[i + _n.len()..].to_string()))(&*${s}, &*${nv})`;
+    if (expr.args[1].type === 'RegexLiteral') return bytesOf(`(|_s: String| ${genArg(1)}.find(&_s).map_or(String::new(), |m| _s[m.end()..].to_string()))(${textOf(s)})`);
+    return bytesOf(`(|_s: &str, _n: &str| _s.find(_n).map_or(String::new(), |i| _s[i + _n.len()..].to_string()))(&${textOf(s)}, ${needle(expr, genArg)})`);
   },
-  'trim':        ({ s }) => `${s}.trim().to_string()`,
-  'trim_start':  ({ s }) => `${s}.trim_start().to_string()`,
-  'trim_end':    ({ s }) => `${s}.trim_end().to_string()`,
+  'trim':        ({ s }) => bytesOf(`${textOf(s)}.trim().to_string()`),
+  'trim_start':  ({ s }) => bytesOf(`${textOf(s)}.trim_start().to_string()`),
+  'trim_end':    ({ s }) => bytesOf(`${textOf(s)}.trim_end().to_string()`),
   'replace':     ({ s, expr, genArg }) => {
-    const rep = genArg(2);
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replace_all(&*(${s}), &*${rep}).to_string()`;
-    return `${s}.replace(&*${genArg(1)}, &*${rep})`;
+    const rep = `&*${textOf(B(genArg(2)))}`;
+    if (expr.args[1].type === 'RegexLiteral') return bytesOf(`${genArg(1)}.replace_all(&${textOf(s)}, ${rep}).to_string()`);
+    return bytesOf(`${textOf(s)}.replace(${needle(expr, genArg)}, ${rep})`);
   },
   'replace_first': ({ s, expr, genArg }) => {
-    const rep = genArg(2);
-    if (expr.args[1].type === 'RegexLiteral') return `${genArg(1)}.replacen(${s}, 1, &*${rep}).to_string()`;
-    return `${s}.replacen(&*${genArg(1)}, &*${rep}, 1)`;
+    const rep = `&*${textOf(B(genArg(2)))}`;
+    if (expr.args[1].type === 'RegexLiteral') return bytesOf(`${genArg(1)}.replacen(&${textOf(s)}, 1, ${rep}).to_string()`);
+    return bytesOf(`${textOf(s)}.replacen(${needle(expr, genArg)}, ${rep}, 1)`);
   },
   'split':       ({ s, expr, genArg }) => {
-    if (expr.args[1].type === 'RegexLiteral') return `Value::Array(${genArg(1)}.split(${s}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
-    return `Value::Array(${s}.split(&*${genArg(1)}).map(|p| Value::String(p.to_string())).collect::<Vec<_>>())`;
+    if (expr.args[1].type === 'RegexLiteral') return `Value::Array(${genArg(1)}.split(&${textOf(s)}).map(|p| Value::Blob(p.as_bytes().to_vec())).collect::<Vec<_>>())`;
+    return `Value::Array(${textOf(s)}.split(${needle(expr, genArg)}).map(|p| Value::Blob(p.as_bytes().to_vec())).collect::<Vec<_>>())`;
   },
-  'lines':       ({ s }) => `Value::Array(${s}.lines().map(|l| Value::String(l.to_string())).collect::<Vec<_>>())`,
-  'concat':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
-  'append':      ({ s, genArg }) => `format!("{}{}", ${s}, ${genArg(1)})`,
-  'prepend':     ({ s, genArg }) => `format!("{}{}", ${genArg(1)}, ${s})`,
-  'at':          ({ s, genArg, intFromI64, intToUsize }) => intFromI64(`(${s}.as_bytes()[${intToUsize(genArg(1))}] as i64)`),
-  'zeros':       ({ s, intToUsize }) => `"\\0".repeat(${intToUsize(s)})`,
+  'lines':       ({ s }) => `Value::Array(${textOf(s)}.lines().map(|l| Value::Blob(l.as_bytes().to_vec())).collect::<Vec<_>>())`,
+  'concat':      ({ s, genArg }) => `bv_blob_concat(&${s}, &${B(genArg(1))})`,
+  'append':      ({ s, genArg }) => `bv_blob_concat(&${s}, &${B(genArg(1))})`,
+  'prepend':     ({ s, genArg }) => `bv_blob_concat(&${B(genArg(1))}, &${s})`,
+  'at':          ({ s, genArg, intFromI64, intToUsize }) => intFromI64(`((${s})[${intToUsize(genArg(1))}] as i64)`),
+  'zeros':       ({ s, intToUsize }) => `BvBlob(vec![0u8; ${intToUsize(s)}])`,
   'from_hex':    ({ s }) => `bv_blob_from_hex(&${s})`,
   'to_hex':      ({ s }) => `bv_blob_to_hex(&${s})`,
-  'from_base64': ({ s }) => `String::from_utf8(bv_base64_decode(&${s})).unwrap()`,
+  'from_base64': ({ s }) => `BvBlob(bv_base64_decode(&${s}))`,
   'to_base64':   ({ s }) => `bv_base64_encode(&${s})`,
-  'from_utf8':   ({ s }) => `${s}.to_string()`,
-  'to_utf8':     ({ s }) => `${s}.to_string()`,
-  'xor':         ({ s, genArg }) => `bv_blob_xor(&${s}, &${genArg(1)})`,
-  'constant_time_equals': ({ s, genArg }) => `bv_blob_ct_eq(&${s}, &${genArg(1)})`,
+  'from_utf8':   ({ s }) => `BvBlob(${s}.as_bytes().to_vec())`,
+  'to_utf8':     ({ s }) => textOf(s),
+  'xor':         ({ s, genArg }) => `bv_blob_xor(&${s}, &${B(genArg(1))})`,
+  'constant_time_equals': ({ s, genArg }) => `bv_blob_ct_eq(&${s}, &${B(genArg(1))})`,
 };
 
 // Helper for Rust TextMethodExpr: wraps needle with .as_str() if it's a Value

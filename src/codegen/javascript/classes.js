@@ -1094,10 +1094,19 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // the packed object and reconstruct any type-tagged values
   // before destructure runs. `_bv_unwire_packed` no-ops when types is null
   // and per-slot `_bv_from_wire` no-ops on tags that name no known type.
+  // A type's Blob field that isn't base64 makes the message malformed (_bv_from_wire): refused.
+  const unwireLine = `\n    if (_types && _s) {
+      try { Object.assign(_s, _bv_unwire_packed(_s, _types)); }
+      catch (err) {
+        if (err?.bvEx !== 'bad_op') throw err;
+        (message._route || (from === '__self' ? (msg) => this._receive(msg) : (msg) => this.#binding.post(msg)))({ id, ex: { [opName]: 'bad_op' }, to: _replyTo });
+        return;
+      }
+    }`;
   const typesLines = usesTypeMatching
-    ? `\n    const _types = _ty != null ? BvObject.argTags(payload, _ty[0] ?? null) : null;${(usesObject || hasLambdas) ? `\n    if (_types && _s) Object.assign(_s, _bv_unwire_packed(_s, _types));` : ''}`
+    ? `\n    const _types = _ty != null ? BvObject.argTags(payload, _ty[0] ?? null) : null;${(usesObject || hasLambdas) ? unwireLine : ''}`
     : ((usesObject || hasLambdas)
-        ? `\n    const _types = _ty != null ? BvObject.argTags(payload, _ty[0] ?? null) : null;\n    if (_types && _s) Object.assign(_s, _bv_unwire_packed(_s, _types));`
+        ? `\n    const _types = _ty != null ? BvObject.argTags(payload, _ty[0] ?? null) : null;${unwireLine}`
         : '');
 
   // Deduplicate private functions for method generation — overloaded functions
@@ -1667,7 +1676,11 @@ ${actor.spawnable ? `
   }
 
   #hydrate(state) {
-${[...allFieldNames].map(n => `    if (${JSON.stringify(wireLabel(n))} in state) this.#${stateKey(n)} = state[${JSON.stringify(wireLabel(n))}];`).join('\n')}
+${[...allFieldNames].map(n => {
+  // Each value as its cell's type holds it: a Blob's base64 read as its bytes (its state carries no tag).
+  const v = `state[${JSON.stringify(wireLabel(n))}]`;
+  return `    if (${JSON.stringify(wireLabel(n))} in state) this.#${stateKey(n)} = ${typeOfName.get(n) === 'Blob' ? `_bv_blob_unb64(${v})` : v};`;
+}).join('\n')}
   }
 
   async #_test(message) {
@@ -2130,10 +2143,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       const newResolve = this.#_newPending.get(message.id);
       if (newResolve) { this.#_newPending.delete(message.id); newResolve(_bv_new_reply_addr(message)); return; }
       const pending = this.#pending.get(message.id);
-      // A one-slot reply in brackets is malformed.
-      if (pending && _bv_bracketed(message.re, message['ty'])) {
+      // A one-slot reply in brackets is malformed; a Blob that isn't base64 too.
+      if (pending && (_bv_bracketed(message.re, message['ty']) || _bv_bad_blob(message))) {
         this.#pending.delete(message.id);
-        if (!pending.persistent) pending.reject(new Error('a one-slot reply in brackets'));
+        if (!pending.persistent) pending.reject(new Error(_bv_bad_blob(message) ? 'a Blob not in base64' : 'a one-slot reply in brackets'));
         return;
       }
       if (pending) {
@@ -2141,7 +2154,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         // value, by its lone tag, is the one of them.
         const _lone = message['ty'] !== undefined && _bv_lone_tag(message['ty']) || !Array.isArray(message.re);
         const _ty = _lone && message['ty'] !== undefined ? [message['ty']] : message['ty'];
-        const _r = _bv_unwire_reply(_bv_re_of(message.re, message['ty']), _bv_tags_of(_ty, pending.to));
+        let _r;
+        // A type's Blob field that isn't base64 is malformed too (_bv_from_wire).
+        try { _r = _bv_unwire_reply(_bv_re_of(message.re, message['ty']), _bv_tags_of(_ty, pending.to)); }
+        catch (err) { if (err?.bvEx !== 'bad_op') throw err; this.#pending.delete(message.id); if (!pending.persistent) pending.reject(new Error('a Blob not in base64')); return; }
         if (Array.isArray(_r) && _ty !== undefined) Object.defineProperty(_r, '_ty', { value: _ty });
         if (pending.persistent) { pending.handler(_r); return; }
         this.#pending.delete(message.id); pending.resolve(_r); return;
