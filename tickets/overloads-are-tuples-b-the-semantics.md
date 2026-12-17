@@ -114,5 +114,5 @@ Run, `main` (5e367f58) beside the branch, js / erlang / rust. "=" : the three ag
 | clause writing a cell, in `@bump!` | refused (same) | `zero 0`, `bumped 5` = |
 | group in a clause's body, piped | js error at run time (5) | `many one z` = |
 
-Not probed: a group as a named arg's value; an overload in a service document (a public `@f = ( … )`
-with mixed profiles is documented per clause, unchanged).
+Not probed: a group as a named arg's value; a public `@f = ( … )` of mixed profiles in its
+service document.
