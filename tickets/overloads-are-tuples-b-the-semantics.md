@@ -44,3 +44,75 @@ The tickets it waited on have landed: `overloads-are-tuples-a-the-paren-syntax` 
 `typed-tree-rust-values-describe-themselves`. Stage A's follow-ups
 `a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled` and
 `an-untyped-empty-overload-has-no-type` bear on items 1 and 4.
+
+## Done
+
+1. **A group is a named overload.** `lowerClauseList` (src/clause_lists.js) makes one function per
+   clause; `settleClauseCalls` (src/parser.js) makes them an actor overload `__clausesN[!]`,
+   named where bound (a file's `f = ( … )` and `@f = ( … )` are `f`'s clauses), lifted where
+   written or bound in a body, the names it reads from its function passed first. A clause that
+   would never be reached is refused ("clause 3 can never match: clause 2 before it takes every
+   call it does").
+2. **`else` is `(...__else)`**, last. Dispatch on every target now gives a rest param any number
+   of args past its others, and a clause of no params only a call of none (both wrong on `main`:
+   `f << () -> 0` took every call). A rest after other params binds the args past them (`main`:
+   js and rust took the whole tuple, erlang didn't build).
+3. **A bare value** is `() -> value`. Default taken: an entry is a value clause only in a group
+   that's an overload by another entry (a literal head, a condition, `else`) or of clauses alone;
+   `(() -> 1, 2)` stays a tuple, as Stage A has it. **Open, for the user:** the note's
+   `((x Integer) -> "success"` / `"failure")` reads as a tuple under that rule.
+4. **An overload's value** is typed `['%f', sig1, sig2, …]`, every clause's profile, in the typer
+   and on the wire (`fnValueForm`, src/codegen/fn_signature.js). A call, through the value or
+   direct, is typed by the first clause its args fit, joined with value heads before it that may
+   match; a union or `Anything` arg, every clause it may reach. A function value given for a
+   function type (src/assignable.js) fits when one of its clauses takes each of the type's args
+   and gives what it gives (a wanted `()` reply takes any); `main` checked none.
+5. **A tuple of functions** bound once to a name, in a body or a file, called: lowered to an
+   overload of its slots' clauses in order (`&f` forwards; a lambda slot is its clauses; a clause
+   with a rest param is copied). Taken apart, still its slots.
+
+Also: a group inside a clause's body is lifted (fixes `an-overload-piped-inside-another-overload-s-clause-fails`,
+in Exterminate; its test is in `clause_lists.test.js`); erlang passes a local holding a function
+value (`&h`, `main`: "variable 'H' is unbound"); rust's class functions check an overload's arity;
+named functions' types carry `writes`, so a message shows `->`, not `~>`.
+
+Tests: `__tests__/functions/clause_lists.test.js` (profiles, else, values, body-local, `<<`,
+pipe, lambda, class, writer, rest, nested), `__tests__/functions/overload_values.test.js`
+(tag, calls through a value, union arg, passing, tuples local, file and lambda-slot, destructure,
+the misfit refusals). Docs: `__tests__/functions/overload.md`.
+
+Follow-ups (top of To Do): `an-overload-that-reads-its-function-s-names-is-no-value`,
+`a-tuple-of-functions-is-called-wherever-it-stands`, `a-rest-param-s-profile-in-a-function-tag`.
+Seen, filed already: `a-file-level-tuple-of-function-values-destructured-leaves-its-names-untyped`,
+`rust-a-lambda-destructured-from-a-tuple-and-called-replies-null` (both unchanged).
+
+### Probed
+
+Run, `main` (5e367f58) beside the branch, js / erlang / rust. "=" : the three agree.
+
+| Shape | main | branch |
+|---|---|---|
+| file group: `0`, Integer, Text, arity 2, value `"none"`, `else` | refused: "Every entry … is a clause" | `zero n text two none other` = |
+| body-local group with `else`, reading a param, `g()`, `g(s, n)` | refused (same) | `10 0 -1 -1` = |
+| `() \|> (else -> 1)`; `n \|> ((x, y) -> 2, else -> 3)` | refused (same) | `1 3` = |
+| group in a `List.map` lambda | refused (same) | `["z","o"]`, tag `%t List [Text,Text]` = |
+| `&f` of the file group, called | refused (same) | `n none` = |
+| `f = (x Integer) -> 1; f << () -> 0; f << (...r) -> 2` | `0 1 0 0` all three | `0 1 2 2` = |
+| `(a Integer, ...r)`, `x, y = r` | js, rust error; erlang no build | `5 a 5` = |
+| `@ref = () -> &f`, f of 2 clauses | tag of clause 1 only | tag of both = |
+| `h = &f; h(s)` | js, erlang `ty: Text` for 2; rust panics | `2`, `Integer` = |
+| `h(v)`, v `Integer \| Text` | erlang no build; rust panics on Text | `n`/Text, `2`/Integer = |
+| `apply(&h, s)`, h a local `&f` | erlang no build | `2` = |
+| `&f` given to `(Boolean) -> (Integer)` / f `(Integer) -> Text` to `(Integer) -> (Integer)` | compile (js) | refused (js; a compile check) |
+| local `h = (&f, &g)` called; `a, b = h` | — (`(&f,&g)` called: no type) | `n t`; `n t` = |
+| `h = (&k, &g)`, k with `0`, arity 2, `else` | refused: arities differ | `zero two other other` = |
+| file `h = (&f, &g)` called | js error, erlang no build, rust `null null` | `n t` = |
+| `h = (&f, (t Text) -> t + "!", (b Boolean) -> n)` | refused: no type | `n a! 5` = |
+| group param shadowing a name another clause reads | refused: heads share a type | `6 5` = |
+| `(0 -> 1, (n Integer) -> "n")`, `(0 -> 1, else -> "other")` | `1 1`; `n other` | same = |
+| group in a class's function, reading a field, `g()` | refused: heads share a type | `15 -1` = (rust fixed here) |
+| clause writing a cell, in `@bump!` | refused (same) | `zero 0`, `bumped 5` = |
+| group in a clause's body, piped | js error at run time (5) | `many one z` = |
+
+Not probed: a group as a named arg's value; an overload in a service document (a public `@f = ( … )`
+with mixed profiles is documented per clause, unchanged).
