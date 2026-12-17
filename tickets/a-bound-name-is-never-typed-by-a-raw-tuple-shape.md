@@ -84,6 +84,11 @@ overloaded (`fn = (f, g)`); composite types (`Integer | Text`, `List[Text]`, `Te
   destructure and an expression statement are generated as a body's are, and any other kind is an
   error. And a tuple built and bound untyped there was declared `Value` (the build failed): it's
   held as built, as a body's bind holds it.
+- **Settled for the suite:** `class_singleton`'s erlang race (red in the full run) is
+  `erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update`, fixed on
+  `t/overloads-are-tuples-a-the-paren-syntax`, not yet landed: the same one-line edit here
+  (src/codegen/erlang/preambles.js, `bv_base_set_local_`), identical, so the second to land
+  rebases cleanly.
 - **Filed:** `a-term-s-value-spread-into-a-reply-keeps-its-type` (Exterminate; `main` too): a
   `term`'s value spread into a reply isn't taken apart (js leaks `__type`, erlang keeps one slot).
   `object_names`' `both` takes its term arg apart with a destructure, its subject being the reply's
