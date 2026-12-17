@@ -129,61 +129,50 @@ Run, `main` (5e367f58) beside the branch, js / erlang / rust. "=" : the three ag
 Not probed: a group as a named arg's value; a public `@f = ( … )` of mixed profiles in its
 service document.
 
-## Sent back from review (2026-12-17)
+## Sent back from review (2026-12-17), answered
 
-Reviewed at `15d0a43e`, on `main` 40faedff. Probed with 14 more shapes on js, erlang and rust:
-the three targets agree everywhere. Literal-union heads, `return unhandled` in a clause, a
-recursive group, a group as a named or positional arg, a condition head under `|>`, a public
-`@f` of three profiles (its service document lists all three), a `!` group writing a cell,
-`(() -> "none", else -> "some")` with 0, 1 and 2 args, and an untyped name beside a literal all
-answer as they should.
+Reviewed at `15d0a43e`. The three items, each fixed on the branch with tests on every target:
 
-1. **Regression: a group bound to a function-typed name is refused.**
+1. **A group bound to a function-typed name** (`f (Integer) -> (Text) = ( … )`, in a body and at
+   file level) is checked as a function-typed param's arg is: each profile the type gives is taken
+   by one of its clauses (`else` takes any args past its others), and gives what it gives
+   (src/validate.js `checkFunctionTypeClauses`; the parser's string check leaves a group to it). At
+   file level the group is its clauses, the first holding the type (src/parser.js `onGroup`); in a
+   body, its lifted clauses. A call of one is typed by its clauses. On the way: `main`'s
+   `f (Integer) -> (Text) = ()` with `f << …` clauses tagged its calls with the name (`ty: "f"`):
+   typed by its clauses now (src/typing.js `typedClauses`). Refused: "'f' is declared (Integer) ->
+   (Text), and no clause of this overload takes and gives that: (Integer) -> (Integer),
+   (...Anything) -> (Integer)". Tests: `overload_values.test.js`, "bound to a function-typed
+   name…" and its two compile errors.
+2. **A group's value is a lambda where it's written:** `#<:mk:@0>`, numbered with the lambdas
+   there (src/codegen/send_scopes.js `isHiddenOverload`, `valueAddressOf`, `liftedArms`, the arms
+   table on every target). On the way: a function value's tag carried only its first profile
+   when its type came from the typer (`k = &f`, then `k` replied): `fnTypeTag` takes every profile
+   (src/codegen/enc_names.js); and on erlang and rust a local bound once to one of ours, replied,
+   went out as its op label (`"~g"`, `main` too): its address now (src/validate.js
+   `lowerFnRefReplies`). Test: `overload_values.test.js`, "a group's value is a lambda…".
+3. **`shadows` sees a union** (or `Anything` in one) taking a later clause's type: src/clause_lists.js
+   `takesType`, by the types' written members. Test: `clause_lists.test.js`, "a clause after one
+   whose union takes its type…".
 
-   ```brevity
-   f (Integer) -> (Text) = (0 -> "z", else -> "o")
-   ```
+### Probed after the send-back
 
-   | Form, in a body or at file level | `main` | branch |
-   |---|---|---|
-   | `(0 -> "z", else -> "o")` | `z` / `o`, all three targets | "function signature mismatch: expected (Integer) -> (Text), got () -> (Text)" |
-   | `(0 -> "z", (m Integer) -> "a")` | compiles | same refusal |
-   | `((m Integer) -> "a", else -> "o")` | refused (else not last, by `main`'s old rule) | same refusal |
+js, erlang and rust, `main` (40faedff) beside the branch:
 
-   The group is typed by its empty `functionNode([], null)`, not its clauses. An untyped
-   `g = ( … )` passed as `&g` to a `(Integer) -> (Text)` param compiles, so Want 4's rule
-   exists; the typed binding doesn't use it.
+| Shape | `main` | branch |
+|---|---|---|
+| file `f (Integer) -> (Text) = (0 -> "z", else -> "o")`, 0 and 5 | `z` / `o` | `z` / `o`, `Text`, all three |
+| file `(0 -> "z", (m Integer) -> "a")` | compiles | `z` / `a`, `Text`, all three |
+| file `((m Integer) -> "a", else -> "o")` | refused (old rule) | `a` / `a`, all three |
+| body `k (Integer) -> (Text) = (0 -> "z", else -> "o")` | compiles | `z` / `o`, all three |
+| typed group of the wrong reply, file and body | n/a | refused, the message above |
+| `f (Integer) -> (Text) = ()` and `f << (0) -> "z"`, `f << (m Integer) -> "a"` | `z` / `a`, `ty: "f"` | `z` / `a`, `ty: "Text"` |
+| `@mk = { return (0 -> "z", (s Text) -> s) }` | refused (mixed types) | `#<:mk:@0>`, both profiles |
+| a group beside a lambda in one reply | n/a | `#<:both:@0>`, `#<:both:@1>` |
+| `h = ( … ); k = &h; k(n), k(t), k` | n/a | `z`, `q`, `#<:through:@0>` with both profiles, all three |
+| `k = &g; return k(n), k` (one clause) | js `#<:~g>`; erlang, rust `"~g"` | `#<:~g>`, all three |
+| `(x Integer \| Text)` before `(x Integer)`; `\| null`; members reordered; `Integer \| Anything` before `Text` | compiles | refused: "clause 2 can never match" |
+| `(x Integer)` before `(x Integer \| Text)`; `List[Integer \| Text]` before `Integer`; arity differs | compiles | compiles |
 
-2. **A group's value shows its hidden name on the wire.**
-
-   ```brevity
-   @mk = { return (0 -> "z", (s Text) -> s) }
-   ```
-
-   replies `re: "#<:~__clauses0>"` on every target (its `ty`, both profiles, is right). Stage A's
-   review flagged `__clause` names leaking into errors; the errors here are clean.
-
-3. **A clause after a union that takes it isn't refused.**
-
-   ```brevity
-   f = (
-     (x Integer | Text) -> "either"
-     (x Integer) -> "int"
-   )
-   ```
-
-   compiles; clause 2 never matches. `shadows` (src/clause_lists.js) compares types with `===`,
-   so a union or a type node is never seen to take a later clause's.
-
-Not probed: a group as a cell's value.
-
-### Before readying again
-
-1. A group bound to a function-typed name, in a body and at file level, is checked by the rule
-   a function-typed param uses (a clause takes each of the type's args and gives what it gives).
-   A runtime test on every target, `main`'s two compiling forms among its cases.
-2. A group's value has an address with no `__clauses` in it, as a lambda's value has; asserted in
-   `overload_values.test.js`.
-3. `shadows` sees an earlier union, or `Anything`, taking a later clause's types, with a
-   compile-error test. If that's more than a narrow change, file it at the top of To Do and name
-   it here.
+Not probed: a typed group as a cell's value (`*` bind), a group's value sent to another actor and
+called back.
