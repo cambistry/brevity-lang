@@ -86,7 +86,7 @@ export function encodeAstTypes(ast, remotes = null) {
   // (`x = two() as (Integer, Integer)`), which binds no call's several values to one name: a bind
   // takes one value, and several are taken apart. A shape types a function's args and reply.
   // One slot, unnamed, is that slot's type, `(Integer | Text)`.
-  const tupleShape = (t) => (t.k === 'shape' && (t.fields.length > 1 || t.fields.some(f => f.name)))
+  const tupleShape = (t) => (t.k === 'shape' && (t.fields.length !== 1 || t.fields.some(f => f.name)))
     || (t.k === 'union' && t.members.some(tupleShape)) || (t.k === 'cell' && tupleShape(t.type))
     || (t.k === 'shape' && t.fields.length === 1 && tupleShape(t.fields[0].type));
   let shapedByAs = new Set();

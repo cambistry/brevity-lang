@@ -1,15 +1,16 @@
-// A clause list (notes/clause-lists-2026-11-25.md): a list literal whose entries are
-// clauses, `head -> value`, is a function. It's tried clause by clause; the first
-// whose heads match answers, and no match is `unhandled`.
+// An overload written in parens (notes/overloads-are-tuples-2026-12-15.md, after
+// notes/clause-lists-2026-11-25.md): a paren group whose entries are clauses,
+// `head -> value`, is a function. It's tried clause by clause; the first whose heads
+// match answers, and no match is `unhandled`.
 //
-//   key |> [
+//   key |> (
 //     "enter" | "esc" -> back     a literal pattern, or a union of them
 //     (x == 1) -> do!             a condition: the input is ignored
 //     0, y -> y                   one head per argument; a name binds it
 //     else -> other               the catch-all, last
-//   ]
+//   )
 //
-// It compiles to one function of the list's arity, returning the `if` chain the
+// It compiles to one function of the group's arity, returning the `if` chain the
 // clauses mean: each clause's tests in order, its bindings renamed to the
 // function's params. With no catch-all, the chain ends in `NoMatch`, which fails as
 // an unhandled call does.
@@ -22,8 +23,6 @@ const LITERAL_TYPES = { StringLiteral: 'Text', IntLiteral: 'Integer', FloatLiter
 
 // A clause: `{ heads, condition, isElse, body }`, each head `{ kind: 'lit', values }`
 // or `{ kind: 'bind', name, type }`, the body `{ expr }` or `{ stmts }`.
-export const isPatternClause = (c) => c.isElse || !!c.condition || c.heads.some(h => h.kind === 'lit');
-
 // Whether the clauses match their input: a literal head does, a condition doesn't.
 export const matchesInput = (clauses) => clauses.some(c => c.heads.some(h => h.kind === 'lit'));
 
@@ -52,11 +51,11 @@ function asParam(node, name) {
 // follows are the two branches of one \`if\`.
 function declined(stmts, rest) {
   const restBranch = () => structuredClone(rest.type === 'IfExpr' ? AST.ifBranch({ expr: rest }) : rest);
-  const where = "In a clause list, 'return unhandled' is a statement of the clause's block, or alone in an 'if' there";
+  const where = "In an overload, 'return unhandled' is a statement of the clause's block, or alone in an 'if' there";
   for (let i = 0; i < stmts.length; i++) {
     const s = stmts[i];
     if (!containsDecline(s)) continue;
-    if (stmts.slice(0, i).some(hasEffect)) throw new Error("In a clause list, 'return unhandled' comes before anything the clause does: here a write, a send or a '!' call is before it");
+    if (stmts.slice(0, i).some(hasEffect)) throw new Error("In an overload, 'return unhandled' comes before anything the clause does: here a write, a send or a '!' call is before it");
     const post = stmts.slice(i + 1);
     if (isDecline(s)) { const r = restBranch(); return [...stmts.slice(0, i), ...(r.body ?? [AST.implicitReturn(r.expr)])]; }
     const ifx = (s.type === 'ImplicitReturn' || s.type === 'ExprStatement') ? s.expr : null;
@@ -69,13 +68,9 @@ function declined(stmts, rest) {
 }
 
 export function lowerClauseList(clauses) {
-  const elseAt = clauses.findIndex(c => c.isElse || (!c.condition && c.heads.every(h => h.kind === 'bind' && !h.type)));
-  if (elseAt >= 0 && elseAt < clauses.length - 1) {
-    throw new Error("In a clause list, a clause that takes any value ('else', or bare names) is the last: the ones after it can never match");
-  }
   // A condition alone ignores the input, so it fits any arity.
   const arities = new Set(clauses.filter(c => !c.isElse && c.heads.length).map(c => c.heads.length));
-  if (arities.size > 1) throw new Error(`The clauses of a list take the same number of arguments: here ${[...arities].join(' and ')}`);
+  if (arities.size > 1) throw new Error(`The clauses of an overload take the same number of arguments: here ${[...arities].join(' and ')}`);
   const arity = [...arities][0] ?? 1;
   const params = [];
   for (let k = 0; k < arity; k++) {
@@ -83,8 +78,15 @@ export function lowerClauseList(clauses) {
       const h = c.heads[k];
       return h.kind === 'bind' ? h.type : LITERAL_TYPES[h.values[0].type] ?? null;
     }).filter(Boolean));
-    if (types.size > 1) throw new Error(`In a clause list, the heads for one argument share a type: here ${[...types].map(t => `'${t}'`).join(' and ')}`);
+    if (types.size > 1) throw new Error(`In an overload, the heads for one argument share a type: here ${[...types].map(t => `'${t}'`).join(' and ')}`);
     params.push({ name: `__clause${k}`, type: [...types][0] ?? null, positional: true });
+  }
+  // The heads for one argument share a type, so a name takes any value there, typed or not,
+  // unless its clause can decline the call (`return unhandled`).
+  const elseAt = clauses.findIndex(c => c.isElse || (!c.condition && c.heads.every(h => h.kind === 'bind')
+    && !(c.body.stmts && containsDecline(c.body.stmts))));
+  if (elseAt >= 0 && elseAt < clauses.length - 1) {
+    throw new Error("In an overload, a clause that takes any value ('else', or names alone, typed or not) is the last: the ones after it can never match");
   }
   const arg = (k) => AST.identifier(params[k].name);
   const branch = (c) => (c.body.stmts ? AST.ifBranch({ body: c.body.stmts }) : AST.ifBranch({ expr: c.body.expr }));
@@ -116,8 +118,13 @@ export function lowerClauseList(clauses) {
   }
   // The function returns the chain's value; a list of one catch-all is its body.
   const body = chain.type === 'IfExpr'
-    ? [AST.reply([{ expr: chain, type: null, positional: true }])]
-    : chain.body ?? [AST.reply([{ expr: chain.expr, type: null, positional: true }])];
+    ? [AST.returnNode([{ expr: chain, type: null, positional: true }])]
+    : chain.body ?? [AST.returnNode([{ expr: chain.expr, type: null, positional: true }])];
   const fn = AST.functionNode(params, body);
   return Object.assign(fn, { clauseList: true, ...(matchesInput(clauses) && { matchesInput: true }) });
 }
+
+// A function value's body (a lambda's or an overload's) as a named function's: for a function
+// value bound to a name or called where it's written. A named function's own `return` is a
+// `Reply`; inside its blocks, as in a lambda, a `Return`.
+export const asNamedBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));

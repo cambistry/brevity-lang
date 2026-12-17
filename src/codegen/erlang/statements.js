@@ -1693,6 +1693,8 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   const slotTag = (t, varName, inReply) => {
     // A Tuple, by its shape, read from its value by name (src/tuple_slots.js names one built in place).
     if (t === 'Tuple' && varName) return `bv_object_ty_(${readValue(varName)})`;
+    // One built in the reply (`if (c) () else (1, 2)`), from the reply's value.
+    if (t === 'Tuple' && inReply) return `bv_object_ty_(${inReply})`;
     if (!isDynamicTy(t)) return erlJson(erlTypeTag(ctx, t));
     if (!varName) return reply && inReply ? erlTyOf(ctx, t, inReply) : null;
     return erlTyOf(ctx, t, readValue(varName));

@@ -453,7 +453,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     } finally { SENDS_CONVERTING.delete(expr); }
   }
   if (expr._precomputed) return expr._precomputed;
-  // A clause list with no clause for its input (src/clause_lists.js): unhandled.
+  // An overload with no clause for its input (src/clause_lists.js): unhandled.
   if (expr.type === 'NoMatch') return 'panic!("{}", "bv_as:unhandled")'; // a String payload, as bv_panic_ex reads
   // The handler fails with a reason of the compiler's (a File write's `conflict`).
   if (expr.type === 'Fail') return `panic!("{}", ${JSON.stringify('bv_as:' + expr.reason)})`;
@@ -1080,6 +1080,8 @@ ${subRegLines.join('\n')}
     // Each element is a Value. Not `json!([…])`: it reads an element's leading `{` (a
     // construction's block) as an object literal.
     const elems = expr.elements.map(e => {
+      // A lambda written in place is a function value, as in a tuple (its `expr` is its body).
+      if (e.type === 'Function') return rustLambdaWireRef(e, typeEnv);
       const raw = ownedLocal(e.expr || e, genRustExpr(e.expr || e, typeEnv, eCtx));
       const t = inferLiteralType(e.expr ?? e) ?? heldTy(e.expr ?? e);
       return toJsonValue(raw, t);

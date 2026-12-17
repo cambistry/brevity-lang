@@ -441,9 +441,12 @@ function handleTypedAssign_ObjectConstructor(s, typeEnv, I, lines) {
 // An inlined lambda's arg for a param of \`paramType\`: a cell's read, or a call of the actor's
 // own function (a send), is a Value, and a typed param takes its scalar.
 function paramArg(arg, argExpr, paramType) {
-  // A name or a literal already of the param's Rust type is taken as it is.
+  // A name or a literal already of the param's Rust type is taken as it is: a name, copied,
+  // since it may be read again (`f(n) + g(n)`).
   const own = arg?.type === 'Identifier' ? rustNameTy(arg) : inferLiteralType(arg);
-  if (own !== undefined && rustType(own) === rustType(paramType) && !(arg?.type === 'Identifier' && /^self\.(refs|state)\.get\(/.test(argExpr))) return argExpr;
+  if (own !== undefined && rustType(own) === rustType(paramType) && !(arg?.type === 'Identifier' && /^self\.(refs|state)\.get\(/.test(argExpr))) {
+    return arg?.type === 'Identifier' && /^[a-z_]\w*$/i.test(argExpr) ? `${argExpr}.clone()` : argExpr;
+  }
   // Any other arg is made a Value, whatever its Rust form (a scalar, a cell's read, a field, a
   // send's reply), and read as the param's type.
   const value = `bv_val((${argExpr}).clone())`;
@@ -3533,6 +3536,8 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
       return G.ctx.stateVarNames.has(varName) ? `bv_cell_object(&self.state, "${stateKey(varName)}").ty()`
         : `(${rustSsaResolve(varName)}).bv_object().ty()`;
     }
+    // One built in the reply (`if (c) () else (1, 2)`), from the reply's value.
+    if (t === 'Tuple' && reply && inReply) return `bv_object_ty(&${inReply})`;
     if (!isDynamicTy(t)) return JSON.stringify(rustTypeTag(t));
     if (!varName) return reply && inReply ? rustTyOf(t, inReply) : null;
     return rustTyOf(t, readValue(varName));

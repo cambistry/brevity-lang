@@ -109,6 +109,12 @@ function refuseUntypedParams(ast) {
   // written, though no type here (\`typeTree\`).
   const untyped = (p) => !!p && !p.rest && p.defaultValue === undefined && p.type == null && p.typeEnc === undefined && p.typeTree === undefined;
   const refuse = (p, owner) => {
+    // An overload's (src/clause_lists.js): its heads type its args.
+    const arg = /^__clause(\d+)$/.exec(p.name);
+    if (arg) {
+      const of = /^__clauses\d+/.test(owner) ? 'an overload in parens' : `the overload '${owner}'`;
+      throw new Error(`Argument ${Number(arg[1]) + 1} of ${of} needs a type, and no head for it has one: write it on a head, '(x T) -> …'`);
+    }
     throw new Error(`Param '${p.name}' of '${owner}' needs a type: a function's params are written. Write it: '${p.name} T', or '${p.name} Anything'`);
   };
   const walk = (n) => {
@@ -3483,7 +3489,8 @@ function checkTextArgsAndOperands(ast) {
     if (!ARITHMETIC.has(node.op)) return;
     const l = node.left?.ty;
     const r = node.right?.ty;
-    const known = (t) => t !== undefined && t !== null && (scalar(t) || isList(t));
+    // A function or a tuple is known too: neither is a number.
+    const known = (t) => t !== undefined && t !== null && (scalar(t) || isList(t) || isFn(t) || isShape(t));
     if (node.op === '+' && ((l === 'Text' && r === 'Text') || (isList(l) && isList(r)))) return;
     for (const t of [l, r]) {
       if (!known(t) || NUMBERS.has(t)) continue;
@@ -3674,6 +3681,7 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
   checkSilentTopLevelUsage(actor, constructorNames);
   checkSilentFunctionUsage(actor, constructorNames);
   checkVoidFunctionUsage(actor, constructorNames);
+  checkEmptyOverloadCalls(actor);
   checkXmlConstructorCalls(actor, constructorNames, actorByName);
   checkAsClauses(actor);
 
@@ -3982,6 +3990,39 @@ function findVoidCallInExpr(expr, voidNames) {
   return findSilentCallInExpr(expr, voidNames);
 }
 
+// A call by name of the empty overload (`f = ()`) that no clause is ever added to never matches:
+// an error. A public one (`@f = ()`) is called from outside, and is unhandled there.
+function checkEmptyOverloadCalls(actor) {
+  const refuse = (name) => {
+    throw new Error(`'${name}' is the empty overload, and no clause is added to it, so a call of it never matches: add one, '${name} << (…) -> …'`);
+  };
+  const fns = actor.functions || [];
+  const fileEmpty = new Set(fns.filter(f => f.emptyOverload && typeof f.name === 'string' && !f.name.startsWith('@')
+    && !fns.some(g => g !== f && g.name === f.name)).map(f => f.name));
+  const calls = (node, names, own) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(n => calls(n, names, own)); return; }
+    if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && names.has(node.callee.name) && !own.has(node.callee.name)) refuse(node.callee.name);
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') calls(v, names, own);
+  };
+  for (const fn of fns) {
+    if (!Array.isArray(fn.body)) continue;
+    // A body's own: bound to `()` and never added to there.
+    const binds = [];
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') binds.push(n);
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object' && v.type !== 'Function') walk(v);
+    };
+    walk(fn.body);
+    const local = new Set(binds.filter(b => b.value?.emptyOverload && !binds.some(c => c.name === b.name && c.value?.overloadMode === 'append')).map(b => b.name));
+    const params = new Set((fn.params || []).map(p => p.name));
+    const own = new Set([...params, ...binds.filter(b => !local.has(b.name)).map(b => b.name)]);
+    calls(fn.body, new Set([...fileEmpty, ...local]), own);
+  }
+}
+
 function checkVoidFunctionUsage(actor, constructorNames = new Set()) {
   // Collect void-returning private functions (lineal): body is empty, OR
   // body has a single Reply with no fields (the explicit `() ` / `-> ()` form).
@@ -3991,7 +4032,8 @@ function checkVoidFunctionUsage(actor, constructorNames = new Set()) {
     if (fn.overloadMode || fn.actorDef) overloadedNames.add(fn.name);
   }
   for (const fn of actor.functions.filter(f => f.name && !f.name.startsWith('@'))) {
-    if (fn.actorDef) continue;
+    // The empty overload (`f = ()`) replies nothing because no clause takes its call.
+    if (fn.actorDef || fn.emptyOverload) continue;
     if (constructorNames.has(fn.name)) continue;
     if (fn.body.length === 0 && fn.params.length === 0 && overloadedNames.has(fn.name)) continue;
     const hasSilent = fn.body.some(s => s.type === 'SilentTerminator');
@@ -4570,6 +4612,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (acceptsArg(t, declared)) return;
       throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
     }
+    // A tuple is of no type but a shape: no scalar, List, union or term (a term is nominal),
+    // `n Integer = (1, 2)`, `n Integer | null = ()`, `p Pair = (1, 2)`.
+    if (isShapeEnc(t) && declared !== 'Tuple' && declared !== 'Anything') {
+      throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
+    }
     if (!encMembers(t).every(isPlain)) return;
     if (encMembers(t).every(m => fits(m, declared, value))) { widenLiteral(value, declared); return; }
     throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
@@ -4590,8 +4637,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (node.type === 'TypedAssign') {
       checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '');
       // Scalars are judged where a bind is (checkAnnotationValue); a declared type or a List
-      // here, and a List bound where a scalar is declared.
-      if (!comparable(node.typeNameEnc) || isList(argTypeOf(node.value))) checkValueFits(node.name, node.typeNameEnc, node.value, 'bind', '');
+      // here, and a List or a tuple bound where a scalar is declared.
+      if (!comparable(node.typeNameEnc) || isList(argTypeOf(node.value)) || isShapeEnc(argTypeOf(node.value))) checkValueFits(node.name, node.typeNameEnc, node.value, 'bind', '');
     }
     if (node.type === 'RefDecl' && node.typeNameEnc !== undefined) {
       cellTypes.set(node.name, node.typeNameEnc);
@@ -4657,8 +4704,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const argDesc = [];
       if (call.positional.length) argDesc.push(`${call.positional.length} positional`);
       if (call.named.size) argDesc.push(`named: ${[...call.named.keys()].join(', ')}`);
+      // An overload called where it's written (src/parser.js settleClauseCalls) is shown as that.
+      const shown = /^__clauses\d+/.test(name) ? 'An overload in parens' : `'${name}()' call`;
       throw new Error(
-        `'${name}()' call doesn't match any function signature: ${sigStrs}. ` +
+        `${shown} doesn't match any function signature: ${sigStrs}. ` +
         `Got ${argDesc.join(', ') || 'no args'}.`,
       );
     }
@@ -4704,19 +4753,20 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (node.type === 'FunctionCallExpr') {
       checkConstructorCall(node);
       checkLocalFunctionCall(node);
-      // A List isn't a function: only a clause list (or `Function()`) is called.
+      // A List isn't a function: only an overload (`( … )`, `Function()`) is called.
       if (node.callee?.type === 'Identifier') {
         const t = argTypeOf(node.callee);
-        if (listLocals.has(node.callee.name) || (typeof t === 'string' && /^List\b/.test(t))) throw new Error(`'${node.callee.name}' is a List, which isn't called: a clause list is written 'head -> value' per entry`);
+        if (listLocals.has(node.callee.name) || isList(t) || (typeof t === 'string' && /^List\b/.test(t))) throw new Error(`'${node.callee.name}' is a List, which isn't called: an overload is written in parens, '(head -> value, …)'`);
       }
-      // A clause list with a pattern clause matches its input; under a Boolean every
+      if (node.callee?.type === 'ListLiteral') throw new Error("A List isn't called: an overload is written in parens, '(head -> value, …)'");
+      // An overload with a pattern clause matches its input; under a Boolean every
       // Boolean head would be a condition, so the clauses wouldn't mean what they say.
       const matches = node.matchesInput || (node.callee?.type === 'Identifier' && localFunctionSigs.get(node.callee.name)?.some(s => s.fn.matchesInput));
       if (matches) {
         for (const a of node.args.filter(x => x.type !== 'NamedArgsBag')) {
           const t = argTypeOf(a);
           if (t === 'Boolean' || (typeof t === 'string' && t.split('|').some(m => m.trim() === 'Boolean'))) {
-            throw new Error('A Boolean is matched with if/else, not a clause list');
+            throw new Error('A Boolean is matched with if/else, not an overload');
           }
         }
       }
@@ -5378,7 +5428,7 @@ function nestedBlocks(body) {
 // A lambda's params take their types from the slot it's in: each element of the List
 // `over` and `List.sort` go through (`List.map`, `filter` and `find` are `over`); the
 // seed and each element in `reduce`; the value a `sub` delivers from a cell; the
-// subject piped into a clause list. An explicit type the slot can't pass is an
+// subject piped into an overload. An explicit type the slot can't pass is an
 // error. Sets each untyped param's `typeEnc` in place, read by validation and the
 // code generators. Returns the slot lambdas found, for their bodies' validation.
 function typeSlotLambdas(body, typeEnv, actorByName) {
@@ -5393,12 +5443,14 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
       if (p.typeEnc !== undefined && canJudgeEnc(p.typeEnc, actorByName) && canJudgeEnc(t, actorByName)
         && assignable(t, p.typeEnc, inClasses(actorByName)) === false) {
         const a = (x) => (/^[AEIOU]/.test(x) ? `an ${x}` : `a ${x}`);
-        throw new Error(`${what} passes '${p.name}' ${a(shown(t))}, which isn't ${a(shown(p.typeEnc))}`);
+        // An overload's arg (src/clause_lists.js) is shown by its place.
+        const arg = /^__clause(\d+)$/.exec(p.name);
+        throw new Error(`${what} passes ${arg ? `its argument ${Number(arg[1]) + 1}` : `'${p.name}'`} ${a(shown(t))}, which isn't ${a(shown(p.typeEnc))}`);
       }
     });
   };
   const lambdaBody = (fn) => fn.body ?? (fn.expr ? [{ type: 'ImplicitReturn', expr: fn.expr }] : []);
-  // A clause list piped into is lifted to a function of its actor, `__clausesN`
+  // An overload piped into is lifted to a function of its actor, `__clausesN`
   // (src/parser.js settleClauseCalls); its own params come first.
   const clauseFns = new Map();
   for (const a of run.ast?.actors || []) for (const f of a.functions || []) if (/^__clauses\d+!?$/.test(f.name)) clauseFns.set(f.name, f);
@@ -5445,7 +5497,7 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
       }
     }
     if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && clauseFns.has(n.callee.name)) {
-      apply(clauseFns.get(n.callee.name).params || [], n.args.map(a => (a?.type === 'NamedArgsBag' ? undefined : typeOf(a))), 'the clause list');
+      apply(clauseFns.get(n.callee.name).params || [], n.args.map(a => (a?.type === 'NamedArgsBag' ? undefined : typeOf(a))), 'the overload');
     }
     for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') walk(n[k]);
   };
@@ -5905,7 +5957,7 @@ function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actor
 
 // A name declared with a function type: each function bound to it or appended to it
 // with `<<` fits the type. Its params take what the type takes, and each of its replies
-// is one the type gives. An empty `[]` or `Function()` keeps the declared type
+// is one the type gives. An empty `()` or `Function()` keeps the declared type
 // (`declaredTypeEnc`) for the clauses appended after it.
 function checkFunctionTypeClauses(ast, actorByName) {
   // An entry list as slots: positional items, then the named entries of an object.

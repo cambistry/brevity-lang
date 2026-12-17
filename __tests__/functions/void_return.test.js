@@ -278,46 +278,37 @@ describe('void return — compile errors', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// `()` is a parser-level marker, not a value — even the literal form cannot
-// appear in expression position. These currently fail at parse time (the
-// expression parser refuses bare `()`); the rule is the same as for void-fn
-// calls and matches the user-facing semantics.
+// The literal `()` is the empty tuple, a value (notes/overloads-are-tuples-2026-12-15.md):
+// a void function's reply is no value, and `()` is. A bind or an operator of another
+// type refuses it, as it refuses any tuple. A tuple alone in a call's parens is its args.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('void return — `()` literal is non-assignable', () => {
-  it('cannot bind `()` literal to a name', () => {
+describe('the `()` literal is the empty tuple — compile errors', () => {
+  it('a bind of another type', () => {
     expect(() => compileSource(`
       @test = () -->
-        x = ()
+        x Integer = ()
         return :x
       end @test
-    `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
+    `)).toThrow("Cannot bind 'x Integer' to a value that is ()");
   });
 
-  it('cannot use `()` literal as a function argument', () => {
+  it('alone in a call\'s parens: no args', () => {
     expect(() => compileSource(`
       noop = (a Integer) -> a
       @test = () -->
         result = noop(())
         return :result
       end @test
-    `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
+    `)).toThrow("'noop()' call doesn't match any function signature");
   });
 
-  it('cannot use `()` literal in an arithmetic expression', () => {
+  it('in an arithmetic expression', () => {
     expect(() => compileSource(`
       @test = () -->
         x Integer = 1 + ()
         return :x
       end @test
-    `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
-  });
-
-  it('cannot use `()` literal as a reply field value', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        return result: ()
-      end @test
-    `)).toThrow(/unexpected.*expression|unassignable|\(\)/i);
+    `)).toThrow("'+' adds numbers, or joins two Texts or two Lists, got an Integer and a ()");
   });
 });

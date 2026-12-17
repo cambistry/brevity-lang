@@ -10,7 +10,7 @@ import { applyDeclaredReturns } from './declared_returns.js';
 // Node entry point (index.js) and the in-page compiler (src/codegen/browser/brevity.js),
 // so this module must not import anything that needs Node.
 
-import { isInterned, isInstance, ownNames } from './type_enc.js';
+import { isInterned } from './type_enc.js';
 import * as AST from './ast.js';
 import { capturedRefs } from './codegen/ref_captures.js';
 import { typeText } from './codegen/enc_names.js';
@@ -718,44 +718,6 @@ export function injectFileParamsIntoFileActor(ast) {
   fileActor.params = [...fileParams, ...(fileActor.params || [])];
 }
 
-// Slice 9: when a typed assignment expects a user-declared type and the
-// RHS is a bare Tuple, coerce the Tuple into a TypeConstruction by
-// mapping positional args to the declared fields. The bare-tuple form
-// `p Point = (1, 2)` becomes equivalent to `p Point = Point(1, 2)`.
-export function coerceObjectsToTypes(ast) {
-  // A class's type is written bare inside the class; validate settles which.
-  const typesByName = new Map((ast.types || []).flatMap(t => (t.bareName ? [[t.bareName, t], [t.name, t]] : [[t.name, t]])));
-  if (typesByName.size === 0) return;
-  // The name a type's encoding gives it: a type of this file by its path, one a
-  // class's block names bare (settled by validate) as it's written.
-  const typeNameOf = (t) => (typeof t !== 'string' || isInstance(t) ? null
-    : ownNames(t)?.join('::') ?? (t.includes(':') ? null : t));
-
-  function structureToTypeConstruction(typeName, typeNameEnc, structureExpr) {
-    const decl = typesByName.get(typeName);
-    if (!decl) return null;
-    const positional = (structureExpr.args || []).filter(a => a.positional);
-    return { type: 'TypeConstruction', typeName, typeNameEnc, args: positional.map(a => a.expr) };
-  }
-
-  function walk(node) {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { for (const n of node) walk(n); return; }
-    if (node.type === 'TypedAssign' &&
-        typesByName.has(typeNameOf(node.typeNameEnc)) &&
-        node.value &&
-        (node.value.type === 'ObjectConstructor' || node.value.type === 'ObjectLiteral')) {
-      const rewritten = structureToTypeConstruction(typeNameOf(node.typeNameEnc), node.typeNameEnc, node.value);
-      if (rewritten) node.value = rewritten;
-    }
-    for (const k of Object.keys(node)) {
-      if (k === 'type') continue;
-      walk(node[k]);
-    }
-  }
-  walk(ast);
-}
-
 // Slice 3 of types-implementation-plan-2026-04-27: at parse time the parser
 // produces a generic FunctionCallExpr for `Point(0, 0)` because it can't
 // distinguish a type construction from a regular call locally. After parse,
@@ -899,7 +861,6 @@ export function runExtractPasses(ast) {
   synthesizeReactiveElementBodies(ast);
   synthesizeTemplateClosures(ast);
   rewriteTypeConstructions(ast);
-  coerceObjectsToTypes(ast);
   // A type's functions, called: once a type's construction is known as one.
   lowerTypeNamespaces(ast);
   refuseKeptArgs(ast);

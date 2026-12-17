@@ -257,7 +257,7 @@ export function expandSuperInits(actorByName, A, init, chain) {
 // the same BaseCall the `base` forms make (src/base_layers.js), which resolves it.
 // Bare `super` passes the function's args as received. In a lambda inside `h`,
 // `super` is `h`'s.
-// `f << clause` on a name a class inherits adds to the inherited clause list: the
+// `f << clause` on a name a class inherits adds to the inherited overload: the
 // class's `f` is its parent's clauses, then its own, tried in that order (the earlier
 // wins). Each parent clause stands in the class as a clause of its profile that runs
 // the parent's (`super`); a `super` in an added clause dispatches over the parent's

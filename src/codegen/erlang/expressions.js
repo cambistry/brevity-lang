@@ -449,7 +449,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     try { return erlOneOf(ctx, genExpr(ctx, expr, typeEnv, sCtx)); } finally { SENDS_WRAPPING.delete(expr); }
   }
   if (!expr) return 'null';
-  // A clause list with no clause for its input (src/clause_lists.js): unhandled.
+  // An overload with no clause for its input (src/clause_lists.js): unhandled.
   if (expr.type === 'NoMatch') return 'erlang:error({bv_as, <<"unhandled">>})';
   // The handler fails with a reason of the compiler's (a File write's `conflict`).
   if (expr.type === 'Fail') return `erlang:error({bv_as, ${erlString(expr.reason)}})`;

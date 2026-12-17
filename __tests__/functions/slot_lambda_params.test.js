@@ -3,7 +3,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // A lambda's params take their types from the slot it's in: each element in `over`
 // (and `List.map`, `filter`, `find`, which are `over`) and `List.sort`; the seed and
 // each element in `reduce`; the value a `sub` delivers from a cell; the subject
-// piped into a clause list. Its body is checked with them.
+// piped into an overload. Its body is checked with them.
 
 describe('slot lambdas — run with the types their slot gives', () => {
   const script = `
@@ -21,10 +21,10 @@ describe('slot lambdas — run with the types their slot gives', () => {
     @watch. = { sub @n, (v) -> { seen <- seen + v } }
     @bump! = { @n <- 7; x Integer = seen; return x }
     @piped = (k Integer) -> {
-      r Integer = k |> [
+      r Integer = k |> (
         (k > 5) -> 0
         y -> y + 1
-      ]
+      )
       return r
     }
   `;
@@ -51,7 +51,7 @@ describe('slot lambdas — run with the types their slot gives', () => {
     await expectBehavior(script, { input: { id: '3', op: 'found', fr: 'c' } }, { output: { id: '3', ty: 'Integer', re: 5, to: 'c' } });
   });
 
-  it('a clause list: an untyped head takes the subject', async () => {
+  it('an overload in parens: an untyped head takes the subject', async () => {
     await expectBehavior(script, { input: { id: '4', op: [[2], 'piped'], ty: 'Integer', fr: 'c' } }, { output: { id: '4', ty: 'Integer', re: 3, to: 'c' } });
   });
 });

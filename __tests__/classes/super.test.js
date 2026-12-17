@@ -1312,7 +1312,7 @@ describe('class::base — a cell the class block redeclares', () => {
   });
 });
 
-// `f << clause` on a name the class inherits adds to the inherited clause list: the
+// `f << clause` on a name the class inherits adds to the inherited overload: the
 // parent's clauses first (the earlier wins), then the class's. A `super` in an added
 // clause dispatches over the parent's clauses only. A protected name works the same,
 // and the parent's own code calling it sees the added clause.
@@ -1337,7 +1337,7 @@ describe('<< on an inherited name', () => {
     );
   });
 
-  it("a protected name: the parent's code calls the clause list, late-bound", async () => {
+  it("a protected name: the parent's code calls the overload, late-bound", async () => {
     await expectBehavior(constructors,
       { input: { id: '1', op: '$new', to: ':LU', fr: 'c' } },
       { output: { id: '1', re: '#<:LU:1>', ty: ':LU', to: 'c', fr: ':LU' } },

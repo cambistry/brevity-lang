@@ -335,14 +335,14 @@ BoardView = View ^ *(
     super
     if (carrying != null) { return carry!(key) }
 
-    key |> [
+    key |> (
       "enter" -> peek
       "space" -> grab!
       "n" -> PromptView(board, tickets, self)
       "e" -> edit!
       "r" -> { board.load!; return self } \ I think `self` still tracks, despite the closure
       else -> @walk!(key)
-    ]
+    )
   }
 
   ---------------------------------------------------------------------------
@@ -352,7 +352,7 @@ BoardView = View ^ *(
 
   @walk! = (key Text) -> {
     c = @current
-    key |> [
+    key |> (
       "up" -> c.step!(UP)
       "down" -> c.step!(DOWN)
       "pgup" -> c.step!(-PAGE)
@@ -360,7 +360,7 @@ BoardView = View ^ *(
       "left" -> across!(UP)
       "right" -> across!(DOWN)
       else -> self
-    ]
+    )
     settle!
   }
 
@@ -405,7 +405,7 @@ BoardView = View ^ *(
 
   carry! = (key Text) -> {
     c = @current
-    key |> [
+    key |> (
       "esc" -> { board.restore!; carrying <- null }
       "space" -> drop!
       "up" -> board.place!(carrying, c, c.row - 1)
@@ -413,7 +413,7 @@ BoardView = View ^ *(
       "left" -> carryTo!(col - 1)
       "right" -> carryTo!(col + 1)
       else -> self
-    ]
+    )
     settle!
   }
 
@@ -501,13 +501,13 @@ PeekView = View ^ *(
 
   @press! = (key Text) : View -> {
     super
-    key |> [
+    key |> (
       "enter" | "esc" -> back
       "pgdn" -> { scroll <- scroll + PAGE; self }
       "pgup" -> { scroll <- clamp(scroll - PAGE, 0, scroll); self }
       "e" -> back.press!("e")
       else -> follow(key)
-    ]
+    )
   }
 
   \ Walks the board, then shows the ticket the cursor lands on.
@@ -545,7 +545,7 @@ PromptView = View ^ *(
 
   @press! = (key Text) : View -> {
     super
-    key |> [
+    key |> (
       "esc" -> back
       "enter" -> submit
       "backspace" -> { typed <- Text.slice(typed, 0, Text.size(typed) - 1); self }
@@ -553,7 +553,7 @@ PromptView = View ^ *(
         if (Text.size(key) == 1) { typed <- "#{typed}#{key}" }
         self
       }
-    ]
+    )
   }
 
   \ Files the new ticket at the top of the cursor's column.

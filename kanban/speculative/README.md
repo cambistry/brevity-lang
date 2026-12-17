@@ -10,7 +10,7 @@ or runs; the host services it uses are imagined.
 The notation follows design notes from 2026-11-25, some decided and some only concepts:
 
 - `notes/constructor-star-prefix-2026-11-25.md`: `*(params) { … }` constructors.
-- `notes/clause-lists-2026-11-25.md`: `key |> [ … ]` clause lists, `|>` pipes.
+- `notes/overloads-are-tuples-2026-12-15.md`, `notes/clause-lists-2026-11-25.md`: `key |> ( … )` overloads, `|>` pipes.
 - `notes/lineal-definitions-2026-11-25.md`: lineal bodies closed by `end name`.
 - `notes/files-as-addressed-values-2026-11-25.md`: files and directories as addressed values.
 - `notes/type-namespaces-2026-11-25.md`: functions bundled on a type.

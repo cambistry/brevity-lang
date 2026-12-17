@@ -1852,12 +1852,12 @@ describe('if — `-> v` is not a return', () => {
   it('in a clause body', () => {
     expect(() => compileSource(`
       @f = (a Integer) -> {
-        r Text = a |> [
+        r Text = a |> (
           (x Integer) -> {
             if (x > 10) -> "big"
             "small"
           }
-        ]
+        )
         return r
       }
     `)).toThrow();

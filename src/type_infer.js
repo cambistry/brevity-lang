@@ -299,7 +299,7 @@ export function typeByRules(expr, how) {
   if (expr.type === 'IfExpr' && expr.boolOp) return 'Boolean';
 
   // An \`if\` as a value, each branch a value: the type they all give. A branch that fails
-  // (a clause list's no match, \`fail\`) gives none.
+  // (an overload's no match, \`fail\`) gives none.
   if (expr.type === 'IfExpr' && expr.else) {
     const types = [];
     for (let b = expr; b; b = b.else?.type === 'IfExpr' ? b.else : null) {

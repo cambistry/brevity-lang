@@ -30,20 +30,20 @@ describe('a clause that declines', () => {
     }
     @add! << (n Integer) -> { total <- total - n }
 
-    @label = [
+    @label = (
       0 -> "zero"
       (k Integer) -> {
         if k > 100 { return unhandled }
         "some"
       }
-    ]
-    @word = [
+    )
+    @word = (
       (w Text) -> {
         if w == "" { return unhandled }
         "a word"
       }
       else -> "nothing"
-    ]
+    )
   `;
 
   it('the next clause that takes the call answers; one of another type is passed over', async () => {
@@ -81,7 +81,7 @@ describe('a clause that declines', () => {
     );
   });
 
-  it('in a clause list, the clauses after it', async () => {
+  it('in an overload in parens, the clauses after it', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: [[5], 'label'], ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'some', ty: 'Text', to: 'c' } },

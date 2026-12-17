@@ -576,7 +576,7 @@ export function genExpr(ctx, expr) {
       return isSendCode(code) ? awaitSendValue(code, '_') : code;
     } finally { SENDS_WRAPPING.delete(expr); }
   }
-  // A clause list with no clause for its input (src/clause_lists.js): unhandled.
+  // An overload with no clause for its input (src/clause_lists.js): unhandled.
   if (expr.type === 'NoMatch') return "(() => { const e = new Error('unhandled'); e.bvEx = 'unhandled'; throw e; })()";
   // The handler fails with a reason of the compiler's (a File write's `conflict`).
   if (expr.type === 'Fail') return `(() => { const e = new Error(${JSON.stringify(expr.reason)}); e.bvEx = ${JSON.stringify(expr.reason)}; throw e; })()`;

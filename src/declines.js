@@ -12,7 +12,7 @@
 // the same handler: the decline is a chain of them, each behind its test, renamed to the
 // declining clause's params, ending in `NoMatch`. Which clauses take its args is known from
 // its params' types; a value-matching clause (src/value_clauses.js) is tested by its value.
-// A clause list's decline is the rest of its chain (src/clause_lists.js).
+// An overload's decline is the rest of its chain (src/clause_lists.js).
 
 import * as AST from './ast.js';
 import { renameIn } from './super_calls.js';

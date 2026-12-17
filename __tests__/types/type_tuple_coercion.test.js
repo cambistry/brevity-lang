@@ -1,42 +1,10 @@
-import { extract } from '../../index.js';
 import { expectBehavior, compileSource } from '../helpers.js';
 
-// Slice 9 of types-implementation-plan-2026-04-27: tuple→Type coercion at
-// typed assignment. `p Point = 1, 2` produces the same value as
-// `p Point = Point(1, 2)`. The coercion fires when the LHS type is a
-// declared type and the RHS is a positional tuple.
+// A term is its own type, not an alias for its shape (notes/term-declares-a-value-type-2026-12-08.md):
+// a value of one is constructed, `Point(1, 2)`; a tuple of its shape is no Point.
 
-describe('type coercion — typed assignment', () => {
-  it('rewrites a positional tuple RHS to a TypeConstruction', () => {
-    const { ast } = extract(`
-      term Point(Integer, Integer)
-      @go = {
-        p Point = 1, 2
-        x, ... = ...p
-        return result: x
-      }
-    `);
-    const fn = ast.actors[0].functions.find(f => f.name === '@go');
-    const decl = fn.body.find(s => s.type === 'TypedAssign');
-    expect(decl.value.type).toBe('TypeConstruction');
-    expect(decl.value.typeName).toBe('Point');
-  });
-
-  it('runs end-to-end with field access on the coerced value', async () => {
-    await expectBehavior(`
-      term Point(Integer, Integer)
-      @go = {
-        p Point = 1, 2
-        x, ... = ...p
-        return result: x
-      }
-    `,
-      { input: { id: '1', op: 'go', fr: 'c' } },
-      { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 1 }, to: 'c' } },
-    );
-  });
-
-  it('explicit construction still works alongside coercion', async () => {
+describe('a term is constructed', () => {
+  it('a value of a term, constructed, destructured through a spread', async () => {
     await expectBehavior(`
       term Point(Integer, Integer)
       @go = {
@@ -49,14 +17,35 @@ describe('type coercion — typed assignment', () => {
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 2 }, to: 'c' } },
     );
   });
+});
 
-  it('rejects coercion when arg count does not match field count', () => {
+describe('a tuple is no term — compile errors', () => {
+  it('a tuple bound to a name of a term', () => {
     expect(() => compileSource(`
       term Point(Integer, Integer)
       @go = {
-        p Point = 1, 2, 3
+        p Point = (1, 2)
         return result: 1
       }
-    `)).toThrow();
+    `)).toThrow("Cannot bind 'p Point' to a value that is (Integer, Integer)");
+  });
+
+  it('values bound to a name of a term', () => {
+    expect(() => compileSource(`
+      term Point(Integer, Integer)
+      @go = {
+        p Point = 1, 2
+        return result: 1
+      }
+    `)).toThrow("Cannot bind 'p Point' to a value that is (Integer, Integer)");
+  });
+
+  it('a tuple bound to a name of a union', () => {
+    expect(() => compileSource(`
+      @go = {
+        x Integer | null = (1, 2)
+        return result: 1
+      }
+    `)).toThrow("Cannot bind 'x Integer | null' to a value that is (Integer, Integer)");
   });
 });

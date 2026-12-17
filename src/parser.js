@@ -16,7 +16,7 @@ import { lowerBaseLayers } from './base_layers.js';
 import { lowerSuperCalls, lowerFunctionSupers, lowerInheritedAppends } from './super_calls.js';
 import { hoistTypeNamespaces } from './type_namespaces.js';
 import { settleInitExits } from './init_exits.js';
-import { lowerClauseList, isPatternClause } from './clause_lists.js';
+import { lowerClauseList, asNamedBody } from './clause_lists.js';
 import { settleValueClauses } from './value_clauses.js';
 import { settleDeclines } from './declines.js';
 import { resolveSuperclassChain } from './subclass.js';
@@ -1330,7 +1330,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       return;
     }
-    throw new Error('function signature mismatch');
+    const list = rhsExpr.type === 'ListLiteral';
+    throw new Error(`function signature mismatch: expected ${fnSig}, got ${list ? 'a List' : 'a value'}, which isn't a function${list && !rhsExpr.elements?.length ? ": the empty overload is '()'" : ''}`);
   }
 
   function peekPastNewlines(from) {
@@ -1475,6 +1476,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     expect('RPAREN');
     bareFuncAllowed = _prevBare;
     if (hasNamed) args.push(AST.namedArgsBag(namedArgs));
+    // `f(())`: the empty tuple alone in a call's parens is its args, none
+    // (notes/overloads-are-tuples-2026-12-15.md).
+    if (args.length === 1 && args[0].emptyTuple) return [];
     return args;
   }
 
@@ -1969,7 +1973,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           break;
         }
         body.push(AST.returnNode(parseReplyFields(true) ));
-      } else if (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN') {
+      } else if (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN' && STATEMENT_ENDS.has(tokens[pos + 2]?.type)) {
         // Void marker `()` as tail expression — pushes empty Return that the
         // outer braced-body normalizer collapses to returnType = '()'.
         take(); take();
@@ -2183,7 +2187,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return params;
   }
 
-  // ── Clause lists (src/clause_lists.js) ──────────────────────────────────────
+  // ── Overloads in parens: their clauses (src/clause_lists.js) ─────────────────
   // An entry is a clause when an `->` follows at its depth before it ends: at the
   // end of its line, or, in a one-line list, at its comma. `else` starts one too.
   function clauseAhead(lineMode) {
@@ -2216,12 +2220,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (peek().type === 'IDENT' && ['COMMA', '->'].includes(tokens[pos + 1]?.type)) {
         heads.push({ kind: 'bind', name: take().value, type: null });
       } else if (peek().type === 'LPAREN') {
-        // `(n Integer)`: typed params; any other `( … )`, a condition.
+        // `(n Integer)`, `(0, y)`: params, a value among them a literal head; any other
+        // `( … )`, a condition.
         const save = pos;
         let params = null;
         try { params = parseFunctionParamsParen(); } catch { /* not params: a condition */ }
         if (params && params.length && (peek().type === '->' || peek().type === 'COMMA')) {
-          heads.push(...params.map(p => ({ kind: 'bind', name: p.name, type: p.type ?? null })));
+          heads.push(...params.map(p => (p.matchValues ? { kind: 'lit', values: p.matchValues } : { kind: 'bind', name: p.name, type: p.type ?? null })));
         } else {
           pos = save;
           if (condition) throw new Error('A clause has one condition: join them with `and`');
@@ -2246,10 +2251,123 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     expect('RBRACE');
     return { stmts };
   }
-  // A clause with no pattern is a function: in a list of functions, it stays one.
-  function clauseFunction(c) {
-    const params = c.heads.map(h => ({ name: h.name, type: h.type, positional: true }));
-    return c.body.stmts ? AST.functionNode(params, c.body.stmts) : AST.functionNode(params, null, { expr: c.body.expr });
+  // A clause that opens with a pattern: a literal, a condition, or `else`. A lambda's
+  // params (`(n Integer) -> …`) and bare names are a clause with no pattern.
+  function patternClauseAhead() {
+    if (atKw('else') || LITERAL_START()) return true;
+    if (peek().type !== 'LPAREN') return false;
+    // Params (a lambda's, or one typed head of several on a line): a pattern when a value
+    // is among them, `(0, y)`.
+    const save = pos;
+    try {
+      const params = parseFunctionParamsParen();
+      if (['->', '-->', 'COMMA', 'COLON', 'LBRACE'].includes(peek().type)) return params.some(p => p.matchValues);
+    } catch { /* not params */ } finally { pos = save; }
+    return true; // a condition
+  }
+  // The entries of the paren group whose `(` was just taken: how many, a line break or a
+  // comma apart at its depth.
+  function groupEntriesAhead() {
+    let entries = 0, inEntry = false;
+    for (let j = pos, depth = 0; j < tokens.length; j++) {
+      const t = tokens[j].type;
+      if (t === 'EOF') break;
+      if (depth === 0 && t === 'RPAREN') break;
+      if (t === 'LPAREN' || t === 'LBRACKET' || t === 'LBRACE') depth++;
+      else if (t === 'RPAREN' || t === 'RBRACKET' || t === 'RBRACE') depth--;
+      if (depth === 0 && (t === 'NEWLINE' || t === 'BLOCK_SEP' || t === 'COMMA')) { inEntry = false; continue; }
+      if (!inEntry) { entries++; inEntry = true; }
+    }
+    return entries;
+  }
+  // The entries of the paren group whose `(` was just taken, read for clauses: whether every
+  // entry is one, and whether one has a pattern (which no value has). An entry ends at a line
+  // break, or a comma after its `->` (before it, on a line of its own, commas part its heads).
+  function groupClausesAhead() {
+    const save = pos;
+    let all = true, pattern = false;
+    try {
+      while (pos < tokens.length && peek().type !== 'RPAREN' && peek().type !== 'EOF') {
+        if (['NEWLINE', 'BLOCK_SEP', 'COMMA'].includes(peek().type)) { pos++; continue; }
+        const atLineStart = ['NEWLINE', 'BLOCK_SEP'].includes(tokens[pos - 1]?.type);
+        const clause = clauseAhead(atLineStart);
+        if (!clause) all = false;
+        else if (patternClauseAhead()) pattern = true;
+        let arrow = !clause;
+        for (let depth = 0; pos < tokens.length; pos++) {
+          const t = tokens[pos].type;
+          if (t === 'EOF' || (depth === 0 && t === 'RPAREN')) break;
+          if (t === 'LPAREN' || t === 'LBRACKET' || t === 'LBRACE') depth++;
+          else if (t === 'RPAREN' || t === 'RBRACKET' || t === 'RBRACE') depth--;
+          else if (depth === 0 && t === '->') arrow = true;
+          else if (depth === 0 && (t === 'NEWLINE' || t === 'BLOCK_SEP' || (t === 'COMMA' && (arrow || !atLineStart)))) break;
+        }
+      }
+    } finally { pos = save; }
+    return { all, pattern };
+  }
+  // A paren group is an overload when every entry is a clause (notes/overloads-are-tuples-2026-12-15.md),
+  // and there are several or one has a pattern; an entry that's a value makes it a tuple,
+  // `(() -> 1, 2)`. A pattern is never a value, so a group with one is an overload, and an
+  // entry that isn't a clause is an error there. 'lone': one function alone in the group, on a
+  // line of its own, which is that function.
+  function clauseGroupAhead() {
+    const save = pos;
+    try {
+      const broken = skipListBreaks();
+      if (!clauseAhead(broken)) return false;
+      pos = save;
+      const { all, pattern } = groupClausesAhead();
+      if (pattern) return true;
+      if (!all) return false;
+      const n = groupEntriesAhead();
+      return n > 1 ? true : broken ? 'lone' : false;
+    } finally { pos = save; }
+  }
+  // Where an empty reply `()` ends: a `()` followed by more is a value, `() |> f`.
+  const STATEMENT_ENDS = new Set([undefined, 'NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'RPAREN', 'RBRACKET', 'COMMA', 'SEMICOLON']);
+  // `()` or `Function()` at `pos`, the whole of a bind's value: the empty overload. `() -> …`
+  // is a function, and `() |> f` a pipe.
+  const emptyOverloadAhead = () => (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN' && ['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', undefined].includes(tokens[pos + 2]?.type))
+    || (peek().type === 'IDENT' && peek().value === 'Function' && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN');
+  const takeEmptyOverload = () => { if (take().type === 'IDENT') take(); take(); };
+  // A bind's value that is one function in parens, `f = ((x Integer) -> x * 2)`, or alone on
+  // its line in a group, is that function: the parens (and the breaks inside them) go, and
+  // the bind reads the function as written bare.
+  function unwrapLoneFunction() {
+    if (peek().type !== 'LPAREN') return;
+    const close = closeOf(pos);
+    if (close < 0 || !['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', undefined].includes(tokens[close + 1]?.type)) return;
+    pos++;
+    let group;
+    try { group = clauseGroupAhead(); } finally { pos--; }
+    let first = pos + 1;
+    while (['NEWLINE', 'BLOCK_SEP'].includes(tokens[first]?.type)) first++;
+    const fnStart = isParenFunctionStart(first) || tokens[first]?.type === 'LBRACE' || bareParamsAhead(first);
+    if (group === true || !fnStart) return;
+    pos++;
+    let entries;
+    try { entries = groupEntriesAhead(); } finally { pos--; }
+    if (entries !== 1) return;
+    let last = close - 1;
+    while (['NEWLINE', 'BLOCK_SEP'].includes(tokens[last]?.type)) last--;
+    tokens.splice(last + 1, close - last);
+    tokens.splice(pos, first - pos);
+  }
+  // The clauses of a paren group, up to its `)`.
+  function parseClauseGroup() {
+    const open = pos;
+    const clauses = [];
+    while (peek().type !== 'RPAREN' && peek().type !== 'EOF') {
+      if (skipListBreaks()) continue;
+      expectListSeparator(open, "an overload's clauses");
+      if (peek().type === 'COMMA') { expectItemBeforeComma(open, "an overload's clauses"); consume(); continue; }
+      // A line of its own may be a clause of several bare heads: `0, y -> y`.
+      const atLineStart = ['NEWLINE', 'BLOCK_SEP'].includes(tokens[pos - 1]?.type);
+      if (!clauseAhead(atLineStart)) throw new Error("Every entry of an overload is a clause: 'head -> value'");
+      clauses.push(parseClause(atLineStart));
+    }
+    return lowerClauseList(clauses);
   }
 
   function parseFunction() {
@@ -2370,7 +2488,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return AST.functionNode(params, [], { returnType });
       }
       // Void body: `-> ()` (empty reply, distinct from silent)
-      if (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN') {
+      if (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN' && STATEMENT_ENDS.has(tokens[pos + 2]?.type)) {
         take(); take();
         returnType = '()';
         readonlyParamScopes.pop();
@@ -3233,7 +3351,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const _prevBare = bareFuncAllowed;
         bareFuncAllowed = true;
         let inner;
-        if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
+        const group = peek().type === 'RPAREN' ? null : clauseGroupAhead();
+        if (peek().type === 'RPAREN') {
+          // `()`: the empty tuple, which is the empty overload.
+          inner = Object.assign(AST.objectConstructor([]), { emptyTuple: true });
+        } else if (group === true) {
+          inner = parseClauseGroup();
+        } else if (group === 'lone') {
+          skipListBreaks();
+          inner = severalBareParamsAhead() ? parseFunction() : parseExpr();
+          skipListBreaks();
+        } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
           // A tuple led by a named field: \`(k: 1)\`, \`(k: 1, j: 2)\` (notes/tuple-is-a-form-2026-12-07.md).
           inner = parseInlineObject();
         } else {
@@ -3271,7 +3399,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         result = buildInterpolatedString(tok.parts);
       } else if (tok.type === 'LBRACKET') {
         const elements = [];
-        const clauses = [];
         const listOpen = pos;
         while (peek().type !== 'RBRACKET' && peek().type !== 'EOF') {
           if (skipListBreaks()) continue;
@@ -3279,17 +3406,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'list elements'); consume(); continue; }
           // A line of its own may be a function of several bare params: `a, b -> a + b`.
           const atLineStart = ['NEWLINE', 'BLOCK_SEP'].includes(tokens[pos - 1]?.type);
-          if (clauseAhead(atLineStart)) { clauses.push(parseClause(atLineStart)); elements.push(null); continue; }
           elements.push(atLineStart && severalBareParamsAhead() ? parseFunction() : parseExpr());
         }
         expect('RBRACKET');
-        if (clauses.some(isPatternClause)) {
-          if (elements.some(e => e !== null)) throw new Error("Every entry of a clause list is a clause: 'head -> value'");
-          result = lowerClauseList(clauses);
-        } else {
-          let c = 0;
-          result = AST.listLiteral(elements.map(e => e ?? clauseFunction(clauses[c++])));
-        }
+        result = AST.listLiteral(elements);
       } else if (tok.type === 'REGEX') {
         result = AST.regexLiteral(tok.pattern, tok.flags);
       } else if (tok.type === 'DISCARD') {
@@ -3746,6 +3866,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // or as `(value)` after a bare name. False when what follows isn't a callee.
   function splicePipedValue(value) {
     let j = pos;
+    // `v |> &f`: the function `&f` names, called as `f` is.
+    if (tokens[j]?.type === 'AMPERSAND_IDENT' && !['LPAREN', 'DOT', 'LBRACKET'].includes(tokens[j + 1]?.type)) tokens[j] = { ...tokens[j], type: 'IDENT' };
     if (tokens[j]?.type === 'AT') j++;
     if (tokens[j]?.type !== 'IDENT' && !(tokens[j]?.type === 'KEYWORD' && ['self', 'base', 'class'].includes(tokens[j].value))) return false;
     j++;
@@ -3772,11 +3894,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     while (atPipe()) {
       while (peek().type === 'NEWLINE') take();
       takeOp(); // |>
-      // Into a clause list: the list is called with the value (settleClauseCalls).
-      if (peek().type === 'LBRACKET') {
-        const list = parsePrimary();
-        if (list.type !== 'Function') throw new Error("The right of '|>' is a call or a function: a list piped into is a clause list, 'head -> value' per entry");
-        left = { ...AST.functionCallExpr(list, [left]), ...(list.matchesInput && { matchesInput: true }) };
+      // Into an overload written in parens: it's called with the value (settleClauseCalls).
+      if (peek().type === 'LPAREN') {
+        const fn = parsePrimary();
+        if (fn.type !== 'Function') throw new Error("The right of '|>' is a call or a function: 'v |> f(a)', 'v |> f' or 'v |> (head -> value, …)'");
+        left = { ...AST.functionCallExpr(fn, left.emptyTuple ? [] : [left]), ...(fn.matchesInput && { matchesInput: true }) };
         continue;
       }
       if (!splicePipedValue(left)) throw new Error("The right of '|>' is a call or a function: 'v |> f(a)' or 'v |> f'");
@@ -3904,10 +4026,18 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   const REPLY_LIST_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'RPAREN', 'RBRACKET', 'SEMICOLON']);
+  const parenListEndsReply = () => {
+    const close = closeOf(pos);
+    const after = tokens[close + 1];
+    return close < 0 || REPLY_LIST_ENDS.has(after?.type) || (after?.type === 'KEYWORD' && ['as', 'else', 'end'].includes(after.value));
+  };
+  // A paren group at `pos` that is an overload, its entries clauses.
+  const atClauseGroup = () => { pos++; try { return !!clauseGroupAhead(); } finally { pos--; } };
   function parseReplyFieldList(sameLine) {
     const fields = [];
     // \`-> (m = n + 1) * 2\`: a bind in parens is a value, not a field list.
-    const hasParen = peek().type === 'LPAREN' && !bindAheadAt(pos + 1);
+    // A paren group the reply goes on past (`return () |> f`), or an overload, is a value.
+    const hasParen = peek().type === 'LPAREN' && !bindAheadAt(pos + 1) && parenListEndsReply() && !atClauseGroup();
     if (hasParen) take();
     const listOpen = pos;
     // Fields are separated by a comma or a line break; a field directly after
@@ -4374,6 +4504,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const PAREN_OBJECT_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'EOF', 'RBRACE', 'SEMICOLON']);
   function atParenObject() {
     if (peek().type !== 'LPAREN') return false;
+    // A group of clauses is an overload, its commas parting clauses.
+    if (atClauseGroup()) return false;
     const first = tokens[pos + 1];
     let comma = false;
     let depth = 0;
@@ -4513,12 +4645,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     take(); // EQUALS
     declareLocal(name);
     if (isRefDecl) addRef(name, typeName);
-    // `f (Integer) -> (Text) = []` (or `= Function()`): the empty clause list, typed
+    // `f (Integer) -> (Text) = ()` (or `= Function()`): the empty overload, typed
     // by its declaration, which `f << …` appends to.
-    const emptyList = peek().type === 'LBRACKET' && tokens[pos + 1]?.type === 'RBRACKET';
-    const emptyFunction = peek().type === 'IDENT' && peek().value === 'Function' && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN';
-    if (!isRefDecl && typeof typeName === 'string' && /[-=~]>/.test(typeName) && (emptyList || emptyFunction)) {
-      take(); take(); if (emptyFunction) take();
+    if (!isRefDecl && typeof typeName === 'string' && /[-=~]>/.test(typeName) && emptyOverloadAhead()) {
+      takeEmptyOverload();
       functionNames.add(name);
       if (onEmptyClauses) onEmptyClauses(name, typeName);
       else body.push(AST.assign(name, Object.assign(AST.functionNode([], []), { emptyOverload: true, declaredType: typeName })));
@@ -5012,9 +5142,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
         take(); // EQUALS
         declareLocal(name);
-        // name = Function() — empty overload initializer
-        if (peek().type === 'IDENT' && peek().value === 'Function' && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN') {
-          take(); take(); take(); // Function ( )
+        // name = () or Function(): the empty overload
+        if (emptyOverloadAhead()) {
+          takeEmptyOverload();
           functionNames.add(name);
           body.push(AST.assign(name, Object.assign(AST.functionNode([], []), { emptyOverload: true })));
         // name = *TypeName(args) — ref constructor form
@@ -5286,11 +5416,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const isCtorCall = t === 'IDENT' && peek().value !== 'Function' && tokens[pos + 1]?.type === 'LPAREN' && !typePatternParamAhead();
       const isLiteral = t === 'NUMBER' || t === 'STRING' || t === 'LBRACKET' ||
         (t === 'KEYWORD' && (peek().value === 'true' || peek().value === 'false'));
-      if (isLiteral || isCtorCall) {
+      // An overload in parens, `@op = ( … )`: its clauses.
+      const isClauseGroup = t === 'LPAREN' && (() => { pos++; try { return clauseGroupAhead() === true; } finally { pos--; } })();
+      if (isLiteral || isCtorCall || isClauseGroup) {
         const value = parseExpr();
-        // A clause list bound to a public name is that function (src/clause_lists.js).
+        // An overload bound to a public name is that function (src/clause_lists.js).
         if (value.type === 'Function' && value.clauseList) {
-          return Object.assign(AST.functionDecl('@' + op, value.params, value.body), value.matchesInput ? { matchesInput: true } : {});
+          return Object.assign(AST.functionDecl('@' + op, value.params, asNamedBody(value.body)), value.matchesInput ? { matchesInput: true } : {});
         }
         const inferLitType = (v) => {
           if (!v) return null;
@@ -5336,10 +5468,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // ── Same-line operator: = (create), or already consumed <</>>/nothing ──
     if (overloadMode === 'create' && peek().type === 'EQUALS') {
       take(); // eat the =
+      unwrapLoneFunction();
 
-      // ── Function() — empty overload initializer ────────────────────
-      if (peek().type === 'IDENT' && peek().value === 'Function' && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN') {
-        take(); take(); take(); // Function ( )
+      // ── () or Function(): the empty overload ───────────────────────
+      if (emptyOverloadAhead()) {
+        takeEmptyOverload();
         return AST.functionDecl('@' + op, [], [], { emptyOverload: true });
       }
       // ── Reject non-function values: @x = "hello", @x = 42, etc. ───
@@ -6326,9 +6459,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // ── Definition: name = ... or name << (..) / name << *(..) ──
         if (peek().type === 'EQUALS' || _identOverloadMode !== 'create') {
           if (peek().type === 'EQUALS') take(); // eat the = (already consumed << for overloads)
-          // ── Function() — empty overload initializer ──────────────────
-          if (peek().type === 'IDENT' && peek().value === 'Function' && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN') {
-            take(); take(); take(); // Function ( )
+          // ── () or Function(): the empty overload ─────────────────────
+          if (emptyOverloadAhead()) {
+            takeEmptyOverload();
             functionNames.add(op);
             functions.push(AST.functionDecl(op, [], [], { emptyOverload: true }));
             continue;
@@ -6389,6 +6522,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             continue;
           }
           // Value assignment: name = expr (not a function body)
+          unwrapLoneFunction();
           const _valueTok = peek().type;
           const _isParensFnStart = _valueTok === 'LPAREN' && isParenFunctionStart(undefined, true);
           const _isBareFnStart = _valueTok === 'IDENT' && bareParamsAhead();
@@ -6402,9 +6536,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               liveTextNames.add(op);
               continue;
             }
-            // A clause list bound to a name is that function (src/clause_lists.js).
+            // An overload bound to a name is that function (src/clause_lists.js).
             if (value.type === 'Function' && value.clauseList) {
-              functions.push(Object.assign(AST.functionDecl(op, value.params, value.body, { overloadMode: _identOverloadMode }), value.matchesInput ? { matchesInput: true } : {}));
+              functions.push(Object.assign(AST.functionDecl(op, value.params, asNamedBody(value.body), { overloadMode: _identOverloadMode }), value.matchesInput ? { matchesInput: true } : {}));
               continue;
             }
             // Service coercion: name = ref as { @method: ... }
@@ -8047,7 +8181,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     visit(program.actors);
   }
 
-  // A clause list called where it's written (`v |> [ … ]`) is a function of the
+  // A function or overload called where it's written (`v |> ( … )`) is a function of the
   // actor it's in, `__clausesN`, called in its place. The names of the enclosing
   // function it reads (params, locals) go along as arguments after its own. It's
   // named with `!` when it writes, so the function calling it writes too: an
@@ -8086,17 +8220,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             return out.some((x, i) => x !== node[i]) ? out : node;
           }
           if (node.type === 'Function') return node;
-          if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Function' && node.callee.clauseList) {
+          if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Function') {
             const list = node.callee;
             const own = new Set(list.params.map(p => p.name));
-            const free = [...namesIn(list.body)].filter(x => !own.has(x) && bound.has(x));
+            const free = [...namesIn(list.body ?? list.expr)].filter(x => !own.has(x) && bound.has(x));
             const name = `__clauses${n++}${writes(list.body) ? '!' : ''}`;
             const params = [
               // An untyped head takes the subject's type, which validation knows (src/validate.js typeSlotLambdas).
               ...list.params.map(p => (p.typeEnc === undefined ? { ...p, typeEnc: 'Anything', fromSlot: true } : p)),
               ...free.map(x => ({ name: x, positional: true, typeEnc: bound.get(x) })),
             ];
-            actor.functions.push(Object.assign(AST.functionDecl(name, params, list.body), list.matchesInput ? { matchesInput: true } : {}));
+            // A lambda of one value replies it.
+            const body = list.body ? asNamedBody(list.body) : [AST.reply([{ expr: list.expr, type: null, positional: true }])];
+            actor.functions.push(Object.assign(AST.functionDecl(name, params, body), list.returnType ? { returnType: list.returnType } : {}, list.matchesInput ? { matchesInput: true } : {}));
             return { ...node, callee: AST.identifier(name), args: [...lift(node.args), ...free.map(x => AST.identifier(x))] };
           }
           let out = node;

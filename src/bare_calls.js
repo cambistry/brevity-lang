@@ -69,12 +69,17 @@ export function lowerBareCalls(ast) {
       const lambdas = functionLocals(fn);
       // What a bare `name` means here: a call (zero required params), an error,
       // or nothing to do.
+      // An overload's clauses, the empty one's none, take no call of no args by name alone.
       const resolve = (name) => {
-        if (lambdas.has(name)) return { params: lambdas.get(name).params ?? [] };
+        if (lambdas.has(name)) {
+          const fn = lambdas.get(name);
+          return fn.emptyOverload ? { overload: true } : { params: fn.params ?? [] };
+        }
         if (declared.has(name) || cells.has(name)) return null;
         const decls = byName.get(name);
         if (!decls) return null;
-        const zero = decls.find(d => required(d.params).length === 0);
+        const zero = decls.find(d => !d.emptyOverload && required(d.params).length === 0);
+        if (!zero && decls.some(d => d.emptyOverload)) return { overload: true };
         return { params: zero ? [] : decls[0].params ?? [] };
       };
       const asCall = (name, node) => {
@@ -83,6 +88,9 @@ export function lowerBareCalls(ast) {
         }
         const target = resolve(name);
         if (!target) return null;
+        if (target.overload) {
+          throw new Error(`'${name}' is an overload, which takes no call by its name alone: call it '${name}(…)', or use &${name} for the function itself`);
+        }
         if (required(target.params).length > 0) {
           throw new Error(`'${name}' takes arguments — call it '${name}(…)', or use &${name} for the function itself`);
         }
