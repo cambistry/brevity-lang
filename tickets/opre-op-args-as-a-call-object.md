@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/opre-op-args-as-a-call-object
 ---
 # Opre: an op's args travel as a call object
 
