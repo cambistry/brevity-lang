@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/typed-tree-rust-values-describe-themselves
+commit: https://github.com/cambistry/brevity-lang/commit/11e0df69c4fe4cb3ef2b87ae3b75385a17816ed8
 ---
 # Typed tree: rust values describe themselves, crossing in one place
 
