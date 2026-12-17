@@ -1,6 +1,6 @@
-# CAM Test Messages
+# Plover Test Messages
 
-LLM orientation: this directory covers test-only CAM messages used by the test
+LLM orientation: this directory covers test-only Plover messages used by the test
 harness. These messages are for inspection and controlled mutation.
 
 ## `test.get`

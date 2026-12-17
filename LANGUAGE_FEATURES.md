@@ -29,9 +29,9 @@ notes themselves to stay explanatory rather than test-oriented.
 - [`reduce`](__tests__/keywords/reduce.md)
 - [`as` clauses](__tests__/keywords/self_as.md)
 
-## CAM / Interop
+## Plover / Interop
 
-- [CAM / Interop Overview](__tests__/cam/index.md)
+- [Plover / Interop Overview](__tests__/cam/index.md)
 - [Remote Interop](__tests__/cam/interop.md)
 - [Remote Actors](__tests__/cam/remote_instance.md)
 
@@ -81,7 +81,7 @@ notes themselves to stay explanatory rather than test-oriented.
 ## Marshal / Lifecycle
 
 - [Marshal / Lifecycle](__tests__/marshal/index.md)
-- [CAM Test Messages](__tests__/cam_test/index.md)
+- [Plover Test Messages](__tests__/cam_test/index.md)
 
 ## Runtime / Errors / Syntax
 

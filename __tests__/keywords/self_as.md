@@ -22,7 +22,7 @@ n Integer = One()
 t Text = One()
 ```
 
-## CAM Message Form
+## Plover Message Form
 
 File-level actors can respond to type projection messages:
 

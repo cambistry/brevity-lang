@@ -22,7 +22,7 @@ and then compile with the resolved context.
 - `subclass_interface.test.js`: subclass class surfaces, parent spreads,
   multi-parent rendering (`C A ^ B ^ *(c: Integer) -> { … }`).
 - `dependency_injection.test.js`: file-level dependency declarations and
-  outgoing CAM messages.
+  outgoing Plover messages.
 - `interface_notation.test.js`: service-document entry forms, invalid forms,
   props and cells, constructor profiles in source.
 

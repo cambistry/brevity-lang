@@ -1,8 +1,10 @@
-# CAM: The Contextual Actor Model
+# Plover: Actors and Messages
 
-CAM, the Contextual Actor Model, is the organizing idea behind Brevity.
+Brevity is a language for actors that speak Plover, a JSON message protocol.
+This document introduces the actor model Brevity is built around and the Plover
+messages that carry it.
 
-In CAM, a program is a tree of actors. Each actor has behavior, state, a public
+In Brevity, a program is a tree of actors. Each actor has behavior, state, a public
 message surface, and a context that determines which other actors it can
 address. A child actor is not a "subobject" inside a parent. It is a
 participant whose identity and authority are defined by where it lives in the
@@ -16,8 +18,8 @@ Application systems are mostly boundary management.
 
 They receive a message, consult state, call another service, transform a
 result, send a reply, create a child, subscribe to future values, or hand work
-to another runtime. CAM treats those actions as one family of operations:
-message traffic between contextual actors.
+to another runtime. Brevity treats those actions as one family of operations:
+Plover messages between contextual actors.
 
 That gives Brevity one steady model across several situations:
 
@@ -57,7 +59,7 @@ producing an actor rather than a value.
 This is the more accurate axis than "actors are not objects." An actor is never
 copied as a value is: it's passed as its address, and the address is the value
 (`k = Counter` holds the actor `Counter`). The word "object" was always doing two jobs — naming a record-shaped
-datum and naming a runtime entity with methods. CAM separates those: shaped
+datum and naming a runtime entity with methods. Brevity separates those: shaped
 data is a value, message-receiving identity is an actor.
 
 For the full vocabulary, see
@@ -103,9 +105,9 @@ routes internal behavior through actor dispatch, preserving the idea that actor
 behavior is addressed by messages even when the compiler can optimize local
 execution.
 
-## Messages Use `op` and `re`
+## Plover Messages Use `op` and `re`
 
-A normal CAM request names an operation with `op`. If the operation replies, the
+A normal Plover request names an operation with `op`. If the operation replies, the
 reply comes back as `re` with the same `id`. An op's args are a tuple, always a list
 before its name: positional values in order, named values in a final map
 (`op: [[3], "inc"]`, `op: [[1, { "k": 2 }], "f"]`); an op with no args is its name
@@ -211,10 +213,10 @@ open for future values.
 
 ## Runtime Boundaries Are Actor Boundaries
 
-Brevity compiles to multiple targets because CAM does not require every actor to
-share one implementation language. A JavaScript actor, a Rust actor, an Erlang
+Brevity compiles to multiple targets because Plover does not require every actor
+to share one implementation language. A JavaScript actor, a Rust actor, an Erlang
 actor, a browser-hosted actor, and a native service can all participate if they
-speak the message protocol.
+speak Plover.
 
 That is the practical interop story:
 
@@ -223,12 +225,12 @@ That is the practical interop story:
 - The host routes messages.
 - Foreign code can join by behaving like an actor.
 
-CAM is therefore also Brevity's foreign-function model. The foreign boundary is
+Plover is therefore also Brevity's foreign-function model. The foreign boundary is
 not an escape from the language model; it is another actor boundary.
 
-## What CAM Does Not Claim
+## What Plover Does Not Claim
 
-CAM is the application model, not a promise that this repository already
+Plover is the message protocol, not a promise that this repository already
 contains every piece of distributed infrastructure.
 
 Discovery, edge establishment, durable routing, deployment, cryptography, and
@@ -238,6 +240,6 @@ transport-specific machinery throughout the source.
 
 ## Brevity In One Sentence
 
-Brevity is CAM made writable: a compact language for defining contextual actors
+Brevity makes Plover actors writable: a compact language for defining contextual actors
 whose public behavior, dependencies, state, and cross-runtime interactions are
 all expressed as message-shaped code.

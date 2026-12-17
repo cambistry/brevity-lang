@@ -4,7 +4,7 @@ This directory is the public documentation index for Brevity.
 
 Brevity is best read from the model outward:
 
-1. [CAM: The Contextual Actor Model](./CAM.md)
+1. [Plover: Actors and Messages](./PLOVER.md)
 2. [Values and Actors](./VALUES_AND_ACTORS.md)
 3. [Language Overview](../LANGUAGE_OVERVIEW.md)
 4. [Writing Brevity Quickly](./LLM_WRITING_BREVITY.md)
@@ -16,7 +16,8 @@ Brevity is best read from the model outward:
 
 ## Start Here
 
-- [CAM](./CAM.md) explains the actor/message model Brevity is built around.
+- [Plover](./PLOVER.md) explains the actor model Brevity is built around and
+  the protocol its messages use.
 - [Values and Actors](./VALUES_AND_ACTORS.md) explains the runtime axis: what
   values are, what actors are, and how the prefix `*` sigil promotes one to
   the other.
@@ -33,7 +34,7 @@ Brevity is best read from the model outward:
 The feature notes are written alongside tests. They are useful when you want to
 see how a language idea behaves in concrete cases.
 
-- [CAM / Interop](../__tests__/cam/index.md)
+- [Plover / Interop](../__tests__/cam/index.md)
 - [Classes](../__tests__/constructors/index.md)
 - [Functions](../__tests__/functions/index.md)
 - [Keywords](../__tests__/keywords/index.md)

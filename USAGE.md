@@ -19,7 +19,7 @@ const output = compile(ast, { target: 'js' });
 
 - `ast`: parsed Brevity AST
 - `interface.params`: the file actor's manifest
-- `interface.service`: the Opre service document for the public surface, as JSON
+- `interface.service`: the Plover service document for the public surface, as JSON
   (`notes/opre-type-encoding-2026-11-21.md`)
 
 `compile()` takes that AST and emits source for `js`, `rust`, or `erlang`.
@@ -277,7 +277,7 @@ Some internal senders bypass normal external validation rules:
 
 ## Capture and hydrate
 
-Actors support state capture and restore through CAM messages.
+Actors support state capture and restore through Plover messages.
 
 Capture:
 

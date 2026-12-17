@@ -42,4 +42,4 @@ Do not try to use the whole language. Prefer boring, explicit forms.
 - Keep dependency interfaces explicit in `use` entries.
 - Treat transport, discovery, and cluster infrastructure as surrounding services
   unless the app explicitly implements them.
-- Use documented wire examples only when the task is about CAM protocol.
+- Use documented wire examples only when the task is about the Plover protocol.

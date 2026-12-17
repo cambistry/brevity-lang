@@ -1,6 +1,6 @@
-# CAM / Interop
+# Plover / Interop
 
-LLM orientation: this directory documents tested CAM boundary behavior. Prefer
+LLM orientation: this directory documents tested Plover boundary behavior. Prefer
 these tests when writing about cross-actor calls, remote dependencies, actor
 construction, callback flow, and outgoing wire messages.
 
@@ -10,7 +10,7 @@ construction, callback flow, and outgoing wire messages.
 - A dependency entry binds a path or name to a local alias: `"Remote": Remote`.
 - Inline service constraints are the safest examples:
   `"Remote": Remote { get (url: Text) -> (response: Text) }`.
-- Calls to dependency aliases send CAM messages to the alias address.
+- Calls to dependency aliases send Plover messages to the alias address.
 - Replying calls suspend the current continuation until a matching `re` arrives.
 - Silent calls end in `...` and do not produce a value.
 - Source form for a remote actor binding: `view = *Name(...)`. Construction
@@ -20,7 +20,7 @@ construction, callback flow, and outgoing wire messages.
 ## Important Tests
 
 - `external_send.test.js`: a dot call to a declared dependency sends an outgoing
-  CAM message, then resumes on reply.
+  Plover message, then resumes on reply.
 - `interop.test.js`: request/reply, silent cross-actor calls, three-actor chains,
   and callbacks.
 - `protected_labels.test.js`: a protected label on the wire takes a leading

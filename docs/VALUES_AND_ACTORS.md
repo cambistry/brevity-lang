@@ -137,7 +137,7 @@ becomes load-bearing:
 - An actor is **passed as an address**. The receiver can send messages to the
   same actor the sender was holding.
 
-On the wire (CAM messages), this distinction is direct:
+On the wire (Plover messages), this distinction is direct:
 
 - Values appear inline in `op`, `re`, and `ty` payloads.
 - Actors appear as address tokens (`#<Type/id>` style).
@@ -181,7 +181,7 @@ The verb form is **construct** (not "instantiate"). The noun for the act is
 
 ## Related Reading
 
-- [CAM](./CAM.md) — the message and context model that actors live in
+- [Plover](./PLOVER.md) — the message and context model that actors live in
 - [Language Overview](../LANGUAGE_OVERVIEW.md) — source-level shape, including
   actors with a `new`, types, and cells
 - [Syntax Crib](./SYNTAX_CRIB.md) — compact pattern sheet

@@ -1,11 +1,12 @@
 # Brevity
 
-Brevity is a language for writing actors in the Contextual Actor Model, or CAM.
+Brevity is a language for writing actors that speak Plover, a JSON message
+protocol.
 
-CAM is the center of the project: software is a tree of actors, actors
-communicate by messages, and every actor is understood in the context that hosts
-it. Brevity is the source language that makes that model small enough to write
-directly.
+Actors are the center of the project: software is a tree of actors, actors
+communicate by Plover messages, and every actor is understood in the context
+that hosts it. Brevity is the source language that makes that model small enough
+to write directly.
 
 The file is the actor. Its public surface is the set of messages it accepts.
 Its dependencies are actors in its surrounding context. Its state can be
@@ -15,21 +16,21 @@ the conceptual model.
 Brevity currently compiles to JavaScript, Rust, Erlang, and a browser-oriented
 JavaScript host.
 
-## Why CAM
+## Why Actors and Plover
 
 Most application code has to cross boundaries: process boundaries, language
 boundaries, trust boundaries, device boundaries, and time boundaries between
-state capture and replay. CAM treats those boundaries as the ordinary shape of
-the program instead of as exceptional infrastructure.
+state capture and replay. Brevity treats those boundaries as the ordinary shape
+of the program instead of as exceptional infrastructure.
 
-In CAM:
+In Brevity's model:
 
 - an actor is the unit of behavior
 - a message is the unit of interaction
 - an actor's context defines what it can address
 - public handlers define the actor's message surface
 - actor state can be captured and hydrated through the same model
-- foreign runtimes are just actors that speak the protocol
+- foreign runtimes are just actors that speak Plover
 
 Brevity exists to make that model feel local while keeping the boundary visible.
 Calling another actor can read like a function call, but the source still knows
@@ -93,7 +94,8 @@ The call is a typed message across an explicit boundary.
 ## Repository Map
 
 - [docs/README.md](./docs/README.md) is the documentation index.
-- [docs/CAM.md](./docs/CAM.md) introduces the Contextual Actor Model.
+- [docs/PLOVER.md](./docs/PLOVER.md) introduces Brevity's actor model and the
+  Plover protocol.
 - [docs/VALUES_AND_ACTORS.md](./docs/VALUES_AND_ACTORS.md) explains the
   value/actor runtime axis.
 - [LANGUAGE_OVERVIEW.md](./LANGUAGE_OVERVIEW.md) gives the compact language
@@ -114,7 +116,7 @@ The call is a typed message across an explicit boundary.
 
 Brevity is early, experimental language infrastructure. The compiler, runtime
 targets, tests, and design notes are moving together. Public readers should
-start with CAM and the language overview before treating individual notes as
+start with Plover and the language overview before treating individual notes as
 settled specification.
 
 ## Development

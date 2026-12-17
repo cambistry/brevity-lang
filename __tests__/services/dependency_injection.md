@@ -23,7 +23,7 @@ Meaning:
 - `"/services/db"` is the dependency path.
 - `DB` is the local alias used in source.
 - The block is the required service interface.
-- `DB.lookup(:key)` sends a CAM message to `DB` with op `@lookup`.
+- `DB.lookup(:key)` sends a Plover message to `DB` with op `@lookup`.
 
 ## Tested Behavior
 

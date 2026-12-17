@@ -8,7 +8,7 @@ generating current examples.
 
 - Fast generation path: [Writing Brevity Quickly](../docs/LLM_WRITING_BREVITY.md)
   and [Syntax Crib](../docs/SYNTAX_CRIB.md).
-- [CAM / Interop](cam/index.md)
+- [Plover / Interop](cam/index.md)
 - [Classes](classes/index.md)
 - [Destructuring](destructure/index.md)
 - [Functions](functions/index.md)
@@ -18,7 +18,7 @@ generating current examples.
 - [Types](types/index.md)
 - [Core Types](core_types/index.md)
 - [Browser Target](browser/index.md)
-- [CAM Test Messages](cam_test/index.md)
+- [Plover Test Messages](cam_test/index.md)
 - [Compile API Smoke Tests](compile/index.md)
 - [HTML / XML Surface](html/index.md)
 - [Exceptions and Errors](exceptions/index.md)
@@ -41,7 +41,7 @@ generating current examples.
 
 ## Task Routing
 
-- Writing actor files: [CAM / Interop](cam/index.md), [Functions](functions/index.md),
+- Writing actor files: [Plover / Interop](cam/index.md), [Functions](functions/index.md),
   [Values](values/index.md).
 - Mutable state: [Operators](operators/index.md), [Ref Cells](operators/ref.md).
 - Dependencies and remotes: [Services](services/index.md),
@@ -51,5 +51,5 @@ generating current examples.
 - Text, list, and blob operations: [Core Type Methods](core_types/methods.md).
 - Browser or markup output: [Browser Target](browser/index.md),
   [HTML / XML Surface](html/index.md), [XML Surface](xml/index.md).
-- Runtime messages and lifecycle: [CAM Test Messages](cam_test/index.md),
+- Runtime messages and lifecycle: [Plover Test Messages](cam_test/index.md),
   [Marshal / Lifecycle](marshal/index.md).

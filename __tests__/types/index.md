@@ -207,5 +207,5 @@ fields and params bracketed, required positional, `[optional positional]`, requi
 - Use `Name(args)` for value construction.
 - Do not confuse values with actors. A `Point(1, 2)` is a value; `*Point(1, 2)`
   is an actor with the same shape.
-- Field access on type values is local, not a CAM message hop.
+- Field access on type values is local, not a Plover message hop.
 - Use `*Name(args)` when constructing an actor rather than a value.

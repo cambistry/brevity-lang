@@ -1,10 +1,10 @@
 # Brevity Language Overview
 
-Brevity is an actor-first language for the Contextual Actor Model, or CAM. CAM
-is the idea that programs are trees of contextual actors that communicate by
-messages. Brevity gives that model a compact source form.
+Brevity is an actor-first language. Programs are trees of contextual actors
+that communicate by Plover messages, a JSON protocol. Brevity gives that model a
+compact source form.
 
-For the conceptual introduction, start with [docs/CAM.md](./docs/CAM.md). For
+For the conceptual introduction, start with [docs/PLOVER.md](./docs/PLOVER.md). For
 the runtime value/actor distinction, see
 [docs/VALUES_AND_ACTORS.md](./docs/VALUES_AND_ACTORS.md). For test-backed,
 LLM-oriented feature notes, start with [__tests__/README.md](__tests__/README.md).
@@ -335,7 +335,7 @@ use Remote = "Remote" as {
 end @fetch
 ```
 
-The call to `Remote.get(:url)` is source-level syntax for a typed CAM message
+The call to `Remote.get(:url)` is source-level syntax for a typed Plover message
 to the declared dependency.
 
 In value position, `use("source")` is the same dependency, bound by an ordinary
@@ -414,7 +414,7 @@ count *Integer = 0
 ## Remote Actors
 
 A remote actor binding uses `*Name(...)`. Construction asks the remote actor's
-`new` — a `$new` CAM message is sent to the dependency address; the reply carries
+`new` — a `$new` Plover message is sent to the dependency address; the reply carries
 the actor's address:
 
 ```brevity
@@ -446,7 +446,7 @@ term Pair(x: Integer, y: Integer)
 
 A positional field is a bare type, read by positional destructuring; a named
 field is `name: Type`, filled and read by name. Type field access is local
-value access, not a CAM round trip. A `Point(1, 2)`
+value access, not a Plover round trip. A `Point(1, 2)`
 is a value. An `*Point(1, 2)` is an actor with the same shape.
 
 ## Conditions
@@ -500,5 +500,5 @@ If you are trying to understand Brevity quickly, start here:
 2. `@` is the public message surface.
 3. `use` declares the file singleton's DI: who it can talk to.
 4. `*Type` is an explicit cell, actor-shaped state, or actor-shaped binding.
-5. CAM messages are the common model across local, remote, test, and lifecycle
+5. Plover messages are the common model across local, remote, test, and lifecycle
    behavior.

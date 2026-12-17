@@ -68,7 +68,7 @@ Written for someone reading it cold, in this order:
    tested, nothing found. Otherwise what makes it not: "A regression.", "A rule to confirm.",
    "Half the ticket."
 2. **The ticket:** what was wrong or wanted, in two or three sentences, with the Brevity (and
-   Opre messages, where the wire is the point) that shows it:
+   Plover messages, where the wire is the point) that shows it:
    ```brevity
    @Box = *{ @who = { return "public" } }
    ```
