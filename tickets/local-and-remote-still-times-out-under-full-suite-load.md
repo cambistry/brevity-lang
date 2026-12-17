@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/local-and-remote-still-times-out-under-full-suite-load
+commit: https://github.com/cambistry/brevity-lang/commit/bd3e18e36f2972515815b5c80df3a4ba97448858
 ---
 # `local_and_remote` still times out under full-suite load
 
