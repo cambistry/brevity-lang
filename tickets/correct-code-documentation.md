@@ -16,7 +16,7 @@ A syntax pass over the comments in every `__tests__` directory, their md docs, a
 - Test titles that stated old syntax are updated (`sends #new` → `sends $new`). No test logic changed, except host replies: `/` addresses (`#<Thing/1>`, `Svc/7`, `WebView/1`) are now the colon form the runtime mints (`#<./thing:1>`, `./svc:7`, `WebView:1`), in 10 files.
 - Single-expression lambdas unbraced where that parses and keeps the meaning.
 - Left for a later pass: `docs/self-sends-implementation.md` describes an old `#selfSend` signature and `fr: "__self"` beyond syntax.
-- Filed: `compile-errors-still-send-dependencies-to-the-header` (Inbox), `a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name` (Exterminate).
+- Filed: `erlang-a-new-carrying-non-ascii-text-arrives-mangled` (Inbox), `compile-errors-still-send-dependencies-to-the-header` (Inbox), `a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name` (Exterminate).
 
 ### Probed
 
@@ -25,6 +25,7 @@ A syntax pass over the comments in every `__tests__` directory, their md docs, a
 | ```brevity blocks in md (192), compiled by the js front end (extract + compile, own harness, not jest) | 100 fail | 58 fail, each checked: fragments using names defined elsewhere, deliberate error examples, or needing a remote document |
 | changed .js test files, `node --check`, line counts against main | — | all pass; counts differ only where a comment was rewritten |
 | the 9 test files with converted host replies, js | — | 261/261 pass |
-| the changed test files on js, erlang, rust, browser | — | the readying run (`review.mjs --test`) |
+| the 78 changed test files on js, erlang, rust, dom, browser (one run, 2026-12-17) | — | 263/264 suites, 7,089/7,092 tests pass. The 3 failures are `core_types/grapheme_text` on erlang, which fail the same on main (filed: `erlang-a-new-carrying-non-ascii-text-arrives-mangled`) |
+| readying (`review.mjs`) | — | run with `--test true`, by the user's decision: no test rerun |
 
 Not probed: doc snippets compiled for erlang or rust (docs only, no codegen change); comment prose isn't executable.
