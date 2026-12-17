@@ -137,3 +137,52 @@ Not probed: the browser project apart, a Blob inside a term in an `Anything` slo
 2. A Blob interpolated (`"#{b}"`, any Blob-typed value) is a compile error naming `b as Text`,
    `Blob.to_hex(b)` and `Blob.to_base64(b)` (decided above), on every target, with a compile-error
    test; the rule in `notes/blob-wire-form-2026-12-15.md`.
+
+### Answered (2026-12-17)
+
+1. **Base64 that doesn't decode is malformed,** checked strictly on all three: standard padded,
+   no padding missing, the unused bits of the last digit zero (`_bv_b64_ok`, `bv_b64_ok_`,
+   `bv_b64_ok`). It joins each target's own malformed check (js `_bv_malformed`, erlang
+   `bv_bad_wire_`, rust `bv_off_wire`): a request is refused `ex: { <op>: 'bad_op' }` as a
+   one-slot tuple in brackets is, and the actor goes on; a reply fails the call waiting on it.
+   The refusal is keyed by the op, as every malformed message's is: what's malformed isn't read
+   far enough to name a param. In a List, through `Anything` and in a type's field alike (js
+   decodes a type's fields apart, `_bv_from_wire`, and refuses there before the handler runs).
+   - Found in it: js didn't decode a type's Blob field in a reply when the program declares that
+     type too (`_bvReplyAs` skipped it): `{ data: '/+4=' }` as `Pkt` was 4 bytes, the base64's
+     own. It decodes each field by its declared type now; erlang and rust were right.
+   - Tests: `core_types/blob_wire_malformed.test.js`: `!!!`, `aGk` and `aGl=` refused, then a
+     valid one answered; in a List, through `Anything`, in a term's field; a reply, plain and a
+     term's field, failing its call, then the next message answered.
+2. **A Blob in `"#{…}"` is a compile error** (`checkTextArgsAndOperands`), naming the value when
+   it's a name: ``A Blob in "#{…}" is its bytes: write `b as Text` (their UTF-8),
+   `Blob.to_hex(b)` or `Blob.to_base64(b)` ``. The rule is in the note.
+   - Found in it: an interpolation part dropped what followed its first value, so
+     `"#{b as Text}"` compiled as `"#{b}"` and `"#{a b}"` as `"#{a}"`. A part is now one value
+     with the `as` it may carry, as an arg is (`parseArgValue`), and anything after it is a parse
+     error; `lowerAs` lowers the part's `as`.
+   - Tests: `blob_wire.test.js` (the error; a Blob-typed `t as Blob`; the three conversions
+     compile, and on every target `"#{b as Text} #{Blob.to_hex(b)} #{Blob.to_base64(b)}"` is
+     `hi 6869 aGk=`); `text_interpolation.test.js` (a part is one value).
+
+### Probed (after review)
+
+On the branch, js / erlang / rust, all three alike. `main` as the review's table: bad base64 is
+read as Text there (`re: 3`), and `"#{b}"` compiles.
+
+| Shape | `!!!` (or `aGk`) as the Blob arg | `"#{b}"` in it |
+|---|---|---|
+| bare handler | `ex: { bare: 'bad_op' }` | compile error |
+| named reply `(n: …)` | `bad_op` | — |
+| a file function's whole value | `bad_op` | compile error |
+| a lambda | `bad_op` | compile error (`x as Text` named) |
+| a class's function | `bad_op` | compile error |
+| typed `c Blob = b` | `bad_op` | — |
+| guard | `bad_op` | — |
+| named arg `(b: Blob)` | `bad_op` | — |
+| deferred `-->` | `bad_op` | compile error (in a typed bind) |
+| two args, the Blob second (`aGk`) | `bad_op`; `aGk=` answers 2 | — |
+| a Blob-valued call, `"#{Blob.xor(b, b)}"` | — | compile error |
+| the next message, `ok` | answered | — |
+
+Not probed: the browser project apart (it runs both test files in the suite), a Blob map key.
