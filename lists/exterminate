@@ -1,3 +1,5 @@
+js-a-list-in-interpolation-is-object-object
+js-a-guard-in-a-handler-of-a-union-param-reads-an-undefined-name
 a-call-of-a-value-that-isn-t-a-function-isn-t-refused
 a-params-document-writes-an-optional-param-as-question-mark
 a-function-header-with-no-arrow-takes-the-next-lines-as-its-body

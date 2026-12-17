@@ -1,0 +1,18 @@
+---
+created: 2026-12-17
+---
+# js: a List in "#{…}" is `[object Object]`
+
+Found on `a-float-is-written-4e0-and-a-number-keeps-its-kind-in-a-union-slot`; the same on `main`.
+
+```brevity
+@tlocal = { return "#{[1, 2]}" }
+@tlist = (xs List[Integer]) -> "#{xs}"
+```
+
+js replies `"[object Object]"` to both (a List held as its cells); erlang and rust `"[1,2]"`. And
+a `List[Integer | Float]` of `1, 4e0`: erlang `"[1,4.0]"`, rust `"[1,4e+0]"`, neither its
+elements' own Text (`1`, `4.0e+0`).
+
+Want: a List's Text decided (each element's own Text, `"[1, 4.0e+0]"`?, or a compile error naming
+a conversion, as a Blob's is) and the same on every target, with a runtime test on each.
