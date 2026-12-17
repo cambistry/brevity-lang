@@ -45,6 +45,17 @@ The tickets it waited on have landed: `overloads-are-tuples-a-the-paren-syntax` 
 `a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled` and
 `an-untyped-empty-overload-has-no-type` bear on items 1 and 4.
 
+## Decided (2026-12-17, the user)
+
+- **An overload holds only functions** (clauses, pattern matchers). A bare value is never a
+  clause: a group with a value among its entries is a tuple, `((x Integer) -> "success",
+  "failure")`, and beside a pattern it's an error ("Every entry of an overload is a clause"). This
+  replaces Want 3. A no-arg clause is `() -> v`.
+- The fallback is `else -> …`. `_ -> …` takes one arg only; the general form is `... -> { … }`.
+  Neither parses yet: `a-discarded-param-binds-nothing` (To Do).
+- Calling such a tuple isn't refused (`main` too): `a-call-of-a-value-that-isn-t-a-function-isn-t-refused`
+  (Exterminate).
+
 ## Done
 
 1. **A group is a named overload.** `lowerClauseList` (src/clause_lists.js) makes one function per
