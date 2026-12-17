@@ -18,6 +18,16 @@ its bytes in standard padded base64 (RFC 4648 §4) in a JSON string, always tagg
 in it unescaped, scanned for an address, interpolated or normalised; `Blob as Text` of bytes that
 aren't UTF-8 a runtime error, `Text as Blob` its UTF-8 bytes. What follows is the build.
 
+## Decided (the user, 2026-12-17)
+
+- **Rust holds a Blob as its bytes here,** as js (a `Uint8Array`) and erlang (a binary) do:
+  `BvBlob`, a `Vec<u8>`, in a slot typed `Blob`, and `Value::Blob` the same bytes
+  (`notes/rust-typed-slots-hold-natives-2026-12-16.md`): the Blob methods, `as` between Text and
+  Blob, equality. This is the Blob half of `typed-tree-rust-typed-slots-hold-values`; that ticket
+  keeps the other half, each native/`Value` conversion chosen by the slot's `ty`.
+- Defaults: base64 made and read only at each target's crossings; `Blob as Text` of bytes that
+  aren't UTF-8 fails as a wrong `as` does; the browser by `btoa`/`atob`.
+
 ## To keep in building it
 
 - **A Blob keeps its bytes** (the note, "Nothing in it is read"): each target's codec keeps a
