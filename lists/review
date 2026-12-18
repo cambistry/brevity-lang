@@ -30,3 +30,4 @@ erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-a-function-taken-from-a-list-has-no-type
 a-local-overload-called-as-the-reply-replies-ty-f
+an-overload-piped-inside-another-overload-s-clause-fails
