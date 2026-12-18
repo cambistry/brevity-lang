@@ -36,3 +36,28 @@ the instance's dependency part ways isn't traced.
 
 The subscription hears the instance's read's replies on erlang, first and later, with a test
 on every target (in `__tests__/classes/`, beside `instance_reactive_reads`).
+
+## Done
+
+- Traced: the instance does get its read's first reply (`1`), and replies to the file actor; the
+  file actor's subscription's first answer then ran the wrong callback. The file actor numbers
+  its own subscription `1`, the instance numbers its wire `$sub` `1` in its own process, and
+  posting the instance's `$sub` (`bv_outer_post_`) stored the instance's forwarder under
+  `{pending_subscribe, <<"1">>}`, over the subscription's own. So `seen` was never set, and each
+  later reply went to the instance's forwarder alone.
+- Erlang (src/codegen/erlang/preambles.js, program.js): a class's `$sub` posted by its file
+  actor is kept under the class's scope and its id (`{To, Id}`, as line waiters already are);
+  a wire reply finds it by its `to` (`bv_reply_sub_key_`), else by its id as before. An `ex` ends
+  the one it names the same way.
+- Test: `__tests__/classes/instance_remote_reactive_reads.test.js`, every target: the ticket's
+  program, the read's first reply and a later one heard.
+
+### Probed
+
+| Case | `main` | branch |
+|---|---|---|
+| the ticket's program, first reply `1`, then `seen` | erlang `0`; js, rust, browser `1` | `1`, all four |
+| a later reply `5`, then `seen` | erlang `0` | `5`, all four |
+| erlang `classes/`, `keywords/`, `cam/` | pass | pass (1786) |
+
+Not probed: a reply with no `to` naming the instance (it's routed by its id, as on `main`).
