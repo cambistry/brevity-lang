@@ -1,5 +1,4 @@
 a-split-declaration-skips-its-type-and-order-checks
-a-params-document-writes-an-optional-param-as-question-mark
 a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name
 rust-a-function-in-a-list-of-mixed-types-is-tagged-text
 two-tuples-compared-with-differ-by-target
