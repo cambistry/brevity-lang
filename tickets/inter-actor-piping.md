@@ -107,5 +107,13 @@ Waits on the user: the source form of "instantiate and adopt", a property of the
   could be declared once and echoed at each call. A class of the constructing file's own is
   unaffected (it's the parent already). To pick: declared alone, or declared and echoed.
 
+- **The user, 2026-12-18:** `() -> actor {}` (upcoming syntax: the constructor answers an actor's
+  address) beside `() -> port {}` (it answers a port). The word after `->` declares what
+  construction hands out, so the declaration carries both permission and kind, and the binding's
+  type (`Port`) shows the change of mediation without a call-site marker. Raised: a port is moved,
+  not copied (passing it on re-adopts; the sender loses it), the first value of a type that can't
+  be copied; a `port` class built in its own file gives a direct, confined link (a real meaning,
+  not a no-op).
+
 Done: the design above, in discussion. Next: settle the form, then write the note and file the
 build tickets.
