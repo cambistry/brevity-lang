@@ -1,0 +1,5 @@
+use M = "/model/m"
+use B = "/model/b"
+
+@go = () : Integer -> B.r
+@goHandler = () : Integer -> M.h

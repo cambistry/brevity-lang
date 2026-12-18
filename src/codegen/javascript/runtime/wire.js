@@ -121,6 +121,8 @@ export function _bv_scalar_map(v, tag, f) {
   if (Array.isArray(tag) && tag[0] === '%opt') return v == null ? v : _bv_scalar_map(v, tag[1], f);
   if (Array.isArray(tag) && tag[0] === '%or') return v === null || typeof v !== 'object' ? f(v, tag) : v;
   if (Array.isArray(tag)) {
+    // A function's tag (`['%f', sig]`) is a scalar's: its value is its address.
+    if (tag[0] === '%f') return f(v, tag);
     if (typeof tag[0] === 'string' && tag[0].startsWith('%')) return v;
     // A Tuple of named values only is their object, its tag a list of their tags' object.
     if (_bv_plain(v) && tag.length === 1 && _bv_plain(tag[0])) return _bv_scalar_map(v, tag[0], f);
