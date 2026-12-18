@@ -11,6 +11,5 @@ a-rest-param-replied-whole
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-a-function-taken-from-a-list-has-no-type
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
-erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
 a-rebound-actor-name-is-an-internal-error
 a-positional-destructure-of-an-instance-s-mixed-reply
