@@ -21,3 +21,25 @@ ty: 'Float'`. The dispatcher tags the reply by the param's kind with
 
 Want: the reply tagged by the value that function returned, on js as on erlang and rust; a runtime
 test on every target, a guard's branch and the tail.
+
+## Done
+
+- js (src/codegen/javascript/classes.js): a handler whose body leaves early runs as its own
+  method (`#…Fn`), and each early return carries its tag (`pathTag`); the tail didn't, so the
+  dispatcher computed the tail's tag from the body's names (`x__1`), out of its scope. The tail
+  carries its tag too, and the dispatcher computes its own only where the function brings none.
+- Test: `__tests__/types/union_param_guard.test.js`, every target: the guard's reply and the
+  tail's for an Integer and a Float, positional and named.
+
+### Probed
+
+js, erlang and rust, `main` (6810718d) beside the branch:
+
+| Shape | `main` | branch |
+|---|---|---|
+| handler, the tail, a Float | js `ex: error`; erlang, rust `4`, `Float` | `4`, `Float`, all three |
+| handler, the guard, an Integer | js `ex: error`; erlang, rust `200`, `Integer` | `200`, `Integer`, all three |
+| named replies (`big:`/`small:`) | js `ex: error`; erlang, rust `{ small: 4 }`, `{ small: 'Float' }` | the same, all three |
+| a class's function of the same shape, called and bound `r Integer \| Float` | js `ex: error`; erlang, rust right | `4` `Float`, `200` `Integer`, all three |
+
+Not probed: a guard returning a field of a term typed by a union.
