@@ -41,3 +41,28 @@ and the Tuple as a plain object, which `bv_call_in` takes for the call's named a
   `bv_fn_down`), a Tuple held as one. Erlang's function value the same.
 - Rows in `__tests__/values/values_describe_themselves.test.js`, every target: launched and
   called directly.
+
+## Blocked
+
+Waits on two tickets, each half of this one built on another:
+- `js-a-tuple-through-a-lambda-s-or-an-instance-s-anything-param-replies-wrongly` (Queued): js
+  tags the Tuple `ty: {}`; this ticket's test of the Tuple, every target, needs it.
+- `rust-a-function-in-a-list-of-mixed-types-is-tagged-text` (Review): on its branch a function
+  reference is its address on erlang and rust; on `main` it goes as the op `~g`.
+
+Probed (2026-12-18), the ticket's shape (its `b.put(…)` written `b.put(…)...` launched, `put.`
+being silent; and a direct call through `@keep! = (x Anything) -> { n <- x }`), both ways alike:
+
+| | `main` (2bfac507) | that branch |
+|---|---|---|
+| `&g`, js | `#<:~g>`, its `%f` tag | the same |
+| `&g`, erlang and rust | `re: '~g', ty: 'Text'` | `re: '#<:~g>'` (escaped), `ty: 'Text'`: an address, held as Text |
+| the Tuple, js | `ty: {}` | the same |
+| the Tuple, erlang | right | right |
+| the Tuple, rust | `re: null, ty: 'null'` | the same |
+
+Next, once both land: an instance call's arg to an `Anything` or union param held as what it is,
+as an own call's (erlang `erlDynArgs`, rust `rustDynArg`, `TupleAsValue`): a function value its
+address and signature (`bv_dyn`), a Tuple held as one; the rows in
+`values/values_describe_themselves.test.js`, every target, launched and direct; the Probed table;
+the full suite.
