@@ -15,7 +15,6 @@ a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-a-function-taken-from-a-list-has-no-type
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
 erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
-js-a-lambda-held-in-a-cell-called-errors
 rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 a-call-of-several-values-taken-as-one-says-no-type
