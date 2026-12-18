@@ -3,3 +3,4 @@ a-function-passed-to-another-file-actor-is-refused-unhandled
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 a-rest-param-replied-whole
 rust-a-lambda-s-own-rest-param-doesn-t-build
+a-call-of-several-values-taken-as-one-says-no-type
