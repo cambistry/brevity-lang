@@ -24,8 +24,8 @@ rust-a-class-s-own-function-called-through-a-field-reaches-the-actor
 rust-a-tuple-bound-in-a-lambda-doesn-t-build
 erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-its-reply
 a-spread-destructure-of-a-cell-binds-no-names
-rust-a-lambda-s-own-rest-param-doesn-t-build
 a-rest-param-replied-whole
+rust-a-lambda-s-own-rest-param-doesn-t-build
 a-call-of-several-values-taken-as-one-says-no-type
 rust-a-recursive-local-function-s-destructure-has-no-generation
 rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build
