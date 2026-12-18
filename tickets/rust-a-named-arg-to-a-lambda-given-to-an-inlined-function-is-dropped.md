@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
 ---
 # Rust: a named arg to a lambda given to an inlined function is dropped
 

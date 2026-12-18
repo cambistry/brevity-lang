@@ -38,3 +38,4 @@ js-a-lambda-held-in-a-cell-called-errors
 rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 a-call-of-several-values-taken-as-one-says-no-type
+rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
