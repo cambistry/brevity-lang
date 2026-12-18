@@ -28,33 +28,51 @@ values on every target today (`b = (1, x: 2); return b` replies `[1, { x: 2 }]`)
 
 ## Done
 
-On `t/a-rest-param-replied-whole`.
+On `t/a-rest-param-replied-whole`, reset to `main` (2bfac507) and done again as the send-back
+asked: the rest param held as its args' tuple on every target, not `return xs` rewritten.
+`src/rest_replies.js` is gone with the old branch; js on `main` already replied the tuple.
 
-- `lowerRestReplies` (src/rest_replies.js, run in validate before `lowerBareCalls`): a `return`
-  of the rest param alone, anywhere in its function's body but a nested function, and the
-  body's value when it's the rest param, become its spread, `return ...xs`, which every target
-  replies as the args as they came.
-- A spread returned from a guard (`if … { return ...xs }`, written or so lowered) carries its
-  values' own tags: js wrote it with a tag it couldn't make (`genBranchReturn`: an internal
-  error), erlang with none (`makeErlDispatchRet`, `bv_splat_ty_` now).
-- Tests on every target, `functions/reply_untyped_names.test.js` ("a reply of a rest param's
-  element", "replied whole"): by return, as the value, from a guard, named args, from a private
-  function and a class's function.
-- Filed (To Do): `a-private-function-s-rest-param-refuses-named-args` (a call's arity check counts
-  a rest as positional only), `a-rest-param-after-another-param` (js errors; erlang and rust
-  hold the args whole).
+- Erlang: a rest param's name is bound, its args' tuple held as one is (`Xs = {Pos, Named}`,
+  `erlRestBind`, used by every place that binds one: a handler's, an overload's, a private
+  function's). A call replying a Tuple, as a reply's value or one of its values, gives that Tuple
+  (`bv_object_pack`), not one value (`genReturnValue`, `genReplyFieldVal`).
+- Rust: a bind of a name holding a Tuple holds it as a Tuple (`BvObject`), not a `Value`. A reply
+  of one local holding a Tuple replies its values, tagged by them (`soleTupleName`: `bv_val` and
+  `BvObject::splat_ty`), where it replied one slot holding the Tuple, which an in-process caller
+  re-tagged as a List. A call replying a Tuple, as one of a reply's values, gives that Tuple
+  (`rustOneOf`), not `.one()`.
+- Front end: a function replying one Tuple has no reply shape known (`returnShapes`: opaque, as
+  a spread of one is), so a caller doesn't read its reply as one value.
+- Question 4 of the send-back (`return k: xs`) is settled by the reply-shape matrix ("a rest
+  param": "its named form holds it, `{ k: [5, 'x'] }`"); every target replies that.
+- Tests on every target, `functions/rest_param_whole.test.js`: replied whole, bound, beside
+  another value, in a named field, in parens, from a guard, a private function's (its call
+  replied, and beside another value), a class's function's, and passed whole to another function.
+- A lambda's own rest param replied whole on rust is `rust-a-lambda-s-own-rest-param-doesn-t-build`'s
+  (Queued, next): its "Also wanted" names the two shapes and their matrix rows.
+- A rest after another param (`(on Boolean, ...xs)`, erlang and rust `unhandled`) is
+  `a-rest-param-after-another-param` (To Do), filed before.
 
 ### Probed
 
-| Shapes | Target | `main` | Branch |
-|---|---|---|---|
-| `return xs` (handler) | js / erlang / rust | the runtime's object / doesn't build / `[[], []]` | `[5, 'x']`, tagged as sent |
-| `xs` as the value, named args among them | js, erlang, rust | as above | replies them |
-| `if on { return xs }` | js / erlang | internal error / replies untagged (a written `return ...xs` too) | replies, tagged |
-| from a private function, a class's function | js, erlang, rust | as above | replies |
+Sent `[5, 'x']` (`ty: ['Integer', 'Text']`) unless said; js, erlang, rust built and run, `main`
+(2bfac507) beside the branch (cba46060).
 
-Not probed: a rest param of a lambda replied whole (`w = (...a) -> a`): rust builds no lambda's
-rest (`rust-a-lambda-s-own-rest-param-doesn-t-build`, Queued).
+| Shape | js, `main` and branch | erlang `main` | rust `main` | erlang, rust branch |
+|---|---|---|---|---|
+| `return xs` | `[5, 'x']`, tagged as sent | doesn't build (`Xs` unbound; the whole script) | doesn't build (`v: Value = xs`) | as js |
+| `v = xs` then `return v` | the same | the same | the same | as js |
+| `return xs, 1` | `[[5, 'x'], 1]` | the same | the same | as js |
+| `return k: xs` | `{ k: [5, 'x'] }` | the same | the same | as js |
+| `-> xs` (expression body), named args among them | `[5, { k: true }]` | the same | the same | as js |
+| `if on { return xs }` | `[5, 'x']` | the same | the same | as js |
+| `firstOf(xs)` (passed whole) | `[5, 'x']` | the same | the same | as js |
+| a private function's, `allOf(x, "y")` replied; beside `1` | `[5, 'y']`; `[[5, 'y'], 1]` | the same | the same | as js |
+| a class's function's, `Bx().all(1, "z")` | `[1, 'z']` | the same | the same | as js (rust first tagged it a List) |
+| `w = (...a) -> a`, `w(3, "q")` | `[3, 'q']` | the same | the same | erlang as js; rust `re: 3` (next ticket's) |
+| reply-shape matrix (4617 rows) | 4407 pass, both | 4128 | 3489 | erlang 4198, rust 3522, at 743fc057 (before the rust reply and `returnShapes` changes); no row worse (one erlang build timeout, the shape run again green). Not run again at the head: the full suite compiles it |
+
+"The same" in a `main` column: that target's `main` doesn't build the script at all.
 
 ## Sent back from review (2026-12-09)
 
