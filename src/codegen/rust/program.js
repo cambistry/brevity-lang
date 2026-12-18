@@ -4478,6 +4478,9 @@ function codegenRust(ast, options = {}) {
   G.ctx.typeDecls = new Map([...G.ctx.typeTable.values()].map(e => [e.key, e]));
   G.ctx.depAliases = dependencyAliases(ast);
   G.ctx.dependencyNames = new Set((ast.dependencies || []).map(d => d.name));
+  // The services among them, which a typed bind asks for the type (`$as`); a header's param holds
+  // a value, read as one (src/as_check.js).
+  G.ctx.serviceNames = new Set((ast.dependencies || []).filter(d => d.type !== 'FileParam').map(d => d.name));
   G.ctx.depWireTargets = (ast.dependencies || []).filter(d => d.wireTarget).map(d => [d.name, d.wireTarget]);
   // A dependency's wire address is its source (src/codegen/dep_address.js).
   {

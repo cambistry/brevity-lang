@@ -2692,6 +2692,7 @@ function createErlContext() {
     constructorOverloads: new Map(), // baseName → [{ mangledName, params }]
     stateVarNames: new Set(),
     dependencyNames: new Set(),
+    serviceNames: new Set(),
     remoteInstanceVars: new Set(),
     // Per-handler-body locals bound to dep constructor calls (set inside
     // genStatements; reset on each handler body so it doesn't leak).
@@ -2783,6 +2784,9 @@ export function codegenErlang(ast, options = {}) {
   }
 
   ctx.dependencyNames = new Set((ast.dependencies || []).map(d => d.name));
+  // The services among them, which a typed bind asks for the type (`$as`); a header's param holds
+  // a value, read as one (src/as_check.js).
+  ctx.serviceNames = new Set((ast.dependencies || []).filter(d => d.type !== 'FileParam').map(d => d.name));
   ctx.depWireTargets = (ast.dependencies || []).filter(d => d.wireTarget).map(d => [d.name, d.wireTarget]);
   // A dependency's wire address is its source (src/codegen/dep_address.js).
   {

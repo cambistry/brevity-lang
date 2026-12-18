@@ -1165,7 +1165,7 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
       }
 
       // Branch 3: dep service ref assign
-      if (s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && G.ctx.dependencyNames.has(s.value.name)) {
+      if (s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && G.ctx.serviceNames.has(s.value.name)) {
         return handleTypedAssign_DepServiceRef(s, I, lines);
       }
 

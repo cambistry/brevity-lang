@@ -1679,6 +1679,7 @@ function createRustContext() {
     stateVarNames: new Set(),
     stateVarDecls: [],
     dependencyNames: new Set(),
+    serviceNames: new Set(),
     remoteInstanceVars: new Set(),
     // Per-handler-body locals bound to dep constructor calls (set inside
     // genRustLocals; reset on each handler body so it doesn't leak).
