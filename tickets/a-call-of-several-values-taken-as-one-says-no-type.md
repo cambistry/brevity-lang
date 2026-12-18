@@ -61,9 +61,15 @@ The check is the front end's, the same on every target; compiled on js, and the 
 | `v = b.pair()` (an instance's) | the same | 'b.pair()' replies 2 values, … |
 | `v = w()` (a lambda's, `w = () -> pair()`) | the same | 'w()' replies 2 values, … |
 | `x = oneNamed()` (replies `a: 1`) | 'x' needs a type | unchanged |
-| `v Integer = pair()`, `return k: pair()` | 'pair()' replies Integer, Integer, and this takes one value | unchanged |
+| `v Integer = pair()`, `return k: pair()` | 'pair()' replies Integer, Integer, and this takes one value | 'pair()' replies 2 values, and this takes one value |
+| `a Integer = f(1)`, `f` replying `x` or `x, x` | 'f()' replies Integer or Integer, Integer, … | 'f()' replies 1 or 2 values, … |
+| `r Integer = g()`, `g` replying `v: 1` | 'g()' replies v: Integer, … | unchanged |
 | `x, y = pair()`; `x, ... = vary(1)` | compile | compile |
 
-Not changed: the typed bind's and a named field's message ("replies Integer, Integer, and this
-takes one value") still name the types, not the count.
+Then (the user, 2026-12-18: "same for those"): the typed bind's and a named field's message
+(`oneValue`) counts positional values too: "'pair()' replies 2 values, and this takes one value",
+"1 or 2 values" where the count varies. A reply with a name in it is shown as written
+("'g()' replies v: Integer, and this takes one value"). Tests expecting the old wording updated
+(`higher_order`, `reply_untyped_names`, `forwarded_reply`, `return`, `lineal_form`, the matrix's
+`named` rows, `returns.md`); the decision in `notes/a-tuple-shape-types-only-a-function-2026-12-16.md`.
 
