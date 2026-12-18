@@ -1,3 +1,5 @@
+js-a-remote-class-made-in-a-lambda-errors
+an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
 a-value-that-isn-t-a-scalar-interpolates-differently-on-each-target
 js-a-list-in-interpolation-is-object-object
 js-a-guard-in-a-handler-of-a-union-param-reads-an-undefined-name
