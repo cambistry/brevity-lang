@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-child-actor-s-file-level-service-made-and-read-only-in-a-function-hangs
 ---
 # js: a child actor's file-level service, made and read only in a function, hangs
 
