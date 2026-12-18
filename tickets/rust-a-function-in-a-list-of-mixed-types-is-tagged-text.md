@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-function-in-a-list-of-mixed-types-is-tagged-text
 ---
 # Rust: a function in a List of mixed types is tagged `Text`
 
