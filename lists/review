@@ -30,7 +30,6 @@ rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 a-call-of-several-values-taken-as-one-says-no-type
 rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
-rust-a-lambda-s-local-function-called-as-its-value
 js-a-tuple-through-a-lambda-s-or-an-instance-s-anything-param-replies-wrongly
 an-overload-that-reads-its-function-s-names-is-no-value
 a-guarded-call-on-a-nullable-cell-s-instance-replies-wrong
