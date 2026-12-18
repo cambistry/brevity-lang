@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-value-head-folded-into-a-clause-hides-the-clause-s-reply-type
 ---
 # A value head folded into a clause hides the clause's reply type
 
