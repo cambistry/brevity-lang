@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-destructured-from-a-tuple-and-called-replies-null
 ---
 # Rust: a lambda destructured from a tuple and called replies null
 

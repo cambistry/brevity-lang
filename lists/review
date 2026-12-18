@@ -8,3 +8,4 @@ opre-a-file-removed-between-its-stat-and-its-read-throws-in-a-dir-s-watch
 rust-a-function-in-a-list-of-mixed-types-is-tagged-text
 two-tuples-compared-with-differ-by-target
 a-term-s-value-spread-into-a-reply-keeps-its-type
+rust-a-lambda-destructured-from-a-tuple-and-called-replies-null
