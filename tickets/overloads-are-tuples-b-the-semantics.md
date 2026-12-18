@@ -176,3 +176,49 @@ js, erlang and rust, `main` (40faedff) beside the branch:
 
 Not probed: a typed group as a cell's value (`*` bind), a group's value sent to another actor and
 called back.
+
+## Sent back from review (2026-12-17, second)
+
+Reviewed at `207f0a74` (based on 9ee8c030; `main` is now 99522e26). The first send-back's three
+items hold on js, erlang and rust: in a body, `f (Integer) -> (Text) = (0 -> "z", else -> "o")`
+answers `z` / `o`, and a group of the wrong reply or no clause for the declared arg is refused;
+`@mk = { return (0 -> "z", (s Text) -> s) }` replies `#<:mk:@0>` with both profiles; a union
+before a clause it takes is refused, the other order compiles. A group given to two function-typed
+params of different profiles compiles.
+
+1. **A typed group at file level isn't checked.**
+
+   ```brevity
+   f (Text) -> (Text) = (0 -> "z", (n Integer) -> "n")
+   @go = (n Integer) -> f(n)
+   ```
+
+   | Where | `main` | branch |
+   |---|---|---|
+   | file level | refused (mixed types, `main`'s old rule) | compiles; `go(5)` answers `"n"` (`Text`) on all three: the declared type is ignored |
+   | in a body | refused | refused: "'f' is declared (Text) -> (Text), and no clause of this overload takes and gives that: (Integer) -> (Text)" |
+
+   At file level the type is put on the first clause (`onGroup`) and the rest aren't checked
+   against it. `f (Boolean) -> (Text) = (0 -> "z", (s Text) -> s)` at file level is refused, so the
+   check runs only in some file-level cases.
+
+2. **A cell holding a group gives an internal error.**
+
+   ```brevity
+   f *(Integer) -> (Text) = (0 -> "z", else -> "o")
+   @go = (n Integer) -> f(n)
+   ```
+
+   `main`: compiles, then js replies `ex: { go: 'error' }` and erlang doesn't build. Branch: "No
+   type for this IntLiteral".
+
+3. **The branch doesn't merge with `main`:** `src/assignable.js` conflicts with the Blob landing
+   (99522e26, `widenLiteral`).
+
+### Before readying again
+
+1. A typed group at file level is checked as one in a body is, every clause against the declared
+   type; a compile-error test with the shape above, and the body's test beside it.
+2. A cell holding a group (`f *(…) -> (…) = ( … )`) works, with a runtime test on every target,
+   or is refused with a message saying why.
+3. Rebased onto `main`, its tests run there.
