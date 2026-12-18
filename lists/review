@@ -34,3 +34,4 @@ an-overload-piped-inside-another-overload-s-clause-fails
 a-value-head-folded-into-a-clause-hides-the-clause-s-reply-type
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
 erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
+js-a-lambda-held-in-a-cell-called-errors
