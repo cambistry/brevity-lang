@@ -61,5 +61,6 @@ Done when: the one-line form binds `x` and `y`, with a test on every target.
 | the same, `(x, y) = ...coords` | the same error | compiles |
 | a service's members destructured (`:a, :b = Dep`) | binds them | the same (the full js project) |
 
-Not probed: the two-line form `p Point = coords`, which the ticket says sends `$as` to the
-value on js; it isn't this ticket's path.
+Filed: `a-typed-bind-of-a-header-cell-param-sends-as-to-its-value` (Exterminate): the two-line
+form `p Point = coords` sends `$as: Point` on every target (js to the value, erlang and rust to
+`coords`), `main` too; another path (a typed bind of a dependency).
