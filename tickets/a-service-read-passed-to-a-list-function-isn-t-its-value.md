@@ -38,3 +38,41 @@ mode Text = List.first(Command.args)         // erlang: function_clause in brevi
 
 - Every List function's arg, and the file level, read as a used value, on every target.
 - Tests: each shape above, runtime, on js, erlang and rust, through opre.
+
+## Done
+
+A read of another actor given straight to a List, Text, Math or Blob function (`List.*`,
+`Text.size`, `reduce`, `over`, `sortBy`, …) is bound first, as its type, as a bound one is
+(`src/as_check.js` `builtinReads`/`hoistBuiltinArgs`, from `lowerStatement` and the file level's
+`lowerConstructorBlock`): one lowering for every target, in place of marking it on each. It is bound
+out of a statement, a file-level line, an `if`'s condition and a lambda's value (an expression
+lambda reading one becomes `{ return … }`); not out of an `if`'s branch, a loop or a
+short-circuit's right operand, where it might not run: filed as
+`a-service-read-in-a-short-circuit-operand-isn-t-its-value` (`main` has it too).
+
+Tests: `__tests__/opre/command` (`listed`): the ticket's three shapes, an `if`'s condition and a
+lambda's value, through opre on js, erlang and rust.
+
+### Probed
+
+`Command.args` = `["--print","active","a\\b"]`, program `p`. Replies; `ex` is `ex: error`.
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| file level `List.first(C.args)` | `--print` | ex | whole list | `--print` | `--print` | `--print` |
+| handler `List.size(C.args)` | 3 | ex | 1 | 3 | 3 | 3 |
+| `List.map(C.args, lambda)` | ex | ex | ex | [7,6,3] | [7,6,3] | [7,6,3] |
+| `Text.size(C.program)` | ex | ex | 0 | 1 | 1 | 1 |
+| `if` condition (guard) | many | ex | few | many | many | many |
+| in a lambda's value | [4,5] | ex | [2,3] | [4,5] | [4,5] | [4,5] |
+| untyped bind `n = List.size(…)` | 4 | ex | 2 | 4 | 4 | 4 |
+| named reply `count: List.size(…)` | 3 | ex | 1 | 3 | 3 | 3 |
+| `reduce(0, C.args) …` | ex | ex | ex | 16 | 16 | 16 |
+| two in one operation | 6 | ex | 2 | 6 | 6 | 6 |
+| a class's function | 3 | ex | 1 | 3 | 3 | 3 |
+| a class's cell in its constructor block | 3 | ex | 1 | 3 | 3 | 3 |
+| `and`'s right operand | true | ex | false | true | ex | true (by chance) |
+| `if` branch value | — | — | — | — | 3 | ex (filed) |
+
+Not probed: `while` conditions, `sortBy`, Blob and Math functions (the same walk), the deferred
+path.
