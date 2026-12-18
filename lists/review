@@ -3,7 +3,6 @@ js-a-guard-in-a-handler-of-a-union-param-reads-an-undefined-name
 a-params-document-writes-an-optional-param-as-question-mark
 a-function-header-with-no-arrow-takes-the-next-lines-as-its-body
 a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name
-opre-a-file-removed-between-its-stat-and-its-read-throws-in-a-dir-s-watch
 rust-a-function-in-a-list-of-mixed-types-is-tagged-text
 two-tuples-compared-with-differ-by-target
 a-term-s-value-spread-into-a-reply-keeps-its-type

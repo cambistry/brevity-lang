@@ -2,3 +2,4 @@ a-local-overload-called-as-the-reply-replies-ty-f
 an-overload-piped-inside-another-overload-s-clause-fails
 rust-an-if-of-an-instance-s-field-and-a-literal-doesn-t-build
 rust-a-concat-of-a-call-on-an-actor-is-quoted
+opre-a-file-removed-between-its-stat-and-its-read-throws-in-a-dir-s-watch
