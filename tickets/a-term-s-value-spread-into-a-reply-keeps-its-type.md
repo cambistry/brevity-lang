@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-term-s-value-spread-into-a-reply-keeps-its-type
 ---
 # A term's value spread into a reply or a tuple isn't taken apart
 
