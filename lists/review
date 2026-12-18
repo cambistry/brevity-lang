@@ -8,7 +8,6 @@ rust-a-tuple-bound-in-a-lambda-doesn-t-build
 rust-a-lambda-s-own-rest-param-doesn-t-build
 rust-a-recursive-local-function-s-destructure-has-no-generation
 a-rest-param-replied-whole
-erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-a-function-taken-from-a-list-has-no-type
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
