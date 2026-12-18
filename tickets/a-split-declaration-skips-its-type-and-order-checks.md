@@ -102,3 +102,50 @@ typed bind can be rebound, a split one is assigned once (as this ticket asked); 
 | `t Integer`, then `n, t = pair()`, `t` a Text | compiles | refused: "Cannot bind 't Integer' to 'pair()'", as `n, t Integer = pair()` is |
 
 Not probed: a split declaration in a `catch` body.
+
+## Sent back from review (2026-12-17)
+
+Reviewed at `d30c6048`, on `main` a8904869 (merges cleanly). The body's rule holds on js, erlang
+and rust, and the probe's other shapes are right: a class body's `x Integer` then `x = 5` (and
+`x = n` from a class param) answer 5 and 3 on all three (`main` refused them); a split declaration
+nested in a branch that assigns the outer name answers 2; one in a lambda body compiles (`main`
+refused it); a field `(x: 1)`, `p.x` and a lambda's own param `x` aren't taken for reads;
+`"#{x}"` before the assignment is.
+
+1. **At file level and in a class body, a name declared without a value, never assigned, and
+   read still compiles.** The decision says file level follows the same rule, and in a body
+   "read and never assigned" is refused. File params are in the header (`* @n Integer *`), so a
+   bare `x Integer` there is this form, not a param.
+
+   ```brevity
+   x Integer
+   @go = { return x }
+   ```
+
+   ```brevity
+   K = *{
+     x Integer
+     @get = { return x }
+   }
+   @go = { k = K()
+    return k.get() }
+   ```
+
+   | | `main` | branch |
+   |---|---|---|
+   | js | replies `ty: 'Integer'`, no `re` | the same |
+   | erlang | `re: null, ty: 'Integer'` | the same |
+   | rust | internal error: "Cannot read properties of null (reading '_precomputed')" | the same |
+
+2. **Nit:** a read in interpolation before the assignment is refused with no line:
+   "'x' is read before it's assigned: a name declared without a value…" (the others name it).
+
+Left as the note says: a branch that leaves with `return` isn't an assignment,
+`if (c) { return 0 } else { x = 3 }` is refused ("isn't assigned on every path"); the guard form
+`if (c) { return 0 }`, then `x = 3`, works.
+
+### Before readying again
+
+1. At file level and in a class body, a name declared without a value, never assigned and read,
+   is refused as in a body: a compile-error test for each.
+2. The read-before-assigned message names the line for a read in interpolation.
