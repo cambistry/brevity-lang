@@ -34,3 +34,19 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 - `a local function called twice`
 - `a recursive local function's param read after`
 - `a recursive local function called twice`
+
+## Blocked
+
+Waits on `rust-a-recursive-local-function-s-destructure-has-no-generation` (in Review) landing.
+
+- `twice` is fixed on `main` 2bfac507: the inlined body binds `let k: BigInt = n__1.clone();`.
+- `after` and the recursive one called twice still move on `main`: the recursive function is a
+  nested `fn f(k: BigInt)`, called `f(n__1)`. That ticket's branch lifts it to a handler called
+  through its value (`bv_bigint_to_value(&n__1)`, a borrow), so neither moves there (generated
+  code read; not run, the suite's lock was held).
+- On `t/rust-a-local-function-called-twice-moves-its-argument`:
+  `__tests__/functions/local_function_argument_read_again.test.js`, the three cases (9, 28, 30 for 4).
+  It changes no code.
+
+Next: once that ticket lands, rebase onto `main`, run the test on js, erlang, rust and browser
+(a test-only branch), write the Probed table, and ready it with that test as `--test`.
