@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 ---
 # Erlang: a lambda passed to an instance that calls it back hangs
 
