@@ -22,3 +22,4 @@ erlang-two-apps-in-one-host-share-a-root-module
 a-spread-destructure-of-a-cell-binds-no-names
 rust-a-tuple-bound-in-a-lambda-doesn-t-build
 rust-a-lambda-s-own-rest-param-doesn-t-build
+rust-a-recursive-local-function-s-destructure-has-no-generation
