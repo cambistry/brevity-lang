@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-returned-if-of-calls-of-several-values-fails-at-run-time
 ---
 # A returned `if` of calls of several values fails at run time
 
