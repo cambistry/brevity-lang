@@ -23,3 +23,30 @@ term Meta(created: Text | null)
 ## Want
 
 It builds and replies so on rust, with a test on every target.
+
+## Done
+
+A Tuple written out (`(created: x)`, `(c, k: 2)`) is held as built, a `BvObject`, wherever it's
+bound: a List function's lambda (`expressions.js`, the map's binds), a lambda or `if` block's
+binds (typed and untyped), and a local function inlined at its call (`statements.js`
+`handleTypedAssign_FunctionCallExpr`), as a handler's body already held it. One predicate,
+`writtenTuple` (`types.js`), for those and the handler's existing checks. A field read off one
+(`(t).bv_object().named.get(…)`) is a Value (`isFieldRead`), so a lambda's or a branch's value
+taken from it is converted to its type and not wrapped as one.
+
+Tests: `functions/loop_and_inlined_lambda_bodies.test.js`: the ticket's map lambda, an untyped
+`(c, k: 2)` in a map, one in a filter, in a local function's body and in an `if`'s block, each
+replying its field, on js, erlang, rust and browser.
+
+### Probed
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| ticket's map lambda (`m Meta`, `t.created`) | right | right | doesn't build | right | right | right |
+| `(c, k: 2)` in a map, `t.k` its Integer value | right | right | doesn't build | right | right | right |
+| in a filter, `t.k > 1` | right | right | doesn't build | right | right | right |
+| in a local function, inlined | right | right | doesn't build | right | right | right |
+| in an `if`'s block, `t.created` its Text value | right | right | doesn't build | right | right | right |
+
+(On `main`, rust's one build of the script fails, so every case there fails.)
+Not probed: a Tuple held as a cell, or replied whole from a lambda (`t` as the value, not its field).
