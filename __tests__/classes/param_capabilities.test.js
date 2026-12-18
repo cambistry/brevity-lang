@@ -45,7 +45,7 @@ describe('class params — file-level *Integer write-cap', () => {
 // ── File-level *Point header param ───────────────────────────────────────────
 
 describe('class params — file-level *Point write-cap', () => {
-  it('file-level *Point param supports whole-cell replacement', async () => {
+  it('file-level *Point param: its parts read by its spread, the cell replaced whole', async () => {
     const actor = await createActor(
       `
       *(
@@ -55,16 +55,17 @@ describe('class params — file-level *Point write-cap', () => {
       term Point(Integer, Integer)
 
       @shift. = (dx Integer, dy Integer) -> {
-        coords <- Point(dx, dy)
+        x, y = ...coords
+        coords <- Point(x + dx, y + dy)
       }
     `,
-      { constructorArgs: { coords: { __type: 'Point', 0: 0, 1: 0 } } },
+      { constructorArgs: { coords: { __type: 'Point', 0: 1, 1: 2 } } },
     );
 
     await expectActorBehavior(actor,
       { input: { id: '1', op: { 'shift.': [3, 4] }, 'ty': ['Integer', 'Integer'], fr: 'caller' } },
       { input: { id: '2', test: { get: '~coords' }, fr: 't' } },
-      { output: { id: '2', re: [3, 4], ty: ':Point', to: 't' } },
+      { output: { id: '2', re: [4, 6], ty: ':Point', to: 't' } },
     );
   });
 });
