@@ -1,5 +1,6 @@
 ---
 created: 2026-12-13
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-its-reply
 ---
 # Erlang: a subscription through an instance's read of another actor never hears its reply
 
