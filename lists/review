@@ -12,7 +12,6 @@ a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-a-function-taken-from-a-list-has-no-type
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
 erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
-a-call-of-several-values-taken-as-one-says-no-type
 js-a-tuple-through-a-lambda-s-or-an-instance-s-anything-param-replies-wrongly
 an-overload-that-reads-its-function-s-names-is-no-value
 a-guarded-call-on-a-nullable-cell-s-instance-replies-wrong
