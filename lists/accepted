@@ -11,3 +11,4 @@ js-a-guard-in-a-handler-of-a-union-param-reads-an-undefined-name
 a-value-head-folded-into-a-clause-hides-the-clause-s-reply-type
 rust-a-lambda-s-local-function-called-as-its-value
 erlang-a-dependency-s-term-replied-is-refused-as-its-type
+a-term-s-value-spread-into-a-reply-keeps-its-type

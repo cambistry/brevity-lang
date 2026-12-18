@@ -4,7 +4,6 @@ a-function-header-with-no-arrow-takes-the-next-lines-as-its-body
 a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name
 rust-a-function-in-a-list-of-mixed-types-is-tagged-text
 two-tuples-compared-with-differ-by-target
-a-term-s-value-spread-into-a-reply-keeps-its-type
 a-class-function-s-param-named-as-a-file-cell-reads-the-cell-in-a-local-call
 js-a-child-actor-s-file-level-service-made-and-read-only-in-a-function-hangs
 rust-a-named-reply-of-a-service-read-doesn-t-build
