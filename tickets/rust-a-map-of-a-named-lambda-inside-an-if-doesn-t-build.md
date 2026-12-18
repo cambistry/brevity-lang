@@ -47,8 +47,9 @@ guard and past it, a capture, an `else` branch, a reduce), on js, erlang, rust a
 | in a class's function | [3, 6] | [3, 6] | refused | [3, 6] | [3, 6] | [3, 6] |
 
 On `main`, rust refuses each script whole (the map), so its rows share one refusal; the reduce rows
-were probed in a script with maps too. Not probed: `&w` given to `sortBy`/`filter` in a branch
-(`PER_ELEMENT`'s other functions take their lambda by another path), a lambda of two params mapped.
+were probed in a script with maps too. `List.filter([1, 2, 3], &p)` in a branch
+replies [2, 3] on js and rust on the branch (no change; its lambda is taken by another path).
+Not probed: a lambda of two params mapped (index and element).
 
 ## Reply-shape rows
 
