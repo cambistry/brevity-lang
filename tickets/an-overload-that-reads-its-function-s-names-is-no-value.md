@@ -33,8 +33,9 @@ not as a cell write). As a value it is the lifted overload's address, as a captu
 (`&__clausesN`), called from anywhere.
 
 Shared with lambdas, not added: a closure's captures are one slot per closure on the actor, so a
-second binding's values replace the first's for a value of it still held. Fixed for lambdas, it's
-fixed for both.
+second binding's values replace the first's for a value of it still held. That is a bug of its own,
+`closures-from-one-site-share-their-captures` (Exterminate, the user, 2026-12-18: spun off, high
+priority); this ticket builds on the mechanism as it is, and that fix reaches both.
 
 The options weighed (B, a forwarding closure with a compiler-only spread of a rest param; C, the
 clauses as closure arms under one address) and the probes behind them: this section's history.
