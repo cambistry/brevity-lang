@@ -21,3 +21,27 @@ group filled from the left.
 - The params document writes optional constructor params bracketed, as the note says.
 - A test of the params document for a profile with an optional positional and an optional named
   param.
+
+## Done
+
+- `index.js` `formatParam`: a constructor param's entry is its text and whether it's named and
+  optional; the profile's params are shown in the one shape, the optional groups bracketed,
+  `*(Integer, [Integer, Integer], a: Integer, [b: Text])`, by `bracketOptional`
+  (src/type_enc.js), the grouping a function type's args already used (`showFields`, which now
+  calls it).
+- Test: `__tests__/services/dependency_injection.test.js`, "a class profile's optional params
+  are bracketed, a group of each kind".
+
+Filed: `a-class-profile-s-bare-positional-type-is-read-as-a-param-name` (Exterminate).
+
+### Probed
+
+The params document, `main` (6810718d) beside the branch:
+
+| Profile | `main` | branch |
+|---|---|---|
+| `*(n Integer, m Integer = 2, a: Integer, b: Text = "x")` | `*(Integer, ? Integer, a: Integer, ? b: Text)` | `*(Integer, [Integer], a: Integer, [b: Text])` |
+| `*(a: Integer, b: Text?)` | `*(a: Integer, b: Text \| null)` | the same |
+| `*(Integer, Integer = 2, …)` (a bare type first) | `*(Anything, ? Integer, …)` | `*(Anything, [Integer], …)`: filed above |
+
+No codegen reads the params document; not run on a target.
