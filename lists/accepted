@@ -5,3 +5,4 @@ rust-a-concat-of-a-call-on-an-actor-is-quoted
 opre-a-file-removed-between-its-stat-and-its-read-throws-in-a-dir-s-watch
 rust-a-remote-call-replying-a-float-as-a-reply-s-field-doesn-t-build
 rust-a-lambda-destructured-from-a-tuple-and-called-replies-null
+rust-a-lambda-passed-to-a-local-function-s-function-param-doesn-t-build
