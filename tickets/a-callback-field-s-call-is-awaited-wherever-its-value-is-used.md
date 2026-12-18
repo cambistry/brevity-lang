@@ -55,3 +55,27 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 - `a callback field's call in an interpolation`
 - `a callback field's call in a List element`
 - `a callback field's call in a lambda`
+
+## Done
+
+On `t/a-callback-field-s-call-is-awaited-wherever-its-value-is-used`.
+
+- `markFunctionValues` (src/type_infer.js) the other way round: a call (`FunctionCallExpr`,
+  `DotCallExpr`) is marked a value wherever it's written, except as a statement of its own
+  (`ExprStatement`) and as a bind's value (`Assign`, `TypedAssign`, `RefDecl`, `StateAssign`, a
+  destructure's source), which each target's bind reads as the reply comes. The list of positions
+  (`usedValues`) is gone.
+- Tests on every target, `classes/packed_replies.test.js`: an interpolation's part (`'5!'`), a
+  List's element (`[5, 1]`), in a lambda (`6`).
+
+### Probed
+
+| Shape | `main` (2bfac507) js / erlang / rust | branch js / erlang / rust |
+|---|---|---|
+| `"#{r.f()}!"` | `'5!'` / `'!'` / `as Integer: got null` | `'5!'`, all |
+| `[r.f(), 1]` | `[5, 1]` / `[null, 1]` / `as Integer: got null` | `[5, 1]`, all |
+| in a lambda, `r.f() + 1` | `6`, all (fixed on `main` since) | `6`, all |
+| the positions passing before (a condition, two calls, a nested arg, a bind, the value passed on; `packed_replies`' other cases) | pass | pass |
+
+Not probed (as the ticket): a field filled by a caller's address; a `!` writer through a field; a
+positional function field.
