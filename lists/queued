@@ -1,11 +1,11 @@
+erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-a-function-taken-from-a-list-has-no-type
+a-local-overload-called-as-the-reply-replies-ty-f
+an-overload-piped-inside-another-overload-s-clause-fails
+a-call-of-a-value-that-isn-t-a-function-isn-t-refused
 erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
 js-a-lambda-held-in-a-cell-called-errors
-a-call-of-a-value-that-isn-t-a-function-isn-t-refused
-an-overload-piped-inside-another-overload-s-clause-fails
-erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
-a-local-overload-called-as-the-reply-replies-ty-f
 a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust
 a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js
 rust-a-function-named-call-doesn-t-build
