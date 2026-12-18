@@ -45,3 +45,4 @@ an-overload-that-reads-its-function-s-names-is-no-value
 a-callback-field-s-call-is-awaited-wherever-its-value-is-used
 a-guarded-call-on-a-nullable-cell-s-instance-replies-wrong
 a-rebound-actor-name-is-an-internal-error
+erlang-a-call-on-an-actor-replied-through-anything-goes-to-null
