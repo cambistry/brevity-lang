@@ -4,3 +4,4 @@ a-rest-param-after-another-param-doesn-t-build-on-erlang
 a-rest-param-replied-whole
 a-call-of-several-values-taken-as-one-says-no-type
 rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build
+rust-a-local-function-called-twice-moves-its-argument
