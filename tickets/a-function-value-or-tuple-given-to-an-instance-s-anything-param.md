@@ -66,3 +66,10 @@ as an own call's (erlang `erlDynArgs`, rust `rustDynArg`, `TupleAsValue`): a fun
 address and signature (`bv_dyn`), a Tuple held as one; the rows in
 `values/values_describe_themselves.test.js`, every target, launched and direct; the Probed table;
 the full suite.
+
+Also (2026-12-18): `js-a-tuple-through-a-lambda-s-or-an-instance-s-anything-param-replies-wrongly`
+(its branch) fixes js's half of the Tuple (`bx.pass((head: 1, tail: 2))` right on js and erlang),
+and rust's Tuple given through a function value and to an inlined lambda's `Anything` param;
+rust's instance call is still `re: null` there, this ticket's. Its row,
+`@pairCls = { return bx.pass((head: 1, tail: 2)) }` (`Box` declares `@pass = (x Anything) -> x`),
+goes in `values/values_describe_themselves.test.js` with this ticket's work.
