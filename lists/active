@@ -1,7 +1,6 @@
 inter-actor-piping
 a-function-passed-to-another-file-actor-is-refused-unhandled
 a-rest-param-after-another-param-doesn-t-build-on-erlang
-a-call-of-several-values-taken-as-one-says-no-type
 rust-a-local-function-called-twice-moves-its-argument
 a-call-of-a-value-that-isn-t-a-function-isn-t-refused
 an-overload-that-reads-its-function-s-names-is-no-value

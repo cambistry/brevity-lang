@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-of-several-values-taken-as-one-says-no-type
 ---
 # A call of several values taken as one says "no type"
 

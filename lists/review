@@ -37,3 +37,4 @@ erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
 js-a-lambda-held-in-a-cell-called-errors
 rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
+a-call-of-several-values-taken-as-one-says-no-type
