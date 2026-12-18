@@ -30,3 +30,9 @@ update reaches `Q` as `{bv_notify, …}`, before `P`'s reply to the write. `bv_b
 the reply and answered at once; `Q` wrote the update afterwards from its loop, racing the file
 actor writing the `$set` reply. It drains its notifications after the reply (`bv_drain_notify_`):
 a pair of processes' messages stay in order, so the update is written first, always.
+
+## On `main` (2026-12-18)
+
+Landed with `overloads-are-tuples-a-the-paren-syntax` (b713fdd8): `bv_drain_notify_` is on
+`main`. Nothing of its own to do: no branch. `classes/class_singleton.test.js` on erlang, on
+`main` (2bfac507), randomized: green three times (seeds -42679490, -123624358, 477040050).
