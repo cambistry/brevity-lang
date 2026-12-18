@@ -97,6 +97,43 @@ Before readying again:
 3. Rust: a term or tuple given last to a lambda's or a handler's rest replies it, not `null`.
 4. Runtime tests on every target for each, beside the handler-level ones.
 
+## After review (2026-12-18)
+
+Rebased on `main` 2bfac507 (70 commits on; conflicts in `rust/expressions.js` and `handlers.js`
+resolved keeping `main`'s typed-tree reads and the branch's rest handling).
+
+1. Erlang: `termLast` and `callHandler` reply 2 and 3 on `main` now, the branch's erlang change
+   included: nothing left to do there.
+2. Rust: a function with a rest param is never inlined by position. That covers a typed bind
+   (`handleTypedAssign_FunctionCallExpr`, `statements.js`) as well as a reply's value
+   (`inlineLocalCall`), and its value stays bound for the call through it (`needsBinding`). It
+   builds and replies in a private function and in a class's function, and with `p P = w(…)`.
+3. Rust: a term given last is a value, not the named args. A lambda's rest is split by the
+   call's tags (`bv_arg_ty(message)`). An untagged one is split as `BvObject::shaped` now does it:
+   a last map is the named ones only if it isn't a term's (`__type`), the rule `bv_call_in` tags
+   by. A class's lambda arms read their args as values already (`bv_call_values`), so `message`
+   is `Null` there.
+4. Tests on every target (js, erlang, rust, browser), `core_types/structure.test.js`: "a term given
+   last to a lambda's or a handler's rest param is a value, not the named args" (`termLast`,
+   `callHandler`), "a lambda's rest param in a private function and in a class's function". The
+   branch's own cases read `fr` (they were written with `from`).
+
+### Probed (after review)
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| `w = (...a) -> a[1]`, braced, `a["k"]` | right | right | doesn't build | right | right | right |
+| `termLast` (`p P = w(1, P(x: 2))`) | 2 | 2 | doesn't build | 2 | 2 | 2 |
+| `callHandler` (a term last to a handler's rest) | 3 | 3 | `null` | 3 | 3 | 3 |
+| `inPrivate` | `'h'` | `'h'` | doesn't build | `'h'` | `'h'` | `'h'` |
+| `inClass` | `'k'` | `'k'` | doesn't build | `'k'` | `'k'` | `'k'` |
+| a term first (`w(P(x: 4), 1)`, `a[0]`) | — | — | — | `{x: 4}` | — | `{x: 4}` |
+| reply-shape matrix rows (above) | pass | pass | — | pass | pass | pass |
+
+(On `main`, rust's one build of the script fails, so every rust case there fails.)
+Not probed: a term given last to a rest param of a class's lambda (its arms read untagged values),
+`tupleLast` (`a-rest-param-replied-whole`, Queued).
+
 ## Reply-shape rows
 
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
