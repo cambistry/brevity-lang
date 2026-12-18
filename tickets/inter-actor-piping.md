@@ -100,5 +100,12 @@ Waits on the user: the source form of "instantiate and adopt", a property of the
   whether a class allows adoption by default or declares it (leaning: declares it); the wire form
   (leaning: `$own`, its reply carrying the port, `$new` unchanged).
 
+- **The user, 2026-12-18:** perhaps it's defined in the constructor's declaration, not at the call.
+  It joins permission and request: the class's parent passes the port, so the declaration was
+  where permission lived anyway. Cost: the call no longer shows the change of mediation. `!`'s
+  precedent answers it: declared on the constructor and kept at the call (`W!()`), so the marker
+  could be declared once and echoed at each call. A class of the constructing file's own is
+  unaffected (it's the parent already). To pick: declared alone, or declared and echoed.
+
 Done: the design above, in discussion. Next: settle the form, then write the note and file the
 build tickets.
