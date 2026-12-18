@@ -23,3 +23,32 @@ param (no class) is right; a param named otherwise (`k`) is right.
 
 Done when: the param is read wherever the class function's body reads `n`, local function calls
 among them, on every target, with a runtime test.
+
+## Done
+
+The cause: `lowerParamScope` (`src/param_scope.js`) gives a param that reuses an outer name a name
+of its own, so the parser's reading of that name as a cell (`RefRead`) turns back into the
+param's. It looked only at the class's own names, so a class function's param reusing a *file*
+name stayed a cell read. It now gathers the names of every actor a class is declared in, out to
+the file's. Not only local calls: a guard, a lambda and a named param read the cell too.
+
+Tests: `__tests__/classes/lexical_scope.test.js`, "boundaries — a name reused where it may be":
+a class function's param reusing the file's cell (a guard, a local call, a lambda, a tail), a
+named param, and a nested class's param reusing its enclosing class's cell.
+
+### Probed
+
+A class function's param `m` reusing the file's cell `m`, and `bump` the file's function; run.
+
+| shape | main js | main erlang | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|
+| tail (`-> m`) | ok | ok | ok | ok | ok |
+| guard (`if m > 0 { return m }`) | wrong | ok | ok | ok | ok |
+| local call (`g(m)`) | error | no reply | ok | ok | ok |
+| lambda (`over(…) (z) -> { z + m }`) | wrong | wrong | ok | ok | ok |
+| named param (`(m: Integer)`, `g(m)`) | wrong | wrong | ok | ok | ok |
+| param reusing a file function (`bump`) | ok | ok | ok | ok | ok |
+| nested class's param reusing its enclosing class's cell | not run | not run | ok | ok | ok |
+
+Not probed: rust on `main`; the nested shape on `main` (it failed on the branch before the second
+commit, on js and erlang, as the file-level shape fails on `main`).
