@@ -1,5 +1,6 @@
 ---
 created: 2026-12-13
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-tuple-bound-in-a-lambda-doesn-t-build
 ---
 # Rust: a Tuple bound in a lambda doesn't build
 

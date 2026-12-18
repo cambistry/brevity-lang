@@ -20,3 +20,4 @@ rust-a-class-s-own-function-called-through-a-field-reaches-the-actor
 erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-its-reply
 erlang-two-apps-in-one-host-share-a-root-module
 a-spread-destructure-of-a-cell-binds-no-names
+rust-a-tuple-bound-in-a-lambda-doesn-t-build
