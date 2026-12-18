@@ -45,4 +45,3 @@ erlang-a-call-on-an-actor-replied-through-anything-goes-to-null
 a-positional-destructure-of-an-instance-s-mixed-reply
 erlang-a-dependency-s-term-replied-is-refused-as-its-type
 rust-a-remote-call-replying-a-float-as-a-reply-s-field-doesn-t-build
-rust-a-concat-of-a-call-on-an-actor-is-quoted
