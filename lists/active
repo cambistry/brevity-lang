@@ -3,3 +3,4 @@ a-function-passed-to-another-file-actor-is-refused-unhandled
 erlang-two-apps-in-one-host-share-a-root-module
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-tuple-bound-in-a-lambda-doesn-t-build
+erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-its-reply
