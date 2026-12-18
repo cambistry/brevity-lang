@@ -15,3 +15,4 @@ js-a-child-actor-s-file-level-service-made-and-read-only-in-a-function-hangs
 rust-a-named-reply-of-a-service-read-doesn-t-build
 a-returned-if-of-calls-of-several-values-fails-at-run-time
 a-service-read-passed-to-a-list-function-isn-t-its-value
+a-positional-destructure-of-a-mixed-reply-binds-the-whole-tuple
