@@ -7,7 +7,6 @@ erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-it
 rust-a-tuple-bound-in-a-lambda-doesn-t-build
 rust-a-lambda-s-own-rest-param-doesn-t-build
 rust-a-recursive-local-function-s-destructure-has-no-generation
-a-rest-param-replied-whole
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
 a-rebound-actor-name-is-an-internal-error
