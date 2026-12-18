@@ -18,6 +18,7 @@ import { hoistTypeNamespaces } from './type_namespaces.js';
 import { settleInitExits } from './init_exits.js';
 import { lowerClauseList, asNamedBody } from './clause_lists.js';
 import { settleValueClauses } from './value_clauses.js';
+import { settleSplitDecls } from './split_decls.js';
 import { settleDeclines } from './declines.js';
 import { resolveSuperclassChain } from './subclass.js';
 
@@ -304,7 +305,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return node;
   };
   const AST = { ...ASTNodes };
-  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
+  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement', 'assign']) {
     AST[k] = located(ASTNodes[k]);
   }
   // `*a <- v`: the statement built for a name read from a `cellWrite` token writes the cell.
@@ -7791,6 +7792,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
   lowerTypePatterns(actors, types);
   const result = AST.program(actors, dependencies, types);
+  settleSplitDecls(result);
   result.fileKind = fileKind;
   resolveLoneNames(result);
   lowerBodyDestructures();

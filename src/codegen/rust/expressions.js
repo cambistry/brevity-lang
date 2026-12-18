@@ -1983,7 +1983,8 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
           lines.push(`${indent}let ${rustIdent(s.name)} = ${genRustExpr(s.value, typeEnv, eCtx)};`);
         } else if (knownType) {
           // A Value (a cell's, a fallback's) taken as the type it's known by.
-          const val = genRustExpr(s.value, typeEnv, eCtx);
+          let val = genRustExpr(s.value, typeEnv, eCtx);
+          if (knownType === 'Text' && s.value.type === 'StringLiteral') val += '.to_string()';
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(knownType)} = ${isValueCode(val) && rustType(knownType) !== 'Value' ? convertFromValue(val, knownType) : val};`);
         } else {
           lines.push(`${indent}let ${rustIdent(s.name)}: Value = ${genRustExpr(s.value, typeEnv, eCtx)};`);

@@ -10,7 +10,8 @@ Typed binding:
 x Integer = 42
 ```
 
-Separate declaration and assignment (declare, assign, then use; see [Values](../values/index.md#locals)):
+Separate declaration and assignment, checked as `x Integer = 42` is: assigned once, before any
+read, on every path (in an `if`, as each branch's last statement; see [Values](../values/index.md#locals)):
 
 ```brevity
 x Integer

@@ -1,0 +1,173 @@
+import { expectBehavior, compileSource } from '../helpers.js';
+
+// A name declared without a value (`x Integer`) and assigned after is the one-line form at its
+// assignment (`x Integer = 42`): its value checked against its type, assigned once, on every
+// path, before any read. An `if` assigning it as each branch's last statement is its value.
+describe('a split declaration', () => {
+  const script = `
+    term Point(x: Integer, y: Integer)
+    start Integer
+    start = 40
+    @plain = () -> {
+      x Integer
+      x = 2
+      return start + x
+    }
+    @point = () -> {
+      p Point
+      p = Point(x: 1, y: 2)
+      return p.x
+    }
+    @branches = (c Boolean) -> {
+      z Text
+      if (c) {
+        t = "a"
+        z = t + "!"
+      } else {
+        z = "b"
+      }
+      return z
+    }
+    @chain = (n Integer) -> {
+      k Text
+      if (n > 1) {
+        k = "many"
+      } else if (n == 1) {
+        k = "one"
+      } else {
+        k = "none"
+      }
+      return k
+    }
+    @lambda = (n Integer) -> {
+      f = (m Integer) -> {
+        y Integer
+        y = m * 2
+        return y
+      }
+      return f(n)
+    }
+  `;
+
+  it('assigned after, its value is typed as declared', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'plain', fr: 'c' } },
+      { output: { id: '1', re: 42, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'point', fr: 'c' } },
+      { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: { lambda: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: 8, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('assigned as each branch\'s last statement, the if is its value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { branches: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '1', re: 'a!', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: { branches: false }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '2', re: 'b', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: { chain: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '4', op: { chain: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: 'none', ty: 'Text', to: 'c' } },
+    );
+  });
+});
+
+describe('a split declaration — compile errors', () => {
+  it('its value is checked against its type', () => {
+    expect(() => compileSource(`
+      @f = () -> {
+        x Integer
+        x = "a"
+        return x
+      }
+    `)).toThrow("Cannot bind 'x Integer' to a value that is Text");
+  });
+
+  it('a tuple isn\'t the declared term', () => {
+    expect(() => compileSource(`
+      term Point(x: Integer, y: Integer)
+      @f = () -> {
+        p Point
+        p = (x: 1, y: 2)
+        return p.x
+      }
+    `)).toThrow("Cannot bind 'p Point'");
+  });
+
+  it('read before it\'s assigned', () => {
+    expect(() => compileSource(`
+      @f = () -> {
+        x Integer
+        y = x + 1
+        x = 2
+        return y
+      }
+    `)).toThrow("'x' is read before it's assigned (line 4): a name declared without a value is assigned before any read");
+  });
+
+  it('read and never assigned', () => {
+    expect(() => compileSource(`
+      @f = () -> {
+        x Integer
+        return x
+      }
+    `)).toThrow("'x' is read before it's assigned (line 4): a name declared without a value is assigned before any read");
+  });
+
+  it('assigned twice', () => {
+    expect(() => compileSource(`
+      @f = () -> {
+        x Integer
+        x = 1
+        x = 2
+        return x
+      }
+    `)).toThrow("'x' is assigned twice (line 5): a name declared without a value is assigned once");
+  });
+
+  it('assigned in one branch of an if', () => {
+    expect(() => compileSource(`
+      @f = (c Boolean) -> {
+        x Integer
+        if (c) {
+          x = 1
+        }
+        return x
+      }
+    `)).toThrow("'x' isn't assigned on every path (line 5): a name declared without a value is assigned in the block it's declared in, or as the last statement of each branch of an if there");
+  });
+
+  it('assigned in a branch before its last statement', () => {
+    expect(() => compileSource(`
+      @f = (c Boolean) -> {
+        x Integer
+        if (c) {
+          x = 1
+          y = 2
+        } else {
+          x = 3
+        }
+        return x
+      }
+    `)).toThrow("'x' isn't assigned on every path (line 5)");
+  });
+
+  it('at file level, read before it\'s assigned', () => {
+    expect(() => compileSource(`
+      start Integer
+      other Integer = start + 1
+      start = 40
+      @f = () -> other
+    `)).toThrow("'start' is read before it's assigned");
+  });
+
+  it('at file level, its value is checked against its type', () => {
+    expect(() => compileSource(`
+      start Integer
+      start = "a"
+      @f = () -> start
+    `)).toThrow("start");
+  });
+});

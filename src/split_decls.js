@@ -1,0 +1,190 @@
+// A name declared without a value, assigned after:
+//
+//   x Integer               p Point                 z Text
+//   x = 42                  p = x: 1, y: 2          if (c) { z = "a" } else { z = "b" }
+//
+// is the one-line form at its assignment, `x Integer = 42`, checked as that is: its value
+// against its type. It's assigned once, on every path, before any read: in the block it's
+// declared in, or as the last statement of each branch of an `if` there, which makes the
+// `if` its value (`z Text = if (c) "a" else "b"`). A read before the assignment, a
+// second one, or one on only some paths is refused. At file level the same: `x Integer`, then
+// `x = 42`, is `x Integer = 42`.
+
+// A node's line, or its first part's that has one.
+const lineOf = (node) => {
+  if (!node || typeof node !== 'object') return null;
+  if (node.loc?.line) return node.loc.line;
+  for (const [k, v] of Object.entries(node)) { const at = k !== 'loc' && lineOf(v); if (at) return at; }
+  return null;
+};
+const line = (node) => (lineOf(node) ? ` (line ${lineOf(node)})` : '');
+
+// Whether a function binds `name` itself (a param, or a statement of its body), so that
+// what it reads or assigns of that name is its own.
+const bindsOwn = (fn, name) => (fn.params || []).some(p => p.name === name)
+  || (Array.isArray(fn.body) && fn.body.some(s => ['BareTypeDecl', 'TypedAssign', 'RefDecl'].includes(s?.type) && s.name === name));
+
+// The first node under `node` that reads `name`, or assigns it, by `test`.
+function find(node, name, test) {
+  if (!node || typeof node !== 'object') return null;
+  if (Array.isArray(node)) {
+    for (const x of node) { const hit = find(x, name, test); if (hit) return hit; }
+    return null;
+  }
+  if (node.type === 'Function' && bindsOwn(node, name)) return null;
+  if (test(node)) return node;
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'loc' || !v || typeof v !== 'object') continue;
+    const hit = find(v, name, test);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+const readOf = (node, name) => find(node, name, (n) => ((n.type === 'Identifier' || n.type === 'RefRead') && n.name === name)
+  // A reply's bare field (`return :z`, `return x, z`) reads its local.
+  || (n.type === 'Reply' && (n.fields || []).some(f => f.name === name && !f.expr)));
+const assignOf = (node, name) => find(node, name, (n) => n.type === 'Assign' && n.name === name);
+
+const asTyped = (assign, typeName) => ({ ...assign, type: 'TypedAssign', typeName });
+
+// An `if` whose every branch ends assigning `name`, as the `if` whose branches end in those
+// values; null when a path doesn't.
+function assignedIn(ifExpr, name) {
+  if (ifExpr?.type !== 'IfExpr' || !ifExpr.else || readOf(ifExpr.cond, name)) return null;
+  const branch = (b) => {
+    if (b?.type === 'IfExpr') return assignedIn(b, name);
+    if (b?.type !== 'IfBranch' || !Array.isArray(b.body) || !b.body.length) return null;
+    const last = b.body[b.body.length - 1];
+    const before = b.body.slice(0, -1);
+    if (readOf(before, name) || assignOf(before, name)) return null;
+    if (last.type === 'Assign' && last.name === name && !readOf(last.value, name)) {
+      return { ...b, body: [...before, { type: 'ImplicitReturn', expr: last.value, typeName: null, ...(last.loc && { loc: last.loc }) }] };
+    }
+    const inner = last.type === 'ImplicitReturn' && assignedIn(last.expr, name);
+    return inner ? { ...b, body: [...before, { ...last, expr: inner }] } : null;
+  };
+  const then = branch(ifExpr.then);
+  const otherwise = then && branch(ifExpr.else);
+  return otherwise ? { ...ifExpr, then, else: otherwise } : null;
+}
+
+// The declaration at `list[i]` settled at its assignment; whether it's gone from the list.
+function settleDecl(list, i) {
+  const decl = list[i];
+  const { name } = decl;
+  let assigned = false;
+  for (let j = i + 1; j < list.length; j++) {
+    const s = list[j];
+    if (assigned) {
+      const again = assignOf(s, name);
+      if (again) throw new Error(`'${name}' is assigned twice${line(again)}: a name declared without a value is assigned once`);
+      continue;
+    }
+    // Declared again, or bound typed: its type is checked against that one's (src/validate.js).
+    if ((s?.type === 'BareTypeDecl' || s?.type === 'TypedAssign') && s.name === name) return false;
+    if (s?.type === 'Assign' && s.name === name) {
+      if (readOf(s.value, name)) throw new Error(`'${name}' is read before it's assigned${line(s)}: a name declared without a value is assigned before any read`);
+      list[j] = asTyped(s, decl.typeName);
+      assigned = true;
+      continue;
+    }
+    const ifExpr = s?.type === 'ImplicitReturn' ? s.expr : null;
+    const value = assignedIn(ifExpr, name);
+    if (value) {
+      list[j] = { type: 'TypedAssign', name, typeName: decl.typeName, value, ...(s.loc && { loc: s.loc }) };
+      assigned = true;
+      continue;
+    }
+    const read = readOf(s, name);
+    const assign = assignOf(s, name);
+    // A read in a branch that assigns it first is still a read on a path that doesn't.
+    if (assign && (!read || readFollows(s, name))) {
+      throw new Error(`'${name}' isn't assigned on every path${line(assign)}: a name declared without a value is assigned in the block it's declared in, or as the last statement of each branch of an if there`);
+    }
+    if (read) throw new Error(`'${name}' is read before it's assigned${line(read)}: a name declared without a value is assigned before any read`);
+  }
+  if (assigned) list.splice(i, 1);
+  return assigned;
+}
+
+// The names a statement binds.
+const bindsOf = (s) => {
+  if (['Assign', 'TypedAssign', 'BareTypeDecl', 'RefDecl'].includes(s?.type) && typeof s.name === 'string') return [s.name];
+  if (s?.type === 'DestructureAssign' || s?.type === 'ListDestructure') return (s.pattern || []).filter(p => p?.name && !p.discard).map(p => p.name);
+  return [];
+};
+
+// A statement list, `scope` the names bound around it: a declaration of a name bound already
+// is that name's type, not a split declaration.
+function settleList(list, scope) {
+  const bound = new Set(scope);
+  for (let i = 0; i < list.length; i++) {
+    if (list[i]?.type === 'BareTypeDecl' && !bound.has(list[i].name) && settleDecl(list, i)) { i--; continue; }
+    for (const n of bindsOf(list[i])) bound.add(n);
+  }
+  for (const s of list) walk(s, bound);
+}
+
+function walk(node, scope) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    if (node.some(s => s && typeof s === 'object' && typeof s.type === 'string')) settleList(node, scope);
+    else node.forEach(x => walk(x, scope));
+    return;
+  }
+  const inner = Array.isArray(node.params) ? new Set([...scope, ...node.params.map(p => p?.name).filter(Boolean)]) : scope;
+  for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v, inner);
+}
+
+// Whether a node's first mention of `name`, in order, is its assignment.
+function readFollows(node, name) {
+  const order = [];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'Function' && bindsOwn(n, name)) return;
+    if (n.type === 'Assign' && n.name === name) { walk(n.value); order.push('assign'); return; }
+    if ((n.type === 'Identifier' || n.type === 'RefRead') && n.name === name) order.push('read');
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(node);
+  return order[0] === 'assign';
+}
+
+// A file's `x Integer`, then `x = 42`: its typed binding, `x Integer = 42`. The file holds
+// each as a typed bind (one of no value, one of no type) and a state assign.
+function settleFile(actor) {
+  const body = actor.constructorBody || [];
+  for (let i = 0; i < body.length; i++) {
+    const decl = body[i];
+    if (decl?.type !== 'TypedAssign' || decl.value !== null || !decl.typeName) continue;
+    const { name } = decl;
+    const at = body.findIndex((s, j) => j > i && s?.type === 'TypedAssign' && s.name === name);
+    if (at < 0) continue;
+    const between = body.slice(i + 1, at);
+    const read = readOf(between, name);
+    if (read) throw new Error(`'${name}' is read before it's assigned${line(read)}: a name declared without a value is assigned before any read`);
+    const assign = body[at];
+    if (assign.typeName !== null) continue;
+    const again = body.find((s, j) => j > at && s?.type === 'TypedAssign' && s.name === name);
+    if (again) throw new Error(`'${name}' is assigned twice${line(again)}: a name declared without a value is assigned once`);
+    if (readOf(assign.value, name)) throw new Error(`'${name}' is read before it's assigned${line(assign)}: a name declared without a value is assigned before any read`);
+    body[at] = { ...assign, typeName: decl.typeName };
+    body.splice(i--, 1);
+    const init = actor.initBody || [];
+    const empty = init.findIndex(s => s?.type === 'StateAssign' && s.name === name && s.value === null);
+    if (empty >= 0) init.splice(empty, 1);
+    const decls = actor.stateVarDecls || [];
+    const first = decls.findIndex(d => d.name === name);
+    const second = decls.findIndex((d, j) => j > first && d.name === name);
+    if (second >= 0) decls.splice(second, 1);
+  }
+}
+
+export function settleSplitDecls(program) {
+  for (const actor of program.actors || []) {
+    settleFile(actor);
+    for (const part of [actor.functions, actor.constructorBody]) walk(part || [], new Set());
+  }
+}

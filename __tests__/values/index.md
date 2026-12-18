@@ -17,7 +17,19 @@ x Integer
 x = 42
 ```
 
-A local can be declared first and assigned later: declare it, assign it, then use it, in that order, in one block. The assignment takes the declared type, as `p Point = …` would. It can't be made inside an `if` (a compile error), and a file-level name can't be split.
+The assignment is checked against the declared type, as `x Integer = 42` is. The name is
+assigned once, before any read, on every path: in the block it's declared in, or as the last
+statement of each branch of an `if` there. A read before it, a second assignment, or one on only
+some paths is a compile error.
+
+```brevity
+z Text
+if (c) {
+  z = "a"
+} else {
+  z = "b"
+}
+```
 
 ```brevity
 term Point(x: Integer, y: Integer)
@@ -29,7 +41,7 @@ term Point(x: Integer, y: Integer)
 }
 ```
 
-The compiler doesn't hold a split declaration to this yet: a read before the assignment, a second assignment, or a value of the wrong type compiles (ticket `a-split-declaration-skips-its-type-and-order-checks`, queued).
+At file level the same: `x Integer`, then `x = 42`, is `x Integer = 42`.
 
 Type-constructor form (produces a value):
 
