@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/two-tuples-compared-with-differ-by-target
 ---
 # Two tuples compared with `==` differ by target
 
