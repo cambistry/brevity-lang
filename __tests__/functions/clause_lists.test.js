@@ -746,6 +746,44 @@ describe('a List is never an overload — compile errors', () => {
   });
 });
 
+// Only a function is called: a value of another type isn't.
+describe('a value that isn\'t a function is not called — compile errors', () => {
+  it('a file-level Integer', () => {
+    expect(() => compileSource(`
+      count = 3
+      @a = (n Integer) -> count(n)
+    `)).toThrow("'count' is an Integer, which isn't called");
+  });
+
+  it('a Text bound in a body', () => {
+    expect(() => compileSource(`
+      @e = (n Integer) -> {
+        s Text = "x"
+        return s(n)
+      }
+    `)).toThrow("'s' is a Text, which isn't called");
+  });
+
+  it('a tuple bound in a body', () => {
+    expect(() => compileSource(`
+      @d = (n Integer) -> {
+        t = (3, "a")
+        return t(n)
+      }
+    `)).toThrow("'t' is a tuple, which isn't called");
+  });
+
+  it('a tuple holding a function, bound in a body', () => {
+    expect(() => compileSource(`
+      g = (x Integer) -> x
+      @c = (n Integer) -> {
+        mixed = (&g, 3)
+        return mixed(n)
+      }
+    `)).toThrow("'mixed' is a tuple, which isn't called");
+  });
+});
+
 // A clause's body is checked with the name it binds, as written.
 describe('overloads in parens — a clause body is checked', () => {
   it('a bind of a bound head', () => {

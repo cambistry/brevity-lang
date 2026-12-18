@@ -40,6 +40,8 @@ const STATEMENTS = new Set([
 ]);
 // What leaves instead of giving a value: a branch ending in one gives its `if` none.
 const LEAVES = new Set(['NoMatch', 'Fail', 'Decline', 'LabelInvoke']);
+// The types of values that aren't called: a scalar's, a tuple's.
+const VALUE_TYPES = new Set(['Integer', 'Text', 'Boolean', 'Decimal', 'Float', 'Blob', 'GraphemeText', 'Timestamp', 'Duration', TUPLE]);
 const COMPARISONS = new Set(['==', '!=', '===', '!==', '<', '>', '<=', '>=']);
 // Nodes that hold others and are no value of their own.
 const HOLDERS = new Set(['IfBranch', 'NamedArgsBag', 'TypeField', 'AsClause']);
@@ -788,6 +790,12 @@ class Typer {
     if (t !== undefined && !isFn(t) && isFn(withoutNull(t))) {
       const name = callee?.name ?? 'this value';
       throw new Error(`'${name}' may be null, so a call through it is guarded: 'if (${name}) { … }'`);
+    }
+    // A value that isn't a function isn't called: a scalar or a tuple (a List says so where it's
+    // read, src/validate.js). A function, \`Function\`, an actor or \`Anything\` is.
+    if (t !== undefined && (VALUE_TYPES.has(t) || isShape(t))) {
+      const shown = isShape(t) || t === 'Tuple' ? 'a tuple' : `${/^[AEIOU]/.test(t) ? 'an' : 'a'} ${t}`;
+      throw new Error(`'${callee?.name ?? 'this value'}' is ${shown}, which isn't called`);
     }
     const sigs = isFn(t) ? fnSignatures(t) : [];
     if (sigs.length > 1) {
