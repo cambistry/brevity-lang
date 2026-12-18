@@ -44,6 +44,12 @@ Related, not this ticket: `wireParse` reads a Decimal as a js Number, so
   `bv_msg_tagged_` (by `bv_as_kind`) tag a `List[Integer | Float]`'s `[1, 4e0]` as
   `['Integer', 'Float']`, as rust did. The ticket's `%or` per element (js and erlang) was that bug.
 - **`lexemeIn`:** a js Number under a tag that allows a Float is a Float (an Integer is a BigInt).
+- **A Decimal in a union slot stays a Decimal on js** (sent back): a union slot's tag is settled
+  on the value as the program holds it, before `_bv_out` makes a `BvDecimal` a Number
+  (`_bv_own_tags`, and `_bv_out_args` for a call's args): at a reply, a call, a `$new`, a cell's
+  replay and its subscription. `_bv_tagged` reads no union.
+- **Negative zero is `-0e0`** (sent back): js `floatLexeme`, and so the strict check, keep its
+  sign, as erlang and rust write it.
 - **The tests read the form:** the runners' strict read (`wireParse`'s `check`, erlang's and
   rust's, and js's own crossing) refuses a Float not in its compact form, so every Float reply and
   input in the suite checks its writer.
@@ -52,7 +58,9 @@ Related, not this ticket: `wireParse` reads a Decimal as a js Number, so
   `erlFloat` writes `1.0e-10`, at each of the four literal sites.
 - **Tests** (`number_lexeme.test.js`, every target): a fractional Float received; a fractional
   Decimal received, declared and as `Anything`; a whole Float in `List[Integer | Float]` replied
-  (`['Integer', 'Float']`) and received (each element's Text, `1 4.0e+0`).
+  (`['Integer', 'Float']`) and received (each element's Text, `1 4.0e+0`); a Decimal in a slot
+  that allows a Float, as a literal, a declared List's, an arg's and through `Decimal | Float`
+  (sent a Decimal and a Float); negative zero replied and received.
 - The note: the Float form written in as decided, its Open item gone (a Decimal's scale stays
   open).
 
@@ -77,49 +85,15 @@ One script, js / erlang / rust, `main` at 9ee8c030 beside the branch. Each shape
 | a List in `"#{…}"` | js `[object Object]`, rust `[1,2]` | js the same (filed), erlang and rust `[1,2]` |
 | erlang, the whole script | doesn't compile: `1e-10.0` | compiles |
 
-Not probed: the browser project apart (it runs `number_lexeme` in the suite).
+After the send-back, the same on `main` 99522e26 beside the branch:
 
-## Sent back from review (2026-12-17)
+| Shape | main | branch |
+|---|---|---|
+| `[1.5, 2.5e0]` replied; declared `List[Decimal \| Float]`; an arg's `[d, 2.5e0]`; `(x Decimal \| Float) -> [x]` | js, erlang `%or` per element | js, erlang, rust `['Decimal', 'Float']` (tests) |
+| the same through a guard `if (d > 1.0) { return mk(d) }`, a lambda's call, a named reply `(xs: mk(d))` | js, erlang `%or`; rust right | all three right |
+| a call's args out: `Svc.take([d, 2.5e0])`, `Svc.one(d)`, `Svc.one(1.5)` | js, erlang `%or` | all three `Decimal` / `['Decimal', 'Float']` |
+| `Svc.one(0.0e0 * -1.0e0)` sent; `@negativeZero` replied | rust sends `0` | all three `-0e0` |
 
-Reviewed at `5742a28f`, on `main` 9ee8c030 (`main` is now 99522e26, the Blob landing; the branch
-merges with it cleanly). Probed on js, erlang and rust: a Decimal and a Float through
-`Decimal | Float`, `-1.5e0`, `1e21`, `5e-324`, a Decimal through `Anything`, `Integer | Decimal`
-all keep their kind and their compact form on the three; erlang builds a script with `1e-10` that
-`main` couldn't (`syntax error before: e`).
-
-1. **js writes a Decimal in a slot that allows Float as a Float**, the ticket's own case:
-
-   | Shape | js, `main` | js, branch | erlang, rust, branch |
-   |---|---|---|---|
-   | `@lit = { return [1.5, 2.5e0] }` | `%or` per element | `['%t', 'List', ['Float', 'Float']]` | `['Decimal', 'Float']` |
-   | `xs List[Decimal \| Float] = [1.5, 2.5e0]`, replied | `%or` | `['Float', 'Float']` | `['Decimal', 'Float']` |
-   | `@fromArg = (d Decimal) -> [d, 2.5e0]`, sent `{ fromArg: 1.5 }` tagged `Decimal` | `%or` | `['Float', 'Float']` | `['Decimal', 'Float']` |
-   | `@viaUnion = (x Decimal \| Float) -> [x]`, sent a Decimal | — | `['%t', 'List', 'Float']` | `['%t', 'List', 'Decimal']` |
-
-   A value read in as a Decimal leaves as a Float: js holds it as a Number in a union slot, and
-   `_bvAsKind` and the new `lexemeIn` (`kinds.includes('Float') ? 'Float'`) call any Number there a
-   Float. The receiver then reads `1.5` as a Float. (`[1.5]` alone, a `List[Decimal]`, is right.)
-
-2. **Negative zero:** erlang and rust write `-0e0`; js's `floatLexeme(-0)` (`toExponential`) drops
-   the sign, so js writes `0e0`, and the strict reader (`wireParse` `check`) refuses `-0e0` as
-   "a Float, its compact form 0e0".
-
-   ```brevity
-   @negZero = {
-     z Float = 0.0e0 * -1.0e0
-     return z
-   }
-   ```
-
-   js `re: 0` (the sign lost); erlang and rust `re: "-0e0: a Float, its compact form 0e0"` (the
-   harness's refusal of a correct reply). `main` wrote `0` on js and rust.
-
-Not probed: the browser project apart.
-
-### Before readying again
-
-1. On js, a Decimal in a slot that allows Float (a literal, an arg, a value read in, through a
-   union param) is held as a Decimal and tagged `Decimal`, as on erlang and rust: a runtime test on
-   every target with the four shapes above.
-2. Negative zero goes as `-0e0` on every target, `floatLexeme` and the strict check included,
-   with a test.
+Not probed: the browser project apart (it runs `number_lexeme` in the suite); a class function's
+reply (my probe's class didn't build, on `main` too); a cell's subscription and a `$new`'s args
+apart (the suite's cell and `$new` tests run the changed lines).
