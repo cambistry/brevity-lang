@@ -2506,6 +2506,7 @@ export function codegen(ast, options = {}) {
     return [a.name, { asClauses: [...(a.asClauses || [])], initParams: mergedParams, subscribedParams: subscribedParams(a) }];
   }));
   ctx.dependencyNames = new Set((ast.dependencies || []).map(d => d.name));
+  ctx.dependencyTypes = ast.dependencyTypes;
   ctx.depWireTargets = (ast.dependencies || []).filter(d => d.wireTarget).map(d => [d.name, d.wireTarget]);
   // A dependency's wire address is its source (src/codegen/dep_address.js).
   {

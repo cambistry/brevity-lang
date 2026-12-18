@@ -305,7 +305,7 @@ function genErlMaybeAsSend(ctx, varName, type, target, I, lines) {
   if (type === 'Anything') { lines.push(`${I}${varName} = ${target},`); return; }
   const asked = [];
   genErlAsSend(ctx, 'AsRe_', type, target, `${I}        `, asked);
-  lines.push(`${I}${varName} = case is_pid(${target}) orelse bv_bracketed_(${target}) of`);
+  lines.push(`${I}${varName} = case bv_holds_actor_(${target}) of`);
   lines.push(`${I}    true ->`);
   lines.push(...asked.slice(0, -1));
   lines.push(asked.at(-1).replace(/AsRe_ = (.*),$/, '$1;'));

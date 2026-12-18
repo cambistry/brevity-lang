@@ -5,7 +5,7 @@ import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
 import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { isFn, isList as isListEnc } from '../../type_enc.js';
+import { isFn, isList as isListEnc, isInstance } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, memberOp } from '../wire_labels.js';
 import { _opre_join as joinAddress } from '../opre_tokens.js';
@@ -758,6 +758,14 @@ function genDepConstructorAssign(ctx, s, emitBinding) {
   return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, toExpr, s.value)}`);
 }
 
+// A local whose type is an instance's, a class's here or a dependency's: it holds the actor's
+// address. Not a cell (read through its own field) or a child (sent to as one).
+function heldActorTyped(ctx, node) {
+  if (node?.type !== 'Identifier' || ctx.stateVarNames.has(node.name)) return false;
+  const t = nameTy(node);
+  return isInstance(t) || !!ctx.dependencyTypes?.has(t);
+}
+
 function genDepConstructorAsAssign(ctx, s, emitBinding) {
   const calleeName = s.value.callee.name;
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
@@ -806,7 +814,8 @@ export function genTypedAssignStmt(ctx, s, emitBinding, indent, counters) {
       const target = ctx.childActorVars.get(varName) ? `${resolved}.value` : resolved;
       return emitBinding(s.name, `(await this.#childSend(${target}, [[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], undefined, false, [['Type']]))[0]`);
     }
-    if (ctx.localInstanceVars?.has(varName)) {
+    // One the body made, or one whose type is an actor's (\`f = mk()\`, mk replying a \`File\`).
+    if (ctx.localInstanceVars?.has(varName) || heldActorTyped(ctx, s.value)) {
       const resolved = ctx.ssaScope?.get(varName) || varName;
       return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], ${resolved}${sendTail(s, "[['Type']]")}))[0]`);
     }

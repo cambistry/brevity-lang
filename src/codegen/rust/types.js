@@ -1478,7 +1478,8 @@ export function holdsAddress(node) {
   // A lambda's param holds what it's given, an instance's ref or an address: reached as its value.
   if (!b || b.kind !== 'value' || b.lambdaParam || G.ctx.stateVarNames.has(node.name)) return false;
   const t = rustNameTy(node);
-  return t === undefined || t === 'Anything' || (!!G.ctx.remoteClassNames?.has(typeText(t, G.ctx.depAliases)) && !G.ctx.actorInfo?.has(classNameOf(t)));
+  // One typed as a dependency's instance (\`f = mk()\`, mk replying a \`File\`) holds its address.
+  return t === undefined || t === 'Anything' || !!G.ctx.dependencyTypes?.has(t) || (!!G.ctx.remoteClassNames?.has(typeText(t, G.ctx.depAliases)) && !G.ctx.actorInfo?.has(classNameOf(t)));
 }
 
 // The actor's cells, typed as declared.

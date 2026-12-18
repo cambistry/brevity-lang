@@ -112,6 +112,12 @@ bv_bad_address_(Msg) when is_map(Msg) ->
 bv_bad_address_(_) -> false.
 bv_bracketed_(<<"#<", _/binary>>) -> true;
 bv_bracketed_(_) -> false.
+%% Whether a value is an actor to ask: one of ours (a pid), an address, or an actor held remotely,
+%% by its tag (bv_dyn_); a function value is no actor.
+bv_holds_actor_(V) when is_pid(V) -> true;
+bv_holds_actor_({bv_dyn, _, [<<"%f">> | _]}) -> false;
+bv_holds_actor_({bv_dyn, A, _}) -> bv_bracketed_(A);
+bv_holds_actor_(V) -> bv_bracketed_(V).
 bv_any_bracketed_(V) when is_binary(V) -> bv_bracketed_(V);
 bv_any_bracketed_(V) when is_list(V) -> lists:any(fun bv_any_bracketed_/1, V);
 bv_any_bracketed_(V) when is_map(V) -> lists:any(fun bv_any_bracketed_/1, maps:values(V));

@@ -105,6 +105,8 @@ export function lowerAs(ast) {
   const classes = new Set((ast.actors || []).filter(a => a.name).map(a => a.name));
   const deps = new Set((ast.dependencies || []).filter(d => d.type !== 'FileParam').map(d => d.name));
   const members_ = new Set((ast.dependencies || []).flatMap(d => (d.destructures || []).map(m => m.local || m.alias || m.name || m)));
+  // An instance of a class here or of a dependency's (\`f = mk()\`, mk replying a \`File\`).
+  const heldActor = (t) => isInstance(t) || !!ast.dependencyTypes?.has(t);
   const actorish = new Set();
   const localChildren = new Set();
   let seq = 0;
@@ -129,7 +131,7 @@ export function lowerAs(ast) {
     if (ctor) actorish.add(node.name);
     // An instance of a class here, by the bind's type written, or by its value's: a call replying one
     // (\`fb = mk()\`, src/call_types.js).
-    const instance = bind && ownInstance(node.typeNameEnc ?? inferType(node.value, new Map()));
+    const instance = bind && heldActor(node.typeNameEnc ?? inferType(node.value, new Map()));
     if (instance) actorish.add(node.name);
     const child = node.name && node.value?.type === 'FunctionCallExpr' && (classes.has(node.value.callee?.name) || node.value.callee?.name === 'class');
     if (child) localChildren.add(node.name);

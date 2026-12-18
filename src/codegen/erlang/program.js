@@ -2734,6 +2734,7 @@ export function codegenErlang(ast, options = {}) {
 
   const ctx = createErlContext();
   ctx.remoteClassNames = ast.remoteClassNames;
+  ctx.dependencyTypes = ast.dependencyTypes;
   ctx.program = ast;
 
   // Wire late bindings for circular dependencies

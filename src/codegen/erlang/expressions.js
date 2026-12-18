@@ -1514,7 +1514,8 @@ export function holdsAddress(ctx, node) {
   const made = b.decl?.value;
   if (made?.type === 'FunctionCallExpr' && made.callee?.type === 'Identifier' && ctx.dependencyNames?.has(made.callee.name) && !ctx.destructuredMembers?.has(made.callee.name)) return true;
   const t = b.ty === undefined ? undefined : held(b.ty);
-  return t === null || t === 'Anything' || (!!ctx.remoteClassNames?.has(t) && !ctx.actorInfo?.has(t));
+  // One typed as a dependency's instance (\`f = mk()\`, mk replying a \`File\`) holds its address.
+  return t === null || t === 'Anything' || !!ctx.dependencyTypes?.has(t) || (!!ctx.remoteClassNames?.has(t) && !ctx.actorInfo?.has(t));
 }
 
 // A name bound to a lambda written in place (\`f = (x) -> …\`): a local function, called as one.
