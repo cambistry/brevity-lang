@@ -56,21 +56,25 @@ may deadlock once the call is accepted; that's a design question to raise then.
   as an instance is once published (`instance-address-at-new-2026-11-30.md`); a call to `:~g`
   before then stays `unhandled`. Its privacy toward a plain `~g` call is unchanged.
 
-## Blocked
+## Decided (2026-12-18, the user, on unblocking)
+
+- **A body's own function value, passed out, is answered while the body runs** (option (a)): a
+  call at a function the body has published by passing it is admitted before the body ends, as
+  the reply to the body's own call reaches it; the callback is causally inside that call. Every
+  other request to the actor still waits for the body (opre/README.md).
+- **The function reads only names bound before the line that passes it:** reading one bound
+  after it (`g = () -> r`, then `r Integer = S.f(&g)`) is a compile error, the body's
+  read-before-assignment rule carried through the function (and through what it calls). So a
+  callback never sees an actor half built. The user: "this is not a scripting language -- this is
+  all compiled."
+- Options (b), the host naming the deadlock, and (c), leaving it to the program, are not taken.
+- The rule outlasts the ticket: into `notes/` before it closes (a host-contract note beside
+  opre/README.md's holding rule).
+
+### State when it was blocked
 
 The handler case works on js, erlang and rust (`__tests__/opre/callback`, "from a handler").
 The body case waits on a question.
-
-**Question:** `/model/b`'s body calls `S.f(&g)`; `s` calls `g` back while the body waits. The
-host holds a request to an actor until its body has run (opre/README.md: "messages that arrive
-meanwhile wait"), so the callback waits on the body and the body on the callback: deadlock.
-Options:
-- **(a) Admit a call at one of the body's own published function values while the body runs,**
-  as a reply to what the body asked already reaches it: the callback is causally inside the
-  body's own call. Leaning (a).
-- (b) Keep the hold, and make the deadlock a fault the host names (the body calls out with a
-  callback to itself).
-- (c) Keep the hold and leave it to the program.
 
 Also found, for the body case: on erlang the body sends the value bare (`op: { f: "~g" }`), not
 `#<:~g>`: a body's (`start`/`main`) function value isn't written as an address, where a
