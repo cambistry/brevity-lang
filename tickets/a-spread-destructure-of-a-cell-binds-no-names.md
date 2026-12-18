@@ -40,3 +40,26 @@ replaces the cell whole without reading it; it reads the parts again once this l
 (`x, y = ...coords`, then `coords <- Point(x + dx, y + dy)`).
 
 Done when: the one-line form binds `x` and `y`, with a test on every target.
+
+## Done
+
+- Traced: the destructure was there after parsing and gone before name resolution. A header's
+  params are the file's dependencies (`FileParam`), so `x, y = ...coords` was taken for a
+  destructure of a service's members (`isDIBodyDestructure`, src/validate.js): folded into the
+  dependency, the statement removed, its names never bound. A file cell is no dependency, so its
+  destructure stood.
+- A destructure of a service's members is one of a dependency that isn't a header's param, and
+  not of a spread (`...v` reads a value's fields).
+- Test: `__tests__/classes/param_capabilities.test.js`, the file-level `*Point` param reads its
+  parts again (`x, y = ...coords`, then `coords <- Point(x + dx, y + dy)`), every target.
+
+### Probed
+
+| Shape | `main` | branch |
+|---|---|---|
+| header `coords: *Point`, `x, y = ...coords` | "'x' is not defined" | `(1, 2)` shifted by `(3, 4)` is `(4, 6)`, js, erlang, rust, browser |
+| the same, `(x, y) = ...coords` | the same error | compiles |
+| a service's members destructured (`:a, :b = Dep`) | binds them | the same (the full js project) |
+
+Not probed: the two-line form `p Point = coords`, which the ticket says sends `$as` to the
+value on js; it isn't this ticket's path.
