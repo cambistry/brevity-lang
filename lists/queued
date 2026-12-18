@@ -1,4 +1,3 @@
-a-split-declaration-skips-its-type-and-order-checks
 js-a-remote-class-made-in-a-lambda-errors
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
 js-a-guard-in-a-handler-of-a-union-param-reads-an-undefined-name
