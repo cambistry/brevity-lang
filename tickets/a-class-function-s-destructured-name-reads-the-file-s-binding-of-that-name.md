@@ -32,6 +32,34 @@ binding `k = Fwd()` reads the file's `k`; erlang: "internal: a reply's value rea
 with no type" (found working `a-lambda-local-replying-a-call-of-several-values-on-an-instance`,
 whose test names the param `m`).
 
+## Done
+
+`src/outer_reads.js`: a body's locals took its binds' names (`Assign`, `TypedAssign`, `RefDecl`)
+but not a destructure's, so `b` of `a Integer, b Integer = pair()` was marked an outer read of the
+file's `b`. A `DestructureAssign`'s or `ListDestructure`'s names are now among them. The param
+case (`@add = (k Integer) -> …` beside `k = Box()`) already reads the param on `main` 2bfac507;
+the test covers it.
+
+Test: `__tests__/classes/class_function_locals_beside_file_bindings.test.js`, on js, erlang, rust
+and browser: a destructured name, a bound one, a param, a read of the file's binding, a list
+destructure, a destructure in a lambda in a class function, and one before a guard.
+
+### Probed
+
+| Shape (in a class function, beside a file binding of the name) | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| `a Integer, b Integer = pair()`, `return a + b` | error (reads the file's `b`) | error | cargo: `&BigInt + &Value` | 3 | 3 | 3 |
+| a bind, `b Integer = 5` | in the same script: error | error | refused | 6 | 6 | 6 |
+| a param `k` | 〃 | 〃 | 〃 | 9 | 9 | 9 |
+| the file's `b` read (`b.get()`) | 〃 | 〃 | 〃 | 20 | 20 | 20 |
+| `[x, y] = [3, 4]` beside a file `y` | error | error | cargo | 7 | 7 | 7 |
+| a destructure in a lambda in the function | 〃 | 〃 | 〃 | 3 | 3 | 3 |
+| a destructure before a guard | 〃 | 〃 | 〃 | 2 | 2 | 2 |
+
+(On `main`, each script fails whole: the first through its destructure, the second through `listed`.)
+A file handler's destructure of a file-bound name (`@top = { a Integer, b Integer = pair() }`) is
+refused on both ("Cannot re-bind 'b' inside a function"), by the re-bind rule: as wanted.
+
 ## Reply-shape rows
 
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
