@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/commit/b713fdd8cabfb2a7ff17916905ded40cf528c93d
 ---
 # A call of an empty overload no clause is appended to is unhandled
 
