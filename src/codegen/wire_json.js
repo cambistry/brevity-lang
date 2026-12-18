@@ -4,7 +4,7 @@
 // (`{ head, tail }`), which go as an array.
 //
 // A number's lexeme is its kind (notes/opre-untagged-scalars-2026-12-09.md): an Integer's has no
-// fraction or exponent (`4`), a Decimal's a fraction (`4.0`), a Float's an exponent (`4.0e+0`). A
+// fraction or exponent (`4`), a Decimal's a fraction (`4.0`), a Float's an exponent (`4e0`). A
 // number is written by its slot's tag, and read by its lexeme.
 import { _bv_message_map, _bv_is_cell } from './javascript/runtime/wire.js';
 
@@ -13,11 +13,11 @@ const MARK = '__BVNUM__';
 
 export const lexemeKind = (s) => (/[eE]/.test(s) ? 'Float' : s.includes('.') ? 'Decimal' : 'Integer');
 
-// A Float as Brevity writes one: its shortest digits, one before the point, and a signed
-// exponent (`1.5e+0`, `1.0e+0`, `2.5e+10`).
+// A Float on the wire, in its most compact readable form: its shortest digits, one before any
+// point, and an exponent with no \`+\` (\`4e0\`, \`1.5e0\`, \`2.5e10\`, \`1e-10\`), negative zero its sign
+// (\`-0e0\`).
 export function floatLexeme(x) {
-  const [m, e] = x.toExponential().split('e');
-  return `${m.includes('.') ? m : `${m}.0`}e${e}`;
+  return (Object.is(x, -0) ? '-' : '') + x.toExponential().replace('e+', 'e');
 }
 
 // A Decimal's: its fraction always, a whole one's `.0`.
@@ -42,7 +42,8 @@ const kindsOf = (t) => (typeof t === 'string' ? [t] : Array.isArray(t) && t[0] =
 // none, the kind the value looks.
 function lexemeIn(x, t) {
   const kinds = kindsOf(t);
-  const look = typeof x === 'bigint' || Number.isInteger(x) ? 'Integer' : 'Decimal';
+  // An Integer is held as a BigInt: a Number under a tag that allows a Float is one.
+  const look = typeof x === 'bigint' ? 'Integer' : kinds.includes('Float') ? 'Float' : Number.isInteger(x) ? 'Integer' : 'Decimal';
   const kind = kinds.length === 1 ? kinds[0] : kinds.length === 0 || kinds.includes(look) ? look : kinds[0];
   if (kind === 'Integer' || !Number.isFinite(Number(x))) return String(x);
   return kind === 'Float' ? floatLexeme(Number(x)) : decimalLexeme(x);
@@ -69,7 +70,8 @@ export function wireStringify(msg) {
 
 // A message off the wire, each number by its lexeme: an Integer a BigInt (with
 // `integers: 'number'`, a Number where one holds it exactly), a Decimal or a Float a Number. With
-// `check`, a number whose lexeme its slot's tag doesn't allow reads as what it was and why.
+// `check`, a number whose lexeme its slot's tag doesn't allow, or a Float's not in its compact
+// form, reads as what it was and why.
 export function wireParse(line, { integers = 'bigint', check = false } = {}) {
   let patched = '';
   for (let i = 0; i < line.length;) {
@@ -92,6 +94,8 @@ export function wireParse(line, { integers = 'bigint', check = false } = {}) {
   const checked = (m) => _bv_message_map(m, (x, t) => {
     const lex = marked(x);
     const kinds = kindsOf(t);
+    // A Float as a writer writes one: in its compact form (floatLexeme).
+    if (lex !== undefined && lexemeKind(lex) === 'Float' && lex !== floatLexeme(Number(lex))) return `${lex}: a Float, its compact form ${floatLexeme(Number(lex))}`;
     if (lex === undefined || kinds.length === 0 || kinds.includes(lexemeKind(lex))) return x;
     return `${lex}: a lexeme of ${lexemeKind(lex)}, tagged ${kinds.join(' | ')}`;
   });

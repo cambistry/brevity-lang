@@ -6,7 +6,7 @@ import { isSendOperand } from '../send_operands.js';
 // ── Expression codegen for Erlang ────────────────────────────────────────────
 
 import { isDependencyValue } from '../dep_address.js';
-import { erlVarName, erlString, erlJson, erlStateKey, erlOp } from './preambles.js';
+import { erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOp } from './preambles.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { nameCounter } from '../../name_counters.js';
@@ -566,10 +566,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return domSend(expr);
   }
   if (expr.type === 'IntLiteral') return String(expr.value);
-  if (expr.type === 'FloatLiteral') {
-    const s = String(expr.value);
-    return s.includes('.') ? s : s + '.0';
-  }
+  if (expr.type === 'FloatLiteral') return erlFloat(expr.value);
   if (expr.type === 'BoolLiteral') return expr.value ? 'true' : 'false';
   if (expr.type === 'NullLiteral') return 'null';
 
@@ -1747,7 +1744,7 @@ function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames
     }
     if (e.type === 'StringLiteral') return erlString(e.value);
     if (e.type === 'IntLiteral') return String(e.value);
-    if (e.type === 'FloatLiteral') return e.value.toString().includes('.') ? String(e.value) : e.value + '.0';
+    if (e.type === 'FloatLiteral') return erlFloat(e.value);
     if (e.type === 'BoolLiteral') return e.value ? 'true' : 'false';
     if (e.type === 'BinaryExpr') return erlBinaryOp(ctx, e, genInnerExpr(e.left), genInnerExpr(e.right));
     // A class's construction: built as anywhere else, its args generated here.
@@ -2235,7 +2232,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
     if (e.type === 'RefRead') return `get(${erlSetTarget(ctx, e.name)})`;
     if (e.type === 'StringLiteral') return erlString(e.value);
     if (e.type === 'IntLiteral') return String(e.value);
-    if (e.type === 'FloatLiteral') return e.value.toString().includes('.') ? String(e.value) : e.value + '.0';
+    if (e.type === 'FloatLiteral') return erlFloat(e.value);
     if (e.type === 'BoolLiteral') return e.value ? 'true' : 'false';
     if (e.type === 'NullLiteral') return 'null';
     if (e.type === 'BinaryExpr') return erlBinaryOp(ctx, e, genInner(e.left), genInner(e.right));

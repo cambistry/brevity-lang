@@ -36,6 +36,14 @@ does:
 - **It is a serialization rule of Opre** (the user). JSON calls `4`, `4.0` and `4e0` one number;
   Opre doesn't. A Float is always written with an exponent, a whole one included, and a whole
   Decimal with its fraction.
+- **A Float is written in its most compact readable form** (the user, 2026-12-15: on the wire a
+  value takes its most compact readable form): its shortest digits, one before any point, and an
+  exponent, no `.0` and no `+`: `4e0`, `1.5e0`, `2.5e10`, `1e-10` (rust's `{:e}`). A reader takes
+  any lexeme of the kind (`4.0e+0` too). `Text` of a Float (`"#{x}"`, `1.5e+0`) is another
+  matter.
+- **A value held in a slot that allows more than one kind is written as the kind it is,** not as
+  it looks: a js Float whole in an `Integer | Float` slot is `4e0`, since js holds an Integer as a
+  BigInt and any Number there is a Float.
 - **A language whose JSON library can't keep or write the lexeme gets a codec** that does (the
   user). The rule isn't bent for it.
 - **A relay that parses and re-serializes must keep the lexeme,** as it must keep an address.
@@ -54,10 +62,6 @@ does:
 - **What replaces the malformed check.** A receiver can no longer tell a sender that forgot its
   scalar tags from one that had none to send. An untagged array, object or raw `#<` string is
   still malformed.
-- **A canonical Float form:** which exponent a writer chooses (`4e0`, `4.0e0`, `4.0E+00`), if
-  tests are to match text. Default taken in building the lexeme rule (2026-12-15), for the user
-  to confirm: Brevity's own Float text, as `Text` of a Float gives it, its shortest digits with
-  one before the point and a signed exponent (`4.0e+0`, `1.5e+0`, `2.5e+10`). A Decimal's is its
-  value with its fraction, a whole one's `.0` (`2.0`); whether it keeps a scale beyond its value
-  (`1.10`) is open.
+- **A Decimal's scale:** a Decimal's lexeme is its value with its fraction, a whole one's `.0`
+  (`2.0`); whether it keeps a scale beyond its value (`1.10`) is open.
 - **A List tagged per element** (a list in a union slot): its tag with every entry skipped.

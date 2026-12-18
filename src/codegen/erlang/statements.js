@@ -5,7 +5,7 @@ import { sendFromOf, hasSendScope } from '../send_scopes.js';
 
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { selfSlotTag } from '../../actor_values.js';
-import { erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
+import { erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _opre_join as joinAddress } from '../opre_tokens.js';
 import { argForParam } from '../../call_args.js';
@@ -1423,10 +1423,7 @@ function genErlDefaultValue(node) {
     const { coeff, scale } = parseDecimalLiteral(node.value);
     return `{bv_decimal, ${coeff}, ${scale}}`;
   }
-  if (node.type === 'FloatLiteral') {
-    const s = String(node.value);
-    return s.includes('.') ? s : s + '.0';
-  }
+  if (node.type === 'FloatLiteral') return erlFloat(node.value);
   if (node.type === 'StringLiteral') return erlString(node.value);
   if (node.type === 'BoolLiteral') return node.value ? 'true' : 'false';
   if (node.type === 'NullLiteral') return 'null';

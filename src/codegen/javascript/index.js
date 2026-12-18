@@ -24,7 +24,7 @@ function normalizeBigInts(val) {
 
 // A message or a value given an actor as it would come off the wire: its numbers by their
 // lexemes, as each target reads them (wire_json.js).
-const offWire = (v) => (v === undefined ? v : wireParse(wireStringify(v)));
+const offWire = (v) => (v === undefined ? v : wireParse(wireStringify(v), { check: true }));
 
 // Cons-cell conversion: array → its cells (_bv_cell)
 function _toConsList(arr) {

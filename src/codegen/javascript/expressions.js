@@ -204,7 +204,7 @@ export function fnReplay(ctx, name) {
 // Tell a published cell's subscribers its new value, in the getter's shape.
 export function genCellNotify(ctx, cell, cellType, label = '@' + cell) {
   const value = `this.#${stateKey(label)}`;
-  const tyPart = cellType !== undefined ? `, 'ty': ${jsSlotTag(ctx, cellType, value)}` : '';
+  const tyPart = cellType !== undefined ? `, 'ty': _bv_own_tags(${value}, ${jsSlotTag(ctx, cellType, value)})` : '';
   return `{ const _subs = this.#_cellSubs.get(${JSON.stringify(wireLabel(label))}); if (_subs) for (const _sub of _subs) (_sub.route || Object.assign((m) => this.#binding.post(m), { wire: true }))({ id: _sub.id, re: _bv_out(${value})${tyPart}, to: _sub.fr }); }`;
 }
 

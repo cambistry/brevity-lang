@@ -4348,6 +4348,29 @@ ${heldSingletonArms}            _ => None,
 }
 
 ${lambdaArmFn}
+// A message's line, as serde_json writes it but for a Float, in its most compact readable form
+// (\`4e0\`): serde_json signs a number's exponent (\`4e+0\`).
+fn bv_write_line<W: Write>(out: &mut W, v: &serde_json::Value) -> io::Result<()> {
+    match v {
+        serde_json::Value::Number(n) => out.write_all(n.to_string().replacen("e+", "e", 1).as_bytes()),
+        serde_json::Value::Array(a) => {
+            out.write_all(b"[")?;
+            for (i, x) in a.iter().enumerate() { if i > 0 { out.write_all(b",")?; } bv_write_line(out, x)?; }
+            out.write_all(b"]")
+        }
+        serde_json::Value::Object(o) => {
+            out.write_all(b"{")?;
+            for (i, (k, x)) in o.iter().enumerate() {
+                if i > 0 { out.write_all(b",")?; }
+                serde_json::to_writer(&mut *out, k)?;
+                out.write_all(b":")?;
+                bv_write_line(out, x)?;
+            }
+            out.write_all(b"}")
+        }
+        _ => Ok(serde_json::to_writer(&mut *out, v)?),
+    }
+}
 fn main() {
     let (tx, rx) = mpsc::channel::<Value>();
     let handle = std::thread::spawn(move || {
@@ -4357,7 +4380,7 @@ fn main() {
             // A hole of live text's parts leaves as its address; its call as the wire has it
             // (bv_op_out); every value in its wire form.
             let msg = bv_op_out(Actor::bv_live_holes(msg));
-            serde_json::to_writer(&mut out, &msg.to_wire()).unwrap();
+            bv_write_line(&mut out, &msg.to_wire()).unwrap();
             out.write_all(b"\\n").unwrap();
             out.flush().unwrap();
         }

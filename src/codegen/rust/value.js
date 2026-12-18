@@ -59,7 +59,8 @@ impl Value {
             Value::Bool(b) => serde_json::Value::Bool(*b),
             Value::Int(n) => serde_json::Value::Number(Number::from_str(&n.to_string()).unwrap_or_else(|_| Number::from(0))),
             Value::Dec(d) => serde_json::Value::Number(Number::from_str(&d.lexeme()).unwrap_or_else(|_| Number::from(0))),
-            Value::Float(f) if f.is_finite() => serde_json::Value::Number(Number::from_str(&bv_str_float(*f)).unwrap_or_else(|_| Number::from(0))),
+            // A Float on the wire, in its most compact readable form (\`4e0\`, \`1.5e0\`, \`1e-10\`).
+            Value::Float(f) if f.is_finite() => serde_json::Value::Number(Number::from_str(&format!("{:e}", f)).unwrap_or_else(|_| Number::from(0))),
             Value::Float(_) => serde_json::Value::Null,
             Value::String(s) => serde_json::Value::String(s.clone()),
             Value::Array(a) => serde_json::Value::Array(a.iter().map(Value::to_wire).collect()),

@@ -1406,8 +1406,8 @@ ${actor.spawnable ? `
   async #send(op, to, ty, from) {
     // An actor held by its address is sent to there.
     if (_bv_is_addr(to)) to = to.address;
-    // Its args as the wire takes them, by what they are (_bv_out): made here, not where they're written.
-    if (Array.isArray(op) && op.length > 1) op = [_bv_out(op[0]), ...op.slice(1)];
+    // Its args as the wire takes them, by what they are (_bv_out_args): made here, not where they're written.
+    if (Array.isArray(op) && op.length > 1) { let a; [a, ty] = _bv_out_args(op[0], ty); op = [a, ...op.slice(1)]; }
     ({ op, ty } = _bv_call_op(op, _bvTupleTags(op, ty)));
     const id = String(++this.#nextId);
     // A Text arg goes on the wire escaped (_bv_text_map).
@@ -1437,8 +1437,8 @@ ${actor.spawnable ? `
   #fire(op, to, ty, from) {
     // An actor held by its address is sent to there.
     if (_bv_is_addr(to)) to = to.address;
-    // Its args as the wire takes them, by what they are (_bv_out): made here, not where they're written.
-    if (Array.isArray(op) && op.length > 1) op = [_bv_out(op[0]), ...op.slice(1)];
+    // Its args as the wire takes them, by what they are (_bv_out_args): made here, not where they're written.
+    if (Array.isArray(op) && op.length > 1) { let a; [a, ty] = _bv_out_args(op[0], ty); op = [a, ...op.slice(1)]; }
     // Fire-and-forget: post with no pending and no reply awaited. Used for
     // silent reference-field invocations (v.endpoint!) -- there is no reply
     // to consume, and unlike #send the caller never suspends on one.
@@ -1500,7 +1500,7 @@ ${actor.spawnable ? `
   async #sendNew(args, to, ty, from) {
     // An actor held by its address is sent to there.
     if (_bv_is_addr(to)) to = to.address;
-    if (args !== undefined) args = _bv_out(args);
+    if (args !== undefined) [args, ty] = _bv_out_args(args, ty);
     const id = String(++this.#nextId);
     let op = args === undefined ? '$new' : [args, '$new'];
     ({ op, ty } = _bv_call_op(op, ty));
@@ -1727,7 +1727,8 @@ ${[...allFieldNames].map(n => {
       const _tag0 = t.get in _vals ? _tyOf[t.get]?.() : 'null';
       // Named first: naming an actor of ours publishes it, and its type with it.
       const _re = _bv_out(${publishesClasses ? 'this.#_wireOwn([_v])' : '[_v]'});
-      const _tag = ${publishesClasses ? 'this.#_wireOwnTy([_v], _tag0 != null ? [_tag0] : undefined)' : '_tag0 != null ? [_tag0] : undefined'};
+      const _tag1 = _tag0 != null ? [_bv_own_tags(_v, _tag0)] : undefined;
+      const _tag = ${publishesClasses ? 'this.#_wireOwnTy([_v], _tag1)' : '_tag1'};
       const _one = _bv_reply_of(_re, _tag);
       const _post = { id: message.id, re: _one.re, to: message.fr };
       if (_one.ty != null) { _post['ty'] = _one.ty; _post.re = _bv_text_map(_post.re, _post['ty'], _bv_text_esc); }
@@ -2380,7 +2381,7 @@ ${answeringReads(ifChain)}
       // A route that posts out (\`wire\`, a subscription's replay) leaves us as a post does.
       const _wire = message._route ? message._route.wire === true : from !== '__self';
       // Leaving us, each value as the wire takes it, by what it is (_bv_out): here only.
-      if (_wire) re = _bv_out(re);
+      if (_wire) { if (_ty_re !== undefined) _ty_re = _bv_own_tags(re, _ty_re); re = _bv_out(re); }
       ${publishesClasses ? 'if (_wire) { const _own = this.#_wireOwn(re); _ty_re = this.#_wireOwnTy(re, _ty_re); re = _own; }\n      ' : ''}
       ({ re, ty: _ty_re } = _bv_reply_of(re, _ty_re));
       const _post = { id, re, to: _replyTo };

@@ -16,6 +16,22 @@ describe('a number replied and received by its lexeme', () => {
     @decimal = (x Decimal) -> x
     @integer = (x Integer) -> x
     @anything = (x Anything) -> x
+    @mixed = {
+      xs List[Integer | Float] = [1, 4e0]
+      return xs
+    }
+    @mixedIn = (xs List[Integer | Float]) -> "#{List.first(xs)} #{List.last(xs)}"
+    @decimalsAndFloats = { return [1.5, 2.5e0] }
+    @declaredDecimalsAndFloats = {
+      xs List[Decimal | Float] = [1.5, 2.5e0]
+      return xs
+    }
+    @decimalArg = (d Decimal) -> [d, 2.5e0]
+    @decimalOrFloat = (x Decimal | Float) -> [x]
+    @negativeZero = {
+      z Float = 0.0e0 * -1.0e0
+      return z
+    }
   `;
 
   it('a Float replied, whole and not', async () => {
@@ -58,6 +74,54 @@ describe('a number replied and received by its lexeme', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { float: 4 }, ty: 'Float', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Float', to: 'c' } },
+    );
+  });
+  it('a fractional Float received', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { float: 1.5 }, ty: 'Float', fr: 'c' } },
+      { output: { id: '1', re: 1.5, ty: 'Float', to: 'c' } },
+    );
+  });
+  it('a fractional Decimal received, declared and as Anything', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { decimal: 1.1 }, ty: 'Decimal', fr: 'c' } },
+      { output: { id: '1', re: 1.1, ty: 'Decimal', to: 'c' } },
+      { input: { id: '2', op: { anything: 1.1 }, ty: 'Decimal', fr: 'c' } },
+      { output: { id: '2', re: 1.1, ty: 'Decimal', to: 'c' } },
+    );
+  });
+  // A whole Float in a union slot is a Float, though it looks an Integer: tagged so, and taken so
+  // (its Text, `4.0e+0`, a Float's).
+  it('a whole Float in a union slot, replied and received', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'mixed', fr: 'c' } },
+      { output: { id: '1', re: [1, 4], ty: ['%t', 'List', ['Integer', 'Float']], to: 'c' } },
+      { input: { id: '2', op: { mixedIn: [1n, 4] }, ty: ['%t', 'List', ['Integer', 'Float']], fr: 'c' } },
+      { output: { id: '2', re: '1 4.0e+0', ty: 'Text', to: 'c' } },
+    );
+  });
+  // A Decimal in a slot that allows a Float stays a Decimal: a literal, a declared List's, an arg's,
+  // and one taken through a union param.
+  it('a Decimal in a union slot, replied and received', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'decimalsAndFloats', fr: 'c' } },
+      { output: { id: '1', re: [1.5, 2.5], ty: ['%t', 'List', ['Decimal', 'Float']], to: 'c' } },
+      { input: { id: '2', op: 'declaredDecimalsAndFloats', fr: 'c' } },
+      { output: { id: '2', re: [1.5, 2.5], ty: ['%t', 'List', ['Decimal', 'Float']], to: 'c' } },
+      { input: { id: '3', op: { decimalArg: 1.5 }, ty: 'Decimal', fr: 'c' } },
+      { output: { id: '3', re: [1.5, 2.5], ty: ['%t', 'List', ['Decimal', 'Float']], to: 'c' } },
+      { input: { id: '4', op: { decimalOrFloat: 1.5 }, ty: 'Decimal', fr: 'c' } },
+      { output: { id: '4', re: 1.5, ty: ['%t', 'List', 'Decimal'], to: 'c' } },
+      { input: { id: '5', op: { decimalOrFloat: 1.5 }, ty: 'Float', fr: 'c' } },
+      { output: { id: '5', re: 1.5, ty: ['%t', 'List', 'Float'], to: 'c' } },
+    );
+  });
+  it('a negative zero Float keeps its sign', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'negativeZero', fr: 'c' } },
+      { output: { id: '1', re: -0, ty: 'Float', to: 'c' } },
+      { input: { id: '2', op: { float: -0 }, ty: 'Float', fr: 'c' } },
+      { output: { id: '2', re: -0, ty: 'Float', to: 'c' } },
     );
   });
   it('a whole Decimal received', async () => {

@@ -747,6 +747,9 @@ bv_str_decimal_pos(Abs, S) ->
             <<IntPart/binary, ".", FracPart/binary>>
     end.
 
+%% A Float on the wire, in its most compact readable form: its Text's digits, no \`.0\` and no \`+\`
+%% (\`4e0\`, \`1.5e0\`, \`1e-10\`).
+bv_wire_float(F) -> binary:replace(binary:replace(bv_str_float(F), <<".0e">>, <<"e">>), <<"e+">>, <<"e">>).
 bv_str_float(V) when V =:= 0.0 -> <<"0.0e+0">>;
 bv_str_float(V) ->
     %% Use shortest round-trippable representation (OTP 25+) then normalise
@@ -993,6 +996,10 @@ bv_msg_tagged_(V, T) ->
                     {case Out_ of [{X_, _}] -> X_; _ -> [X_ || {X_, _} <- Out_] end, Tag_}
             end;
         true -> {V, T};
+        %% A value in a union slot is tagged with its own type (notes/opre-list-tags-2026-12-10.md).
+        false when is_list(T), T =/= [], hd(T) =:= <<"%or">> ->
+            K_ = bv_as_kind(V),
+            case lists:member(K_, tl(T)) of true -> {V, K_}; false -> {V, T} end;
         false when is_list(T), is_list(V), length(V) =:= length(T) ->
             case bv_lone_tag_(T) of
                 true -> {V, T};
@@ -1091,7 +1098,7 @@ json_encode({bv_hole, N, _}) -> json_encode_string(<<"#<:", N/binary, ">">>);
 %% A value held with what it is (bv_dyn_): the value.
 json_encode({bv_dyn, V, _}) -> json_encode(V);
 json_encode(I) when is_integer(I) -> integer_to_binary(I);
-json_encode(F) when is_float(F) -> bv_str_float(F);
+json_encode(F) when is_float(F) -> bv_wire_float(F);
 json_encode(B) when is_binary(B) -> json_encode_string(B);
 json_encode(L) when is_list(L) ->
     Inner = lists:join($,, [json_encode(E) || E <- L]),
@@ -3867,6 +3874,13 @@ function erlString(s) {
   return `<<"${escaped}"/utf8>>`;
 }
 
+// A Float literal as Erlang reads one: a fraction always, before any exponent (\`4.0\`, \`1.0e-10\`).
+function erlFloat(v) {
+  const [m, e] = String(v).split('e');
+  const mantissa = m.includes('.') ? m : `${m}.0`;
+  return e === undefined ? mantissa : `${mantissa}e${e}`;
+}
+
 // A JSON value as an Erlang term: a map for an object, a list for an array.
 function erlJson(v) {
   if (v === null) return 'null';
@@ -3953,4 +3967,4 @@ const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`
 // What brevity_rt calls back in an actor's module: each generated module exports these.
 const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'bv_unwire_payload/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
 
-export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };
+export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

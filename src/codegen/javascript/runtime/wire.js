@@ -1,6 +1,6 @@
-// BvDecimal and BvObject are the preamble's, where these functions are stringified (preambles.js);
+// BvDecimal, BvObject and _bvAsKind are the preamble's, where these functions are stringified (preambles.js);
 // a function here reads them only when they are there.
-/* global BvDecimal, BvObject */
+/* global BvDecimal, BvObject, _bvAsKind */
 import { _opre_split } from '../../opre_tokens.js';
 
 // Wire format helpers. A typed value goes on the wire as a list
@@ -257,6 +257,39 @@ export function _bv_tagged(v, t) {
     return [vs, ts];
   }
   return [v, t];
+}
+// A tag with each union slot's tag the type of the value held there (notes/opre-list-tags-2026-12-10.md),
+// read from the value as the program holds it: in its wire form (_bv_out) a Decimal is a Number,
+// as a Float is. A whole Float is a Float, a js Number, though it looks an Integer.
+export function _bv_own_tags(v, t) {
+  if (Array.isArray(t) && t[0] === '%or') {
+    const k = typeof _bvAsKind === 'function' ? _bvAsKind(v) : undefined;
+    return typeof k === 'string' && t.slice(1).includes(k) ? k : t;
+  }
+  if (_bv_is_list_tag(t)) {
+    if (!Array.isArray(v) && !_bv_is_cell(v)) return t;
+    const items = _bv_items(v);
+    if (_bv_list_el(t) === undefined && _bv_list_tags(t, 0).length !== items.length) return t;
+    const tags = _bv_list_tags(t, items.length);
+    const own = items.map((x, i) => _bv_own_tags(x, tags[i]));
+    return own.every((x, i) => x === tags[i]) ? t : _bv_list_tag(own);
+  }
+  if (Array.isArray(t) && !_bv_lone_tag(t) && Array.isArray(v) && v.length === t.length) {
+    const own = v.map((x, i) => _bv_own_tags(x, t[i]));
+    return own.every((x, i) => x === t[i]) ? t : own;
+  }
+  if (_bv_plain(t) && _bv_plain(v)) {
+    const own = { ...t };
+    for (const k of Object.keys(t)) if (k in v) own[k] = _bv_own_tags(v[k], t[k]);
+    return own;
+  }
+  return t;
+}
+// A call's args as the wire takes them (_bv_out), their tags (one entry per arg tuple) each union
+// slot's value's own (_bv_own_tags).
+export function _bv_out_args(args, ty) {
+  if (Array.isArray(ty) && ty.length > 0) ty = [_bv_own_tags(args, ty[0]), ...ty.slice(1)];
+  return [_bv_out(args), ty];
 }
 // A List's cell: its first value and the rest.
 // A List's cell, marked as one: a Tuple named \`head\` and \`tail\` is no List. The mark is
