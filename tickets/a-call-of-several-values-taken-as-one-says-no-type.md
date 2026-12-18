@@ -37,3 +37,33 @@ What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` 
 An untyped bind of a call of several values (`v = pair()`) is refused by its arity, not as a name
 with no type: the message says the call replies several values and a bind takes one, and how to
 take them apart (`a, b = pair()`). "Write it: 'v T = …'" goes: a typed bind of it is refused too.
+
+## Done
+
+`src/validate.js` (the untyped-bind check): a bind with no type written of a call whose every
+reply is positional values, more than one, is refused by their count, with how to take them apart.
+A count that varies takes the first, written `a, ... = …` (`a, b = …` is refused there by the
+destructure's own arity check). `…` stands for the call: its label drops the call's args. A call
+replying a named value (`a: 1`), or no type at all, keeps "'x' needs a type".
+
+Tests: `__tests__/types/type_coercion.test.js` (two, three, and a varying count), the reply-shape
+matrix's `bound` row (`__tests__/types/reply_shapes.js`), on js, erlang, rust and browser.
+
+### Probed
+
+The check is the front end's, the same on every target; compiled on js, and the matrix on all.
+
+| Shape | `main` | branch |
+|---|---|---|
+| `v = pair()` (2 values) | 'v' needs a type: nothing gives its value one. Write it: 'v T = …' | 'pair()' replies 2 values, and a bind takes one. Take them apart: 'a, b = …' |
+| `v = three()` | the same | 'three()' replies 3 values, … 'a, b, c = …' |
+| `v = vary(1)` (1 or 2) | the same | 'vary()' replies 1 or 2 values, … Take the first: 'a, ... = …' |
+| `v = b.pair()` (an instance's) | the same | 'b.pair()' replies 2 values, … |
+| `v = w()` (a lambda's, `w = () -> pair()`) | the same | 'w()' replies 2 values, … |
+| `x = oneNamed()` (replies `a: 1`) | 'x' needs a type | unchanged |
+| `v Integer = pair()`, `return k: pair()` | 'pair()' replies Integer, Integer, and this takes one value | unchanged |
+| `x, y = pair()`; `x, ... = vary(1)` | compile | compile |
+
+Not changed: the typed bind's and a named field's message ("replies Integer, Integer, and this
+takes one value") still name the types, not the count.
+
