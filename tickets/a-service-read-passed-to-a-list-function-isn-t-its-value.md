@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-service-read-passed-to-a-list-function-isn-t-its-value
 ---
 # A service read passed straight to a List function isn't its value
 
