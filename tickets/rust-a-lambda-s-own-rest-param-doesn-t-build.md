@@ -102,8 +102,9 @@ Before readying again:
 Rebased on `main` 2bfac507 (70 commits on; conflicts in `rust/expressions.js` and `handlers.js`
 resolved keeping `main`'s typed-tree reads and the branch's rest handling).
 
-1. Erlang: `termLast` and `callHandler` reply 2 and 3 on `main` now, the branch's erlang change
-   included: nothing left to do there.
+1. Erlang: `main` replies 2 and 3 for `termLast` and `callHandler`, and takes a lambda's rest's
+   named args (`a["k"]`), without the branch's `named = !!rest` (`genParamDestructure`). That
+   line, the regression, is dropped: the branch changes no erlang.
 2. Rust: a function with a rest param is never inlined by position. That covers a typed bind
    (`handleTypedAssign_FunctionCallExpr`, `statements.js`) as well as a reply's value
    (`inlineLocalCall`), and its value stays bound for the call through it (`needsBinding`). It
