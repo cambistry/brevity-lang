@@ -18,10 +18,11 @@ app instead.
 
 ## Done
 
-An erlang module is named for its app too: `bv` + the first 8 hex of a hash of the app's folder +
-the file's address (`erlangModule(app, fileName)`, `opre/host.mjs`), stable across runs, so an app's
-kept builds stay good. The module name is in the build's key, so a build made under the old name is
-made again. Every actor of every app loads in the host's one VM under its own module.
+Each app runs its erlang actors in a VM of its own (`vmOf(app)`, `opre/host.mjs`), as js and rust
+run each app on its own; modules keep their names (the file's address in its app). A module named
+for its app too (a hash of its folder) was tried first. The suite refused it: two copies of one
+app (another root, a worktree) no longer share kept builds (`opre/build` "another root with the
+same code builds no binary"). Cross-app messages go through the host as before.
 
 Test: `__tests__/opre/apps`, two apps in one host, both with a root at `/` and a file at `/model/m`:
 an op both roots have, an op only one has, and each `/model/m` read through its root, on js, erlang
@@ -35,5 +36,5 @@ and rust.
 | op only the second root has | right | ✕ `unhandled` | right | right | right | right |
 | `/model/m` in each app | right | ✕ | right | right | right | right |
 
-Not probed: a `.bv` file shared by two apps through a path outside both (none in the tests; each
-app builds it under its own module, the host loading the first app's).
+Not probed: a `.bv` file shared by two apps through a path outside both (none in the tests; the host
+loads it once, in the first app's VM).
