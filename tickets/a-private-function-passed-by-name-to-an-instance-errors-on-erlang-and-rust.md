@@ -53,3 +53,25 @@ Next, once it lands: translate an own function's address on the way down as a la
 actor has the function), both targets; the class case (a class's own private function, its
 address relative to the class's actor); runtime tests on every target; the Probed table; the
 full suite.
+
+Also (2026-12-18, working `an-overload-that-reads-its-function-s-names-is-no-value`): an overload
+in parens passed to an instance is a private function passed by name (`&g` is `&__clausesN`), and
+fails the same way, kept by the instance and called later; js too here (`ex: error`), on `main`:
+
+```brevity
+term Held(fn: (Integer) -> (Integer))
+Keeper = *{
+  h *Held = Held(fn: (x Integer) -> 0)
+  @keep! = (f (Integer) -> (Integer)) -> { h <- Held(fn: f) }
+  @later = (x Integer) -> { return h.fn(x) }
+}
+keeper = Keeper()
+@kept! = {
+  g = ((x Integer) -> x - 1, else -> -1)
+  keeper.keep!(&g)
+}
+@later = (x Integer) -> { return keeper.later(x) }
+```
+
+`kept!`, then `later(7)`: js `ex: error`; erlang and rust send `~__clauses0` bare. Want `6`, and the
+same with a closure (`g` reading a param of `kept!`), with a test on every target.

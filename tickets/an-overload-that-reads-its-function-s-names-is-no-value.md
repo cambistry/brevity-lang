@@ -40,9 +40,37 @@ priority); this ticket builds on the mechanism as it is, and that fix reaches bo
 The options weighed (B, a forwarding closure with a compiler-only spread of a rest param; C, the
 clauses as closure arms under one address) and the probes behind them: this section's history.
 
-Done: nothing on the branch (`t/an-overload-that-reads-its-function-s-names-is-no-value`, at
-`main`). Next: build it (`settleClauseCalls`, src/parser.js: the captured names stored where the
-group is bound, the clauses reading them, `asValue` giving the address); runtime tests on every
-target (bound, passed to a function taking a function, replied; called after the function that
-bound it has replied); the design into `notes/overloads-are-tuples-2026-12-15.md`; the Probed
-table; the full suite.
+## Done
+
+On `t/an-overload-that-reads-its-function-s-names-is-no-value`.
+
+- Decision A built (`settleClauseCalls`, src/parser.js): a group bound in a body and read other
+  than called after it's bound (`&g`, `h = g`) is lifted with its captured names in cells of the
+  actor's (`__clausesN_<name>`, typed as the name is, declared with no first value); where it's
+  bound, each is stored (a `SetStatement` marked `capture`); its clauses read the cells; its calls
+  pass no leading args; `&g` is the lifted function's address. A group only called keeps the
+  leading args.
+- A capture is no write (src/effects.js): the function binding the group needs no `!`.
+- Rust: a cell declared with no first value (`n *Integer`) crashed codegen (on `main` too); it
+  holds none until it's set (src/codegen/rust/program.js).
+- The rule in `notes/overloads-are-tuples-2026-12-15.md` ("One that reads its function's names is a
+  closure").
+- Tests on every target, `functions/clause_lists.test.js`: bound and called through it (`11`),
+  passed to a function (`20`), called directly (`15`).
+- Filed (Exterminate): `a-cell-with-no-first-value-after-another-line-isn-t-declared`,
+  `a-group-s-address-from-outside-is-unhandled`,
+  `a-closure-s-signature-tags-a-captured-name-s-type-as-anything` (all on `main` too). Kept by an
+  instance and called later: added to `a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust`
+  (a capture-free group fails the same, `main` too).
+
+### Probed
+
+| Shape | `main` js / erlang / rust | branch js / erlang / rust |
+|---|---|---|
+| `g = ((x Integer) -> x + n, else -> -1)`, `h = &g`, `h(1)` (ticket) | refused, all | `11`, all |
+| `applyTwo(&g)`, `g` reading `n` | refused, all | `20`, all |
+| `g(5)` directly | `15`, all | `15`, all |
+| `return &g` | refused, all | its address, `%f` tag (`re: Anything` for the reading clause, as a lambda's: filed) |
+| its address sent to from outside | (capture-free) unhandled, all | the same (filed) |
+| kept by an instance, called later | (capture-free) `ex: error` / sent bare / sent bare | the same (added to the private-function ticket) |
+| `n *Integer` (no first value) on rust | codegen crash | compiles, holds what's set (`4`) |

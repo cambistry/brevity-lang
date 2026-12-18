@@ -1,3 +1,6 @@
+a-closure-s-signature-tags-a-captured-name-s-type-as-anything
+a-group-s-address-from-outside-is-unhandled
+a-cell-with-no-first-value-after-another-line-isn-t-declared
 closures-from-one-site-share-their-captures
 a-cell-of-a-list-of-functions-after-another-line-reads-as-a-function-type
 a-function-bound-again-in-a-body-compiles
