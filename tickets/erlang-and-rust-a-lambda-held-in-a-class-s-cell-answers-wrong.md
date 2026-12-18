@@ -20,3 +20,7 @@ build: the class's cell takes the lambda's body as its value).
 
 Want: `"e"` on every target, with a runtime test beside `functions/overload_values.test.js`'s
 cell cases.
+
+Also (2026-12-18, working `rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell`):
+a term's lambda in a class's cell, `Bx = *() -> { bh *H = H(fn: () -> 9); @run = { return
+bh.fn() } }`, `Bx().run()`: js and erlang `9`, rust `ex: error`, on `main` and that branch.
