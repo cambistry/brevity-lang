@@ -111,7 +111,7 @@ function settleDecl(list, i) {
     if (assign && (!read || readFollows(s, name))) {
       throw new Error(`'${name}' isn't assigned on every path${line(assign)}: a name declared without a value is assigned in the block it's declared in, or as the last statement of each branch of an if there`);
     }
-    if (read) throw new Error(`'${name}' is read before it's assigned${line(read)}: a name declared without a value is assigned before any read`);
+    if (read) throw new Error(`'${name}' is read before it's assigned${line(read) || line(s)}: a name declared without a value is assigned before any read`);
   }
   if (assigned) list.splice(i, 1);
   return assigned;
@@ -170,7 +170,13 @@ function settleFile(actor) {
     if (decl?.type !== 'TypedAssign' || decl.value !== null || !decl.typeName) continue;
     const { name } = decl;
     const at = body.findIndex((s, j) => j > i && s?.type === 'TypedAssign' && s.name === name);
-    if (at < 0) continue;
+    if (at < 0) {
+      // Never assigned: read by the file's lines after it or by any function not binding it.
+      const own = (fn) => (fn.params || []).some(p => p.name === name) || bindsOwn({ body: fn.body }, name);
+      const read = readOf(body.slice(i + 1), name) ?? readOf((actor.functions || []).filter(fn => !own(fn)).map(fn => fn.body ?? fn.expr), name);
+      if (read) throw new Error(`'${name}' is read before it's assigned${line(read)}: a name declared without a value is assigned before any read`);
+      continue;
+    }
     const between = body.slice(i + 1, at);
     const read = readOf(between, name);
     if (read) throw new Error(`'${name}' is read before it's assigned${line(read)}: a name declared without a value is assigned before any read`);

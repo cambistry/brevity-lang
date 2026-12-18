@@ -182,6 +182,37 @@ describe('a split declaration — compile errors', () => {
     `)).toThrow("'start' is read before it's assigned");
   });
 
+  it('at file level, read and never assigned', () => {
+    expect(() => compileSource(`
+      x Integer
+      @go = { return x }
+    `)).toThrow("'x' is read before it's assigned (line 3): a name declared without a value is assigned before any read");
+  });
+
+  it('in a class body, read and never assigned', () => {
+    expect(() => compileSource(`
+      K = *{
+        x Integer
+        @get = { return x }
+      }
+      @go = {
+        k = K()
+        return k.get()
+      }
+    `)).toThrow("'x' is read before it's assigned (line 4): a name declared without a value is assigned before any read");
+  });
+
+  it('read in interpolation before it\'s assigned', () => {
+    expect(() => compileSource(`
+      @f = () -> {
+        x Integer
+        t = "#{x}"
+        x = 1
+        return t
+      }
+    `)).toThrow("'x' is read before it's assigned (line 4): a name declared without a value is assigned before any read");
+  });
+
   it('at file level, its value is checked against its type', () => {
     expect(() => compileSource(`
       start Integer
