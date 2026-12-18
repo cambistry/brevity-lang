@@ -1,5 +1,6 @@
 ---
 created: 2026-12-16
+commit: https://github.com/cambistry/brevity-lang/commit/b713fdd8cabfb2a7ff17916905ded40cf528c93d
 ---
 # erlang: a `$set` through a child class block may reply before its subscription update
 

@@ -26,3 +26,4 @@ rust-a-recursive-local-function-s-destructure-has-no-generation
 rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build
 a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name
 a-rest-param-replied-whole
+erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
