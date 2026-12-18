@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-of-a-function-taken-from-a-list-has-no-type
 ---
 # A call of a function taken from a List has no type
 

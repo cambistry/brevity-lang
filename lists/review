@@ -28,3 +28,4 @@ a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name
 a-rest-param-replied-whole
 erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
+a-call-of-a-function-taken-from-a-list-has-no-type
