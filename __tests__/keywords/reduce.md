@@ -11,7 +11,7 @@ add = (
   acc Integer
   item Integer
 ) -->
-  return acc + item as Integer
+  return acc + item
 end add
 
 result Integer = reduce(0, nums, &add)
@@ -39,10 +39,8 @@ result Integer = reduce(0, nums) (acc Integer, item Integer, i Integer) -> acc +
 
 - Parenthesized and no-paren call forms are supported.
 - Initial-value and no-initial forms are supported.
-- No-initial reduction of an empty list returns `null`; with an initial value, it returns the
-  initial value (`List.sum([])` is 0).
-- A function of three params gets each element's index as its third: from 0, or from
-  1 without an initial value, whose first element starts the accumulator.
+- No-initial reduction of an empty list returns `null`; with an initial value, it returns the initial value (`List.sum([])` is 0).
+- A function of three params gets each element's index as its third: from 0, or from 1 without an initial value, whose first element starts the accumulator.
 - No-initial reduction uses `Integer | null` in tested examples.
 - Inline and lineal trailing block forms are supported.
 - A bare function name without `&` is a compile error.

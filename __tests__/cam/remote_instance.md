@@ -1,16 +1,11 @@
 # Remote Actors
 
-LLM orientation: this file describes the caller-side wire protocol when a
-remote actor is constructed — the `$new` message sent to the dependency and
-routing of the returned address.
+LLM orientation: this file describes the caller-side wire protocol when a remote actor is constructed — the `$new` message sent to the dependency and routing of the returned address.
 
 ## Canonical Form
 
 ```brevity
-use WebView = "WebView" as *(path: Text) -> {
-  open. () => .
-  getTitle () -> (title: Text)
-}
+use WebView = "WebView"            \ its document declares *(path: Text), open. and getTitle
 
 view = *WebView(path: "/my_view")
 
@@ -49,5 +44,4 @@ After that, `view.open...` routes to the returned address:
 - Use `*Name(...)` for remote actor construction.
 - Use `$new` for the wire-level construction op.
 - Use `#<Source:n>` (`#<WebView:1>`, `#<./thing:9>`) as the returned actor address token in protocol examples.
-- Do not describe the returned actor as a local value; it remains an actor
-  address reached through messages.
+- Do not describe the returned actor as a local value; it remains an actor address reached through messages.

@@ -1,7 +1,6 @@
 # Blob Methods
 
-LLM orientation: this document summarizes methods tested in
-`blob_methods.test.js`. Blob methods are byte-level operations.
+LLM orientation: this document summarizes methods tested in [`blob_methods.test.js`](blob_methods.test.js). Blob methods are byte-level operations.
 
 ## Forms
 
@@ -41,11 +40,9 @@ LLM orientation: this document summarizes methods tested in
 - `Blob.before(blob, pattern)` -> `Blob`
 - `Blob.after(blob, pattern)` -> `Blob`
 
-`index_of` returns `-1` on miss. `before` returns the whole blob on miss.
-`after` returns an empty blob on miss.
+`index_of` returns `-1` on miss. `before` returns the whole blob on miss. `after` returns an empty blob on miss.
 
-Patterns can be blob/text literals or regex literals. Regex matching is
-byte-level.
+Patterns can be blob/text literals or regex literals. Regex matching is byte-level.
 
 ## Transform and Combine
 

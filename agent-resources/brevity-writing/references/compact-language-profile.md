@@ -11,8 +11,7 @@ This is a compact, app-facing profile of Brevity's currently safe subset.
 - Replies come back into the current handler and can be returned to the caller.
 - `*Type` marks a mutable state cell: `count *Integer = 0`.
 - `*Name(...)` constructs an actor of a remote-declared class.
-- A function's name says whether it writes: `inc!` writes, `log.` is silent,
-  no mark is read-only. The compiler checks it.
+- A function's name says whether it writes: `inc!` writes, `log.` is silent, no mark is read-only. The compiler checks it.
 
 ## Public Handlers
 
@@ -41,10 +40,10 @@ end @add
 Declare dependencies with `use`: one or more entries, comma-separated.
 
 ```brevity
-use DB = "/services/db" as {
-  lookup (key: Text) -> (value: Text)
-}
+use DB = "/services/db"
 ```
+
+The compiler checks calls against the dependency's service document.
 
 Then call through the alias:
 
@@ -60,10 +59,7 @@ Then call through the alias:
 Construct a remote-declared class with `*Alias(...)`.
 
 ```brevity
-use WebView = "WebView" as *(path: Text) -> {
-  open. () => .
-  close. () => .
-}
+use WebView = "WebView"            \ its document declares *(path: Text)
 
 view = *WebView(path: "/demo")
 
@@ -88,12 +84,10 @@ Prefer public mutation handlers instead of hidden writes.
 ## Effects
 
 - **No mark:** read-only. The tail expression is the reply.
-- **`name!`:** writes. Falling off the end returns `self`; `return v` returns `v`. Never
-  end it with a bare value: write `return v`.
+- **`name!`:** writes. Falling off the end returns `self`; `return v` returns `v`. Never end it with a bare value: write `return v`.
 - **`name.`:** silent, no reply. Call it with `...`.
 - A function that calls a `!` or `.` function writes too, so it needs a mark.
-- In a dependency header, the arrow states the effect: `->` reads, `=>` writes,
-  `~>` claims to read. `=> self` returns self, `=> .` is silent.
+- In a service document, the arrow states the effect: `->` reads, `=>` writes, `~>` claims to read. `=> self` returns self, `=> .` is silent.
 - Mark logs, metrics and caches `untracked`, so they don't count as writes.
 
 ```brevity
@@ -108,8 +102,7 @@ count *Integer = 0
 }
 ```
 
-Chain on `!` calls that return self: `c.inc!(by: 1).inc!(by: 2).total()`. Bind a value
-first: `v Integer = c.take!()`.
+Chain on `!` calls that return self: `c.inc!(by: 1).inc!(by: 2).total()`. Bind a value first: `v Integer = c.take!()`.
 
 ## DOM / Factory Shape
 

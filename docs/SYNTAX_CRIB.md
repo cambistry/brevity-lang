@@ -20,8 +20,7 @@ state *Text = "ready"
 
 ## The Request's `fr`
 
-A second group after the params binds fields of the request. Only `fr`, a Text: the address as
-it arrived, or the calling scope's for a direct local call. The caller doesn't pass it.
+A second group after the params binds fields of the request. Only `fr`, a Text: the address as it arrived, or the calling scope's for a direct local call. The caller doesn't pass it.
 
 ```brevity
 @make = (kind Text)(:fr) -> { return kind + " for " + fr }
@@ -41,11 +40,7 @@ Box = *(value Integer)(:fr) -> { maker Text = fr }
 end @add
 ```
 
-A lineal body runs from `-->`, which ends its line, to its closer on a line of its own: `end`
-and the binding's name as written (`end @add`; `end #helper` for `#helper`, `end helper` for
-`helper`), or the end of the file. A class's opens the same way: `Box = *(seed Integer) -->` …
-`end Box`, and a
-singleton's with `actor -->` or `^ -->`.
+A lineal body runs from `-->`, which ends its line, to its closer on a line of its own: `end` and the binding's name as written (`end @add`; `end #helper` for `#helper`, `end helper` for `helper`), or the end of the file. A class's opens the same way: `Box = *(seed Integer) -->` … `end Box`, and a singleton's with `actor -->` or `^ -->`.
 
 ## Private Helpers
 
@@ -91,8 +86,7 @@ Box = *(seed Integer) -> {
 
 ## Actors as Values
 
-An actor is a value: its address. A declared actor (`Box`, a singleton, the file) is
-tagged `*` on the wire; one a `new` built is tagged with its maker (`:Box`).
+An actor is a value: its address. A declared actor (`Box`, a singleton, the file) is tagged `*` on the wire; one a `new` built is tagged with its maker (`:Box`).
 
 ```brevity
 @pass = {
@@ -126,22 +120,14 @@ Counted = *(n Integer) -> {} ^ { @total *Integer = 0 }  \ a constructor, then it
 Headed = actor { @total *Integer = 0 } ^ *{}         \ a singleton head; `actor` only begins a definition
 ```
 
-`base` is valid only before `::`, `.` or `[`, so a cell, local, param or `use` binding
-can't be named `base`; `@base`, `x.base` and a key `base:` are fine.
+`base` is valid only before `::`, `.` or `[`, so a cell, local, param or `use` binding can't be named `base`; `@base`, `x.base` and a key `base:` are fine.
 
-A subclass with its own constructor takes its own params only and calls `super` once on
-every path (never in a loop); a base name read before that line is an error. Never
-calling it builds no base, which needs the parent's whole public interface defined in
-the subclass (by name and arity). With no
-constructor of its own (`Box^`, `A ^ B`, `Box ^ *{ … }` with no `super`) it takes its
-parents' params. `super = …`, `super.x` and `super::x` aren't forms.
+A subclass with its own constructor takes its own params only and calls `super` once on every path (never in a loop); a base name read before that line is an error. Never calling it builds no base, which needs the parent's whole public interface defined in the subclass (by name and arity). With no constructor of its own (`Box^`, `A ^ B`, `Box ^ *{ … }` with no `super`) it takes its parents' params. `super = …`, `super.x` and `super::x` aren't forms.
 
 ## Dependencies (`use`)
 
 ```brevity
-use DB = "/services/db" as {
-  lookup (key: Text) -> (value: Text)
-}
+use DB = "/services/db"
 
 @query = (key: Text) -> {
   :value Text = DB.lookup(:key)
@@ -149,18 +135,19 @@ use DB = "/services/db" as {
 }
 ```
 
+Calls are checked against the dependency's service document, which the host supplies (`extract()` renders one from any file). An inline claim, `use DB = "/services/db" as { … }`, stands in for the document; it's mainly for tests.
+
 ## `use` in an inner scope
 
 ```brevity
 @lookup = (key: Text) -> {
-  use DB = "/services/db" as { get (key: Text) -> (value: Text) }   \ binds all of @lookup
+  use DB = "/services/db"                \ binds all of @lookup
   :value Text = DB.get(:key)
   return :value
 }
 ```
 
-The entry is the file's, granted at load. The name binds its whole scope and
-the scopes inside it, shadows an outer binding, and is unknown elsewhere.
+The entry is the file's, granted at load. The name binds its whole scope and the scopes inside it, shadows an outer binding, and is unknown elsewhere.
 
 ## `use("…")` in value position
 
@@ -168,22 +155,16 @@ the scopes inside it, shadows an outer binding, and is unknown elsewhere.
 @render = {
   :div, p: para = use("HTML")            \ scoped to @render
   n Integer = use("./svc").n()          \ used directly
-  svc = use("./svc") as { n () -> (Integer) }
   return div()
 }
 ```
 
-The source is one string literal. Each `use("…")` is hoisted into the manifest,
-one entry per source (shared with a `use` statement's). Its binding is the
-ordinary `=`, scoped where it's written. So is a body-form destructure of a
-dependency, `:div = HTML`.
+The source is one string literal. Each `use("…")` is hoisted into the manifest, one entry per source (shared with a `use` statement's). Its binding is the ordinary `=`, scoped where it's written. So is a body-form destructure of a dependency, `:div = HTML`.
 
 ## Silent Dependency Call
 
 ```brevity
-use Log = "/services/log" as {
-  write. (message: Text) => .
-}
+use Log = "/services/log"                 \ its doc: write. (message: Text) => .
 
 @record. = (message: Text) -> {
   Log.write(:message)...
@@ -193,20 +174,18 @@ use Log = "/services/log" as {
 ## Remote Actor
 
 ```brevity
-use WebView = "WebView" as *(path: Text) -> {
-  open. () => .
-}
+use Thing = "./thing"                     \ its doc is a constructor profile
 
-view = *WebView(path: "/main")
+t = Thing(a: 5)
 
-@open. = { view.open... }
+@go. = { t.ping... }
 ```
+
+A public builder in another file is taken by name: `use :Counter = "./counters"`, then `Counter(…)`.
 
 ## `a`, `@a`, `#a`
 
-Inside an actor these are three different names, for functions and declared actors alike. Each may be
-declared beside the others, and a call reaches only the one it spells. Outside, only `@a` is
-exposed: it's `a` on the wire (`a` is `~a` and `#a` is `#a`, both in-process only), and `.a` in the Brevity that calls it.
+Inside an actor these are three different names, for functions and declared actors alike. Each may be declared beside the others, and a call reaches only the one it spells. Outside, only `@a` is exposed: it's `a` on the wire (`a` is `~a` and `#a` is `#a`, both in-process only), and `.a` in the Brevity that calls it.
 
 ```brevity
 @Box = *{ @who = () -> "public" }
@@ -225,14 +204,11 @@ status = () -> "private"
 @check = { return @status() }    \ @status; `status()` would be the private one
 ```
 
-Two declared actors can't have names that differ only by case (`Box` and `box`). A keyword
-(`over`, `if`, …) can't be a bare name, but `@over`, `#over`, a key (`over: 1`) and a member
-(`x.over()`) can.
+Two declared actors can't have names that differ only by case (`Box` and `box`). A keyword (`over`, `if`, …) can't be a bare name, but `@over`, `#over`, a key (`over: 1`) and a member (`x.over()`) can.
 
 ## A Public Actor From Another File
 
-A file's public actor with a `new` (`@W = *{ … }`) is built through the file, or imported by
-name. Bind it before use. One named with `!` keeps the `!` at the call, and its type doesn't.
+A file's public actor with a `new` (`@W = *{ … }`) is built through the file, or imported by name. Bind it before use. One named with `!` keeps the `!` at the call, and its type doesn't.
 
 ```brevity
 use Svc = "./svc"
@@ -319,8 +295,7 @@ v Integer = f() + 1                        \ a call in an expression, by its pos
 u Integer = y                              \ a name: an error only if no member of its type fits
 ```
 
-`as T` renders a value as T or fails the enclosing call with an `ex`, which can't be caught. It never
-parses or stringifies.
+`as T` renders a value as T or fails the enclosing call with an `ex`, which can't be caught. It never parses or stringifies.
 
 ```brevity
 1 as Float                                 \ converts; so does 1 as Decimal
@@ -333,9 +308,7 @@ f() as (Integer, k: Text)                 \ the whole reply, as its shape
 
 ## Effects: `!`, `.` and No Mark
 
-A function's name says whether it writes. A function that writes must be named `!` or
-`.`, and one named `!` must write. No mark means read-only, and the compiler holds it to
-that.
+A function's name says whether it writes. A function that writes must be named `!` or `.`, and one named `!` must write. No mark means read-only, and the compiler holds it to that.
 
 ```brevity
 n *Integer = 0
@@ -352,30 +325,23 @@ n *Integer = 0
 @clear! = { @reset... }               \ `...` launches it without waiting
 ```
 
-- **A `!` body has no tail return.** A final value (`n`, `n + 1`, a bare `self`) is an
-  error: write `return n`, or delete it. A final write or `!` call is fine.
-- **Every path agrees.** `return v` on one path and falling off the end on another is an
-  error: write `return self` on the second.
+- **A `!` body has no tail return.** A final value (`n`, `n + 1`, a bare `self`) is an error: write `return n`, or delete it. A final write or `!` call is fine.
+- **Every path agrees.** `return v` on one path and falling off the end on another is an error: write `return self` on the second.
 - **A read-only body's tail is its value**, as before.
-- **Parens are optional on a call with no args:** `c.total`, `@total`, `c.inc!.total`,
-  `c.inc!...`. A silent call never writes its dot: `@reset...`, `c.put(1)...`. The
-  function itself is `&total`, never a bare name or `total as Function`.
-- **Writes are:** `<-`, `<|`, `>>` on a cell that outlives the call; a call to a `!` or
-  `.` function; a dependency call its doc marks `=>`; a built-in `!` method on a cell.
-- **Not writes:** cells local to the call, `untracked` state, and calls on an
-  actor this function just made, if they write only that actor.
-- **An actor whose `new` writes while constructing is named `!`**, and so is the call:
-  `w W = W!()`. Its actors are typed `W`.
+- **Parens are optional on a call with no args:** `c.total`, `@total`, `c.inc!.total`, `c.inc!...`. A silent call never writes its dot: `@reset...`, `c.put(1)...`. The function itself is `&total`, never a bare name or `total as Function`.
+- **Writes are:** `<-`, `<|`, `>>` on a cell that outlives the call; a call to a `!` or `.` function; a dependency call its doc marks `=>`; a built-in `!` method on a cell.
+- **Not writes:** cells local to the call, `untracked` state, and calls on an actor this function just made, if they write only that actor.
+- **An actor whose `new` writes while constructing is named `!`**, and so is the call: `w W = W!()`. Its actors are typed `W`.
 - **A discarded read is an error:** `@total()` alone as a statement.
 
 ## Effect Arrows
 
-`->`, `=>` and `~>` state an effect in signatures only: doc entries, function types, type
-fields. A body's arrow is always `->`, so `(i Integer) => i` is an error. The compiler
-never reads an effect from a name in a doc.
+`->`, `=>` and `~>` state an effect in signatures only: doc entries, function types, type fields. A body's arrow is always `->`, so `(i Integer) => i` is an error. The compiler never reads an effect from a name in a doc.
 
-```brevity
-use Store = "Store" as {
+Store's service document:
+
+```text
+{
   get (key: Text) -> (value: Text)                    \ reads
   peek (key: Text) ~> (value: Text)                   \ claims to read, unchecked
   me () -> self                                       \ identity
@@ -384,6 +350,10 @@ use Store = "Store" as {
   take! (Boolean) => (Text) | self                    \ either; can't be chained on
   log. (Text) => .                                    \ writes, silent
 }
+```
+
+```brevity
+use Store = "Store"
 
 @glance = (key: Text) -> {
   :value Text = Store.peek(:key)         \ its own doc says `~>` too
@@ -398,17 +368,11 @@ use Store = "Store" as {
 }
 ```
 
-- **Errors:** `-> .`, `~> .` (nothing to read: write `=> .`), `~> self` (write
-  `=> self`, or `-> self` for the identity), `-> (self)` (no parens), `self | (T)` (self
-  goes last).
-- **`~>` spreads:** any function in the file that reaches a `~>` gets `~>` in its own doc.
-  Use `~>` in a hand-written doc unless you own the implementation.
-- **A function-typed param states its contract.** `(f (Integer) -> ())` takes only a
-  read-only function, `(f (Integer) => ())` takes one that writes.
-- **A type field's name matches its arrow:** `run! (Integer) => self`,
-  `go. () => .`, `q () -> (Integer)`.
-- **Generated docs** carry the arrows: `inc! (Integer) => self`, `take! () => (Integer)`,
-  `reset. () => .`.
+- **Errors:** `-> .`, `~> .` (nothing to read: write `=> .`), `~> self` (write `=> self`, or `-> self` for the identity), `-> (self)` (no parens), `self | (T)` (self goes last).
+- **`~>` spreads:** any function in the file that reaches a `~>` gets `~>` in its own doc. Use `~>` in a hand-written doc unless you own the implementation.
+- **A function-typed param states its contract.** `(f (Integer) -> ())` takes only a read-only function, `(f (Integer) => ())` takes one that writes.
+- **A type field's name matches its arrow:** `run! (Integer) => self`, `go. () => .`, `q () -> (Integer)`.
+- **Generated docs** carry the arrows: `inc! (Integer) => self`, `take! () => (Integer)`, `reset. () => .`.
 
 ```brevity
 n *Integer = 0
@@ -424,9 +388,7 @@ inc! = (i Integer) -> { n <- n + i }
 
 ## `untracked`
 
-Writes that don't count as effects: logs, metrics, caches. It marks cells, functions and
-nested actors, and crosses into docs. An `untracked` function may only write `untracked`
-state.
+Writes that don't count as effects: logs, metrics, caches. It marks cells, functions and nested actors, and crosses into docs. An `untracked` function may only write `untracked` state.
 
 ```brevity
 use Log = "logger.js" as {
@@ -453,13 +415,11 @@ untracked cache = Cache()                \ a nested actor
 }
 ```
 
-Its doc lists `untracked note. (Text) => .`. `untracked` is reserved only as a local
-name: `@untracked`, a member `x.untracked` and a key `untracked:` are fine.
+Its doc lists `untracked note. (Text) => .`. `untracked` is reserved only as a local name: `@untracked`, a member `x.untracked` and a key `untracked:` are fine.
 
 ## Chains
 
-A `!` call that falls off the end returns its receiver, so the next link is a call on
-the same actor. Bind first when a link returns a value.
+A `!` call that falls off the end returns its receiver, so the next link is a call on the same actor. Bind first when a link returns a value.
 
 ```brevity
 Counter = *{
@@ -493,12 +453,9 @@ n *Integer = 0
 }
 ```
 
-- **Chaining on a value is an error:** `c.take!().total()`, and any call on a doc's
-  `(T) | self`. Bind the result first.
-- **A chain on this actor must be a statement's whole value.** `@inc!(1).total() + 1`
-  is an error: bind `@inc!(1).total()` first.
-- **Passing or storing a fresh actor before writing it** ends the exemption: the
-  function then needs `!`.
+- **Chaining on a value is an error:** `c.take!().total()`, and any call on a doc's `(T) | self`. Bind the result first.
+- **A chain on this actor must be a statement's whole value.** `@inc!(1).total() + 1` is an error: bind `@inc!(1).total()` first.
+- **Passing or storing a fresh actor before writing it** ends the exemption: the function then needs `!`.
 
 ## Imports for Details
 

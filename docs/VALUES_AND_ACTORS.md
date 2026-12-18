@@ -1,32 +1,28 @@
-# Values and Actors
+# Values and actors
 
-Every Brevity runtime entity is either a **value** or an **actor**. This is the
-core runtime axis. Most other distinctions in Brevity — what passes by copy,
-what has an address, what gets a mailbox, what can hold mutable state, what
-crosses the wire as-is — fall out of which side of this line a thing sits on.
+Everything a Brevity program handles is one of two kinds of thing.
 
-## The Two Categories
+A **value** is content: `5`, `"hello"`, `[1, 2, 3]`, `Point(1, 2)`. It never changes and has no address. Two equal values are interchangeable; there's no asking which `5` you mean.
+
+An **actor** is an identity: a counter, an account, a page, a service. It has an address and a mailbox, and it may hold state that changes. Two accounts with the same balance are still two accounts.
+
+Most of what other languages decide case by case — what is copied and what is shared, what can change, what has an address, what can be watched, what a message can carry — Brevity settles by which side of that line a thing is on.
+
+## Side by side
 
 |  | value | actor |
 |---|---|---|
-| Created by | type constructor | an actor's `new` (or declared) |
-| Carries | content | identity |
-| Passed by | value (copy) | reference (address) |
-| Address | none | yes |
-| Mailbox | none | yes |
-| Mutability | immutable | mutable (via cells) |
-| On the wire | as-is (object or scalar form) | as address |
+| Is | content | identity |
+| Made by | a type | an actor's `new` (or declared) |
+| Passed | by copy | by address |
+| Changes | never | through its cells |
+| Address and mailbox | no | yes |
+| On the wire | inline, as JSON | as an address, `#<…>` |
 | Examples | `5`, `"hello"`, `Point(1, 2)`, `[1, 2, 3]` | `Counter(0)`, `*Point(1, 2)`, `*Integer(0)` |
 
-A value *is* its content. Two values with the same content are
-indistinguishable. An actor *has* identity. Two actors with the same starting
-state are still distinct because they have different addresses.
+## Two ways to construct
 
-## Source-Level Constructors
-
-The split is visible at the source level. Brevity has two kinds of constructor.
-
-A **type** constructs values:
+A **type** makes values. `term` declares one:
 
 ```brevity
 term Point(Integer, Integer)
@@ -34,154 +30,87 @@ term Point(Integer, Integer)
 p = Point(1, 2)
 ```
 
-`Point` here is a type. Calling it produces a value — a shaped datum, immutable,
-addressless. Passing `p` to another function passes its content.
+`p` is a value: a shaped piece of data that can be read, passed and copied, but never changed.
 
-An **actor with a `new`** builds actors:
+An **actor with a `new`** makes actors:
 
 ```brevity
 Counter = *(start Integer) -> {
   count *Integer = start
 
-  @inc! = {
-    count <- count + 1
-    return value: count
-  }
-
-  @get = () -> value: count
+  @inc! = () -> { count <- count + 1 }
+  @get = () -> count
 }
 
 c = Counter(0)
 ```
 
-`Counter` here is an actor whose `new` builds others. Calling it produces an
-actor — addressable, mailboxed, capable of holding mutable cells — of class
-`Counter`: that relationship to its maker is all "class" means. Passing `c` to
-another function passes its address, not a copy.
+`c` holds an actor's address. The actor has its own `count`, a mailbox for messages, and a public face of two functions. The `*` before the parameter list is what says "this makes actors".
 
-`Counter` itself is an actor too, and a value like any actor: `k = Counter`
-holds its address, typed `Actor`. On the wire an actor a `new` built is tagged
-with its maker (`:Counter`); a declared actor, which no `new` built (`Counter`,
-a singleton, the file), is tagged `*`. The type of an actor with a `new` is its
-constructor profile, `*(start Integer) -> { … }`.
+`Counter` is an actor too, and the actors it builds are of class `Counter`. A class is that relationship between an actor and its maker, not a separate kind of thing, and there's no `class` keyword to declare one. Like any actor, `Counter` can be held as a value: `k = Counter` holds its address, typed `Actor`. On the wire an actor that a `new` built is tagged with its maker, `:Counter`. One that no `new` built — `Counter` itself, a singleton, the file — is tagged `*`.
 
-The two declaration forms are distinguished by their prefix:
+## `*` turns a value into an actor
 
-- `term Name(...)` declares a value type. No `*`.
-- `Name = *(params) -> { ... }` declares an actor with a `new`. The `*` on the body
-  marks the form as actor-producing.
-
-## The `*` Prefix Sigil
-
-`*` is the universal "actorize" sigil. It promotes a value-side construct to an
-actor-side one. It appears in several positions, all consistent:
-
-**On a constructor block**, marking the form as actor-producing:
+Wherever a value could go, a `*` in front asks for an actor of the same shape:
 
 ```brevity
-Counter = *(start Integer) -> {
-  ...
-}
+term Point(Integer, Integer)
+
+count *Integer = 0           \ a cell: an Integer that can change
+p = Point(1, 2)              \ a value
+a = *Point(1, 2)             \ an actor shaped like a Point
 ```
 
-**On a type at a binding position**, promoting the value to an actor cell:
+In a parameter, `*` asks for a cell, which grants the right to write it:
 
 ```brevity
 count *Integer = 0
-```
 
-This declares `count` as a mutable Integer-shaped actor cell, not a plain
-Integer value.
-
-**On a constructor call**, producing an actor instead of a value:
-
-```brevity
-p = Point(1, 2)        \ value
-a = *Point(1, 2)       \ actor with Point-shape
-```
-
-**On a parameter position**, declaring write capability for a passed cell:
-
-```brevity
 inc! = (target *Integer) -> { target <- target + 1 }
+
+@bump! = () -> { inc!(*count) }
 ```
 
-The receiving function expects an actor cell, not a plain Integer value.
+At the call, `*count` passes the cell itself rather than its current number. Same shape, different kind of thing: that's the whole rule for `*`.
 
-The mental rule: where you can have a value, prefix `*` gives you an actor with
-the same shape. Same primitive type or shape; different runtime identity model.
+## Change lives in actors
 
-## Mutability
+A value can't be changed. There's no way to alter `5`, or `Point(1, 2)`, or a list. Giving a name a new value isn't changing the old one.
 
-Values are immutable. There is no way to mutate `5`, or `Point(1, 2)`, or
-`[1, 2, 3]`. Rebinding a name is not mutation — it is a new binding.
+Change happens in cells, and cells belong to actors. `<-` writes a new value into a cell; the cell stays the same cell, and only its content is new. An actor's state is just the set of its cells.
 
-Mutation lives on the actor side. A `*Integer` cell can be written to with the
-`<-` operator. An actor's state is the collection of its cells.
+So shared, changing state has exactly one place to live: inside an actor, where every change goes through that actor's own functions.
 
-```brevity
-count *Integer = 0
-count <- count + 1
-```
+## Copies and addresses
 
-`count` is an actor cell. The `<-` writes a new value into the cell. The cell's
-identity is preserved; only its content changes.
+Inside one actor, values and addresses are both just names. Between actors the difference matters:
 
-## Passing Values vs. Passing Actors
+- A value is **copied**. The receiver gets its own, and nothing it does can affect the sender's.
+- An actor is **passed by address**. The receiver can now send messages to the same actor the sender holds.
 
-Inside one actor, both values and actor references are just bindings. Across
-actor boundaries — including handler boundaries between actors — the difference
-becomes load-bearing:
+The wire shows it directly. Values appear inline in `op`, `re` and `ty`; actors appear as addresses, like `#<./thing:9>` or `#<:Box:1>`. That's why `Point` and `*Point` aren't two spellings of one thing: they share differently and travel differently.
 
-- A value is **serialized and copied**. The receiver gets independent content.
-- An actor is **passed as an address**. The receiver can send messages to the
-  same actor the sender was holding.
+## Questions the line answers
 
-On the wire (Plover messages), this distinction is direct:
+- *Can it go over the wire?* A value, by copy. An actor, by address.
+- *Can it change?* A value, never. An actor, through its cells.
+- *Does it have a mailbox?* A value, no. An actor, yes.
+- *Can I watch it?* A value, not on its own. An actor, yes: subscribe.
+- *Does identity matter?* A value is its content. An actor is its address.
+- *Can I save and restore it?* A value is already data. An actor, through capture and hydrate ([Marshal / Lifecycle](../__tests__/marshal/index.md)).
 
-- Values appear inline in `op`, `re`, and `ty` payloads.
-- Actors appear as address tokens (`#<./thing:9>`, `#<:Box:1>`).
+The same line is what lets Brevity use one model locally and remotely. A call to `Store.get(…)` is a message to an actor wherever `Store` runs, and a `Point(1, 2)` is a value wherever it appears.
 
-This is why `Point` and `*Point` are not just two ways to spell the same thing.
-They produce different wire behaviors and different sharing semantics.
+## Words we use
 
-## Why The Distinction Matters
+- **Actor**, not "instance" or "object". Everything a `new` builds is an actor.
+- **Class** names only the relationship between an actor and the `new` that built it. There's no `Class` type.
+- **Construct**, not "instantiate". A type constructs a value; an actor's `new` constructs an actor.
+- **Tuple** names a form, not a type: positionals then named fields in parens, typed by its shape. It's a value.
 
-A lot of language-level questions collapse to "is this a value or an actor?"
+## Related reading
 
-- Can I share it across the wire? Values: by copy. Actors: by address.
-- Can I mutate it? Values: never. Actors: through cells.
-- Does it have a mailbox? Values: no. Actors: yes.
-- Can I subscribe to it? Values: not on their own. Actors: yes.
-- Does identity matter? Values: no, content is identity. Actors: yes, address
-  is identity.
-- Can I capture and replay its state? Values: trivially. Actors: through the
-  marshal protocol.
-
-Keeping the two clearly separated is what lets Brevity present one model
-locally and remotely. A typed call to `Store.get(...)` is a message to an actor
-regardless of where `Store` runs; a `Point(1, 2)` is a value regardless of
-where it appears.
-
-## What This Replaces
-
-Earlier prose used "instance" as a softer synonym for actor and "object" as a
-loose term covering both shaped data and runtime entities. Both are gone:
-
-- "Instance" is replaced by "actor." Every runtime entity a `new` builds is an
-  actor. There is no leftover role for "instance."
-- "Class" names only the relationship an actor has with the `new` that built
-  it. There is no kind of thing called a class, and no `Class` type.
-- "Tuple" names a form, not a type or a runtime category: positionals then named
-  fields in parens, typed by its shape. Shaped data is a value; an identity that
-  receives messages is an actor.
-
-The verb form is **construct** (not "instantiate"). The noun for the act is
-**construction**. An actor's `new` *constructs* an actor; a type *constructs* a value.
-
-## Related Reading
-
-- [Plover](./PLOVER.md) — the message and context model that actors live in
-- [Language Overview](../LANGUAGE_OVERVIEW.md) — source-level shape, including
-  actors with a `new`, types, and cells
-- [Syntax Crib](./SYNTAX_CRIB.md) — compact pattern sheet
+- [Plover](./PLOVER.md): the messages actors exchange.
+- [Brevity in one sitting](../LANGUAGE_OVERVIEW.md): the language walkthrough.
+- [Syntax crib](./SYNTAX_CRIB.md): current forms at a glance.
+- [Values](../__tests__/values/index.md), [Types](../__tests__/types/index.md), [Actors with a `new`](../__tests__/classes/index.md): the fine print.

@@ -1,7 +1,6 @@
 # HTML / XML Surface
 
-LLM orientation: this directory tests Brevity's HTML-like and XML-like surface
-forms in the browser target.
+LLM orientation: this directory tests Brevity's HTML-like and XML-like surface forms in the browser target.
 
 ## Tested Areas
 
@@ -10,8 +9,7 @@ forms in the browser target.
 - Dependency-injection spread into element/browser contexts, and DI tag validation.
 - Reactive elements.
 - `onclick` handling.
-- `<style>` sheets, per-tag manifest smoke tests, and native DOM events (`HTML::Event`).
-  Text interpolation itself is tested in `xml/`.
+- `<style>` sheets, per-tag manifest smoke tests, and native DOM events (`HTML::Event`). Text interpolation itself is tested in `xml/`.
 
 ## LLM Rules
 

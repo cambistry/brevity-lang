@@ -1,7 +1,6 @@
 # Plover Test Messages
 
-LLM orientation: this directory covers test-only Plover messages used by the test
-harness. These messages are for inspection and controlled mutation.
+LLM orientation: this directory covers test-only Plover messages used by the test harness. These messages are for inspection and controlled mutation.
 
 ## `test.get`
 
@@ -28,13 +27,9 @@ Exercises an actor's `update` path through the test harness.
 
 ## `test.op`
 
-Dispatches public or private ops directly for tests. It does not bypass schema
-validation: an op with args still needs a `ty`, or it is refused with
-`schema_required`, as from anyone.
+Dispatches public or private ops directly for tests. It does not bypass schema validation: an op with args still needs a `ty`, or it is refused with `schema_required`, as from anyone.
 
-A protected op is spelled with a leading `~` (`~double`), as on the wire. A `to`
-is forwarded, so a protected cell is set from inside by
-`{ "test": { "op": { "$set": 5 }, "ty": "Integer", "to": ":~val" } }`.
+A protected op is spelled with a leading `~` (`~double`), as on the wire. A `to` is forwarded, so a protected cell is set from inside by `{ "test": { "op": { "$set": 5 }, "ty": "Integer", "to": ":~val" } }`.
 
 ## LLM Rules
 

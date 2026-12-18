@@ -1,7 +1,6 @@
 # Text Methods
 
-LLM orientation: this document summarizes methods tested in
-`text_methods.test.js`. Text methods operate on Unicode scalar positions.
+LLM orientation: this document summarizes methods tested in [`text_methods.test.js`](text_methods.test.js). Text methods operate on Unicode scalar positions.
 
 ## Forms
 
@@ -28,8 +27,7 @@ LLM orientation: this document summarizes methods tested in
 - `Text.trim_start(text)` -> `Text`
 - `Text.trim_end(text)` -> `Text`
 
-Bang forms are tested for these families, for example `t.upper!` and
-`t.trim_start!`.
+Bang forms are tested for these families, for example `t.upper!` and `t.trim_start!`.
 
 ## Position and Slicing
 
@@ -76,8 +74,7 @@ No-match behavior:
 - `before` returns the whole text.
 - `after` returns empty text.
 
-Regex patterns are tested for `contains`, `index_of`, `replace`,
-`replace_first`, `starts_with`, `ends_with`, `before`, and `after`.
+Regex patterns are tested for `contains`, `index_of`, `replace`, `replace_first`, `starts_with`, `ends_with`, `before`, and `after`.
 
 ## Transform and Combine
 
@@ -97,8 +94,7 @@ returns `b`, then the emoji, then `a`.
 
 ## Mutating Text Refs
 
-The tested bang methods mutate a `*Text` receiver and return through the ref
-when the handler returns that ref:
+The tested bang methods mutate a `*Text` receiver and return through the ref when the handler returns that ref:
 
 - `upper!`, `lower!`
 - `trim!`, `trim_start!`, `trim_end!`

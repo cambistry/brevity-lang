@@ -1,10 +1,8 @@
 # Design Notes Index
 
-The `notes/` directory is a design journal for Brevity. It records decisions,
-open questions, experiments, and implementation plans.
+The `notes/` directory is a design journal for Brevity. It records decisions, open questions, experiments, and implementation plans.
 
-Use these notes as context, not as final specification. For current public
-orientation, start with:
+Use these notes as context, not as final specification. For current public orientation, start with:
 
 - [README](../README.md)
 - [Plover](./PLOVER.md)
@@ -13,9 +11,7 @@ orientation, start with:
 - [Syntax Crib](./SYNTAX_CRIB.md)
 - [Usage](../USAGE.md)
 
-For current syntax, prefer the top-level docs and test-backed notes in
-[`__tests__/`](../__tests__/README.md). Notes are retained because they explain
-why the project moved, not because every sketch remains executable.
+For current syntax, prefer the top-level docs and test-backed notes in [`__tests__/`](../__tests__/README.md). Notes are retained because they explain why the project moved, not because every sketch remains executable.
 
 ## Actors and System Model
 
@@ -72,6 +68,4 @@ why the project moved, not because every sketch remains executable.
 
 ## Maintenance
 
-When adding a note, add it here if it is useful for future readers. Keep highly
-temporary scratch notes out of the public path unless they explain a decision
-that still matters.
+When adding a note, add it here if it is useful for future readers. Keep highly temporary scratch notes out of the public path unless they explain a decision that still matters.

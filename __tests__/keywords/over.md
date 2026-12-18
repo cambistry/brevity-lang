@@ -16,7 +16,7 @@ Function reference:
 double = (
   n Integer
 ) -->
-  return (n * 2) as Integer
+  return n * 2
 end double
 
 result List[Integer] = over(nums, &double)
@@ -27,7 +27,7 @@ A trailing block on the next line, no parens:
 ```brevity
 result List[Integer] = over nums
   (item Integer) -> {
-    return item * 2 as Integer
+    return item * 2
   }
 ```
 
@@ -45,12 +45,8 @@ labels List[Text] = over(names) (name Text, i Integer) -> { "#{i}. #{name}" }
 - Empty lists map to `[]`.
 - Untyped bodies can emit per-element `ty` component types.
 - A bare function name without `&` is a compile error.
-- A function of two params gets each element's index, an Integer from 0, as its
-  second; one of one gets the element alone. A function by reference (`&f`) does the
-  same. More params than two is a compile error. `List.map`, `filter` and `find`
-  are `over`, so their functions take the index too.
-- Standalone `over` (a statement, result discarded) runs its body per element
-  for side effects, e.g. `over(nums) (item Integer) -> { total <- total + item }`.
+- A function of two params gets each element's index, an Integer from 0, as its second; one of one gets the element alone. A function by reference (`&f`) does the same. More params than two is a compile error. `List.map`, `filter` and `find` are `over`, so their functions take the index too.
+- Standalone `over` (a statement, result discarded) runs its body per element for side effects, e.g. `over(nums) (item Integer) -> { total <- total + item }`.
 
 ## LLM Rules
 

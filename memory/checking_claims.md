@@ -1,8 +1,5 @@
 ---
-name: checking-claims
-description: How to check Brevity syntax and design claims before making them — verify forms in docs/tests, don't trust note examples, newest note wins
-metadata:
-  type: feedback
+name: checking-claims description: How to check Brevity syntax and design claims before making them — verify forms in docs/tests, don't trust note examples, newest note wins metadata: type: feedback
 ---
 
 - **Assume an unfamiliar shape already exists.** Before calling a shape new or proposing one, check `LANGUAGE_OVERVIEW.md`, `LANGUAGE_FEATURES.md` and `__tests__/`, and read one test that uses it. Inventing "new forms" for existing ones has derailed design talks repeatedly.

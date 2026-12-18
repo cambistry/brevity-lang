@@ -1,7 +1,6 @@
 # Library
 
-LLM orientation: this directory covers library-level functions, currently the
-`Math` namespace.
+LLM orientation: this directory covers library-level functions, currently the `Math` namespace.
 
 ## Math Methods
 
@@ -26,8 +25,7 @@ Constants:
 ## Type Notes
 
 - Many transcendental functions return `Float`.
-- `Integer` and `Decimal` inputs are accepted for several functions and often
-  coerce to `Float`.
+- `Integer` and `Decimal` inputs are accepted for several functions and often coerce to `Float`.
 - `pow(Integer, Integer)` can return `Integer`.
 - `pow(Decimal, Integer)` can return `Decimal`.
 - `round` uses half away from zero in tested cases.

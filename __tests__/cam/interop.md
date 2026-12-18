@@ -1,15 +1,11 @@
 # Remote Interop
 
-LLM orientation: use this as the current guide for ordinary cross-actor calls.
-The core point is that the source can read like a function call while still
-lowering to explicit Plover message traffic.
+LLM orientation: use this as the current guide for ordinary cross-actor calls. The core point is that the source can read like a function call while still lowering to explicit Plover message traffic.
 
 ## Canonical Dependency Form
 
 ```brevity
-use Remote = "Remote" as {
-  get (url: Text) -> (response: Text)
-}
+use Remote = "Remote"              \ its document: get (url: Text) -> (response: Text)
 
 @call_remote = (
   url: Text
@@ -28,13 +24,10 @@ Expected behavior:
 
 ## Silent Calls
 
-Call a silent remote operation with a trailing `...` from a replying handler.
-Calling a silent operation counts as a write, so the handler is named with `!`:
+Call a silent remote operation with a trailing `...` from a replying handler. Calling a silent operation counts as a write, so the handler is named with `!`:
 
 ```brevity
-use Store = "Store" as {
-  notify. (msg: Text) => .
-}
+use Store = "Store"                \ its document: notify. (msg: Text) => .
 
 @send_notify! = (
   msg: Text
@@ -44,8 +37,7 @@ use Store = "Store" as {
 end @send_notify!
 ```
 
-The outgoing `notify.` message is still sent to `Store`, but the handler does not wait for
-a value from `notify`.
+The outgoing `notify.` message is still sent to `Store`, but the handler does not wait for a value from `notify`.
 
 ## Tested Patterns
 
@@ -53,13 +45,11 @@ a value from `notify`.
 - Silent remote public functions.
 - Three-actor chains where each actor transforms and forwards a result.
 - Callback flow where a worker calls back into the original boss actor.
-- External sends in `external_send.test.js` using both fire-only and receive
-  forms.
+- External sends in [`external_send.test.js`](external_send.test.js) using both fire-only and receive forms.
 
 ## LLM Rules
 
 - Use `name: Type` for named parameters in current examples.
 - Use `return :name` or `return field: expr` for replies.
 - Include `ty` when describing raw wire input/output expectations.
-- Treat `Remote.get(...)` as syntax for a typed actor message, not a local method
-  call.
+- Treat `Remote.get(...)` as syntax for a typed actor message, not a local method call.

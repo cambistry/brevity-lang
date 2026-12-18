@@ -1,7 +1,6 @@
 # `extract()`
 
-LLM orientation: `extract()` is the parse/interface-discovery phase. It is
-allowed to succeed before all remote interfaces are known.
+LLM orientation: `extract()` is the parse/interface-discovery phase. It is allowed to succeed before all remote interfaces are known.
 
 ## API Shape
 
@@ -13,14 +12,11 @@ Returned fields used by tests:
 
 - `ast`: parsed program.
 - `interface.params`: compact summary of the file's construction-time params and dependencies.
-- `interface.service`: public service document for handlers and public
-  classes.
+- `interface.service`: public service document for handlers and public classes.
 
 ## `interface.params` Rendering
 
-The file actor's construction-time inputs render in declaration order, inside
-`( … )` (`()` when empty): the caller-facing side of the `use` entries, keys and
-types only.
+The file actor's construction-time inputs render in declaration order, inside `( … )` (`()` when empty): the caller-facing side of the `use` entries, keys and types only.
 
 - `"/db": { … }`: service dependency with an inline interface.
 - `"./thing": *( … ) -> { … }`: class dependency with an inline profile.
@@ -28,9 +24,7 @@ types only.
 - `"name": Type`: named scalar param (a renamed param shows its key).
 - `Type`: positional scalar param.
 
-Every named key is quoted (keys are paths); a positional entry is only its
-type. Bindings are private and not surfaced — a dependency's local name or
-destructure, a positional param's name, a renamed param's local:
+Every named key is quoted (keys are paths); a positional entry is only its type. Bindings are private and not surfaced — a dependency's local name or destructure, a positional param's name, a renamed param's local:
 
 ```brevity
 use DB = "/db"
@@ -48,15 +42,11 @@ renders params as:
 )
 ```
 
-Read back (a remote's `params` in `compile` options), the scalar entries give
-the constructor signature that calls to the dependency are checked against.
-Dependency entries are skipped for now.
+Read back (a remote's `params` in `compile` options), the scalar entries give the constructor signature that calls to the dependency are checked against. Dependency entries are skipped for now.
 
 ## `interface.service`
 
-The service document is JSON (`notes/opre-type-encoding-2026-11-21.md`). Public
-`@` handlers appear in it as ops, by their wire names. Private and bare helper
-functions do not.
+The service document is JSON (`notes/opre-type-encoding-2026-11-21.md`). Public `@` handlers appear in it as ops, by their wire names. Private and bare helper functions do not.
 
 ```brevity
 @greet = (name: Text) -> greeting: "hi"
@@ -76,8 +66,7 @@ An optional arg is `["%opt", T]`:
 
 ## Extract vs Compile
 
-`extract()` can parse a file with unresolved remote dependencies. `compile()`
-performs validation and needs either inline constraints or `options.remotes`.
+`extract()` can parse a file with unresolved remote dependencies. `compile()` performs validation and needs `options.remotes` (or, in tests, inline claims).
 
 Round-trip pattern:
 

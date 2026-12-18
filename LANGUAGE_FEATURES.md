@@ -1,15 +1,10 @@
 # Language Features
 
-This file indexes focused documentation for individual Brevity language
-features.
+This file indexes focused documentation for individual Brevity language features.
 
-Each entry links to a note that explains a feature in the context of the
-language as a whole: what it does, why it exists, and how it composes with
-other parts of Brevity.
+Each entry links to a note that explains a feature in the context of the language as a whole: what it does, why it exists, and how it composes with other parts of Brevity.
 
-The feature notes are developed alongside the test suite in `__tests__/`. That
-keeps the documentation close to implemented behavior while still allowing the
-notes themselves to stay explanatory rather than test-oriented.
+The feature notes are developed alongside the test suite in `__tests__/`. That keeps the documentation close to implemented behavior while still allowing the notes themselves to stay explanatory rather than test-oriented.
 
 ## Test-Backed Index
 

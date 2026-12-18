@@ -1,7 +1,6 @@
 # Exceptions and Errors
 
-LLM orientation: this directory covers runtime error replies and unhandled
-message replies.
+LLM orientation: this directory covers runtime error replies and unhandled message replies.
 
 ## Unhandled Ops
 
@@ -21,8 +20,7 @@ Runtime errors also reply with `ex`, but the value is `"error"`:
 { "id": "1", "ex": { "arityMismatch": "error" }, "to": "c" }
 ```
 
-Tested runtime errors include list destructuring arity mismatches and taking a
-head from an empty or too-short list.
+Tested runtime errors include list destructuring arity mismatches and taking a head from an empty or too-short list.
 
 ## Failed `as`
 
@@ -32,15 +30,9 @@ A failed `as` replies with `ex`, and the value names both types:
 { "id": "1", "ex": { "go": "as Integer: got Text" }, "to": "c" }
 ```
 
-The message goes on the handler the `as` failed in, including a handler on an
-actor. A call that receives a failure fails in turn with `error`, whether it called
-another actor, another handler or a function. The actors keep their state and go on
-answering.
+The message goes on the handler the `as` failed in, including a handler on an actor. A call that receives a failure fails in turn with `error`, whether it called another actor, another handler or a function. The actors keep their state and go on answering.
 
-A failed `as` in a class's constructor block fails the construction: the calling handler
-reports `error`, and so does `$new`, under `$new`. No actor is made, though its ID
-is spent: the failed address answers nothing, and the next `$new` takes the ID
-after it (`:Good:2`).
+A failed `as` in a class's constructor block fails the construction: the calling handler reports `error`, and so does `$new`, under `$new`. No actor is made, though its ID is spent: the failed address answers nothing, and the next `$new` takes the ID after it (`:Good:2`).
 
 ## LLM Rules
 

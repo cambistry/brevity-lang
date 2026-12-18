@@ -1,7 +1,6 @@
 # Demo-Safe Patterns
 
-These patterns are intentionally small and repetitive. Copy them rather than
-trying to compress them.
+These patterns are intentionally small and repetitive. Copy them rather than trying to compress them.
 
 ## 1. Simple Public Status Handler
 
@@ -14,9 +13,7 @@ Use this for health, readiness, and obvious demo-visible state.
 ## 2. Service Call and Return
 
 ```brevity
-use DB = "services/db" as {
-  lookup (key: Text) -> (value: Text)
-}
+use DB = "services/db"             \ its document: lookup (key: Text) -> (value: Text)
 
 @fetch = (
   key: Text
@@ -31,9 +28,7 @@ Use this when the actor delegates to a declared dependency and returns the resul
 ## 3. Service Call, Transform, Return
 
 ```brevity
-use Math = "services/math" as {
-  double (n: Integer) -> (result: Integer)
-}
+use Math = "services/math"         \ its document: double (n: Integer) -> (result: Integer)
 
 @compute = (
   n: Integer
@@ -48,11 +43,7 @@ Use this when you want to show application logic layered over a dependency call.
 ## 4. Remote Instance at File Init
 
 ```brevity
-use WebView = "WebView" as *(path: Text) -> {
-  open. () => .
-  getTitle () -> (title: Text)
-  close. () => .
-}
+use WebView = "WebView"            \ its document: *(path: Text), open., getTitle, close.
 
 view = *WebView(path: "/my_view")
 
@@ -94,9 +85,7 @@ Use this for smoke tests and wiring checks.
 ## 7. Prefer Explicit Multi-Step Flow
 
 ```brevity
-use DB = "services/db" as {
-  put! (key: Text, value: Text) => self
-}
+use DB = "services/db"             \ its document: put! (key: Text, value: Text) => self
 
 @saveAndReport! = (
   key: Text
@@ -107,9 +96,7 @@ use DB = "services/db" as {
 end @saveAndReport!
 ```
 
-Use obvious sequencing. Avoid packing too much into one expression. `DB.put!` writes,
-so the handler is named `!`, and it ends with `return` because a `!` function has no
-tail return.
+Use obvious sequencing. Avoid packing too much into one expression. `DB.put!` writes, so the handler is named `!`, and it ends with `return` because a `!` function has no tail return.
 
 ## 8. Counter With Read, Write and Silent Handlers
 
@@ -121,5 +108,4 @@ count *Integer = 0
 @reset. = { count <- 0 }
 ```
 
-No mark reads, `!` writes and returns self, `.` writes without replying. Callers fire
-`.` handlers with `...`.
+No mark reads, `!` writes and returns self, `.` writes without replying. Callers fire `.` handlers with `...`.

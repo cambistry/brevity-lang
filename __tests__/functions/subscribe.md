@@ -1,8 +1,6 @@
 # Function Subscriptions
 
-LLM orientation: function subscriptions use the same repeated-reply idea as
-reactive cells. A subscriber receives an initial value and later values when
-captured cells change.
+LLM orientation: function subscriptions use the same repeated-reply idea as reactive cells. A subscriber receives an initial value and later values when captured cells change.
 
 ## Local Function Subscription
 
@@ -34,8 +32,7 @@ last *Integer = 0
 }
 ```
 
-Each subscription stores its own argument tuple. On replay, the function uses
-the subscriber's original args.
+Each subscription stores its own argument tuple. On replay, the function uses the subscriber's original args.
 
 ## Child Actor Subscription
 
@@ -54,8 +51,7 @@ last *Integer = 0
 
 ## Remote Subscription Wire Shape
 
-Subscribing to a remote function posts `$sub` to a function-specific
-address:
+Subscribing to a remote function posts `$sub` to a function-specific address:
 
 ```text
 to: "Pub:pub"
@@ -71,10 +67,7 @@ op: { "$sub": { p: 100 } }
 
 Later `re` messages with the same id update subscriber state.
 
-`sub...` sends `$sub.`: the same subscription with nothing back now, so its
-first reply is the first change. A subject with a value answers both forms;
-one with no value now (a clock, a key press, a Dir's changes) answers only
-`$sub.`:
+`sub...` sends `$sub.`: the same subscription with nothing back now, so its first reply is the first change. A subject with a value answers both forms; one with no value now (a clock, a key press, a Dir's changes) answers only `$sub.`:
 
 ```brevity
 sub... Clock.every(seconds: 15), (now Text) -> { tick! }

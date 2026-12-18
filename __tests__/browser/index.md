@@ -1,8 +1,6 @@
 # Browser Target
 
-LLM orientation: these tests cover the browser host/runtime behavior. They are
-not a separate language; they exercise Brevity actors compiled for a browser
-environment.
+LLM orientation: these tests cover the browser host/runtime behavior. They are not a separate language; they exercise Brevity actors compiled for a browser environment.
 
 ## Tested Areas
 
@@ -19,6 +17,5 @@ environment.
 
 - Treat the browser target as host/runtime integration around compiled actors.
 - Do not claim all DOM/platform APIs are complete.
-- Keep examples close to existing tests before describing browser features as
-  stable public syntax.
+- Keep examples close to existing tests before describing browser features as stable public syntax.
 - For syntax-level element behavior, also inspect [HTML / XML Surface](../html/index.md).

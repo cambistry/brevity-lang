@@ -1,8 +1,6 @@
 # Values
 
-LLM orientation: this directory covers local bindings (typed, inferred from their value, and a
-name being a local or a cell in one block, not both), public constants, and values keeping
-their kind through an `Anything` param.
+LLM orientation: this directory covers local bindings (typed, inferred from their value, and a name being a local or a cell in one block, not both), public constants, and values keeping their kind through an `Anything` param.
 
 ## Locals
 
@@ -16,8 +14,22 @@ Typed declaration, then assignment:
 
 ```brevity
 x Integer
-x = 42 as Integer
+x = 42
 ```
+
+A local can be declared first and assigned later: declare it, assign it, then use it, in that order, in one block. The assignment takes the declared type, as `p Point = …` would. It can't be made inside an `if` (a compile error), and a file-level name can't be split.
+
+```brevity
+term Point(x: Integer, y: Integer)
+
+@f = () -> {
+  p Point
+  p = Point(x: 1, y: 2)
+  return p.x
+}
+```
+
+The compiler doesn't hold a split declaration to this yet: a read before the assignment, a second assignment, or a value of the wrong type compiles (ticket `a-split-declaration-skips-its-type-and-order-checks`, queued).
 
 Type-constructor form (produces a value):
 

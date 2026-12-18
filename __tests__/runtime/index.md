@@ -1,7 +1,6 @@
 # Runtime
 
-LLM orientation: this directory covers runtime support behavior, especially
-value equality and bang-method validation.
+LLM orientation: this directory covers runtime support behavior, especially value equality and bang-method validation.
 
 ## Equality
 
@@ -20,8 +19,7 @@ Tagged values with different tags are unequal even if their fields match.
 
 ## Bang Validation
 
-Bang method form is valid only on receiver cells when the method returns the
-same type family:
+Bang method form is valid only on receiver cells when the method returns the same type family:
 
 ```brevity
 t *Text = "hello"
@@ -34,8 +32,7 @@ Functional bang calls are rejected:
 Text.upper!(t)
 ```
 
-Bang methods that return non-self types are rejected, such as size or contains
-forms.
+Bang methods that return non-self types are rejected, such as size or contains forms.
 
 ## LLM Rules
 

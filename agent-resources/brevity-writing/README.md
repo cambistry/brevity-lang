@@ -15,8 +15,7 @@ The intended workflow is:
 2. Periodically refresh it from the tests when the language changes.
 3. Copy or link it into application repos that want agents to write Brevity.
 
-The files here are deliberately narrower than the full language. They focus on
-the subset an agent can use safely for current app work, especially demo work.
+The files here are deliberately narrower than the full language. They focus on the subset an agent can use safely for current app work, especially demo work.
 
 Contents:
 

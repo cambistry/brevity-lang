@@ -1,8 +1,5 @@
 ---
-name: testing
-description: How to run tests (scoping, full suite, one at a time, jest flag trap, rust cache/workspaces) and how to write them
-metadata:
-  type: feedback
+name: testing description: How to run tests (scoping, full suite, one at a time, jest flag trap, rust cache/workspaces) and how to write them metadata: type: feedback
 ---
 
 ## Running

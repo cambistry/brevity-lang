@@ -1,9 +1,6 @@
 # Silent Functions
 
-LLM orientation: silent functions are effect-only. They do not produce a value
-that can be assigned, passed as an argument, used in an expression, or returned.
-Silence is in the name: a silent function is named with a glued `.`
-(`fire.`, `@notify.`). Its type is `(…) => .`.
+LLM orientation: silent functions are effect-only. They do not produce a value that can be assigned, passed as an argument, used in an expression, or returned. Silence is in the name: a silent function is named with a glued `.` (`fire.`, `@notify.`). Its type is `(…) => .`.
 
 ## Forms
 
@@ -30,8 +27,7 @@ count *Integer = 0
 fire. = { count <- count + 1 }
 ```
 
-A named function's body never ends in `.` — that is a parse error (`Unexpected '.'`). A bare `return`
-exits early; `return value` is an error:
+A named function's body never ends in `.` — that is a parse error (`Unexpected '.'`). A bare `return` exits early; `return value` is an error:
 
 ```brevity
 x *Integer = 0
@@ -46,9 +42,7 @@ bump. = (n Integer) -> {
 
 ## Calling Silent Functions
 
-A silent call ends in `...` (fire-and-forget). Right after the name the
-ellipsis absorbs the dot: `fire...`, never `fire....`. Elsewhere the dot is
-written: `bump(7)...`, `Log.write(:message)...`.
+A silent call ends in `...` (fire-and-forget). Right after the name the ellipsis absorbs the dot: `fire...`, never `fire....`. Elsewhere the dot is written: `bump(7)...`, `Log.write(:message)...`.
 
 ```brevity
 @go! = () -->
@@ -59,9 +53,7 @@ end @go!
 fire. = {}
 ```
 
-`fn` and `fn.` may both exist; `...` is illegal on a value-returning call, so
-`fn...` always means `fn.`. The dot is part of the name on the wire too: the
-op is `notify.`.
+`fn` and `fn.` may both exist; `...` is illegal on a value-returning call, so `fn...` always means `fn.`. The dot is part of the name on the wire too: the op is `notify.`.
 
 Silent functions can mutate refs:
 
@@ -92,5 +84,4 @@ The tests reject these shapes:
 - Use silent functions only for effects; name them with a glued `.`.
 - Call them with `...` from replying code.
 - Lambdas still end a silent body with `.` (pending a separate change).
-- After a silent operation, use a separate public reader if the caller needs to
-  observe changed state.
+- After a silent operation, use a separate public reader if the caller needs to observe changed state.

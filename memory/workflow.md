@@ -1,8 +1,5 @@
 ---
-name: workflow
-description: Commits, branching, tickets, pasteable text, notes/ discipline, memory location, lint, user style
-metadata:
-  type: feedback
+name: workflow description: Commits, branching, tickets, pasteable text, notes/ discipline, memory location, lint, user style metadata: type: feedback
 ---
 
 ## Commits and git

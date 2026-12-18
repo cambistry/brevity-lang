@@ -1,8 +1,5 @@
 ---
-name: compiler
-description: Rules for changing the compiler — no silent acceptance, no detectors for non-forms, no migration wording, refusals are often gaps
-metadata:
-  type: feedback
+name: compiler description: Rules for changing the compiler — no silent acceptance, no detectors for non-forms, no migration wording, refusals are often gaps metadata: type: feedback
 ---
 
 - **No silent acceptance.** Unrecognised input throws where it's met. Never consume, skip, or discard tokens or characters a branch doesn't use. Removing detectors on 2026-11-19 exposed many accept-anything paths: a lexer skipping unknown characters, `else { consume(); }`, a parse-and-discard `} : Type`, and no name resolution at all.

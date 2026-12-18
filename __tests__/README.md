@@ -1,13 +1,10 @@
 # Test-Backed Language Notes
 
-LLM orientation: this directory contains executable behavior tests plus compact
-markdown notes for agents writing or explaining Brevity. Prefer these notes when
-generating current examples.
+LLM orientation: this directory contains executable behavior tests plus compact markdown notes for agents writing or explaining Brevity. Prefer these notes when generating current examples.
 
 ## Current Maps
 
-- Fast generation path: [Writing Brevity Quickly](../docs/LLM_WRITING_BREVITY.md)
-  and [Syntax Crib](../docs/SYNTAX_CRIB.md).
+- Fast generation path: [Writing Brevity Quickly](../docs/LLM_WRITING_BREVITY.md) and [Syntax Crib](../docs/SYNTAX_CRIB.md).
 - [Plover / Interop](cam/index.md)
 - [Classes](classes/index.md)
 - [Destructuring](destructure/index.md)
@@ -34,22 +31,16 @@ generating current examples.
 ## LLM Rules
 
 - Treat tests as stronger evidence than notes.
-- Use current syntax from tests: `*Type` cells, `*Name(...)` actor
-  construction, `#name`, `$new`, `term Point`, `use` dependency declarations.
+- Use current syntax from tests: `*Type` cells, `*Name(...)` actor construction, `#name`, `$new`, `term Point`, `use` dependency declarations.
 - When unsure, use the simplest current pattern from the relevant directory.
 - When unsure, cite the relevant `.test.js` file and keep claims narrow.
 
 ## Task Routing
 
-- Writing actor files: [Plover / Interop](cam/index.md), [Functions](functions/index.md),
-  [Values](values/index.md).
+- Writing actor files: [Plover / Interop](cam/index.md), [Functions](functions/index.md), [Values](values/index.md).
 - Mutable state: [Operators](operators/index.md), [Ref Cells](operators/ref.md).
-- Dependencies and remotes: [Services](services/index.md),
-  [Remote Actors](cam/remote_instance.md).
-- Types and typed values: [Types](types/index.md),
-  [Core Types](core_types/index.md).
+- Dependencies and remotes: [Services](services/index.md), [Remote Actors](cam/remote_instance.md).
+- Types and typed values: [Types](types/index.md), [Core Types](core_types/index.md).
 - Text, list, and blob operations: [Core Type Methods](core_types/methods.md).
-- Browser or markup output: [Browser Target](browser/index.md),
-  [HTML / XML Surface](html/index.md), [XML Surface](xml/index.md).
-- Runtime messages and lifecycle: [Plover Test Messages](cam_test/index.md),
-  [Marshal / Lifecycle](marshal/index.md).
+- Browser or markup output: [Browser Target](browser/index.md), [HTML / XML Surface](html/index.md), [XML Surface](xml/index.md).
+- Runtime messages and lifecycle: [Plover Test Messages](cam_test/index.md), [Marshal / Lifecycle](marshal/index.md).

@@ -1,8 +1,5 @@
 ---
-name: ticket_worktrees
-description: Every ticket gets a branch in its own worktree; a blocked ticket is parked there and the queue moves on
-metadata:
-  type: feedback
+name: ticket_worktrees description: Every ticket gets a branch in its own worktree; a blocked ticket is parked there and the queue moves on metadata: type: feedback
 ---
 
 Every ticket I start is worked on its own branch, in a worktree under `.worktrees/`. The main checkout stays on `main` for the user's design and workflow sessions: I never switch it off `main` or edit it for ticket work. Non-ticket work (notes, memory, a quick fix asked in chat) stays on `main` as before.
