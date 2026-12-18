@@ -17,3 +17,4 @@ a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name
 rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build
 a-service-read-passed-to-a-list-function-isn-t-its-value
 rust-a-named-reply-of-a-service-read-doesn-t-build
+a-function-header-with-no-arrow-takes-the-next-lines-as-its-body
