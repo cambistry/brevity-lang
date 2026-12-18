@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-file-read-as-text-in-a-lambda-doesn-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/a890486983f954392d71f06afc033a114791fd9b
 ---
 # Rust: a File read as Text in a lambda's body doesn't build
 
