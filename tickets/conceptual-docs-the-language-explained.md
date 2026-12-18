@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/commit/be74a0b6efe4f07033042a58fbad5c3b9333bd5a
 ---
 # Conceptual docs: the language explained
 
