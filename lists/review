@@ -23,7 +23,6 @@ a-rest-param-replied-whole
 erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-a-function-taken-from-a-list-has-no-type
-a-value-head-folded-into-a-clause-hides-the-clause-s-reply-type
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
 erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
 js-a-lambda-held-in-a-cell-called-errors

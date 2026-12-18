@@ -8,3 +8,4 @@ rust-a-lambda-destructured-from-a-tuple-and-called-replies-null
 rust-a-lambda-passed-to-a-local-function-s-function-param-doesn-t-build
 a-callback-field-s-call-is-awaited-wherever-its-value-is-used
 js-a-guard-in-a-handler-of-a-union-param-reads-an-undefined-name
+a-value-head-folded-into-a-clause-hides-the-clause-s-reply-type
