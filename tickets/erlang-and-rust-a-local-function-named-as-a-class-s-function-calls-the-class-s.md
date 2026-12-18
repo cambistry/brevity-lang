@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
 ---
 # Erlang and rust: a local function named as a class's function calls the class's
 
