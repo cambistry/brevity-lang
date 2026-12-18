@@ -1,5 +1,6 @@
 ---
 created: 2026-12-13
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-spread-destructure-of-a-cell-binds-no-names
 ---
 # A spread destructure of a header param's cell binds no names
 
