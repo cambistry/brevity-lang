@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-callback-field-s-call-is-awaited-wherever-its-value-is-used
 ---
 # A callback field's call is awaited wherever its value is used
 
