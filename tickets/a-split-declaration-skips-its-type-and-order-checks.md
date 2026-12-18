@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-split-declaration-skips-its-type-and-order-checks
 ---
 # A split declaration skips its type and order checks
 
