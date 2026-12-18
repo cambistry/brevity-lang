@@ -89,6 +89,15 @@ function settleDecl(list, i) {
       assigned = true;
       continue;
     }
+    // A destructure binding it: its slot takes the type, `x Integer, y = two()`.
+    const slot = ['DestructureAssign', 'ListDestructure'].includes(s?.type) && (s.pattern || []).find(p => p?.name === name && !p.discard);
+    if (slot) {
+      if (slot.type) return false;
+      if (readOf(s.source, name)) throw new Error(`'${name}' is read before it's assigned${line(s.source)}: a name declared without a value is assigned before any read`);
+      slot.type = decl.typeName;
+      assigned = true;
+      continue;
+    }
     const ifExpr = s?.type === 'ImplicitReturn' ? s.expr : null;
     const value = assignedIn(ifExpr, name);
     if (value) {

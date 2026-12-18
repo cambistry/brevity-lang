@@ -39,6 +39,12 @@ describe('a split declaration', () => {
       }
       return k
     }
+    pair = () -> (3, "c")
+    @parts = () -> {
+      n Integer
+      n, t = pair()
+      return n + 1, t
+    }
     @lambda = (n Integer) -> {
       f = (m Integer) -> {
         y Integer
@@ -57,6 +63,8 @@ describe('a split declaration', () => {
       { output: { id: '2', re: 1, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: { lambda: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 8, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'parts', fr: 'c' } },
+      { output: { id: '4', re: [4, 'c'], ty: ['Integer', 'Text'], to: 'c' } },
     );
   });
 
@@ -94,6 +102,17 @@ describe('a split declaration — compile errors', () => {
         return p.x
       }
     `)).toThrow("Cannot bind 'p Point'");
+  });
+
+  it('assigned by a destructure, its slot is checked against its type', () => {
+    expect(() => compileSource(`
+      pair = () -> (3, "c")
+      @f = () -> {
+        t Integer
+        n, t = pair()
+        return t
+      }
+    `)).toThrow("Cannot bind 't Integer' to 'pair()'");
   });
 
   it('read before it\'s assigned', () => {
