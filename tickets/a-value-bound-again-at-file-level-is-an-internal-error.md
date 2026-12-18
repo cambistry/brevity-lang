@@ -14,12 +14,16 @@ g = 6
 @go = () -> fn()
 ```
 
-Compiling gives "internal: 'g' was bound with no type". A file-level name bound again is either
-the rebinding a body allows (each function seeing the binding it was made after, as in a
-handler, where `g = 5`, `fn = () -> g`, `g = 6`, `fn()` replies 5) or refused as a function
-bound again is: which, the user's to settle; either way an ordinary error or a working program,
-never an internal one.
+Compiling gives "internal: 'g' was bound with no type".
+
+Decided (the user, 2026-12-18): **legal.** The first binding is typed by inference (`g Integer`),
+the second checked against it, as a body's rebinding is. Taken as in a handler (where `g = 5`,
+`fn = () -> g`, `g = 6`, `fn()` replies 5): `fn` reads `g` as bound where `fn` is made, so `x` and
+`go` are 5; a handler reading `g` itself reads the last binding, 6.
 
 ## Want
 
-- The decision, then: a runtime test on every target, or a compile-error test.
+- The program above compiles and `go` replies 5, `x` is 5, and a handler `@g = () -> g` replies
+  6: a runtime test on every target.
+- `g = 6` after `g = 5` is checked against the inferred type: `g = "a"` is a compile error, as in
+  a body.
