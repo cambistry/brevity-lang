@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-rebound-actor-name-is-an-internal-error
 ---
 # A rebound actor name is an internal error
 
