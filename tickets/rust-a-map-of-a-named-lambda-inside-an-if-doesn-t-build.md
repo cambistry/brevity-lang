@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build
 ---
 # Rust: a map of a named lambda inside an `if` doesn't build
 
