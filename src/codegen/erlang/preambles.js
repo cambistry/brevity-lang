@@ -2626,6 +2626,22 @@ bv_up_dispatch_(From, Op, Payload, Id, Scope) ->
     put(bv_req_from_, Scope),
     (get(bv_run_dispatch_))(From, Op, Payload, Id),
     {C_, R_} = Saved_, put(bv_caller_, C_), put(bv_req_from_, R_).
+%% A function value of another actor (\`#<x:~g>\`, notes/functions-as-values-2026-11-27.md): its
+%% call goes to that actor, its last token the op. Its reply, as await_response_ gives it.
+bv_far_send_(<<"#<", R/binary>>, Payload) ->
+    At_ = binary:part(R, 0, byte_size(R) - 1),
+    Op_ = lists:last(binary:split(At_, <<":">>, [global])),
+    {Arg_, ArgTy_} = case Payload of
+        {bv_arg, AP_, AT_} -> {AP_, AT_};
+        {bv_varg, AP_, AT_} -> {AP_, AT_};
+        L0_ when is_list(L0_), L0_ =/= [] -> {L0_, undefined};
+        _ -> {none, undefined}
+    end,
+    Id_ = integer_to_binary(bv_next_seq_()),
+    Base_ = #{<<"id">> => Id_, <<"to">> => At_, <<"op">> => case Arg_ of none -> Op_; _ -> [Arg_, Op_] end},
+    Msg_ = case ArgTy_ of undefined -> Base_; _ -> Base_#{<<"ty">> => ArgTy_} end,
+    bv_put_request_(bv_wire_out_(bv_op_msg_(Msg_))),
+    await_response_(Id_).
 %% A function value of ours, crossing into an instance we hold, is written as it sees it: under
 %% the actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`.
 bv_fn_down_(<<"#<..:", _/binary>> = V) -> <<"#<..:", (binary:part(V, 2, byte_size(V) - 2))/binary>>;
@@ -3392,12 +3408,14 @@ bv_note_reply_from_(M) when is_map(M) ->
 bv_note_reply_from_(_) -> ok.
 %% A request as it leaves, its Text escaped by its tags (bv_text_msg_); where it went is kept, under
 %% which its reply's own types are read (bv_response_).
-bv_reply_from_(#{<<"op">> := _, <<"id">> := Id_} = M) ->
+bv_reply_from_(M) when is_map(M) -> bv_fn_note_msg_(M), bv_reply_from_noted_(M);
+bv_reply_from_(M) -> M.
+bv_reply_from_noted_(#{<<"op">> := _, <<"id">> := Id_} = M) ->
     put({bv_sent_from_, Id_}, maps:get(<<"fr">>, M, undefined)),
     put({bv_sent_to_, Id_}, maps:get(<<"to">>, M, undefined)),
     bv_text_msg_(M, fun bv_text_esc_/1);
-bv_reply_from_(#{<<"op">> := _} = M) -> bv_text_msg_(M, fun bv_text_esc_/1);
-bv_reply_from_(M) when is_map(M) ->
+bv_reply_from_noted_(#{<<"op">> := _} = M) -> bv_text_msg_(M, fun bv_text_esc_/1);
+bv_reply_from_noted_(M) when is_map(M) ->
     case (not maps:is_key(<<"op">>, M)) andalso (maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M)) andalso not maps:is_key(<<"fr">>, M) of
         true ->
             K_ = {bv_reply_from, maps:get(<<"to">>, M, null), maps:get(<<"id">>, M, null)},
@@ -3418,7 +3436,31 @@ bv_reply_from_(M) when is_map(M) ->
             end;
         false -> M
     end;
-bv_reply_from_(M) -> M.
+bv_reply_from_noted_(M) -> M.
+%% A function of ours whose value leaves us (\`#<:~g>\`, tagged \`%f\`) is answered at its address
+%% from then on, as an instance is once it's published (bv_fn_admit_).
+bv_fn_note_msg_(M) ->
+    Ty_ = maps:get(<<"ty">>, M, null),
+    case M of
+        #{<<"op">> := [Args_ | [_ | _]]} when Ty_ =/= null -> bv_fn_note_(Args_, Ty_), bv_fn_note_(Args_, [Ty_]);
+        #{<<"re">> := Re_} when Ty_ =/= null -> bv_fn_note_(Re_, Ty_);
+        _ -> ok
+    end.
+bv_fn_note_({bv_dyn, V, _}, T) -> bv_fn_note_(V, T);
+bv_fn_note_(<<"#<:", R/binary>>, [<<"%f">> | _]) when byte_size(R) > 1 ->
+    put({bv_fn_out_, binary:part(R, 0, byte_size(R) - 1)}, true);
+bv_fn_note_([<<"%", _/binary>> | _], _) -> ok;
+bv_fn_note_(V, T) when is_list(V), is_list(T), length(V) =:= length(T) -> lists:foreach(fun({X, Y}) -> bv_fn_note_(X, Y) end, lists:zip(V, T));
+bv_fn_note_(V, T) when is_map(V), is_map(T) -> maps:foreach(fun(K, Y) -> case maps:find(K, V) of {ok, X} -> bv_fn_note_(X, Y); error -> ok end end, T);
+bv_fn_note_(_, _) -> ok.
+%% A call at the address of a function of ours whose value has left us: made as one of ours,
+%% its reply going where the call came from.
+bv_fn_admit_(<<":", At/binary>>, Op, From) when is_binary(Op) ->
+    case get({bv_fn_out_, At}) =:= true andalso lists:last(binary:split(At, <<":">>, [global])) =:= Op of
+        true -> <<"__bv_internal">>;
+        false -> From
+    end;
+bv_fn_admit_(_, _, From) -> From.
 %% A call from outside: its tags are checked, and its reply keeps its tag. Args (any but
 %% the tuple of nothing) need their tags, as at the file's own dispatch. Its reply
 %% comes from where the call went, under the actor.
