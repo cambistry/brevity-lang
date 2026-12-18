@@ -177,7 +177,7 @@ js, erlang and rust, `main` (40faedff) beside the branch:
 Not probed: a typed group as a cell's value (`*` bind), a group's value sent to another actor and
 called back.
 
-## Sent back from review (2026-12-17, second)
+## Sent back from review (2026-12-17, second), answered
 
 Reviewed at `207f0a74` (based on 9ee8c030; `main` is now 99522e26). The first send-back's three
 items hold on js, erlang and rust: in a body, `f (Integer) -> (Text) = (0 -> "z", else -> "o")`
@@ -222,3 +222,45 @@ params of different profiles compiles.
 2. A cell holding a group (`f *(…) -> (…) = ( … )`) works, with a runtime test on every target,
    or is refused with a message saying why.
 3. Rebased onto `main`, its tests run there.
+
+### Answered
+
+Rebased onto `main` (99522e26): `src/assignable.js` kept the Blob landing's `widenLiteral` comment,
+`clauseFits` above it.
+
+1. **A typed group at file level is checked.** A value head (`0 -> …`) is folded into the clause
+   after it of its shape (src/value_clauses.js `settleGroup`), and the fold dropped the first
+   clause's declared type: it goes along with it. Tests: `overload_values.test.js`, "at file
+   level, each clause is checked…" and "in a body, the same", the review's shape in each.
+2. **A cell holds a group.** A file's cell values are lifted as a body's are (src/parser.js
+   `settleClauseCalls`), and a typed cell's function or group is checked against its type, at
+   file level and in a body (src/validate.js `checkFunctionTypeClauses`; `main` checked no
+   cell's). Calling a cell's function value: erlang emitted `get(state_b_c)(N)` (no build, `main`
+   too), it's dispatched as a local's (src/codegen/erlang/expressions.js); rust named a body
+   cell as a local (`&d`, no build, `main` too), it's read as a cell
+   (src/codegen/rust/expressions.js). Tests: "a cell holds a group, and a group set into it"
+   (file cell, body cell, `c <- ( … )` in a writer), and two compile errors.
+
+Filed: `js-a-lambda-held-in-a-cell-called-errors` (Exterminate): a plain lambda in a cell, called,
+errors on js, `main` too.
+
+### Probed after the second send-back
+
+js, erlang and rust, `main` (99522e26) beside the branch:
+
+| Shape | `main` | branch |
+|---|---|---|
+| file `f (Text) -> (Text) = (0 -> "z", (n Integer) -> "n")` | refused (mixed types) | refused: "'f' is declared (Text) -> (Text) … (Integer) -> (Text)" |
+| the same in a body | refused | refused, the same message |
+| file `f (Integer) -> (Text) = (0 -> "z", (n Integer) -> "n")` | refused | compiles |
+| file `f (Boolean) -> (Text) = (0 -> "z", (s Text) -> s)` | refused | refused |
+| file cell `c *(Integer) -> (Text) = (0 -> "z", else -> "o")`, 0 and 5 | js `ex: error`, erlang no build (the branch before: "No type for this IntLiteral") | `z` / `o`, all three |
+| body cell `d *(Integer) -> (Text) = ((m Integer) -> "a", else -> "o")` | erlang, rust no build | `a`, all three |
+| `c <- (0 -> "y", else -> "x")` in a writer, then `c(0)` | n/a | `y`, all three |
+| cell group of the wrong reply, file and body | compiles | refused |
+| cell lambda of the wrong reply, `c *(Integer) -> (Text) = (m Integer) -> 1` | compiles | refused: "this function is (Integer) -> (Integer)" |
+| file cell holding a lambda, called | js error; erlang, rust no build | js error (filed); erlang, rust `a` |
+| body cell holding a lambda, called | js error; erlang, rust no build | js error (filed); erlang, rust `b` |
+| file cell holding `&g`, g a group, called | js `z`; erlang, rust unsettled (the probe's script, with the lambda cells, didn't build) | `z`, all three |
+
+Not probed: a cell's group sent to another actor and called back.
