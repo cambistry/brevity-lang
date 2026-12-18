@@ -103,7 +103,7 @@ typed bind can be rebound, a split one is assigned once (as this ticket asked); 
 
 Not probed: a split declaration in a `catch` body.
 
-## Sent back from review (2026-12-17)
+## Sent back from review (2026-12-17), answered
 
 Reviewed at `d30c6048`, on `main` a8904869 (merges cleanly). The body's rule holds on js, erlang
 and rust, and the probe's other shapes are right: a class body's `x Integer` then `x = 5` (and
@@ -149,3 +149,29 @@ Left as the note says: a branch that leaves with `return` isn't an assignment,
 1. At file level and in a class body, a name declared without a value, never assigned and read,
    is refused as in a body: a compile-error test for each.
 2. The read-before-assigned message names the line for a read in interpolation.
+
+### Answered
+
+Rebased onto `main` (be74a0b6): its docs commit described the split form as this ticket's open
+gap; `values/index.md` keeps this branch's rule, with `main`'s Point example and its link from
+`operators/index.md`.
+
+1. **A file's or a class body's name declared without a value, never assigned and read** is
+   refused: read by the file's lines after it or by any of the actor's functions not binding the
+   name itself (src/split_decls.js `settleFile`). Tests: "at file level, read and never assigned",
+   "in a class body, read and never assigned".
+2. **A read in interpolation** names its statement's line (its parts carry none). Test: "read in
+   interpolation before it's assigned".
+
+### Probed after the send-back
+
+`main` (be74a0b6) beside the branch, compiled on js:
+
+| Shape | `main` | branch |
+|---|---|---|
+| file `x Integer`, `@go = { return x }` | compiles (js no `re`, erlang `null`, rust internal error) | refused: "'x' is read before it's assigned (line 2)" |
+| class body `x Integer`, `@get = { return x }` | the same | refused (line 3) |
+| `t = "#{x}"` before `x = 1` | compiles | refused (line 3) |
+| file `x Integer`, a function with its own param `x` | compiles | compiles |
+| file `x Integer`, never read | compiles | compiles |
+| file `x Integer`, a function assigning `x = 3` | refused: "Cannot re-bind 'x' inside a function" | refused: read before it's assigned |
