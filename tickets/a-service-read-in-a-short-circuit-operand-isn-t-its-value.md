@@ -32,3 +32,16 @@ one), not a hoist.
 
 - The read is its value in each of those places, on every target.
 - Tests: each, through opre, on js, erlang and rust.
+
+## Blocked
+
+Waits on `a-service-read-passed-to-a-list-function-isn-t-its-value` landing (in Review,
+2026-12-18): this ticket is its follow-up, and either extends its hoist (`builtinReads`,
+src/as_check.js, on its branch only) or replaces it with the general fix the ticket names (each
+target reading a reply as the value where a List function takes it). Worked on `main` before it
+lands, it would duplicate or conflict with that branch.
+
+Done: nothing; the worktree `.worktrees/a-service-read-in-a-short-circuit-operand-isn-t-its-value`
+is on `main` 2bfac507, no commits. Next, once it lands: rebase onto `main`, probe the three
+shapes (the short-circuit's right operand, an `if`'s branch value, a `while` condition) through
+opre on js, erlang and rust, and choose hoist or general fix by what the landed code does.
