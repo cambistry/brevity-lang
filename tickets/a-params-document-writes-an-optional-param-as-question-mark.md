@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-params-document-writes-an-optional-param-as-question-mark
 ---
 # A params document writes an optional param as `? T`
 
