@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-named-reply-of-a-service-read-doesn-t-build
 ---
 # Rust: a named reply of a service read doesn't build
 

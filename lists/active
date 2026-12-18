@@ -1,5 +1,4 @@
 inter-actor-piping
 a-function-passed-to-another-file-actor-is-refused-unhandled
 a-service-read-passed-to-a-list-function-isn-t-its-value
-rust-a-named-reply-of-a-service-read-doesn-t-build
 erlang-two-apps-in-one-host-share-a-root-module
