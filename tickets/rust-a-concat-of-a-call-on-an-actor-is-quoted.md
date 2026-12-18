@@ -42,3 +42,28 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 - `a map's concat of a call on an actor`
 - `a concat of a call on an Actor param`
 - `a concat of a call on a class's param`
+
+## Done
+
+On `t/rust-a-concat-of-a-call-on-an-actor-is-quoted`.
+
+- On `main` 2bfac507 the map's and the class param's forms reply `public!` already; the `Actor`
+  param's body form still replied `"public"!`. A call on an `Actor` (its reply `Anything`) comes
+  to the `+` as a Value, its one value (`….one()`), and `format!` wrote it as JSON. A Text concat
+  writes an operand held as a Value as an interpolation does (`bv_str`,
+  src/codegen/rust/expressions.js); state reads and `a ?? b` keep their reading as Text.
+- Tests, `classes/instance_lists.test.js`, "a call on each as an operand of a concat": in a map,
+  on an `Actor` param and a class's, on a local, the call on either side. Every target.
+
+### Probed
+
+| Shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `List.map([@Box()], (b Actor) -> b.who() + "!")` (ticket) | `public!`, all | `public!` |
+| `bodyActor`: `t Text = b.who() + "!"`, `b Actor` (ticket) | `public!` / `public!` / `"public"!` | `public!` |
+| `bodyClass`: the same, `b @Box` (ticket) | `public!`, all | `public!` |
+| a local instance, `"<" + b.who()` | `<public`, all | `<public` |
+| an untyped bind of the concat | `<public`, all | `<public` |
+
+The matrix rows pass (`types/reply_shapes`, rust). Not probed: a reply of another type as a
+concat's operand.
