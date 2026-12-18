@@ -267,6 +267,10 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
   // initialDeclared.
   const savedSsaScope = ctx.ssaScope;
   const savedSsaCounts = ctx.ssaCounts;
+  // An instance the body makes (\`f = File(…)\`) is one of its own: a typed bind of it reads it
+  // (\`t Text = f\`), as in a handler.
+  const savedInstances = ctx.localInstanceVars;
+  ctx.localInstanceVars = new Set(savedInstances);
   const destr = genDestructure(ctx, params, '  ');
   const bindingCtx = makeBindingContext(
     body, params.map(p => p.name).filter(Boolean), '  ',
@@ -337,6 +341,8 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
         code += emitBinding(s.name, genExpr(ctx, s.value));
       } else if (s.value.type === 'ObjectConstructor') {
         code += emitBinding(s.name, `(${genExpr(ctx, s.value)}).positional[0]`);
+      } else if (isDepConstructorCall(ctx, s)) {
+        code += genDepConstructorAssign(ctx, s, emitBinding);
       } else if (CALL_LIKE.has(s.value.type)) {
         code += emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
       } else if (s.value.type === 'Function') {
@@ -467,6 +473,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
   ctx.stateVarNames = savedStateNames;
   ctx.ssaScope = savedSsaScope;
   ctx.ssaCounts = savedSsaCounts;
+  ctx.localInstanceVars = savedInstances;
   return `async (_s) => {${destr}${code}\n}`;
 }
 

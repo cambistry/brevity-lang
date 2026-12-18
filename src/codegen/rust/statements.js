@@ -18,7 +18,7 @@ import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
   scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustArgTag, rustTypeWireWrap,
-  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress } from './types.js';
+  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress, isDepConstruction } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { valueArray } from './int_repr.js';
 import {
@@ -588,6 +588,10 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
       }
       G.ctx.ssaScope = childScope;
       G.ctx.ssaCounts = new Map(innerSsaCountsBefore || []);
+      // An actor the body makes (\`f = File(…)\`) is one of its own: a typed bind of it reads it
+      // (\`t Text = f\`), as in a body.
+      const innerInstancesBefore = G.ctx.localInstanceVars;
+      G.ctx.localInstanceVars = new Set(innerInstancesBefore ?? []);
 
       // Track nested function definitions within inlined body. One called only as
       // a statement's whole value (`x = g()`) is inlined there; one called anywhere
@@ -731,7 +735,12 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
             continue;
           }
         }
-        if (bs.type === 'TypedAssign') {
+        if (bs.type === 'TypedAssign' && holdsAddress(substituteCaptures(bs.value, tracked.captures))) {
+          // The actor is asked from the function's scope, as the body's sends are.
+          const saved = G.ctx.sendFrom;
+          if (hasSendScope(bs)) G.ctx.sendFrom = sendFromOf(bs);
+          try { handleTypedAssign_LocalInstanceVar({ ...bs, value: substituteCaptures(bs.value, tracked.captures) }, `${I}    `, blockLines); } finally { G.ctx.sendFrom = saved; }
+        } else if (bs.type === 'TypedAssign') {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
           if (bs.typeNameEnc === 'Tuple' && bsVal.type === 'FunctionCallExpr') {
             blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
@@ -753,6 +762,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
           } else {
             blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bsVal, typeEnv)};`);
           }
+          if (isDepConstruction(bsVal)) G.ctx.localInstanceVars.add(bs.name);
         } else if (bs.type === 'WhileStatement') {
           blockLines.push(genRustWhileStatement(bs, typeEnv, `${I}    `, G.ctx.makeRetExpr));
         } else if (bs.type === 'StateAssign') {
@@ -805,6 +815,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         );
         // Pop child SSA scope before minting outer binding
         G.ctx.ssaScope = innerSsaScopeBefore;
+        G.ctx.localInstanceVars = innerInstancesBefore;
         G.ctx.ssaCounts = innerSsaCountsBefore;
         if (s.typeNameEnc === 'Tuple') {
           blockLines.push(`${I}    ${chainExpr}`);
@@ -820,6 +831,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         const retStructExpr = genRustFnReturn(returnNode.fields, typeEnv);
         // Pop child SSA scope before minting outer binding
         G.ctx.ssaScope = innerSsaScopeBefore;
+        G.ctx.localInstanceVars = innerInstancesBefore;
         G.ctx.ssaCounts = innerSsaCountsBefore;
         if (wrapInLabeledBlock) {
           // Body lines emitted `break 'lbl Tuple {...}` for early returns;
@@ -862,6 +874,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         blockLines.push(`${I}    ${converted}`);
         // Pop child scope before minting outer binding
         G.ctx.ssaScope = innerSsaScopeBefore;
+        G.ctx.localInstanceVars = innerInstancesBefore;
         G.ctx.ssaCounts = innerSsaCountsBefore;
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = {\n${blockLines.join('\n')}\n${I}};`);
       } else {
@@ -880,6 +893,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         }
         // Pop child scope
         G.ctx.ssaScope = innerSsaScopeBefore;
+        G.ctx.localInstanceVars = innerInstancesBefore;
         G.ctx.ssaCounts = innerSsaCountsBefore;
         lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
       }
@@ -1704,7 +1718,7 @@ function genRustDepConstructorAssign(s, typeEnv, I, lines) {
 
 function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVars, fns, i) {
       // Dependency constructor: t = Thing(args) → emit `new` + await reply
-      if (s.value.callee?.type === 'Identifier' && G.ctx.dependencyNames.has(s.value.callee.name) && !G.ctx.destructuredMembers?.has(s.value.callee.name)) {
+      if (isDepConstruction(s.value)) {
         genRustDepConstructorAssign(s, typeEnv, I, lines);
         return;
       }

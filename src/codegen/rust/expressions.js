@@ -21,7 +21,7 @@ import {
   resolveVarExpr, forceJsonWrap, convertBranchExpr, isBoolExpr,
   scopeNames, findMutableVars, analyzeFunctions, rsStore, stateKey,
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag, rustArgTag,
-  instDispatchAt, rustTypeTag, isFieldRead, isValueCode, cellInsert, cellNames, holdsAddress } from './types.js';
+  instDispatchAt, rustTypeTag, isFieldRead, isValueCode, cellInsert, cellNames, holdsAddress, isDepConstruction } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { fnAddressOf, fnSignatureForm } from '../fn_signature.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
@@ -1686,6 +1686,10 @@ ${subRegLines.join('\n')}
         stmtLines.push(`let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue('json!(_ix as i64)', 'Integer')};`);
         typeEnv.add(ixParam.name);
       }
+      // An actor the body makes (\`f = File(…)\`) is one of its own: a typed bind of it reads it
+      // (\`t Text = f\`), as in a body.
+      const savedInstances = G.ctx.localInstanceVars;
+      G.ctx.localInstanceVars = new Set(savedInstances ?? []);
       for (const bs of bodyStmts) {
         if (bs.type === 'TypedAssign' && bs.value.type === 'FunctionCallExpr' && bs.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.value.callee.name)) {
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(rustOneOf(bs.value, typeEnv), bs.typeNameEnc)};`);
@@ -1709,6 +1713,8 @@ ${subRegLines.join('\n')}
           // a field of a value is read as it is.
           const code = genRustExpr(bs.value, typeEnv, eCtx);
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
+        } else if (bs.type === 'TypedAssign' && holdsAddress(bs.value)) {
+          stmtLines.push(genRustBodyStatement(bs, typeEnv, ''));
         } else if (bs.type === 'TypedAssign') {
           // An \`if\` gives the bind's type, each branch made one; a Value (a fold's) is taken as it.
           let val = bs.value.type === 'IfExpr' ? genRustIfExpr(bs.value, typeEnv, eCtx, undefined, rustType(bs.typeNameEnc)) : genRustExpr(bs.value, typeEnv, eCtx);
@@ -1716,6 +1722,7 @@ ${subRegLines.join('\n')}
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${val};`);
         } else if (bs.type === 'Assign') {
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
+          if (isDepConstruction(bs.value)) G.ctx.localInstanceVars.add(bs.name);
         } else if (bs.type === 'ExprStatement') {
           stmtLines.push(`${genRustExpr(bs.expr, typeEnv, eCtx)};`);
         } else if (bs.type === 'DestructureAssign' || bs.type === 'RefDecl' || bs.type === 'SetStatement') {
@@ -1728,6 +1735,7 @@ ${subRegLines.join('\n')}
         // Its names are typed for the lines after it, as a body's are.
         if (bs.type === 'TypedAssign' || bs.type === 'Assign') bindLocalName(typeEnv, bs);
       }
+      G.ctx.localInstanceVars = savedInstances;
       // Another actor's reply to a call (a held actor's or a child's among them:
       // \`instancePackedReplies\`) is the call's value, as in a bind above.
       const tailCode = genRustExpr(bodyExpr, typeEnv, eCtx);

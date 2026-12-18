@@ -1499,6 +1499,10 @@ export function holdsAddress(ctx, node) {
   if (ctx.localInstanceVars?.has(node.name)) return true;
   const b = node.binding;
   if (!b || b.kind !== 'value' || ctx.stateVarNames?.has(node.name) || ctx.inlineParams?.has(b.decl)) return false;
+  // A name bound to a dependency's construction (\`f = File(…)\`) holds its address, read in the
+  // body that made it or in a lambda that captured it.
+  const made = b.decl?.value;
+  if (made?.type === 'FunctionCallExpr' && made.callee?.type === 'Identifier' && ctx.dependencyNames?.has(made.callee.name) && !ctx.destructuredMembers?.has(made.callee.name)) return true;
   const t = b.ty === undefined ? undefined : held(b.ty);
   return t === null || t === 'Anything' || (!!ctx.remoteClassNames?.has(t) && !ctx.actorInfo?.has(t));
 }

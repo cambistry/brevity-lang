@@ -1447,6 +1447,13 @@ export function rustTypeWireWrap(valueExpr, t) {
   return `{ let _w: Value = ${valueExpr}; match _w.get("__type").and_then(|t| t.as_str()) { ${arms} _ => _w.clone() } }`;
 }
 
+// A dependency's construction (\`File("./a")\`): a call of a dependency's name, not one of its
+// members'.
+export function isDepConstruction(value) {
+  const callee = value?.type === 'FunctionCallExpr' && value.callee?.type === 'Identifier' ? value.callee.name : null;
+  return !!callee && G.ctx.dependencyNames.has(callee) && !G.ctx.destructuredMembers?.has(callee);
+}
+
 // A name holding an actor's address, a call on it going to its value: a dependency's construction
 // it binds (localInstanceVars), or a local whose type says nothing of what it holds (none, or
 // \`Anything\`), or names a class of another file.
