@@ -25,3 +25,42 @@ in place (`f = File(…)`) and bound the same way is asked, on all three (that t
 - A typed bind of an actor a function returned asks it (`$as`), as one made in place: in a
   handler, a lambda and a class's function.
 - A runtime test on every target.
+
+## Done
+
+A name is taken for an actor's by its type, not only by the construction that bound it: a value
+typed as a dependency's instance (`File`, `./store`: `ast.dependencyTypes`, the dependencies'
+paths, src/public_classes.js) holds its address, and a typed bind of it asks it (`$as`).
+
+- `src/as_check.js`: a name whose value's type is an instance's (a class's here, or a
+  dependency's) is an actor's, so `t Text = f` lowers as for `f = File(…)`.
+- js (`src/codegen/javascript/statements.js` `heldActorTyped`): a typed bind of such a local
+  sends `$as` to it.
+- erlang: `holdsAddress` takes a dependency's type; the run-time test before `$as`
+  (`bv_holds_actor_`, src/codegen/erlang/preambles.js) counts an actor held remotely
+  (`{bv_dyn, Address, Tag}`, how a reply typed `File` is held), a function value excepted.
+- rust: `holdsAddress` takes a dependency's type.
+- Test: `__tests__/services/file_from_a_function.fs.test.js` (js, erlang, rust; the browser has
+  no `fs`): a File a handler's local function, the file's function, and a class's own function
+  return, bound to Text in a handler, a lambda and a class's function.
+
+Filed: `erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s`
+(Exterminate; met writing the test: a handler's local `mk` beside a class's `mk` is called as the
+class's, on `main` too); `a-remote-class-returned-by-a-function-bound-typed-is-asked` (top of To
+Do: its test waits on `js-a-remote-class-made-in-a-lambda-errors`).
+
+### Probed
+
+`main` (a8904869) beside the branch, run on js, erlang and rust.
+
+| Shape | `main` | branch |
+|---|---|---|
+| handler: `mk = (n) -> File(…)`, `f = mk(…)`, `t Text = f` | js, erlang reply the address as Text; rust no build | `$as: Text`, `one`, all three |
+| handler: the file's `open`, `f = open(…)`, `t Text = f` | the same | `$as`, all three |
+| lambda (`List.map`): `f = open(n)`, `t Text = f` | the same | `$as`, all three |
+| a class's function: `f = make(n)`, `t Text = f`, called on the instance | the same | `$as`, all three |
+| a remote class: `mk = (m) -> Store(name: m)`, `s = mk(n)`, `t Text = s` | js error (capture); erlang replies the address as Text; rust no build | erlang, rust `$as: Text`; js error, the capture `js-a-remote-class-made-in-a-lambda-errors` fixes |
+| `f = File(…)` in place, then `t Text = f` (handler, lambda, bound, captured) | `$as`, all three | the same (`file_read_in_lambda.fs.test.js`) |
+
+Not probed: a File returned by a function and bound typed to a term (`p P = f`); one held in a
+cell (`c *File = mk(…)`).
