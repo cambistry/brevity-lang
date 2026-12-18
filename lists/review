@@ -9,7 +9,6 @@ rust-a-lambda-s-own-rest-param-doesn-t-build
 rust-a-recursive-local-function-s-destructure-has-no-generation
 a-rest-param-replied-whole
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
-a-call-of-a-function-taken-from-a-list-has-no-type
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
 a-rebound-actor-name-is-an-internal-error
 a-positional-destructure-of-an-instance-s-mixed-reply
