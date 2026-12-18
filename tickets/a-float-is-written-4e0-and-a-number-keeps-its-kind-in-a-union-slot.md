@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-float-is-written-4e0-and-a-number-keeps-its-kind-in-a-union-slot
+commit: https://github.com/cambistry/brevity-lang/commit/11e085113c9153270d0652f6bee97bced39bdba3
 ---
 # A Float is written `4e0`, and a number keeps its kind in a union slot
 
