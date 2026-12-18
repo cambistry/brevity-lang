@@ -141,3 +141,23 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 - `an element of a lambda's rest param`
 - `a term as a lambda's last rest arg`
 - `a term as a rest param's last arg`
+
+## Also wanted (from `a-rest-param-replied-whole`, 2026-12-18)
+
+A lambda replying its rest param whole, on rust (js and erlang reply the tuple there):
+
+```brevity
+@lam = {
+  w = (...a) -> a
+  return w(3, "q")
+}
+@lamBraced = {
+  w = (...a) -> { return a }
+  return w(4, "r")
+}
+```
+
+Want `re: [3, 'q'], ty: ['Integer', 'Text']` (and `[4, 'r']`); rust on `main` builds and replies
+`re: 3, ty: []` and `re: 4, ty: 'Integer'`. Runtime tests for both, on every target, beside
+`__tests__/functions/rest_param_whole.test.js`'s; the matrix rows "a call of a lambda replying its
+rest param" and "a call of a braced lambda replying its rest param".
