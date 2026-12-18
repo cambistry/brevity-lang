@@ -6,4 +6,3 @@ rust-a-local-function-called-twice-moves-its-argument
 a-call-of-a-value-that-isn-t-a-function-isn-t-refused
 an-overload-that-reads-its-function-s-names-is-no-value
 a-cell-typed-as-a-function-s-signature-isn-t-called
-rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell

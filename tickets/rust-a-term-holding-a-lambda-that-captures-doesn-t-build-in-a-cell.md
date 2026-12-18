@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
 ---
 # Rust: a term holding a lambda that captures doesn't build, set in a cell
 
