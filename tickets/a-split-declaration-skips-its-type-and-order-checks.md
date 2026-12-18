@@ -59,6 +59,9 @@ Design: `notes/split-declarations-2026-12-17.md`.
   arg). The test asserts it's refused.
 - Rust: a Text literal bound in a branch of an `if` that is a typed bind's value built
   `let t: String = "a"` (`main` too, from the one-line form): `.to_string()` added.
+- A destructure binding the name is its assignment: its slot takes the declared type
+  (`n, t = pair()` is `n Integer, t = pair()`); a slot typed already leaves the declaration an
+  annotation.
 - `Assign` nodes keep their line (`loc`), for the messages.
 - Docs: `values/index.md` and `operators/index.md` state the rule.
 - Tests: `__tests__/operators/split_declaration.test.js`, runtime on every target (a body, a term,
@@ -94,6 +97,7 @@ typed bind can be rebound, a split one is assigned once (as this ticket asked); 
 | a writer (`@bump!`), the value written to a cell | works | works, all three |
 | `x = 1`, then `x Integer` (annotation after) | works | works |
 | `x Integer`, then `x Integer = 5` | works | works |
+| `n Integer`, then `n, t = pair()` | works | works, `n` typed `Integer`, all three |
+| `t Integer`, then `n, t = pair()`, `t` a Text | compiles | refused: "Cannot bind 't Integer' to 'pair()'", as `n, t Integer = pair()` is |
 
-Not probed: a split declaration in a `catch` body; a destructure (`a, b = …`) as the assignment
-of a declared name (it binds as before: not lowered).
+Not probed: a split declaration in a `catch` body.
