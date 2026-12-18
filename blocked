@@ -3,7 +3,6 @@ one-answer-to-what-a-call-replies
 typed-tree-check-mode-compares-inference-with-ty
 typed-tree-erlang-values-describe-themselves
 inter-actor-piping
-a-function-passed-to-another-file-actor-is-refused-unhandled
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-local-function-called-twice-moves-its-argument
 a-call-of-a-value-that-isn-t-a-function-isn-t-refused
