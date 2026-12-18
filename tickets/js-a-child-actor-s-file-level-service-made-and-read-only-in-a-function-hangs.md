@@ -38,3 +38,21 @@ main actor is made at start, and the reply lands before any message.
 Fix: `#init` awaits every creation it hasn't yet, before it returns.
 
 Workaround in the board: `model/sync.bv` makes its `.config.yml` File inside `configure!`.
+
+## Done
+
+- js (src/codegen/javascript/classes.js): `#init` awaits, before it ends, each construction it
+  started that no later line of it waited for (`awaitingNew`'s leftovers). A file actor made by its
+  first message no longer runs that message's function with its File's cell unset.
+- Test: `__tests__/opre/files/child_file.test.js` (opre, on js, erlang and rust), the ticket's app
+  as a fixture (`fixtures/child`): `go` replies the File's text through the child actor.
+
+The board's workaround (`model/sync.bv` makes its `.config.yml` File inside `configure!`) is
+left as it is: it works either way.
+
+### Probed
+
+| Case | `main` | branch |
+|---|---|---|
+| the ticket's app, `go` | js never replies (the test times out); erlang, rust `"hi\n"` | `"hi\n"`, all three |
+| a later init line reading the cell | awaited before that line | the same (the full js project passes) |
