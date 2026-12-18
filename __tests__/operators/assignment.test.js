@@ -26,6 +26,25 @@ describe('assignment', () => {
       result Integer = x + 2
       return :result
     end @plainLocal
+
+    Counter = *(n Integer) -> {
+      @get = () -> { return n }
+    }
+    Other = *(m Integer) -> {
+      @get = () -> { return m * 10 }
+    }
+    @rebind = {
+      c = Counter(3)
+      v1 = c.get()
+      c = Counter(4)
+      return v1 + c.get()
+    }
+    @rebindOther = {
+      c = Counter(3)
+      v1 = c.get()
+      c = Other(4)
+      return v1 + c.get()
+    }
     `;
 
   it('plain local var used in expression before reply', async () => {
@@ -39,6 +58,15 @@ describe('assignment', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'typedAssign', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } },
+    );
+  });
+
+  it("a name bound to an actor, bound again to another: of its class", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'rebind', fr: 'c' } },
+      { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'rebindOther', fr: 'c' } },
+      { output: { id: '2', re: 43, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -99,6 +127,19 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
         return a
       }
     `)).toThrow("Cannot bind 'a' to a value that is Text: a rebind keeps the name's type, Integer");
+  });
+
+  it("a value, after an actor's bind", () => {
+    expect(() => compileSource(`
+      Counter = *(n Integer) -> {
+        @get = () -> { return n }
+      }
+      @f = {
+        c = Counter(3)
+        c = 5
+        return c
+      }
+    `)).toThrow("Cannot bind 'c' to a value that is Integer: a rebind keeps the name's type, Counter");
   });
 
   it('a value of another type, after a typed bind', () => {
