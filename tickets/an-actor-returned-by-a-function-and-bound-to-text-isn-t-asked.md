@@ -65,3 +65,36 @@ Do: its test waits on `js-a-remote-class-made-in-a-lambda-errors`).
 
 Not probed: a File returned by a function and bound typed to a term (`p P = f`); one held in a
 cell (`c *File = mk(…)`).
+
+## Sent back from review (2026-12-18)
+
+The ticket's shapes are asked, on every target. The branch also takes an instance of a class here
+as an actor's (`isInstance` in `heldActorTyped`, src/codegen/javascript/statements.js), untested,
+and on js that case now hangs:
+
+```brevity
+One = *() -->
+  as Text = () -> "one"
+end One
+mkOne = () -> One()
+@local = {
+  o = mkOne()
+  t Text = o
+  return t
+}
+```
+
+| Shape | `main` | branch |
+|---|---|---|
+| `o = mkOne()`, `t Text = o` (a class here) | js `ex: "as Text: got a tuple"`; erlang `"one"` | js sends `$as` to `to: {}` and never replies; erlang `"one"` |
+| `t Text = open("one.txt")` (the call bound, no name between) | js `ex: "as Text: got File"`; erlang the address as Text | the same |
+| `rd = (n Text) : Text -> open(n)` (the File as a function's whole value) | the address as Text, js and erlang | the same |
+| `rd = (f File) -> { t Text = f … }` | the address as Text | `$as`, `"one"` |
+
+Before readying again:
+
+1. A class here returned by a function and bound typed is asked: js sends `$as` to the instance,
+   not to `{}`. A runtime test on every target, in a handler, a lambda and a class's function.
+2. A call replying an actor, bound typed with no name between (`t Text = open(…)`), and one as a
+   function's whole value typed `Text`: fixed here, or filed (top of To Do) and named.
+3. The `(f File)` param case, which the branch fixed: a test.

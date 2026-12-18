@@ -65,3 +65,38 @@ Done when: the one-line form binds `x` and `y`, with a test on every target.
 Filed: `a-typed-bind-of-a-header-cell-param-sends-as-to-its-value` (Exterminate): the two-line
 form `p Point = coords` sends `$as: Point` on every target (js to the value, erlang and rust to
 `coords`), `main` too; another path (a typed bind of a dependency).
+
+## Sent back from review (2026-12-18)
+
+The branch's test is written in a form that should never compile: a header param typed by a type
+its own body declares (`*(coords: *Point) -->` with `term Point(…)` below it). The type comes from
+outside, `use Point = "./point"` (notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md;
+the compile error is `a-header-param-typed-by-a-type-its-own-body-declares-compiles`, Exterminate).
+
+On erlang, the destructure in a class's function doesn't build:
+
+```brevity
+C = *() -->
+  @get = {
+    x, y = ...coords
+    return x * y
+  }
+end C
+@inClass = {
+  return C().get()
+}
+```
+
+| Shape | `main` | branch |
+|---|---|---|
+| handler, lambda, whole reply: `x, y = ...coords` | `'x' is not defined` | js, erlang right |
+| a class's function (above) | `'x' is not defined` | js, rust `2`; erlang `variable 'Coords' is unbound` (`child_c_handle_op(<<"get">>…)`) |
+
+A file cell (`coords = *Point(1, 2)`) spread in a class's function is right on erlang.
+
+Before readying again:
+
+1. The test's `Point` comes from a `use` (a remote providing it), and `x, y = ...coords` binds its
+   names in that form, every target.
+2. Erlang: the destructure in a class's function builds and replies `2`, with a test; or filed
+   (top of To Do) and named.
