@@ -3,7 +3,7 @@
 // generated code carries for it.
 
 import { receiverClassesBy } from '../receiver_classes.js';
-import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignature, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
+import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignatures, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
 import { PUBLIC_CLASS_SUFFIX } from '../subclass.js';
 import { _opre_quote as quote, _opre_split } from './opre_tokens.js';
 import { publicLabel } from '../singleton_classes.js';
@@ -55,7 +55,8 @@ export const leadsWithList = (t) => t !== undefined && isList(members(t)[0]);
 // See notes/type-authority-address-tags-2026-10-26.md.
 // A function type's tag is its signature, in the tagged form (`['%f', { args, re, writes }]`,
 // notes/functions-as-values-2026-11-27.md).
-export const fnTypeTag = (t) => ['%f', fnSignature(t)];
+// A function type's tag: each of its profiles, in order (an overload's every clause's).
+export const fnTypeTag = (t) => ['%f', ...fnSignatures(t)];
 
 // Whether a type holds a generic or an anonymous shape, whose tag is a tagged form.
 export const hasGeneric = (t) => isGeneric(t) || isShape(t)

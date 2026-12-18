@@ -200,6 +200,8 @@ export function show(t, nameOf = showName, opts = {}) {
   if (typeof t === 'string') return nameOf(t);
   if (isUnion(t)) return members(t).map(m => show(m, nameOf, opts)).join(' | ');
   if (isOptional(t)) return show(optionalType(t), nameOf, opts);
+  // An overload's: its clauses' profiles, in order.
+  if (isFn(t) && t.length > 2) return `(${fnSignatures(t).map(sig => show(['%f', sig], nameOf, opts)).join(', ')})`;
   if (isFn(t)) {
     const sig = fnSignature(t);
     return `(${showFields(sig.args || [], nameOf, opts)}) ${sig.re ? fnArrow(t) : '=>'} ${showReply(sig, nameOf, opts)}`;

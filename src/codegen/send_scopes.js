@@ -34,6 +34,16 @@ export const lambdaOwnerOf = (n) => (n && typeof n === 'object' ? LAMBDA_OWNER.g
 // A lambda as a value: its address, `#<:g:@0>`. `arm` is the name its handler answers
 // to (`@N`), the address of one the pass didn't reach.
 export const lambdaValue = (arm, n) => '#<' + (lambdaAddressOf(n) ?? selfAddress(arm)) + '>';
+// An overload in parens, lifted to the actor as a hidden function (src/parser.js
+// settleClauseCalls). As a value it's a lambda where it's written, `#<:g:@0>`, as a `{{ }}`
+// hole is.
+export const isHiddenOverload = (name) => typeof name === 'string' && /^__clauses\d+!?$/.test(name);
+// A function value's address: a lambda's where the pass gave the node one, else `address`.
+export const valueAddressOf = (n, address) => (lambdaAddressOf(n) ? '#<' + lambdaAddressOf(n) + '>' : address);
+// The actor functions a lambda's address may name, with the arm each answers to: a lifted
+// closure (`@N`) and a hidden overload (its own op). [arm, node], as \`lambdaArms\` takes them.
+export const liftedArms = (fns) => (fns || []).filter(f => /^@\d+$/.test(f.name ?? '') || isHiddenOverload(f.name))
+  .map(f => [isHiddenOverload(f.name) ? wireLabel(f.name) : f.name, f]);
 // A class as the lambda table keys it: its name, bare and in lower case (`@Box`,
 // `Box__pub` and an instance's token `~Box` are all `box`).
 export const lambdaClassKey = (name) => name.replace(/^[@~#]/, '').replace(/__pub$/, '').toLowerCase();
@@ -86,8 +96,9 @@ function markActor(actor, others) {
   seen.delete(actor.functions);
   const closures = new Map();
   closures.owner = actor;
-  // A lifted closure is walked last, at its hole's address, once that's numbered.
-  const lifted = (f) => /^@\d+$/.test(f.name ?? '');
+  // A lifted closure is walked last, at its hole's address, once that's numbered; so is a
+  // hidden overload, at its value's, if it's one.
+  const lifted = (f) => /^@\d+$/.test(f.name ?? '') || isHiddenOverload(f.name);
   for (const f of actor.functions || []) {
     const addr = functionScope(f.name);
     if (addr === undefined || lifted(f)) continue;
@@ -101,9 +112,12 @@ function markActor(actor, others) {
   }
   for (const f of actor.functions || []) {
     if (!lifted(f)) continue;
-    const addr = closures.get(f.name) ?? ':' + f.name;
-    LAMBDA_AT.set(f, addr);
-    LAMBDA_OWNER.set(f, actor);
+    const hidden = isHiddenOverload(f.name);
+    const addr = closures.get(f.name) ?? (hidden ? functionScope(f.name) : ':' + f.name);
+    if (!hidden || closures.has(f.name)) {
+      LAMBDA_AT.set(f, addr);
+      LAMBDA_OWNER.set(f, actor);
+    }
     walk(f.params, addr, { n: 0 }, seen, closures);
     walk(f.body, addr, { n: 0 }, seen, closures);
   }
@@ -118,6 +132,13 @@ function walk(n, addr, counter, seen, closures) {
   // passed by its name (src/extract_passes.js) is at its function's own address.
   if (n.type === 'closure_ref' && typeof n.name === 'string' && n.named) return;
   if (n.type === 'closure_ref' && typeof n.name === 'string') {
+    if (!closures.has(n.name)) closures.set(n.name, addr + ':@' + counter.n++);
+    LAMBDA_AT.set(n, closures.get(n.name));
+    LAMBDA_OWNER.set(n, closures.owner);
+    return;
+  }
+  // A hidden overload as a value: a lambda where it's written, numbered with the others.
+  if ((n.type === 'FnRef' || n.type === 'FnAddress') && isHiddenOverload(n.name)) {
     if (!closures.has(n.name)) closures.set(n.name, addr + ':@' + counter.n++);
     LAMBDA_AT.set(n, closures.get(n.name));
     LAMBDA_OWNER.set(n, closures.owner);

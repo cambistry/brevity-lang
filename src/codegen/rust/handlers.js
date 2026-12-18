@@ -163,23 +163,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     ? `(if message.get("ty").is_none() { ${fit} } else { ${typeCheck} })`
     : `(from == "__self" || from == "__test" || ${typeCheck})`);
   // Build arity guard for overloaded functions
-  if (hasOverloads && params.length > 0) {
-    const posParams = params.filter(p => p.positional && !p.rest);
-    const posCount = posParams.length;
-    const requiredPosCount = posParams.filter(p => !p.defaultValue).length;
-    const namedParams = params.filter(p => !p.positional && !p.rest);
-    const namedKeys = namedParams.filter(p => !p.defaultValue).map(p => p.key || p.name);
-    const totalNamedCount = namedParams.length;
-    const checks = [];
-    if (posCount > 0) {
-      if (requiredPosCount === posCount) {
-        checks.push(`_s.positional.len() == ${posCount}`);
-      } else {
-        checks.push(`_s.positional.len() >= ${requiredPosCount} && _s.positional.len() <= ${posCount}`);
-      }
-    }
-    for (const k of namedKeys) checks.push(`_s.named.contains_key("${k}")`);
-    if (namedParams.length > 0) checks.push(`_s.named.len() <= ${totalNamedCount}`);
+  if (hasOverloads) {
+    const checks = arityChecks(params, '_s');
     // Type check for external callers
     const requiredPosTypedCount = positionalTyped.filter(p => !p.defaultValue).length;
     const hasOptionalTyped = requiredPosTypedCount < positionalTyped.length;
@@ -886,6 +871,26 @@ function childTagGuard({ params }, overloaded = false) {
   return ` if !bv_from_wire_caller(from) || ${check}`;
 }
 
+// An overloaded clause's arity, as checks on the call's args (`subject`, a BvObject): a rest param
+// takes the positionals past the others, any number; a clause of no params, a call of none.
+function arityChecks(params, subject) {
+  const rest = params.some(p => p.rest);
+  const posParams = params.filter(p => p.positional && !p.rest);
+  const required = posParams.filter(p => !p.defaultValue).length;
+  const namedParams = params.filter(p => !p.positional && !p.rest);
+  const checks = [];
+  if (rest) {
+    if (required > 0) checks.push(`${subject}.positional.len() >= ${required}`);
+  } else if (required === posParams.length) {
+    checks.push(`${subject}.positional.len() == ${required}`);
+  } else {
+    checks.push(`${subject}.positional.len() >= ${required} && ${subject}.positional.len() <= ${posParams.length}`);
+  }
+  for (const p of namedParams.filter(q => !q.defaultValue)) checks.push(`${subject}.named.contains_key("${p.key || p.name}")`);
+  if (!rest) checks.push(`${subject}.named.len() <= ${namedParams.length}`);
+  return checks;
+}
+
 // The value check for an in-process call to one clause of an overloaded method,
 // or null when no param has a type a value could contradict. \`subject\` is the
 // call's args as a \`&BvObject\`.
@@ -1072,7 +1077,11 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   // A protected one is called from inside only; overloaded, its values pick the clause.
   const fit = !isPublic && overloaded ? valueFit(fn.params || [], '&BvObject::pack(payload)') : null;
   const privateGuard = fit ? ` if !bv_from_wire_caller(from) && ${fit}` : ' if !bv_from_wire_caller(from)';
-  return `            ${JSON.stringify(rustOpKey(name))}${isPublic ? childTagGuard(fn, overloaded) : privateGuard} => {\n${lines.join('\n')}\n            }`;
+  // Overloaded, a clause takes only a call of its arity.
+  const arity = overloaded ? arityChecks(fn.params || [], 'BvObject::pack(payload)').join(' && ') : '';
+  const guard = isPublic ? childTagGuard(fn, overloaded) : privateGuard;
+  const guarded = !arity ? guard : guard ? ` if (${arity}) && (${guard.replace(/^ if /, '')})` : ` if ${arity}`;
+  return `            ${JSON.stringify(rustOpKey(name))}${guarded} => {\n${lines.join('\n')}\n            }`;
 }
 
 function tagWireReply(tyBody) {

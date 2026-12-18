@@ -4,8 +4,8 @@ import { wireDefault } from '../../type_defaults.js';
 import { heldTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
-import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
-import { markSendScopes, lambdaValue, lambdaArms } from '../send_scopes.js';
+import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
+import { markSendScopes, lambdaValue, lambdaArms, liftedArms } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
@@ -186,16 +186,22 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   // For overloaded functions (multiple clauses with same name), add arity check
   const hasOverloads = ctx._allDispatchFns && ctx._allDispatchFns.filter(f => f.name === name).length > 1;
   let condition;
-  if (hasOverloads && params.length > 0) {
-    // Overloaded: arity check applies to ALL callers (including self-sends)
-    const allPos = params.filter(p => p.positional);
+  if (hasOverloads) {
+    // Overloaded: arity check applies to ALL callers (including self-sends). A rest param
+    // takes the positionals past the others, any number; a clause of no params, a call of none.
+    const rest = params.some(p => p.rest);
+    const allPos = params.filter(p => p.positional && !p.rest);
     const posCount = allPos.length;
     const requiredPosCount = allPos.filter(p => !p.defaultValue).length;
-    const allNamed = params.filter(p => !p.positional);
+    const allNamed = params.filter(p => !p.positional && !p.rest);
     const requiredNamedKeys = allNamed.filter(p => !p.defaultValue).map(p => p.key || p.name);
     const allNamedKeys = allNamed.map(p => p.key || p.name);
     const checks = [];
-    if (posCount > 0) {
+    if (rest) {
+      if (requiredPosCount > 0) checks.push(`_s.positional.length >= ${requiredPosCount}`);
+    } else if (posCount === 0) {
+      checks.push('_s.positional.length === 0');
+    } else {
       if (requiredPosCount < posCount) {
         checks.push(`_s.positional.length >= ${requiredPosCount} && _s.positional.length <= ${posCount}`);
       } else {
@@ -204,9 +210,8 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
     }
     for (const k of requiredNamedKeys) checks.push(`${JSON.stringify(k)} in _s.named`);
     // Ensure caller doesn't provide named keys this clause doesn't accept
-    if (allNamedKeys.length > 0) {
-      checks.push(`Object.keys(_s.named).every(k => [${allNamedKeys.map(k => JSON.stringify(k)).join(',')}].includes(k))`);
-    }
+    if (!rest) checks.push(`Object.keys(_s.named).every(k => [${allNamedKeys.map(k => JSON.stringify(k)).join(',')}].includes(k))`);
+    if (!checks.length) checks.push('true');
     if (typeCondition) {
       // A message with tags is matched by them, whoever sent it. One without (an
       // in-process call carries values only) is matched by its values.
@@ -741,6 +746,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // `@x(…)` names the function itself, so it routes as a private function does.
   ctx.actorFnNames = new Set([...privateFns, ...publicFns.filter(f => f.name.startsWith('@'))].map(f => f.name));
   ctx.actorFnDecls = new Map([...privateFns, ...publicFns].map(f => [f.name, f]));
+  ctx.actorFns = [...privateFns, ...publicFns];
   // Identify silent functions (no reply, no implicit return, has SilentTerminator)
   const silentFnNames = new Set();
   for (const fn of [...publicFns, ...privateFns]) {
@@ -1076,7 +1082,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // Each lambda's address (\`:g:@0\`) with the arm that answers it.
   const armsJs = JSON.stringify(lambdaArms([
     ...ctx.lambdaHandlers.map(h => [h.selector ?? ctx.lambdaHandlers.find(x => x.name === h.name && x.selector)?.selector, h.fn]),
-    ...(mergedActor.functions || []).filter(f => /^@\d+$/.test(f.name ?? '')).map(f => [f.name, f]),
+    ...liftedArms(mergedActor.functions),
   ]));
   const ifChain = allParts.length > 0
     ? allParts.map(({ condition, block }, i) => {
@@ -1714,7 +1720,7 @@ ${[...allFieldNames].map(n => {
       // A cell reads as a handler replying it would: held, and in its wire form as it leaves (_bv_out).
       const _vals = {${[...[...allFieldNames].map(n => ` ${JSON.stringify(wireLabel(n))}: this.#${stateKey(n)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: ${JSON.stringify(fnAddress(f))}`)].join(',')} };
       const _types = {${[...stateVarDecls.map(v => ` ${JSON.stringify(wireLabel(v.name))}: ${JSON.stringify(v.typeNameEnc === undefined ? undefined : typeText(v.typeNameEnc, ctx.depAliases))}`), ...constructorParams.map(p => ` ${JSON.stringify(wireLabel(p.name))}: ${JSON.stringify(typeText(orAny(envTypeOf(p)), ctx.depAliases))}`)].join(',')} };
-      const _tyOf = {${[...[...stateVarDecls.map(v => [v.name, v.typeNameEnc]), ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))])].map(([n, ty]) => ` ${JSON.stringify(wireLabel(n))}: () => ${jsSlotTag(ctx, ty, `this.#${stateKey(n)}`)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: () => (${JSON.stringify(fnSignatureForm(f))})`)].join(',')} };
+      const _tyOf = {${[...[...stateVarDecls.map(v => [v.name, v.typeNameEnc]), ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))])].map(([n, ty]) => ` ${JSON.stringify(wireLabel(n))}: () => ${jsSlotTag(ctx, ty, `this.#${stateKey(n)}`)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: () => (${JSON.stringify(fnValueForm(actor.functions, f.name))})`)].join(',')} };
       const _v = t.get in _vals ? _vals[t.get] : null;
       // An actor of ours it holds is named by us, with its type, as in a reply.
       // No cell of that label: its value is null, tagged so.

@@ -1,6 +1,6 @@
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
-import { lambdaValue } from '../send_scopes.js';
+import { lambdaValue, valueAddressOf } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 import { isSendOperand } from '../send_operands.js';
 // ── Expression codegen for Erlang ────────────────────────────────────────────
@@ -10,7 +10,7 @@ import { erlVarName, erlString, erlJson, erlStateKey, erlOp } from './preambles.
 import { domNewTy } from '../dom_new_ty.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { nameCounter } from '../../name_counters.js';
-import { fnAddressOf, fnSignatureForm } from '../fn_signature.js';
+import { fnAddressOf, fnValueForm } from '../fn_signature.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
 import { isFn, fnReply, members, isList, listElement } from '../../type_enc.js';
@@ -310,7 +310,7 @@ export function erlDynArgs(ctx, calleeName, nodes, codes) {
     if (!params[i] || !isDynamicTy(params[i].typeEnc)) return code;
     const node = nodes[i];
     if (node?.type === 'FnRef' && ctx.actorFnNames.has(node.name)) {
-      return `{bv_dyn, ${erlString(fnAddressOf(node.name))}, ${erlJson(fnSignatureForm(ctx.actorFnDecls.get(node.name)))}}`;
+      return `{bv_dyn, ${erlString(fnAddressOf(node.name))}, ${erlJson(fnValueForm(ctx.actorFns, node.name))}}`;
     }
     const t = heldTy(node);
     if (t === 'Blob') return `bv_dyn_(${code}, <<"Blob">>)`;
@@ -987,7 +987,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     if (ctx.actorFnNames.has(expr.name)) return erlOp(expr.name);
     // A local holding a lambda is its label already, whatever its arity.
     if (ctx.lambdaVarNames.has(expr.name)) return genExpr(ctx, { type: 'Identifier', name: expr.name }, typeEnv, sCtx);
-    return erlVarName(expr.name);
+    // A local holding a function value: what the name holds here.
+    return genExpr(ctx, { ...expr, type: 'Identifier' }, typeEnv, sCtx);
   }
 
   if (expr.type === 'RefRead') {
@@ -1212,7 +1213,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'CellAddress') return erlString(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return erlString(actorAddress(ctx.fileName, expr));
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') return erlString(expr.address);
+  if (expr.type === 'FnAddress') return erlString(valueAddressOf(expr, expr.address));
   throw new Error(`Unsupported Erlang expression: ${expr.type}`);
 }
 
@@ -1985,13 +1986,14 @@ function genFunctionCallExpr(ctx, expr, typeEnv, sCtx) {
   const callee = genExpr(ctx, expr.callee, typeEnv, sCtx);
   const posArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag').map(a => genExpr(ctx, a, typeEnv, sCtx));
   const namedBag = (expr.args || []).find(a => a.type === 'NamedArgsBag');
-  // Runtime dispatch: when callee is an Identifier that could hold a function's label binary
-  if (expr.callee?.type === 'Identifier' && !ctx.actorFnNames.has(expr.callee.name) && !ctx.lambdaVarNames.has(expr.callee.name) && !ctx.stateVarNames.has(expr.callee.name)) {
+  // Runtime dispatch: when callee is an Identifier, or a cell, that could hold a function's label binary
+  if ((expr.callee?.type === 'Identifier' && !ctx.actorFnNames.has(expr.callee.name) && !ctx.lambdaVarNames.has(expr.callee.name) && !ctx.stateVarNames.has(expr.callee.name))
+    || expr.callee?.type === 'RefRead') {
     const selfSendPayload = erlCallArg(posArgs, namedBag ? Object.entries(namedBag.fields).map(([k, v]) =>
       `${erlString(k)} => ${genExpr(ctx, v, typeEnv, sCtx)}`) : []);
     const directCall = namedBag
-      ? `${callee}(${[...posArgs, ...Object.values(namedBag.fields).map(v => genExpr(ctx, v, typeEnv, sCtx))].join(', ')})`
-      : `${callee}(${posArgs.join(', ')})`;
+      ? `(${callee})(${[...posArgs, ...Object.values(namedBag.fields).map(v => genExpr(ctx, v, typeEnv, sCtx))].join(', ')})`
+      : `(${callee})(${posArgs.join(', ')})`;
     return `case is_binary(${callee}) of true -> ${erlOneOf(ctx, `self_send(${callee}, ${selfSendPayload})`)}; false -> ${directCall} end`;
   }
   if (namedBag) {

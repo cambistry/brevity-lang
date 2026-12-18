@@ -67,6 +67,10 @@ export function eachDecline(body, who, visit) {
   walk(body, false);
 }
 
+const containsName = (node, name) => !!node && typeof node === 'object' && (Array.isArray(node) ? node.some(n => containsName(n, name))
+  : ((node.type === 'Identifier' || node.type === 'RefRead') && node.name === name)
+    || Object.entries(node).some(([k, v]) => k !== 'loc' && v && typeof v === 'object' && containsName(v, name)));
+
 export function containsDecline(node) {
   if (!node || typeof node !== 'object') return false;
   if (Array.isArray(node)) return node.some(containsDecline);
@@ -79,9 +83,11 @@ export function containsDecline(node) {
 // its default.
 function takes(args, later) {
   const ps = later.params || [];
-  if (ps.some(p => p.rest) || args.some(a => a.rest)) return 'a rest param';
-  const pos = ps.filter(p => p.positional), argPos = args.filter(a => a.positional);
-  if (argPos.length > pos.length || pos.slice(argPos.length).some(p => p.defaultValue === undefined)) return 'no';
+  if (args.some(a => a.rest)) return 'a rest param';
+  // A rest param takes the positionals past the others, of any number (`else` is `(..._)`).
+  const rest = ps.some(p => p.rest);
+  const pos = ps.filter(p => p.positional && !p.rest), argPos = args.filter(a => a.positional);
+  if ((!rest && argPos.length > pos.length) || pos.slice(argPos.length).some(p => p.defaultValue === undefined)) return 'no';
   for (const a of args.filter(x => !x.positional)) if (!ps.some(p => !p.positional && keyOf(p) === keyOf(a))) return 'no';
   for (const p of ps.filter(x => !x.positional)) if (p.defaultValue === undefined && !args.some(a => !a.positional && keyOf(a) === keyOf(p))) return 'no';
   for (const [p, a] of pairs(args, later)) {
@@ -102,7 +108,13 @@ function takes(args, later) {
 function pairs(args, later) {
   const argPos = args.filter(a => a.positional);
   let i = 0;
-  return (later.params || []).map(p => [p, p.positional ? argPos[i++] : args.find(a => !a.positional && keyOf(a) === keyOf(p))]);
+  return (later.params || []).filter(p => !p.rest).map(p => [p, p.positional ? argPos[i++] : args.find(a => !a.positional && keyOf(a) === keyOf(p))]);
+}
+
+// A later clause's rest param, with the positionals past its others it takes.
+function restOf(args, later) {
+  const r = (later.params || []).find(p => p.rest);
+  return r && { param: r, args: args.filter(a => a.positional).slice((later.params || []).filter(p => p.positional && !p.rest).length) };
 }
 
 // Statements as they stand where they go: a reply in a function's body is a \`Reply\`, and
@@ -138,6 +150,11 @@ function chainFrom(group, at, args, writer, who) {
     for (const [p, a] of pairs(args, later)) {
       if (a) { names.set(p, a.name); if (p.name !== a.name) renameIn(body, p.name, a.name); }
       else binds.push(AST.assign(p.name, structuredClone(p.defaultValue)));
+    }
+    // Its rest param holds the args past its others, a tuple.
+    const rest = restOf(args, later);
+    if (rest && containsName(body, rest.param.name)) {
+      binds.push(AST.assign(rest.param.name, AST.objectLiteral(rest.args.map(a => ({ positional: true, expr: AST.identifier(a.name), type: null })))));
     }
     // Its own declines go on to the clauses after it, with the same args.
     eachDecline(body, who, (top) => declined(group, j, args, writer, who, top));

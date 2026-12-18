@@ -8,9 +8,9 @@ import { typeParamsFromDefaults } from './param_defaults.js';
 import { checkEffects } from './effects.js';
 import { readDocument } from './service_doc.js';
 import { readParamsDocument } from './parser_types.js';
-import { fnAddressOf, fnSignatureForm } from './codegen/fn_signature.js';
+import { fnAddressOf, fnSignatureForm, fnValueForm } from './codegen/fn_signature.js';
 import { replyShapes } from './type_enc.js';
-import { isFn, fnReply, fnSignature, fnSignatures, fnOf, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
+import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
 import { inferType, markFunctionValues, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
@@ -101,6 +101,13 @@ export function validate(ast, options = {}) {
   }
 }
 
+// An overload in parens is lifted to a function of its actor (src/parser.js settleClauseCalls),
+// shown as its form; a param no head names (a literal's, a condition's) by its place among the
+// args, the names it reads from where it's written (`capture`) not counted.
+const isInParens = (name) => /^__clauses\d+!?$/.test(name ?? '');
+const isUnnamedParam = (p) => /^__(clause\d+(_\d+)?|value\d+|else)$/.test(p?.name ?? '');
+const placeOf = (p, params) => (params || []).filter(q => !q.capture).indexOf(p) + 1;
+
 // A function's params are written: it defines the interface its callers meet, and they never
 // type it (notes/every-name-is-typed-2026-12-08.md). An untyped param of a named function, a
 // local function or a class's constructor is refused; \`Anything\` takes any value. A lambda
@@ -109,27 +116,26 @@ function refuseUntypedParams(ast) {
   // One with a default takes the default's (src/param_defaults.js); a constructor profile is
   // written, though no type here (\`typeTree\`).
   const untyped = (p) => !!p && !p.rest && p.defaultValue === undefined && p.type == null && p.typeEnc === undefined && p.typeTree === undefined;
-  const refuse = (p, owner) => {
-    // An overload's (src/clause_lists.js): its heads type its args.
-    const arg = /^__clause(\d+)$/.exec(p.name);
-    if (arg) {
-      const of = /^__clauses\d+/.test(owner) ? 'an overload in parens' : `the overload '${owner}'`;
-      throw new Error(`Argument ${Number(arg[1]) + 1} of ${of} needs a type, and no head for it has one: write it on a head, '(x T) -> …'`);
+  const refuse = (p, owner, params) => {
+    const of = isInParens(owner) ? 'an overload in parens' : `'${owner}'`;
+    // An overload's arg no head names (src/clause_lists.js): its heads type it.
+    if (isUnnamedParam(p)) {
+      throw new Error(`Argument ${placeOf(p, params)} of ${isInParens(owner) ? of : `the overload ${of}`} needs a type, and no head for it has one: write it on a head, '(x T) -> …'`);
     }
-    throw new Error(`Param '${p.name}' of '${owner}' needs a type: a function's params are written. Write it: '${p.name} T', or '${p.name} Anything'`);
+    throw new Error(`Param '${p.name}' of ${of} needs a type: a function's params are written. Write it: '${p.name} T', or '${p.name} Anything'`);
   };
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
     if ((n.type === 'Assign' || n.type === 'TypedAssign') && n.value?.type === 'Function') {
-      for (const p of n.value.params || []) if (untyped(p)) refuse(p, n.name);
+      for (const p of n.value.params || []) if (untyped(p)) refuse(p, n.name, n.value.params);
     }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
   };
   for (const a of ast.actors || []) {
-    for (const p of a.initParams || []) if (untyped(p)) refuse(p, a.name);
+    for (const p of a.initParams || []) if (untyped(p)) refuse(p, a.name, a.initParams);
     for (const f of a.functions || []) {
-      for (const p of f.params || []) if (untyped(p)) refuse(p, f.name);
+      for (const p of f.params || []) if (untyped(p)) refuse(p, f.name, f.params);
       walk(f.body);
     }
     walk(a.initBody);
@@ -246,7 +252,7 @@ function lowerFnRefReplies(ast) {
     // One of ours as an arg of a type's construction is its address, typed as a function: the
     // field holds the address, so a call through it comes back here. Wherever the construction
     // is: a function's body, a cell's or a constant's value.
-    const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnOf([fnSignatureForm(actor.functions.find(d => d.name === e.name))[1]]), ...(e.loc && { loc: e.loc }) });
+    const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnValueForm(actor.functions, e.name), ...(e.loc && { loc: e.loc }) });
     const ours = (e) => (e?.type === 'FnRef' && own.has(e.name) ? fnAddressNode(e) : e);
     const built = (n) => {
       if (!n || typeof n !== 'object') return;
@@ -262,10 +268,14 @@ function lowerFnRefReplies(ast) {
     built(actor);
     for (const fn of actor.functions || []) {
       const lambdas = new Map();
+      // The names bound to one of ours (`k = &f`), and how many times each name is bound.
+      const refs = new Map(), binds = new Map();
       const collect = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(collect); return; }
         if ((n.type === 'Assign' || n.type === 'TypedAssign') && n.value?.type === 'Function') lambdas.set(n.name, n.value);
+        if (n.type === 'Assign' || n.type === 'TypedAssign') binds.set(n.name, (binds.get(n.name) ?? 0) + 1);
+        if (n.type === 'Assign' && n.value?.type === 'FnRef' && own.has(n.value.name)) refs.set(n.name, n.value);
         for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') collect(n[k]);
       };
       collect(fn.body);
@@ -288,9 +298,17 @@ function lowerFnRefReplies(ast) {
             // A positional field holds its value in `expr`, a named one in `value`.
             const slot = f.value !== undefined && f.expr === undefined ? 'value' : 'expr';
             const e = f[slot];
+            // A name bound once to one of ours (`k = &f`), not a param, holds its value: its address too.
+            const named = e?.type === 'Identifier' ? e.name : !e && f.positional ? f.name : null;
+            const held = named && binds.get(named) === 1 && !(fn.params || []).some(p => p.name === named) ? refs.get(named) : null;
             if (e?.type === 'FnRef' && own.has(e.name)) {
               f[slot] = fnAddressNode(e);
-              f.wireTag = fnSignatureForm(actor.functions.find(d => d.name === e.name));
+              f.wireTag = fnValueForm(actor.functions, e.name);
+            }
+            else if (held) {
+              // A bare name is the field's `name`: its value goes in `expr`.
+              if (!e) { f.expr = fnAddressNode(held); delete f.name; } else f[slot] = fnAddressNode(held);
+              f.wireTag = fnValueForm(actor.functions, held.name);
             }
             else if (e?.type === 'FnRef' && lambdas.has(e.name)) {
               const l = lambdas.get(e.name);
@@ -4267,7 +4285,8 @@ function checkReplyAnnotations(ast) {
   };
   for (const actor of ast.actors || []) {
     for (const fn of actor.functions || []) {
-      if (!Array.isArray(fn.body) || typeof fn.name !== 'string') continue;
+      // An overload in parens is a lambda lifted (src/parser.js settleClauseCalls): its caller's.
+      if (!Array.isArray(fn.body) || typeof fn.name !== 'string' || isInParens(fn.name)) continue;
       walk(fn.body, declaredShape(fn.returnTypeEnc));
     }
   }
@@ -4316,6 +4335,8 @@ function inferExpressionTypeEnc(expr, env, actorNameSet) {
     return env?.get(expr.name);
   }
   if (expr.type === 'RefRead') return env?.get(expr.name);
+  // A function as a value (`&f`): its clauses' profiles, as the typer found them.
+  if (expr.type === 'FnRef' && isFn(expr.ty)) return expr.ty;
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && actorNameSet?.has(expr.callee.name)) return classEnc(expr.callee.name);
   if (expr.type === 'TypedValue') return expr.typeNameEnc;
   if (expr.type === 'AsClause') return expr.targetTypeEnc;
@@ -4712,7 +4733,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (call.positional.length) argDesc.push(`${call.positional.length} positional`);
       if (call.named.size) argDesc.push(`named: ${[...call.named.keys()].join(', ')}`);
       // An overload called where it's written (src/parser.js settleClauseCalls) is shown as that.
-      const shown = /^__clauses\d+/.test(name) ? 'An overload in parens' : `'${name}()' call`;
+      const shown = isInParens(name) ? 'An overload in parens' : `'${name}()' call`;
       throw new Error(
         `${shown} doesn't match any function signature: ${sigStrs}. ` +
         `Got ${argDesc.join(', ') || 'no args'}.`,
@@ -5450,9 +5471,7 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
       if (p.typeEnc !== undefined && canJudgeEnc(p.typeEnc, actorByName) && canJudgeEnc(t, actorByName)
         && assignable(t, p.typeEnc, inClasses(actorByName)) === false) {
         const a = (x) => (/^[AEIOU]/.test(x) ? `an ${x}` : `a ${x}`);
-        // An overload's arg (src/clause_lists.js) is shown by its place.
-        const arg = /^__clause(\d+)$/.exec(p.name);
-        throw new Error(`${what} passes ${arg ? `its argument ${Number(arg[1]) + 1}` : `'${p.name}'`} ${a(shown(t))}, which isn't ${a(shown(p.typeEnc))}`);
+        throw new Error(`${what} passes ${isUnnamedParam(p) ? `its argument ${placeOf(p, params)}` : `'${p.name}'`} ${a(shown(t))}, which isn't ${a(shown(p.typeEnc))}`);
       }
     });
   };
@@ -5460,7 +5479,7 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
   // An overload piped into is lifted to a function of its actor, `__clausesN`
   // (src/parser.js settleClauseCalls); its own params come first.
   const clauseFns = new Map();
-  for (const a of run.ast?.actors || []) for (const f of a.functions || []) if (/^__clauses\d+!?$/.test(f.name)) clauseFns.set(f.name, f);
+  for (const a of run.ast?.actors || []) for (const f of a.functions || []) if (isInParens(f.name)) clauseFns.set(f.name, [...(clauseFns.get(f.name) || []), f]);
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
@@ -5504,7 +5523,11 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
       }
     }
     if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && clauseFns.has(n.callee.name)) {
-      apply(clauseFns.get(n.callee.name).params || [], n.args.map(a => (a?.type === 'NamedArgsBag' ? undefined : typeOf(a))), 'the overload');
+      // Each clause's untyped heads take their args' types; with several clauses, one of
+      // another type is passed over, and the call is judged as any overload's call is.
+      const clauses = clauseFns.get(n.callee.name);
+      const types = n.args.map(a => (a?.type === 'NamedArgsBag' ? undefined : typeOf(a)));
+      for (const c of clauses) apply(clauses.length > 1 ? (c.params || []).filter(p => p.fromSlot) : c.params || [], clauses.length > 1 ? (c.params || []).map((p, i) => [p, types[i]]).filter(([p]) => p.fromSlot).map(([, t]) => t) : types, 'the overload');
     }
     for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') walk(n[k]);
   };
@@ -5986,7 +6009,11 @@ function checkFunctionTypeClauses(ast, actorByName) {
   const repliesOf = (fn) => returnShapes(Array.isArray(fn.body) ? fn : { ...fn, body: [{ type: 'Reply', fields: [{ expr: fn.expr, positional: true, type: null }], tailValue: true }] });
   const into = (g, w) => g === undefined || w === undefined || mentionsAnythingEnc(g) || mentionsAnythingEnc(w) || assignable(g, w, inClasses(actorByName)) !== false;
   const fitsSig = (fn, sig) => {
-    if (!sameSlots(paramsOf(fn), slotsOf(sig.args), overlaps)) return false;
+    // A clause with a rest param (`else`) takes any args past its others.
+    const params = paramsOf(fn), args = slotsOf(sig.args);
+    const rest = (fn.params || []).some(p => p.rest);
+    if (!(rest ? params.length <= args.length && sameSlots(params, args.slice(0, params.length), overlaps)
+      : sameSlots(params, args, overlaps))) return false;
     const { alternatives, orSelf, opaque } = repliesOf(fn);
     if (opaque || orSelf) return true;
     const want = slotsOf(sig.re);
@@ -5996,6 +6023,14 @@ function checkFunctionTypeClauses(ast, actorByName) {
   const check = (name, typeEnc, fn) => {
     const sigs = fnSignatures(typeEnc);
     if (!Array.isArray(sigs) || !fn) return;
+    // An overload in parens: each profile the type gives is taken by one of its clauses, as for
+    // a function-typed param's arg (src/assignable.js).
+    if (fn.clauseList) {
+      if (sigs.every(sig => fn.clauses.some(c => fitsSig(c, sig)))) return;
+      const restOf = (c) => ((c.params || []).some(p => p.rest) ? [{ name: null, typeEnc: '...Anything' }] : []);
+      const profile = (c) => `${showSlots([...paramsOf(c), ...restOf(c)])} -> ${repliesOf(c).alternatives.map(showSlots).join(' | ') || '()'}`;
+      throw new Error(`'${name}' is declared ${shown(typeEnc)}, and no clause of this overload takes and gives that: ${fn.clauses.map(profile).join(', ')}`);
+    }
     if (!sigs.some(sig => fitsSig(fn, sig))) {
       const { alternatives } = repliesOf(fn);
       const gives = alternatives.length ? alternatives.map(showSlots).join(' | ') : '()';
@@ -6011,7 +6046,16 @@ function checkFunctionTypeClauses(ast, actorByName) {
         if (s.value.emptyOverload && s.value.declaredTypeEnc !== undefined) declared.set(s.name, s.value.declaredTypeEnc);
         else if (s.value.overloadMode === 'append' && declared.has(s.name)) check(s.name, declared.get(s.name), s.value);
       }
-      if (s.type === 'TypedAssign' && s.value?.type === 'Function') check(s.name, s.typeNameEnc, s.value);
+      // A typed name's or cell's value.
+      if (s.type === 'TypedAssign' || s.type === 'RefDecl') checkValue(s.name, s.typeNameEnc, s.value);
+    }
+  };
+  // A function, or an overload in parens lifted to the actor (src/parser.js settleClauseCalls):
+  // its clauses.
+  const checkValue = (name, typeEnc, value) => {
+    if (value?.type === 'Function') check(name, typeEnc, value);
+    else if (value?.type === 'FnRef' && /^__clauses\d+!?$/.test(value.name)) {
+      check(name, typeEnc, { clauseList: true, clauses: (actorOf.functions || []).filter(f => f.name === value.name) });
     }
   };
   const walk = (node) => {
@@ -6019,11 +6063,22 @@ function checkFunctionTypeClauses(ast, actorByName) {
     if (Array.isArray(node)) { visitBody(node); node.forEach(walk); return; }
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
   };
+  let actorOf = null;
   for (const actor of ast.actors || []) {
+    actorOf = actor;
     const declared = new Map();
     for (const f of actor.functions || []) {
       if (f.emptyOverload && f.declaredTypeEnc !== undefined) declared.set(f.name, f.declaredTypeEnc);
+      else if (f.ofGroup !== undefined && f.declaredTypeEnc !== undefined) {
+        // A typed name's group, checked as one: its first clause holds the type.
+        check(f.name, f.declaredTypeEnc, { clauseList: true, clauses: actor.functions.filter(g => g.ofGroup === f.ofGroup && g.name === f.name) });
+      }
       else if (f.overloadMode === 'append' && declared.has(f.name)) check(f.name, declared.get(f.name), f);
+    }
+    // A file's cell given a function.
+    for (const s of actor.initBody || []) {
+      const cell = s?.type === 'StateAssign' && s.isRef && (actor.stateVarDecls || []).find(v => v.name === s.name && v.isRef);
+      if (cell) checkValue(s.name, cell.typeNameEnc, s.value);
     }
     walk(actor);
   }

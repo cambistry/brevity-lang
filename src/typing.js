@@ -20,8 +20,9 @@ import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
 import { typeByRules, joinBranchTypes, withoutNull, nullableElement, bodyValue, bodyTail } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
+import { assignable } from './assignable.js';
 import {
-  intern, fnOf, isFn, fnSignature, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
+  intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
   genericOf, unionOf, members, replyUnionOf, isUnion,
 } from './type_enc.js';
 
@@ -240,7 +241,9 @@ class Typer {
     }
     const args = entries(pos, named);
     if (re === undefined || args === undefined) return undefined;
-    return intern(fnOf([{ ...(args.length ? { args } : {}), re }]));
+    // A named one says whether it writes, as its wire tag does (src/codegen/fn_signature.js).
+    const writes = fn.type === 'FunctionDecl' && typeof fn.name === 'string' ? { writes: /[!.]$/.test(fn.name) } : {};
+    return intern(fnOf([{ ...(args.length ? { args } : {}), re, ...writes }]));
   }
 
   paramTy(p) {
@@ -282,7 +285,11 @@ class Typer {
     else if (this.members.has(d)) ty = collapse(docReply(this.members.get(d)));
     else if (this.memberClasses.has(d)) ty = this.memberClasses.get(d);
     else if (d.type === 'TypeDecl') ty = `:${d.name}`;
-    else if (d.type === 'FunctionDecl') ty = this.fnType(d);
+    // An overload's value: each clause's profile, in order (notes/overloads-are-tuples-2026-12-15.md).
+    else if (d.type === 'FunctionDecl') {
+      const clauses = this.overloads(d).map(f => this.fnType(f));
+      ty = clauses.includes(undefined) ? undefined : clauses.length === 1 ? clauses[0] : intern(fnOf(clauses.flatMap(fnSignatures)));
+    }
     // A bind held as a `Tuple` (src/as_check.js: a call's whole reply), or typed by inference
     // (src/validate.js typeBind), is its value's.
     else if (d.type === 'TypedAssign' && d.typeNameEnc !== undefined && d.typeNameEnc !== TUPLE && !d.typeInferred) { ty = d.typeNameEnc; declared = true; }
@@ -742,29 +749,54 @@ class Typer {
     if (d?.type === 'Dependency') { this.args(e.args, [], ctx); return d.path ?? 'Actor'; }
     if (d?.type === 'TypeDecl') { named(); return `:${d.name}`; }
     if (d?.type === 'ServiceCoercion' && d.constructorParams) { this.args(e.args, d.constructorParams, ctx); return this.bindingTy(b); }
-    const fn = d && (d.type === 'FunctionDecl' || (d.type === 'Assign' && d.value?.type === 'Function')) ? (d.type === 'FunctionDecl' ? d : d.value) : null;
+    const declFn = d && (d.type === 'FunctionDecl' || (d.type === 'Assign' && d.value?.type === 'Function')) ? (d.type === 'FunctionDecl' ? d : d.value) : null;
+    // An empty overload typed as a function (`f (Integer) -> (Text) = ()`), its clauses appended:
+    // called as they are. Untyped (`C = Function()`), it's a class's constructor.
+    const typedClauses = declFn?.emptyOverload && d.type === 'FunctionDecl' && isFn(declFn.declaredTypeEnc) ? this.overloads(d) : [];
+    const fn = typedClauses[0] ?? declFn;
     // A constructor clause (`C << *(…)`, `C = Function()`), or a construction a lowering marks:
     // an instance of the class it names. One a function makes (`class::base(…)`,
     // src/singleton_classes.js) replies what that function does, below.
-    if ((e.constructs && !fn) || fn?.actorDef || fn?.overloadMode || fn?.emptyOverload) {
+    if (!typedClauses.length && ((e.constructs && !fn) || fn?.actorDef || fn?.overloadMode || fn?.emptyOverload)) {
       this.args(e.args, fn?.params || [], ctx);
       if (callee) this.typeNames.add(callee);
       return classEncIn(this.ast, callee?.name) ?? 'Actor';
     }
     if (fn) {
       this.args(e.args, fn.params || [], ctx);
-      // An overloaded function: each of its clauses' replies, joined.
-      const clauses = d.type === 'FunctionDecl' ? this.overloads(d) : [fn];
+      // An overloaded function: the clause its args reach (below).
+      const clauses = fn.type === 'FunctionDecl' ? this.overloads(fn) : [fn];
+      if (clauses.length > 1) {
+        // A clause with a rest param takes the args past its others, any number.
+        const sigs = clauses.map(f => this.fnType({ ...f, params: (f.params || []).filter(p => !p.rest) }));
+        if (!sigs.includes(undefined)) return this.reached(sigs.map((sg, i) => ({ ...fnSignature(sg), rest: (clauses[i].params || []).some(p => p.rest), partial: (clauses[i].params || []).some(p => p.matchValues) })), e.args);
+      }
       return collapse(joinReplies(clauses.map(f => this.fnReply(f))));
     }
     const t = callee ? this.expr(callee, ctx) : undefined;
-    const sig = isFn(t) ? fnSignature(t) : null;
+    const sigs = isFn(t) ? fnSignatures(t) : [];
+    if (sigs.length > 1) {
+      this.args(e.args, [], ctx);
+      return this.reached(sigs, e.args);
+    }
+    const sig = sigs[0] ?? null;
     this.args(e.args, sig ? signatureParams(sig) : [], ctx);
     // An actor called builds one (`k(4)`, `k` a constructor's profile): an actor. A function of
     // no signature (`Function`), or anything, replies anything.
     if (t === 'Actor') return 'Actor';
     if (t === 'Function' || t === 'Anything') return 'Anything';
     return sig?.re ? collapse(sig.re) : undefined;
+  }
+
+  // An overload's call, its args typed: the reply of the first clause they fit, joined with those
+  // of the value heads before it they may match (\`partial\`: one takes some values of its type).
+  // Of a union or Anything, each clause one of its values may reach; none known to, each's.
+  reached(sigs, args) {
+    const at = sigs.findIndex(sig => !sig.partial && fitsArgs(sig, args));
+    const before = sigs.slice(0, at).filter(sig => sig.partial && fitsArgs(sig, args, true));
+    if (at >= 0) return collapse(joinReplies([...before, sigs[at]].map(sg => sg.re)));
+    const may = sigs.filter(sig => fitsArgs(sig, args, true));
+    return collapse(joinReplies((may.length ? may : sigs).map(sg => sg.re)));
   }
 
   // A call's args, each typed; a lambda given where a function is wanted takes that function's
@@ -1069,6 +1101,20 @@ const roundOf = (ctx) => { for (let c = ctx; c; c = c.parent) if (c.round !== un
 const signatureParams = (sig) => (sig.args || []).flatMap(a => (isNamedEntries(a)
   ? Object.entries(a).map(([k, t]) => ({ key: k, positional: false, typeEnc: t }))
   : [{ positional: true, typeEnc: a }]));
+
+// Whether a call's args, typed, fit a signature: positional ones alone, each its slot's type.
+// With `may`, whether some value of each arg's type does.
+const fitsArgs = (sig, args, may = false) => {
+  const list = Array.isArray(args) ? args : args ? [args] : [];
+  if (list.some(a => a?.type === 'NamedArgsBag' || a?.spread || (!a?.type && typeof a?.name === 'string' && !a.positional))) return false;
+  const want = signatureParams(sig);
+  if (want.some(p => !p.positional) || (sig.rest ? want.length > list.length : want.length !== list.length)) return false;
+  return list.slice(0, want.length).every((a, i) => {
+    const ty = (a?.expr && !a.type ? a.expr : a)?.ty;
+    if (!may) return assignable(ty, want[i].typeEnc) === true;
+    return ty === 'Anything' || members(ty).some(m => assignable(m, want[i].typeEnc) === true);
+  });
+};
 
 // Whether an `if` is a value: each branch gives one, none leaves (a guard's `return`).
 const isValueIf = (e) => [e.then, e.else].every(valueBranch);

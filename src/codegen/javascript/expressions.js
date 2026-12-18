@@ -1,8 +1,8 @@
-import { fnAddressOf, fnSignatureForm } from '../fn_signature.js';
+import { fnAddressOf, fnValueForm } from '../fn_signature.js';
 import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
-import { lambdaValue } from '../send_scopes.js';
+import { lambdaValue, valueAddressOf } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { sendTail, selfScope } from './send_from.js';
 import { domNewTy } from '../dom_new_ty.js';
@@ -713,7 +713,7 @@ export function genExpr(ctx, expr) {
     // signature (_bvFn), as it goes out bare (src/validate.js lowerFnRefReplies).
     if (ctx.actorFnNames.has(expr.name)) {
       const call = `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), "${wireLabel(expr.name)}"], undefined, Object.keys(_s.named).length > 0)))`;
-      return `_bvFn(${call}, ${JSON.stringify(fnAddressOf(expr.name))}, ${JSON.stringify(fnSignatureForm(ctx.actorFnDecls.get(expr.name)))})`;
+      return `_bvFn(${call}, ${JSON.stringify(valueAddressOf(expr, fnAddressOf(expr.name)))}, ${JSON.stringify(fnValueForm(ctx.actorFns, expr.name))})`;
     }
     // A local lambda is its address, a value like any other.
     if (ctx.lambdaVarNames.has(expr.name)) return ssaResolve(ctx, expr.name);
@@ -1428,7 +1428,7 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'CellAddress') return JSON.stringify(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return JSON.stringify(actorAddress(ctx.fileName, expr));
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') return JSON.stringify(expr.address);
+  if (expr.type === 'FnAddress') return JSON.stringify(valueAddressOf(expr, expr.address));
   if (expr.type === 'DotAccessExpr') {
     // A sub-service (`Svc.s`) is its address (src/opre.js).
     if (expr.opreAddress) return JSON.stringify(expr.opreAddress.wire);
@@ -1625,6 +1625,11 @@ export function genReplyField(ctx, field) {
 export function genDestructure(ctx, params, indent = '        ') {
   if (params.length === 0) return '';
   const rest = params.find(p => p.rest);
+  // The others bound as they are; the rest takes the positionals past them.
+  if (rest && params.some(p => !p.rest)) {
+    const k = params.filter(p => p.positional && !p.rest).length;
+    return `${genDestructure(ctx, params.filter(p => !p.rest), indent)}\n${indent}const ${rest.name} = { positional: _s.positional.slice(${k}), named: _s.named, positional_types: null, named_types: null };`;
+  }
   if (rest) return `\n${indent}const ${rest.name} = _s;`;
   const pos = params.filter(p => p.positional);
   const named = params.filter(p => !p.positional);

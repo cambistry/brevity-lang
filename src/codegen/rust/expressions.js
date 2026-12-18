@@ -1,7 +1,7 @@
 import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
 import { takesIndex } from '../../list_methods.js';
-import { sendFromOf, hasSendScope, lambdaValue, lambdaClassKey } from '../send_scopes.js';
+import { sendFromOf, hasSendScope, lambdaValue, lambdaClassKey, valueAddressOf } from '../send_scopes.js';
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { isSendOperand } from '../send_operands.js';
 // expressions.js — Expression generation for Rust codegen
@@ -23,7 +23,7 @@ import {
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag, rustArgTag,
   instDispatchAt, rustTypeTag, isFieldRead, isValueCode, cellInsert, cellNames, holdsAddress, isDepConstruction } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { fnAddressOf, fnSignatureForm } from '../fn_signature.js';
+import { fnAddressOf, fnValueForm } from '../fn_signature.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
 import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
@@ -1021,9 +1021,11 @@ ${subRegLines.join('\n')}
     if ((isFnTyped || isUnknownLocalIdent) && calleeName) {
       // Function-typed param/var: bv_call_fn dispatches to the handler name stored in the value
       // Returns a scalar Value (unwrapped from wire format via BvObject::pack().one())
+      // A body's cell is read as one, never by its name.
+      const held = G.ctx.stateVarNames.has(calleeName) || expr.callee.type === 'RefRead';
       const calleeRef = G.ctx.stateVarNames.has(calleeName)
         ? `self.state.get("${stateKey(calleeName)}").cloned().unwrap_or(Value::Null)`
-        : rustSsaResolve(calleeName);
+        : expr.callee.type === 'RefRead' ? genRustExpr(expr.callee, typeEnv, eCtx) : rustSsaResolve(calleeName);
       const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
       if (callArgs.length === 0) {
         return fnValueTyped(expr, `{ let _cfr = ${callFnCode(calleeRef, '&Value::Object(Map::new())')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
@@ -1031,10 +1033,10 @@ ${subRegLines.join('\n')}
       // Pre-compute nested bv_call_fn/self_send args to avoid double &mut self borrow
       const precomputes = [];
       // Pre-compute state var access to avoid borrow conflict
-      if (G.ctx.stateVarNames.has(calleeName)) {
+      if (held) {
         precomputes.push(`let _fn_ref = ${calleeRef};`);
       }
-      const fnRef = G.ctx.stateVarNames.has(calleeName) ? '_fn_ref' : rustSsaResolve(calleeName);
+      const fnRef = held ? '_fn_ref' : rustSsaResolve(calleeName);
       const argExprs = callArgs.map((a, i) => {
         const raw = genRustExpr(a, typeEnv, eCtx);
         if (raw.includes('self.bv_call_fn') || raw.includes('self.self_send')) {
@@ -1901,7 +1903,7 @@ ${subRegLines.join('\n')}
   if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;
   if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(actorAddress(G.ctx.fileName, expr))}.to_string())`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') return `json!(${JSON.stringify(expr.address)})`;
+  if (expr.type === 'FnAddress') return `json!(${JSON.stringify(valueAddressOf(expr, expr.address))})`;
   throw new Error(`Unsupported Rust expression: ${expr.type}`);
 }
 
@@ -2293,8 +2295,9 @@ function genRustFnMethod({ name: op, params, body }) {
   const posAt = positionalIndexes(params);
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) {
-      // The args whole, as a handler's rest takes them.
-      paramLines.push(`${I}let ${rustIdent(p.name)} = _s.clone();`);
+      // The args whole, as a handler's rest takes them; with others before it, the positionals
+      // past them.
+      paramLines.push(`${I}let ${rustIdent(p.name)} = ${restPast('_s.clone()', params)};`);
     } else if (p.positional) {
       const accessor = genRustDefaulted(p, `_s.positional.get(${posAt.get(p)}).cloned()`, typeEnv);
       paramLines.push(`${I}let ${rustIdent(p.name)}: ${rustType(envTypeOf(p))} = ${convertFromValue(accessor, envTypeOf(p))};`);
@@ -2520,7 +2523,7 @@ function rustDynArg(calleeName, i, node, code) {
   const param = (decl?.params || []).filter(p => p.positional)[i];
   if (!param || !isDynamicTy(param.typeEnc)) return code;
   if (node?.type === 'FnRef' && G.ctx.actorFnNames.has(node.name)) {
-    return `Value::Fn(${JSON.stringify(fnAddressOf(node.name))}.to_string(), Box::new(json!(${JSON.stringify(fnSignatureForm(G.ctx.actorFnDecls.get(node.name)))})))`;
+    return `Value::Fn(${JSON.stringify(fnAddressOf(node.name))}.to_string(), Box::new(json!(${JSON.stringify(fnValueForm(G.ctx.actorFns, node.name))})))`;
   }
   const t = heldTy(node);
   if (t === 'Blob') return `bv_dyn(${code}, Some(&json!("Blob")))`;
@@ -2578,8 +2581,10 @@ function genRustDestructureParams(params, message = null) {
     : convertFromValue(accessor, envTypeOf(p)));
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) {
-      // The args whole, split by their tags; with none, a rest takes named ones too.
-      lines.push(`                let ${rustIdent(p.name)} = BvObject::args(&payload, ${message ? `bv_arg_ty(${message}).as_ref()` : 'None'}, true);`);
+      // The args whole, split by their tags; with none, a rest takes named ones too. With
+      // others before it, the positionals past them.
+      const whole = `BvObject::args(&payload, ${message ? `bv_arg_ty(${message}).as_ref()` : 'None'}, true)`;
+      lines.push(`                let ${rustIdent(p.name)} = ${restPast(whole, params)};`);
       continue;
     }
     if (p.positional && envTypeOf(p) === 'Tuple') {
@@ -2603,6 +2608,12 @@ function genRustDestructureParams(params, message = null) {
     }
   }
   return lines.join('\n');
+}
+
+// A rest param's args: `whole` past the positionals of the params before it.
+function restPast(whole, params) {
+  const k = params.filter(p => p.positional && !p.rest).length;
+  return k ? `{ let _a = ${whole}; BvObject { positional: _a.positional.get(${k}..).map(|s| s.to_vec()).unwrap_or_default(), named: _a.named } }` : whole;
 }
 
 function genRecursiveFnDef(name, funcNode, typeEnv) {

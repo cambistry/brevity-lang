@@ -98,9 +98,16 @@ is an error unless `@calc` already exists.
 
 A paren group whose entries are clauses, `head -> value`, is an overload: one clause per
 line, or comma-separated on one line (`clause_lists.test.js`). A head is a literal (or a
-union of them), a name, typed params, or a condition in parens; `else` takes any value,
-last. Several bare heads (`0, y -> y`) only as a whole line; on one line,
-`((0, y Integer) -> y, else -> 0)`. A group of one function is that function.
+union of them), a name, typed params, or a condition in parens. Several bare heads
+(`0, y -> y`) only as a whole line; on one line, `((0, y Integer) -> y, else -> 0)`. A group
+of one function is that function.
+
+Each clause is a function of its own profile, so one group's clauses take different numbers
+and types of args, as clauses added with `<<` do. `else` takes any args, of any number, or
+none, and comes last. An overload holds only functions: a value among its entries makes the
+group a tuple, `((x Integer) -> "success", "failure")`, and beside a pattern it's an error.
+A condition head stands for the args, so with one, every clause takes the same number. A
+group is named where it's bound, in a function's body too, and reads that function's names.
 
 ```brevity
 v Integer = key |> (
@@ -108,6 +115,32 @@ v Integer = key |> (
   (t > 5) -> 3
   else -> 4
 )
+
+f = (
+  0 -> "zero"
+  (s Text) -> "text"
+  (a Integer, b Integer) -> "two"
+  () -> "none"
+  else -> "other"
+)
+```
+
+### As a value
+
+`&f` is the overload as a value: its type is its clauses' profiles in order,
+`((Integer) -> (Text), (Text) -> (Integer))`, and so is its tag. A call through it takes
+the first clause its args fit, typed as that clause replies; given a union or `Anything`,
+the replies of each clause one of its values may reach. It's passed for a function type
+where one of its clauses takes that type's args and gives what it gives
+(`overload_values.test.js`).
+
+A tuple of functions, called, tries its slots in order, each slot's clauses in theirs;
+taken apart, it's its slots:
+
+```brevity
+h = (&f, &g, (b Boolean) -> n)
+h(1)            \ the first slot whose clauses take it
+a, b, c = h     \ the functions themselves
 ```
 
 `[ … ]` is always a List: a List of functions is data, and calling it is an error.

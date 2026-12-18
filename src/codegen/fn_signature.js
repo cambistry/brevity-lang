@@ -9,9 +9,12 @@ import { wireLabel, selfAddress } from './wire_labels.js';
 const enc = (t) => (t === undefined ? 'Anything' : t);
 
 // The actor's own protected and private functions, by the name `test.get` takes.
+// An overload's clauses are one function: its first clause stands for it.
 export function inspectableFunctions(actor) {
+  const seen = new Set();
   return (actor.functions || []).filter(f => typeof f.name === 'string' && !f.sourceName
-    && /^#?[a-z_][A-Za-z0-9_]*[!.]?$/.test(f.name) && !['set', 'update', 'new', 'as'].includes(f.name));
+    && /^#?[a-z_][A-Za-z0-9_]*[!.]?$/.test(f.name) && !['set', 'update', 'new', 'as'].includes(f.name)
+    && !seen.has(f.name) && seen.add(f.name));
 }
 
 export function fnSignatureForm(fn) {
@@ -32,6 +35,13 @@ export function fnSignatureForm(fn) {
   }
   sig.writes = silent || fn.name.endsWith('!');
   return ['%f', sig];
+}
+
+// A function of `fns` named `name` as a value's type: each of its clauses' profiles, in order
+// (notes/overloads-are-tuples-2026-12-15.md, item 4).
+export function fnValueForm(fns, name) {
+  const family = (fns || []).filter(f => f.name === name && !f.actorDef && !f.emptyOverload);
+  return ['%f', ...family.map(f => fnSignatureForm(f)[1])];
 }
 
 // A function as a value: its address, relative to its actor (`#<:~f>`), as `#<:C>`

@@ -1452,7 +1452,12 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const named = params.some(p => p.positional === false && !p.rest);
   const unpack = message ? `bv_object_args(Payload, ${message}, ${named})` : `bv_object_shaped(Payload, ${named})`;
 
-  if (rest) {
+  if (rest && hasPositional) {
+    // The others' args first; the rest takes the positionals past them.
+    const k = params.filter(p => p.positional && !p.rest).length;
+    lines.push(`${I}{S_pos, S_named} = ${unpack},`);
+    lines.push(`${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = {lists:nthtail(min(${k}, length(S_pos)), S_pos), S_named},`);
+  } else if (rest) {
     lines.push(`${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = ${unpack},`);
   } else if (hasPositional) {
     lines.push(`${I}{S_pos, S_named} = ${unpack},`);

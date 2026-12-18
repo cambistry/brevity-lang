@@ -290,7 +290,7 @@ export function checkEffects(ast, remotesParsed = {}) {
         if (reach.get(own)) scope.write(`${name}(…)`);
         return;
       }
-      if (isSuffixed(name) && !untrackedNames.has(name.replace(/^@/, ''))) scope.write(`${name}(…)`);
+      if (isSuffixed(name) && !untrackedNames.has(name.replace(/^@/, ''))) scope.write(/^__clauses\d+!$/.test(name) ? 'a clause of an overload in parens' : `${name}(…)`);
     };
     const ownAndInherited = [...functions, ...functionsOf({ functions: resolveSuperclassChain(classes, actor).inheritedFunctions })];
     const ownFunction = (name) => ownAndInherited.find(f => f.name === name || f.name === '@' + name.replace(/^@/, ''));
@@ -556,8 +556,9 @@ export function checkEffects(ast, remotesParsed = {}) {
       if (why && !isSuffixed(fn.name)) {
         throw new Error(`'${fn.name}' writes (${why}), so it must be named '${fn.name}!' or '${fn.name}.'`);
       }
-      // A `~>` call might write, which is reason enough for the name.
-      if (!why && !might && fn.name.endsWith('!') && !inherits.has(fn.name)) {
+      // A `~>` call might write, which is reason enough for the name. An overload in parens
+      // is named for what any clause of it writes (src/parser.js settleClauseCalls).
+      if (!why && !might && fn.name.endsWith('!') && !inherits.has(fn.name) && !/^__clauses\d+!$/.test(fn.name)) {
         throw new Error(`'${fn.name}' never writes, so it shouldn't be named with '!'`);
       }
       // ...but a warning: its name rests on nothing it does itself.

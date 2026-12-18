@@ -69,13 +69,17 @@ function endsInValue(body) {
   return (last?.type === 'ImplicitReturn' && !!last.expr && last.expr.type !== 'IfExpr') || !!oneValue(last);
 }
 
+// Whether a body returns before its end: a \`Return\` in it, not in a function inside it.
+const leaves = (node) => !!node && typeof node === 'object' && node.type !== 'Function'
+  && (Array.isArray(node) ? node.some(leaves) : node.type === 'Return' || Object.entries(node).some(([k, v]) => k !== 'loc' && v && typeof v === 'object' && leaves(v)));
+
 // Whether a body ends replying itself, as a writer's does.
 const repliesSelf = (body) => !!body[body.length - 1]?.fields?.[0]?.selfReturn && body[body.length - 1].type === 'Reply';
 
 // A body as an `if` branch: one value alone, or its statements.
 function branchOf(body) {
   const b = asBranch(body);
-  return b.length === 1 && b[0].type === 'ImplicitReturn' ? AST.ifBranch({ expr: b[0].expr }) : AST.ifBranch({ body: b });
+  return b.length === 1 && b[0].type === 'ImplicitReturn' && !leaves(b) ? AST.ifBranch({ expr: b[0].expr }) : AST.ifBranch({ body: b });
 }
 
 function settleGroup(functions, name) {
@@ -103,13 +107,16 @@ function settleGroup(functions, name) {
         later.body = [{ type: 'ImplicitReturn', expr: chosen, typeName: null }, b[b.length - 1]];
       } else {
         const chosen = AST.ifExpr(valueTest(clause, names), branchOf(a), branchOf(b));
-        later.body = [endsInValue(a) && endsInValue(b)
+        // A body that leaves early (a decline's chain) makes it a statement, which may return.
+        later.body = [endsInValue(a) && endsInValue(b) && !leaves(a) && !leaves(b)
           ? AST.reply([{ expr: chosen, type: null, positional: true }])
           : { type: 'ImplicitReturn', expr: chosen, typeName: null }];
       }
       // The two are one clause, in the place of the first, tried where it was.
       if (clause.overloadMode === undefined) delete later.overloadMode;
       else later.overloadMode = clause.overloadMode;
+      // A typed name's group holds its type on its first clause (src/parser.js `onGroup`).
+      for (const k of ['declaredType', 'declaredTypeEnc']) if (clause[k] !== undefined) later[k] = clause[k];
       functions.splice(functions.indexOf(later), 1);
       functions.splice(functions.indexOf(clause), 1, later);
     } else {
@@ -120,7 +127,8 @@ function settleGroup(functions, name) {
         clause.body = [AST.reply([{ expr: AST.ifExpr(valueTest(clause, names), branchOf(clause.body), rest), type: null, positional: true }])];
       } else {
         const writer = typeof name === 'string' && name.endsWith('!');
-        const own = AST.ifBranch({ body: atLevel(ending(asBranch(clause.body || []), writer), false) });
+        // A writer's reply is its `return`, never its tail: it keeps it.
+        const own = AST.ifBranch({ body: atLevel(ending(writer ? clause.body || [] : asBranch(clause.body || []), writer), false) });
         clause.body = [{ type: 'ImplicitReturn', expr: AST.ifExpr(valueTest(clause, names), own, rest), typeName: null }];
       }
     }

@@ -246,28 +246,195 @@ describe('overloads in parens', () => {
   });
 });
 
+// Each clause is a function of its own profile, so one overload's clauses differ in arity and
+// type (notes/overloads-are-tuples-2026-12-15.md, "Entries"): `else` takes any args, of any
+// arity, or none; a value is no clause, so `() -> v` answers a call of none. A function's own overload (`g << …` in
+// its body) dispatches as a file's does.
+describe('an overload\'s clauses differ in profile', () => {
+  const script = `
+    f = (
+      0 -> "zero"
+      (n Integer) -> "n"
+      (s Text) -> "text"
+      (a Integer, b Integer) -> "two"
+      () -> "none"
+      else -> "other"
+    )
+    tail = (a Integer, ...r) -> {
+      x, y = r
+      return a, x, y
+    }
+    total *Integer = 0
+    C = *(k Integer) -> {
+      @pick = (v Integer) -> {
+        g = (
+          (x Integer) -> x + k
+          else -> -1
+        )
+        return g(v), g()
+      }
+    }
+    @file = (n Integer, s Text) -> {
+      return f(0), f(n), f(s), f(n, n), f(), f(s, s, s)
+    }
+    @local = (n Integer, s Text) -> {
+      g = (
+        (x Integer) -> x + n
+        (t Text) -> 0
+        else -> -1
+      )
+      return g(n), g(s), g(), g(s, n)
+    }
+    @appended = (n Integer, s Text) -> {
+      h = (x Integer) -> "i"
+      h << (t Text) -> "t"
+      h << (a Integer, b Integer) -> "two"
+      return h(n), h(s), h(n, n)
+    }
+    @piped = (v Integer, t Text) -> {
+      a = v |> (0 -> "zero", (n Integer) -> "n", (s Text) -> "text", else -> "other")
+      b = t |> (0 -> "zero", (n Integer) -> "n", (s Text) -> "text", else -> "other")
+      c = () |> (else -> "none")
+      return a, b, c
+    }
+    @inLambda = (n Integer) -> {
+      xs List[Integer] = [0, n]
+      return List.map(xs) (x) -> x |> (0 -> "z", else -> "o")
+    }
+    @asValue = (n Integer) -> {
+      h = &f
+      return h(n), h()
+    }
+    @rest = (n Integer, s Text) -> {
+      p, q, z = tail(n, s, n)
+      return p, q, z
+    }
+    @nested = (n Integer) -> n |> (0 -> "z", (m Integer) -> m |> (1 -> "one", else -> "many"))
+    @inClass = (n Integer) -> {
+      p, q = C(10).pick(n)
+      return p, q
+    }
+    @bump! = (v Integer) -> {
+      r = v |> (
+        0 -> "zero"
+        (x Integer) -> {
+          total <- total + x
+          return "bumped"
+        }
+      )
+      return r, total
+    }
+  `;
+
+  it('a call takes the first clause of its arity and types; else takes any other, `() -> v` none', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { file: [5, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
+      { output: { id: '1', re: ['zero', 'n', 'text', 'two', 'none', 'other'], ty: ['Text', 'Text', 'Text', 'Text', 'Text', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('bound in a body, reading its locals; added to with <<', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { local: [5, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
+      { output: { id: '1', re: [10, 0, -1, -1], ty: ['Integer', 'Integer', 'Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: { appended: [5, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
+      { output: { id: '2', re: ['i', 't', 'two'], ty: ['Text', 'Text', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('piped into, by each type; () piped into else; in a lambda; as a value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { piped: [0, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
+      { output: { id: '1', re: ['zero', 'text', 'none'], ty: ['Text', 'Text', 'Text'], to: 'c' } },
+      { input: { id: '2', op: { piped: [5, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
+      { output: { id: '2', re: ['n', 'text', 'none'], ty: ['Text', 'Text', 'Text'], to: 'c' } },
+      { input: { id: '3', op: { inLambda: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: ['z', 'o'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+      { input: { id: '4', op: { asValue: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: ['n', 'none'], ty: ['Text', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('a rest param takes the args past the params before it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { rest: [5, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
+      { output: { id: '1', re: [5, 'a', 5], ty: ['Integer', 'Text', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('in a clause\'s body, another', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { nested: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 'many', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: { nested: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: { nested: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: 'z', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('in a class\'s function, reading its fields; a clause that writes', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { inClass: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [15, -1], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: { 'bump!': 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: ['zero', 0], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: { 'bump!': 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: ['bumped', 5], ty: ['Text', 'Integer'], to: 'c' } },
+    );
+  });
+});
+
 describe('overloads in parens — compile errors', () => {
+  it('a function calling one whose clause writes writes too', () => {
+    expect(() => compileSource(`
+      total *Integer = 0
+      @bump = (v Integer) -> v |> (0 -> 0, (x Integer) -> {
+        total <- total + x
+        return x
+      })
+    `)).toThrow("'@bump' writes (a clause of an overload in parens), so it must be named '@bump!' or '@bump.'");
+  });
+
   it('else comes last', () => {
     expect(() => compileSource(`
       @g = (k Text) -> k |> (
         else -> 1
         "a" -> 2
       )
-    `)).toThrow("In an overload, a clause that takes any value ('else', or names alone, typed or not) is the last: the ones after it can never match");
+    `)).toThrow("In an overload, 'else' is the last clause: it takes any args, so the ones after it can never match");
   });
 
-  it('a clause of names alone is the last', () => {
+  it('a clause after one whose union takes its type can never match', () => {
+    expect(() => compileSource(`
+      f = (
+        (x Integer | Text) -> "either"
+        (x Integer) -> "int"
+      )
+    `)).toThrow('In an overload, clause 2 can never match: clause 1 before it takes every call it does');
+  });
+
+  it('an overload holds only functions: a value beside a pattern is an error', () => {
+    expect(() => compileSource(`
+      f = (
+        0 -> "zero"
+        "none"
+      )
+    `)).toThrow("Every entry of an overload is a clause: 'head -> value'");
+  });
+
+  it('a clause no earlier one leaves a call to can never match', () => {
     expect(() => compileSource(`
       f = (
         x -> 1
         0 -> 2
       )
-    `)).toThrow("In an overload, a clause that takes any value ('else', or names alone, typed or not) is the last: the ones after it can never match");
+    `)).toThrow('In an overload, clause 2 can never match: clause 1 before it takes every call it does');
   });
 
   // A group of lambdas alone is an overload wherever it stands, never a tuple of them.
-  describe('a group of lambdas is an overload wherever it stands: the first takes every value', () => {
-    const anyFirst = "In an overload, a clause that takes any value ('else', or names alone, typed or not) is the last: the ones after it can never match";
+  describe('a group of lambdas is an overload wherever it stands: a clause the one before takes is never reached', () => {
+    const anyFirst = 'In an overload, clause 2 can never match: clause 1 before it takes every call it does';
     it('bound at file level', () => {
       expect(() => compileSource(`
         both = ((x Integer) -> x + 1, (y Integer) -> y * 2)
@@ -309,50 +476,45 @@ describe('overloads in parens — compile errors', () => {
     });
   });
 
-  it('an argument no head types is named by its place', () => {
+  it('a name no other head types is a param of no type', () => {
     expect(() => compileSource(`
       one = ((0, y) -> y, else -> 0)
       @g = (a Integer, b Integer) -> one(a, b)
-    `)).toThrow("Argument 2 of the overload 'one' needs a type, and no head for it has one: write it on a head, '(x T) -> …'");
+    `)).toThrow("Param 'y' of 'one' needs a type: a function's params are written. Write it: 'y T', or 'y Anything'");
+  });
+
+  it('an argument a condition alone stands for, with no head to type it, is named by its place', () => {
+    expect(() => compileSource(`
+      f = (
+        (t > 5) -> 1
+        x, y -> 2
+      )
+    `)).toThrow("Argument 1 of the overload 'f' needs a type, and no head for it has one: write it on a head, '(x T) -> …'");
   });
 
   it('an overload in parens a call doesn\'t fit is named by its form', () => {
     expect(() => compileSource(`
-      @g = (a Integer, b Integer) -> (a, b) |> ((0, y Integer) -> y, else -> 0)
+      @g = (a Integer) -> a |> ((0, y Integer) -> y, (1, y Integer) -> 1)
     `)).toThrow('An overload in parens doesn\'t match any function signature: (Integer, Integer). Got 1 positional.');
   });
 
   it('an argument of an overload in parens given another type is named by its place', () => {
     expect(() => compileSource(`
-      @g = (a Text) -> a |> (0 -> 1, else -> 2)
+      @g = (a Text) -> a |> (0 -> 1, 1 -> 2)
     `)).toThrow("the overload passes its argument 1 a Text, which isn't an Integer");
   });
 
-  it('the heads for one argument share a type', () => {
+  it('with a condition head, the clauses take one number of arguments', () => {
     expect(() => compileSource(`
-      f = (
-        0 -> 1
-        "a" -> 2
-      )
-    `)).toThrow("In an overload, the heads for one argument share a type: here 'Integer' and 'Text'");
-  });
-
-  it('every entry is a clause', () => {
-    expect(() => compileSource(`
-      @g = (k Text) -> k |> (
-        "a" -> 1
-        2
-      )
-    `)).toThrow("Every entry of an overload is a clause: 'head -> value'");
-  });
-
-  it('the clauses take the same number of arguments', () => {
-    expect(() => compileSource(`
-      f = (
-        0 -> 1
-        x, y -> 2
-      )
-    `)).toThrow('The clauses of an overload take the same number of arguments: here 1 and 2');
+      @g = (t Integer) -> {
+        f = (
+          (t > 5) -> 1
+          0 -> 2
+          (x Integer, y Integer) -> 3
+        )
+        return f(1)
+      }
+    `)).toThrow('An overload with a condition head takes one number of arguments in every clause: here 1 and 2');
   });
 
   it('a Boolean is matched with if/else', () => {

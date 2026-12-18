@@ -1307,6 +1307,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   function checkFunctionSignature(fnSig, rhsExpr) {
+    // An overload in parens: each clause has its own profile, so the typer checks it as a
+    // function-typed param's arg is checked (src/assignable.js).
+    if (rhsExpr.clauseList) return;
     if (rhsExpr.type === 'Function') {
       const rhsSig = getFunctionLiteralSignature(rhsExpr);
       if (rhsSig !== fnSig) {
@@ -2205,30 +2208,30 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
   const LITERAL_START = () => ['NUMBER', 'STRING'].includes(peek().type) || (peek().type === 'MINUS' && tokens[pos + 1]?.type === 'NUMBER')
     || (peek().type === 'KEYWORD' && ['true', 'false', 'null'].includes(peek().value));
-  // `head[, head…] -> value` or `-> { block }`; `else -> value` or `else { block }`.
+  // `head[, head…] -> value` or `-> { block }`; `else -> value` or `else { block }`. A clause
+  // keeps its params as a function's: a literal head is a param the clause matches
+  // (notes/values-in-params-2026-12-04.md), a name a param, typed or not.
   function parseClause(lineMode) {
     if (atKw('else')) {
       take(); // else
       if (peek().type === '->') take();
-      return { isElse: true, heads: [], condition: null, body: parseClauseBody() };
+      return { isElse: true, params: [], condition: null, body: parseClauseBody() };
     }
-    const heads = [];
+    const params = [];
     let condition = null;
     for (;;) {
       if (LITERAL_START()) {
-        const values = [parseDefaultLiteral()];
-        while (peek().type === 'PIPE') { take(); values.push(parseDefaultLiteral()); }
-        heads.push({ kind: 'lit', values });
+        params.push(parseOneParam());
       } else if (peek().type === 'IDENT' && ['COMMA', '->'].includes(tokens[pos + 1]?.type)) {
-        heads.push({ kind: 'bind', name: take().value, type: null });
+        params.push({ name: take().value, type: null, positional: true });
       } else if (peek().type === 'LPAREN') {
         // `(n Integer)`, `(0, y)`: params, a value among them a literal head; any other
         // `( … )`, a condition.
         const save = pos;
-        let params = null;
-        try { params = parseFunctionParamsParen(); } catch { /* not params: a condition */ }
-        if (params && params.length && (peek().type === '->' || peek().type === 'COMMA')) {
-          heads.push(...params.map(p => (p.matchValues ? { kind: 'lit', values: p.matchValues } : { kind: 'bind', name: p.name, type: p.type ?? null })));
+        let ps = null;
+        try { ps = parseFunctionParamsParen(); } catch { /* not params: a condition */ }
+        if (ps && (ps.length || peek().type === '->') && (peek().type === '->' || peek().type === 'COMMA')) {
+          params.push(...ps);
         } else {
           pos = save;
           if (condition) throw new Error('A clause has one condition: join them with `and`');
@@ -2243,7 +2246,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       break;
     }
     expect('->');
-    return { heads, condition, isElse: false, body: parseClauseBody() };
+    return { params, condition, isElse: false, body: parseClauseBody() };
   }
   function parseClauseBody() {
     if (peek().type !== 'LBRACE') return { expr: parseExpr() };
@@ -2356,6 +2359,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     tokens.splice(last + 1, close - last);
     tokens.splice(pos, first - pos);
   }
+  // A function value as a named function's clause: its body a named one's, a lambda of one
+  // value replying it.
+  const namedClause = (name, fn, overloadMode) => Object.assign(
+    AST.functionDecl(name, fn.params, fn.body ? asNamedBody(fn.body) : [AST.reply([{ expr: fn.expr, type: null, positional: true }])], { overloadMode }),
+    fn.returnType ? { returnType: fn.returnType } : {}, fn.matchesInput ? { matchesInput: true } : {});
+  // An overload in parens bound to a name: that name's clauses, the first creating it unless
+  // it's added to (`f << ( … )`).
+  const clauseDecls = (name, group, mode) => group.clauses.map((fn, i) => namedClause(name, fn, i === 0 ? mode : 'append'));
   // The clauses of a paren group, up to its `)`.
   function parseClauseGroup() {
     const open = pos;
@@ -2366,6 +2377,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'COMMA') { expectItemBeforeComma(open, "an overload's clauses"); consume(); continue; }
       // A line of its own may be a clause of several bare heads: `0, y -> y`.
       const atLineStart = ['NEWLINE', 'BLOCK_SEP'].includes(tokens[pos - 1]?.type);
+      // An overload holds only functions: a value among them makes the group a tuple, and a
+      // pattern makes it an overload (notes/overloads-are-tuples-2026-12-15.md, "Entries").
       if (!clauseAhead(atLineStart)) throw new Error("Every entry of an overload is a clause: 'head -> value'");
       clauses.push(parseClause(atLineStart));
     }
@@ -4633,7 +4646,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return AST.objectLiteral(args.map(spreadEntry));
   }
 
-  function parseTypedAssign(body, { onEmptyClauses = null } = {}) {
+  function parseTypedAssign(body, { onEmptyClauses = null, onGroup = null } = {}) {
     // name Type = expr   — typed assignment (whitespace between name and type)
     // name *Type = expr  — ref declaration (prefix `*` is the cell sigil)
     const nameTok = take();
@@ -4657,6 +4670,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return;
     }
     let value = parseExpr();
+    // At file level, an overload in parens bound to a typed name is its clauses, as one bound
+    // untyped is, checked as one against the type (src/validate.js).
+    if (!isRefDecl && onGroup && value.clauseList && typeof typeName === 'string' && /[-=~]>/.test(typeName)) {
+      functionNames.add(name);
+      onGroup(name, value, typeName);
+      return;
+    }
     // A user type takes a bare-comma RHS — `p Point = 1, 2`
     // becomes a ObjectLiteral that the post-parse pass coerces into
     // `Point(1, 2)`. Slice 9 of types-implementation-plan-2026-04-27.
@@ -5422,10 +5442,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const isClauseGroup = t === 'LPAREN' && (() => { pos++; try { return clauseGroupAhead() === true; } finally { pos--; } })();
       if (isLiteral || isCtorCall || isClauseGroup) {
         const value = parseExpr();
-        // An overload bound to a public name is that function (src/clause_lists.js).
-        if (value.type === 'Function' && value.clauseList) {
-          return Object.assign(AST.functionDecl('@' + op, value.params, asNamedBody(value.body)), value.matchesInput ? { matchesInput: true } : {});
-        }
+        // An overload bound to a public name is its clauses (src/clause_lists.js).
+        if (value.type === 'Function' && value.clauseList) return clauseDecls('@' + op, value, 'create');
         const inferLitType = (v) => {
           if (!v) return null;
           if (v.type === 'IntLiteral') return 'Integer';
@@ -6365,7 +6383,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       } else if (isTypedAssignStart()) {
         // Top-level typed assignment: name : Type = expr
-        parseTypedAssign(constructorBody, { onEmptyClauses: (name, declaredType) => functions.push(Object.assign(AST.functionDecl(name, [], [], { emptyOverload: true }), { declaredType })) });
+        parseTypedAssign(constructorBody, {
+          onEmptyClauses: (name, declaredType) => functions.push(Object.assign(AST.functionDecl(name, [], [], { emptyOverload: true }), { declaredType })),
+          // The group's clauses, its first holding the type they're checked against.
+          onGroup: (name, value, declaredType) => {
+            const group = clauseDecls(name, value, 'create');
+            Object.assign(group[0], { declaredType });
+            const at = functions.length;
+            for (const d of group) d.ofGroup = at;
+            functions.push(...group);
+          },
+        });
       } else if (isBareTypeDeclStart()) {
         // Top-level bare type declaration: name Type
         const name = take().value;
@@ -6538,9 +6566,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               liveTextNames.add(op);
               continue;
             }
-            // An overload bound to a name is that function (src/clause_lists.js).
+            // An overload bound to a name is its clauses (src/clause_lists.js).
             if (value.type === 'Function' && value.clauseList) {
-              functions.push(Object.assign(AST.functionDecl(op, value.params, asNamedBody(value.body), { overloadMode: _identOverloadMode }), value.matchesInput ? { matchesInput: true } : {}));
+              functions.push(...clauseDecls(op, value, _identOverloadMode));
               continue;
             }
             // Service coercion: name = ref as { @method: ... }
@@ -7793,6 +7821,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       throw new Error(`A '*' file header is a factory's params and takes no DI ('${shown}') — declare DI with 'use' in the constructor body`);
     }
   }
+  // An overload in parens is a named overload before its clauses' declines are settled.
+  settleClauseCalls(result);
   settleDeclines(result);
   settleSilentDecls(result);
   settleBindValues(result, { skip: (fn, name) => typeof name === 'string' && name.endsWith('!') });
@@ -7801,7 +7831,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   settleUnusedMaps(result);
   settleSortFunctions(result);
   settleIndexedRefs(result);
-  settleClauseCalls(result);
   settleValueClauses(result);
   settleStatementIfs(result);
   captureReturnedCells(result);
@@ -8183,11 +8212,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     visit(program.actors);
   }
 
-  // A function or overload called where it's written (`v |> ( … )`) is a function of the
-  // actor it's in, `__clausesN`, called in its place. The names of the enclosing
-  // function it reads (params, locals) go along as arguments after its own. It's
-  // named with `!` when it writes, so the function calling it writes too: an
-  // anonymous function's writes are its definer's.
+  // An overload in parens (src/clause_lists.js), and a function's own overload (`g = …`,
+  // `g << …` in its body), is a named overload of the actor it's in, `__clausesN`: its clauses
+  // that name's (notes/overloads-are-tuples-2026-12-15.md, "Building it" B1). Called where it's
+  // written (`v |> ( … )`), the call is to it; bound in a body, the calls of that name after
+  // it are. The names of the enclosing function it reads (params, locals) go along as
+  // arguments before its own, a rest param last among them. It's named with `!` when it
+  // writes, so the function calling it writes too: an anonymous function's writes are its
+  // definer's. A function alone called where it's written is lifted so too.
   function settleClauseCalls(program) {
     let n = 0;
     const WRITE_NODES = new Set(['SetStatement', 'SetExpr', 'SetChain', 'StateAssign']);
@@ -8202,50 +8234,178 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') namesIn(v, out);
       return out;
     };
+    const isGroup = (v) => v?.type === 'Function' && !!v.clauseList;
+    const fnsOf = (v) => (isGroup(v) ? v.clauses : v?.type === 'Function' && !v.emptyOverload ? [v] : []);
+    // The names a body binds, with their types where they have one: not those of a function in it.
+    const bindsIn = (node, scope) => {
+      if (!node || typeof node !== 'object' || node.type === 'Function') return;
+      if (Array.isArray(node)) { node.forEach(x => bindsIn(x, scope)); return; }
+      if ((node.type === 'TypedAssign' || node.type === 'Assign') && typeof node.name === 'string' && !scope.has(node.name)) scope.set(node.name, node.typeNameEnc ?? 'Anything');
+      for (const item of (typeof node.type === 'string' && node.type.endsWith('DestructureAssign')) ? node.pattern || [] : []) if (item?.name && !scope.has(item.name)) scope.set(item.name, item.typeEnc ?? 'Anything');
+      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') bindsIn(v, scope);
+    };
+    const scopeOf = (params, body, outer) => {
+      const scope = new Map(outer);
+      for (const p of params || []) if (p.name) scope.set(p.name, p.typeEnc ?? 'Anything');
+      bindsIn(body, scope);
+      return scope;
+    };
+    // The reads of the name `from` in a node, of `to`: not in a function that binds `from` itself.
+    const renameRead = (node, from, to) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(x => renameRead(x, from, to));
+      if (node.type === 'Function' && (node.params || []).some(p => p.name === from)) return node;
+      const out = { ...node };
+      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') out[k] = renameRead(v, from, to);
+      if (['Identifier', 'RefRead', 'FnRef'].includes(node.type) && node.name === from) out.name = to;
+      if (node.sigil === from) out.sigil = to;
+      return out;
+    };
     for (const actor of program.actors || []) {
-      for (const fn of [...(actor.functions || [])]) {
-        if (!Array.isArray(fn.body)) continue;
-        // What the enclosing function binds, with its type where it has one.
-        const bound = new Map((fn.params || []).filter(p => p.name).map(p => [p.name, p.typeEnc ?? 'Anything']));
-        const bindIn = (list) => {
-          for (const st of list || []) {
-            if ((st.type === 'TypedAssign' || st.type === 'Assign') && st.name && !bound.has(st.name)) bound.set(st.name, st.typeNameEnc ?? 'Anything');
+      // The clauses as the actor's overload; `inPlace`, called where they're written, so an
+      // untyped head takes its arg's type (src/validate.js typeSlotLambdas).
+      const liftOverload = (fns, scope, inPlace) => {
+        const caps = [];
+        for (const f of fns) {
+          const own = new Set((f.params || []).map(p => p.name));
+          for (const x of namesIn(f.body ?? f.expr)) if (!own.has(x) && scope.has(x) && !caps.includes(x)) caps.push(x);
+        }
+        const name = `__clauses${n++}${fns.some(f => writes(f.body ?? f.expr)) ? '!' : ''}`;
+        fns.forEach((f, i) => {
+          // A param of the clause's own named as a name another reads from the function it's in:
+          // renamed in the clause, its key kept.
+          for (const p of f.params || []) {
+            if (!caps.includes(p.name)) continue;
+            const to = `${p.name}__own${i}`;
+            f = { ...f, params: f.params.map(q => (q === p ? { ...q, name: to, ...(q.positional === false && { key: q.key || q.name }) } : q)), body: renameRead(f.body, p.name, to), expr: renameRead(f.expr, p.name, to) };
           }
-        };
-        bindIn(fn.body);
+          const own = (f.params || []).map(p => (inPlace && p.typeEnc === undefined && !p.matchValues && !p.rest ? { ...p, typeEnc: 'Anything', fromSlot: true } : p));
+          const params = [...caps.map(x => ({ name: x, positional: true, typeEnc: scope.get(x), capture: true })), ...own];
+          const decl = namedClause(name, { ...f, params }, i === 0 ? 'create' : 'append');
+          // A clause's value is its reply, though it writes: a `!` function's tail isn't.
+          const last = decl.body[decl.body.length - 1];
+          if (name.endsWith('!') && (last?.type === 'ImplicitReturn' || last?.type === 'ExprStatement') && last.expr) decl.body = [...decl.body.slice(0, -1), AST.reply([{ expr: last.expr, type: null, positional: true }])];
+          actor.functions.push(decl);
+        });
+        return { name, caps };
+      };
+      const asValue = ({ name, caps }, shown) => {
+        if (caps.length) throw new Error(`${shown} reads ${caps.map(c => `'${c}'`).join(', ')} of the function it's in, so it's called where it's bound, not passed as a value`);
+        return AST.fnRef(name);
+      };
+      const callOf = (node, { name, caps }) => ({ ...node, callee: AST.identifier(name), args: [...caps.map(x => AST.identifier(x)), ...node.args] });
+      // The reads of a body-local overload `g` after its binds: calls of it, and it as a value.
+      const rename = (node, g, lifted) => {
+        if (!node || typeof node !== 'object') return node;
+        if (Array.isArray(node)) return node.map(x => rename(x, g, lifted));
+        if (node.type === 'Function' && (node.params || []).some(p => p.name === g)) return node;
+        if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && node.callee.name === g) return callOf({ ...node, args: rename(node.args, g, lifted) }, lifted);
+        if ((node.type === 'Identifier' || node.type === 'FnRef') && node.name === g) return asValue(lifted, `The overload '${g}'`);
+        const out = { ...node };
+        for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') out[k] = rename(v, g, lifted);
+        return out;
+      };
+      // The clauses of the actor's function `name`; one of them as a function that calls it with
+      // its args, or, taking a rest (which no call spreads), as a copy of it.
+      const clausesOf = (name) => (actor.functions || []).filter(f => f.type === 'FunctionDecl' && f.name === name && !f.actorDef && !f.emptyOverload);
+      const forwarding = (name, clause) => {
+        if ((clause.params || []).some(p => p.rest)) return AST.functionNode(clause.params.map(p => ({ ...p })), structuredClone(clause.body));
+        // Named apart from the names of the function it's called in, which go along with it.
+        const params = (clause.params || []).map((p, i) => ({ ...p, name: `__fwd${i}` }));
+        const named = params.filter(p => p.positional === false && !p.rest);
+        const args = [
+          ...params.filter(p => p.positional !== false && !p.rest).map(p => AST.identifier(p.name)),
+          ...(named.length ? [{ type: 'NamedArgsBag', fields: Object.fromEntries(named.map(p => [p.key || p.name, AST.identifier(p.name)])) }] : []),
+        ];
+        return AST.functionNode(params, null, { expr: { type: 'FunctionCallExpr', callee: AST.identifier(name), args } });
+      };
+      // A tuple of functions: each slot one of the actor's (`&f`) or one written there.
+      const ofFns = (v) => ['ObjectLiteral', 'ObjectConstructor'].includes(v?.type) && v.args?.length
+        && v.args.every(a => a.positional && ((a.expr?.type === 'FnRef' && clausesOf(a.expr.name).length) || fnsOf(a.expr).length));
+      const liftTuple = (v, scope) => liftOverload(v.args.flatMap(a => (a.expr.type === 'FnRef' ? clausesOf(a.expr.name).map(c => forwarding(a.expr.name, c)) : fnsOf(a.expr))), scope, false);
+      // The calls of `h` in a node, to `to`: not in a function that binds `h` itself.
+      const callsOf = (node, h, lifted) => {
+        if (!node || typeof node !== 'object') return node;
+        if (Array.isArray(node)) return node.map(x => callsOf(x, h, lifted));
+        if (node.type === 'Function' && (node.params || []).some(p => p.name === h)) return node;
+        const out = { ...node };
+        for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') out[k] = callsOf(v, h, lifted);
+        return node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && node.callee.name === h ? callOf(out, lifted) : out;
+      };
+      // A statement list's own overloads: a name bound to a group, or to a function added to.
+      const settleList = (list, scope) => {
+        const binds = (s) => s?.type === 'Assign' && typeof s.name === 'string' && s.value?.type === 'Function';
+        // One declared a function type (`f (Integer) -> (Text) = ()`) is that one type: its
+        // clauses are checked against it where they're bound (src/validate.js).
+        const declared = new Set(list.filter(s => s?.type === 'TypedAssign' || (binds(s) && s.value.emptyOverload && (s.value.declaredType != null || s.value.declaredTypeEnc !== undefined))).map(s => s.name));
+        const names = [...new Set(list.filter(s => binds(s) && !declared.has(s.name) && (isGroup(s.value) || s.value.overloadMode === 'append')).map(s => s.name))];
+        let out = list;
+        // A name bound once to a tuple of the actor's functions (`h = (&f, &g)`): called, it tries
+        // their clauses in order, each forwarding to its function; read, it's the tuple
+        // (notes/overloads-are-tuples-2026-12-15.md, "Tuples of functions as values").
+        for (const s of list.filter(x => x?.type === 'Assign' && ofFns(x.value))) {
+          if (list.filter(x => x?.type === 'Assign' && x.name === s.name).length !== 1) continue;
+          const lifted = liftTuple(s.value, scope);
+          const at = out.indexOf(s);
+          out = out.map((x, i) => (i > at ? callsOf(x, s.name, lifted) : x));
+          // Only called, it's no value: its bind goes.
+          if (!out.some((x, i) => i > at && namesIn(x).has(s.name))) out = out.filter(x => x !== s);
+        }
+        for (const g of names) {
+          const at = out.map((s, i) => (binds(s) && s.name === g ? i : -1)).filter(i => i >= 0);
+          const fns = at.flatMap(i => fnsOf(out[i].value));
+          if (!fns.length) continue;
+          const lifted = liftOverload(fns, scope, false);
+          const first = at[0];
+          out = out.flatMap((s, i) => (at.includes(i) ? [] : i > first ? [rename(s, g, lifted)] : [s]));
+        }
+        return out;
+      };
+      const lift = (node, scope) => {
+        if (!node || typeof node !== 'object') return node;
+        if (Array.isArray(node)) {
+          const list = node.some(s => s?.type === 'Assign') ? settleList(node, scope) : node;
+          const out = list.map(x => lift(x, scope));
+          return out.some((x, i) => x !== node[i]) || list !== node ? out : node;
+        }
+        if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Function') {
+          const lifted = liftOverload(fnsOf(node.callee), scope, true);
+          return callOf({ ...node, args: lift(node.args, scope) }, lifted);
+        }
+        if (isGroup(node)) return asValue(liftOverload(node.clauses, scope, false), 'An overload in parens');
+        if (node.type === 'Function') {
+          const inner = scopeOf(node.params, node.body ?? node.expr, scope);
+          const body = node.body ? lift(node.body, inner) : node.body;
+          const expr = node.expr ? lift(node.expr, inner) : node.expr;
+          return body === node.body && expr === node.expr ? node : { ...node, body, ...(node.expr !== undefined && { expr }) };
+        }
         // A node is copied only when something under it is lifted: the rest (encoded
         // types among them, which compare by identity) stay as they are.
-        const lift = (node) => {
-          if (!node || typeof node !== 'object') return node;
-          if (Array.isArray(node)) {
-            const out = node.map(lift);
-            return out.some((x, i) => x !== node[i]) ? out : node;
-          }
-          if (node.type === 'Function') return node;
-          if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Function') {
-            const list = node.callee;
-            const own = new Set(list.params.map(p => p.name));
-            const free = [...namesIn(list.body ?? list.expr)].filter(x => !own.has(x) && bound.has(x));
-            const name = `__clauses${n++}${writes(list.body) ? '!' : ''}`;
-            const params = [
-              // An untyped head takes the subject's type, which validation knows (src/validate.js typeSlotLambdas).
-              ...list.params.map(p => (p.typeEnc === undefined ? { ...p, typeEnc: 'Anything', fromSlot: true } : p)),
-              ...free.map(x => ({ name: x, positional: true, typeEnc: bound.get(x) })),
-            ];
-            // A lambda of one value replies it.
-            const body = list.body ? asNamedBody(list.body) : [AST.reply([{ expr: list.expr, type: null, positional: true }])];
-            actor.functions.push(Object.assign(AST.functionDecl(name, params, body), list.returnType ? { returnType: list.returnType } : {}, list.matchesInput ? { matchesInput: true } : {}));
-            return { ...node, callee: AST.identifier(name), args: [...lift(node.args), ...free.map(x => AST.identifier(x))] };
-          }
-          let out = node;
-          for (const [k, v] of Object.entries(node)) {
-            if (k === 'loc' || !v || typeof v !== 'object') continue;
-            const lifted = lift(v);
-            if (lifted !== v) { if (out === node) out = { ...node }; out[k] = lifted; }
-          }
-          return out;
-        };
-        fn.body = lift(fn.body);
+        let out = node;
+        for (const [k, v] of Object.entries(node)) {
+          if (k === 'loc' || !v || typeof v !== 'object') continue;
+          const lifted = lift(v, scope);
+          if (lifted !== v) { if (out === node) out = { ...node }; out[k] = lifted; }
+        }
+        return out;
+      };
+      // One of the file's own, bound once to a tuple of its functions: its calls in a function
+      // that doesn't bind the name itself.
+      for (const s of (actor.initBody || []).filter(x => x?.type === 'StateAssign' && ofFns(x.value))) {
+        if ((actor.initBody || []).filter(x => x?.name === s.name).length !== 1 || (actor.stateVarDecls || []).some(v => v.name === s.name && v.isRef)) continue;
+        const lifted = liftTuple(s.value, new Map());
+        for (const fn of actor.functions) {
+          if (!Array.isArray(fn.body) || scopeOf(fn.params, fn.body, new Map()).has(s.name)) continue;
+          fn.body = callsOf(fn.body, s.name, lifted);
+        }
+      }
+      // A file's own given a group (a cell's, `f *(Integer) -> (Text) = ( … )`): its value.
+      if (Array.isArray(actor.initBody)) actor.initBody = actor.initBody.map(s => lift(s, new Map()));
+      // The clauses lifted along the way are walked too: an overload in a clause's body.
+      for (let i = 0; i < (actor.functions || []).length; i++) {
+        const fn = actor.functions[i];
+        if (!Array.isArray(fn.body)) continue;
+        fn.body = lift(fn.body, scopeOf(fn.params, fn.body, new Map()));
       }
     }
   }

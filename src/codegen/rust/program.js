@@ -4,8 +4,8 @@ import { wireDefault } from '../../type_defaults.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { markSendScopes, lambdaValue, lambdaArmRows } from '../send_scopes.js';
-import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
+import { markSendScopes, lambdaValue, lambdaArmRows, liftedArms } from '../send_scopes.js';
+import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
 // The state key of each name an actor answers `$get` for, by class ("" is the
 // file) and wire token, and whether it's a public cell (open to anyone). The
@@ -932,7 +932,7 @@ ${targetClauses}
 })()}
 ${inspectableFunctions(actor).length ? `        // A function reads as its address, typed with its signature (src/codegen/fn_signature.js).
         if let Some((addr, sig)) = match test.get("get").and_then(|v| v.as_str()).unwrap_or("") {
-${inspectableFunctions(actor).map(f => `            ${JSON.stringify(fnKey(f))} => Some((${JSON.stringify(fnAddress(f))}, json!(${JSON.stringify(fnSignatureForm(f))}))),`).join('\n')}
+${inspectableFunctions(actor).map(f => `            ${JSON.stringify(fnKey(f))} => Some((${JSON.stringify(fnAddress(f))}, json!(${JSON.stringify(fnValueForm(actor.functions, f.name))}))),`).join('\n')}
             _ => None,
         } {
             let mut resp = Map::new();
@@ -2575,7 +2575,7 @@ ${ownerAtArms}        None
   // the file actor's, ""), with the arm that answers it.
   const armRows = lambdaArmRows([
     ...G.ctx.lambdaHandlers.map(lh => [lh.selector ?? G.ctx.lambdaHandlers.find(h => h.name === lh.name && h.selector)?.selector, lh.fn]),
-    ...(allActors || []).flatMap(a => (a.functions || []).filter(f => /^@\d+$/.test(f.name ?? '')).map(f => [f.name, f])),
+    ...(allActors || []).flatMap(a => liftedArms(a.functions)),
   ]);
   const lambdaArmFn = `// A request to a lambda's address, or a call through its value, runs the arm that answers it.
 // A class as the table keys it: bare, in lower case (~Box, Box__pub: box).
@@ -4524,6 +4524,7 @@ function codegenRust(ast, options = {}) {
   // Set publicFnNames for bare-name self-send routing
   const mainActor0 = active.find(a => !a.name) || active[0];
   G.ctx.actorFnDecls = new Map(mainActor0.functions.filter(f => f.name && !f.actorDef).map(f => [f.name, f]));
+  G.ctx.actorFns = mainActor0.functions;
   G.ctx.publicFnNames = new Set(mainActor0.functions.filter(f => _isPublic(f) && !f.actorDef).map(f => f.name));
   for (const a of active) {
     a.functions.filter(f => _isPublic(f) && !f.actorDef).forEach(f => G.ctx.publicFnNames.add(f.name));

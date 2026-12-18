@@ -10,7 +10,7 @@
 //   supertypes  a class instance's type to its ancestors' types
 //   remoteName  a type to the name a remote's document gives it, or null
 
-import { isUnion, members, isList, listElement, isInstance, intern, unionOf } from './type_enc.js';
+import { isUnion, members, isList, listElement, isInstance, intern, unionOf, isFn, fnSignatures, isNamedEntries } from './type_enc.js';
 import { isShapeEnc } from './shape_holds.js';
 
 // What a literal's own type is, and the wider types that take it: an Integer literal a Decimal or
@@ -72,6 +72,11 @@ export function assignable(from, to, opts = {}) {
     return members(to).some(m => assignable(from, m, opts) === true);
   }
   if (isUnion(from)) return false;
+  // A function is wanted: one of a function value's clauses takes each of its profiles' args
+  // and gives what it gives (notes/overloads-are-tuples-2026-12-15.md, item 4).
+  if (isFn(from) && (to === 'Function' || isFn(to))) {
+    return to === 'Function' || fnSignatures(to).every(want => fnSignatures(from).some(sig => clauseFits(sig, want, opts)));
+  }
   // A List takes a List whose elements fit; a bare `List` (a document's) takes any List.
   if (isList(from) && (to === 'List' || isList(to))) {
     return to === 'List' || assignable(listElement(from), listElement(to), { ...opts, literal: null }) === true;
@@ -82,6 +87,23 @@ export function assignable(from, to, opts = {}) {
   if (opts.remoteName && opts.remoteName(from) !== null && opts.remoteName(from) === to) return true;
   // A class's instance is its ancestors'.
   return !!opts.supertypes?.(from)?.includes(to);
+}
+
+// A clause's profile in place of one wanted: the same args, each wanted one its param takes,
+// and a reply the wanted one takes; a wanted one replying nothing, or silent, any reply (none is
+// read). Whether it writes is src/effects.js's.
+function clauseFits(sig, want, opts) {
+  const slots = (list) => (list || []).flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([k, t]) => [k, t]) : [[null, e]]));
+  const takes = (g, w) => g === undefined || w === undefined || g === 'Anything' || w === 'Anything' || g === w || assignable(g, w, { ...opts, literal: null }) === true;
+  const has = slots(sig.args);
+  const given = slots(want.args);
+  if (has.length !== given.length || !has.every(([k, t], i) => k === given[i][0] && takes(given[i][1], t))) return false;
+  if (!want.re || (Array.isArray(want.re) && !isUnion(want.re) && want.re.length === 0)) return true;
+  if (!sig.re) return false;
+  if (isUnion(sig.re) || isUnion(want.re)) return JSON.stringify(sig.re) === JSON.stringify(want.re) || isUnion(want.re);
+  const re = slots(sig.re);
+  const wanted = slots(want.re);
+  return re.length === wanted.length && re.every(([k, t], i) => k === wanted[i][0] && takes(t, wanted[i][1]));
 }
 
 // A literal that `to` takes by widening, written as a literal of the type that takes it: an

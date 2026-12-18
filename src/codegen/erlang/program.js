@@ -5,8 +5,8 @@ import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
-import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey } from '../send_scopes.js';
-import { inspectableFunctions, fnSignatureForm, fnAddress, fnKey } from '../fn_signature.js';
+import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey, liftedArms } from '../send_scopes.js';
+import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
 // ── Program-level codegen for Erlang ─────────────────────────────────────────
@@ -838,7 +838,11 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
 
   // Build arity check for overloads — always applied (not bypassed by From)
   let arityCheck = '';
-  if (hasOverloads && params.length > 0) {
+  if (hasOverloads) {
+    // A rest param takes the positionals past the others, any number, its args bound under its
+    // name; a clause of no params, a call of none.
+    const restParam = params.find(p => p.rest);
+    const S = restParam && !params.some(p => p.positional && !p.rest) ? erlVarName(restParam.name) : 'S';
     const posParams = params.filter(p => p.positional && !p.rest);
     const posCount = posParams.length;
     const requiredPosCount = posParams.filter(p => !p.defaultValue).length;
@@ -846,16 +850,16 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
     const namedKeys = namedParams.filter(p => !p.defaultValue).map(p => p.key || p.name);
     const totalNamedCount = namedParams.length;
     const checks = [];
-    if (posCount > 0) {
-      if (requiredPosCount === posCount) {
-        checks.push(`length(S_pos) =:= ${posCount}`);
-      } else {
-        checks.push(`length(S_pos) >= ${requiredPosCount} andalso length(S_pos) =< ${posCount}`);
-      }
+    if (restParam) {
+      if (requiredPosCount > 0) checks.push(`length(${S}_pos) >= ${requiredPosCount}`);
+    } else if (requiredPosCount === posCount) {
+      checks.push(`length(${S}_pos) =:= ${posCount}`);
+    } else {
+      checks.push(`length(${S}_pos) >= ${requiredPosCount} andalso length(${S}_pos) =< ${posCount}`);
     }
-    for (const k of namedKeys) checks.push(`lists:keymember(${erlString(k)}, 1, S_named)`);
-    if (namedParams.length > 0) checks.push(`length(S_named) =< ${totalNamedCount}`);
-    if (checks.length > 0) arityCheck = checks.join(' andalso ');
+    for (const k of namedKeys) checks.push(`lists:keymember(${erlString(k)}, 1, ${S}_named)`);
+    if (!restParam) checks.push(`length(${S}_named) =< ${totalNamedCount}`);
+    arityCheck = checks.length ? checks.join(' andalso ') : 'true';
   }
 
   const I = '    ';
@@ -1020,11 +1024,14 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
   if (arityCheck) {
     // For overloaded functions: hoist bv_object_pack before the condition,
     // remove it from param lines, and add arity check to condition
-    const bodyLines = lines.filter(l => !/bv_object_(args|pack|shaped)\(Payload/.test(l));
+    const bodyLines = lines.filter(l => !/bv_object_(args|pack|shaped)\(Payload|lists:nthtail\(min\(/.test(l));
     const bodyBlock = onceBody(fn, bodyLines.length > 0 ? bodyLines.join('\n') + '\n' + replyBlock : replyBlock, I);
     const rest = params.find(p => p.rest);
     const named = params.some(p => p.positional === false && !p.rest);
-    const structPackLine = rest
+    const others = params.filter(p => p.positional && !p.rest).length;
+    const structPackLine = rest && others
+      ? `${I}{S_pos, S_named} = bv_object_args(Payload, Message, ${named}),\n${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = {lists:nthtail(min(${others}, length(S_pos)), S_pos), S_named},`
+      : rest
       ? `${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = bv_object_args(Payload, Message, ${named}),`
       : `${I}{S_pos, S_named} = bv_object_args(Payload, Message, ${named}),`;
     const fullCondition = typeCheck ? `${arityCheck} andalso ${typeCheck}` : arityCheck;
@@ -2007,7 +2014,7 @@ ${putLines},
   const testTypeClauses = [
     // A cell's tag as a reply's: its type's, else what it holds (a null, an inferred type's value).
     ...allStateNames.map(n => `        ${erlOp(n)} -> ${erlSlotTag(ctx, orAny(stateTypeMap.get(n)), `get(${erlStateKey(ctx, n)})`)}`),
-    ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlJson(fnSignatureForm(f))}`),
+    ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlJson(fnValueForm(actor.functions, f.name))}`),
   ].join(';\n');
   // Build target routing for child actor refs
   const childRefRoutes = [];
@@ -2644,7 +2651,7 @@ bv_unwire_payload(Message, Payload0) ->
   // the file actor's, `<<>>`), with the arm that answers it.
   const armRows = lambdaArmRows([
     ...ctx.lambdaHandlers.map(lh => [lambdaSelector(ctx, lh), lh.fn]),
-    ...allActors.flatMap(a => (a.functions || []).filter(f => /^@\d+$/.test(f.name ?? '')).map(f => [f.name, f])),
+    ...allActors.flatMap(a => liftedArms(a.functions)),
   ]).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
   const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
 ${armRows.join('\n')}
@@ -2812,6 +2819,7 @@ export function codegenErlang(ast, options = {}) {
   const _isPublicFn = f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update');
   ctx.actorFnNames = new Set(mainActor.functions.filter(_isPrivate).map(f => f.name));
   ctx.actorFnDecls = new Map(mainActor.functions.map(f => [f.name, f]));
+  ctx.actorFns = mainActor.functions;
   ctx.publicFnNames = new Set(mainActor.functions.filter(f => _isPublicFn(f) && !f.actorDef).map(f => f.name));
   for (const a of active) {
     a.functions.filter(_isPrivate).forEach(f => ctx.actorFnNames.add(f.name));
