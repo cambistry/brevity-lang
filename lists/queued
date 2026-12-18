@@ -1,4 +1,3 @@
-rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
 a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
