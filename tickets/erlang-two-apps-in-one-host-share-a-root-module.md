@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-two-apps-in-one-host-share-a-root-module
 ---
 # Erlang: two apps in one host share a root module
 
