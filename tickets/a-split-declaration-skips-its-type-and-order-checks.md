@@ -34,3 +34,66 @@ Wanted, so the docs can say it plainly:
 - decide: assignment in both branches of an `if` (likely yes), and the file-level form
 
 Once it lands, `values/index.md` and `operators/index.md` state the rule.
+
+## Decided (2026-12-17, defaults the ticket leaned to)
+
+- **Assignment in both branches of an `if`:** yes, as each branch's last statement (an `else if`
+  chain with a final `else` too); the `if` is then the bind's value.
+- **The file-level form:** the same rule; `x Integer`, then `x = 42`, is `x Integer = 42`.
+
+Design: `notes/split-declarations-2026-12-17.md`.
+
+## Done
+
+- `src/split_decls.js` (`settleSplitDecls`, run as the parse ends): a name declared without a
+  value is the one-line typed bind at its assignment, so its value is checked as `x Integer = 42`
+  is, and generated as it is on every target. Refused: a read before the assignment (a closure
+  made before it too), a second assignment, an assignment on only some paths (one branch, before
+  a branch's last statement, in a loop). Each message names the line.
+- A declaration of a name already bound, declared again, or followed by a typed bind of it stays
+  a type annotation (`types/type_declaration.test.js`'s `@hoisting`, `@tripleDecl` and the
+  Conflicting errors pass unchanged).
+- `functions/lineal_form.test.js` asserted a lineal body's `n Integer` read unassigned compiles,
+  as if it were a param (`double(5)`); it isn't a form (params are in the header,
+  `notes/lineal-definitions-2026-11-25.md`, and on `main` such a function answers `bad_op` to an
+  arg). The test asserts it's refused.
+- Rust: a Text literal bound in a branch of an `if` that is a typed bind's value built
+  `let t: String = "a"` (`main` too, from the one-line form): `.to_string()` added.
+- `Assign` nodes keep their line (`loc`), for the messages.
+- Docs: `values/index.md` and `operators/index.md` state the rule.
+- Tests: `__tests__/operators/split_declaration.test.js`, runtime on every target (a body, a term,
+  a lambda, a file's, both branches, an `else if` chain) and the compile errors.
+
+Follow-up (top of To Do): `a-split-declaration-rebinds-as-the-one-line-form-does`: a one-line
+typed bind can be rebound, a split one is assigned once (as this ticket asked); the user's call.
+
+### Probed
+
+`main` (a8904869) beside the branch; runtime on js, erlang and rust.
+
+| Shape | `main` | branch |
+|---|---|---|
+| declare, assign, use (body, lambda, file) | works | works, typed as declared, all three |
+| use before assign | compiles; errors at run time | refused: "'x' is read before it's assigned (line 4)" |
+| declared, never assigned, used | compiles; errors at run time | refused, the same |
+| assigned twice | compiles; the second wins | refused: "'x' is assigned twice (line 5)" |
+| `x Integer` then `x = "a"` | replies `"a"` typed `Integer` | refused: "Cannot bind 'x Integer' to a value that is Text" |
+| `p Point` then `p = (x: 1, y: 2)` | compiles, `p.x` replies no `re` | refused: "Cannot bind 'p Point'" |
+| assigned in both branches (and an `else if` chain) | refused: "Cannot re-bind 'x' inside an if block" | `a!`/`b`, `one`/`none`, all three |
+| assigned in one branch | refused (re-bind) | refused: "'x' isn't assigned on every path (line 5)" |
+| read in the `if`'s condition, then assigned in its branches | refused (re-bind) | refused: read before assigned |
+| assigned in a `repeat while` body | refused: "Cannot re-bind 'x' inside a while block" | refused: not on every path |
+| a closure reading it, made before the assignment | compiles | refused: read before assigned |
+| file level: declare, then assign | refused: "Conflicting type declarations" | works, all three |
+| file level: assigned twice | refused (Conflicting) | refused: assigned twice |
+| file level: read by another file bind before the assignment | refused (Conflicting) | refused: read before assigned |
+| in a class's function | works | works, all three |
+| guard between declaration and assignment (`if (c) { return 0 }`) | works | works, all three |
+| a lineal (`-->`) handler's body | works | works, all three |
+| a named reply (`return w: w`) | works | works, all three |
+| a writer (`@bump!`), the value written to a cell | works | works, all three |
+| `x = 1`, then `x Integer` (annotation after) | works | works |
+| `x Integer`, then `x Integer = 5` | works | works |
+
+Not probed: a split declaration in a `catch` body; a destructure (`a, b = …`) as the assignment
+of a declared name (it binds as before: not lowered).
