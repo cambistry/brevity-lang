@@ -15,7 +15,6 @@ erlang-two-apps-in-one-host-share-a-root-module
 rust-a-tuple-bound-in-a-lambda-doesn-t-build
 rust-a-lambda-s-own-rest-param-doesn-t-build
 rust-a-recursive-local-function-s-destructure-has-no-generation
-rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build
 a-rest-param-replied-whole
 erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
