@@ -27,3 +27,29 @@ function passing its own private function.
 
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
 - `a private function passed by name to an instance`
+
+## Blocked
+
+Waits on `rust-a-function-in-a-list-of-mixed-types-is-tagged-text` (Review) landing: on its branch
+a function referenced by name is its address on erlang and rust (`#<:~helper>`, cc1f0d85); on
+`main` erlang passes the bare op (`<<"~helper">>`), which only the actor holding it can read.
+This ticket builds on that.
+
+Probed (2026-12-18): `k.f(&helper)`, and a class's function passing its own private function
+(`Bx = *() -> { own = () : Integer -> { return 15 }; @pass = { return k.f(&own) } }`):
+
+| | `main` (2bfac507) | that branch |
+|---|---|---|
+| js | `14`; `15` | the same |
+| erlang | `ex: error`, both | the same |
+| rust | `ex: error`, both | the same |
+
+Cause, on that branch: the address goes down to the instance as `#<:~helper>`, which the instance
+reads as its own. A lambda's goes down parent-relative (`bv_fn_down_` erlang, `bv_fn_down` rust:
+`#<:@0>` to `#<..:@0>`, by `bv_lambda_arm_`), so the instance's call comes back up to us; an own
+function's isn't translated.
+
+Next, once it lands: translate an own function's address on the way down as a lambda's is (the
+actor has the function), both targets; the class case (a class's own private function, its
+address relative to the class's actor); runtime tests on every target; the Probed table; the
+full suite.
