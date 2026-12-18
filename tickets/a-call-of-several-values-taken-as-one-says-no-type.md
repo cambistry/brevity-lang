@@ -32,20 +32,8 @@ Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and 
 
 What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
 
-## Blocked
+## Decision (the user, 2026-12-18)
 
-**Question:** close it? Nothing is left to change on `main` 2bfac507.
-
-- `@b` (`k: b.pair()`) and `@c` (`k: w()`) are refused with "'…' replies Integer, Integer, and
-  this takes one value", in `types/reply_shape_matrix.test.js` (`REFUSED`, the `named` form),
-  on every project that runs it.
-- `@a` (`v = pair()`) says "'v' needs a type". That is the message the user's note settles:
-  `notes/a-tuple-shape-types-only-a-function-2026-12-16.md`, "A bind takes one value: `x = two()`
-  fails ("'x' needs a type"); several values are taken apart, `a, b = two()`". The matrix expects
-  it (`REFUSED`, the `bound` form).
-- "No test covers it at run time": each is a compile error, so there is no run time; the matrix
-  checks each refusal on js, erlang, rust and browser.
-
-Options: (a) Done as it stands on `main` (leaning); (b) a different message for `v = pair()`,
-such as "'pair()' replies Integer, Integer, and a bind takes one value; take them apart:
-`a, b = pair()`", against the note's wording. No branch work.
+An untyped bind of a call of several values (`v = pair()`) is refused by its arity, not as a name
+with no type: the message says the call replies several values and a bind takes one, and how to
+take them apart (`a, b = pair()`). "Write it: 'v T = …'" goes: a typed bind of it is refused too.
