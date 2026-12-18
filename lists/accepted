@@ -35,3 +35,4 @@ a-guarded-call-on-a-nullable-cell-s-instance-replies-wrong
 erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
 a-call-of-a-function-taken-from-a-list-has-no-type
 a-rest-param-replied-whole
+rust-a-recursive-local-function-s-destructure-has-no-generation
