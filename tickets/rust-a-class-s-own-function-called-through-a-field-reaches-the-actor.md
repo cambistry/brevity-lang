@@ -1,5 +1,6 @@
 ---
 created: 2026-12-14
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-class-s-own-function-called-through-a-field-reaches-the-actor
 ---
 # Rust: a class's own function called through a field reaches the actor
 
