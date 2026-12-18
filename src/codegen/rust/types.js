@@ -1476,7 +1476,8 @@ export function holdsAddress(node) {
   if (G.ctx.localInstanceVars?.has(node.name)) return true;
   const b = node.binding;
   // A lambda's param holds what it's given, an instance's ref or an address: reached as its value.
-  if (!b || b.kind !== 'value' || b.lambdaParam || G.ctx.stateVarNames.has(node.name)) return false;
+  // A dependency is reached as itself, by its own address.
+  if (!b || b.kind !== 'value' || b.lambdaParam || G.ctx.stateVarNames.has(node.name) || G.ctx.dependencyNames?.has(node.name)) return false;
   const t = rustNameTy(node);
   // One typed as a dependency's instance (\`f = mk()\`, mk replying a \`File\`) holds its address.
   return t === undefined || t === 'Anything' || !!G.ctx.dependencyTypes?.has(t) || (!!G.ctx.remoteClassNames?.has(typeText(t, G.ctx.depAliases)) && !G.ctx.actorInfo?.has(classNameOf(t)));
