@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: ed503402
 ---
 # Design: messaging a plover host
 
