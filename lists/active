@@ -2,3 +2,4 @@ inter-actor-piping
 a-function-passed-to-another-file-actor-is-refused-unhandled
 a-service-read-passed-to-a-list-function-isn-t-its-value
 erlang-two-apps-in-one-host-share-a-root-module
+a-returned-if-of-calls-of-several-values-fails-at-run-time

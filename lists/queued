@@ -1,4 +1,3 @@
-a-returned-if-of-calls-of-several-values-fails-at-run-time
 a-positional-destructure-of-a-mixed-reply-binds-the-whole-tuple
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-class-s-own-function-called-through-a-field-reaches-the-actor
