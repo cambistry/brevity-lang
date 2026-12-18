@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-remote-class-made-in-a-lambda-errors
 ---
 # js: a remote class made in a lambda errors
 
