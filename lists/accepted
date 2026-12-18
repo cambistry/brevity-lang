@@ -28,4 +28,3 @@ a-positional-destructure-of-a-mixed-reply-binds-the-whole-tuple
 rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
 a-returned-if-of-calls-of-several-values-fails-at-run-time
 erlang-a-call-on-an-actor-replied-through-anything-goes-to-null
-erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
