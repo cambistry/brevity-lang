@@ -1,17 +1,4 @@
-a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
-a-call-of-a-function-taken-from-a-list-has-no-type
 a-class-profile-s-bare-positional-type-is-read-as-a-param-name
-erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
-js-a-lambda-held-in-a-cell-called-errors
 a-value-that-isn-t-a-scalar-interpolates-differently-on-each-target
 js-a-list-in-interpolation-is-object-object
-a-call-of-a-value-that-isn-t-a-function-isn-t-refused
-an-overload-piped-inside-another-overload-s-clause-fails
 a-list-indexed-with-brackets-compiles-to-broken-code
-erlang-a-set-through-a-child-block-may-reply-before-its-subscription-update
-a-local-overload-called-as-the-reply-replies-ty-f
-a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust
-a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js
-rust-a-function-named-call-doesn-t-build
-rust-a-map-s-braced-function-ending-in-return-doesn-t-build
-rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound
