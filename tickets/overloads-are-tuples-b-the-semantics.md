@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/overloads-are-tuples-b-the-semantics
+commit: https://github.com/cambistry/brevity-lang/commit/6381c69307f2581107a7eed0adcfd036bc81fd38
 ---
 # Overloads are tuples, Stage B: a clause group is an overload
 
