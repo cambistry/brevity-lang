@@ -1,3 +1,5 @@
+a-function-bound-again-in-a-body-compiles
+a-value-bound-again-at-file-level-is-an-internal-error
 erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong
 a-union-arg-to-a-builtin-s-typed-param-isn-t-refused
 rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build

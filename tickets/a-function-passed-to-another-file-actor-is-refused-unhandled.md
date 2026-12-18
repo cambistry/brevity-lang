@@ -58,18 +58,28 @@ may deadlock once the call is accepted; that's a design question to raise then.
 
 ## Decided (2026-12-18, the user, on unblocking)
 
-- **A body's own function value, passed out, is answered while the body runs** (option (a)): a
-  call at a function the body has published by passing it is admitted before the body ends, as
-  the reply to the body's own call reaches it; the callback is causally inside that call. Every
-  other request to the actor still waits for the body (opre/README.md).
-- **The function reads only names bound before the line that passes it:** reading one bound
-  after it (`g = () -> r`, then `r Integer = S.f(&g)`) is a compile error, the body's
-  read-before-assignment rule carried through the function (and through what it calls). So a
-  callback never sees an actor half built. The user: "this is not a scripting language -- this is
-  all compiled."
-- Options (b), the host naming the deadlock, and (c), leaving it to the program, are not taken.
-- The rule outlasts the ticket: into `notes/` before it closes (a host-contract note beside
-  opre/README.md's holding rule).
+- **(a): a body's own function value, passed out, is answered while the body runs.** A call at a
+  function value the body has passed out is admitted before the body ends, as the reply to the
+  body's own call reaches it: the callback is causally inside that call. Every other request to
+  the actor still waits for the body (opre/README.md).
+- **The callback calls the value that was passed, not the name.** `S.f(&g)` hands over the
+  function as it stands at that line, with the names it reads as bound there; it's addressed as
+  that value (one address per binding, as a lambda's `@N` is), never resolved by the label `~g`
+  in a scope still running. In a handler this holds already: `g = 5`, `fn = () -> g`, `g = 6`,
+  `fn()` replies 5.
+- **At file level, a function passed out in the body reads only names bound before that line:**
+  reading one bound after it (`fn = () -> r`, then `S.f(&fn)`, then `r = 5`) is a compile error.
+  A file's functions otherwise read names bound after them (a handler runs once the body has), so
+  this is the one case the passing line bounds. The user: "this is not a scripting language --
+  this is all compiled."
+- Not taken: (b) the host naming the deadlock; (c) leaving it to the program.
+- Related, the user (2026-12-18): a function or constructor is never bound again (bug
+  `a-function-bound-again-in-a-body-compiles`), and an overload isn't extended after it's
+  referenced in a scope (`an-overload-is-extended-only-before-it-s-referenced`, To Do;
+  notes/overload-extended-before-reference-2026-12-18.md). Both keep "the value that was passed"
+  one function.
+- The admission rule outlasts the ticket: into `notes/` before it closes, beside opre/README.md's
+  holding rule.
 
 ### State when it was blocked
 
