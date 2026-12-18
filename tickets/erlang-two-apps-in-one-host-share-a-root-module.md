@@ -15,3 +15,25 @@ app instead.
 - A module name unique across the apps of a host (the app's folder in it, or a per-app prefix),
   its build's record keyed to match.
 - Test: two apps in one host, each answering its own ops, on every target.
+
+## Done
+
+An erlang module is named for its app too: `bv` + the first 8 hex of a hash of the app's folder +
+the file's address (`erlangModule(app, fileName)`, `opre/host.mjs`), stable across runs, so an app's
+kept builds stay good. The module name is in the build's key, so a build made under the old name is
+made again. Every actor of every app loads in the host's one VM under its own module.
+
+Test: `__tests__/opre/apps`, two apps in one host, both with a root at `/` and a file at `/model/m`:
+an op both roots have, an op only one has, and each `/model/m` read through its root, on js, erlang
+and rust.
+
+### Probed
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| op both roots have | right | ✕ (the first app's) | right | right | right | right |
+| op only the second root has | right | ✕ `unhandled` | right | right | right | right |
+| `/model/m` in each app | right | ✕ | right | right | right | right |
+
+Not probed: a `.bv` file shared by two apps through a path outside both (none in the tests; each
+app builds it under its own module, the host loading the first app's).
