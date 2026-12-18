@@ -775,3 +775,14 @@ a-typed-destructure-item-doesn-t-check-its-value
 a-list-s-tag-is-its-elements-types-by-position
 name-the-request-s-sender-in-brevity
 rust-a-param-instance-s-reply-returned-named-from-a-guard-goes-out-as-a-list
+a-destructure-of-a-function-field-s-call-takes-its-slots-types
+js-a-tuple-of-a-text-through-anything-replies-bracketed
+an-untyped-empty-overload-has-no-type
+a-call-through-a-function-typed-name-types-its-bind
+a-float-in-a-union-slot-is-tagged-integer-when-whole
+js-a-guard-s-forwarded-reply-goes-untyped-when-its-handler-is-called-on-the-wire
+a-reply-of-a-call-on-an-actor-of-a-union-is-an-internal-error
+a-term-given-to-an-anything-param-is-tagged-as-a-list
+a-destructured-name-in-an-if-value-is-checked
+a-call-on-a-nullable-actor-name-has-no-type-where-null-is-ruled-out
+a-list-held-as-anything-replies-as-its-cells

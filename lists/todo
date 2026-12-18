@@ -9,12 +9,10 @@ a-rest-param-s-profile-in-a-function-tag
 typed-tree-rust-typed-slots-hold-values
 erlang-a-dependency-s-term-replied-is-refused-as-its-type
 a-function-value-or-tuple-given-to-an-instance-s-anything-param
-js-a-tuple-of-a-text-through-anything-replies-bracketed
 a-term-s-field-typed-by-a-tuple-shape
 js-a-tuple-through-a-lambda-s-or-an-instance-s-anything-param-replies-wrongly
 a-function-type-s-arg-typed-by-a-tuple-shape
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
-an-untyped-empty-overload-has-no-type
 the-board-s-escaped-check-reads-its-configured-remote
 file-and-dir-reach-only-what-the-host-grants
 codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
@@ -69,7 +67,6 @@ rust-a-recursive-local-function-passed-by-reference-doesn-t-build
 a-recursive-local-function-replying-several-values
 an-own-function-as-a-class-s-construction-arg
 a-positional-destructure-of-an-instance-s-mixed-reply
-a-call-through-a-function-typed-name-types-its-bind
 a-formal-map-of-workflow-rather-than-prose
 merge-trouble-isn-t-blocked
 lower-scalar-type-to-json-opre-on-the-wire
