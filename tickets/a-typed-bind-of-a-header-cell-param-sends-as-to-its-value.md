@@ -57,7 +57,7 @@ file cell holding one).
 
 ## Sent back from review (2026-12-18)
 
-Reviewed at d37b23f9. The fix is right (a header param's typed bind reads the cell; `` only to the
+Reviewed at d37b23f9. The fix is right (a header param's typed bind reads the cell; `$as` only to the
 dependencies that are services). Its test is in the form the user ruled out today
 (notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md): the header's `*Point` typed
 by a term declared in the body it heads.
