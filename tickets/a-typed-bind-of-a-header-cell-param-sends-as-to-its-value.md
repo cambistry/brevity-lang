@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
+commit: https://github.com/cambistry/brevity-lang/commit/4ddbe7fa61ed872a3077ff0a7e83b1e273aecaaa
 ---
 # A typed bind of a header's cell param sends `$as` to its value
 
