@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-header-with-no-arrow-takes-the-next-lines-as-its-body
+commit: https://github.com/cambistry/brevity-lang/commit/d4101db6f56dd0ed960e3cb562c92c732af6fa29
 ---
 # A function header with no arrow takes the next lines as its body
 

@@ -1,3 +1,4 @@
+a-function-header-with-no-arrow-takes-the-next-lines-as-its-body
 rust-a-named-reply-of-a-service-read-doesn-t-build
 a-service-read-passed-to-a-list-function-isn-t-its-value
 rust-a-map-of-a-named-lambda-inside-an-if-doesn-t-build
