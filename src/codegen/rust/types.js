@@ -1625,7 +1625,8 @@ const jsonOf = (expr) => `json!(${expr.startsWith('{') ? `(${expr})` : expr})`;
 const isInstanceSend = (expr) => /^\{ let _inst = [\s\S]*_dispatch_at\([^;]*\) \}$/.test(expr);
 
 function toJsonValue(expr, brevityType) {
-  if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr) || isInstanceSend(expr)) return expr;
+  // A fallback's value (`a ?? b`) is a Value, as its sides may be.
+  if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr) || isInstanceSend(expr) || /^\(\{ let _l = [^]* \}\)$/.test(expr)) return expr;
   // A Tuple is held as a BvObject or a Value; either is a Value here.
   if (brevityType === 'Tuple') return `bv_val(&(${expr}))`;
   // Element-returning list helpers always produce a Value (Value::Null on

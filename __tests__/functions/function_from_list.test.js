@@ -29,6 +29,13 @@ describe('a call of a function taken from a List', () => {
       xs = [n, 7]
       return xs[1] ?? 0
     }
+    @inLambda = (n Integer) -> {
+      pick = (m Integer) -> {
+        xs List[Integer] = [m, 7]
+        return xs[0] ?? 0
+      }
+      return pick(n), pick(n) + 1
+    }
   `;
 
   it('after an early exit on null', async () => {
@@ -56,6 +63,13 @@ describe('a call of a function taken from a List', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { element: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("a List's element or its default, in a lambda: its value and in arithmetic", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { inLambda: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [5, 6], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
