@@ -23,3 +23,30 @@ Js and erlang reply `2`. Rust sends `{ op: 'get', to: 'box/1', fr: ':lambda:f' }
 call on the value of anything holding our own instance isn't run here, as the same call in a
 handler body is. A test on every target, beside `functions/reply_untyped_names.test.js`'s "a call
 on an actor replied through anything reaches it".
+
+## Done
+
+- `src/codegen/rust/expressions.js`: a call on a local holding an address, in its expression form
+  (a lambda's body is inlined as one), checks the address against this program's classes, as the
+  statement form does (`src/codegen/rust/statements.js`), and dispatches one of our own children in
+  process (`child_dispatch`); another's address still goes out. The payload is `rustArgSlots`'s.
+- `__tests__/functions/reply_untyped_names.test.js`: "a lambda's call on an actor replied through
+  anything reaches it: ours, with an arg, and another's address", every target.
+
+### Probed
+
+Rust, generated code: whether the call checks for its own child before sending. js and erlang are
+unchanged (the change is rust's codegen alone). main is `bc61bdc3`.
+
+| Shape | main | branch |
+|---|---|---|
+| a lambda's call, no arg (the ticket's) | sends only | in-process check; runs: 2 |
+| with a positional arg | sends only | in-process check; runs: 7 |
+| with a named arg | sends only | in-process check |
+| in an operand (`w.get() + 1`) | sends only | in-process check |
+| a typed bind in a lambda (statement form) | in-process check | in-process check |
+| a handler body's call (statement form) | in-process check | in-process check |
+| another's address (`a Anything` param) | sends | sends: `op: 'get', to: 'ext'` |
+
+Not probed: a launched call (`w.poke()...`) in a lambda (the lambda must then be named `f!`/`f.`),
+a call on a cell's held address inside a lambda.
