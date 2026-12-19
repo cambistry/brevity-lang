@@ -35,3 +35,29 @@ bh.fn() } }`, `Bx().run()`: js and erlang `9`, rust `ex: error`, on `main` and t
 - **Rust:** the class's cell lambda (`#<:@0>`) gets no arm in `child_<k>_dispatch`: only its
   functions are there. The file's cell lambdas are registered before its dispatch is built
   (`_preInitLambdas`, program.js); a class's aren't.
+
+## Done
+
+- **Erlang:** a call through a cell (`case is_binary(…) of true -> self_send(…)`,
+  src/codegen/erlang/expressions.js `genFunctionCallExpr`) sends with `ctx.selfSendPrefix`'s
+  self-send, the class's `child_<k>_self_send` in a class, as its other self-sends do.
+- **Rust:** `genRustChildDispatch` (src/codegen/rust/handlers.js) registers the lambdas its cells
+  hold (a cell's first value, a term's field there) and takes the ones its init registered
+  before its arms were built: `genRustLambdaArms` gets those indexes (`earlier`) beside the ones
+  from `lambdaStart`.
+
+Test: `__tests__/functions/overload_values.test.js`, "a class's cell holds its own lambda, beside
+the file's, and one written to it; a term's lambda in a class's cell", every target: `['e', 9]`,
+then `'w'` after `swap!`.
+
+### Probed
+
+| Shape | `main` js / erlang / rust | branch, every target |
+|---|---|---|
+| the ticket's: `Bx`'s `e *(Integer) -> (Text) = …` called in its function, the file's `c` beside it | js `"e"`; erlang `"a"` (the file's `@0`); rust `ex: error` | `"e"` |
+| a term's lambda in a class's cell, `bh *Hf = Hf(fn: () -> 9)`, `bh.fn()` | js, erlang `9`; rust `ex: error` | `9` |
+| a lambda written to the class's cell (`e <- …`), then called | not probed on main | `"w"` |
+| the file's cell lambdas (`lc`, `c`), the existing cases | as on main | unchanged |
+
+The second finding's `k()` / `keep!(10)` case belongs to `a-cell-typed-as-a-function-s-signature-isn-t-called`
+(Accepted); its test lands with it.
