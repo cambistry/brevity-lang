@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-positional-destructure-of-an-instance-s-mixed-reply
+commit: https://github.com/cambistry/brevity-lang/commit/e3078268f11c692e4e82e0f7441abdb6ca0893f4
 ---
 # A positional-only destructure of an instance's mixed reply
 
