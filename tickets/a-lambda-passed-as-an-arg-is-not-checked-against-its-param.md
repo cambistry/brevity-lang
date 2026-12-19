@@ -16,3 +16,45 @@ compiles on `main`: a lambda of one param where one of none is wanted. A call's 
 `Integer`, and refused for the wrong reason; that ticket's branch reads the arg as the lambda it is,
 so both forms are skipped alike.) Want: a lambda written as an arg is typed as the function it is
 (its params', and its reply's where known) and checked like any arg.
+
+## Done
+
+A call's arg check (`checkClauseTypes`, src/validate.js) types a lambda by its typed-tree type
+(the typing pass's `ty`: its params' types, hinted from the slot where untyped, and its reply), and
+judges it with `assignable` against the param's profile. Two rules match what the compiler already
+does:
+
+- **By position.** The slot's param names are set aside (`(s: Signal) => .` takes `(s) -> …`), as
+  the typing pass hints a lambda's params by index. Whether that's right is filed:
+  `a-lambda-s-positional-param-for-a-named-slot-of-a-function-type` (To Do).
+- **A writing slot's reply** (`=>`) stays src/effects.js `settleWritingSlot`'s, which knows
+  falling off the end gives self; here, only its params.
+
+Tests: `__tests__/functions/higher_order.test.js`, "a lambda arg is checked against its param".
+
+The message shows a lambda written `->` as `~>`: a lambda's type makes no writes claim, the open
+question of `a-lambda-passed-to-another-actor-is-refused-by-a-reading-param`.
+
+### Probed
+
+Each a compile on `main` (a87d98fb) and the branch, js / erlang / rust (validation is shared: the
+three agree in every row).
+
+| Shape | `main` | branch |
+|---|---|---|
+| the ticket's: one param where none is wanted, braced, to a handler | compiles | refused |
+| none where one is wanted, unbraced, in a file-level bind | compiles | refused |
+| a reply of another type, as a named arg | compiles | refused |
+| to an instance's function (`b.run(…)`) | compiles | refused |
+| to a term's field (`Holder(fn: …)`) | compiles | refused |
+| a param of another type | refused (`passes 'a' an Integer, which isn't a Text`) | same |
+| untyped param `(x) -> x + 1`, and a braced `return` | compiles | compiles |
+| `=>` slots (`__tests__/functions/bang.test.js`): reply judged by effects.js | its messages | same |
+| to a local function (`apply` bound in the handler) | compiles | compiles: filed |
+| in an unbraced lambda's body (`g = () -> apply(5, (a Text) -> 1)`) | compiles | compiles: filed |
+
+The last two aren't lambda-specific: neither call is arg-checked at all, a Text for an Integer
+included. Filed: `a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-checked-against-their-params`
+(To Do). Not probed: a lambda to another actor's function (its own open ticket,
+`a-lambda-passed-to-another-actor-is-refused-by-a-reading-param`). Only compile-time behaviour
+changes, so nothing was run.
