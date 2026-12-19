@@ -3514,9 +3514,9 @@ function checkListMethodArgs(ast) {
 
 // A Text or Blob function takes its subject and its other args by type, and
 // arithmetic takes numbers (`+` also joins two Texts or two Lists). A value known
-// to be something else is an error where it's met; an unknown type (`Anything`, a
-// union, an unannotated name) is accepted. A literal takes the form its slot asks
-// for (`Blob.size("hi")`).
+// to be something else is an error where it's met, a union with a member that is too; `Anything`
+// is accepted, and a union's null is judged where a guard can be seen (checkNullableUses). A
+// literal takes the form its slot asks for (`Blob.size("hi")`).
 const TEXT_ARGS = {
   Integer: new Set(['take', 'from', 'repeat', 'at', 'slice']),
   Same: new Set(['before', 'after', 'contains', 'starts_with', 'ends_with', 'index_of', 'split', 'concat', 'append', 'prepend', 'replace', 'replace_first', 'xor', 'constant_time_equals']),
@@ -3531,6 +3531,11 @@ function checkTextArgsAndOperands(ast) {
   // Each value's type is its \`ty\` (src/typing.js).
   const check = (expr, want, what) => {
     const t = expr?.ty;
+    if (isUnion(t)) {
+      const ms = encMembers(withoutNull(t));
+      if (ms.every(m => scalar(m) || isList(m)) && ms.some(m => m !== want)) throw new Error(`${what} takes ${a(want)}, got ${show(withoutNull(t))}`);
+      return;
+    }
     if (t === undefined || t === null || !(scalar(t) || isList(t) || t === 'Boolean')) return;
     if (t === want) return;
     if (isLiteral(expr) && assignable(t, want, { literal: expr }) === true) { widenLiteral(expr, want); return; }

@@ -52,6 +52,9 @@ describe('Text methods', () => {
       @notFound = () -> result: Text.index_of("hello", "xyz")
       @indexRef = { t *Text = "abcde"; return result: t.index_of("cd") }
 
+      \ Text.size of a Text that may be null, guarded
+      @sizeGuarded = (v Text | null) -> { k Integer = if (v != null) Text.size(v) else 0; return result: k }
+
       \ Text.before / Text.after
       @before = () -> result: Text.before("hello-world", "-")
       @after = () -> result: Text.after("hello-world", "-")
@@ -291,6 +294,9 @@ describe('Text methods', () => {
   it('Text.index_of — index_of found', async () => {
     await expectBehavior(script, { input: { id: '1', op: 'found', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 6 }, to: 'c' } });
   });
+  it('Text.size — of a Text that may be null, guarded', async () => {
+    await expectBehavior(script, { input: { id: '1', op: { sizeGuarded: 'abc' }, ty: 'Text', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
+  });
   it('Text.index_of — index_of not found returns -1', async () => {
     await expectBehavior(script, { input: { id: '2', op: 'notFound', fr: 'c' } }, { output: { id: '2', 'ty': { result: 'Integer' }, re: { result: -1 }, to: 'c' } });
   });
@@ -529,6 +535,31 @@ describe('Text methods — args are checked by type', () => {
     expect(() => compileSource(`
       @f = (n Integer) -> { k Integer = Text.size(n); return k }
     `)).toThrow("'Text.size' takes a Text, got an Integer");
+  });
+
+  it('a union with a member that isn\'t Text, as a param', () => {
+    expect(() => compileSource(`
+      @f = (v Text | Integer) -> Text.size(v)
+    `)).toThrow("'Text.size' takes a Text, got Text | Integer");
+  });
+
+  it('an if of a Text and an Integer', () => {
+    expect(() => compileSource(`
+      @f = (n Integer) -> Text.size(if (n == 0) "z" else n)
+    `)).toThrow("'Text.size' takes a Text, got Text | Integer");
+  });
+
+  it('a call replying a Text or an Integer', () => {
+    expect(() => compileSource(`
+      g = (n Integer) -> if (n == 0) "z" else n
+      @f = (n Integer) -> Text.size(g(n))
+    `)).toThrow("'Text.size' takes a Text, got Text | Integer");
+  });
+
+  it('a Text that may be null, guarded: fine', () => {
+    expect(() => compileSource(`
+      @f = (v Text | null) -> if (v != null) Text.size(v) else 0
+    `)).not.toThrow();
   });
 
   it("an index that isn't an Integer", () => {
