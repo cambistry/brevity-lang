@@ -41,6 +41,20 @@ describe('assignment', () => {
       c = Counter(4)
       return c.get()
     }
+    Sub = Counter ^ *(n Integer, k Integer) -> {
+      super(n)
+      @k = () -> { return k }
+    }
+    @rebindSub = {
+      c Counter = Counter(3)
+      c = Sub(4, 5)
+      return c.get()
+    }
+    @rebindSubUntyped = {
+      c = Counter(3)
+      c = Sub(6, 5)
+      return c.get()
+    }
     `;
 
   it('plain local var used in expression before reply', async () => {
@@ -63,6 +77,15 @@ describe('assignment', () => {
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'rebindTyped', fr: 'c' } },
       { output: { id: '2', re: 4, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("a name bound to an actor, bound again to an instance of a subclass of its class, typed and untyped", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'rebindSub', fr: 'c' } },
+      { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'rebindSubUntyped', fr: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 
@@ -153,6 +176,23 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
         return v1 + c.get()
       }
     `)).toThrow("Cannot bind 'c' to a value that is Other: a rebind keeps the name's type, Counter. Bind a new name");
+  });
+
+  it("an actor of its parent class, after a subclass's actor's bind", () => {
+    expect(() => compileSource(`
+      Counter = *(n Integer) -> {
+        @get = () -> { return n }
+      }
+      Sub = Counter ^ *(n Integer, k Integer) -> {
+        super(n)
+        @k = () -> { return k }
+      }
+      @f = {
+        c = Sub(4, 5)
+        c = Counter(3)
+        return c.get()
+      }
+    `)).toThrow("Cannot bind 'c' to a value that is Counter: a rebind keeps the name's type, Sub. Bind a new name");
   });
 
   it("an actor of another class, after a typed actor's bind", () => {
