@@ -1,4 +1,3 @@
-js-a-private-function-kept-by-an-instance-and-called-later-errors
 a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 rust-a-concat-of-two-calls-on-an-actor-doesn-t-build
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
