@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-concat-of-two-calls-on-an-actor-doesn-t-build
 ---
 # Rust: a concat of two calls on an actor doesn't build
 
