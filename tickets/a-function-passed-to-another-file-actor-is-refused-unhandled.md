@@ -81,19 +81,56 @@ may deadlock once the call is accepted; that's a design question to raise then.
 - The admission rule outlasts the ticket: into `notes/` before it closes, beside opre/README.md's
   holding rule.
 
-### State when it was blocked
+## Done
 
-The handler case works on js, erlang and rust (`__tests__/opre/callback`, "from a handler").
-The body case waits on a question.
+- **Host** (opre/host.mjs): an address in a value crossing between two of the app's actors is
+  written as the receiver sees it. A file actor's own `%f` value sent while its body runs is noted
+  (`fnOut`), and a call at it is delivered before the body ends (`calledBack`, reading the op's
+  name through `_bv_op_in`, so `{ "~g": 3 }` counts).
+- **Far calls through a value** (`#<x:~g>`) on every target: js `#selfSend`, erlang `self_send` /
+  `bv_far_send_`, rust `bv_call_fn` via `bv_held_send`, and rust's await machinery for an actor
+  taking function values.
+- **Admission at the function's address once its value has left:** js `#_fnOut` (a named
+  function's value only: a lambda's address is answered already; walked on the sorted message, so
+  a body's function object counts as a handler's string does), erlang `bv_fn_note_`/`bv_fn_admit_`,
+  rust `fn_out`/`bv_fn_admit`.
+- **The body's wait answers such a call** instead of holding it: erlang `bv_called_back_` in
+  `bv_await_line_loop_`, rust `bv_called_back` in `await_response_in` and `await_new_response_in`.
+- **The compile error** (src/init_order.js): a function or lambda passed in a call to another
+  actor runs at the passing line, so it reads only names bound above it.
+- The erlang body writing the value bare (`op: { f: "~g" }`) no longer shows: the body sends
+  `#<:~g>` after the rebase onto `main`.
+- notes/a-function-passed-out-is-called-back-2026-12-18.md, and opre/README.md's holding rule
+  names the exception.
+- Tests: `__tests__/opre/callback` (body, body with an arg, handler; js, erlang, rust);
+  `__tests__/classes/init_order.test.js` (a function and a lambda passed out reading a later name
+  are errors, one reading an earlier name compiles).
 
-Also found, for the body case: on erlang the body sends the value bare (`op: { f: "~g" }`), not
-`#<:~g>`: a body's (`start`/`main`) function value isn't written as an address, where a
-handler's is. To fix with it.
+### Probed
 
-Done: host translation; far calls through a value (js `#selfSend`, erlang `self_send` /
-`bv_far_send_`, rust `bv_call_fn` via `bv_held_send`, rust's await machinery for an actor taking
-function values); the publish-gated admission (js `#_fnOut`, erlang `bv_fn_note_`/`bv_fn_admit_`,
-rust `fn_out`/`bv_fn_admit`); `_bv_scalar_map` visits a `%f` value. The "from the body" test
-fails (times out) until the question is settled. Next: the answer, the erlang body fix, then the
-self-review probe (an instance's function value, a lambda, a function value replied rather than
-passed, args through a far value).
+Each a file actor's `r` (body) or a handler of `/model/m`'s, called back by `/model/s`; `main` is
+e3078268f.
+
+| Shape | js main | js branch | erlang main | erlang branch | rust main | rust branch |
+|---|---|---|---|---|---|---|
+| body, `r Integer = S.f(&g)` | host crashes | 5 | timeout | 5 | timeout | 5 |
+| body, through an arg (`S.fa(&g)`, `f(3)`) | host crashes | 5 | timeout | 5 | timeout | 5 |
+| body, untyped bind (`r = S.f(&g)`) | host crashes | 5 | timeout | 5 | timeout | 5 |
+| body, the callee's guard (`if f() > 0 { return f() }`) | host crashes | 5 | timeout | 5 | timeout | 5 |
+| body, `g` reading a cell bound above | host crashes | 5 | timeout | 5 | timeout | 5 |
+| body, inline lambda (`S.f(() -> 5)`) | host crashes | host crashes | timeout | timeout | timeout | timeout |
+| handler, `S.f(&g)` | (crashed) | 5 | `ex error` | 5 | `ex error` | 5 |
+| handler, through an arg | (crashed) | 5 | `ex error` | 5 | `ex error` | 5 |
+| handler, the callee's guard | (crashed) | 5 | `ex error` | 5 | `ex error` | 5 |
+| handler, inline lambda | not run | not run | `ex error` | `ex error` | `ex error` | `ex error` |
+| a value replied (`@give = () -> &g`), called by `main` | (crashed) | 5 | `ex error` | 5 | `as Integer: got null` | 5 |
+| compile: `fn = () -> r`, `S.f(&fn)`, `r` below | compiles | error | (front end) | | | |
+| compile: `S.f(() -> r)`, `r` below | compiles | error | | | | |
+| compile: `r` above, `fn = () -> r`, `S.f(&fn)` | compiles | compiles | | | | |
+
+- The inline lambda fails on `main` too: its tag has no `writes` claim, so `s`'s `->` param
+  refuses it. Filed `a-lambda-passed-to-another-actor-is-refused-by-a-reading-param` (To Do).
+- "Host crashes": a body that fails rejects unhandled on js and node exits, on `main` and the
+  branch alike. Filed `a-file-actor-whose-body-fails-takes-down-the-js-host` (Exterminate).
+- Not probed: a named arg (a positional param takes none: a compile error on both); an instance's
+  function value (`a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust`).
