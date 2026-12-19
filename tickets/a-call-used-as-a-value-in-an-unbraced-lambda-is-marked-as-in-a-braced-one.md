@@ -30,3 +30,20 @@ beside `__tests__/types/typed_uses_of_replies.test.js`'s map case.
 Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. `typed_uses_of_replies.test.js` tests only the braced lambda. Wants: the unbraced map lambda and a lambda local (`w = () -> if (Carry.keyed(k) == 1) "one" else "many"`), each replying "one".
 
 What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
+
+## Done
+
+On `t/a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one`, test only: the
+fix is on `main` (Rechecked 2026-12-15).
+
+- `types/typed_uses_of_replies.test.js`, "compared with a literal in an unbraced map function, and
+  in a lambda local": `List.map(ks) (k Text) -> if (Carry.keyed(k) == 1) "one" else "many"` and
+  `w = () -> if (Carry.keyed(k) == 1) "one" else "many"`, `w()`, each replying `"one"` for a
+  reply of `1`; js, erlang, rust, browser.
+
+### Probed
+
+| Shape | `main` (e3078268) | branch |
+|---|---|---|
+| the unbraced map lambda (ticket) | `"one"`, all | the same, now tested |
+| a lambda local `w = () -> if …`, `w()` | `"one"`, all | the same, now tested |
