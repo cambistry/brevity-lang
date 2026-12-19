@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-overload-piped-inside-another-overload-s-clause-fails
+commit: https://github.com/cambistry/brevity-lang/commit/180d715e6e7f166ab86b7a9cf10fe6772c7f0152
 ---
 # An overload piped inside another overload's clause fails at run time
 
