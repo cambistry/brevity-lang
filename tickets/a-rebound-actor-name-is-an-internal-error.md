@@ -148,3 +148,20 @@ still the internal error; `c = 5`, then `c = Counter(3)`, which compiles. `bindN
    untyped: `c Counter = Counter(3)`, then `c = Sub(4, 5)`, replies `4`. Runtime test on every target.
 2. A rebind to a parent class or an unrelated one stays refused: a compile-error test for
    `c = Sub(4, 5)`, then `c = Counter(3)`, beside the `Other` cases.
+
+### Answered (2026-12-18, the second send-back)
+
+1. **A rebind to an instance of the name's class or of a subclass of it is accepted:** the check
+   asks whether the new instance is a value of the name's type (`assignable`, src/validate.js
+   `bindName`), as a first bind does. `c Counter = Counter(3)`, then `c = Sub(4, 5)`, is `4`;
+   untyped, `c = Counter(3)`, then `c = Sub(6, 5)`, is `6`; every target.
+2. **A parent class or an unrelated one stays refused:** `c = Sub(4, 5)`, then `c = Counter(3)`,
+   "Cannot bind 'c' to a value that is Counter: a rebind keeps the name's type, Sub"; the `Other`
+   cases as before. Tests in `operators/assignment.test.js`.
+
+| Shape | `main` | branch js / erlang / rust |
+|---|---|---|
+| `c Counter = Counter(3)`, then `c = Sub(4, 5)` | `4`, js and erlang | `4` |
+| `c = Counter(3)`, then `c = Sub(6, 5)` | internal error | `6` |
+| `c = Sub(4, 5)`, then `c = Counter(3)` | internal error | refused |
+| `c = Counter(3)`, then `c = Other(4)` | internal error | refused |
