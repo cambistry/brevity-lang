@@ -544,7 +544,12 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         } else if (namedArgsBag && namedArgsBag.fields && lookupKey in namedArgsBag.fields) {
           arg = namedArgsBag.fields[lookupKey];
         }
-        // Track function args (Function literal, FnRef)
+        // A function arg (a lambda, \`&f\`): calls of it in the body's binds are inlined; it's bound
+        // to its value too, for any other read (a call in the body's value, a pass on).
+        if (arg?.type === 'Function' || arg?.type === 'FnRef') {
+          const value = arg.type === 'Function' ? rustLambdaWireRef(arg, typeEnv) : genRustExpr(arg, typeEnv);
+          blockLines.push(`${I}    #[allow(unused_variables)] let ${rustIdent(param.name)}: Value = ${value};`);
+        }
         if (arg?.type === 'Function') {
           fnParams.set(param.name, { kind: 'inline', node: arg });
           continue;
