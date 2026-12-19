@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-local-function-called-twice-moves-its-argument
 ---
 # Rust: a local function called twice moves its argument
 
