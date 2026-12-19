@@ -25,10 +25,10 @@ w = Lib.Worker("indexer")
 
 ## Order
 
-4 of 4 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor`).
+4 of 5 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor` → `a-port-actor`).
 
 - **Depends on** the three before it.
-- **Blocks** nothing filed. `inter-actor-piping` is done when this lands.
+- **Blocks** `a-port-actor`: `port!` is this adapter, with a move.
 
 ## Work
 

@@ -12,7 +12,7 @@ rule it's `#<:r:@0>` everywhere in the file, and a call through it goes to `r` b
 
 ## Order
 
-3 of 4 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor`).
+3 of 5 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor` → `a-port-actor`).
 
 - **Depends on** `an-in-file-request-s-fr-is-rooted-at-the-file`: the root path is that rule's.
   Independent of `a-use-name-is-the-file-s-own-in-an-address`.

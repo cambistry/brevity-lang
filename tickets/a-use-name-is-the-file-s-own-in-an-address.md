@@ -15,7 +15,7 @@ means its adopter's.
 
 ## Order
 
-2 of 4 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor`).
+2 of 5 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor` → `a-port-actor`).
 
 - **Depends on** `an-in-file-request-s-fr-is-rooted-at-the-file`: `:Name` is that rule's spelling
   of a name in the file.

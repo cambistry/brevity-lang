@@ -30,7 +30,7 @@ The work is to pin the rule on every target and fix what breaks it, not to respe
 
 ## Order
 
-1 of 4 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor`).
+1 of 5 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor` → `a-port-actor`).
 
 - **Depends on** nothing.
 - **Blocks** `a-use-name-is-the-file-s-own-in-an-address` and
