@@ -60,12 +60,41 @@ describe('a List function over instances, its lambda calling each', () => {
       found @Box | null = List.find([@Box()], (b Actor) -> b.who() == "public")
       return List.size(cls), List.size(act), List.size(any), found != null
     }
+    @concatMapped = {
+      xs List[Text] = List.map([@Box()], (b Actor) -> b.who() + "!")
+      return xs
+    }
+    bodyActor = (b Actor) -> {
+      t Text = b.who() + "!"
+      return t
+    }
+    bodyClass = (b @Box) -> {
+      t Text = b.who() + "!"
+      return t
+    }
+    @concatBodies = { return bodyActor(@Box()), bodyClass(@Box()) }
+    @concatLocal = {
+      b = @Box()
+      t Text = "<" + b.who()
+      return t
+    }
   `;
 
   it('mapped, by the class, Actor, Anything, and a block', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mapped', fr: 'c' } },
       { output: { id: '1', re: ['public', 'public', 'public', 'public'], ty: [['%t', 'List', 'Text'], ['%t', 'List', 'Text'], ['%t', 'List', 'Text'], ['%t', 'List', 'Text']], to: 'c' } },
+    );
+  });
+
+  it('a call on each as an operand of a concat: in a map, on an Actor param and a class\'s, on a local, either side', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'concatMapped', fr: 'c' } },
+      { output: { id: '1', re: 'public!', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { input: { id: '2', op: 'concatBodies', fr: 'c' } },
+      { output: { id: '2', re: ['public!', 'public!'], ty: ['Text', 'Text'], to: 'c' } },
+      { input: { id: '3', op: 'concatLocal', fr: 'c' } },
+      { output: { id: '3', re: '<public', ty: 'Text', to: 'c' } },
     );
   });
 

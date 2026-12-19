@@ -651,11 +651,13 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       if (exprTypeOf(expr) === 'Blob') return `bv_blob_concat(&(${left}).bv_bytes(), &(${right}).bv_bytes())`;
       if (lType === 'Text' || rType === 'Text' || lType === 'GraphemeText' || rType === 'GraphemeText') {
         // Ensure Value operands (state reads, \`a ?? b\`) are extracted as strings, not formatted
-        // with quotes
+        // with quotes. Any other operand held as a Value (a call on an actor's reply, its one value)
+        // is written as an interpolation writes it (BvStr).
         const isValueExpr = (e) => (e.type === 'Identifier' && G.ctx.stateVarNames.has(e.name))
           || e.type === 'StateVar' || e.type === 'RefRead' || (e.type === 'BinaryExpr' && e.op === '??');
-        const l = isValueExpr(expr.left) ? `(${left}).as_str().unwrap_or("").to_string()` : left;
-        const r = isValueExpr(expr.right) ? `(${right}).as_str().unwrap_or("").to_string()` : right;
+        const asText = (e, code) => (isValueExpr(e) ? `(${code}).as_str().unwrap_or("").to_string()` : isValueCode(code) ? `(&(${code})).bv_str()` : code);
+        const l = asText(expr.left, left);
+        const r = asText(expr.right, right);
         return `format!("{}{}", ${l}, ${r})`;
       }
       // List + List → concat (synonym of List.concat). Both operands are Value::Array.

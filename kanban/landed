@@ -767,3 +767,4 @@ js-a-remote-class-made-in-a-lambda-errors
 a-local-overload-called-as-the-reply-replies-ty-f
 an-overload-piped-inside-another-overload-s-clause-fails
 rust-an-if-of-an-instance-s-field-and-a-literal-doesn-t-build
+rust-a-concat-of-a-call-on-an-actor-is-quoted
