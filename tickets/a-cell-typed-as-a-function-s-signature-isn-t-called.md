@@ -26,22 +26,23 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 - `a call of a cell typed as a function's signature`
 - `program: a call of a cell typed as a function's signature, after a write`
 
-## Blocked
+## Done
 
-Waits on `js-a-lambda-held-in-a-cell-called-errors` (Review) landing: its js fix (a call through
-a cell takes the function-value path) is this ticket's js half, and this ticket's test needs it.
+On `t/a-cell-typed-as-a-function-s-signature-isn-t-called`, from `main` e3078268 (`js-a-lambda-held-in-a-cell-called-errors` landed: js's half).
 
-Probed (2026-12-18), the ticket's shape and the same in a class (`k *() -> (Integer)`, `k <- () ->
-n + 4`):
+- Rust: a lambda written into a cell (`h <- () -> n + 3`) registered its arm with no captures and
+  stored nothing, so its arm read `n` bare and didn't build. The write takes the lambda's value as
+  any lambda written as a value does: its address, its captures stored first
+  (`rustLambdaWireRef`, src/codegen/rust/statements.js).
+- Test, `functions/lambda_value.test.js`, "a call through a cell typed as a function's
+  signature, first and after a write capturing a name": `0`, then `13`; every target.
+- **In a class:** left to `erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong` (Exterminate), as this ticket allowed. Erlang's half is one line
+  (a cell's call in a class goes to the file's `self_send`, so the file's `@0` answers: written
+  on that ticket); rust's isn't (the class's cell lambda gets no arm in the class's dispatch).
 
-| | `main` (2bfac507) | that branch |
+### Probed
+
+| Shape | `main` (e3078268) js / erlang / rust | branch js / erlang / rust |
 |---|---|---|
-| js | every call `ex: error` | `0`, then `13`; the class `1`, then `14` |
-| erlang | `0`, then `13`; the class `0`, then `ex: error` | the same |
-| rust | doesn't build | doesn't build: `cannot find value 'n'` (the write `h <- () -> n + 3` takes the lambda's body as the value, as that branch's cell declaration did) |
-
-Next, once it lands: rust's write of a lambda into a cell (`SetStatement`, a `Function` value) as
-its address, `rustLambdaWireRef`, as that branch does for a cell's declaration; a runtime test on
-every target (the ticket's shape). The class half is
-`erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong` (Exterminate): its fix done there,
-or this ticket takes it, whichever is worked first.
+| file: `h()`, then `keep!(10)`, `h()` (ticket) | `0`, `13` / `0`, `13` / doesn't build | `0`, `13`, all |
+| a class's `k *() -> (Integer)`, `k()`, then written, `k()` | `1`, `14` / `0` (the file's), the same / `ex: error` | the same as `main`: `erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong` |
