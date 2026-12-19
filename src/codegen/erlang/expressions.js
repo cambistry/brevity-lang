@@ -304,7 +304,9 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
 // signature. Elsewhere the param's type says it.
 export function erlDynArgs(ctx, calleeName, nodes, codes) {
   const decl = ctx.actorFnDecls?.get(calleeName);
-  if (!decl) return codes;
+  return decl ? erlDynArgsOf(ctx, decl, nodes, codes) : codes;
+}
+function erlDynArgsOf(ctx, decl, nodes, codes) {
   const params = (decl.params || []).filter(p => p.positional);
   return codes.map((code, i) => {
     if (!params[i] || !isDynamicTy(params[i].typeEnc)) return code;
@@ -1402,9 +1404,7 @@ function genChildDotCallAwait(ctx, expr, typeEnv, sCtx) {
   const reVar = `Eph_re_${n}_`;
 
   // Build payload from method args
-  const positional = expr.args.filter(a => a.positional);
-  const named = expr.args.filter(a => !a.positional);
-  const payload = erlCallArg(positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)), named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`));
+  const payload = erlInstanceCallArg(ctx, expr, typeEnv, sCtx, actorName);
 
   return packed(expr, 'call', `begin
         ${initCall}{ok, ${reVar}, ${reVar}ty} = bv_run_arg_(fun(M_, P_) -> ${prefix}_handle_op(${method}, M_, P_, <<"0">>, <<"__parent">>) end, ${payload}),
@@ -1471,9 +1471,7 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
   const cellName = expr.object.name; // e.g. "@peer"
   const pidExpr = expr.object.outer ? genExpr(ctx, expr.object, typeEnv, sCtx) : `get(${erlStateKey(ctx, cellName)})`;
   const method = erlString(memberOp(expr.method));
-  const positional = expr.args.filter(a => a.positional);
-  const named = expr.args.filter(a => !a.positional);
-  const payload = erlCallArg(positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)), named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`));
+  const payload = erlInstanceCallArg(ctx, expr, typeEnv, sCtx, classOfNullable(heldTy(expr.object)));
   // A silent or launched call isn't waited for: it's delivered, and runs once the
   // class takes it, not inside this turn.
   if (expr.method.endsWith('.') || expr.launched) return `begin bv_launch_(${pidExpr}, ${method}, ${payload}), null end`;
@@ -1536,14 +1534,22 @@ export function heldHere(ctx, obj) {
 
 // Dot-call dispatch on a self-spawned PID. Sends a {bv_dispatch,...} Erlang
 // message and awaits the matching {bv_reply, Id, Re} reply.
+// A call on an instance's arg tuple: each positional given to a param of its class's function of
+// Anything or a union held with what it is, as an own call's (erlDynArgs).
+function erlInstanceCallArg(ctx, expr, typeEnv, sCtx, cls = classNameOf(heldTy(expr.object))) {
+  const positional = expr.args.filter(a => a.positional);
+  const named = expr.args.filter(a => !a.positional);
+  const codes = positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx));
+  const decl = (ctx.actorInfo?.get(cls)?.actor?.functions || []).find(f => f.name === `@${expr.method}`);
+  return erlCallArg(decl ? erlDynArgsOf(ctx, decl, positional.map(a => a.expr), codes) : codes, named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`));
+}
+
 function genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx) {
   // A call replying the instance: its one value, the pid.
   const ownCall = expr.object.type === 'FunctionCallExpr' && expr.object.callee?.type === 'Identifier' && ctx.actorFnNames?.has(expr.object.callee.name);
   const pidExpr = ownCall ? erlOneCall(ctx, expr.object, typeEnv, sCtx) : genExpr(ctx, expr.object, typeEnv, sCtx);
   const method = erlString(memberOp(expr.method));
-  const positional = expr.args.filter(a => a.positional);
-  const named = expr.args.filter(a => !a.positional);
-  const payload = erlCallArg(positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx)), named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`));
+  const payload = erlInstanceCallArg(ctx, expr, typeEnv, sCtx);
   // A silent or launched call isn't waited for: it's delivered, and runs once the
   // class takes it, not inside this turn.
   if (expr.method.endsWith('.') || expr.launched) return `begin bv_launch_(${pidExpr}, ${method}, ${payload}), null end`;

@@ -34,9 +34,37 @@ describe('a value through `Anything` keeps its kind', () => {
         f = (x Anything) -> x
         return f((head: 3, tail: 4))
       }
+      @pass = (x Anything) -> x
     }
     bx = Box()
     @pairInCls = { return bx.inner() }
+    @pairCls = { return bx.pass((head: 1, tail: 2)) }
+    Box2 = *{
+      n *Anything = 0
+      @put. = (x Anything) -> { n <- x }
+      @keep! = (x Anything) -> { n <- x }
+      @get = { return n }
+    }
+    @dFn = {
+      b = Box2()
+      b.put(&g)...
+      return b.get()
+    }
+    @dTuple = {
+      b = Box2()
+      b.put((a: 1, b: "x"))...
+      return b.get()
+    }
+    @kFn = {
+      b = Box2()
+      b.keep!(&g)
+      return b.get()
+    }
+    @kTuple = {
+      b = Box2()
+      r = b.keep!((a: 1, b: "x"))
+      return b.get()
+    }
     @blobEq = {
       a Blob = "x" as Blob
       b Blob = "x" as Blob
@@ -113,6 +141,21 @@ describe('a value through `Anything` keeps its kind', () => {
       { output: { id: '1', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
       { input: { id: '2', op: 'pairInCls', fr: 'c' } },
       { output: { id: '2', re: { head: 3, tail: 4 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
+    );
+  });
+
+  it("a function value and a Tuple given to an instance's Anything param: launched, called, bound; replied back", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'dFn', fr: 'c' } },
+      { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '2', op: 'dTuple', fr: 'c' } },
+      { output: { id: '2', re: { a: 1, b: 'x' }, ty: { a: 'Integer', b: 'Text' }, to: 'c' } },
+      { input: { id: '3', op: 'kFn', fr: 'c' } },
+      { output: { id: '3', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '4', op: 'kTuple', fr: 'c' } },
+      { output: { id: '4', re: { a: 1, b: 'x' }, ty: { a: 'Integer', b: 'Text' }, to: 'c' } },
+      { input: { id: '5', op: 'pairCls', fr: 'c' } },
+      { output: { id: '5', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
     );
   });
 

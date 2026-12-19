@@ -30,7 +30,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustDownArgs, rustUpArm, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustDownArgs, rustUpArm, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -1541,22 +1541,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           const calleeFn = G.ctx.actorInfo?.get(spawnClass)?.actor?.functions?.find(f => f.name === '@' + expr.method);
           const onlySelf = expr.method.endsWith('!') && (!calleeFn || returnsOnlySelf(calleeFn));
           const handleName = onlySelf && s.pattern?.length === 1 ? s.pattern[0].name : null;
-          const positional = expr.args.filter(a => a.positional);
-          const named = expr.args.filter(a => !a.positional);
-          const wrapArg = (e) => { const raw = genRustExpr(e, typeEnv); const t = (inferLiteralType(e) ?? heldTy(e)); return toJsonValue(raw, orAny(t)); };
-          let payload;
-          if (positional.length > 0 && named.length > 0) {
-            const posVals = positional.map(a => wrapArg(a.expr));
-            const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArg(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-            payload = `{ let mut _arr: Vec<Value> = vec![${posVals.join(', ')}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
-          } else if (positional.length > 0) {
-            payload = valueArray(positional.map(a => wrapArg(a.expr)));
-          } else if (named.length > 0) {
-            const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArg(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-            payload = `{ let mut _nm = Map::new(); ${namedInserts} Value::Object(_nm) }`;
-          } else {
-            payload = 'json!({})';
-          }
+          const payload = instancePayload(expr.args, typeEnv, undefined, spawnClass, wireOpOf(expr));
           const tempName = `_dc${G.ctx.fnTempCounter++}`;
           // An own call gives its reply's one value: the instance ref.
           if (!local) lines.push(`${I}let ${tempName}_rcv = ${held ? held.cell : genRustExpr(expr.object, typeEnv)};`);
@@ -2781,22 +2766,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const spawnClass = spawnedClassOf(expr.object);
         const idVar = rustSsaResolve(dotObjName);
         const method = JSON.stringify(wireOpOf(expr));
-        const positional = expr.args.filter(a => a.positional);
-        const named = expr.args.filter(a => !a.positional);
-        const wrapArgSA = (e) => { const raw = genRustExpr(e, typeEnv); const t = (inferLiteralType(e) ?? heldTy(e)); return toJsonValue(raw, orAny(t)); };
-        let payload;
-        if (positional.length > 0 && named.length > 0) {
-          const posVals = positional.map(a => wrapArgSA(a.expr));
-          const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArgSA(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-          payload = `{ let mut _arr: Vec<Value> = vec![${posVals.join(', ')}]; let mut _nm = Map::new(); ${namedInserts} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
-        } else if (positional.length > 0) {
-          payload = valueArray(positional.map(a => wrapArgSA(a.expr)));
-        } else if (named.length > 0) {
-          const namedInserts = named.map(a => `_nm.insert("${a.name}".to_string(), ${wrapArgSA(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
-          payload = `{ let mut _nm = Map::new(); ${namedInserts} Value::Object(_nm) }`;
-        } else {
-          payload = 'json!({})';
-        }
+        const payload = instancePayload(expr.args, typeEnv, undefined, spawnClass, wireOpOf(expr));
         if (spawnClass === '__self__') {
           lines.push(`${I}let _ = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &bv_call_in(${payload}), "__parent", "");`);
         } else {
