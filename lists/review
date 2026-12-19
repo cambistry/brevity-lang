@@ -34,3 +34,4 @@ rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build
 rust-a-recursive-local-function-passed-by-reference-doesn-t-build
 rust-a-header-param-s-spread-in-a-lambda-in-a-class-s-function-doesn-t-build
 an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is
+js-a-private-function-kept-by-an-instance-and-called-later-errors
