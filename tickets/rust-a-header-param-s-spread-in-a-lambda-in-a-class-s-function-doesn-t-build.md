@@ -32,9 +32,3 @@ erlang reply `3`; rust `error[E0425]: cannot find value 'coords' in this scope`.
 ## Want
 
 - `inClassLam` replies `3` on every target, with a runtime test.
-
-## Blocked
-
-Waits on `a-spread-destructure-of-a-cell-binds-no-names` landing: it is Accepted, not yet on
-`main`, and this builds on its binding of a header param's spread. Nothing done yet; once it
-lands, branch from `main` and start from the source above.

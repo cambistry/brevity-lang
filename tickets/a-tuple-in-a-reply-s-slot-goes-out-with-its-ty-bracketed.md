@@ -25,10 +25,3 @@ Replies `re: [{ a: 1, b: 'x' }, 5], ty: [[{ a: 'Integer', b: 'Text' }], 'Integer
 
 - The slot's `ty` is the tuple's shape, unbracketed, on every target, with a runtime test; also
   the tuple returned straight from a handler beside another value.
-
-## Blocked
-
-Waits on `a-function-value-or-tuple-given-to-an-instance-s-anything-param` landing (Accepted, not
-yet on `main`): rust's bracketed `ty` is that branch's (`main`'s rust gives `['Tuple', 'Integer']`),
-and the source passes a tuple to an instance's `Anything` param, the path it changes on every
-target. Nothing done yet; once it lands, branch from `main` and start from the source above.
