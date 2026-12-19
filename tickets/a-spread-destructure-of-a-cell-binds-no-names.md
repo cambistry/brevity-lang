@@ -100,3 +100,26 @@ Before readying again:
    names in that form, every target.
 2. Erlang: the destructure in a class's function builds and replies `2`, with a test; or filed
    (top of To Do) and named.
+
+### Answered (2026-12-18)
+
+Rebased onto `main` e3078268.
+
+1. **The test's `Point` comes from outside the header's body:** a service's, `use Geo = "./geo"`
+   after the header, `coords: *Geo::Point` (`classes/param_capabilities.test.js`, as in
+   `a-typed-bind-of-a-header-cell-param-sends-as-to-its-value`). `use Point = "./point"` naming the
+   type itself isn't a form today: `use X = "./x"` binds a service.
+2. **Erlang, a class's function:** a spread of a term read the header param as a local variable
+   (`Coords`, unbound): the class's own cells don't hold the file's, so it wasn't taken for a cell,
+   and the source being an outer read wasn't asked. An outer read is read from the actor around
+   (src/codegen/erlang/statements.js, the term's spread). `2`.
+3. Tests: the cell's spread in a handler (`3`), a lambda (`12`), the whole reply (`[1, 2]`), a class's
+   function (`2`), and the write (`[4, 6]`); every target.
+
+| Shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| handler `x, y = ...coords` | `'x' is not defined`, all | `3` |
+| lambda | the same | `12` |
+| the whole reply | the same | `[1, 2]` |
+| a class's function | the same | `2` (erlang `Coords` unbound before this) |
+| `coords <- Geo::Point(x + dx, y + dy)` | the same | `[4, 6]` |
