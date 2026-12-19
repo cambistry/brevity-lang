@@ -18,9 +18,10 @@ x = 42
 ```
 
 The assignment is checked against the declared type, as `x Integer = 42` is. The name is
-assigned once, before any read, on every path: in the block it's declared in, or as the last
-statement of each branch of an `if` there. A read before it, a second assignment, or one on only
-some paths is a compile error.
+assigned before any read, on every path: in the block it's declared in, or as the last statement
+of each branch of an `if` there. A read before it, or an assignment on only some paths, is a
+compile error. A later assignment rebinds it, held to its type, as after `x Integer = 42`. At file
+level the rule is the same.
 
 ```brevity
 z Text

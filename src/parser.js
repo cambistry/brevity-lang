@@ -6717,6 +6717,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const isRef = stmt.type === 'RefDecl' || isDepConstructorCall(stmt.value);
         const fromCallee = !stmt.typeName && !stmt.rhsType && isCall(stmt.value);
         const typeName = stmt.typeName || stmt.rhsType || inferType(stmt.value);
+        // A name bound again is a rebind: its cell is declared once, by its first bind.
+        if (stateVarDecls.some(d => d.name === stmt.name)) { initBody.push(AST.stateAssign(stmt.name, stmt.value, { isRef })); continue; }
         stateVarDecls.push({
           name: stmt.name,
           typeName: typeName || 'Anything',

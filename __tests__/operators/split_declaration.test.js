@@ -1,13 +1,37 @@
 import { expectBehavior, compileSource } from '../helpers.js';
 
 // A name declared without a value (`x Integer`) and assigned after is the one-line form at its
-// assignment (`x Integer = 42`): its value checked against its type, assigned once, on every
-// path, before any read. An `if` assigning it as each branch's last statement is its value.
+// assignment (`x Integer = 42`): its value checked against its type, assigned on every path
+// before any read. An `if` assigning it as each branch's last statement is its value. A later
+// assignment is a rebind, held to its type; a file is an actor scope, with the same rule.
 describe('a split declaration', () => {
   const script = `
     term Point(x: Integer, y: Integer)
     start Integer
     start = 40
+    count Integer
+    count = 1
+    count = 2
+    xs = [1]
+    @xsNow = { return xs }
+    xs = [2, 3]
+    @countNow = { return count }
+    @twice = () -> {
+      x Integer
+      x = 1
+      x = x + 1
+      return x
+    }
+    @rebranched = (c Boolean) -> {
+      z Text
+      if (c) {
+        z = "a"
+      } else {
+        z = "b"
+      }
+      z = z + "!"
+      return z
+    }
     @plain = () -> {
       x Integer
       x = 2
@@ -65,6 +89,19 @@ describe('a split declaration', () => {
       { output: { id: '3', re: 8, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'parts', fr: 'c' } },
       { output: { id: '4', re: [4, 'c'], ty: ['Integer', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('assigned again, it\'s rebound: in a body, at file level, after an if assigning it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'twice', fr: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'countNow', fr: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'xsNow', fr: 'c' } },
+      { output: { id: '3', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { input: { id: '4', op: { rebranched: false }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '4', re: 'b!', ty: 'Text', to: 'c' } },
     );
   });
 
@@ -135,15 +172,24 @@ describe('a split declaration — compile errors', () => {
     `)).toThrow("'x' is read before it's assigned (line 4): a name declared without a value is assigned before any read");
   });
 
-  it('assigned twice', () => {
+  it('rebound to another type', () => {
     expect(() => compileSource(`
       @f = () -> {
         x Integer
         x = 1
-        x = 2
+        x = "a"
         return x
       }
-    `)).toThrow("'x' is assigned twice (line 5): a name declared without a value is assigned once");
+    `)).toThrow("Cannot bind 'x' to a value that is Text: a rebind keeps the name's type, Integer");
+  });
+
+  it('at file level, rebound to another type', () => {
+    expect(() => compileSource(`
+      x Integer
+      x = 1
+      x = "a"
+      @f = () -> x
+    `)).toThrow("x");
   });
 
   it('assigned in one branch of an if', () => {

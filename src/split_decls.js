@@ -4,11 +4,11 @@
 //   x = 42                  p = x: 1, y: 2          if (c) { z = "a" } else { z = "b" }
 //
 // is the one-line form at its assignment, `x Integer = 42`, checked as that is: its value
-// against its type. It's assigned once, on every path, before any read: in the block it's
-// declared in, or as the last statement of each branch of an `if` there, which makes the
-// `if` its value (`z Text = if (c) "a" else "b"`). A read before the assignment, a
-// second one, or one on only some paths is refused. At file level the same: `x Integer`, then
-// `x = 42`, is `x Integer = 42`.
+// against its type. It's assigned on every path before any read: in the block it's declared
+// in, or as the last statement of each branch of an `if` there, which makes the `if` its value
+// (`z Text = if (c) "a" else "b"`). A read before the assignment, or one on only some paths, is
+// refused. An assignment after it is a rebind, held to the name's type as the one-line form's
+// is. A file is an actor scope: the same rule (notes/split-declarations-2026-12-17.md).
 
 // A node's line, or its first part's that has one.
 const lineOf = (node) => {
@@ -74,13 +74,9 @@ function settleDecl(list, i) {
   const decl = list[i];
   const { name } = decl;
   let assigned = false;
-  for (let j = i + 1; j < list.length; j++) {
+  // Once assigned, what follows is as after the one-line form: a later assignment a rebind.
+  for (let j = i + 1; j < list.length && !assigned; j++) {
     const s = list[j];
-    if (assigned) {
-      const again = assignOf(s, name);
-      if (again) throw new Error(`'${name}' is assigned twice${line(again)}: a name declared without a value is assigned once`);
-      continue;
-    }
     // Declared again, or bound typed: its type is checked against that one's (src/validate.js).
     if ((s?.type === 'BareTypeDecl' || s?.type === 'TypedAssign') && s.name === name) return false;
     if (s?.type === 'Assign' && s.name === name) {
@@ -182,18 +178,12 @@ function settleFile(actor) {
     if (read) throw new Error(`'${name}' is read before it's assigned${line(read)}: a name declared without a value is assigned before any read`);
     const assign = body[at];
     if (assign.typeName !== null) continue;
-    const again = body.find((s, j) => j > at && s?.type === 'TypedAssign' && s.name === name);
-    if (again) throw new Error(`'${name}' is assigned twice${line(again)}: a name declared without a value is assigned once`);
     if (readOf(assign.value, name)) throw new Error(`'${name}' is read before it's assigned${line(assign)}: a name declared without a value is assigned before any read`);
     body[at] = { ...assign, typeName: decl.typeName };
     body.splice(i--, 1);
     const init = actor.initBody || [];
     const empty = init.findIndex(s => s?.type === 'StateAssign' && s.name === name && s.value === null);
     if (empty >= 0) init.splice(empty, 1);
-    const decls = actor.stateVarDecls || [];
-    const first = decls.findIndex(d => d.name === name);
-    const second = decls.findIndex((d, j) => j > first && d.name === name);
-    if (second >= 0) decls.splice(second, 1);
   }
 }
 

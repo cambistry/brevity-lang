@@ -5101,15 +5101,17 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   };
   const firstType = (value) => (isCall(value) ? replyType(value) : literalValue(value)?.type);
   // A bind of a name: its first gives the name its type; a later one is checked against it.
+  // A typed bind's written type; a file's line of none (\`n = 2\`, a TypedAssign of no type) is untyped.
+  const written = (s) => (s.type === 'TypedAssign' && s.typeNameEnc !== null && s.typeNameEnc !== undefined ? s.typeNameEnc : undefined);
   const bindName = (s) => {
     if (!nameTypes.has(s.name)) {
-      nameTypes.set(s.name, s.type === 'TypedAssign' ? s.typeNameEnc : firstType(s.value));
+      nameTypes.set(s.name, written(s) ?? firstType(s.value));
       return;
     }
     const kept = nameTypes.get(s.name);
     if (kept === undefined || kept === null) throw new Error(`internal: '${s.name}' was bound with no type`);
     if (mentionsAnythingEnc(kept)) return;
-    if (s.type === 'TypedAssign' && s.typeNameEnc === kept) return;
+    if (written(s) === kept) return;
     const as = { ...s, type: 'TypedAssign', typeNameEnc: kept, rebind: true };
     const value = isCall(s.value) ? null : literalValue(s.value);
     // A tuple's shape against the name's: the same shape (shapes are interned).
@@ -5594,7 +5596,9 @@ function checkTypeConsistency(body) {
   for (const s of body) {
     if (s.type === 'BareTypeDecl') {
       checkAndSet(s.name, s.typeNameEnc);
-    } else if (s.type === 'TypedAssign') {
+    } else if (s.type === 'TypedAssign' && s.typeNameEnc !== null && s.typeNameEnc !== undefined) {
+      // A file's line of no written type (\`n = 2\`) is an untyped bind: a rebind is held to the
+      // name's type by validateBody's rebind check (bindName).
       checkAndSet(s.name, s.typeNameEnc);
     } else if (s.type === 'RefDecl' && s.typeNameEnc !== undefined) {
       checkAndSet(s.name, s.typeNameEnc);
