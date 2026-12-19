@@ -1,7 +1,6 @@
 rust-opre-body-test-times-out-inside-the-suite
 a-file-actor-whose-body-fails-takes-down-the-js-host
 the-board-s-watch-reads-a-file-git-is-replacing
-a-group-s-address-from-outside-is-unhandled
 closures-from-one-site-share-their-captures
 a-class-profile-s-bare-positional-type-is-read-as-a-param-name
 a-value-that-isn-t-a-scalar-interpolates-differently-on-each-target
