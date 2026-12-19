@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-of-a-value-that-isn-t-a-function-isn-t-refused
+commit: https://github.com/cambistry/brevity-lang/commit/6f807998cedd8f9eb63697f922d074fa0d3667ce
 ---
 # A call of a value that isn't a function isn't refused
 
