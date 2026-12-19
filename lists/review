@@ -1,4 +1,3 @@
-an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
 a-call-of-a-value-that-isn-t-a-function-isn-t-refused
 a-cell-typed-as-a-function-s-signature-isn-t-called
 a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust

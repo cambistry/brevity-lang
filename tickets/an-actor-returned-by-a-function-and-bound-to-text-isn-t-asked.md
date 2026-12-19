@@ -125,3 +125,43 @@ Rebased onto `main` e3078268.
 | `t Text = open("one.txt")`, handler and lambda | `ex: as Text: got File` / the address / the address | `$as`, `"one"` |
 | `asText = (f File) -> { t Text = f … }` | the address as Text | `$as`, `"one"` |
 | `rd = (n Text) : Text -> open(n)` | `ex: error` / the address / the address | the same: filed |
+
+## Sent back from review (2026-12-18)
+
+Reviewed at b8ffe1b3, on `main` e3078268. The ticket's shapes and the last send-back's are right;
+`rd = (o One) -> { t Text = o … }` is fixed too (`"one"` on js, where `main` gave the address).
+
+`heldActorTyped` (src/codegen/javascript/statements.js) asks any typed bind of a name holding an
+actor, whatever the bind's type: its own class and `Anything` included. The in-place path doesn't.
+
+```brevity
+One = *() -->
+  as Text = () -> "one"
+  @hi = { return 2 }
+end One
+mkOne = () -> One()
+@s = {
+  o = mkOne()
+  p One = o
+  return p.hi()
+}
+```
+
+| Shape | `main` | branch |
+|---|---|---|
+| `p One = o`, then `p.hi()` | js `2`; erlang `ex: error` | js, erlang `ex: error` |
+| `p One = o`, then `t Text = p` | js `"one"`; erlang error | js, erlang error |
+| `p Anything = o` | js `1`; erlang error | js, erlang error |
+| `f = open("a")`, then `g File = f` | no `$as` | js, erlang send `$as: 'File'` to `File:1` (rust compiles the same send) |
+| `f = open("a")`, then `g Anything = f` | no `$as` | js sends `$as: 'Anything'` |
+
+The File host (`opre/file.mjs`, `case '$as'`) answers every `$as` with the file's text, so
+`g File = f` would bind the text, not the File.
+
+### Before readying again
+
+1. A typed bind to the held actor's own type, or to `Anything`, isn't asked: `p One = o` and
+   `g File = f` bind the actor itself; `p.hi()` replies `2`. Runtime test on every target, a
+   class here and a File, in a handler and a lambda.
+2. erlang: a class's instance from a function, bound typed as its own class, errors on `main`
+   too. Fixed here, or filed (Exterminate) and named.
