@@ -165,3 +165,22 @@ The File host (`opre/file.mjs`, `case '$as'`) answers every `$as` with the file'
    class here and a File, in a handler and a lambda.
 2. erlang: a class's instance from a function, bound typed as its own class, errors on `main`
    too. Fixed here, or filed (Exterminate) and named.
+
+### Answered (2026-12-18, the second send-back)
+
+1. **A typed bind to the held actor's own type, or to `Anything`, isn't asked:** it binds the actor
+   as it is (src/as_check.js: such a bind is a plain bind of the name, its binding kept). `p One =
+   o`, then `p.hi()`, is `2`; `t Text = p` after it asks once (`"one"`); `g File = f` binds the File,
+   and `t Text = g` asks it once. Tests: `keywords/self_as.test.js` (a class here: its own class, in
+   a handler and a lambda; `Anything`), `services/file_from_a_function.fs.test.js` (a File, in a
+   handler and a lambda); every target.
+2. **Erlang, an instance from a function bound to its own class:** fixed by the same change (it
+   erred on `main` too): `2`.
+
+| Shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `p One = o`, `p.hi()` | `2` / error / `2` | `2` |
+| `p One = o`, `t Text = p` | `"one"` / error / `"one"` | `"one"` |
+| `p Anything = o` | `1` / error / `1` | `1` |
+| the same in a lambda | `2` / error / `2` | `2` |
+| `g File = f`, `t Text = g` | one `$as`, at `t` | one `$as: Text`, at `t`; no `$as: File` |
