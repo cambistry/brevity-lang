@@ -1254,8 +1254,9 @@ ${subRegLines.join('\n')}
         ? `bv_addr_to(bv_addr_str(&${rustSsaResolve(dotObjName)}))`
         : `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`;
       const method = JSON.stringify(wireOpOf(expr));
-      const { opExpr, tyInsert } = rustCallOp(rustArgSlots(positional, named, typeEnv, eCtx), `json!(${method})`);
-      return `{
+      const slots = rustArgSlots(positional, named, typeEnv, eCtx);
+      const { opExpr, tyInsert } = rustCallOp(slots, `json!(${method})`);
+      const send = `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let mut send_msg = Map::new();
@@ -1265,6 +1266,12 @@ ${subRegLines.join('\n')}
         self.bv_send(Value::Object(send_msg));
         ${awaitUnlessSilent('seq.to_string()')}
     }`;
+      // A local can hold one of our own children (a value replied through \`Anything\`, a slot of a
+      // self-return): that call stays in process, as the statement form's does
+      // (src/codegen/rust/statements.js).
+      const childNames = [...(G.ctx.actorInfo?.keys() ?? [])].map(n => n.toLowerCase());
+      if (!isLocalInst || childNames.length === 0) return send;
+      return `{ let _to: String = ${to}; if _to.split_once('/').is_some_and(|(c, _)| ${JSON.stringify(childNames)}.contains(&c)) { self.child_dispatch(&_to, ${method}, &bv_call_in(${slots.payload ?? 'json!([])'}), "", "__parent") } else ${send} }`;
     }
     // Wrapped child param: dispatch through child_dispatch
     const isWrappedChild = dotObjName && G.ctx.stateVarNames.has(dotObjName) && (G.ctx.stateVarDecls?.find(d => d.name === dotObjName)?.typeNameEnc === 'Anything' || (expr.object.type === 'Identifier' && !G.ctx.actorInfo.has(dotObjName) && !G.ctx.remoteInstanceVars.has(dotObjName)));

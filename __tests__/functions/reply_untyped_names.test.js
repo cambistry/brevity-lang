@@ -105,6 +105,29 @@ describe('a bind of a param of anything', () => {
       w = @untyped(a)
       return w.get()
     }
+    @inLambda = {
+      b = Box()
+      f = () -> {
+        w = @untyped(b)
+        return w.get()
+      }
+      return f()
+    }
+    @inLambdaWithArg = {
+      b = Box()
+      f = () -> {
+        w = @untyped(b)
+        return w.add(5)
+      }
+      return f()
+    }
+    @inLambdaRemote = (a Anything) -> {
+      f = () -> {
+        w = @untyped(a)
+        return w.get()
+      }
+      return f()
+    }
   `;
 
   it('untyped, typed anything, narrowed to its type; a Text value', async () => {
@@ -138,6 +161,17 @@ describe('a bind of a param of anything', () => {
       { input: { id: '2', op: 'calledWithArg', fr: 'c' } },
       { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: { calledRemote: '#<ext>' }, ty: '*', fr: 'c' } },
+      { output: expect.objectContaining({ op: 'get', to: 'ext' }) },
+    );
+  });
+
+  it("a lambda's call on an actor replied through anything reaches it: ours, with an arg, and another's address", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inLambda', fr: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'inLambdaWithArg', fr: 'c' } },
+      { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: { inLambdaRemote: '#<ext>' }, ty: '*', fr: 'c' } },
       { output: expect.objectContaining({ op: 'get', to: 'ext' }) },
     );
   });
