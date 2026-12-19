@@ -176,6 +176,18 @@ describe('overload — runtime', () => {
       return result: (r1 + r2)
     end @testAllAppend
 
+    \ Function() and () — a lambda empty overload's call, the reply
+    @localEmpty = (k Integer) -> {
+      f = Function()
+      f << (n Integer) -> n + 1
+      return f(k)
+    }
+    @localParens = (k Integer) -> {
+      f = ()
+      f << (n Integer) -> n + 1
+      return f(k)
+    }
+
     \ overload — arity dispatch
     @calc8 = (
       a Integer
@@ -397,6 +409,20 @@ describe('overload — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'testAllAppend', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 17 }, to: 'c' } },
+    );
+  });
+
+  it("Function() — lambda empty overload — its call as the reply is tagged as the clause's", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { localEmpty: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', ty: 'Integer', re: 5, to: 'c' } },
+    );
+  });
+
+  it("() — lambda empty overload — its call as the reply is tagged as the clause's", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { localParens: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', ty: 'Integer', re: 5, to: 'c' } },
     );
   });
 
