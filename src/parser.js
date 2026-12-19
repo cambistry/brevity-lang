@@ -5906,7 +5906,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function arrowBeforeBrace(params) {
     if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE') { take(); return false; }
     if (peek().type === '->' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1].value === 'once' && tokens[pos + 2]?.type === 'LBRACE') { take(); take(); return true; }
-    if (params && peek().type === 'LBRACE') throw new Error(`Expected '->' or '-->' after the params, got '{'`);
+    // After params, a body follows its arrow and nothing else: not a brace, not the next lines.
+    if (params && peek().type !== '->' && peek().type !== '-->') throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
     return false;
   }
   // A function declared `-> once { … }`: its reads go out as plain reads, and a `$sub` or

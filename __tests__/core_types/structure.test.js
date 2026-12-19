@@ -12,24 +12,22 @@ describe('structure — runtime', () => {
     end @passSpacious
 
     \ Tuple destructuring
-    @namedTwo    = (...args) :a, :b = args;    return result: a
-    @namedOne    = (...args) :a = args;         return result: a
-    @namedParen  = (...args) (:a, :b) = args;   return result: a
-    @posTwo      = (...args) a, b = args;       return result: a
-    @posIndex    = (...args) a = args[0];       return result: a
-    @posParen    = (...args) (a, b) = args;     return result: a
-    @posPrefix   = (...args) a, ... = args;     return result: a
-    @posSole     = (...args) (a) = args;        return result: a
-    @mixedThree  = (...args) a, b, :c = args;   return result: a
-    @mixedParen  = (...args) (a, b, :c) = args; return result: c
-    @keyMap      = (...args) a: x = args;       return result: x
-    @keyMapParen = (...args) (a: x) = args;     return result: x
-
+    @namedTwo    = (...args) -> { :a, :b = args;    return result: a }
+    @namedOne    = (...args) -> { :a = args;         return result: a }
+    @namedParen  = (...args) -> { (:a, :b) = args;   return result: a }
+    @posTwo      = (...args) -> { a, b = args;       return result: a }
+    @posIndex    = (...args) -> { a = args[0];       return result: a }
+    @posParen    = (...args) -> { (a, b) = args;     return result: a }
+    @posPrefix   = (...args) -> { a, ... = args;     return result: a }
+    @posSole     = (...args) -> { (a) = args;        return result: a }
+    @mixedThree  = (...args) -> { a, b, :c = args;   return result: a }
+    @mixedParen  = (...args) -> { (a, b, :c) = args; return result: c }
+    @keyMap      = (...args) -> { a: x = args;       return result: x }
+    @keyMapParen = (...args) -> { (a: x) = args;     return result: x }
     \ Tuple accessors
-    @accessFirst  = (...args) x = args[0];   return result: x
-    @accessSecond = (...args) x = args[1];   return result: x
-    @accessNamed  = (...args) x = args["a"]; return result: x
-
+    @accessFirst  = (...args) -> { x = args[0];   return result: x }
+    @accessSecond = (...args) -> { x = args[1];   return result: x }
+    @accessNamed  = (...args) -> { x = args["a"]; return result: x }
     \ a tuple built in parens
     @constructClosure = (
       ...args

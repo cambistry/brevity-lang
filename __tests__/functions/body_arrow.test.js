@@ -57,6 +57,35 @@ describe('a body after params takes its arrow — compile errors', () => {
     `)).toThrow(missing);
   });
 
+  it('a public handler, its body on the lines after its params', () => {
+    expect(() => compileSource(`
+      @g = (a: Integer, b: Integer)
+        return (c: (a + b))
+    `)).toThrow("Expected '->' or '-->' after the params, got KEYWORD 'return' (line 3)");
+  });
+
+  it('a public handler, its body on the same line', () => {
+    expect(() => compileSource(`
+      @g = (...args) a, b = args; return result: a
+    `)).toThrow("Expected '->' or '-->' after the params, got IDENT 'a' (line 2)");
+  });
+
+  it('a private function, its body on the lines after its params', () => {
+    expect(() => compileSource(`
+      f = (a Integer, b Integer)
+        a + b
+      @g = () -> f(1, 2)
+    `)).toThrow();
+  });
+
+  it('a `#` function, its body on the lines after its params', () => {
+    expect(() => compileSource(`
+      #f = (a Integer)
+        a + 1
+      @g = () -> #f(1)
+    `)).toThrow();
+  });
+
   it('a set handler', () => {
     expect(() => compileSource(`
       v *Integer = 0

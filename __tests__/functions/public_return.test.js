@@ -36,14 +36,11 @@ describe('public function return — same-line + delimited', () => {
 
     \ delimited paren form
 
-    @denseComputed = (a: Integer, b: Integer)
-      return (c: (a + b))
+    @denseComputed = (a: Integer, b: Integer) -> { return (c: (a + b)) }
 
-    @denseMultiPos = (a: Integer, b: Integer)
-      return (a, b)
+    @denseMultiPos = (a: Integer, b: Integer) -> { return (a, b) }
 
-    @denseNamedParen = (a: Integer, b: Integer)
-      return (:a, :b)
+    @denseNamedParen = (a: Integer, b: Integer) -> { return (:a, :b) }
 
     \ literal returns
 
