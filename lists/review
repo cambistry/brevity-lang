@@ -38,3 +38,4 @@ js-a-private-function-kept-by-an-instance-and-called-later-errors
 a-function-replying-a-value-as-blob-is-typed-text
 a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
+a-recursive-function-with-a-clause-added-overflows-the-compiler
