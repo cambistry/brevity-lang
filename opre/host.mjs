@@ -405,11 +405,16 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   const bindingOf = (file) => ({ post: (msg) => route(file, msg), fault: (f) => fault(file, f), process: proc, timers, spawn, created: (actor) => { actors.get(file).actor = actor; } });
   // A `.bv` actor runs its build (a fresh import, one per host); an `.mjs` one is an opre actor itself.
   // An `.mjs` actor takes its messages as they are, a one-slot tuple its value. An erlang one runs
-  // in the host's one VM, as its module; a rust one as a process of its own.
-  let vm = null;
+  // in its app's VM, as its module (named for its address in the app, a name two apps may share); a
+  // rust one as a process of its own.
+  const vms = new Map();
+  const vmOf = (app) => {
+    if (!vms.has(app.dir)) vms.set(app.dir, erlangVm(join(app.dir, BUILD_DIR, 'erlang')));
+    return vms.get(app.dir);
+  };
   const procs = [];
   const loader = (app, file, built) => (!built ? async () => loadModule(file)
-    : target === 'erlang' ? async () => (vm ??= erlangVm(join(app.dir, BUILD_DIR, 'erlang'))).actorOf(erlangModule(addressOf(app, file)), built.binary)
+    : target === 'erlang' ? async () => vmOf(app).actorOf(erlangModule(addressOf(app, file)), built.binary)
     : target === 'rust' ? async () => { const a = rustActorOf(built.binary); procs.push(a); return a; }
     : async () => (await import(`${pathToFileURL(built.out).href}?v=${Date.now()}${Math.random()}`)).default);
 
@@ -426,11 +431,11 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   return {
     roots,
     // Stops watching the files any actor here subscribed to, and ends the actors that run as
-    // processes of their own (rust's) and erlang's VM. Settles once those have exited.
+    // processes of their own (rust's) and each app's erlang VM. Settles once those have exited.
     close() {
       files.close();
       dirs.close();
-      return Promise.all([vm?.close(), ...procs.map((p) => p.close())]).then(() => {});
+      return Promise.all([...[...vms.values()].map((vm) => vm.close()), ...procs.map((p) => p.close())]).then(() => {});
     },
     // A message from outside, sent within an app: to its root, or to an address of the host
     // its \`to\` names (\`Dir:1\`, \`File:2:read\`), read from the root as the root's own messages

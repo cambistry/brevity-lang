@@ -1,0 +1,7 @@
+use M = "/model/m"
+
+@name = () -> "one"
+
+@one = () -> "only one"
+
+@inner = () : Text -> M.v
