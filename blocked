@@ -7,3 +7,4 @@ an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is
 js-a-private-function-kept-by-an-instance-and-called-later-errors
 a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
+a-header-param-typed-by-a-type-its-own-body-declares-compiles
