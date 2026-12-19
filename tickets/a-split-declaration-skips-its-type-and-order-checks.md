@@ -316,3 +316,30 @@ it's assigned"; `main`'s "Cannot re-bind inside a function" names the real fault
    `n, t = pair()`), as in a body. Runtime test on every target.
 3. At file level, both branches of an `if` assigning the name, as in a body. Runtime test on
    every target.
+
+### Answered (2026-12-18, the third send-back)
+
+Rebased onto `main` e3078268.
+
+1. **js kept only a file cell's last line:** `withInheritedState` (src/subclass.js) keeps one
+   initial value per cell, the nearest class's, so a subclass's overrides its parent's; it dropped
+   the actor's own earlier lines too, a rebind's first bind among them. A class's own lines all
+   run in order; an inherited value gives way to one the class assigns, and of two inherited the
+   nearer is kept, as before. `hits = 1`, `hits = hits + 1` is `2`; the split form too.
+2. **A file-level destructure of a declared name is its assignment** (src/split_decls.js
+   `settleFile`): its slot takes the declared type, and the declaration goes, the destructure
+   declaring the cell (two declarations made erlang's `hydrate` bind `V_Pn` twice). `pn Integer`,
+   `pn, pt = pairAt()` is `[1, 'a']`, `pn` an `Integer`.
+3. **At file level, both branches of an `if` assigning the name** make the `if` its value, as in a
+   body: `zz Text`, `if (flag) { zz = "a" } else { zz = "b" }` is `"a"`.
+
+Tests (`operators/split_declaration.test.js`, "at file level: a rebind reading the name, plain and
+split; a destructure; both branches of an if"), every target. The nit (a handler's `x Integer`
+naming a file cell says "read before it's assigned") is left as it is.
+
+| Shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| file `hits = 1`, `hits = hits + 1` | refused, all | `2` |
+| file `tally Integer`, `tally = 1`, `tally = tally + 1` | refused, all | `2` |
+| file `pn Integer`, `pn, pt = pairAt()` | `1` / no build / not run | `[1, 'a']` |
+| file `zz Text`, an `if` assigning it in both branches | refused, all | `"a"` |
