@@ -1,4 +1,4 @@
-import { createActor, expectActorBehavior } from '../helpers.js';
+import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 
 // Param-capability sigils on class parameters — write-cap (*Type) for
 // scalars, types, and collections delivered at the file-level class header.
@@ -104,6 +104,52 @@ describe('class params — file-level *Geo::Point write-cap', () => {
       { input: { id: '4', op: 'inClass', fr: 't' } },
       { output: { id: '4', re: 2, ty: 'Integer', to: 't' } },
     );
+  });
+});
+
+// A header is its body's constructor: a type its body declares isn't there for its params
+// (notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md).
+describe("a header's types come from outside its body — compile errors", () => {
+  it("a file's header param typed by a type the file declares", () => {
+    expect(() => compileSource(`
+      *(
+        coords: *Point
+      ) -->
+      term Point(Integer, Integer)
+      @shift. = (dx Integer, dy Integer) -> {
+        coords <- Point(dx, dy)
+      }
+    `)).toThrow("'coords' is typed 'Point', which the body its header heads declares: a header's types come from outside the body it heads");
+  });
+
+  it('one inside a List', () => {
+    expect(() => compileSource(`
+      *(
+        ps: *List[Point]
+      ) -->
+      term Point(Integer, Integer)
+      @n = { return List.size(ps) }
+    `)).toThrow("'ps' is typed 'Point', which the body its header heads declares: a header's types come from outside the body it heads");
+  });
+
+  it("a class's header param typed by a type the class declares", () => {
+    expect(() => compileSource(`
+      Box = *(p: *P) -->
+        term P(Integer)
+        @get = { return 1 }
+      end Box
+      @go = { return 1 }
+    `)).toThrow("'p' is typed 'P', which the body its header heads declares: a header's types come from outside the body it heads");
+  });
+
+  it("a class's header param typed by a type the file declares: fine", () => {
+    expect(() => compileSource(`
+      term Q(Integer)
+      Box = *(q: *Q) -->
+        @get = { return 1 }
+      end Box
+      @go = { return 1 }
+    `)).not.toThrow();
   });
 });
 

@@ -2022,6 +2022,7 @@ function validateProgram(ast, options = {}) {
   lowerTypeValueReads(ast, typesByAddress(ast));
   checkUniqueNames(ast);
   checkListElements(ast);
+  checkHeaderTypes(ast);
   checkReplyAnnotations(ast);
   // A value no rule types (notes/typed-tree-one-typer-2026-12-12.md): after the checks, so a
   // check's own message comes first.
@@ -4238,6 +4239,27 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
 // A List's elements are values, and a tuple is a form, not a value of a type
 // (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md): no List is typed to a shape, and none
 // is built of tuples, written in place or held in a name.
+// A header is its body's constructor: a type its body declares isn't there for the header's params
+// (notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md). A file's header takes its types
+// from outside the file (a `use`); a class's from outside the class (the file's, a `use`'s).
+function checkHeaderTypes(ast) {
+  const types = ast.types || [];
+  for (const actor of ast.actors || []) {
+    // A type's owner is the path of the classes it's declared in (`['Box']`); a file's own, none.
+    const owner = (t) => (Array.isArray(t.owner) ? t.owner : t.owner ? [t.owner] : []);
+    const own = actor.name ? types.filter(t => owner(t).at(-1) === actor.name).map(t => [...owner(t), t.bareName ?? t.name])
+      : types.filter(t => owner(t).length === 0).map(t => [t.name]);
+    if (!own.length) continue;
+    for (const p of actor.initParams || []) {
+      for (const addr of addressesIn(p.typeEnc)) {
+        const names = ownNames(addr);
+        const hit = names && own.find(o => o.length === names.length && o.every((n, i) => n === names[i]));
+        if (hit) throw new Error(`'${p.name}' is typed '${hit.at(-1)}', which the body its header heads declares: a header's types come from outside the body it heads`);
+      }
+    }
+  }
+}
+
 function checkListElements(ast) {
   const refuse = () => { throw new Error("a List's elements are values, never a tuple"); };
   const ofShape = (t) => {
