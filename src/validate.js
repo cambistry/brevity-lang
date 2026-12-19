@@ -2008,6 +2008,8 @@ function validateProgram(ast, options = {}) {
   checkTypedValues(ast);
   // The bodies were checked before these types were found: a typed bind of such a name, now.
   checkLateNameBinds(ast, actorByName);
+  // A rebind of every kind, its value's type against its name's.
+  checkRebinds(ast, actorByName);
   // A List's destructure of a call, its items typed: a bind of the call's List first.
   lowerListDestructureCalls(ast);
   registerServiceTypes(ast, remotesParsed);
@@ -5107,7 +5109,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       return;
     }
     const kept = nameTypes.get(s.name);
-    if (kept === undefined || kept === null) throw new Error(`internal: '${s.name}' was bound with no type`);
+    // A name this check can't type (an actor's construction, a file's cell) is judged on the typed
+    // tree (checkRebinds).
+    if (kept === undefined || kept === null) return;
     if (mentionsAnythingEnc(kept)) return;
     if (s.type === 'TypedAssign' && s.typeNameEnc === kept) return;
     const as = { ...s, type: 'TypedAssign', typeNameEnc: kept, rebind: true };
@@ -6192,6 +6196,29 @@ function checkLateNameBinds(ast, actorByName) {
       const type = n.value.binding?.ty;
       if (type !== undefined && type !== null && type !== 'Anything') checkAnnotationValue(n, { type, narrowable: true, literal: false }, actorByName);
     }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast.actors);
+}
+
+// A rebind keeps its name's type (notes/every-name-is-typed-2026-12-08.md): a value of another type
+// needs a new name. Judged on the typed tree, every kind alike: a term, a List by its element, a
+// function by its profile, an actor by its class, a tuple by its shape; a member of the name's type
+// where it's a union. A bind of a name bound before carries that binding (`binding`), a first
+// one its own (`declares`).
+function checkRebinds(ast, actorByName) {
+  const check = (name, binding, value) => {
+    const kept = binding?.ty;
+    const t = value?.ty;
+    if (kept === undefined || kept === null || t === undefined || mentionsAnythingEnc(kept) || mentionsAnythingEnc(t)) return;
+    if (assignable(t, kept, { ...inClasses(actorByName), literal: value }) === true) return;
+    throw new Error(`Cannot bind '${name}' to a value that is ${shown(t)}: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
+  };
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    // A clause added to an overload (`f << …`) extends it: not a bind of it again.
+    if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string' && n.binding && !n.declares && !n.value?.overloadMode) check(n.name, n.binding, n.value);
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
   };
   walk(ast.actors);

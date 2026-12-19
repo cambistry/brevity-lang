@@ -223,4 +223,137 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
       }
     `)).not.toThrow();
   });
+
+  it('a term of another type', () => {
+    expect(() => compileSource(`
+      term P(Integer)
+      term Q(Integer)
+      @f = {
+        p = P(1)
+        p = Q(2)
+        return p
+      }
+    `)).toThrow("Cannot bind 'p' to a value that is Q: a rebind keeps the name's type, P. Bind a new name");
+  });
+
+  it('a term of another type, after a typed bind', () => {
+    expect(() => compileSource(`
+      term P(Integer)
+      term Q(Integer)
+      @f = {
+        p P = P(1)
+        p = Q(2)
+        return p
+      }
+    `)).toThrow("Cannot bind 'p' to a value that is Q: a rebind keeps the name's type, P. Bind a new name");
+  });
+
+  it('a value where a term was bound', () => {
+    expect(() => compileSource(`
+      term P(Integer)
+      term Q(Integer)
+      @f = {
+        p P = P(1)
+        p = (1)
+        return p
+      }
+    `)).toThrow("Cannot bind 'p' to a value that is Integer: a rebind keeps the name's type, P. Bind a new name");
+  });
+
+  it('a List of another element', () => {
+    expect(() => compileSource(`
+      @f = {
+        xs = [1]
+        xs = [\"a\"]
+        return xs
+      }
+    `)).toThrow("Cannot bind 'xs' to a value that is List[Text]: a rebind keeps the name's type, List[Integer]. Bind a new name");
+  });
+
+  it('a function of another profile', () => {
+    expect(() => compileSource(`
+      f = (x Integer) -> x
+      g = (x Text) -> x
+      @h = {
+        k = &f
+        k = &g
+        return 1
+      }
+    `)).toThrow("Cannot bind 'k' to a value that is (Text) -> (Text): a rebind keeps the name's type, (Integer) -> (Integer). Bind a new name");
+  });
+
+  it('an actor of another class', () => {
+    expect(() => compileSource(`
+      Counter = *(n Integer) -> { @get = { return n } }
+      Other = *(n Integer) -> { @get = { return n } }
+      @f = {
+        c = Counter(3)
+        c = Other(4)
+        return 1
+      }
+    `)).toThrow("Cannot bind 'c' to a value that is Other: a rebind keeps the name's type, Counter. Bind a new name");
+  });
+
+  it('an actor where a value was bound', () => {
+    expect(() => compileSource(`
+      Counter = *(n Integer) -> { @get = { return n } }
+      @f = {
+        c = 5
+        c = Counter(3)
+        return 1
+      }
+    `)).toThrow("Cannot bind 'c' to a value that is Counter: a rebind keeps the name's type, Integer. Bind a new name");
+  });
+
+  it('a parent class\'s instance where a subclass\'s was bound', () => {
+    expect(() => compileSource(`
+      Counter = *(n Integer) -> { @get = { return n } }
+      Sub = Counter ^ *(n Integer, m Integer) -> { super(n) }
+      @f = {
+        c = Sub(4, 5)
+        c = Counter(3)
+        return 1
+      }
+    `)).toThrow("Cannot bind 'c' to a value that is Counter: a rebind keeps the name's type, Sub. Bind a new name");
+  });
+
+  it('a subclass\'s instance where its parent\'s was bound: fine', () => {
+    expect(() => compileSource(`
+      Counter = *(n Integer) -> { @get = { return n } }
+      Sub = Counter ^ *(n Integer, m Integer) -> { super(n) }
+      @f = {
+        c Counter = Counter(3)
+        c = Sub(4, 5)
+        return c.get()
+      }
+    `)).not.toThrow();
+  });
+});
+
+// A rebind of the same type, every kind: a term, a List, a function, an actor of the same class.
+describe('a rebind of the same type', () => {
+  const script = `
+    term P(Integer)
+    Counter = *(n Integer) -> { @get = { return n } }
+    f = (x Integer) -> x + 1
+    g = (x Integer) -> x * 2
+    @kinds = {
+      p = P(1)
+      p = P(2)
+      xs = [1]
+      xs = [3]
+      k = &f
+      k = &g
+      c = Counter(3)
+      c = Counter(4)
+      return p, xs, k(5), c.get()
+    }
+  `;
+
+  it('a term, a List, a function and an actor, each its last value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'kinds', fr: 'c' } },
+      { output: { id: '1', re: [2, 3, 10, 4], ty: [':P', ['%t', 'List', 'Integer'], 'Integer', 'Integer'], to: 'c' } },
+    );
+  });
 });
