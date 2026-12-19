@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is
 ---
 # An instance call's named arg to an `Anything` param loses what it is
 
