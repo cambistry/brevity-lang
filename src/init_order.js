@@ -95,6 +95,16 @@ function makeReader(actor, ctx) {
       case 'SetStatement':
         if (node.name && !shadow.has(node.name)) addOwn(acc, node.name, null, 'writes');
         break;
+      case 'DotCallExpr':
+        // A function passed out in a call (`S.f(&g)`) may be called back while that call
+        // waits, so it runs at this line too (notes/a-function-passed-out-is-called-back-2026-12-18.md).
+        for (const a of node.args || []) {
+          const e = a?.expr ?? a;
+          const name = (e?.type === 'FnRef' || e?.type === 'Identifier') ? e.name?.replace(/^&/, '') : null;
+          if (name && fnByName.has(name) && !shadow.has(name)) mergeInto(acc, readsOfFn(name), name);
+          else if (e?.type === 'Function') walk(e, acc, shadow, 'OverExpr');
+        }
+        break;
       case 'FunctionCallExpr': {
         const callee = node.callee?.type === 'Identifier' ? node.callee.name : null;
         if (callee && !shadow.has(callee)) {

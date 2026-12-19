@@ -3231,8 +3231,9 @@ bv_await_line_loop_(To, Id) ->
                                 %% be waiting on it (the reply to a construction made as the file starts).
                                 true -> put(bv_line_q_, bv_line_q_() ++ [{line, M_}]), bv_want_line_(), bv_await_line_loop_(To, Id);
                                 false ->
-                                    case get(bv_in_body_) of
-                                        %% While the body runs, a message waits for it to end.
+                                    case get(bv_in_body_) =:= true andalso not bv_called_back_(M_) of
+                                        %% While the body runs, a message waits for it to end, but for a call at a
+                                        %% function the body passed out: that one is inside the body's own call.
                                         true -> put(bv_line_q_, bv_line_q_() ++ [{line, M_}]), bv_want_line_(), bv_await_line_loop_(To, Id);
                                         %% A call served while this waits may itself wait, and queue this wait's reply.
                                         _ -> (bv_mod_()):dispatch(M_), bv_await_queued_(To, Id)
@@ -3461,6 +3462,11 @@ bv_fn_admit_(<<":", At/binary>>, Op, From) when is_binary(Op) ->
         false -> From
     end;
 bv_fn_admit_(_, _, From) -> From.
+%% Whether a request is a call at a function of ours whose value has left us.
+bv_called_back_(#{<<"to">> := <<":", _/binary>> = To, <<"op">> := Op}) ->
+    Name_ = case Op of N_ when is_binary(N_) -> N_; L_ when is_list(L_), L_ =/= [] -> lists:last(L_); M_ when is_map(M_), map_size(M_) =:= 1 -> hd(maps:keys(M_)); _ -> none end,
+    is_binary(Name_) andalso bv_fn_admit_(To, Name_, none) =/= none;
+bv_called_back_(_) -> false.
 %% A call from outside: its tags are checked, and its reply keeps its tag. Args (any but
 %% the tuple of nothing) need their tags, as at the file's own dispatch. Its reply
 %% comes from where the call went, under the actor.

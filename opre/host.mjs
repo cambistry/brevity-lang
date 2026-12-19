@@ -384,12 +384,22 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   // An address in a value is relative to the actor holding it (notes/functions-as-values-2026-11-27.md),
   // so one crossing from one of the app's actors to another is written as the receiver sees it:
   // the sender's own (\`#<:~g>\`) under the sender's address, the receiver's own under none.
+  // A function of the sender's own, sent while its body runs, is noted (\`fnOut\`): a call at it is
+  // admitted before the body ends (\`deliver\`).
   const across = (fromFile, file, msg) => (!actors.has(fromFile) || fromFile === file ? msg : _bv_message_map(msg, (v, t) => {
     if (typeof v !== 'string' || !v.startsWith('#<') || t === 'Text') return v;
-    if (v.startsWith('#<:')) return `#<${fromFile}${v.slice(2)}`;
+    if (v.startsWith('#<:')) {
+      const sender = actors.get(fromFile);
+      if (!sender.done && Array.isArray(t) && t[0] === '%f') (sender.fnOut ??= new Set()).add(`:${v.slice(3, -1)}`);
+      return `#<${fromFile}${v.slice(2)}`;
+    }
     if (v.startsWith(`#<${file}:`)) return `#<${v.slice(2 + file.length)}`;
     return v;
   }));
+  const calledBack = (entry, msg) => {
+    const op = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
+    return entry.fnOut?.has(msg.to) && typeof op === 'string' && msg.to.split(':').pop() === op;
+  };
   const deliver = (file, fromFile, msg, rest) => {
     // \`use!\`'s \`$use\` brings the actor into existence, if it isn't, and is delivered to no one.
     if (msg.op === '$use') return queueMicrotask(() => { exist(file); });
@@ -397,10 +407,11 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     // What's left of the address is relative to the actor it reaches: `:every`.
     if (rest.length) next.to = join_([null, ...rest]); else delete next.to;
     // Every delivery waits a turn, as a message does. A message waits for its actor's body to
-    // run; a reply to what the body asked reaches it while it runs.
+    // run; a reply to what the body asked reaches it while it runs, and so does a call at a
+    // function the body passed out, which is causally inside the body's own call.
     queueMicrotask(() => {
       const entry = actors.get(file);
-      if (entry?.done || (entry?.actor && next.op === undefined)) return entry.actor.receive(next);
+      if (entry?.done || (entry?.actor && (next.op === undefined || calledBack(entry, next)))) return entry.actor.receive(next);
       exist(file).then(() => actors.get(file).actor.receive(next));
     });
   };

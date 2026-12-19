@@ -1267,14 +1267,14 @@ ${fieldSection ? fieldSection + '\n' : ''}
           m = { ...m, fr: r.to };
         }
       }
-      m = _bv_op_out(m);${actor.name ? '' : `
+      m = _bv_sorted(_bv_op_out(m));${actor.name ? '' : `
       // A function of ours whose value leaves us is answered at its address from then on
       // (_receive), as an instance is once it's published.
       _bv_message_map(m, (v, t) => {
         if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>')) this.#_fnOut.add(v.slice(3, -1));
         return v;
       });`}
-      b.post(_bv_sorted(m));
+      b.post(m);
     } };
   }
 ${actor.name ? '' : `  #_fnOut = new Set()

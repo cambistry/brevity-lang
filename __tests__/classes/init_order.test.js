@@ -44,6 +44,37 @@ describe('a read before its declaration — validation', () => {
       .toThrow(/'late' is read before its declaration \(by 'r'\)/);
   });
 
+  // A function passed to another actor may be called back while the call waits: it runs at
+  // the passing line.
+  it('a read in a function passed to another actor', () => {
+    expect(() => compileSource(`
+      use S = "./s" as { f (() -> (Integer)) -> (Integer) }
+      fn = () -> r
+      x Integer = S.f(&fn)
+      r Integer = 5
+      @x = () -> x
+    `)).toThrow(/'r' is read before its declaration \(by 'x', through 'fn'\)/);
+  });
+
+  it('a read in a lambda passed to another actor', () => {
+    expect(() => compileSource(`
+      use S = "./s" as { f (() -> (Integer)) -> (Integer) }
+      x Integer = S.f(() -> r)
+      r Integer = 5
+      @x = () -> x
+    `)).toThrow(/'r' is read before its declaration \(by 'x'\)/);
+  });
+
+  it('a function passed to another actor, reading a name bound above the line, is fine', () => {
+    expect(() => compileSource(`
+      use S = "./s" as { f (() -> (Integer)) -> (Integer) }
+      r Integer = 5
+      fn = () -> r
+      x Integer = S.f(&fn)
+      @x = () -> x
+    `)).not.toThrow();
+  });
+
   it("a cell passed to a child's constructor", () => {
     expect(() => compileSource('Child = *(t Integer) -> {\n  @seen = () -> t\n}\nkid = Child(total)\ntotal *Integer = 0\n@v = () -> 1\n'))
       .toThrow(/'total' is read before its declaration \(by 'kid'\)/);

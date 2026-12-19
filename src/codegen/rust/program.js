@@ -2933,6 +2933,18 @@ fn bv_fn_admit(out: &std::collections::HashSet<String>, to: Option<&str>, op: &s
     to.and_then(|t| t.strip_prefix(':')).is_some_and(|at| out.contains(at) && at.rsplit(':').next() == Some(op))
 }
 
+// Whether a request is a call at a function of ours whose value has left us: one the body passed
+// out is answered while the body runs, inside the body's own call.
+#[allow(dead_code)]
+fn bv_called_back(out: &std::collections::HashSet<String>, msg: &Value) -> bool {
+    let name = match msg.get("op") {
+        Some(Value::String(n)) => Some(n.as_str()),
+        Some(Value::Array(a)) => a.last().and_then(|v| v.as_str()),
+        Some(Value::Object(m)) if m.len() == 1 => m.keys().next().map(|k| k.as_str()),
+        _ => None,
+    };
+    name.is_some_and(|n| bv_fn_admit(out, msg.get("to").and_then(|v| v.as_str()), n))
+}
 fn bv_from_wire_caller(from: &str) -> bool {
     !matches!(from, "__parent" | "__self" | "__test" | "__loop" | "__dep")
 }
@@ -4367,7 +4379,7 @@ ${heldSingletonArms}            _ => None,
             if msg.get("ex").is_some() && msg_id == target_id && mine {
                 panic!("ex_response");
             }
-            if self.bv_in_body && msg.get("op").is_some() { self.bv_held.push(msg); continue; }
+            if self.bv_in_body && msg.get("op").is_some() && !bv_called_back(&self.fn_out, &msg) { self.bv_held.push(msg); continue; }
             self.receive(&msg);
         }
     }
@@ -4391,7 +4403,7 @@ ${heldSingletonArms}            _ => None,
                 if msg.get("re").is_some_and(|r| bv_bracketed_one(r, msg.get("ty"))) { panic!("ex_response"); }
                 return bv_new_held(&msg);
             }
-            if self.bv_in_body && msg.get("op").is_some() { self.bv_held.push(msg); continue; }
+            if self.bv_in_body && msg.get("op").is_some() && !bv_called_back(&self.fn_out, &msg) { self.bv_held.push(msg); continue; }
             self.receive(&msg);
         }
     }` : ''}
