@@ -8,7 +8,9 @@ describe('a destructure\'s names take their slots\' types', () => {
       @get = () -> result: n
       @both = () -> { return n, "box" }
       @mixed = () -> { return n, label: "box" }
+      @two = () -> { return n, n + 1, label: "box" }
     }
+    mixedFn = () -> { return 1, label: "box" }
     pair = (s Anything) : (Text, Integer) -> { s as Text, 2 }
 
     @instance = {
@@ -27,6 +29,29 @@ describe('a destructure\'s names take their slots\' types', () => {
     @mixedFile = {
       n, :label = fb.mixed()
       return :n, :label
+    }
+
+    @positional = {
+      b = Box(1)
+      (n) = b.mixed()
+      x, y = b.two()
+      return :n, :x, :y
+    }
+    @positionalFile = {
+      (n) = fb.mixed()
+      return :n
+    }
+    @positionalFn = {
+      (n) = mixedFn()
+      return :n
+    }
+    @positionalLambda = {
+      b = Box(1)
+      f = () -> {
+        (n) = b.mixed()
+        return n
+      }
+      return f()
     }
 
     @declared = {
@@ -48,6 +73,19 @@ describe('a destructure\'s names take their slots\' types', () => {
       { output: { id: '3', re: { n: 1, label: 'box' }, ty: { n: 'Integer', label: 'Text' }, to: 'c' } },
       { input: { id: '4', op: 'mixedFile', fr: 'c' } },
       { output: { id: '4', re: { n: 2, label: 'box' }, ty: { n: 'Integer', label: 'Text' }, to: 'c' } },
+    );
+  });
+
+  it('positionals only, of a reply with a named part: its named values left, in a body, at file level, of a function, in a lambda', async () => {
+    await expectBehavior(script,
+      { input: { id: '5', op: 'positional', fr: 'c' } },
+      { output: { id: '5', re: { n: 1, x: 1, y: 2 }, ty: { n: 'Integer', x: 'Integer', y: 'Integer' }, to: 'c' } },
+      { input: { id: '6', op: 'positionalFile', fr: 'c' } },
+      { output: { id: '6', re: { n: 2 }, ty: { n: 'Integer' }, to: 'c' } },
+      { input: { id: '7', op: 'positionalFn', fr: 'c' } },
+      { output: { id: '7', re: { n: 1 }, ty: { n: 'Integer' }, to: 'c' } },
+      { input: { id: '8', op: 'positionalLambda', fr: 'c' } },
+      { output: { id: '8', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 

@@ -3118,12 +3118,13 @@ function checkTypeDestructure(ast) {
     return src.ty ?? null;
   }
 
-  // What `(x) = v` is: the plain bind, when v's type is known and isn't an Tuple.
+  // What `(x) = v` is: the plain bind, when v's type is known and isn't a Tuple (a tuple's shape,
+  // or its named entries, is one).
   function soleBind(s) {
     if (!isSoleDestructure(s) || s.spreadRead || s.spreadSource || s.bindsObject || ['ObjectConstructor', 'ObjectLiteral'].includes(s.source?.type)) return null;
     const t = sourceTypeName(s.source);
     // A tuple, held as one or typed by its shape (a call's reply of several values): taken apart.
-    if (t === undefined || t === null || t === 'Tuple' || t === 'Anything' || isShape(t)) return null;
+    if (t === undefined || t === null || t === 'Tuple' || t === 'Anything' || isShape(t) || isNamedEntries(t)) return null;
     const item = s.pattern[0];
     return { type: 'TypedAssign', name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(s.loc && { loc: s.loc }) };
   }

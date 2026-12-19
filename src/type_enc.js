@@ -95,6 +95,10 @@ export const replyShapes = (re) => (isUnion(re) ? members(re).map(m => (Array.is
 export const isEncoding = (t) => t === null || typeof t === 'string' || Array.isArray(t);
 // An anonymous shape: an entry list, a plain array.
 export const isShape = (t) => Array.isArray(t) && !isTagged(t);
+// A reply of positional values and named ones, in each of its shapes: held untagged, its last
+// value is the named ones.
+export const isMixedReply = (t) => t !== undefined && t !== null && !isNamedEntries(t)
+  && replyShapes(t).every(m => isShape(m) && m.length > 1 && isNamedEntries(m[m.length - 1]));
 
 // ── Optionals ─────────────────────────────────────────────────────────────────
 export const optionalOf = (t) => ['%opt', t];

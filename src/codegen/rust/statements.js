@@ -4,7 +4,7 @@ import { sendFromOf, hasSendScope, lambdaValue } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
 import { selfSlotTag } from '../../actor_values.js';
-import { isFn, isUnion, isInstance } from '../../type_enc.js';
+import { isFn, isUnion, isInstance, isMixedReply } from '../../type_enc.js';
 import { typeText, classNameOf, hasType, envTypeOf, orAny, classOfNullable } from '../enc_names.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _opre_join as joinAddress } from '../opre_tokens.js';
@@ -2035,13 +2035,15 @@ function genRustActorSet(s, typeEnv, sCtx) {
 }
 
 // A destructure's reply as a Tuple. A remote one (\`tagged\`) is split by the tags it came with; an
-// instance's comes back as its values, untagged, so a pattern taking a named item, or a reply typed
-// with named ones, reads its last value as the named ones (\`shaped\`), not a positional.
+// instance's comes back as its values, untagged, so one whose reply has a named part, by its type
+// or by the pattern taking a named item, reads its last value as the named ones (\`shaped\`), not
+// a positional.
 function replyObject(s, tempName, tagged = false) {
   if (tagged) return `BvObject::tagged(&${tempName}, self.last_reply_ty.take())`;
   const t = s.source?.ty;
   const namedReply = Array.isArray(t) && t.some(e => e !== null && typeof e === 'object' && !Array.isArray(e));
-  return s.pattern.some(p => p.named || p.key !== undefined) || namedReply ? `BvObject::shaped(&${tempName}, true)` : `BvObject::pack(&${tempName})`;
+  const namedPart = namedReply || isMixedReply(t) || s.pattern.some(p => p.named || p.key !== undefined);
+  return namedPart ? `BvObject::shaped(&${tempName}, true)` : `BvObject::pack(&${tempName})`;
 }
 
 // A destructure of a call's reply: positional items by index, named ones by name. \`tagged\`: a
