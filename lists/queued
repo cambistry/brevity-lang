@@ -1,3 +1,4 @@
+a-rebound-actor-name-is-an-internal-error
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
 a-spread-destructure-of-a-cell-binds-no-names
 a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust

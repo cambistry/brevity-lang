@@ -52,3 +52,37 @@ On `t/a-rebound-actor-name-is-an-internal-error`.
 | then `c = Other(4)`, another class | the same | `43`, all |
 | then `c = 5` | the same internal error | "Cannot bind 'c' to a value that is Integer: a rebind keeps the name's type, Counter" |
 | `a = 1`, then `a = "x"` | refused | refused, the same |
+
+## Sent back from review (2026-12-18)
+
+The user: a rebind cannot change type, universally (notes/every-name-is-typed-2026-12-08.md: "A
+rebind keeps its name's type; a value of another type needs a new name"). The branch (71274faa)
+lets an actor name change class, a typed one too:
+
+```brevity
+@rebindOther = {
+  c = Counter(3)
+  v1 = c.get()
+  c = Other(4)
+  return v1 + c.get()
+}
+@typed = {
+  c Counter = Counter(3)
+  c = Other(4)
+  return c.get()
+}
+```
+
+| Shape | `main` (2bfac507) | branch |
+|---|---|---|
+| `c = Counter(3)`, then `c = Counter(4)` | "internal: 'c' was bound with no type" | `7`, js, erlang, rust: keep |
+| then `c = Other(4)` | the same internal error | `43`: wrong |
+| `c Counter = Counter(3)`, then `c = Other(4)` | the same internal error | `40`: wrong |
+
+Before readying again:
+1. A rebind of an actor name to another class is refused, typed or not, in the words a value's
+   rebind gets ("a rebind keeps the name's type, Counter. Bind a new name").
+2. The same-class rebind still replies `7` on every target.
+3. The test's `@rebindOther` becomes a compile-error case, with the typed form beside it.
+4. The check for every other kind is `a-rebind-of-another-type-is-refused-everywhere` (To Do);
+   this ticket needs only the actor case.

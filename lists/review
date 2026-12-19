@@ -3,5 +3,4 @@ two-tuples-compared-with-differ-by-target
 rust-a-lambda-s-own-rest-param-doesn-t-build
 a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
-a-rebound-actor-name-is-an-internal-error
 a-positional-destructure-of-an-instance-s-mixed-reply
