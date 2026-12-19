@@ -64,3 +64,10 @@ On `t/a-positional-destructure-of-an-instance-s-mixed-reply`.
 | `(n Integer) = b.two(v)`, two positionals | compile error, all | the same |
 
 Not probed: a reply that's a union of shapes (`isMixedReply` asks every shape for a named part).
+
+## Accepted (2026-12-18): lands after `a-positional-destructure-of-a-mixed-reply-binds-the-whole-tuple`
+
+The two fix the same bug and conflict in `src/validate.js` (`soleBind`) and
+`src/codegen/rust/statements.js` (`replyObject`). This one is the superset: refreshed onto `main`
+after that one lands, take this branch's side of both (`isMixedReply`; the shape-or-named-entries
+line), and keep both test files.
