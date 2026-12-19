@@ -1,0 +1,33 @@
+---
+created: 2026-12-19
+---
+# A port actor
+
+`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A port is a boundary of the same kind",
+for a singleton: the boundary without construction. Before `a-port-constructor`, after the four
+addressing fix-ups in Queued.
+
+```brevity
+@P = port {
+  @fn = ()(:fr) -> { return fr }
+}
+
+@go = () : Text -> P.fn()
+```
+
+As `actor { … }` declares a singleton, `port { … }` declares one behind a port: the root of its own
+namespace, its declaring file its adopter.
+
+## Work
+
+- `port { … }` parses where `actor { … }` does, public (`@P`) and private (`P`). `port` is a
+  keyword only there (a param named `port` stays, `__tests__/xml/tags.test.js`).
+- The file's addresses reach it under `::`: `go` calling it, `P.fn` reads `fr` as `::@go`. A
+  callback the file got from outside, passed in, arrives one level deeper (`&::::c:cb`).
+- Its own addresses go out re-rooted under the file's name for it: its `:fn` is the file's `@P:fn`.
+- A request from outside the file to `@P` reaches it only as the file routes it: pass-through
+  (`::::c`) or the file's own call.
+- What the service doc shows for a port actor.
+
+Test (opre, every target): the app above, `go` replying `::@go`; a callback from outside passed
+through to `P` and called back; a reply from `P` routed out.

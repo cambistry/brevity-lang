@@ -94,7 +94,7 @@ export {Instance, buildConstructor};
 - **Addresses are rooted at the file, and `::` is a name according to my parent:** a ported
   instance is the root of its own namespace under its adopter, as a file is under its host.
   `notes/addresses-are-rooted-at-the-file-2026-12-19.md`.
-- Built by `a-port-constructor` (To Do), after the four addressing fix-ups in Queued:
+- Built by `a-port-actor`, then `a-port-constructor` (Queued), after the four addressing fix-ups in Queued:
   `an-in-file-request-s-fr-is-rooted-at-the-file`, `a-use-name-is-the-file-s-own-in-an-address`,
   `an-address-from-beyond-a-file-leads-with-double-colon`,
   `an-inner-actor-names-the-actor-around-it-by-its-root-path`. Also filed:
