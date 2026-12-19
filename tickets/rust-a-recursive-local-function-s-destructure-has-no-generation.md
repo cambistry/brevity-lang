@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-recursive-local-function-s-destructure-has-no-generation
+commit: https://github.com/cambistry/brevity-lang/commit/6cbb9f6c166d3360397362b3e42bdd6bdab791e6
 ---
 # Rust: a recursive local function's body should generate a destructure
 
