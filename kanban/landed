@@ -779,3 +779,4 @@ rust-a-lambda-s-local-function-called-as-its-value
 erlang-a-dependency-s-term-replied-is-refused-as-its-type
 a-term-s-value-spread-into-a-reply-keeps-its-type
 a-class-function-s-param-named-as-a-file-cell-reads-the-cell-in-a-local-call
+a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name

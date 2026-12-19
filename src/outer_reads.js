@@ -309,7 +309,9 @@ export function markOuterReads(program) {
       }
       if (node.type === 'ForStatement' && node.name) bound = new Set([...bound, node.name]);
       if (Array.isArray(node.body)) {
-        const locals = node.body.filter(st => (st?.type === 'Assign' || st?.type === 'TypedAssign' || st?.type === 'RefDecl') && typeof st.name === 'string').map(st => st.name);
+        // A bind's name, or each a destructure takes apart (\`a, b = pair()\`): locals of the body.
+        const locals = node.body.flatMap(st => (st?.type === 'Assign' || st?.type === 'TypedAssign' || st?.type === 'RefDecl') && typeof st.name === 'string' ? [st.name]
+          : st?.type === 'DestructureAssign' || st?.type === 'ListDestructure' ? (st.pattern || st.names || []).map(it => it?.name).filter(n => typeof n === 'string') : []);
         if (locals.length) bound = new Set([...bound, ...locals]);
       }
       if (node.type === 'FunctionCallExpr') checkCall(node, bound);
