@@ -2200,14 +2200,16 @@ function checkTypedValues(ast) {
     const none = s.type === 'DestructureAssign' && noType(src);
     for (const it of s.pattern || []) {
       if (typeof it?.name !== 'string' || it.discard || it.spread || it.typeEnc !== undefined) continue;
+      // The name as written (an actor-level destructure's items are renamed: src/parser.js).
+      const name = it.shownName ?? it.name;
       // Typed by its slot: so marked, as one written is read. A rebind keeps its name's type.
       const t = it.declares ? it.declares.ty : it.binding?.ty;
       if (!none && t !== undefined) { typeSlot(it, held(t)); continue; }
-      if (s.type === 'ListDestructure' && restOf) throw new Error(`'${it.name}' needs a type: '${src.name}' is its function's args, a tuple, not a List. Write it: '${it.name} T'`);
-      if (s.type === 'ListDestructure') throw new Error(`'${it.name}' needs a type: nothing gives the List's elements one. Write it: '${it.name} T'`);
+      if (s.type === 'ListDestructure' && restOf) throw new Error(`'${name}' needs a type: '${src.name}' is its function's args, a tuple, not a List. Write it: '${name} T'`);
+      if (s.type === 'ListDestructure') throw new Error(`'${name}' needs a type: nothing gives the List's elements one. Write it: '${name} T'`);
       if (positional && it.positional && it.idx >= positional.length) throw new Error(`Arity mismatch: '${label(src)}' returns ${positional.length} positional values, and this destructure takes ${takes}`);
       if (it.rest) continue;
-      throw new Error(`'${it.name}' needs a type: nothing gives its slot one. Write it: '${it.name} T'`);
+      throw new Error(`'${name}' needs a type: nothing gives its slot one. Write it: '${name} T'`);
     }
   };
   const walk = (n) => {

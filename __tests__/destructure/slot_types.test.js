@@ -68,6 +68,15 @@ describe('a destructure\'s name no slot types — compile errors', () => {
       }
     `)).toThrow("'a' needs a type: nothing gives its slot one. Write it: 'a T'");
   });
+
+  it('at file level, named as written', () => {
+    expect(() => compileSource(`
+      h = (x Anything) -> x
+      r = h(1)
+      a, b = r
+      @g = () -> a
+    `)).toThrow("'b' needs a type: nothing gives its slot one. Write it: 'b T'");
+  });
 });
 
 // A name typed once every call is (a destructured item, a `sub` handler's param, an `over`

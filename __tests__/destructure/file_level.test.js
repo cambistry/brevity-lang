@@ -8,9 +8,12 @@ const script = `
   a Integer, n: Integer = f(1)
   [x Integer, y Integer] = [10, 20]
   key: v Integer = (key: 5)
+  p = (1, k: "a")
+  m, :k = p
   @get = { a + n + x + y + v }
   @setA. = (z Integer) -> { a <- z }
   @getA = { a }
+  @fromLocal = { return m, k }
 `;
 
 describe('a destructure at file level', () => {
@@ -28,6 +31,13 @@ describe('a destructure at file level', () => {
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'get', fr: 'c' } },
       { output: { id: '2', re: 44, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('a name holding a tuple, taken apart untyped, gives each its slot\'s type', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fromLocal', fr: 'c' } },
+      { output: { id: '1', re: [1, 'a'], ty: ['Integer', 'Text'], to: 'c' } },
     );
   });
 });

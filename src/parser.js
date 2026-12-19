@@ -8474,11 +8474,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const local = (name) => `${bare(name)}__body`;
       const pattern = () => stmt.pattern.map(({ cell, ...q }) => {
         if (!q.name || q.discard) return { ...q };
+        // Each keeps the name written, for a message about it (src/validate.js).
         if (q.named && q.key === undefined) {
           const { named, ...rest } = q;
-          return { ...rest, key: q.name, name: local(q.name) };
+          return { ...rest, key: q.name, name: local(q.name), shownName: q.name };
         }
-        return { ...q, name: local(q.name) };
+        return { ...q, name: local(q.name), shownName: q.name };
       });
       // A source that names a cell (\`a, b = o\`, \`a, b = ...v\`) is read where it is, so the
       // destructure is checked as a function's body is: a type's value only from its spread.

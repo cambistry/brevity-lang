@@ -297,12 +297,21 @@ class Typer {
     else if (d.type === 'Assign' || d.type === 'StateAssign') ty = d.value?.type === 'Function' ? this.fnType(d.value) : this.valueTy(d.value);
     // A cell, an actor's declaration of one of its binds (its `stateVarDecls`), or a name
     // declared with its type alone (`n Integer`).
+    // One the file binds with no type written (\`p = (1, k: "a")\`) is its value's, as a body's is.
+    else if (d.typeUnknown && d.typeNameEnc === 'Anything' && !d.isRef && this.cellValue(d) !== undefined) ty = this.valueTy(this.cellValue(d));
     else if (d.type === 'RefDecl' || d.type === 'StateVarDecl' || d.type === 'BareTypeDecl' || ((d.isRef !== undefined || b.kind === 'cell') && 'typeNameEnc' in d)) { ty = d.typeNameEnc; declared = true; }
     else if (d.typeEnc !== undefined) { ty = this.paramTy(d); declared = !d.typeInferred; }
     else ty = this.paramTy(d);
     b.ty = ty;
     b.declared = declared;
     return ty;
+  }
+
+  // The value an actor's cell is bound to as it's made: its one bind in the actor's body.
+  cellValue(d) {
+    const actor = (this.ast.actors || []).find(a => (a.stateVarDecls || []).includes(d));
+    const binds = (actor?.initBody || []).filter(s => s?.type === 'StateAssign' && s.name === d.name);
+    return binds.length === 1 ? binds[0].value ?? undefined : undefined;
   }
 
   // A value's type, typed where it stands when the walk has reached it, or now.
