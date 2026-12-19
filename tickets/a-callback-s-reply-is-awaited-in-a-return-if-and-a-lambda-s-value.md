@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value
 ---
 # A callback's reply is awaited in a `return if` and in a lambda's value
 
