@@ -53,6 +53,11 @@ describe('a spread read of a type\'s value', () => {
       x = ...m
       return x
     }
+    @replied = {
+      m = Mixed(7, label: "x")
+      n, :label = ...m
+      return n, :label, k: 1
+    }
   `;
 
   it('a one-field type presents itself as its field\'s type', async () => {
@@ -97,6 +102,13 @@ describe('a spread read of a type\'s value', () => {
     );
   });
 
+  it('taken apart, its fields replied beside others', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'replied', fr: 'c' } },
+      { output: { id: '1', re: [7, { label: 'x', k: 1 }], ty: ['Integer', { label: 'Text', k: 'Integer' }], to: 'c' } },
+    );
+  });
+
   it('a bind takes the one positional field, leaving the named ones', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'mixed', fr: 'c' } },
@@ -135,5 +147,39 @@ describe('a spread read — compile errors', () => {
         return x
       }
     `)).toThrow("'...c' reads a value's fields as a bind or a destructure takes them");
+  });
+
+  it('a type\'s value is not spread into a reply', () => {
+    expect(() => compileSource(`
+      term M(m: Integer)
+      @go = {
+        a = M(m: 2)
+        return ...a, n: 1
+      }
+    `)).toThrow("'...a' takes a M apart where a tuple is made: a type's value is taken apart by a destructure, '… = ...a', and its names replied");
+  });
+
+  it('a param of a type\'s value, the same', () => {
+    expect(() => compileSource(`
+      term M(m: Integer)
+      both = (a M) -> {
+        return ...a, n: 1
+      }
+      @go = () -> {
+        :m Integer, :n Integer = both(M(m: 2))
+        return :m, :n
+      }
+    `)).toThrow("'...a' takes a M apart where a tuple is made");
+  });
+
+  it('nor into a tuple written out', () => {
+    expect(() => compileSource(`
+      term M(m: Integer)
+      @go = {
+        a = M(m: 2)
+        b = (...a, n: 1)
+        return b
+      }
+    `)).toThrow("'...a' takes a M apart where a tuple is made: a type's value is taken apart by a destructure, '… = ...a', and its names replied (line 5)");
   });
 });

@@ -1982,6 +1982,7 @@ function validateProgram(ast, options = {}) {
   checkTypeFieldAccess(ast);
   // ── Destructure on typed values: arity + declared-field checks ─────────
   checkTypeDestructure(ast);
+  checkTypeValueSpreads(ast);
   lowerPrefixDestructures(ast);
   // ── Silent reference calls must precede the first reply-awaiting send ──
   checkSilentRefOrdering(ast);
@@ -3057,6 +3058,28 @@ function lowerPrefixDestructures(ast) {
       n.prefix = true;
     }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
+  };
+  visit(ast.actors);
+}
+
+// A declared type's value spread where a tuple is made (a reply's \`return ...a, n: 1\`, a tuple
+// written \`(...a, n: 1)\`) is refused: \`...v\` reads a value's fields as a bind or a destructure
+// takes them (notes/a-type-value-destructures-only-by-spread-2026-12-05.md, src/spread_reads.js).
+function checkTypeValueSpreads(ast) {
+  const typesByName = typesByAddress(ast);
+  const visit = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(visit); return; }
+    if (n.spread === true) {
+      const t = n.binding?.ty ?? n.expr?.ty;
+      if (typeof t === 'string' && typesByName.has(t)) {
+        const src = n.name ?? (n.expr?.type === 'Identifier' ? n.expr.name : '…');
+        const tname = shown(t);
+        const line = (n.loc ?? n.expr?.loc)?.line;
+        throw new Error(`'...${src}' takes ${/^[AEIOU]/.test(tname) ? 'an' : 'a'} ${tname} apart where a tuple is made: a type's value is taken apart by a destructure, '… = ...${src}', and its names replied${line ? ` (line ${line})` : ''}`);
+      }
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && v && typeof v === 'object') visit(v);
   };
   visit(ast.actors);
 }
