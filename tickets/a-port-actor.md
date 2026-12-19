@@ -1,14 +1,26 @@
 ---
 created: 2026-12-19
 ---
-# Porting an actor with `port!`
+# Porting what's already made with `port!`
 
-`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "Porting an actor later: `port!`".
+`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "Porting what's already made: `port!`".
 
 ```brevity
-A Svc | null = actor { … }      \ a working service
+A Svc = actor { … }      \ a working service
 
 @claim! = { port!(A) }
+```
+
+```brevity
+C = *{ … }
+
+@instance = {
+  c = C()
+  c.jzoojz
+  port!(c)
+}
+
+@instance2 = C()(.jzoojz) |> port!
 ```
 
 ## Order
@@ -20,14 +32,19 @@ A Svc | null = actor { … }      \ a working service
 
 ## Work
 
-- `port!(A)` answers a port of `A` to the caller, its adopter, and sets `A` to `null`.
-  `port!(null)` answers `null`; `claim!` replies the port or `null`.
-- `A`'s binding is its own interface type, nullable; a bare `Actor` is refused (the port's
-  service doc needs the interface). How that type is written is part of this ticket.
-- The adapter maps `:A:…` ↔ `:…`; `A`'s state carries over.
-- At a turn boundary: calls already delivered to `A` finish, later ones from home are refused.
-- An address of `A` handed out before the port is refused at the adapter, at run time.
+- `port!` takes any value, a declared actor or an instance, and answers a port of it to the
+  caller, its adopter. `port` takes only a body: `-> port A` is a parse error.
+- A binding given to `port!` becomes unbound. Its type is the actor's own interface (`A Svc`); a
+  bare `Actor` is refused.
+- A read of an unbound binding is a compile error where the move is visible (a later read in the
+  block, a closure that captured it before), and an error reply at run time otherwise (a handler
+  reading `A` after `claim!`).
+- A second `claim!` fails as such a read.
+- The adapter's prefix is the actor's home address (`:A`, `:C:1`); its state carries over.
+- At a turn boundary: calls already delivered finish, later ones from home are refused.
+- An address handed out before the port is refused at the adapter, at run time.
 
-Test (opre, every target): the app above; a second `claim!` answering `null`; `A`'s state seen
-through the port; a local use of `A` after the port reading `null`; a closure's earlier `A`
-address refused; a call to `A` delivered before the port finishing.
+Test (opre, every target): both apps above, `instance` in both forms; a second `claim!` failing;
+`A`'s state seen through the port; a read of `c` after `port!(c)` and a closure capturing `c`,
+each a compile error; a handler's read of `A` after `claim!` failing; an address of `c` that
+`jzoojz` handed out refused; a call to `A` delivered before the port finishing.
