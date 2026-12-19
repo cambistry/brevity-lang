@@ -86,3 +86,22 @@ Before readying again:
 3. The test's `@rebindOther` becomes a compile-error case, with the typed form beside it.
 4. The check for every other kind is `a-rebind-of-another-type-is-refused-everywhere` (To Do);
    this ticket needs only the actor case.
+
+### Answered (2026-12-18)
+
+1. A rebind of an actor name to another class is refused, typed or not: "Cannot bind 'c' to a
+   value that is Other: a rebind keeps the name's type, Counter. Bind a new name"
+   (src/validate.js `bindName`: two instances' types must be the same class).
+2. The same-class rebind replies `7`, untyped; typed (`c Counter = Counter(3)`, `c = Counter(4)`)
+   it replies `4`. Every target.
+3. Tests, `operators/assignment.test.js`: `@rebindOther` is a compile-error case, the typed form
+   beside it; `@rebindTyped` a runtime case.
+4. Every other kind's check stays `a-rebind-of-another-type-is-refused-everywhere`.
+
+| Shape | `main` (2bfac507) | branch, js / erlang / rust |
+|---|---|---|
+| `c = Counter(3)`, then `c = Counter(4)` | internal error | `7` |
+| `c Counter = Counter(3)`, then `c = Counter(4)` | internal error | `4` |
+| `c = Counter(3)`, then `c = Other(4)` | internal error | refused, "a rebind keeps the name's type, Counter" |
+| `c Counter = Counter(3)`, then `c = Other(4)` | internal error | refused, the same |
+| `c = Counter(3)`, then `c = 5` | internal error | refused, the same |
