@@ -159,6 +159,7 @@ describe('a lambda passed to an instance', () => {
       @withArg = (f (Integer) -> (Integer)) -> { return f(2) }
       @down = (f () -> (Integer)) -> { return j.g(f) }
       @byName = (by: () -> (Integer)) -> { return by() }
+      @base = { return 100 }
     }
     k = K()
     @bare = { return k.f(() -> 1) }
@@ -175,6 +176,8 @@ describe('a lambda passed to an instance', () => {
     @byName = { return k.byName(by: () -> 7) }
     viaParam = (c K) -> { return c.f(() -> 4) }
     @param = { return viaParam(k) }
+    @callback = { return k.f(() -> k.base()) }
+    @callbackTwoDown = { return k.down(() -> k.base() + 1) }
   `;
 
   it('called in the instance\'s function: bare, bound, named, typed, as its value; with an arg, capturing a name of ours', async () => {
@@ -204,6 +207,15 @@ describe('a lambda passed to an instance', () => {
       { output: { id: '3', re: 7, ty: 'Integer', to: 'c' } },
       { input: { id: '4', op: 'param', fr: 'c' } },
       { output: { id: '4', re: 4, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('calling back into the instance that calls it, and from that instance\'s own instance', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'callback', fr: 'c' } },
+      { output: { id: '1', re: 100, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'callbackTwoDown', fr: 'c' } },
+      { output: { id: '2', re: 101, ty: 'Integer', to: 'c' } },
     );
   });
 });

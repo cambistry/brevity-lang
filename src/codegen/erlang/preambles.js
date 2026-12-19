@@ -2598,7 +2598,21 @@ bv_up_send_(<<"#<..:", Rest/binary>>, Payload) ->
     F_ = case Rest of <<"..:", _/binary>> -> <<"#<", Rest/binary>>; _ -> <<"#<:", Rest/binary>> end,
     Ref_ = make_ref(),
     Holder_ ! {bv_outer_op, self(), Class_, {bv_fn_value, F_}, Payload, Ref_},
-    receive {bv_reply, Ref_, V_} -> V_; {bv_error, Ref_, _} -> error(bv_call_failed) end.
+    bv_up_await_(Ref_).
+%% While it waits, a call made to this instance (the function it called calling back into it) is
+%% answered, as the actor holding it answers its calls while waiting on it.
+bv_up_await_(Ref) ->
+    receive
+        {bv_reply, Ref, V_} -> V_;
+        {bv_error, Ref, _} -> error(bv_call_failed);
+        {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, Scope_), bv_up_await_(Ref);
+        {bv_dispatch, From_, Op_, Payload_, Id_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, get(bv_req_from_)), bv_up_await_(Ref)
+    end.
+bv_up_dispatch_(From, Op, Payload, Id, Scope) ->
+    Saved_ = {get(bv_caller_), get(bv_req_from_)},
+    put(bv_req_from_, Scope),
+    (get(bv_run_dispatch_))(From, Op, Payload, Id),
+    {C_, R_} = Saved_, put(bv_caller_, C_), put(bv_req_from_, R_).
 %% A function value of ours, crossing into an instance we hold, is written as it sees it: under
 %% the actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`.
 bv_fn_down_(<<"#<..:", _/binary>> = V) -> <<"#<..:", (binary:part(V, 2, byte_size(V) - 2))/binary>>;
