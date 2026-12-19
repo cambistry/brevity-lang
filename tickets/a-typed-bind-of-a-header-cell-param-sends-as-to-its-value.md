@@ -54,3 +54,26 @@ On `t/a-typed-bind-of-a-header-cell-param-sends-as-to-its-value`.
 Not run: the `@Box` header param (constructing a header param that holds an actor needs a test
 harness for it; the shape compiles on every target, and the read follows `as_check`'s rule for a
 file cell holding one).
+
+## Sent back from review (2026-12-18)
+
+Reviewed at d37b23f9. The fix is right (a header param's typed bind reads the cell; `` only to the
+dependencies that are services). Its test is in the form the user ruled out today
+(notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md): the header's `*Point` typed
+by a term declared in the body it heads.
+
+```brevity
+*(
+  coords: *Point
+) -->
+
+term Point(Integer, Integer)
+```
+
+It breaks once `a-header-param-typed-by-a-type-its-own-body-declares-compiles` (Exterminate)
+lands.
+
+Before readying again:
+1. The test's `Point` comes from a `use`: `use Point = "./point"`, then `*(coords: *Point) -->`.
+2. Run it in that form on every target: the handler, the private function and the lambda.
+3. No code change expected, unless the `use` form shows one.
