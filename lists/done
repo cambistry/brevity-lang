@@ -1,3 +1,4 @@
+rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 js-a-lambda-held-in-a-cell-called-errors
 a-params-document-writes-an-optional-param-as-question-mark
