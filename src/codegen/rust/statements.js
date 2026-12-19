@@ -23,7 +23,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { valueArray } from './int_repr.js';
 import {
   genRustExpr, genRustIfExpr,
-  genRustFnReturn, genRustFnCallExpr, rustOneOf, rustReplySlots, rustSlotRead, genRecursiveFnDef,
+  genRustFnReturn, genRustFnCallExpr, rustOneOf, rustReplySlots, rustSlotRead,
   genRustCondition, isRustGuardIf, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, genRustBodyStatement,
   refFieldInvocationRust, refAddrExpr,
   rustNewOpInserts,
@@ -458,13 +458,10 @@ function paramArg(arg, argExpr, paramType) {
 // Branch 12: FunctionCallExpr (tracked fn inlining)
 export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
   const calleeName = s.value.callee?.name;
-  const tracked = calleeName ? fnDefs.get(calleeName) : null;
-  if (tracked && tracked.recursive) {
-    // Call the generated recursive function directly
-    const callArgs = s.value.args.filter(a => a.type !== 'NamedArgsBag');
-    const argExprs = callArgs.map(a => genRustExpr(a, typeEnv)).join(', ');
-    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${rustIdent(calleeName)}(${argExprs});`);
-  } else if (tracked) {
+  // One that calls itself is a handler (genRustLiftedLambda), called through its value.
+  const found = calleeName ? fnDefs.get(calleeName) : null;
+  const tracked = found?.recursive ? null : found;
+  if (tracked) {
     // Inline the closure body with param bindings in a block expression
     const funcNode = tracked.node;
     const funcParams = funcNode.params || [];
@@ -2070,7 +2067,7 @@ function storeInsert(store, key, value) {
 // A function that's used as a value, or bound in a branch, becomes a dispatch
 // handler with captured variables. A body generated twice names the same handler.
 function genRustLiftedLambda(s, fnNode, typeEnv, I, lines) {
-  const { value, stores } = rustLambdaValue(fnNode, typeEnv);
+  const { value, stores } = rustLambdaValue(fnNode, typeEnv, s.name);
   for (const l of stores) lines.push(`${I}${l}`);
   G.ctx.lambdaVarNames.add(s.name);
   lines.push(`${I}let ${mintRustSsa(s.name)} = ${value};`);
@@ -2190,12 +2187,13 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     }
 
     // Skip statements that are part of the function pipeline
-    // But emit recursive fnDefs as actual Rust functions
+    // One that calls itself is a handler, called through its value: its body is generated as any
+    // lambda's is.
     if (skipSet.has(i)) {
       if (s.type === 'Assign' || s.type === 'TypedAssign') {
         const tracked = fnDefs.get(s.name);
         if (tracked && tracked.recursive) {
-          lines.push(`${I}${genRecursiveFnDef(s.name, tracked.node, typeEnv).split('\n').join('\n' + I)}`);
+          genRustLiftedLambda(s, tracked.node, typeEnv, I, lines);
         } else if (tracked && s.value.type === 'Function') {
           // Convert to a lambda-handler binding only when the function value
           // is needed beyond pure inlining: returned via Reply, captured into

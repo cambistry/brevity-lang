@@ -181,7 +181,8 @@ export function rustNewOpInserts(args, typeEnv, eCtx, msg = 'send_msg') {
 // A lambda as a value: its address, \`#<:@N>\`, answered by its \`@N\` arm (one a body generated
 // again names again), and \`stores\`, the lines putting what it captures of the scope it's written
 // in where its arm reads it back (genRustLambdaArms).
-export function rustLambdaValue(fnNode, typeEnv) {
+// One that calls itself (\`selfName\`) holds its own value under its name, in its arm.
+export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   const existing = G.ctx.lambdaHandlers.find(h => h.fn === fnNode);
   const n = existing ? null : nextLambdaNumber(G.ctx);
   const lambdaName = existing?.name ?? `_lambda_${n}`;
@@ -227,7 +228,7 @@ export function rustLambdaValue(fnNode, typeEnv) {
   // Only a name the enclosing body binds is captured: a dependency, a class or a type is reached
   // as it is.
   const boundOutside = (v) => !!G.ctx.ssaScope?.has(v) || typeEnv.has(v);
-  const uniqueFreeVars = [...new Set(freeVars)].filter(v => boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
+  const uniqueFreeVars = [...new Set(freeVars)].filter(v => v !== selfName && boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
   // Store captures in actor state — resolve through OUTER scope
   // before descending into the lambda body.
   const stores = uniqueFreeVars.map(v => {
@@ -237,7 +238,8 @@ export function rustLambdaValue(fnNode, typeEnv) {
     return `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`;
   });
   // A captured function value is a handler's name, not a number.
-  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
+  const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: lambdaValue(selector, fnNode) } : {};
+  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
   return { value: `Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string())`, stores };
 }
 
@@ -993,14 +995,6 @@ ${subRegLines.join('\n')}
   if (expr.type === 'FunctionCallExpr') {
     const calleeName = expr.callee?.name;
     const calleeType = calleeName && typeEnv ? rustNameTy(expr.callee) : null;
-    // Recursive fn item: emit a direct `name(args)` Rust call. Any `self`-
-    // capturing dispatch (bv_call_fn, self_send) fails in nested fn item context.
-    const isRecursiveFnSelf = calleeName && G.ctx.recursiveFnNames?.has(calleeName);
-    if (isRecursiveFnSelf) {
-      const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
-      const argExprs = callArgs.map(a => genRustExpr(a, typeEnv, eCtx)).join(', ');
-      return `${rustIdent(calleeName)}(${argExprs})`;
-    }
     // Check if callee is a local lambda var (now a handler name in a Value::String)
     const isLocalLambda = calleeName && G.ctx.lambdaVarNames.has(calleeName);
     const isFnTyped = isLocalLambda || calleeType === 'Function' || isFn(calleeType);
@@ -2629,80 +2623,11 @@ function restPast(whole, params) {
   return k ? `{ let _a = ${whole}; BvObject { positional: _a.positional.get(${k}..).map(|s| s.to_vec()).unwrap_or_default(), named: _a.named } }` : whole;
 }
 
-function genRecursiveFnDef(name, funcNode, typeEnv) {
-  // Mark this name as a recursive fn item context so nested call sites use a
-  // direct `name(args)` Rust call instead of `self.bv_call_fn(&name, ...)`. The
-  // generated `fn name(...)` is a nested fn item with no `self` available.
-  if (!G.ctx.recursiveFnNames) G.ctx.recursiveFnNames = new Set();
-  G.ctx.recursiveFnNames.add(name);
-  const params = funcNode.params || [];
-  const replies = (st) => st.type === 'ImplicitReturn' || st.type === 'Return' || st.type === 'Reply';
-  const bodyStmts = funcNode.body ? funcNode.body.filter(st => !replies(st)) : [];
-  // Its value: the body's last expression, or a \`return\` of one value, or the lambda's one
-  // expression.
-  const replied = bodyValue(funcNode.body) ?? funcNode.body?.find(st => st.type === 'Return' || st.type === 'Reply');
-  if (replied && replied.type !== 'ImplicitReturn' && !(replied.fields?.length === 1 && replied.fields[0].positional)) {
-    throw new Error(`rust: recursive function '${name}' replies ${replied.fields?.length ? 'several values' : 'nothing'}, which has no generation`);
-  }
-  const implRet = replied ? { expr: replied.expr ?? replied.fields[0].expr } : (funcNode.expr ? { expr: funcNode.expr } : null);
-
-  // Its return type: declared in its header, or from its last body statement
-  let returnType = funcNode.declaredReturnEnc;
-  if (returnType === undefined && bodyStmts.length > 0) {
-    const lastStmt = bodyStmts[bodyStmts.length - 1];
-    if (lastStmt.type === 'TypedAssign') returnType = lastStmt.typeNameEnc;
-  }
-  if (returnType === undefined) returnType = 'Value';
-
-  // Build param list
-  const paramList = params.map(p => {
-    const pt = envTypeOf(p) ?? returnType; // fallback: same type as return
-    return `${rustIdent(p.name)}: ${rustType(pt)}`;
-  }).join(', ');
-  const rt = rustType(returnType);
-
-  // The function's names: its params beside the scope's.
-  const fnTypeEnv = new Set(typeEnv);
-  for (const p of params) {
-    fnTypeEnv.add(p.name);
-  }
-
-  const lines = [];
-  lines.push(`fn ${rustIdent(name)}(${paramList}) -> ${rt} {`);
-  for (const bs of bodyStmts) {
-    if (bs.type === 'TypedAssign') {
-      lines.push(`    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
-    } else if (bs.type === 'Assign') {
-      const knownType = inferLiteralType(bs.value);
-      if (knownType) {
-        lines.push(`    let ${rustIdent(bs.name)}: ${rustType(knownType)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
-      } else {
-        lines.push(`    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, fnTypeEnv)};`);
-      }
-    } else {
-      throw new Error(`rust: a '${bs.type}' in recursive function '${name}' has no generation`);
-    }
-  }
-
-  // Return expression
-  let retExpr;
-  if (implRet) {
-    retExpr = genRustExpr(implRet.expr, fnTypeEnv);
-  } else if (bodyStmts.length > 0) {
-    const lastStmt = bodyStmts[bodyStmts.length - 1];
-    if (lastStmt.name) retExpr = rustIdent(lastStmt.name);
-  }
-  if (retExpr) lines.push(`    ${retExpr}`);
-  lines.push('}');
-  G.ctx.recursiveFnNames.delete(name);
-  return lines.join('\n');
-}
-
 // --- Helper functions extracted from genRustLocals ---
 
 // Handles TypedAssign statements. Returns true if the caller should `continue` (skip to next iteration).
 
-export { genRustBodyStatement, genRustDefaulted, positionalIndexes, genRustExpr, genRustIfBranch, genRustIfExpr, genRustFnMethod, genRustFnReturn, genRustFnCallExpr, genRustDestructure, genRecursiveFnDef, genRustCondition, genRustDefaultValue, isRustGuardIf, buildRustGuardBlock, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall };
+export { genRustBodyStatement, genRustDefaulted, positionalIndexes, genRustExpr, genRustIfBranch, genRustIfExpr, genRustFnMethod, genRustFnReturn, genRustFnCallExpr, genRustDestructure, genRustCondition, genRustDefaultValue, isRustGuardIf, buildRustGuardBlock, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall };
 
 // Where a lowered call goes (src/opre.js), as a Rust String expression: the
 // static address, or a value holding one with the member path after it
