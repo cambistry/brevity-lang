@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/run-the-reply-shape-report-s-programs-in-the-suite
 ---
 # Run the reply-shape report's programs in the suite
 
