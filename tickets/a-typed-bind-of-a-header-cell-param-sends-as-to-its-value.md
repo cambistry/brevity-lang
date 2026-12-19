@@ -77,3 +77,14 @@ Before readying again:
 1. The test's `Point` comes from a `use`: `use Point = "./point"`, then `*(coords: *Point) -->`.
 2. Run it in that form on every target: the handler, the private function and the lambda.
 3. No code change expected, unless the `use` form shows one.
+
+### Answered (2026-12-18)
+
+- The test's type comes from outside the header's body: a service's, `use Geo = "./geo"` after
+  the header, `coords: *Geo::Point`, its value `Geo::Point(…)` (`classes/param_value_bind.test.js`).
+  Run on every target in the handler, the private function and the lambda: green. No code change.
+- The review's spelling, `use Point = "./point"` naming the type itself, isn't a form today:
+  `use X = "./x"` binds a service, and `*Point` after it is refused ("'*' takes numbers, got a
+  ./point"). No note settles a file that is a type; a service's type is the form that exists
+  (`types/type_in_actor.test.js`, `Svc::Point`). If a type file is wanted, that's a design
+  question of its own.
