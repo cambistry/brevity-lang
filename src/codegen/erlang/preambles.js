@@ -952,6 +952,9 @@ bv_arg_tags_(_, T) -> T.
 %% Tags, one per value, as a ty holds them: one value's alone.
 bv_reduce_ty_([T]) -> T;
 bv_reduce_ty_(Ts) -> Ts.
+%% A slot's tag: a shape of one entry is that entry.
+bv_slot_ty_([T] = Ts) -> case bv_lone_tag_(Ts) of true -> Ts; false -> T end;
+bv_slot_ty_(T) -> T.
 
 %% A List's tag: [%t, List, T], T its elements' tags by position, a tuple: one element's tag
 %% alone, none for an empty List (notes/opre-one-slot-inside-2026-12-10.md). A List's type, as
@@ -1011,7 +1014,9 @@ bv_msg_tagged_(V, T) ->
                 true -> {V, T};
                 false ->
                     Out_ = lists:zipwith(fun bv_msg_tagged_/2, V, T),
-                    {[X_ || {X_, _} <- Out_], [OT_ || {_, OT_} <- Out_]}
+                    %% A slot's tag reduces [T] to T, as the reply's does: a Tuple of one entry list is
+                    %% its shape's entry.
+                    {[X_ || {X_, _} <- Out_], [bv_slot_ty_(OT_) || {_, OT_} <- Out_]}
             end;
         false when is_map(T), is_map(V), not is_map_key(<<"__type">>, V) ->
             maps:fold(fun(K_, KT_, {VA_, TA_}) ->

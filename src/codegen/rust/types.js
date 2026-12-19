@@ -852,7 +852,15 @@ fn bv_call_of(arg: &Value, ty: Option<&Value>) -> Value {
 #[allow(dead_code)]
 fn bv_reply(re: Value, ty: Option<Value>) -> (Value, Option<Value>) {
     let re = match &re { Value::Array(_) => bv_wire_field(&re), Value::Object(m) if m.contains_key("__type") => bv_wire_field(&re), _ => re };
-    bv_reply_held(re, ty)
+    let (re, ty) = bv_reply_held(re, ty);
+    // A slot's tag reduces [T] to T, as the reply's does: a Tuple of one entry list is its shape's
+    // entry (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+    let ty = match ty {
+        Some(Value::Array(ts)) if ts.len() > 1 && !bv_lone_tag(&Value::Array(ts.clone())) => Some(Value::Array(ts.into_iter()
+            .map(|st| match st { Value::Array(mut a) if a.len() == 1 && !bv_lone_tag(&Value::Array(a.clone())) => a.remove(0), o => o }).collect())),
+        other => other,
+    };
+    (re, ty)
 }
 // A reply's values as its message holds them (bv_reply), its typed values as they are: one
 // delivered within the program.

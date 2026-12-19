@@ -3546,6 +3546,8 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   const slotTag = (t, varName, inReply) => {
     // A Tuple, by its shape: a cell read back with its tags, a local as the Tuple it holds
     // (src/tuple_slots.js names one built in place).
+    // A local read from the reply where it's there: the reply took it (a Tuple is moved).
+    if (t === 'Tuple' && varName && !G.ctx.stateVarNames.has(varName) && reply && inReply) return `bv_object_ty(&${inReply})`;
     if (t === 'Tuple' && varName) {
       return G.ctx.stateVarNames.has(varName) ? `bv_cell_object(&self.state, "${stateKey(varName)}").ty()`
         : `(${rustSsaResolve(varName)}).bv_object().ty()`;

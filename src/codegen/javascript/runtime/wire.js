@@ -281,7 +281,9 @@ export function _bv_own_tags(v, t) {
     return own.every((x, i) => x === tags[i]) ? t : _bv_list_tag(own);
   }
   if (Array.isArray(t) && !_bv_lone_tag(t) && Array.isArray(v) && v.length === t.length) {
-    const own = v.map((x, i) => _bv_own_tags(x, t[i]));
+    // A slot's tag reduces `[T]` to `T`, as the reply's does: a Tuple of one entry list is its shape's
+    // entry (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+    const own = v.map((x, i) => { const o = _bv_own_tags(x, t[i]); return Array.isArray(o) && !_bv_lone_tag(o) && o.length === 1 ? o[0] : o; });
     return own.every((x, i) => x === t[i]) ? t : own;
   }
   if (_bv_plain(t) && _bv_plain(v)) {

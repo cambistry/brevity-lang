@@ -44,7 +44,14 @@ describe('a value through `Anything` keeps its kind', () => {
       @put. = (x Anything) -> { n <- x }
       @keep! = (x Anything) -> { n <- x }
       @get = { return n }
+      @two = (x Anything, k Integer) -> (x, k + 1)
     }
+    @destr = {
+      b = Box2()
+      v, k = b.two((a: 1, b: "x"), 4)
+      return v, k
+    }
+    @tupleBeside = { return (a: 1, b: "x"), 5 }
     @dFn = {
       b = Box2()
       b.put(&g)...
@@ -156,6 +163,15 @@ describe('a value through `Anything` keeps its kind', () => {
       { output: { id: '4', re: { a: 1, b: 'x' }, ty: { a: 'Integer', b: 'Text' }, to: 'c' } },
       { input: { id: '5', op: 'pairCls', fr: 'c' } },
       { output: { id: '5', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
+    );
+  });
+
+  it("a Tuple in a reply's slot is typed by its shape: from an instance's reply taken apart, and returned beside a value", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'destr', fr: 'c' } },
+      { output: { id: '1', re: [{ a: 1, b: 'x' }, 5], ty: [{ a: 'Integer', b: 'Text' }, 'Integer'], to: 'c' } },
+      { input: { id: '2', op: 'tupleBeside', fr: 'c' } },
+      { output: { id: '2', re: [{ a: 1, b: 'x' }, 5], ty: [{ a: 'Integer', b: 'Text' }, 'Integer'], to: 'c' } },
     );
   });
 
