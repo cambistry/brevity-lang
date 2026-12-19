@@ -35,18 +35,27 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 - `a recursive local function's param read after`
 - `a recursive local function called twice`
 
-## Blocked
+## Done
 
-Waits on `rust-a-recursive-local-function-s-destructure-has-no-generation` (in Review) landing.
+The fix is on `main`: `twice` by its own clone (2bfac507), `after` and the recursive one called
+twice by `rust-a-recursive-local-function-s-destructure-has-no-generation` (landed), which calls
+a recursive local function through its value, borrowing the argument. The branch adds
+`__tests__/functions/local_function_argument_read_again.test.js`, the three cases (9, 28, 30 for
+4), green on js, erlang, rust and browser. It changes no code.
 
-- `twice` is fixed on `main` 2bfac507: the inlined body binds `let k: BigInt = n__1.clone();`.
-- `after` and the recursive one called twice still move on `main`: the recursive function is a
-  nested `fn f(k: BigInt)`, called `f(n__1)`. That ticket's branch lifts it to a handler called
-  through its value (`bv_bigint_to_value(&n__1)`, a borrow), so neither moves there (generated
-  code read; not run, the suite's lock was held).
-- On `t/rust-a-local-function-called-twice-moves-its-argument`:
-  `__tests__/functions/local_function_argument_read_again.test.js`, the three cases (9, 28, 30 for 4).
-  It changes no code.
+### Probed
 
-Next: once that ticket lands, rebase onto `main`, run the test on js, erlang, rust and browser
-(a test-only branch), write the Probed table, and ready it with that test as `--test`.
+The branch changes only a test, so `main` and the branch are the same code (e3078268f).
+
+| Shape | js | erlang | rust |
+|---|---|---|---|
+| handler, local function called twice (`twice`) | 9 | 9 | 9 |
+| handler, recursive local, param read after (`after`) | 28 | 28 | 28 |
+| handler, recursive local called twice | 30 | 30 | 30 |
+| a class's function, `twice` | 9 | 9 | 9 |
+| a class's function, `after` | 28 | 28 | 28 |
+| a Text argument read again (`g(t)`, `g(t)`, `+ t`) | `<x><x>x` | `<x><x>x` | `<x><x>x` |
+| an untyped local and untyped binds (`g = (k Integer) -> k + 1`, `a = g(n)`) | 14 | 14 | 14 |
+
+Not probed: file level (a local function is a handler's or a function's; a file's own function
+called in its body is `a-function-passed-to-another-file-actor-is-refused-unhandled`'s ground).
