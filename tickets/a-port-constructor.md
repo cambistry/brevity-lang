@@ -54,9 +54,8 @@ w = Lib.Worker("indexer")
   in is recorded and given a token under that prefix, which the adapter sends back out to the
   adopter's address. Home can't request `:Worker:1:…`: the adapter is the only way in.
 - A home name can't cross to the adopter's side: replying one, or passing it to something the
-  adopter gave, is a compile error.
+  adopter gave, fails translation at the adapter, at run time. No compile-time check.
 - Ported instances nest: one a ported constructor hosts is under the port, one level at each.
 
 Test (opre, every target): the app above; the callback passed through and mediated
-(`relay = (msg Text) -> report(msg)`); a port's `use` of a service; a call home; handing out a
-home name refused; a ported constructor hosting another.
+(`relay = (msg Text) -> report(msg)`); a port's `use` of a service; a call home; a home name handed out failing translation; a ported constructor hosting another.
