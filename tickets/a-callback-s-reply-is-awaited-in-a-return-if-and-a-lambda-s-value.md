@@ -39,3 +39,21 @@ reference field of a positional param", every target.
 Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. `packed_replies.test.js:137` has the tail-if (`if (n == 0) 0 else r.f()`), not `return if`, and no lambda. Wants: `@retIf` (`return if (n == 0) 0 else r.f()`, n 1 and 0) and `@lam` (`h = () -> { return r.f() }; h()`) on a term's callback field.
 
 What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
+
+## Done
+
+On `t/a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value`, test only: the fix is on
+`main` (Rechecked 2026-12-15).
+
+- `classes/packed_replies.test.js`, "through a reference field of a positional param: a branch of
+  a returned if, and a lambda local's return": `@retIf` with `n` 1 (the callback's `5`) and 0
+  (`0`, no callback); `@lam` (`h = () -> { return r.f() }`, `h()`: the callback's `6`); js, erlang,
+  rust, browser.
+
+### Probed
+
+| Shape | `main` (e3078268) | branch |
+|---|---|---|
+| `return if (n == 0) 0 else r.f()`, n = 1 (ticket) | `5`, all | the same, now tested |
+| the same, n = 0 | `0`, all | the same, now tested |
+| `h = () -> { return r.f() }`, `h()` (ticket) | the callback's reply, all | the same, now tested |
