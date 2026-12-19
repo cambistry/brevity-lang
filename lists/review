@@ -9,3 +9,4 @@ an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
 a-rebound-actor-name-is-an-internal-error
 a-split-declaration-skips-its-type-and-order-checks
 rust-a-map-s-braced-function-ending-in-return-doesn-t-build
+rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound
