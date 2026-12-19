@@ -1289,8 +1289,9 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
   if (typeDecl) {
     const fields = typeDecl.fields || [];
     let srcRef;
-    // A local is its variable; a cell (no local of its name before here) is read from state.
-    const name = s.source.type === 'Identifier' ? s.source.name : null;
+    // A local is its variable; a cell (no local of its name before here) is read from state, and
+    // one the actor around us holds (a file's header param in a class's function) from there.
+    const name = s.source.type === 'Identifier' && !s.source.outer ? s.source.name : null;
     const cell = name && ctx.stateVarNames?.has(name) && !ssaEnv.assignments.some(a => a.name === name && a.stmtIdx < stmtIdx);
     if (name && !cell) {
       srcRef = erlVarName(resolveSSAName(name, stmtIdx, ssaEnv));

@@ -43,29 +43,66 @@ describe('class params — file-level *Integer write-cap', () => {
 });
 
 // ── File-level *Point header param ───────────────────────────────────────────
+// Its type comes from outside the body it heads: a service's (./geo).
 
-describe('class params — file-level *Point write-cap', () => {
-  it('file-level *Point param: its parts read by its spread, the cell replaced whole', async () => {
-    const actor = await createActor(
-      `
+describe('class params — file-level *Geo::Point write-cap', () => {
+  const remotes = [{ path: './geo', service: { public: {}, types: { ':Point': ['Integer', 'Integer'] } } }];
+  const source = `
       *(
-        coords: *Point
+        coords: *Geo::Point
       ) -->
-
-      term Point(Integer, Integer)
+      use Geo = "./geo"
 
       @shift. = (dx Integer, dy Integer) -> {
         x, y = ...coords
-        coords <- Point(x + dx, y + dy)
+        coords <- Geo::Point(x + dx, y + dy)
       }
-    `,
-      { constructorArgs: { coords: { __type: 'Point', 0: 1, 1: 2 } } },
-    );
+      @sum = {
+        x, y = ...coords
+        return x + y
+      }
+      @inLambda = {
+        f = () -> {
+          x, y = ...coords
+          return x * 10 + y
+        }
+        return f()
+      }
+      @whole = {
+        x, y = ...coords
+        return x, y
+      }
+      C = *() -->
+        @get = {
+          x, y = ...coords
+          return x * y
+        }
+      end C
+      @inClass = {
+        return C().get()
+      }
+    `;
 
+  it('its parts read by its spread, the cell replaced whole', async () => {
+    const actor = await createActor(source, { compileOptions: { remotes }, constructorArgs: { coords: { __type: './geo:Point', 0: 1, 1: 2 } } });
     await expectActorBehavior(actor,
       { input: { id: '1', op: { 'shift.': [3, 4] }, 'ty': ['Integer', 'Integer'], fr: 'caller' } },
       { input: { id: '2', test: { get: '~coords' }, fr: 't' } },
-      { output: { id: '2', re: [4, 6], ty: ':Point', to: 't' } },
+      { output: { id: '2', re: [4, 6], ty: './geo:Point', to: 't' } },
+    );
+  });
+
+  it('its parts by its spread: in a handler, a lambda, the whole reply and a class\'s function', async () => {
+    const actor = await createActor(source, { compileOptions: { remotes }, constructorArgs: { coords: { __type: './geo:Point', 0: 1, 1: 2 } } });
+    await expectActorBehavior(actor,
+      { input: { id: '1', op: 'sum', fr: 't' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 't' } },
+      { input: { id: '2', op: 'inLambda', fr: 't' } },
+      { output: { id: '2', re: 12, ty: 'Integer', to: 't' } },
+      { input: { id: '3', op: 'whole', fr: 't' } },
+      { output: { id: '3', re: [1, 2], ty: ['Integer', 'Integer'], to: 't' } },
+      { input: { id: '4', op: 'inClass', fr: 't' } },
+      { output: { id: '4', re: 2, ty: 'Integer', to: 't' } },
     );
   });
 });
