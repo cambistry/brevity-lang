@@ -105,3 +105,46 @@ Before readying again:
 | `c = Counter(3)`, then `c = Other(4)` | internal error | refused, "a rebind keeps the name's type, Counter" |
 | `c Counter = Counter(3)`, then `c = Other(4)` | internal error | refused, the same |
 | `c = Counter(3)`, then `c = 5` | internal error | refused, the same |
+
+## Sent back from review (2026-12-18)
+
+Reviewed at 1a158365, on `main` e3078268. The same-class rebind and the refusals of another class
+are right on js, erlang and rust: in a lambda, a private function, a class's function, after a
+factory call; `(c Counter)` then `c = Other(4)` refused (`main` compiled it); `c = Sub(4, 5)` then
+`c = Counter(3)` refused.
+
+**Regression: a rebind to a subclass's instance is refused.** The check asks for the same class,
+but a subclass's instance is a value of its parent's type: `c Counter = Sub(4, 5)` is accepted as
+a first bind, so a rebind to one keeps the name's type.
+
+```brevity
+Counter = *(n Integer) -> {
+  @get = () -> { return n }
+}
+Sub = Counter ^ *(n Integer, k Integer) -> {
+  super(n)
+  @k = () -> { return k }
+}
+@f = {
+  c Counter = Counter(3)
+  c = Sub(4, 5)
+  return c.get()
+}
+```
+
+| Shape | `main` | branch |
+|---|---|---|
+| `c Counter = Counter(3)`, then `c = Sub(4, 5)` | `4`, js and erlang | refused: "Cannot bind 'c' to a value that is Sub: … Counter" |
+| `c = Counter(3)`, then `c = Sub(4, 5)` | internal error | refused, the same |
+| `c = Sub(4, 5)`, then `c = Counter(3)` | internal error | refused: right |
+
+Left to `a-rebind-of-another-type-is-refused-everywhere` (noted there): a file-level actor rebind,
+still the internal error; `c = 5`, then `c = Counter(3)`, which compiles. `bindName` is changed by
+`a-split-declaration-skips-its-type-and-order-checks` too: the second to land merges with the other.
+
+### Before readying again
+
+1. A rebind to an instance of the name's class or of a subclass of it is accepted, typed and
+   untyped: `c Counter = Counter(3)`, then `c = Sub(4, 5)`, replies `4`. Runtime test on every target.
+2. A rebind to a parent class or an unrelated one stays refused: a compile-error test for
+   `c = Sub(4, 5)`, then `c = Counter(3)`, beside the `Other` cases.

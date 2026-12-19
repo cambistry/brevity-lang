@@ -60,3 +60,13 @@ Also seen: a file-level name bound twice (`xs = [1]`, later `xs = ["a"]`) is
 - At file level, as in a body (a file is an actor scope, the user 2026-12-18): a same-type
   rebind works (`xs = [1]`, later `xs = [2]`; a handler sees `[2]`), and only a change of type
   (`xs = ["a"]`) is refused by that check, not an internal error.
+
+## Note from review (2026-12-18, `a-rebound-actor-name-is-an-internal-error`)
+
+- "A member of it" covers a subclass: an instance of a subclass is a value of its parent class's
+  type (`c Counter = Counter(3)`, then `c = Sub(4, 5)`, is a same-type rebind); a parent's instance
+  isn't a subclass's.
+- A value rebound to an actor compiles on `main` and on that branch, every target:
+  `c = 5`, then `c = Counter(3)`. One of this ticket's cases.
+- A file-level actor rebind (`c = Counter(3)`, then `c = Counter(4)`) is still the internal error
+  after that branch.
