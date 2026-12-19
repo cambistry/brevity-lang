@@ -1,0 +1,20 @@
+use Command
+
+mode = List.first(Command.args)
+
+@mode = () -> mode
+
+@count = {
+  return List.size(Command.args)
+}
+
+@lengths = {
+  return List.map(Command.args, (a Text) -> Text.size(a))
+}
+
+@guard = {
+  if (List.size(Command.args) > 2) { return "many" }
+  return "few"
+}
+
+@inLambda = () -> List.map([1, 2], (i Integer) -> List.size(Command.args) + i)

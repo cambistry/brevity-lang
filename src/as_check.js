@@ -371,7 +371,48 @@ export function lowerAs(ast) {
   // A call that waits for another actor's reply: only a bind takes it (\`n <- Svc.f()\`).
   const awaitsReply = (v) => v?.type === 'DotCallExpr' || (v?.type === 'DotAccessExpr' && onActor(v)) || isMemberCall(v);
 
+  // A read of another actor given straight to a List, Text, Math or Blob function
+  // (\`List.size(Command.args)\`): bound first, as its type, so the function works on its value
+  // as it would on a bound one. Out of an \`if\`'s condition, not its branches; not out of a loop,
+  // a lambda or a short-circuit's right operand, where it might not run.
+  const BUILTIN_ARGS = { ListMethodExpr: 'args', TextMethodExpr: 'args', GraphemeTextMethodExpr: 'args', BlobMethodExpr: 'args',
+    MathMethodExpr: 'args', SizeExpr: 'arg', OverExpr: 'collection', ReduceExpr: 'collection', SortByExpr: 'list' };
+  const CONDITIONAL = new Set(['Function', 'IfBranch', 'WhileStatement', 'RepeatStatement', 'FnRef']);
+  // Each such read, innermost first: \`each(read)\` gives what stands in its place.
+  const builtinReads = (node, each) => {
+    if (!node || typeof node !== 'object' || CONDITIONAL.has(node.type)) return;
+    if (node.type === 'IfExpr') { builtinReads(node.cond, each); return; }
+    if (node.type === 'BinaryExpr' && (node.op === 'and' || node.op === 'or')) { builtinReads(node.left, each); return; }
+    if (Array.isArray(node)) { node.forEach(n => builtinReads(n, each)); return; }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') builtinReads(v, each);
+    const key = BUILTIN_ARGS[node.type];
+    if (!key) return;
+    // An arg is the value itself, or a slot holding it (\`{ positional, expr }\`).
+    const at = (holder, k) => {
+      const slot = holder[k]?.expr !== undefined;
+      const v = slot ? holder[k].expr : holder[k];
+      if (!awaitsReply(v)) return;
+      const r = each(v);
+      if (r === v) return;
+      if (slot) holder[k].expr = r; else holder[k] = r;
+    };
+    if (Array.isArray(node[key])) node[key].forEach((_a, i) => at(node[key], i));
+    else at(node, key);
+  };
+  const hoistBuiltinArgs = (node, env, out) => builtinReads(node, (arg) => {
+    const name = raw('a');
+    const t = oneTy(arg);
+    lowerStatement(t === undefined ? assign(name, arg) : typedAssign(name, t, arg), env, out);
+    return local(name);
+  });
+  const readsIntoBuiltin = (e) => {
+    let found = false;
+    builtinReads(e, (arg) => { found = true; return arg; });
+    return found;
+  };
+
   const lowerStatement = (s, env, out) => {
+    hoistBuiltinArgs(s, env, out);
     // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
     if (s.type === 'Assign' && typeof s.name === 'string' && spreadsTuple(s.value)) {
       visit(s.value, env);
@@ -629,6 +670,12 @@ export function lowerAs(ast) {
         node.expr = null;
       }
     }
+    // A lambda whose value reads another actor into a List function (\`(i Integer) -> List.size(C.args) + i\`)
+    // is one that returns it, so the read is bound in its body.
+    if (node.type === 'Function' && !Array.isArray(node.body) && node.expr && Array.isArray(node.params) && readsIntoBuiltin(node.expr)) {
+      node.body = [{ type: 'Return', fields: [{ positional: true, expr: node.expr }] }];
+      node.expr = null;
+    }
     if (Array.isArray(node.params) && Array.isArray(node.body)) {
       const inner = new Map(env);
       for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
@@ -746,6 +793,7 @@ export function lowerAs(ast) {
     const isCall = (v) => v?.type === 'DotCallExpr' || (v?.type === 'FunctionCallExpr' && (ownFns.has(v.callee?.name) || v.outerFnCall));
     const out = [];
     for (const s of actor.initBody || []) {
+      hoistBuiltinArgs(s, env, out);
       const decl = s.type === 'StateAssign' ? (actor.stateVarDecls || []).find(d => d.name === s.name) : null;
       const t = decl?.typeNameEnc;
       if (!decl || !(isCall(s.value) || s.value?.attestedAsEnc !== undefined)) {

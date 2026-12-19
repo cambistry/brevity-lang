@@ -5,7 +5,8 @@ import { appOf, start } from '../../../opre/host.mjs';
 // `Command`, a service of the host (opre/command.mjs): the command line an app was run with, its
 // args after the app's path, the path as it was given and the folder it was run from. `app` reads it as `Command.args`;
 // `bound` destructures the reads (`use :args, :program = Command`), each name the read
-// wherever it's used. On every target: the host answers it, whatever an actor's language.
+// wherever it's used. `listed` passes the read straight to a List function: its value, as bound.
+// On every target: the host answers it, whatever an actor's language.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const args = ['--print', 'active', 'a\\b'];
 const cwd = '/home/ada/boards';
@@ -13,15 +14,19 @@ const cwd = '/home/ada/boards';
 describe.each(['js', 'erlang', 'rust'])('Command on %s', (target) => {
   let host;
   let boundHost;
+  let listedHost;
   let app;
   let bound;
+  let listed;
   beforeAll(async () => {
     host = await start([appOf('app', { root })], { target, args, cwd });
     boundHost = await start([appOf('bound', { root })], { target, args, cwd });
+    listedHost = await start([appOf('listed', { root })], { target, args, cwd });
     [app] = host.roots;
     [bound] = boundHost.roots;
+    [listed] = listedHost.roots;
   }, 300000);
-  afterAll(() => Promise.all([host.close(), boundHost.close()]));
+  afterAll(() => Promise.all([host.close(), boundHost.close(), listedHost.close()]));
 
   it('args are the arguments after the app\'s path, in order, each Text as the wire escapes it', async () => {
     expect(await host.send(app, { id: '1', op: 'args', fr: 'c' }))
@@ -66,6 +71,28 @@ describe.each(['js', 'erlang', 'rust'])('Command on %s', (target) => {
   it('Command answers only its reads', async () => {
     expect(await host.send(app, { id: '8', op: 'env', to: 'Command', fr: 'c' }))
       .toEqual({ id: '8', ex: { env: 'unhandled' }, to: 'c', fr: 'Command' });
+  });
+
+  it('a read given straight to a List function at file level is its value', async () => {
+    expect(await listedHost.send(listed, { id: '20', op: 'mode', fr: 'c' })).toEqual({ id: '20', re: '--print', ty: 'Text', to: 'c' });
+  });
+
+  it('a read given straight to a List function in a handler is its value', async () => {
+    expect(await listedHost.send(listed, { id: '21', op: 'count', fr: 'c' })).toEqual({ id: '21', re: 3n, ty: 'Integer', to: 'c' });
+  });
+
+  it('a read given straight to a List function with a lambda is its value', async () => {
+    expect(await listedHost.send(listed, { id: '22', op: 'lengths', fr: 'c' }))
+      .toEqual({ id: '22', re: [7n, 6n, 3n], ty: ['%t', 'List', ['Integer', 'Integer', 'Integer']], to: 'c' });
+  });
+
+  it('a read given straight to a List function in an if\'s condition is its value', async () => {
+    expect(await listedHost.send(listed, { id: '23', op: 'guard', fr: 'c' })).toEqual({ id: '23', re: 'many', ty: 'Text', to: 'c' });
+  });
+
+  it('a read given straight to a List function in a lambda\'s value is its value', async () => {
+    expect(await listedHost.send(listed, { id: '24', op: 'inLambda', fr: 'c' }))
+      .toEqual({ id: '24', re: [4n, 5n], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' });
   });
 });
 
