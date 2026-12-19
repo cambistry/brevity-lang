@@ -22,3 +22,37 @@ cell of the same type, written and called, replies the written lambda's value on
 
 - A call through a local ref cell calls the lambda it holds: `6`, with a runtime test on every
   target; also written twice, and written in a lambda the handler calls.
+
+## Blocked
+
+**Question (addressing, yours):** what address does a lambda written to a cell have, when one
+function writes the cell more than once?
+
+The cause: `src/codegen/send_scopes.js` names a lambda for the binding whose value it is, so in
+`localRef` the cell's first value `() -> 1` and the written `() -> n + 2` are both `#<:localRef:k>`;
+each target's table maps that one address to the first lambda's arm, and the call runs it.
+`notes/lambda-address-2026-11-30.md` decides "a lambda written to a cell `c` in `g`: `#<:g:c>`",
+and `__tests__/marshal/capture.test.js` holds it (`#<:useDouble.:transform>`). Under that rule two
+writes of one cell in one function share an address, so the Want's "written twice" can't be met.
+
+- **A.** Number a lambda written to a cell, as any anonymous lambda in `g` is: `#<:g:@0>`, `#<:g:@1>`.
+  Every Want is met; the note's row and the two capture tests change.
+- **B.** Keep `#<:g:c>` for a write, and number only a local cell's first value (the note has no
+  row for it; at the actor's level a cell's first value is numbered, `#<:@0>`). The ticket's own
+  case (one write) is met; a second write in the same function still collides.
+- **C.** Keep `#<:g:c>`, and make the address mean "the lambda the cell holds now" (each target
+  resolving it through the cell). Every Want is met with the note unchanged, but it's a runtime
+  indirection on every target.
+
+Leaning A: it's the note's general rule for an anonymous lambda; a cell's name in the address
+was only ever unique while a function wrote the cell once.
+
+**Done so far** (WIP 56a1db03 on `t/…`): A, in `send_scopes.js` (a `RefDecl`'s and a
+`SetStatement`'s lambda numbered); rust's write of a lambda to a cell stores what it captures, as a
+cell's first value does (`rustLambdaWireRef`, src/codegen/rust/statements.js), which A needed: the
+written lambda's arm read `n` uncaptured. Test in `__tests__/functions/overload_values.test.js`
+("a local cell holds the lambda written last"): green on js, erlang, rust, browser. Full js: the two
+capture tests above fail, as A predicts.
+
+**Next:** on A, update the note's row and the capture tests' addresses, probe a file cell written
+twice in one handler, ready. On B or C, rework `send_scopes.js` from there.
