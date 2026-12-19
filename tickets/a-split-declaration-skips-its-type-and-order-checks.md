@@ -248,3 +248,71 @@ Before readying again:
 | a class body's `x Integer`, `x = 1`, `x = 2` | refused (Conflicting) | `2` |
 | a lambda's `y Integer`, `y = 1`, `y = y + 2` | compiles | `3` |
 | `if` branches assign `z`, then `z = z + "!"` | refused (re-bind in an if) | `b!` |
+
+## Sent back from review (2026-12-18)
+
+Reviewed at c1bf4978, on `main` e3078268 (merges cleanly). Right on js, erlang and rust: both
+branches of an `if` then a rebind (`20`), a handler written before a file's assignment (`5`), a
+lambda's own param of the same name.
+
+1. **js drops a file's first bind when the name is bound again.**
+
+   ```brevity
+   n = 1
+   n = n + 1
+   @f = { return n }
+   ```
+
+   | | `main` | branch |
+   |---|---|---|
+   | js | refused (internal: bound with no type) | the actor's making throws "Cannot convert undefined to a BigInt" |
+   | erlang | refused | `2` |
+   | rust | refused | `2` |
+
+   The cell's field has no initializer; `#init` holds only `this.#b_n = _bv_int_op(this.#b_n, '+', 1n)`.
+   `n = 1`, `n = 2` replies `2` only because the last value wins (the branch's `xs` test passes
+   the same way). The split form `n Integer`, `n = 1`, `n = n + 1` throws the same.
+
+2. **Regression: a file-level destructure of a declared name is refused.**
+
+   ```brevity
+   pair = () -> (1, "a")
+   n Integer
+   n, t = pair()
+   @f = { return n }
+   ```
+
+   | | `main` | branch |
+   |---|---|---|
+   | js | `1` (`t` `"a"`) | refused: "'n' is read before it's assigned (line 4)" |
+   | erlang | the `.erl` fails to compile | refused, the same |
+
+   A body takes the destructure as the assignment (`settleDecl`); `settleFile` doesn't, so the
+   never-assigned check fires, with a wrong message.
+
+3. **Gap: at file level, both branches of an `if` assigning the name is refused** ("read before
+   it's assigned"), though a body takes it and the note says a file has a body's rule. `main`
+   refuses too ("Cannot re-bind 'z' inside an if block").
+
+   ```brevity
+   *(c: *Boolean) -->
+   z Text
+   if (c) {
+     z = "a"
+   } else {
+     z = "b"
+   }
+   @f = { return z }
+   ```
+
+Nit: in a handler, `x Integer` where `x` is a file cell or a class param says "'x' is read before
+it's assigned"; `main`'s "Cannot re-bind inside a function" names the real fault.
+
+### Before readying again
+
+1. js: a file's first bind survives a rebind; `n = 1`, `n = n + 1` replies `2`, and the split form
+   too. Runtime test on every target, a rebind reading the name.
+2. At file level, a destructure binding a declared name is its assignment (`n Integer`,
+   `n, t = pair()`), as in a body. Runtime test on every target.
+3. At file level, both branches of an `if` assigning the name, as in a body. Runtime test on
+   every target.
