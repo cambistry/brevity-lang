@@ -810,3 +810,4 @@ a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name
 two-tuples-compared-with-differ-by-target
 rust-a-lambda-s-own-rest-param-doesn-t-build
 a-positional-destructure-of-an-instance-s-mixed-reply
+a-typed-bind-of-a-header-cell-param-sends-as-to-its-value

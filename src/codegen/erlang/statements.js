@@ -464,7 +464,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
 
       // Typed assign from dependency service ref: n Integer = Counter → send [Type, as]
-      if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.dependencyNames.has(s.value.name)) {
+      if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.serviceNames.has(s.value.name)) {
         if (ctx.destructuredMembers?.has(s.value.name)) {
           const { service, remote } = ctx.destructuredMembers.get(s.value.name);
           const to = erlString(service);

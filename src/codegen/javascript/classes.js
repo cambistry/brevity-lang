@@ -65,6 +65,7 @@ function createContext() {
     actorFnNames: new Set(),
     stateVarNames: new Set(),
     dependencyNames: new Set(),
+    serviceNames: new Set(),
     remoteInstanceVars: new Set(),
     // Type declarations indexed by name — used by genExpr's TypeConstruction
     // case to resolve field names for the emitted tagged object.
@@ -2506,6 +2507,9 @@ export function codegen(ast, options = {}) {
     return [a.name, { asClauses: [...(a.asClauses || [])], initParams: mergedParams, subscribedParams: subscribedParams(a) }];
   }));
   ctx.dependencyNames = new Set((ast.dependencies || []).map(d => d.name));
+  // The services among them, which a typed bind asks for the type (`$as`); a header's param holds
+  // a value, read as one (src/as_check.js).
+  ctx.serviceNames = new Set((ast.dependencies || []).filter(d => d.type !== 'FileParam').map(d => d.name));
   ctx.depWireTargets = (ast.dependencies || []).filter(d => d.wireTarget).map(d => [d.name, d.wireTarget]);
   // A dependency's wire address is its source (src/codegen/dep_address.js).
   {

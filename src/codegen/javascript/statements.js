@@ -790,7 +790,7 @@ export function genTypedAssignStmt(ctx, s, emitBinding, indent, counters) {
   }
   // Typed assign from service dependency: n Integer = Counter → send [Type, as]
   // For destructured members, route to the source service with the remote op name
-  if (s.value.type === 'Identifier' && ctx.dependencyNames.has(s.value.name) && s.typeNameEnc !== undefined) {
+  if (s.value.type === 'Identifier' && ctx.serviceNames.has(s.value.name) && s.typeNameEnc !== undefined) {
     if (ctx.destructuredMembers?.has(s.value.name)) {
       const { service, remote } = ctx.destructuredMembers.get(s.value.name);
       return emitBinding(s.name, `BvObject.one(BvObject.pack(await this.#send(${JSON.stringify(memberOp(remote))}, ${JSON.stringify(service)}${sendTail(s)})), ${JSON.stringify(s.name)})`);
