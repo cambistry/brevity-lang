@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-positional-destructure-of-a-mixed-reply-binds-the-whole-tuple
+commit: https://github.com/cambistry/brevity-lang/commit/a43052cc9050aa61689948cc4049cde70e4f3cfa
 ---
 # A positional destructure of a mixed reply binds the whole tuple
 
