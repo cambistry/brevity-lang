@@ -397,8 +397,10 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     return v;
   }));
   const calledBack = (entry, msg) => {
-    const op = Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : msg.op;
-    return entry.fnOut?.has(msg.to) && typeof op === 'string' && msg.to.split(':').pop() === op;
+    // Its op's name, from any form the wire writes it in (\`{ "~g": 3 }\`).
+    const { op } = _bv_op_in(msg);
+    const name = Array.isArray(op) ? op[op.length - 1] : op;
+    return entry.fnOut?.has(msg.to) && typeof name === 'string' && msg.to.split(':').pop() === name;
   };
   const deliver = (file, fromFile, msg, rest) => {
     // \`use!\`'s \`$use\` brings the actor into existence, if it isn't, and is delivered to no one.

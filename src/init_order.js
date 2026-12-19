@@ -12,7 +12,8 @@
 //   - a read of the cell by a class the statement constructs, in that class's own
 //     constructor block (and so on through the classes it constructs).
 // A function or lambda that is only created, not called, reads nothing yet. A function
-// handed to `over`, `reduce` or a list method runs there, so its body counts.
+// handed to `over`, `reduce` or a list method runs there, so its body counts, and so does one
+// passed in a call to another actor, which may call it back while the call waits.
 //
 // Passing a cell to a child counts as a read: the child is constructed on the spot.
 //
@@ -102,6 +103,7 @@ function makeReader(actor, ctx) {
           const e = a?.expr ?? a;
           const name = (e?.type === 'FnRef' || e?.type === 'Identifier') ? e.name?.replace(/^&/, '') : null;
           if (name && fnByName.has(name) && !shadow.has(name)) mergeInto(acc, readsOfFn(name), name);
+          // A lambda passed so runs where it stands, as one handed to `over` does.
           else if (e?.type === 'Function') walk(e, acc, shadow, 'OverExpr');
         }
         break;
