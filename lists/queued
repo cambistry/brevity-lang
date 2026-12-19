@@ -1,4 +1,3 @@
-a-split-declaration-skips-its-type-and-order-checks
 rust-a-map-s-braced-function-ending-in-return-doesn-t-build
 rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound
 a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one
