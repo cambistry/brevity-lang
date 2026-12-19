@@ -5,7 +5,7 @@ import { HARVESTED, PROGRAMS, ANY, shapes, source, actorSource, runner, wanted, 
 // the project's target, each asserting its reply. `npm run report:shapes` is the measure: a read
 // or a program is held here once its every row passes there on every target, so the suite holds
 // each fix the report sees. A scaffold for the refactor, to give way to targeted tests
-// (memory/testing.md). A place's shapes are one actor, each its own function and its runner
+// (`retire-the-reply-shape-matrix-for-targeted-tests`). A place's shapes are one actor, each its own function and its runner
 // (`r_N`); a shape its read writes on the wire is also sent its args there. A program is its own
 // actor.
 const HELD_READS = [
