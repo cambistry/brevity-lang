@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-value-or-tuple-given-to-an-instance-s-anything-param
+commit: https://github.com/cambistry/brevity-lang/commit/7e0e154b16f709be55c23b6831513932229b08d9
 ---
 # A function value or a Tuple given to an instance's `Anything` param loses what it is
 
