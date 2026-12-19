@@ -5,7 +5,7 @@ import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
-import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey, liftedArms } from '../send_scopes.js';
+import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey, liftedArms, ownFnArms } from '../send_scopes.js';
 import { inspectableFunctions, fnValueForm, fnAddress, fnKey, enclosingFnNames } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
@@ -2657,7 +2657,7 @@ bv_unwire_payload(Message, Payload0) ->
   const armRows = lambdaArmRows([
     ...ctx.lambdaHandlers.map(lh => [lambdaSelector(ctx, lh), lh.fn]),
     ...allActors.flatMap(a => liftedArms(a.functions)),
-  ]).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
+  ]).concat(ownFnArms(allActors)).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
   const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
 ${armRows.join('\n')}
 bv_lambda_arm_(_, _) -> nomatch.
@@ -2723,6 +2723,7 @@ function createErlContext() {
     catchLabelCounter: 0,
   };
 }
+
 
 export function codegenErlang(ast, options = {}) {
   markSendOperands(ast);

@@ -4,7 +4,7 @@ import { wireDefault } from '../../type_defaults.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { markSendScopes, lambdaValue, lambdaArmRows, liftedArms } from '../send_scopes.js';
+import { markSendScopes, lambdaValue, lambdaArmRows, liftedArms, ownFnArms } from '../send_scopes.js';
 import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
 // The state key of each name an actor answers `$get` for, by class ("" is the
@@ -2587,7 +2587,7 @@ ${ownerAtArms}        None
   const armRows = lambdaArmRows([
     ...G.ctx.lambdaHandlers.map(lh => [lh.selector ?? G.ctx.lambdaHandlers.find(h => h.name === lh.name && h.selector)?.selector, lh.fn]),
     ...(allActors || []).flatMap(a => liftedArms(a.functions)),
-  ]);
+  ]).concat(ownFnArms(allActors));
   const lambdaArmFn = `// A request to a lambda's address, or a call through its value, runs the arm that answers it.
 // A class as the table keys it: bare, in lower case (~Box, Box__pub: box).
 #[allow(dead_code)]
