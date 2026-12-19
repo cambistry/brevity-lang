@@ -35,8 +35,16 @@ describe('a term value as a function\'s value', () => {
   // from a guard, as the last line and by \`return\`.
   const named = `
     term Q(Integer, n: Integer)
-    Maker = *{ @make = () -> q: Q(2, n: 3) }
+    Maker = *{
+      @make = () -> q: Q(2, n: 3)
+      mq = () -> q: Q(2, n: 3)
+      @guard = (b Boolean) -> {
+        if b { return mq() }
+        return q: Q(0, n: 0)
+      }
+    }
     m = Maker()
+    @viaGuard = (b Boolean) -> { m.guard(b) }
     mk = () -> q: Q(2, n: 3)
     @guarded = (b Boolean) -> {
       if b { return m.make() }
@@ -82,7 +90,7 @@ describe('a term value as a function\'s value', () => {
     );
   });
 
-  it('a named one forwarded from a call, from a guard, as the last line and by return', async () => {
+  it('a named one forwarded from a call, from a guard, as the last line and by return; from an instance\'s guard forwarding its own call', async () => {
     await expectBehavior(named,
       { input: { id: '1', op: { guarded: true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '1', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
@@ -98,6 +106,10 @@ describe('a term value as a function\'s value', () => {
       { output: { id: '6', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
       { input: { id: '7', op: 'ownRet', fr: 'c' } },
       { output: { id: '7', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
+      { input: { id: '8', op: { viaGuard: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '8', re: { q: [2, { n: 3 }] }, ty: { q: ':Q' }, to: 'c' } },
+      { input: { id: '9', op: { viaGuard: false }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '9', re: { q: [0, { n: 0 }] }, ty: { q: ':Q' }, to: 'c' } },
     );
   });
 });
