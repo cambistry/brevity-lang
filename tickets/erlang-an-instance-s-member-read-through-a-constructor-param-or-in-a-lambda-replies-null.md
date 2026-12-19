@@ -60,3 +60,21 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it in full. Covered: the call forms (`subclass_interface.test.js:284`, `forwarded_reply.test.js:185`) and published-param reads (`instance_cell_reads.test.js:44`, `instance_replies.test.js:107`). Wants: the two cell reads the bug is about, `K = *(b Box) -> { @f = { return b.n } }` and `g = () -> { return kb.n }` in a class's function.
 
 What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
+
+## Done
+
+On `t/erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null`,
+test only: the fix is on `main` (Rechecked 2026-12-15).
+
+- `classes/instance_cell_reads.test.js`, "a cell through a class's constructor param, and in a
+  class's lambda local: read and called": `Held = *(b Box)`, `b.n` and `b.get()`; `Holder`'s
+  `g = () -> { return kb.n }` and `kb.get()`; each `2`; js, erlang, rust, browser.
+
+### Probed
+
+| Shape | `main` (e3078268) | branch |
+|---|---|---|
+| `K = *(b Box)`, `b.n` (ticket) | `2`, all | the same, now tested |
+| the same, `b.get()` | `2`, all | the same, now tested |
+| a class's lambda local, `kb.n` (ticket) | `2`, all | the same, now tested |
+| the same, `kb.get()` | `2`, all | the same, now tested |
