@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-guarded-call-on-a-nullable-cell-s-instance-replies-wrong
+commit: https://github.com/cambistry/brevity-lang/commit/531637ede97540369c22fa396cf406de78ae6952
 ---
 # A guarded call on a nullable cell's instance replies wrong
 
