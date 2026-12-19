@@ -22,3 +22,7 @@ line List[Text] = args
 @folder = {
   return cwd
 }
+
+@namedBound = {
+  return :program
+}

@@ -25,3 +25,7 @@ line List[Text] = Command.args
 @here = {
   return here
 }
+
+@named = {
+  return program: Command.program
+}

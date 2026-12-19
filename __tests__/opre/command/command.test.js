@@ -64,6 +64,11 @@ describe.each(['js', 'erlang', 'rust'])('Command on %s', (target) => {
     expect(await boundHost.send(bound, { id: '11', op: 'folder', fr: 'c' })).toEqual({ id: '11', re: '/home/ada/boards', ty: 'Text', to: 'c' });
   });
 
+  it('a read replied as a named value is that value, typed', async () => {
+    expect(await host.send(app, { id: '13', op: 'named', fr: 'c' })).toEqual({ id: '13', re: { program: 'app' }, ty: { program: 'Text' }, to: 'c' });
+    expect(await boundHost.send(bound, { id: '14', op: 'namedBound', fr: 'c' })).toEqual({ id: '14', re: { program: 'bound' }, ty: { program: 'Text' }, to: 'c' });
+  });
+
   it('a destructured read is the read at file level', async () => {
     expect(await boundHost.send(bound, { id: '7', op: 'mode', fr: 'c' })).toEqual({ id: '7', re: '--print', ty: 'Text', to: 'c' });
   });

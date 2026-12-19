@@ -2301,8 +2301,9 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         // Its type, its binding's, for its Rust type
         const knownType = rustNameTy(s);
         const cellRead = (s.value.type === 'Identifier' || s.value.type === 'RefRead') && G.ctx.stateVarNames?.has(s.value.name);
-        if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead || cellRead)) {
-          // An \`if\`, a read made once, or a read of the actor's cell (a Value), of a known type:
+        if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead || cellRead || s.value.type === 'DotCallExpr')) {
+          // An \`if\`, a read made once, a read of the actor's cell (a Value), or a call on another
+          // actor (its reply, a Value), of a known type:
           // generated as a bind with the type written is, each branch or the read converted to it.
           genRustTypedAssign({ ...s, type: 'TypedAssign', typeNameEnc: knownType }, typeEnv, fnDefs, sCtx, I, lines, i, body, mutableVars, fns, functionAnalysis);
         } else if (knownType) {
