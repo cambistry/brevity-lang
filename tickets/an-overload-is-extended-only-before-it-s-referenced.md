@@ -25,3 +25,37 @@ g << (n Integer) -> n
 - Clauses added before any reference compile as they do.
 - Compile-error tests for each kind of reference, and one that a later clause before any
   reference still works.
+
+## Done
+
+- **In a body:** where the parser lifts a body's own overload (`settleList` in
+  `settleClauseCalls`, src/parser.js), its binds are known by position; a reference to `g`
+  (`referenceTo`: a call, `&g`, a read, a sigil; not inside a function whose param is `g`) in a
+  statement between its first bind and a later `g << …` is refused: "A clause is added to 'g'
+  after it's referenced (line 4): add an overload's clauses before any reference to it".
+- **At file level, and in a class:** a clause added (`overloadMode: 'append'` among the actor's
+  functions) is refused when a reference to its name in the actor has an earlier line,
+  references inside the overload's own clauses aside (a recursive clause calls the whole
+  overload when it runs). For the line, `functionDecl` is `located` (src/parser.js); a
+  function's line is its last.
+
+Tests: `__tests__/functions/overload_extended_before_reference.test.js`: clauses added before any
+reference, then called and passed, at file level and in a body (a runtime test, every target);
+compile errors at file level after `&g` and after a call in a handler, in a body after `&g`,
+after a call, after passing it.
+
+Filed: `a-recursive-function-with-a-clause-added-overflows-the-compiler` (Exterminate), so the
+recursive-clause case can't be tested yet.
+
+### Probed
+
+js compile, `main` (a87d98fb) beside the branch; validation in the parser is shared.
+
+| Shape | `main` | branch |
+|---|---|---|
+| the ticket's: `g = …`, `h = &g`, `g << …` at file level | compiles | refused, line 2 |
+| `@early = () -> g()` before `g << …` | compiles | refused |
+| in a body, `h = &g` / `r = g()` / `run(&g)` before `g << …` | compiles | refused |
+| `g << …` before `h = &g`, at file level and in a body | compiles | compiles; `[5, 7]`, `[1, 14]` (test) |
+| a recursive clause, `g << …` after it | stack overflow | stack overflow: filed |
+| the existing overload tests (clause_lists, overload_values) | pass | pass (full js green) |
