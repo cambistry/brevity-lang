@@ -147,7 +147,9 @@ fn match_types_positional_min(message: &Value, pos_types: &[&str], named_types: 
 }`;
 
 const RUST_OBJECT_PREAMBLE = `#[allow(dead_code)]
-#[derive(Clone)]
+// A Tuple: equal to another by its positional values in order and its named ones by key (they're
+// held sorted), as Lists and terms are by their values.
+#[derive(Clone, PartialEq)]
 struct BvObject {
     positional: Vec<Value>,
     named: BvNamed,
@@ -157,7 +159,7 @@ struct BvObject {
 // A name written in the source is borrowed, not copied.
 type BvName = std::borrow::Cow<'static, str>;
 #[allow(dead_code)]
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 struct BvNamed(Vec<(BvName, Value)>);
 #[allow(dead_code)]
 impl BvNamed {

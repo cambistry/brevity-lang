@@ -78,6 +78,15 @@ export function _bv_eq(a, b) {
   }
   if (aTagged || bTagged) return false;
 
+  // Tuples held packed: their positional values in order and their named ones by key.
+  const tuple = (v) => typeof v === 'object' && Array.isArray(v.positional) && v.named !== null && typeof v.named === 'object';
+  if (tuple(a) && tuple(b)) {
+    const ka = Object.keys(a.named), kb = Object.keys(b.named);
+    return a.positional.length === b.positional.length && a.positional.every((x, i) => _bv_eq(x, b.positional[i]))
+      && ka.length === kb.length && ka.every(k => k in b.named && _bv_eq(a.named[k], b.named[k]));
+  }
+  if (tuple(a) || tuple(b)) return false;
+
   // Strings, Booleans, plain objects, actor refs: identity already covered by
   // the leading `===`. Reaching here means not equal.
   return false;
