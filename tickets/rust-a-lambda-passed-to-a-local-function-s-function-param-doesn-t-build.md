@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-passed-to-a-local-function-s-function-param-doesn-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/3d29d34823a7ea0c55d507e3c3e12a7ebe9b5f6d
 ---
 # rust: a lambda passed to a local function's function param doesn't build
 
