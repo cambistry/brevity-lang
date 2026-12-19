@@ -27,3 +27,25 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. No test defines a function named `call` (only the report-only `HARVESTED` row). Wants: one, run on every target, and the runtime's other `<name>_fn` names.
 
 What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
+
+## Done
+
+On `t/rust-a-function-named-call-doesn-t-build`.
+
+- `call` builds on `main`: the runtime's own method is `bv_call_fn`. What else the naming lets
+  through, as the ticket asks: a name of the program's in the runtime's own namespace. A function
+  `bv_call` (its method `bv_call_fn`, the runtime's) didn't build, and a local named as one of the
+  runtime's functions (`bv_as`) would shadow it. A name the program writes starting `bv_` is
+  `u_bv_…` in rust (`rustIdent`, src/codegen/rust/types.js). A handler's name is no method (its arm
+  is `arm_N`); a function's method is `<name>_fn`, which only `bv_call_fn` of the runtime's ends in.
+- Test, `functions/names_the_runtime_uses.test.js`: functions named `call`, `bv_call`, `dispatch`,
+  `receive`, `send`, `capture`, and a local `bv_as`; js, erlang, rust, browser.
+
+### Probed
+
+| Shape | `main` (e3078268) js / erlang / rust | branch, all three |
+|---|---|---|
+| `call = (k Integer) -> { k + 1 }`, `call(1)` (ticket) | `2`, all | `2` |
+| `bv_call`, `bv_call(1)` | `3` / `3` / doesn't build (`bv_call_fn` twice) | `3` |
+| `dispatch`, `receive`, `send`, `capture` | right, all | right |
+| a local `bv_as Integer = 7` | right, all (the same script didn't build on rust) | `8` |
