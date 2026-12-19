@@ -3,10 +3,7 @@ created: 2026-12-19
 ---
 # A port constructor
 
-`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A port is a boundary of the same kind", from `inter-actor-piping`. After `a-port-actor`, and the four in
-Queued (`an-in-file-request-s-fr-is-rooted-at-the-file`,
-`a-use-name-is-the-file-s-own-in-an-address`, `an-address-from-beyond-a-file-leads-with-double-colon`,
-`an-inner-actor-names-the-actor-around-it-by-its-root-path`).
+`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A port is a boundary of the same kind", from `inter-actor-piping`.
 
 ```brevity
 @Worker = (name Text) -> port {
@@ -25,6 +22,14 @@ w = Lib.Worker("indexer")
   w.run(report)
 }
 ```
+
+## Order
+
+6 of 6 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-address-from-beyond-a-file-leads-with-double-colon` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-actor` → this).
+
+- **Depends on** `a-port-actor` (the port boundary, as a singleton), and through it the four
+  addressing tickets.
+- **Blocks** nothing filed. `inter-actor-piping` is done when this lands.
 
 ## Work
 
