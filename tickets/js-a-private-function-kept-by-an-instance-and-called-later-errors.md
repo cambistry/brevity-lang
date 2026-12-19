@@ -32,3 +32,30 @@ twice = (n Integer) -> n * 2
 - `callKept` replies `10` on js, with a runtime test on every target.
 - A test that a private function of ours passed by name reaches ours, not the instance's of the
   same name: `byName` replies `14`, though `K` has its own `helper` (`main`'s erlang replied `99`).
+
+## Done
+
+- **Down:** js's table of the actor's arms by address (`armsJs`, src/codegen/javascript/classes.js),
+  which `#_downArgs` reads to write a function of ours as the instance sees it (`#<..:~twice>`),
+  held only its lambdas. Its private functions are rows too (`ownFnArms`, as erlang and rust take
+  them), so `&twice` goes down as one of ours, and `held.fn(5)` in the instance comes back up to
+  us: `10`.
+- **Up:** with that, a private function given to an instance's `Anything` param and replied back
+  (`values_describe_themselves`, `dFn`) came back as `#<..:~g>`: a function value (`_bvFn`) passed
+  through `#_fnUp` and `#childSend`'s `mine` as it was, only an address string was rewritten. A
+  function value takes our address again too.
+
+Test: `__tests__/functions/lambda_value.test.js`, "a private function by name; an overload kept by
+the instance and called later, one capturing a name of ours, and a plain private function", every
+target: `keptPlain!`, then `later(5)` `10`. The second Want (`byName` `14`) is that test's first
+step, from the parent.
+
+### Probed
+
+| Shape | `main` js / erlang / rust | branch, every target |
+|---|---|---|
+| the ticket's: `keep!(&twice)`, then `later(5)` | `ex: error` / `10` / `10` | `10` |
+| `k.f(&helper)`, ours by name beside the instance's own `helper` | `14` | `14` |
+| an overload kept and called later (the parent's) | pass | unchanged |
+| `&g` given to `Anything`, launched and called, replied back (`dFn`, `kFn`) | `#<:~g>` | `#<:~g>` |
+| the rest of the suite | | full js green |
