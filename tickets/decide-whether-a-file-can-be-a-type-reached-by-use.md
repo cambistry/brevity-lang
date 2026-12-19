@@ -17,3 +17,26 @@ address, how it's sent and replied. Read with `notes/use-from-2026-12-02.md` (`u
 investigation), which would change the `=` in any spelling chosen.
 
 Design first: no code until it's decided and written in `notes/`.
+
+## Proposal (the user, 2026-12-19)
+
+```brevity
+use Term = "./term"      \ optional: dependency terms and types its fields use
+
+term (Term, Type) {
+  @method = ...
+}
+```
+
+The file is an actor that resolves to the term, and here hosts its singleton. A `term (…)` header
+is a file kind beside `*(…)` (a factory) and `actor { … }` (a singleton): the term is unnamed in
+its file, and an importer's `use Point = "./point"` binds it.
+
+Open, to settle with the user:
+- **Its tag.** A term's `ty` is its name. Two importers may bind the file under different names, so
+  the tag comes from the file (its address, as a private class's is `:~Box`), not the importer's
+  name?
+- **`@method` on the term.** A function of the type, sent to the file actor (`Point.method(…)`),
+  beside the per-value `as` conversions a term's body holds today? What does it take as the value:
+  a param, or none?
+- **The other cases** "in this case" implies: a file whose header is a class, hosting its factory.
