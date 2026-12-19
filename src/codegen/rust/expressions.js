@@ -858,21 +858,9 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     }
     return `BvObject { positional: vec![${posVals}], named: ${namedBlock} }`;
   }
-  if (expr.type === 'Function') {
-    // Closure expression — generate a Rust closure that returns Value
-    if (expr.body && expr.body.length > 0) {
-      const implRet = bodyValue(expr.body);
-      if (implRet) {
-        const inner = genRustExpr(implRet.expr, typeEnv, eCtx);
-        return `bv_val(${inner})`;
-      }
-    }
-    if (expr.expr) {
-      const inner = genRustExpr(expr.expr, typeEnv, eCtx);
-      return `bv_val(${inner})`;
-    }
-    return 'Value::Null';
-  }
+  // A lambda as a value (a tuple's slot, a bind's): its address, what it captures stored first,
+  // as one given as an arg or in a List is.
+  if (expr.type === 'Function') return rustLambdaWireRef(expr, typeEnv);
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && expr.callee.name === '__tick__') {
     return 'std::thread::yield_now()';
   }
