@@ -25,3 +25,30 @@ Replies `re: [{ a: 1, b: 'x' }, 5], ty: [[{ a: 'Integer', b: 'Text' }], 'Integer
 
 - The slot's `ty` is the tuple's shape, unbracketed, on every target, with a runtime test; also
   the tuple returned straight from a handler beside another value.
+
+## Done
+
+`ty` reduces `[T]` to `T` everywhere (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md); a
+reply of several slots reduced its own list but not each slot's tag, so a Tuple slot of one entry
+list (`(a: 1, b: "x")`, its shape `[{ a, b }]`) went out bracketed while its value went out
+collapsed. Each slot's tag is reduced as the reply goes out:
+
+- js: `_bv_own_tags`, its branch for a list of slots (src/codegen/javascript/runtime/wire.js).
+- erlang: `bv_msg_tagged_`'s branch for a tuple of slots, `bv_slot_ty_` (src/codegen/erlang/preambles.js).
+- rust: `bv_reply`, the wire's reply (src/codegen/rust/types.js). Reducing in `bv_tagged`, which
+  in-program values go through too, broke a Tuple named like a List's cell; `bv_reply` is the
+  wire's alone.
+- rust also didn't build the Tuple written out beside a value (E0382): its slot's tag read the
+  local after the reply had moved it; it's read from the reply (src/codegen/rust/statements.js).
+
+Test: `__tests__/values/values_describe_themselves.test.js`, "a Tuple in a reply's slot is typed by
+its shape: from an instance's reply taken apart, and returned beside a value", every target.
+
+### Probed
+
+| Shape | `main` js / erlang / rust | branch, every target |
+|---|---|---|
+| the ticket's: `v, k = b.two((a: 1, b: "x"), 4)`, `return v, k` | `ty: [[{ a, b }], 'Integer']` / the same / the same | `ty: [{ a: 'Integer', b: 'Text' }, 'Integer']` |
+| `return (a: 1, b: "x"), 5` | bracketed / bracketed / E0382 | unbracketed, `re: [{ a: 1, b: 'x' }, 5]` |
+| a Tuple named as a List cell, a term of one and two fields (the file's) | pass | unchanged |
+| the rest of the suite | | full js green |
