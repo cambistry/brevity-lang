@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-rebind-of-another-type-is-refused-everywhere
 ---
 # A rebind of another type is refused everywhere
 

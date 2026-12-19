@@ -21,3 +21,4 @@ rust-a-concat-of-two-calls-on-an-actor-doesn-t-build
 rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused
 a-local-function-s-function-param-passed-to-a-list-function-fails
 js-a-class-s-function-reading-a-file-instance-s-published-param-replies-no-re
+a-rebind-of-another-type-is-refused-everywhere
