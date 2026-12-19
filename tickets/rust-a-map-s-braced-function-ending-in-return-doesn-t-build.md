@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-map-s-braced-function-ending-in-return-doesn-t-build
 ---
 # Rust: a map's braced function ending in `return` doesn't build
 
