@@ -273,7 +273,9 @@ function delegatedTyLine(ctx, rawBody, tyLine) {
   };
   walk(rawBody);
   const forwards = (r) => r.fields?.some(f => f.localObject);
-  if (!returns.some(r => r.fields?.[0]?.selfReturn || forwards(r))) return `${tyLine}\n        if (_fnResult.pathTag !== undefined) _ty_re = _fnResult.pathTag ?? undefined;`;
+  // The function's tags, each path's (its tail's too): the dispatcher's own, computed from its
+  // names, only where it has none, since the function's locals aren't in scope here.
+  if (!returns.some(r => r.fields?.[0]?.selfReturn || forwards(r))) return `\n        if (_fnResult.pathTag !== undefined) _ty_re = _fnResult.pathTag ?? undefined;\n        else {${tyLine}\n        }`;
   const valued = returns.find(r => r.fields?.length && !r.fields[0].selfReturn && !forwards(r));
   const other = valued ? genTyBody(ctx, valued.fields) : null;
   // A forwarded reply's tag is its path's when it has one (genPackedReturn), else the tags it came with.
@@ -333,7 +335,7 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
   // dispatch chain's are.
   return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null, _bv_ans = null) {${once ? '\n        _bv_ans = null;' : ''}${destructure}${answeringReads(locals)}
     let re;${reLine}
-    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields) : forwarded ? `Object.assign(${forwarded}, { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields)}` : ''} })` : fnTy ? `BvObject.byTy(re, ${fnTy})` : 'BvObject.pack(re)'};
+    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields) : forwarded ? `Object.assign(${forwarded}, { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields)}` : ''} })` : fnTy ? `((_t) => Object.assign(BvObject.byTy(re, _t), { pathTag: _t }))(${fnTy})` : 'BvObject.pack(re)'};
   }`;
 }
 
