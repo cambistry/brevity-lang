@@ -5,7 +5,6 @@ typed-tree-erlang-values-describe-themselves
 inter-actor-piping
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-local-function-called-twice-moves-its-argument
-a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust
 a-function-value-or-tuple-given-to-an-instance-s-anything-param
 a-service-read-in-a-short-circuit-operand-isn-t-its-value
 run-the-reply-shape-report-s-programs-in-the-suite
