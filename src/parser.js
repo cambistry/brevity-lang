@@ -304,7 +304,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return node;
   };
   const AST = { ...ASTNodes };
-  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
+  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'functionDecl', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
     AST[k] = located(ASTNodes[k]);
   }
   // `*a <- v`: the statement built for a name read from a `cellWrite` token writes the cell.
@@ -7823,6 +7823,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
   }
   // An overload in parens is a named overload before its clauses' declines are settled.
+  checkOverloadsExtendedFirst(result);
   settleClauseCalls(result);
   settleDeclines(result);
   settleSilentDecls(result);
@@ -8221,6 +8222,41 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // arguments before its own, a rest param last among them. It's named with `!` when it
   // writes, so the function calling it writes too: an anonymous function's writes are its
   // definer's. A function alone called where it's written is lifted so too.
+  // The first reference to the name `g` in a node (a call of it, `&g`, a read): not in a function
+  // that binds `g` itself.
+  function referenceTo(node, g) {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) { for (const x of node) { const r = referenceTo(x, g); if (r) return r; } return null; }
+    if ((node.type === 'Function' || node.type === 'FunctionDecl') && (node.params || []).some(p => p?.name === g)) return null;
+    if (['Identifier', 'RefRead', 'FnRef'].includes(node.type) && node.name === g) return node;
+    if (node.sigil === g) return node;
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') { const r = referenceTo(v, g); if (r) return r; }
+    return null;
+  }
+  function overloadExtendedError(g, ref) { return `A clause is added to '${g}' after it's referenced${ref.loc?.line ? ` (line ${ref.loc.line})` : ''}: add an overload's clauses before any reference to it`; }
+  // An actor's own overload `g` (`g = …`, `g << …` among its functions) is added to only before any
+  // reference to it in the actor, its own clauses aside: by line, a clause's its last.
+  function checkOverloadsExtendedFirst(program) {
+    for (const actor of program.actors || []) {
+      const fns = actor.functions || [];
+      for (const ext of fns.filter(fn => fn.type === 'FunctionDecl' && fn.overloadMode === 'append' && fn.loc?.line && !/^__clauses/.test(fn.name))) {
+        const own = new Set(fns.filter(fn => fn.name === ext.name));
+        const refs = [];
+        const seen = new Set();
+        const collect = (node) => {
+          if (!node || typeof node !== 'object' || own.has(node) || seen.has(node)) return;
+          seen.add(node);
+          if (Array.isArray(node)) { node.forEach(collect); return; }
+          if ((node.type === 'Function' || node.type === 'FunctionDecl') && (node.params || []).some(p => p?.name === ext.name)) return;
+          if ((['Identifier', 'RefRead', 'FnRef'].includes(node.type) && node.name === ext.name || node.sigil === ext.name) && node.loc?.line < ext.loc.line) refs.push(node);
+          for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') collect(v);
+        };
+        collect([fns, actor.initBody]);
+        if (refs.length) throw new Error(overloadExtendedError(ext.name, refs.sort((x, y) => x.loc.line - y.loc.line)[0]));
+      }
+    }
+  }
+
   function settleClauseCalls(program) {
     let n = 0;
     const WRITE_NODES = new Set(['SetStatement', 'SetExpr', 'SetChain', 'StateAssign']);
@@ -8377,6 +8413,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             : node.type === 'Function' && (node.params || []).some(p => p.name === g) ? false
             : node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && node.callee.name === g ? valueRead(node.args)
             : ((node.type === 'Identifier' || node.type === 'FnRef') && node.name === g) || Object.entries(node).some(([k, v]) => k !== 'loc' && v && typeof v === 'object' && valueRead(v)));
+          // A clause is added only before any reference to it (notes/overload-extended-before-reference-2026-12-18.md).
+          for (const k of at.slice(1)) {
+            const ref = out.slice(first + 1, k).filter((x, i) => !at.includes(first + 1 + i)).map(x => referenceTo(x, g)).find(Boolean);
+            if (ref) throw new Error(overloadExtendedError(g, ref));
+          }
           const lifted = liftOverload(fns, scope, false, out.some((s, i) => i > first && !at.includes(i) && valueRead(s)));
           // Captured where it's bound: each name it reads, in its cell (not a write of the function's).
           const stores = [...(lifted.cells || [])].map(([x, cell]) => ({ ...AST.setStatement(cell, AST.identifier(x)), capture: true }));
