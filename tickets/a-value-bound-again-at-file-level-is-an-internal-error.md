@@ -44,7 +44,7 @@ the second checked against it, as a body's rebinding is. Taken as in a handler (
   its last.
 - **Taken as the rule for every function, a handler too:** each reads the bind in force where
   it's written. The decision's handler (`@g = () -> g`, after the rebind) reads `6`; a handler
-  written between the binds would read the first. Say if a handler should always read the last.
+  written between the binds would read the first: filed as `decide-which-bind-a-handler-written-between-two-binds-of-a-file-name-reads` (To Do).
 
 Tests: `__tests__/operators/file_level_rebind.test.js`, every target: the ticket's program (`go`
 and `x` 5, `@g` 6); the next bind reading the one before, a param of the name, `return :g`, a
