@@ -6,7 +6,7 @@ created: 2026-12-19
 `notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "Porting an actor later: `port!`".
 
 ```brevity
-A Svc | null = actor { … }      \\ a working service
+A Svc | null = actor { … }      \ a working service
 
 @claim! = { port!(A) }
 ```
