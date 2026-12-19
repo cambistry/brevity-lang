@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-passed-as-an-arg-is-not-checked-against-its-param
 ---
 # A lambda passed as an arg isn't checked against its param
 
