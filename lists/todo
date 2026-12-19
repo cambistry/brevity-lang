@@ -1,3 +1,4 @@
+a-lambda-passed-to-another-actor-is-refused-by-a-reading-param
 a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
 a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
 a-lambda-replying-its-rest-param-whole-is-tested
