@@ -1,5 +1,4 @@
 inter-actor-piping
-a-function-passed-to-another-file-actor-is-refused-unhandled
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-local-function-called-twice-moves-its-argument
 a-lambda-passed-as-an-arg-is-not-checked-against-its-param

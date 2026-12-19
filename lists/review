@@ -16,3 +16,4 @@ a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held
 erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
 a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value
 an-instance-s-function-relays-a-callback-s-reply
+a-function-passed-to-another-file-actor-is-refused-unhandled
