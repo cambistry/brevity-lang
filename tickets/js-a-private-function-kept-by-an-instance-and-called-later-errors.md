@@ -32,3 +32,12 @@ twice = (n Integer) -> n * 2
 - `callKept` replies `10` on js, with a runtime test on every target.
 - A test that a private function of ours passed by name reaches ours, not the instance's of the
   same name: `byName` replies `14`, though `K` has its own `helper` (`main`'s erlang replied `99`).
+
+## Blocked
+
+Waits on `a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust` landing
+(Accepted, not yet on `main`). Its branch already has the second Want's test (`byFnName` replies
+`14`, `__tests__/functions/lambda_value.test.js`, "a lambda passed to an instance") and a kept
+overload's, in the describe this one's test joins, and it changes `src/codegen/javascript/classes.js`.
+Nothing done yet; once it lands, branch from `main`, add a plain private function kept and called
+later beside its `Keeper` case, and fix js.
