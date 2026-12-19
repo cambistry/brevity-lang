@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-overload-that-reads-its-function-s-names-is-no-value
+commit: https://github.com/cambistry/brevity-lang/commit/06d5c63076d5397a575f04130491f465f3b132f8
 ---
 # An overload that reads its function's names is no value
 
