@@ -43,6 +43,12 @@ A `term (…)` header
 is a file kind beside `*(…)` (a factory) and `actor { … }` (a singleton): the term is unnamed in
 its file, and an importer's `use Point = "./point"` binds it.
 
+**How the singleton is reached** (the user, 2026-12-19, with the current messaging talks): by
+default a type's singleton is connected by a port, not by global addressing (ports and addresses
+as in `notes/messaging-a-host-is-joining-2026-12-18.md`: a port is held, unnamed, its far end
+fixed). And only when the remote singleton is called: a `use` of the file, and reading its type,
+open no connection; the first call through it does.
+
 Open, to settle with the user:
 - **Its tag.** A term's `ty` is its name. Two importers may bind the file under different names, so
   the tag comes from the file (its address, as a private class's is `:~Box`), not the importer's
