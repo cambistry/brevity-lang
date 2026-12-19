@@ -235,6 +235,26 @@ describe('a reply that forwards one call', () => {
       w = () -> b.pair()
       return if (n == 0) w() else pair()
     }
+    other = () -> { return 3, 4 }
+    RetIf = *{ @run = (n Integer) -> { return if (n == 0) pair() else other() } }
+    retIf = RetIf()
+    @ifForwarding = (n Integer) -> {
+      fw = () -> { return other() }
+      fp = () -> { return pair() }
+      return if (n == 0) fp() else fw()
+    }
+    @ifOnInstance = (n Integer) -> {
+      bx = Box()
+      return if (n == 0) bx.pair() else bx.pair()
+    }
+    @ifLambda = (n Integer) -> {
+      l = () -> { return 3, 4 }
+      return if (n == 0) l() else l()
+    }
+    @ifInClass = (n Integer) -> {
+      r Integer, s Integer = retIf.run(n)
+      return r, s
+    }
   `;
 
   it('two values, by return, as the value, on an instance, public, chained, a lambda local', async () => {
@@ -296,6 +316,23 @@ describe('a reply that forwards one call', () => {
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '6', op: { guardedIf: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '6', re: [0, 0], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a returned if of calls of several values: lambdas forwarding, on an instance, a lambda local, in a class\'s function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { ifForwarding: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: { ifForwarding: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: { ifOnInstance: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '4', op: { ifLambda: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '5', op: { ifInClass: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '6', op: { ifInClass: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '6', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 

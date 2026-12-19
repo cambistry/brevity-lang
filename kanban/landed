@@ -792,3 +792,4 @@ erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
 a-positional-destructure-of-a-mixed-reply-binds-the-whole-tuple
 rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell
+a-returned-if-of-calls-of-several-values-fails-at-run-time

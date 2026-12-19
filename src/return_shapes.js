@@ -187,7 +187,10 @@ export function returnShapes(fn, forward = null) {
         : [{ name: null, typeEnc: e }]));
     };
     if (fields.some(f => f.rest || (f.spread && !spreadSlots(f)))) opaque = true;
-    addAlternative(alternatives, fields.flatMap(f => {
+    // A reply of one value typed by a shape (a call's reply, an \`if\` of calls) is its values: a
+    // call passes its tuple on (notes/every-name-is-typed-2026-12-08.md).
+    const sole = fields.length === 1 && fields[0].positional !== false && fields[0].expr && isShapeEnc(fields[0].expr.ty) ? spreadSlots(fields[0]) : null;
+    addAlternative(alternatives, sole ?? fields.flatMap(f => {
       if (f.spread) return spreadSlots(f) ?? [];
       const enc = fieldTypeEnc(f, env);
       return [{ name: fieldName(f), typeEnc: enc }];

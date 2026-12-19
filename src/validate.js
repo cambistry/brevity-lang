@@ -2235,6 +2235,10 @@ function checkTypedValues(ast) {
 // which calls an own function that doesn't reply one value; any other is one value either way.
 function lowerReturnedIfs(ast) {
   const several = (v, actor) => {
+    // A call typed by its reply's shape of more than one value, or of named ones: a local
+    // function's, a call on an instance (src/typing.js).
+    const shaped = isShape(v?.ty) && (v.ty.length !== 1 || isNamedEntries(v.ty[0]));
+    if ((v?.type === 'FunctionCallExpr' || v?.type === 'DotCallExpr') && shaped) return true;
     if (v?.type !== 'FunctionCallExpr' || v.callee?.type !== 'Identifier') return false;
     const fns = (actor.functions || []).filter(f => f.name === v.callee.name && !f.emptyOverload);
     if (!fns.length) return false;
