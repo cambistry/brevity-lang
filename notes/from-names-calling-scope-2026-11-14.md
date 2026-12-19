@@ -18,7 +18,7 @@ out, as `from` is today.
 **
 
 @template = { <div>123</div> }          // $new to HTML div, from: . template
-@Constructor = *{ d = <div>456</div> }  // $new to HTML div, from: . Constructor
+@Constructor = () -> *{ d = <div>456</div> }  // $new to HTML div, from: . Constructor
 ```
 
 As HTML might receive them, after `main`'s parent translates them:
@@ -102,7 +102,7 @@ attribute on the element it builds.
 - **Which elements:** every element `C` builds carries the same `from`, internal parts included:
 
   ```brevity
-  C = *{
+  C = () -> *{
     i *Integer = 0
     return <div><p onclick={ i <- i + 1 }>Click me</p><p>clicked {{ i }} time(s)</p></div>
   }
@@ -123,11 +123,11 @@ Logs and DevTools would also gain the scope on every message.
 ## Open
 
 - **Whether to do this at all,** versus a dedicated provenance key on `$new` only.
-- **Methods called after construction:** `@C = *{ @make = { <div>789</div> } }`. By then the
+- **Methods called after construction:** `@C = () -> *{ @make = { <div>789</div> } }`. By then the
   actor exists. `from` could be the class's member (`. C make`, the class routing the reply by
   `id`, as during construction) or the actor's (`. C 1 make`). The class form keeps every scope
   inside a class naming the class, which suits per-maker styling.
 - **The outermost hop:** whether the node puts its alias in front of a relative multi-token
   `from` (`. template` → `main template`) as parents already do for published actors.
-- **`return` in a constructor block:** `@C = *{ return <div>…</div> }` currently drops the element
+- **`return` in a constructor block:** `@C = () -> *{ return <div>…</div> }` currently drops the element
   on all three targets. What it should mean (if anything) bears on how a class names its root.

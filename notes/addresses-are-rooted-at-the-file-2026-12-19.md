@@ -108,7 +108,7 @@ A Svc = actor { … }      \ a working service
 ```
 
 ```brevity
-C = *{ … }
+C = () -> *{ … }
 
 @instance = {
   c = C()

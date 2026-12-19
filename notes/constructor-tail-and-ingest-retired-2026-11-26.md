@@ -25,7 +25,7 @@ only `return expr` / `-> expr` at a constructor tail, and supersedes its rule se
 - **The file opener `-> expr` / `return expr` goes.** It is the file-as-class form of the
   same declaration return. A file projects with `self as`, as a class does.
 - **`ingest` goes:** the keyword, `IngestExpr` and `inheritedIngests`. Its only supplier
-  was a subclass's bare tail (`Sub = Base ^ *{ "hello" }`); without one, `ingest(default)`
+  was a subclass's bare tail (`Sub = Base ^ () -> *{ "hello" }`); without one, `ingest(default)`
   is only a default.
 - **A child supplies a parent's value by redeclaring it above `super()`.** The parent's
   initializers run at the child's `super` line, so they derive from the child's value, which
@@ -33,12 +33,12 @@ only `return expr` / `-> expr` at a constructor tail, and supersedes its rule se
   it into its own representation.
 
   ```brevity
-  Base = *{
+  Base = () -> *{
     label Text = "base"
     size Integer = Text.size(label)
     @size = -> size
   }
-  Sub = Base ^ *{
+  Sub = Base ^ () -> *{
     label = "hello!"
     super()
   }

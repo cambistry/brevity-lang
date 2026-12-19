@@ -4,8 +4,8 @@ Supersedes the lineal forms of `lineal-definitions-2026-11-25.md` (a concept: a 
 `)` and a forward scan for `end#name`), `lineal-termination-implicit-return-2026-10-26.md`
 (bodies ending at a blank line, `.` and bare `end` closers),
 `session-2026-10-28-lineal-constructor-stars.md` and the lineal header kept in
-`constructor-star-prefix-2026-11-25.md` (`*` / params / `*`), and the lineal singleton `**` of
-`class-singleton-forms-2026-11-13.md`. The braced forms and the leading `*` are unchanged.
+`a-constructor-is-a-function-returning-an-actor-2026-12-19.md` (`*` / params / `*`), and the lineal singleton `**` of
+`class-singleton-forms-2026-11-13.md`. The braced forms are that note's.
 
 ## A body after params follows its arrow
 

@@ -13,7 +13,7 @@ A keyword (`src/lexer.js` `KEYWORDS`) reserves only its bare name. No exceptions
 
 ## The entries
 `new`, `update` and `set` also declare an actor's or a type's own entries, as functions
-(`set = (n Integer) { … }`, `new = *(…) { … }`, lineal too). As a function, a bare one is that
+(`set = (n Integer) { … }`, `new = (…) -> *{ … }`, lineal too). As a function, a bare one is that
 entry; as anything else, it is the keyword error. On the wire the entries are `$set`,
 `$update` and `$new`, so `@set`, `@update` and `@new` (ops `set`, `update`, `new`) never meet
 them: a class file's `$new` builds one beside its `@new`.

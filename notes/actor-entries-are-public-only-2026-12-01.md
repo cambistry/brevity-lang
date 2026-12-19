@@ -6,7 +6,7 @@ Decided (the user). Supersedes the protected `[key]` and private `#[key]` forms 
 An actor declares entries with `@[key]` and `set @[key]` only:
 
 ```brevity
-C = *{
+C = () -> *{
   @[key Text] = { … }
   set @[key Text] = (v Text) { … }
 }

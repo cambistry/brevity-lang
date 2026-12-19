@@ -30,7 +30,7 @@ total *Integer = 1
 @Outer = (n Integer) *{
   count *Integer = n
 
-  Inner = *{
+  Inner = () -> *{
     @get = { return count + total }   // count is Outer's, total is the file's
   }
 

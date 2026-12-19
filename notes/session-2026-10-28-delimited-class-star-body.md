@@ -32,9 +32,9 @@ Greeting = (Base |) *{ "hello" }                           — ingest / declarat
 
 ## Removed forms (clean break, with diagnostics)
 
-- `*(params) { … }`, `*() { … }` and `*(Base |) -> expr`: "`'*(params) { ... }'`
+- `(params) -> *{ … }`, `() -> *{ … }` and `*(Base |) -> expr`: "`'(params) -> *{ ... }'`
   is retired … write `'(params) *{ ... }'`"
-- the file header `*( deps ) { … }` / `*( deps )` + `return …`: "`'*( ... )'`
+- the file header `( deps ) -> *{ … }` / `*( deps )` + `return …`: "`'*( ... )'`
   file headers are retired"
 
 Not affected: the service-type uses of `*(`, i.e. coercion `as *(p) -> { iface }`

@@ -3,7 +3,7 @@
 Concept, a potential direction; not decided or implemented. Came out of trying layouts in
 `kanban/board.bv`. Would revise the lineal constructor header (`*`, params one per line, `*`) from
 `session-2026-10-28-lineal-constructor-stars.md`, kept unchanged in
-`constructor-star-prefix-2026-11-25.md`. Builds on `end#label` from
+`a-constructor-is-a-function-returning-an-actor-2026-12-19.md`. Builds on `end#label` from
 `lineal-termination-implicit-return-2026-10-26.md` and the line-break separators in
 multi-line brackets.
 

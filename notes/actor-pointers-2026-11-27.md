@@ -24,7 +24,7 @@ pointer, as does swapping one instance for another.
 actor), and `*name` is the cell itself, as in the call-site grant `bump!(*n)`.
 
 ```brevity
-C = *{ @go = {} }
+C = () -> *{ @go = {} }
 a = C()
 b = C()
 cref *C = a

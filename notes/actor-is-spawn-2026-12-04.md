@@ -1,7 +1,7 @@
 # `actor` is Brevity's spawn — 2026-12-04
 
 A framing (the user, in discussion), not a rule change. It reads the existing forms; it decides
-nothing new. Builds on `actor-literal-2026-11-17.md`, `constructor-star-prefix-2026-11-25.md` and
+nothing new. Builds on `actor-literal-2026-11-17.md`, `a-constructor-is-a-function-returning-an-actor-2026-12-19.md` and
 `a-file-actor-exists-from-its-first-message-2026-12-02.md`.
 
 ## The reading
@@ -10,7 +10,7 @@ nothing new. Builds on `actor-literal-2026-11-17.md`, `constructor-star-prefix-2
 spawn. `*` is the same operation, spelled short:
 
 ```brevity
-C = *(seed Integer) { … }
+C = (seed Integer) -> *{ … }
 C = (seed Integer) -> actor { … }    // a function that spawns on each call
 ```
 

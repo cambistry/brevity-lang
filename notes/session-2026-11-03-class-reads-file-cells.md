@@ -19,7 +19,7 @@ total *Integer = 4
 @title *Text = "box"
 k = 5
 
-@W = *{
+@W = () -> *{
   seed *Integer = total          // read once, at construction
   @get = { return total }        // read on every call, so a later write is seen
   @sum = { return total + k }

@@ -80,7 +80,7 @@ parent's table depends on the child, as data. (C++'s vtables split the same way.
 `T` ← `V` ← `W`: `W` extends `V`, which extends `T`.
 
 ```
-T = *{} ^ { timeout = 30; h = -> 1; @connect = { … reads timeout, calls h … } }
+T = () -> *{} ^ { timeout = 30; h = -> 1; @connect = { … reads timeout, calls h … } }
 V = T ^ { h = -> 2 }
 W = V ^ { timeout = 5 }
 W.connect()   →  T's @connect, for W: timeout 5 (W's), h 2 (V's)

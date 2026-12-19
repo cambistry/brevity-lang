@@ -13,7 +13,7 @@ recorded only in commits and tests, never in a note:
   ticket `function-overload-prepend-removed`.)
 - `713232f`: `<<` and `>>` as overload clause operators; `Function()` as the empty overload.
 - `f79ee66`: "A constructor is just a function clause that returns a new actor. The overload
-  dispatch list doesn't care what clauses return." (See `constructor-star-prefix-2026-11-25.md`.)
+  dispatch list doesn't care what clauses return." (See `a-constructor-is-a-function-returning-an-actor-2026-12-19.md`.)
 - `ssa-immutability-2026-04-09.md`: `<<` and `>>` "mutate a handler chain, not a binding".
 
 ## The idea

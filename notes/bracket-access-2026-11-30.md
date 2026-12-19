@@ -41,7 +41,7 @@ c[t.n].size         // a chain through the entry, by the view-chain rules
 `c[k] <- v` `$set`, `sub c[k]` `$sub`.
 
 ```brevity
-C = *{
+C = () -> *{
   @[key Text] = { … }                 // answers $get at c:[key]: public
   set @[key Text] = (v Text) { … }    // answers $set
   [key Text] = { … }                  // protected, as a bare name is

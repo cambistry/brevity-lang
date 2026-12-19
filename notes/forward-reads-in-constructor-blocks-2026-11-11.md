@@ -105,8 +105,8 @@ A class declared in an actor, whose construction reads cells of that actor decla
 the line that makes it:
 
 ```
-Outer = *{
-  Inner = *{
+Outer = () -> *{
+  Inner = () -> *{
     seen Integer = late + 1
     @seen = -> seen
   }

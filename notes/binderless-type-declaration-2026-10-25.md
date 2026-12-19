@@ -24,7 +24,7 @@ record, a bare type expression, or nothing. No `=`, no `::=`, no `:=`.
 `=` in Brevity is the **create/bind** operator (`=` create, `<<`/`>>`
 append/prepend, `<-` set). Every other `Name = …` form binds a name to a
 thing that comes into runtime existence: a cell (`x = 5`), a callable
-(`f = |x| …`), a constructor with an address (`C = *(…) {…}`).
+(`f = |x| …`), a constructor with an address (`C = (…) -> *{…}`).
 
 A Type creates nothing. Per `type-class-split-2026-04-25.md` it is "homeless,
 no address, no lifecycle" and "doesn't happen" — it defines a convention at
@@ -36,7 +36,7 @@ distinction exact and exceptionless:
 > use it.**
 
 The syntax then encodes the ontology instead of hiding it, and the forms
-rhyme: a class is `Name = *(…) {…}` (runtime-binding `=`, actorizing `*`); a
+rhyme: a class is `Name = (…) -> *{…}` (runtime-binding `=`, actorizing `*`); a
 type is `::Name (…)` (neither).
 
 ## Why this is unambiguous

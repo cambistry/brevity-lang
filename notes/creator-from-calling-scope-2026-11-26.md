@@ -76,7 +76,7 @@ Not decided. The style belongs to the maker's class, built once, and the element
 instances:
 
 ```brevity
-Factory = actor { <style>…</style> } ^ *{ <div>…</div> }
+Factory = actor { <style>…</style> } ^ () -> *{ <div>…</div> }
 ```
 
 The catch: a constructor block returns no value (`constructor-tail-and-ingest-retired-2026-11-26.md`),
@@ -85,7 +85,7 @@ so an instance can't *be* the `<div>` it builds. Two existing shapes could close
 **A projection (a wrapper).**
 
 ```brevity
-F = *{
+F = () -> *{
   self as HTML::div = -> <div>…</div>
 } ^ { <style>…</style> }
 ```
@@ -103,7 +103,7 @@ F = *{
 the HTML host. As a class:
 
 ```brevity
-F = HTML::div ^ { <style>…</style> } ^ *{ … }
+F = HTML::div ^ { <style>…</style> } ^ () -> *{ … }
 ```
 
 - The constructor returns `self`, and `self` is the div. `f` is the element's address.

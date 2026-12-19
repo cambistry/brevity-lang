@@ -70,7 +70,7 @@ The honest eligibility predicate is "does the function observe the dispatch enve
 
 ```brevity
 value *Text = "hello"
-@changer = *{ @modify = (t Text) { value <- t } }
+@changer = () -> *{ @modify = (t Text) { value <- t } }
 ```
 
 `@changer` is a real, public, escapeable actor. The capture of `value` is the only thing that crosses a boundary. It is bound at definition time, in the parent's runtime — definitionally co-local. The grant is the cross-boundary act; operations through the grant aren't crossing anything new.

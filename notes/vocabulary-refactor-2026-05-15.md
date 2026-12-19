@@ -87,7 +87,7 @@ An **actor** is what a class constructor produces. Pass-by-reference (by address
 
 These are the two runtime categories. Every Brevity runtime entity is either a value or an actor. The axis is "carries content" vs "carries identity."
 
-Prefix `*` promotes a value to an actor: `Point(1, 2)` is a value; `*Point(1, 2)` is an actor with the same shape but actor semantics (address, mutability via cells). Same for scalars: `x = *Integer(0)` is a mutable Integer cell. The `*` is the universal "actorize / make instantiable" sigil — same sigil used at the head of a class declaration (`C = *(params) { constructor block }`), where it marks the whole form as an actor-producing constructor. Postfix `!` for actorization is deprecated per `capability-sigils-2026-05-06.md`.
+Prefix `*` promotes a value to an actor: `Point(1, 2)` is a value; `*Point(1, 2)` is an actor with the same shape but actor semantics (address, mutability via cells). Same for scalars: `x = *Integer(0)` is a mutable Integer cell. The `*` is the universal "actorize / make instantiable" sigil — same sigil as the actor literal a constructor returns (`C = (params) -> *{ constructor block }`, `*{ … }` being `actor { … }`). Postfix `!` for actorization is deprecated per `capability-sigils-2026-05-06.md`.
 
 ## Final vocabulary
 
@@ -135,7 +135,7 @@ Prefix `*` promotes a value to an actor: `Point(1, 2)` is a value; `*Point(1, 2)
 
 ## What stays
 
-- Prefix `*` is the actorize sigil (value → actor), per `capability-sigils-2026-05-06.md`. Used at the type position (`*Integer(0)`, `*Point(1, 2)`) and at the head of a class declaration (`C = *(params) { constructor block }`). Postfix `!` for actorization was already deprecated in the 05-06 note; this refactor leans into the prefix-`*` convention rather than reviving it.
+- Prefix `*` is the actorize sigil (value → actor), per `capability-sigils-2026-05-06.md`. Used at the type position (`*Integer(0)`, `*Point(1, 2)`) and at the head of a class declaration (`C = (params) -> *{ constructor block }`). Postfix `!` for actorization was already deprecated in the 05-06 note; this refactor leans into the prefix-`*` convention rather than reviving it.
 - `::` unchanged: type declaration / cross-module type reference.
 - The Class/Type/Interface three-kinds distinction from `capability-sigils-2026-05-06.md` unchanged.
 - AST field names (`constructorBody`, `initBody`, etc.) unchanged.

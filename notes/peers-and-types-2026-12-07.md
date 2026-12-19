@@ -51,7 +51,7 @@ subscriptions (`reactive-reads-2026-12-04.md`), so meeting a peer subscribes to 
 ```brevity
 type Entry(key: Text, value: Text, time: Integer)
 
-Peer = *(@name: Text) -> {
+Peer = (@name: Text) -> *{
   @state *List[Entry] = []
   peers *List[Peer] = []
   @get = { @state }

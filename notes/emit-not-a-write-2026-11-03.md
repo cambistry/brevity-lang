@@ -8,7 +8,7 @@ Status: **decided and implemented 2026-11-03.** Reverses "`emit` counts as a wri
 An `emit` sets nothing, so it isn't a write. A function that only emits takes no `!`.
 
 ```brevity
-Firer = *{
+Firer = () -> *{
   emit fired() => .
   @fire = { fired() }        // was @fire!
 }

@@ -22,7 +22,7 @@ A function's name says whether it writes. Its return paths say what it yields.
 | `fire.` | No reply; may write or send | Nothing |
 
 ```brevity
-C = *{
+C = () -> *{
   acc *Integer = 0
 
   @total = -> acc                                // read-only
@@ -244,7 +244,7 @@ The compiler infers this, in `src/effects.js`, at the end of validation.
   factory would need a suffix:
 
   ```brevity
-  Widget = *{
+  Widget = () -> *{
     n *Integer = 0
     @add! = (i Integer) { n <- n + i }
   }
@@ -281,7 +281,7 @@ Writes that don't count: logs, metrics, caches. It applies to cells, functions a
 nested actors, and it crosses actor borders through the doc.
 
 ```brevity
-Logger = *{
+Logger = () -> *{
   n *Integer = 0
   @note! = (m Text) { n <- n + 1 }
 }
@@ -542,6 +542,6 @@ All four phases are done, on every target:
 - A warning channel, for `add_child!` returning a child and for a `!` resting only on a
   `~>`.
 - The wire-name alias (open decision 1).
-- A class's generated doc drops `untracked`: `@Stats = *{ untracked @log *Text = "" }`
+- A class's generated doc drops `untracked`: `@Stats = () -> *{ untracked @log *Text = "" }`
   documents `log () -> (Text)`, where the same cell at file level documents
   `untracked log *Text`.

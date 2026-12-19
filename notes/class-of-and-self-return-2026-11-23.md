@@ -26,8 +26,8 @@ Decided in discussion, not implemented. Supersedes, in `opre-type-encoding-2026-
   `w`'s path in front. This supersedes "the actor does live wherever it was constructed" in
   `session-2026-11-07-instance-type-authority.md`.
 - **A class declared in a class lives where its declaration is** (2026-11-26). In the class
-  block (`A = *{ … } ^ { B = *{ … } }`), the class itself, there is one `B`, under the class:
-  `#<:~A:~B:1>`. In the instance body (`Outer = *{ Inner = *{ … } }`), `Inner` captures that
+  block (`A = () -> *{ … } ^ { B = () -> *{ … } }`), the class itself, there is one `B`, under the class:
+  `#<:~A:~B:1>`. In the instance body (`Outer = () -> *{ Inner = () -> *{ … } }`), `Inner` captures that
   instance's scope, so each instance has its own, under it: `#<:Outer:1:~Inner:1>`. It is still
   one code; only the address differs, but `Inner` of one instance is not `Inner` of another.
 - **A class an instance declares is protected.** A public one there is a compile error, until

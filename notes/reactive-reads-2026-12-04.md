@@ -202,7 +202,7 @@ these follows from it.
 ```brevity
 tickets = Dir[TicketFile]("../../../.kanban/tickets/*.md")
 
-Column = *(lines *Text) {
+Column = (lines *Text) -> *{
   @offset *Integer, @height *Integer = 0, 0
   slugs = { Text.split(lines, "\n") |> List.from(@offset) |> List.take(@height) }
   @rows = { map slugs, (slug) -> tickets["#{slug}.md"].title }

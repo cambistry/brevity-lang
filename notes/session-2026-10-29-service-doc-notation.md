@@ -71,7 +71,7 @@ getter under `result[name]`).
 Coerced = Other as (a: Integer) -> *{ get () -> (value: Integer) }
 ```
 
-- `(Alias) *( … ) -> { … }` and `as *( … ) -> { … }` are retired with
+- `(Alias) ( … ) -> *{ … }` and `as ( … ) -> *{ … }` are retired with
   messages naming the new form.
 - A remote service string that is itself a constructor profile is
   `( … ) -> *{ … }` (was `*( … ) -> { … }`).

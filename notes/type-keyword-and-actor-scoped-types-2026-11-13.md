@@ -47,7 +47,7 @@ The left side of `::` names an actor: an injected service, a class, a singleton,
 actor.
 
 ```brevity
-Class = *{
+Class = () -> *{
   type X (n Integer)
 }
 

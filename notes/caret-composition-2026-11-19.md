@@ -20,8 +20,8 @@ A layer is one of:
 | head singleton | `actor { … }` | a singleton as the first layer only |
 
 ```brevity
-T = actor { … } ^ *{ … }                 // a singleton, then a constructor over it
-V = T ^ U ^ { … } ^ *{ … } ^ { … }        // parents, a singleton, a constructor, a singleton on top
+T = actor { … } ^ () -> *{ … }                 // a singleton, then a constructor over it
+V = T ^ U ^ { … } ^ () -> *{ … } ^ { … }        // parents, a singleton, a constructor, a singleton on top
 C = A ^ B                                 // two parents; B takes precedence
 U = V^                                    // the empty subclass: a new class, no changes
 D = T ^ (n Integer) *{ … }                // a parent, then a constructor with params
@@ -37,13 +37,13 @@ keyword. `actor` appears only where an actor literal begins a definition:
 
 - a singleton: `s = actor { … }`, `@s = actor { … }`, `actor -> statement`
 - the whole-file actor: `actor { … }` at the head of a file
-- the first layer of a chain: `T = actor { … } ^ *{ … }`
+- the first layer of a chain: `T = actor { … } ^ () -> *{ … }`
 
 Elsewhere, `^ actor { … }` included, it doesn't parse. That covers the trailing singleton:
 
 ```brevity
-T = *{ … } ^ actor { … }    // syntax error
-T = *{ … } ^ { … }          // correct
+T = () -> *{ … } ^ actor { … }    // syntax error
+T = () -> *{ … } ^ { … }          // correct
 ```
 
 (Per the no-detectors rule, it fails as an ordinary parse error, not with a pointer.) `actor` stays a contextual keyword, an
@@ -54,7 +54,7 @@ ordinary name everywhere else, as in `actor-literal-2026-11-17.md`.
 | Before | After |
 |---|---|
 | `D = C ++ (p) *{ … }` | `D = C ^ (p) *{ … }` |
-| `D = A ++ B ++ *{ … }` | `D = A ^ B ^ *{ … }` |
+| `D = A ++ B ++ *{ … }` | `D = A ^ B ^ () -> *{ … }` |
 | `D = A ++ B` | `D = A ^ B` |
 | `D = C++` | `D = C^` |
 | `C = (p) *{ … } ++ actor { … }` | `C = (p) *{ … } ^ { … }` |
@@ -90,7 +90,7 @@ class layer after a singleton head is an error.
 
 1. **What a singleton layer's precedence means.** Today a trailing class block is a separate
    actor: an instance reaches its members only by message, as `C.count`, and it never answers
-   for the instance. `{ … } ^ *{ … } ^ { … }`, with a singleton "with higher precedence" than
+   for the instance. `{ … } ^ () -> *{ … } ^ { … }`, with a singleton "with higher precedence" than
    the constructor, implies singleton layers take part in answering. Questions:
    - does a message to an instance fall through the stack from the top, singleton layers
      included?

@@ -23,7 +23,7 @@ address and identity, nesting) stands, for value types.
 
   A value travels by value: copied, compared by its content, with no identity. The core scalars
   (`Integer`, `Text`, `Boolean`) are value types too.
-- **An actor type is declared as it is,** with no keyword: `Counter = *(start Integer) -> { … }`.
+- **An actor type is declared as it is,** with no keyword: `Counter = (start Integer) -> *{ … }`.
   It travels by reference: what a message carries is its address. An address is itself a value,
   but it isn't the actor; the actor is what it names.
 - **`type` is no keyword.** It becomes an ordinary identifier (a field or a param may be named

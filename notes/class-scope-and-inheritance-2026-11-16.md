@@ -192,7 +192,7 @@ Valid anywhere in the child's scope, construction included, for reading and writ
   that extends `U`.
 
 ```brevity
-T = *{ total *Integer = 5 }
+T = () -> *{ total *Integer = 5 }
 U = T ++ *{
   total *Integer = super::total + 6        // 11; the parent layer's cell is 5
   @bumpParent! = { super::total <- super::total + 100 }

@@ -24,7 +24,7 @@ Two adjacent moves, neither finalized:
    is populated with a closure or an actor ref instead of a value:
 
    ```
-   BoxBox = *(w Integer, h Integer, d Integer) {
+   BoxBox = (w Integer, h Integer, d Integer) -> *{
      width  = *Integer(w)
      height = *Integer(h)
      depth  = *Integer(d)

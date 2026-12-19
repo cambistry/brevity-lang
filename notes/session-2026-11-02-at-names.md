@@ -9,8 +9,8 @@ name reaching a public function.
 ## Behaviour
 
 ```brevity
-@Box = *{ @who = -> "public" }
-Box = *{ @who = -> "private" }      // allowed: a different class
+@Box = () -> *{ @who = -> "public" }
+Box = () -> *{ @who = -> "private" }      // allowed: a different class
 
 a = @Box()                          // the public class
 b = Box()                           // the private class

@@ -14,7 +14,7 @@ unchanged.
 // svc.bv
 ::Point (x Integer, y Integer)
 
-@W = *{
+@W = () -> *{
   @get = { return Point(1, 2) }
   @pair = { return (p: Point(1, 2), n: 1) }
 }
@@ -49,7 +49,7 @@ Before this, JS sent `@W/1 ::Point`.
 
 ## Open: a class's actor returned from an instance
 
-`@W = *{ @box = { return @Box(3) } }` (both classes of one file) is broken on all three targets.
+`@W = () -> *{ @box = { return @Box(3) } }` (both classes of one file) is broken on all three targets.
 None of them sends a `ty`, and none sends a usable `re`: JS sends `[{}]`, Rust
 `["box__pub/1"]`, Erlang `[null]`. Whatever the class tag turns out to be, the rule above should
 apply to it too: `@Box` is the file's class, so its tag is `@Box` relative to the file (no
