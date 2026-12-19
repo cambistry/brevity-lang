@@ -31,3 +31,4 @@ a-closure-s-signature-tags-a-captured-name-s-type-as-anything
 a-cell-with-no-first-value-after-another-line-isn-t-declared
 a-union-arg-to-a-builtin-s-typed-param-isn-t-refused
 rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build
+rust-a-recursive-local-function-passed-by-reference-doesn-t-build
