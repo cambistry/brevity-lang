@@ -814,6 +814,11 @@ export function genTypedAssignStmt(ctx, s, emitBinding, indent, counters) {
       const target = ctx.childActorVars.get(varName) ? `${resolved}.value` : resolved;
       return emitBinding(s.name, `(await this.#childSend(${target}, [[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], undefined, false, [['Type']]))[0]`);
     }
+    // An instance of a class here, held in this process (\`o = mkOne()\`): asked as one made in place.
+    if (heldActorTyped(ctx, s.value) && ctx.actorNames?.has(classNameOf(nameTy(s.value)))) {
+      const resolved = ctx.ssaScope?.get(varName) || varName;
+      return emitBinding(s.name, `(await this.#childSend(${resolved}, [[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], undefined, false, [['Type']]))[0]`);
+    }
     // One the body made, or one whose type is an actor's (\`f = mk()\`, mk replying a \`File\`).
     if (ctx.localInstanceVars?.has(varName) || heldActorTyped(ctx, s.value)) {
       const resolved = ctx.ssaScope?.get(varName) || varName;

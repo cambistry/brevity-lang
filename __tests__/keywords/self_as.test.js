@@ -115,6 +115,30 @@ const classes = `
       t Text = c
       return t as Text
     end @refText
+
+    mkOne = () -> One()
+    @returned = {
+      o = mkOne()
+      t Text = o
+      return t
+    }
+    @returnedInLambda = {
+      f = () -> {
+        o = mkOne()
+        t Text = o
+        return t
+      }
+      return f()
+    }
+    Holder = *{
+      @f = {
+        o = mkOne()
+        t Text = o
+        return t
+      }
+    }
+    holder = Holder()
+    @returnedInClass = { return holder.f() }
 `;
 
 describe('as clauses', () => {
@@ -159,6 +183,17 @@ describe('as clauses', () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'ruled', fr: 'c' } },
       { output: { id: '10', 'ty': { k: 'Integer', t: 'Text' }, re: { k: 3, t: 'ruled' }, to: 'c' } },
+    );
+  });
+
+  it('an instance a function returns, bound typed: in a handler, a lambda and a class\'s function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returned', fr: 'c' } },
+      { output: { id: '1', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: 'returnedInLambda', fr: 'c' } },
+      { output: { id: '2', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: 'returnedInClass', fr: 'c' } },
+      { output: { id: '3', re: 'one', ty: 'Text', to: 'c' } },
     );
   });
 
