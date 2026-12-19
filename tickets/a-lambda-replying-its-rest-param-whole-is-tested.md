@@ -26,3 +26,11 @@ Probed on that branch's rust: `re: [3, 'q'], ty: ['Integer', 'Text']` and `re: [
   `a-rest-param-replied-whole` and `rust-a-lambda-s-own-rest-param-doesn-t-build` land).
 - The reply-shape matrix rows "a call of a lambda replying its rest param" and "a call of a
   braced lambda replying its rest param" pass on every project.
+
+## Seen in the reply-shape report (2026-12-19)
+
+On `main` (e3078268) both rows fail on erlang in every place: "variable 'A' is unbound, did you mean
+'A_pos'?" for `wa = (...a) -> a` and `wa = (...a) -> { return a }`. Their named and bound forms were
+written refused (the rows lacked `tuple: true`); `run-the-reply-shape-report-s-programs-in-the-suite`
+marks them `tuple: true`. Once they pass on every target, their names go in that file's
+`HELD_READS`.

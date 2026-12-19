@@ -28,13 +28,33 @@ remove most of the matrix test system in favour of targeted tests on the edges s
 regression (`retire-the-reply-shape-matrix-for-targeted-tests`). So keep this ticket's file lean:
 no machinery beyond what moving green rows in needs.
 
-What the first cut showed (2026-12-18), still to settle here:
-- `a call of a lambda replying its rest param` and its braced form, named and bound, are written
-  refused (`SEVERAL`, `refusal`) and compile on `main`: the rows or the compiler is wrong.
-- On rust, the recursive `span` read ("replies several values, which has no generation") fails
-  its places; every target fails the braced lambda's place on `w()` (Integer, Integer into one
-  value). Under C these stay in the report until they pass.
+## Done
 
-The first cut is committed `WIP` on the branch: `__tests__/types/reply_shape_runs.test.js`, one
-actor per place. Next: refold it per read, take in only the rows green on every target (by the
-report's run), run each target one at a time, watching `rust/cache`.
+On `t/run-the-reply-shape-report-s-programs-in-the-suite`, test only.
+
+- `types/reply_shape_runs.test.js`: the `HARVESTED` reads and `PROGRAMS` the report passes on every
+  row and every target, named in `HELD_READS` (8 reads, 536 rows) and `HELD_PROGRAMS` (9 of 17),
+  run on js, erlang, rust, browser; the rest stay the report's until they pass, then their names
+  go in. One actor per place, shared by its `it`s (`beforeAll`): only green rows go in, so a row
+  that doesn't build can't fail its place, and the per-read fold isn't needed; about 10 builds a
+  target. 545 tests a target; js 5 s (the first cut, an actor per `it`: 644 s), rust 29–43 s.
+- Unit: the read. Grouped by read and place it would hold 993 rows, at 149 names to list; kept to
+  the read, for a scaffold to be retired (`retire-the-reply-shape-matrix-for-targeted-tests`).
+- The refused rows that compiled: the rows were wrong. `a call of a lambda replying its rest
+  param` and its braced form reply one value, the args' tuple (`cd41a070`), as `a rest param`
+  does: marked `tuple: true`, so named and bound aren't written refused. Not held: they don't
+  build on erlang ("variable 'A' is unbound", `wa = (...a) -> a`), noted on
+  `a-lambda-replying-its-rest-param-whole-is-tested` (To Do), which wants them passing.
+- The report's run (2026-12-19, `main` e3078268, before the rebase): js 4407, erlang 4128, rust
+  3489, browser 4449 of 4617 rows.
+
+### Probed
+
+Test only: the probe is the report's run on every target, and the held rows run here.
+
+| Shape | `main` (e3078268) | branch |
+|---|---|---|
+| the 8 held reads, every form and place, and wire | pass, all (report) | pass, all, now tested |
+| the 9 held programs | pass, all (report) | pass, all, now tested |
+| the lambda rest-param reads, named and bound | compile; rows want them refused (report: fail) | rows want them replied; erlang doesn't build: not held |
+| `reply_shape_matrix`, `typing_pass_matrix` | pass | pass (rows change touches only `HARVESTED`) |
