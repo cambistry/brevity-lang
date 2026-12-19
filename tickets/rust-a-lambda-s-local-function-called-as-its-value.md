@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-s-local-function-called-as-its-value
+commit: https://github.com/cambistry/brevity-lang/commit/8b3714471e92ee90d5b5cc22f78fa8614525892c
 ---
 # Rust: a lambda's local function called as its value
 
