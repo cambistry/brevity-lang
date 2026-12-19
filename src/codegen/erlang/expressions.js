@@ -980,8 +980,9 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   if (expr.type === 'FnRef') {
-    // As a value, a function reference is its op name, as a lambda's label is.
-    if (ctx.actorFnNames.has(expr.name)) return erlOp(expr.name);
+    // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is; a call
+    // through it reaches the function (self_send).
+    if (ctx.actorFnNames.has(expr.name)) return erlString(fnAddressOf(expr.name));
     // A local holding a lambda is its label already, whatever its arity.
     if (ctx.lambdaVarNames.has(expr.name)) return genExpr(ctx, { type: 'Identifier', name: expr.name }, typeEnv, sCtx);
     // A local holding a function value: what the name holds here.

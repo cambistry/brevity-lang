@@ -578,6 +578,17 @@ fn bv_list_tags(t: &Value) -> Vec<Value> {
 fn bv_list_tag(mut tags: Vec<Value>) -> Value {
     match tags.len() { 0 => json!(["%t", "List"]), 1 => json!(["%t", "List", tags.remove(0)]), _ => json!(["%t", "List", tags]) }
 }
+// A value's own tag in a union slot: a function's address (\`#<:~f>\`), where Text isn't a member,
+// is the union's one function; any other value by what it is.
+#[allow(dead_code)]
+fn bv_union_own(x: &Value, members: &[Value]) -> Value {
+    let fns: Vec<&Value> = members[1..].iter().filter(|m| m.as_array().and_then(|a| a.first()).is_some_and(|h| h == "%f")).collect();
+    let text = members[1..].iter().any(|m| m == "Text");
+    match x {
+        Value::String(s) if s.starts_with("#<") && fns.len() == 1 && !text => fns[0].clone(),
+        _ => bv_ty_of(x, &[]),
+    }
+}
 // A value and its tag as a message holds them, from the value as the program holds it and its
 // slot's type: a List's tag its elements' by position, each its own (the List type's element
 // type, or where that is \`Anything\` or a union, the element's own), and a List of one that
@@ -590,7 +601,7 @@ fn bv_tagged(v: &Value, t: &Value) -> (Value, Value) {
         let tags: Vec<Value> = match bv_list_el(t) {
             Some(el) => items.iter().map(|x| match el {
                 Value::String(s) if s == "Anything" => bv_ty_of(x, &[]),
-                Value::Array(e) if e.first().is_some_and(|h| h == "%or" || h == "%and" || h == "%opt") => bv_ty_of(x, &[]),
+                Value::Array(e) if e.first().is_some_and(|h| h == "%or" || h == "%and" || h == "%opt") => bv_union_own(x, e),
                 _ => el.clone(),
             }).collect(),
             None => {

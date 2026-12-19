@@ -999,7 +999,13 @@ bv_msg_tagged_(V, T) ->
         %% A value in a union slot is tagged with its own type (notes/opre-list-tags-2026-12-10.md).
         false when is_list(T), T =/= [], hd(T) =:= <<"%or">> ->
             K_ = bv_as_kind(V),
-            case lists:member(K_, tl(T)) of true -> {V, K_}; false -> {V, T} end;
+            %% A function's address (#<:~f>), where Text isn't a member, is the union's one function.
+            Fns_ = [M_ || [<<"%f">> | _] = M_ <- tl(T)],
+            case {lists:member(K_, tl(T)), V, Fns_, lists:member(<<"Text">>, tl(T))} of
+                {true, _, _, _} -> {V, K_};
+                {false, <<"#<", _/binary>>, [Fn_], false} -> {V, Fn_};
+                _ -> {V, T}
+            end;
         false when is_list(T), is_list(V), length(V) =:= length(T) ->
             case bv_lone_tag_(T) of
                 true -> {V, T};

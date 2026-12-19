@@ -263,6 +263,12 @@ export function _bv_tagged(v, t) {
 // as a Float is. A whole Float is a Float, a js Number, though it looks an Integer.
 export function _bv_own_tags(v, t) {
   if (Array.isArray(t) && t[0] === '%or') {
+    // A function value by its signature; an actor held by its address as it came.
+    if (typeof v === 'function' && v[Symbol.for('bv.fn')]) return v[Symbol.for('bv.fn')].ty ?? t;
+    if (v != null && v[Symbol.for('bv.addr')] === true && v.ty !== undefined) return v.ty;
+    // A lambda held as its address (\`#<:g:@0>\`), where Text isn't a member: the union's function.
+    const fns = t.slice(1).filter(m => Array.isArray(m) && m[0] === '%f');
+    if (typeof v === 'string' && v.startsWith('#<') && fns.length === 1 && !t.includes('Text')) return fns[0];
     const k = typeof _bvAsKind === 'function' ? _bvAsKind(v) : undefined;
     return typeof k === 'string' && t.slice(1).includes(k) ? k : t;
   }

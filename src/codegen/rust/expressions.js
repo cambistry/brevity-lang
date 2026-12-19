@@ -1375,8 +1375,9 @@ ${subRegLines.join('\n')}
         ${awaitUnlessSilent('send_id')}
     }`;
   }
+  // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is.
   if (expr.type === 'FnRef' && G.ctx.actorFnNames.has(expr.name)) {
-    return `Value::String("${wireLabel(expr.name)}".to_string())`;
+    return `Value::String(${JSON.stringify(fnAddressOf(expr.name))}.to_string())`;
   }
   if (expr.type === 'FnRef') {
     return rustSsaResolve(expr.name);
