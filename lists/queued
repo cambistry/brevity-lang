@@ -1,2 +1,1 @@
-rust-a-recursive-local-function-passed-by-reference-doesn-t-build
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
