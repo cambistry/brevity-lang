@@ -780,8 +780,8 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
           const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
           blockLines.push(`${I}    ${storeInsert(rsStore(bs.name), bk, forceJsonWrap(toJsonValue(bsVal, t)))}`);
         } else if (bs.type === 'RefDecl' && !bs.pointer) {
-          // A cell of the body's own: its first value, as a write of it.
-          const bsVal = bs.value ? genRustExpr(bs.value, typeEnv) : 'Value::Null';
+          // A cell of the body's own: its first value, as a write of it; a lambda, its address.
+          const bsVal = bs.value?.type === 'Function' ? rustLambdaWireRef(bs.value, typeEnv) : bs.value ? genRustExpr(bs.value, typeEnv) : 'Value::Null';
           const t = bs.typeNameEnc ?? inferLiteralType(bs.value);
           if (t !== undefined) typeEnv.add(bs.name);
           const bk = G.ctx.stateVarNames.has(bs.name) ? stateKey(bs.name) : bs.name;
@@ -2352,7 +2352,8 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}self.child_${actorName.toLowerCase()}_init(&${valueArray(initArgs.split(', '))});`);
         }
       } else {
-        const val = s.value ? genRustExpr(s.value, typeEnv) : 'Value::Null';
+        // A lambda held in the cell is its address.
+        const val = s.value?.type === 'Function' ? rustLambdaWireRef(s.value, typeEnv) : s.value ? genRustExpr(s.value, typeEnv) : 'Value::Null';
         const t = s.typeNameEnc ?? inferLiteralType(s.value);
         // Local refs (self.refs) use bare names; only state slots (self.state) get the namespace prefix.
         const k = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;

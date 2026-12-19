@@ -54,6 +54,12 @@ describe('an overload as a value, and a tuple of functions', () => {
       return c(n), d(n)
     }
     @swap! = { c <- (0 -> "y", else -> "x") }
+    lc *(Integer) -> (Text) = (n Integer) -> "a"
+    @lambdaCell = (n Integer) -> {
+      ld *(Integer) -> (Integer) = (m Integer) -> m + n
+      return lc(n), ld(1)
+    }
+    @lambdaSwap! = { lc <- (m Integer) -> "z" }
     @group = { return (0 -> "z", (s Text) -> s) }
     @held = {
       h = (0 -> "z", (s Text) -> s)
@@ -97,6 +103,17 @@ describe('an overload as a value, and a tuple of functions', () => {
       { output: { id: '1', re: ['z', 'z', 'z', 'a'], ty: ['Text', 'Text', 'Text', 'Text'], to: 'c' } },
       { input: { id: '2', op: { typed: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '2', re: ['o', 'a', 'o', 'a'], ty: ['Text', 'Text', 'Text', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('a cell holds a lambda, one reading its function\'s names, and a lambda set into it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { lambdaCell: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: ['a', 6], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: 'lambdaSwap!', fr: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '3', op: { lambdaCell: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: ['z', 6], ty: ['Text', 'Integer'], to: 'c' } },
     );
   });
 

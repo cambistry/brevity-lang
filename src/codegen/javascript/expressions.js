@@ -1185,10 +1185,12 @@ export function genExpr(ctx, expr) {
         && nameTy(expr.callee) === 'Actor') {
       return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, genExpr(ctx, expr.callee), expr)}`, 'Anything');
     }
-    // If callee is a local variable, it may hold a string label (lambda) or closure at runtime
-    if (expr.callee?.type === 'Identifier') {
+    // If callee is a local variable, it may hold a string label (lambda) or closure at runtime;
+    // a cell (`c *(Integer) -> (Text)`) holds one too, read as the cell is.
+    if (expr.callee?.type === 'Identifier' || expr.callee?.type === 'RefRead') {
       const calleeName = expr.callee.name;
-      const calleeExpr = ctx.stateVarNames.has(calleeName) ? `this.#${stateKey(calleeName)}` : ssaResolve(ctx, calleeName);
+      const calleeExpr = expr.callee.type === 'RefRead' ? `(${genExpr(ctx, expr.callee)})`
+        : ctx.stateVarNames.has(calleeName) ? `this.#${stateKey(calleeName)}` : ssaResolve(ctx, calleeName);
       const genArgSS = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
       const hasRefArg = expr.args.some(a => a.type === 'RefArg') ||
         expr.args.some(a => a.type === 'NamedArgsBag' && Object.values(a.fields).some(v => v.type === 'RefArg'));
