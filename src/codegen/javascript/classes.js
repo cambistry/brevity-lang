@@ -1410,8 +1410,10 @@ ${actor.spawnable ? `
   }
 
   async #send(op, to, ty, from) {
-    // An actor held by its address is sent to there.
+    // An actor held by its address is sent to there; a function value of ours (_bvFn) too, as a
+    // lambda's address is (a term's field holding it, \`h.fn(x)\`).
     if (_bv_is_addr(to)) to = to.address;
+    if (typeof to === 'function' && to[Symbol.for('bv.fn')]) to = to[Symbol.for('bv.fn')].address;
     // Its args as the wire takes them, by what they are (_bv_out_args): made here, not where they're written.
     if (Array.isArray(op) && op.length > 1) { let a; [a, ty] = _bv_out_args(op[0], ty); op = [a, ...op.slice(1)]; }
     ({ op, ty } = _bv_call_op(op, _bvTupleTags(op, ty)));
@@ -1577,6 +1579,13 @@ ${actor.spawnable ? `
         return o;
       }
       if (_bv_is_addr(v)) v = v.address;
+      // A function value of ours (_bvFn): still called as it is, its address written as the
+      // instance sees it, so a call through a field it's kept in comes back up to us.
+      if (typeof v === 'function' && v[Symbol.for('bv.fn')]) {
+        const { address, ty } = v[Symbol.for('bv.fn')];
+        const at = typeof address === 'string' && address.startsWith('#<') && address.endsWith('>') ? address.slice(2, -1) : null;
+        return at !== null && arms[at] !== undefined ? _bvFn((...a) => v(...a), '#<..' + at + '>', ty) : v;
+      }
       if (typeof v !== 'string' || !v.startsWith('#<') || !v.endsWith('>')) return v;
       const at = v.slice(2, -1);
       if (at.startsWith('..:')) return '#<..:' + at + '>';

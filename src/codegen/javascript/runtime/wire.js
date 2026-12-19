@@ -403,6 +403,8 @@ export function _bv_unwire_reply(re, ty, _bv_types) {
 // a bare address passes through unchanged.
 export function _bv_sel(addr) {
   if (addr != null && addr[Symbol.for('bv.addr')] === true) addr = addr.address;
+  // A function value (_bvFn): its address.
+  if (typeof addr === 'function' && addr[Symbol.for('bv.fn')]) addr = addr[Symbol.for('bv.fn')].address;
   if (typeof addr === 'string' && addr.startsWith('#<') && addr.endsWith('>')) {
     const tokens = _opre_split(addr.slice(2, -1));
     const last = tokens[tokens.length - 1];

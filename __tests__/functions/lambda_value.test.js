@@ -184,7 +184,40 @@ describe('a lambda passed to an instance', () => {
     @namedArg = { return applyNamed((x Integer, k: Integer) -> { return x + k }) }
     @namedArgOnly = { return applyNamedOnly((k: Integer) -> k) }
     @namedArgViaInstance = { return k.withNamed((x Integer, k: Integer) -> x * 10 + k) }
+    helper = () : Integer -> { return 14 }
+    @byFnName = { return k.f(&helper) }
+    term Held(fn: (Integer) -> (Integer))
+    Keeper = *{
+      h *Held = Held(fn: (x Integer) -> 0)
+      @keep! = (f (Integer) -> (Integer)) -> { h <- Held(fn: f) }
+      @later = (x Integer) -> { return h.fn(x) }
+    }
+    keeper = Keeper()
+    @kept! = {
+      g = ((x Integer) -> x - 1, else -> -1)
+      keeper.keep!(&g)
+    }
+    @keptWith! = (d Integer) -> {
+      g = ((x Integer) -> x - d, else -> -1)
+      keeper.keep!(&g)
+    }
+    @later = (x Integer) -> { return keeper.later(x) }
   `;
+
+  it('a private function by name; an overload kept by the instance and called later, and one capturing a name of ours', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'byFnName', fr: 'c' } },
+      { output: { id: '1', re: 14, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'kept!', fr: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '3', op: { later: 7 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: 6, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: { 'keptWith!': 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '5', op: { later: 7 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '5', re: 4, ty: 'Integer', to: 'c' } },
+    );
+  });
 
   it('called in the instance\'s function: bare, bound, named, typed, as its value; with an arg, capturing a name of ours', async () => {
     await expectBehavior(script,
