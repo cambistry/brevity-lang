@@ -27,7 +27,8 @@ w = Lib.Worker("indexer")
 
 4 of 5 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor` → `a-port-actor`).
 
-- **Depends on** the three before it.
+- **Depends on** the three before it, and `a-constructor-is-a-function-returning-an-actor`
+  (Queued): `port { … }` is an expression of the actor literal's kind.
 - **Blocks** `a-port-actor`: `port!` is this adapter, with a move.
 
 ## Work
