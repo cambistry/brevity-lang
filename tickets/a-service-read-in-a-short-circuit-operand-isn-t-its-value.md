@@ -33,15 +33,25 @@ one), not a hoist.
 - The read is its value in each of those places, on every target.
 - Tests: each, through opre, on js, erlang and rust.
 
-## Blocked
+## Done
 
-Waits on `a-service-read-passed-to-a-list-function-isn-t-its-value` landing (in Review,
-2026-12-18): this ticket is its follow-up, and either extends its hoist (`builtinReads`,
-src/as_check.js, on its branch only) or replaces it with the general fix the ticket names (each
-target reading a reply as the value where a List function takes it). Worked on `main` before it
-lands, it would duplicate or conflict with that branch.
+On `t/a-service-read-in-a-short-circuit-operand-isn-t-its-value`, from `main` e3078268 (`a-service-read-passed-to-a-list-function-isn-t-its-value` landed).
 
-Done: nothing; the worktree `.worktrees/a-service-read-in-a-short-circuit-operand-isn-t-its-value`
-is on `main` 2bfac507, no commits. Next, once it lands: rebase onto `main`, probe the three
-shapes (the short-circuit's right operand, an `if`'s branch value, a `while` condition) through
-opre on js, erlang and rust, and choose hoist or general fix by what the landed code does.
+- On `main` now, js and erlang take the read as its value in each place (an `and`'s and an
+  `or`'s right operand, an `if`'s branch value, a `while` condition). Rust didn't: where it isn't
+  bound first, the read is sent and waited on in place, and its reply (a list of one) reached the
+  List function as it was: `List.size` was `1`, and an `if`'s branch bound it raw and refused it
+  (`as List[Text]: got List`).
+- Rust: a List function's arg that is such a read takes its reply's one value, as a bound read
+  is; so does a branch's typed bind of one (`WAITED_REPLY`, src/codegen/rust/expressions.js).
+- Tests, through opre, every target (`opre/command/command.test.js`, the `listed` fixture): an
+  `and`'s and an `or`'s right operand, an `if`'s branch value, a `repeat while` condition.
+
+### Probed
+
+| Shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `List.size(Command.args) > 1 and List.size(Command.args) < 9` (ticket) | `true`, all (rust by chance) | `true` |
+| `… > 5 or List.size(Command.args) == 3` | `true` / `true` / `false` | `true` |
+| `() -> if (true) List.size(Command.args) else 0` (ticket) | `3` / `3` / `ex: as List[Text]: got List` | `3` |
+| `repeat while i < List.size(Command.args)` | `3` / `3` / `1` | `3` |
