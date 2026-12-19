@@ -9,6 +9,9 @@ import { expectBehavior, createActor } from '../helpers.js';
 describe('a lambda as a value', () => {
   const script = `
     transform *Function = (x Integer) -> x * 3
+    h *() -> (Integer) = () -> 0
+    @keep! = (n Integer) -> { h <- () -> n + 3 }
+    @later = { return h() }
     @lam = { g = (k Integer) -> k + 1; return &g }
     @apply = (n Integer) -> { r Integer = transform(n); return r }
     @local = (n Integer) -> { g = (k Integer) -> k + 1; r Integer = g(n); return r }
@@ -65,6 +68,17 @@ describe('a lambda as a value', () => {
     await expectBehavior(script,
       { input: { id: '3', op: { apply: 2 }, ty: 'Integer', fr: 't' } },
       { output: { id: '3', ty: 'Integer', re: 6, to: 't' } },
+    );
+  });
+
+  it("a call through a cell typed as a function's signature, first and after a write capturing a name", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'later', fr: 't' } },
+      { output: { id: '1', re: 0, ty: 'Integer', to: 't' } },
+      { input: { id: '2', op: { 'keep!': 10 }, ty: 'Integer', fr: 't' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 't' } },
+      { input: { id: '3', op: 'later', fr: 't' } },
+      { output: { id: '3', re: 13, ty: 'Integer', to: 't' } },
     );
   });
 
