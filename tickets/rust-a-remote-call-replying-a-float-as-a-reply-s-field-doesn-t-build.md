@@ -1,6 +1,6 @@
 ---
 created: 2026-12-15
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-remote-call-replying-a-float-as-a-reply-s-field-doesn-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/e76c3bb244acbaa062981ade4271930001ae0d42
 ---
 # Rust: a remote call replying a Float, as a reply's field, doesn't build
 
