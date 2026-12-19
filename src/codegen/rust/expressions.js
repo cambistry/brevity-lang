@@ -1578,14 +1578,24 @@ ${subRegLines.join('\n')}
     let env = typeEnv;
     const binds = [];
     if (expr.fn.type === 'Function') {
-      const tail = expr.fn.expr ?? bodyValue(expr.fn.body)?.expr;
-      if (!tail || (expr.fn.body || []).some(st => st.type !== 'ImplicitReturn')) throw new Error("A sort's function is one expression");
+      // Its binds, then its value: its last line, or a \`return\` of one value.
+      const body = expr.fn.body || [];
+      const last = body.at(-1);
+      const field = (last?.type === 'Return' || last?.type === 'Reply') && last.fields?.length === 1 ? last.fields[0] : null;
+      // A bare name returned (\`return k\`) reads its local, typed as it's bound.
+      const bound = field && !field.expr && typeof field.name === 'string' ? body.find(st => st.name === field.name) : null;
+      const named = bound ? { type: 'Identifier', name: field.name, ty: bound.typeNameEnc, binding: bound.binding ?? field.binding } : null;
+      const ret = field?.expr ?? named;
+      const tail = expr.fn.expr ?? ret ?? bodyValue(body)?.expr;
+      const lets = expr.fn.expr ? [] : body.slice(0, -1);
+      if (!tail || lets.some(st => st.type !== 'TypedAssign' && st.type !== 'Assign')) throw new Error("A sort's function is its binds and a value");
       env = new Set(typeEnv);
       expr.fn.params.forEach((p, i) => {
         const t = envTypeOf(p) ?? elem;
         if (t !== undefined) { env.add(p.name); binds.push(`let ${rustIdent(p.name)}: ${rustType(t)} = ${convertFromValue(`${names[i]}.clone()`, t)};`); }
         else binds.push(`let ${rustIdent(p.name)} = ${names[i]}.clone();`);
       });
+      for (const st of lets) binds.push(genRustBranchBind(st, env, '').trim());
       value = expr.byKey ? toJsonValue(genRustExpr(tail, env, eCtx), heldTy(tail)) : genRustCondition(tail, env);
     } else {
       const call = `self.${rustIdent(expr.fn.name)}_fn(&BvObject { positional: vec![${names.map(n => `${n}.clone()`).join(', ')}], named: BvNamed::new() })${rustOne()}`;
