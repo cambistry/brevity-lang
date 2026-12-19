@@ -150,9 +150,10 @@ function walk(n, addr, counter, seen, closures) {
     LAMBDA_OWNER.set(n, closures.owner);
     counter = { n: 0 };
   }
-  // A local named function is named for its binding; at the actor's level,
-  // where a binding is a cell, it's numbered.
-  if (addr !== '' && n.type !== 'Function' && typeof n.name === 'string' && n.value?.type === 'Function') SCOPE_NAME.set(n.value, n.name);
+  // A local named function is named for its binding; a cell's value (at the actor's level, or
+  // a local ref cell, `k *T = …` and its writes) is numbered.
+  const cell = n.type === 'RefDecl' || n.type === 'SetStatement';
+  if (addr !== '' && !cell && n.type !== 'Function' && typeof n.name === 'string' && n.value?.type === 'Function') SCOPE_NAME.set(n.value, n.name);
   for (const [k, v] of Object.entries(n)) {
     if (!v || typeof v !== 'object') continue;
     // A block of an `if` is a lambda.

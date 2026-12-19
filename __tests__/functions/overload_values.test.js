@@ -60,6 +60,23 @@ describe('an overload as a value, and a tuple of functions', () => {
       return lc(n), ld(1)
     }
     @lambdaSwap! = { lc <- (m Integer) -> "z" }
+    @localRef = (n Integer) -> {
+      kc *() -> (Integer) = () -> 1
+      kc <- () -> n + 2
+      a = kc()
+      kc <- () -> n * 3
+      rewrite! = () -> { kc <- () -> n - 1 }
+      b = kc()
+      rewrite!()
+      return a, b, kc()
+    }
+    @localRefIn = (n Integer) -> {
+      kc *() -> (Integer) = () -> 1
+      if (n > 0) {
+        kc <- () -> n + 10
+      }
+      return kc()
+    }
     @group = { return (0 -> "z", (s Text) -> s) }
     @held = {
       h = (0 -> "z", (s Text) -> s)
@@ -114,6 +131,15 @@ describe('an overload as a value, and a tuple of functions', () => {
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: { lambdaCell: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: ['z', 6], ty: ['Text', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a local cell holds the lambda written last: once, twice, by a lambda its function calls, and in a branch', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { localRef: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [6, 12, 3], ty: ['Integer', 'Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: { localRefIn: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: 14, ty: 'Integer', to: 'c' } },
     );
   });
 

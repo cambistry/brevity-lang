@@ -1,8 +1,7 @@
 import { receiverClassesBy } from '../../receiver_classes.js';
 import { takesIndex } from '../../list_methods.js';
-import { sendFromOf, hasSendScope, lambdaValue } from '../send_scopes.js';
+import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
-import { nextLambdaNumber } from '../lambda_numbers.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isFn, isUnion, isInstance, isMixedReply } from '../../type_enc.js';
 import { typeText, classNameOf, hasType, envTypeOf, orAny, classOfNullable } from '../enc_names.js';
@@ -2382,13 +2381,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       if (!G.ctx.stateVarNames.has(s.name) && !G.ctx.refNames?.has(s.name)) {
         throw new Error(`Cannot set '${s.name}' — only 'ref' variables and actor references support '<-'`);
       } else if (s.value?.type === 'Function') {
-        // Lambda assignment to state/ref var — register handler, store label
-        // A lambda is a value: its address, `#<:@N>`, answered by its `@N` arm.
-        const n = nextLambdaNumber(G.ctx);
-        const lambdaName = `_lambda_${n}`;
-        G.ctx.lambdaHandlers.push({ name: lambdaName, selector: `@${n}`, fn: s.value });
+        // A lambda written to a cell is its address, what it captures stored first, as a cell's
+        // first value is.
         const kk = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
-        lines.push(`${I}${rsStore(s.name)}.insert("${kk}".to_string(), json!(${JSON.stringify(lambdaValue(`@${n}`, s.value))}));`);
+        lines.push(`${I}${storeInsert(rsStore(s.name), kk, rustLambdaWireRef(s.value, typeEnv))}`);
       } else {
         // If the RHS is a list literal containing spawn-needing actor
         // constructions, hoist each spawn into a `let` binding before the
