@@ -1028,11 +1028,15 @@ function validateProgram(ast, options = {}) {
     return null;
   };
 
+  // A destructure of a service's members. A header's param holds a value, and \`...v\` reads a
+  // value's fields (src/spread_reads.js): a destructure of either takes the value apart.
   const isDIBodyDestructure = (node) => (
     node && typeof node === 'object' &&
     node.type === 'DestructureAssign' &&
+    !node.spreadSource &&
     node.source?.type === 'Identifier' &&
-    depByName.has(node.source.name)
+    depByName.has(node.source.name) &&
+    depByName.get(node.source.name).type !== 'FileParam'
   );
   const isUseAlias = (node) => (
     node && typeof node === 'object' &&
