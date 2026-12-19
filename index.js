@@ -7,19 +7,18 @@ import { runExtractPasses } from './src/extract_passes.js';
 import { RUNTIME_MODULE } from './src/codegen/erlang/preambles.js';
 import { serviceShape, settleOverrideTables } from './src/service_shape.js';
 import { serviceDocument, fileScope } from './src/service_doc.js';
-import { withInstanceTypes } from './src/type_enc.js';
+import { withInstanceTypes, bracketOptional } from './src/type_enc.js';
 import { nodeTypeShown, dependencyAliases } from './src/type_shown.js';
 import { collectWarnings } from './src/warnings.js';
 
 await loadTargets();
 
 // A param as the params document writes it, its type shown from its encoding
-// (src/type_shown.js). A public class has no `@` there.
+// (src/type_shown.js), optional when it has a default. A public class has no `@` there.
 function formatParam(param, aliases) {
-  const opt = (param.defaultValue || param.optional) ? '? ' : '';
   const type = nodeTypeShown(param, 'type', aliases);
-  if (param.positional) return `${opt}${type}`;
-  return `${opt}${param.key || param.name}: ${type}`;
+  const text = param.positional ? type : `${param.key || param.name}: ${type}`;
+  return { named: !param.positional, optional: !!(param.defaultValue || param.optional), text };
 }
 
 // One entry of the params document: the caller-facing side of a header entry.
@@ -45,7 +44,8 @@ function renderParamsKey(key) {
 
 function dependencyTypeText(dep, aliases) {
   if (dep.constructorParams) {
-    const params = dep.constructorParams.map(p => formatParam(p, aliases)).join(', ');
+    // Its optional params bracketed (notes/optional-params-2026-12-04.md).
+    const params = bracketOptional(dep.constructorParams.map(p => formatParam(p, aliases)));
     return `*(${params}) -> ${dep.interface || '{}'}`;
   }
   return dep.interface || null;

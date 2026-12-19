@@ -181,10 +181,15 @@ const showFields = (list, nameOf = showName, opts = {}) => {
   const items = list.flatMap(e => (isEntries(e)
     ? Object.entries(e).map(([k, v]) => ({ named: true, optional: isOptional(v), text: `${k}: ${show(v, nameOf, opts)}` }))
     : [{ named: false, optional: isOptional(e), text: show(e, nameOf, opts) }]));
-  const group = (named, optional) => items.filter(x => x.named === named && x.optional === optional).map(x => x.text);
+  return bracketOptional(items);
+};
+// Entries in the one shape, `{ named, optional, text }` each: required positionals, the optional
+// positional group bracketed, required named, the optional named group bracketed.
+export function bracketOptional(items) {
+  const group = (named, optional) => items.filter(x => !!x.named === named && !!x.optional === optional).map(x => x.text);
   const bracket = (xs) => (xs.length ? [`[${xs.join(', ')}]`] : []);
   return [...group(false, false), ...bracket(group(false, true)), ...group(true, false), ...bracket(group(true, true))].join(', ');
-};
+}
 // A function type's reply, as its signature writes it after the arrow.
 export const showReply = (sig, nameOf = showName, opts = {}) => {
   if (!sig.re) return '.';
