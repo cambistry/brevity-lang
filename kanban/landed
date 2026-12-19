@@ -808,3 +808,4 @@ erlang-a-subscription-through-an-instance-s-read-of-another-actor-never-hears-it
 rust-a-function-in-a-list-of-mixed-types-is-tagged-text
 a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name
 two-tuples-compared-with-differ-by-target
+rust-a-lambda-s-own-rest-param-doesn-t-build

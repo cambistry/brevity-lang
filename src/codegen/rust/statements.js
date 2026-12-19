@@ -458,9 +458,11 @@ function paramArg(arg, argExpr, paramType) {
 // Branch 12: FunctionCallExpr (tracked fn inlining)
 export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
   const calleeName = s.value.callee?.name;
-  // One that calls itself is a handler (genRustLiftedLambda), called through its value.
+  // One that calls itself is a handler (genRustLiftedLambda), called through its value; one with
+  // a rest param takes the args whole, called through its value too, never inlined by position
+  // (inlineLocalCall, handlers.js).
   const found = calleeName ? fnDefs.get(calleeName) : null;
-  const tracked = found?.recursive ? null : found;
+  const tracked = found?.recursive || found?.node?.params?.some(p => p.rest) ? null : found;
   if (tracked) {
     // Inline the closure body with param bindings in a block expression
     const funcNode = tracked.node;
@@ -2203,7 +2205,9 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           // a Tuple, called by name with a non-inlinable callsite, or
           // referenced as a value (e.g. passed as an arg). Walks the rest of
           // the body for any non-inlining reference.
-          let needsBinding = false;
+          // One with a rest param is never inlined (handleTypedAssign_FunctionCallExpr): its calls
+          // go through its value.
+          let needsBinding = !!s.value.params?.some(p => p.rest);
           let lambdaDepth = 0;
           const matchesIdent = (n) => n?.type === 'Identifier' && n.name === s.name;
           const walkRefs = (node) => {

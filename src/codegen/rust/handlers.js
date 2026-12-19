@@ -102,6 +102,9 @@ function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   // one with any other (a List's destructure) is called.
   const INLINED = ['TypedAssign', 'Assign', 'Reply', 'Return', 'ImplicitReturn'];
   if ((fnNode?.body || []).some(st => !INLINED.includes(st.type))) return false;
+  // One with a rest param takes the args whole: it's called through its value, not inlined by
+  // position.
+  if (fnNode?.params?.some(p => p.rest)) return false;
   const last = fnNode?.expr ?? bodyValue(fnNode?.body)?.expr;
   const own = () => declaredReturn(fnNode) ?? (last ? heldTy(last) : undefined);
   const t = expectedType ?? heldTy(expr) ?? own();
@@ -545,13 +548,16 @@ function genRustLambdaArms(start, privateFns) {
     // A function that calls itself: its own value, under its name.
     if (lh.selfName) lambdaLines.push(`                let ${rustIdent(lh.selfName)} = Value::String(${JSON.stringify(lh.selfValue)}.to_string());`);
 
-    // Destructure params from _s
-    const paramTypes = new Map(params.map(p => [p.name, envTypeOf(p)]));
+    // Destructure params from _s. A rest param is the args whole, a Tuple, as a handler's is.
+    const paramTypes = new Map(params.map(p => [p.name, p.rest ? 'Tuple' : envTypeOf(p)]));
     // A positional one by its place among the positional ones, a named one by its key: its args
     // split by their tags, as a handler's are, the named ones last.
     const positionals = params.filter(p => p.positional !== false);
     if (params.some(p => p.positional === false)) lambdaLines.push('                let _s = &BvObject::args(&payload, bv_arg_ty(message).as_ref(), true);');
     for (const p of orderParamsForDefaults(params)) {
+      // Split by the call's tags (bv_call_in: a term given last is a value, not the named args), as
+      // a handler's rest takes them.
+      if (p.rest) { lambdaLines.push(`                let ${rustIdent(p.name)} = BvObject::args(payload, bv_arg_ty(message).as_ref(), true);`); continue; }
       const at = p.positional === false ? `_s.named.get(${JSON.stringify(p.key || p.name)}).cloned()` : `_s.positional.get(${positionals.indexOf(p)}).cloned()`;
       const accessor = genRustDefaulted(p, at, paramTypes);
       if (hasType(p)) {
@@ -1183,6 +1189,8 @@ function genRustChildDispatch(actor) {
                     #[allow(unused_mut, unused_assignments)] let mut re: Option<Value> = None;
                     #[allow(unused_mut, unused_assignments)] let mut ty_re: Option<Value> = None;
                     #[allow(unused_mut, unused_assignments)] let mut handled = false;
+                    // Its args are read into values already (bv_call_values), their tags gone.
+                    #[allow(unused_variables)] let message = &Value::Null;
 ${m[2]}
                     (re, ty_re, handled)
                 })();

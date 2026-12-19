@@ -1017,12 +1017,10 @@ ${subRegLines.join('\n')}
         ? `self.state.get("${stateKey(calleeName)}").cloned().unwrap_or(Value::Null)`
         : expr.callee.type === 'RefRead' ? genRustExpr(expr.callee, typeEnv, eCtx) : rustSsaResolve(calleeName);
       const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
-      // Its named args go last, in a map, as a handler call's do.
-      const bag = (expr.args || []).find(a => a.type === 'NamedArgsBag');
-      const namedMap = bag && `{ let mut _nm = Map::new(); ${Object.entries(bag.fields).map(([k, v]) => `_nm.insert(${JSON.stringify(k)}.to_string(), ${toJsonValue(genRustExpr(v, typeEnv, eCtx), orAny(rustNameTy(v) || inferLiteralType(v)))});`).join(' ')} Value::Object(_nm) }`;
-      if (callArgs.length === 0) {
-        const none = namedMap ? `&bv_call_in(Value::Array(vec![${namedMap}]))` : '&Value::Object(Map::new())';
-        return fnValueTyped(expr, `{ let _cfr = ${callFnCode(calleeRef, none)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
+      // Its named args, the last value a map of them, as any call's are.
+      const named = Object.entries((expr.args || []).find(a => a.type === 'NamedArgsBag')?.fields ?? {});
+      if (callArgs.length === 0 && named.length === 0) {
+        return fnValueTyped(expr, `{ let _cfr = ${callFnCode(calleeRef, '&Value::Object(Map::new())')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
       }
       // Pre-compute nested bv_call_fn/self_send args to avoid double &mut self borrow
       const precomputes = [];
@@ -1031,7 +1029,7 @@ ${subRegLines.join('\n')}
         precomputes.push(`let _fn_ref = ${calleeRef};`);
       }
       const fnRef = held ? '_fn_ref' : rustSsaResolve(calleeName);
-      const argExprs = callArgs.map((a, i) => {
+      const argVal = (a, i) => {
         const raw = genRustExpr(a, typeEnv, eCtx);
         if (raw.includes('self.bv_call_fn') || raw.includes('self.self_send')) {
           const tmp = `_fnarg_${i}`;
@@ -1042,10 +1040,14 @@ ${subRegLines.join('\n')}
         // A Tuple goes as one value, never its entries: a map last would be taken for named args.
         if (t === 'Tuple') return genRustExpr({ type: 'TupleAsValue', expr: a }, typeEnv, eCtx);
         return toJsonValue(raw, orAny(t));
-      }).join(', ');
-      const named = namedMap ? `, ${namedMap}` : '';
+      };
+      const argExprs = callArgs.map(argVal);
+      const namedInserts = named.map(([k, e], i) => `_nm.insert(${JSON.stringify(k)}.to_string(), ${argVal(e, callArgs.length + i)});`);
+      const payload = named.length
+        ? `&{ let mut _arr: Vec<Value> = vec![${argExprs.join(', ')}]; let mut _nm = Map::new(); ${namedInserts.join(' ')} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`
+        : `&Value::Array(vec![${argExprs.join(', ')}])`;
       const preStr = precomputes.length > 0 ? precomputes.join(' ') + ' ' : '';
-      return fnValueTyped(expr, `{ ${preStr}let _cfr = ${callFnCode(fnRef, `&Value::Array(vec![${argExprs}${named}])`)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
+      return fnValueTyped(expr, `{ ${preStr}let _cfr = ${callFnCode(fnRef, payload)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
     }
     const callee = genRustExpr(expr.callee, typeEnv, eCtx);
     const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');

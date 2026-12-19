@@ -284,11 +284,12 @@ impl BvObject {
     fn tagged(payload: &Value, ty: Option<Value>) -> Self {
         match ty { Some(t) => BvObject::args(payload, Some(&t), false), None => BvObject::pack(payload) }
     }
-    // Values of a known shape: the last is the named ones exactly when \`named\`.
+    // Values of a known shape: the last is the named ones exactly when \`named\`, and it's a map
+    // that isn't a term's value (\`__type\`), as bv_call_in tags them.
     #[allow(dead_code)]
     fn shaped(payload: &Value, named: bool) -> Self {
         match payload.as_array() {
-            Some(arr) if named && !arr.is_empty() && arr[arr.len() - 1].is_object() =>
+            Some(arr) if named && !arr.is_empty() && arr[arr.len() - 1].as_object().is_some_and(|o| !o.contains_key("__type")) =>
                 BvObject { positional: arr[..arr.len() - 1].to_vec(), named: BvNamed::of(arr.last()) },
             _ => BvObject::pack(payload),
         }
