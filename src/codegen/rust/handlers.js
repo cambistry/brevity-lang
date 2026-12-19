@@ -33,7 +33,7 @@ import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
   genRustCondition, isRustGuardIf, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall,
-  rustCellNotifyLines, genRustFnCallExpr, instancePackedReplies, rustOwnCall,
+  rustCellNotifyLines, genRustFnCallExpr, instancePackedReplies, rustOwnCall, rustLambdaValue,
 } from './expressions.js';
 import {
   genRustLocals, genRustReBody, genRustReWireOne, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
@@ -727,7 +727,9 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
 
   // Pre-register init body lambdas so they get handler arms
   // A cell's lambda is a value: its address, `#<:@N>` (pil.selector).
+  // One inside a cell's first value is registered as any lambda written as a value is.
   for (const pil of preInitLambdas) {
+    if (pil.nested) { rustLambdaValue(pil.fn, new Map()); continue; }
     pil.selector = `@${nextLambdaNumber(G.ctx)}`;
     G.ctx.lambdaHandlers.push({ name: pil.lambdaName, selector: pil.selector, fn: pil.fn });
   }

@@ -245,6 +245,7 @@ describe('a lambda given to an instance other than as a call\'s arg', () => {
   const script = `
     term R(g: () -> (Integer))
     term H(fn: () -> (Integer))
+    fs *List[() -> (Integer)] = [() -> 1]
     K = *(f () -> (Integer)) -> {
       @call = { return f() }
       @get = { return f }
@@ -294,7 +295,33 @@ describe('a lambda given to an instance other than as a call\'s arg', () => {
     @keep! = (n Integer) -> { l.keep!(() -> n + 6) }
     @later = { return l.later() }
     @viaOther = { return j.ask(l) }
+    fh *H = H(fn: () -> 5)
+    @fileKeep! = (n Integer) -> { fh <- H(fn: () -> n + 3) }
+    @fileLater = { return fh.fn() }
+    @inList = {
+      g = fs[0]
+      if (g) { return g() }
+      return 0
+    }
   `;
+
+  it('a term\'s field in a file cell, first and then written, the lambda capturing a name of ours', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fileLater', fr: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: { 'fileKeep!': 10 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '3', op: 'fileLater', fr: 'c' } },
+      { output: { id: '3', re: 13, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('an element of a List in a file cell', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inList', fr: 'c' } },
+      { output: { id: '1', re: 1, ty: 'Integer', to: 'c' } },
+    );
+  });
 
   it('a construction\'s arg, positional and named; passed on to the instance\'s own construction; capturing a name of ours; in a lambda; replied back to us', async () => {
     await expectBehavior(script,

@@ -422,6 +422,15 @@ ${sourceArms}
       _preInitLambdas.push({ stateVar: s.name, lambdaName, fn: s.value });
     }
   }
+  // A lambda inside a cell's first value (a term's field, \`h *H = H(fn: () -> 0)\`): registered
+  // with the dispatch, so it has an arm; the init writes the address it's given.
+  const nestedLambdas = (node, top) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(n => nestedLambdas(n, false)); return; }
+    if (node.type === 'Function') { if (!top) _preInitLambdas.push({ nested: true, fn: node }); return; }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc') nestedLambdas(v, false);
+  };
+  for (const s of (actor.initBody || [])) if (s.type === 'StateAssign') nestedLambdas(s.value, true);
 
   // Reset the per-actor needsAwaitNew flag before dispatch generation;
   // genRustDepConstructorAssign will set it if any handler body emits a
