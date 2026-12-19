@@ -98,3 +98,30 @@ Before readying again:
 2. A call replying an actor, bound typed with no name between (`t Text = open(…)`), and one as a
    function's whole value typed `Text`: fixed here, or filed (top of To Do) and named.
 3. The `(f File)` param case, which the branch fixed: a test.
+
+### Answered (2026-12-18)
+
+Rebased onto `main` e3078268.
+
+1. **A class here, returned by a function and bound typed, is asked.** js asked it with `#send`,
+   as an address, so `$as` went to `{}`: it's held in this process, so it's asked as one made in
+   place is (`#childSend`, src/codegen/javascript/statements.js). Rust asked it in a body but not
+   in an inlined lambda (`let t: String = o`, no build): the inlined bind asks it as a body does
+   (src/codegen/rust/statements.js). Tests, `keywords/self_as.test.js`: in a handler, a lambda, a
+   class's function and bound straight from the call; every target.
+2. **The call bound typed, no name between (`t Text = open(…)`),** is fixed: the call is bound
+   first, then asked as a name holding it is (src/as_check.js). Tests in
+   `services/file_from_a_function.fs.test.js`, in a handler and a lambda. **A File as a
+   function's whole value typed Text** is filed: `a-function-s-value-that-is-an-actor-typed-text-isn-t-asked`
+   (top of To Do).
+3. **The `(f File)` param case** has a test (`file_from_a_function.fs.test.js`, `asText`).
+
+| Shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `o = mkOne()`, `t Text = o` (a class here) | `ex: as Text: got a tuple` / `"one"` / `"one"` | `"one"` |
+| the same in a lambda | the same | `"one"` |
+| the same in a class's function | the same | `"one"` |
+| `t Text = mkOne()` | the same | `"one"` |
+| `t Text = open("one.txt")`, handler and lambda | `ex: as Text: got File` / the address / the address | `$as`, `"one"` |
+| `asText = (f File) -> { t Text = f … }` | the address as Text | `$as`, `"one"` |
+| `rd = (n Text) : Text -> open(n)` | `ex: error` / the address / the address | the same: filed |
