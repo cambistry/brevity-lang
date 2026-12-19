@@ -1017,8 +1017,12 @@ ${subRegLines.join('\n')}
         ? `self.state.get("${stateKey(calleeName)}").cloned().unwrap_or(Value::Null)`
         : expr.callee.type === 'RefRead' ? genRustExpr(expr.callee, typeEnv, eCtx) : rustSsaResolve(calleeName);
       const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');
+      // Its named args go last, in a map, as a handler call's do.
+      const bag = (expr.args || []).find(a => a.type === 'NamedArgsBag');
+      const namedMap = bag && `{ let mut _nm = Map::new(); ${Object.entries(bag.fields).map(([k, v]) => `_nm.insert(${JSON.stringify(k)}.to_string(), ${toJsonValue(genRustExpr(v, typeEnv, eCtx), orAny(rustNameTy(v) || inferLiteralType(v)))});`).join(' ')} Value::Object(_nm) }`;
       if (callArgs.length === 0) {
-        return fnValueTyped(expr, `{ let _cfr = ${callFnCode(calleeRef, '&Value::Object(Map::new())')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
+        const none = namedMap ? `&bv_call_in(Value::Array(vec![${namedMap}]))` : '&Value::Object(Map::new())';
+        return fnValueTyped(expr, `{ let _cfr = ${callFnCode(calleeRef, none)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
       }
       // Pre-compute nested bv_call_fn/self_send args to avoid double &mut self borrow
       const precomputes = [];
@@ -1037,8 +1041,9 @@ ${subRegLines.join('\n')}
         const t = rustNameTy(a) || inferLiteralType(a);
         return toJsonValue(raw, orAny(t));
       }).join(', ');
+      const named = namedMap ? `, ${namedMap}` : '';
       const preStr = precomputes.length > 0 ? precomputes.join(' ') + ' ' : '';
-      return fnValueTyped(expr, `{ ${preStr}let _cfr = ${callFnCode(fnRef, `&Value::Array(vec![${argExprs}])`)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
+      return fnValueTyped(expr, `{ ${preStr}let _cfr = ${callFnCode(fnRef, `&Value::Array(vec![${argExprs}${named}])`)}; BvObject::pack(&_cfr)${rustOneOrNull()} }`);
     }
     const callee = genRustExpr(expr.callee, typeEnv, eCtx);
     const callArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag');

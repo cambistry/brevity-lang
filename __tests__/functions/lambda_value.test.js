@@ -160,6 +160,7 @@ describe('a lambda passed to an instance', () => {
       @down = (f () -> (Integer)) -> { return j.g(f) }
       @byName = (by: () -> (Integer)) -> { return by() }
       @base = { return 100 }
+      @withNamed = (f (Integer, k: Integer) -> (Integer)) -> { return f(1, k: 2) }
     }
     k = K()
     @bare = { return k.f(() -> 1) }
@@ -178,6 +179,11 @@ describe('a lambda passed to an instance', () => {
     @param = { return viaParam(k) }
     @callback = { return k.f(() -> k.base()) }
     @callbackTwoDown = { return k.down(() -> k.base() + 1) }
+    applyNamed = (f (Integer, k: Integer) -> (Integer)) -> { return f(1, k: 2) }
+    applyNamedOnly = (f (k: Integer) -> (Integer)) -> { return f(k: 5) }
+    @namedArg = { return applyNamed((x Integer, k: Integer) -> { return x + k }) }
+    @namedArgOnly = { return applyNamedOnly((k: Integer) -> k) }
+    @namedArgViaInstance = { return k.withNamed((x Integer, k: Integer) -> x * 10 + k) }
   `;
 
   it('called in the instance\'s function: bare, bound, named, typed, as its value; with an arg, capturing a name of ours', async () => {
@@ -216,6 +222,17 @@ describe('a lambda passed to an instance', () => {
       { output: { id: '1', re: 100, ty: 'Integer', to: 'c' } },
       { input: { id: '2', op: 'callbackTwoDown', fr: 'c' } },
       { output: { id: '2', re: 101, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('called with a named arg: by a private function, by name alone, and by the instance', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'namedArg', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'namedArgOnly', fr: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'namedArgViaInstance', fr: 'c' } },
+      { output: { id: '3', re: 12, ty: 'Integer', to: 'c' } },
     );
   });
 });

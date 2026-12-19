@@ -541,8 +541,13 @@ function genRustLambdaArms(start, privateFns) {
 
     // Destructure params from _s
     const paramTypes = new Map(params.map(p => [p.name, envTypeOf(p)]));
+    // A positional one by its place among the positional ones, a named one by its key: its args
+    // split by their tags, as a handler's are, the named ones last.
+    const positionals = params.filter(p => p.positional !== false);
+    if (params.some(p => p.positional === false)) lambdaLines.push('                let _s = &BvObject::args(&payload, bv_arg_ty(message).as_ref(), true);');
     for (const p of orderParamsForDefaults(params)) {
-      const accessor = genRustDefaulted(p, `_s.positional.get(${params.indexOf(p)}).cloned()`, paramTypes);
+      const at = p.positional === false ? `_s.named.get(${JSON.stringify(p.key || p.name)}).cloned()` : `_s.positional.get(${positionals.indexOf(p)}).cloned()`;
+      const accessor = genRustDefaulted(p, at, paramTypes);
       if (hasType(p)) {
         lambdaLines.push(`                let ${rustIdent(p.name)}: ${rustType(p.typeEnc)} = ${convertFromValue(accessor, p.typeEnc)};`);
       } else {
