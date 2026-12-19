@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-guard-in-a-handler-of-a-union-param-reads-an-undefined-name
+commit: https://github.com/cambistry/brevity-lang/commit/fe25e58fac7b775533d0c6a49ec47ba6ceee05d8
 ---
 # js: a guard in a handler of a union param reads an undefined name
 
