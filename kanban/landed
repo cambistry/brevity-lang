@@ -790,3 +790,4 @@ a-params-document-writes-an-optional-param-as-question-mark
 js-a-lambda-held-in-a-cell-called-errors
 erlang-a-lambda-passed-to-an-instance-that-calls-it-back-hangs
 rust-a-named-arg-to-a-lambda-given-to-an-inlined-function-is-dropped
+a-positional-destructure-of-a-mixed-reply-binds-the-whole-tuple

@@ -2031,11 +2031,13 @@ function genRustActorSet(s, typeEnv, sCtx) {
 }
 
 // A destructure's reply as a Tuple. A remote one (\`tagged\`) is split by the tags it came with; an
-// instance's comes back as its values, untagged, so a pattern taking a named item reads its last
-// value as the named ones (\`shaped\`), not a positional.
+// instance's comes back as its values, untagged, so a pattern taking a named item, or a reply typed
+// with named ones, reads its last value as the named ones (\`shaped\`), not a positional.
 function replyObject(s, tempName, tagged = false) {
   if (tagged) return `BvObject::tagged(&${tempName}, self.last_reply_ty.take())`;
-  return s.pattern.some(p => p.named || p.key !== undefined) ? `BvObject::shaped(&${tempName}, true)` : `BvObject::pack(&${tempName})`;
+  const t = s.source?.ty;
+  const namedReply = Array.isArray(t) && t.some(e => e !== null && typeof e === 'object' && !Array.isArray(e));
+  return s.pattern.some(p => p.named || p.key !== undefined) || namedReply ? `BvObject::shaped(&${tempName}, true)` : `BvObject::pack(&${tempName})`;
 }
 
 // A destructure of a call's reply: positional items by index, named ones by name. \`tagged\`: a
