@@ -1,3 +1,4 @@
+a-lambda-passed-as-an-arg-is-not-checked-against-its-param
 a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 rust-opre-body-test-times-out-inside-the-suite
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
