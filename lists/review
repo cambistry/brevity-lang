@@ -22,3 +22,4 @@ rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused
 a-local-function-s-function-param-passed-to-a-list-function-fails
 js-a-class-s-function-reading-a-file-instance-s-published-param-replies-no-re
 a-rebind-of-another-type-is-refused-everywhere
+a-function-bound-again-in-a-body-compiles
