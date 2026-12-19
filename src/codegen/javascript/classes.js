@@ -2057,9 +2057,11 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     let addr = v && typeof v === 'object' ? this.#_addrOf.get(v) : undefined;
     if (!addr && v && typeof v === 'object' && this.#_classes.has(v.constructor)) addr = this.#_publishBuilt(v);
     if (addr) return '#<:' + addr + '>';
-    if (Array.isArray(v)) return v.map(x => this.#_wireOwn(x));
+    // A copy keeps a Tuple's shape beside its entries (\`_ty\`, not enumerable), as _bv_out's does.
+    const kept = (d) => { if (v._ty !== undefined) Object.defineProperty(d, '_ty', { value: v._ty }); return d; };
+    if (Array.isArray(v)) return kept(v.map(x => this.#_wireOwn(x)));
     if (_bv_is_cell(v)) return _bv_cell(this.#_wireOwn(v.head), this.#_wireOwn(v.tail));
-    if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, this.#_wireOwn(x)]));
+    if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return kept(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, this.#_wireOwn(x)])));
     return v;
   }
 

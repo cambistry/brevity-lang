@@ -1929,7 +1929,9 @@ export function genReBody(ctx, fields) {
     // A send to an actor (`return b.get()`) replies with what it answers.
     if (f.expr && isSendCode(raw)) raw = awaitSendValue(raw, name ?? 'value');
     const t = posSlotType(f);
-    // A call's reply is its one value.
+    // A call's reply is its one value; of a call of anything (a union, \`Anything\`), the reply as
+    // held, which may be a tuple.
+    if (f.expr && CALL_LIKE.has(f.expr.type) && t !== undefined && t !== null && t !== 'Tuple' && isDynamicTy(t) && !isOwnCall(ctx, f.expr)) return `BvObject.held(${genExpr(ctx, f.expr)})`;
     const value = f.expr && CALL_LIKE.has(f.expr.type) ? jsOne(ctx, f.expr, name ?? 'value', t === 'Tuple') : raw;
     return value;
   };

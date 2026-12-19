@@ -444,6 +444,8 @@ function paramArg(arg, argExpr, paramType) {
   // A name or a literal already of the param's Rust type is taken as it is: a name, copied,
   // since it may be read again (`f(n) + g(n)`).
   const own = arg?.type === 'Identifier' ? rustNameTy(arg) : inferLiteralType(arg);
+  // A Tuple (held as a BvObject) given to a param of another type (\`Anything\`, a union) is one value.
+  if (own === 'Tuple' && paramType !== 'Tuple') return genRustExpr({ type: 'TupleAsValue', expr: arg }, new Set());
   if (own !== undefined && rustType(own) === rustType(paramType) && !(arg?.type === 'Identifier' && /^self\.(refs|state)\.get\(/.test(argExpr))) {
     return arg?.type === 'Identifier' && /^[a-z_]\w*$/i.test(argExpr) ? `${argExpr}.clone()` : argExpr;
   }

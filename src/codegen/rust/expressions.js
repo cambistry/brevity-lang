@@ -1039,6 +1039,8 @@ ${subRegLines.join('\n')}
           return a.fnValueTyped ? toJsonValue(tmp, heldTy(a)) : tmp;
         }
         const t = rustNameTy(a) || inferLiteralType(a);
+        // A Tuple goes as one value, never its entries: a map last would be taken for named args.
+        if (t === 'Tuple') return genRustExpr({ type: 'TupleAsValue', expr: a }, typeEnv, eCtx);
         return toJsonValue(raw, orAny(t));
       }).join(', ');
       const named = namedMap ? `, ${namedMap}` : '';

@@ -25,6 +25,18 @@ describe('a value through `Anything` keeps its kind', () => {
     @two = { return id(P(x: 1, y: 2)) }
     @pair = { return (head: 1, tail: 2) }
     @pairThrough = { return id((head: 1, tail: 2)) }
+    @pairLam = {
+      f = (x Anything) -> x
+      return f((head: 1, tail: 2))
+    }
+    Box = *{
+      @inner = {
+        f = (x Anything) -> x
+        return f((head: 3, tail: 4))
+      }
+    }
+    bx = Box()
+    @pairInCls = { return bx.inner() }
     @blobEq = {
       a Blob = "x" as Blob
       b Blob = "x" as Blob
@@ -92,6 +104,15 @@ describe('a value through `Anything` keeps its kind', () => {
       { output: { id: '3', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
       { input: { id: '4', op: 'pairThrough', fr: 'c' } },
       { output: { id: '4', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
+    );
+  });
+
+  it("a Tuple through a lambda's Anything param, and a lambda's in a class's function", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'pairLam', fr: 'c' } },
+      { output: { id: '1', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
+      { input: { id: '2', op: 'pairInCls', fr: 'c' } },
+      { output: { id: '2', re: { head: 3, tail: 4 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
     );
   });
 

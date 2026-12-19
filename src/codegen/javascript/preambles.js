@@ -910,7 +910,10 @@ const BvObject = {
     if (isMap(ty)) return { ...none, named: payload[0] ?? {} };
     if (!Array.isArray(ty)) return BvObject.pack(payload);
     if (ty.length > 0 && isMap(ty[ty.length - 1]) && payload.length === ty.length) {
-      return { ...none, positional: payload.slice(0, -1), named: payload[payload.length - 1] ?? {} };
+      // One Tuple held packed is the values themselves, its named ones among them.
+      const last = payload[payload.length - 1];
+      if (payload.length === 1 && last !== null && typeof last === 'object' && Array.isArray(last.positional) && 'named' in last) return BvObject.pack(last);
+      return { ...none, positional: payload.slice(0, -1), named: last ?? {} };
     }
     return { ...none, positional: payload };
   },
@@ -976,6 +979,15 @@ const BvObject = {
       throw e;
     }
     return s.positional[0];
+  },
+  // A reply that may be anything, as held: its one value, else the tuple it is (a call of an
+  // \`Anything\` or a union; erlang's bv_re_held_).
+  held(s) {
+    if (typeof s?.receive === 'function') return s;
+    if (s.selfReturn) return '#<:>';
+    if (s.positional.length === 1 && Object.keys(s.named).length === 0) return s.positional[0];
+    // The tuple as a value: its entries, its tags beside them (\`_ty\`, BvObject.wire).
+    return BvObject.wire(s);
   },
   // Tuples as one: their positionals in order, their named fields together. A name two of
   // them give: the last wins.
