@@ -24,3 +24,4 @@ js-a-class-s-function-reading-a-file-instance-s-published-param-replies-no-re
 a-rebind-of-another-type-is-refused-everywhere
 a-function-bound-again-in-a-body-compiles
 a-value-bound-again-at-file-level-is-an-internal-error
+an-overload-is-extended-only-before-it-s-referenced
