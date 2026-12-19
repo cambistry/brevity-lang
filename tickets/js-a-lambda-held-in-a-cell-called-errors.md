@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-lambda-held-in-a-cell-called-errors
+commit: https://github.com/cambistry/brevity-lang/commit/e77a30e32481f9c27b3bd088827476b7f8d32ef8
 ---
 # js: a lambda held in a cell, called, errors
 
