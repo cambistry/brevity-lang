@@ -3,6 +3,5 @@ a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
 a-cell-of-a-list-of-functions-after-another-line-reads-as-a-function-type
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
-a-function-replying-a-value-as-blob-is-typed-text
 a-recursive-function-with-a-clause-added-overflows-the-compiler
 rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire
