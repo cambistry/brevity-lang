@@ -38,3 +38,29 @@ comes from outside, `use Point = "./point"`.
 Next: a check in src/validate.js that a header's param (a file's `initParams` past its
 dependencies, a class's) has no type in it that the body it heads declares, naming the type;
 tests for both.
+
+## Done
+
+`checkHeaderTypes` (src/validate.js): for each actor, the types its body declares (a file's, with
+no owner; a class's, its owner path ending in the class), and each header param's type's addresses
+(`addressesIn`, so `List[Point]` too): one naming such a type is refused, "'coords' is typed
+'Point', which the body its header heads declares: a header's types come from outside the body it
+heads". A dependency's param (a `use`'s, `./geo:Point`) names no own type. The rewrite of
+`param_capabilities.test.js`'s `*Point` case landed with `a-spread-destructure-of-a-cell-binds-no-names`.
+
+Tests: `__tests__/classes/param_capabilities.test.js`, "a header's types come from outside its body
+— compile errors": a file's header, one inside a List, a class's header; a class's header typed by a
+file-level type compiling.
+
+### Probed
+
+js compile, `main` (bc61bdc3) beside the branch; validation is shared.
+
+| Shape | `main` | branch |
+|---|---|---|
+| the ticket's: `*(coords: *Point)`, `term Point` in the file | compiles | refused |
+| `*(ps: *List[Point])` | compiles | refused |
+| `Box = *(p: *P) --> term P … end Box` | compiles | refused |
+| `term Q` at file level, `Box = *(q: *Q)` | compiles | compiles |
+| `*(coords: *Geo::Point)`, `use Geo = "./geo"` (the landed test) | compiles | compiles; runs |
+| the rest of the suite | | full js green |
