@@ -82,6 +82,12 @@ function callFnCode(ref, payload) {
     : `self.bv_call_fn(&${ref}, ${payload})`;
 }
 
+// A call of an address of ours held in a value (\`_addr\`, a field's): in a class, the class's own
+// function or lambda (its dispatch, as a function value's call is); else the actor's.
+export function selfAddrCall(posVals) {
+  return G.ctx.childSelfSendPrefix ? callFnCode('Value::String(_addr.clone())', `json!([${posVals}])`) : `self.self_send(&_addr, &bv_call_in(json!([${posVals}])))`;
+}
+
 // A call through a function value replies a Value; one whose type is known (marked on the call,
 // src/validate.js) is read into that type, strictly, there. Flagged, for the sites that take the
 // call's result as it comes (\`fnValueTyped\`).
@@ -1112,7 +1118,7 @@ ${subRegLines.join('\n')}
           return `${one ? 'BvObject::pack(&' : ''}{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
         ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") {
-            self.self_send(&_addr, &bv_call_in(json!([${posVals}])))
+            ${selfAddrCall(posVals)}
         } else {
             let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
             let send_id = seq.to_string();
@@ -1128,7 +1134,7 @@ ${subRegLines.join('\n')}
         return `{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
         ${rustUpArm(posVals, true)}if _addr == "#<:>" || _addr.starts_with("#<:") {
-            let _ = self.self_send(&_addr, &bv_call_in(json!([${posVals}])));
+            let _ = ${selfAddrCall(posVals)};
             Value::Null
         } else {
             let seq = self.send_seq.get(); self.send_seq.set(seq + 1);

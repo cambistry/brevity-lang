@@ -30,7 +30,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, rustObjectOf, instanceReceiverClass, heldInstance, rustDownArgs, rustUpArm, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustDownArgs, rustUpArm, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -990,7 +990,7 @@ function refCallbackReply(expr, typeEnv, I) {
   return [
     `{`,
     `${I}    let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv)};`,
-    `${I}    ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") { self.self_send(&_addr, &bv_call_in(json!([${posVals}]))) } else {`,
+    `${I}    ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") { ${selfAddrCall(posVals)} } else {`,
     `${I}        let seq = self.send_seq.get(); self.send_seq.set(seq + 1);`,
     `${I}        let send_id = seq.to_string();`,
     `${I}        let mut send_msg = Map::new();`,
