@@ -52,6 +52,20 @@ const script = `
     t Text = open("one.txt")
     return t
   }
+  @asFile = {
+    f = open("one.txt")
+    g File = f
+    t Text = g
+    return t
+  }
+  @asFileInLambda = {
+    return List.map(["one.txt"], (n Text) -> {
+      f = open(n)
+      g File = f
+      t Text = g
+      return t
+    })
+  }
   @directInLambda = {
     return List.map(["one.txt"], (n Text) -> {
       t Text = open(n)
@@ -102,6 +116,18 @@ describe('an actor a function returns, bound to Text', () => {
         { output: { id: '12', op: { $as: 'Text' }, ty: 'Type', to: 'File:6', fr: ':directInLambda:@0' } },
         { input: { id: '12', re: 'one', ty: 'Text' } },
         { output: { id: 'l', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+        { input: { id: 'g', op: 'asFile', fr: 'c' } },
+        { output: { id: '13', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '13', re: '#<File:7>', ty: 'File', fr: 'File' } },
+        { output: { id: '14', op: { $as: 'Text' }, ty: 'Type', to: 'File:7', fr: ':asFile' } },
+        { input: { id: '14', re: 'one', ty: 'Text' } },
+        { output: { id: 'g', re: 'one', ty: 'Text', to: 'c' } },
+        { input: { id: 'h', op: 'asFileInLambda', fr: 'c' } },
+        { output: { id: '15', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '15', re: '#<File:8>', ty: 'File', fr: 'File' } },
+        { output: { id: '16', op: { $as: 'Text' }, ty: 'Type', to: 'File:8', fr: ':asFileInLambda:@0' } },
+        { input: { id: '16', re: 'one', ty: 'Text' } },
+        { output: { id: 'h', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
       ],
     });
     // An instance numbers its own sends: its reply names the id it gave.
@@ -110,11 +136,11 @@ describe('an actor a function returns, bound to Text', () => {
       { output: { id: expect.any(String), op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~Reader:1:~make' } },
     );
     const [asked] = await expectActorBehavior(actor,
-      { input: { id: made.id, re: '#<File:7>', ty: 'File', fr: 'File', to: ':~Reader:1:~make' } },
-      { output: { id: expect.any(String), op: { $as: 'Text' }, ty: 'Type', to: 'File:7', fr: ':~Reader:1:read' } },
+      { input: { id: made.id, re: '#<File:9>', ty: 'File', fr: 'File', to: ':~Reader:1:~make' } },
+      { output: { id: expect.any(String), op: { $as: 'Text' }, ty: 'Type', to: 'File:9', fr: ':~Reader:1:read' } },
     );
     await expectActorBehavior(actor,
-      { input: { id: asked.id, re: 'one', ty: 'Text', fr: 'File:7', to: ':~Reader:1:read' } },
+      { input: { id: asked.id, re: 'one', ty: 'Text', fr: 'File:9', to: ':~Reader:1:read' } },
       { output: { id: 'k', re: 'one', ty: 'Text', to: 'c' } },
     );
   });

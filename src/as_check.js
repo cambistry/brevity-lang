@@ -450,6 +450,17 @@ export function lowerAs(ast) {
         return;
       }
     }
+    // A name holding an actor bound to its own type, or to Anything, is that actor: bound as it
+    // is, not asked (\`p One = o\`, o holding a One). Another type asks it (\`t Text = o\`).
+    if (s.type === 'TypedAssign' && s.value?.type === 'Identifier' && isActorSource(s.value)) {
+      const held = localTypes.get(s.value.name) ?? s.value.ty ?? env.get(s.value.name);
+      if (s.typeNameEnc === 'Anything' || (held !== undefined && JSON.stringify(s.typeNameEnc) === JSON.stringify(held))) {
+        s.type = 'Assign';
+        out.push(s);
+        bindScope(s, env);
+        return;
+      }
+    }
     if (s.type === 'TypedAssign' || s.type === 'RefDecl') {
       visit(s.value, env);
       lowerTypedBind(s, env, out);
