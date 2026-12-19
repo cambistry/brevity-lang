@@ -764,6 +764,21 @@ describe('a value that isn\'t a function is not called — compile errors', () =
     `)).toThrow("'s' is a Text, which isn't called");
   });
 
+  it('a file-level tuple', () => {
+    expect(() => compileSource(`
+      pair = (3, "a")
+      @b = (n Integer) -> pair(n)
+    `)).toThrow("'pair' is a tuple, which isn't called");
+  });
+
+  it('a file-level tuple holding a function', () => {
+    expect(() => compileSource(`
+      g = (x Integer) -> x
+      mixed = (&g, 3)
+      @c = (n Integer) -> mixed(n)
+    `)).toThrow("'mixed' is a tuple, which isn't called");
+  });
+
   it('a tuple bound in a body', () => {
     expect(() => compileSource(`
       @d = (n Integer) -> {
