@@ -42,34 +42,33 @@ and the Tuple as a plain object, which `bv_call_in` takes for the call's named a
 - Rows in `__tests__/values/values_describe_themselves.test.js`, every target: launched and
   called directly.
 
-## Blocked
+## Done
 
-Waits on two tickets, each half of this one built on another:
-- `js-a-tuple-through-a-lambda-s-or-an-instance-s-anything-param-replies-wrongly` (Queued): js
-  tags the Tuple `ty: {}`; this ticket's test of the Tuple, every target, needs it.
-- `rust-a-function-in-a-list-of-mixed-types-is-tagged-text` (Review): on its branch a function
-  reference is its address on erlang and rust; on `main` it goes as the op `~g`.
+On `t/a-function-value-or-tuple-given-to-an-instance-s-anything-param`, from `main` e3078268 (both tickets it waited on landed).
 
-Probed (2026-12-18), the ticket's shape (its `b.put(…)` written `b.put(…)...` launched, `put.`
-being silent; and a direct call through `@keep! = (x Anything) -> { n <- x }`), both ways alike:
+- An instance call's args were built without regard to the class's function called: a function
+  value went as its address alone (tagged Text where it's held), a Tuple, on rust, as a plain
+  object, which the call took for its named args. Each positional given to a param of Anything
+  or a union is held as what it is, as an own call's is: a function value its address and
+  signature, a Tuple whole (rust `TupleAsValue`).
+  - Erlang: `erlInstanceCallArg` (src/codegen/erlang/expressions.js), from `erlDynArgs` split to
+    take any function's declaration; the three instance-call sites use it.
+  - Rust: `rustInstanceDynArg` in `instancePayload` (src/codegen/rust/expressions.js); the two
+    statement-form instance calls build their args with `instancePayload` (they had copies of it,
+    src/codegen/rust/statements.js).
+- Tests, `values/values_describe_themselves.test.js`, "a function value and a Tuple given to an
+  instance's Anything param: launched, called, bound; replied back": with `@pairCls`; every
+  target.
 
-| | `main` (2bfac507) | that branch |
+### Probed
+
+| Shape | `main` js / erlang / rust | branch, all three |
 |---|---|---|
-| `&g`, js | `#<:~g>`, its `%f` tag | the same |
-| `&g`, erlang and rust | `re: '~g', ty: 'Text'` | `re: '#<:~g>'` (escaped), `ty: 'Text'`: an address, held as Text |
-| the Tuple, js | `ty: {}` | the same |
-| the Tuple, erlang | right | right |
-| the Tuple, rust | `re: null, ty: 'null'` | the same |
-
-Next, once both land: an instance call's arg to an `Anything` or union param held as what it is,
-as an own call's (erlang `erlDynArgs`, rust `rustDynArg`, `TupleAsValue`): a function value its
-address and signature (`bv_dyn`), a Tuple held as one; the rows in
-`values/values_describe_themselves.test.js`, every target, launched and direct; the Probed table;
-the full suite.
-
-Also (2026-12-18): `js-a-tuple-through-a-lambda-s-or-an-instance-s-anything-param-replies-wrongly`
-(its branch) fixes js's half of the Tuple (`bx.pass((head: 1, tail: 2))` right on js and erlang),
-and rust's Tuple given through a function value and to an inlined lambda's `Anything` param;
-rust's instance call is still `re: null` there, this ticket's. Its row,
-`@pairCls = { return bx.pass((head: 1, tail: 2)) }` (`Box` declares `@pass = (x Anything) -> x`),
-goes in `values/values_describe_themselves.test.js` with this ticket's work.
+| `b.put(&g)...`, then `b.get()` (ticket) | right / `#<:~g>` as Text / the same | `#<:~g>`, its `%f` tag |
+| `b.put((a: 1, b: "x"))...` (ticket) | right / right / `re: null` | `{ a: 1, b: 'x' }` |
+| `b.keep!(&g)`, called | as the launched | right |
+| `b.keep!((a: 1, b: "x"))`, called | as the launched | right |
+| `r = b.keep!(&g)`, bound | right / Text / Text | right |
+| the Tuple in a lambda | right / right / `null` | right |
+| the Tuple in a class's function | right, all | right |
+| `bx.pass((head: 1, tail: 2))` | right, all | right |
