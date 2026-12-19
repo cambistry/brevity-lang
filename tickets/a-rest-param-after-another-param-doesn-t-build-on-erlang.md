@@ -1,5 +1,6 @@
 ---
 created: 2026-12-15
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-rest-param-after-another-param-doesn-t-build-on-erlang
 ---
 # A rest param after another param doesn't build on erlang
 

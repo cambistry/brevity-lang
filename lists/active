@@ -1,4 +1,3 @@
 inter-actor-piping
-a-rest-param-after-another-param-doesn-t-build-on-erlang
 a-lambda-passed-as-an-arg-is-not-checked-against-its-param
 run-the-reply-shape-report-s-programs-in-the-suite
