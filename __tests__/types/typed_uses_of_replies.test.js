@@ -2,7 +2,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 
 // Another actor's reply at a typed use, as the bv board writes them (kanban/bv/__main__.bv,
 // view/editor.bv): compared with a literal in a condition, in a handler and in a map's function,
-// and as an if's branch beside a literal, bound typed.
+// unbraced and braced, and in a lambda local; and as an if's branch beside a literal, bound typed.
 
 const script = `
   use Carry = "/carry"
@@ -11,6 +11,11 @@ const script = `
     "many"
   }
   @keyedEach = (ks List[Text]) -> List.map(ks) (k Text) -> { if (Carry.keyed(k) == 1) "one" else "many" }
+  @keyedEachBare = (ks List[Text]) -> List.map(ks) (k Text) -> if (Carry.keyed(k) == 1) "one" else "many"
+  @keyedLocal = (k Text) -> {
+    w = () -> if (Carry.keyed(k) == 1) "one" else "many"
+    w()
+  }
   @saved! = (k Text) : Text -> {
     r Text = if (k == "") "unchanged" else Carry.save!(k)
     r
@@ -39,6 +44,19 @@ describe('typed uses of another actor\'s reply', () => {
       { output: expect.objectContaining({ id: '1', op: { keyed: 'j' }, to: '/carry' }) },
       { input: { id: '1', re: 1, ty: 'Integer' } },
       { output: { id: '9', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('compared with a literal in an unbraced map function, and in a lambda local', async () => {
+    await expectActorBehavior(await createActor(script, { compileOptions: { remotes } }),
+      { input: { id: '9', op: { keyedEachBare: 'j' }, ty: ['%t', 'List', 'Text'], fr: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: { keyed: 'j' }, to: '/carry' }) },
+      { input: { id: '1', re: 1, ty: 'Integer' } },
+      { output: { id: '9', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { input: { id: '8', op: { keyedLocal: 'j' }, ty: 'Text', fr: 'c' } },
+      { output: expect.objectContaining({ id: '2', op: { keyed: 'j' }, to: '/carry' }) },
+      { input: { id: '2', re: 1, ty: 'Integer' } },
+      { output: { id: '8', re: 'one', ty: 'Text', to: 'c' } },
     );
   });
 
