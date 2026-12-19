@@ -4,3 +4,4 @@ a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-local-function-called-twice-moves-its-argument
 a-lambda-passed-as-an-arg-is-not-checked-against-its-param
 run-the-reply-shape-report-s-programs-in-the-suite
+a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one
