@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name
+commit: https://github.com/cambistry/brevity-lang/commit/208062c93716b62618f6349cba64fb04ffc06ff0
 ---
 # A file-level destructure of a tuple local asks a type for a hidden name
 
