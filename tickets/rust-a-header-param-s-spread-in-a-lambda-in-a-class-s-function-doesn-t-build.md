@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-header-param-s-spread-in-a-lambda-in-a-class-s-function-doesn-t-build
 ---
 # Rust: a header param's spread in a lambda in a class's function doesn't build
 
