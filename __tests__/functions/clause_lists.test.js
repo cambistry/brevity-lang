@@ -310,6 +310,8 @@ describe('an overload\'s clauses differ in profile', () => {
       return p, q, z
     }
     @nested = (n Integer) -> n |> (0 -> "z", (m Integer) -> m |> (1 -> "one", else -> "many"))
+    count = (1 -> "one", else -> "many")
+    @nestedCall = (n Integer) -> n |> (0 -> "z", (m Integer) -> count(m))
     @inClass = (n Integer) -> {
       p, q = C(10).pick(n)
       return p, q
@@ -362,7 +364,7 @@ describe('an overload\'s clauses differ in profile', () => {
     );
   });
 
-  it('in a clause\'s body, another', async () => {
+  it('in a clause\'s body, another, piped into or called', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { nested: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 'many', ty: 'Text', to: 'c' } },
@@ -370,6 +372,10 @@ describe('an overload\'s clauses differ in profile', () => {
       { output: { id: '2', re: 'one', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: { nested: 0 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 'z', ty: 'Text', to: 'c' } },
+      { input: { id: '4', op: { nestedCall: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: 'many', ty: 'Text', to: 'c' } },
+      { input: { id: '5', op: { nestedCall: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '5', re: 'one', ty: 'Text', to: 'c' } },
     );
   });
 
