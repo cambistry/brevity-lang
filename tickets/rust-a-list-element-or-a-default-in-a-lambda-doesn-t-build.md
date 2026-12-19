@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build
 ---
 # Rust: a List's element or a default, in a lambda, doesn't build
 
