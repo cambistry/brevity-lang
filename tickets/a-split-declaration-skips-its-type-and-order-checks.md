@@ -175,3 +175,41 @@ gap; `values/index.md` keeps this branch's rule, with `main`'s Point example and
 | file `x Integer`, a function with its own param `x` | compiles | compiles |
 | file `x Integer`, never read | compiles | compiles |
 | file `x Integer`, a function assigning `x = 3` | refused: "Cannot re-bind 'x' inside a function" | refused: read before it's assigned |
+
+## Sent back from review (2026-12-18)
+
+Reviewed at 61934293. The user: a file is an actor scope, so a split declaration, its first bind and a
+rebind work the same at file level as in a body; and a later assignment is a rebind, not an
+error. The branch refuses a second assignment ("assigned once"), in a body and at file level:
+
+```brevity
+x Integer
+x = 1
+x = 2          \ branch: 'x' is assigned twice (line 5); main: compiles, the second wins
+```
+
+while the one-line form `x Integer = 1`, then `x = 2`, compiles on both. At file level a
+same-type rebind is an internal error on `main`:
+
+```brevity
+xs = [1]
+@f = { return xs }
+xs = [2]       \ main: internal: 'xs' was bound with no type
+```
+
+Kept as built: both branches of an `if` assigning it as their last statement (the `if` is the
+bind's value); the file-level split form.
+
+Before readying again:
+1. Drop the assigned-once rule, in a body and at file level. A later assignment is a rebind held
+   to the declared type: `x = 2` compiles, `x = "a"` is refused (a rebind keeps its name's type).
+2. Keep the other checks: a read before the first assignment; an assignment not made on every path.
+3. File level follows the body's rule: the split form, its first bind and a rebind. The case above
+   replies `[2]`. A handler reading a rebound file-level name sees the value it holds once the
+   actor is made, wherever the handler is written (a default; the lines run in order as the
+   actor is made, handlers after).
+4. Tests, every target: `assigned twice` becomes a runtime case replying `2`, in a body and at
+   file level, with a refused `x = "a"` beside each; a name assigned by an `if`'s branches,
+   rebound after it.
+5. `notes/split-declarations-2026-12-17.md`: file level and body share one rule; its open item
+   closed. Close `a-split-declaration-rebinds-as-the-one-line-form-does` as settled here.

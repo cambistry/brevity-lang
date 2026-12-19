@@ -57,4 +57,6 @@ Also seen: a file-level name bound twice (`xs = [1]`, later `xs = ["a"]`) is
   kind: terms, Lists by element, functions by signature, actors by class, tuples by shape.
 - Compile-error tests for each kind above, one source per case; a same-type rebind of each
   still compiling and replying, every target.
-- The file-level double bind refused by that check, not an internal error.
+- At file level, as in a body (a file is an actor scope, the user 2026-12-18): a same-type
+  rebind works (`xs = [1]`, later `xs = [2]`; a handler sees `[2]`), and only a change of type
+  (`xs = ["a"]`) is refused by that check, not an internal error.
