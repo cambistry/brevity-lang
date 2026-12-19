@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-cell-typed-as-a-function-s-signature-isn-t-called
+commit: https://github.com/cambistry/brevity-lang/commit/7d6631d60b9e9fd29532f10eff3aae2c18d218d6
 ---
 # A cell typed as a function's signature isn't called
 
