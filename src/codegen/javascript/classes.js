@@ -1269,9 +1269,10 @@ ${fieldSection ? fieldSection + '\n' : ''}
       }
       m = _bv_sorted(_bv_op_out(m));${actor.name ? '' : `
       // A function of ours whose value leaves us is answered at its address from then on
-      // (_receive), as an instance is once it's published.
+      // (_receive), as an instance is once it's published. A lambda's (\`#<:one:@0>\`) is
+      // answered at its address already.
       _bv_message_map(m, (v, t) => {
-        if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>')) this.#_fnOut.add(v.slice(3, -1));
+        if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@')) this.#_fnOut.add(v.slice(3, -1));
         return v;
       });`}
       b.post(m);
