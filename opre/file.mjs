@@ -57,8 +57,8 @@ const RECHECK_MS = 250;
 const versionOf = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // The host's File service. `post` sends a message from it; `onRead(path)`, if given, hears each
-// read from disk.
-export function createFiles({ post, onRead }) {
+// read from disk; `read(path)` reads one (a test's can remove the file first).
+export function createFiles({ post, onRead, read = readFileSync }) {
   const byPath = new Map();   // absolute path → representative
   const byId = new Map();     // id → representative
   const listeners = [];       // told of each path whose content changes (a Dir)
@@ -89,10 +89,13 @@ export function createFiles({ post, onRead }) {
   // time to the nanosecond, its inode), so a file read twice unchanged is read once.
   const current = (rep) => {
     let st;
-    try { st = statSync(rep.abs, { bigint: true }); } catch { rep.seen = null; return { text: null, version: null }; }
+    const missing = () => { rep.seen = null; return { text: null, version: null }; };
+    try { st = statSync(rep.abs, { bigint: true }); } catch { return missing(); }
     const stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
     if (rep.seen?.stamp === stamp) return rep.seen.now;
-    const bytes = readFileSync(rep.abs);
+    // Gone since its stat (a checkout, a stash): missing, as one gone before it is.
+    let bytes;
+    try { bytes = read(rep.abs); } catch (err) { if (err?.code === 'ENOENT') return missing(); throw err; }
     onRead?.(rep.abs);
     const now = { text: bytes.toString('utf8'), version: versionOf(bytes) };
     rep.seen = { stamp, now };
