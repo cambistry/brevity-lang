@@ -1588,7 +1588,12 @@ const isReduceFold = (expr) => /^\{ let (mut _acc: Value|_cv) = /.test(expr) || 
 // waited on, or its reply's one value.
 export const isValueCode = (expr) => /^(self|actor)\.(state|refs)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(expr)
   || isFieldRead(expr) || isElementRead(expr) || isReduceFold(expr) || isFnValueCall(expr) || isAwaitedReply(expr) || (RUST_ONE_END.test(expr) && !expr.startsWith('(&'))
-  || /^\(\{ let _l = [^]* \}\)$/.test(expr);
+  || /^\(\{ let _l = [^]* \}\)$/.test(expr) || isPackedOne(expr);
+
+// A reply taken to its one value in a block (\`{ let _r = …; BvObject::pack(&_r).one() }\`, an
+// instance's field read): a Value.
+const PACKED_ONE_END = new RegExp(`^\\{ let _r = [^]*; BvObject::pack\\(&_r\\)${RUST_ONE.source} \\}$`);
+const isPackedOne = (expr) => PACKED_ONE_END.test(expr);
 
 // A call sent and waited on: its reply's Value (\`self.await_response\`, its block's last line).
 const isAwaitedReply = (expr) => /^\{[^]*self\.await_response\(&send_id\)\s*\}$/.test(expr);

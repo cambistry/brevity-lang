@@ -24,6 +24,15 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     @param = { return b.label }
     @paramNamed = { return l: b.label }
     @paramWhole = { b.label }
+    @inIfPlain = (c Boolean) -> {
+      return if (c) b.label else "z"
+    }
+    @inIfNamed = { return l: if (true) b.label else "z" }
+    @inIfCell = { return if (true) b.n else 0 }
+    @inIf = {
+      w = (c Boolean) -> if (c) b.label else "z"
+      return w(true)
+    }
     @lamParam = {
       w = () -> b.label
       return w()
@@ -107,6 +116,21 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { output: { id: '2', re: { l: 'y' }, ty: { l: 'Text' }, to: 'c' } },
       { input: { id: '3', op: 'paramWhole', fr: 'c' } },
       { output: { id: '3', re: 'y', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('in an if beside a literal: its published param, either side, named, in a lambda; its cell', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { inIfPlain: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: { inIfPlain: false }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '2', re: 'z', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: 'inIfNamed', fr: 'c' } },
+      { output: { id: '3', re: { l: 'y' }, ty: { l: 'Text' }, to: 'c' } },
+      { input: { id: '4', op: 'inIfCell', fr: 'c' } },
+      { output: { id: '4', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '5', op: 'inIf', fr: 'c' } },
+      { output: { id: '5', re: 'y', ty: 'Text', to: 'c' } },
     );
   });
 
