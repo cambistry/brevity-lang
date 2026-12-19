@@ -45,8 +45,14 @@ w = Lib.Worker("indexer")
   alone.
 - Severed from home on the adopter's side: no local message from its home file reaches it, and a
   retransfer to another adopter changes nothing it can name there.
-- Home names stay usable: it calls them, holds and queries what they answer. A call home carries
-  `fr` as home names the instance, and its reply comes back on that link by id.
+- Home names stay usable: it calls them, holds and queries what they answer.
+- The instance is compiled as any instance of its home file, in the home frame; the port adapter
+  translates between frames. `w.run` arrives `{ op: "run" }` and routes to `:Worker:1:run`; a call
+  home carries `fr: ":Worker:1:run"` and its reply routes there; out to the adopter
+  `:Worker:1:run` is `:run`, `:Worker:1` is `:`.
+- The adapter translates only addresses under the instance's prefix. An address the adopter hands
+  in is recorded and given a token under that prefix, which the adapter sends back out to the
+  adopter's address. Home can't request `:Worker:1:…`: the adapter is the only way in.
 - A home name can't cross to the adopter's side: replying one, or passing it to something the
   adopter gave, is a compile error.
 - Ported instances nest: one a ported constructor hosts is under the port, one level at each.
