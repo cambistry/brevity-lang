@@ -34,3 +34,20 @@ Not checked: erlang and rust for the same shape. Related: `a-one-slot-tuple-is-i
 Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. No test passes a `*List[…]` cell, or a `List.map` of one, as a `use` service call's arg. Wants: one, asserting the op goes out as a plain List (`op: [[['a', 'b']], 'count'], ty: ['%t', 'List', ['Text', 'Text']]`).
 
 What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
+
+## Done
+
+On `t/a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js`, test
+only: the fix is on `main` (Rechecked 2026-12-15).
+
+- `functions/own_call_as_send_arg.test.js`, "a List cell, and a List function's value of it, go
+  as the List they hold": `Svc.count(xs)` with `xs *List[Text]`, and `Svc.count(List.map(xs) (x
+  Text) -> { x })`, each sent `op: { count: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']]`;
+  js, erlang, rust, browser.
+
+### Probed
+
+| Shape | `main` (e3078268) | branch |
+|---|---|---|
+| `Svc.count(xs)`, a List cell (ticket) | the plain List, all | the same, now tested |
+| `Svc.count(List.map(xs) …)` | the plain List, all | the same, now tested |
