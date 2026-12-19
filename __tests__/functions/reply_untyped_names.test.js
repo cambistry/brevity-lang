@@ -54,7 +54,10 @@ describe('a reply of an untyped local, by name', () => {
 // (`$as`), any other value is itself. Bound as anything, it's the value whatever it is.
 describe('a bind of a param of anything', () => {
   const script = `
-    Box = *{ @get = { return 2 } }
+    Box = *{
+      @get = { return 2 }
+      @add = (k Integer) -> { return k + 2 }
+    }
     @untyped = (an Anything) -> {
       v = an
       return v
@@ -88,6 +91,20 @@ describe('a bind of a param of anything', () => {
       b = Box()
       return @untyped(b)
     }
+    @called = {
+      b = Box()
+      w = @untyped(b)
+      return w.get()
+    }
+    @calledWithArg = {
+      b = Box()
+      w = @untyped(b)
+      return w.add(5)
+    }
+    @calledRemote = (a Anything) -> {
+      w = @untyped(a)
+      return w.get()
+    }
   `;
 
   it('untyped, typed anything, narrowed to its type; a Text value', async () => {
@@ -111,6 +128,17 @@ describe('a bind of a param of anything', () => {
       { output: { id: '2', re: 'x', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: 'actor', fr: 'c' } },
       { output: { id: '3', re: '#<:~Box:1>', ty: ':~Box', to: 'c' } },
+    );
+  });
+
+  it("a call on an actor replied through anything reaches it: ours, with an arg, and another's address", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'called', fr: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'calledWithArg', fr: 'c' } },
+      { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: { calledRemote: '#<ext>' }, ty: '*', fr: 'c' } },
+      { output: expect.objectContaining({ op: 'get', to: 'ext' }) },
     );
   });
 });

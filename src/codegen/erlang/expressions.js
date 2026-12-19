@@ -1100,20 +1100,14 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
     // A call's reply (\`d.c()\`, a member read on an actor) is packed: what it holds is its one value.
-    const to = holdsAddress(ctx, expr.object)
+    const byAddress = holdsAddress(ctx, expr.object) && !heldAnything(expr.object);
+    const to = byAddress
       ? `bv_to_addr_(${erlVarName(resolveSSAName(dotObjName, sCtx?.stmtIdx ?? 0, sCtx?.ssaEnv))})`
       : expr.object.type === 'DotCallExpr' ? `bv_object_one(${genExpr(ctx, expr.object, typeEnv, sCtx)})` : genExpr(ctx, expr.object, typeEnv, sCtx);
     const method = erlString(memberOp(expr.method));
     const v2 = erlSendVars(ctx);
-    // A value may hold an actor under us (`#<:x>`): bv_held_send_ runs it here,
-    // or sends it out (src/codegen/erlang/program.js).
-    const held = !holdsAddress(ctx, expr.object) && !(expr.method.endsWith('.') || expr.launched);
-    if (held) {
-      ctx.usesHeldSend = true;
-      if (positional.length === 0 && named.length === 0) return packed(expr, 'call', `bv_held_send_(${to}, ${method}, null)`);
-      const { opExpr, tyExpr } = erlArgSlots(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx));
-      return packed(expr, 'call', `bv_held_send_(${to}, ${opExpr}, ${tyExpr})`);
-    }
+    // A value may hold an actor under us (`#<:x>`).
+    if (!byAddress && !(expr.method.endsWith('.') || expr.launched)) return genHeldSend(ctx, expr, to, typeEnv, sCtx);
     const awaited = (code) => (expr.method.endsWith('.') || expr.launched ? code : packed(expr, 'call', code));
     if (positional.length === 0 && named.length === 0) {
       return awaited(`begin
@@ -1311,6 +1305,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     return genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx);
   }
   const isRemote = objName && ctx.remoteInstanceVars.has(objName);
+  if (objName && heldAnything(expr.object) && !expr.method.endsWith('.') && !expr.launched) return genHeldSend(ctx, expr, genExpr(ctx, expr.object, typeEnv, sCtx), typeEnv, sCtx);
   const isLocalInst = objName && holdsAddress(ctx, expr.object);
   const isChild = !isRemote && !isLocalInst && ((expr.object.type === 'FunctionCallExpr' && expr.object.callee?.type === 'Identifier' && ctx.actorInfo.has(expr.object.callee.name)) ||
     (expr.object.type === 'RefRead' && sCtx?.childActorRefs?.has(expr.object.name)) ||
@@ -1489,6 +1484,22 @@ function genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx) {
 // (\`mk().get()\`), an \`as\`, a List's element; a union with null by its one class
 // (classOfNullable).
 // A member of another actor, or a call's reply on one (\`d.c.n()\`), is reached through it, not here.
+// A name of anything may hold an actor of ours as well as an address (one a function of ours
+// replied through an \`Anything\`): a call on it is sent as held (bv_held_send_), which takes either.
+const heldAnything = (node) => node?.type === 'Identifier' && node.binding?.ty !== undefined && heldTy(node) === 'Anything';
+
+// A call on a value that may hold an actor under us: bv_held_send_ runs it here, or sends it out
+// (src/codegen/erlang/program.js).
+function genHeldSend(ctx, expr, to, typeEnv, sCtx) {
+  ctx.usesHeldSend = true;
+  const method = erlString(memberOp(expr.method));
+  const named = expr.args.filter(a => !a.positional);
+  const positional = expr.args.filter(a => a.positional);
+  if (positional.length === 0 && named.length === 0) return packed(expr, 'call', `bv_held_send_(${to}, ${method}, null)`);
+  const { opExpr, tyExpr } = erlArgSlots(positional, named, method, erlArgHelpers(ctx, typeEnv, sCtx));
+  return packed(expr, 'call', `bv_held_send_(${to}, ${opExpr}, ${tyExpr})`);
+}
+
 // A name holding an actor's address, a call on it going to its value: a dependency's construction
 // it binds (localInstanceVars), or a local whose type says nothing of what it holds (none, or
 // \`Anything\`), or names a class of another file.

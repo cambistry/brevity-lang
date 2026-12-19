@@ -2514,6 +2514,7 @@ bv_held_send_(To, Op, Ty) ->
 
 %% A value that is an actor's pid (one a function of ours built and returned) is
 %% called directly.
+bv_held_reply_({bv_dyn, V_, _}, Op, Ty) -> bv_held_reply_(V_, Op, Ty);
 bv_held_reply_(To, Op, Ty) when is_pid(To) ->
     {OpName_, Payload_} = bv_held_arg_(Op, Ty),
     bv_inst_call_(To, OpName_, Payload_);
