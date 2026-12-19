@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-local-s-term-value-as-a-handler-s-tail-doesn-t-build
 ---
 # rust: a lambda local's term value as a handler's tail doesn't build
 
