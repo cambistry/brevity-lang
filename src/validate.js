@@ -2008,6 +2008,7 @@ function validateProgram(ast, options = {}) {
   checkTypedValues(ast);
   // The bodies were checked before these types were found: a typed bind of such a name, now.
   checkLateNameBinds(ast, actorByName);
+  checkFunctionRebinds(ast);
   // A List's destructure of a call, its items typed: a bind of the call's List first.
   lowerListDestructureCalls(ast);
   registerServiceTypes(ast, remotesParsed);
@@ -6184,6 +6185,38 @@ function lowerListDestructureCalls(ast) {
 // item's, a lambda's param's: a \`sub\` handler's, an \`over\`'s), marked \`lateCheck\` where the
 // body's check met it: checked against the name's type now (src/typing.js), as one known then is
 // (checkAnnotationValue).
+// A name bound to a function (a lambda, `&f`, a group of clauses) or to a constructor (a class's
+// or a term's name) is never bound again, whatever the new value: in a body as at file level, where
+// a second definition is a duplicate. Adding a clause to an overload (`f << …`) isn't binding it.
+function checkFunctionRebinds(ast) {
+  const typeNames = new Set([...(ast.types || []).map(t => t.name), ...(ast.actors || []).map(a => a.name).filter(Boolean)]);
+  const isBind = (st) => (st?.type === 'Assign' || st?.type === 'TypedAssign') && typeof st.name === 'string';
+  const kindOf = (st) => {
+    const v = st.value;
+    if (v?.type === 'Function' || v?.type === 'FnRef' || v?.type === 'FnAddress' || isFn(st.declares?.ty)) return 'a function';
+    if (v?.type === 'ActorValue' || (v?.type === 'Identifier' && typeNames.has(v.name))) return 'a constructor';
+    return null;
+  };
+  const scan = (stmts) => {
+    const held = new Map();
+    for (const st of stmts) {
+      if (!isBind(st) || st.value?.overloadMode) continue;
+      if (held.has(st.name)) {
+        const line = st.loc?.line ?? st.value?.loc?.line;
+        throw new Error(`'${st.name}' is bound to ${held.get(st.name)}, which is never bound again${line ? ` (line ${line})` : ''}: bind a new name`);
+      }
+      const kind = kindOf(st);
+      if (kind) held.set(st.name, kind);
+    }
+  };
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { if (n.some(isBind)) scan(n); n.forEach(walk); return; }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast.actors);
+}
+
 function checkLateNameBinds(ast, actorByName) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
