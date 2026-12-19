@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-cell-with-no-first-value-after-another-line-isn-t-declared
 ---
 # A cell with no first value, after another line, isn't declared
 
