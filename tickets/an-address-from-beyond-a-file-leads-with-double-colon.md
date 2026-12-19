@@ -1,6 +1,10 @@
 ---
 created: 2026-12-19
 ---
+
+## Superseded
+
+By `notes/addresses-are-rooted-at-the-file-2026-12-19.md` (2026-12-19): the `::` scheme it builds was replaced: a bare name is my parent's, and no marker counts depth. For Won't Do, the user's call.
 # An address from beyond a file leads with `::`
 
 `notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "`::` is a name according to my parent".

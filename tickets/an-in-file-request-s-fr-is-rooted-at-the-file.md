@@ -3,8 +3,11 @@ created: 2026-12-19
 ---
 # An in-file request's `fr` is rooted at the file
 
-`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A file is the root of its own namespace". Found 2026-12-19 on `main` e3078268f, the same on
-js, erlang and rust:
+`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A colon is mine; a bare name is my parent's". An address that leads with a colon is a
+path from the reader's root; a file's actors share the file's namespace, and the compiler writes
+each lexical reference as its root path.
+
+Found 2026-12-19 on `main` e3078268f, the same on js, erlang and rust, and right under the rule:
 
 ```brevity
 A = actor { @go = ()(:fr) -> { return fr } }
@@ -17,27 +20,37 @@ B = actor {
 @bToA = () : Text -> B.viaA()
 ```
 
-| Call | `fr` seen today | Wants |
-|---|---|---|
-| `outerToB` → B's `fn` | `:outerToB` | `@outerToB` |
-| B's `viaA` → A's `go` | `:~B:viaA` | `~B:viaA` |
-| the file's body → B's `fn` | `:` | none |
+| Call | `fr` |
+|---|---|
+| `outerToB` → B's `fn` | `:outerToB` |
+| B's `viaA` → A's `go` | `:~B:viaA` |
+| the file's body → B's `fn` | `:` |
 
-Each target hands the callee the caller's scope as the file writes it (erlang `bv_call_scope_`, js
-and rust alike), so it reads as internal to the callee. The routing beneath uses sentinels: js and
-rust call A from B as `__parent`, and js reaches A through a `$get` of `:~A` sent `__child`.
+The work is to pin the rule on every target and fix what breaks it, not to respell.
+
+## Order
+
+1 of 4 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor`).
+
+- **Depends on** nothing.
+- **Blocks** `a-use-name-is-the-file-s-own-in-an-address` and
+  `an-inner-actor-names-the-actor-around-it-by-its-root-path`, which extend the rule, and
+  `a-port-constructor`, whose boundary translates it.
 
 ## Work
 
-- `fr` names the calling function by its path from the file's root, no leading colon: private
-  names with `~`, public with `@` (the user, 2026-12-19). The body sends none.
-- A reply's `to` is that `fr`, so each spelling routes back.
-- `(:fr)` binds a request with none as null; its type is `(:fr)`'s own question
-  (`a-request-s-fr-binding-is-nullable`, Inbox).
-- Every place a scope is recorded by its `fr` (js `#_replyFrom`, subscriptions and `$unsub`)
-  keeps working: by sender and id.
-- Open in the note, a default taken here: the `@` in `fr: "@outerToB"`. If the note settles
-  public names otherwise, follow it.
+- Tests for the table, and each reply routed back by its `fr`.
+- An inner actor's lexical reference in a value is its root path: A's private `~h` handed out is
+  `#<:A:~h>`, the file's own `~h` is `#<:~h>`. Probe each target; where a spelling is relative
+  to the inner actor, fix it.
+- An instance's: `#<:~Box:1:fn>` from anywhere in the file.
+- A constructor's reply of itself is `:`, re-rooted by the first boundary
+  (`{ re: ":", ty: "Box" }` held as `:~Box:1`). Probe what each target writes.
+- What a file sends out keeps its colon (`fr: ":get"`, `:Box:1`): the host re-roots it as today.
+  Nothing outgoing changes here.
+- The runtimes route in-file with sentinels (js and rust call A from B as `__parent`; js reaches A
+  through a `$get` of `:~A` sent `__child`). Those may stay, as long as no `fr` a handler
+  reads shows one.
 
-Test (js, erlang, rust, browser): the script above, each `fr`, a reply routed back to each, and
-a subscription from an inner actor's function.
+Test (js, erlang, rust, browser): the script above, each `fr` and reply, an inner actor's private
+function value handed out and called back, and an instance's.

@@ -91,13 +91,10 @@ export {Instance, buildConstructor};
 
 - **The provider opts in on the constructor:** `@ctor = (args) -> port { body }`. The call is
   unchanged; the service doc marks it a port constructor.
-- **Addresses are rooted at the file, and `::` is a name according to my parent:** a ported
-  instance is the root of its own namespace under its adopter, as a file is under its host.
-  `notes/addresses-are-rooted-at-the-file-2026-12-19.md`.
-- Built by `a-port-actor`, then `a-port-constructor` (Queued), after the four addressing fix-ups in Queued:
-  `an-in-file-request-s-fr-is-rooted-at-the-file`, `a-use-name-is-the-file-s-own-in-an-address`,
-  `an-address-from-beyond-a-file-leads-with-double-colon`,
-  `an-inner-actor-names-the-actor-around-it-by-its-root-path`. Also filed:
-  `a-request-s-fr-binding-is-nullable` (Inbox).
-- Still open (in the note): the `@` spelling on the wire; how a message from the adopter's body
-  reads to the instance.
+- **A colon is mine, a bare name is my parent's,** and a ported instance is the root of its own
+  namespace under its adopter, severed from home. `notes/addresses-are-rooted-at-the-file-2026-12-19.md`.
+- Built by `a-port-constructor`, after `an-in-file-request-s-fr-is-rooted-at-the-file`,
+  `a-use-name-is-the-file-s-own-in-an-address` and
+  `an-inner-actor-names-the-actor-around-it-by-its-root-path`.
+- Open (in the note): transferring an actor into a port (`a-port-actor`); the port's negotiated
+  interface; `@` on the wire.

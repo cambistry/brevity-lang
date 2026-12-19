@@ -3,31 +3,31 @@ created: 2026-12-19
 ---
 # A `use` name is the file's own in an address
 
-`notes/addresses-are-rooted-at-the-file-2026-12-19.md`: a `use` name is the file's own, never its parent's.
+`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A `use` name is the file's own".
 
-`use File` is reached as `~File` (`to: "~File:2:read"`) and its reply comes back
-`fr: "~File:2:read"`, as the file named it. Today the host sets a service reply's `fr` to the `to`
-it was sent (`File:2:read`, opre/host.mjs, command.mjs, dir.mjs), and a sibling file's reply
-carries its path (`/model/a.bv`).
+`use File` is `:File` in the file (`to: ":File:2:read"`), and its reply comes back
+`fr: ":File:2:read"`. `use A = "./a"` likewise: `:A`. Today the file sends to the host's name
+(`File:2:read`), the host sets a service reply's `fr` to the `to` it was sent (opre/host.mjs,
+command.mjs, dir.mjs), and a sibling file's reply carries its path (`/model/a.bv`).
+
+It matters for ports: a port's `use` is resolved from its home, and a bare name inside a port
+means its adopter's.
 
 ## Order
 
-2 of 6 (`an-in-file-request-s-fr-is-rooted-at-the-file` → this → `an-address-from-beyond-a-file-leads-with-double-colon` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-actor` → `a-port-constructor`).
+2 of 4 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor`).
 
-- **Depends on** `an-in-file-request-s-fr-is-rooted-at-the-file`: `~Name` is that rule's spelling of a
-  name in the file.
-- **Blocks** `an-address-from-beyond-a-file-leads-with-double-colon`: there, a request from an actor
-  the file `use`s, unasked, arrives as `::…` beside this `~Name`.
+- **Depends on** `an-in-file-request-s-fr-is-rooted-at-the-file`: `:Name` is that rule's spelling
+  of a name in the file.
+- **Blocks** `a-port-constructor`: a ported instance's `use` must stay its own.
 
 ## Work
 
-- The `use` binding translates both ways: the file's `~Name…` to the host's address going out,
-  and the host's back to `~Name…` coming in. For a service (`use File`, `use Command`) and a file
-  (`use A = "./a"`, a reply arriving as `~A:…`).
-- A request from that same actor that the file didn't make arrives through the parent
-  (`::/model/a.bv`, `an-address-from-beyond-a-file-leads-with-double-colon`): two spellings of
-  one actor, by design.
-- `use File` beside a file-level `@File` can't collide (`~File` against `@File`).
+- The `use` binding translates both ways: `:Name…` to the parent's name going out, the parent's
+  back to `:Name…` coming in. For a service (`use File`, `use Command`, `use Dir`) and a file
+  (`use A = "./a"`).
+- A request from a `use`d file that this file didn't make arrives by its path
+  (`/model/a.bv:go`): two spellings of one actor, by design.
 
-Test (opre, every target): a service's reply and a sibling file's reply each read as `~Name`
-through `(:fr)`, and a reply to it routed back.
+Test (opre, every target): a service's reply and a sibling file's reply each read as `:Name`
+through `(:fr)`, and a call through a handle (`:File:2:read`) routed out and back.

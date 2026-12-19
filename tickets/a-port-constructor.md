@@ -3,7 +3,7 @@ created: 2026-12-19
 ---
 # A port constructor
 
-`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A port is a boundary of the same kind", from `inter-actor-piping`.
+`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A port is a boundary", from `inter-actor-piping`.
 
 ```brevity
 @Worker = (name Text) -> port {
@@ -25,24 +25,29 @@ w = Lib.Worker("indexer")
 
 ## Order
 
-6 of 6 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-address-from-beyond-a-file-leads-with-double-colon` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-actor` → this).
+4 of 4 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor`).
 
-- **Depends on** `a-port-actor` (the port boundary, as a singleton), and through it the four
-  addressing tickets.
+- **Depends on** the three before it.
 - **Blocks** nothing filed. `inter-actor-piping` is done when this lands.
 
 ## Work
 
 - `-> port` on a constructor: the provider opts in. `port` is a keyword only right after a
-  constructor's `->` (a param named `port` stays, `__tests__/xml/tags.test.js`).
-- The call is unchanged; the service doc marks a port constructor, and the binding's type says
-  it's a port.
-- The instance is the root of its own namespace: the adopter's addresses reach it under `::`
-  (`w.run(report)` hands it `&::::ui:onChange` for a callback from outside the adopter), and its
-  own go out under the adopter's name for it (`~w:run`).
-- A port that is itself the function (a constructor) has no `to` coming in and no `fr` going out.
-- Ported instances nest: an instance a ported constructor hosts is under the port.
-- Open in the note: how a message from the adopter's body (no `fr`) reads to the instance.
+  constructor's `->` (a param named `port` stays, `__tests__/xml/tags.test.js`). The call is
+  unchanged; the service doc marks a port constructor.
+- The instance's parent is its adopter. The boundary translates one level: the adopter's own `:x`
+  reaches it as bare `x`; its own `:y` goes out as the adopter's `:w:y`. A bare name the adopter
+  passes through goes on up unchanged.
+- It sends only to what it was handed or `use`d. The adopter resolves each call against its
+  record of what it handed in (as `across`/`calledBack` do in opre/host.mjs), never by spelling
+  alone.
+- Severed from home: no local message from its home file reaches it, and a retransfer to another
+  adopter changes nothing it can name.
+- A home name is callable from the port, never addressable: handing one out is a compile error.
+  A call home carries `fr` as home names the instance, and its reply comes back over the link by
+  id.
+- Ported instances nest: one a ported constructor hosts is under the port, one level at each.
 
-Test (opre, every target): the app above, the callback passed through (`::::`) and mediated
-(`relay = (msg Text) -> report(msg)`, `::`), and a ported constructor hosting an instance.
+Test (opre, every target): the app above; the callback passed through and mediated
+(`relay = (msg Text) -> report(msg)`); a port's `use` of a service; a call home; handing out a
+home name refused; a ported constructor hosting another.

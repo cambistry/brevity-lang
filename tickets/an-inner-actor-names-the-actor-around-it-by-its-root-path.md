@@ -1,30 +1,30 @@
 ---
 created: 2026-12-19
 ---
-# An inner actor names the actor around it by its root path
+# An instance names the actor holding it by its root path
 
-`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "`..` is the file system's".
+`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A value passed into an instance keeps its spelling" and "`..` is the file system's".
+Replaces `lambda-address-from-an-instance-2026-12-09.md` (deleted).
 
-An instance sees a function value of the actor around it as `&..:r:@0`
-(`lambda-address-from-an-instance-2026-12-09.md`; erlang and rust `bv_fn_down_`/`bv_fn_up_`,
-js's own forms). Under a file-rooted namespace that actor is named by its path from the file's
-root, and `..` in an address is reserved for the file system.
+An actor's lambda passed into an instance it holds is `#<..:r:@0>` there today, `#<..:..:r:@0>`
+in that instance's instance (erlang and rust `bv_fn_down_`/`bv_fn_up_`, js's own forms). Under the
+rule it's `#<:r:@0>` everywhere in the file, and a call through it goes to `r` by that path.
 
 ## Order
 
-4 of 6 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-address-from-beyond-a-file-leads-with-double-colon` → this → `a-port-actor` → `a-port-constructor`).
+3 of 4 (`an-in-file-request-s-fr-is-rooted-at-the-file` → `a-use-name-is-the-file-s-own-in-an-address` → `an-inner-actor-names-the-actor-around-it-by-its-root-path` → `a-port-constructor`).
 
 - **Depends on** `an-in-file-request-s-fr-is-rooted-at-the-file`: the root path is that rule's.
-  Independent of 2 and 3; queued after them only by the queue's order.
-- **Blocks** `a-port-actor` and `a-port-constructor`: an instance inside a ported actor is named by
-  its root path, never `..`.
+  Independent of `a-use-name-is-the-file-s-own-in-an-address`.
+- **Blocks** `a-port-constructor`: an instance inside a ported one is named by its root path.
 
 ## Work
 
-- A function value crossing into an instance, or back out, keeps its root path: `&~Box:1:make:@0`
-  is the same on both sides of the boundary, never rewritten with `..`.
-- `..` in an address is an error, as a path's token alone (`../lib/x` as a `use` path stays).
+- A function value crossing into an instance, or back out, keeps its spelling: never rewritten
+  with `..`.
+- `..` in an address is an error (a `use` path's `../` stays).
 - Every test and fixture writing `..:` in an address follows.
 
-Test (js, erlang, rust, browser): the cases of `lambda-address-from-an-instance-2026-12-09.md`, an
-actor's lambda passed into an instance it holds and called back, two levels deep.
+Test (js, erlang, rust, browser): an actor's lambda passed into an instance it holds and called
+back, two levels deep, a construction's arg and a field of a value passed in; one kept and called
+later.
