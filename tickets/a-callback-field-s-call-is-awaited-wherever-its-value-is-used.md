@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-callback-field-s-call-is-awaited-wherever-its-value-is-used
+commit: https://github.com/cambistry/brevity-lang/commit/68699bae98caccbbc547e0fc078e2d2c0fb9d598
 ---
 # A callback field's call is awaited wherever its value is used
 
