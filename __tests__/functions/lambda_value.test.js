@@ -12,6 +12,27 @@ describe('a lambda as a value', () => {
     @lam = { g = (k Integer) -> k + 1; return &g }
     @apply = (n Integer) -> { r Integer = transform(n); return r }
     @local = (n Integer) -> { g = (k Integer) -> k + 1; r Integer = g(n); return r }
+    @innerTail = {
+      w = () -> {
+        q = () -> 4
+        q()
+      }
+      return w()
+    }
+    @innerReturn = {
+      w = () -> {
+        q = () -> 5
+        return q()
+      }
+      return w()
+    }
+    @innerCaptures = (n Integer) -> {
+      w = (m Integer) -> {
+        q = (j Integer) -> j + m
+        return q(n)
+      }
+      return w(1)
+    }
 
     @one = () -> { { 1 } }
     @noop = () -->
@@ -51,6 +72,17 @@ describe('a lambda as a value', () => {
     await expectBehavior(script,
       { input: { id: '4', op: { local: 2 }, ty: 'Integer', fr: 't' } },
       { output: { id: '4', ty: 'Integer', re: 3, to: 't' } },
+    );
+  });
+
+  it("a lambda's own local function, called as its value, returned, and reading the names around it", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'innerTail', fr: 't' } },
+      { output: { id: '1', ty: 'Integer', re: 4, to: 't' } },
+      { input: { id: '2', op: 'innerReturn', fr: 't' } },
+      { output: { id: '2', ty: 'Integer', re: 5, to: 't' } },
+      { input: { id: '3', op: { innerCaptures: 10 }, ty: 'Integer', fr: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 11, to: 't' } },
     );
   });
 

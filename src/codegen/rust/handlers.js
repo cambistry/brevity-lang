@@ -294,8 +294,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
           const calleeName = expr.callee.name;
           // Local function definition (e.g. #value = { "ten" }) — inline body
           const localFn = functionAnalysis.fnDefs.get(calleeName);
-          // Only a function with no params can have its body generated in place.
-          if (localFn && !localFn.node.params?.length && !G.ctx.actorFnNames.has(calleeName)) {
+          // Only a function with no params can have its body generated in place, and one that
+          // binds no name of its own (\`q = () -> 4\`, then \`q()\`): its value alone is generated.
+          if (localFn && !localFn.node.params?.length && !bindsLocals(localFn.node.body) && !G.ctx.actorFnNames.has(calleeName)) {
             const fnNode = localFn.node;
             const fnBody = fnNode.body || [];
             if (precomputeGuardedFnCall(expr, fnBody, typeEnv, functionAnalysis, `_pvfn_${precomputeIdx}`, lines)) { precomputeIdx++; return; }
@@ -511,6 +512,9 @@ function lambdaValueLine(expr, retType, typeEnv) {
   return `                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`;
 }
 
+// Whether a body binds a name of its own before its value.
+const bindsLocals = (body) => (body || []).some(s => ['Assign', 'TypedAssign', 'RefDecl', 'DestructureAssign', 'ListDestructure'].includes(s?.type));
+
 function genRustLambdaArms(start, privateFns) {
   const arms = [];
   // Add lambda handler arms (registered during call site codegen + pre-init)
@@ -561,6 +565,12 @@ function genRustLambdaArms(start, privateFns) {
       );
       const mutableVars = findMutableVars(fnNode.body);
       const functionAnalysis = analyzeFunctions(fnNode.body, mutableVars);
+      // Its value with no reply written is generated after its statements (lambdaValueLine), as a
+      // handler's tail is: a local function it calls is bound for it.
+      if (!reply && !guards.length && !fnNode.body.some(s => s.type === 'Return')) {
+        const tail = bodyValue(fnNode.body);
+        if (tail) functionAnalysis.tailValue = tail.expr;
+      }
       // The lambda's own cells, read from their places, as a handler's are.
       const lambdaCells = new Set(fnNode.body.filter(s => s.type === 'RefDecl').map(s => s.name));
       const savedSsaScope = G.ctx.ssaScope;
@@ -976,8 +986,9 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
       if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier') {
         const calleeName = expr.callee.name;
         const localFn = functionAnalysis.fnDefs.get(calleeName);
-        // Only a function with no params can have its body generated in place.
-        if (localFn && !localFn.node.params?.length && !G.ctx.actorFnNames.has(calleeName)) {
+        // Only a function with no params can have its body generated in place, and one that
+        // binds no name of its own: its value alone is generated.
+        if (localFn && !localFn.node.params?.length && !bindsLocals(localFn.node.body) && !G.ctx.actorFnNames.has(calleeName)) {
           const fnNode = localFn.node;
           const fnBody = fnNode.body || [];
           if (precomputeGuardedFnCall(expr, fnBody, typeEnv, functionAnalysis, `_pvfn_${precomputeIdx}`, lines)) { precomputeIdx++; return; }
