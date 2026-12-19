@@ -929,6 +929,28 @@ const bodyScript = String.raw`
   }
 
   bump = (m Integer) -> m + 1
+
+  @R = *() -> {
+    @shadow = (m Integer) -> {
+      if m < 0 { return 0 }
+      g = (x Integer) -> x + 1
+      xs List[Integer] = over([1]) (z Integer) -> { z + m }
+      y Integer = reduce(0, xs) (a Integer, b Integer) -> { a + b }
+      return g(m) + m + y
+    }
+    @shadowNamed = (m: Integer) -> {
+      g = (x Integer) -> x + 1
+      return g(m)
+    }
+    q *Integer = 100
+    S = *() -> {
+      @shadow = (q Integer) -> {
+        g = (x Integer) -> x + 1
+        return g(q)
+      }
+    }
+    @shadowInner = (n Integer) -> { s = S(); x Integer = s.shadow(n); return x }
+  }
 `;
 
 describe('a function body contains it', () => {
@@ -1097,6 +1119,33 @@ describe('boundaries — a name reused where it may be', () => {
     await expectBehavior(bodyScript,
       { input: { id: '1', test: { op: { '~bump': 5 }, ty: 'Integer' }, fr: 't' } },
       { output: { id: '1', re: 6, ty: 'Integer', to: 't' } },
+    );
+  });
+
+  it('a class function\'s param reuses the file\'s cell: in a guard, a local call, a lambda and a tail', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: '$new', to: ':R', fr: 'c' } },
+      { output: { id: '1', re: '#<:R:1>', ty: ':R', to: 'c', fr: ':R' } },
+      { input: { id: '2', op: { shadow: 5 }, ty: 'Integer', to: ':R:1', fr: 'c' } },
+      { output: { id: '2', re: 17, ty: 'Integer', to: 'c', fr: ':R:1' } },
+    );
+  });
+
+  it('a class function\'s named param reuses the file\'s cell', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: '$new', to: ':R', fr: 'c' } },
+      { output: { id: '1', re: '#<:R:1>', ty: ':R', to: 'c', fr: ':R' } },
+      { input: { id: '2', op: { shadowNamed: { m: 5 } }, ty: { m: 'Integer' }, to: ':R:1', fr: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c', fr: ':R:1' } },
+    );
+  });
+
+  it('a nested class function\'s param reuses its enclosing class\'s cell', async () => {
+    await expectBehavior(bodyScript,
+      { input: { id: '1', op: '$new', to: ':R', fr: 'c' } },
+      { output: { id: '1', re: '#<:R:1>', ty: ':R', to: 'c', fr: ':R' } },
+      { input: { id: '2', op: { shadowInner: 5 }, ty: 'Integer', to: ':R:1', fr: 'c' } },
+      { output: { id: '2', re: 6, ty: 'Integer', to: 'c', fr: ':R:1' } },
     );
   });
 });

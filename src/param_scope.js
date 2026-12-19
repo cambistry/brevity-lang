@@ -51,7 +51,7 @@ function scopeParams(node, outer, taken) {
   }
   if (!node || typeof node !== 'object') return;
   if ((node.type === 'Actor' && Array.isArray(node.functions))) {
-    scopeActor(node, taken);
+    scopeActor(node, taken, outer);
     return;
   }
   if ((node.type === 'Function' || node.type === 'FunctionDecl') && node.params) {
@@ -70,16 +70,28 @@ function scopeParams(node, outer, taken) {
   for (const value of Object.values(node)) scopeParams(value, outer, taken);
 }
 
-function scopeActor(actor, taken) {
-  const outer = new Set([
-    ...(actor.stateVarDecls || []).map(d => d.name),
-    ...(actor.initParams || []).map(p => p.name),
-    ...(actor.functions || []).map(f => f.name),
-  ].filter(Boolean));
-  scopeParams(actor.functions, outer, taken);
+const namesOf = (actor) => [
+  ...(actor.stateVarDecls || []).map(d => d.name),
+  ...(actor.initParams || []).map(p => p.name),
+  ...(actor.functions || []).map(f => f.name),
+].filter(Boolean);
+
+// An actor's functions see its own names and those around it.
+function scopeActor(actor, taken, around) {
+  scopeParams(actor.functions, new Set([...around, ...namesOf(actor)]), taken);
 }
 
+// A class's functions see the names of every actor it's declared in, out to the file's, so a
+// param shadows those as well.
 export function lowerParamScope(ast) {
   const taken = new Set();
-  for (const actor of ast.actors || []) scopeActor(actor, taken);
+  const actors = ast.actors || [];
+  const file = actors.find(a => !a.name);
+  const byName = new Map(actors.filter(a => a.name).map(a => [a.name, a]));
+  for (const actor of actors) {
+    const outer = new Set(namesOf(actor));
+    for (let a = byName.get(actor.enclosing); a; a = byName.get(a.enclosing)) namesOf(a).forEach(n => outer.add(n));
+    if (actor.name && file) namesOf(file).forEach(n => outer.add(n));
+    scopeActor(actor, taken, outer);
+  }
 }
