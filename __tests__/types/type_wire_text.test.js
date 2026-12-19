@@ -117,7 +117,66 @@ describe('a typed value a dependency replies or publishes', () => {
       (t) = ...last
       return Text.size(t)
     }
+    @note = () -> {
+      n = Svc.note()
+      (t) = ...n
+      return Text.size(t)
+    }
+    @noteTyped = () -> {
+      n Svc::Note = Svc.note()
+      (t) = ...n
+      return Text.size(t)
+    }
+    @noteAs = () -> {
+      n = Svc.note() as Svc::Note
+      (t) = ...n
+      return Text.size(t)
+    }
+    @noteWhole = () -> {
+      n = Svc.note()
+      return n
+    }
+    @noteInLambda = () -> {
+      f = () -> {
+        n = Svc.note()
+        (t) = ...n
+        return Text.size(t)
+      }
+      return f()
+    }
   `;
+
+  it('replied alone, bound untyped, to its type and through as', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'a', op: 'note', fr: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: 'note', to: './svc' }) },
+      { input: { id: '1', re: 'abc', ty: ':Note', to: ':note', fr: './svc' } },
+      { output: { id: 'a', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: 'b', op: 'noteTyped', fr: 'c' } },
+      { output: expect.objectContaining({ id: '2', op: 'note', to: './svc' }) },
+      { input: { id: '2', re: 'abcd', ty: ':Note', to: ':noteTyped', fr: './svc' } },
+      { output: { id: 'b', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: 'd', op: 'noteAs', fr: 'c' } },
+      { output: expect.objectContaining({ id: '3', op: 'note', to: './svc' }) },
+      { input: { id: '3', re: 'ab', ty: ':Note', to: ':noteAs', fr: './svc' } },
+      { output: { id: 'd', re: 2, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('replied alone, replied on whole, and in a lambda', async () => {
+    const actor = await createActor(script, { compileOptions: { remotes } });
+    await expectActorBehavior(actor,
+      { input: { id: 'a', op: 'noteWhole', fr: 'c' } },
+      { output: expect.objectContaining({ id: '1', op: 'note', to: './svc' }) },
+      { input: { id: '1', re: 'abc', ty: ':Note', to: ':noteWhole', fr: './svc' } },
+      { output: { id: 'a', re: 'abc', ty: './svc:Note', to: 'c' } },
+      { input: { id: 'b', op: 'noteInLambda', fr: 'c' } },
+      { output: expect.objectContaining({ id: '2', op: 'note', to: './svc' }) },
+      { input: { id: '2', re: 'abcd', ty: ':Note', to: ':noteInLambda:f', fr: './svc' } },
+      { output: { id: 'b', re: 4, ty: 'Integer', to: 'c' } },
+    );
+  });
 
   it('replied in a List, comes in with its Text plain', async () => {
     const actor = await createActor(script, { compileOptions: { remotes } });

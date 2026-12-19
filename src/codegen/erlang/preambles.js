@@ -1155,11 +1155,12 @@ bv_object_pack(V) -> erlang:error({bv_untyped_pack, V}).
 %% else by the tag of that type, never by its shape.
 bv_object_typed_({Pos_, Named_} = V, _) when is_list(Pos_), is_list(Named_) -> V;
 %% A reply tagged with a type this program doesn't know (a dependency's tag spelled with its local
-%% name, an unknown authority) comes in as the type the caller expects.
+%% name, an unknown authority) comes in as the type the caller expects: its value, held with the
+%% tag it came with, read as that type.
 bv_object_typed_({bv_re, Re, Ty} = V, Want) when is_binary(Ty), is_binary(Want) ->
     case binary:match(Ty, <<":">>) =/= nomatch andalso (bv_mod_()):bv_type_name(Ty) =:= undefined
             andalso (bv_mod_()):bv_type_name(Want) =/= undefined of
-        true -> bv_object_pack({bv_re, (bv_mod_()):bv_unwire_reply(Re, Want), Want});
+        true -> bv_object_pack({bv_re, (bv_mod_()):bv_unwire_reply(bv_undyn_(Re), Want), Want});
         false -> bv_object_pack(V)
     end;
 bv_object_typed_({bv_re, _, _} = V, _) -> bv_object_pack(V);
