@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-function-s-destructured-name-reads-the-file-s-binding-of-that-name
+commit: https://github.com/cambistry/brevity-lang/commit/7dda03222bfe349bdfe00407357b9922568f3896
 ---
 # A class function's destructured name reads the file's binding of that name
 
