@@ -18,3 +18,11 @@ taken for a typed function (`f (…) -> (…) = …`), its List type for a signa
 
 Want: the cell compiles wherever it stands, its value a List, with a test (compiled and run, every
 target).
+
+## Blocked
+
+Fixed by `a-cell-with-no-first-value-after-another-line-isn-t-declared`'s branch: both came from
+one parser condition (a cell read only before the body's first function). That branch's test
+(`__tests__/operators/ref.test.js`, "ref — a file cell after a function") holds this ticket's
+shape, `fs *List[() -> (Integer)] = [() -> 1, () -> 2]` after a function, run on every target.
+Waits on it landing; then this one is done, with nothing of its own to land.
