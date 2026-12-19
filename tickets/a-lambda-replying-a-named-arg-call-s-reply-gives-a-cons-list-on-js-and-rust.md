@@ -31,3 +31,19 @@ shown = (created: Text) -> created
 Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it. No map lambda ends in a local bound to a named-arg call. Wants: one, replying `'2026-12-07'`, and two elements replying `['a', 'b']`.
 
 What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
+
+## Done
+
+On `t/a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust`, test only:
+the fix is on `main` (Rechecked 2026-12-15).
+
+- `functions/map_lambda_named_arg_call.test.js`, "a map's lambda ending in a local bound to a
+  named-arg call": the ticket's script, one element (`'2026-12-07'`, a List of one, `ty: ['%t',
+  'List', 'Text']`) and two (`['a', 'b']`); js, erlang, rust, browser.
+
+### Probed
+
+| Shape | `main` (e3078268) | branch |
+|---|---|---|
+| the ticket's map, one element | `'2026-12-07'`, `List[Text]`, all | the same, now tested |
+| two elements | `['a', 'b']`, all | the same, now tested |
