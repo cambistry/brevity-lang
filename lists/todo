@@ -3,12 +3,7 @@ a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 list-sort-given-a-function-by-name-says-the-name-is-not-defined
 a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-checked-against-their-params
 a-lambda-s-positional-param-for-a-named-slot-of-a-function-type
-an-in-file-request-s-fr-is-rooted-at-the-file
-a-use-name-is-the-file-s-own-in-an-address
 an-address-from-beyond-a-file-leads-with-double-colon
-an-inner-actor-names-the-actor-around-it-by-its-root-path
-a-port-actor
-a-port-constructor
 a-service-read-given-to-list-map-in-a-short-circuit-s-right-operand-isn-t-its-value
 decide-whether-a-file-can-be-a-type-reached-by-use
 retire-the-reply-shape-matrix-for-targeted-tests
