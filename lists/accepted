@@ -2,3 +2,4 @@ a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
 a-call-of-a-value-that-isn-t-a-function-isn-t-refused
 a-cell-typed-as-a-function-s-signature-isn-t-called
 a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust
+a-function-value-or-tuple-given-to-an-instance-s-anything-param
