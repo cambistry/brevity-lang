@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-service-read-in-a-short-circuit-operand-isn-t-its-value
+commit: https://github.com/cambistry/brevity-lang/commit/b7a3bca888be1a1739991293e48fbbff16af7efa
 ---
 # A service read given to a List function in a short-circuit's right operand isn't its value
 
