@@ -28,50 +28,33 @@ function passing its own private function.
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
 - `a private function passed by name to an instance`
 
-## Blocked
+## Done
 
-Waits on `rust-a-function-in-a-list-of-mixed-types-is-tagged-text` (Review) landing: on its branch
-a function referenced by name is its address on erlang and rust (`#<:~helper>`, cc1f0d85); on
-`main` erlang passes the bare op (`<<"~helper">>`), which only the actor holding it can read.
-This ticket builds on that.
+On `t/a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust`, from `main` e3078268 (`rust-a-function-in-a-list-of-mixed-types-is-tagged-text` landed).
 
-Probed (2026-12-18): `k.f(&helper)`, and a class's function passing its own private function
-(`Bx = *() -> { own = () : Integer -> { return 15 }; @pass = { return k.f(&own) } }`):
+- **Erlang and rust:** a private function's address (`#<:~helper>`) went down to an instance as it
+  is, which the instance reads as its own. Each actor's private functions are rows of the lambda
+  table (`ownFnArms`, src/codegen/send_scopes.js; `bv_lambda_arm_`, `bv_lambda_arm`), so on the
+  way down one is written as the instance sees it (`#<..:~helper>`), as a lambda is, and its call
+  comes back up to us.
+- **The overload kept by the instance (js too):** `&g` of an overload is a function value of ours
+  (`_bvFn`, a call of `~__clauses0`), which went down as it was: called later through the term
+  field the instance kept it in, its address was ours, and the instance read it as its own
+  (`(x) -> 0`), or sent to the closure's text. On the way down its address is written as the
+  instance sees it (`#_downArgs`, src/codegen/javascript/classes.js), and a send to a function
+  value goes to its address (`#send`, `_bv_sel`).
+- Tests, `functions/lambda_value.test.js`, "a private function by name; an overload kept by the
+  instance and called later, and one capturing a name of ours": every target.
+- **From a class's function passing its own private function** (the ticket's "also"): filed,
+  `a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors` (top of To Do). `k` is the file's instance, not the class's: a class's lambda given to it
+  fails the same, on every target, js included.
 
-| | `main` (2bfac507) | that branch |
+### Probed
+
+| Shape | `main` js / erlang / rust | branch js / erlang / rust |
 |---|---|---|
-| js | `14`; `15` | the same |
-| erlang | `ex: error`, both | the same |
-| rust | `ex: error`, both | the same |
-
-Cause, on that branch: the address goes down to the instance as `#<:~helper>`, which the instance
-reads as its own. A lambda's goes down parent-relative (`bv_fn_down_` erlang, `bv_fn_down` rust:
-`#<:@0>` to `#<..:@0>`, by `bv_lambda_arm_`), so the instance's call comes back up to us; an own
-function's isn't translated.
-
-Next, once it lands: translate an own function's address on the way down as a lambda's is (the
-actor has the function), both targets; the class case (a class's own private function, its
-address relative to the class's actor); runtime tests on every target; the Probed table; the
-full suite.
-
-Also (2026-12-18, working `an-overload-that-reads-its-function-s-names-is-no-value`): an overload
-in parens passed to an instance is a private function passed by name (`&g` is `&__clausesN`), and
-fails the same way, kept by the instance and called later; js too here (`ex: error`), on `main`:
-
-```brevity
-term Held(fn: (Integer) -> (Integer))
-Keeper = *{
-  h *Held = Held(fn: (x Integer) -> 0)
-  @keep! = (f (Integer) -> (Integer)) -> { h <- Held(fn: f) }
-  @later = (x Integer) -> { return h.fn(x) }
-}
-keeper = Keeper()
-@kept! = {
-  g = ((x Integer) -> x - 1, else -> -1)
-  keeper.keep!(&g)
-}
-@later = (x Integer) -> { return keeper.later(x) }
-```
-
-`kept!`, then `later(7)`: js `ex: error`; erlang and rust send `~__clauses0` bare. Want `6`, and the
-same with a closure (`g` reading a param of `kept!`), with a test on every target.
+| `k.f(&helper)` (ticket) | `14` / error / error | `14`, all |
+| `kept!` the overload, `later(7)` | error / sent bare / sent bare | `6`, all |
+| `keptWith!(3)`, a closure overload, `later(7)` | error / error / error | `4`, all |
+| a class's `own`, `k.f(&own)` | `15` / error / error | the same: `a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors` |
+| a class's lambda, `k.f(&g)` | error, all | the same: `a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors` |
