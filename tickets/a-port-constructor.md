@@ -35,17 +35,20 @@ w = Lib.Worker("indexer")
 - `-> port` on a constructor: the provider opts in. `port` is a keyword only right after a
   constructor's `->` (a param named `port` stays, `__tests__/xml/tags.test.js`). The call is
   unchanged; the service doc marks a port constructor.
-- The instance's parent is its adopter. The boundary translates one level: the adopter's own `:x`
+- The instance belongs to two spaces: toward its adopter, the root of its own namespace (its
+  parent the adopter); and its home file's lexical space, still its own. Toward the adopter the
+  boundary translates one level: the adopter's own `:x`
   reaches it as bare `x`; its own `:y` goes out as the adopter's `:w:y`. A bare name the adopter
   passes through goes on up unchanged.
 - It sends only to what it was handed or `use`d. The adopter resolves each call against its
   record of what it handed in (as `across`/`calledBack` do in opre/host.mjs), never by spelling
   alone.
-- Severed from home: no local message from its home file reaches it, and a retransfer to another
-  adopter changes nothing it can name.
-- A home name is callable from the port, never addressable: handing one out is a compile error.
-  A call home carries `fr` as home names the instance, and its reply comes back over the link by
-  id.
+- Severed from home on the adopter's side: no local message from its home file reaches it, and a
+  retransfer to another adopter changes nothing it can name there.
+- Home names stay usable: it calls them, holds and queries what they answer. A call home carries
+  `fr` as home names the instance, and its reply comes back on that link by id.
+- A home name can't cross to the adopter's side: replying one, or passing it to something the
+  adopter gave, is a compile error.
 - Ported instances nest: one a ported constructor hosts is under the port, one level at each.
 
 Test (opre, every target): the app above; the callback passed through and mediated
