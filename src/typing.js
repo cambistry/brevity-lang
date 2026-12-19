@@ -774,6 +774,12 @@ class Typer {
       return collapse(joinReplies(clauses.map(f => this.fnReply(f))));
     }
     const t = callee ? this.expr(callee, ctx) : undefined;
+    // A function that may be null has nothing to call until a guard rules null out, as for a
+    // member call (src/validate.js, checkNullGuards).
+    if (t !== undefined && !isFn(t) && isFn(withoutNull(t))) {
+      const name = callee?.name ?? 'this value';
+      throw new Error(`'${name}' may be null, so a call through it is guarded: 'if (${name}) { … }'`);
+    }
     const sigs = isFn(t) ? fnSignatures(t) : [];
     if (sigs.length > 1) {
       this.args(e.args, [], ctx);
