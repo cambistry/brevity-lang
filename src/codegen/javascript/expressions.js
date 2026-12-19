@@ -1622,7 +1622,9 @@ export function genReplyField(ctx, field) {
     const val = ctx.stateVarNames.has(name) ? `this.#${stateKey(name)}` : (field.ref ? `${jsIdent(name)}.value` : ssaResolve(ctx, name));
     return `${name}: ${val}`;
   }
-  return `${field.key}: ${genValue(ctx, field.value, field.key)}`;
+  // A send to an actor (\`v: b.get()\`) replies with what it answers, as a positional field's does.
+  const raw = genValue(ctx, field.value, field.key);
+  return `${field.key}: ${isSendCode(raw) ? awaitSendValue(raw, field.key) : raw}`;
 }
 
 export function genDestructure(ctx, params, indent = '        ') {

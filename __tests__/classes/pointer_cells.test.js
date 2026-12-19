@@ -26,6 +26,36 @@ describe('a pointer — repointed, called, set and granted', () => {
     @inIf! = (n Integer) -> { c = *S(1); if (n > 0) { c <- 12; *held <- T(13) }; x Integer = c.a(); y Integer = held.a(); return x * 100 + y }
     @pass = { c = *T(3); x Integer = read(c); return x }
     @grant! = { c = *T(3); repoint! = (p *T) -> { *p <- T(5) }; repoint!(*c); x Integer = c.a(); return x }
+    Counter = *(n Integer) -> {
+      @get = () -> { return n }
+      @plus = (k Integer) -> { return n + k }
+    }
+    cur *Counter | null = null
+    @setCur! = {
+      *cur <- Counter(8)
+      return 1
+    }
+    @cellDirect = {
+      if (cur == null) { return 0 }
+      return cur.get()
+    }
+    @localBound = {
+      c = cur
+      if (c == null) { return 0 }
+      return c.get()
+    }
+    @cellNamed = {
+      if (cur == null) { return v: 0 }
+      return v: cur.get()
+    }
+    @cellWithArg = {
+      if (cur == null) { return 0 }
+      return cur.plus(2)
+    }
+    @cellTwo = {
+      if (cur == null) { return 0, 0 }
+      return cur.get(), late.a()
+    }
   `;
 
   // After a function, \`name = *T(…)\` is still a cell's construction, not a class.
@@ -55,6 +85,27 @@ describe('a pointer — repointed, called, set and granted', () => {
 
   it('a bare pointer passed to a param passes the actor', async () => {
     await expectBehavior(script, { input: { id: '6', op: 'pass', fr: 'c' } }, { output: { id: '6', ty: 'Integer', re: 3, to: 'c' } });
+  });
+
+  it("a guarded call on a nullable cell's instance, the cell's or a local's: none before the set, its one value after", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'cellDirect', fr: 'c' } },
+      { output: { id: '1', re: 0, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'localBound', fr: 'c' } },
+      { output: { id: '2', re: 0, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'setCur!', fr: 'c' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: 'cellDirect', fr: 'c' } },
+      { output: { id: '4', re: 8, ty: 'Integer', to: 'c' } },
+      { input: { id: '5', op: 'localBound', fr: 'c' } },
+      { output: { id: '5', re: 8, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: 'cellNamed', fr: 'c' } },
+      { output: { id: '6', re: { v: 8 }, ty: { v: 'Integer' }, to: 'c' } },
+      { input: { id: '7', op: 'cellWithArg', fr: 'c' } },
+      { output: { id: '7', re: 10, ty: 'Integer', to: 'c' } },
+      { input: { id: '8', op: 'cellTwo', fr: 'c' } },
+      { output: { id: '8', re: [8, 7], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
   });
 
   it("a granted pointer is repointed by the callee", async () => {

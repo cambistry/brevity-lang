@@ -24,7 +24,7 @@ import {
   G, rustOne, markPrecomputed, withPrecomputeScope, scopeNames, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
   toJsonValue, forceJsonWrap, stateKey, analyzeFunctions,
   findMutableVars, classNeedsSpawnedInstances, rustSlotTag, rustTypeWireWrap,
-  cellInsert, cellNames,
+  cellInsert, cellNames, RUST_ONE_END,
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
@@ -366,7 +366,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         // DotCallExpr on uses/remote targets produce multi-line blocks — hoist them out
         if (fieldExpr?.type === 'DotCallExpr') {
           const tmpVar = `_fncall_${precomputeIdx++}`;
-          const callExpr = genRustExpr(fieldExpr, typeEnv);
+          const raw = genRustExpr(fieldExpr, typeEnv);
+          // A call on an instance of ours replies packed: the field holds its one value.
+          const callExpr = instancePackedReplies.has(fieldExpr) && !RUST_ONE_END.test(raw) ? `BvObject::pack(&(${raw})).one()` : raw;
           lines.push(`                let ${tmpVar} = ${callExpr};`);
           markPrecomputed(f, tmpVar);
         }
