@@ -4549,11 +4549,17 @@ function codegenRust(ast, options = {}) {
     }
   }
   G.ctx.childCounter = 0;
+  G.ctx.privateFnNamesOf = new Map();
   for (const a of active) {
     if (a.name) {
       G.ctx.actorInfo.set(a.name, { actor: a, asClauses: [...(a.asClauses || [])] });
     }
-    a.functions.filter(f => f.name && !_isPublic(f) && !f.actorDef && !f.emptyOverload).forEach(f => G.ctx.actorFnNames.add(f.name));
+    // Each actor's private functions, by its name: a class's body reaches those of the actors it's
+    // declared in (enclosingFnNames). A body calls no other actor's, so a local named as another
+    // class's function is the local.
+    const own = a.functions.filter(f => f.name && !_isPublic(f) && !f.actorDef && !f.emptyOverload).map(f => f.name);
+    if (a.name) G.ctx.privateFnNamesOf.set(a.name, own);
+    if (a === (active.find(x => !x.name) || active[0])) own.forEach(n => G.ctx.actorFnNames.add(n));
   }
   // Set publicFnNames for bare-name self-send routing
   const mainActor0 = active.find(a => !a.name) || active[0];

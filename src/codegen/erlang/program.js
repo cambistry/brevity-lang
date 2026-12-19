@@ -6,7 +6,7 @@ import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey, liftedArms } from '../send_scopes.js';
-import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
+import { inspectableFunctions, fnValueForm, fnAddress, fnKey, enclosingFnNames } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
 // ── Program-level codegen for Erlang ─────────────────────────────────────────
@@ -1389,6 +1389,7 @@ function genChildActorCode(ctx, actors) {
 
     // Add merged non-public function names to actorFnNames so expression codegen routes through self_send
     const savedActorFnNames = new Set(ctx.actorFnNames);
+    for (const n of enclosingFnNames(ctx.privateFnNamesOf, ctx.program?.actors || [], name)) ctx.actorFnNames.add(n);
     const allChildPrivateFns = mergedActor.functions.filter(f => f.name && !f.name.startsWith('@') && f.name !== 'set' && f.name !== 'update');
     for (const f of allChildPrivateFns) {
       ctx.actorFnNames.add(f.name);
@@ -2822,8 +2823,11 @@ export function codegenErlang(ast, options = {}) {
   ctx.actorFnDecls = new Map(mainActor.functions.map(f => [f.name, f]));
   ctx.actorFns = mainActor.functions;
   ctx.publicFnNames = new Set(mainActor.functions.filter(f => _isPublicFn(f) && !f.actorDef).map(f => f.name));
+  // Each actor's private functions, by its name: a class's body reaches those of the actors it's
+  // declared in (enclosingFnNames). A body calls no other actor's, so a local named as another
+  // class's function is the local.
+  ctx.privateFnNamesOf = new Map(active.filter(a => a.name).map(a => [a.name, a.functions.filter(_isPrivate).map(f => f.name)]));
   for (const a of active) {
-    a.functions.filter(_isPrivate).forEach(f => ctx.actorFnNames.add(f.name));
     a.functions.filter(f => _isPublicFn(f) && !f.actorDef).forEach(f => ctx.publicFnNames.add(f.name));
     // `@x(…)` names the function itself, so it routes as an actor function does.
     a.functions.filter(f => f.name?.startsWith('@') && !f.actorDef && !f.emptyOverload).forEach(f => ctx.actorFnNames.add(f.name));

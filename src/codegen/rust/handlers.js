@@ -40,6 +40,7 @@ import {
   handleTypedAssign_FunctionCallExpr,
 } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
+import { enclosingFnNames } from '../fn_signature.js';
 
 // The names a class reads from the actors it's declared in, with their types.
 
@@ -1539,6 +1540,7 @@ function genRustChildMethods(allActors) {
 
     // Add merged non-public function names to actorFnNames so expression codegen routes through self_send
     const savedActorFnNames = new Set(G.ctx.actorFnNames);
+    for (const n of enclosingFnNames(G.ctx.privateFnNamesOf, G.ctx.program?.actors || [], actor.name)) G.ctx.actorFnNames.add(n);
     const allChildPrivateFns = mergedActor.functions.filter(f => f.name && !f.name.startsWith('@') && f.name !== 'set' && f.name !== 'update' && !f.name.startsWith('set@') && !f.name.startsWith('subscribe@') && !f.name.startsWith('new@') || f.name === 'new');
     for (const f of allChildPrivateFns) {
       G.ctx.actorFnNames.add(f.name);
