@@ -32,26 +32,31 @@ call is refused.
   an Integer, which isn't called", every place above, file level and local.
 - A file-level tuple bind carries its shape's type.
 
-## Blocked
+## Done
 
-Waits on `a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name` (Review)
-landing: its typing change (`cellValue`, src/typing.js: a file-level bind with no type written is
-its value's) is this ticket's second item, "a file-level tuple bind carries its shape's type".
-Done again here it would put that ticket's work in this tree.
+On `t/a-call-of-a-value-that-isn-t-a-function-isn-t-refused`, rebased onto `main` e3078268 (its rebase kept `main`'s null-guard check beside this
+one, src/typing.js).
 
-Done, on `t/a-call-of-a-value-that-isn-t-a-function-isn-t-refused` (WIP commit):
 - `src/typing.js`, where a call's callee is typed: a callee typed as a value (`Integer`, `Text`,
   `Boolean`, `Decimal`, `Float`, `Blob`, `GraphemeText`, `Timestamp`, `Duration`, a tuple) is
   refused, "'count' is an Integer, which isn't called", "'t' is a tuple, which isn't called". A
   function, `Function`, an actor, `Anything` stay callable; a List keeps its own message
   (src/validate.js).
-- Compile-error tests (`functions/clause_lists.test.js`, "a value that isn't a function is not
-  called"): a file-level Integer, a Text and a tuple bound in a body, a tuple holding a function.
-  The full js project is green.
-- With that ticket's typing change applied (by hand, not committed), `pair = (3, "a")` then
-  `pair(n)`, and `mixed = (&g, 3)` then `mixed(n)`, are refused: "'pair' is a tuple, which isn't
-  called".
+- A file-level tuple bind carries its shape's type: `a-file-level-destructure-of-a-tuple-local-asks-a-type-for-a-hidden-name`
+  (landed) gave it; with it, `pair(n)` and `mixed(n)` are refused.
+- Tests (`functions/clause_lists.test.js`, "a value that isn't a function is not called"): a
+  file-level Integer and tuple, a tuple holding a function at file level and in a body, a Text and
+  a tuple bound in a body.
 
-Next, once it lands: `git rebase main` in the worktree; add the file-level `pair(n)` and
-`mixed(n)` cases to that describe; the self-review's Probed table (`main` beside the branch, each
-shape, js, erlang, rust); ready with the full suite.
+### Probed
+
+| Shape | `main` (2bfac507) | branch |
+|---|---|---|
+| `count = 3`, `count(n)` | "No type for this FunctionCallExpr" | "'count' is an Integer, which isn't called" |
+| `pair = (3, "a")`, `pair(n)` | compiles (js error, erlang no build, rust null) | "'pair' is a tuple, which isn't called" |
+| `mixed = (&g, 3)`, `mixed(n)` | compiles | "'mixed' is a tuple, which isn't called" |
+| `t = (3, "a")` in a body, `t(n)` | "No type for this FunctionCallExpr" | "'t' is a tuple, which isn't called" |
+| `name = "x"`, `name()` | "No type for this FunctionCallExpr" | "'name' is a Text, which isn't called" |
+| `g = (x Integer) -> x`, `g(n)` | compiles | compiles |
+
+Compiled on js; the refusal is the front end's, before any target.
