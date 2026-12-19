@@ -1,0 +1,3 @@
+use M = "/model/m"
+
+@go = () : Text -> M.look

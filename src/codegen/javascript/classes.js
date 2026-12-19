@@ -957,6 +957,10 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // binding it gives no type goes untagged: tagged from its value, an actor it holds (an
   // element) would read as Text.
   const bodyLines = initBody.map(genOneInitLine);
+  // One no later line waited for is waited for before the block ends: a function reading its cell
+  // may run as soon as the actor is made (a child made by its first message).
+  for (const local of awaitingNew.values()) bodyLines.push(`    await ${local};`);
+  awaitingNew.clear();
   const coercionInitLines = serviceCoercions.map(s => {
     const refName = s.ref?.name || s.ref;
     return `    this.#${stateKey(s.name)} = ${ctx.stateVarNames.has(refName) ? `this.#${stateKey(refName)}` : genExpr(ctx, s.ref)};`;

@@ -1,0 +1,9 @@
+use File
+
+config = File("./data.txt")
+
+@look = () : Text -> {
+  text, version = config.read
+  t Text = text ?? "none"
+  t
+}
