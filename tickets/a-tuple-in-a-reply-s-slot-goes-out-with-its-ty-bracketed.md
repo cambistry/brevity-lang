@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 ---
 # A tuple in a reply's slot goes out with its `ty` bracketed
 

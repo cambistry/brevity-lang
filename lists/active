@@ -1,4 +1,3 @@
-a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
 a-cell-of-a-list-of-functions-after-another-line-reads-as-a-function-type
