@@ -10,7 +10,7 @@ import { readDocument } from './service_doc.js';
 import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm, fnValueForm } from './codegen/fn_signature.js';
 import { replyShapes } from './type_enc.js';
-import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
+import { isFn, fnOf, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
 import { inferType, markFunctionValues, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
@@ -4594,8 +4594,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // in, as the parser encoded it. A class of another file constructed through its
   // service (`Svc.Counter(…)`) fits a param typed with its name there (`Counter`).
   // A tuple written out is of its shape, where its entries' types are known (literalShape):
-  // 'Tuple' narrows to any shape.
-  const argTypeOf = (expr) => literalShape(expr, typeEnv)
+  // 'Tuple' narrows to any shape. A lambda is the function it is, as the typing pass found it.
+  const argTypeOf = (expr) => (expr?.type === 'Function' ? expr.ty : undefined) ?? literalShape(expr, typeEnv)
     ?? inferExpressionTypeEnc(expr, typeEnv, actorNameSet) ?? literalsType(expr);
   const remoteName = (t) => (typeof t === 'string' && t.includes(':') ? splitAddress(t).filter(x => x !== '*').at(-1) : null);
   // A tuple whose shape isn't known here is narrowed to a shape at the call
@@ -4611,6 +4611,20 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // An arg that may be null is judged where a guard can be seen (checkNullableUses): here, its
   // value. Its param's type, when it holds no null, is kept on it for that.
   const acceptsParam = (argType, expected, literal) => acceptsArg(withoutNull(argType), expected, literal);
+  // A lambda given for a function param is judged with the slot's profile by position, as the
+  // typing pass hints a lambda's params (src/typing.js arg). In a slot that writes (`=>`), its
+  // reply is judged where falling off its end gives self (src/effects.js settleWritingSlot).
+  // [the arg's type, the param's], as the check compares them.
+  const judged = (argExpr, argType, expected) => {
+    if (argExpr?.type !== 'Function' || !isFn(argType) || !isFn(expected)) return [argType, expected];
+    const writes = fnSignatures(expected).every(s => s.writes === true);
+    const byPosition = (t) => intern(fnOf(fnSignatures(t).map(({ args, re, ...s }) => ({
+      ...s,
+      ...(args ? { args: args.flatMap(e => (isNamedEntries(e) ? Object.values(e) : [e])) } : {}),
+      ...(writes ? {} : { re }),
+    }))));
+    return [byPosition(argType), byPosition(expected)];
+  };
   const wantsValue = (argExpr, sp, label) => {
     if (argExpr && typeof argExpr === 'object' && sp.typeEnc !== 'Anything' && !encMembers(sp.typeEnc).includes(null)) {
       Object.defineProperty(argExpr, 'paramWanted', { value: { typeEnc: sp.typeEnc, label }, configurable: true, enumerable: false });
@@ -4625,7 +4639,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       wantsValue(argExpr, sp, `${label} positional arg ${i + 1}`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
-      if (!acceptsParam(argType, sp.typeEnc, argExpr)) {
+      if (!acceptsParam(...judged(argExpr, argType, sp.typeEnc), argExpr)) {
         throw new Error(`${label} positional arg ${i + 1}: '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
       widenLiteral(argExpr, sp.typeEnc);
@@ -4637,7 +4651,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       wantsValue(argExpr, sp, `${label} named arg '${key}'`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
       if (argType === undefined) continue;
-      if (!acceptsParam(argType, sp.typeEnc, argExpr)) {
+      if (!acceptsParam(...judged(argExpr, argType, sp.typeEnc), argExpr)) {
         throw new Error(`${label} named arg '${key}': '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
       widenLiteral(argExpr, sp.typeEnc);

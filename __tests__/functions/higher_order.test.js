@@ -206,6 +206,76 @@ describe('higher-order functions — & enforcement', () => {
   });
 });
 
+// A lambda written as an arg is the function it is: its params, by position, and its reply are
+// checked against the param's profile, as any arg's type is.
+describe('higher-order functions — a lambda arg is checked against its param', () => {
+  it('a lambda of one param where one of none is wanted', () => {
+    expect(() => compileSource(`
+      @g = (f () -> (Integer)) -> { return f() }
+      @r = { return @g((x Integer) -> { return 1 }) }
+    `)).toThrow("'@g()' positional arg 1: '(Integer) ~> (Integer)' is not assignable to '() -> (Integer)'");
+  });
+
+  it('a lambda of none where one of one is wanted', () => {
+    expect(() => compileSource(`
+      apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
+      x Integer = apply(5, () -> 1)
+      @r = { return x }
+    `)).toThrow("'apply()' positional arg 2: '() ~> (Integer)' is not assignable to '(Integer) -> (Integer)'");
+  });
+
+  it('a param of another type', () => {
+    expect(() => compileSource(`
+      apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
+      @r = {
+        x Integer = apply(5, (a Text) -> 1)
+        return x
+      }
+    `)).toThrow("'apply()' passes 'a' an Integer, which isn't a Text");
+  });
+
+  it('a reply of another type, as a named arg', () => {
+    expect(() => compileSource(`
+      compute = (n: Integer, transform: (Integer) -> (Integer)) -> { r Integer = transform(n) }
+      @r = { return compute(n: 3, transform: (x Integer) -> "a") }
+    `)).toThrow("'compute()' named arg 'transform': '(Integer) ~> (Text)' is not assignable to '(Integer) -> (Integer)'");
+  });
+
+  it("to an instance's function", () => {
+    expect(() => compileSource(`
+      Box = *{
+        @run = (f () -> (Integer)) -> { return f() }
+      }
+      @r = {
+        b = Box()
+        x Integer = b.run((y Integer) -> y)
+        return x
+      }
+    `)).toThrow("'Box.run()' positional arg 1: '(Integer) ~> (Integer)' is not assignable to '() -> (Integer)'");
+  });
+
+  it("to a term's field", () => {
+    expect(() => compileSource(`
+      term Holder(fn: () -> (Integer))
+      @r = {
+        h Holder = Holder(fn: (a Integer) -> a)
+        return 1
+      }
+    `)).toThrow("Type construction 'Holder(...)' named arg 'fn': '(Integer) ~> (Integer)' is not assignable to '() -> (Integer)'");
+  });
+
+  it('an untyped param takes the slot\'s type, and a braced body its reply', () => {
+    expect(() => compileSource(`
+      apply = (n Integer, f (Integer) -> (Integer)) -> { r Integer = f(n) }
+      @r = {
+        a Integer = apply(5, (x) -> x + 1)
+        b Integer = apply(5, (x Integer) -> { return x * 2 })
+        return a + b
+      }
+    `)).not.toThrow();
+  });
+});
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // A call to a function value is one value, however the function got its name
 // ═══════════════════════════════════════════════════════════════════════════════
