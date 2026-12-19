@@ -44,3 +44,28 @@ path (`heldTy(node) === 'Tuple'` in `rustInstanceDynArg`) takes the call for a v
   `namedFn` replies `#<:~g>` with its `%f` tag, every target.
 - Rust forwards a call's reply as the args, as js and erlang do: `forwarded` answers as there.
 - Runtime tests on every target.
+
+## Done
+
+- **A named arg:** erlang's instance-call args (`erlInstanceCallArg`) and rust's
+  (`instancePayload`) held only a positional arg to an `Anything` or union param as what it is.
+  The one-arg rule is split out (`erlDynArgOf`; rust `rustInstanceDynArg`/`rustDynArgOf` take the
+  param by a named arg's key or a positional's index) and used for named args too. js was right.
+- **The forward (the Want's second item): filed, not done here.** The arg check counts a call
+  alone in the parens as one positional, while js and erlang pass its reply on as the args and
+  rust holds it as one value. Making rust forward alone leaves the check refusing a forward that
+  fits, and a misfit replying differently per target. Filed:
+  `a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args`
+  (To Do), the check and every target together.
+
+Test: `__tests__/values/values_describe_themselves.test.js`, "a named arg to an instance's Anything
+param: a function value and a Tuple", every target.
+
+### Probed
+
+| Shape | `main` erlang / rust | branch, every target |
+|---|---|---|
+| `b.keepN!(x: &g)` | the address as Text (`#<:~g>`, `ty: 'Text'`) | `#<:~g>`, its `%f` tag |
+| `b.keepN!(x: (a: 1, b: "x"))` | not probed on main | `{ a: 1, b: 'x' }` |
+| a positional (the parent's tests) | pass | unchanged |
+| `b.keep!(mk())`, `b.keepN!(mx())` | differ per target; refused | filed |
