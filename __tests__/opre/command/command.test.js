@@ -82,6 +82,16 @@ describe.each(['js', 'erlang', 'rust'])('Command on %s', (target) => {
     expect(await listedHost.send(listed, { id: '20', op: 'mode', fr: 'c' })).toEqual({ id: '20', re: '--print', ty: 'Text', to: 'c' });
   });
 
+  it('a read given to a List function in a short-circuit\'s right operand is its value: and, or', async () => {
+    expect(await listedHost.send(listed, { id: '30', op: 'both', fr: 'c' })).toEqual({ id: '30', re: true, ty: 'Boolean', to: 'c' });
+    expect(await listedHost.send(listed, { id: '31', op: 'either', fr: 'c' })).toEqual({ id: '31', re: true, ty: 'Boolean', to: 'c' });
+  });
+
+  it('a read given to a List function in an if\'s branch value, and in a while\'s condition, is its value', async () => {
+    expect(await listedHost.send(listed, { id: '32', op: 'ifValue', fr: 'c' })).toEqual({ id: '32', re: 3n, ty: 'Integer', to: 'c' });
+    expect(await listedHost.send(listed, { id: '33', op: 'loop', fr: 'c' })).toEqual({ id: '33', re: 3n, ty: 'Integer', to: 'c' });
+  });
+
   it('a read given straight to a List function in a handler is its value', async () => {
     expect(await listedHost.send(listed, { id: '21', op: 'count', fr: 'c' })).toEqual({ id: '21', re: 3n, ty: 'Integer', to: 'c' });
   });

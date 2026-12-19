@@ -18,3 +18,23 @@ mode = List.first(Command.args)
 }
 
 @inLambda = () -> List.map([1, 2], (i Integer) -> List.size(Command.args) + i)
+
+@both = {
+  b = List.size(Command.args) > 1 and List.size(Command.args) < 9
+  return b
+}
+
+@either = {
+  b = List.size(Command.args) > 5 or List.size(Command.args) == 3
+  return b
+}
+
+@ifValue = () -> if (true) List.size(Command.args) else 0
+
+@loop = {
+  i *Integer = 0
+  repeat while i < List.size(Command.args) {
+    i <- i + 1
+  }
+  return i
+}
