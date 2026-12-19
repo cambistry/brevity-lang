@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust
 ---
 # A private function passed by name to an instance errors on erlang and rust
 
