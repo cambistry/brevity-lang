@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/opre-a-file-removed-between-its-stat-and-its-read-throws-in-a-dir-s-watch
+commit: https://github.com/cambistry/brevity-lang/commit/4a1c947d3f5edad735c3c476d2a4dea9e526942c
 ---
 # Opre: a file removed between its stat and its read throws in a Dir's watch
 
