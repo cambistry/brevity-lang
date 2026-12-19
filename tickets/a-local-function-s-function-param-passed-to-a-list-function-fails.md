@@ -54,4 +54,5 @@ actor's own.
 | `List.filter(…, &p)`, `List.find(…, &p)` in an inlined function | js, erlang compile; rust E0425 (`p` unbound) | `[5, 5]` on all |
 | `h(n)` called in the body, a bind of it (the file's existing tests) | as on main | unchanged |
 
-Not probed: `List.sortBy` given a param (no lambda-arm path of its own on erlang).
+`List.sort` given a function by name is refused on `main` and the branch alike, saying the name
+isn't defined: filed, `list-sort-given-a-function-by-name-says-the-name-is-not-defined` (To Do).
