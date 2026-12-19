@@ -9,4 +9,3 @@ a-function-value-or-tuple-given-to-an-instance-s-anything-param
 a-lambda-passed-as-an-arg-is-not-checked-against-its-param
 a-service-read-in-a-short-circuit-operand-isn-t-its-value
 run-the-reply-shape-report-s-programs-in-the-suite
-a-typed-bind-of-a-header-cell-param-sends-as-to-its-value
