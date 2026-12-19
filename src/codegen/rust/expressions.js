@@ -41,6 +41,10 @@ import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_
 const WRAPPED_CHILD_CALLS = new WeakSet();
 export const isWrappedChildCall = (expr) => WRAPPED_CHILD_CALLS.has(expr);
 
+// Code that sends a request and waits on its reply, in place (a read's block, ending in its
+// \`await_response\`): its value is the reply, whose one value a List function takes.
+const WAITED_REPLY = /self\.await_response\([^()]*(?:\([^()]*\))?[^()]*\)\s*\}$/;
+
 export function refFieldInvocationRust(objExpr, rawName) {
   let t;
   if (objExpr?.type === 'TypeConstruction') t = objExpr.typeNameEnc;
@@ -1562,9 +1566,11 @@ ${subRegLines.join('\n')}
   }
   if (expr.type === 'ListMethodExpr') {
     // Receiver is a Value (list literal → Value::Array; ref/state → Value).
-    // bv_list_* helpers and bv_eq handle the Value-shape uniformly.
-    const s = genRustExpr(expr.args[0], typeEnv, eCtx);
-    return dispatchMethod(RUST_LIST_METHODS, 'List', expr, s, (i) => genRustExpr(expr.args[i], typeEnv, eCtx), intFromI64, intToUsize);
+    // bv_list_* helpers and bv_eq handle the Value-shape uniformly. A read of another actor's
+    // given straight to it, sent and waited on where it's written (an \`or\`'s right operand, an
+    // \`if\`'s branch, a loop's condition), is its reply's one value, as a bound read is.
+    const arg = (i) => { const code = genRustExpr(expr.args[i], typeEnv, eCtx); return WAITED_REPLY.test(code) ? `BvObject::pack(&${code})${rustOne()}` : code; };
+    return dispatchMethod(RUST_LIST_METHODS, 'List', expr, arg(0), arg, intFromI64, intToUsize);
   }
   // `List.sort(xs) fn`, stable. By a key (one param): keys, then a stable sort_by. By
   // a comparator (two): an insertion sort, each element placed after the ones it
@@ -1962,6 +1968,9 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
         } else {
           let val = genRustExpr(s.value, typeEnv, eCtx);
           if (s.typeNameEnc === 'Text' && s.value.type === 'StringLiteral') val += '.to_string()';
+          // A read of another actor sent and waited on here: its reply's one value, as a body's bind
+          // of it is.
+          if (WAITED_REPLY.test(val)) val = `BvObject::pack(&${val})${rustOne()}`;
           // A call on an actor's reply: its one value, read as the bind's type.
           if (instancePackedReplies.has(s.value)) val = convertFromValue(`{ let _r = ${val}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc);
           // A Value (a fold's, an element's) taken as the bind's type.
