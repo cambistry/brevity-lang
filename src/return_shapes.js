@@ -75,8 +75,10 @@ export function returnPaths(fn) {
 
 // A name's type: the typer's (src/typing.js), else the scope's.
 const nameTy = (field, name, env) => field.binding?.ty ?? env.get(name);
-// A value's type: by its parts, else the name's it reads.
-const valueTy = (e, env) => inferType(e, env) ?? ((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.binding?.ty ?? e.ty : undefined);
+// A value's type: by its parts, else the name's it reads. An \`if\` whose branches differ is
+// their union, the typer's (src/typing.js), where its parts give none.
+const valueTy = (e, env) => inferType(e, env) ?? ((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.binding?.ty ?? e.ty
+  : e?.type === 'IfExpr' ? e.ty : undefined);
 function fieldTypeEnc(field, env) {
   if (field?.typeEnc !== undefined) return field.typeEnc;
   const expr = field?.value ?? field?.expr;

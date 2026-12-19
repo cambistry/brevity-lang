@@ -46,6 +46,8 @@ describe('a clause that matches a value', () => {
     @status = (state: "done") -> 1
     @status << (state: Text) -> 2
     @only = (k: "a") -> 1
+    mixed = (0 -> "z", (n Integer) -> n)
+    @mixed = (n Integer) -> mixed(n)
   `;
 
   it('a positional value', async () => {
@@ -100,6 +102,15 @@ describe('a clause that matches a value', () => {
       { output: { id: '2', ex: { only: 'unhandled' }, to: 'c' } },
     );
   });
+
+  it("folded into the clause after it, its reply and that clause's are both the call's", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { mixed: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 'z', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: { mixed: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
+    );
+  });
 });
 
 describe('a clause that matches a value — its document and errors', () => {
@@ -123,6 +134,37 @@ describe('a clause that matches a value — its document and errors', () => {
       f = (k: "a" = "b") -> 1
       @go = () -> { v Integer = f(k: "a"); return v }
     `)).toThrow("A param's value is matched, so it takes no default (line 2)");
+  });
+
+  it("a written type is checked against both a value clause's reply and the clause it's folded into", () => {
+    expect(() => compileSource(`
+      f (Integer) -> (Text) = (0 -> "z", (n Integer) -> n)
+      @go = (n Integer) -> f(n)
+    `)).toThrow("'f' is declared (Integer) -> (Text), and no clause of this overload takes and gives that: (Integer) -> (Text | Integer)");
+  });
+
+  it("a value clause's reply is checked against a written type", () => {
+    expect(() => compileSource(`
+      f (Integer) -> (Text) = (0 -> 5, (n Integer) -> "n")
+      @go = (n Integer) -> f(n)
+    `)).toThrow("'f' is declared (Integer) -> (Text), and no clause of this overload takes and gives that: (Integer) -> (Integer | Text)");
+  });
+
+  it("a written type is checked against each branch of an if replied", () => {
+    expect(() => compileSource(`
+      f (Integer) -> (Text) = (n Integer) -> if (n == 0) "z" else n
+      @go = (n Integer) -> f(n)
+    `)).toThrow("'f' is declared (Integer) -> (Text), and this function is (Integer) -> (Text | Integer)");
+  });
+
+  it('a name typed by the call takes both replies', () => {
+    expect(() => compileSource(`
+      f = (0 -> "z", (n Integer) -> n)
+      @go = (n Integer) -> {
+        t Text = f(n)
+        return t
+      }
+    `)).toThrow("Cannot bind 't Text' to 'f()' — it can return Text | Integer. Annotate 't Text | Integer', or coerce: 't Text = f() as Text'");
   });
 
   it('a default is written with =', () => {
