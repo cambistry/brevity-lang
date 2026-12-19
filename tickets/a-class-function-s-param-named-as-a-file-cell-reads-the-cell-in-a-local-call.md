@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-function-s-param-named-as-a-file-cell-reads-the-cell-in-a-local-call
+commit: https://github.com/cambistry/brevity-lang/commit/40ff7c27da781fff5386a00b7cc7d1c85b137211
 ---
 # A class function's param named as a file cell reads the cell in a local call
 
