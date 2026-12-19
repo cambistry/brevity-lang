@@ -31,7 +31,7 @@ namespace, its declaring file its adopter.
   keyword only there (a param named `port` stays, `__tests__/xml/tags.test.js`).
 - The file's addresses reach it under `::`: `go` calling it, `P.fn` reads `fr` as `::@go`. A
   callback the file got from outside, passed in, arrives one level deeper (`&::::c:cb`).
-- Its own addresses go out re-rooted under the file's name for it: its `:fn` is the file's `@P:fn`.
+- Its own addresses go out re-rooted under the file's name for it: its `@fn` is the file's `@P:@fn`.
 - A request from outside the file to `@P` reaches it only as the file routes it: pass-through
   (`::::c`) or the file's own call.
 - What the service doc shows for a port actor.

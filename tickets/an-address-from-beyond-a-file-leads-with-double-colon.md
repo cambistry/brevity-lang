@@ -25,6 +25,8 @@ in-file `@c` would share a spelling, and a reply could reach the wrong actor.
 
 ## Work
 
+- A `to` reaching a file is a path from its root, no leading colon: the host writes what's left
+  of an incoming address as `@every` or `~B:fn`, never `:every` (`deliver`, `join_([null, ...rest])`).
 - The host adds one `::` going in and strips one coming out, in `fr`, `to` and every address in
   a value (by its tag, as `across` does for `%f` values today, opre/host.mjs).
 - The opre token splitter reads a leading run of `::` as levels (`::::c`, two); infix `::` stays
