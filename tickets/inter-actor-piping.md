@@ -87,33 +87,17 @@ export {Instance, buildConstructor};
   of an instance already published; construction replies in flight to the old address drained or
   forwarded.
 
-## Blocked
+## Decided (2026-12-19, the user)
 
-Waits on the user: the source form of "instantiate and adopt", a property of the call.
-
-- **Leaning:** a suffix glued to the class name before the parens, in `!`'s slot: `^` (Brevity's
-  "parent"). `c = Svc.Counter^(5)` adopts; `Svc.Widget!^(2)` combines with `!`. The address comes
-  from the binding, as a lambda's in a cell does: `:g:c`.
-- **Catch:** bare `Box^` already means a subclass with no changes; the rule would be `Name^(`
-  glued is the adopting call.
-- **Also open:** an adopted instance not bound to a name (a numbered slot, or a name required);
-  whether a class allows adoption by default or declares it (leaning: declares it); the wire form
-  (leaning: `$own`, its reply carrying the port, `$new` unchanged).
-
-- **The user, 2026-12-18:** perhaps it's defined in the constructor's declaration, not at the call.
-  It joins permission and request: the class's parent passes the port, so the declaration was
-  where permission lived anyway. Cost: the call no longer shows the change of mediation. `!`'s
-  precedent answers it: declared on the constructor and kept at the call (`W!()`), so the marker
-  could be declared once and echoed at each call. A class of the constructing file's own is
-  unaffected (it's the parent already). To pick: declared alone, or declared and echoed.
-
-- **The user, 2026-12-18:** `() -> actor {}` (upcoming syntax: the constructor answers an actor's
-  address) beside `() -> port {}` (it answers a port). The word after `->` declares what
-  construction hands out, so the declaration carries both permission and kind, and the binding's
-  type (`Port`) shows the change of mediation without a call-site marker. Raised: a port is moved,
-  not copied (passing it on re-adopts; the sender loses it), the first value of a type that can't
-  be copied; a `port` class built in its own file gives a direct, confined link (a real meaning,
-  not a no-op).
-
-Done: the design above, in discussion. Next: settle the form, then write the note and file the
-build tickets.
+- **The provider opts in on the constructor:** `@ctor = (args) -> port { body }`. The call is
+  unchanged; the service doc marks it a port constructor.
+- **Addresses are rooted at the file, and `::` is a name according to my parent:** a ported
+  instance is the root of its own namespace under its adopter, as a file is under its host.
+  `notes/addresses-are-rooted-at-the-file-2026-12-19.md`.
+- Built by `a-port-constructor` (To Do), after the four addressing fix-ups in Queued:
+  `an-in-file-request-s-fr-is-rooted-at-the-file`, `a-use-name-is-the-file-s-own-in-an-address`,
+  `an-address-from-beyond-a-file-leads-with-double-colon`,
+  `an-inner-actor-names-the-actor-around-it-by-its-root-path`. Also filed:
+  `a-request-s-fr-binding-is-nullable` (Inbox).
+- Still open (in the note): the `@` spelling on the wire; how a message from the adopter's body
+  reads to the instance.
