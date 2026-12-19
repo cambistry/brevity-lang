@@ -312,6 +312,20 @@ describe('an overload\'s clauses differ in profile', () => {
     @nested = (n Integer) -> n |> (0 -> "z", (m Integer) -> m |> (1 -> "one", else -> "many"))
     count = (1 -> "one", else -> "many")
     @nestedCall = (n Integer) -> n |> (0 -> "z", (m Integer) -> count(m))
+    @captureBound = (n Integer) -> {
+      g = ((x Integer) -> x + n, else -> -1)
+      h = &g
+      return h(1)
+    }
+    applyTwo = (f (Integer) -> (Integer)) -> { return f(2) }
+    @capturePassed = (n Integer) -> {
+      g = ((x Integer) -> x * n, else -> -1)
+      return applyTwo(&g)
+    }
+    @captureCalled = (n Integer) -> {
+      g = ((x Integer) -> x + n, else -> -1)
+      return g(5)
+    }
     @inClass = (n Integer) -> {
       p, q = C(10).pick(n)
       return p, q
@@ -361,6 +375,17 @@ describe('an overload\'s clauses differ in profile', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { rest: [5, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
       { output: { id: '1', re: [5, 'a', 5], ty: ['Integer', 'Text', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it("reading its function's names, as a value: bound and called through it, passed to a function, and called", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { captureBound: 10 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 11, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: { capturePassed: 10 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: 20, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: { captureCalled: 10 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: 15, ty: 'Integer', to: 'c' } },
     );
   });
 

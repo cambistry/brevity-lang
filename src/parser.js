@@ -8265,13 +8265,28 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     for (const actor of program.actors || []) {
       // The clauses as the actor's overload; `inPlace`, called where they're written, so an
       // untyped head takes its arg's type (src/validate.js typeSlotLambdas).
-      const liftOverload = (fns, scope, inPlace) => {
+      // \`capture\`: it's a value, so the names it reads are captured where it's bound, as a lambda's
+      // are: each in a cell of the actor's (\`cells\`), which its clauses read.
+      const liftOverload = (fns, scope, inPlace, capture = false) => {
         const caps = [];
         for (const f of fns) {
           const own = new Set((f.params || []).map(p => p.name));
           for (const x of namesIn(f.body ?? f.expr)) if (!own.has(x) && scope.has(x) && !caps.includes(x)) caps.push(x);
         }
         const name = `__clauses${n++}${fns.some(f => writes(f.body ?? f.expr)) ? '!' : ''}`;
+        const cells = capture && caps.length ? new Map(caps.map(x => [x, `${name.replace(/!$/, '')}_${x}`])) : null;
+        if (cells) {
+          for (const [x, cell] of cells) {
+            (actor.stateVarDecls ??= []).push({ name: cell, isRef: true, typeNameEnc: scope.get(x), captured: true });
+            (actor.initBody ??= []).push({ type: 'StateAssign', name: cell, value: null, isRef: true });
+          }
+          // A clause whose own param is named as one reads its param.
+          fns = fns.map(f => {
+            let g = f;
+            for (const [x, cell] of cells) if (!(f.params || []).some(p => p.name === x)) g = { ...g, body: renameRead(g.body, x, cell), expr: renameRead(g.expr, x, cell) };
+            return g;
+          });
+        }
         fns.forEach((f, i) => {
           // A param of the clause's own named as a name another reads from the function it's in:
           // renamed in the clause, its key kept.
@@ -8281,14 +8296,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             f = { ...f, params: f.params.map(q => (q === p ? { ...q, name: to, ...(q.positional === false && { key: q.key || q.name }) } : q)), body: renameRead(f.body, p.name, to), expr: renameRead(f.expr, p.name, to) };
           }
           const own = (f.params || []).map(p => (inPlace && p.typeEnc === undefined && !p.matchValues && !p.rest ? { ...p, typeEnc: 'Anything', fromSlot: true } : p));
-          const params = [...caps.map(x => ({ name: x, positional: true, typeEnc: scope.get(x), capture: true })), ...own];
+          const params = [...(cells ? [] : caps.map(x => ({ name: x, positional: true, typeEnc: scope.get(x), capture: true }))), ...own];
           const decl = namedClause(name, { ...f, params }, i === 0 ? 'create' : 'append');
           // A clause's value is its reply, though it writes: a `!` function's tail isn't.
           const last = decl.body[decl.body.length - 1];
           if (name.endsWith('!') && (last?.type === 'ImplicitReturn' || last?.type === 'ExprStatement') && last.expr) decl.body = [...decl.body.slice(0, -1), AST.reply([{ expr: last.expr, type: null, positional: true }])];
           actor.functions.push(decl);
         });
-        return { name, caps };
+        return { name, caps: cells ? [] : caps, cells };
       };
       const asValue = ({ name, caps }, shown) => {
         if (caps.length) throw new Error(`${shown} reads ${caps.map(c => `'${c}'`).join(', ')} of the function it's in, so it's called where it's bound, not passed as a value`);
@@ -8356,9 +8371,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const at = out.map((s, i) => (binds(s) && s.name === g ? i : -1)).filter(i => i >= 0);
           const fns = at.flatMap(i => fnsOf(out[i].value));
           if (!fns.length) continue;
-          const lifted = liftOverload(fns, scope, false);
           const first = at[0];
-          out = out.flatMap((s, i) => (at.includes(i) ? [] : i > first ? [rename(s, g, lifted)] : [s]));
+          // Read other than called after it's bound (\`&g\`, \`h = g\`), it's a value.
+          const valueRead = (node) => !!node && typeof node === 'object' && (Array.isArray(node) ? node.some(valueRead)
+            : node.type === 'Function' && (node.params || []).some(p => p.name === g) ? false
+            : node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && node.callee.name === g ? valueRead(node.args)
+            : ((node.type === 'Identifier' || node.type === 'FnRef') && node.name === g) || Object.entries(node).some(([k, v]) => k !== 'loc' && v && typeof v === 'object' && valueRead(v)));
+          const lifted = liftOverload(fns, scope, false, out.some((s, i) => i > first && !at.includes(i) && valueRead(s)));
+          // Captured where it's bound: each name it reads, in its cell (not a write of the function's).
+          const stores = [...(lifted.cells || [])].map(([x, cell]) => ({ ...AST.setStatement(cell, AST.identifier(x)), capture: true }));
+          out = out.flatMap((s, i) => (i === first ? stores : at.includes(i) ? [] : i > first ? [rename(s, g, lifted)] : [s]));
         }
         return out;
       };

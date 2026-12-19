@@ -808,6 +808,8 @@ ${sourceArms}
           // There's no `self` in main: a self-call here goes through `actor`, so
           // the value is bound before `actor.state` is borrowed.
           // Renamed after it's wrapped, since the wrapping knows a `self.state` read is a Value.
+          // A cell declared with no value (\`n *Integer\`) holds none until it's set.
+          if (s.value == null) continue;
           const val = genRustExpr(s.value, initTypeEnv);
           const t = rustNameTy(s);
           stateInitLines.push(`    { ${cellInsert(s.name, val, t).replace(/\bself\./g, 'actor.')} }`);

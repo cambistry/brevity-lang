@@ -196,7 +196,9 @@ export function checkEffects(ast, remotesParsed = {}) {
         }
         case 'SetStatement':
         case 'ActorSetStatement':
-          if (!scope.locals.has(node.name) && !untrackedCells.has(node.name)) {
+          // A capture (an overload in parens keeping the names it reads, src/parser.js
+          // settleClauseCalls) is no write of the function's, as a lambda's is none.
+          if (!node.capture && !scope.locals.has(node.name) && !untrackedCells.has(node.name)) {
             scope.write(`${node.name} ${node.updateOp || '<-'} …`);
           }
           escapeNames(node.value ?? node.args, scope);

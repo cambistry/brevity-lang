@@ -84,6 +84,13 @@ val |> (
   the wire, and exempts function values anyway.
 - **Mixed profiles in one group,** as `<<` already allows (Stage B).
 - **An untyped `[]` or `List[Anything]` is never called:** its reply would be `Anything`.
+- **One that reads its function's names is a closure** (the user, 2026-12-18, option A of
+  `an-overload-that-reads-its-function-s-names-is-no-value`): as a lambda does, it captures them
+  where it's bound, each in a cell of the actor's that its clauses read, and is a value like any
+  overload, its address the lifted function's: bound, passed, replied. A capture is not a write:
+  the function binding it needs no `!` or `.`. Only called where it's bound, it takes the names as
+  leading args instead, as it always has. Its captures are a lambda's: one slot per closure on the
+  actor (`closures-from-one-site-share-their-captures`).
 
 ## Tuples of functions as values
 
