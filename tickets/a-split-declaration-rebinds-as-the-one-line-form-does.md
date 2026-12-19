@@ -26,3 +26,9 @@ as the one-line one does (the check drops to "assigned before any read, on every
 forms are assigned once.
 
 Want: the user's call, then the two forms agreeing, with a test.
+
+## Settled (2026-12-18)
+
+In `a-split-declaration-skips-its-type-and-order-checks`, by the user's ruling on its review: a
+split declaration rebinds as the one-line form does, held to its type, in a body and at file level
+(notes/split-declarations-2026-12-17.md).

@@ -213,3 +213,38 @@ Before readying again:
    rebound after it.
 5. `notes/split-declarations-2026-12-17.md`: file level and body share one rule; its open item
    closed. Close `a-split-declaration-rebinds-as-the-one-line-form-does` as settled here.
+
+### Answered (2026-12-18)
+
+1. **Assigned once, dropped,** in a body and at file level: once a declared name is assigned,
+   what follows is as after the one-line form, a later assignment a rebind held to its type
+   (src/split_decls.js).
+2. **Kept:** a read before the first assignment; an assignment not made on every path.
+3. **File level, a body's rule.** A file's rebinds didn't compile on `main`, split or not:
+   `count Integer = 1`, `count = 2` was "Conflicting type declarations… 'Integer' vs 'Anything'",
+   and `xs = [1]`, `xs = [2]` "internal: 'xs' was bound with no type". A file's untyped line is a
+   TypedAssign of no type: the consistency check took it for `Anything`, and the rebind check
+   recorded no type for it (src/validate.js); a rebind added a second declaration of the cell,
+   which erlang's `hydrate` writes twice (src/parser.js: a cell is declared by its first bind).
+   A handler reading a rebound name, written before the rebind, replies the last value.
+4. **Tests** (`operators/split_declaration.test.js`, every target): a body's `x = x + 1` after the
+   split assignment, `2`; a file's split `count` rebound, `2`; `xs = [1]` rebound to `[2, 3]`,
+   read by a handler written between them; a name an `if`'s branches assign, rebound after
+   (`b!`). Refused: `x = "a"` after the split assignment, in a body and at file level.
+5. `notes/split-declarations-2026-12-17.md`: one rule for a file and a body, a later assignment a
+   rebind; its open item closed. `a-split-declaration-rebinds-as-the-one-line-form-does` closed as
+   settled here. `values/index.md` and `operators/index.md` say it.
+
+### Probed after this send-back
+
+| Shape | `main` | branch js / erlang / rust |
+|---|---|---|
+| `x Integer`, `x = 1`, `x = x + 1` in a body | refused: assigned twice (the previous branch) | `2` |
+| the same, `x = "a"` | the same | refused: "a rebind keeps the name's type, Integer" |
+| file `count Integer`, `count = 1`, `count = 2` | refused (Conflicting) | `2` |
+| file `xs = [1]`, handler, `xs = [2, 3]` | internal: 'xs' was bound with no type | `[2, 3]` |
+| file `n Integer = 1`, `n = 5`, read by a handler written before | refused (Conflicting) | `5` |
+| file `n = 1`, `n = "a"` | internal error | refused: "a rebind keeps the name's type, Integer" |
+| a class body's `x Integer`, `x = 1`, `x = 2` | refused (Conflicting) | `2` |
+| a lambda's `y Integer`, `y = 1`, `y = y + 2` | compiles | `3` |
+| `if` branches assign `z`, then `z = z + "!"` | refused (re-bind in an if) | `b!` |

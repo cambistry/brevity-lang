@@ -794,3 +794,4 @@ a-term-given-to-an-anything-param-is-tagged-as-a-list
 a-destructured-name-in-an-if-value-is-checked
 a-call-on-a-nullable-actor-name-has-no-type-where-null-is-ruled-out
 a-list-held-as-anything-replies-as-its-cells
+a-split-declaration-rebinds-as-the-one-line-form-does
