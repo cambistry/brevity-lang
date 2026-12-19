@@ -81,6 +81,20 @@ describe('a function whose value is a call on an actor', () => {
       :n Integer = s.g()
       return n
     }
+    @builtInterp = {
+      r = R(0, f: &own)
+      return "#{r.f()}!"
+    }
+    @builtListElem = {
+      r = R(0, f: &own)
+      xs List[Integer] = [r.f(), 1]
+      return xs
+    }
+    @builtInLambda = {
+      r = R(0, f: &own)
+      g = () -> { return r.f() + 1 }
+      return g()
+    }
   `;
 
   // A call on an actor as an `if`'s branch, beside a literal: its reply's one value.
@@ -233,6 +247,17 @@ describe('a function whose value is a call on an actor', () => {
       { output: { id: '5', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '6', op: 'builtDestructured', fr: 'c' } },
       { output: { id: '6', re: 7, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("a callback field's call is its value wherever it's used: an interpolation's part, a List's element, in a lambda", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'builtInterp', fr: 'c' } },
+      { output: { id: '1', re: '5!', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: 'builtListElem', fr: 'c' } },
+      { output: { id: '2', re: [5, 1], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { input: { id: '3', op: 'builtInLambda', fr: 'c' } },
+      { output: { id: '3', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 

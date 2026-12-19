@@ -79,15 +79,12 @@ const markValue = (e, kind) => {
   }
   Object.defineProperty(e, 'functionValue', { value: kind, configurable: true, enumerable: false });
 };
-// The values a node uses (the calls among them are awaited): a reply's fields, a call's args, an
-// operation's operands. A bind's value is the reply as it comes, which each target's bind reads.
-const usedValues = (n) => {
-  if (n.type === 'Return' || n.type === 'Reply') return (n.fields || []).map(f => f.expr ?? f.value);
-  // A call's arg is the value itself, or a slot holding it (\`{ positional, expr }\`).
-  if (n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr') return (n.args || []).map(a => ('positional' in a || 'key' in a ? a.expr ?? a.value : a));
-  if (n.type === 'BinaryExpr') return [n.left, n.right];
-  return [];
-};
+// A call's value is used wherever it's written (its call awaited), but as a statement of its own,
+// whose value goes unused, and as a bind's value, the reply as it comes, which each target's bind
+// reads. The nodes whose value (\`value\`, \`expr\`, \`source\`) is one of those.
+const CALLS = new Set(['FunctionCallExpr', 'DotCallExpr']);
+const unusedValue = (n) => n.type === 'ExprStatement'
+  || ['Assign', 'TypedAssign', 'RefDecl', 'StateAssign', 'DestructureAssign', 'ListDestructure'].includes(n.type);
 export function markFunctionValues(ast) {
   // A body's last line, a call written as a statement too (\`{ r.f() }\`, as withTailReply takes
   // it), unless the body is silent; then each value it uses. A lambda's body is a function's.
@@ -96,15 +93,21 @@ export function markFunctionValues(ast) {
     const last = body.at(-1);
     const silent = typeof name === 'string' && name.endsWith('.') || body.some(st => st?.type === 'SilentTerminator');
     markValue(bodyValue(body)?.expr ?? (!silent && last?.type === 'ExprStatement' ? last.expr : undefined), 'tail');
-    const walk = (n) => {
+    // \`used\`: whether the node's value is used where it stands.
+    const walk = (n, used = true) => {
       if (!n || typeof n !== 'object') return;
-      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (Array.isArray(n)) { n.forEach(x => walk(x, used)); return; }
       // A lambda written as one expression: that's its body's last line.
       if (n.type === 'Function') { visitBody(n.body ?? (n.expr && [{ type: 'ExprStatement', expr: n.expr }])); return; }
       if ((n.type === 'Return' || n.type === 'Reply') && n.fields?.length === 1 && n.fields[0].positional !== false) markValue(n.fields[0].expr, 'one');
-      // A value used anywhere else is one value too: a reply's field, an arg, an operand.
-      for (const e of usedValues(n)) if (e && !isFunctionValue(e)) markValue(e, 'one');
-      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+      // A call used anywhere else is one value: a reply's field, an arg, an operand, an
+      // interpolation's part, a List's element, a condition.
+      if (used && CALLS.has(n.type) && !isFunctionValue(n)) markValue(n, 'one');
+      const own = unusedValue(n);
+      for (const [k, v] of Object.entries(n)) {
+        if (k === 'loc' || !v || typeof v !== 'object') continue;
+        walk(v, !(own && (k === 'value' || k === 'expr' || k === 'source')));
+      }
     };
     walk(body);
   };
