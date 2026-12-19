@@ -28,7 +28,18 @@ term (Term, Type) {
 }
 ```
 
-The file is an actor that resolves to the term, and here hosts its singleton. A `term (…)` header
+The file is an actor that resolves to the term, and here hosts its singleton (its body). A file
+whose term has no body has no singleton: it is no actor, and exists only as a service doc (the
+interface the compiler writes for a file), its type read from there:
+
+```brevity
+term (
+  name: Text
+  id: Integer
+)
+```
+
+A `term (…)` header
 is a file kind beside `*(…)` (a factory) and `actor { … }` (a singleton): the term is unnamed in
 its file, and an importer's `use Point = "./point"` binds it.
 
@@ -39,4 +50,7 @@ Open, to settle with the user:
 - **`@method` on the term.** A function of the type, sent to the file actor (`Point.method(…)`),
   beside the per-value `as` conversions a term's body holds today? What does it take as the value:
   a param, or none?
+- **The address of a doc-only file.** No actor answers at `./point`: a `use` of it binds the type
+  alone, and a call through it (`Point.method(…)`) is refused at compile time, as an unknown
+  member of the doc?
 - **The other cases** "in this case" implies: a file whose header is a class, hosting its factory.
