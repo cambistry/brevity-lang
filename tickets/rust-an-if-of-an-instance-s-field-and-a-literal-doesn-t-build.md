@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-an-if-of-an-instance-s-field-and-a-literal-doesn-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/a1287079c9e95e5d30bf50fec53acfdf718be896
 ---
 # Rust: an if of an instance's field and a literal doesn't build
 
