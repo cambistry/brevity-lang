@@ -24,3 +24,27 @@ raw reply inside `bv_float_value(…)`). In a handler the same field is bound be
 
 Want: `re: { r: 2.5 }`, `ty: { r: 'Float' }` on every target. A test beside
 `types/type_coercion.test.js`'s "a remote call replying a Float, as a reply's field".
+
+## Done
+
+- **src/as_check.js `bindActorCalls`:** in a lambda bound to a name, every reply field's call on
+  an actor is bound before the reply, as a handler's is (it bound only a reply of one whole
+  call). A lambda given in a slot (a map's) is as it was.
+- **js** (src/codegen/javascript/statements.js, a function body's `Assign`): a bind of a call on
+  another actor (`DotCallExpr`) waits for its reply's one value, as a body's bind does; it fell to
+  a bare `genExpr`, the promise itself.
+- **rust** (src/codegen/rust/statements.js, the inliner's `Assign`): such a bind takes the reply's
+  one value as the name's typed-tree type, as the `TypedAssign` beside it does; it held the raw
+  reply, which the field read as an `f64`.
+
+Test: `__tests__/types/type_coercion.test.js`, "a remote call as a reply's field in a lambda, and
+two", every target: `{ r: 2.5 }`, and `{ i: 3, t: 'x' }` for two fields.
+
+### Probed
+
+| Shape, in a lambda bound to a name | `main` js / erlang / rust | branch, every target |
+|---|---|---|
+| the ticket's: `return r: Svc.float()` | `{ r: {} }` / `{ r: 2.5 }` / doesn't build | `{ r: 2.5 }`, `ty: { r: 'Float' }` |
+| two fields, `return i: Svc.int(), t: Svc.text()` | not probed on main | `{ i: 3, t: 'x' }` |
+| a reply of one call, `return Svc.float()` (existing) | works | unchanged |
+| the handler forms beside them (the file's tests) | work | unchanged |
