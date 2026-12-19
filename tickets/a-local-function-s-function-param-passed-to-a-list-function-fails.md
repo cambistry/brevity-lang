@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-local-function-s-function-param-passed-to-a-list-function-fails
 ---
 # A local function's function param passed to a List function fails
 
