@@ -1,4 +1,3 @@
-a-header-param-typed-by-a-type-its-own-body-declares-compiles
 a-rebind-of-another-type-is-refused-everywhere
 a-function-bound-again-in-a-body-compiles
 a-value-bound-again-at-file-level-is-an-internal-error
