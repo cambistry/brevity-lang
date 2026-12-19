@@ -1212,7 +1212,7 @@ ${subRegLines.join('\n')}
       const held = heldInstance(expr.object, dotObjName);
       if (held) {
         const { t, cell } = held;
-        const payloadC = instancePayload(expr.args, typeEnv, eCtx);
+        const payloadC = instancePayload(expr.args, typeEnv, eCtx, t, wireOpOf(expr));
         return classCall(t.toLowerCase(), cell, JSON.stringify(wireOpOf(expr)), payloadC, expr);
       }
     }
@@ -1224,7 +1224,7 @@ ${subRegLines.join('\n')}
       // An own call gives its reply's one value: the instance ref.
       const idVar = dotObjName ? rustSsaResolve(dotObjName) : `(${genRustExpr(expr.object, typeEnv, eCtx)})`;
       const method = JSON.stringify(wireOpOf(expr));
-      const payload = instancePayload(expr.args, typeEnv, eCtx);
+      const payload = instancePayload(expr.args, typeEnv, eCtx, spawnClass, wireOpOf(expr));
       if (spawnClass === '__self__') {
         return `{ let (re, ty, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &bv_call_in(${payload}), "__parent", ""); let re = re.unwrap_or(Value::Null); ty.map_or_else(|| re.clone(), |t| bv_unwire_reply(&re, &t)) }`;
       }
@@ -2543,7 +2543,19 @@ function genRustDefaultValue(node, _brevityType) {
 // with what it is (bv_dyn): a Blob, an actor's address, a function value as its address and
 // signature. Elsewhere the param's type says it.
 function rustDynArg(calleeName, i, node, code) {
-  const decl = G.ctx.actorFnDecls?.get(calleeName);
+  return rustDynArgOf(G.ctx.actorFnDecls?.get(calleeName), i, node, code);
+}
+// The same, for a call of \`decl\` on an instance of a class of ours (\`b.put(&g)\`); a Tuple there
+// held whole, its layout with it, as one in an own call's slot is (TupleAsValue).
+function rustInstanceDynArg(cls, method, i, node, code, typeEnv) {
+  const decl = (G.ctx.actorInfo?.get(cls)?.actor?.functions || []).find(f => f.name === `@${method}`);
+  const param = (decl?.params || []).filter(p => p.positional)[i];
+  if (param && isDynamicTy(param.typeEnc) && node && (node.type === 'ObjectConstructor' || heldTy(node) === 'Tuple')) {
+    return genRustExpr({ type: 'TupleAsValue', expr: node }, typeEnv);
+  }
+  return rustDynArgOf(decl, i, node, code);
+}
+function rustDynArgOf(decl, i, node, code) {
   const param = (decl?.params || []).filter(p => p.positional)[i];
   if (!param || !isDynamicTy(param.typeEnc)) return code;
   if (node?.type === 'FnRef' && G.ctx.actorFnNames.has(node.name)) {
@@ -2728,7 +2740,9 @@ export function instanceReceiverClass(obj) {
 
 // A call on an instance's args, as its dispatch takes them: positional ones in a list, named ones
 // in a map (last, beside positional ones). A lambda goes as its address (rustLambdaWireRef).
-function instancePayload(args, typeEnv, eCtx) {
+// \`cls\`, \`method\`: the class's function called, whose params of Anything or a union hold each
+// positional as what it is (rustInstanceDynArg).
+export function instancePayload(args, typeEnv, eCtx, cls = null, method = null) {
   const named = args.filter(a => !a.positional);
   const positional = args.filter(a => a.positional);
   const wrap = (e) => {
@@ -2739,8 +2753,9 @@ function instancePayload(args, typeEnv, eCtx) {
   const inserts = () => named.map(a => `_nm.insert("${a.name}".to_string(), ${wrap(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
   if (positional.length === 0 && named.length === 0) return 'json!({})';
   if (positional.length === 0) return `{ let mut _nm = Map::new(); ${inserts()} Value::Object(_nm) }`;
-  if (named.length === 0) return valueArray(positional.map(a => wrap(a.expr)));
-  return `{ let mut _arr: Vec<Value> = vec![${positional.map(a => wrap(a.expr)).join(', ')}]; let mut _nm = Map::new(); ${inserts()} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
+  const pos = (a, i) => (cls && cls !== '__self__' ? rustInstanceDynArg(cls, method, i, a.expr, wrap(a.expr), typeEnv) : wrap(a.expr));
+  if (named.length === 0) return valueArray(positional.map(pos));
+  return `{ let mut _arr: Vec<Value> = vec![${positional.map(pos).join(', ')}]; let mut _nm = Map::new(); ${inserts()} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
 }
 
 // In a class, a reference field holding a function value of an actor holding us (\`#<..:r:@0>\`):
