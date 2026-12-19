@@ -1568,7 +1568,12 @@ function convertFromValue(expr, brevityType) {
 // A field read off a typed value, a field read, an element or a cell: a Value, whatever the
 // field's type.
 const FIELD_READ = /^\((.+)\)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
+// A Tuple written out, \`(a, k: b)\`: held as built, a BvObject, wherever it's bound.
+export const writtenTuple = (v) => v?.type === 'ObjectLiteral' || v?.type === 'ObjectConstructor';
+// A field of a Tuple held as built (a BvObject): its named part's, a Value.
+const TUPLE_FIELD_READ = /^\(\w+\)\.bv_object\(\)\.named\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
 export const isFieldRead = (expr) => {
+  if (TUPLE_FIELD_READ.test(expr)) return true;
   const m = FIELD_READ.exec(expr);
   return !!m && (/^\w+$/.test(m[1]) || isFieldRead(m[1]) || isElementRead(m[1]) || /^self\.(state|refs)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(m[1]));
 };

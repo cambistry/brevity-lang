@@ -802,3 +802,4 @@ erlang-and-rust-a-local-function-named-as-a-class-s-function-calls-the-class-s
 a-call-of-a-function-taken-from-a-list-has-no-type
 a-rest-param-replied-whole
 rust-a-recursive-local-function-s-destructure-has-no-generation
+rust-a-tuple-bound-in-a-lambda-doesn-t-build
