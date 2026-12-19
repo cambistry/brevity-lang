@@ -2526,7 +2526,7 @@ ${ownerAtArms}        None
 
     fn bv_call_fn(&mut self, fn_val: &Value, payload: &Value) -> Value {
         let fn_name = fn_val.as_str().unwrap_or("");
-        // One of another actor's (\`#<x:~g>\`, notes/functions-as-values-2026-11-27.md): called
+${hasDotCallAwait ? `        // One of another actor's (\`#<x:~g>\`, notes/functions-as-values-2026-11-27.md): called
         // there, its last token the op.
         if let Some(at) = fn_name.strip_prefix("#<").and_then(|s| s.strip_suffix('>')).filter(|a| !a.starts_with(':') && !a.starts_with("..:")) {
             let op_name = at.rsplit(':').next().unwrap_or(at).to_string();
@@ -2536,6 +2536,7 @@ ${ownerAtArms}        None
             };
             return self.bv_held_send(at.to_string(), op, ty);
         }
+` : ''}
         self.self_send(fn_name, payload)
     }
 
