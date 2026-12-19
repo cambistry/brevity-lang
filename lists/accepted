@@ -37,3 +37,4 @@ a-call-of-a-function-taken-from-a-list-has-no-type
 a-rest-param-replied-whole
 rust-a-recursive-local-function-s-destructure-has-no-generation
 rust-a-tuple-bound-in-a-lambda-doesn-t-build
+rust-a-class-s-own-function-called-through-a-field-reaches-the-actor
