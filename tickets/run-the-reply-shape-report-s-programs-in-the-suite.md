@@ -17,42 +17,24 @@ target, each asserting its reply, so a fix the report sees is one the suite hold
 - Then each ticket whose "Rechecked 2026-12-15" section names its missing cases can be checked
   against the rows and closed, or keep only what the rows don't cover.
 
-## Blocked
+## Decision (2026-12-19)
 
-Questions for the user (2026-12-18). A first cut is on the branch: `__tests__/types/reply_shape_runs.test.js`,
-one actor per place (`actorSource`, as the report builds), each shape an `it` sending its runner
-(and its args on the wire), each program an `it`; the refused shapes a compile test each.
+The user chose **C**: the report stays the measure; a row moves into the suite once it passes on
+every target, and the suite file grows with the fixes. Folded as in B: an actor per read (each
+read's places in one script), so the builds stay few. The suite stays green.
 
-What it showed, compiled per place on js, erlang and rust (with
-`a-rebound-actor-name-is-an-internal-error`'s fix; without it, on `main`, no place compiles on
-any target: "internal: 'c' was bound with no type"):
+The whole mechanism is transitional: a scaffold to get over the large refactor. A pass soon is to
+remove most of the matrix test system in favour of targeted tests on the edges subject to
+regression (`retire-the-reply-shape-matrix-for-targeted-tests`). So keep this ticket's file lean:
+no machinery beyond what moving green rows in needs.
 
-- **A row that doesn't compile fails its whole place.** Rust: one read ("recursive function
-  'span' replies several values, which has no generation") fails 9 of the 10 places, about 1,600
-  rows. Every target: one fails the braced lambda's place ("'w()' replies Integer, Integer, and
-  this takes one value"). The report splits a failed build and builds again; a jest file can't
-  without the in-file wrappers memory/testing.md rules out. An actor per row is about 1,800 rust
-  builds.
-- **Time.** On js alone the file took 644 s (a spawn per `it`; one actor per place shared across
-  its `it`s would cut that). Erlang and rust are slower.
-- **Red rows block the queue.** The ticket keeps a failing row red. `review.mjs` and `land.mjs`
-  ready and land only on a green suite: landed red, every ticket after it is blocked until every
-  row passes on every target, three of the programs not compiling on rust among them.
-- **Refused rows that compile.** `a call of a lambda replying its rest param` and its braced
-  form, named and bound, are written refused (`SEVERAL`, `refusal`), and compile on `main`: the
-  rows or the compiler is wrong.
+What the first cut showed (2026-12-18), still to settle here:
+- `a call of a lambda replying its rest param` and its braced form, named and bound, are written
+  refused (`SEVERAL`, `refusal`) and compile on `main`: the rows or the compiler is wrong.
+- On rust, the recursive `span` read ("replies several values, which has no generation") fails
+  its places; every target fails the braced lambda's place on `w()` (Integer, Integer into one
+  value). Under C these stay in the report until they pass.
 
-Options:
-- **A.** Land it red, the queue's readying and landing taking this file's failures as known
-  (a list the scripts read, shrinking as rows pass). Against memory/testing.md "never hide a
-  failure" only if the list is a skip; it isn't one if each entry is still run and reported.
-- **B.** Fold differently: an actor per read (40 builds a target, each read's places in one), so
-  one read's compile error fails only that read's rows; the suite still red until they pass.
-- **C.** Keep the report as the measure; move each row into the suite as it goes green on every
-  target (the file grows with the fixes).
-
-Leaning C: the suite stays green, every row in it holds, and each fix that turns a row green adds
-it. B as its fold, to keep the builds few.
-
-Done: the first cut, committed `WIP` on the branch. Next: per the answer, refold and run each
-target, one at a time, watching `rust/cache`.
+The first cut is committed `WIP` on the branch: `__tests__/types/reply_shape_runs.test.js`, one
+actor per place. Next: refold it per read, take in only the rows green on every target (by the
+report's run), run each target one at a time, watching `rust/cache`.
