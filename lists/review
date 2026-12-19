@@ -27,3 +27,4 @@ a-value-bound-again-at-file-level-is-an-internal-error
 an-overload-is-extended-only-before-it-s-referenced
 erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong
 a-remote-call-as-a-lambda-s-reply-field-isn-t-awaited
+a-closure-s-signature-tags-a-captured-name-s-type-as-anything
