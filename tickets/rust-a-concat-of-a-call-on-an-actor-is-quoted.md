@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-concat-of-a-call-on-an-actor-is-quoted
+commit: https://github.com/cambistry/brevity-lang/commit/f80d6ce60f5cb385dc1ca5d7ac1f3cbb7ee44746
 ---
 # Rust: a concat of a call on an actor is quoted
 
