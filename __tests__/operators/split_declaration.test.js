@@ -16,6 +16,25 @@ describe('a split declaration', () => {
     @xsNow = { return xs }
     xs = [2, 3]
     @countNow = { return count }
+    hits = 1
+    hits = hits + 1
+    @mNow = { return hits }
+    tally Integer
+    tally = 1
+    tally = tally + 1
+    @kNow = { return tally }
+    pairAt = () -> (1, "a")
+    pn Integer
+    pn, pt = pairAt()
+    @pnNow = { return pn, pt }
+    flag = true
+    zz Text
+    if (flag) {
+      zz = "a"
+    } else {
+      zz = "b"
+    }
+    @zzNow = { return zz }
     @twice = () -> {
       x Integer
       x = 1
@@ -102,6 +121,19 @@ describe('a split declaration', () => {
       { output: { id: '3', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '4', op: { rebranched: false }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '4', re: 'b!', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('at file level: a rebind reading the name, plain and split; a destructure; both branches of an if', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'mNow', fr: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'kNow', fr: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'pnNow', fr: 'c' } },
+      { output: { id: '3', re: [1, 'a'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '4', op: 'zzNow', fr: 'c' } },
+      { output: { id: '4', re: 'a', ty: 'Text', to: 'c' } },
     );
   });
 

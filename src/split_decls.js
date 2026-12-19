@@ -166,6 +166,43 @@ function settleFile(actor) {
     if (decl?.type !== 'TypedAssign' || decl.value !== null || !decl.typeName) continue;
     const { name } = decl;
     const at = body.findIndex((s, j) => j > i && s?.type === 'TypedAssign' && s.name === name);
+    // A destructure binding it (\`n, t = pair()\`): its assignment, its slot taking the type, as in
+    // a body (settleDecl).
+    const dAt = body.findIndex((s, j) => j > i && ['DestructureAssign', 'ListDestructure'].includes(s?.type) && (s.pattern || []).some(p => p?.name === name && !p.discard));
+    // Both branches of an \`if\` assigning it, as each one's last statement: the \`if\` its value, as in
+    // a body (\`z Text = if (c) "a" else "b"\`).
+    const ifAt = body.findIndex((s, j) => j > i && s?.type === 'ExprStatement' && s.expr?.type === 'IfExpr' && assignedIn(s.expr, name));
+    if (ifAt >= 0 && (at < 0 || ifAt < at) && (dAt < 0 || ifAt < dAt)) {
+      const read = readOf(body.slice(i + 1, ifAt), name);
+      if (read) throw new Error(`'${name}' is read before it's assigned${line(read)}: a name declared without a value is assigned before any read`);
+      const stmt = body[ifAt];
+      const value = assignedIn(stmt.expr, name);
+      body[ifAt] = { type: 'TypedAssign', name, typeName: decl.typeName, value, ...(stmt.loc && { loc: stmt.loc }) };
+      body.splice(i--, 1);
+      const init = actor.initBody || [];
+      const empty = init.findIndex(st => st?.type === 'StateAssign' && st.name === name && st.value === null);
+      const atInit = init.findIndex(st => st === stmt || (st?.type === 'ExprStatement' && st.expr === stmt.expr));
+      if (atInit >= 0 && empty >= 0) {
+        init[atInit] = { ...init[empty], value };
+        init.splice(empty, 1);
+      }
+      continue;
+    }
+    if (dAt >= 0 && (at < 0 || dAt < at)) {
+      const read = readOf(body.slice(i + 1, dAt), name) ?? readOf(body[dAt].source, name);
+      if (read) throw new Error(`'${name}' is read before it's assigned${line(read)}: a name declared without a value is assigned before any read`);
+      const slot = body[dAt].pattern.find(p => p?.name === name && !p.discard);
+      if (!slot.type) slot.type = decl.typeName;
+      // The destructure declares its cell: the declaration goes, with the empty value it gave.
+      body.splice(i--, 1);
+      const init = actor.initBody || [];
+      const empty = init.findIndex(st => st?.type === 'StateAssign' && st.name === name && st.value === null);
+      if (empty >= 0) init.splice(empty, 1);
+      const decls = actor.stateVarDecls || [];
+      const d = decls.findIndex(v => v.name === name);
+      if (d >= 0) decls.splice(d, 1);
+      continue;
+    }
     if (at < 0) {
       // Never assigned: read by the file's lines after it or by any function not binding it.
       const own = (fn) => (fn.params || []).some(p => p.name === name) || bindsOwn({ body: fn.body }, name);
