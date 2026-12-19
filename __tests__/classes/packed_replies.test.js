@@ -30,6 +30,13 @@ describe('a function whose value is a call on an actor', () => {
       r.f()
     }
     @branched = (r R, n Integer) -> { if (n == 0) 0 else r.f() }
+    Holder = *{
+      @call = (r R) -> { return r.f() }
+    }
+    @viaClass = (r R) -> {
+      h = Holder()
+      h.call(r)
+    }
 
     own = { 5 }
     lone = R(0, f: &own)
@@ -166,6 +173,19 @@ describe('a function whose value is a call on an actor', () => {
       { output: expect.objectContaining({ id: '4', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '4', re: 8, ty: 'Integer' } },
       { output: { id: '4', re: 8, ty: 'Integer', to: 'caller' } },
+    );
+  });
+
+  it('through a reference field of a param given to an instance\'s function: its reply relayed back', async () => {
+    const actor = await createActor(script);
+    // An instance numbers its own sends: its callback's reply names the id it gave.
+    const [posted] = await expectActorBehavior(actor,
+      { input: { id: '1', op: { viaClass: [0, { f: '#<caller:cb>' }] }, ty: ':R', fr: 'caller' } },
+      { output: expect.objectContaining({ op: 'cb', to: 'caller:cb', fr: ':~Holder:1:call' }) },
+    );
+    await expectActorBehavior(actor,
+      { input: { id: posted.id, re: 5, ty: 'Integer', to: ':~Holder:1:call' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'caller' } },
     );
   });
 
