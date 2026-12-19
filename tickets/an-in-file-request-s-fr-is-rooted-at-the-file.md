@@ -42,12 +42,23 @@ rust call A from B as `__parent`, and js reaches A through a `$get` of `:~A` sen
 Test (js, erlang, rust, browser): the script above, each `fr`, a reply routed back to each, and
 a subscription from an inner actor's function.
 
-## Decision (2026-12-19)
+## Questions (2026-12-19)
 
-The user pushed the note (a87d98fb) and confirmed the Queued order. Its scope here, read from the
-note and the tickets after this one: this ticket changes the `fr` of requests between a file's own
+The user pushed the note (a87d98fb) and confirmed the Queued order. Nothing below is decided: the
+user reviews every question on this ticket (central design, no defaults). A first cut of js is
+committed `WIP` on the branch, built on these readings.
+
+1. Scope, my reading of the note and the tickets after this one: this ticket changes the `fr` of requests between a file's own
 scopes, per "A file is the root of its own namespace". What leaves the file (a request to a
 dependency, the host's `fr: ':get'`, `':Box:1'`) keeps today's spelling: the boundary's
 translation is `a-use-name-is-the-file-s-own-in-an-address` (the `use` binding, both ways) and
 `an-address-from-beyond-a-file-leads-with-double-colon` (the host adds and strips `::`; a
 sibling's `@go` arrives outside as `/model/b.bv:go`).
+2. `@`/`~` on the first segment only (`@inLambda:g`, `~Box:1:tell`, as the ticket's `~B:viaA`).
+3. A public class's instance: `@Box:1:tell`.
+4. An actor-level lambda: `:@0` is `@0`.
+5. The body's call: `fr` null (`ty: 'null'`); `(:fr)` still typed Text.
+6. Routing inside the file stays on the runtimes' sentinels and `_route`; only what `(:fr)` reads
+   changes. Or should in-file routing go by the rooted addresses?
+7. An instance's own code (its init) calling: `~Box:1`, not null?
+8. A wire message with no `fr`: erlang's `":"` default kept?
