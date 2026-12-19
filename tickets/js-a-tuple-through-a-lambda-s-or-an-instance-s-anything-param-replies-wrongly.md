@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-tuple-through-a-lambda-s-or-an-instance-s-anything-param-replies-wrongly
+commit: https://github.com/cambistry/brevity-lang/commit/34ac963d02b01ffa6722e70c6ef804d8a69c3c79
 ---
 # js: a tuple through a lambda's or an instance's `Anything` param replies wrongly
 
