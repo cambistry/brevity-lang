@@ -27,3 +27,41 @@ the second checked against it, as a body's rebinding is. Taken as in a handler (
   6: a runtime test on every target.
 - `g = 6` after `g = 5` is checked against the inferred type: `g = "a"` is a compile error, as in
   a body.
+
+## Done
+
+- **The internal error:** the body's rebind check (`bindName`, src/validate.js) took a file bind's
+  type from `typeNameEnc` whenever the bind was a `TypedAssign`; a file's `g = 5` reaches it as one
+  with no type written, so `g` was recorded untyped. A bind with no type written takes its value's.
+  `g = "a"` after it is refused in the rebind's words.
+- **What reads which bind:** `lowerFileRebinds` (src/validate.js), before names are resolved. For
+  a file-level name bound more than once, each bind but the last becomes a cell of its own
+  (`__rb1_g`, its declaration with it). The functions made between it and the next bind, and the
+  next bind's own value (`g = g + 1`), read that cell; the last bind keeps the name. A function
+  whose param is the name reads its param; a reply's named shorthand (`return :g`) keeps its
+  label. File binds (`assign`, `typedAssign`, carried onto the cell's `StateAssign`) and
+  `functionDecl` keep the line they were read on (src/parser.js `located`); a function's line is
+  its last.
+- **Taken as the rule for every function, a handler too:** each reads the bind in force where
+  it's written. The decision's handler (`@g = () -> g`, after the rebind) reads `6`; a handler
+  written between the binds would read the first. Say if a handler should always read the last.
+
+Tests: `__tests__/operators/file_level_rebind.test.js`, every target: the ticket's program (`go`
+and `x` 5, `@g` 6); the next bind reading the one before, a param of the name, `return :g`, a
+named arg, a List rebound; `g = "a"` refused.
+
+Filed: `a-file-level-name-bound-to-a-list-is-typed-list-of-anything` (To Do). `xs = [1]`,
+`xs = ["a"]` at file level still compiles: the cell is declared `List[Anything]`.
+
+### Probed
+
+| Shape, at file level | `main` | branch js / erlang / rust |
+|---|---|---|
+| the ticket's: `g = 5`, `fn = () -> g`, `x = fn()`, `g = 6` | internal error | `go` 5, `x` 5, `@g` 6 |
+| `g = 5`, `g = "a"` | internal error | refused |
+| `g = 5`, `g = g + 1` | internal error | `6` |
+| `h = (g Integer) -> g * 10` between the binds | internal error | `30` |
+| `k = () -> { return :g }` between the binds | internal error | `{ g: 5 }` |
+| `xs = [1]`, `xs = [2, 3]` | internal error | `[2, 3]` |
+| `xs = [1]`, `xs = ["a"]` | internal error | compiles: filed |
+| a name bound once (the rest of the suite) | unchanged | full js green |
