@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-dependency-s-term-replied-is-refused-as-its-type
+commit: https://github.com/cambistry/brevity-lang/commit/b508d6ecc1fbee2555d300cadb84b8e30880c165
 ---
 # erlang: a dependency's term, replied, is refused as its own type
 
