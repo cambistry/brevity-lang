@@ -44,8 +44,11 @@ source form left open in `messaging-a-host-is-joining-2026-12-18.md` ("a port as
 
 ### A port is a boundary
 
-- **The provider opts in, on the constructor:** `@Worker = (name Text) -> port { … }`. The call is
-  unchanged (`w = Lib.Worker("indexer")`); the service doc says it's a port constructor.
+- **`port` is a reserved word,** an expression that makes something and ports it: `port { … }`,
+  `port *Integer = 0`. So `@Worker = (name Text) -> port { … }` is a function whose body is that
+  expression, as are `() -> { setup = …; port { setup } }` and the like. The provider opts in by
+  what it answers; the call is unchanged (`w = Lib.Worker("indexer")`), and the service doc reads
+  the port from the reply type.
 - **A ported instance belongs to two spaces.** Toward its adopter it's the root of its own
   namespace, and its parent is the adopter. It also keeps the lexical space of its home file,
   where it was declared: meaningful to it, there to query and interact with, but not expressible
@@ -116,8 +119,8 @@ C = *{ … }
 @instance = C()(.jzoojz) |> port!
 ```
 
-- **`port` makes, `port!` moves.** `port` takes only a body (`-> port { … }`): it makes an actor
-  and its port in one step, with nothing local to invalidate. Anything already made, a declared
+- **`port` makes, `port!` moves.** `port` makes what it ports (an actor body, a cell), in one
+  step, with nothing local to invalidate. Anything already made, a declared
   actor or an instance, is ported with `port!`; `-> port A` is not a form, since it would leave
   `A` a live local meaning the port has severed.
 - **`port!` takes any value and answers a port of it** to the caller, who becomes its adopter. A
