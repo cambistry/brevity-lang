@@ -2138,7 +2138,12 @@ function checkTypedValues(ast) {
     && !!replySlots(v)?.some(sh => (own(v) ? notOne(sh) : sh.filter(sl => sl.name === null).length > 1));
   const oneValue = (v) => {
     if (!several(v)) return;
-    const gives = replySlots(v).map(sh => (sh.length ? sh.map(sl => (sl.name === null ? shown(sl.typeEnc) : `${sl.name}: ${shown(sl.typeEnc)}`)).join(', ') : 'nothing')).join(' or ');
+    const shapes = replySlots(v);
+    // Positional values are counted: it's their number, not their types, that one place can't take.
+    // A reply with a name in it is shown as it is.
+    const gives = shapes.every(sh => sh.every(sl => sl.name === null))
+      ? `${[...new Set(shapes.map(sh => sh.length))].join(' or ')} values`
+      : shapes.map(sh => (sh.length ? sh.map(sl => (sl.name === null ? shown(sl.typeEnc) : `${sl.name}: ${shown(sl.typeEnc)}`)).join(', ') : 'nothing')).join(' or ');
     throw new Error(`'${label(v)}' replies ${gives}, and this takes one value`);
   };
   // The values a function gives: its expression, its body's last line, each reply of one value
@@ -2211,6 +2216,16 @@ function checkTypedValues(ast) {
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
     // A bind of no type written (one inference typed included, `typeBind`).
     if ((n.type === 'Assign' || (n.type === 'TypedAssign' && n.typeInferred)) && typeof n.name === 'string' && n.declares && n.value && (noType(n.value) || (isCall(n.value) && !madeTuple(n.value) && !!replySlots(n.value).some(notOne)))) {
+      // A call of several positional values: refused by its count. A bind takes one value; the
+      // values are taken apart (notes/a-tuple-shape-types-only-a-function-2026-12-16.md).
+      const counts = !noType(n.value) && isCall(n.value) ? replySlots(n.value).map(sh => (sh.every(sl => sl.name === null) ? sh.length : null)) : [];
+      if (counts.length && counts.every(c => c !== null) && counts.some(c => c > 1)) {
+        // Of a count that varies, the first is taken and the rest discarded (\`a, ... = f(1)\`).
+        const kinds = [...new Set(counts)];
+        const take = kinds.length > 1 ? "Take the first: 'a, ... = …'"
+          : `Take them apart: '${Array.from({ length: kinds[0] }, (_, i) => String.fromCharCode(97 + i)).join(', ')} = …'`;
+        throw new Error(`'${label(n.value)}' replies ${kinds.join(' or ')} values, and a bind takes one. ${take}`);
+      }
       throw new Error(`'${n.name}' needs a type: nothing gives its value one. Write it: '${n.name} T = …'`);
     }
     // A bind of no type written takes its value's: data's, read as a typed bind is, or anything

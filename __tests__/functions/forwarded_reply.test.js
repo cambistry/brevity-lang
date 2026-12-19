@@ -442,14 +442,14 @@ describe('a call of several values in a reply of more than it', () => {
     expect(() => compileSource(`
       pair = () -> { return 1, 2 }
       @f = { return pair(), 3 }
-    `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
+    `)).toThrow("'pair()' replies 2 values, and this takes one value");
   });
 
   it('a named field takes one value', () => {
     expect(() => compileSource(`
       pair = () -> { return 1, 2 }
       @f = { return r: pair() }
-    `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
+    `)).toThrow("'pair()' replies 2 values, and this takes one value");
   });
 
   it('a map\'s function gives one value for each element', () => {
@@ -459,7 +459,7 @@ describe('a call of several values in a reply of more than it', () => {
         xs List[Integer] = [1, 2]
         return List.map(xs, (x Integer) -> pair(x))
       }
-    `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
+    `)).toThrow("'pair()' replies 2 values, and this takes one value");
   });
 
   it('a reduce\'s function gives one value for each element', () => {
@@ -470,6 +470,6 @@ describe('a call of several values in a reply of more than it', () => {
         t Integer = reduce 0, xs, (a Integer, x Integer) -> { return pair(x) }
         t
       }
-    `)).toThrow("'pair()' replies Integer, Integer, and this takes one value");
+    `)).toThrow("'pair()' replies 2 values, and this takes one value");
   });
 });

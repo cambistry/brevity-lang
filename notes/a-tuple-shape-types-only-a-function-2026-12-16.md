@@ -33,6 +33,11 @@ the form": a shape is not a type a name can hold. The rest of that note stands.
   needs a type"); several values are taken apart, `a, b = two()`, the first alone explicitly,
   `a Integer, ... = two()`. Supersedes, in `every-name-is-typed-2026-12-08.md`, "A bind of several
   values as one is a tuple".
+- **The refusal names the count, not the types** (the user, 2026-12-18): taking several values where
+  one is wanted is an arity error. "'pair()' replies 2 values, and a bind takes one. Take them
+  apart: 'a, b = …'" for an untyped bind (`'a, ... = …'` where the count varies: "1 or 2
+  values"); "'pair()' replies 2 values, and this takes one value" for a typed bind and a named
+  field. A reply with a name in it is shown as written (`replies v: Integer`).
 - **Open:** a term's field typed by a raw shape (`term T(p: (Integer, Integer))`) still compiles;
   whether a formal definition's field may be so is `a-term-s-field-typed-by-a-tuple-shape`.
 

@@ -514,7 +514,7 @@ describe('calling a function value — one slot, one value', () => {
         g = &f
         return r: g(1)
       }
-    `)).toThrow("'g()' replies Integer, Integer, and this takes one value");
+    `)).toThrow("'g()' replies 2 values, and this takes one value");
   });
 
   it('a function replying a name, called for one value, is refused', () => {

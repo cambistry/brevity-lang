@@ -148,12 +148,12 @@ const echo = (r) => `Echo${r.type.replace(/[^A-Za-z]/g, '')}`;
 const indent = (text) => text.split('\n').map(l => `  ${l}`).join('\n');
 
 // Shapes refused, by read, form and place, with the error. A call of several values takes one only
-// where one is asked for: a named field, an untyped bind.
+// where one is asked for: a named field, an untyped bind (refused by its count of values).
 export const REFUSED = [
-  { read: /^a call of two values( on an instance)?$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "'w()' replies Integer, Integer, and this takes one value" },
-  { read: /^a call of two values$/, form: /^named$/, place: /./, error: "'pair()' replies Integer, Integer, and this takes one value" },
-  { read: /^a call of two values on an instance$/, form: /^named$/, place: /./, error: "'bx.pair()' replies Integer, Integer, and this takes one value" },
-  { read: /^a call of two values/, form: /^bound$/, place: /./, error: "'v' needs a type" },
+  { read: /^a call of two values( on an instance)?$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "'w()' replies 2 values, and this takes one value" },
+  { read: /^a call of two values$/, form: /^named$/, place: /./, error: "'pair()' replies 2 values, and this takes one value" },
+  { read: /^a call of two values on an instance$/, form: /^named$/, place: /./, error: "'bx.pair()' replies 2 values, and this takes one value" },
+  { read: /^a call of two values/, form: /^bound$/, place: /./, error: "replies 2 values, and a bind takes one. Take them apart: 'a, b = …'" },
 ];
 // Any other read of several values is refused where one value is asked for: a named field takes
 // one value, an untyped bind needs a type.

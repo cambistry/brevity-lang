@@ -251,7 +251,7 @@ describe('function return — all forms', () => {
         a Integer = fn(5)
         return result: a
       end @arityError
-    `)).toThrow("'fn()' replies Integer, Integer, and this takes one value");
+    `)).toThrow("'fn()' replies 2 values, and this takes one value");
   });
 });
 

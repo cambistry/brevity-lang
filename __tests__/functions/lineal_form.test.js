@@ -394,7 +394,7 @@ describe('lineal function — edge cases', () => {
       getTwo = () -->
         return (1, 2)
       end getTwo
-    `)).toThrow("'getTwo()' replies Integer, Integer, and this takes one value");
+    `)).toThrow("'getTwo()' replies 2 values, and this takes one value");
   });
 });
 

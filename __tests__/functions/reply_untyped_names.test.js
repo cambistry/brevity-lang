@@ -282,7 +282,7 @@ describe('a reply\'s value nothing types', () => {
         a Integer = f(x)
         return a
       }
-    `)).toThrow("'f()' replies Integer or Integer, Integer, and this takes one value");
+    `)).toThrow("'f()' replies 1 or 2 values, and this takes one value");
   });
 
   it('is refused, a positional one', () => {
