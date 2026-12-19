@@ -122,6 +122,10 @@ const classes = `
       t Text = o
       return t
     }
+    @returnedDirect = {
+      t Text = mkOne()
+      return t
+    }
     @returnedInLambda = {
       f = () -> {
         o = mkOne()
@@ -186,7 +190,7 @@ describe('as clauses', () => {
     );
   });
 
-  it('an instance a function returns, bound typed: in a handler, a lambda and a class\'s function', async () => {
+  it('an instance a function returns, bound typed: in a handler, a lambda and a class\'s function; the call bound itself', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'returned', fr: 'c' } },
       { output: { id: '1', re: 'one', ty: 'Text', to: 'c' } },
@@ -194,6 +198,8 @@ describe('as clauses', () => {
       { output: { id: '2', re: 'one', ty: 'Text', to: 'c' } },
       { input: { id: '3', op: 'returnedInClass', fr: 'c' } },
       { output: { id: '3', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '4', op: 'returnedDirect', fr: 'c' } },
+      { output: { id: '4', re: 'one', ty: 'Text', to: 'c' } },
     );
   });
 

@@ -437,6 +437,19 @@ export function lowerAs(ast) {
       out.push({ ...s, value: local(name) });
       return;
     }
+    // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
+    // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
+    if (s.type === 'TypedAssign' && s.value?.type === 'FunctionCallExpr' && !isCtorCall(s.value)) {
+      const held = s.value.ty ?? inferType(s.value, env);
+      if (heldActor(held) && s.typeNameEnc !== held && s.typeNameEnc !== 'Anything' && s.typeNameEnc !== 'Tuple') {
+        visit(s.value, env);
+        const name = raw(s.name);
+        lowerStatement(assign(name, s.value), env, out);
+        actorish.add(name);
+        lowerStatement({ ...s, value: local(name) }, env, out);
+        return;
+      }
+    }
     if (s.type === 'TypedAssign' || s.type === 'RefDecl') {
       visit(s.value, env);
       lowerTypedBind(s, env, out);

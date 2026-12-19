@@ -3,7 +3,8 @@ import { document as FILE } from '../../opre/file.mjs';
 
 // An actor a function returns, bound to Text, is asked for its Text (`$as`), as one made in place:
 // in a handler, a lambda and a class's function, by a local function or the file's; and one a
-// function is given, typed as the File it is. The host is played by the test.
+// function is given, typed as the File it is; and the call bound typed itself, no name between.
+// The host is played by the test.
 
 const script = `
   use File
@@ -47,6 +48,16 @@ const script = `
     f = open("one.txt")
     return asText(f)
   }
+  @direct = {
+    t Text = open("one.txt")
+    return t
+  }
+  @directInLambda = {
+    return List.map(["one.txt"], (n Text) -> {
+      t Text = open(n)
+      return t
+    })
+  }
 `;
 const remotes = [{ path: 'File', service: FILE }];
 
@@ -79,6 +90,18 @@ describe('an actor a function returns, bound to Text', () => {
         { output: { id: '8', op: { $as: 'Text' }, ty: 'Type', to: 'File:4', fr: ':~asText' } },
         { input: { id: '8', re: 'one', ty: 'Text' } },
         { output: { id: 'p', re: 'one', ty: 'Text', to: 'c' } },
+        { input: { id: 'd', op: 'direct', fr: 'c' } },
+        { output: { id: '9', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '9', re: '#<File:5>', ty: 'File', fr: 'File' } },
+        { output: { id: '10', op: { $as: 'Text' }, ty: 'Type', to: 'File:5', fr: ':direct' } },
+        { input: { id: '10', re: 'one', ty: 'Text' } },
+        { output: { id: 'd', re: 'one', ty: 'Text', to: 'c' } },
+        { input: { id: 'l', op: 'directInLambda', fr: 'c' } },
+        { output: { id: '11', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '11', re: '#<File:6>', ty: 'File', fr: 'File' } },
+        { output: { id: '12', op: { $as: 'Text' }, ty: 'Type', to: 'File:6', fr: ':directInLambda:@0' } },
+        { input: { id: '12', re: 'one', ty: 'Text' } },
+        { output: { id: 'l', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
       ],
     });
     // An instance numbers its own sends: its reply names the id it gave.
@@ -87,11 +110,11 @@ describe('an actor a function returns, bound to Text', () => {
       { output: { id: expect.any(String), op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~Reader:1:~make' } },
     );
     const [asked] = await expectActorBehavior(actor,
-      { input: { id: made.id, re: '#<File:5>', ty: 'File', fr: 'File', to: ':~Reader:1:~make' } },
-      { output: { id: expect.any(String), op: { $as: 'Text' }, ty: 'Type', to: 'File:5', fr: ':~Reader:1:read' } },
+      { input: { id: made.id, re: '#<File:7>', ty: 'File', fr: 'File', to: ':~Reader:1:~make' } },
+      { output: { id: expect.any(String), op: { $as: 'Text' }, ty: 'Type', to: 'File:7', fr: ':~Reader:1:read' } },
     );
     await expectActorBehavior(actor,
-      { input: { id: asked.id, re: 'one', ty: 'Text', fr: 'File:5', to: ':~Reader:1:read' } },
+      { input: { id: asked.id, re: 'one', ty: 'Text', fr: 'File:7', to: ':~Reader:1:read' } },
       { output: { id: 'k', re: 'one', ty: 'Text', to: 'c' } },
     );
   });
