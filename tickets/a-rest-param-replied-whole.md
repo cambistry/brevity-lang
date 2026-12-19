@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-rest-param-replied-whole
+commit: https://github.com/cambistry/brevity-lang/commit/d48e534489e1deb46376a3c526e1673a79d2dced
 ---
 # A rest param replied whole
 
