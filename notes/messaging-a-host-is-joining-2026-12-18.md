@@ -68,11 +68,9 @@ strip those from Bluster's.
 
 ## Open
 
-- **A port as a value** (the `inter-actor-piping` ticket: a constructor answering with a direct
-  connection to the child, as Spiel's `CAM::Instance` did). Whether a port in a message stays
-  opaque, a type of its own outside the tree (keeping confinement), or becomes an address the
-  receiver's parent assigns (keeping one way of addressing). And which of Spiel's two properties
-  is wanted: directness (a runtime's business) or confinement (a semantic).
+- **A port as a value:** settled in `addresses-are-rooted-at-the-file-2026-12-19.md`. A ported
+  instance is the root of its own namespace under its adopter, which assigns its address;
+  confinement comes from the port sending only to what it was handed or negotiated.
 - **Carrying a port between processes:** a socket path with a one-time token works in every
   language; passing the descriptor (`SCM_RIGHTS`) is Node's child IPC only, a crate in Rust, and
   unchecked in Erlang's `socket`.

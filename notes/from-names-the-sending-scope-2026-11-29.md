@@ -8,11 +8,13 @@ provenance on this; its open questions about how a receiver reads `from` stay op
 ## Requests
 
 A request's `from` is the address of the scope whose code sent it, relative to the sending actor
-and translated by each parent on the way out, as `from` is today.
+and translated by each parent on the way out. `addresses-are-rooted-at-the-file-2026-12-19.md` gives
+the rule these spellings follow (a colon is the sender's own; a bare name is its parent's) and
+extends it to `use` names and ports.
 
 | Code that sends | `from` |
 |---|---|
-| An actor's own code (file level, a singleton's block) | the actor: `:` (left out, as today), `:Actor` |
+| An actor's own code (file level, a singleton's block) | the actor: `:`, `:Actor` |
 | A function, any visibility | the function: `:template`, `:~helper`, `:#panel` |
 | A lambda or closure, `{{ }}` holes and `over` bodies included | the lambda: `:template:@0` |
 | A class's constructor, or a function it calls, during construction | the instance: `:Class:ID` |
