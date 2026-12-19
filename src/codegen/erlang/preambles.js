@@ -1507,6 +1507,13 @@ bv_lines_end_() ->
     ok.
 %% A class waits on the reply to a message it sent from To: the reply to To with its
 %% id. One that came already is handed over at once.
+%% A reply's subscription key: a class's subscription posted by us, under the scope the reply is
+%% to (bv_outer_post_), else its id.
+bv_reply_sub_key_(Message, Id) ->
+    case maps:get(<<"to">>, Message, undefined) of
+        To_ when is_binary(To_) -> case get({pending_subscribe, {To_, Id}}) of undefined -> Id; _ -> {To_, Id} end;
+        _ -> Id
+    end.
 bv_add_line_waiter_(Pid, To, Id) ->
     case lists:partition(fun({line, M_}) -> bv_reply_to_(M_, To, Id); (_) -> false end, bv_line_q_()) of
         {[{line, M_} | _], Rest_} -> put(bv_line_q_, Rest_), Pid ! {bv_line, Id, M_};
@@ -3108,11 +3115,14 @@ bv_outer_call_(Msg, Silent) ->
 bv_outer_post_(Pid, Msg, Silent) ->
     Out_ = bv_text_msg_(bv_wire_out_(bv_lift_(Pid, Msg)), fun bv_text_esc_/1),
     io:put_chars([json_line_(Out_), $\n]),
-    %% A class's $sub: each later reply is the class's (bv_notify), until its $unsub.
+    %% A class's $sub: each later reply is the class's (bv_notify), until its $unsub. Its id is
+    %% the class's, so it's kept under the class's scope too, which its replies name (\`to\`):
+    %% never under ours, which a subscription of our own may hold (bv_reply_sub_key_).
+    Key_ = {maps:get(<<"fr">>, Out_, undefined), maps:get(<<"id">>, Out_)},
     case {maps:get(<<"op">>, Out_, null), Silent} of
-        {[_, <<"$sub">>], false} -> put({pending_subscribe, maps:get(<<"id">>, Out_)}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
-        {<<"$sub">>, false} -> put({pending_subscribe, maps:get(<<"id">>, Out_)}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
-        {<<"$unsub">>, _} -> erase({pending_subscribe, maps:get(<<"id">>, Out_)});
+        {[_, <<"$sub">>], false} -> put({pending_subscribe, Key_}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
+        {<<"$sub">>, false} -> put({pending_subscribe, Key_}, fun(Re_) -> Pid ! {bv_notify, maps:get(<<"id">>, Out_), Re_} end);
+        {<<"$unsub">>, _} -> erase({pending_subscribe, Key_});
         _ -> ok
     end,
     case Silent of

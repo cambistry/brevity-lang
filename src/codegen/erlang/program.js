@@ -2312,7 +2312,7 @@ handle_result(_, _Id, _From, _OpName) ->
   // registered under {pending_subscribe, Id}, invoke the stored fun with the
   // reply value and LEAVE the entry in the dict (unlike new-replies which are
   // one-shot).
-  const subscribeReplyCheck = `case get({pending_subscribe, Re_msg_id_}) of
+  const subscribeReplyCheck = `case get({pending_subscribe, bv_reply_sub_key_(Message, Re_msg_id_)}) of
                                 Sub_fun_ when is_function(Sub_fun_) -> Sub_fun_(bv_re_(bv_sub_unwire_(Message, get({pending_subscribe_at, Re_msg_id_})), maps:get(<<"ty">>, Message, null)));
                                 _ -> ok
                             end`;
@@ -2387,7 +2387,7 @@ read_loop() ->
                             {ok, _ExVal} ->
                                 Ex_msg_id_ = maps:get(<<"id">>, Message, <<>>),
                                 %% A subscription refused or ended by its source is over.
-                                erase({pending_subscribe, Ex_msg_id_}),
+                                erase({pending_subscribe, bv_reply_sub_key_(Message, Ex_msg_id_)}),
                                 ${allNewVars.size > 0
       ? `${[...allNewVars].map(name =>
           `case get(pending_new_${name}) of Ex_msg_id_ -> erase(pending_new_${name}); _ -> ok end`,
