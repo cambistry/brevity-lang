@@ -1239,11 +1239,7 @@ function genRustTypedAssignBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mut
           && !!spawnedClassOf(s.value.object)) {
         // Self-spawned actor: same dispatch as a destructure, binding the sole positional.
         genRustDestructureAssign({ type: 'DestructureAssign', source: s.value, pattern: [{ positional: true, idx: 0, name: s.name, typeEnc: s.typeNameEnc }] }, typeEnv, sCtx, I, lines, i, fnDefs);
-      } else if (s.value?.type === 'DotCallExpr' && (() => {
-        const dotObj = s.value.object;
-        const dn = dotObj.type === 'RefRead' ? dotObj.name : (dotObj.type === 'Identifier' ? dotObj.name : null);
-        return isOpreAddressed(s.value) || (dn && (G.ctx.remoteInstanceVars.has(dn) || holdsAddress(dotObj)));
-      })()) {
+      } else if (isRemoteDotCall(s.value)) {
         handleTypedAssign_DotCallExpr(s, typeEnv, I, lines);
       } else if (s.value.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier' && !!spawnedClassOf(s.value.object)) {
         // A member read on an instance is a call: bind the sole positional.
@@ -1856,6 +1852,15 @@ function genRustAssignFnCall(s, typeEnv, sCtx, I, lines, fnDefs, body, mutableVa
 
 // Handles Assign/TypedAssign + DotCallExpr on remote actors.
 
+// A call that goes out and waits for its reply: on a dependency, a remote instance, or a value
+// holding an address.
+function isRemoteDotCall(v) {
+  if (v?.type !== 'DotCallExpr') return false;
+  const o = v.object;
+  const dn = o.type === 'RefRead' || o.type === 'Identifier' ? o.name : null;
+  return isOpreAddressed(v) || (!!dn && (G.ctx.remoteInstanceVars.has(dn) || holdsAddress(o)));
+}
+
 function genRustAssignRemoteDotCall(s, typeEnv, I, lines) {
       const knownType = rustNameTy(s);
       const reply = genRustRemoteDotCallAwait(s.value, typeEnv, I, lines);
@@ -2280,12 +2285,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       } else {
         lines.push(`${I}let ${mintRustSsa(s.name)} = ${accessor};`);
       }
-    } else if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'DotCallExpr' && (() => {
-      const dotObj = s.value.object;
-      const dn = dotObj.type === 'RefRead' ? dotObj.name : (dotObj.type === 'Identifier' ? dotObj.name : null);
-      const match = dn && (G.ctx.remoteInstanceVars.has(dn) || holdsAddress(dotObj));
-      return match;
-    })()) {
+    } else if ((s.type === 'Assign' || s.type === 'TypedAssign') && isRemoteDotCall(s.value)) {
       genRustAssignRemoteDotCall(s, typeEnv, I, lines);
     } else if (s.type === 'Assign') {
       const isStructLiteral = s.value.type === 'ObjectLiteral' || s.value.type === 'ObjectConstructor';

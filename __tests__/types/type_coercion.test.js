@@ -16,6 +16,7 @@ describe('type coercion — runtime', () => {
       text () -> (Text)
       int () -> (Integer)
       float () -> (Float)
+      take (Float) -> (Float)
       field () -> (a: Integer)
       any () -> (Anything)
     }
@@ -166,6 +167,9 @@ describe('type coercion — runtime', () => {
       x Float = Svc.float()
       return r: x / 2
     }
+    @floatField = { return r: Svc.float() }
+    @floatArgField = { return r: Svc.take(4e0) }
+    @intTextFields = { return i: Svc.int(), t: Svc.text() }
     @floatAsInteger = {
       x Integer = Svc.float() as Integer
       return r: x + 1
@@ -484,6 +488,28 @@ describe('type coercion — runtime', () => {
         { output: expect.objectContaining({ id: '1', op: 'float', to: '/s' }) },
         { input: { id: '1', re: 3, 'ty': 'Float' } },
         { output: { id: '99', re: { r: 1.5 }, 'ty': { r: 'Float' }, to: 'c' } },
+      );
+    });
+    it('a remote call replying a Float, as a reply\'s field; and given a Float', async () => {
+      await expectBehavior(script,
+        { input: { id: '98', op: 'floatField', fr: 'c' } },
+        { output: expect.objectContaining({ id: '1', op: 'float', to: '/s' }) },
+        { input: { id: '1', re: 2.5, 'ty': 'Float' } },
+        { output: { id: '98', re: { r: 2.5 }, 'ty': { r: 'Float' }, to: 'c' } },
+        { input: { id: '99', op: 'floatArgField', fr: 'c' } },
+        { output: expect.objectContaining({ id: '2', op: { take: 4 }, ty: 'Float', to: '/s' }) },
+        { input: { id: '2', re: 4.5, 'ty': 'Float' } },
+        { output: { id: '99', re: { r: 4.5 }, 'ty': { r: 'Float' }, to: 'c' } },
+      );
+    });
+    it('remote calls replying an Integer and a Text, as a reply\'s fields', async () => {
+      await expectBehavior(script,
+        { input: { id: '97', op: 'intTextFields', fr: 'c' } },
+        { output: expect.objectContaining({ id: '1', op: 'int', to: '/s' }) },
+        { input: { id: '1', re: 3, 'ty': 'Integer' } },
+        { output: expect.objectContaining({ id: '2', op: 'text', to: '/s' }) },
+        { input: { id: '2', re: 'x', 'ty': 'Text' } },
+        { output: { id: '97', re: { i: 3, t: 'x' }, 'ty': { i: 'Integer', t: 'Text' }, to: 'c' } },
       );
     });
     it('as — remote replies — a whole Float as Integer', async () => {
