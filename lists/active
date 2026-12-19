@@ -2,7 +2,6 @@ inter-actor-piping
 a-function-passed-to-another-file-actor-is-refused-unhandled
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-local-function-called-twice-moves-its-argument
-a-cell-typed-as-a-function-s-signature-isn-t-called
 a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust
 a-function-value-or-tuple-given-to-an-instance-s-anything-param
 a-lambda-passed-as-an-arg-is-not-checked-against-its-param
