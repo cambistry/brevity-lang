@@ -41,6 +41,7 @@ import {
 import {
   genLocals,
   genParamDestructure,
+  erlRestBind,
   genErlDefaultValue,
   genErlExprDefault,
   genReplyBody,
@@ -200,6 +201,8 @@ function genReturnValue(ctx, expr, typeEnv, replyCtx, name = null) {
     // A call of a function here (a lambda, or the actor's own) yields its reply: the value is its one value.
     const isLocalCall = expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
       && (ctx.lambdaVarNames.has(expr.callee.name) || ctx.actorFnNames.has(expr.callee.name));
+    // One replying a Tuple (a rest param's) gives that Tuple, held as one is.
+    if (isLocalCall && expr.ty === 'Tuple') return `bv_object_pack(${code})`;
     return isLocalCall ? erlOneOf(ctx, code) : code;
   } finally { ctx.bindName = savedBindName; }
 }
@@ -324,7 +327,7 @@ function genFn(ctx, fn) {
     if (p.rest) {
       // The args whole, as a handler's rest takes them.
       restVars.add(p.name);
-      paramLines.push(`${I}{${erlVarName(p.name)}_pos, ${erlVarName(p.name)}_named} = {S_pos, S_named},`);
+      paramLines.push(erlRestBind(I, p.name, '{S_pos, S_named}'));
     } else if (p.positional) {
       const posIdx = posAt.get(p);
       if (p.defaultValue) {
@@ -1030,9 +1033,9 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
     const named = params.some(p => p.positional === false && !p.rest);
     const others = params.filter(p => p.positional && !p.rest).length;
     const structPackLine = rest && others
-      ? `${I}{S_pos, S_named} = bv_object_args(Payload, Message, ${named}),\n${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = {lists:nthtail(min(${others}, length(S_pos)), S_pos), S_named},`
+      ? `${I}{S_pos, S_named} = bv_object_args(Payload, Message, ${named}),\n${erlRestBind(I, rest.name, `{lists:nthtail(min(${others}, length(S_pos)), S_pos), S_named}`)}`
       : rest
-      ? `${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = bv_object_args(Payload, Message, ${named}),`
+      ? erlRestBind(I, rest.name, `bv_object_args(Payload, Message, ${named})`)
       : `${I}{S_pos, S_named} = bv_object_args(Payload, Message, ${named}),`;
     const fullCondition = typeCheck ? `${arityCheck} andalso ${typeCheck}` : arityCheck;
     return `${structPackLine}\n${I}case ${fullCondition} of\n${I}    true ->\n${bodyBlock.split('\n').map(l => '        ' + l).join('\n')};\n${I}    false ->\n${I}        nomatch\n${I}end`;

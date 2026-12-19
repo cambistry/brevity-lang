@@ -1437,6 +1437,13 @@ function genErlExprDefault(ctx, p, typeEnv) {
   return p.defaultValue.type === 'FunctionCallExpr' ? `bv_object_one(${code})` : code;
 }
 
+// A rest param bound from its args (`value`, a {Pos, Named} pair): the name is its args'
+// tuple, held as a tuple is, and its parts are bound beside it.
+function erlRestBind(I, name, value) {
+  const v = erlVarName(name);
+  return `${I}${v} = ${value},\n${I}{${v}_pos, ${v}_named} = ${v},`;
+}
+
 // `ctx` lets a default be an expression; `afterBind(p)` gives lines to run
 // once `p` is bound, before the params after it (a default may read it).
 // `message`, the variable holding the message, when there is one: its `ty` splits the args.
@@ -1453,9 +1460,9 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
     // The others' args first; the rest takes the positionals past them.
     const k = params.filter(p => p.positional && !p.rest).length;
     lines.push(`${I}{S_pos, S_named} = ${unpack},`);
-    lines.push(`${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = {lists:nthtail(min(${k}, length(S_pos)), S_pos), S_named},`);
+    lines.push(erlRestBind(I, rest.name, `{lists:nthtail(min(${k}, length(S_pos)), S_pos), S_named}`));
   } else if (rest) {
-    lines.push(`${I}{${erlVarName(rest.name)}_pos, ${erlVarName(rest.name)}_named} = ${unpack},`);
+    lines.push(erlRestBind(I, rest.name, unpack));
   } else if (hasPositional) {
     lines.push(`${I}{S_pos, S_named} = ${unpack},`);
   } else if (named) {
@@ -1605,6 +1612,8 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
       // a tuple as one value: its reply as held.
       if (raw.includes('self_send(')) {
         const t = heldTy(f.expr);
+        // One replying a Tuple (a rest param's) gives that Tuple, held as one is.
+        if (f.expr.type === 'FunctionCallExpr' && t === 'Tuple') return wireWrap(`bv_object_pack(${raw})`);
         return wireWrap(f.expr.type === 'FunctionCallExpr' && t !== undefined && t !== null && isDynamicTy(t) ? `bv_re_held_(${raw})` : erlOneOf(ctx, raw));
       }
       // A member read of an instance (\`b.label\`) is a message to it, its reply packed: its one
@@ -1752,6 +1761,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
 export {
   genLocals,
   genParamDestructure,
+  erlRestBind,
   genWhileStatement,
   genListDestructure,
   genDestructureAssign,

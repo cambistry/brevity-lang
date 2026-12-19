@@ -2447,6 +2447,8 @@ export const rustOwnCall = (expr) => expr?.type === 'FunctionCallExpr'
 export function rustOneOf(expr, typeEnv) {
   const shape = expr?.type === 'FunctionCallExpr' && !expr.inheritedCall && !expr.outerFnCall ? expr.replyShape : null;
   if (shape?.pos === 1 && shape.named.length === 0) return `${genRustFnCallExpr(expr, typeEnv, true)}.reply_one()`;
+  // One replying a Tuple (a rest param's) gives that Tuple.
+  if (expr?.type === 'FunctionCallExpr' && expr.ty === 'Tuple') return genRustFnCallExpr(expr, typeEnv);
   return `${genRustFnCallExpr(expr, typeEnv)}${rustOne()}`;
 }
 // A Tuple as a BvObject: a cell read back by its tags (bv_cell_object), any other as it is

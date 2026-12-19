@@ -2305,7 +2305,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         // Its type, its binding's, for its Rust type
         const knownType = rustNameTy(s);
         const cellRead = (s.value.type === 'Identifier' || s.value.type === 'RefRead') && G.ctx.stateVarNames?.has(s.value.name);
-        if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead || cellRead || s.value.type === 'DotCallExpr')) {
+        if (knownType === 'Tuple' && s.value.type === 'Identifier') {
+          // A name holding a Tuple (a rest param's) copies it, held as a Tuple is.
+          lines.push(`${I}let ${mintRustSsa(s.name)} = ${genRustExpr(s.value, typeEnv)}.clone();`);
+        } else if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead || cellRead || s.value.type === 'DotCallExpr')) {
           // An \`if\`, a read made once, a read of the actor's cell (a Value), or a call on another
           // actor (its reply, a Value), of a known type:
           // generated as a bind with the type written is, each branch or the read converted to it.
@@ -3409,12 +3412,24 @@ export function genRustReWireOne(f, at) {
 
 // A reply's values; with \`held\` (one positional value), as held: its tag is read off it, and
 // genRustReWireOne puts it in its wire form after.
+// A reply of one local holding a Tuple (a rest param, a name bound to it): the name, replied as
+// the Tuple's values.
+function soleTupleName(fields, refNames) {
+  if (fields.length !== 1 || !fields[0].positional || fields[0].spread) return null;
+  const f = fields[0];
+  const name = f.name ?? (f.expr?.type === 'Identifier' ? f.expr.name : null);
+  if (!name || name.startsWith('$') || G.ctx.stateVarNames.has(name) || refNames?.has(name)) return null;
+  return (f.typeEnc ?? (f.name ? rustNameTy(f) : heldTy(f.expr))) === 'Tuple' ? rustSsaResolve(name) : null;
+}
+
 function genRustReBody(fields, typeEnv, refNames, { held = false } = {}) {
   refNames = refNames || new Set();
   // Empty fields → Void return on the wire (`re: []`).
   if (fields.length === 0) return 'Value::Array(vec![])';
   // Self-return: the bare local self address. The parent promotes it.
   if (fields[0].selfReturn) return 'bv_self_addr()';
+  const tuple = soleTupleName(fields, refNames);
+  if (tuple) return `bv_val(&${tuple})`;
   const spread = fields.find(f => f.spread);
   if (spread) {
     const whole = `bv_val(&${rustSsaResolve(spread.name)})`;
@@ -3539,6 +3554,8 @@ function genRustReBody(fields, typeEnv, refNames, { held = false } = {}) {
 function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
+  const tuple = soleTupleName(fields, refNames || new Set());
+  if (tuple) return `BvObject::splat_ty(&(${tuple}).bv_object().ty())`;
   const spread = fields.find(f => f.spread);
   // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
   if (spread?.forwardFields) return genRustTyBody(spread.forwardFields, typeEnv, refNames);
