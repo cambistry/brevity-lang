@@ -1054,10 +1054,11 @@ const BvObject = {
     return Object.keys(named).length > 0 ? [...positional, named] : positional;
   },
 };
-function _matchTypes(types, named, positional, requiredPos) {
-  if (types === null) return named.length === 0 && positional.length === 0;
+// \`rest\`: a rest param after \`positional\` takes any args past them.
+function _matchTypes(types, named, positional, requiredPos, rest = false) {
+  if (types === null) return named.length === 0 && (rest ? requiredPos : positional.length) === 0;
   const minPos = requiredPos !== undefined ? requiredPos : positional.length;
-  if (types.positional.length < minPos || types.positional.length > positional.length) return false;
+  if (types.positional.length < minPos || (!rest && types.positional.length > positional.length)) return false;
   // A type value's tag is its address (\`:Point\`, \`./svc:W:X\`, or the alias
   // spelling \`Svc:Point\`); the parameter spells the type as the source does
   // (\`Point\`, \`Svc::Point\`). Both come to the type's key.
@@ -1098,7 +1099,7 @@ function _matchTypes(types, named, positional, requiredPos) {
     }
     return false;
   };
-  for (let i = 0; i < types.positional.length; i++) {
+  for (let i = 0; i < Math.min(types.positional.length, positional.length); i++) {
     if (!memberOf(types.positional[i], positional[i])) return false;
   }
   for (const [name, type] of named) {

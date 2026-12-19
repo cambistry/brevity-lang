@@ -822,6 +822,8 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
         // With nothing required, a call can leave out every arg, and so every tag.
         const untaggedOk = params.some(p => !p.defaultValue && !p.rest) ? '' : 'not maps:is_key(<<"ty">>, Message) orelse ';
         matchExpr = `${untaggedOk}match_types_positional(Message, [${posTypes}], [${namedTypes}], ${requiredPosTyped})`;
+      } else if (params.some(p => p.rest)) {
+        matchExpr = `match_types_positional_rest(Message, [${posTypes}], [${namedTypes}])`;
       } else {
         matchExpr = `match_types_positional(Message, [${posTypes}], [${namedTypes}])`;
       }

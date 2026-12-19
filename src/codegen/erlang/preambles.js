@@ -3564,6 +3564,14 @@ match_types_positional(Message, PosTypes, NamedTypes) ->
     match_types_positional(Message, PosTypes, NamedTypes, length(PosTypes)).
 
 match_types_positional(Message, PosTypes, NamedTypes, MinPos) ->
+    match_types_positional(Message, PosTypes, NamedTypes, MinPos, length(PosTypes)).
+
+%% A handler with a rest param: the params before it by their tags, and whatever comes after
+%% them the rest's.
+match_types_positional_rest(Message, PosTypes, NamedTypes) ->
+    match_types_positional(Message, PosTypes, NamedTypes, length(PosTypes), any).
+
+match_types_positional(Message, PosTypes, NamedTypes, MinPos, MaxPos) ->
     case maps:find(<<"ty">>, Message) of
         {ok, Ty} when Ty =/= null ->
             %% An all-named call's tags are the named map alone: no positionals. One value's
@@ -3572,7 +3580,7 @@ match_types_positional(Message, PosTypes, NamedTypes, MinPos) ->
             case is_list(TypesArr) of
                 true ->
                     PosCount = length([X || X <- TypesArr, not is_map(X)]),
-                    PosOk = PosCount >= MinPos andalso PosCount =< length(PosTypes) andalso match_pos_types(TypesArr, lists:sublist(PosTypes, PosCount), 0),
+                    PosOk = PosCount >= MinPos andalso (MaxPos =:= any orelse PosCount =< MaxPos) andalso match_pos_types(TypesArr, lists:sublist(PosTypes, PosCount), 0),
                     NamedOk = case NamedTypes of
                         [] -> true;
                         _ ->
