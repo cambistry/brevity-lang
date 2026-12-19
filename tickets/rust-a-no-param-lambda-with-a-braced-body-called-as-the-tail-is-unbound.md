@@ -49,3 +49,21 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 Fixed on `main` (7be6f761): its repro gives the wanted result on js, erlang and rust. No test in the suite covers it in full. Covered: `q = () -> 4` then `q()` (`lambda_tail_call.test.js:20`), `return p()` of a braced lambda (`lambda_captures_per_call.test.js:75`). Wants: its own shape, `h = () -> { return n + 1 }` then `h()` as the tail; `g = () -> Q(0, n: 1)` then `g()`; one param with a braced body called as the tail.
 
 What remains is test-only. `run-the-reply-shape-report-s-programs-in-the-suite` would cover most of it.
+
+## Done
+
+On `t/rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound`, test only: the fix
+is on `main` (Rechecked 2026-12-15).
+
+- `functions/lambda_tail_call.test.js`, "braced, of no params and capturing a param; replying a
+  term; braced, of one param": `h = () -> { return n + 1 }`, `h()` (`5`); `g = () -> Q(0, n: 1)`,
+  `g()` (`[0, { n: 1 }]`, `:Q`); `h = (j Integer) -> { return j + n }`, `h(2)` (`6`); js, erlang,
+  rust, browser.
+
+### Probed
+
+| Shape | `main` (e3078268) | branch |
+|---|---|---|
+| `h = () -> { return n + 1 }`, `h()` (ticket) | `5`, all | the same, now tested |
+| `g = () -> Q(0, n: 1)`, `g()` | `[0, { n: 1 }]`, all | the same, now tested |
+| `h = (j Integer) -> { return j + n }`, `h(2)` | `6`, all | the same, now tested |
