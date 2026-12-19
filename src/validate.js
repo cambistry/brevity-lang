@@ -5109,9 +5109,13 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
     const kept = nameTypes.get(s.name);
     if (kept === undefined || kept === null) throw new Error(`internal: '${s.name}' was bound with no type`);
-    // A name bound to an actor, bound again to one: of the new one's class (notes/every-name-is-typed-2026-12-08.md).
+    // A name bound to an actor, bound again to one: of its class, as any rebind keeps its name's
+    // type (notes/every-name-is-typed-2026-12-08.md).
     const now = s.type === 'TypedAssign' ? s.typeNameEnc : firstType(s.value);
-    if (isInstance(kept) && isInstance(now)) { nameTypes.set(s.name, now); return; }
+    if (isInstance(kept) && isInstance(now)) {
+      if (intern(now) !== intern(kept)) throw new Error(`Cannot bind '${s.name}' to a value that is ${shown(now)}: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
+      return;
+    }
     if (mentionsAnythingEnc(kept)) return;
     if (s.type === 'TypedAssign' && s.typeNameEnc === kept) return;
     const as = { ...s, type: 'TypedAssign', typeNameEnc: kept, rebind: true };
