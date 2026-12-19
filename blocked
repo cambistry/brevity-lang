@@ -4,5 +4,4 @@ typed-tree-check-mode-compares-inference-with-ty
 typed-tree-erlang-values-describe-themselves
 inter-actor-piping
 a-rest-param-after-another-param-doesn-t-build-on-erlang
-rust-a-local-function-called-twice-moves-its-argument
 run-the-reply-shape-report-s-programs-in-the-suite
