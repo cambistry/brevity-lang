@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused
 ---
 # Rust: a map whose lambda's value is a Tuple bound in it is refused
 
