@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-remote-call-as-a-lambda-s-reply-field-isn-t-awaited
 ---
 # A remote call as a lambda's reply field isn't awaited
 
