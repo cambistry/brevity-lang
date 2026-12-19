@@ -38,3 +38,14 @@ Tests: `fact(4)` replies 48 and `captures(4)` 72, every target, beside the recur
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
 - `program: a recursive local function destructuring, beside another of its name`
 - `program: a recursive local function capturing, beside another of its name`
+
+## Blocked
+
+Waits on `rust-a-recursive-local-function-passed-by-reference-doesn-t-build` (readying next; its
+branch has the fix). The test (WIP on `t/…`, `__tests__/functions/inlined_bodies.test.js`,
+"recursive local functions of one name in several functions: destructuring, capturing":
+`factNamed(4)` `48`, `capturesNamed(4)` `72`, `twoParams(4)` `24`) passes on js, rust and browser.
+Erlang refuses the whole script: `apply = (n Integer, f Function) -> …`'s param `f` is taken for
+`capturesNamed`'s lambda `f`, and restores its capture from `Low`, unbound there. That's the bug the
+other branch fixes (`isLambdaVar`, src/codegen/erlang/expressions.js). Once it lands: rebase, run
+the test on every target (it's test-only), ready.
