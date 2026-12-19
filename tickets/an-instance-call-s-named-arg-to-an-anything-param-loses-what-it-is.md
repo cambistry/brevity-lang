@@ -44,3 +44,10 @@ path (`heldTy(node) === 'Tuple'` in `rustInstanceDynArg`) takes the call for a v
   `namedFn` replies `#<:~g>` with its `%f` tag, every target.
 - Rust forwards a call's reply as the args, as js and erlang do: `forwarded` answers as there.
 - Runtime tests on every target.
+
+## Blocked
+
+Waits on `a-function-value-or-tuple-given-to-an-instance-s-anything-param` landing (Accepted, not
+yet on `main`): this extends that branch's handling of a positional arg (`erlInstanceCallArg`,
+`instancePayload`, `rustInstanceDynArg`) to a named one. Nothing done yet; once it lands, branch
+from `main` and start from the source above.
