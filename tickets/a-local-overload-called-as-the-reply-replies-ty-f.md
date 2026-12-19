@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-local-overload-called-as-the-reply-replies-ty-f
+commit: https://github.com/cambistry/brevity-lang/commit/65613fd3424d1150822efeb44efdd1de18f00feb
 ---
 # A local overload called as the reply replies `ty: 'f'`
 
