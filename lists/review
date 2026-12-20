@@ -18,9 +18,6 @@ a-rebind-of-another-type-is-refused-everywhere
 a-function-bound-again-in-a-body-compiles
 a-value-bound-again-at-file-level-is-an-internal-error
 an-overload-is-extended-only-before-it-s-referenced
-erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong
-a-remote-call-as-a-lambda-s-reply-field-isn-t-awaited
-a-closure-s-signature-tags-a-captured-name-s-type-as-anything
 a-cell-with-no-first-value-after-another-line-isn-t-declared
 a-union-arg-to-a-builtin-s-typed-param-isn-t-refused
 rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build
