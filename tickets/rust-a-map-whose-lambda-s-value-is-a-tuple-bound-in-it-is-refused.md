@@ -65,3 +65,9 @@ js / erlang / rust compile, `main` (a87d98fb) beside the branch; the three agree
 
 A filter's and a find's functions give a Boolean, and a reduce's result isn't a List; none builds
 a List of what its function gives, so none is touched.
+
+## Note from review (2026-12-19, accepted)
+
+The Want was reversed by the worker: the refusal is right. Follow-up:
+`a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple` (Queued), the
+message and the rule it rests on (`notes/tuple-is-the-supertype-of-terms-2026-12-19.md`).
