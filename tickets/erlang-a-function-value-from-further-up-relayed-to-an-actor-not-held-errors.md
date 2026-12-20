@@ -28,3 +28,34 @@ ours, a value from further up goes as that actor sees it: here `#<..:@0>`, or ro
 
 Want: `relay` replies `9`, `ty: 'Integer'` on every target, a test beside
 `__tests__/functions/function_value_to_an_instance_not_held.test.js`.
+
+## Done
+
+js had it too: `relay` replied `9` by accident. `k` got `#<..:..:relay:@0>`, which the file
+resolves by its last token, `@0`, `relay`'s lambda; `named` below replied `9` for its own `10`.
+
+- js (`classes.js`): `#outerRead` notes an actor it reads with how many actors up its holder is
+  (`#_aside`); `#_down` / `#_downArgs` take the receiver, and a value from further up (`#<..:…>`)
+  to a noted actor sheds that many levels, one fewer (`#_fnUp`), instead of gaining one.
+- erlang (`preambles.js`): the same, `bv_outer_get_` noting the pid (`bv_aside_note_`), and
+  `bv_launch_`, `bv_inst_call_` and `bv_child_call_` writing args by `bv_fn_to_`
+  (`bv_fn_aside_`, else `bv_fn_down_` as before).
+- Test `__tests__/functions/function_value_relayed_aside.test.js`, every target.
+
+### Probed
+
+Run on js, erlang and rust, each step alone, `main` (origin/main 165220cf9) beside the branch.
+
+| shape, the file's lambda to `bx`, passed on to `k` | main js | main erlang | main rust | branch js / erlang / rust |
+|---|---|---|---|---|
+| `k.f(f)` (the ticket's) | `9` (by its last token) | `ex: error` | `9` | `9` |
+| given by name, `k.byName(by: f)` | `9`, wrong | `ex: error` | `10` | `10` |
+| from two levels down (`In` in `Bx`, `k` two up) | `ex: error` | `ex: error` | `11` | `11` |
+| through a private function's param, `via(k, &f)` | `ex: error` | `ex: error` | `13` | `13` |
+| a local named function `&g` | `ex: error` | `ex: error` | `12` | `12` |
+| `k` received as an arg, `bx.given(k, …)`, run first | `ex: error` | `ex: error` | `14` | js, erlang `9`; rust `14` |
+| regression: `lambda_value.test.js`, `function_value_to_an_instance_not_held` (scratch copy) | | | | pass |
+
+The `given` row is filed as `a-function-value-relayed-to-an-actor-received-as-an-arg-names-the-wrong-actor`
+(To Do): an actor received as an arg carries no mark of its holder. Not probed: a value kept in a
+cell of `k` and called later.
