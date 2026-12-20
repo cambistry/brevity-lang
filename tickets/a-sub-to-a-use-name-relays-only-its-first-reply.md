@@ -45,7 +45,7 @@ A subscription by one relays its first reply and drops the rest (js, erlang; rus
 
 | shape | main js / erlang / rust | branch js / erlang / rust |
 |---|---|---|
-| `$sub` to `:Svc:n`: two replies, `$unsub`, a later reply, a request | second reply never comes | right |
+| `$sub` to `:Svc:n`: two replies, `$unsub`, a later reply, a request | fails | right |
 | two callers, one id, one ends | fails | right |
 | `$sub.`: an ex ends it, then a `$unsub` naming none | fails | right |
 | `$sub.` to the bare name (`:Svc`), two replies | not run | right |
