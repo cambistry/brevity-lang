@@ -28,3 +28,14 @@ rule it's `#<:r:@0>` everywhere in the file, and a call through it goes to `r` b
 Test (js, erlang, rust, browser): an actor's lambda passed into an instance it holds and called
 back, two levels deep, a construction's arg and a field of a value passed in; one kept and called
 later.
+
+## Blocked
+
+On `an-in-file-request-s-fr-is-rooted-at-the-file` landing (in Review, 2026-12-19). Nothing is
+built. That branch writes a function value at its root path and routes a call through one by it
+(js `_callRooted`, erlang `bv_rooted_send_`, rust `bv_rooted_call`); this ticket replaces the `..`
+forms (`bv_fn_down_`, `bv_fn_up_`, js `#_fnUp`/`#_down`) with that routing, so it's built on it.
+
+Next: once it lands, a worktree from `main`; drop the `..` rewrites both ways and route a held
+value's call by its root path from inside an instance (two levels deep, a construction's arg, a
+field of a value passed in, one kept and called later).

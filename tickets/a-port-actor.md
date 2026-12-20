@@ -48,3 +48,7 @@ Test (opre, every target): both apps above, `instance` in both forms; a second `
 `A`'s state seen through the port; a read of `c` after `port!(c)` and a closure capturing `c`,
 each a compile error; a handler's read of `A` after `claim!` failing; an address of `c` that
 `jzoojz` handed out refused; a call to `A` delivered before the port finishing.
+
+## Blocked
+
+On `a-port-constructor` (blocked on the tickets before it, 2026-12-19). Nothing is built.

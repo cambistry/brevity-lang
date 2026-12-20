@@ -61,3 +61,11 @@ w = Lib.Worker("indexer")
 
 Test (opre, every target): the app above; the callback passed through and mediated
 (`relay = (msg Text) -> report(msg)`); a port's `use` of a service; a call home; a home name handed out refused at compile time, and one the compiler can't see failing at the adapter; a ported constructor hosting another.
+
+## Blocked
+
+On the three before it landing (2026-12-19): `an-in-file-request-s-fr-is-rooted-at-the-file` and
+`a-constructor-is-a-function-returning-an-actor` (both in Review),
+`a-use-name-is-the-file-s-own-in-an-address` (blocked on a question) and
+`an-inner-actor-names-the-actor-around-it-by-its-root-path` (waiting on the first). Nothing is
+built.
