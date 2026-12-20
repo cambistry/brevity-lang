@@ -33,3 +33,35 @@ bind is the place: a value that is a call takes the call's tuple
 Want: `b2(5)` replies `re: [5, 'y'], ty: ['Integer', 'Text']` and `b1(5)` replies
 `re: [5, { k: 'y' }], ty: ['Integer', { k: 'Text' }]`, on every target, in
 `__tests__/functions/rest_param_whole.test.js`.
+
+## Done
+
+The bind is a Tuple bind (its type inferred from the call's reply), which keeps the call's reply
+pack whole; the private function's reply is one value, the rest's Tuple, so the name held a pack
+of that pack and replied it as one value.
+
+- js: `BvObject.whole` (`preambles.js`), a reply whose one value is a Tuple taken as that Tuple,
+  as the wire takes it (`_bv_reply_of`); used by a Tuple bind of a call in a body and in a branch
+  (`statements.js`). Elsewhere (`return allOf(x, "y"), 1`, `viaFnWithOther`) a call's Tuple stays
+  one value.
+- Test: "a call's reply bound to a name", `__tests__/functions/rest_param_whole.test.js`, every
+  target.
+- `b1`, the named-arg case of the Want, needs `a-private-function-s-rest-param-refuses-named-args`
+  (Review) as well: filed as `a-rest-tuple-of-named-args-bound-to-a-name-is-tested` (To Do).
+
+### Probed
+
+Run, each step alone, `main` (origin/main 165220cf9) beside the branch.
+
+| shape, bound to `v` then `return v` | main js | main erlang / rust | branch js / erlang / rust |
+|---|---|---|---|
+| a private function's rest, `allOf(x, "y")` (the ticket's) | fails (the arg pack) | `[5, 'y']` | `[5, 'y']` |
+| the same, `return v, 1` | fails | `[[5, 'y'], 1]` | `[[5, 'y'], 1]` |
+| a handler's rest, `@hs(x, "y")` | fails | `[5, 'y']` | `[5, 'y']` |
+| a class's function's, `Bx().all(1, "z")` | fails | `[1, 'z']` | `[1, 'z']` |
+| in a branch (`if on { v = …; return v }`) | not run | not run | `[5, 'y']` |
+| a lambda's rest, `f(x, "w")` | not run | not run | `[5, 'w']` |
+| a call replying two values, `v = two(x)` | | | refused at compile, as a bind of two values is |
+| replied directly, beside another value (existing steps) | pass | pass | pass |
+
+Not probed: a typed bind (`v Tuple` isn't a type), a call through a function param.
