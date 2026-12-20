@@ -1,7 +1,5 @@
-a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js
 rust-a-function-named-call-doesn-t-build
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
-a-rebound-actor-name-is-an-internal-error
 a-split-declaration-skips-its-type-and-order-checks
 erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
 a-function-passed-to-another-file-actor-is-refused-unhandled
