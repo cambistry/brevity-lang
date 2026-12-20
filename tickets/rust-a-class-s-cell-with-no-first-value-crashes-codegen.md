@@ -28,14 +28,25 @@ Rust: "Cannot read properties of null (reading '_precomputed')". js and erlang c
 - `go!` replies `4` on every target, with a runtime test; also with `@a` before the cell in the
   class.
 
-## Blocked
+## Done
 
-Waits on `a-cell-with-no-first-value-after-another-line-isn-t-declared` landing (Accepted, not on
-`main`): without it, `n *Integer` after another line in a class (`@a = { return 1 }` first) is
-`'n' is not defined`, so the Want's second case can't compile.
+- src/codegen/rust/handlers.js: a class's init (`genRustChildInit`) skips a cell declared with no
+  value, as the file's init does.
+- `__tests__/classes/cell_with_no_first_value.test.js`: the cell first in the class, and after
+  another line; set and read. Green on js, erlang, rust and browser.
 
-Done (`t/<slug>`, WIP commit): rust's class init (`genRustChildInit`, src/codegen/rust/handlers.js)
-skips a cell declared with no value, as the file's init does. `__tests__/classes/cell_with_no_first_value.test.js`
-holds both cases; the first (`Bx`, the cell first in the class) passes on js, erlang, rust and
-browser when run alone.
-Next: once it lands, rebase onto `main`, run the test on every target, self-review, ready.
+### Probed
+
+Compiled on `main` (c9632018f) and the branch; run on the branch (js, erlang, rust).
+
+| shape | `main` js / erlang | `main` rust | branch, every target |
+|---|---|---|---|
+| the cell first in a class | ok | codegen crash (`_precomputed`) | 4 |
+| after another line | ok | compiles | 5 |
+| a constructor with a param, set from it | ok | codegen crash | 4 |
+| a singleton (`S = *{ … }`), `*Text` after another line | ok | codegen crash | `"x"` |
+| two such cells around a valued one | ok | compiles | 11 |
+| read before any set | js no `re`, erlang `re: null` | `re: null` | the same as `main`: filed `fix-a-cell-read-before-its-first-set-replies-differently-per-target` (at file level too) |
+
+Not probed: a cell of a term or List type with no first value.
+
