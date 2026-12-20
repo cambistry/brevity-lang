@@ -699,7 +699,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   // Lambda var call → self_send through dispatch
-  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && ctx.lambdaVarNames.has(expr.callee.name)) {
+  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && isLambdaVar(ctx, expr.callee)) {
     return genErlLambdaVarCall(ctx, expr, typeEnv, sCtx);
   }
 
@@ -1600,6 +1600,13 @@ function genErlLambdaVarCall(ctx, expr, typeEnv, sCtx) {
 // The function is the one of that name made in the body being generated, else in the body the
 // lambda being generated was made in (its own name, a sibling's): a handler's lambdas are
 // generated after every function, and another function's of the same name holds other captures.
+// A name bound to a lambda of this actor's (`ctx.lambdaVarNames`, every function's): not a param of
+// that name, a function value it's given, which a call reaches through its value.
+function isLambdaVar(ctx, id) {
+  const d = id?.binding?.decl;
+  return ctx.lambdaVarNames.has(id?.name) && !(d && typeof d === 'object' && d.type === undefined);
+}
+
 function erlRestoreCaptures(ctx, name, typeEnv, sCtx) {
   const named = ctx.lambdaHandlers.filter(x => x.varName === name);
   const h = (ctx._lambdaBody && named.findLast(x => x.scope === ctx._lambdaBody))
@@ -1617,7 +1624,8 @@ function genErlLambdaVarCallBody(ctx, expr, typeEnv, sCtx) {
   const callee = genExpr(ctx, expr.callee, typeEnv, sCtx);
   const selfSendFn = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   const args = genErlLambdaVarArgs(ctx, expr, typeEnv, sCtx);
-  const puts = expr.callee?.type === 'Identifier' ? erlRestoreCaptures(ctx, expr.callee.name, typeEnv, sCtx) : '';
+  // A param given a function holds its value: no lambda of that name's captures are its.
+  const puts = expr.callee?.type === 'Identifier' && isLambdaVar(ctx, expr.callee) ? erlRestoreCaptures(ctx, expr.callee.name, typeEnv, sCtx) : '';
   // Its args made first, then its captures put, then the send.
   return puts ? `(fun(Args_) -> ${puts}${selfSendFn}(${callee}, Args_) end)(${args})` : `${selfSendFn}(${callee}, ${args})`;
 }
@@ -2002,7 +2010,7 @@ function genFunctionCallExpr(ctx, expr, typeEnv, sCtx) {
   const posArgs = (expr.args || []).filter(a => a.type !== 'NamedArgsBag').map(a => genExpr(ctx, a, typeEnv, sCtx));
   const namedBag = (expr.args || []).find(a => a.type === 'NamedArgsBag');
   // Runtime dispatch: when callee is an Identifier, or a cell, that could hold a function's label binary
-  if ((expr.callee?.type === 'Identifier' && !ctx.actorFnNames.has(expr.callee.name) && !ctx.lambdaVarNames.has(expr.callee.name) && !ctx.stateVarNames.has(expr.callee.name))
+  if ((expr.callee?.type === 'Identifier' && !ctx.actorFnNames.has(expr.callee.name) && !isLambdaVar(ctx, expr.callee) && !ctx.stateVarNames.has(expr.callee.name))
     || expr.callee?.type === 'RefRead') {
     const selfSendPayload = erlCallArg(posArgs, namedBag ? Object.entries(namedBag.fields).map(([k, v]) =>
       `${erlString(k)} => ${genExpr(ctx, v, typeEnv, sCtx)}`) : []);

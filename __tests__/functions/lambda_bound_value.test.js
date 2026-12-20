@@ -6,6 +6,10 @@ describe('a local lambda, bound', () => {
   const script = `
     term Box(k: Integer)
     apply = (h (Integer) -> (Integer), x Integer) -> h(x)
+    applyAny = (g Function, n Integer) -> {
+      r Integer = g(n)
+      return r
+    }
     @passed = (n Integer) -> {
       f = (j Integer) -> j * 2
       r Integer = apply(&f, n)
@@ -41,6 +45,12 @@ describe('a local lambda, bound', () => {
     @fact = (n Integer) -> {
       f = (k Integer) : Integer -> if (k <= 1) 1 else k * f(k - 1)
       r Integer = f(n)
+      return r
+    }
+    @factPassed = (n Integer) -> {
+      high Integer = 5
+      f = (k Integer) : Integer -> if (k <= 1) high else k * f(k - 1)
+      r Integer = applyAny(&f, n)
       return r
     }
     @other = (n Integer) -> {
@@ -97,7 +107,7 @@ describe('a local lambda, bound', () => {
 
   // Each handler's local function holds its own captures, called by its own name or by another
   // local function, beside another handler's of the same name.
-  it('beside another function\'s of the same name: recursive, called by another local function', async () => {
+  it('beside another function\'s of the same name: recursive, called by another local function, passed by reference capturing a name', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { fact: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 24, ty: 'Integer', to: 'c' } },
@@ -105,6 +115,8 @@ describe('a local lambda, bound', () => {
       { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: { sibling: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 28, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: { factPassed: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: 120, ty: 'Integer', to: 'c' } },
     );
   });
 
