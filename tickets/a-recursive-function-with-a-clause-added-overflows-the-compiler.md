@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-recursive-function-with-a-clause-added-overflows-the-compiler
+commit: https://github.com/cambistry/brevity-lang/commit/ff260bedd4109e1e2b2240b119b51fabec6ae34f
 ---
 # A recursive function with a clause added overflows the compiler
 
