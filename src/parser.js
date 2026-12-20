@@ -1178,6 +1178,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let stage = 0;
     const shapeError = () => new Error(`A function type's inputs go required positional, [optional positional], required named, [optional named] (line ${peek().line})`);
     const input = (optional) => {
+      // An unnamed one in parens: a shape, or a function's type (\`(() -> (Integer)) -> (Integer)\`).
+      if (peek().type === 'LPAREN') return { type: parseTypeNode(), ...(optional && { optional }) };
       if (peek().type !== 'IDENT') throw new Error('Expected identifier or type in function type input');
       if (tokens[pos + 1]?.type === 'COLON') {
         // name: Type — named field (trailing colon)
@@ -1292,7 +1294,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   function getFunctionLiteralSignature(fnNode) {
     if (fnNode.type !== 'Function') return null;
-    if (fnNode.returnType == null) {
+    // Its reply's type: written after its body (`-> x : T`) or in its header (`(…) : T ->`).
+    const returnType = fnNode.returnType ?? fnNode.declaredReturn;
+    if (returnType == null) {
       throw new Error('Function signature requires explicit return annotation');
     }
     const inputs = fnNode.params.map(p => {
@@ -1302,10 +1306,25 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Named params require name + type
       return `${p.name}: ${p.type}`;
     }).join(', ');
-    const out = (typeof fnNode.returnType === 'string' && fnNode.returnType.startsWith('(') && fnNode.returnType.endsWith(')'))
-      ? fnNode.returnType.slice(1, -1)
-      : fnNode.returnType;
+    const out = (typeof returnType === 'string' && returnType.startsWith('(') && returnType.endsWith(')'))
+      ? returnType.slice(1, -1)
+      : returnType;
     return `(${inputs}) -> (${out})`;
+  }
+
+  // A function type's reply, as written (`Integer` of `(f: (Integer) => (Integer)) -> (Integer)`):
+  // what follows its own arrow, the last at its top level, in its parens. Null if there's none.
+  function replyTypeText(typeName) {
+    let depth = 0, at = -1;
+    for (let i = 0; i < typeName.length; i++) {
+      const c = typeName[i];
+      if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c)) depth--;
+      else if (depth === 0 && '-=~'.includes(c) && typeName[i + 1] === '>') at = i + 2;
+    }
+    if (at < 0) return null;
+    const m = typeName.slice(at).trim().match(/^\((.*)\)$/);
+    return m ? m[1] : null;
   }
 
   function checkFunctionSignature(fnSig, rhsExpr) {
@@ -4727,9 +4746,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // If the LHS declares the function type, the return-type is already
       // named there — let it flow into the literal so the signature check
       // doesn't demand a redundant in-body annotation.
-      if (value.type === 'Function' && value.returnType == null) {
-        const m = typeName.match(/[-=~]>\s*\((.*)\)\s*$/);
-        if (m) value.returnType = m[1];
+      if (value.type === 'Function' && value.returnType == null && value.declaredReturn == null) {
+        const out = replyTypeText(typeName);
+        if (out !== null) value.returnType = out;
       }
       checkFunctionSignature(typeName, value);
     }
