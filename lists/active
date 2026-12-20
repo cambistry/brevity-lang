@@ -9,3 +9,4 @@ a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-private-function-s-rest-param-refuses-named-args
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
+a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
