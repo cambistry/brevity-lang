@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-group-s-address-from-outside-is-unhandled
+commit: https://github.com/cambistry/brevity-lang/commit/165220cf9069a3750bb50ebf97de827c32325c9a
 ---
 # An overload's address, sent to from outside, is unhandled
 
