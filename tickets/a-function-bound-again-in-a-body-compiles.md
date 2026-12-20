@@ -59,3 +59,41 @@ js / erlang / rust compile, `main` (a87d98fb) beside the branch; validation is s
 | `h = &f`, `h = &f` | compiles | refused |
 | `f (…) = ()`, `f << …`; `a = 1`, `a = 2` | compiles | compiles |
 | file level: a function, a class, a term defined twice | its duplicate errors | unchanged |
+
+## Sent back from review (2026-12-19)
+
+**Decided (the user, 2026-12-19): a name bound to a function is never bound again.** This
+ticket's rule stands over `a-rebind-of-another-type-is-refused-everywhere`'s same-profile rebind
+(`k = &f`, `k = &g`), which drops its "functions by signature" part.
+
+Refused with its line on every target, `main` compiling it: the ticket's shape, a class's
+function, a private function, a typed function bind, `k = mk()` twice, a group then `f = &o`,
+`k = Box` then `k = Box(1)`. Not yet:
+
+1. **A destructure binding the function's name again** compiles ("whatever the new value is"):
+
+   ```brevity
+   @f = {
+     g = () -> 5
+     g, b = 1, 2
+     return g
+   }
+   ```
+
+2. **A function-typed param rebound in the body** compiles: `(h (Integer) -> (Integer)) -> { h = &f … }`.
+   By the decision, a param holding a function is a name bound to one (the default taken here;
+   the user may say otherwise).
+3. **At file level a function bound again to a value compiles:** `g = () -> 5`, then `g = 6`,
+   replies `6` on `main` and the branch. The new function's comment ("in a body as at file
+   level") and the ticket's premise ("At file level this holds") say otherwise.
+4. Nit: `checkFunctionRebinds` sits between `checkLateNameBinds`'s doc comment and its function.
+   `a-value-bound-again-at-file-level-is-an-internal-error` edits the same place and the parser's
+   `located` list: the second to land merges there.
+
+### Before readying again
+
+1. A destructure binding a function's name again refused, with a test.
+2. A function-typed param rebound in the body refused, with a test.
+3. At file level, a function bound again refused (`g = () -> 5`, `g = 6`), with a test; the
+   comment's claim true.
+4. `checkLateNameBinds`'s comment back above it.

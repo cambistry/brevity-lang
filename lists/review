@@ -1,8 +1,4 @@
-a-function-passed-to-another-file-actor-is-refused-unhandled
 rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused
-a-rebind-of-another-type-is-refused-everywhere
-a-function-bound-again-in-a-body-compiles
-a-value-bound-again-at-file-level-is-an-internal-error
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
 rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire
 a-constructor-is-a-function-returning-an-actor

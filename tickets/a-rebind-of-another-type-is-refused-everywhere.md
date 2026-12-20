@@ -115,3 +115,40 @@ js / erlang / rust compile, `main` (a87d98fb) beside the branch; validation is s
 | `f (Integer) -> (Text) = ()`, `f << …` (clause_lists tests) | compiles | compiles |
 | the existing scalar, tuple and destructure refusals | refused | same messages |
 | file level `xs = [1]`, `xs = ["a"]` | internal error | compiles: the next ticket's |
+
+## Sent back from review (2026-12-19)
+
+**Decided (the user, 2026-12-19): a name bound to a function is never bound again**
+(`a-function-bound-again-in-a-body-compiles`). The "functions by signature" kind leaves this
+ticket: `k = &f`, `k = &g` is that ticket's refusal, and the tests here of a function's rebind go.
+
+In a body every other kind is refused by type and subclasses are taken (`c = Counter(3)`, then
+`c = Sub(6, 5)`: 6, js, erlang, rust). It subsumes `a-rebound-actor-name-is-an-internal-error`'s
+`bindName` change (accepted, not yet landed): the second to land takes this side of the conflict
+and keeps that one's tests.
+
+**At file level, every change of type compiles** (`main`: an internal error). The Want's
+file-level clause:
+
+```brevity
+xs = [1]
+@f = { return xs }
+xs = ["a"]
+```
+
+| | `main` | branch |
+|---|---|---|
+| js | internal: 'xs' was bound with no type | compiles; replies `"a"` typed `List[Text]` |
+| erlang | the same | doesn't build (`variable 'V_C'` unsafe in 'case') |
+
+Term `P` to `Q`, an actor's class, a value to an actor compile the same. With
+`a-value-bound-again-at-file-level-is-an-internal-error` applied, only scalars are refused.
+
+### Before readying again
+
+1. The function kind dropped here (the decision above): its tests removed or moved to
+   `a-function-bound-again-in-a-body-compiles`'s.
+2. At file level, a change of type refused for every kind (a term, a List by element, an actor's
+   class, a value to an actor), with a compile-error test each; a same-type rebind still replies.
+3. Landing order with `a-value-bound-again-at-file-level-is-an-internal-error` and
+   `a-split-declaration-skips-its-type-and-order-checks`: rebased onto whichever lands first.

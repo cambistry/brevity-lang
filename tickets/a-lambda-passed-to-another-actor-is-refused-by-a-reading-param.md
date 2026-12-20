@@ -31,3 +31,8 @@ on js, erlang and rust. Whether that's read from its body's effects (src/effects
 its arrow is the design question here.
 
 Test (opre, every target): the app above, from a handler and from the body.
+
+## Note from review (2026-12-19, `a-function-passed-to-another-file-actor-is-refused-unhandled`)
+
+A lambda local fails the same: `h = () -> 8`, `S.f(&h)` in a handler is `ex: error` on every
+target, its tag `["%f",{"re":["Integer"]}]` with no writes claim.

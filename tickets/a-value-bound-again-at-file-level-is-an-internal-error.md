@@ -66,3 +66,46 @@ Filed: `a-file-level-name-bound-to-a-list-is-typed-list-of-anything` (To Do). `x
 | `xs = [1]`, `xs = [2, 3]` | internal error | `[2, 3]` |
 | `xs = [1]`, `xs = ["a"]` | internal error | compiles: filed |
 | a name bound once (the rest of the suite) | unchanged | full js green |
+
+## Sent back from review (2026-12-19)
+
+**Decided (the user, 2026-12-19): every function reads the bind in force where it's written**,
+a handler included. A handler written between two binds reads the first; one written after the
+last reads the last.
+
+1. **A class's function doesn't follow it:** written between the binds, it reads the last.
+
+   ```brevity
+   g = 5
+   K = *{
+     @m = { return g }
+   }
+   g = 7
+   @k = { return K().m() }
+   ```
+
+   `k` replies `7` on every target; by the decision, `5`.
+
+2. **Conflict with `a-split-declaration-skips-its-type-and-order-checks`** (sent back today; both
+   change file-level rebinds). Its parser change declares a file cell once ("a name bound again
+   is a rebind"), which trips this branch's guard (`decls.length !== list.length`): with both,
+   `lowerFileRebinds` does nothing. Both applied: the ticket's `go` replies `6` (decided `5`),
+   `fn2` `7` (want `6`), `"v#{g}"` gives `"v7"`. Split-decl's `written(s) ?? firstType` subsumes
+   this branch's `bindName` change; the hidden-cell lowering is this branch's alone.
+
+3. **Only scalars are refused at file level:** a term, an actor, a value to an actor changing
+   type compile (`a-rebind-of-another-type-is-refused-everywhere`'s file-level clause). File-level
+   `h = &f` twice and `k = Box` twice compile here, against the decision that a function is never
+   bound again (`a-function-bound-again-in-a-body-compiles`).
+4. Nit: the same misplaced `checkLateNameBinds` doc comment as `a-function-bound-again-in-a-body-compiles`.
+
+### Before readying again
+
+1. A class's function reads the bind in force where it's written: `k` above replies `5`, a
+   runtime test every target.
+2. Whichever of this and `a-split-declaration-skips-its-type-and-order-checks` lands second
+   rebases onto the other; `lowerFileRebinds` works with one declaration per name, and this
+   ticket's runtime test replies as decided with both.
+3. A function bound again at file level refused (the decision), or left to
+   `a-function-bound-again-in-a-body-compiles` and named.
+4. The comment's placement.
