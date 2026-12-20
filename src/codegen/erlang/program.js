@@ -2182,6 +2182,7 @@ ${testTypeClauses || '                _ -> <<"null">>'};
   // Op dispatch function
   const opDispatchName = 'dispatch';
 
+  const useSourceRows = (ctx.useSources || []).map(([n, src]) => `bv_use_source_(${erlString(n)}) -> ${erlString(src)};\n`).join('');
   const dispatchInner = `    %% Any arg but the tuple of nothing: one value is its arg.
     HasPayload = case Payload of
         M when is_map(M) -> map_size(M) > 0;
@@ -2253,6 +2254,9 @@ bv_dispatch_(Message) ->
     %% An intrinsic names its target as the last token of to: {<<"$set">>, <<"val">>}.
     %% Reaching an actor we published, the target is what follows its address.
     To_ = maps:get(<<"to">>, Message, null),
+    case bv_use_relay_(Message, To_, From) of
+        relayed -> ok;
+        none ->
     case bv_route_at_(OpName0, To_) of
         {InstAddr_, InstPid_} ->
             %% A layer, to anyone but the actor that built it, isn't there.
@@ -2263,7 +2267,31 @@ bv_dispatch_(Message) ->
         none ->
     OpName = bv_op_key_(OpName0, To_),
 ${dispatchInner}
+    end
     end.
+
+%% A request to a \`use\` name of ours (\`:Svc\`, \`:File:2:read\`): sent on under the name our parent
+%% knows it by (\`svc.bv\`, \`File:2:read\`), and its reply relayed back from the \`to\` it named
+%% (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+bv_use_relay_(Message, <<":", _/binary>> = To, From) when is_binary(From), From =/= <<>> ->
+    case catch bv_opre_split_(To) of
+        [self, Head_ | Rest_] when is_binary(Head_) ->
+            case bv_use_source_(Head_) of
+                none -> none;
+                Src_ ->
+                    Id_ = integer_to_binary(bv_next_seq_()),
+                    Out_ = (maps:without([<<"id">>, <<"to">>, <<"fr">>], Message))#{<<"id">> => Id_, <<"to">> => bv_opre_join_([Src_ | Rest_]), <<"fr">> => <<":">>},
+                    io:put_chars([json_line_(bv_reply_from_(Out_)), $\n]),
+                    {_, R_} = bv_await_line_(Id_),
+                    %% Its \`fr\` is the \`to\` the request named, as any reply's (bv_reply_from_).
+                    Back_ = (maps:without([<<"id">>, <<"to">>, <<"fr">>], R_))#{<<"id">> => maps:get(<<"id">>, Message, <<>>), <<"to">> => From},
+                    io:put_chars([json_line_(bv_reply_from_(Back_)), $\n]),
+                    relayed
+            end;
+        _ -> none
+    end;
+bv_use_relay_(_, _, _) -> none.
+${useSourceRows}bv_use_source_(_) -> none.
 
 %% A reply of one null value is tagged; null untagged is no reply.
 handle_result({ok, Re0, TyRe0}, Id, From, _OpName) when Re0 =/= null; TyRe0 =/= null ->
@@ -2812,6 +2840,8 @@ export function codegenErlang(ast, options = {}) {
   {
     const addressing = dependencyAddressing(ast);
     ctx.depAddress = addressing.address;
+    // Each \`use\` name with the source its parent knows it by (\`Svc\`: \`svc.bv\`), for bv_use_relay_.
+    ctx.useSources = addressing.useSources;
     ctx.depSource = addressing.source;
     ctx.depIsDependency = addressing.isDependency;
   }

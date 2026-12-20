@@ -435,7 +435,8 @@ ${sourceArms}
   // Reset the per-actor needsAwaitNew flag before dispatch generation;
   // genRustDepConstructorAssign will set it if any handler body emits a
   // function-body dep construction.
-  G.ctx.needsAwaitNew = false;
+  // A file with \`use\` names relays a request to one and waits on its reply (bv_use_relay).
+  G.ctx.needsAwaitNew = !actor.name && (G.ctx.useSources || []).length > 0;
   // Subscribe slot registry — populated as SubscribeCall expressions are
   // lowered in handler bodies. Emitted as a dispatch_sub match later.
   G.ctx.subscribeSlots = [];
@@ -4077,7 +4078,47 @@ ${initMethod}
 ${ownCellsHandleOp(actor, handleOpMethod)}
 ${(G.ctx.armMethods || []).join('\n\n')}
 
+    // A request to a \`use\` name of ours (\`:Svc\`, \`:File:2:read\`): sent on under the name our parent
+    // knows it by (\`svc.bv\`, \`File:2:read\`), and its reply relayed back from the \`to\` it named
+    // (notes/addresses-are-rooted-at-the-file-2026-12-19.md). False for any other.
+    #[allow(dead_code)]
+    fn bv_use_relay(&mut self, message: &Value) -> bool {${(G.ctx.useSources || []).length === 0 ? `
+        let _ = message;
+        false
+    }` : `
+        let sources: &[(&str, &str)] = &[${(G.ctx.useSources || []).map(([n, src]) => `(${JSON.stringify(n)}, ${JSON.stringify(src)})`).join(', ')}];
+        let Some(to) = message.get("to").and_then(|v| v.as_str()).filter(|t| t.starts_with(':')).map(String::from) else { return false };
+        let from = message.get("fr").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if from.is_empty() || from.starts_with("__") { return false; }
+        let toks = bv_local_tokens(&to);
+        let Some(src) = toks.first().and_then(|h| sources.iter().find(|(n, _)| n == h)).map(|(_, s)| s.to_string()) else { return false };
+        let Value::Object(mut out) = message.clone() else { return false };
+        let seq = self.send_seq.get();
+        self.send_seq.set(seq + 1);
+        let id = seq.to_string();
+        let at = std::iter::once(src).chain(toks[1..].iter().cloned()).map(|t| bv_opre_quote(&t)).collect::<Vec<_>>().join(":");
+        out.insert("id".to_string(), json!(id));
+        out.insert("to".to_string(), json!(at));
+        out.insert("fr".to_string(), json!(":"));
+        let _ = self.binding.send(Value::Object(out));
+        self.bv_waiting.push(id.clone());
+        while let Some(msg) = self.bv_next_msg(&id) {
+            if msg.get("op").is_none() && msg.get("id").and_then(|v| v.as_str()) == Some(id.as_str()) {
+                let Value::Object(mut back) = msg else { break };
+                back.insert("id".to_string(), message.get("id").cloned().unwrap_or(json!("")));
+                // Its \`fr\` is the \`to\` the request named, as any reply's (Binding::send).
+                back.insert("to".to_string(), json!(from));
+                let _ = self.binding.send(Value::Object(back));
+                break;
+            }
+            self.receive(&msg);
+        }
+        self.bv_waiting.pop();
+        true
+    }`}
+
     fn dispatch(&mut self, message: &Value) {
+        if self.bv_use_relay(message) { return; }
         let _entry_msg = bv_entry_msg(message);
         let message: &Value = _entry_msg.as_ref().unwrap_or(message);
         let id = message.get("id").and_then(|v| v.as_str()).unwrap_or("");
@@ -4599,6 +4640,8 @@ function codegenRust(ast, options = {}) {
   {
     const addressing = dependencyAddressing(ast);
     G.ctx.depAddress = addressing.address;
+    // Each \`use\` name with the source its parent knows it by (\`Svc\`: \`svc.bv\`), for bv_use_relay.
+    G.ctx.useSources = addressing.useSources;
     G.ctx.depSource = addressing.source;
     G.ctx.depIsDependency = addressing.isDependency;
   }

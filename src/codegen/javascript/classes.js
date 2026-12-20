@@ -1098,6 +1098,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   });
   // Every function of ours a value can name: its lambdas and its private functions.
   const ownArmsJs = armsJs;
+  // The file's \`use\` names, each with the source its parent knows it by (\`Svc\`: \`svc.bv\`).
+  const useNames = Object.fromEntries(ctx.useSources || []);
   const ifChain = allParts.length > 0
     ? allParts.map(({ condition, block }, i) => {
         const kw = i === 0 ? '    if' : '    } else if';
@@ -2272,7 +2274,26 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
       this.#_testFwd.delete(message.id);
       cb(message);
       return;
-    }${!actor.name && ctx.readsOuter ? `
+    }${!actor.name && Object.keys(useNames).length ? `
+    // A request to a \`use\` name of ours (\`:Svc\`, \`:File:2:read\`): sent on under the name our parent
+    // knows it by (\`svc.bv\`, \`File:2:read\`), and its reply relayed back from the \`to\` it named
+    // (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+    if ('op' in message && typeof message.to === 'string' && message.to.startsWith(':') && typeof message.fr === 'string' && !message.fr.startsWith('__')) {
+      const _toks = _bv_local_tokens(message.to);
+      const _dep = ${JSON.stringify(useNames)};
+      if (_toks.length && Object.hasOwn(_dep, _toks[0])) {
+        const _id = String(++this.#nextId);
+        const { id: _cid, fr: _cfr } = message;
+        // Its \`fr\` is the \`to\` the request named, as any reply's (#_withReplyFrom).
+        this.#_testFwd.set(_id, (reply) => {
+          const { id: _r, to: _t, fr: _f, ...rest } = reply;
+          this.#binding.post({ ...rest, id: _cid, to: _cfr });
+        });
+        const { _route, _scope, ...out } = message;
+        this.#binding.post({ ...out, id: _id, to: _opre_join([_dep[_toks[0]], ..._toks.slice(1)]), fr: ':' });
+        return;
+      }
+    }` : ''}${!actor.name && ctx.readsOuter ? `
     if (message.fr === '__child' && (message.op !== '$get' || message._asFrom) && typeof message.to === 'string' && message._route) { this.#_outerCall(message); return; }
 ` : ''}${heldSingletons.length ? `
     // A reply to a scope of a private singleton of ours (\`:~q:ask\`) is its to take.
@@ -2642,6 +2663,7 @@ export function codegen(ast, options = {}) {
   {
     const addressing = dependencyAddressing(ast);
     ctx.depAddress = addressing.address;
+    ctx.useSources = addressing.useSources;
     ctx.depSource = addressing.source;
     ctx.depIsDependency = addressing.isDependency;
   }

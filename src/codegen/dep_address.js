@@ -22,7 +22,10 @@ export function dependencyAddressing(ast) {
     if (d.wireTarget) return d.wireTarget;
     return _opre_quote(d.path ?? d.name);
   };
-  return { source, address, isDependency: (name) => byName.has(name) };
+  // Each name a request to the file can address it by (`:Svc`), with its source (unquoted): a class
+  // reached through one, and a `use` that only destructures (`use :inc = "./math"`), names none.
+  const useSources = [...byName.values()].filter(d => !d.wireTarget && !d.destructures).map(d => [d.name, source(d.name)]);
+  return { source, address, useSources, isDependency: (name) => byName.has(name) };
 }
 
 // Is a name read as a value (`node`) a dependency (not a local, a cell or a member)?

@@ -289,7 +289,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
       // A function arg (a lambda, \`&f\`): calls of it in the body are inlined; it's bound to its value
       // too, for any other read (a pass on to a List function), as a statement's inlining binds it.
       if (arg?.type === 'Function' || arg?.type === 'FnRef') {
-        const value = arg.type === 'Function' ? rustLambdaWireRef(arg, typeEnv) : genRustExpr(arg, typeEnv);
+        const value = arg.type === 'Function' ? rustLambdaWireRef(arg, typeEnv) : `${genRustExpr(arg, typeEnv)}.clone()`;
         blockLines.push(`${I}    #[allow(unused_variables)] let ${rustIdent(pp.name)}: Value = ${value};`);
       }
       if (arg?.type === 'Function') {
@@ -553,7 +553,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         // A function arg (a lambda, \`&f\`): calls of it in the body's binds are inlined; it's bound
         // to its value too, for any other read (a call in the body's value, a pass on).
         if (arg?.type === 'Function' || arg?.type === 'FnRef') {
-          const value = arg.type === 'Function' ? rustLambdaWireRef(arg, typeEnv) : genRustExpr(arg, typeEnv);
+          const value = arg.type === 'Function' ? rustLambdaWireRef(arg, typeEnv) : `${genRustExpr(arg, typeEnv)}.clone()`;
           blockLines.push(`${I}    #[allow(unused_variables)] let ${rustIdent(param.name)}: Value = ${value};`);
         }
         if (arg?.type === 'Function') {

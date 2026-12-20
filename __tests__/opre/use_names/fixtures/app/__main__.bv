@@ -1,0 +1,6 @@
+use File
+use M = "/model/m"
+
+data = File("./model/data.txt")
+
+@hold = () -> data
