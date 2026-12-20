@@ -4623,7 +4623,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (call.positional.length < requiredPosCount) return false;
     if (!sigPosRest && call.positional.length > sigPos.length) return false;
     for (const req of requiredNamed) if (!call.named.has(req)) return false;
-    if (!sigNamedRest) {
+    // A rest alone takes the args whole, named ones too, as a handler's does from a message; with
+    // params before it, the positionals past them.
+    const restWhole = sigPosRest && sigPos.length === 0 && sigNamed.length === 0;
+    if (!sigNamedRest && !restWhole) {
       for (const k of call.named.keys()) if (!allowedNamed.has(k)) return false;
     }
     return true;

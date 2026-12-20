@@ -20,12 +20,19 @@ describe('a rest param read whole', () => {
     allOf = (...ys) -> { return ys }
     @viaFn = (x Integer) -> { return allOf(x, "y") }
     @viaFnWithOther = (x Integer) -> { return allOf(x, "y"), 1 }
+    @viaFnNamed = (x Integer) -> { return allOf(x, k: "y") }
+    @viaFnAllNamed = { return allOf(k: "y", j: 2) }
+    @viaLambda = (x Integer) -> {
+      f = (...ys) -> ys
+      return f(x, k: "w")
+    }
     firstOf = (...ys) -> { return ys[0] }
     @passed = (...xs) -> { return firstOf(xs) }
     Bx = () -> *{
       @all = (...ys) -> { return ys }
     }
     @viaClass = { return Bx().all(1, "z") }
+    @viaClassNamed = { return Bx().all(1, k: "z") }
   `;
 
   it('replied whole', async () => {
@@ -95,6 +102,24 @@ describe('a rest param read whole', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { passed: [5, 'x'] }, ty: ['Integer', 'Text'], fr: 'c' } },
       { output: { id: '1', re: [5, 'x'], ty: ['Integer', 'Text'], to: 'c' } },
+    );
+  });
+
+  it("a private function's or a lambda's, given named args beside positional ones or only named", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { viaFnNamed: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [5, { k: 'y' }], ty: ['Integer', { k: 'Text' }], to: 'c' } },
+      { input: { id: '2', op: 'viaFnAllNamed', fr: 'c' } },
+      { output: { id: '2', re: { j: 2, k: 'y' }, ty: { j: 'Integer', k: 'Text' }, to: 'c' } },
+      { input: { id: '3', op: { viaLambda: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: [5, { k: 'w' }], ty: ['Integer', { k: 'Text' }], to: 'c' } },
+    );
+  });
+
+  it("a class's function's, given a named arg", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaClassNamed', fr: 'c' } },
+      { output: { id: '1', re: [1, { k: 'z' }], ty: ['Integer', { k: 'Text' }], to: 'c' } },
     );
   });
 });
