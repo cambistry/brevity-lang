@@ -1448,6 +1448,8 @@ function genRustChildInit(actor) {
       } else {
         // A cell set from a call is bound to a local first (src/as_check.js).
         if (s.value?.type === 'DotCallExpr') throw new Error(`internal: the block's cell '${s.name}' is set from a call that wasn't bound first`);
+        // A cell declared with no value (\`n *Integer\`) holds none until it's set.
+        if (s.value == null) continue;
         const val = genRustExpr(s.value, initTypeEnv);
         // A cell its class inherits is a copy, bound to nothing: its declaration's type.
         const t = rustNameTy(s) ?? (actor.stateVarDecls || []).find(d => d.name === s.name)?.typeNameEnc;
