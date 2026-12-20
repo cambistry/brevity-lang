@@ -855,3 +855,4 @@ rust-a-class-s-cell-with-no-first-value-crashes-codegen
 list-sort-given-a-function-by-name-says-the-name-is-not-defined
 a-lambda-passed-to-another-actor-is-refused-by-a-reading-param
 a-group-s-address-from-outside-is-unhandled
+test-same-named-recursive-local-functions-in-two-functions-on-every-target

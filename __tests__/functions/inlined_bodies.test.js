@@ -55,6 +55,20 @@ describe('a body inlined at its call', () => {
       r Integer = f(n, 1)
       return r
     }
+    @factNamed = (n Integer) -> {
+      f = (k Integer) : Integer -> {
+        a, b = pair()
+        return if (k <= 1) b else k * f(k - 1)
+      }
+      r Integer = f(n)
+      return r
+    }
+    @capturesNamed = (n Integer) -> {
+      low Integer = 3
+      f = (k Integer) : Integer -> if (k <= 1) low else k * f(k - 1)
+      r Integer = f(n)
+      return r
+    }
   `;
 
   it('a function passed by reference runs its statements, and its return is its value', async () => {
@@ -96,6 +110,19 @@ describe('a body inlined at its call', () => {
     await expectBehavior(script,
       { input: { id: '6', op: { twoParams: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '6', ty: 'Integer', re: 24, to: 'c' } },
+    );
+  });
+
+  // Each handler's local function of one name holds its own: beside `twoParams`'s `f`, one that
+  // takes a call apart and one that reads a name of the body around it.
+  it('recursive local functions of one name in several functions: destructuring, capturing', async () => {
+    await expectBehavior(script,
+      { input: { id: '7', op: { factNamed: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '7', ty: 'Integer', re: 48, to: 'c' } },
+      { input: { id: '8', op: { capturesNamed: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '8', ty: 'Integer', re: 72, to: 'c' } },
+      { input: { id: '9', op: { twoParams: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '9', ty: 'Integer', re: 24, to: 'c' } },
     );
   });
 });
