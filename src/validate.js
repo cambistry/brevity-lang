@@ -4454,6 +4454,15 @@ function depOfEnc(t, dependencyNames) {
 function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDecls, typeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat = new Map(), actorConstructorSigs = new Map(), actorByName = new Map(), actorMethodSigsFlat = new Map(), localFunctionSigs = new Map(), actorNameSet = new Set(), actorSettersFlat = new Map()) {
   checkTypeConsistency(body);
   const slotLambdas = typeSlotLambdas(body, typeEnv, actorByName);
+  // A body's own functions are called as the file's are, checked against their params: a local
+  // of a name hides the file's function of it, as a param does.
+  localFunctionSigs = new Map(localFunctionSigs);
+  for (const p of BODY_PARAMS.get(body) || []) if (p?.name) localFunctionSigs.delete(p.name);
+  for (const st of Array.isArray(body) ? body : []) {
+    if ((st?.type !== 'Assign' && st?.type !== 'TypedAssign') || typeof st.name !== 'string') continue;
+    if (st.value?.type === 'Function') localFunctionSigs.set(st.name, [{ params: st.value.params || [], fn: st.value }]);
+    else localFunctionSigs.delete(st.name);
+  }
 
   // An unannotated bind whose class is certain is of that class: its static type is the class's
   // (notes/every-name-is-typed-2026-12-08.md), so calls on it are checked like calls on an
@@ -4623,7 +4632,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (call.positional.length < requiredPosCount) return false;
     if (!sigPosRest && call.positional.length > sigPos.length) return false;
     for (const req of requiredNamed) if (!call.named.has(req)) return false;
-    if (!sigNamedRest) {
+    // A rest takes the named args no param names, as it does from a message: a positional one
+    // too, where no named rest is written.
+    if (!sigNamedRest && !sigPosRest) {
       for (const k of call.named.keys()) if (!allowedNamed.has(k)) return false;
     }
     return true;
@@ -5478,12 +5489,14 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
 
     // Function literal validation
-    if ((s.type === 'TypedAssign' || s.type === 'Assign') && s.value?.type === 'Function' && s.value.body) {
+    // One written as an expression (`() -> apply("x")`) is checked as a body of that one value.
+    if ((s.type === 'TypedAssign' || s.type === 'Assign') && s.value?.type === 'Function' && (s.value.body || s.value.expr)) {
       checkWhileReturnType(s.value);
-      const fnTypeEnv = buildTypeEnv(s.value.params || [], s.value.body, null, dependencyNames);
+      const fnBody = lambdaBody(s.value);
+      const fnTypeEnv = buildTypeEnv(s.value.params || [], fnBody, null, dependencyNames);
       withOuterNames(fnTypeEnv, s.value.params || []);
-      if (Array.isArray(s.value.body)) BODY_PARAMS.set(s.value.body, s.value.params || []);
-      validateBody(s.value.body, actorInfo, dependencyNames, remotesParsed, factoryDecls, fnTypeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
+      BODY_PARAMS.set(fnBody, s.value.params || []);
+      validateBody(fnBody, actorInfo, dependencyNames, remotesParsed, factoryDecls, fnTypeEnv, actorMethods, actorMethodSigs, actorRefRequirements, coercionConstraints, actorMethodsFlat, actorConstructorSigs, actorByName, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
     }
   }
 
@@ -5512,6 +5525,9 @@ const UNUSED_TAILS = new WeakSet();
 
 // A function's body, to its params: a param's type is its name's, which a rebind keeps.
 const BODY_PARAMS = new WeakMap();
+
+// A function's body: its lines, or the one value it's written as (`(n) -> n + 1`).
+const lambdaBody = (fn) => fn.body ?? (fn.expr ? [{ type: 'ImplicitReturn', expr: fn.expr }] : []);
 
 // The statement lists nested in a body, outermost first: an `if`'s branch bodies
 // and a loop's body, not those inside a function (it's validated with its own scope).
@@ -5571,7 +5587,6 @@ function typeSlotLambdas(body, typeEnv, actorByName) {
       }
     });
   };
-  const lambdaBody = (fn) => fn.body ?? (fn.expr ? [{ type: 'ImplicitReturn', expr: fn.expr }] : []);
   // An overload piped into is lifted to a function of its actor, `__clausesN`
   // (src/parser.js settleClauseCalls); its own params come first.
   const clauseFns = new Map();

@@ -455,3 +455,52 @@ describe('a call with args its function doesn\'t take', () => {
     `)).toThrow("'#who()' call doesn't match any function signature: (Text). Got 2 positional.");
   });
 });
+
+// A call is checked against its function's params wherever it stands: a body's own function's
+// call, and one that is a lambda's whole value.
+describe("a call's args checked against its params — compile errors", () => {
+  it("a local function's", () => {
+    expect(() => compileSource(`
+      @r = {
+        apply = (n Integer) -> n
+        return apply("x")
+      }
+    `)).toThrow("'apply()' positional arg 1: 'Text' is not assignable to 'Integer'");
+  });
+
+  it("a local function's, by its arity", () => {
+    expect(() => compileSource(`
+      @r = {
+        apply = (n Integer) -> n
+        return apply(1, 2)
+      }
+    `)).toThrow("'apply()' call doesn't match any function signature: (Integer). Got 2 positional.");
+  });
+
+  it("one that is a lambda's value", () => {
+    expect(() => compileSource(`
+      apply = (n Integer) -> n
+      @r = {
+        g = () -> apply("x")
+        return g()
+      }
+    `)).toThrow("'apply()' positional arg 1: 'Text' is not assignable to 'Integer'");
+  });
+
+  it("a local function's, in a lambda's value", () => {
+    expect(() => compileSource(`
+      @r = {
+        apply = (n Integer) -> n
+        g = () -> apply("x")
+        return g()
+      }
+    `)).toThrow("'apply()' positional arg 1: 'Text' is not assignable to 'Integer'");
+  });
+
+  it("a param of the name isn't the file's function", () => {
+    expect(() => compileSource(`
+      apply = (n Integer) -> n
+      @r = (apply Text) -> apply
+    `)).not.toThrow();
+  });
+});

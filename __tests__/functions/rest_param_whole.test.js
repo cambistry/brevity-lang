@@ -20,6 +20,7 @@ describe('a rest param read whole', () => {
     allOf = (...ys) -> { return ys }
     @viaFn = (x Integer) -> { return allOf(x, "y") }
     @viaFnWithOther = (x Integer) -> { return allOf(x, "y"), 1 }
+    @viaFnNamed = { return allOf(1, k: "y") }
     firstOf = (...ys) -> { return ys[0] }
     @passed = (...xs) -> { return firstOf(xs) }
     Bx = () -> *{
@@ -95,6 +96,13 @@ describe('a rest param read whole', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { passed: [5, 'x'] }, ty: ['Integer', 'Text'], fr: 'c' } },
       { output: { id: '1', re: [5, 'x'], ty: ['Integer', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('a function\'s rest takes named args too', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaFnNamed', fr: 'c' } },
+      { output: { id: '1', re: [1, { k: 'y' }], ty: ['Integer', { k: 'Text' }], to: 'c' } },
     );
   });
 });
