@@ -105,6 +105,8 @@ export function lowerAs(ast) {
   const classes = new Set((ast.actors || []).filter(a => a.name).map(a => a.name));
   const deps = new Set((ast.dependencies || []).filter(d => d.type !== 'FileParam').map(d => d.name));
   const members_ = new Set((ast.dependencies || []).flatMap(d => (d.destructures || []).map(m => m.local || m.alias || m.name || m)));
+  // An instance of a class here or of a dependency's (\`f = mk()\`, mk replying a \`File\`).
+  const heldActor = (t) => isInstance(t) || !!ast.dependencyTypes?.has(t);
   const actorish = new Set();
   const localChildren = new Set();
   let seq = 0;
@@ -129,7 +131,7 @@ export function lowerAs(ast) {
     if (ctor) actorish.add(node.name);
     // An instance of a class here, by the bind's type written, or by its value's: a call replying one
     // (\`fb = mk()\`, src/call_types.js).
-    const instance = bind && ownInstance(node.typeNameEnc ?? inferType(node.value, new Map()));
+    const instance = bind && heldActor(node.typeNameEnc ?? inferType(node.value, new Map()));
     if (instance) actorish.add(node.name);
     const child = node.name && node.value?.type === 'FunctionCallExpr' && (classes.has(node.value.callee?.name) || node.value.callee?.name === 'class');
     if (child) localChildren.add(node.name);
@@ -435,6 +437,30 @@ export function lowerAs(ast) {
       lowerStatement(t === undefined || t === 'Tuple' ? assign(name, s.value) : typedAssign(name, t, s.value), env, out);
       out.push({ ...s, value: local(name) });
       return;
+    }
+    // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
+    // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
+    if (s.type === 'TypedAssign' && s.value?.type === 'FunctionCallExpr' && !isCtorCall(s.value)) {
+      const held = s.value.ty ?? inferType(s.value, env);
+      if (heldActor(held) && s.typeNameEnc !== held && s.typeNameEnc !== 'Anything' && s.typeNameEnc !== 'Tuple') {
+        visit(s.value, env);
+        const name = raw(s.name);
+        lowerStatement(assign(name, s.value), env, out);
+        actorish.add(name);
+        lowerStatement({ ...s, value: local(name) }, env, out);
+        return;
+      }
+    }
+    // A name holding an actor bound to its own type, or to Anything, is that actor: bound as it
+    // is, not asked (\`p One = o\`, o holding a One). Another type asks it (\`t Text = o\`).
+    if (s.type === 'TypedAssign' && s.value?.type === 'Identifier' && isActorSource(s.value)) {
+      const held = localTypes.get(s.value.name) ?? s.value.ty ?? env.get(s.value.name);
+      if (s.typeNameEnc === 'Anything' || (held !== undefined && JSON.stringify(s.typeNameEnc) === JSON.stringify(held))) {
+        s.type = 'Assign';
+        out.push(s);
+        bindScope(s, env);
+        return;
+      }
     }
     if (s.type === 'TypedAssign' || s.type === 'RefDecl') {
       visit(s.value, env);

@@ -746,7 +746,13 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
             continue;
           }
         }
-        if (bs.type === 'TypedAssign' && holdsAddress(substituteCaptures(bs.value, tracked.captures))) {
+        // An instance of a class here, bound typed (\`o = mkOne()\`, \`t Text = o\`): asked, as a body
+        // asks it (handleTypedAssign_ChildActorRef).
+        const asked = bs.type === 'TypedAssign' && bs.value?.type === 'Identifier' && bs.typeNameEnc !== undefined && spawnedClassOf(bs.value);
+        if (asked && classNameOf(bs.typeNameEnc) !== asked) {
+          const call = `self.${instDispatchAt(asked.toLowerCase(), rustSsaResolve(bs.value.name))}"$as", &Value::Arg(Box::new(json!(["${typeText(bs.typeNameEnc, G.ctx.depAliases)}"])), Box::new(json!("Type"))), "", "__parent")`;
+          blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(`bv_as_reply(${call}.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null))`, bs.typeNameEnc)};`);
+        } else         if (bs.type === 'TypedAssign' && holdsAddress(substituteCaptures(bs.value, tracked.captures))) {
           // The actor is asked from the function's scope, as the body's sends are.
           const saved = G.ctx.sendFrom;
           if (hasSendScope(bs)) G.ctx.sendFrom = sendFromOf(bs);

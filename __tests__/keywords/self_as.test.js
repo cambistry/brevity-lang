@@ -7,6 +7,7 @@ const classes = `
       as Text = () -> "one"
       as Boolean = () -> true
       @ping = () -> pong: "ok" as Text
+      @hi = { return 2 }
     end One
 
     Multi = *() -->
@@ -115,6 +116,53 @@ const classes = `
       t Text = c
       return t as Text
     end @refText
+
+    mkOne = () -> One()
+    @returned = {
+      o = mkOne()
+      t Text = o
+      return t
+    }
+    @returnedDirect = {
+      t Text = mkOne()
+      return t
+    }
+    @returnedInLambda = {
+      f = () -> {
+        o = mkOne()
+        t Text = o
+        return t
+      }
+      return f()
+    }
+    Holder = *{
+      @f = {
+        o = mkOne()
+        t Text = o
+        return t
+      }
+    }
+    holder = Holder()
+    @returnedInClass = { return holder.f() }
+    @ownType = {
+      o = mkOne()
+      p One = o
+      t Text = p
+      return p.hi(), t
+    }
+    @ownTypeInLambda = {
+      f = () -> {
+        o = mkOne()
+        p One = o
+        return p.hi()
+      }
+      return f()
+    }
+    @asAnything = {
+      o = mkOne()
+      p Anything = o
+      return 1
+    }
 `;
 
 describe('as clauses', () => {
@@ -159,6 +207,30 @@ describe('as clauses', () => {
     await expectBehavior(script,
       { input: { id: '10', op: 'ruled', fr: 'c' } },
       { output: { id: '10', 'ty': { k: 'Integer', t: 'Text' }, re: { k: 3, t: 'ruled' }, to: 'c' } },
+    );
+  });
+
+  it('an instance a function returns, bound typed: in a handler, a lambda and a class\'s function; the call bound itself', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'returned', fr: 'c' } },
+      { output: { id: '1', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: 'returnedInLambda', fr: 'c' } },
+      { output: { id: '2', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: 'returnedInClass', fr: 'c' } },
+      { output: { id: '3', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '4', op: 'returnedDirect', fr: 'c' } },
+      { output: { id: '4', re: 'one', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('an instance a function returns, bound to its own class or to Anything, is the instance, not asked', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'ownType', fr: 'c' } },
+      { output: { id: '1', re: [2, 'one'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '2', op: 'ownTypeInLambda', fr: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'asAnything', fr: 'c' } },
+      { output: { id: '3', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 

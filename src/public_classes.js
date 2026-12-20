@@ -184,6 +184,9 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
   ast.remoteClassNames = new Set(Object.values(remotesParsed)
     .flatMap(doc => Object.keys(doc?.__types || {}))
     .map(name => name.replace(/!$/, '')));
+  // A dependency's instance is typed by its path (\`File\`, \`./store\`): a value of one holds
+  // that actor's address.
+  ast.dependencyTypes = new Set((ast.dependencies || []).filter(d => d.type === 'Dependency').map(d => d.path));
 
   inferActorParams(ast);
 

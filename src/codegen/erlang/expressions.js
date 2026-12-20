@@ -1508,13 +1508,15 @@ export function holdsAddress(ctx, node) {
   if (node?.type !== 'Identifier' && node?.type !== 'RefRead') return false;
   if (ctx.localInstanceVars?.has(node.name)) return true;
   const b = node.binding;
-  if (!b || b.kind !== 'value' || ctx.stateVarNames?.has(node.name) || ctx.inlineParams?.has(b.decl)) return false;
+  // A dependency is reached as itself, by its own address.
+  if (!b || b.kind !== 'value' || ctx.stateVarNames?.has(node.name) || ctx.inlineParams?.has(b.decl) || ctx.dependencyNames?.has(node.name)) return false;
   // A name bound to a dependency's construction (\`f = File(…)\`) holds its address, read in the
   // body that made it or in a lambda that captured it.
   const made = b.decl?.value;
   if (made?.type === 'FunctionCallExpr' && made.callee?.type === 'Identifier' && ctx.dependencyNames?.has(made.callee.name) && !ctx.destructuredMembers?.has(made.callee.name)) return true;
   const t = b.ty === undefined ? undefined : held(b.ty);
-  return t === null || t === 'Anything' || (!!ctx.remoteClassNames?.has(t) && !ctx.actorInfo?.has(t));
+  // One typed as a dependency's instance (\`f = mk()\`, mk replying a \`File\`) holds its address.
+  return t === null || t === 'Anything' || !!ctx.dependencyTypes?.has(t) || (!!ctx.remoteClassNames?.has(t) && !ctx.actorInfo?.has(t));
 }
 
 // A name bound to a lambda written in place (\`f = (x) -> …\`): a local function, called as one.

@@ -4551,6 +4551,7 @@ function codegenRust(ast, options = {}) {
     G.ctx.depIsDependency = addressing.isDependency;
   }
   G.ctx.remoteClassNames = ast.remoteClassNames;
+  G.ctx.dependencyTypes = ast.dependencyTypes;
   // Map dep alias -> interface (as declared in the constructor block). Used by
   // SubscribeCall to infer the target field's type so the re callback's
   // param gets a typed local, not a raw Value.
