@@ -44,16 +44,16 @@ resolves by its last token, `@0`, `relay`'s lambda; `named` below replied `9` fo
 
 ### Probed
 
-Run on js, erlang and rust, each step alone, `main` (origin/main 165220cf9) beside the branch.
+Run on js, erlang and rust, each step alone ("fails": the step didn't pass, its reply not read), `main` (origin/main 165220cf9) beside the branch.
 
 | shape, the file's lambda to `bx`, passed on to `k` | main js | main erlang | main rust | branch js / erlang / rust |
 |---|---|---|---|---|
-| `k.f(f)` (the ticket's) | `9` (by its last token) | `ex: error` | `9` | `9` |
-| given by name, `k.byName(by: f)` | `9`, wrong | `ex: error` | `10` | `10` |
-| from two levels down (`In` in `Bx`, `k` two up) | `ex: error` | `ex: error` | `11` | `11` |
-| through a private function's param, `via(k, &f)` | `ex: error` | `ex: error` | `13` | `13` |
-| a local named function `&g` | `ex: error` | `ex: error` | `12` | `12` |
-| `k` received as an arg, `bx.given(k, …)`, run first | `ex: error` | `ex: error` | `14` | js, erlang `9`; rust `14` |
+| `k.f(f)` (the ticket's) | `9` (by its last token) | `ex: error` (the ticket's run) | `9` | `9` |
+| given by name, `k.byName(by: f)` | `9`, wrong | fails | `10` | `10` |
+| from two levels down (`In` in `Bx`, `k` two up) | fails | fails | `11` | `11` |
+| through a private function's param, `via(k, &f)` | fails | fails | `13` | `13` |
+| a local named function `&g` | fails | fails | `12` | `12` |
+| `k` received as an arg, `bx.given(k, …)`, run first | fails | fails | `14` | js `9`, erlang fails; rust `14` |
 | regression: `lambda_value.test.js`, `function_value_to_an_instance_not_held` (scratch copy) | | | | pass |
 
 The `given` row is filed as `a-function-value-relayed-to-an-actor-received-as-an-arg-names-the-wrong-actor`
