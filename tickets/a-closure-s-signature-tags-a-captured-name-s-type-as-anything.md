@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-closure-s-signature-tags-a-captured-name-s-type-as-anything
+commit: https://github.com/cambistry/brevity-lang/commit/c08a8222d85dfef15dcd45b3f446f91a47436c49
 ---
 # A closure's signature tags what it computes from a captured name `Anything`
 

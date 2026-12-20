@@ -3,7 +3,6 @@ a-function-replying-a-value-as-blob-is-typed-text
 a-recursive-function-with-a-clause-added-overflows-the-compiler
 erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong
 a-remote-call-as-a-lambda-s-reply-field-isn-t-awaited
-a-closure-s-signature-tags-a-captured-name-s-type-as-anything
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 a-rebound-actor-name-is-an-internal-error
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
