@@ -4943,7 +4943,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const argFit = (argExpr, param) => {
     const expected = param?.typeEnc;
     if (expected === undefined || expected === 'Anything') return 'yes';
-    const argType = argTypeOf(argExpr);
+    // Where this body's names don't reach it, its type as typed where it's written
+    // (src/typing.js): a call in another function's body, forwarded (`forwardFrom`), reads that
+    // function's params.
+    const argType = argTypeOf(argExpr) ?? argExpr?.ty;
     if (argType === undefined) return 'maybe';
     if (param.rest) return 'maybe';
     if (acceptsArg(argType, expected)) return 'yes';

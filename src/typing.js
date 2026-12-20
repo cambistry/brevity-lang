@@ -232,16 +232,21 @@ class Typer {
     return { replyTy, recursed: ctx.fn.recursed };
   }
 
-  // A function's type: its params' types and its reply.
-  fnType(fn) {
-    const re = this.fnReply(fn);
+  // A list of params' entries, each its type.
+  paramsShape(params) {
     const pos = [];
     const named = {};
-    for (const p of fn.params || []) {
+    for (const p of params || []) {
       const t = this.paramTy(p);
       if (p.positional === false) named[p.key || p.name] = t; else pos.push(t);
     }
-    const args = entries(pos, named);
+    return entries(pos, named);
+  }
+
+  // A function's type: its params' types and its reply.
+  fnType(fn) {
+    const re = this.fnReply(fn);
+    const args = this.paramsShape(fn.params);
     if (re === undefined || args === undefined) return undefined;
     // A named one says whether it writes, as its wire tag does (src/codegen/fn_signature.js).
     const writes = fn.type === 'FunctionDecl' && typeof fn.name === 'string' ? { writes: /[!.]$/.test(fn.name) } : {};
@@ -786,9 +791,11 @@ class Typer {
       // An overloaded function: the clause its args reach (below).
       const clauses = fn.type === 'FunctionDecl' ? this.overloads(fn) : [fn];
       if (clauses.length > 1) {
+        // Picked by their params alone, and only the clauses reached walked for their replies: a
+        // clause calling its own overload (`g << (s Text) -> g(Text.size(s))`) reaches another.
         // A clause with a rest param takes the args past its others, any number.
-        const sigs = clauses.map(f => this.fnType({ ...f, params: (f.params || []).filter(p => !p.rest) }));
-        if (!sigs.includes(undefined)) return this.reached(sigs.map((sg, i) => ({ ...fnSignature(sg), rest: (clauses[i].params || []).some(p => p.rest), partial: (clauses[i].params || []).some(p => p.matchValues) })), e.args);
+        const sigs = clauses.map(f => ({ args: this.paramsShape((f.params || []).filter(p => !p.rest)), rest: (f.params || []).some(p => p.rest), partial: (f.params || []).some(p => p.matchValues), clause: f }));
+        if (!sigs.some(sg => sg.args === undefined)) return collapse(joinReplies(this.reachedSigs(sigs, e.args).map(sg => this.fnReply(sg.clause))));
       }
       return collapse(joinReplies(clauses.map(f => this.fnReply(f))));
     }
@@ -823,11 +830,15 @@ class Typer {
   // of the value heads before it they may match (\`partial\`: one takes some values of its type).
   // Of a union or Anything, each clause one of its values may reach; none known to, each's.
   reached(sigs, args) {
+    return collapse(joinReplies(this.reachedSigs(sigs, args).map(sg => sg.re)));
+  }
+
+  reachedSigs(sigs, args) {
     const at = sigs.findIndex(sig => !sig.partial && fitsArgs(sig, args));
     const before = sigs.slice(0, at).filter(sig => sig.partial && fitsArgs(sig, args, true));
-    if (at >= 0) return collapse(joinReplies([...before, sigs[at]].map(sg => sg.re)));
+    if (at >= 0) return [...before, sigs[at]];
     const may = sigs.filter(sig => fitsArgs(sig, args, true));
-    return collapse(joinReplies((may.length ? may : sigs).map(sg => sg.re)));
+    return may.length ? may : sigs;
   }
 
   // A call's args, each typed; a lambda given where a function is wanted takes that function's
