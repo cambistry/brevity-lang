@@ -1,7 +1,6 @@
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 a-rebound-actor-name-is-an-internal-error
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
-a-local-function-s-function-param-passed-to-a-list-function-fails
 a-function-passed-to-another-file-actor-is-refused-unhandled
 a-constructor-is-a-function-returning-an-actor
 an-in-file-request-s-fr-is-rooted-at-the-file

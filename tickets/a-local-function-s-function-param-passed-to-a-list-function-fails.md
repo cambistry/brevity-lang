@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-local-function-s-function-param-passed-to-a-list-function-fails
+commit: https://github.com/cambistry/brevity-lang/commit/b614db0db0ef33ae40845b1c0fb20287a7a7abb4
 ---
 # A local function's function param passed to a List function fails
 
