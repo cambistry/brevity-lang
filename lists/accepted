@@ -7,3 +7,6 @@ a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held
 rust-a-recursive-local-function-passed-by-reference-doesn-t-build
 rust-a-header-param-s-spread-in-a-lambda-in-a-class-s-function-doesn-t-build
 an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is
+js-a-private-function-kept-by-an-instance-and-called-later-errors
+a-function-replying-a-value-as-blob-is-typed-text
+a-recursive-function-with-a-clause-added-overflows-the-compiler
