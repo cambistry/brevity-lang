@@ -33,6 +33,13 @@ describe('a function given to a local function\'s function param', () => {
       b = first((x Integer) -> x > 4, k)
       return a, b
     }
+    @nested = (n Integer) -> {
+      g = (h (Integer) -> (Integer), k Integer) -> {
+        inner = (m Integer) -> List.map([m], &h)
+        return inner(k)
+      }
+      return g((x Integer) -> x, n)
+    }
     add = (a Integer, b Integer) -> a + b
     @foldOn = (k Integer) -> {
       g = (h (Integer, Integer) -> (Integer), n Integer) -> {
@@ -77,6 +84,13 @@ describe('a function given to a local function\'s function param', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { handlerNames: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: [4, true, 4], ty: [['%t', 'List', 'Integer'], 'Boolean', ['%t', 'List', 'Integer']], to: 'c' } },
+    );
+  });
+
+  it('passed on to a List function by a lambda in the local function', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { nested: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: 5, ty: ['%t', 'List', 'Integer'], to: 'c' } },
     );
   });
 });

@@ -356,8 +356,14 @@ function genFn(ctx, fn) {
     const throwCtx = { ...sCtx, stmtIdx: body.length };
     ctx.whileEarlyThrow = (fields, scope) => makeErlFnReturnThrow(ctx, fields, scope?.typeEnv ?? typeEnv, scope ? { ...throwCtx, stmtIdx: scope.stmtIdx, ssaEnv: scope.ssaEnv } : throwCtx);
   }
+  const fnLambdaStart = ctx.lambdaHandlers?.length || 0;
   const localLines = genLocals(ctx, body, typeEnv, sCtx, I);
   ctx.whileEarlyThrow = savedWhileEarlyThrow;
+  // Its guards and its reply call the functions its body made, not another's of the same name.
+  const savedLambdaBody = ctx._lambdaBody;
+  const savedLambdaStartIdx = ctx._lambdaStartIdx;
+  ctx._lambdaBody = body;
+  ctx._lambdaStartIdx = fnLambdaStart;
 
   // Reply as Tuple
   const paramNames = new Set(params.map(p => p.name));
@@ -436,6 +442,9 @@ function genFn(ctx, fn) {
   } else {
     retExpr = '{[], []}';
   }
+
+  ctx._lambdaBody = savedLambdaBody;
+  ctx._lambdaStartIdx = savedLambdaStartIdx;
 
   const allLines = [];
   if (paramLines.length > 0) allLines.push(paramLines.join('\n'));
