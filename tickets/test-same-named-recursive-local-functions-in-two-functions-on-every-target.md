@@ -39,13 +39,19 @@ Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`,
 - `program: a recursive local function destructuring, beside another of its name`
 - `program: a recursive local function capturing, beside another of its name`
 
-## Blocked
+## Done
 
-Waits on `rust-a-recursive-local-function-passed-by-reference-doesn-t-build` (readying next; its
-branch has the fix). The test (WIP on `t/…`, `__tests__/functions/inlined_bodies.test.js`,
-"recursive local functions of one name in several functions: destructuring, capturing":
-`factNamed(4)` `48`, `capturesNamed(4)` `72`, `twoParams(4)` `24`) passes on js, rust and browser.
-Erlang refuses the whole script: `apply = (n Integer, f Function) -> …`'s param `f` is taken for
-`capturesNamed`'s lambda `f`, and restores its capture from `Low`, unbound there. That's the bug the
-other branch fixes (`isLambdaVar`, src/codegen/erlang/expressions.js). Once it lands: rebase, run
-the test on every target (it's test-only), ready.
+Test-only. `__tests__/functions/inlined_bodies.test.js`, "recursive local functions of one name in
+several functions: destructuring, capturing": `factNamed(4)` 48, `capturesNamed(4)` 72, and
+`twoParams(4)` 24 beside them, in the describe's one script (so each `f` stands beside another
+function's `f`, and beside `apply`'s param `f`).
+
+### Probed
+
+No code changes, so `main` and the branch run the same compiler: the test's three cases, run on
+js, erlang, rust and browser on the branch (rebased on 165220cf9), all pass. On erlang, before
+`rust-a-recursive-local-function-passed-by-reference-doesn-t-build` landed, the script was
+refused (`apply`'s `f` taken for `capturesNamed`'s lambda); with it, it runs.
+
+Not probed: the two reply-shape matrix rows by name (the matrix is transitional, and the test
+covers both shapes).
