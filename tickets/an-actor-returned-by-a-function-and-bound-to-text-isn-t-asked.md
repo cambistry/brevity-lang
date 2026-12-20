@@ -1,6 +1,6 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
+commit: https://github.com/cambistry/brevity-lang/commit/d0e70c60bd77f4161cf94a97b8507c9e28735131
 ---
 # An actor returned by a function and bound to Text isn't asked
 
