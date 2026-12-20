@@ -861,3 +861,4 @@ a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 a-private-function-s-rest-param-refuses-named-args
 a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type
 rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build
+rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names

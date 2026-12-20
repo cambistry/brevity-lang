@@ -2534,11 +2534,8 @@ function genRustFnCallExprBody(expr, typeEnv) {
   // tagged by its value. A Tuple arg goes with its args' tags, which split it as it was made
   // (bv_arg_object).
   const argVals = positionalArgs.map(a => {
-    if (a.type === 'Function') {
-      const lambdaName = `_lambda_${G.ctx.lambdaCounter++}`;
-      G.ctx.lambdaHandlers.push({ name: lambdaName, fn: a });
-      return `{ let _v = Value::String("${wireLabel(lambdaName)}".to_string()); _tys.push(bv_ty_of(&_v, &[])); _v }`;
-    }
+    // A lambda goes as its address, what it captures stored first.
+    if (a.type === 'Function') return `{ let _v = ${rustLambdaWireRef(a, typeEnv)}; _tys.push(bv_ty_of(&_v, &[])); _v }`;
     // A local holding an actor can be used again after the call.
     const heldActor = a.type === 'Identifier' && !!spawnedClassOf(a);
     const raw = `${genRustExpr(a, typeEnv)}${heldActor ? '.clone()' : ''}`;

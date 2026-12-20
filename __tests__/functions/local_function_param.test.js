@@ -1,7 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 // A local function's function-typed param, given a lambda or one of the actor's functions, is
-// called as that function: in the local's value, and in a bind of its body.
+// called as that function: in the local's value, and in a bind of its body. A lambda reading its
+// handler's names reads them wherever it's called.
 describe('a function given to a local function\'s function param', () => {
   const script = `
     f = (x Integer) -> x * 3
@@ -40,6 +41,14 @@ describe('a function given to a local function\'s function param', () => {
       }
       return g((a Integer, b Integer) -> a * 10 + b, k), g(&add, k)
     }
+    deep = (p (Integer) -> (Boolean), k Integer) -> {
+      inner = (m Integer) -> List.filter([m, m + 1], &p)
+      return inner(k)
+    }
+    called = (p (Integer) -> (Boolean), k Integer) -> p(k + 1)
+    @handlerNames = (n Integer) -> {
+      return deep((x Integer) -> x > n, n), called((x Integer) -> x > n, n), keep((x Integer) -> x > n, n)
+    }
   `;
 
   it('called in its value and in a bind', async () => {
@@ -61,6 +70,13 @@ describe('a function given to a local function\'s function param', () => {
       { output: { id: '2', re: [44, 8], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '3', op: { picked: 4 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: [5, 5], ty: [['%t', 'List', 'Integer'], 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a lambda reading its handler\'s param, given to the file\'s function: passed on by a local function, called, and passed on', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { handlerNames: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [4, true, 4], ty: [['%t', 'List', 'Integer'], 'Boolean', ['%t', 'List', 'Integer']], to: 'c' } },
     );
   });
 });
