@@ -1,7 +1,6 @@
 a-file-level-writer-written-as-an-expression-replying-a-writer-s-call-is-refused
 fix-a-cell-read-before-its-first-set-replies-differently-per-target
 rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire
-test-same-named-recursive-local-functions-in-two-functions-on-every-target
 a-cell-of-a-list-of-functions-after-another-line-reads-as-a-function-type
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
 a-split-declaration-skips-its-type-and-order-checks
