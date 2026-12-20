@@ -1089,13 +1089,16 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // Each lambda's address (\`:g:@0\`) with the arm that answers it.
   // Its lambdas by address, and its private functions (`:~helper`, ownFnArms): one of ours passed
   // down to an instance goes as one of ours, and its call comes back up, as on erlang and rust.
+  const lambdaArmsOf = lambdaArms([
+    ...ctx.lambdaHandlers.map(h => [h.selector ?? ctx.lambdaHandlers.find(x => x.name === h.name && x.selector)?.selector, h.fn]),
+    ...liftedArms(mergedActor.functions),
+  ]);
   const armsJs = JSON.stringify({
     ...Object.fromEntries(ownFnArms([mergedActor]).map(([, at, arm]) => [at, arm])),
-    ...lambdaArms([
-      ...ctx.lambdaHandlers.map(h => [h.selector ?? ctx.lambdaHandlers.find(x => x.name === h.name && x.selector)?.selector, h.fn]),
-      ...liftedArms(mergedActor.functions),
-    ]),
+    ...lambdaArmsOf,
   });
+  // The addresses its lambdas and local functions answer at, by their arms.
+  const lambdaAtJs = JSON.stringify(Object.keys(lambdaArmsOf));
   // Every function of ours a value can name: its lambdas and its private functions.
   const ownArmsJs = armsJs;
   // The file's \`use\` names, each with the source its parent knows it by (\`Svc\`: \`svc.bv\`).
@@ -1279,10 +1282,10 @@ ${fieldSection ? fieldSection + '\n' : ''}
       }
       m = _bv_sorted(_bv_op_out(m));${actor.name ? '' : `
       // A function of ours whose value leaves us is answered at its address from then on
-      // (_receive), as an instance is once it's published. A lambda's (\`#<:one:@0>\`) is
-      // answered at its address already.
+      // (_receive), as an instance is once it's published. A lambda's (\`#<:one:@0>\`) or a local
+      // function's (\`#<:h:g>\`) is answered at its address already, by its arm.
       _bv_message_map(m, (v, t) => {
-        if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@')) this.#_fnOut.add(v.slice(3, -1));
+        if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@') && !${lambdaAtJs}.includes(v.slice(2, -1))) this.#_fnOut.add(v.slice(3, -1));
         return v;
       });`}
       b.post(m);

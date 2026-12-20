@@ -1,0 +1,9 @@
+use S = "/model/s"
+
+@h = () : Integer -> S.f(() -> 5)
+@local = () : Integer -> {
+  g = () -> 8
+  return S.f(&g)
+}
+r Integer = S.f(() -> 6)
+@r = () -> r

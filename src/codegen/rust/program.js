@@ -431,6 +431,20 @@ ${sourceArms}
     for (const [k, v] of Object.entries(node)) if (k !== 'loc') nestedLambdas(v, false);
   };
   for (const s of (actor.initBody || [])) if (s.type === 'StateAssign') nestedLambdas(s.value, true);
+  // A lambda given as a value in the body's other lines (`r Integer = S.f(() -> 6)`, an arg to
+  // another actor) is answered at its address while the body runs, so it has an arm too. A List
+  // function's is inlined, and a function bound to a name is lifted as its own.
+  const valueLambdas = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(valueLambdas); return; }
+    if (node.type === 'Function') { _preInitLambdas.push({ nested: true, fn: node }); return; }
+    const inlined = (k) => k === 'fn' && ('collection' in node || 'list' in node);
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && !inlined(k)) valueLambdas(v);
+  };
+  for (const s of (actor.initBody || [])) {
+    if (s.type === 'StateAssign' || ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'Function')) continue;
+    valueLambdas(s.type === 'Assign' || s.type === 'TypedAssign' ? s.value : s);
+  }
 
   // Reset the per-actor needsAwaitNew flag before dispatch generation;
   // genRustDepConstructorAssign will set it if any handler body emits a

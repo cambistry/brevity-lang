@@ -12,6 +12,7 @@ import { resolveSuperclassChain } from './subclass.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { settleWriterBody, eachReturn } from './writer_body.js';
 import { warn } from './warnings.js';
+import { lambdaClaim } from './typing.js';
 
 const isSuffixed = (name) => name.endsWith('!') || name.endsWith('.');
 
@@ -188,10 +189,13 @@ export function checkEffects(ast, remotesParsed = {}) {
           return;
         }
         case 'Function': {
-          // An anonymous function's writes belong to the function defining it.
-          const inner = { ...scope, locals: new Set(scope.locals) };
+          // An anonymous function's writes belong to the function defining it; its tag says
+          // whether it writes (decided 2026-12-19: by its body, whatever its arrow).
+          let writes = false;
+          const inner = { ...scope, locals: new Set(scope.locals), write: (w) => { writes = true; scope.write(w); } };
           for (const p of node.params || []) inner.locals.add(p.name);
-          walk(node.body, inner);
+          walk(node.body ?? node.expr, inner);
+          lambdaClaim(node, writes);
           return;
         }
         case 'SetStatement':
@@ -617,6 +621,21 @@ export function checkEffects(ast, remotesParsed = {}) {
       if (actor.sourceName && !why && !might && !parent) {
         throw new Error(`Class '${actor.sourceName.replace(/^@/, '')}' never writes while constructing, so it shouldn't be named with '!'`);
       }
+    } else {
+      // A file's body writes as it likes, its own setup; walked for what it holds, a lambda's
+      // claim among them (lambdaClaim).
+      walk(actor.initBody, {
+        locals: new Set(ownCells),
+        fresh: new Set(),
+        instances: new Map(),
+        localFunctions: new Map(),
+        writingParams: new Set(),
+        ownCallsByReach: true,
+        reachOnly: true,
+        write: () => {},
+        mightWrite: () => {},
+        discard: () => {},
+      });
     }
     };
 

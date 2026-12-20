@@ -49,6 +49,8 @@ const HOLDERS = new Set(['IfBranch', 'NamedArgsBag', 'TypeField', 'AsClause']);
 const set = (node, key, value) => Object.defineProperty(node, key, { value, writable: true, configurable: true, enumerable: false });
 // A node a lowering makes once the tree is typed: the type of what it stands for, as the typer
 // would have set it.
+// A local function's name, by its value: its tag's claim is its name's, as a named function's is.
+const boundNames = new WeakMap();
 export const typed = (node, ty) => { if (ty !== undefined) set(node, 'ty', ty); return node; };
 
 // A reply's entry list as one value: a one-entry positional list is its type
@@ -78,6 +80,13 @@ const TICK = intern(fnOf([{ re: [] }]));
 
 // `remotes`: the dependencies' documents, by dependency name (src/validate.js remotesParsed);
 // `supplied`: every document the compile is given (`options.remotes`), for a class one names bare.
+// An anonymous function's tag, given whether its body writes (src/effects.js, as it walks it).
+export function lambdaClaim(fn, writes) {
+  const t = fn.ty;
+  if (!Array.isArray(t) || t[0] !== '%f' || t.length !== 2 || boundNames.has(fn)) return;
+  set(fn, 'ty', intern(fnOf([{ ...t[1], writes }])));
+}
+
 export function typeProgram(ast, remotes = {}, supplied = null) {
   const typer = new Typer(ast, remotes, supplied);
   for (const actor of ast.actors || []) typer.actor(actor);
@@ -248,8 +257,11 @@ class Typer {
     const re = this.fnReply(fn);
     const args = this.paramsShape(fn.params);
     if (re === undefined || args === undefined) return undefined;
-    // A named one says whether it writes, as its wire tag does (src/codegen/fn_signature.js).
-    const writes = fn.type === 'FunctionDecl' && typeof fn.name === 'string' ? { writes: /[!.]$/.test(fn.name) } : {};
+    // A named one says whether it writes, as its wire tag does (src/codegen/fn_signature.js); a
+    // local function by its name too, which says it (src/effects.js). An anonymous one's is its
+    // body's, which effects settles (lambdaClaim).
+    const name = fn.type === 'FunctionDecl' ? fn.name : boundNames.get(fn);
+    const writes = typeof name === 'string' ? { writes: /[!.]$/.test(name) } : {};
     return intern(fnOf([{ ...(args.length ? { args } : {}), re, ...writes }]));
   }
 
@@ -301,7 +313,10 @@ class Typer {
     // (src/validate.js typeBind), is its value's.
     else if (d.type === 'TypedAssign' && d.typeNameEnc !== undefined && d.typeNameEnc !== TUPLE && !d.typeInferred) { ty = d.typeNameEnc; declared = true; }
     else if (d.type === 'TypedAssign') ty = this.valueTy(d.value);
-    else if (d.type === 'Assign' || d.type === 'StateAssign') ty = d.value?.type === 'Function' ? this.fnType(d.value) : this.valueTy(d.value);
+    else if (d.type === 'Assign' || d.type === 'StateAssign') {
+      if (d.value?.type === 'Function' && typeof d.name === 'string') boundNames.set(d.value, d.name);
+      ty = d.value?.type === 'Function' ? this.fnType(d.value) : this.valueTy(d.value);
+    }
     // A cell, an actor's declaration of one of its binds (its `stateVarDecls`), or a name
     // declared with its type alone (`n Integer`).
     // One the file binds with no type written (\`p = (1, k: "a")\`) is its value's, as a body's is.
