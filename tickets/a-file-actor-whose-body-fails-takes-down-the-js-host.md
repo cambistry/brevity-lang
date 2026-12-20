@@ -46,3 +46,39 @@ still answering.
 existence and each held for it) is answered the op's `error`, `ex: { <op>: "error" }`, as a
 handler's failure is, on every target, and the host goes on. Whether the actor exists afterwards
 is a follow-up.
+
+## Done
+
+The host (opre/host.mjs) answers for a file actor whose body failed. Each request to it is
+answered `ex: { <op>: "error" }`, to its sender: one held while the body ran, and one sent after.
+The host goes on, and the failure is kept as a fault.
+- js: the body's rejection is caught in `exist` (no unhandled rejection).
+- erlang and rust (opre/erlang.mjs, opre/rust.mjs): a process ending before its body is `ready`
+  fails `create`. One ending once running (a body that first waited on a reply, then failed)
+  calls the binding's `exited`, and the host answers each request it delivered and saw no reply
+  to (`held`; a quiet request, `f.`, is never held).
+- An app's root body failing still fails `start`: nothing else waits on it.
+
+Test: `__tests__/opre/body_fails/` (opre, js, erlang and rust). Three cases: a body failing on a
+reply it waited for (`/model/b` reading `/model/s`'s failing handler), with two requests held for
+it and a call through it from the root; a body failing before it waits (`/model/c`, `10 / z`);
+and a second app on the host still answering.
+
+The ticket's shape used `a-lambda-passed-to-another-actor-is-refused-by-a-reading-param` to make
+the body fail. The test fails it with `10 / 0` instead, so it doesn't depend on that bug.
+
+Follow-up: `whether-a-file-actor-whose-body-failed-exists-afterwards` (To Do), the decision's open
+half.
+
+### Probed
+
+| Shape | main | branch |
+|---|---|---|
+| a body failing on a reply it waited for; two requests held for it | js: the host process exits (unhandled rejection); erlang, rust: unanswered | `ex: { r: "error" }` each (js, erlang, rust) |
+| a call through it from the root (`B.r`) | js: exits; erlang, rust: hangs | `ex: { go: "error" }` (all three) |
+| a body failing before it waits (`10 / z`) | not probed | `ex: { r: "error" }` (all three) |
+| another app on the same host | js: gone with the host | answers (all three) |
+| the opre project; the board's tests | green | green (19 suites, 208 tests; 25 suites, 303 tests) |
+
+Not probed: a request arriving while the failed process is still exiting, and an `.mjs` actor
+whose `create` throws (it takes the js path).
