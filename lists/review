@@ -9,3 +9,4 @@ rust-a-lambda-in-a-local-function-passing-its-function-param-to-a-list-function-
 a-writer-s-self-reply-returned-as-a-declared-integer-compiles
 a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type
 an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
+rust-a-function-named-call-doesn-t-build
