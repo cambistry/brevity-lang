@@ -43,5 +43,4 @@ a-function-value-in-a-list-can-t-be-typed-or-called
 a-private-function-s-rest-param-refuses-named-args
 a-rest-param-after-another-param
 narrowing-anything-to-a-type-its-value-isn-t
-a-recursive-local-function-replying-several-values
 an-own-function-as-a-class-s-construction-arg
