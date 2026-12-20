@@ -5,7 +5,6 @@ a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type
 rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-build
 rust-a-lambda-in-a-local-function-passing-its-function-param-to-a-list-function-doesn-t-build
 rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names
-a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
 erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
 rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build

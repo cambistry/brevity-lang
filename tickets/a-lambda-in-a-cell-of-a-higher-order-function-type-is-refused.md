@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
+commit: https://github.com/cambistry/brevity-lang/commit/45caee68f5111d17a1bcf5eafd0fcbecc63676c2
 ---
 # A lambda in a cell of a higher-order function type is refused
 
