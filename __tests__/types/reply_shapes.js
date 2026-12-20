@@ -235,10 +235,10 @@ export const HARVESTED = [
   { name: 'a rest param in parens', tuple: true,
     params: '(...xs)', expr: '(xs)', type: null,
     arg: '5, "x"', re: [5, 'x'], ty: ['Integer', 'Text'], wire: { args: [5, 'x'], ty: ['Integer', 'Text'] }, note: 'as a rest param' },
-  { name: "a call of a lambda replying its rest param",
+  { name: "a call of a lambda replying its rest param", tuple: true,
     local: 'wa = (...a) -> a', expr: 'wa(3, "q")', type: null,
     re: [3, 'q'], ty: ['Integer', 'Text'], note: 'as its braced form; ty from the args' },
-  { name: "a call of a braced lambda replying its rest param",
+  { name: "a call of a braced lambda replying its rest param", tuple: true,
     local: 'wa = (...a) -> { return a }', expr: 'wa(4, "r")', type: null,
     re: [4, 'r'], ty: ['Integer', 'Text'], note: 'ty from the args' },
 
