@@ -27,6 +27,14 @@ describe('a term value as a function\'s value', () => {
     fl = () -> { [Q(0, n: 1)] }
     @ownTail = { f() }
     @ownListTail = { fl() }
+    @localTail = {
+      h = () -> { Q(0, n: 1) }
+      h()
+    }
+    @localPlainTail = {
+      g = () -> Q(0, n: 1)
+      g()
+    }
     @echoed = { return m.echo(f()) }
     @viaEchoed = { return @echoed() }
   `;
@@ -87,6 +95,15 @@ describe('a term value as a function\'s value', () => {
       { output: { id: '6', re: [0, { n: 1 }], ty: ['%t', 'List', ':Q'], to: 'c' } },
       { input: { id: '7', op: 'viaEchoed', fr: 'c' } },
       { output: { id: '7', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+    );
+  });
+
+  it('a handler\'s lambda local\'s, braced and not, as the handler\'s last line', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'localTail', fr: 'c' } },
+      { output: { id: '1', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+      { input: { id: '2', op: 'localPlainTail', fr: 'c' } },
+      { output: { id: '2', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
     );
   });
 
