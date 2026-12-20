@@ -7,7 +7,6 @@ rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t
 a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args
 decide-which-bind-a-handler-written-between-two-binds-of-a-file-name-reads
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
-list-sort-given-a-function-by-name-says-the-name-is-not-defined
 a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-checked-against-their-params
 a-lambda-s-positional-param-for-a-named-slot-of-a-function-type
 an-address-from-beyond-a-file-leads-with-double-colon
