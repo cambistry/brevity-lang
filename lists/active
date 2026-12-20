@@ -3,3 +3,4 @@ an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doe
 an-inner-actor-names-the-actor-around-it-by-its-root-path
 a-port-constructor
 a-port-actor
+a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
