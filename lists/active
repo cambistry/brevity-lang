@@ -5,3 +5,4 @@ a-port-actor
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
 the-reader-takes-an-unreduced-inner-ty
 a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args
+rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names
