@@ -29,3 +29,13 @@ stands; its reason is that an element is one value.
   target.
 - Not here: a named field written and not received (`t = (c, k: 2)`), `Tuple(…)`, and the note's
   open items.
+
+## Blocked
+
+Waits on `rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused` landing (Accepted,
+not on `main`): it adds the `checkListElements` refusal of a List built from a function's several
+values that this ticket rewords. The user chose (2026-12-19) to wait for it to land in Accepted's
+order rather than move it up or build on its branch.
+
+Done: nothing beyond the worktree (`.worktrees/<slug>`, `t/<slug>` from `origin/main`).
+Next: once it lands, rebase onto `main` and do the Want list.
