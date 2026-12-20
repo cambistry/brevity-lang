@@ -65,3 +65,36 @@ js compile, `main` (bc61bdc3) beside the branch; validation is shared.
 | `term Q` at file level, `Box = *(q: *Q)` | compiles | compiles |
 | `*(coords: *Geo::Point)`, `use Geo = "./geo"` (the landed test) | compiles | compiles; runs |
 | the rest of the suite | | full js green |
+
+## Sent back from review (2026-12-19)
+
+`checkHeaderTypes` (src/validate.js) refuses a header param, a file's or a class's, typed by one of
+its body's own types, in a union, bare, or in a function's profile. `use Geo = "./geo"` with
+`*(coords: *Geo::Point) -->` still compiles. **A type declared deeper in the body escapes:**
+
+```brevity
+*(p: *Box::P) -->
+Box = *() -->
+  term P(Integer)
+end Box
+```
+
+```brevity
+Box = *(p: *Inner::P) -->
+  Inner = *() -->
+    term P(Integer)
+  end Inner
+end Box
+```
+
+Both compile on `main` and the branch.
+
+Still open with the user (to be added here when decided): which `P` a class header's name means
+when the file and the class both declare one, and whether a class declared in the body counts as
+one of its types (`*(b: Box) -->` with `Box` in the same file).
+
+### Before readying again
+
+1. A header param typed by any type declared inside the body it heads, at any depth, refused;
+   a compile-error test for each shape above.
+2. The two open questions as the user decides them.
