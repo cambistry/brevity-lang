@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-reference-to-a-name-that-isn-t-a-function-compiles
 ---
 # Fix: a reference to a name that isn't a function compiles
 
