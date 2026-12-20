@@ -1,6 +1,6 @@
 ---
 created: 2026-12-13
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust
+commit: https://github.com/cambistry/brevity-lang/commit/d9f7bd551b6fcad48b9bc6e34585553c54d21752
 ---
 # A lambda replying a named-arg call's reply gives a cons List on js and rust
 
