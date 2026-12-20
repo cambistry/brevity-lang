@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type
+commit: https://github.com/cambistry/brevity-lang/commit/d006b48d7401832a3f05048d17e51bb58d6e067f
 ---
 # A sum of a public class's call and an overload clause's call has no type
 
