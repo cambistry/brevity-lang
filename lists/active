@@ -3,5 +3,4 @@ an-inner-actor-names-the-actor-around-it-by-its-root-path
 a-port-constructor
 a-port-actor
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
-a-recursive-local-function-replying-several-values
 the-reader-takes-an-unreduced-inner-ty
