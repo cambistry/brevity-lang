@@ -343,6 +343,9 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
         code += emitBinding(s.name, `(${genExpr(ctx, s.value)}).positional[0]`);
       } else if (isDepConstructorCall(ctx, s)) {
         code += genDepConstructorAssign(ctx, s, emitBinding);
+      } else if (s.value.type === 'DotCallExpr') {
+        // A call on another actor waits for its reply's one value, as a body's bind does.
+        code += emitBinding(s.name, `BvObject.one(BvObject.pack(await ${genExpr(ctx, s.value)}), ${JSON.stringify(s.name)})`);
       } else if (CALL_LIKE.has(s.value.type)) {
         code += emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
       } else if (s.value.type === 'Function') {

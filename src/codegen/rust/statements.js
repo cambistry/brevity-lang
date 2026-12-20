@@ -3,7 +3,7 @@ import { takesIndex } from '../../list_methods.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
 import { selfSlotTag } from '../../actor_values.js';
-import { isFn, isUnion, isInstance, isMixedReply } from '../../type_enc.js';
+import { isFn, isUnion, isInstance, isMixedReply, isShape } from '../../type_enc.js';
 import { typeText, classNameOf, hasType, envTypeOf, orAny, classOfNullable } from '../enc_names.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _opre_join as joinAddress } from '../opre_tokens.js';
@@ -765,8 +765,14 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
         } else if (bs.type === 'Assign') {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
           const knownType = inferLiteralType(bs.value);
+          const boundTy = bs.declares?.ty;
           if (knownType) {
             blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(knownType)} = ${genRustExpr(bsVal, typeEnv)};`);
+          } else if (bsVal.type === 'DotCallExpr' && boundTy !== undefined && boundTy !== 'Tuple' && !isShape(boundTy)) {
+            // A call on another actor waits for its reply, whose one value takes the name's type, as
+            // a typed bind of it does.
+            const code = genRustExpr(bsVal, typeEnv);
+            blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(boundTy)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, boundTy)};`);
           } else {
             blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bsVal, typeEnv)};`);
           }

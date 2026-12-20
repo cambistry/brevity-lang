@@ -249,9 +249,10 @@ export function lowerAs(ast) {
       const forwards = sole && ownForward(source);
       if (f.typeEnc !== undefined || f.spread || f.selfReturn || !(onActor(source) || isMemberCall(source) || onUntyped(source, env) || forwards)) continue;
       const whole = fields.length === 1 && f.expr && source.type !== 'DotAccessExpr' && !source.method?.endsWith('!');
-      // In a lambda bound to a name only a reply of one call is bound: it forwards that call's
-      // whole reply.
-      if (lambdaDepth > 0 && !(sole && whole && boundAt.at(-1))) continue;
+      // In a lambda bound to a name only a reply of one call is bound (it forwards that call's
+      // whole reply), and a call on another actor wherever it stands in the reply, as a handler's
+      // is; one given in a slot (a map's) gives its value as it is.
+      if (lambdaDepth > 0 && !(boundAt.at(-1) && ((sole && whole) || (source.type === 'DotCallExpr' && onActor(source))))) continue;
       const name = raw('r');
       pre.push(whole ? typedAssign(name, OBJECT, source) : assign(name, source));
       env.set(name, whole ? 'Tuple' : undefined);
