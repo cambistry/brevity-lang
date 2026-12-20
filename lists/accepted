@@ -19,3 +19,4 @@ a-function-passed-to-another-file-actor-is-refused-unhandled
 a-constructor-is-a-function-returning-an-actor
 an-in-file-request-s-fr-is-rooted-at-the-file
 rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused
+a-use-name-is-the-file-s-own-in-an-address

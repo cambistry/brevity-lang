@@ -124,3 +124,10 @@ one of its types (`*(b: Box) -->` with `Box` in the same file).
    `Box = …` binding refused; a compile-error test each.
 6. The decisions in `notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md` (its Open
    item settled), or a new dated note.
+
+### Note from review of `a-use-name-is-the-file-s-own-in-an-address` (2026-12-19)
+
+Step 5's refusal covers a public actor too: `use Svc = "./svc" as { … }` beside
+`@Svc = actor { … }` compiles (`Svc = actor { … }` is refused). With that ticket, a request to
+`:Svc` is answered by the inner actor on js and relayed out to `./svc` on erlang. Refused, the
+two can't disagree.

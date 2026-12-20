@@ -70,3 +70,9 @@ handle the file holds, `:File:1`).
 
 Not probed: a request by a `use` name while the file waits on its own call (erlang blocks
 in the relay as in any call), and `use Command` / `use Dir` beyond `File`.
+
+## Note from review (2026-12-19, accepted)
+
+A `use` name beside a public actor of the same name (`@Svc = actor { … }`) compiles, as on
+`main`; a request to `:Svc` is then the inner actor's on js and relayed out on erlang. Its
+refusal is noted on `a-header-param-typed-by-a-type-its-own-body-declares-compiles` (step 5).
