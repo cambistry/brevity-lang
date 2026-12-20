@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 ---
 # An instance's function value replied out of the file is Text on erlang and rust
 
