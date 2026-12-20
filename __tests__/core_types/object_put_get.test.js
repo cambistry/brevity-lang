@@ -2,8 +2,8 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 // A tuple's fields are named in the source: read by a destructure, changed by building a new
 // tuple. State with keys computed at runtime is a declared type's, or a List of a declared pair
-// (notes/tuple-is-a-form-2026-12-07.md; a List's elements are values, never tuples:
-// notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+// (notes/tuple-is-a-form-2026-12-07.md; a List's element is one value:
+// notes/tuple-is-the-supertype-of-terms-2026-12-19.md).
 describe('a tuple\'s fields by name, and keyed state', () => {
   const script = `
     term Entry(key: Text)

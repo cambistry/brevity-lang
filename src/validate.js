@@ -4278,12 +4278,23 @@ function checkSingletonCalls(ast) {
   for (const a of ast.actors || []) { walk(a.functions); walk(a.constructorBody); walk(a.initBody); }
 }
 
+// A List's element is one value (notes/tuple-is-the-supertype-of-terms-2026-12-19.md): a term
+// stands; values written together, or a function's several, don't. A field written in place
+// counts as a value, since nothing receives it.
 function checkListElements(ast) {
-  const refuse = () => { throw new Error("a List's elements are values, never a tuple"); };
-  const ofShape = (t) => {
-    if (!Array.isArray(t) && !(t && typeof t === 'object')) return false;
-    if (Array.isArray(t) && t[0] === '%t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].length === 1 && isShapeEnc(t[2][0])) return true;
-    return (Array.isArray(t) ? t : Object.values(t)).some(ofShape);
+  const refuse = (what, n) => {
+    const of = n === 0 ? 'no value' : n === 1 ? 'a named value' : `${n} values`;
+    throw new Error(`${what} ${of}, and a List's element is one value${n === 1 ? ', unnamed' : ''}`);
+  };
+  // How many values a shape is: its positionals and its named fields.
+  const count = (sh) => sh.reduce((k, e) => k + (e && typeof e === 'object' && !Array.isArray(e) ? Object.keys(e).length : 1), 0);
+  const fieldCount = (e) => (e.args || []).length;
+  // The shape a List type's element is, anywhere in a type, where one is.
+  const shapeOf = (t) => {
+    if (!Array.isArray(t) && !(t && typeof t === 'object')) return null;
+    if (Array.isArray(t) && t[0] === '%t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].length === 1 && isShapeEnc(t[2][0])) return t[2][0];
+    for (const v of Array.isArray(t) ? t : Object.values(t)) { const sh = shapeOf(v); if (sh) return sh; }
+    return null;
   };
   const isTuple = (e) => e?.type === 'ObjectConstructor' || e?.type === 'ObjectLiteral';
   // A List typed by the typed tree: of tuples where its element is a shape of more than one value,
@@ -4292,13 +4303,13 @@ function checkListElements(ast) {
   const ofTuples = (t) => Array.isArray(t) && t[0] === '%t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].some(isTupleShape);
   // The names a body holds a tuple in: bound to one, or typed to a shape.
   const tuplesIn = (fn) => {
-    const names = new Set();
-    for (const p of fn.params || []) if (isShapeEnc(p?.typeEnc)) names.add(p.name);
+    const names = new Map();
+    for (const p of fn.params || []) if (isShapeEnc(p?.typeEnc)) names.set(p.name, count(p.typeEnc));
     const visit = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(visit); return; }
       if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string'
-        && (isTuple(n.value) || isShapeEnc(n.typeNameEnc))) names.add(n.name);
+        && (isTuple(n.value) || isShapeEnc(n.typeNameEnc))) names.set(n.name, isTuple(n.value) ? fieldCount(n.value) : count(n.typeNameEnc));
       for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
     };
     visit(fn.body);
@@ -4307,19 +4318,33 @@ function checkListElements(ast) {
   const walk = (node, held) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(n => walk(n, held)); return; }
-    for (const k of ['typeEnc', 'typeNameEnc', 'returnTypeEnc']) if (ofShape(node[k])) refuse();
-    // A value whose type says it's a List of tuples (a List function's whose function gives one).
-    if (ofTuples(node.ty)) refuse();
-    if (Array.isArray(node.params) && node.body) held = new Set([...held, ...tuplesIn(node)]);
+    // A type written (one inferred is its value's, refused where that's made).
+    for (const k of ['typeEnc', 'typeNameEnc', 'returnTypeEnc']) {
+      const sh = node.typeInferred && k === 'typeNameEnc' ? null : shapeOf(node[k]);
+      if (sh) refuse(`'List[${show(sh)}]' takes elements of`, count(sh));
+    }
+    // A List function's List, of tuples by its type: its function gives several values.
+    if (node.fn && ofTuples(node.ty)) {
+      const by = node.fn.type === 'FnRef' ? `'${node.fn.name}'` : "the List function's function";
+      refuse(`${by} replies`, count(node.ty[2].find(isTupleShape)));
+    }
+    if (Array.isArray(node.params) && node.body) held = new Map([...held, ...tuplesIn(node)]);
     if (node.type === 'ListLiteral') {
       for (const el of node.elements || []) {
         const e = el?.expr ?? el;
-        if (isTuple(e) || (e?.type === 'Identifier' && held.has(e.name))) refuse();
+        if (isTuple(e)) refuse('a tuple written in a List is', fieldCount(e));
+        if (e?.type === 'Identifier' && held.has(e.name)) refuse(`'${e.name}' holds`, held.get(e.name));
+        // Any other element of several values, by the shape the typed tree gives it: a call's.
+        if (isTupleShape(e?.ty)) {
+          const name = e.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? e.callee.name
+            : e.type === 'DotCallExpr' && e.object?.type === 'Identifier' ? `${e.object.name}.${e.method}` : null;
+          refuse(name ? `'${name}()' replies` : 'an element of a List is', count(e.ty));
+        }
       }
     }
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') walk(v, held);
   };
-  walk(ast.actors, new Set());
+  walk(ast.actors, new Map());
 }
 
 // A Tuple's names are unique (notes/object-model-2026-12-02.md): a construction or a reply

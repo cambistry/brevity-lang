@@ -865,3 +865,4 @@ rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-name
 rust-a-lambda-in-a-local-function-passing-its-function-param-to-a-list-function-doesn-t-build
 rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-build
 a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
+a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple

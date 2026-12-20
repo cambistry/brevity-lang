@@ -1,5 +1,5 @@
 import { extract, compile } from '../../index.js';
-import { compileSource } from '../helpers.js';
+import { compileSource, expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // List method element-type validation — compile-time rejection of mismatches.
@@ -331,8 +331,8 @@ describe('a method call on a value of a built-in type', () => {
   });
 });
 
-// A List's elements are values, and a tuple is a form, not a value of a type
-// (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+// A List's element is one value (notes/tuple-is-the-supertype-of-terms-2026-12-19.md): values
+// written together, or a function's several, aren't one; a term is.
 describe('a List of tuples', () => {
   it('a tuple written in a List is refused', () => {
     expect(() => compileSource(`
@@ -340,7 +340,7 @@ describe('a List of tuples', () => {
         xs = [(1, 2)]
         return xs
       }
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("a tuple written in a List is 2 values, and a List's element is one value");
   });
 
   it('a tuple of names written in a List is refused', () => {
@@ -349,7 +349,7 @@ describe('a List of tuples', () => {
         xs = [(a: 1)]
         return xs
       }
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("a tuple written in a List is a named value, and a List's element is one value, unnamed");
   });
 
   it('a tuple held in a name, put in a List, is refused', () => {
@@ -359,20 +359,50 @@ describe('a List of tuples', () => {
         xs = [t, t]
         return xs
       }
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("'t' holds 2 values, and a List's element is one value");
+  });
+
+  it('a call of several values put in a List is refused', () => {
+    expect(() => compileSource(`
+      pair = () -> (1, 2)
+      @go = {
+        xs = [pair()]
+        return xs
+      }
+    `)).toThrow("'pair()' replies 2 values, and a List's element is one value");
+  });
+
+  it('one put in a List typed to its element is refused', () => {
+    expect(() => compileSource(`
+      pair = () -> (1, 2)
+      @typed = {
+        xs List[Integer] = [pair()]
+        return xs
+      }
+    `)).toThrow("'pair()' replies 2 values, and a List's element is one value");
+  });
+
+  it("an instance's call of several values put in a List is refused", () => {
+    expect(() => compileSource(`
+      K = () -> *{
+        @two = () -> (1, 2)
+      }
+      k = K()
+      @go = { return [k.two()] }
+    `)).toThrow("'k.two()' replies 2 values, and a List's element is one value");
   });
 
   it('a List typed to a shape is refused', () => {
     expect(() => compileSource(`
       @go = (xs List[(Integer, k: Text)]) -> xs
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("'List[(Integer, k: Text)]' takes elements of 2 values, and a List's element is one value");
   });
 
   // A List function builds its List of what its function gives: a tuple there is refused too.
   it('a List function whose function gives a tuple written out is refused', () => {
     expect(() => compileSource(`
       @go = (cs List[Text]) -> List.map(cs) (c Text) -> (c, k: 2)
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("the List function's function replies 2 values, and a List's element is one value");
   });
 
   it('one whose function gives a tuple bound in it is refused', () => {
@@ -383,7 +413,7 @@ describe('a List of tuples', () => {
           t
         }
       }
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("the List function's function replies 2 values, and a List's element is one value");
   });
 
   it('one whose function returns a tuple is refused', () => {
@@ -393,14 +423,14 @@ describe('a List of tuples', () => {
           return (c, k: 2)
         }
       }
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("the List function's function replies 2 values, and a List's element is one value");
   });
 
   it('one given a function by name that replies a tuple is refused', () => {
     expect(() => compileSource(`
       w = (c Text) -> { t = (c, k: 2); return t }
       @go = (cs List[Text]) -> List.map(cs, &w)
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("'w' replies 2 values, and a List's element is one value");
   });
 
   it('a field of a tuple bound in the function is a value: the List stands', () => {
@@ -419,5 +449,20 @@ describe('a List of tuples', () => {
         return xs
       }
     `)).not.toThrow();
+  });
+});
+
+// A term is one value, its fields named: a List function whose function gives one builds a List
+// of it (notes/tuple-is-the-supertype-of-terms-2026-12-19.md).
+describe('a List of a term', () => {
+  const script = `
+    term P(Text, k: Integer)
+    @go = (cs List[Text]) -> List.map(cs, (c Text) -> P(c, k: 2))
+  `;
+
+  it('a List function whose function gives one builds it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { go: ['a', 'b'] }, ty: ['%t', 'List', ['Text', 'Text']], fr: 'c' } },
+      { output: { id: '1', re: [['a', { k: 2 }], ['b', { k: 2 }]], ty: ['%t', 'List', [':P', ':P']], to: 'c' } });
   });
 });

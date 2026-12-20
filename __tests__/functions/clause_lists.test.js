@@ -663,7 +663,7 @@ describe('the empty overload', () => {
         xs = [(), ()]
         return 1
       }
-    `)).toThrow("a List's elements are values, never a tuple");
+    `)).toThrow("a tuple written in a List is no value, and a List's element is one value");
   });
 
   it('a call of an empty overload no clause is added to never matches', () => {
