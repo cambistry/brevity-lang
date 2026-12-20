@@ -1,3 +1,4 @@
+rust-a-local-function-called-twice-moves-its-argument
 erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
 a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held
 a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js

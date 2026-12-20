@@ -14,7 +14,6 @@ a-closure-s-signature-tags-a-captured-name-s-type-as-anything
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-concat-of-two-calls-on-an-actor-doesn-t-build
 an-instance-s-function-relays-a-callback-s-reply
-rust-a-local-function-called-twice-moves-its-argument
 a-rebound-actor-name-is-an-internal-error
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
 a-local-function-s-function-param-passed-to-a-list-function-fails
