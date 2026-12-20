@@ -1,3 +1,4 @@
+a-body-s-cell-written-by-a-local-function-passed-by-reference-is-tested
 a-class-s-handler-cell-written-by-a-lambda-it-passes-is-tested
 a-class-s-writing-local-function-given-to-the-file-s-function-is-tested
 when-a-closure-construction-s-captures-are-dropped
