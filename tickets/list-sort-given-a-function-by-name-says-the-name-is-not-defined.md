@@ -41,7 +41,7 @@ included. The docs give `List.sort(list) fn`, a lambda written after the call.
 | shape | `main` | branch |
 |---|---|---|
 | a comparator param (`sorted(c, n)`, the ticket's) | `'c' is not defined`, every target | `[4, 5]` |
-| a local key function (`&size`) | compiles only where no param shares a name; rust `size_fn` not found | `["a", "cc", "bbb"]` |
+| a local key function (`&size`) | not probed alone (the script failed on `'c'`); rust `size_fn` not found with the parse fix alone | `["a", "cc", "bbb"]` |
 | a key function param (`keyed(k, xs)`) | `'k' is not defined` | `["a", "cc", "bbb"]` |
 | a local function capturing a handler's param (`w = x * n`) | as above | `[3, 2, 1]` |
 | a class's function's local comparator | as above | `[3, 2, 1]` |
