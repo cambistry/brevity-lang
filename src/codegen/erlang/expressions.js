@@ -308,17 +308,18 @@ export function erlDynArgs(ctx, calleeName, nodes, codes) {
 }
 function erlDynArgsOf(ctx, decl, nodes, codes) {
   const params = (decl.params || []).filter(p => p.positional);
-  return codes.map((code, i) => {
-    if (!params[i] || !isDynamicTy(params[i].typeEnc)) return code;
-    const node = nodes[i];
-    if (node?.type === 'FnRef' && ctx.actorFnNames.has(node.name)) {
-      return `{bv_dyn, ${erlString(fnAddressOf(node.name))}, ${erlJson(fnValueForm(ctx.actorFns, node.name))}}`;
-    }
-    const t = heldTy(node);
-    if (t === 'Blob') return `bv_dyn_(${code}, <<"Blob">>)`;
-    if (t === 'Actor' || isInstance(t)) return `bv_dyn_(${code}, <<"*">>)`;
-    return code;
-  });
+  return codes.map((code, i) => erlDynArgOf(ctx, params[i], nodes[i], code));
+}
+// One arg, for its param: held as what it is where the param is Anything or a union.
+function erlDynArgOf(ctx, param, node, code) {
+  if (!param || !isDynamicTy(param.typeEnc)) return code;
+  if (node?.type === 'FnRef' && ctx.actorFnNames.has(node.name)) {
+    return `{bv_dyn, ${erlString(fnAddressOf(node.name))}, ${erlJson(fnValueForm(ctx.actorFns, node.name))}}`;
+  }
+  const t = heldTy(node);
+  if (t === 'Blob') return `bv_dyn_(${code}, <<"Blob">>)`;
+  if (t === 'Actor' || isInstance(t)) return `bv_dyn_(${code}, <<"*">>)`;
+  return code;
 }
 
 // An own call's arg tuple, tagged by its args' types as a call to another actor's is (erlArgHelpers):
@@ -1541,7 +1542,9 @@ function erlInstanceCallArg(ctx, expr, typeEnv, sCtx, cls = classNameOf(heldTy(e
   const named = expr.args.filter(a => !a.positional);
   const codes = positional.map(a => genExpr(ctx, a.expr, typeEnv, sCtx));
   const decl = (ctx.actorInfo?.get(cls)?.actor?.functions || []).find(f => f.name === `@${expr.method}`);
-  return erlCallArg(decl ? erlDynArgsOf(ctx, decl, positional.map(a => a.expr), codes) : codes, named.map(a => `${erlString(a.name)} => ${genExpr(ctx, a.expr, typeEnv, sCtx)}`));
+  // A named one, for its param by its key, as a positional is.
+  const namedParam = (k) => (decl?.params || []).find(p => p.positional === false && (p.key || p.name) === k);
+  return erlCallArg(decl ? erlDynArgsOf(ctx, decl, positional.map(a => a.expr), codes) : codes, named.map(a => `${erlString(a.name)} => ${erlDynArgOf(ctx, namedParam(a.name), a.expr, genExpr(ctx, a.expr, typeEnv, sCtx))}`));
 }
 
 function genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx) {

@@ -43,8 +43,20 @@ describe('a value through `Anything` keeps its kind', () => {
       n *Anything = 0
       @put. = (x Anything) -> { n <- x }
       @keep! = (x Anything) -> { n <- x }
+      @keepN! = (x: Anything) -> { n <- x }
       @get = { return n }
     }
+    @kNamedFn = {
+      b = Box2()
+      b.keepN!(x: &g)
+      return b.get()
+    }
+    @kNamedTuple = {
+      b = Box2()
+      b.keepN!(x: (a: 1, b: "x"))
+      return b.get()
+    }
+
     @dFn = {
       b = Box2()
       b.put(&g)...
@@ -156,6 +168,15 @@ describe('a value through `Anything` keeps its kind', () => {
       { output: { id: '4', re: { a: 1, b: 'x' }, ty: { a: 'Integer', b: 'Text' }, to: 'c' } },
       { input: { id: '5', op: 'pairCls', fr: 'c' } },
       { output: { id: '5', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
+    );
+  });
+
+  it("a named arg to an instance's Anything param: a function value and a Tuple", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'kNamedFn', fr: 'c' } },
+      { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '2', op: 'kNamedTuple', fr: 'c' } },
+      { output: { id: '2', re: { a: 1, b: 'x' }, ty: { a: 'Integer', b: 'Text' }, to: 'c' } },
     );
   });
 

@@ -839,3 +839,4 @@ a-closure-s-signature-tags-a-captured-name-s-type-as-anything
 a-function-replying-a-value-as-blob-is-typed-text
 rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused
 a-recursive-function-with-a-clause-added-overflows-the-compiler
+an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is

@@ -2568,16 +2568,20 @@ function rustDynArg(calleeName, i, node, code) {
 }
 // The same, for a call of \`decl\` on an instance of a class of ours (\`b.put(&g)\`); a Tuple there
 // held whole, its layout with it, as one in an own call's slot is (TupleAsValue).
-function rustInstanceDynArg(cls, method, i, node, code, typeEnv) {
+// `at`: a positional's index, or a named one's key.
+function rustInstanceDynArg(cls, method, at, node, code, typeEnv) {
   const decl = (G.ctx.actorInfo?.get(cls)?.actor?.functions || []).find(f => f.name === `@${method}`);
-  const param = (decl?.params || []).filter(p => p.positional)[i];
+  const param = paramAt(decl, at);
   if (param && isDynamicTy(param.typeEnc) && node && (node.type === 'ObjectConstructor' || heldTy(node) === 'Tuple')) {
     return genRustExpr({ type: 'TupleAsValue', expr: node }, typeEnv);
   }
-  return rustDynArgOf(decl, i, node, code);
+  return rustDynArgOf(decl, at, node, code);
 }
-function rustDynArgOf(decl, i, node, code) {
-  const param = (decl?.params || []).filter(p => p.positional)[i];
+const paramAt = (decl, at) => (typeof at === 'string'
+  ? (decl?.params || []).find(p => p.positional === false && (p.key || p.name) === at)
+  : (decl?.params || []).filter(p => p.positional)[at]);
+function rustDynArgOf(decl, at, node, code) {
+  const param = paramAt(decl, at);
   if (!param || !isDynamicTy(param.typeEnc)) return code;
   if (node?.type === 'FnRef' && G.ctx.actorFnNames.has(node.name)) {
     return `Value::Fn(${JSON.stringify(fnAddressOf(node.name))}.to_string(), Box::new(json!(${JSON.stringify(fnValueForm(G.ctx.actorFns, node.name))})))`;
@@ -2771,7 +2775,9 @@ export function instancePayload(args, typeEnv, eCtx, cls = null, method = null) 
     const t = inferLiteralType(e) ?? heldTy(e);
     return toJsonValue(genRustExpr(e, typeEnv, eCtx), orAny(t));
   };
-  const inserts = () => named.map(a => `_nm.insert("${a.name}".to_string(), ${wrap(a.expr || { type: 'Identifier', name: a.name })});`).join(' ');
+  // A named one, for its param by its key, as a positional is.
+  const nv = (a) => { const e = a.expr || { type: 'Identifier', name: a.name }; return cls && cls !== '__self__' ? rustInstanceDynArg(cls, method, a.name, e, wrap(e), typeEnv) : wrap(e); };
+  const inserts = () => named.map(a => `_nm.insert("${a.name}".to_string(), ${nv(a)});`).join(' ');
   if (positional.length === 0 && named.length === 0) return 'json!({})';
   if (positional.length === 0) return `{ let mut _nm = Map::new(); ${inserts()} Value::Object(_nm) }`;
   const pos = (a, i) => (cls && cls !== '__self__' ? rustInstanceDynArg(cls, method, i, a.expr, wrap(a.expr), typeEnv) : wrap(a.expr));
