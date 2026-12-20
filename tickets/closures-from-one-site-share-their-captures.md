@@ -89,8 +89,8 @@ Run on js, erlang and rust. `main` is origin/main 165220cf9.
 | an inline lambda in a private function, given each instance | not run | not run | `30`, `40` |
 | no capture, a lambda given to an instance held in a param or bound by an `if` | right | `ex: error` | right |
 | a closure made in an instance (`M`), kept by the file's `la` | not run | not run | js `ex: error` (`a-class-s-function-value-…-doesn-t-hold-errors`'s case, in Review); erlang, rust right |
+| replied out (`@out`), twice, each address called back from outside | not run | not run | `11`, `12` |
 | an overload that captures, kept by `la` then `lb` | not run | not run | `21` for `11`, every target: filed |
 | `closure_address`, `closure_captures`, `closure_subscribe_interop`, `lambda_captures_per_call`, `lambda_value` | | | pass, every target |
 
-Not probed: a closure that captures, subscribed to (`$sub` at its address), and one replied out of
-the file and called back by its address.
+Not probed: a closure that captures, subscribed to (`$sub` at its address).
