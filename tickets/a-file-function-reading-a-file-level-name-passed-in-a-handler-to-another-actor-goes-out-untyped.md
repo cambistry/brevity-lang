@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
 ---
 # A file function reading a file-level name, passed in a handler to another actor, goes out untyped
 
