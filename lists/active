@@ -3,5 +3,4 @@ an-inner-actor-names-the-actor-around-it-by-its-root-path
 a-port-constructor
 a-port-actor
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
-a-writer-s-self-reply-returned-as-a-declared-integer-compiles
 a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type
