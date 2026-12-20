@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-checked-against-their-params
 ---
 # A local function's call, and a call that is an unbraced lambda's body, aren't checked against their params
 
