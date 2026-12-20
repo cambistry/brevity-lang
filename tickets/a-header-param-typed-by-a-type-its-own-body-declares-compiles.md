@@ -98,3 +98,29 @@ one of its types (`*(b: Box) -->` with `Box` in the same file).
 1. A header param typed by any type declared inside the body it heads, at any depth, refused;
    a compile-error test for each shape above.
 2. The two open questions as the user decides them.
+
+### Decided (the user, 2026-12-19), for the send-back above
+
+1. **A header's names are the scope outside its body.** In
+   ```brevity
+   term P(Integer)
+   Box = *(p: *P) -->
+     term P(Text)
+   end Box
+   ```
+   the header's `P` is the file's `P(Integer)`. **A term is never redefined or shadowed** (for
+   now): Box's `term P(Text)` is a compile error, at its line, as a second file-level `term P` is.
+2. **A class declared in the body isn't a type the header can name.** In `*(b: Box) -->` with
+   `Box = *() --> … end Box` below it, `Box` is an unknown type at the header: a compile error.
+   A function is never rebound or shadowed either, so `use Box = "./box"` beside
+   `Box = *() --> … end Box` is a compile error.
+
+### Also before readying again
+
+3. A header's type names resolved outside its body; the program in 1, without Box's own `term P`,
+   compiles and types `p` by the file's `P`.
+4. A term declared again in a nested scope refused, with a compile-error test.
+5. `*(b: Box)` with `Box` declared in the body refused as an unknown type; `use Box` beside a
+   `Box = …` binding refused; a compile-error test each.
+6. The decisions in `notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md` (its Open
+   item settled), or a new dated note.
