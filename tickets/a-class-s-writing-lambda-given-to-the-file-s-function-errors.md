@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-s-writing-lambda-given-to-the-file-s-function-errors
 ---
 # A class's writing lambda given to the file's function errors
 
