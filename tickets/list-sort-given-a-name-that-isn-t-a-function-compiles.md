@@ -53,11 +53,14 @@ param stays as it is.
 
 ### Probed
 
-Compiled on js, `main` (89d550377) and the branch.
+Compiled on js, erlang and rust, alike on each, `main` (89d550377) and the branch. The shapes that compile do on both, unchanged; the sort tests run a function param and a local function by name on every target.
 
 | shape | `main` | branch |
 |---|---|---|
 | an `Integer` param named as a file function (the ticket's) | compiles, reaching the file's | refused, "is an Integer" |
+| a union param, `Integer \| Text` | compiles | refused, quoting the type |
+| a `Function` param | "'c' is not defined" | refused, can't tell key from comparator |
+| an untyped local, `k = 3` | "'k' is not defined" | refused, "isn't a function" |
 | the same in a class's function | compiles | refused |
 | `Anything` param (the ticket's) | "'c' is not defined" | refused, can't tell key from comparator |
 | an `Integer` lambda param inside a function param `c` | "'c' is not defined" | refused, "is an Integer" |
