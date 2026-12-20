@@ -1,4 +1,3 @@
-js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack
 a-file-level-writer-written-as-an-expression-replying-a-writer-s-call-is-refused
 fix-a-cell-read-before-its-first-set-replies-differently-per-target
 rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire
