@@ -21,3 +21,35 @@ isn't.
 Expected: `&` of a name whose value isn't a function (a scalar, a tuple, a List, a term) is a
 compile error saying it isn't a function, wherever it's written: bound, passed, replied. A
 compile-error test for each.
+
+## Done
+
+- src/typing.js, a `FnRef`'s type: `&` of a name whose value isn't a function is refused where
+  it's written: "'&k': 'k' is an Integer, which isn't a function" (`a Text`, `a tuple`, `a List`,
+  a term by its name, `a 'P'`; a union none of whose members is a function, quoted,
+  `'Integer | Text'`). A function, `Function`, `Anything`, an actor and a function that may be
+  null are references as before. The wording is shared with the call refusal ("… which isn't
+  called"), by `shownValue`.
+- `__tests__/functions/clause_lists.test.js`: a compile-error test for each, beside the call's.
+  Green on js, erlang, rust and browser; the js project green (389 suites).
+
+### Probed
+
+Compiled on js, erlang and rust, alike on each (`main` c253f0f49, the branch). Every refused
+shape compiled on `main`.
+
+| shape | `main` | branch |
+|---|---|---|
+| `h = &k`, `k Integer` (the ticket's) | compiles | refused |
+| `@r = (k Text) -> &k`, replied | compiles | refused |
+| `ap(&k)`, passed to a function param | compiles | refused |
+| `&t`, a tuple; `&xs`, a List | compiles | refused |
+| `&p` of a term, bound in a body or a param | compiles | refused, "is a 'P'" |
+| `&k`, `k Integer \| Text` | compiles | refused, quoting the union |
+| `&k`, `k ((Integer) -> (Integer)) \| null` | compiles | compiles |
+| `&k` of a class's instance | compiles | compiles |
+| `&f`, `f Anything` | compiles | compiles |
+| a file function, a local function, a function param | compiles | compiles |
+| `&c` of a file cell | refused ("use '*c'") | the same |
+
+Not probed: a reference to an actor's field (`&a.b`), which isn't a `FnRef`.
