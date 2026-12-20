@@ -9,3 +9,4 @@ a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
+erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
