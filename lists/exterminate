@@ -1,3 +1,4 @@
+a-cell-of-a-list-of-functions-after-another-line-reads-as-a-function-type
 a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
 a-split-declaration-skips-its-type-and-order-checks
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
