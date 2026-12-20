@@ -7,7 +7,6 @@ rust-a-lambda-in-a-local-function-passing-its-function-param-to-a-list-function-
 rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names
 a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
-a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
 erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
 rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build
 a-private-function-s-rest-param-refuses-named-args
