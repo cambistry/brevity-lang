@@ -1,3 +1,4 @@
+a-private-function-s-rest-param-refuses-named-args
 a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
 test-same-named-recursive-local-functions-in-two-functions-on-every-target

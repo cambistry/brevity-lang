@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-private-function-s-rest-param-refuses-named-args
+commit: https://github.com/cambistry/brevity-lang/commit/de6c91e6b0b519ee5aac15e26b6f0d695c0ebdc2
 ---
 # A private function's rest param refuses named args
 
