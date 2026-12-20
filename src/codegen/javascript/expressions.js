@@ -1475,6 +1475,12 @@ export function genExpr(ctx, expr) {
         return `BvObject.one(BvObject.pack(await this.#childSend(this.#${stateKey(expr.object.name)}, ${JSON.stringify(memberOp(expr.property))}, ${selfScope(ctx, expr)})), ${JSON.stringify(expr.property)})`;
       }
     }
+    // ...and on an instance an actor this class is declared in holds (\`b = Box(1)\` at file level, read
+    // in a class), as a call on it from here is.
+    if ((expr.object.type === 'RefRead' || expr.object.type === 'Identifier') && expr.object.outer && isInstance(heldTy(expr.object))) {
+      ctx.usesChildSend = true;
+      return `BvObject.one(BvObject.pack(await this.#childSend(${genExpr(ctx, expr.object)}, ${JSON.stringify(memberOp(expr.property))}, ${selfScope(ctx, expr)})), ${JSON.stringify(expr.property)})`;
+    }
     const obj = genExpr(ctx, expr.object);
     // A field of a tuple: its named part's (src/call_types.js marks the read).
     if (heldTy(expr.object) === 'Tuple') return `(BvObject.pack(${obj}).named[${JSON.stringify(expr.property)}] ?? null)`;

@@ -72,6 +72,10 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
         w = () -> kb.label
         return w()
       }
+      @fileLabel = (c Boolean) -> b.label
+      @fileIf = (c Boolean) -> if (c) b.label else "z"
+      @fileNamed = { return l: b.label }
+      @fileCell = { return b.n }
     }
     k = K()
     @inClassCell = { return k.cell() }
@@ -81,6 +85,10 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     @inClassLabel = { return k.label() }
     @inClassKeys = { return k.keysBound() }
     @inClassLam = { return k.lamLabel() }
+    @inClassFileLabel = (c Boolean) -> { return k.fileLabel(c) }
+    @inClassFileIf = (c Boolean) -> { return k.fileIf(c) }
+    @inClassFileNamed = { return k.fileNamed() }
+    @inClassFileCell = { return k.fileCell() }
     @guardCall = (bx Box) -> {
       if (1 < 2) {
         return k: bx.two()
@@ -174,6 +182,21 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       { output: { id: '5', re: 'z', ty: 'Text', to: 'c' } },
       { input: { id: '6', op: 'inClassKeys', fr: 'c' } },
       { output: { id: '6', re: 'a', ty: ['%t', 'List', 'Text'], to: 'c' } },
+    );
+  });
+
+  it('read in a class\'s function, of the file\'s instance: its published param bare, in an if, named; its cell', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { inClassFileLabel: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: { inClassFileIf: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '2', re: 'y', ty: 'Text', to: 'c' } },
+      { input: { id: '3', op: { inClassFileIf: false }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '3', re: 'z', ty: 'Text', to: 'c' } },
+      { input: { id: '4', op: 'inClassFileNamed', fr: 'c' } },
+      { output: { id: '4', re: { l: 'y' }, ty: { l: 'Text' }, to: 'c' } },
+      { input: { id: '5', op: 'inClassFileCell', fr: 'c' } },
+      { output: { id: '5', re: 1, ty: 'Integer', to: 'c' } },
     );
   });
 
