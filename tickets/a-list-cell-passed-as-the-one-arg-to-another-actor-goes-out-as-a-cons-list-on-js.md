@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js
+commit: https://github.com/cambistry/brevity-lang/commit/0ee9205c3e69b986b34a1ea843a2d2b0748a7074
 ---
 # A List cell passed as the one arg to another actor goes out as a cons list on js
 
