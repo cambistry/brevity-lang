@@ -1,7 +1,6 @@
 a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust
 rust-a-map-s-braced-function-ending-in-return-doesn-t-build
 rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound
-a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one
 rust-a-lambda-local-s-term-value-as-a-handler-s-tail-doesn-t-build
 a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held
 rust-a-recursive-local-function-passed-by-reference-doesn-t-build

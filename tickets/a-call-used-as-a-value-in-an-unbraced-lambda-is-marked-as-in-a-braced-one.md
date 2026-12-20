@@ -1,6 +1,6 @@
 ---
 created: 2026-12-14
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one
+commit: https://github.com/cambistry/brevity-lang/commit/315f9e654a944ef66f357c0e6d0f846f81b0ba9c
 ---
 # A call used as a value in an unbraced lambda is marked as in a braced one
 
