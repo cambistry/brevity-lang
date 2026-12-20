@@ -10,3 +10,4 @@ a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 an-overload-s-clauses-from-one-site-share-their-captures
 a-class-s-writing-lambda-given-to-the-file-s-function-errors
+a-body-s-cell-written-by-a-function-it-passes-fails-on-erlang-and-rust
