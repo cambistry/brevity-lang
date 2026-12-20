@@ -1584,14 +1584,13 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     }
     const localLines = genLocals(ctx, body, typeEnv, sCtx, I);
     ctx.whileEarlyThrow = savedWhileEarlyThrow;
-    if (lambdaHasEarlyWhile) {
-      // Wrap the body+reply in try/catch so a Return inside a `repeat while`
-      // short-circuits the loop and the lambda dispatch in one step.
-      lines.push(`${I}try`);
-      lines.push(...localLines);
-    } else {
-      lines.push(...localLines);
-    }
+    // A leading guard runs before the binds, as a handler's does: they're made in its `false`
+    // branch, so a recursive call among them (`lo, hi = span(k - 1)`) waits on the guard.
+    const leadingGuard = body[0]?.type === 'ImplicitReturn' && body[0].expr?.type === 'IfExpr' && hasErlBlockBodies(body[0].expr);
+    // Wrap the body+reply in try/catch so a Return inside a `repeat while`
+    // short-circuits the loop and the lambda dispatch in one step.
+    if (lambdaHasEarlyWhile) lines.push(`${I}try`);
+    if (!leadingGuard) lines.push(...localLines);
 
     // Check for conditional return guards
     const erlGuards = body.filter(s =>
@@ -1601,17 +1600,18 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     if (erlGuards.length > 0) {
       const replyCtx = { ...sCtx, stmtIdx: body.length };
       const makeRet = (fields, scope) => makeErlDispatchRet(ctx, fields, scope.typeEnv, { ...replyCtx, stmtIdx: scope.stmtIdx, ssaEnv: scope.ssaEnv });
+      const pre = leadingGuard && localLines.length > 0 ? `${localLines.join('\n')}\n${I}` : '';
       let makeFinalRet;
       if (reply) {
         const replyExprF = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
         const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
-        makeFinalRet = () => (tyExprF ? `{ok, ${replyExprF}, ${tyExprF}}` : `begin ReF_ = ${replyExprF}, {ok, ReF_, ${erlValuesTy(reply.fields, 'ReF_')}} end`);
+        makeFinalRet = () => pre + (tyExprF ? `{ok, ${replyExprF}, ${tyExprF}}` : `begin ReF_ = ${replyExprF}, {ok, ReF_, ${erlValuesTy(reply.fields, 'ReF_')}} end`);
       } else if (returnNode) {
         const retExprF = genReplyBody(ctx, returnNode.fields, typeEnv, replyCtx);
-        makeFinalRet = () => `begin ReF_ = ${retExprF}, {ok, ReF_, ${erlValuesTy(returnNode.fields, 'ReF_')}} end`;
+        makeFinalRet = () => `${pre}begin ReF_ = ${retExprF}, {ok, ReF_, ${erlValuesTy(returnNode.fields, 'ReF_')}} end`;
       } else {
         // Falling off its end, a lambda replies self, as a `!` function does.
-        makeFinalRet = () => '{ok, <<"#<:>"/utf8>>, null}';
+        makeFinalRet = () => `${pre}{ok, <<"#<:>"/utf8>>, null}`;
       }
       lines.push(`${I}${buildErlCaseChain(ctx, erlGuards, typeEnv, sCtx, I, makeRet, makeFinalRet, body[body.length - 1])}`);
     } else if (reply) {

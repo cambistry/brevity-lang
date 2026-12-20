@@ -611,7 +611,12 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
         return `(Some(${reBody}), ${tyPart}, true)`;
       };
       const locals = genRustLocals(fnNode.body, capTypeEnv, functionAnalysis, mutableVars, '                ', privateFns, lambdaRetExpr);
-      if (locals) lambdaLines.push(locals);
+      // Guards it starts with run before its binds, as a handler's do: a recursive call among them
+      // (`r Integer = fact(k - 1)`) waits on the guard.
+      const isGuard = (st) => st?.type === 'ImplicitReturn' && st.expr?.type === 'IfExpr' && isRustGuardIf(st.expr);
+      let leading = 0;
+      while (!reply && isGuard(fnNode.body[leading])) leading++;
+      if (locals && !leading) lambdaLines.push(locals);
       if (reply) {
         const refNames = lambdaCells;
         lambdaLines.push(`                re = Some(${genRustReBody(reply.fields, capTypeEnv, refNames)});`);
@@ -664,9 +669,10 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
           return `${bI}if ${cond} {\n${thenLines}\n${bI}}${elseSection}`;
         }
 
-        for (const g of guards) {
+        guards.forEach((g, gi) => {
           lambdaLines.push(genGuardBlock(g.expr, I));
-        }
+          if (gi === leading - 1 && locals) lambdaLines.push(locals);
+        });
         if (termReturn) {
           const refNames = lambdaCells;
           lambdaLines.push(`${I}re = Some(${genRustReBody(termReturn.fields, capTypeEnv, refNames)});`);

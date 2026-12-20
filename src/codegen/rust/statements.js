@@ -1385,7 +1385,10 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
       if (s.source.type === 'FunctionCallExpr') {
         // Inline function and destructure the result
         const calleeName = s.source.callee?.name;
-        const tracked = calleeName ? fnDefs.get(calleeName) : null;
+        // One that calls itself, or takes a rest, is called through its value, as a typed bind's
+        // call is (handleTypedAssign_FunctionCallExpr).
+        const found = calleeName ? fnDefs.get(calleeName) : null;
+        const tracked = found?.recursive || found?.node?.params?.some(p => p.rest) ? null : found;
         if (tracked) {
           const funcNode = tracked.node;
           const funcParams = funcNode.params || [];
