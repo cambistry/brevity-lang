@@ -13,6 +13,17 @@ describe('a lambda as a value', () => {
     @keep! = (n Integer) -> { h <- () -> n + 3 }
     @later = { return h() }
     @lam = { g = (k Integer) -> k + 1; return &g }
+    @lamCaptures = (n Integer) -> {
+      g = (x Integer) -> x + n
+      return &g
+    }
+    @lamWritten = (n Integer) -> {
+      return (x Integer) -> x + n
+    }
+    @overloadCaptures = (n Integer) -> {
+      g = ((x Integer) -> x + n, else -> 0)
+      return &g
+    }
     @apply = (n Integer) -> { r Integer = transform(n); return r }
     @local = (n Integer) -> { g = (k Integer) -> k + 1; r Integer = g(n); return r }
     @innerTail = {
@@ -54,6 +65,17 @@ describe('a lambda as a value', () => {
     await expectBehavior(script,
       { input: { id: '2', op: 'lam', fr: 't' } },
       { output: { id: '2', re: '#<:lam:g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+    );
+  });
+
+  it('one that captures a name is tagged by what it computes from it: by reference, written as the reply, an overload', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { lamCaptures: 10 }, ty: 'Integer', fr: 't' } },
+      { output: { id: '1', re: '#<:lamCaptures:g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { input: { id: '2', op: { lamWritten: 10 }, ty: 'Integer', fr: 't' } },
+      { output: { id: '2', re: '#<:lamWritten:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { input: { id: '3', op: { overloadCaptures: 10 }, ty: 'Integer', fr: 't' } },
+      { output: { id: '3', re: '#<:overloadCaptures:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 't' } },
     );
   });
 

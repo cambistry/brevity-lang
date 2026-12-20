@@ -2012,6 +2012,7 @@ function validateProgram(ast, options = {}) {
   checkTypedValues(ast);
   // The bodies were checked before these types were found: a typed bind of such a name, now.
   checkLateNameBinds(ast, actorByName);
+  retagFunctionReplies(ast);
   // A List's destructure of a call, its items typed: a bind of the call's List first.
   lowerListDestructureCalls(ast);
   registerServiceTypes(ast, remotesParsed);
@@ -6188,6 +6189,35 @@ function lowerListDestructureCalls(ast) {
 // item's, a lambda's param's: a \`sub\` handler's, an \`over\`'s), marked \`lateCheck\` where the
 // body's check met it: checked against the name's type now (src/typing.js), as one known then is
 // (checkAnnotationValue).
+// A reply's field that is a lambda, or a name bound to one, is tagged by its signature before the
+// typing pass (above, wireTag); the reply it gives, worked out from the lambda alone, is `Anything`
+// where it reads a name it captures. Its type in the typed tree has that name typed where it's
+// bound: the tag's reply is that one, its `writes` kept.
+function retagFunctionReplies(ast) {
+  let fns = [];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if ((n.type === 'Reply' || n.type === 'Return') && Array.isArray(n.fields)) {
+      for (const f of n.fields) {
+        const v = f.expr ?? f.value;
+        // One of the actor's own (an overload lifted from a body, \`__clausesN\`): its clauses' profiles
+        // again, each typed now.
+        if (v?.type === 'FnAddress' && isFn(f.wireTag)) {
+          const now = fnValueForm(fns, v.name);
+          if (now.length === f.wireTag.length) f.wireTag = now;
+          continue;
+        }
+        if (!isFn(f.wireTag) || f.wireTag.length !== 2 || !isFn(v?.ty) || v.ty.length !== 2) continue;
+        const re = fnSignature(v.ty).re;
+        if (re !== undefined && !mentionsAnythingEnc(re)) f.wireTag = ['%f', { ...fnSignature(f.wireTag), re }];
+      }
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  for (const actor of ast.actors || []) { fns = actor.functions || []; walk(actor.functions); }
+}
+
 function checkLateNameBinds(ast, actorByName) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
