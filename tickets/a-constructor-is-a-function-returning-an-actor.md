@@ -103,3 +103,13 @@ arrow out, overload clauses' spelling) stay open; `C << (t Text) -> *{ … }` is
 | `k (n Integer) -> *{ … }` as a param's type | refused (old spelling) | refused the same: filed ticket |
 | `@P(2).get() + C("abcd").get()` (both with constructor locals) | no type (old spelling) | the same: filed `a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type` |
 | every respelled test | | full js green (9,339); the full suite not yet run |
+
+## Note from review (2026-12-19, accepted)
+
+- Follow-up: `an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse` (Queued).
+- The file header was respelled by the same pattern, not decided in the note: a whole-file
+  `*{ … }` became `() -> *{ … }`, `*( n Integer ) -> { … }` became `( n Integer ) -> *{ … }`, a
+  file's block body is refused. Raised with the user; not yet confirmed.
+- Landing: nine accepted branches add old-spelling constructors in their new tests, and this
+  branch's 213 files will conflict with many others. Land it after the other accepted tickets,
+  its respell rerun over what landed.
