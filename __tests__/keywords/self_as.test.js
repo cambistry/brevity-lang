@@ -163,6 +163,39 @@ const classes = `
       p Anything = o
       return 1
     }
+    @returnedInMap = {
+      return List.map([1], (i Integer) -> {
+        o = mkOne()
+        t Text = o
+        return t
+      })
+    }
+    @returnedInFilter = {
+      return List.filter([1, 2], (i Integer) -> {
+        o = mkOne()
+        t Text = o
+        t == "one"
+      })
+    }
+    MapHolder = () -> *{
+      @f = {
+        return List.map([1], (i Integer) -> {
+          o = mkOne()
+          t Text = o
+          return t
+        })
+      }
+    }
+    mapHolder = MapHolder()
+    @returnedInClassMap = { return mapHolder.f() }
+    @ownTypeInMap = {
+      return List.map([1], (i Integer) -> {
+        o = mkOne()
+        p One = o
+        t Text = p
+        return t
+      })
+    }
 `;
 
 describe('as clauses', () => {
@@ -220,6 +253,14 @@ describe('as clauses', () => {
       { output: { id: '3', re: 'one', ty: 'Text', to: 'c' } },
       { input: { id: '4', op: 'returnedDirect', fr: 'c' } },
       { output: { id: '4', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '5', op: 'returnedInMap', fr: 'c' } },
+      { output: { id: '5', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { input: { id: '6', op: 'ownTypeInMap', fr: 'c' } },
+      { output: { id: '6', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+      { input: { id: '7', op: 'returnedInFilter', fr: 'c' } },
+      { output: { id: '7', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { input: { id: '8', op: 'returnedInClassMap', fr: 'c' } },
+      { output: { id: '8', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
 

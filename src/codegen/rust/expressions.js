@@ -1748,7 +1748,10 @@ ${subRegLines.join('\n')}
           // a field of a value is read as it is.
           const code = genRustExpr(bs.value, typeEnv, eCtx);
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
-        } else if (bs.type === 'TypedAssign' && holdsAddress(bs.value)) {
+        } else if (bs.type === 'TypedAssign' && (holdsAddress(bs.value)
+            || bs.value?.type === 'Identifier' && !!spawnedClassOf(bs.value) && spawnedClassOf(bs.value) !== '__self__')) {
+          // An actor's address, or an instance of a class here (`o = mkOne()`, `t Text = o`): asked
+          // for the type, as a body asks it.
           stmtLines.push(genRustBodyStatement(bs, typeEnv, ''));
         } else if (bs.type === 'TypedAssign' && bs.typeNameEnc === 'Tuple' && writtenTuple(bs.value)) {
           // A Tuple written out is held as built (a BvObject), as a body binds it.
