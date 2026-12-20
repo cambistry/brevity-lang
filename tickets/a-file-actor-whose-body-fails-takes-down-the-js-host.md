@@ -74,10 +74,10 @@ half.
 
 | Shape | main | branch |
 |---|---|---|
-| a body failing on a reply it waited for; two requests held for it | js: the host process exits (unhandled rejection); erlang, rust: unanswered | `ex: { r: "error" }` each (js, erlang, rust) |
-| a call through it from the root (`B.r`) | js: exits; erlang, rust: hangs | `ex: { go: "error" }` (all three) |
+| a body failing on a reply it waited for; two requests held for it | js: an unhandled rejection (`{ f: "error" }`); erlang, rust: unanswered (run before the fix) | `ex: { r: "error" }` each (js, erlang, rust) |
+| a call through it from the root (`B.r`) | js, erlang, rust: unanswered (run before the fix) | `ex: { go: "error" }` (all three) |
 | a body failing before it waits (`10 / z`) | not probed | `ex: { r: "error" }` (all three) |
-| another app on the same host | js: gone with the host | answers (all three) |
+| another app on the same host | js: gone with the host (the ticket's account, not run) | answers (all three) |
 | the opre project; the board's tests | green | green (19 suites, 208 tests; 25 suites, 303 tests) |
 
 Not probed: a request arriving while the failed process is still exiting, and an `.mjs` actor
