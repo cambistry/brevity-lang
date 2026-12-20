@@ -3,7 +3,6 @@ a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
 js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack
 rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-build
 rust-a-lambda-in-a-local-function-passing-its-function-param-to-a-list-function-doesn-t-build
-rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names
 a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
 erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
 a-class-profile-s-bare-positional-type-is-read-as-a-param-name

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names
+commit: https://github.com/cambistry/brevity-lang/commit/f14ca9cc0b952884a4e46e28acfcc5f5b26d2957
 ---
 # Fix: rust: a lambda arg to an inlined file function doesn't capture its handler's names
 
