@@ -37,7 +37,6 @@ a-service-read-given-to-list-map-in-a-short-circuit-s-right-operand-isn-t-its-va
 a-call-of-a-term-a-union-or-an-actor-isn-t-refused-by-its-type
 a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
 a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
-the-reader-takes-an-unreduced-inner-ty
 a-literal-arg-to-an-overloaded-function-picks-its-clause-differently-per-target
 a-function-value-in-a-list-can-t-be-typed-or-called
 a-private-function-s-rest-param-refuses-named-args
