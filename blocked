@@ -5,4 +5,3 @@ typed-tree-erlang-values-describe-themselves
 an-inner-actor-names-the-actor-around-it-by-its-root-path
 a-port-constructor
 a-port-actor
-a-lambda-passed-to-another-actor-is-refused-by-a-reading-param
