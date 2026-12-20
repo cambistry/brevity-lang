@@ -29,7 +29,6 @@ a-list-indexed-with-brackets-compiles-to-broken-code
 a-sub-to-a-use-name-relays-only-its-first-reply
 a-handed-out-private-function-called-from-outside-the-file-is-unhandled
 a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
-rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build
 a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 a-service-read-given-to-list-map-in-a-short-circuit-s-right-operand-isn-t-its-value
