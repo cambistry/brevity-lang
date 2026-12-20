@@ -74,8 +74,26 @@ shapes don't:
 2. **The escape isn't one-to-one.** A program's own `u_bv_call` meets the escaped `bv_call`: both
    give `fn u_bv_call_fn`, a duplicate definition.
 
-### Before readying again
+### Answered (2026-12-20)
 
-1. Every read of a name goes through `rustIdent`, an inlined lambda's param included; the shape
-   above in the test, every target.
-2. The escape one-to-one: `bv_call` and `u_bv_call` side by side build and reply, every target.
+1. An inlined local function's params are read by their escaped names: the inline's scope
+   (src/codegen/rust/statements.js, `childScope`) mapped each param to its raw name, so the body
+   read `bv_y` beside `let u_bv_y`. It maps them through `rustIdent`, as it does the body's binds.
+2. The escape is one-to-one: a name starting `u_` is escaped as one starting `bv_` is (`u_` +
+   the name), so every escaped name starts `u_` and no name left as it is does.
+3. Test (`functions/names_the_runtime_uses.test.js`): `u_bv_call` beside `bv_call` (11 and 3) and
+   `@lam`'s `(bv_y Integer) -> { bv_y + 1 }` (2). Green on js, erlang, rust and browser; the js
+   project green (390 suites).
+
+#### Probed (2026-12-20)
+
+Rust codegen, `main` 165220cf9 beside the branch; the branch's runtime rows run on js, erlang and
+rust (a scratch test).
+
+| shape | `main` | branch |
+|---|---|---|
+| `g = (bv_y Integer) -> { bv_y + 1 }`, `g(1)` | builds (no escape), 2 | 2 (the review's regression fixed) |
+| `bv_call` and `u_bv_call` side by side | `bv_call` doesn't build | 3 and 11 |
+| a local `u_x Integer = 3`, `u_x + 1` | 4 | 4 |
+| a param `(u_k Integer)`, `u_k + 1` | 5 | 5 |
+| a cell `u_c *Integer`, written and read | 2 | 2 |
