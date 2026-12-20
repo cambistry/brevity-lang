@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
 ---
 # A function's value that is an actor, typed Text, isn't asked
 
