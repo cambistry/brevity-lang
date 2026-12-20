@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
 ---
 # A class's function value given to an instance it doesn't hold errors
 

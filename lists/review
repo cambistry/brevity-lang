@@ -24,3 +24,4 @@ an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
 a-private-function-s-rest-param-refuses-named-args
+a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
