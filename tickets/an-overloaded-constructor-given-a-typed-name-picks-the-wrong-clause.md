@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
 ---
 # Fix: an overloaded constructor given a typed name picks the wrong clause
 
