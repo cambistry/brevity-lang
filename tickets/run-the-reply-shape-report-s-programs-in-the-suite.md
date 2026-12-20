@@ -59,3 +59,9 @@ Test only: the probe is the report's run on every target, and the held rows run 
 | the 9 held programs | pass, all (report) | pass, all, now tested |
 | the lambda rest-param reads, named and bound | compile; rows want them refused (report: fail) | rows want them replied; erlang doesn't build: not held |
 | `reply_shape_matrix`, `typing_pass_matrix` | pass | pass (rows change touches only `HARVESTED`) |
+
+## Note from review (2026-12-19, accepted)
+
+A held name that stops matching a row (a rename in `reply_shapes.js`) drops its tests without a
+failure (`.filter(…includes)`). Wanted beside it: one assertion that every `HELD_READS` /
+`HELD_PROGRAMS` name finds its row.
