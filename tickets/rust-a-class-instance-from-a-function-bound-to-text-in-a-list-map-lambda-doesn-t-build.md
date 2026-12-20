@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/4227d018cf51f585fb188bbe2f29fb31305bcc56
 ---
 # Rust: a class's instance from a function, bound to Text in a `List.map` lambda, doesn't build
 
