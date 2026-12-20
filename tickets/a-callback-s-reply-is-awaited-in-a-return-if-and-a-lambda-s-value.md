@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value
+commit: https://github.com/cambistry/brevity-lang/commit/760af5f580e9a1ebdde45835f46a22d03bb7f122
 ---
 # A callback's reply is awaited in a `return if` and in a lambda's value
 
