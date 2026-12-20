@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-file-actor-whose-body-fails-takes-down-the-js-host
+commit: https://github.com/cambistry/brevity-lang/commit/c9632018f870a9af34dafa88d2591088b01d7d07
 ---
 # A file actor whose body fails takes down the js host
 
