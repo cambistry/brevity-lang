@@ -2,8 +2,6 @@ list-sort-given-a-name-that-isn-t-a-function-compiles
 a-local-function-written-as-an-expression-that-writes-needn-t-be-named-bang
 a-reference-to-a-name-that-isn-t-a-function-compiles
 rust-a-typed-bang-local-s-braced-tail-value-doesn-t-build
-rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-build
-rust-a-lambda-in-a-local-function-passing-its-function-param-to-a-list-function-doesn-t-build
 a-writer-s-self-reply-returned-as-a-declared-integer-compiles
 an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
 rust-a-function-named-call-doesn-t-build
@@ -15,10 +13,8 @@ a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
 a-class-profile-s-bare-positional-type-is-read-as-a-param-name
 a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
 a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args
-rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names
 a-cell-of-a-writing-function-type-takes-no-lambda
 an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
-a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
 a-private-function-s-rest-param-refuses-named-args
 a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
