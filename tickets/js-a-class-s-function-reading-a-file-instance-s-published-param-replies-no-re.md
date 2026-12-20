@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-class-s-function-reading-a-file-instance-s-published-param-replies-no-re
+commit: https://github.com/cambistry/brevity-lang/commit/d6d2ff5427186d29cd6abb4ccaf8178578a4e7e6
 ---
 # Js: a class's function reading a file instance's published param replies no `re`
 
