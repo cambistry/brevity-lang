@@ -831,3 +831,4 @@ an-instance-s-function-relays-a-callback-s-reply
 rust-a-recursive-local-function-passed-by-reference-doesn-t-build
 rust-a-concat-of-two-calls-on-an-actor-doesn-t-build
 rust-a-header-param-s-spread-in-a-lambda-in-a-class-s-function-doesn-t-build
+rust-a-map-s-braced-function-ending-in-return-doesn-t-build
