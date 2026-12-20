@@ -10,3 +10,4 @@ an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is
 js-a-private-function-kept-by-an-instance-and-called-later-errors
 a-function-replying-a-value-as-blob-is-typed-text
 a-recursive-function-with-a-clause-added-overflows-the-compiler
+js-a-class-s-function-reading-a-file-instance-s-published-param-replies-no-re
