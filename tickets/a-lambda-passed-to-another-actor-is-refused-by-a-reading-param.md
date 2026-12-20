@@ -36,3 +36,8 @@ Test (opre, every target): the app above, from a handler and from the body.
 
 A lambda local fails the same: `h = () -> 8`, `S.f(&h)` in a handler is `ex: error` on every
 target, its tag `["%f",{"re":["Integer"]}]` with no writes claim.
+
+## Decision
+
+2026-12-19, with the user: a lambda's writes claim is read from its body's effects
+(src/effects.js), whatever arrow it's written with.
