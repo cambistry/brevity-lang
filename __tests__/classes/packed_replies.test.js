@@ -30,6 +30,11 @@ describe('a function whose value is a call on an actor', () => {
       r.f()
     }
     @branched = (r R, n Integer) -> { if (n == 0) 0 else r.f() }
+    @retIf = (r R, n Integer) -> { return if (n == 0) 0 else r.f() }
+    @lam = (r R) -> {
+      h = () -> { return r.f() }
+      h()
+    }
 
     own = { 5 }
     lone = R(0, f: &own)
@@ -166,6 +171,21 @@ describe('a function whose value is a call on an actor', () => {
       { output: expect.objectContaining({ id: '4', op: 'cb', to: 'caller:cb' }) },
       { input: { id: '4', re: 8, ty: 'Integer' } },
       { output: { id: '4', re: 8, ty: 'Integer', to: 'caller' } },
+    );
+  });
+
+  it('through a reference field of a positional param: a branch of a returned if, and a lambda local\'s return', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { retIf: [[0, { f: '#<caller:cb>' }], 1] }, ty: [':R', 'Integer'], fr: 'caller' } },
+      { output: expect.objectContaining({ id: '1', op: 'cb', to: 'caller:cb' }) },
+      { input: { id: '1', re: 5, ty: 'Integer' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'caller' } },
+      { input: { id: '2', op: { retIf: [[0, { f: '#<caller:cb>' }], 0] }, ty: [':R', 'Integer'], fr: 'caller' } },
+      { output: { id: '2', re: 0, ty: 'Integer', to: 'caller' } },
+      { input: { id: '3', op: { lam: [0, { f: '#<caller:cb>' }] }, ty: ':R', fr: 'caller' } },
+      { output: expect.objectContaining({ id: '2', op: 'cb', to: 'caller:cb' }) },
+      { input: { id: '2', re: 6, ty: 'Integer' } },
+      { output: { id: '3', re: 6, ty: 'Integer', to: 'caller' } },
     );
   });
 
