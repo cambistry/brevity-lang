@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-class-s-cell-with-no-first-value-crashes-codegen
 ---
 # Rust: a class's cell with no first value crashes codegen
 
