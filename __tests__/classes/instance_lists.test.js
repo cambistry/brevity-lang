@@ -78,6 +78,24 @@ describe('a List function over instances, its lambda calling each', () => {
       t Text = "<" + b.who()
       return t
     }
+    twoActor = (b Actor) -> {
+      t Text = b.who() + b.who()
+      return t
+    }
+    twoClass = (b @Box) -> {
+      t Text = b.who() + b.who()
+      return t
+    }
+    @concatTwo = {
+      b = @Box()
+      t Text = b.who() + b.who()
+      g = () -> {
+        u Text = b.who() + b.who()
+        return u
+      }
+      xs List[Text] = List.map([b], (c Actor) -> c.who() + c.who())
+      return t, twoActor(b), twoClass(b), g(), xs
+    }
   `;
 
   it('mapped, by the class, Actor, Anything, and a block', async () => {
@@ -95,6 +113,13 @@ describe('a List function over instances, its lambda calling each', () => {
       { output: { id: '2', re: ['public!', 'public!'], ty: ['Text', 'Text'], to: 'c' } },
       { input: { id: '3', op: 'concatLocal', fr: 'c' } },
       { output: { id: '3', re: '<public', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('a concat of two calls on one: on a local, an Actor param and a class\'s, in a lambda and a map', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'concatTwo', fr: 'c' } },
+      { output: { id: '1', re: ['publicpublic', 'publicpublic', 'publicpublic', 'publicpublic', 'publicpublic'], ty: ['Text', 'Text', 'Text', 'Text', ['%t', 'List', 'Text']], to: 'c' } },
     );
   });
 

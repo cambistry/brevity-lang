@@ -654,7 +654,8 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         if (lt === 'Blob' || rt === 'Blob') return 'Blob';
         if (lt === 'GraphemeText' || rt === 'GraphemeText') return 'GraphemeText';
       }
-      return null;
+      // Any other value, by its type in the typed tree (a call on an actor's reply, its one value).
+      return typeof e.ty === 'string' ? e.ty : null;
     };
     if (expr.op === '+') {
       const lType = exprTypeOf(expr.left);
