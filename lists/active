@@ -5,3 +5,4 @@ a-port-constructor
 a-port-actor
 a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
+rust-a-class-s-cell-with-no-first-value-crashes-codegen
