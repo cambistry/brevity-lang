@@ -28,6 +28,25 @@ describe('an instance\'s public cell, read through a reference', () => {
     @viaParam = { l.name() }
     @viaParamShown = { l.shown() }
     @viaBuilt = { built.name() }
+    Held = *(b Box) -> {
+      @f = { return b.n }
+      @g = { return b.get() }
+    }
+    held = Held(Box(2))
+    @viaCtorParam = { return held.f(), held.g() }
+    Holder = *{
+      kb = Box(2)
+      @f = {
+        g = () -> { return kb.n }
+        return g()
+      }
+      @h = {
+        g = () -> { return kb.get() }
+        return g()
+      }
+    }
+    holder = Holder()
+    @viaLambda = { return holder.f(), holder.h() }
   `;
 
   it('through a lambda\'s param, a getter, and bound from a List', async () => {
@@ -47,6 +66,15 @@ describe('an instance\'s public cell, read through a reference', () => {
       { output: { id: '1', re: 'p', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'viaParamShown', fr: 'c' } },
       { output: { id: '2', re: '<p>', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('a cell through a class\'s constructor param, and in a class\'s lambda local: read and called', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaCtorParam', fr: 'c' } },
+      { output: { id: '1', re: [2, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: 'viaLambda', fr: 'c' } },
+      { output: { id: '2', re: [2, 2], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 
