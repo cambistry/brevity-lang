@@ -43,3 +43,33 @@ js compile, `main` (a87d98fb) beside the branch; validation is shared.
 | `Text.size(f(n))`, `f` replying `Text \| Integer` | compiles (js, erlang `ex: error` run) | refused |
 | `(v Text \| null) -> if (v != null) Text.size(v) else 0` | compiles | compiles; `3` (test) |
 | the suite's Text and Blob calls | | full js green |
+
+## Sent back from review (2026-12-19)
+
+1. **Regression: an `as` assertion on a union arg is refused.** The check reads the arg's `ty`
+   (the union), not its assertion (`attestedAsEnc`, which the same walk reads for an
+   interpolation's parts). It's the form the nullable error suggests.
+
+   ```brevity
+   @asT = (v Text | Integer) -> Text.size(v as Text)
+   ```
+
+   | | `main` | branch |
+   |---|---|---|
+   | js / erlang | `3` | refused: "takes a Text, got Text \| Integer" |
+   | rust | compiles | refused |
+
+   `(v Text | Integer | null)` with `v as Text` the same (`main`: `4`).
+
+2. **A pattern slot given Text or Regex is refused:** `Text.contains(t, if (c) "a" else /b+/)`,
+   `Text.split` the same ("arg 2 takes a Text, got Text | Regex"). Both are kinds the slot takes;
+   only a lone `Regex` is let through. On `main` it compiled, and the Regex side replied
+   `ex: error` on js and erlang.
+
+### Before readying again
+
+1. An arg judged by its `as` where it has one (`attestedAsEnc ?? ty`): `Text.size(v as Text)` for
+   `v Text | Integer` compiles and replies `3`, a runtime test every target.
+2. A pattern arg whose members are all its own kind or `Regex` passes the check: a test of
+   `Text.contains(t, if (c) "a" else /b+/)`. Its run-time error on the Regex side, if not fixed
+   here, filed (Exterminate) and named.

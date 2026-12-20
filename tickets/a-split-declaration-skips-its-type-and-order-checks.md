@@ -343,3 +343,41 @@ naming a file cell says "read before it's assigned") is left as it is.
 | file `tally Integer`, `tally = 1`, `tally = tally + 1` | refused, all | `2` |
 | file `pn Integer`, `pn, pt = pairAt()` | `1` / no build / not run | `[1, 'a']` |
 | file `zz Text`, an `if` assigning it in both branches | refused, all | `"a"` |
+
+## Sent back from review (2026-12-19)
+
+The last send-back's points are met: a file's `n = 1`, `n = n + 1` replies `2` on js, erlang and
+rust (the split and typed forms too), a file-level destructure binds a declared name, and a
+file-level `if`'s branches assign it.
+
+**A subclass inheriting a parent's class-body rebind builds a broken actor.** A class body's
+rebind compiles now (`main` refused it); `withInheritedState` keeps the class's own lines but
+only one inherited line per cell.
+
+```brevity
+K = *{
+  a = 1
+  a = a + 1
+  @get = { return a }
+}
+Kc = K ^ *{
+  @more = { return a + 100 }
+}
+kc = Kc()
+@kc = { return kc.get(), kc.more() }
+```
+
+| | `main` | branch |
+|---|---|---|
+| js | refused (internal: 'a' was bound with no type) | making the actor throws "Cannot convert undefined to a BigInt" |
+| erlang | refused | the actor never comes up |
+| rust | refused | `[1, 101]`; want `[2, 102]` |
+
+Nit: at file level, an assignment in one branch of an `if` is refused as "'z' is read before it's
+assigned"; a body says "isn't assigned on every path".
+
+### Before readying again
+
+1. A subclass inherits every one of its parent's lines for a cell it doesn't assign, in order:
+   `Kc` above replies `[2, 102]`, a runtime test every target.
+2. Optional: the file-level one-branch case gets the body's message.

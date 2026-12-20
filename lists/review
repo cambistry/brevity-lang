@@ -1,10 +1,7 @@
-rust-a-function-named-call-doesn-t-build
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
-a-split-declaration-skips-its-type-and-order-checks
 erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
 a-function-passed-to-another-file-actor-is-refused-unhandled
 run-the-reply-shape-report-s-programs-in-the-suite
-a-lambda-passed-as-an-arg-is-not-checked-against-its-param
 rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused
 a-local-function-s-function-param-passed-to-a-list-function-fails
 a-rebind-of-another-type-is-refused-everywhere
@@ -12,7 +9,6 @@ a-function-bound-again-in-a-body-compiles
 a-value-bound-again-at-file-level-is-an-internal-error
 an-overload-is-extended-only-before-it-s-referenced
 a-cell-with-no-first-value-after-another-line-isn-t-declared
-a-union-arg-to-a-builtin-s-typed-param-isn-t-refused
 rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build
 a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 a-header-param-typed-by-a-type-its-own-body-declares-compiles

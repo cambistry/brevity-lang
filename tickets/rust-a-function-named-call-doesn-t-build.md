@@ -50,3 +50,32 @@ On `t/rust-a-function-named-call-doesn-t-build`.
 | `bv_call`, `bv_call(1)` | `3` / `3` / doesn't build (`bv_call_fn` twice) | `3` |
 | `dispatch`, `receive`, `send`, `capture` | right, all | right |
 | a local `bv_as Integer = 7` | right, all (the same script didn't build on rust) | `8` |
+
+## Sent back from review (2026-12-19)
+
+The escape (`rustIdent`, `bv_…` to `u_bv_…`) is right where every read goes through it. Two
+shapes don't:
+
+1. **Regression (rust): an inlined lambda's `bv_` param.** The binding is renamed, the body reads
+   the raw name: `let u_bv_y: BigInt = …; (&bv_y + …)`, E0425.
+
+   ```brevity
+   @lam = {
+     g = (bv_y Integer) -> { bv_y + 1 }
+     return g(1)
+   }
+   ```
+
+   | | `main` | branch |
+   |---|---|---|
+   | js / erlang | `2` | `2` |
+   | rust | `2` | doesn't build |
+
+2. **The escape isn't one-to-one.** A program's own `u_bv_call` meets the escaped `bv_call`: both
+   give `fn u_bv_call_fn`, a duplicate definition.
+
+### Before readying again
+
+1. Every read of a name goes through `rustIdent`, an inlined lambda's param included; the shape
+   above in the test, every target.
+2. The escape one-to-one: `bv_call` and `u_bv_call` side by side build and reply, every target.

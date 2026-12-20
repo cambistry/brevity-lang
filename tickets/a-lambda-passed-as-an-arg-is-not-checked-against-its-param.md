@@ -59,3 +59,32 @@ included. Filed: `a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-c
 (To Do). Not probed: a lambda to another actor's function (its own open ticket,
 `a-lambda-passed-to-another-actor-is-refused-by-a-reading-param`). Only compile-time behaviour
 changes, so nothing was run.
+
+## Sent back from review (2026-12-19)
+
+**Regression: a lambda with a defaulted or a rest param, passed to a slot it can serve, is
+refused.**
+
+```brevity
+@g = (f () -> (Integer)) -> { return f() }
+@r = { return @g((x Integer = 1) -> x) }
+@g2 = (f (Integer) -> (Integer)) -> { return f(2) }
+@r2 = { return @g2((...xs) -> 1) }
+```
+
+| | `main` | branch |
+|---|---|---|
+| `r`, js / erlang | `1` | refused: "'(Integer) ~> (Integer)' is not assignable to '() -> (Integer)'" |
+| `r2`, js / erlang | `1` | refused: "'(Tuple) ~> (Integer)' is not assignable …" |
+
+The lambda's type drops its optional group: notes/optional-params-2026-12-04.md writes it
+`([Integer]) -> (Integer)`; a rest shows as `(Tuple)`. `&h` of such a function is refused on
+`main` already.
+
+### Before readying again
+
+1. A lambda's optional params kept bracketed in its type, and a rest taking any args past the
+   params before it, so `assignable` takes `(x Integer = 1) -> x` for `() -> (Integer)` and
+   `(...xs) -> 1` for `(Integer) -> (Integer)`.
+2. Both shapes in the tests: compiled, and a runtime reply on every target.
+3. The `&h` forms fixed the same way, or filed and named.
