@@ -11,7 +11,6 @@ a-remote-call-as-a-lambda-s-reply-field-isn-t-awaited
 a-closure-s-signature-tags-a-captured-name-s-type-as-anything
 a-rest-param-after-another-param-doesn-t-build-on-erlang
 rust-a-concat-of-two-calls-on-an-actor-doesn-t-build
-an-instance-s-function-relays-a-callback-s-reply
 a-rebound-actor-name-is-an-internal-error
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
 a-local-function-s-function-param-passed-to-a-list-function-fails

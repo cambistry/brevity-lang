@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-instance-s-function-relays-a-callback-s-reply
+commit: https://github.com/cambistry/brevity-lang/commit/dd3ddca14d5dd20761102b8a14d0a663aeca7a62
 ---
 # An instance's function relays a callback's reply
 
