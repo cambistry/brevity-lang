@@ -1258,6 +1258,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   return `${exportKw}class${name} {
   #binding
   #pending = new Map()
+  // Actors read from up the chain (#outerRead), each by how many actors up its holder is.
+  #_aside = new WeakMap()
   #_newPending = new Map()
   #_testFwd = new Map()
   #_cellSubs = new Map()
@@ -1660,6 +1662,11 @@ ${actor.spawnable ? `
     const arms = ${armsJs};
     const root = child && typeof child._enclosing === 'function' && child._enclosing() !== this ? this._rootPath?.() : null;
     const as = (at) => typeof root === 'string' ? '#<' + root + at + '>' : '#<..' + at + '>';
+    // To an actor held up the chain, not by us (\`k\`, the file's): how many actors up its holder
+    // is. A function value from further up goes as it sees it, that many \`..\` fewer, one more
+    // for its own (notes/lambda-address-from-an-instance-2026-12-09.md).
+    const aside = child !== null && typeof child === 'object' ? this.#_aside.get(child) ?? 0 : 0;
+    const shed = (v) => { for (let n = aside - 1; n > 0 && v.startsWith('#<..:'); n--) v = this.#_fnUp(v); return v; };
     const down = (v) => {
       if (Array.isArray(v)) {
         const d = v.map(down);
@@ -1683,7 +1690,7 @@ ${actor.spawnable ? `
       }
       if (typeof v !== 'string' || !v.startsWith('#<') || !v.endsWith('>')) return v;
       const at = v.slice(2, -1);
-      if (at.startsWith('..:')) return '#<..:' + at + '>';
+      if (at.startsWith('..:')) return aside > 0 ? shed(v) : '#<..:' + at + '>';
       return arms[at] !== undefined ? as(at) : v;
     };
     return args.map(down);
@@ -1863,7 +1870,8 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
   async #outerRead(name, level) {
     const id = _bvLocalId();
     return new Promise((resolve, reject) => {
-      this.#pending.set(id, { resolve: (v) => resolve(Array.isArray(v) ? v[0] : v), reject });
+      const held = (v) => { if (v !== null && typeof v === 'object' && typeof v._receive === 'function') this.#_aside.set(v, level); return v; };
+      this.#pending.set(id, { resolve: (v) => resolve(held(Array.isArray(v) ? v[0] : v)), reject });
       const owner = this.#chain[level - 1];
       queueMicrotask(() => owner._receive({ id, op: '$get', to: ':' + name, fr: '__child', _route: (msg) => this._receive(msg) }));
     });

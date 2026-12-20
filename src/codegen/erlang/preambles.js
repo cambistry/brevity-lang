@@ -1574,7 +1574,7 @@ bv_is_reply_(M) -> maps:is_key(<<"re">>, M) orelse maps:is_key(<<"ex">>, M).
 bv_reply_kind_(M) -> case maps:is_key(<<"re">>, M) of true -> {re, M}; false -> {ex, M} end.
 %% A call into a class that nothing waits on, such as a subscription callback.
 bv_launch_(Pid, Op, Payload0) ->
-    Payload = bv_fn_down_(Payload0),
+    Payload = bv_fn_to_(Pid, Payload0),
     Id_ = integer_to_binary(bv_next_seq_()),
     Pid ! {bv_dispatch, self(), Op, Payload, Id_},
     put(bv_launched_, [Id_ | bv_launched_()]),
@@ -2439,7 +2439,7 @@ bv_from_wire_(Name, Pos, Payload, Fields) ->
     %% A field the sender omitted takes its default.
     maps:merge((bv_mod_()):bv_type_dflt(Name), Got).
 bv_inst_call_(Pid, Op, Payload0) when is_pid(Pid) ->
-    Payload = bv_fn_down_(Payload0),
+    Payload = bv_fn_to_(Pid, Payload0),
     Id_ = integer_to_binary(bv_next_seq_()),
     Pid ! {bv_dispatch, self(), Op, Payload, Id_, bv_call_scope_()},
     R_ = bv_fn_up_(bv_await_(Id_)),
@@ -2450,7 +2450,7 @@ bv_inst_call_(_, _, _) -> null.
 %% and ended as bv_sub_read_'s are: each later value it publishes evaluates the
 %% subscription again. Any other call is a call.
 bv_child_call_(Pid, Op, Payload0) ->
-    Payload = bv_fn_down_(Payload0),
+    Payload = bv_fn_to_(Pid, Payload0),
     Id_ = integer_to_binary(bv_next_seq_()),
     case bv_child_sub_(Pid, Op, Payload, Id_) of
         {kept, V_} -> V_;
@@ -2563,8 +2563,26 @@ bv_outer_get_(Level, Token) ->
         _ ->
             Ref_ = make_ref(),
             Owner_ ! {bv_outer_get, self(), Token, Ref_},
-            receive {bv_reply, Ref_, V_} -> V_ end
+            receive {bv_reply, Ref_, V_} -> bv_aside_note_(Level, V_), V_ end
     end.
+%% An actor read from Level actors up is held there, not by us: noted, so a function value sent
+%% to it goes as it sees it (bv_fn_to_).
+bv_aside_note_(Level, P) when is_pid(P) -> put({bv_aside_, P}, Level);
+bv_aside_note_(_, _) -> ok.
+%% A call's args to Pid, its function values as it sees them: down a level to one we hold
+%% (bv_fn_down_); to one held Level actors up, ours \`..\` Level levels fewer, one more for its own.
+bv_fn_to_(Pid, V) ->
+    case get({bv_aside_, Pid}) of
+        undefined -> bv_fn_down_(V);
+        L_ -> bv_fn_aside_(L_ - 1, V)
+    end.
+bv_fn_aside_(0, V) -> V;
+bv_fn_aside_(N, <<"#<..:", _/binary>> = V) -> bv_fn_aside_(N - 1, bv_fn_up_(V));
+bv_fn_aside_(N, {bv_arg, P, T}) -> {bv_arg, bv_fn_aside_(N, P), T};
+bv_fn_aside_(N, {bv_varg, P, T}) -> {bv_varg, bv_fn_aside_(N, P), T};
+bv_fn_aside_(N, L) when is_list(L) -> [bv_fn_aside_(N, X) || X <- L];
+bv_fn_aside_(N, M) when is_map(M) -> maps:map(fun(_, X) -> bv_fn_aside_(N, X) end, M);
+bv_fn_aside_(_, V) -> V.
 %% A class subscribing to a cell of an actor it's declared in, Level actors up the
 %% chain: that actor keeps this process as a subscriber (its writes tell it with
 %% {bv_notify, Id, [V]}), and answers with the value now.

@@ -866,3 +866,4 @@ rust-a-lambda-in-a-local-function-passing-its-function-param-to-a-list-function-
 rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-build
 a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
 a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
+erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
