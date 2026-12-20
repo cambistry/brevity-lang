@@ -824,3 +824,4 @@ a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js
 a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held
 erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
 rust-a-local-function-called-twice-moves-its-argument
+rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound
