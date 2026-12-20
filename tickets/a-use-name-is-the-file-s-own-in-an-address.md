@@ -32,29 +32,11 @@ means its adopter's.
 Test (opre, every target): a service's reply and a sibling file's reply each read as `:Name`
 through `(:fr)`, and a call through a handle (`:File:2:read`) routed out and back.
 
-## Blocked
+## Decision
 
-On a question (2026-12-19). Nothing is built: the branch `t/a-use-name-is-the-file-s-own-in-an-address`
-is `main`.
-
-The test asks that "a service's reply and a sibling file's reply each read as `:Name` through
-`(:fr)`". `(:fr)` binds a field of a function's *request*; no form reads a reply's `fr`
-(`__tests__/functions/request_from.test.js`). And the note keeps a sibling's unasked request at
-its path (`/model/a.bv:go`). So what a program can see of a `use` name's translation is unclear:
-every wire message is the same either way, since the binding translates back going out.
-
-What can read `:Name` in the file:
-
-1. **Replies only.** A reply's `fr` and each address in it (a File handle `#<File:2>`, a
-   dependency class's instance, a reply's `:T` tags) are `:File:2`, `:Svc:Counter:1` inside the
-   file; nothing a program reads changes. Tested by a handle replied out and called back (`to:
-   "File:2:read"`, unchanged on the wire), with no `(:fr)` case.
-2. **Replies, and a dependency's calls back through a value we handed it** (leaning). A lambda
-   or private function of ours that `File`, `Svc` or `./a` calls reads `(:fr)` as `:File…`,
-   `:A:go`; a request it sends unasked, to a public function, keeps its path (`/model/a.bv:go`),
-   as the note says. The test's `(:fr)` case is the callback.
-3. **Every request from a `use`d actor reads `:Name…`,** asked or not. Contrary to the note's
-   "two spellings, by design".
-
-Next: the answer into this ticket as a decision, then the binding's translation on js, erlang,
-rust and the opre host, tested as the answer says.
+2026-12-19, with the user: the translation is tested through the Plover reply, not `(:fr)`. A
+reply's `fr` is the `to` its request named, so a request to the file addressed by a `use` name
+shows it: `{ op: "one", to: ":Svc", fr: "c" }` goes out to the parent's name (`to: "svc.bv"`),
+and its reply comes back to the caller `{ re: 4, to: "c", fr: ":Svc" }`; a handle's likewise
+(`to: ":File:2:read"` out as `File:2:read`). Today the file answers such a request
+`ex: { one: "unhandled" }` (js, erlang).
