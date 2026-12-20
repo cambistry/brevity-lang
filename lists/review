@@ -11,13 +11,10 @@ rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-
 rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build
 a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
 a-class-profile-s-bare-positional-type-is-read-as-a-param-name
-a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
 a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args
 a-cell-of-a-writing-function-type-takes-no-lambda
 an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
 a-private-function-s-rest-param-refuses-named-args
-a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
-erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
 closures-from-one-site-share-their-captures
 a-sub-to-a-use-name-relays-only-its-first-reply
