@@ -110,15 +110,24 @@ export function erlangVm(dir) {
           }
           await loaded.get(mod);
           const id = `${mod}_${++seq}`;
+          // One that exits before its body has run fails `create`: its body failed.
           let made;
-          const body = new Promise((resolve) => { made = resolve; });
+          let failed;
+          let isReady = false;
+          const body = new Promise((resolve, reject) => { made = () => { isReady = true; resolve(); }; failed = reject; });
           const actor = {
             receive(msg) { send({ cmd: 'msg', id, line: wireStringify(msg) }); },
           };
           sinks.set(id, {
             out: (msg) => binding.post(msg),
             ready: () => made(),
-            exited: (reason) => { made(); binding.fault?.({ op: null, message: null, error: new Error(`${mod} exited: ${reason}`) }); },
+            exited: (reason) => {
+              const error = new Error(`${mod} exited: ${reason}`);
+              if (!isReady) { failed(error); return; }
+              // One that fails once it's running is gone: the host answers what it held.
+              binding.fault?.({ op: null, message: null, error });
+              binding.exited?.(error);
+            },
           });
           if (binding.fault) faults.set(mod, binding.fault);
           binding.created?.(actor);

@@ -332,6 +332,8 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   const leave = (fromFile, msg) => outside(msg.op !== undefined && actors.has(fromFile) ? { ...msg, fr: fromOf(fromFile, msg) } : msg);
   const route = (fromFile, msg) => {
     trace?.message?.(fromFile, msg);
+    // A reply settles the request its sender held.
+    if (msg.op === undefined && msg.id !== undefined) actors.get(fromFile)?.held.delete(`${msg.to}\u0000${msg.id}`);
     const to = msg.to;
     if (typeof to !== 'string' || to === '') return leave(fromFile, msg);
     // A reply names its sender's file as it was given: `fr`.
@@ -367,17 +369,24 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     return deliver(file, fromFile, msg, rest);
   };
   // The actor of a file, made if it doesn't exist yet: its body runs, then `ready` settles.
+  // A body that fails is its actor's alone: `failed`, and what waits on it is answered (deliver).
   const exist = (file) => {
     if (!actors.has(file)) {
       const { app, dir, load } = known.get(file);
-      const entry = { app, dir, actor: null, done: false };
+      // held: the requests delivered to it and not yet answered, by where the answer goes and id.
+      const entry = { app, dir, actor: null, done: false, failed: false, held: new Map() };
       actors.set(file, entry);
       entry.ready = (async () => {
         const Actor = await load();
         const actor = await Actor.create(bindingOf(file));
         entry.actor ??= actor;
         entry.done = true;
-      })();
+      })().catch((error) => {
+        // An app's root runs its body as the host starts: nothing waits on it but the start, which fails.
+        if (apps.some((app) => app.main === file)) throw error;
+        fault(file, { op: null, message: null, error });
+        ended(file);
+      });
     }
     return actors.get(file).ready;
   };
@@ -402,6 +411,23 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     return entry.fnOut?.has(msg.to) && typeof name === 'string' && msg.to.split(':').pop() === name;
   };
+  // An actor that ends while running (a body that failed after it first waited) is failed: each
+  // request it held is answered, as one sent it later is.
+  const ended = (file) => {
+    const entry = actors.get(file);
+    if (!entry || entry.failed) return;
+    entry.failed = true;
+    const held = [...entry.held.values()];
+    entry.held.clear();
+    for (const msg of held) refuseFailed(file, msg);
+  };
+  // A request's op name, as the wire has it (`f`, `{ f: … }`, `[args, f]`).
+  const opName = (msg) => (typeof msg.op === 'string' ? msg.op : Array.isArray(msg.op) ? msg.op[msg.op.length - 1] : Object.keys(msg.op ?? {})[0]);
+  // A request to an actor whose body failed is answered its op's `error`, as a handler's failure is.
+  const refuseFailed = (file, msg) => {
+    if (msg.op === undefined || msg.id === undefined) return;
+    route(file, { id: msg.id, ex: { [opName(msg) ?? 'op']: 'error' }, to: msg.fr });
+  };
   const deliver = (file, fromFile, msg, rest) => {
     // \`use!\`'s \`$use\` brings the actor into existence, if it isn't, and is delivered to no one.
     if (msg.op === '$use') return queueMicrotask(() => { exist(file); });
@@ -412,9 +438,14 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     // run; a reply to what the body asked reaches it while it runs, and so does a call at a
     // function the body passed out, which is causally inside the body's own call.
     queueMicrotask(() => {
+      const ready = exist(file);
       const entry = actors.get(file);
-      if (entry?.done || (entry?.actor && (next.op === undefined || calledBack(entry, next)))) return entry.actor.receive(next);
-      exist(file).then(() => actors.get(file).actor.receive(next));
+      if (entry.failed) return refuseFailed(file, next);
+      // Held until it's answered: if the actor fails first, it's answered for it (ended).
+      // A quiet one (`f.`, `$set.`) is never answered, so never held.
+      if (next.op !== undefined && next.id !== undefined && !String(opName(next)).endsWith('.')) entry.held.set(`${next.fr}\u0000${next.id}`, next);
+      if (entry.done || (entry.actor && (next.op === undefined || calledBack(entry, next)))) return entry.actor.receive(next);
+      ready.then(() => { if (!entry.failed) entry.actor.receive(next); });
     });
   };
   // A handler's exception, which its caller gets as \`ex\`: kept in the app's fault log, if it
@@ -424,7 +455,7 @@ export async function start(apps, { process: proc = globalThis.process, timers =
   };
   // `created` hands us the actor before its construction runs, so a reply to what it
   // asks while it's built (a File it makes at file level) reaches it.
-  const bindingOf = (file) => ({ post: (msg) => route(file, msg), fault: (f) => fault(file, f), process: proc, timers, spawn, created: (actor) => { actors.get(file).actor = actor; } });
+  const bindingOf = (file) => ({ post: (msg) => route(file, msg), fault: (f) => fault(file, f), process: proc, timers, spawn, created: (actor) => { actors.get(file).actor = actor; }, exited: () => ended(file) });
   // A `.bv` actor runs its build (a fresh import, one per host); an `.mjs` one is an opre actor itself.
   // An `.mjs` actor takes its messages as they are, a one-slot tuple its value. An erlang one runs
   // in its app's VM, as its module (named for its address in the app, a name two apps may share); a

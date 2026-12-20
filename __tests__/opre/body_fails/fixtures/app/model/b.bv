@@ -1,0 +1,4 @@
+use S = "/model/s"
+
+r Integer = S.f(0)
+@r = () -> r

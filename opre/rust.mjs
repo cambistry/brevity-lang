@@ -56,8 +56,11 @@ export function rustActorOf(binary) {
       // The host runs while its actors do, as while erlang's VM does: one waiting on a reply
       // is still running. It ends at the host's `close`, or when the app ends it.
       child.stdin.on('error', () => { /* the exit reports it */ });
+      // A process that ends before its body has run fails `create`: its body failed.
       let made;
-      const body = new Promise((resolve) => { made = resolve; });
+      let failed;
+      let isReady = false;
+      const body = new Promise((resolve, reject) => { made = () => { isReady = true; resolve(); }; failed = reject; });
       createInterface({ input: child.stdout }).on('line', (line) => {
         if (!line.trim()) return;
         let msg;
@@ -66,8 +69,11 @@ export function rustActorOf(binary) {
         binding.post(msg);
       });
       child.on('exit', (code, signal) => {
-        made();
-        if (code !== 0) binding.fault?.({ op: null, message: null, error: new Error(`${binary} exited (${code ?? signal})`) });
+        const error = new Error(`${binary} exited (${code ?? signal})`);
+        if (!isReady) { failed(error); return; }
+        // One that fails once it's running (its body, waiting on a reply, then failing) is gone:
+        // the host answers what it held.
+        if (code !== 0) { binding.fault?.({ op: null, message: null, error }); binding.exited?.(error); }
       });
       const actor = { receive(msg) { child.stdin.write(`${wireStringify(msg)}\n`); } };
       binding.created?.(actor);

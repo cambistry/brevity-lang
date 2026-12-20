@@ -1,0 +1,4 @@
+use B = "/model/b"
+use C = "/model/c"
+
+@go = () : Integer -> B.r
