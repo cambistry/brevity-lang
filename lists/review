@@ -22,3 +22,4 @@ rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-name
 a-cell-of-a-writing-function-type-takes-no-lambda
 an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
+test-same-named-recursive-local-functions-in-two-functions-on-every-target

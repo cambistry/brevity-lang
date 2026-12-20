@@ -1,5 +1,6 @@
 ---
 created: 2026-12-08
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/test-same-named-recursive-local-functions-in-two-functions-on-every-target
 ---
 # Test same-named recursive local functions in two functions, on every target
 
