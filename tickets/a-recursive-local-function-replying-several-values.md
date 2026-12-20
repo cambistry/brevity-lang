@@ -27,3 +27,35 @@ Want: it runs on rust and erlang as on js. Tests: the case above on every target
 
 Its cases are rows of the reply-shape matrix (`__tests__/types/reply_shapes.js`, `npm run report:shapes`), by name:
 - `a recursive local function replying several values`
+
+## Done
+
+- A local function that calls itself is a lambda arm of its own (its calls through its value). Its
+  arm made every bind before the guards it starts with, so a recursive call among the binds ran
+  before the guard could end it: erlang recursed for ever (the actor never ready), rust too.
+  - erlang (src/codegen/erlang/program.js, a lambda's arm): binds after a leading guard are made
+    in its `false` branch, as a handler's are (`hasLeadingGuard`).
+  - rust (src/codegen/rust/handlers.js `genRustLambdaArms`): the guards a body starts with are
+    generated before its binds.
+- rust (src/codegen/rust/statements.js, a destructure of a call): a function that calls itself,
+  or takes a rest, isn't inlined into the destructure, as a typed bind's call isn't
+  (`handleTypedAssign_FunctionCallExpr`); it's called through its value. Inlined, the destructure
+  of `span(k - 1)` in `span` inlined `span` again without end (codegen's stack overflow).
+- Test, `functions/recursion.test.js` ("a recursive local function past a guard"): the ticket's
+  `@several` (`[1, 10]`) and `@one`, a bound call (`24`). Green on js, erlang, rust and browser,
+  with the lambda, local function and inlined-body tests; the js project green (389 suites).
+
+### Probed
+
+Run on js, erlang and rust (a scratch test; `main` 165220cf9 in a scratch worktree).
+
+| shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `@several`, `lo, hi = span(k - 1)` past a guard (the ticket's) | `[1, 10]` / no ready (60 s) / codegen overflow | `[1, 10]` |
+| `@one`, `r Integer = fact(k - 1)` past a guard | 24 / — / no reply | 24 |
+| the same in a class's handler, `K().f(4)` | 24 / no ready / no reply | 24 |
+| two guards, then the call | 24, all | 24 |
+| a bind before the guard (`m = k - 1`), the call after it | 24, all | 24 |
+
+Not changed: a guard after a bind of a recursive call (`r = fact(k - 1)` first) recurses on every
+target, as the program says.
