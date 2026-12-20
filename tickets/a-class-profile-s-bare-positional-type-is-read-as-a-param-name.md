@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-profile-s-bare-positional-type-is-read-as-a-param-name
 ---
 # A class profile's bare positional type is read as a param's name
 
