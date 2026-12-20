@@ -2,7 +2,6 @@ an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doe
 an-inner-actor-names-the-actor-around-it-by-its-root-path
 a-port-constructor
 a-port-actor
-a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
 a-lambda-passed-to-another-actor-is-refused-by-a-reading-param
 a-group-s-address-from-outside-is-unhandled
