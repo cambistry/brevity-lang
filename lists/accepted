@@ -1,5 +1,4 @@
 fences-should-have-to-match-length-as-well
-a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
 js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack
 erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
 a-class-profile-s-bare-positional-type-is-read-as-a-param-name

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
+commit: https://github.com/cambistry/brevity-lang/commit/39ecbc2c6c9d2e3b6ef017fe0e22708ac36b8c39
 ---
 # A List of a function's several values is refused by its arity, not as a tuple
 
