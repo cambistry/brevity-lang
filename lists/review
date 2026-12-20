@@ -12,3 +12,4 @@ an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
 rust-a-function-named-call-doesn-t-build
 a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-checked-against-their-params
 a-recursive-local-function-replying-several-values
+rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-bracketed

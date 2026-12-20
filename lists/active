@@ -4,5 +4,4 @@ a-port-constructor
 a-port-actor
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
 the-reader-takes-an-unreduced-inner-ty
-rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-bracketed
 rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build
