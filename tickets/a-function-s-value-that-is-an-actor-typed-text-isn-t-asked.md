@@ -21,3 +21,42 @@ type).
 
 Want: a function's value typed as another kind than the actor it is, asked (`$as`), on every
 target; a runtime test beside `services/file_from_a_function.fs.test.js`'s.
+
+## Done
+
+- `src/as_check.js`: a reply's field typed as another kind than the actor its call replies
+  (`(n Text) : Text -> open(n)`, `return open(n)` under `: Text`, a named slot's) is lowered as
+  the typed bind of the call is: the actor bound first, then asked through a typed bind of its
+  name. One predicate, `asksActor`, now serves the bind and the field. A lambda written as one
+  expression with a declared type (`f = (n Text) : Text -> open(n)`) whose value asks is
+  rewritten to return it, as the lambdas beside it are, so its field is lowered too.
+- `src/declared_returns.js`: one named value (`: (t: Text) -> (t: open(n))`) takes its slot's type,
+  as several do. It took none, so nothing asked.
+- In an `if`'s branch, a typed bind of a name holding an actor wasn't asked on js or rust (on
+  `main` too, the parent's `t Text = open(…)` in a branch; erlang right):
+  - js (src/codegen/javascript/statements.js): the body's asks for a name (child, instance here,
+    address, remote) are one helper, `actorAskedAs`, which the branch's bind uses too; it asked
+    only a child.
+  - rust (src/codegen/rust/expressions.js `genRustBranchBind`): a name holding an address
+    (`holdsAddress`) goes through the body's bind, as a child's does. E0308 before.
+- Test, `services/file_from_a_function.fs.test.js`, a second describe: the ticket's one-expression
+  function, a braced `return`, a guard's `return`, a named slot, a lambda's value, and the typed
+  bind in a branch, each followed through `$new` and `$as` to the reply. Green on js, erlang and
+  rust (the browser lacks `fs`); the js project green (389 suites).
+
+### Probed
+
+Scratch tests, then the test itself, on the branch and on `main` 165220cf9 (scratch worktree).
+
+| shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `rd = (n Text) : Text -> open(n)` (the ticket's) | `ex: error` / File's address as Text / address | asked, `re: 'one'` |
+| braced, `return open(n)` | the same | asked |
+| a guard's `if c { return open(n) }` | `ex: error` / address / doesn't build | asked (from `:~rg:@0`) |
+| a named slot, `: (t: Text) -> (t: open(n))` | address in `t` | asked, `re: { t: 'one' }` |
+| a lambda, `f = (n Text) : Text -> open(n)` | address | asked |
+| `t Text = open(…)` in a handler's `if` branch | `ex` / asked / E0308 | asked |
+| `g = (n Text) : File -> open(n)`: its own type | not asked / not asked / E0308 (the script) | not asked, `re: 1` |
+| a class's `rd` called by its handler | `$new` out / out / E0308 (the script) | `$new` out (not followed further) |
+
+On `main` the rust column's script builds no program at all; each failure there is the same build.
