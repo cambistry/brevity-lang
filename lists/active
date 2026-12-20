@@ -3,5 +3,4 @@ an-inner-actor-names-the-actor-around-it-by-its-root-path
 a-port-constructor
 a-port-actor
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
-rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-build
 rust-a-lambda-in-a-local-function-passing-its-function-param-to-a-list-function-doesn-t-build

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-build
 ---
 # Fix: rust: a lambda's local function given by reference to a List function doesn't build
 
