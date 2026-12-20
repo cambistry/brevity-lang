@@ -819,3 +819,4 @@ a-service-read-in-a-short-circuit-operand-isn-t-its-value
 a-spread-destructure-of-a-cell-binds-no-names
 a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one
 a-callback-s-reply-is-awaited-in-a-return-if-and-a-lambda-s-value
+a-lambda-replying-a-named-arg-call-s-reply-gives-a-cons-list-on-js-and-rust
