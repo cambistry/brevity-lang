@@ -74,7 +74,7 @@ describe('positional names — runtime', () => {
       x Integer = second(n)
       return result: x
     }
-    Box = *(n Integer) -> {
+    Box = (n Integer) -> *{
       @mixed = () -> { return n, label: "box" }
     }
     own = () -> { return 7, label: "own" }

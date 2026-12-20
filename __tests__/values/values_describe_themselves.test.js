@@ -29,7 +29,7 @@ describe('a value through `Anything` keeps its kind', () => {
       f = (x Anything) -> x
       return f((head: 1, tail: 2))
     }
-    Box = *{
+    Box = () -> *{
       @inner = {
         f = (x Anything) -> x
         return f((head: 3, tail: 4))
@@ -39,7 +39,7 @@ describe('a value through `Anything` keeps its kind', () => {
     bx = Box()
     @pairInCls = { return bx.inner() }
     @pairCls = { return bx.pass((head: 1, tail: 2)) }
-    Box2 = *{
+    Box2 = () -> *{
       n *Anything = 0
       @put. = (x Anything) -> { n <- x }
       @keep! = (x Anything) -> { n <- x }
@@ -193,7 +193,7 @@ describe('a value through `Anything` keeps its kind', () => {
 // An actor of ours, built here, is one by what it is; a Text spelled as one is Text.
 describe('an actor built here and a Text spelled as one', () => {
   const script = `
-    Box = *{ @get = () -> 1 }
+    Box = () -> *{ @get = () -> 1 }
     id = (x Anything) -> x
     @made = {
       b = Box()

@@ -101,7 +101,7 @@ describe('factory header — no DI', () => {
   it('refuses a declared constructor in a lineal header', () => {
     expect(() => extract(`
       *(
-        "./svc": Svc *(a: Integer) -> { get () -> (Integer) }
+        "./svc": Svc (a: Integer) -> *{ get () -> (Integer) }
       ) -->
       @get = () -> 1
     `)).toThrow(refused);
@@ -135,7 +135,7 @@ describe('factory header — no DI', () => {
   });
 
   it('refuses DI in a delimited header', () => {
-    expect(() => extract('*( "./svc": Svc, n Integer ) -> {\n  @get = () -> n\n}\n')).toThrow(refused);
+    expect(() => extract('( "./svc": Svc, n Integer ) -> *{\n  @get = () -> n\n}\n')).toThrow(refused);
   });
 
   it('names the entry and points to `use`', () => {
@@ -172,7 +172,7 @@ describe('factory header — no DI', () => {
       @get = () -> 1
     `)).not.toThrow();
     expect(() => extract(`
-      use Svc = "./svc" as *(a: Integer) -> { get () -> (Integer) }
+      use Svc = "./svc" as (a: Integer) -> *{ get () -> (Integer) }
       @get = () -> 1
     `)).not.toThrow();
     expect(() => extract(`
@@ -340,10 +340,10 @@ describe('file with `new =`', () => {
     );
   });
 
-  it('delimited: `new = *(params) -> { … }`', async () => {
+  it('delimited: `new = (params) -> *{ … }`', async () => {
     await expectBehavior(`
       count *Integer = 10
-      new = *(seed Integer) -> {
+      new = (seed Integer) -> *{
         @n = () -> count + seed
 
         @seed = () -> seed
@@ -360,7 +360,7 @@ describe('file with `new =`', () => {
   });
 
   it('a file declares `new` once', () => {
-    expect(() => extract('new = *(a Integer) -> {\n  @a = () -> a\n}\nnew = *(b Integer) -> {\n  @b = () -> b\n}\n'))
+    expect(() => extract('new = (a Integer) -> *{\n  @a = () -> a\n}\nnew = (b Integer) -> *{\n  @b = () -> b\n}\n'))
       .toThrow("A file declares 'new' once");
   });
 });
@@ -379,7 +379,7 @@ describe('factory files are unchanged', () => {
 
   it('`*{ … }` is a factory', () => {
     const src = `
-      *{
+      () -> *{
         @get = () -> 1
       }
     `;
@@ -387,9 +387,9 @@ describe('factory files are unchanged', () => {
     expect(() => compileSource(src)).not.toThrow();
   });
 
-  it('`*( params ) -> { … }` is a factory', () => {
+  it('`( params ) -> *{ … }` is a factory', () => {
     const src = `
-      *( n Integer ) -> {
+      ( n Integer ) -> *{
         @get = () -> n
       }
     `;
@@ -397,9 +397,9 @@ describe('factory files are unchanged', () => {
     expect(() => compileSource(src)).not.toThrow();
   });
 
-  it('`*( params ) -> { … }` is a factory', () => {
+  it('`( params ) -> *{ … }` is a factory', () => {
     const src = `
-      *( n Integer ) -> {
+      ( n Integer ) -> *{
         @get = () -> n
       }
     `;

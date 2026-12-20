@@ -23,7 +23,7 @@ const script = String.raw`
   }
   @both = { return b + @b }
 
-  C = *{
+  C = () -> *{
     @a *Integer = 3
     @bump! = { @a <- @a + 1 }
   }
@@ -37,7 +37,7 @@ const script = String.raw`
     return p * 10 + q
   }
 
-  Base = *{
+  Base = () -> *{
     @a *Integer = 3
   }
   Sub = Base ^ *{
@@ -163,7 +163,7 @@ describe('checks', () => {
       @get = { return a }
     `)).toThrow(/'a' isn't in scope — the published cell is '@a'/);
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @a *Integer = 3
         @bump! = { a <- 1 }
       }
@@ -183,7 +183,7 @@ describe('checks', () => {
       }
     `)).not.toThrow();
     expect(() => compileSource(`
-      C = *(a: Integer) -> {
+      C = (a: Integer) -> *{
         @a *Integer = a
         @b = { return a }
       }
@@ -198,7 +198,7 @@ describe('checks', () => {
     // Not the class's, and no actor it's declared in has one (a write to the file's
     // own `@a` is a message to it: outer_writes.test.js).
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @go! = { @a <- 2 }
       }
       @go = () -> 1

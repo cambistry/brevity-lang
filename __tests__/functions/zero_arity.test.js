@@ -9,7 +9,7 @@ import { expectBehavior, createActor, expectActorBehavior, compileSource } from 
 
 describe('zero-arity calls without parens', () => {
   const script = `
-    C = *{
+    C = () -> *{
       n *Integer = 0
       @a *Integer = 4
       @names *List[Text] = ["p"]
@@ -93,7 +93,7 @@ describe('zero-arity calls without parens', () => {
 
     m *Integer = 3
     top = () -> m + 1
-    D = *{ @get = () -> top() }
+    D = () -> *{ @get = () -> top() }
     @setM! = { m <- 10 }
     @fromCell = {
       p Integer = top()
@@ -235,7 +235,7 @@ describe('zero-arity calls without parens', () => {
 
 describe('zero-arity calls at a file\'s top level, in a handler and ending a writer, and in a binding from a dependency', () => {
   const script = `
-    C = *{
+    C = () -> *{
       @a *Integer = 0
       @inc! = { @a <- @a + 1 }
     }
@@ -337,7 +337,7 @@ describe('zero-arity calls — errors', () => {
   });
 
   it('a silent member called with its dot', () => {
-    expect(() => compileSource('C = *{\n  @add. = (i Integer) -> { x Integer = i }\n}\n@go = { c = C(); c.add.(2)...; return 1 }\n'))
+    expect(() => compileSource('C = () -> *{\n  @add. = (i Integer) -> { x Integer = i }\n}\n@go = { c = C(); c.add.(2)...; return 1 }\n'))
       .toThrow(/never writes the silent dot — write 'add\(…\)\.\.\.'/);
   });
 });

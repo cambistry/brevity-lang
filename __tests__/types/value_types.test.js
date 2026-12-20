@@ -5,7 +5,7 @@ import { expectBehavior } from '../helpers.js';
 // there: a call on the instance reaches it, and a reply of the value is tagged with its type.
 describe('a bind\'s value typed for every target', () => {
   const script = `
-    Counter = *(n Integer) -> {
+    Counter = (n Integer) -> *{
       @get = () -> value: n
     }
     mk = () -> Counter(10)
@@ -132,10 +132,10 @@ describe('a bind\'s value typed for every target', () => {
 // An instance a function replied, called as a function's value: its reply's one value, once.
 describe('a call on an instance a function replied, as a function\'s value', () => {
   const script = `
-    @Pub = *{
+    @Pub = () -> *{
       @one = { 2 }
     }
-    @Holder = *{
+    @Holder = () -> *{
       mk = () -> @Pub()
       @held = {
         p = mk()

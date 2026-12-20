@@ -455,7 +455,7 @@ describe('lineal function — forms and closers', () => {
 
   it('set and update', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         v *Integer = 0
         set = (x Integer) -->
           v <- x

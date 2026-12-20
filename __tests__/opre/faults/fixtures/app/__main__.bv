@@ -1,6 +1,6 @@
 use Calc = "./calc"
 
-Box = *(k Integer) -> {
+Box = (k Integer) -> *{
   @first = () -> {
     xs List[Integer] = []
     return List.at(xs, k)

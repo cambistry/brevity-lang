@@ -12,7 +12,7 @@ import { documentShape } from '../../src/service_doc.js';
 describe('the extension section', () => {
   it("lists a block's protected functions and cells, never its private ones", () => {
     expect(extract(`
-      @A = *(n Integer) -> {
+      @A = (n Integer) -> *{
         @n = () -> n
       } ^ {
         count *Integer = 10
@@ -56,7 +56,7 @@ describe('the extension section', () => {
 
   it('a block that extends another presents the composite', () => {
     expect(extract(`
-      @A = *{} ^ {
+      @A = () -> *{} ^ {
         count *Integer = 10
         limit Integer = 3
         @total *Integer = 0
@@ -94,7 +94,7 @@ describe('the extension section', () => {
 
   it("lists a class's instances' protected functions and cells, never private ones", () => {
     expect(extract(`
-      @T = *(@n: Integer) -> {
+      @T = (@n: Integer) -> *{
         count *Integer = 0
         step = () -> 1
         @f = () -> 2
@@ -121,11 +121,11 @@ describe('the extension section', () => {
 
   it('a class that extends another presents the composite', () => {
     expect(extract(`
-      @T = *(@n: Integer) -> {
+      @T = (@n: Integer) -> *{
         count *Integer = 0
         step = () -> 1
       }
-      @U = @T ^ *(k Integer) -> {
+      @U = @T ^ (k Integer) -> *{
         super(n: k)
         j = () -> 5
       }
@@ -253,7 +253,7 @@ describe('the override table, as the child sends it', () => {
 describe('the override table — compile errors', () => {
   it('another arity', () => {
     expect(() => compileSource(`
-      A = *{} ^ {
+      A = () -> *{} ^ {
         h = (x Integer) -> x
       }
       B = A ^ {
@@ -265,7 +265,7 @@ describe('the override table — compile errors', () => {
 
   it("another param's type", () => {
     expect(() => compileSource(`
-      A = *{} ^ {
+      A = () -> *{} ^ {
         h = (x Integer) -> x
       }
       B = A ^ {
@@ -277,7 +277,7 @@ describe('the override table — compile errors', () => {
 
   it('another reply type', () => {
     expect(() => compileSource(`
-      A = *{} ^ {
+      A = () -> *{} ^ {
         @f = () -> 1
       }
       B = A ^ {
@@ -289,7 +289,7 @@ describe('the override table — compile errors', () => {
 
   it('a cell redeclared as a function', () => {
     expect(() => compileSource(`
-      A = *{} ^ {
+      A = () -> *{} ^ {
         count *Integer = 10
       }
       B = A ^ {
@@ -301,7 +301,7 @@ describe('the override table — compile errors', () => {
 
   it('a function redeclared as a cell', () => {
     expect(() => compileSource(`
-      A = *{} ^ {
+      A = () -> *{} ^ {
         h = (x Integer) -> x
       }
       B = A ^ {
@@ -313,7 +313,7 @@ describe('the override table — compile errors', () => {
 
   it('a cell of another type', () => {
     expect(() => compileSource(`
-      A = *{} ^ {
+      A = () -> *{} ^ {
         count *Integer = 10
       }
       B = A ^ {
@@ -325,7 +325,7 @@ describe('the override table — compile errors', () => {
 
   it("an instance's override with another arity", () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         step = (x Integer) -> x
       }
       U = T ^ *{
@@ -338,7 +338,7 @@ describe('the override table — compile errors', () => {
 
   it("an instance's override with another param type", () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         step = (x Integer) -> x
       }
       U = T ^ *{
@@ -351,7 +351,7 @@ describe('the override table — compile errors', () => {
 
   it("an instance's cell redeclared as a function", () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         count *Integer = 0
       }
       U = T ^ *{
@@ -364,7 +364,7 @@ describe('the override table — compile errors', () => {
 
   it("an instance's cell of another type", () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         count *Integer = 0
       }
       U = T ^ *{
@@ -380,7 +380,7 @@ describe('the override table — compile errors', () => {
 describe('an empty base — compile errors', () => {
   it('super in it names nothing the parent block defines', () => {
     expect(() => compileSource(`
-      T = *{}
+      T = () -> *{}
       U = T ^ *{} ^ {
         @f = () -> super
       }
@@ -390,7 +390,7 @@ describe('an empty base — compile errors', () => {
 
   it('nor does base::', () => {
     expect(() => compileSource(`
-      T = *{}
+      T = () -> *{}
       U = T ^ *{} ^ {
         @f = () -> base::k
       }
@@ -400,7 +400,7 @@ describe('an empty base — compile errors', () => {
 
   it("as super in a block that doesn't define the name", () => {
     expect(() => compileSource(`
-      A = *{} ^ {
+      A = () -> *{} ^ {
         @f = () -> 1
       }
       B = A ^ {

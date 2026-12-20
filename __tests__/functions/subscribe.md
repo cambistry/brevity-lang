@@ -37,7 +37,7 @@ Each subscription stores its own argument tuple. On replay, the function uses th
 ## Child Actor Subscription
 
 ```brevity
-C = *{
+C = () -> *{
   @body *Integer = 0
   @pub = { @body * 2 }
 }

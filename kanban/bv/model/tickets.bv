@@ -142,7 +142,7 @@ reads them is told as one changes, and a ticket leaving the window is
 no longer read. Its matches are every card's ticket whose slug or title
 holds each of some words.
 ------------------------------------------------------------------------
-Column = *{
+Column = () -> *{
   @cards *List[Text] = []
   @top *Integer = 0
   @height *Integer = 0

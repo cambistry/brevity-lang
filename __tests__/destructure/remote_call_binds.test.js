@@ -9,7 +9,7 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 
 // A file that constructs `Thing` as it starts: each test first answers that `$new`.
 const CONSTRUCTED = `
-  use Thing = "./thing" as *(a: Integer) -> {
+  use Thing = "./thing" as (a: Integer) -> *{
     get () -> (Integer)
     pair () -> (x: Integer)
   }
@@ -23,7 +23,7 @@ const CONSTRUCTED = `
 
 // Everything else constructs nothing as it starts.
 const script = `
-  use Thing = "./thing" as *(a: Integer) -> {
+  use Thing = "./thing" as (a: Integer) -> *{
     get () -> (Integer)
     pair () -> (x: Integer)
   }
@@ -31,8 +31,8 @@ const script = `
 
   term Call(Integer, fn: (value: Integer) -> (Integer))
 
-  C = *{ @seven = { 7 } }
-  Named = *{ @seven = () -> seven: 7 }
+  C = () -> *{ @seven = { 7 } }
+  Named = () -> *{ @seven = () -> seven: 7 }
 
   @typed = { t = Thing(a: 5); x Integer = t.get(); return a1: x }
   @untyped = { t = Thing(a: 5); x = t.get(); return a1: x }
@@ -129,7 +129,7 @@ describe('remote actor (handler-local construction)', () => {
 describe('remote reply carrying only a field named like the local — not a single value', () => {
   it('x T = r.m() is a compile error, since the doc shows only a named field', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> {
+      use Thing = "./thing" as (a: Integer) -> *{
         get () -> (Integer)
         pair () -> (x: Integer)
       }
@@ -140,7 +140,7 @@ describe('remote reply carrying only a field named like the local — not a sing
 
   it('x = r.m() (untyped) is refused', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> {
+      use Thing = "./thing" as (a: Integer) -> *{
         pair () -> (x: Integer)
       }
       t = Thing(a: 5)

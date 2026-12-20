@@ -176,10 +176,10 @@ describe('a lambda calling an imported function', () => {
 // around it, `#<..:r:@0>`, one `..` a level. A call through it there goes up to the lambda.
 describe('a lambda passed to an instance', () => {
   const script = `
-    J = *{
+    J = () -> *{
       @g = (f () -> (Integer)) -> { return f() }
     }
-    K = *{
+    K = () -> *{
       j = J()
       @f = (f () -> (Integer)) -> { return f() }
       @bound = (f () -> (Integer)) -> {
@@ -223,7 +223,7 @@ describe('a lambda passed to an instance', () => {
     helper = () : Integer -> { return 14 }
     @byFnName = { return k.f(&helper) }
     term Held(fn: (Integer) -> (Integer))
-    Keeper = *{
+    Keeper = () -> *{
       h *Held = Held(fn: (x Integer) -> 0)
       @keep! = (f (Integer) -> (Integer)) -> { h <- Held(fn: f) }
       @later = (x Integer) -> { return h.fn(x) }
@@ -321,24 +321,24 @@ describe('a lambda given to an instance other than as a call\'s arg', () => {
     term R(g: () -> (Integer))
     term H(fn: () -> (Integer))
     fs *List[() -> (Integer)] = [() -> 1]
-    K = *(f () -> (Integer)) -> {
+    K = (f () -> (Integer)) -> *{
       @call = { return f() }
       @get = { return f }
     }
-    N = *(by: () -> (Integer)) -> {
+    N = (by: () -> (Integer)) -> *{
       @call = { return by() }
     }
-    M = *(f () -> (Integer)) -> {
+    M = (f () -> (Integer)) -> *{
       k = K(f)
       @call = { return k.call() }
     }
-    L = *{
+    L = () -> *{
       h *H = H(fn: () -> 0)
       @viaField = (r R) -> { return r.g() }
       @keep! = (f () -> (Integer)) -> { h <- H(fn: f) }
       @later = { return h.fn() }
     }
-    J = *{ @ask = (l L) -> { return l.later() } }
+    J = () -> *{ @ask = (l L) -> { return l.later() } }
     l = L()
     j = J()
     @built = {

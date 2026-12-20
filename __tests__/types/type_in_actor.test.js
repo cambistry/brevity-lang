@@ -10,15 +10,15 @@ import { extract } from '../../index.js';
 // One script for the two in-file describes.
 const inFile = String.raw`
     term X(Integer)
-    W = *{
+    W = () -> *{
       term X(Integer)
       @make = () -> X(1)
     }
     S = actor {
       term Widget(Text, Text)
     }
-    A = *{
-      B = *{
+    A = () -> *{
+      B = () -> *{
         term Y(Integer)
       }
     }
@@ -41,7 +41,7 @@ const inFile = String.raw`
     }
 
     \ Types of one name in different actors.
-    V = *{
+    V = () -> *{
       term X(Integer, Integer)
     }
     @file = () -> result: X(1)
@@ -112,14 +112,14 @@ describe('a type declared in a class', () => {
   it('goes in the class\'s entry in the service document', () => {
     const { interface: iface } = extract(`
       term P(Integer)
-      @W = *{
+      @W = () -> *{
         term X(Integer)
         @get = () -> X(1)
       }
       @S = actor {
         term Widget(Text, Text)
       }
-      Q = *{
+      Q = () -> *{
         term Hidden(Integer)
       }
     `);
@@ -293,12 +293,12 @@ describe('types of one name in two services', () => {
 describe('reaching a type: errors', () => {
 
   it('a type and a class of the same name in one actor', () => {
-    expect(() => compileSource('term Box(Integer)\n@Box = *{}\n@go = () -> 1\n')).toThrow(/^'Box' is declared as both a type and a class$/);
+    expect(() => compileSource('term Box(Integer)\n@Box = () -> *{}\n@go = () -> 1\n')).toThrow(/^'Box' is declared as both a type and a class$/);
   });
 
   it('a class\'s type, bare outside the class', () => {
     expect(() => compileSource(`
-      W = *{
+      W = () -> *{
         term X(Integer)
         @get = () -> 1
       }
@@ -308,7 +308,7 @@ describe('reaching a type: errors', () => {
 
   it('a type reached with a dot', () => {
     expect(() => compileSource(`
-      W = *{
+      W = () -> *{
         term X(Integer)
         @get = () -> 1
       }
@@ -321,7 +321,7 @@ describe('reaching a type: errors', () => {
 
   it('a type annotation with a dot', () => {
     expect(() => compileSource(`
-      W = *{
+      W = () -> *{
         term X(Integer)
         @get = () -> 1
       }
@@ -331,7 +331,7 @@ describe('reaching a type: errors', () => {
 
   it('a type as a value', () => {
     expect(() => compileSource(`
-      W = *{
+      W = () -> *{
         term X(Integer)
         @get = () -> 1
       }
@@ -344,7 +344,7 @@ describe('reaching a type: errors', () => {
 
   it('an actor whose class is not known', () => {
     expect(() => compileSource(`
-      W = *{
+      W = () -> *{
         term X(Integer)
         @get = () -> 1
       }
@@ -357,7 +357,7 @@ describe('reaching a type: errors', () => {
 
   it('a class without that type', () => {
     expect(() => compileSource(`
-      W = *{
+      W = () -> *{
         term X(Integer)
         @get = () -> 1
       }
@@ -366,10 +366,10 @@ describe('reaching a type: errors', () => {
   });
 
   it('two types of one name in one class', () => {
-    expect(() => compileSource(`W = *{\n  term X(Integer)\n  term X(Integer)\n}\n@go = () -> 1\n`)).toThrow(/Duplicate type declaration: 'W::X'/);
+    expect(() => compileSource(`W = () -> *{\n  term X(Integer)\n  term X(Integer)\n}\n@go = () -> 1\n`)).toThrow(/Duplicate type declaration: 'W::X'/);
   });
 
   it('`::Name (…)` in a class body', () => {
-    expect(() => compileSource('W = *{\n  ::X (n Integer)\n}\n')).toThrow(/^Unexpected '::' \(line \d+\)$/);
+    expect(() => compileSource('W = () -> *{\n  ::X (n Integer)\n}\n')).toThrow(/^Unexpected '::' \(line \d+\)$/);
   });
 });

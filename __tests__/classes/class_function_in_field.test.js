@@ -7,7 +7,7 @@ describe('a class\'s function held in a field and called', () => {
     term S(Integer, g: () -> (Integer))
     term N(g: () -> (n: Integer))
     term A(g: (Integer) -> (Integer))
-    K = *{
+    K = () -> *{
       named = { return 7 }
       slot = { return n: 8 }
       twice = (x Integer) -> x * 2

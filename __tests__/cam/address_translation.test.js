@@ -27,7 +27,7 @@ const script = `
     take (r: () -> (Integer)) -> ()
     note (t: Text) -> ()
   }
-  @Box = *{
+  @Box = () -> *{
     @tally = actor {
       x = () -> 1
       @me = { return self }

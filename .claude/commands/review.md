@@ -70,7 +70,7 @@ Written for someone reading it cold, in this order:
 2. **The ticket:** what was wrong or wanted, in two or three sentences, with the Brevity (and
    Plover messages, where the wire is the point) that shows it:
    ```brevity
-   @Box = *{ @who = { return "public" } }
+   @Box = () -> *{ @who = { return "public" } }
    ```
 3. **The approach and the solution:** what the branch changes, by file, and its tests. Code where
    it carries the point: the form that now compiles, the reply that now goes out.

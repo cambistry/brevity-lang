@@ -53,7 +53,7 @@ describe('a function\'s own cells', () => {
 });
 
 const places = `
-  Counter = *() -> {
+  Counter = () -> *{
     count *Integer = 0
     inner! = {
       i *Integer = 0

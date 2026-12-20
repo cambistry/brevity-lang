@@ -22,7 +22,7 @@ const subscriber = `
   use Remote = "Remote" as { val *Integer }
   use pub = "pub" as { val *Integer }
 
-  C = * { @val *Integer = 0 }
+  C = () -> *{ @val *Integer = 0 }
 
   c = C()
   last *Integer = 0
@@ -199,7 +199,7 @@ describe('sub — its forms', () => {
 describe('sub — compile errors', () => {
   it('a method spelling of a subscription is an ordinary bad call', () => {
     expect(() => compileSource(`
-      C = * { @val *Integer = 0 }
+      C = () -> *{ @val *Integer = 0 }
       c = C()
       last *Integer = 0
       @go. = { c.val.subscribe (v) { last <- v } }
@@ -208,7 +208,7 @@ describe('sub — compile errors', () => {
 
   it('a method spelling with args is an ordinary bad call', () => {
     expect(() => compileSource(`
-      C = * { @val *Integer = 0 }
+      C = () -> *{ @val *Integer = 0 }
       c = C()
       last *Integer = 0
       @go. = { c.val.subscribe(p: 1) (v) -> { last <- v } }
@@ -217,7 +217,7 @@ describe('sub — compile errors', () => {
 
   it('`subscribe` called as a function is an ordinary bad call', () => {
     expect(() => compileSource(`
-      C = * { @val *Integer = 0 }
+      C = () -> *{ @val *Integer = 0 }
       c = C()
       last *Integer = 0
       @go. = { subscribe(c.val) (v) -> { last <- v } }
@@ -226,7 +226,7 @@ describe('sub — compile errors', () => {
 
   it('a reference names a function', () => {
     expect(() => compileSource(`
-      C = * { @val *Integer = 0 }
+      C = () -> *{ @val *Integer = 0 }
       c = C()
       last *Integer = 0
       @go. = { sub c.val, &nothing }

@@ -19,7 +19,7 @@ Returned fields used by tests:
 The file actor's construction-time inputs render in declaration order, inside `( … )` (`()` when empty): the caller-facing side of the `use` entries, keys and types only.
 
 - `"/db": { … }`: service dependency with an inline interface.
-- `"./thing": *( … ) -> { … }`: class dependency with an inline profile.
+- `"./thing": ( … ) -> *{ … }`: class dependency with an inline profile.
 - `"/db":`: dependency; its type comes from the remote.
 - `"name": Type`: named scalar param (a renamed param shows its key).
 - `Type`: positional scalar param.

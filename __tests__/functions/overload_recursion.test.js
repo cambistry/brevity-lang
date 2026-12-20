@@ -20,7 +20,7 @@ describe('a recursive function with a clause added', () => {
     }
     k << (s Text) -> Text.size(s)
 
-    C = *{
+    C = () -> *{
       @down = (n Integer) -> if (n > 0) @down(n - 1) else 7
       @down << (s Text) -> 8
     }

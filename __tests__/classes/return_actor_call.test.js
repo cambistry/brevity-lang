@@ -5,7 +5,7 @@ describe('returning an actor call — runtime', () => {
     use Svc = "svc" as { t () -> (Integer) }
 
     \ returning a call on an instance
-    @Box = *{
+    @Box = () -> *{
       n *Integer = 5
       @one = { return 1 }
       @two = { return 1, 2 }
@@ -146,7 +146,7 @@ describe('returning an actor call — runtime', () => {
 
 // One script for the branch describe and the protected-function describe.
 const branchScript = String.raw`
-    @Box = *{
+    @Box = () -> *{
       @one = { return 1 }
     }
 
@@ -184,7 +184,7 @@ const branchScript = String.raw`
       }
       return r
     }
-    @Outer = *{
+    @Outer = () -> *{
       @viaBranch = (c Boolean) -> {
         b = @Box()
         if c { return b.one() }
@@ -193,7 +193,7 @@ const branchScript = String.raw`
     }
 
     \ A call that fails.
-    @Mixed = *{
+    @Mixed = () -> *{
       mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
@@ -208,8 +208,8 @@ const branchScript = String.raw`
     }
 
     \ An actor a protected function builds and returns.
-    @G = *{ @kind = () -> 1 }
-    @U = *{
+    @G = () -> *{ @kind = () -> 1 }
+    @U = () -> *{
       mk = () -> @G()
       @make = { p = mk(); x Integer = p.kind(); return x }
     }

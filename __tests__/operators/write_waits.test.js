@@ -28,7 +28,7 @@ describe('a write, one-way or waited on', () => {
       return :name
     end @renamed
 
-    @W = *{
+    @W = () -> *{
       @send! = (n Integer) -> { total <- n }
       @waits! = (n Integer) -> { total <-- n }
       @used! = (n Integer) -> { _ = total <- n }

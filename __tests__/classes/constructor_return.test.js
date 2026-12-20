@@ -5,7 +5,7 @@ import { expectBehavior, createActor, expectActorBehavior, compileSource } from 
 
 describe('return in a class constructor block', () => {
   const script = `
-    @Box = *(k Integer) -> {
+    @Box = (k Integer) -> *{
       n *Integer = 0
       if (k < 0) return
       n <- k
@@ -18,8 +18,8 @@ describe('return in a class constructor block', () => {
       as Integer = () -> k * 3
     }
 
-    @Base = *(n Integer) -> { @n = () -> n }
-    @Sub = @Base ^ *(k Integer) -> {
+    @Base = (n Integer) -> *{ @n = () -> n }
+    @Sub = @Base ^ (k Integer) -> *{
       seen *Integer = 0
       if (k < 0) {
         super(0)
@@ -124,7 +124,7 @@ describe('return in a constructor block — compile errors', () => {
 
   it('return with a value', () => {
     expect(() => compileSource(`
-      @Box = *{
+      @Box = () -> *{
         n Integer = 1
         return n
       }
@@ -133,7 +133,7 @@ describe('return in a constructor block — compile errors', () => {
 
   it('return self', () => {
     expect(() => compileSource(`
-      @Box = *{
+      @Box = () -> *{
         @n = () -> 1
         return self
       }
@@ -142,7 +142,7 @@ describe('return in a constructor block — compile errors', () => {
 
   it('return ()', () => {
     expect(() => compileSource(`
-      @Box = *{
+      @Box = () -> *{
         @n = () -> 1
         return ()
       }
@@ -151,7 +151,7 @@ describe('return in a constructor block — compile errors', () => {
 
   it('return with a value in a branch', () => {
     expect(() => compileSource(`
-      @Box = *(k Integer) -> {
+      @Box = (k Integer) -> *{
         if (k < 0) return 0
         @n = () -> k
       }
@@ -169,7 +169,7 @@ describe('return in a constructor block — compile errors', () => {
 
   it('`ingest` is not a form', () => {
     expect(() => compileSource(`
-      @Base = *{
+      @Base = () -> *{
         label Text = ingest
         @label = () -> label
       }
@@ -178,8 +178,8 @@ describe('return in a constructor block — compile errors', () => {
 
   it('a return before super leaves the base unbuilt', () => {
     expect(() => compileSource(`
-      @Base = *(n Integer) -> { @n = () -> n }
-      @Sub = @Base ^ *(k Integer) -> {
+      @Base = (n Integer) -> *{ @n = () -> n }
+      @Sub = @Base ^ (k Integer) -> *{
         if (k < 0) return
         super(k * 10)
         @k = () -> k

@@ -17,31 +17,31 @@ const SVC = `
 
   total *Integer = 4
 
-  @Counter = *(start Integer, step: Integer) -> {
+  @Counter = (start Integer, step: Integer) -> *{
     n *Integer = start
     @get = { return n }
     @inc! = { n <- n + step }
   }
 
-  @W! = *{
+  @W! = () -> *{
     Log.note...
     @one = { return 1 }
   }
 
-  @V = *{
+  @V = () -> *{
     @get = { return Point(1, y: 2) }
     @pair = { return (p: Point(1, y: 2), n: 1) }
   }
 
-  @Holder = *(p Point) -> {
+  @Holder = (p Point) -> *{
     @y = { return p.y }
   }
 
-  @Reader = *{
+  @Reader = () -> *{
     @get = { return total }
   }
 
-  Hidden = *{
+  Hidden = () -> *{
     @one = { return 1 }
   }
 
@@ -509,7 +509,7 @@ describe('a new actor used in place', () => {
 describe('constructing and messaging a dependency', () => {
   it('a declared constructor can be constructed', () => {
     expect(() => compileSource(`
-      use Svc = "./svc" as *() -> { get () -> (Integer) }
+      use Svc = "./svc" as () -> *{ get () -> (Integer) }
       @go = {
         s = Svc()
         v Integer = s.get()

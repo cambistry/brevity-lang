@@ -167,7 +167,7 @@ describe('ref — runtime', () => {
       @flag *Boolean = false
 
     \ ref — public via in-script class
-      C = * { @val *Integer = 0 }
+      C = () -> *{ @val *Integer = 0 }
 
       @readInitial = () -->
         c = C()
@@ -183,7 +183,7 @@ describe('ref — runtime', () => {
       end @writeThenRead
 
     \ ref — public refs initialized from class param
-      C7 = *(x: Integer) -> { @x *Integer = x }
+      C7 = (x: Integer) -> *{ @x *Integer = x }
 
       @fromParam = () -->
         c = C7(x: 100)

@@ -5,8 +5,8 @@ import { parseInterface } from '../../src/parser_interface.js';
 // A class can have members of its own: a singleton, built once where the class is
 // declared, that every actor of the class shares.
 //
-//   Nested:   C = actor { members … new = *(params) -> { constructor } }
-//   Trailing: C = *(params) -> { constructor } ^ { members }
+//   Nested:   C = actor { members … new = (params) -> *{ constructor } }
+//   Trailing: C = (params) -> *{ constructor } ^ { members }
 //
 // In the nested form the constructor is inside the singleton, so it closes over it,
 // private cells included. In the trailing form it isn't, so it reaches the members
@@ -22,7 +22,7 @@ const script = `
     count *Integer = 10
     @total *Integer = 0
 
-    new = *(seed Integer) -> {
+    new = (seed Integer) -> *{
       n Integer = count + seed
       @n = { return n }
       @count = { return count }
@@ -40,7 +40,7 @@ const script = `
     end new
   end @Lineal
 
-  @Trailing = *(seed Integer) -> {
+  @Trailing = (seed Integer) -> *{
     n Integer = @Trailing.count
     @n = { return n + seed }
     @bump! = { @Trailing.bump!() }
@@ -52,19 +52,19 @@ const script = `
 
   @Headed = actor {
     @count *Integer = 7
-  } ^ *(seed Integer) -> {
+  } ^ (seed Integer) -> *{
     n Integer = @Headed.count
     @n = { return n + seed }
   }
 
-  @Starred = *{
+  @Starred = () -> *{
     n Integer = @Starred.base
     @n = { return n }
   } ^ {
     @base = { return 6 }
   }
 
-  Base = *{ @one = { return 1 } }
+  Base = () -> *{ @one = { return 1 } }
   @Stacked = Base ^ *{
     n Integer = @Stacked.two
     @n = {
@@ -87,7 +87,7 @@ const script = `
     return x
   }
 
-  Counter = *(step Integer) -> { @tick! = { Counter.add!(step) } } ^ { @total *Integer = 0; @add! = (n Integer) -> { @total <- @total + n } }
+  Counter = (step Integer) -> *{ @tick! = { Counter.add!(step) } } ^ { @total *Integer = 0; @add! = (n Integer) -> { @total <- @total + n } }
 
   @counted! = {
     a = Counter(2)
@@ -99,8 +99,8 @@ const script = `
     return x
   }
 
-  @Shelf = *(seed Integer) -> {
-    Slot = *(k Integer) -> {
+  @Shelf = (seed Integer) -> *{
+    Slot = (k Integer) -> *{
       v Integer = Slot.base
       @v = { return v + k }
     } ^ {
@@ -187,7 +187,7 @@ describe('trailing class members', () => {
 
   it('a protected cell isn\'t reached through the class', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) -> { n Integer = C.hidden } ^ { hidden *Integer = 40 }
+      C = (seed Integer) -> *{ n Integer = C.hidden } ^ { hidden *Integer = 40 }
     `)).toThrow(/^No public member 'hidden' in 'C'$/);
   });
 });
@@ -222,13 +222,13 @@ describe('class members as a ^ layer', () => {
 
   it('`actor` begins a definition only: not after ^', () => {
     expect(() => compileSource(`
-      T = *{ @v = { return 1 } } ^ actor { @c = { return 2 } }
+      T = () -> *{ @v = { return 1 } } ^ actor { @c = { return 2 } }
     `)).toThrow();
   });
 
   it('a singleton layer after ^ takes no keyword', () => {
     expect(() => compileSource(`
-      T = *{ @v = { return 1 } } ^ { @c = { return 2 } }
+      T = () -> *{ @v = { return 1 } } ^ { @c = { return 2 } }
     `)).not.toThrow();
   });
 
@@ -240,13 +240,13 @@ describe('class members as a ^ layer', () => {
 
   it('a class has one constructor layer', () => {
     expect(() => compileSource(`
-      T = *{ @v = { return 1 } } ^ *{ @w = { return 2 } }
+      T = () -> *{ @v = { return 1 } } ^ *{ @w = { return 2 } }
     `)).toThrow("In 'T', a class has one constructor layer");
   });
 
   it('a parent isn\'t layered over a singleton head', () => {
     expect(() => compileSource(`
-      A = *{ @v = { return 1 } }
+      A = () -> *{ @v = { return 1 } }
       T = actor { @c = { return 2 } } ^ A
     `)).toThrow("In 'T', a parent class comes before the constructor and singleton layers");
   });
@@ -333,7 +333,7 @@ describe('class members — lineal scope', () => {
 describe('class members — lineal singleton forms', () => {
   it('a class\'s singleton layer, lineal: `^ -->`', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) -> {
+      C = (seed Integer) -> *{
         @n = () -> seed + C.count
       } ^ -->
         @count *Integer = 3
@@ -344,7 +344,7 @@ describe('class members — lineal singleton forms', () => {
 
   it('a parent, then a lineal singleton layer: `B = A ^ -->`', () => {
     const { ast } = extract(`
-      A = *(n Integer) -> {
+      A = (n Integer) -> *{
         @get = () -> n
       }
       B = A ^ -->
@@ -371,7 +371,7 @@ describe('class members — lineal singleton forms', () => {
 describe('class members — scope errors', () => {
   it('a trailing constructor can\'t name a member bare', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) -> { n Integer = count } ^ { count *Integer = 3 }
+      C = (seed Integer) -> *{ n Integer = count } ^ { count *Integer = 3 }
       @go = () -> 1
     `)).toThrow(/^'count' is a member of the class 'C', and a trailing constructor doesn't close over its class block$/);
   });
@@ -383,7 +383,7 @@ describe('class members — ordering', () => {
       C = actor {
         origin = new(0)
         count *Integer = 0
-        new = *(seed Integer) -> { n Integer = count + seed }
+        new = (seed Integer) -> *{ n Integer = count + seed }
       }
     `)).toThrow(/'C' is built in its class block \(by 'origin'\) above 'count', which its constructor reads/);
   });
@@ -393,14 +393,14 @@ describe('class members — ordering', () => {
       C = actor {
         count *Integer = 0
         origin = new(0)
-        new = *(seed Integer) -> { n Integer = count + seed }
+        new = (seed Integer) -> *{ n Integer = count + seed }
       }
     `)).not.toThrow();
   });
 
   it('trailing: built in the class block when its constructor reaches the class is an error', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) -> { n Integer = C.count } ^ {
+      C = (seed Integer) -> *{ n Integer = C.count } ^ {
         @count *Integer = 0
         origin = C(1)
       }
@@ -412,7 +412,7 @@ describe('class members — ordering', () => {
       c = C(1)
       C = actor {
         count *Integer = 0
-        new = *(seed Integer) -> { n Integer = count + seed }
+        new = (seed Integer) -> *{ n Integer = count + seed }
       }
     `)).toThrow(/'C' is built \(by 'c'\) above its class block/);
   });
@@ -429,8 +429,8 @@ describe('`new` is reserved', () => {
 
   it('can\'t be a class outside a singleton', () => {
     expect(() => compileSource(`
-      A = *{
-        new = *(seed Integer) -> { }
+      A = () -> *{
+        new = (seed Integer) -> *{ }
       }
     `)).toThrow(/'new' makes a singleton a class/);
   });
@@ -456,7 +456,7 @@ describe('class members in the service document', () => {
     expect(extract(`
       @C = actor {
         @count *Integer = 0
-        new = *(seed Integer) -> {
+        new = (seed Integer) -> *{
           @n = () -> 1
         }
       }
@@ -478,7 +478,7 @@ describe('class members in the service document', () => {
   });
 
   it('read back as a document of their own', () => {
-    const doc = parseInterface('{\n  C *(Integer) -> {\n    n () -> (Integer)\n  } ^ {\n    count *Integer\n  }\n}');
+    const doc = parseInterface('{\n  C (Integer) -> *{\n    n () -> (Integer)\n  } ^ {\n    count *Integer\n  }\n}');
     expect(doc.__types.C.functions).toEqual([{ name: 'n', effect: 'read', params: [], returns: [{ name: null, type: 'Integer', positional: true }] }]);
     expect(doc.__types.C.members.__fields.count).toEqual({ type: 'Integer', cell: true, readOnly: false });
   });
@@ -492,7 +492,7 @@ describe('class members in the service document', () => {
 const delegated = `
   @a *Integer = 1
 
-  A = *{} ^ {
+  A = () -> *{} ^ {
     count *Integer = 10
     shared *Integer = 5
     @pub *Integer = 1
@@ -512,7 +512,7 @@ const delegated = `
   @pub = { x Integer = B.pub; return x }
   @shared! = { B.bump!(); x Integer = A.readShared(); return x }
 
-  @P = *{ @a = () -> 1 } ^ {
+  @P = () -> *{ @a = () -> 1 } ^ {
     @count *Integer = 3
   }
   @Q = @P ^ *{ @b = () -> 2 } ^ { }

@@ -6,7 +6,7 @@ import { extract, compile } from '../../index.js';
 // `::` path the host resolves, its shape claimed with `as`. A lone source binds
 // its last segment. See notes/use-as-binding-2026-11-18.md.
 //
-// An inline definition (`as { … }` or `as *( … ) -> { … }`) is the file's
+// An inline definition (`as { … }` or `as ( … ) -> *{ … }`) is the file's
 // statement of what it needs: the compiler checks calls against it and never
 // consults the remote's document. A mismatch with the real service fails at runtime.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -26,7 +26,7 @@ describe('use bindings — forms', () => {
     `).ast.dependencies[0])
       .toEqual(expect.objectContaining({ name: 'DB', interface: '{\n  get (key: Text) -> (value: Text)\n}' }));
     expect(extract(`
-      use Lib = "./lib" as *(a: Integer) -> { ping. () => . }
+      use Lib = "./lib" as (a: Integer) -> *{ ping. () => . }
       @go = () -> 1
     `).ast.dependencies[0])
       .toEqual(expect.objectContaining({ name: 'Lib', constructorParams: [{ name: 'a', typeEnc: 'Integer', positional: false }] }));
@@ -148,7 +148,7 @@ describe('inline definition wins over the remote document', () => {
 
   it('an inline constructor profile wins too', () => {
     const src = `
-      use Lib = "./lib" as *(a: Integer) -> { ping. () => . }
+      use Lib = "./lib" as (a: Integer) -> *{ ping. () => . }
       l = Lib(a: 1)
       @go. = { l.ping... }
     `;

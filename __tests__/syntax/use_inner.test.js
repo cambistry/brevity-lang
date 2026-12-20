@@ -60,7 +60,7 @@ const script = `
     return a
   }
 
-  C = *(k Integer) -> {
+  C = (k Integer) -> *{
     use M = "./m" as { n () -> (Integer) }
     @get = {
       x Integer = M.n()

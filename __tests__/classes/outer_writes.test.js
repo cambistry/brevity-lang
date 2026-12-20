@@ -13,7 +13,7 @@ const script = `
   @twice = (x Integer) -> x * 2
   inc! = { total <- total + 1 }
 
-  @W = *{
+  @W = () -> *{
     @bump! = { total <- total + 1 }
     @tally! = { @tally <- @tally + 5 }
     @readsOwnWrite! = {
@@ -31,21 +31,21 @@ const script = `
     @viaInc! = { inc!() }
   }
 
-  @Made! = *{
+  @Made! = () -> *{
     total <- total + 7
     seen Integer = helper(1)
     @seen = { return seen }
   }
 
-  @Defaulted = *(a Integer, b Integer = helper(a)) -> {
+  @Defaulted = (a Integer, b Integer = helper(a)) -> *{
     @b = { return b }
   }
 
-  @Outer = *{
+  @Outer = () -> *{
     n *Integer = 0
     #f = (x Integer) -> n + x
 
-    In = *{
+    In = () -> *{
       @bump! = { n <- n + 1 }
       @f = {
         x Integer = #f(100)
@@ -180,15 +180,15 @@ describe('a class can\'t set a cell that isn\'t `*`', () => {
   it('a file constant is a compile error', () => {
     expect(() => compileSource(`
       fixed = 5
-      W = *{ @reset! = { fixed <- 2 } }
+      W = () -> *{ @reset! = { fixed <- 2 } }
     `)).toThrow(/Cannot set 'fixed' — it's a cell of this file that isn't '\*'/);
   });
 
   it('a class constant is a compile error', () => {
     expect(() => compileSource(`
-      A = *{
+      A = () -> *{
         k Integer = 1
-        In = *{ @reset! = { k <- 2 } }
+        In = () -> *{ @reset! = { k <- 2 } }
       }
     `)).toThrow(/Cannot set 'k' — it's a cell of 'A' that isn't '\*'/);
   });

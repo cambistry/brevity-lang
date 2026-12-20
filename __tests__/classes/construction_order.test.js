@@ -10,12 +10,12 @@ import { compileSource, expectBehavior } from '../helpers.js';
 describe('construction order across layers — compile errors', () => {
   it("a parent's body calls an override that reads a cell below super", () => {
     expect(() => compileSource(`
-      @T = *{
+      @T = () -> *{
         got Integer = probe()
         probe = () -> 0
         @got = { return got }
       }
-      @U = @T ^ *(k Integer) -> {
+      @U = @T ^ (k Integer) -> *{
         super()
         marker Integer = k
         probe = () -> marker
@@ -26,13 +26,13 @@ describe('construction order across layers — compile errors', () => {
 
   it('through a chain of calls', () => {
     expect(() => compileSource(`
-      @C = *{
+      @C = () -> *{
         got Integer = step()
         step = () -> probe()
         probe = () -> 0
         @got = { return got }
       }
-      @D = @C ^ *(k Integer) -> {
+      @D = @C ^ (k Integer) -> *{
         super()
         marker Integer = k
         probe = () -> marker
@@ -43,13 +43,13 @@ describe('construction order across layers — compile errors', () => {
 
   it('with two parents, each built at its own line', () => {
     expect(() => compileSource(`
-      @A = *{ @a = () -> 1 }
-      @T = *{
+      @A = () -> *{ @a = () -> 1 }
+      @T = () -> *{
         got Integer = probe()
         probe = () -> 0
         @got = { return got }
       }
-      @AT = @A ^ @T ^ *(k Integer) -> {
+      @AT = @A ^ @T ^ (k Integer) -> *{
         super[@A]()
         super[@T]()
         marker Integer = k
@@ -61,12 +61,12 @@ describe('construction order across layers — compile errors', () => {
 
   it("one parent's body reaches, through the child, a cell of a parent built below it", () => {
     expect(() => compileSource(`
-      @A = *{
+      @A = () -> *{
         got Integer = h()
         h = () -> 0
         @got = { return got }
       }
-      @B = *{
+      @B = () -> *{
         b Integer = 7
         h = () -> b
       }
@@ -80,7 +80,7 @@ describe('construction order across layers — compile errors', () => {
 
   it("an override reads a cell of the parent's own, declared below the line of its body that calls it", () => {
     expect(() => compileSource(`
-      @S = *{
+      @S = () -> *{
         got Integer = probe()
         late Integer = 3
         probe = () -> 0
@@ -96,7 +96,7 @@ describe('construction order across layers — compile errors', () => {
 
   it('a composition with no constructor of its own runs its parent first', () => {
     expect(() => compileSource(`
-      @T = *{
+      @T = () -> *{
         got Integer = probe()
         probe = () -> 0
         @got = { return got }
@@ -111,7 +111,7 @@ describe('construction order across layers — compile errors', () => {
 
   it("a parent's body reads its own cell, which the subclass redeclares below super", () => {
     expect(() => compileSource(`
-      @Base = *{
+      @Base = () -> *{
         label Text = "base"
         size Integer = Text.size(label)
         @size = () -> size
@@ -126,7 +126,7 @@ describe('construction order across layers — compile errors', () => {
 
   it('the same with no super, where the parent runs first', () => {
     expect(() => compileSource(`
-      @Base = *{
+      @Base = () -> *{
         label Text = "base"
         size Integer = Text.size(label)
         @size = () -> size
@@ -140,7 +140,7 @@ describe('construction order across layers — compile errors', () => {
 
   it('a class block whose initializer calls an inherited function that reaches a later cell', () => {
     expect(() => compileSource(`
-      @P = *{} ^ {
+      @P = () -> *{} ^ {
         f = () -> late
         late *Integer = 1
       }
@@ -156,22 +156,22 @@ describe('construction order across layers — compile errors', () => {
 
 // The same paths, with the cell above the line that reaches it.
 const fine = `
-  @T = *{
+  @T = () -> *{
     got Integer = probe()
     probe = () -> 0
     @got = { return got }
   }
-  @U = @T ^ *(k Integer) -> {
+  @U = @T ^ (k Integer) -> *{
     marker Integer = k
     super()
     probe = () -> marker
   }
-  @A = *{
+  @A = () -> *{
     got Integer = h()
     h = () -> 0
     @got = { return got }
   }
-  @B = *{
+  @B = () -> *{
     b Integer = 7
     h = () -> b
   }
@@ -179,7 +179,7 @@ const fine = `
     super[@B]()
     super[@A]()
   }
-  @P = *{} ^ {
+  @P = () -> *{} ^ {
     f = () -> late
     late *Integer = 1
   }

@@ -12,7 +12,7 @@ describe('a reply that forwards one call', () => {
       if x > 0 { return x }
       return x, x
     }
-    Box = *{
+    Box = () -> *{
       @pair = { return 1, 2 }
       @get = { return 2 }
       @add = (m Integer) -> { return m + 2 }
@@ -47,13 +47,13 @@ describe('a reply that forwards one call', () => {
       if n > 5 { return if (n == 6) pair() else mixed() }
       return 0, 0
     }
-    Fwd = *{
+    Fwd = () -> *{
       three = () -> { return 3, 4 }
       @fwd = { return three() }
     }
     k = Fwd()
     @inClass = { return k.fwd() }
-    Counter = *(n Integer) -> {
+    Counter = (n Integer) -> *{
       @get = () -> value: n
     }
     tp = (c Counter) -> { return c.get() }
@@ -113,7 +113,7 @@ describe('a reply that forwards one call', () => {
       p = () -> { return pair() }
       return p()
     }
-    Cap = *(n Integer) -> {
+    Cap = (n Integer) -> *{
       @get = {
         p = () -> { return n }
         return p()
@@ -144,7 +144,7 @@ describe('a reply that forwards one call', () => {
       x, y = @returned()
       return x + y
     }
-    Run = *{
+    Run = () -> *{
       @run = {
         p, q = pair()
         return p + q
@@ -174,7 +174,7 @@ describe('a reply that forwards one call', () => {
       t Integer = reduce 0, [1, 2], &f
       return t
     }
-    KL = *{
+    KL = () -> *{
       kb = Box()
       @run = {
         w = () -> kb.pair()
@@ -207,7 +207,7 @@ describe('a reply that forwards one call', () => {
       if n == 0 { return 0, 0 } else if n == 1 { return w() }
       return 9, 9
     }
-    KG = *{
+    KG = () -> *{
       kb = Box()
       @run = {
         n = 0
@@ -236,7 +236,7 @@ describe('a reply that forwards one call', () => {
       return if (n == 0) w() else pair()
     }
     other = () -> { return 3, 4 }
-    RetIf = *{ @run = (n Integer) -> { return if (n == 0) pair() else other() } }
+    RetIf = () -> *{ @run = (n Integer) -> { return if (n == 0) pair() else other() } }
     retIf = RetIf()
     @ifForwarding = (n Integer) -> {
       fw = () -> { return other() }

@@ -19,7 +19,7 @@ import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 // Also the script of the two describes on calls to a dependency, which don't touch
 // `view`: its `$new` takes id 1, so their first call goes out as id 2.
 const singleViewSource = `
-  use WebView = "WebView" as *(path: Text) -> {
+  use WebView = "WebView" as (path: Text) -> *{
     open. () => .
     getTitle () -> (title: Text)
     close. () => .
@@ -54,7 +54,7 @@ const singleViewSource = `
     Svc.ping!()...
     return 1
   }
-  W = *{
+  W = () -> *{
     @go! = {
       Svc.log("y")...
       return 2
@@ -182,7 +182,7 @@ describe('remote actor — a reply nobody is waiting for', () => {
 describe('remote actor — multiple actors', () => {
   it('two refs at init produce independent addresses', async () => {
     const actor = await createActor(`
-      use WebView = "WebView" as *(path: Text) -> {
+      use WebView = "WebView" as (path: Text) -> *{
         open () -> (ok: Text)
       }
 
@@ -224,7 +224,7 @@ describe('remote actor — multiple actors', () => {
 describe('remote actor — named class args', () => {
   it('named class args appear in `new` and routed calls reach the actor', async () => {
     const actor = await createActor(`
-      use Database = "Database" as *(host: Text, port: Integer) -> {
+      use Database = "Database" as (host: Text, port: Integer) -> *{
         ping () -> (ok: Text)
       }
 

@@ -3,7 +3,7 @@
 // targets that give every instance its own state (rust: an instance pool; erlang: a
 // process), where a call on an instance costs a dispatch or a process hop.
 //
-//   Counter = *(start Integer) -> { n *Integer = start; @bump! = (by Integer) -> … }
+//   Counter = (start Integer) -> *{ n *Integer = start; @bump! = (by Integer) -> … }
 //   c = Counter(0)
 //   @run! = () -> { c.bump!(1) }
 //

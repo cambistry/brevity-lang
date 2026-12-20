@@ -215,7 +215,7 @@ describe('a type\'s view — compile errors', () => {
 
   it('<- on an actor\'s field writes one value', () => {
     expect(() => compileSource(`
-      C = * { @val *Integer = 0 }
+      C = () -> *{ @val *Integer = 0 }
       @go! = {
         c = C()
         c.val <- 1, k: 2

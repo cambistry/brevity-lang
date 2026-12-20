@@ -5,15 +5,15 @@ import { expectBehavior } from '../helpers.js';
 // reaches the subscriber.
 describe('a subscribed function\'s reads through held instances', () => {
   const script = `
-    Subj = *() -> {
+    Subj = () -> *{
       @v *Integer = 0
       @get = { @v }
       @put! = (n Integer) -> { @v <- n }
     }
-    Via = *(s Subj) -> {
+    Via = (s Subj) -> *{
       @read = { s.get() }
     }
-    W = *(s Subj) -> {
+    W = (s Subj) -> *{
       via = Via(s)
       vias *List[Via] = [Via(s)]
       grown *List[Via] = []

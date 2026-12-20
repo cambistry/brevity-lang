@@ -20,7 +20,7 @@ const script = `
     return v
   }
 
-  C = * { @val *Integer = 0 }
+  C = () -> *{ @val *Integer = 0 }
   c = C()
   @last *Integer = -1
   @firsts *Integer = 0

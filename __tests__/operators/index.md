@@ -56,7 +56,7 @@ On an actor's own cells the two forms come to the same thing. The difference sho
 ```brevity
 total *Integer = 0
 
-@W = *{
+@W = () -> *{
   @send! = (n Integer) -> { total <- n }       \ sends, and goes on
   @waits! = (n Integer) -> { total <-- n }     \ goes on once total is n
 }
@@ -88,7 +88,7 @@ See [`write_waits.test.js`](write_waits.test.js).
 `<-` can also dispatch to an actor's `set` handler:
 
 ```brevity
-Box = *(seed Integer) -> {
+Box = (seed Integer) -> *{
   value *Integer = seed
 
   set = (n Integer) -> { value <- n }
@@ -111,7 +111,7 @@ The same operator updates scalar refs and sends set messages to actor-like value
 `<|` dispatches to an actor's `update` handler:
 
 ```brevity
-Person = * {
+Person = () -> *{
   name *Text = "anonymous"
   update = (name: n Text) -> name <- n
   @get = () -> name: name

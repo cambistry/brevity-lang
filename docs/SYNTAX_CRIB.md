@@ -25,7 +25,7 @@ A second group after the params binds fields of the request. Only `fr`, a Text: 
 ```brevity
 @make = (kind Text)(:fr) -> { return kind + " for " + fr }
 @who = ()(fr: f) -> f
-Box = *(value Integer)(:fr) -> { maker Text = fr }
+Box = (value Integer)(:fr) -> *{ maker Text = fr }
 ```
 
 ## Lineal Handler
@@ -77,7 +77,7 @@ count *Integer = 0
 `Box` is an actor whose `new` builds actors; the ones it builds are of class `Box`.
 
 ```brevity
-Box = *(seed Integer) -> {
+Box = (seed Integer) -> *{
   value *Integer = seed
 
   @get = () -> value: value
@@ -96,18 +96,18 @@ An actor is a value: its address. A declared actor (`Box`, a singleton, the file
   return j
 }
 echo = (k Actor) -> k
-make = (k *(seed Integer) -> { get () -> (value: Integer) }) -> k(1)  \ its constructor profile
+make = (k (seed Integer) -> *{ get () -> (value: Integer) }) -> k(1)  \ its constructor profile
 ```
 
 ## Composition (`^`)
 
 ```brevity
-Tagged = Box ^ *(value Integer, tag: Text) -> {         \ parent, then its own params
+Tagged = Box ^ (value Integer, tag: Text) -> *{         \ parent, then its own params
   super(value)                                       \ Box's constructor runs here
   @tag = () -> tag: tag
 }
-Same = Box ^ *(value Integer) -> { super }              \ the args as received; super() passes none
-Both = A ^ B ^ *(n Integer) -> { super[A](); super[B]() }  \ several parents; later wins
+Same = Box ^ (value Integer) -> *{ super }              \ the args as received; super() passes none
+Both = A ^ B ^ (n Integer) -> *{ super[A](); super[B]() }  \ several parents; later wins
 Plain = Box^                                         \ a new actor with a `new`, no changes
 Mixed = A ^ B                                        \ two parents, no changes
 Extra = Box ^ *{ @more = () -> 1 }                      \ body, no params
@@ -116,7 +116,7 @@ Again = Box ^ *{ h = (n Integer) -> super * 10 }     \ in h, super is base::h(n)
 Blocked = Box ^ { @f = { x Integer = super + 1; return x } }  \ a block extends the parent's block: super is its f
 Up = Box ^ *{ @g = () -> class::base::h() }              \ the running class's parent's class-block h
 Pick = A ^ B ^ *{ @get = () -> base[A].get() }          \ parent A's public @get
-Counted = *(n Integer) -> {} ^ { @total *Integer = 0 }  \ a constructor, then its singleton (class members)
+Counted = (n Integer) -> *{} ^ { @total *Integer = 0 }  \ a constructor, then its singleton (class members)
 Headed = actor { @total *Integer = 0 } ^ *{}         \ a singleton head; `actor` only begins a definition
 ```
 
@@ -188,8 +188,8 @@ A public builder in another file is taken by name: `use :Counter = "./counters"`
 Inside an actor these are three different names, for functions and declared actors alike. Each may be declared beside the others, and a call reaches only the one it spells. Outside, only `@a` is exposed: it's `a` on the wire (`a` is `~a` and `#a` is `#a`, both in-process only), and `.a` in the Brevity that calls it.
 
 ```brevity
-@Box = *{ @who = () -> "public" }
-Box = *{ @who = () -> "private" }
+@Box = () -> *{ @who = () -> "public" }
+Box = () -> *{ @who = () -> "private" }
 @Sub = @Box ^ *{}               \ superclasses and types use the same name
 
 @go = {
@@ -208,7 +208,7 @@ Two declared actors can't have names that differ only by case (`Box` and `box`).
 
 ## A Public Actor From Another File
 
-A file's public actor with a `new` (`@W = *{ … }`) is built through the file, or imported by name. Bind it before use. One named with `!` keeps the `!` at the call, and its type doesn't.
+A file's public actor with a `new` (`@W = () -> *{ … }`) is built through the file, or imported by name. Bind it before use. One named with `!` keeps the `!` at the call, and its type doesn't.
 
 ```brevity
 use Svc = "./svc"
@@ -236,7 +236,7 @@ term Pair(x: Integer, y: Integer)  \ named fields
 }
 @x = () -> result: Pair(x: 1, y: 2).x  \ named fields by name
 
-W = *{
+W = () -> *{
   term X(Integer)              \ W's type: bare inside W
   @make = () -> X(1)
 }
@@ -395,7 +395,7 @@ use Log = "logger.js" as {
   untracked write. (Text) => .         \ stated by the importer
 }
 
-Cache = *{
+Cache = () -> *{
   hits *Integer = 0
   @hit! = { hits <- hits + 1 }
 }
@@ -422,7 +422,7 @@ Its doc lists `untracked note. (Text) => .`. `untracked` is reserved only as a l
 A `!` call that falls off the end returns its receiver, so the next link is a call on the same actor. Bind first when a link returns a value.
 
 ```brevity
-Counter = *{
+Counter = () -> *{
   n *Integer = 0
   @inc! = (i Integer) -> { n <- n + i }
   @take! = {

@@ -4,7 +4,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 // function does, never as a name it captures.
 describe('a remote class made in a lambda', () => {
   const source = `
-    use Store = "./store" as *(name Text) -> {
+    use Store = "./store" as (name Text) -> *{
       get () -> (Text)
     }
     @inPlace = {

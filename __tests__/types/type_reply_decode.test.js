@@ -9,7 +9,7 @@ describe('a typed reply from a class in the same file', () => {
     term Item(name: Text)
     term Game(turn: Integer, note: Text?)
 
-    C = *{
+    C = () -> *{
       n *Integer = 0
       @pop = {
         return Item(name: "x")
@@ -130,7 +130,7 @@ describe('a typed reply from a class in the same file', () => {
 
 describe('a typed reply from a remote', () => {
   const source = `
-    use Thing = "./thing" as *(a: Integer) -> {
+    use Thing = "./thing" as (a: Integer) -> *{
       pop () -> (Item)
     }
     term Item(name: Text)

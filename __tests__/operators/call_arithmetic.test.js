@@ -14,7 +14,7 @@ describe('arithmetic on untyped call results', () => {
       return x
     }
 
-    C = *{
+    C = () -> *{
       own = () -> 1
       @outer = {
         x Integer = f() + g()
@@ -49,7 +49,7 @@ describe('arithmetic on untyped call results', () => {
       return ten() * 2 + ten
     }
 
-    K = *{ @n = () -> 10 }
+    K = () -> *{ @n = () -> 10 }
     double = (i Integer) -> i * 2
     @bin = {
       k = K()

@@ -6,7 +6,7 @@ import { extract } from '../../index.js';
 //
 // A file-class header is the same as any class header without the `Name =`
 // prefix:
-//   *( deps ) -> { body }                              — braced body
+//   ( deps ) -> *{ body }                              — braced body
 //   *( deps ) -->                                      — lineal: the body is the rest of the file
 //   *{ body }                                          — no params
 // Entries may be one per line, inside the parens.
@@ -17,34 +17,34 @@ import { extract } from '../../index.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('file-class header — delimited', () => {
-  it("*( deps ) -> { body } (delimited body)", () => {
+  it("( deps ) -> *{ body } (delimited body)", () => {
     expect(() => compileSource(`
-      *( value: Integer ) -> {
+      ( value: Integer ) -> *{
         @get = () -> value
       }
     `)).not.toThrow();
   });
 
-  it("*( deps ) -> { body } (optional arrow)", () => {
+  it("( deps ) -> *{ body } (optional arrow)", () => {
     expect(() => compileSource(`
-      *( value: Integer ) -> {
+      ( value: Integer ) -> *{
         @get = () -> value
       }
     `)).not.toThrow();
   });
 
-  it("*( deps ) -> { body }", () => {
+  it("( deps ) -> *{ body }", () => {
     expect(() => compileSource(`
-      *( value: Integer ) -> { @get = () -> value }
+      ( value: Integer ) -> *{ @get = () -> value }
     `)).not.toThrow();
   });
 
   it('multi-line entries', () => {
     expect(() => compileSource(`
-      *(
+      (
         name: Text
         count: Integer
-      ) -> {
+      ) -> *{
         @get = () -> name
       }
     `)).not.toThrow();
@@ -52,9 +52,9 @@ describe('file-class header — delimited', () => {
 });
 
 describe('file-class header — delimited, rejected forms', () => {
-  it('*( deps ) -> {body} followed by extra content after `}` is a parse error', () => {
+  it('( deps ) -> *{body} followed by extra content after `}` is a parse error', () => {
     expect(() => compileSource(`
-      *( value: Integer ) -> {
+      ( value: Integer ) -> *{
         @get = () -> value
       }
       @stray = () -> 1
@@ -73,7 +73,7 @@ describe('headerless file-class — accepted forms', () => {
 describe('file-class header — no-paren delimited forms', () => {
   it('* { body } (no params, delimited body)', () => {
     expect(() => compileSource(`
-      * {
+      () -> *{
         @hello = () -> greeting: "hi"
       }
     `)).not.toThrow();
@@ -81,7 +81,7 @@ describe('file-class header — no-paren delimited forms', () => {
 
   it('* {} (no params, empty body)', () => {
     expect(() => compileSource(`
-      * {}
+      () -> *{}
     `)).not.toThrow();
   });
 
@@ -165,7 +165,7 @@ describe('file-class header — lineal params land as file params', () => {
       @get = () -> name
     `);
     const braced = extract(`
-      *( name: Text, n Integer ) -> {
+      ( name: Text, n Integer ) -> *{
         @get = () -> name
       }
     `);
@@ -184,11 +184,11 @@ describe('file-class header — rejected forms', () => {
     `)).toThrow();
   });
 
-  it('*( params ) { body } takes an arrow', () => {
+  it('( params ) *{ body } takes an arrow', () => {
     expect(() => compileSource(`
-      *( value Integer ) {
+      ( value Integer ) *{
         @get = () -> value
       }
-    `)).toThrow("Expected '->' or '-->' after the params, got '{'");
+    `)).toThrow("Expected '->' or '-->' after the params, got STAR '*'");
   });
 });

@@ -14,7 +14,7 @@ const script = `
     }
   }
   docs = Dir[Doc]("./tickets/*.md")
-  C = *() -> {
+  C = () -> *{
     @titles = (ks List[Text]) -> {
       r List[Text] = List.map(ks) (s) -> { docs["#{s}.md"].title }
       return r

@@ -86,7 +86,7 @@ describe('dependency addresses', () => {
 
 // A dependency's class constructed at the top level.
 const made = `
-  use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
+  use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
   use Peer = "./peer" as { take. (Anything) => . }
   t = Thing(a: 5)
   @go = { :value Integer = t.get(); return :value }

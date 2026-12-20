@@ -77,7 +77,7 @@ Parens are optional on any call with no args: `c.total`, `@total`, `bump!`, `c.i
 A function that writes is named with a glued `!`, which is part of its name: `c.inc!(5)` and `c.inc(5)` are different members. A `!` function has no tail return. Falling off the end returns `self`, and `return v` returns `v`:
 
 ```brevity
-C = *{
+C = () -> *{
   acc *Integer = 0
   @inc! = (i Integer) -> { acc <- acc + i }     \ returns self
   @take! = {

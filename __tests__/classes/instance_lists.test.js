@@ -4,14 +4,14 @@ import { expectBehavior } from '../helpers.js';
 // actor as it is: an array on the wire, on every target.
 describe('a List mapped from instance calls in a class', () => {
   const script = `
-    P = *(@name: Text) -> {
+    P = (@name: Text) -> *{
       links *List[L] = []
       @label = { name }
       @meet! = (o P) -> { links <- List.append(links, L(o)) }
       @names = { List.map(links) (l L) -> { l.name() } }
       @ups = { List.map(links) (l L) -> { l.isUp() } }
     }
-    L = *(peer P) -> {
+    L = (peer P) -> *{
       up *Boolean = true
       @name = { peer.label() }
       @isUp = { up }
@@ -43,7 +43,7 @@ describe('a List mapped from instance calls in a class', () => {
 // the param is the class, `Actor` or `Anything`, the call the whole value or an operand.
 describe('a List function over instances, its lambda calling each', () => {
   const script = `
-    @Box = *{ @who = { return "public" } }
+    @Box = () -> *{ @who = { return "public" } }
     @mapped = {
       cls List[Text] = List.map([@Box()], (b @Box) -> b.who())
       act List[Text] = List.map([@Box()], (b Actor) -> b.who())

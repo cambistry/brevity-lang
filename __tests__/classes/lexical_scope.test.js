@@ -132,7 +132,7 @@ const fileScript = String.raw`
   }
 
   \ A class, at depth 1 and 2.
-  @C1 = *{
+  @C1 = () -> *{
     @read = () -> @pc + c + k
     @call = { x Integer = @pf() + f() + #f(); return x }
     @args = { x Integer = @pg(0) + g(0) + #g(0); return x }
@@ -144,8 +144,8 @@ const fileScript = String.raw`
       return x
     }
   }
-  @C2 = *{
-    D = *{
+  @C2 = () -> *{
+    D = () -> *{
       @read = () -> @pc + c + k
       @call = { x Integer = @pf() + f() + #f(); return x }
       @args = { x Integer = @pg(0) + g(0) + #g(0); return x }
@@ -155,18 +155,18 @@ const fileScript = String.raw`
     @args = { d = D(); x Integer = d.args(); return x }
   }
   \ A constructor block, and a param's default.
-  @K = *{
+  @K = () -> *{
     s Integer = @pc + c + k
     t Integer = @pf() + f() + #f()
     @s = () -> s
     @t = () -> t
   }
-  @P = *(v Integer = @pg(0) + g(0) + #g(0)) -> {
+  @P = (v Integer = @pg(0) + g(0) + #g(0)) -> *{
     @v = () -> v
   }
   \ A class block's nested 'new': its constructor block, methods and closures.
   @B = actor {
-    new = *() -> {
+    new = () -> *{
       s Integer = @pc + c + k
       @s = () -> s
       @call = { x Integer = @pf() + f() + #f(); return x }
@@ -441,7 +441,7 @@ describe('the file actor contains it — a class block\'s nested `new`', () => {
 // Also the script of a class block and of a class subscribing to its file's cells.
 
 const classScript = String.raw`
-  @C = *{
+  @C = () -> *{
     @pc *Integer = 1
     c *Integer = 2
     k = 4
@@ -506,20 +506,20 @@ const classScript = String.raw`
     @subscribePublic. = { sub @pc, (v Integer) -> { last <- v + f() } }
 
     \ A class inside it, at depth 1 and 2; a constructor block; a param default.
-    D = *{
+    D = () -> *{
       @read = () -> @pc + c + k
       @call = { x Integer = @pf() + f() + #f(); return x }
       @write! = { c <- c + 1 }
-      E = *{
+      E = () -> *{
         @args = { x Integer = @pg(0) + g(0) + #g(0); return x }
       }
       @deep = { e = E(); x Integer = e.args(); return x }
     }
-    K = *{
+    K = () -> *{
       s Integer = @pc + c + k
       @s = () -> s
     }
-    P = *(v Integer = @pg(0) + g(0) + #g(0)) -> {
+    P = (v Integer = @pg(0) + g(0) + #g(0)) -> *{
       @value = () -> v
     }
     @viaRead = { d = D(); x Integer = d.read(); return x }
@@ -544,7 +544,7 @@ const classScript = String.raw`
 
     @readC = { return c }
 
-    new = *() -> {
+    new = () -> *{
       s Integer = @pc + c + k
       @s = () -> s
       @read = () -> @pc + c + k
@@ -574,11 +574,11 @@ const classScript = String.raw`
   c *Integer = 1
   @p *Integer = 10
 
-  @Watcher = *{
+  @Watcher = () -> *{
     seenC *Integer = 0
     seenP *Integer = 0
 
-    Inner = *{
+    Inner = () -> *{
       deep *Integer = 0
       mine *Integer = 0
       @watch. = { sub c, (v Integer) -> { deep <- v } }
@@ -924,13 +924,13 @@ const bodyScript = String.raw`
   n Integer = 1
   m *Integer = 10
 
-  @C = *(n Integer) -> {
+  @C = (n Integer) -> *{
     @get = { return n }
   }
 
   bump = (m Integer) -> m + 1
 
-  @R = *() -> {
+  @R = () -> *{
     @shadow = (m Integer) -> {
       if m < 0 { return 0 }
       g = (x Integer) -> x + 1
@@ -943,7 +943,7 @@ const bodyScript = String.raw`
       return g(m)
     }
     q *Integer = 100
-    S = *() -> {
+    S = () -> *{
       @shadow = (q Integer) -> {
         g = (x Integer) -> x + 1
         return g(q)
@@ -1032,7 +1032,7 @@ describe('a function body contains it', () => {
 describe('boundaries', () => {
   it('a trailing constructor doesn\'t close over its class block', () => {
     expect(() => compileSource(`
-      C = *(seed Integer) -> {
+      C = (seed Integer) -> *{
         @get = { return count }
       } ^ {
         count *Integer = 0
@@ -1044,9 +1044,9 @@ describe('boundaries', () => {
     expect(() => compileSource(`
       C = actor {
         count *Integer = 0
-        new = *(seed Integer) -> { @x = () -> 1 }
+        new = (seed Integer) -> *{ @x = () -> 1 }
       }
-      D = C ^ *(n Integer) -> {
+      D = C ^ (n Integer) -> *{
         super(n)
         @get = { return count }
       }
@@ -1055,7 +1055,7 @@ describe('boundaries', () => {
 
   it('a subclass doesn\'t reach its parent\'s private names', () => {
     expect(() => compileSource(`
-      A = *{
+      A = () -> *{
         #secret = () -> 5
         @x = () -> 1
       }

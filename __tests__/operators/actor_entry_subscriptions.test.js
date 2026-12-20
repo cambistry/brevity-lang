@@ -51,7 +51,7 @@ describe('an actor\'s entry, subscribed to on the wire', () => {
 // \`c[k] <- v\` at that key.
 describe('an actor\'s entry, subscribed to by the actor that made it', () => {
   const script = `
-    C = *{
+    C = () -> *{
       @log *List[Text] = []
       @[key Text] = {
         n Integer = List.size(@log)

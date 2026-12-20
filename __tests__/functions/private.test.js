@@ -18,7 +18,7 @@ describe('private functions — compilation', () => {
 
   it('private function inside named class compiles', () => {
     expect(() => compileSource(`
-      T = * { #x = { 1 }; @a = () -> result: #x() }
+      T = () -> *{ #x = { 1 }; @a = () -> result: #x() }
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -45,7 +45,7 @@ describe('private functions — runtime', () => {
     }
 
     \ private functions — named class — runtime
-    T = * {
+    T = () -> *{
       #x = { 10 }
       #y = { 20 }
       @sum = () -> result: (#x() + #y()) as Integer

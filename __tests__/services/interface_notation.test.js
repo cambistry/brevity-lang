@@ -7,7 +7,7 @@ import { documentShape } from '../../src/service_doc.js';
 //
 //   term Point(Integer, Integer)        value type declaration
 //   my_func (Type) -> (Type)              function
-//   Counter *(k: Type) -> { … }           constructor (body always written)
+//   Counter (k: Type) -> *{ … }           constructor (body always written)
 //   set name (Type)                       write-only cell
 //   cell *Type                            writable cell
 //   cell &Type                            read-only cell
@@ -58,9 +58,9 @@ describe('service document — entry forms', () => {
     expect(p.clone[1].params).toEqual([{ name: 'deep', type: 'Boolean', positional: false }]);
   });
 
-  it('constructor: Name *(params) -> { members }', () => {
+  it('constructor: Name (params) -> *{ members }', () => {
     const p = parseInterface(`{
-      Counter *(start: Integer) -> {
+      Counter (start: Integer) -> *{
         inc! () => .
         get () -> (value: Integer)
       }
@@ -70,7 +70,7 @@ describe('service document — entry forms', () => {
   });
 
   it('constructor: the -> before *{ is optional on input', () => {
-    const p = parseInterface('{ Box *(Integer) -> { get () -> (Integer) } }');
+    const p = parseInterface('{ Box (Integer) -> *{ get () -> (Integer) } }');
     expect(p.__types.Box.functions.map(f => f.name)).toEqual(['get']);
   });
 
@@ -132,7 +132,7 @@ describe('service document — entry forms', () => {
 
   it('fields inside a constructor: getter, plus setter for a * cell', () => {
     const p = parseInterface(`
-      { Box *() -> {
+      { Box () -> *{
         total Integer
         seen &Integer
         slot *Integer
@@ -185,13 +185,13 @@ describe('service document — invalid forms are rejected', () => {
   });
 
   it('constructor without a body', () => {
-    expect(() => parseInterface('{ Text (Node) }')).toThrow(/missing return.*'\*\(params\) -> \{ … \}'/);
+    expect(() => parseInterface('{ Text (Node) }')).toThrow(/missing return.*'\(params\) -> \*\{ … \}'/);
   });
 
   it('duplicate constructor', () => {
     expect(() => parseInterface(`
-      { A *() -> {}
-        A *(Integer) -> {} }
+      { A () -> *{}
+        A (Integer) -> *{} }
     `)).toThrow(/more than once/);
   });
 
@@ -207,7 +207,7 @@ describe('service document — invalid forms are rejected', () => {
 describe('service document — emitted form', () => {
   it('constructor with no members emits -> *{}', () => {
     const { interface: iface } = extract(`
-      @Empty = *(x: Integer) -> {}
+      @Empty = (x: Integer) -> *{}
     `);
     expect(iface.service).toEqual({
       ':Empty': {
@@ -234,7 +234,7 @@ describe('service document — emitted form', () => {
     const { interface: iface } = extract(`
       term Point(Integer, Integer)
       @val *Integer = 0
-      @Counter = *(start: Integer) -> {
+      @Counter = (start: Integer) -> *{
         @get = () -> value: start as Integer
       }
       @add = (a: Integer, b: Integer) -> sum: (a + b) as Integer
@@ -269,7 +269,7 @@ describe('service document — emitted form', () => {
 
   it('a class\'s public cells emit as cells, and its published params as props', () => {
     const { interface: iface } = extract(`
-      @Box = *(@start Integer) -> {
+      @Box = (@start Integer) -> *{
         @slot *Integer = 0
         @names *List[Text] = []
         @get = () -> value: start as Integer
@@ -417,16 +417,16 @@ describe('props and cells — validation', () => {
 });
 
 describe('constructor profiles in source', () => {
-  it('header dependency: (Alias) *(params) -> { iface }, arrow optional', () => {
+  it('header dependency: (Alias) (params) -> *{ iface }, arrow optional', () => {
     const withArrow = extract(`
-      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
       @go = () -> 1
     `).ast.dependencies[0];
     expect(withArrow.constructorParams).toEqual([expect.objectContaining({ name: 'a', typeEnc: 'Integer' })]);
     expect(parseInterface(withArrow.interface).get).toHaveLength(1);
 
     const withoutArrow = extract(`
-      use Thing = "./thing" as *(a: Integer) { get () -> (value: Integer) }
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
       @go = () -> 1
     `).ast.dependencies[0];
     expect(withoutArrow.constructorParams).toEqual([expect.objectContaining({ name: 'a', typeEnc: 'Integer' })]);
@@ -435,7 +435,7 @@ describe('constructor profiles in source', () => {
 
   it('header dependency in a whole-file actor { … }', () => {
     expect(() => compile(extract(`actor {
-  use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
+  use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
   t = Thing(a: 1)
   @go = { :value Integer = t.get(); return :value }
 }
@@ -445,7 +445,7 @@ describe('constructor profiles in source', () => {
   it('header dependency: multi-line iface with a nested constructor body', () => {
     const { ast } = extract(`use Lib = "./lib" as {
   term Point(Integer, Integer)
-  Counter *(start: Integer) -> {
+  Counter (start: Integer) -> *{
     get () -> (value: Integer)
     slot *Integer
   }
@@ -459,9 +459,9 @@ describe('constructor profiles in source', () => {
     expect(p['ping.']).toHaveLength(1);
   });
 
-  it('coercion: x = Dep as *(params) -> { iface }', () => {
+  it('coercion: x = Dep as (params) -> *{ iface }', () => {
     expect(() => compile(extract(`use Thing = "./thing"
-Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
+Coerced = Thing as (a: Integer) -> *{ get () -> (value: Integer) }
 @go = () -> 1
 `).ast)).not.toThrow();
   });

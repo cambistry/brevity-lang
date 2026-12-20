@@ -9,7 +9,7 @@ import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js'
 
 describe('a one-slot tuple inside a program', () => {
   const script = `
-    @Box = *(n Integer) -> {
+    @Box = (n Integer) -> *{
       @add = (k Integer) -> n + k
       @first = (xs List[Integer]) : Integer? -> List.first(xs)
       @wrap = (k Integer) -> [k]
@@ -18,7 +18,7 @@ describe('a one-slot tuple inside a program', () => {
         return v
       }
     }
-    K = *{
+    K = () -> *{
       twice = (k Integer) -> k * 2
       @run = (k Integer) -> twice(k)
     }

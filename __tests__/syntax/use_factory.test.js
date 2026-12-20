@@ -4,7 +4,7 @@ import { extract } from '../../index.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 // `use` in a `*` factory file
 //
-// A factory file (`*( params ) -->`, `*{ … }`, `*( params ) -> { … }`) may
+// A factory file (`*( params ) -->`, `*{ … }`, `( params ) -> *{ … }`) may
 // declare `use` in its constructor body, as a singleton does: hoisted into the
 // file's manifest, one entry per binding, granted at load. Each instance is its
 // own actor, so a call its code makes goes out from that instance (the host
@@ -26,9 +26,9 @@ const lineal = `
   use Svc = "./svc" as { n () -> (Integer) }
 `;
 
-// `*( params ) -> { … }`, with an inner `use` in a second handler's body, of its own path.
+// `( params ) -> *{ … }`, with an inner `use` in a second handler's body, of its own path.
 const paramsBlock = `
-  *( k Integer ) -> {
+  ( k Integer ) -> *{
     use Svc = "./svc" as { n () -> (Integer) }
     @get = {
       x Integer = Svc.n()
@@ -55,7 +55,7 @@ describe('use in a factory file — instances call the dependency', () => {
 
   it('`*{ … }`', async () => {
     const actor = await createActor(`
-      *{
+      () -> *{
         @get = {
           x Integer = Svc.n()
           return x
@@ -71,7 +71,7 @@ describe('use in a factory file — instances call the dependency', () => {
     );
   });
 
-  it('`*( params ) -> { … }`', async () => {
+  it('`( params ) -> *{ … }`', async () => {
     const actor = await createActor(paramsBlock, { constructorArgs: [10] });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'get', fr: 'c' } },
@@ -125,7 +125,7 @@ describe('use in a factory file — the manifest', () => {
 
   it('the same entry twice is one', () => {
     const src = `
-      *( k Integer ) -> {
+      ( k Integer ) -> *{
         use Svc = "./svc" as { n () -> (Integer) }
         use Svc = "./svc" as { n () -> (Integer) }
         @get = () -> k
@@ -159,7 +159,7 @@ describe('use in a factory file — the manifest', () => {
     `))
       .toThrow(`A '*' file header is a factory's params and takes no DI ('"./svc"') — declare DI with 'use' in the constructor body`);
     expect(() => extract(`
-      *( "./svc": Svc, k Integer ) -> {
+      ( "./svc": Svc, k Integer ) -> *{
         @get = () -> k
       }
     `))

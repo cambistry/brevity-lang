@@ -7,7 +7,7 @@ describe('reactive reads through several instances of one class', () => {
   const script = String.raw`
     term Entry(key: Text, value: Text, time: Integer)
 
-    Peer = *(@name: Text) -> {
+    Peer = (@name: Text) -> *{
       @state *List[Entry] = []
       links *List[Link] = []
       @hears *Integer = 0
@@ -49,7 +49,7 @@ describe('reactive reads through several instances of one class', () => {
     }
 
     \ One direction of a link: this peer's view of another. While it's down, it reads nothing.
-    Link = *(peer Peer) -> {
+    Link = (peer Peer) -> *{
       up *Boolean = true
       @name = { peer.label() }
       @set! = (u Boolean) -> { up <- u }

@@ -75,7 +75,7 @@ describe('unseparated input', () => {
 
   it('call args with no comma', () => {
     expect(() => compileSource(`
-      U = *(a Integer, b Integer) -> {}
+      U = (a Integer, b Integer) -> *{}
       @f = {
         u U = U(1 2)
         return 1
@@ -85,7 +85,7 @@ describe('unseparated input', () => {
 
   it('a doubled comma in call args', () => {
     expect(() => compileSource(`
-      U = *(a Integer, b Integer) -> {}
+      U = (a Integer, b Integer) -> *{}
       @f = {
         u U = U(1, , 2)
         return 1
@@ -171,15 +171,15 @@ describe('unseparated input', () => {
 
   it('a leading or doubled comma in a document', () => {
     expect(() => compileSource('use Svc = "./svc" as {, \n get () -> (Integer) }\n@f = () -> 1\n')).toThrow("Unexpected ','");
-    expect(() => compileSource('use Svc = "./svc" as *(a: Integer) -> { get () -> (, Text) }\n@f = () -> 1\n')).toThrow("Unexpected ','");
+    expect(() => compileSource('use Svc = "./svc" as (a: Integer) -> *{ get () -> (, Text) }\n@f = () -> 1\n')).toThrow("Unexpected ','");
   });
 
   it('a stray token after a signature in an interface', () => {
-    expect(() => compileSource('B = *(inner { @get (key: Text) -> + (result: Text) }) -> {}\n@f = () -> 1\n')).toThrow("Unexpected PLUS '+' after '@get' in an interface");
+    expect(() => compileSource('B = (inner { @get (key: Text) -> + (result: Text) }) -> *{}\n@f = () -> 1\n')).toThrow("Unexpected PLUS '+' after '@get' in an interface");
   });
 
   it('`->` with nothing after it at the end of a constructor block', () => {
-    expect(() => compileSource('C = *{\n  @a = () -> 1\n  -> }\n@f = () -> 1\n')).toThrow();
+    expect(() => compileSource('C = () -> *{\n  @a = () -> 1\n  -> }\n@f = () -> 1\n')).toThrow();
   });
 });
 
@@ -209,7 +209,7 @@ describe('a name with no `=`', () => {
   });
 
   it('`name = *Type` takes the type\'s args', () => {
-    expect(() => compileSource('Box = *(v Integer) -> { @v = () -> v }\nb = *Box Box(42)\n@go = () -> 1\n')).toThrow("Expected LPAREN, got IDENT 'Box'");
+    expect(() => compileSource('Box = (v Integer) -> *{ @v = () -> v }\nb = *Box Box(42)\n@go = () -> 1\n')).toThrow("Expected LPAREN, got IDENT 'Box'");
   });
 
   it('a subscript glued to its value', () => {

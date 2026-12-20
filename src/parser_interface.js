@@ -79,9 +79,9 @@ export function parseFieldList(str) {
 //   term Point(Integer, y: Integer)       value type declaration
 //   my_func (Type) -> (Type)              function; one line per overload
 //   log! (Text) => .                      silent function
-//   Counter *(start: Integer) -> { … }    constructor; body always written
+//   Counter (start: Integer) -> *{ … }    constructor; body always written
 //   Text Node ^ *{}                       constructor with a supertype, its `new`
-//   C A ^ B ^ *(c: Integer) -> { … }      two supertypes, then params
+//   C A ^ B ^ (c: Integer) -> *{ … }      two supertypes, then params
 //   set name (Type)                       settable field
 //   cell *Type                            ref cell (readable and settable)
 //   name Type                             read-only field
@@ -131,7 +131,7 @@ function splitTopLevel(str, sep) {
 }
 
 // A constructor entry's parents come before its params, outside the parens
-// (notes/caret-composition-2026-11-19.md): `C A ^ B ^ *(c: Integer) -> { … }`,
+// (notes/caret-composition-2026-11-19.md): `C A ^ B ^ (c: Integer) -> *{ … }`,
 // `Text Node ^ *{}`. Returns the parents and what follows them, or null.
 const PARENTS_RE = /^((?:@?[A-Za-z_][A-Za-z0-9_]*!?\s*\^\s*)+)/;
 function splitLeadingParents(rest) {
@@ -181,25 +181,25 @@ function parseTypeDeclFields(valueText) {
 // A name may end in `?`, `!`, or the silent `.` (`notify. (Text) => .`).
 const ENTRY_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.(?=[\s(]|$)|\??!?)/;
 
-// A constructor: `*(params) [->] { body }`, or `*{ body }` with no params of its
-// own. A class with members of its own has them after: `… { … } ^ { members }`.
-// Null when `text` isn't one (`*(Integer | Text)` is a cell's grouped type).
+// A constructor: a function answering an actor, `(params) -> *{ body }` (its arrow states its
+// effect), or `*{ body }`, the actor, with no params of its own
+// (notes/a-constructor-is-a-function-returning-an-actor-2026-12-19.md). A class with members of
+// its own has them after: `… { … } ^ { members }`. Null when `text` isn't one.
 function parseConstructorSignature(name, text) {
-  if (!text.startsWith('*')) return null;
-  let rest = text.slice(1).trim();
-  let paramsInner = '';
-  let effect = 'read';
-  if (rest.startsWith('(')) {
-    const pEnd = groupEnd(rest, 0);
-    if (pEnd === -1) throw new Error(`Interface entry '${name}': unbalanced parameter list`);
-    const after = rest.slice(pEnd).trim();
+  if (text.startsWith('(')) {
+    const pEnd = groupEnd(text, 0);
+    if (pEnd === -1) return null;
+    const after = text.slice(pEnd).trim();
     const arrow = /^[-=~]>/.exec(after)?.[0];
-    const body = arrow ? after.slice(2).trim() : after;
-    if (!body.startsWith('{')) return null;
-    paramsInner = rest.slice(1, pEnd - 1).trim();
-    if (arrow) effect = { '->': 'read', '=>': 'write', '~>': 'purported' }[arrow];
-    rest = body;
-  } else if (!rest.startsWith('{')) {
+    if (!arrow || !/^\*\s*\{/.test(after.slice(2).trim())) return null;
+    const sig = parseConstructorSignature(name, after.slice(2).trim());
+    return sig && { ...sig, effect: { '->': 'read', '=>': 'write', '~>': 'purported' }[arrow], paramsInner: text.slice(1, pEnd - 1).trim() };
+  }
+  if (!text.startsWith('*')) return null;
+  const rest = text.slice(1).trim();
+  const paramsInner = '';
+  const effect = 'read';
+  if (!rest.startsWith('{')) {
     return null;
   }
   const bEnd = groupEnd(rest, 0);
@@ -273,7 +273,7 @@ function parseSignature(name, text) {
   if (!rest) {
     throw new Error(
       `Interface entry '${name}': missing return — write '-> (Type)', '=> .' or '=> self' ` +
-      `(a constructor is '*(params) -> { … }')`,
+      `(a constructor is '(params) -> *{ … }')`,
     );
   }
   throw new Error(`Interface entry '${name}': unexpected '${rest}'`);
@@ -364,13 +364,13 @@ function parseEntry(text) {
   }
   const parents = splitLeadingParents(rest);
   if (parents) {
-    // `C A ^ *(params) -> { … }`, or with no params of its own `C A ^ *{ … }`.
+    // `C A ^ (params) -> *{ … }`, or with no params of its own `C A ^ *{ … }`.
     const sig = parseConstructorSignature(name, parents.after);
     if (!sig) throw new Error(`Interface entry '${name}': unexpected '${parents.after}'`);
     const members = sig.membersInner === null ? null : parseInterface(`{${sig.membersInner}}`);
     // Parens after the parents: a constructor of its own, which takes those params
     // only (notes/super-2026-11-19.md). None: the parents' `new`.
-    const ownNew = parents.after.startsWith('*(');
+    const ownNew = parents.after.startsWith('(');
     return { kind: 'constructor', name, effect: sig.effect, ...parseConstructor(name, parents.supertypes, sig.paramsInner, sig.bodyInner), ...(members ? { members } : {}), ...(ownNew && { ownNew }) };
   }
   const ctor = parseConstructorSignature(name, rest);
@@ -480,7 +480,7 @@ export function parseParamsDocument(params) {
     const named = entry.match(/^("[^"]*"|\w+):\s*([\s\S]*)$/);
     if (!named) { result.push({ name: null, type: entry }); continue; }
     const type = named[2].trim();
-    // A dependency's shape (`#`, `{ … }`, a constructor profile `*(…) -> { … }`) isn't a param.
+    // A dependency's shape (`#`, `{ … }`, a constructor profile `(…) -> *{ … }`) isn't a param.
     if (!type || /^[#{(]/.test(type) || /^\*\([\s\S]*\)\s*([-=~]>\s*)?\{/.test(type)) continue;
     const key = named[1].startsWith('"') ? JSON.parse(named[1]) : named[1];
     result.push({ name: key, key, type });

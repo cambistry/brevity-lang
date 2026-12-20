@@ -16,7 +16,7 @@ const script = `
     n <- a
     return a
   }
-  Box = *(k Integer) -> {
+  Box = (k Integer) -> *{
     @scaled = (by Integer) -> k * by
   }
 

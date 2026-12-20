@@ -28,7 +28,7 @@ const isActorKw = (t) => t?.type === 'IDENT' && t.value === 'actor';
 // DI is declared with `use` (notes/use-di-2026-11-17.md).
 const USE_INNER_MSG = "'use' is a statement on a line of its own — in an expression, write 'use(\"…\")'";
 const WHOLE_FILE_ACTOR_MSG = "a whole-file 'actor { … }' must open the file — an inline singleton is named: 'name = actor { … }'";
-const NEW_RESERVED_MSG = "'new' is reserved: in a singleton, 'new = *(params) -> { … }' makes it a class";
+const NEW_RESERVED_MSG = "'new' is reserved: in a singleton, 'new = (params) -> *{ … }' makes it a class";
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 // List's functions that take a function, or none: built from `over` and `reduce`.
@@ -169,7 +169,7 @@ export function parse(tokensIn, options = {}) {
 // A keyword reserves only its bare name (the inflected \`@over\`, \`#over\` are names), so a
 // declaration that starts with one is an error that says so: a function, a cell or a local
 // (\`over = …\`, \`over *Integer = …\`), or a type (\`::over = …\`). \`new\`,
-// \`update\` and \`set\` declare a class's or a type's own entries as functions (\`new = *(…) -> { … }\`);
+// \`update\` and \`set\` declare a class's or a type's own entries as functions (\`new = (…) -> *{ … }\`);
 // as anything else, they are names like the rest.
 export const KEYWORD_ENTRIES = new Set(['new', 'update', 'set']);
 export const keywordNameError = (name, kind, line, use = `use '@${name}' or '#${name}'`) =>
@@ -181,7 +181,7 @@ function checkBareKeywordNames(tokens) {
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.type === 'LBRACE') {
-      // A class's params come between its \`*\` and its body: \`*(n Integer) -> {\`.
+      // A class's params come before its arrow and its actor: \`(n Integer) -> *{\`.
       let b = i - 1;
       if (tokens[b]?.type === '->' || tokens[b]?.type === '-->') b--;
       if (tokens[b]?.type === 'RPAREN') {
@@ -215,7 +215,7 @@ function checkBareKeywordNames(tokens) {
       }
     }
     const fn = tokens[v]?.type === 'LBRACE' || tokens[v]?.type === '->' || tokens[v]?.type === '-->';
-    // An entry is a function, or a class for \`new\` (\`new = *(…) -> { … }\`), or lineal: its value
+    // An entry is a function, or a class for \`new\` (\`new = (…) -> *{ … }\`), or lineal: its value
     // starts on the next line.
     const lineal = tokens[j + 1]?.type === 'NEWLINE' || tokens[j + 1]?.type === 'INDENT';
     if (k === i && KEYWORD_ENTRIES.has(kw.value) && (fn || lineal || (kw.value === 'new' && tokens[j + 1]?.type === 'STAR'))) continue;
@@ -258,7 +258,7 @@ function parseProgram(tokensIn, options) {
   }
   // After a class, `^` takes a layer.
   const bad = seen.find(c => c.notLayer && classes.has(bare(c.head)));
-  if (bad) throw new Error(`In '${bad.name.replace(/^@/, '')}', '${bare(bad.head)}' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '*(params) -> { … }', '*(params) -->') or a singleton ('{ … }', '-->')`);
+  if (bad) throw new Error(`In '${bad.name.replace(/^@/, '')}', '${bare(bad.head)}' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '(params) -> *{ … }', '*(params) -->') or a singleton ('{ … }', '-->')`);
   if (!seen.some(c => !c.notLayer)) return first;
   return parseOnce(tokensIn, { ...options, nameChains: { compose } });
 }
@@ -778,7 +778,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A layer of a `^` chain at token `i` (notes/caret-composition-2026-11-19.md), and
   // the index past it, or null:
   //   parent       `T`, `@T`
-  //   constructor  `*{ … }`, `*(params) -> { … }`, `*(params) -->`
+  //   constructor  `*{ … }`, `(params) -> *{ … }`, `*(params) -->`
   //   singleton    `{ … }`
   //   head         `actor { … }`, a singleton as the first layer only
   // The last token of the lineal body whose \`-->\` is at \`i\`: its closer's, counting the
@@ -793,13 +793,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     return tokens.length - 1;
   };
-  const layerAt = (i) => {
-    if (isActorKw(tokens[i]) && tokens[i + 1]?.type === 'LBRACE') { const end = braceGroupEnd(i + 1); return end < 0 ? null : { kind: 'head', end }; }
+  const layerAt = (i, first = false) => {
+    if ((isActorKw(tokens[i]) || (first && tokens[i]?.type === 'STAR')) && tokens[i + 1]?.type === 'LBRACE') { const end = braceGroupEnd(i + 1); return end < 0 ? null : { kind: 'head', end }; }
     const seg = parentSegmentAt(i);
     if (seg) return { kind: 'parent', end: i + seg.len };
     const t = tokens[i]?.type;
     if (t === 'LBRACE') { const end = braceGroupEnd(i); return end < 0 ? null : { kind: 'singleton', end }; }
     if (t === '-->') return { kind: 'singleton', end: linealEnd(i) };
+    const ctor = constructorFnAt(i);
+    if (ctor) return { kind: 'constructor', end: ctor.end };
     if ((t === 'STAR' && tokens[i + 1]?.type === 'LBRACE') || isDelimitedClassStart(i)) {
       // `*{ … }`, or `*( … ) [->] { … }`: the body's `{` follows the params.
       let j = i + 1;
@@ -822,7 +824,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // layers joined by `^`, or a parent with a trailing `^` (`V^`, the empty subclass).
   // `^ actor { … }` isn't a layer: `actor` begins a definition only.
   const scanChain = (i = pos) => {
-    const first = layerAt(i);
+    const first = layerAt(i, true);
     if (!first) return null;
     const kinds = [first.kind];
     let j = first.end;
@@ -867,8 +869,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // most one singleton, the class's members block.
   //   A ^ B                       parents only — a new class, no changes
   //   C^                          one parent
-  //   C ^ *(params) -> { body }      parents, then a constructor
-  //   *(params) -> { body } ^ { … }  a constructor, then its singleton
+  //   C ^ (params) -> *{ body }      parents, then a constructor
+  //   (params) -> *{ body } ^ { … }  a constructor, then its singleton
   //   actor { … } ^ *{ body }     a singleton head, then a constructor
   function parseComposition(op) {
     const at = pos;
@@ -877,7 +879,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let nested = null;
     let members = null;
     while (true) {
-      const layer = layerAt(pos);
+      const layer = layerAt(pos, pos === at);
       if (!layer) break;
       if (layer.kind === 'head' && pos !== at) break;
       if (layer.kind === 'parent') {
@@ -1104,7 +1106,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     try { return parseParenTypeIn(headerReturn); } finally { inHeaderReturn = headerReturn; }
   }
   function parseParenTypeIn(headerReturn) {
-    // A constructor profile, `*(params) -> { iface }`: the type of an actor with a
+    // A constructor profile, `(params) -> *{ iface }`: the type of an actor with a
     // `new` (notes/actors-not-classes-2026-11-18.md).
     if (ctorProfileAhead(pos)) {
       const savedArrow = ctorArrow;
@@ -1529,29 +1531,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return args;
   }
 
-  // Constructor profile in a coercion or file-header dependency:
-  //   (params) [->] *{ iface }
-  // `ctorProfileAhead` checks (without consuming) that the `*` at `p` opens one:
-  // `*(`, its matching `)`, then, across newlines, an optional `->` and `{`.
-  // `parseCtorProfileParams` consumes `*(params) [->]` and leaves the parser at
-  // the `{`.
+  // Constructor profile in a coercion or file-header dependency, a function answering an actor
+  // of that interface: `(params) -> *{ iface }`. `ctorProfileAhead` checks (without consuming)
+  // that the `(` at `p` opens one; `parseCtorProfileParams` consumes `(params) -> *` and leaves
+  // the parser at the `{`.
   function ctorProfileAhead(p) {
-    if (tokens[p]?.type !== 'STAR' || tokens[p + 1]?.type !== 'LPAREN') return false;
-    let depth = 0;
-    let i = p + 1;
-    for (; i < tokens.length; i++) {
-      const t = tokens[i].type;
-      if (t === 'LPAREN') depth++;
-      else if (t === 'RPAREN') { depth--; if (depth === 0) break; }
-      else if (t === 'EOF') return false;
-    }
-    i++;
-    while (tokens[i]?.type === 'NEWLINE') i++;
-    if (tokens[i]?.type === '->') { i++; while (tokens[i]?.type === 'NEWLINE') i++; }
-    return tokens[i]?.type === 'LBRACE';
+    // `(params) -> *{ iface }`, a function answering an actor of that interface.
+    if (tokens[p]?.type !== 'LPAREN') return false;
+    const close = closeOfParams(p);
+    return close !== -1 && tokens[close + 1]?.type === '->' && tokens[close + 2]?.type === 'STAR' && tokens[close + 3]?.type === 'LBRACE';
   }
   function parseCtorProfileParams(where) {
-    expect('STAR');
     expect('LPAREN');
     skipNewlines();
     const ctorParams = [];
@@ -1565,8 +1555,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       separated = false;
     }
     expect('RPAREN');
-    skipNewlines();
-    if (peek().type === '->') { inSignature++; ctorArrow = take().value; inSignature--; skipNewlines(); }
+    inSignature++; ctorArrow = expect('->').value; inSignature--;
+    expect('STAR');
     if (peek().type !== 'LBRACE') {
       throw new Error(`Expected '{ ... }' service interface after constructor params ${where}`);
     }
@@ -4931,7 +4921,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return withDefault({ name: first, type: take().value, typeOrLocal: true }, tryParseDefault());
       }
       if (ctorProfileAhead(pos)) {
-        // name: *(params) -> { iface } — typed by a constructor profile, not a cell
+        // name: (params) -> *{ iface } — typed by a constructor profile, not a cell
         return withDefault({ name: first, type: parseType() }, tryParseDefault());
       }
       if (peek().type === 'STAR' && tokens[pos + 1]?.type !== 'IDENT') {
@@ -4968,7 +4958,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const tp = parseTypePattern();
         return withDefault({ name, type: tp.typeName, positional: true, typePattern: tp }, tryParseDefault());
       }
-      // *(params) -> { iface } — typed by a constructor profile, not a cell
+      // (params) -> *{ iface } — typed by a constructor profile, not a cell
       if (ctorProfileAhead(pos)) {
         return withDefault({ name, type: parseType(), positional: true }, tryParseDefault());
       }
@@ -5530,7 +5520,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return AST.functionDecl('@' + op, cParams, [], { overloadMode, actorDef: actorNode });
       }
       const classNode = AST.actor('@' + op, { ...actorNode, overloadMode });
-      // Its singleton layer: `@C = *(params) -> { … } ^ { members }`.
+      // Its singleton layer: `@C = (params) -> *{ … } ^ { members }`.
       if (members) {
         classNode.membersClass = members.actor.name;
         if (constructorBody) constructorBody.push(AST.typedAssign(members.cell, null, AST.functionCallExpr(AST.identifier(members.actor.name), [])));
@@ -5553,15 +5543,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           throw new Error(`Public function param '${pName}' requires a type annotation`);
         }
       }
-    } else if (peek().type === 'STAR') {
-      // Public constructor: @Name = *{ body }
-      take(); // *
-      const { params: cParams, supertypes, nested } = parseConstructorAfterStar('@' + op);
-      const actorNode = { params: cParams, functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: cParams, constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes };
-      if (overloadMode !== 'create') {
-        return AST.functionDecl('@' + op, cParams, [], { overloadMode, actorDef: actorNode });
-      }
-      return AST.actor('@' + op, { ...actorNode, overloadMode });
     } else if (peek().type === 'LBRACE' || peek().type === 'DOT') {
       params = []; // no params — body follows directly
     } else {
@@ -5755,7 +5736,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return constraint;
   }
 
-  // ── Constructor `*(params) -> {...}` form helpers ─────────────────────────────
+  // ── Constructor `(params) -> *{...}` form helpers ─────────────────────────────
   // Parse a constructor's `(params)`; caller has consumed `(`. Consumes through `)`.
   // A constructor's params are a function's, and a param may also be an
   // actor reference given its interface: `name { @method: … }`.
@@ -5914,12 +5895,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // `$sub.` to it is unhandled (notes/reactive-reads-2026-12-04.md).
   const onceBody = (decl, once) => (once ? Object.assign(decl, { once: true }) : decl);
 
-  // `actor { … }` or `actor -> statement` at token index `i`: an actor literal
+  // `actor { … }`, `*{ … }` or `actor -> statement` at token index `i`: an actor literal
   // (define and instantiate). `actor` is a keyword only there.
-  function isSingletonStart(i = pos) { return isActorKw(tokens[i]) && ['LBRACE', '->', '-->'].includes(tokens[i + 1]?.type); }
+  function isSingletonStart(i = pos) { return (isActorKw(tokens[i]) && ['LBRACE', '->', '-->'].includes(tokens[i + 1]?.type)) || (tokens[i]?.type === 'STAR' && tokens[i + 1]?.type === 'LBRACE'); }
 
 
-  // The members of an inline singleton: \`actor { … }\`, \`actor -> statement\` (one statement, to
+  // The members of an inline singleton: \`actor { … }\` (\`*{ … }\`), \`actor -> statement\` (one statement, to
   // the end of its line), or lineal, \`actor -->\` (\`^ -->\` as a class's layer), to the closer of
   // \`name\`, its binding. \`cls\` is its hidden class.
   function parseSingletonMembers(cls, name) {
@@ -5954,9 +5935,56 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return { actor, cell: `${base}__class` };
   }
 
-  // `*(params) [->] {` at token index `i` — a delimited class header. After `=`,
-  // `^` or `<<`, a `*` can't be multiplication.
+  // An actor literal's head at token `i`: `*{` or `actor {`. The index of its `{`, or -1.
+  const actorLiteralAt = (i) => ((tokens[i]?.type === 'STAR' || isActorKw(tokens[i])) && tokens[i + 1]?.type === 'LBRACE' ? i + 1 : -1);
+  // A constructor at token `i`: a function answering a new actor
+  // (notes/a-constructor-is-a-function-returning-an-actor-2026-12-19.md). `(params) -> *{ … }`,
+  // `(params) -> actor { … }`, or a block body whose value is one, `(params) -> { …; *{ … } }`.
+  // `{ kind: 'direct' | 'block', end }`, `end` past its body; null for anything else.
+  function constructorFnAt(i) {
+    if (tokens[i]?.type !== 'LPAREN') return null;
+    let j = closeOfParams(i);
+    if (j === -1) return null;
+    j++;
+    // A second group binds fields of its `$new`: `(x)(:fr) -> *{ … }`.
+    if (tokens[j]?.type === 'LPAREN') {
+      const close = closeOfParams(j);
+      if (close !== -1 && tokens[close + 1]?.type === '->') j = close + 1;
+    }
+    // Its arrow left out, `(n Integer) *{ … }`: parsed as one, to say so.
+    if (tokens[j]?.type !== '->') {
+      const bare = actorLiteralAt(j);
+      return bare === -1 ? null : { kind: 'direct', end: braceGroupEnd(bare), noArrow: true };
+    }
+    j++;
+    const lit = actorLiteralAt(j);
+    if (lit !== -1) { const end = braceGroupEnd(lit); return end < 0 ? null : { kind: 'direct', end }; }
+    if (tokens[j]?.type !== 'LBRACE') return null;
+    const end = braceGroupEnd(j);
+    if (end < 0) return null;
+    return literalTailAt(j, end - 1) === -1 ? null : { kind: 'block', end };
+  }
+  // In the block whose braces are at `open` and `close`, the start of its last statement when
+  // that's an actor literal, or -1.
+  function literalTailAt(open, close) {
+    let k = close - 1;
+    while (k > open && ['NEWLINE', 'BLOCK_SEP', 'SEMICOLON'].includes(tokens[k].type)) k--;
+    if (tokens[k]?.type !== 'RBRACE') return -1;
+    // Back to the literal's `{`.
+    let depth = 0;
+    for (; k > open; k--) {
+      if (tokens[k].type === 'RBRACE') depth++;
+      else if (tokens[k].type === 'LBRACE' && --depth === 0) break;
+    }
+    const head = k - 1;
+    if (head <= open || actorLiteralAt(head) !== k) return -1;
+    return head - 1 === open || ['NEWLINE', 'BLOCK_SEP', 'SEMICOLON'].includes(tokens[head - 1].type) ? head : -1;
+  }
+
+  // A class's header at token index `i`: a constructor function (constructorFnAt), or the
+  // lineal `*(params) -->`. After `=`, `^` or `<<`, a `*` can't be multiplication.
   function isDelimitedClassStart(i = pos) {
+    if (constructorFnAt(i)) return true;
     if (tokens[i]?.type !== 'STAR' || tokens[i + 1]?.type !== 'LPAREN') return false;
     let j = i + 1;
     let depth = 0;
@@ -5971,34 +5999,58 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const close = closeOfParams(j);
       if (close !== -1 && ['LBRACE', '->', '-->'].includes(tokens[close + 1]?.type)) j = close + 1;
     }
-    if (tokens[j]?.type === '-->' || (tokens[j]?.type === 'NEWLINE' && tokens[j + 1]?.type === '-->')) return true;
-    if (tokens[j]?.type === '->') j++;
-    return tokens[j]?.type === 'LBRACE';
+    return tokens[j]?.type === '-->' || (tokens[j]?.type === 'NEWLINE' && tokens[j + 1]?.type === '-->');
   }
 
-  // Parse `*(params) [->] { body }` (see isDelimitedClassStart).
+  // Parse a class's header (see isDelimitedClassStart).
   function parseDelimitedClass(op) {
+    if (peek().type === 'LPAREN') return parseConstructorFn(op);
     expect('STAR');
     expect('LPAREN');
     const params = parseConstructorParenParams();
     // Its \`$new\`'s fields (notes/receiving-from-2026-11-30.md), carried on the list to
     // the class (AST.actor).
     if (requestGroupAhead()) Object.defineProperty(params, 'requestFields', { value: parseRequestFields(params), configurable: true, enumerable: false });
-    // The body follows the arrow: \`*(n Integer) -> { … }\`, or, lineal, \`-->\` (which may
-    // start the next line) and the members to the class's closer.
+    // Lineal: \`-->\` (which may start the next line) and the members to the class's closer.
     if (peek().type === 'NEWLINE' && tokens[pos + 1]?.type === '-->') skipNewlines();
-    if (peek().type === '-->') return { params, supertypes: [], nested: linealClassBody(op) };
-    if (peek().type !== '->') throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
-    take();
-    const nested = parseConstructorBody(op);
-    return { params, supertypes: [], nested };
+    return { params, supertypes: [], nested: linealClassBody(op) };
   }
 
-  // After a `*` that opens a constructor with no params (the caller has consumed it):
-  // \`*{ body }\`. (\`*(params) -> …\` goes through parseDelimitedClass.)
-  function parseConstructorAfterStar(op) {
-    const nested = parseConstructorBody(op);
-    return { params: [], supertypes: [], nested };
+  // The arrow after a constructor's params, before its actor.
+  function expectBodyArrow() {
+    if (peek().type !== '->') throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
+    take();
+  }
+  // A constructor written as a function (constructorFnAt): its params, and its actor's members.
+  // A block body's statements before its literal run as the actor's construction, so the
+  // literal reads them as it reads the params.
+  function parseConstructorFn(op) {
+    const shape = constructorFnAt(pos);
+    expect('LPAREN');
+    const params = parseConstructorParenParams();
+    if (requestGroupAhead()) Object.defineProperty(params, 'requestFields', { value: parseRequestFields(params), configurable: true, enumerable: false });
+    expectBodyArrow();
+    if (shape.kind === 'direct') {
+      take(); // * or actor
+      return { params, supertypes: [], nested: parseConstructorBody(op) };
+    }
+    const close = shape.end - 1;
+    const tail = literalTailAt(pos, close);
+    take(); // {
+    const setup = parseActorBody(() => pos === tail);
+    take(); // * or actor
+    take(); // {
+    const lit = parseActorBody(() => peek().type === 'RBRACE');
+    skipNewlines();
+    expect('RBRACE');
+    skipNewlines();
+    expect('RBRACE');
+    const nested = {};
+    for (const k of new Set([...Object.keys(setup), ...Object.keys(lit)])) {
+      nested[k] = Array.isArray(setup[k]) || Array.isArray(lit[k]) ? [...(setup[k] || []), ...(lit[k] || [])] : (lit[k] ?? setup[k]);
+    }
+    hoistNested(nested, op);
+    return { params, supertypes: [], nested };
   }
 
   function parseActorBody(isEnd) {
@@ -6199,7 +6251,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         else constructorBody.push(...parseUse());
         continue;
       }
-      // `new = *(params) -> { … }` in a singleton makes it a class; `new` is reserved
+      // `new = (params) -> *{ … }` in a singleton makes it a class; `new` is reserved
       // for that (src/singleton_classes.js).
       if (peek().type === 'KEYWORD' && peek().value === 'new') {
         let k = pos + 1;
@@ -6512,8 +6564,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             constructorBody.push(AST.typedAssign(op, null, AST.functionCallExpr(AST.identifier(cls), [])));
             continue;
           }
-          // Constructor: name = *(params) -> { body } | name = *(params) --> … | name = *{ body }
-          // Composed:    name = T ^ *(params) -> { ... } | name = A ^ B ^ *(params) -> { ... }
+          // Constructor: name = (params) -> *{ body } | name = *(params) --> … | name = () -> *{ body }
+          // Composed:    name = T ^ (params) -> *{ ... } | name = A ^ B ^ (params) -> *{ ... }
           //              name = A ^ B | name = C^ | name = C ^ *{ ... } | ... ^ { members }
           const _isDelimitedClass = !_composes && isDelimitedClassStart();
           // \`name = *T(…)\` is a cell's construction, not a class (a class's \`*\` is followed by its
@@ -6525,16 +6577,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             constructorBody.push(AST.refDecl(op, typeName, parseCellConstruction(typeName)));
             continue;
           }
-          if (_composes || _isDelimitedClass || peek().type === 'STAR') {
+          if (_composes || _isDelimitedClass) {
             let cParams, supertypes, nested, members = null;
             const _at = pos;
             if (_composes) {
               ({ params: cParams, supertypes, nested, members } = parseComposition(op));
-            } else if (_isDelimitedClass) {
-              ({ params: cParams, supertypes, nested } = parseDelimitedClass(op));
             } else {
-              take(); // *
-              ({ params: cParams, supertypes, nested } = parseConstructorAfterStar(op));
+              ({ params: cParams, supertypes, nested } = parseDelimitedClass(op));
             }
             const actorNode2 = { params: cParams, functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: cParams, constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes };
             if (_identOverloadMode !== 'create') {
@@ -6543,7 +6592,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             } else {
               nestedActors.push(AST.actor(op, { ...actorNode2, overloadMode: _identOverloadMode }));
               if (_chain?.namesOnly) Object.defineProperty(nestedActors[nestedActors.length - 1], 'nameChainAt', { value: _at });
-              // Its singleton layer: `C = *(params) -> { … } ^ { members }`.
+              // Its singleton layer: `C = (params) -> *{ … } ^ { members }`.
               if (members) {
                 nestedActors.push(members.actor);
                 nestedActors[nestedActors.length - 2].membersClass = members.actor.name;
@@ -6988,7 +7037,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         dependencies.push(dep);
         hidden.set(u.source, dep);
       }
-      if (u.shape?.valueType) throw new Error(`'${shown(u)} as ${u.shape.valueType}': a 'use(…)' is an actor, claimed with '{ … }' or '*(…) -> { … }'`);
+      if (u.shape?.valueType) throw new Error(`'${shown(u)} as ${u.shape.valueType}': a 'use(…)' is an actor, claimed with '{ … }' or '(…) -> *{ … }'`);
       const claim = claimOf(u.shape);
       if (Object.keys(claim).length > 0) {
         const has = dep.interface || dep.constructorParams;
@@ -7040,7 +7089,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
   }
 
-  // `as` on a source claims its shape: `#`, `{ iface }`, `*(params) -> { iface }`,
+  // `as` on a source claims its shape: `#`, `{ iface }`, `(params) -> *{ iface }`,
   // or a value's type.
   function parseUseShape() {
     if (!(peek().type === 'KEYWORD' && peek().value === 'as')) return null;
@@ -7092,7 +7141,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const name = take().value;
     if (pos === eq) return { kind: 'name', name };
     if (peek().type === 'LBRACE' || peek().type === 'LPAREN') {
-      throw new Error(`In '${shown()}', a shape is claimed on the source: 'use ${name} = … as ${peek().type === 'LBRACE' ? '{ … }' : '*(…) -> { … }'}'`);
+      throw new Error(`In '${shown()}', a shape is claimed on the source: 'use ${name} = … as ${peek().type === 'LBRACE' ? '{ … }' : '(…) -> *{ … }'}'`);
     }
     const type = parseUseType();
     if (pos !== eq) throw new Error(`Unexpected ${peek().type} before '=' in '${shown()}'`);
@@ -7139,7 +7188,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const [head, member] = [throughBinding(segs[0], shown), segs[1]];
     if (target.kind === 'destructure') {
       if (member !== undefined) throw new Error(`'${shown}': a destructure from '${showSource(segs)}' isn't supported yet — destructure '${showSeg(head)}': 'use :${isBvName(member) ? member : nameFor(member)}, … = ${showSeg(head)}'`);
-      if (shape?.valueType) throw new Error(`'${shown}': a destructure's source is an actor, claimed with '{ … }' or '*(…) -> { … }'`);
+      if (shape?.valueType) throw new Error(`'${shown}': a destructure's source is an actor, claimed with '{ … }' or '(…) -> *{ … }'`);
       return { kind: 'destructure', head, entries: target.entries, shape };
     }
     if (target.type && shape) {
@@ -7365,7 +7414,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   }
 
   // ── File-level header entries ──────────────────────────────────────────
-  // Shared by the file header's braced and lineal forms, \`*( ... ) -> { … }\` and \`*( ... ) -->\`
+  // Shared by the file header's braced and lineal forms, \`( ... ) -> *{ … }\` and \`*( ... ) -->\`
   // header. Parses entries until `isEnd()`, pushing service/constructor
   // dependencies and scalar file-params onto `dependencies`.
   const tokText = (tok) => {
@@ -7592,7 +7641,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         dependencies.push(AST.dependency(alias, { interface: iface, path, destructures }));
         continue;
       }
-      throw new Error(`File-level dependency '${alias}' requires #, { iface }, or *(ctor params) -> { iface }`);
+      throw new Error(`File-level dependency '${alias}' requires #, { iface }, or (ctor params) -> *{ iface }`);
     }
   }
 
@@ -7640,7 +7689,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return;
     }
     if (linealHeader) return; // lineal body: parsed by subsequent iterations
-    throw new Error(`file-level class header requires a body — use '*( ... ) -> { ... }' or '*( ... ) -->'`);
+    throw new Error(`file-level class header requires a body — use '( ... ) -> *{ ... }' or '*( ... ) -->'`);
   }
 
   // A type read from a document's text has no source line to name.
@@ -7684,16 +7733,29 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
 
     // ── File-level constructor header — delimited ─────────────────────────
-    //   *( "/path": Alias ) -> { body }                  — service ref, fetched externally
-    //   *( "/path": Alias { iface } ) -> { body }        — service ref, inline interface
-    //   *( "/path": Alias *(p: Type) -> { iface } ) -> { body } — inline manifest
-    //   *( name: Type ) -> { body }
+    //   ( "/path": Alias ) -> *{ body }                  — service ref, fetched externally
+    //   ( "/path": Alias { iface } ) -> *{ body }        — service ref, inline interface
+    //   ( "/path": Alias (p: Type) -> *{ iface } ) -> *{ body } — inline manifest
+    //   ( name: Type ) -> *{ body }
     if (isDelimitedClassStart()) {
       if (headerSeen) {
-        throw new Error(`Multiple constructor headers are not allowed — combine all dependencies into a single *( ... ) -> { ... } header`);
+        throw new Error(`Multiple constructor headers are not allowed — combine all dependencies into a single ( ... ) -> *{ ... } header`);
       }
       headerSeen = true;
       fileKind = 'factory';
+      // `( params ) -> *{ body }`: the file is a constructor, a function answering an actor.
+      const shape = constructorFnAt(pos);
+      if (shape) {
+        if (shape.kind !== 'direct') throw new Error(`A file's constructor answers its actor directly: '( params ) -> *{ body }'`);
+        consume(); // (
+        skipNewlines();
+        parseFileHeaderEntries(() => peek().type === 'RPAREN');
+        expect('RPAREN');
+        expectBodyArrow();
+        take(); // * or actor
+        parseFileHeaderBody(false);
+        continue;
+      }
       take(); // *
       consume(); // (
       skipNewlines();
@@ -7701,38 +7763,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       expect('RPAREN');
       // \`-->\`: the rest of the file is the body.
       if (peek().type === 'NEWLINE' && tokens[pos + 1]?.type === '-->') skipNewlines();
-      if (peek().type === '-->') { take(); linealBodyOnNextLine(); skipBlanks(); parseFileHeaderBody(true); continue; }
-      if (peek().type !== '->') throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
-      take();
-      parseFileHeaderBody(false);
-      continue;
-    }
-
-    // ── File-level class header — no-params delimited form ─────────────────
-    //   * { body }
-    // Any other non-lone `*` here (e.g. `* = body`) is rejected by
-    // parseConstructorAfterStar.
-    if (peek().type === 'STAR') {
-      if (headerSeen) {
-        throw new Error(`Multiple constructor headers are not allowed — combine all dependencies into a single header`);
-      }
-      headerSeen = true;
-      fileKind = 'factory';
-      take(); // *
-      const { params, nested } = parseConstructorAfterStar('<file-class>');
-      actors.push(AST.actor(null, {
-        functions: nested.functions,
-        stateVarDecls: nested.stateVarDecls,
-        initBody: nested.initBody,
-        initParams: params,
-        constructorBody: nested.constructorBody,
-        asClauses: nested.asClauses,
-      }));
-      actors.push(...nested.nestedActors);
+      take(); // -->
+      linealBodyOnNextLine();
       skipBlanks();
-      if (peek().type !== 'EOF') {
-        throw new Error(`unexpected content after file-level class body — body must be the entire file`);
-      }
+      parseFileHeaderBody(true);
       continue;
     }
 

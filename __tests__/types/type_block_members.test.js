@@ -90,7 +90,7 @@ describe("self in a type's block", () => {
       @wrap = (t Text) -> self("[#{t}]")
       @pair = (self(a), b Text) -> "#{a}+#{b}"
     }
-    W = *{
+    W = () -> *{
       term Tag(Text) {
         @make = (t Text) -> self("<#{t}>")
         @raw = self(t) -> t

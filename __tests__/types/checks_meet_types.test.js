@@ -37,7 +37,7 @@ describe('a bind checked against its value\'s type', () => {
 
   it('a name a destructure of an instance\'s call gave', () => {
     expect(() => compileSource(`
-      Box = *{ @pair = { return 1, "x" } }
+      Box = () -> *{ @pair = { return 1, "x" } }
       bx = Box()
       @go = {
         a, b = bx.pair()

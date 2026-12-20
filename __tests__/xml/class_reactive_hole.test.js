@@ -17,7 +17,7 @@ const remotes = [{ path: 'Scene', service: HOST }];
 describe('a reactive hole in an element a class instance\'s function makes', () => {
   const script = `
     use :node = "Scene"
-    Box = *(initial Text) -> {
+    Box = (initial Text) -> *{
       text *Text = initial
       @make = () -> <node>{{ text }}</node>
       @shout = () -> <node>{{ text + "!" }}</node>
@@ -41,7 +41,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       return b.make()
     }
 
-    Shown = *(initial Text) -> {
+    Shown = (initial Text) -> *{
       text *Text = initial
       as node = () -> <node>[{{ text }}]</node>
     }

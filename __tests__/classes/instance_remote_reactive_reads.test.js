@@ -4,7 +4,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 // read's replies, its first and each later one, as one reading the actor directly does.
 const script = `
   use Store = "/store"
-  Col = *(@name: Text) -> {
+  Col = (@name: Text) -> *{
     @size = { Store.count(name) }
   }
   col = Col(name: "a")

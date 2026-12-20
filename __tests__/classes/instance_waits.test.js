@@ -5,7 +5,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 // instance is back.
 const script = `
   use Store = "/store"
-  Col = *(@name: Text) -> {
+  Col = (@name: Text) -> *{
     @label = { Store.label(name) }
   }
   col = Col(name: "a")

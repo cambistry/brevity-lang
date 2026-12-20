@@ -942,7 +942,7 @@ function validateProgram(ast, options = {}) {
     if (d.constructorParams) factoryDecls[d.name] = d.constructorParams;
   }
   // Collect dep names whose manifest is provided inline by a constructor
-  // coercion (`Coerced = Dep as *(ctor params) -> { iface }`). These are exempt from
+  // coercion (`Coerced = Dep as (ctor params) -> *{ iface }`). These are exempt from
   // the bare-* / # interface check below.
   const coercedDeps = new Set();
   for (const actor of ast.actors) {
@@ -1466,7 +1466,7 @@ function validateProgram(ast, options = {}) {
       const mode = actor.overloadMode || 'create';
       if (mode === 'create') {
         if (ctorCreated.has(actor.name)) {
-          throw new Error(`Duplicate definition of '${actor.name}' — use '<< *(params) -> { body }' to add an overload clause`);
+          throw new Error(`Duplicate definition of '${actor.name}' — use '<< (params) -> *{ body }' to add an overload clause`);
         }
         ctorCreated.add(actor.name);
       } else {
@@ -1543,7 +1543,7 @@ function validateProgram(ast, options = {}) {
   const actorByName = new Map(ast.actors.filter(a => a.name).map(a => [a.name, a]));
 
   // ── Manifest-declared classes: synthesise actor-shaped nodes ───────────────
-  // `parseInterface` collects `Name *([Sup |] params) -> { body }` entries
+  // `parseInterface` collects `Name ([Sup |] params) -> *{ body }` entries
   // under `parsed.__types`. We materialise them as actor-shaped records so
   // resolveSuperclassChain / isAssignable can walk cross-service inheritance
   // (e.g. HTML.Div → HTML.Element) without special-casing remote types.
@@ -1644,7 +1644,7 @@ function validateProgram(ast, options = {}) {
     for (const n of actor.forwardFns || []) if (n.startsWith('@')) flat.add(n);
     actorMethodsFlat.set(actor.name, flat);
   }
-  // Fold in methods and accessors from overload clauses (`Name << *(..) -> {}` / `Name >> *(..) -> {}`).
+  // Fold in methods and accessors from overload clauses (`Name << (..) -> *{}` / `Name >> (..) -> *{}`).
   // Each clause lives as a FunctionDecl with an actorDef attached; its methods are
   // reachable at runtime via dispatch, so union them into the base type's method set.
   for (const actor of ast.actors) {
@@ -1662,7 +1662,7 @@ function validateProgram(ast, options = {}) {
   // ── Constructor clause signatures per actor ──────────────────────────
   // Each actor has one "base" clause (its declared initParams merged with
   // inherited params via the superclass chain) plus zero or more overload
-  // clauses (`Name << *(..) -> {}` / `Name >> *(..) -> {}`). A call matches the type if it
+  // clauses (`Name << (..) -> *{}` / `Name >> (..) -> *{}`). A call matches the type if it
   // fits AT LEAST ONE clause's required-params and positional arity.
   const mergeInheritedParams = (actor) => {
     const own = actor.initParams || [];
@@ -1676,9 +1676,9 @@ function validateProgram(ast, options = {}) {
     actorConstructorSigs.set(actor.name, [{ params: mergeInheritedParams(actor) }]);
   }
   // Overload clauses (Name << *(..)) — append to the base entry. If no named
-  // actor exists (Function() pattern: `Name = Function(); Name << *(..) -> {}`),
+  // actor exists (Function() pattern: `Name = Function(); Name << (..) -> *{}`),
   // start the entry fresh so the name still resolves as a constructor.
-  // An overload clause may itself inherit: `Sub << Base ^ *(...) -> {}`, so its params
+  // An overload clause may itself inherit: `Sub << Base ^ (...) -> *{}`, so its params
   // also need merging with its own superclass chain.
   for (const actor of ast.actors) {
     for (const fn of (actor.functions || [])) {
@@ -2024,6 +2024,7 @@ function validateProgram(ast, options = {}) {
   checkUniqueNames(ast);
   checkListElements(ast);
   checkReplyAnnotations(ast);
+  checkSingletonCalls(ast);
   // A value no rule types (notes/typed-tree-one-typer-2026-12-12.md): after the checks, so a
   // check's own message comes first.
   if (untyped) throw new Error(`No type for this ${untyped.type}${untyped.line ? ` (line ${untyped.line})` : ''}`);
@@ -3779,8 +3780,8 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
       } else {
         throw new Error(
           `Cannot construct '${depName}' — its dependency declaration has no constructor signature. ` +
-          `Use '*( "path": ${depName} # ) -> { ... }' with a manifest in options.remotes, ` +
-          `or '*( "path": ${depName} *(param: Type) -> { ... } ) { ... }' inline.`,
+          `Use '( "path": ${depName} # ) -> *{ ... }' with a manifest in options.remotes, ` +
+          `or '( "path": ${depName} (param: Type) -> *{ ... } ) -> *{ ... }' inline.`,
         );
       }
     }
@@ -4239,6 +4240,32 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
 // A List's elements are values, and a tuple is a form, not a value of a type
 // (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md): no List is typed to a shape, and none
 // is built of tuples, written in place or held in a name.
+// An actor literal bound to a name (`S = *{ … }`, `S = actor { … }`) is an actor, made once: it
+// isn't a function, so `S()` is refused
+// (notes/a-constructor-is-a-function-returning-an-actor-2026-12-19.md).
+function checkSingletonCalls(ast) {
+  const strip = (n) => n.replace(/^[@#]/, '');
+  const singletons = new Set((ast.actors || []).filter(a => a.singletonOf && !a.membersOf).map(a => strip(a.singletonOf)));
+  // A class or a function of that name elsewhere is what such a call names.
+  for (const a of ast.actors || []) {
+    if (a.name && !a.singletonOf) singletons.delete(strip(a.name));
+    for (const fn of a.functions || []) if (fn.name) singletons.delete(strip(fn.name));
+  }
+  if (!singletons.size) return;
+  const seen = new Set();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && singletons.has(n.callee.name)) {
+      const line = n.callee.loc?.line ?? n.line;
+      throw new Error(`'${n.callee.name}' is an actor, made where it's bound: it isn't a function, so it isn't called — write '${n.callee.name} = () -> *{ … }' for a constructor${line ? ` (line ${line})` : ''}`);
+    }
+    for (const k of Object.keys(n)) if (k !== 'binding' && k !== 'declares') walk(n[k]);
+  };
+  for (const a of ast.actors || []) { walk(a.functions); walk(a.constructorBody); walk(a.initBody); }
+}
+
 function checkListElements(ast) {
   const refuse = () => { throw new Error("a List's elements are values, never a tuple"); };
   const ofShape = (t) => {

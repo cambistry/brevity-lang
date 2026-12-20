@@ -9,7 +9,7 @@ import { document as FILE } from '../../opre/file.mjs';
 const script = `
   use File
   open = (n Text) -> File("./#{n}")
-  Reader = *() -> {
+  Reader = () -> *{
     make = (n Text) -> File("./#{n}")
     @read = (n Text) -> {
       f = make(n)

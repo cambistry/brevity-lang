@@ -115,7 +115,7 @@ describe("set operation", () => {
       return result: x, name: s
     end @fromCall!
 
-    Holder = *(k Integer) -> { @get = () -> k }
+    Holder = (k Integer) -> *{ @get = () -> k }
     held *Integer = 0
     @fromInstance! = () -->
       h = Holder(5)
@@ -407,7 +407,7 @@ describe("set — public refs ($set. to :name, silent)", () => {
 
   it("set on child actor via wrapper (in-script class, self-send)", async () => {
     const inner = `
-      C = * { @val *Integer = 0 }
+      C = () -> *{ @val *Integer = 0 }
 
       @writeRead = () -->
         c = C()

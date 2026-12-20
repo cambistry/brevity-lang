@@ -122,7 +122,7 @@ describe('an actor\'s entries on the wire', () => {
 // One script for the describes whose actor makes a `C` and reaches its entries.
 const made = String.raw`
     use Svc = "./svc" as { put! (*Text, Text) => () }
-    C = *{
+    C = () -> *{
       @log *List[Text] = []
       @[key Text] = { return "#{key}!" }
       set @[key Text] = (v Text) -> { @log <- List.append(@log, "#{key}=#{v}") }
@@ -303,7 +303,7 @@ describe('an actor\'s entries — compile errors', () => {
 
   it('an actor\'s entry without a sigil is public too', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         [key Text] = { return key }
       }
     `)).toThrow("'[key]': an actor's entry is public: declare it '@[key]'");
@@ -331,7 +331,7 @@ describe('an actor\'s entries — compile errors', () => {
 
   it('a key of another type', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @[key Text] = { return "x" }
       }
       c = C()
@@ -344,7 +344,7 @@ describe('an actor\'s entries — compile errors', () => {
 
   it('an actor with no [key]', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @n *Integer = 1
       }
       c = C()
@@ -370,7 +370,7 @@ describe('an actor\'s entries — compile errors', () => {
 
   it('an entry granted for writes goes to a \`*\` param', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @[key Text] = { return "x" }
       }
       c = C()
@@ -384,7 +384,7 @@ describe('an actor\'s entries — compile errors', () => {
 
   it('an entry granted for reads goes to a \`&\` param', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @[key Text] = { return "x" }
         set @[key Text] = (v Text) -> { return }
       }
@@ -398,7 +398,7 @@ describe('an actor\'s entries — compile errors', () => {
 
   it('an actor with no set [key]', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @[key Text] = { return "x" }
       }
       c = C()

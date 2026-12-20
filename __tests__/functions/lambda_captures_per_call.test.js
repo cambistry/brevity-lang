@@ -69,7 +69,7 @@ describe('a lambda captures its own call\'s values', () => {
 // a captured actor's reply, a Float. Given to a map, it may reply a captured name, not its param.
 describe('a lambda local replying what it captures', () => {
   const script = `
-    Box = *{ @who = { return "box" } }
+    Box = () -> *{ @who = { return "box" } }
     @list = (n Integer) -> {
       xs List[Integer] = [n, 2]
       p = () -> { return xs }

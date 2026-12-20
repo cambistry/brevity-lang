@@ -24,7 +24,7 @@ describe('a function reads its request\'s fr', () => {
       z Text = g()
       return z
     }
-    Box = *{
+    Box = () -> *{
       @tell = { x Text = who2(); return x }
       who2 = ()(:fr) -> { return fr }
       @asked = ()(:fr) -> { return fr }
@@ -93,7 +93,7 @@ describe('a function reads its request\'s fr', () => {
 
 describe('a constructor reads its $new\'s fr', () => {
   const script = `
-    @Box = *(value Integer)(:fr) -> {
+    @Box = (value Integer)(:fr) -> *{
       maker Text = fr
       @maker = { return maker }
     }

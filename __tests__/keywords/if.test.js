@@ -147,7 +147,7 @@ describe('if — runtime', () => {
       end square
 
     \ a new name inside a branch
-    @Box = *{
+    @Box = () -> *{
       @one = { return 1 }
       @rebound = (c Boolean) -> {
         r = 5
@@ -1822,7 +1822,7 @@ describe('if — `-> v` is not a return', () => {
 
   it('in a constructor block', () => {
     expect(() => compileSource(`
-      C = *(a Integer) -> {
+      C = (a Integer) -> *{
         if (a > 10) -> "big"
         @get = () -> a
       }

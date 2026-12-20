@@ -54,7 +54,7 @@ describe('type authority tag — perspective translation (browser)', () => {
   // Two parents: the file actor that made the `@Box` actor, then the harness.
   describe('class tags', () => {
     const source = `
-      @Box = *{
+      @Box = () -> *{
         n *Integer = 0
 
         @bump! = { n <- n + 1 }

@@ -60,7 +60,7 @@ describe('structure — runtime', () => {
       return w(1, "h")
     }
     @inPrivate = { return restHelper() }
-    RestK = *{
+    RestK = () -> *{
       @k = () -> {
         w = (...a) -> a[1]
         return w(1, "k")

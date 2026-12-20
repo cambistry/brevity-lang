@@ -68,7 +68,7 @@ describe('a value nothing uses', () => {
 
   it('is refused in a class\'s block', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         n *Integer = 0
         "hello"
       }

@@ -1,15 +1,15 @@
 # Actors with a `new`
 
-LLM orientation: this directory covers actor construction — constructor headers and params, subclassing, the parent layer (`base`), optional args, accessors, actors as values, and remote actor surfaces. There is no `class` declaration; there are **actors**, and class is a relationship between them: `T = *(…) -> { … }` declares the actor `T`, whose `new` builds others, and those are of class `T`. "Class" names only that relationship (notes/actors-not-classes-2026-11-18.md).
+LLM orientation: this directory covers actor construction — constructor headers and params, subclassing, the parent layer (`base`), optional args, accessors, actors as values, and remote actor surfaces. There is no `class` declaration; there are **actors**, and class is a relationship between them: `T = (…) -> *{ … }` declares the actor `T`, whose `new` builds others, and those are of class `T`. "Class" names only that relationship (notes/actors-not-classes-2026-11-18.md).
 
 ## Current Model
 
 - An actor with a `new` defines the shape of the actors it builds.
-- `T = * { ... }` declares one whose `new` takes no args.
-- `T = *(x Integer, label: Text) -> { ... }` accepts positional and named params.
+- `T = () -> *{ ... }` declares one whose `new` takes no args.
+- `T = (x Integer, label: Text) -> *{ ... }` accepts positional and named params.
 - Params can have defaults: `x Integer = 0`, `label: Text = "hi"`.
 - Constructor params are private unless published with `@name`, which adds an accessor.
-- Subclasses use `Parent ^ *(own params) -> { super(…) … }`: a constructor of its own takes its own params only, and `super` runs the parent's constructor at that line ([`super.test.js`](super.test.js)). Bare `super` passes the args as received, `super()` none, `super[A](…)` one of several parents. Never calling it builds no base, legal only when the subclass defines the parent's whole public interface. Several parents join with `^`; `D = C^` is a subclass with no changes, which takes its parent's params.
+- Subclasses use `Parent ^ (own params) -> *{ super(…) … }`: a constructor of its own takes its own params only, and `super` runs the parent's constructor at that line ([`super.test.js`](super.test.js)). Bare `super` passes the args as received, `super()` none, `super[A](…)` one of several parents. Never calling it builds no base, legal only when the subclass defines the parent's whole public interface. Several parents join with `^`; `D = C^` is a subclass with no changes, which takes its parent's params.
 - `base::h()` / `base.a()` / `base[T]::h()` reach the parent layer ([`base.test.js`](base.test.js)).
 - In a function, `super` is the parent layer's same function: `base::h(…)` in `h`, `base.h(…)` in `@h`; bare passes the args as received ([`super.test.js`](super.test.js)).
 - `f << clause` on an inherited name adds to the parent's overload: the parent's clauses are tried first, then the subclass's; `super` in an added clause dispatches over the parent's clauses only ([`super.test.js`](super.test.js)).
@@ -21,21 +21,21 @@ LLM orientation: this directory covers actor construction — constructor header
 ## Canonical Examples
 
 ```brevity
-Greeter = * {
+Greeter = () -> *{
   @hello = () -> greeting: "hi"
 }
 
-Point = *(x Integer, y Integer) -> {
+Point = (x Integer, y Integer) -> *{
   @sum = () -> total: (x + y)
 }
 
-Child = Point ^ *(x Integer, y Integer, label: Text) -> {
+Child = Point ^ (x Integer, y Integer, label: Text) -> *{
   super(x, y)
   @label = () -> :label
 }
 ```
 
-In `T = *( ... ) -> { ... }`, the `( ... )` is the **class header** and the `{ ... }` the **constructor block**, where state cells, handlers and projections live. With no params it's `T = *{ ... }`.
+In `T = ( ... ) -> *{ ... }`, the `( ... )` is the **class header** and the `{ ... }` the **constructor block**, where state cells, handlers and projections live. With no params it's `T = () -> *{ ... }`.
 
 ## Subclasses in detail
 
@@ -44,11 +44,11 @@ In `T = *( ... ) -> { ... }`, the `( ... )` is the **class header** and the `{ .
 A subclass with a constructor of its own takes its own params only, and builds its base with `super`: the parent's constructor runs at that line, with the args it passes. A base name read above the line is an error.
 
 ```brevity
-Tagged = Box ^ *(tag Text, value Integer) -> {
+Tagged = Box ^ (tag Text, value Integer) -> *{
   super(value * 2)      \ Box's constructor runs here
   @tag = () -> tag
 }
-Same = Box ^ *(value Integer) -> { super }   \ the args as received
+Same = Box ^ (value Integer) -> *{ super }   \ the args as received
 ```
 
 Bare `super` passes the constructor's args as received, `super()` none, and `super[A](…)` builds parent `A` when there are several. It's called once on every path, or on none: not in a loop, not twice, and not on only one branch of an `if`. A constructor that never calls it builds no base: the parent's state isn't there and its constructor doesn't run. That's legal only when the subclass defines the parent's whole public interface (each public function and cell, by name and arity), so it still stands in for the parent; it can't use the parent's other names, `super`, `base::` or `base.`. The parent's class block is still reachable. A subclass with no constructor of its own (`Box^`, `A ^ B`, `Box ^ *{ … }` with no `super`) takes its parents' params.
@@ -56,8 +56,8 @@ Bare `super` passes the constructor's args as received, `super()` none, and `sup
 The parent's constructor body runs at the `super` line (first, for a subclass with no constructor of its own), and may reach the subclass through late-bound names. A path from it to a cell declared below that line is a compile error, followed through calls and overrides, and across parents: one parent's body can't reach, through the child, a cell of a parent built below it.
 
 ```brevity
-T = *{ got Integer = probe(); probe = () -> 0 }
-U = T ^ *(k Integer) -> {
+T = () -> *{ got Integer = probe(); probe = () -> 0 }
+U = T ^ (k Integer) -> *{
   super()
   marker Integer = k     \ error: T's body calls probe at the super line
   probe = () -> marker      \ fix: declare marker above super
@@ -75,12 +75,12 @@ Over = Box ^ *{
 
 With several parents, write `super[A](…)`. `super` can't be declared or set, and `super.x` / `super::x` aren't forms: those are `base.x` / `base::x`.
 
-A class's members block (`C = *(…) -> { … } ^ { members }`) is its class block. A subclass with a block of its own extends its parent's block by delegation: the two are separate actors, and the parent's functions aren't copied. As it's built, the block registers with the parent block (`$extend`, with the parent's names it overrides or redeclares). A call to it for a function it doesn't define runs at the parent, for it (`as`): late-bound, so the parent's code uses the block's overrides and the cells it redeclares, by calling back to it. A cell it doesn't redeclare is the parent block's one cell, read and written there; one it redeclares is its own. `super` in a block's function, and `base::h()`, run the parent block's same function for it; `base::count` is the parent block's own cell; `A.f()` named explicitly runs as the parent, with the parent's own names. An actor of the class reaches an inherited block cell through its own class's block, which forwards it.
+A class's members block (`C = (…) -> *{ … } ^ { members }`) is its class block. A subclass with a block of its own extends its parent's block by delegation: the two are separate actors, and the parent's functions aren't copied. As it's built, the block registers with the parent block (`$extend`, with the parent's names it overrides or redeclares). A call to it for a function it doesn't define runs at the parent, for it (`as`): late-bound, so the parent's code uses the block's overrides and the cells it redeclares, by calling back to it. A cell it doesn't redeclare is the parent block's one cell, read and written there; one it redeclares is its own. `super` in a block's function, and `base::h()`, run the parent block's same function for it; `base::count` is the parent block's own cell; `A.f()` named explicitly runs as the parent, with the parent's own names. An actor of the class reaches an inherited block cell through its own class's block, which forwards it.
 
 `class::base` is the running class's parent (Ruby's `self.class.superclass`): in `T`'s code running for a `U`, it's `T`. `class::base::h()` reaches the parent's class-block `h`, `class::base.f()` its public `@f`, and `class::base(…)` builds a separate actor of the parent class. With several parents, write the parent's name. `class.base` is still a public member `@base`.
 
 ```brevity
-A = *{} ^ { count *Integer = 10; @f = () -> count }
+A = () -> *{} ^ { count *Integer = 10; @f = () -> count }
 B = A ^ { count *Integer = 20; @f = { x Integer = super + 1; return x } }   \ B.f() is 21
 ```
 

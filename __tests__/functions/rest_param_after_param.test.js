@@ -11,7 +11,7 @@ describe('a rest param after another param', () => {
       return 0
     }
     @first = (n Integer, ...xs) -> n
-    C = *() -> {
+    C = () -> *{
       @g = (n Integer, ...xs) -> {
         if n > 0 { return 1 }
         return 0

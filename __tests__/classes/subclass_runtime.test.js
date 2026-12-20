@@ -11,10 +11,10 @@ import { expectBehavior } from '../helpers.js';
 
 const script = String.raw`
   \ Inherited method on subclass value
-  T = *(x Integer) -> {
+  T = (x Integer) -> *{
     @a = () -> result: x as Integer
   }
-  U = T ^ *(x Integer, y Integer) -> {
+  U = T ^ (x Integer, y Integer) -> *{
     super(x)
     @b = () -> result: y as Integer
   }
@@ -32,7 +32,7 @@ const script = String.raw`
   end @callOwn
 
   \ Override fires on the subclass actor
-  Over = * {
+  Over = () -> *{
     @a = () -> result: 1
   }
   OverSub = Over ^ *{
@@ -52,7 +52,7 @@ const script = String.raw`
   end @subCall
 
   \ Inherited state
-  Counter = *{
+  Counter = () -> *{
     a *Integer = 0
     @add! = (i Integer) -> { a <- a + i }
     @get = { return a }
@@ -114,7 +114,7 @@ const script = String.raw`
     return n
   }
 
-  Two = *{
+  Two = () -> *{
     a *Integer = 2
   }
   Tens = Two ^ *{
@@ -128,7 +128,7 @@ const script = String.raw`
     return n
   }
 
-  Base = *{
+  Base = () -> *{
     label Text = "base"
     size Integer = Text.size(label)
     @size = () -> size
@@ -155,7 +155,7 @@ const script = String.raw`
     return n
   }
 
-  Published = *{
+  Published = () -> *{
     @a *Integer = 3
   }
   ExposedSub = Published ^ *{}
@@ -168,7 +168,7 @@ const script = String.raw`
     return x * 10 + y
   }
 
-  Seeded = *(n Integer) -> {
+  Seeded = (n Integer) -> *{
     a *Integer = n
     @get = { return a }
   }
@@ -181,7 +181,7 @@ const script = String.raw`
   }
 
   \ A subclass's actor where its parent is expected
-  @PT = *{
+  @PT = () -> *{
     @get = { return 1 }
   }
   @PU = @PT ^ *{

@@ -9,7 +9,7 @@ describe('a reply comes from where its request went', () => {
     @a *Integer = 1
     @put! = (v Integer) -> { @a <- v }
     @get = () -> @a
-    @Box = *(n Integer) -> {
+    @Box = (n Integer) -> *{
       @n *Integer = n
     }
   `;

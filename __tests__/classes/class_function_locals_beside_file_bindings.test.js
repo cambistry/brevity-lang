@@ -6,12 +6,12 @@ import { expectBehavior } from '../helpers.js';
 describe('a class function\'s locals beside a file binding of the name', () => {
   const script = String.raw`
     pair = () -> { return 1, 2 }
-    Box = *{ @get = { return 20 } }
+    Box = () -> *{ @get = { return 20 } }
     b = Box()
     k = Box()
     y = Box()
 
-    Run = *{
+    Run = () -> *{
       @destructured = {
         a Integer, b Integer = pair()
         return a + b

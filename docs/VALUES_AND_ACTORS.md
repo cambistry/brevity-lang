@@ -35,7 +35,7 @@ p = Point(1, 2)
 An **actor with a `new`** makes actors:
 
 ```brevity
-Counter = *(start Integer) -> {
+Counter = (start Integer) -> *{
   count *Integer = start
 
   @inc! = () -> { count <- count + 1 }
@@ -45,7 +45,7 @@ Counter = *(start Integer) -> {
 c = Counter(0)
 ```
 
-`c` holds an actor's address. The actor has its own `count`, a mailbox for messages, and a public face of two functions. The `*` before the parameter list is what says "this makes actors".
+`c` holds an actor's address. The actor has its own `count`, a mailbox for messages, and a public face of two functions. `Counter` is a function answering `*{ … }`, an actor literal: each call makes a new actor, and the literal reads the call's params. Bound to a name on its own, `S = *{ … }` is one actor, a singleton, and isn't called.
 
 `Counter` is an actor too, and the actors it builds are of class `Counter`. A class is that relationship between an actor and its maker, not a separate kind of thing, and there's no `class` keyword to declare one. Like any actor, `Counter` can be held as a value: `k = Counter` holds its address, typed `Actor`. On the wire an actor that a `new` built is tagged with its maker, `:Counter`. One that no `new` built — `Counter` itself, a singleton, the file — is tagged `*`.
 

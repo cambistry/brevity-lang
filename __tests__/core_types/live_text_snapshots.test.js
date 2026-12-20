@@ -14,7 +14,7 @@ describe('a snapshot of a changing cell in live text', () => {
     n *Integer = 0
     seen *Text = ""
     label = "x was #{ x }, n {{ n }}"
-    Watcher = *(t &Text) -> {
+    Watcher = (t &Text) -> *{
       sub t, (v Text) -> { seen <- v }
     }
     @template = () -> "t: x #{ x }, n {{ n }}"
@@ -83,10 +83,10 @@ describe('a live string made by a function, at each call', () => {
     seenA *Text = ""
     seenB *Text = ""
     greet = () -> "#{ count } then {{ count }}"
-    WatchA = *(t &Text) -> {
+    WatchA = (t &Text) -> *{
       sub t, (v Text) -> { seenA <- v }
     }
-    WatchB = *(t &Text) -> {
+    WatchB = (t &Text) -> *{
       sub t, (v Text) -> { seenB <- v }
     }
     @makeA = {

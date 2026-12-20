@@ -7,7 +7,7 @@ import { expectBehavior } from '../helpers.js';
 describe('an instance\'s List reply, put in a reply\'s field', () => {
   const script = `
     term Entry(key: Text, time: Integer)
-    Box = *(start Integer, @label: Text = "y") -> {
+    Box = (start Integer, @label: Text = "y") -> *{
       @es *List[Entry] = [Entry(key: "a", time: start)]
       @get = { @es }
       @keys = { List.map(@es) (e Entry) -> { e.key } }
@@ -54,7 +54,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       w = () -> { return k: b.label }
       return w()
     }
-    K = *{
+    K = () -> *{
       kb = Box(2, label: "z")
       @cell = { return kb.n }
       @cellNamed = { return v: kb.n }
@@ -214,7 +214,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
 describe('an instance\'s List reply, replied bare', () => {
   const script = `
     term Entry(key: Text, time: Integer)
-    Box = *(start Integer) -> {
+    Box = (start Integer) -> *{
       @es *List[Entry] = [Entry(key: "a", time: start)]
       @get = { @es }
     }

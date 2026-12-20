@@ -52,7 +52,7 @@ export function expectedTag(t, actors) {
 // reduces; in the file actor, which no `new` built and no parent translates, `*`.
 export const selfSlotTag = (actor) => (actor && actor.name ? ':*' : '*');
 
-// A constructor profile, `*(…) -> { … }`: the type of an actor with a `new`.
+// A constructor profile, `(…) -> *{ … }`: the type of an actor with a `new`.
 export const isCtorProfile = (t) => typeof t === 'string' && /^\*\(.*\)\s*->\s*\{/s.test(t);
 
 // A reference to an actor whose `new` may be asked for: `Actor`, a constructor

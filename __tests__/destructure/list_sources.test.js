@@ -7,7 +7,7 @@ describe('a List\'s destructure, of each source', () => {
   const script = `
     term Entry(key: Text, time: Integer)
     nums = () -> { return [4, 5] }
-    Box = *{
+    Box = () -> *{
       @xs *List[Integer] = [4, 5]
       @get = { @xs }
     }

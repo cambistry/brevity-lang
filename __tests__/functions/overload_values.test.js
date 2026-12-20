@@ -61,7 +61,7 @@ describe('an overload as a value, and a tuple of functions', () => {
     }
     @lambdaSwap! = { lc <- (m Integer) -> "z" }
     term Hf(fn: () -> (Integer))
-    Bx = *() -> {
+    Bx = () -> *{
       e *(Integer) -> (Text) = (n Integer) -> "e"
       bh *Hf = Hf(fn: () -> 9)
       @run = (n Integer) -> e(n)

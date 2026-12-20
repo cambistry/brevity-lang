@@ -9,7 +9,7 @@ import { expectBehavior } from '../helpers.js';
 // See notes/opre-extend-and-as-2026-11-20.md ("as: a delegated call", "Grandparents").
 
 const levels = `
-  @T = *{} ^ {
+  @T = () -> *{} ^ {
     timeout *Integer = 30
     h = () -> 1
     @connect = { x Integer = timeout * 10 + h(); return x }

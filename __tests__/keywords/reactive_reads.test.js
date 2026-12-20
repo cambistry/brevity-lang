@@ -45,7 +45,7 @@ const script = `
     return v
   }
 
-  Box = *(start Integer) -> {
+  Box = (start Integer) -> *{
     @n *Integer = start
     @put. = (v Integer) -> { @n <- v }
     @putIf. = (v Integer) -> {

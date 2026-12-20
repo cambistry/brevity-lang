@@ -46,7 +46,7 @@ describe('destructure — key: X resolves by scope', () => {
     expect(parse(tokenize(`
       g = (n Integer) -> { return value: Box(n) }
       @go = { value: Box = g(7); return :value }
-      Box = *(v Integer) -> { @get = () -> r: v }
+      Box = (v Integer) -> *{ @get = () -> r: v }
     `)).actors[0].functions.find(fn => fn.name === '@go').body.find(s => s.type === 'DestructureAssign').pattern)
       .toEqual([{ named: true, name: 'value', typeEnc: ':~Box' }]);
   });

@@ -7,14 +7,14 @@ import { expectBehavior } from '../helpers.js';
 
 describe('an actor of a file class leaves the file', () => {
   const script = `
-    @Box = *{
+    @Box = () -> *{
       n *Integer = 7
       @get = () -> n
       @bump! = { n <- n + 1 }
     }
-    C = *{ @get = () -> 8 }
+    C = () -> *{ @get = () -> 8 }
 
-    @W = *{
+    @W = () -> *{
       @make = () -> @Box()
     }
 
@@ -52,20 +52,20 @@ describe('an actor of a file class leaves the file', () => {
       return w.make()
     }
 
-    A = *{
+    A = () -> *{
       @make = () -> B()
     } ^ {
-      B = *{
+      B = () -> *{
         n *Integer = 7
         @get = () -> n
       }
     }
 
-    Outer = *(k Integer) -> {
-      Inner = *{ @get = () -> k }
+    Outer = (k Integer) -> *{
+      Inner = () -> *{ @get = () -> k }
       @make = () -> Inner()
-      Mid = *{} ^ {
-        Deep = *{ @get = () -> k * 2 }
+      Mid = () -> *{} ^ {
+        Deep = () -> *{ @get = () -> k * 2 }
         @make = () -> Deep()
       }
       @makeDeep = () -> Mid.make()
@@ -217,8 +217,8 @@ describe('an actor of a file class leaves the file', () => {
 describe('an actor of ours leaves as an arg', () => {
   const script = `
     use Sink = "Sink" as { take (b: Actor) -> () }
-    @Box = *{ @get = () -> 7 }
-    @W = *{
+    @Box = () -> *{ @get = () -> 7 }
+    @W = () -> *{
       @hand = {
         b = @Box()
         Sink.take(b: b)

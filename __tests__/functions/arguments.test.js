@@ -334,7 +334,7 @@ describe('a call that leaves out every arg', () => {
     @listRequired = (l List, i Integer = 1) -> { return i }
     @required = (a Integer) -> { return a }
 
-    @Box = *{
+    @Box = () -> *{
       @one = (i Integer = 1) -> { return i }
       @two = (i Integer = 1, t Text = "x") -> { return t }
       @withNamed = (i Integer = 1, n: Text = "x") -> { return n }

@@ -4,14 +4,14 @@ import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js'
 // however the instance is reached (a name, a lambda's param, a constructor's param).
 describe('an instance\'s public cell, read through a reference', () => {
   const script = `
-    Box = *(start Integer) -> {
+    Box = (start Integer) -> *{
       @n *Integer = start
       @get = { @n }
     }
-    Peer = *(@name: Text) -> {
+    Peer = (@name: Text) -> *{
       @hi = { name }
     }
-    Link = *(peer Peer) -> {
+    Link = (peer Peer) -> *{
       @name = { peer.name }
       @shown = { "<#{peer.name}>" }
     }
@@ -28,13 +28,13 @@ describe('an instance\'s public cell, read through a reference', () => {
     @viaParam = { l.name() }
     @viaParamShown = { l.shown() }
     @viaBuilt = { built.name() }
-    Held = *(b Box) -> {
+    Held = (b Box) -> *{
       @f = { return b.n }
       @g = { return b.get() }
     }
     held = Held(Box(2))
     @viaCtorParam = { return held.f(), held.g() }
-    Holder = *{
+    Holder = () -> *{
       kb = Box(2)
       @f = {
         g = () -> { return kb.n }

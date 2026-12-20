@@ -65,7 +65,7 @@ describe('subscribe — runtime', () => {
     }
 
     \ subscribe — in-script fns (local child actor)
-    C = * {
+    C = () -> *{
       @body *Integer = 0
       @pub = { @body * 2 }
       @pub_w_params = (p: Integer) -> { @body + p }
@@ -416,7 +416,7 @@ describe('subscribe — a cell the function declares', () => {
 
   it('so is one to a pointer it declares', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> x }
+      T = (x Integer) -> *{ @a = () -> x }
       @f = {
         c = *T(1)
         sub *c, (p T) -> { x = 1 }

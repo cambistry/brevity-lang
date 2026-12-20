@@ -99,7 +99,7 @@ const classes = `
       return k: k, t: t
     end @ruled
 
-    C = * {
+    C = () -> *{
       as Integer = () -> 42
       as Text = () -> "forty-two"
       @ping = () -> pong: "ok" as Text
@@ -135,7 +135,7 @@ const classes = `
       }
       return f()
     }
-    Holder = *{
+    Holder = () -> *{
       @f = {
         o = mkOne()
         t Text = o

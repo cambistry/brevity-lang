@@ -112,7 +112,7 @@ class Typer {
       for (const k of [a.name, `~${a.name}`, a.isPublic ? a.selector : null, bare, written, written && `~${written}`]) if (k && !this.classes.has(k)) this.classes.set(k, a);
     }
     this.types = new Map((ast.types || []).map(t => [t.name, t]));
-    // Each coerced class (`C = Raw as *(…) -> { … }`), by its name.
+    // Each coerced class (`C = Raw as (…) -> *{ … }`), by its name.
     this.coercions = new Map();
     for (const a of ast.actors || []) for (const st of [...(a.constructorBody || []), ...(a.initBody || [])]) if (st?.type === 'ServiceCoercion' && st.constructorParams) this.coercions.set(st.name, st);
     // Each overload family's clauses (`C << *(…)`), by its class's name.
@@ -286,7 +286,7 @@ class Typer {
     // A dependency: the actor it injects, by its source.
     else if (d.type === 'Dependency') ty = d.path ?? 'Actor';
     // A coercion (`db = Store as { … }`): an actor its interface describes; one with a
-    // constructor (`C = Raw as *(…) -> { … }`), a class.
+    // constructor (`C = Raw as (…) -> *{ … }`), a class.
     else if (d.type === 'ServiceCoercion') { this.expr(d.ref, { narrow: new Map(), fn: null, round: ++this.round }); ty = d.constructorParams ? classEncIn(this.ast, d.name) ?? 'Actor' : 'Actor'; }
     // A member a dependency destructures: its document's one value.
     else if (this.members.has(d)) ty = collapse(docReply(this.members.get(d)));

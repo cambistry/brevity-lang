@@ -5,7 +5,7 @@ import { expectBehavior } from '../helpers.js';
 describe('a term value as a function\'s value', () => {
   const script = `
     term Q(Integer, n: Integer)
-    Maker = *{
+    Maker = () -> *{
       @make = { Q(2, n: 3) }
       @echo = (x Q) -> { return x }
     }
@@ -43,7 +43,7 @@ describe('a term value as a function\'s value', () => {
   // from a guard, as the last line and by \`return\`.
   const named = `
     term Q(Integer, n: Integer)
-    Maker = *{
+    Maker = () -> *{
       @make = () -> q: Q(2, n: 3)
       mq = () -> q: Q(2, n: 3)
       @guard = (b Boolean) -> {

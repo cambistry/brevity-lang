@@ -9,7 +9,7 @@ const script = String.raw`
   @title *Text = "box"
   k = 5
 
-  @W = *{
+  @W = () -> *{
     seed *Integer = total
     @get = { return total }
     @title = { return @title }
@@ -41,7 +41,7 @@ const script = String.raw`
   }
 
   \ A file cell holding a class actor
-  Counter = *{
+  Counter = () -> *{
     c *Integer = 5
     @get = { return c }
     @bump! = { c <- c + 1 }
@@ -49,7 +49,7 @@ const script = String.raw`
 
   counter = *Counter()
 
-  CounterReader = *{
+  CounterReader = () -> *{
     @get = {
       x Integer = counter.get()
       return x
@@ -79,18 +79,18 @@ const script = String.raw`
   \ Reads racing the owner's write
   level *Integer = 1
 
-  Looker = *{
+  Looker = () -> *{
     seen *Integer = 0
     @look. = { seen <- level }
   }
 
-  Seven = *{
+  Seven = () -> *{
     @get = { return 7 }
   }
 
   seven = Seven()
 
-  WaitLooker = *{
+  WaitLooker = () -> *{
     seen *Integer = 0
     @look. = {
       y Integer = seven.get()
@@ -203,21 +203,21 @@ describe('a class reaches its file actor while the file actor is idle', () => {
   const idle = `
     use Svc = "./svc" as {
       note. (Integer) => .
-      Log *(Integer) -> {}
+      Log (Integer) -> *{}
     }
     total *Integer = 4
     @n *Integer = 0
 
-    W = *{
+    W = () -> *{
       @read. = { log = Svc.Log(total) }
       @call. = { Svc.note(total)... }
     }
 
-    Reader = *(P: *Integer) -> {
+    Reader = (P: *Integer) -> *{
       sub P, (v Integer) -> { log = Svc.Log(v + total) }
     }
 
-    Caller = *(P: *Integer) -> {
+    Caller = (P: *Integer) -> *{
       sub P, (v Integer) -> { Svc.note(v + total)... }
     }
 
@@ -298,7 +298,7 @@ describe('a class calls its own function before its file\'s', () => {
   it('a class\'s own function of the same name is fine', () => {
     expect(() => compileSource(`
       @f = { return 6 }
-      W = *{
+      W = () -> *{
         @f = { return 7 }
         @get = { x Integer = @f(); return x }
       }
@@ -315,7 +315,7 @@ describe('a class constructed by a class() actor reads that actor', () => {
     ) -->
     total *Integer = n
 
-    W = *{
+    W = () -> *{
       k *Integer = 0
       @get = { return n + total + k }
     }

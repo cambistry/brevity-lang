@@ -49,7 +49,7 @@ describe('a function given the element\'s index', () => {
       over([5, 6, 7]) (x, i) -> { total <- total + x * i }
       return total
     }
-    C = *() -> {
+    C = () -> *{
       @pairs = (xs List[Text]) -> {
         v List[Text] = over(xs) (x, i) -> "#{x}#{i}"
         return v

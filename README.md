@@ -23,7 +23,7 @@ A function that changes state without a `!` doesn't compile. Neither does one th
 ## A small bank
 
 ```brevity
-Account = *(@owner: Text, opening: Integer = 0) -> {
+Account = (@owner: Text, opening: Integer = 0) -> *{
   balance *Integer = opening
 
   @deposit! = (amount Integer) -> { balance <- balance + amount }

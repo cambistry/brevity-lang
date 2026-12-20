@@ -304,7 +304,7 @@ describe('a call through a sub-service from a class', () => {
   const classScript = `
     use Svc = "./svc"
 
-    @Box = *(seed Integer) -> {
+    @Box = (seed Integer) -> *{
       @get = {
         v Integer = Svc.s.get()
         return v + seed

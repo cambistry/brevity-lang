@@ -53,7 +53,7 @@ describe('lineal class grammar — accepted forms', () => {
 
   it('Cls << *(params) --> (overload form)', () => {
     expect(() => compileSource(`
-      Box = *(value Integer) -> {
+      Box = (value Integer) -> *{
         @get = () -> result: value
       }
 

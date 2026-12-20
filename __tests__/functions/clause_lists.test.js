@@ -88,7 +88,7 @@ describe('overloads in parens', () => {
       v Integer = ((x Integer) -> x + n)(20)
       return v
     }
-    Namer = *() -> {
+    Namer = () -> *{
       @name = (k Integer) -> {
         g = (0 -> "z", else -> "o")
         return g(k)
@@ -265,7 +265,7 @@ describe('an overload\'s clauses differ in profile', () => {
       return a, x, y
     }
     total *Integer = 0
-    C = *(k Integer) -> {
+    C = (k Integer) -> *{
       @pick = (v Integer) -> {
         g = (
           (x Integer) -> x + k

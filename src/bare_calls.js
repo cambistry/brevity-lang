@@ -220,7 +220,7 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
       };
       scan(fn.body);
       for (const p of fn.params || []) if (p?.name) { if (classes.has(classNameOf(p.typeEnc))) actorLocals.set(p.name, classNameOf(p.typeEnc)); else shadowed.add(p.name); }
-      // So does a class's constructor param typed with one: \`Link = *(peer Peer) -> { … peer.name }\`.
+      // So does a class's constructor param typed with one: \`Link = (peer Peer) -> *{ … peer.name }\`.
       for (const p of actor.initParams || []) if (p?.name && classes.has(classNameOf(p.typeEnc)) && !shadowed.has(p.name)) { actorLocals.set(p.name, classNameOf(p.typeEnc)); viaParams.add(p.name); }
       const isActor = (o) => isCtor(o) ||
         (o?.type === 'Identifier' && actorLocals.has(o.name) && !shadowed.has(o.name));

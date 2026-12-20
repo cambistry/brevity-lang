@@ -10,22 +10,22 @@ describe('a, @a and #a are different names — compile time', () => {
   });
 
   it('a class used as a value is the one it names', () => {
-    expect(() => compileSource('@Box = *{ @who = () -> "p" }\n@f = () -> Box\n'))
+    expect(() => compileSource('@Box = () -> *{ @who = () -> "p" }\n@f = () -> Box\n'))
       .toThrow("'Box' isn't in scope — the public class is '@Box' (line 2)");
   });
 
   it('a tag names the class it spells', () => {
-    expect(() => compileSource('@Box = *(value: Integer) -> {\n  @get = () -> value\n}\n@f = {\n  b = <Box value={42} />\n  return 1\n}\n'))
+    expect(() => compileSource('@Box = (value: Integer) -> *{\n  @get = () -> value\n}\n@f = {\n  b = <Box value={42} />\n  return 1\n}\n'))
       .toThrow("'Box' isn't in scope — the public class is '@Box' (line 5)");
   });
 
   it('a tag with @ names the public class, as @Box(…) does', () => {
-    expect(() => compileSource('Box = *(value: Integer) -> {\n  @get = () -> value\n}\n@f = {\n  b = <@Box value={42} />\n  return 1\n}\n'))
+    expect(() => compileSource('Box = (value: Integer) -> *{\n  @get = () -> value\n}\n@f = {\n  b = <@Box value={42} />\n  return 1\n}\n'))
       .toThrow("'@Box' is not defined (line 5)");
   });
 
   it('two classes can\'t differ only by case', () => {
-    expect(() => compileSource('Box = *{ @who = () -> "B" }\nbox = *{ @who = () -> "b" }\n@f = () -> 1\n'))
+    expect(() => compileSource('Box = () -> *{ @who = () -> "B" }\nbox = () -> *{ @who = () -> "b" }\n@f = () -> 1\n'))
       .toThrow("'box' and 'Box' differ only by case: give one of them another name");
   });
 });
@@ -33,12 +33,12 @@ describe('a, @a and #a are different names — compile time', () => {
 describe('a, @a and #a are different names — at runtime', () => {
   const script = `
     helper = () -> 3
-    W = *{
+    W = () -> *{
       @helper = () -> 4
       @file = { x Integer = helper(); return x }
       @own = { x Integer = @helper(); return x }
     }
-    @Box = *{ @who = () -> "p" }
+    @Box = () -> *{ @who = () -> "p" }
     a = @Box()
     b = @Box()
     @viaFile = {

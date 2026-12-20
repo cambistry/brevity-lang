@@ -22,7 +22,7 @@ describe('extract — basic', () => {
 // in declaration order, as `( … )`: the caller-facing side of the header.
 //
 //   "path": { iface }              — service dependency, inline interface
-//   "path": *(…) -> { iface }      — class dependency, inline profile
+//   "path": (…) -> *{ iface }      — class dependency, inline profile
 //   "path":                        — dependency, type from the remote
 //   "name": Type                   — named scalar param
 //   Type                           — positional scalar param
@@ -53,13 +53,13 @@ describe('extract — params rendering', () => {
 
   it('class DI with an inline profile renders the profile', () => {
     const { interface: iface } = extract(`
-      use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
 
       t = Thing(a: 5)
 
       @go = { :value Integer = t.get(); return :value }
     `);
-    expect(iface.params).toBe('(\n  "./thing": *(a: Integer) -> {\n    get () -> (value: Integer)\n  }\n)');
+    expect(iface.params).toBe('(\n  "./thing": (a: Integer) -> *{\n    get () -> (value: Integer)\n  }\n)');
   });
 
   it('an unclaimed dependency renders with no type — its type is its document', () => {
@@ -168,7 +168,7 @@ describe('extract — basic (continued)', () => {
 
   it('class appears in interface', () => {
     const { interface: iface } = extract(`
-      @Box = *(value: Integer) -> {
+      @Box = (value: Integer) -> *{
         @get = () -> value
       }
     `);
@@ -285,7 +285,7 @@ describe('extract + compile — optional args round-trip', () => {
 
   it('class with optional param in interface', () => {
     const { interface: ifaceA } = extract(`
-      @Counter = *(start Integer = 0) -> {
+      @Counter = (start Integer = 0) -> *{
         @get = () -> value: start
       }
     `);
@@ -322,12 +322,12 @@ describe('params document — read back as constructor params', () => {
   it('reads past multi-line dependency entries', () => {
     const typed = extract(`
       use DB = "/db" as { get (key: Text) -> (value: Text) }
-      use Lib = "./lib" as *(a: Integer, b: Text) -> { ping. () => . }
+      use Lib = "./lib" as (a: Integer, b: Text) -> *{ ping. () => . }
       use lim Integer = limit
     `).interface;
     expect(typed.params).toBe(
       '(\n  "/db": {\n    get (key: Text) -> (value: Text)\n  }\n' +
-      '  "./lib": *(a: Integer, b: Text) -> {\n    ping. () => .\n  }\n  "limit": Integer\n)',
+      '  "./lib": (a: Integer, b: Text) -> *{\n    ping. () => .\n  }\n  "limit": Integer\n)',
     );
     const typedRemotes = [{ path: './svc', params: typed.params, service: typed.service }];
     expect(() => compile(extract(`

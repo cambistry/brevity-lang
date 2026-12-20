@@ -5,7 +5,7 @@ import { expectBehavior } from '../helpers.js';
 // of its own cell.
 describe('a destructure of a call on an instance a cell holds', () => {
   const script = `
-    Box = *(n Integer) -> {
+    Box = (n Integer) -> *{
       @get = () -> n
       @both = () -> { return n, "box" }
       @named = () -> { return count: n }
@@ -37,7 +37,7 @@ describe('a destructure of a call on an instance a cell holds', () => {
       }
       "no"
     }
-    Holder = *{
+    Holder = () -> *{
       inner *Box = Box(5)
       @show = {
         n Integer, l Text = inner.both()

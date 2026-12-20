@@ -94,7 +94,7 @@ A `!` function with nothing to return returns the actor itself, so calls chain: 
 A file is one actor. Most programs need many: one per account, per player, per open document. An actor with a `new` builds them:
 
 ```brevity
-Counter = *(@name: Text, start: Integer = 0) -> {
+Counter = (@name: Text, start: Integer = 0) -> *{
   count *Integer = start
 
   @inc! = () -> { count <- count + 1 }
@@ -108,19 +108,19 @@ score = Counter(name: "score", start: 10)
 @board = () -> (laps: laps.total(), score: score.total())
 ```
 
-The `*` before the parameter list says this builds actors, not values. Each call to `Counter(…)` builds a new one, with its own `count`. `laps` and `score` hold their addresses. `@name` publishes a constructor parameter, so other actors can read it.
+`Counter` is a function whose value is an actor: `*{ … }` (or `actor { … }`) makes one each time it's evaluated, and it reads the call's params. Each call to `Counter(…)` builds a new one, with its own `count`. `laps` and `score` hold their addresses. `@name` publishes a constructor parameter, so other actors can read it.
 
 There's no `class` keyword. `Counter` is an actor too, and the actors it builds are of class `Counter`: classes are a relationship between actors, not a separate kind of thing.
 
 An actor can extend another with `^`, building its parent's part with `super`:
 
 ```brevity
-Counter = *(start Integer = 0) -> {
+Counter = (start Integer = 0) -> *{
   count *Integer = start
   @total = () -> count
 }
 
-Lap = Counter ^ *(track: Text, start Integer = 0) -> {
+Lap = Counter ^ (track: Text, start Integer = 0) -> *{
   super(start)
   @track = () -> track
 }
@@ -180,7 +180,7 @@ Whether the other actor runs in the same process, in the browser or on another m
 
 ```brevity
 \ counters.bv
-@Counter = *(@name: Text, start: Integer = 0) -> {
+@Counter = (@name: Text, start: Integer = 0) -> *{
   count *Integer = start
   @inc! = () -> { count <- count + 1 }
   @total = () -> count

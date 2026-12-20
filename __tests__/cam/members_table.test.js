@@ -18,7 +18,7 @@ const script = `
   @val *Integer = 3
   @ratio *Float = 0.5
   @double = { return @val * 2 }
-  @Box = *(@start Integer) -> {}
+  @Box = (@start Integer) -> *{}
   secret *Integer = 3
   @read = () -> secret
 `;

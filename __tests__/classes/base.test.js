@@ -11,7 +11,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // See notes/class-scope-and-inheritance-2026-11-16.md.
 
 const layers = `
-  @T = *{
+  @T = () -> *{
     total *Integer = 5
     h = () -> 1
     add = (n Integer) -> n + 1
@@ -55,9 +55,9 @@ const layers = `
     h = () -> base::h() + 100
   }
 
-  A = *{ h = () -> 1 }
-  B = *{ h = () -> 2 }
-  @C = A ^ B ^ *(k Integer) -> {
+  A = () -> *{ h = () -> 1 }
+  B = () -> *{ h = () -> 2 }
+  @C = A ^ B ^ (k Integer) -> *{
     super[A]()
     super[B]()
     h = () -> 0
@@ -155,15 +155,15 @@ describe('base — errors', () => {
 
   it('two parents defining the name need base[T]', () => {
     expect(() => compileSource(`
-      A = *{ h = () -> 1 }
-      B = *{ h = () -> 2 }
+      A = () -> *{ h = () -> 1 }
+      B = () -> *{ h = () -> 2 }
       C = A ^ B ^ *{ @x = { return base::h() } }
     `)).toThrow("'base::h' in 'C' is ambiguous: 'A' and 'B' both define 'h' — write 'base[A]::h()' or 'base[B]::h()'");
   });
 
   it('base[S] names a direct parent only', () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         h = () -> 1
         @a = { return 1 }
         #c = () -> 2
@@ -176,7 +176,7 @@ describe('base — errors', () => {
 
   it('base is not a value', () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         h = () -> 1
         @a = { return 1 }
         #c = () -> 2
@@ -188,7 +188,7 @@ describe('base — errors', () => {
 
   it('a name no parent defines', () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         h = () -> 1
         @a = { return 1 }
         #c = () -> 2
@@ -200,7 +200,7 @@ describe('base — errors', () => {
 
   it('base in a class with no parent', () => {
     expect(() => compileSource(`
-      T = *{ @x = { return base::h() } }
+      T = () -> *{ @x = { return base::h() } }
     `)).toThrow("'base::h' in 'T': 'base' names a parent layer, and 'T' has no parent");
   });
 
@@ -223,7 +223,7 @@ describe('base — reserved', () => {
 
 describe('base — as a member or key', () => {
   const script = `
-    C = *{
+    C = () -> *{
       @base = { return 6 }
     }
     @viaMember = {
@@ -253,7 +253,7 @@ describe('super — reserved: not a receiver, not settable', () => {
 
   it('super.x', () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         h = () -> 1
         @a = { return 1 }
       }
@@ -263,7 +263,7 @@ describe('super — reserved: not a receiver, not settable', () => {
 
   it('super::x', () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         h = () -> 1
         @a = { return 1 }
       }
@@ -273,7 +273,7 @@ describe('super — reserved: not a receiver, not settable', () => {
 
   it('super = …', () => {
     expect(() => compileSource(`
-      T = *{
+      T = () -> *{
         h = () -> 1
         @a = { return 1 }
       }

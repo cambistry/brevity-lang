@@ -19,7 +19,7 @@ const flattened = (source) => {
 
 describe('a flattened class behaves as its instance', () => {
   const script = `
-    Tally = *(start Integer, step Integer) -> {
+    Tally = (start Integer, step Integer) -> *{
       n *Integer = start
       @hits *Integer = 0
       @bump! = (by Integer) : Integer -> {
@@ -64,7 +64,7 @@ describe('a flattened class behaves as its instance', () => {
 });
 
 describe('a class whose instance may be seen stays an instance', () => {
-  const C = `C = *(seed Integer) -> { v *Integer = seed; @get = () -> v; @inc! = () -> { v <- v + 1 } }`;
+  const C = `C = (seed Integer) -> *{ v *Integer = seed; @get = () -> v; @inc! = () -> { v <- v + 1 } }`;
 
   it('built twice', () => {
     expect(flattened(`${C}\nc = C(1)\nd = C(2)\n@x = () -> c.get()`)).toEqual({ C: false });
@@ -95,18 +95,18 @@ describe('a class whose instance may be seen stays an instance', () => {
   });
 
   it('a public class', () => {
-    expect(flattened(`@C = *(seed Integer) -> { v *Integer = seed; @get = () -> v }\nc = @C(1)\n@x = () -> c.get()`)).toEqual({ '@C': false });
+    expect(flattened(`@C = (seed Integer) -> *{ v *Integer = seed; @get = () -> v }\nc = @C(1)\n@x = () -> c.get()`)).toEqual({ '@C': false });
   });
 
   it('it reads its actor', () => {
-    expect(flattened(`k Integer = 3\nC = *() -> { @get = () -> k }\nc = C()\n@x = () -> c.get()`)).toEqual({ C: false });
+    expect(flattened(`k Integer = 3\nC = () -> *{ @get = () -> k }\nc = C()\n@x = () -> c.get()`)).toEqual({ C: false });
   });
 
   it('it replies itself', () => {
-    expect(flattened(`C = *() -> { v *Integer = 0; @inc! = () -> { v <- v + 1; return self } }\nc = C()\n@x! = () -> { c.inc!() }`)).toEqual({ C: false });
+    expect(flattened(`C = () -> *{ v *Integer = 0; @inc! = () -> { v <- v + 1; return self } }\nc = C()\n@x! = () -> { c.inc!() }`)).toEqual({ C: false });
   });
 
   it('it holds a function', () => {
-    expect(flattened(`C = *() -> { @get = () -> { f = (i Integer) -> i + 1; return f(1) } }\nc = C()\n@x = () -> c.get()`)).toEqual({ C: false });
+    expect(flattened(`C = () -> *{ @get = () -> { f = (i Integer) -> i + 1; return f(1) } }\nc = C()\n@x = () -> c.get()`)).toEqual({ C: false });
   });
 });

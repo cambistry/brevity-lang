@@ -46,7 +46,7 @@ function dependencyTypeText(dep, aliases) {
   if (dep.constructorParams) {
     // Its optional params bracketed (notes/optional-params-2026-12-04.md).
     const params = bracketOptional(dep.constructorParams.map(p => formatParam(p, aliases)));
-    return `*(${params}) -> ${dep.interface || '{}'}`;
+    return `(${params}) -> *${dep.interface || '{}'}`;
   }
   return dep.interface || null;
 }

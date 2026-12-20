@@ -10,13 +10,13 @@ const script = String.raw`
   }
 
   \ A public class in its own file
-  @Five = *{
+  @Five = () -> *{
     @one = { return 5 }
   }
-  @PubArg = *(n Integer) -> {
+  @PubArg = (n Integer) -> *{
     @get = { return n }
   }
-  @Base = *{
+  @Base = () -> *{
     @one = { return 1 }
   }
   @Sub = @Base ^ *{
@@ -40,7 +40,7 @@ const script = String.raw`
     return a + b
   }
 
-  @Box = *{
+  @Box = () -> *{
     n *Integer = 0
     secret = { return "secret" }
     #hidden = { return "hidden" }
@@ -71,14 +71,14 @@ const script = String.raw`
     }
   }
 
-  Box = *{
+  Box = () -> *{
     @who = { return "private" }
     @pair = { return (self, 5) }
     @get = { return 7 }
   }
 
   \ A class named with '!' writes while constructing: here it tells 'Svc'.
-  @Pub! = *{
+  @Pub! = () -> *{
     n *Integer = 0
     Svc.note...
 
@@ -202,12 +202,12 @@ const script = String.raw`
   }
 
   \ W and @W! are different classes
-  @W! = *{
+  @W! = () -> *{
     Svc.note...
     @who = { return "public" }
   }
 
-  W = *{
+  W = () -> *{
     @who = { return "private" }
   }
 
@@ -247,7 +247,7 @@ describe('public class in its own file', () => {
 
   it('is checked like any class', () => {
     expect(() => compileSource(`
-      @Pub = *{
+      @Pub = () -> *{
         @one = { return 5 }
       }
       @go = {
@@ -260,15 +260,15 @@ describe('public class in its own file', () => {
 
   it('can\'t be declared twice', () => {
     expect(() => compileSource(`
-      @Pub = *{}
-      @Pub = *{}
+      @Pub = () -> *{}
+      @Pub = () -> *{}
       @go = { return 1 }
     `)).toThrow(/'@Pub' is declared more than once/);
   });
 
   it('can\'t share a name with a function', () => {
     expect(() => compileSource(`
-      @Pub = *{}
+      @Pub = () -> *{}
       @Pub = { return 1 }
       @go = { return 1 }
     `)).toThrow(/'@Pub' is declared as both a class and a function/);
@@ -276,19 +276,19 @@ describe('public class in its own file', () => {
 
   it('a bare name doesn\'t reach it', () => {
     expect(() => compileSource(`
-      @Pub = *{}
+      @Pub = () -> *{}
       @go = {
         p = Pub()
         return 1
       }
     `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
     expect(() => compileSource(`
-      @Pub = *{}
+      @Pub = () -> *{}
       p = Pub()
       @go = { return 1 }
     `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
     expect(() => compileSource(`
-      @Pub! = *{}
+      @Pub! = () -> *{}
       @go! = {
         p = Pub!()
         return 1
@@ -298,26 +298,26 @@ describe('public class in its own file', () => {
 
   it('a bare name doesn\'t reach it as a superclass or a type', () => {
     expect(() => compileSource(`
-      @Pub = *{}
+      @Pub = () -> *{}
       @Sub = Pub ^ *{}
       @go = { return 1 }
     `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
     expect(() => compileSource(`
-      @Pub = *{}
+      @Pub = () -> *{}
       @go = {
         p Pub = @Pub()
         return 1
       }
     `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
     expect(() => compileSource(`
-      @Pub = *{}
+      @Pub = () -> *{}
       @go = (p Pub) -> { return 1 }
     `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
   });
 
   it('errors name it as it\'s written', () => {
     expect(() => compileSource(`
-      @Pub = *{}
+      @Pub = () -> *{}
       @go = {
         p = @Pub()
         n Integer = p.nope()
@@ -329,15 +329,15 @@ describe('public class in its own file', () => {
 
 describe('Box and @Box are different classes', () => {
   const boxes = `
-    @Box = *{
+    @Box = () -> *{
       @who = { return "public" }
     }
 
-    Box = *{
+    Box = () -> *{
       @who = { return "private" }
     }
 
-    @Arg = *(n Integer) -> {
+    @Arg = (n Integer) -> *{
       @get = { return n }
     }
 
@@ -356,7 +356,7 @@ describe('Box and @Box are different classes', () => {
       }
     }
 
-    @Nearer = *{
+    @Nearer = () -> *{
       @Box = { return "own function" }
       @call = {
         t Text = @Box()
@@ -443,7 +443,7 @@ describe('Box and @Box are different classes', () => {
   });
   it('@Box is a param\'s type', () => {
     expect(() => compileSource(`
-      @Box = *{
+      @Box = () -> *{
         @who = { return "x" }
       }
       @go = (b @Box) -> {

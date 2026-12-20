@@ -7,23 +7,23 @@ import { expectBehavior } from '../helpers.js';
 
 describe('a self-return, seen from outside', () => {
   const script = `
-    @Box = *{
+    @Box = () -> *{
       n *Integer = 0
       @bump! = { n <- n + 1 }
       @pair = { return me: self, n: n }
     }
 
-    A = *{
+    A = () -> *{
       @make = () -> B()
     } ^ {
-      B = *{
+      B = () -> *{
         k *Integer = 0
         @bump! = { k <- k + 1 }
       }
     }
 
-    Outer = *{
-      Inner = *{
+    Outer = () -> *{
+      Inner = () -> *{
         k *Integer = 0
         @bump! = { k <- k + 1 }
       }

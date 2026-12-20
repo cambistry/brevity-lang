@@ -27,7 +27,7 @@ describe('assignment', () => {
       return :result
     end @plainLocal
 
-    Counter = *(n Integer) -> {
+    Counter = (n Integer) -> *{
       @get = () -> { return n }
     }
     @rebind = {
@@ -41,7 +41,7 @@ describe('assignment', () => {
       c = Counter(4)
       return c.get()
     }
-    Sub = Counter ^ *(n Integer, k Integer) -> {
+    Sub = Counter ^ (n Integer, k Integer) -> *{
       super(n)
       @k = () -> { return k }
     }
@@ -150,7 +150,7 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
 
   it("a value, after an actor's bind", () => {
     expect(() => compileSource(`
-      Counter = *(n Integer) -> {
+      Counter = (n Integer) -> *{
         @get = () -> { return n }
       }
       @f = {
@@ -163,10 +163,10 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
 
   it("an actor of another class, after an actor's bind", () => {
     expect(() => compileSource(`
-      Counter = *(n Integer) -> {
+      Counter = (n Integer) -> *{
         @get = () -> { return n }
       }
-      Other = *(m Integer) -> {
+      Other = (m Integer) -> *{
         @get = () -> { return m * 10 }
       }
       @f = {
@@ -180,10 +180,10 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
 
   it("an actor of its parent class, after a subclass's actor's bind", () => {
     expect(() => compileSource(`
-      Counter = *(n Integer) -> {
+      Counter = (n Integer) -> *{
         @get = () -> { return n }
       }
-      Sub = Counter ^ *(n Integer, k Integer) -> {
+      Sub = Counter ^ (n Integer, k Integer) -> *{
         super(n)
         @k = () -> { return k }
       }
@@ -197,10 +197,10 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
 
   it("an actor of another class, after a typed actor's bind", () => {
     expect(() => compileSource(`
-      Counter = *(n Integer) -> {
+      Counter = (n Integer) -> *{
         @get = () -> { return n }
       }
-      Other = *(m Integer) -> {
+      Other = (m Integer) -> *{
         @get = () -> { return m * 10 }
       }
       @f = {

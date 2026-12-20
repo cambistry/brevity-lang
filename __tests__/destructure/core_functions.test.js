@@ -24,7 +24,7 @@ describe('a core type\'s functions, destructured', () => {
       v Text = upper(t)
       return v
     }
-    C = *(t Text) -> {
+    C = (t Text) -> *{
       @trimmed = () -> trim(t)
     }
     @inClass = (t Text) -> {

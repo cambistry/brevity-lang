@@ -10,7 +10,7 @@ describe('class — trailing () in constructor block is ignored', () => {
   const script = String.raw`
     \ delimited constructor block, trailing ()
 
-    Box = *(value Integer) -> {
+    Box = (value Integer) -> *{
       @get = () -> result: value
       ()
     }
@@ -55,7 +55,7 @@ describe('class — trailing () in constructor block is ignored', () => {
 describe('class — empty constructor block', () => {
   it('delimited empty block `{}` compiles and yields a usable (empty) actor', () => {
     expect(() => compileSource(`
-      Empty = * {}
+      Empty = () -> *{}
       @test = () -->
         e = Empty()
         return ack: "ok"
@@ -65,7 +65,7 @@ describe('class — empty constructor block', () => {
 
   it('delimited constructor block of just () compiles (`{ () }` ≡ `{}`)', () => {
     expect(() => compileSource(`
-      Empty = * { () }
+      Empty = () -> *{ () }
       @test = () -->
         e = Empty()
         return ack: "ok"

@@ -8,7 +8,7 @@ import { expectBehavior } from '../helpers.js';
 // it declares. See notes/opre-extend-and-as-2026-11-20.md ("$extend", "In Brevity").
 
 const blocks = `
-  @A = *{} ^ {
+  @A = () -> *{} ^ {
     count *Integer = 10
     limit *Integer = 1
     @bump! = { count <- count + 1 }
@@ -33,7 +33,7 @@ const blocks = `
   } ^ {
     @k = () -> 1
   }
-  @I = *{
+  @I = () -> *{
     step = () -> 1
   } ^ {
     c *Integer = 0

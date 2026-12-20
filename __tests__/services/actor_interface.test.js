@@ -8,7 +8,7 @@ import { compileSource } from '../helpers.js';
 describe('class interface — basic', () => {
   it('no-param class with one method', () => {
     const { interface: iface } = extract(`
-      @Greeter = * {
+      @Greeter = () -> *{
         @hello = () -> greeting: "hi"
       }
     `);
@@ -24,7 +24,7 @@ describe('class interface — basic', () => {
 
   it('single named param', () => {
     const { interface: iface } = extract(`
-      @Document = *(content: Text) -> {
+      @Document = (content: Text) -> *{
         @body = () -> content as Text
       }
     `);
@@ -40,7 +40,7 @@ describe('class interface — basic', () => {
 
   it('single positional param', () => {
     const { interface: iface } = extract(`
-      @Wrapper = *(n Integer) -> {
+      @Wrapper = (n Integer) -> *{
         @get = () -> value: n as Integer
       }
     `);
@@ -56,7 +56,7 @@ describe('class interface — basic', () => {
 
   it('multiple params', () => {
     const { interface: iface } = extract(`
-      @Pair = *(a Integer, b Integer) -> {
+      @Pair = (a Integer, b Integer) -> *{
         @sum = () -> total: (a + b) as Integer
       }
     `);
@@ -76,7 +76,7 @@ describe('class interface — basic', () => {
 describe('class interface — actor methods', () => {
   it('method with args', () => {
     const { interface: iface } = extract(`
-      @Search = *(corpus: Text) -> {
+      @Search = (corpus: Text) -> *{
         @find = (query: Text) -> result: "found"
       }
     `);
@@ -94,7 +94,7 @@ describe('class interface — actor methods', () => {
 
   it('silent method', () => {
     const { interface: iface } = extract(`
-      @Logger = * {
+      @Logger = () -> *{
         @log. = (msg: Text) -> {}
       }
     `);
@@ -110,7 +110,7 @@ describe('class interface — actor methods', () => {
 
   it('multiple methods in order', () => {
     const { interface: iface } = extract(`
-      @Document = *(content: Text) -> {
+      @Document = (content: Text) -> *{
         @title = () -> "untitled"
         @body = () -> content as Text
         @index_of = (match: Text) -> pos: 0 as Integer
@@ -134,7 +134,7 @@ describe('class interface — actor methods', () => {
 
   it('no-arg method returning inferred type from class param', () => {
     const { interface: iface } = extract(`
-      @Box = *(value: Integer) -> {
+      @Box = (value: Integer) -> *{
         @get = () -> value as Integer
       }
     `);
@@ -154,7 +154,7 @@ describe('class interface — actor methods', () => {
 describe('class interface — private methods excluded', () => {
   it('private method does not appear in actor interface', () => {
     const { interface: iface } = extract(`
-      @Document = *(content: Text) -> {
+      @Document = (content: Text) -> *{
         #helper = (t Text) -> r: t as Text
         @title = () -> #helper(content) as Text
       }
@@ -175,7 +175,7 @@ describe('class interface — private methods excluded', () => {
 describe('class interface — mixed with public functions', () => {
   it('class and public function in same file', () => {
     const { interface: iface } = extract(`
-      @Document = *(content: Text) -> {
+      @Document = (content: Text) -> *{
         @title = () -> "untitled"
         @body = () -> content as Text
         @index_of = (match: Text) -> pos: 0 as Integer
@@ -202,7 +202,7 @@ describe('class interface — mixed with public functions', () => {
   it('public function before class', () => {
     const { interface: iface } = extract(`
       @ping = () -> 1
-      @Counter = *(start Integer) -> {
+      @Counter = (start Integer) -> *{
         @get = () -> value: start as Integer
       }
     `);
@@ -219,10 +219,10 @@ describe('class interface — mixed with public functions', () => {
 
   it('multiple classes', () => {
     const { interface: iface } = extract(`
-      @Point = *(x Integer, y Integer) -> {
+      @Point = (x Integer, y Integer) -> *{
         @sum = () -> total: (x + y) as Integer
       }
-      @Label = *(text: Text) -> {
+      @Label = (text: Text) -> *{
         @get = () -> text as Text
       }
     `);
@@ -245,12 +245,12 @@ describe('class interface — mixed with public functions', () => {
 
 describe('class interface — private classes excluded', () => {
   const { interface: iface } = extract(`
-    Helper = *(n Integer) -> {
+    Helper = (n Integer) -> *{
       @get = () -> value: n as Integer
       @use = () -> value: "shadowed"
       @count *Integer = 0
     }
-    @Shown = *{
+    @Shown = () -> *{
       @show = () -> value: 1 as Integer
     }
     @use = () -->
@@ -278,7 +278,7 @@ describe('class interface — private classes excluded', () => {
 describe('class interface — optional params', () => {
   it('positional optional shows ? Type', () => {
     const { interface: iface } = extract(`
-      @Counter = *(start Integer = 0) -> {
+      @Counter = (start Integer = 0) -> *{
         @get = () -> value: start as Integer
       }
     `);
@@ -294,7 +294,7 @@ describe('class interface — optional params', () => {
 
   it('named optional shows ? name: Type', () => {
     const { interface: iface } = extract(`
-      @Config = *(label: Text = "default") -> {
+      @Config = (label: Text = "default") -> *{
         @get = () -> label as Text
       }
     `);
@@ -310,7 +310,7 @@ describe('class interface — optional params', () => {
 
   it('mixed required and optional params', () => {
     const { interface: iface } = extract(`
-      @Pair = *(a Integer, b Integer = 0) -> {
+      @Pair = (a Integer, b Integer = 0) -> *{
         @sum = () -> total: (a + b) as Integer
       }
     `);
@@ -326,7 +326,7 @@ describe('class interface — optional params', () => {
 
   it('inferred type from default shows in interface', () => {
     const { interface: iface } = extract(`
-      @Box = *(value=42) -> {
+      @Box = (value=42) -> *{
         @get = () -> value as Integer
       }
     `);
@@ -342,7 +342,7 @@ describe('class interface — optional params', () => {
 
   it('actor method with optional arg', () => {
     const { interface: iface } = extract(`
-      @Store = * {
+      @Store = () -> *{
         @get = (key: Text, fallback: Text = "none") -> value: "found"
       }
     `);
@@ -368,7 +368,7 @@ describe('class interface — optional params', () => {
 
   it('all-optional class params', () => {
     const { interface: iface } = extract(`
-      @Defaults = *(x=10, y=20) -> {
+      @Defaults = (x=10, y=20) -> *{
         @sum = () -> total: (x + y) as Integer
       }
     `);
@@ -398,7 +398,7 @@ describe('class interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Item = "/models/item"
 
-      @Wrapper = *(item: Item) -> {
+      @Wrapper = (item: Item) -> *{
         @get = () -> item as Item
       }
     `);
@@ -416,7 +416,7 @@ describe('class interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Pair = "/models/pair"
 
-      @Factory = * {
+      @Factory = () -> *{
         @make = () -> Pair(key: "a", value: "b") as Pair
       }
     `);
@@ -434,7 +434,7 @@ describe('class interface — imported type address resolution', () => {
     const { interface: iface } = extract(`
       use Item = "/models/item"
 
-      @Processor = * {
+      @Processor = () -> *{
         @handle. = (item: Item) -> {}
       }
     `);
@@ -454,7 +454,7 @@ describe('class interface — imported type address resolution', () => {
 describe('class interface — a class named with `!`', () => {
   const source = `
     use Svc
-    @W! = *{
+    @W! = () -> *{
       Svc.ping!()
       @get = { return 1 }
     }
@@ -477,7 +477,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('a class without `!` stays a read', () => {
     const doc = extract(`
-      @W = *{
+      @W = () -> *{
         @get = { return 1 }
       }
     `).interface.service;
@@ -492,7 +492,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('with no members of its own', () => {
     const doc = extract(`
-      @E! = *{}
+      @E! = () -> *{}
     `).interface.service;
     expect(doc).toEqual({ ':E!': { public: { $new: [{ re: [':E!'], writes: true }] }, instance: {} } });
     expect(documentShape(doc).__types['E!'].effect).toBe('write');
@@ -500,7 +500,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('a public subclass names its public `!` superclass', () => {
     const doc = extract(`
-      @W! = *{
+      @W! = () -> *{
         @get = { return 1 }
       }
       @S! = @W! ^ *{
@@ -525,7 +525,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('a private `!` superclass is stated in place', () => {
     expect(extract(`
-      W! = *{
+      W! = () -> *{
         @get = { return 1 }
       }
       @S! = W! ^ *{
@@ -544,7 +544,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('a private one isn\'t documented', () => {
     expect(extract(`
-      W! = *{
+      W! = () -> *{
         @get = { return 1 }
       }
       @go = { return 1 }
@@ -558,7 +558,7 @@ describe('class interface — a class named with `!`', () => {
       use Svc = "./svc" as {
         note. () => .
       }
-      W! = *{
+      W! = () -> *{
         Svc.note...
         @get = { return 1 }
       }
@@ -572,7 +572,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('the annotation is checked against the class', () => {
     expect(() => compileSource(`
-      W! = *{
+      W! = () -> *{
         @get = { return 1 }
       }
       @go! = {
@@ -585,7 +585,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('errors name the class, not an internal identifier', () => {
     expect(() => compileSource(`
-      W! = *{
+      W! = () -> *{
         @get = { return 1 }
       }
       @go! = {
@@ -598,7 +598,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('a type in a doc is the class name without `!`', () => {
     expect(extract(`
-      W! = *{
+      W! = () -> *{
         @get = { return 1 }
       }
       @go = (w W) -> { return 1 }
@@ -607,7 +607,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('is constructed with its `!`', () => {
     expect(() => compileSource(`
-      W! = *{
+      W! = () -> *{
         @get = { return 1 }
       }
       @go = {
@@ -619,19 +619,19 @@ describe('class interface — a class named with `!`', () => {
 
   it('can\'t share a name with a class without one', () => {
     expect(() => compileSource(`
-      W! = *{}
-      W = *{}
+      W! = () -> *{}
+      W = () -> *{}
       @go = { return 1 }
     `)).toThrow(/'W' and 'W!' are both declared/);
     expect(() => compileSource(`
-      @W! = *{}
-      @W = *{}
+      @W! = () -> *{}
+      @W = () -> *{}
     `)).toThrow(/'@W' and '@W!' are both declared/);
   });
 
   it('is inherited from with its `!`', () => {
     expect(() => compileSource(`
-      W! = *{}
+      W! = () -> *{}
       S! = W ^ *{}
       @go = { return 1 }
     `)).toThrow(/'W' is named 'W!'/);
@@ -642,7 +642,7 @@ describe('class interface — a class named with `!`', () => {
       use Svc = "./svc" as {
         note. () => .
       }
-      W! = *{
+      W! = () -> *{
         Svc.note...
       }
       S = W! ^ *{}
@@ -652,7 +652,7 @@ describe('class interface — a class named with `!`', () => {
       use Svc = "./svc" as {
         note. () => .
       }
-      W! = *{
+      W! = () -> *{
         Svc.note...
       }
       S! = W! ^ *{}
@@ -664,7 +664,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('must write while constructing', () => {
     expect(() => compileSource(`
-      W! = *{
+      W! = () -> *{
         @get = { return 1 }
       }
       @go = { return 1 }
@@ -673,7 +673,7 @@ describe('class interface — a class named with `!`', () => {
 
   it('writing its own cells while constructing isn\'t a write', () => {
     expect(() => compileSource(`
-      W! = *{
+      W! = () -> *{
         n *Integer = 0
         n <- 1
       }
@@ -748,7 +748,7 @@ describe('class interface — return paths', () => {
 
   it('inside a class', () => {
     const doc = extract(`
-      @C = *{
+      @C = () -> *{
         n *Integer = 0
         @go! = (b Boolean) -> {
           n <- 1
@@ -927,7 +927,7 @@ describe('class interface — chaining on a mixed return', () => {
   } }] };
 
   it('is an error locally', () => {
-    expect(() => compileSource(`C = *{
+    expect(() => compileSource(`C = () -> *{
       n *Integer = 0
       @go! = (b Boolean) -> {
         n <- 1

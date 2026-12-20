@@ -115,9 +115,9 @@ describe('$unsub ends a subscription', () => {
 // and so does one a block answers for the cell it inherits.
 describe('$unsub ends a subscription to a class', () => {
   const script = `
-    @Box = *(start Integer) -> { @n *Integer = start }
+    @Box = (start Integer) -> *{ @n *Integer = start }
 
-    @P = *{ @a = () -> 1 } ^ { @count *Integer = 3 }
+    @P = () -> *{ @a = () -> 1 } ^ { @count *Integer = 3 }
     @Q = @P ^ *{ @b = () -> 2 } ^ { }
   `;
 

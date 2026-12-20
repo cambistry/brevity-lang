@@ -2,7 +2,7 @@ import { expectBehavior } from '../helpers.js';
 
 describe('a failed as on a class instance', () => {
   const script = `
-    @Box = *{
+    @Box = () -> *{
       n *Integer = 5
 
       mixed = (b Boolean) -> {
@@ -38,7 +38,7 @@ describe('a failed as on a class instance', () => {
       @own = (i Integer) -> { return i }
     }
 
-    @Outer = *{
+    @Outer = () -> *{
       @viaInstance = {
         b = @Box()
         r = b.bad()
@@ -329,7 +329,7 @@ describe('a failed as in the file', () => {
 
 describe('a failed as in a constructor block', () => {
   const script = `
-    @Box = *(v Anything) -> {
+    @Box = (v Anything) -> *{
       mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
@@ -339,7 +339,7 @@ describe('a failed as in a constructor block', () => {
       @get = { return n }
     }
 
-    @Good = *(v Anything) -> {
+    @Good = (v Anything) -> *{
       one = { return 1 }
       n Integer = v as Integer
       m = one() as Integer
@@ -349,13 +349,13 @@ describe('a failed as in a constructor block', () => {
       @get = { return n: n, m: m, k: k, t: t }
     }
 
-    @Untyped = *(v Anything) -> {
+    @Untyped = (v Anything) -> *{
       n = v as Integer
 
       @get = { return n }
     }
 
-    @Inner = *(v Anything) -> {
+    @Inner = (v Anything) -> *{
       mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
@@ -366,7 +366,7 @@ describe('a failed as in a constructor block', () => {
       @get = { return n }
     }
 
-    @Nested = *{
+    @Nested = () -> *{
       b = @Box(1)
 
       @get = { return 1 }
@@ -376,7 +376,7 @@ describe('a failed as in a constructor block', () => {
       @more = { return 2 }
     }
 
-    @NoParams = *{
+    @NoParams = () -> *{
       mixed = (b Boolean) -> {
         if b { return 1 }
         return "x"
@@ -390,7 +390,7 @@ describe('a failed as in a constructor block', () => {
       @more = { return 2 }
     }
 
-    @Base = *{
+    @Base = () -> *{
       v Integer = 3
 
       @baseValue = { return v }
@@ -400,32 +400,32 @@ describe('a failed as in a constructor block', () => {
       @more = { return 2 }
     }
 
-    @ViaSub = *{
+    @ViaSub = () -> *{
       n Integer = @SubOfBase().baseValue() as Integer
 
       @get = { return n }
     }
 
-    @ViaSubFails = *{
+    @ViaSubFails = () -> *{
       n Integer = @SubNoParams().get() as Integer
 
       @get = { return n }
     }
 
-    @Reply = *{
+    @Reply = () -> *{
       v Integer = 3
 
       @text = { return "x" }
       @int = { return v }
     }
 
-    @ViaCall = *{
+    @ViaCall = () -> *{
       n Integer = @Reply().text() as Integer
 
       @get = { return n }
     }
 
-    @ViaCallOk = *{
+    @ViaCallOk = () -> *{
       n Integer = @Reply().int() as Integer
 
       @get = { return n }

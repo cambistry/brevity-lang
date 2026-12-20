@@ -96,7 +96,7 @@ describe('a name narrowed where it\'s read', () => {
 
 describe('a call\'s reply', () => {
   const ast = typed(`
-    Box = *{
+    Box = () -> *{
       @get = { return 2 }
     }
     fact = (k Integer) -> if (k <= 1) 1 else k * fact(k - 1)

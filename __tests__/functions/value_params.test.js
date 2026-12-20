@@ -184,7 +184,7 @@ describe('a clause that matches a value — a writer\'s, and a class\'s', () => 
     n *Integer = 5
     put! = (0) -> { n <- 0 }
     put! << (k Integer) -> { n <- n + k }
-    C = *() -> {
+    C = () -> *{
       @label = (k: 1) -> "one"
       @label << (k: Integer) -> "many"
     }

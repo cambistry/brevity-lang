@@ -2,10 +2,10 @@ import { compileSource, expectBehavior } from '../helpers.js';
 import { extract } from '../../index.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// A body after params follows its arrow: `(params) -> { body }`, `*(params) -> { body }`,
+// A body after params follows its arrow: `(params) -> { body }`, `(params) -> *{ body }`,
 // or lineal, `(params) -->`. `(params) { body }` is no form. A function of no params
 // writes `{ body }` or `() -> { body }`, one AST; a class of none `*{ body }` or
-// `*() -> { body }`.
+// `() -> *{ body }`.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('no params: the braced body and the arrow give one AST', () => {
@@ -18,12 +18,13 @@ describe('no params: the braced body and the arrow give one AST', () => {
   });
 
   it('class', () => {
-    expect(JSON.stringify(extract('C = *() -> { @get = () -> 1 }\n').ast)).toBe(JSON.stringify(extract('C = *{ @get = () -> 1 }\n').ast));
+    expect(JSON.stringify(extract('C = () -> *{ @get = () -> 1 }\n').ast)).toBe(JSON.stringify(extract('C = () -> actor { @get = () -> 1 }\n').ast));
   });
 });
 
 describe('a body after params takes its arrow — compile errors', () => {
   const missing = "Expected '->' or '-->' after the params, got '{'";
+  const missingBeforeStar = "Expected '->' or '-->' after the params, got STAR '*'";
 
   it('a private function', () => {
     expect(() => compileSource(`
@@ -95,7 +96,7 @@ describe('a body after params takes its arrow — compile errors', () => {
 
   it('an update handler', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         v *Integer = 0
         update = (n Integer) { v <- n }
       }
@@ -105,22 +106,22 @@ describe('a body after params takes its arrow — compile errors', () => {
 
   it('a class', () => {
     expect(() => compileSource(`
-      C = *(a Integer) { @get = () -> a }
-    `)).toThrow(missing);
+      C = (a Integer) *{ @get = () -> a }
+    `)).toThrow(missingBeforeStar);
   });
 
   it('a public class', () => {
     expect(() => compileSource(`
-      @C = *(a Integer) { @get = () -> a }
-    `)).toThrow(missing);
+      @C = (a Integer) *{ @get = () -> a }
+    `)).toThrow(missingBeforeStar);
   });
 
   it('the file\'s header', () => {
     expect(() => compileSource(`
-      *( value Integer ) {
+      ( value Integer ) *{
         @get = () -> value
       }
-    `)).toThrow(missing);
+    `)).toThrow(missingBeforeStar);
   });
 
   it('a local function', () => {
@@ -151,7 +152,7 @@ describe('a body after params takes its arrow — compile errors', () => {
 
 describe('the arrow before a braced body — compiles and runs', () => {
   const script = `
-    Box = *(value Integer) -> {
+    Box = (value Integer) -> *{
       @get = () -> result: value
     }
 
@@ -248,7 +249,7 @@ describe('an arrow follows params', () => {
 
   it('an as clause', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         as Integer = -> 1
       }
     `)).toThrow();

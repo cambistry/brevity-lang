@@ -14,7 +14,7 @@ This split lets a host inspect dependencies, resolve remote service documents, a
 - [`extract.test.js`](extract.test.js): AST/interface return shape, params rendering, service rendering, unresolved remotes, extract-to-compile round trips.
 - [`interface.test.js`](interface.test.js): public handler signatures, silent functions, overloads, optional args, private helper exclusion.
 - [`actor_interface.test.js`](actor_interface.test.js): public class signatures and the actor method surfaces they produce.
-- [`subclass_interface.test.js`](subclass_interface.test.js): subclass class surfaces, parent spreads, multi-parent rendering (`C A ^ B ^ *(c: Integer) -> { … }`).
+- [`subclass_interface.test.js`](subclass_interface.test.js): subclass class surfaces, parent spreads, multi-parent rendering (`C A ^ B ^ (c: Integer) -> *{ … }`).
 - [`dependency_injection.test.js`](dependency_injection.test.js): file-level dependency declarations and outgoing Plover messages.
 - [`interface_notation.test.js`](interface_notation.test.js): service-document entry forms, invalid forms, props and cells, constructor profiles in source.
 
@@ -29,7 +29,7 @@ One entry per line (or comma-separated). Each entry is a name, a space, and a de
   clone () -> (Node)                      overloads: one line each,
   clone (deep: Boolean) -> (Node)         repeating the name
   log! (Text) => .                        silent
-  Counter *(start: Integer) -> {          constructor; body always written
+  Counter (start: Integer) -> *{          constructor; body always written
     get () -> (value: Integer)
   }
   Text Node ^ *{}                     supertype, no members of its own
@@ -47,14 +47,14 @@ The `->` before a return or `*{` is optional on input and always emitted. Return
 The same constructor profile appears in source:
 
 ```brevity
-use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
-Coerced = Other as *(a: Integer) -> { get () -> (value: Integer) }
+use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
+Coerced = Other as (a: Integer) -> *{ get () -> (value: Integer) }
 ```
 
 ## LLM Rules
 
 - Public service documents omit `@` from handler names.
-- Entries have no colon: `name (params) -> (returns)`, `Name *(params) -> { … }`.
+- Entries have no colon: `name (params) -> (returns)`, `Name (params) -> *{ … }`.
 - Silent handlers render with their dot: `notify. (Text) => .`.
 - Optional args render as `["%opt", T]` in the JSON document, bracketed (`(Text, [Text])`) in the text notation.
 - Private `#name` and bare helper functions do not appear in service docs.

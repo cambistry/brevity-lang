@@ -66,7 +66,7 @@ describe('public constants — type-call initialized', () => {
 
 describe('public constants — in-script class', () => {
   const script = `
-      C = * { @tag = "hello" }
+      C = () -> *{ @tag = "hello" }
 
       @readTag = () -->
         c = C()

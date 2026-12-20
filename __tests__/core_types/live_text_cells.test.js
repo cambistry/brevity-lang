@@ -15,7 +15,7 @@ describe('a published derived cell', () => {
     @label = "Count: {{ n }}"
     @typed &Text = "Typed: {{ n }}"
     @loud = @label + "!"
-    Watcher = *(t &Text) -> {
+    Watcher = (t &Text) -> *{
       sub t, (v Text) -> { seen <- v }
     }
     @read = {

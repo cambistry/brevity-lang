@@ -970,7 +970,7 @@ describe('chains — validation', () => {
   it('a value-returning `!` call on a new actor can\'t be chained on', () => {
     expect(() => compileSource(`
       term Item(name: Text)
-      C = *{
+      C = () -> *{
         n *Integer = 0
         @pop! = {
           n <- n + 1
@@ -988,7 +988,7 @@ describe('chains — validation', () => {
   it('a value-returning `!` call on a held actor can\'t be chained on', () => {
     expect(() => compileSource(`
       term Item(name: Text)
-      C = *{
+      C = () -> *{
         n *Integer = 0
         @pop! = {
           n <- n + 1
@@ -1127,7 +1127,7 @@ describe('a `!` function by name', () => {
       expect(() => compileSource(`
         x *Integer = 0
         bump! = { x <- 1 }
-        C = *{
+        C = () -> *{
           @run = (f () -> ()) -> { return 1 }
         }
         @go! = {
@@ -1164,7 +1164,7 @@ describe('a `!` function by name', () => {
 
     it('rejects one in a doc param', () => {
       expect(() => compileSource(`
-        use Svc = "./svc" as *() -> { run (f: () -> ()) -> (n: Integer) }
+        use Svc = "./svc" as () -> *{ run (f: () -> ()) -> (n: Integer) }
         x *Integer = 0
         bump! = { x <- 1 }
         @go! = {
@@ -1411,7 +1411,7 @@ describe('effect arrows in signatures', () => {
 
   it('a claim spreads: a function reading a `~>` gets `~>` in its own doc', () => {
     const { interface: doc } = compileSource(`
-      use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+      use Svc = "./svc" as () -> *{ guess () ~> (n: Integer) }
       s = Svc()
       helper = {
         :n Integer = s.guess()
@@ -1514,7 +1514,7 @@ describe('effect enforcement', () => {
 
   it('a public parent is found: overriding its `!` needs no write', () => {
     expect(() => compileSource(`
-      @P = *{
+      @P = () -> *{
         n *Integer = 0
         @g! = { n <- 1 }
       }
@@ -1524,7 +1524,7 @@ describe('effect enforcement', () => {
 
   it('a public class is found: writing a fresh actor of it is no write', () => {
     expect(() => compileSource(`
-      @C = *{
+      @C = () -> *{
         n *Integer = 0
         @g! = { n <- 1 }
       }
@@ -1539,7 +1539,7 @@ describe('effect enforcement', () => {
   describe('discarded reads on typed receivers', () => {
     it('a typed param', () => {
       expect(() => compileSource(`
-        C = *{
+        C = () -> *{
           @g = { return 1 }
           @quiet = { b Integer = 1 }
         }
@@ -1554,7 +1554,7 @@ describe('effect enforcement', () => {
 
     it('a write-capability param', () => {
       expect(() => compileSource(`
-        C = *{
+        C = () -> *{
           @g = { return 1 }
           @quiet = { b Integer = 1 }
         }
@@ -1569,13 +1569,13 @@ describe('effect enforcement', () => {
 
     it('a class param', () => {
       expect(() => compileSource(`
-        C = *{
+        C = () -> *{
           @g = { return 1 }
           @quiet = { b Integer = 1 }
         }
         U = C ^ *{}
 
-        D = *(c C) -> {
+        D = (c C) -> *{
           @go = {
             c.g()
             return 1
@@ -1586,7 +1586,7 @@ describe('effect enforcement', () => {
 
     it('a member inherited by the param\'s class', () => {
       expect(() => compileSource(`
-        C = *{
+        C = () -> *{
           @g = { return 1 }
           @quiet = { b Integer = 1 }
         }
@@ -1601,7 +1601,7 @@ describe('effect enforcement', () => {
 
     it('nothing to lose: a function with no value', () => {
       expect(() => compileSource(`
-        C = *{
+        C = () -> *{
           @g = { return 1 }
           @quiet = () -> ()
         }
@@ -1623,7 +1623,7 @@ describe('effect enforcement', () => {
 
   it('an override may be purer than the function it overrides', () => {
     expect(() => compileSource(`
-      Base = *{
+      Base = () -> *{
         a *Integer = 0
         @go! = { a <- 1 }
       }
@@ -1646,7 +1646,7 @@ describe('effect enforcement', () => {
 
   it('writes to an actor created here don\'t count', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         a *Integer = 0
         @inc! = { a <- 1 }
       }
@@ -1660,7 +1660,7 @@ describe('effect enforcement', () => {
 
   it('passing it on first makes a later write count', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         a *Integer = 0
         @inc! = { a <- 1 }
       }
@@ -1676,7 +1676,7 @@ describe('effect enforcement', () => {
 
   it('a held actor\'s write counts', () => {
     expect(() => compileSource(`
-           C = *{
+           C = () -> *{
              a *Integer = 0
              @inc! = { a <- 1 }
            }
@@ -1717,7 +1717,7 @@ describe('effect enforcement', () => {
   describe('calling a `~>`', () => {
     it('a `!` function may rest on it alone', () => {
       expect(() => compileSource(`
-        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        use Svc = "./svc" as () -> *{ guess () ~> (n: Integer) }
         s = Svc()
         @a! = {
           :n Integer = s.guess()
@@ -1728,7 +1728,7 @@ describe('effect enforcement', () => {
 
     it('a `!` function may rest on an own function that calls it', () => {
       expect(() => compileSource(`
-        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        use Svc = "./svc" as () -> *{ guess () ~> (n: Integer) }
         s = Svc()
         helper = {
           :n Integer = s.guess()
@@ -1743,7 +1743,7 @@ describe('effect enforcement', () => {
 
     it('a silent function may rest on it alone', () => {
       expect(() => compileSource(`
-        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        use Svc = "./svc" as () -> *{ guess () ~> (n: Integer) }
         s = Svc()
         @a. = {
           :n Integer = s.guess()
@@ -1754,11 +1754,11 @@ describe('effect enforcement', () => {
 
     it('a claim crosses classes and locals, until nothing changes', () => {
       const { interface: doc } = compileSource(`
-        use Svc = "./svc" as *() -> {
+        use Svc = "./svc" as () -> *{
           guess () ~> (n: Integer)
           sure () -> (n: Integer)
         }
-        @C = *{
+        @C = () -> *{
           s = Svc()
           @g = {
             :n Integer = s.guess()
@@ -1769,7 +1769,7 @@ describe('effect enforcement', () => {
             return :n
           }
         }
-        D = *{
+        D = () -> *{
           c = @C()
           @viaField = {
             :n Integer = c.g()
@@ -1814,10 +1814,10 @@ describe('effect enforcement', () => {
 
     it('a claim shows on a public class\'s members', () => {
       const { interface: doc } = compileSource(`
-        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        use Svc = "./svc" as () -> *{ guess () ~> (n: Integer) }
         s = Svc()
 
-                @Pub = *{
+                @Pub = () -> *{
                   t = Svc()
                   @g = {
                     :n Integer = t.guess()
@@ -1830,10 +1830,10 @@ describe('effect enforcement', () => {
 
     it('a claim through a class is reason enough for `!`', () => {
       expect(() => compileSource(`
-        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        use Svc = "./svc" as () -> *{ guess () ~> (n: Integer) }
         s = Svc()
 
-                C = *{
+                C = () -> *{
                   t = Svc()
                   @g = {
                     :n Integer = t.guess()
@@ -1850,7 +1850,7 @@ describe('effect enforcement', () => {
 
     it('functions calling each other settle', () => {
       const { interface: doc } = compileSource(`
-        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        use Svc = "./svc" as () -> *{ guess () ~> (n: Integer) }
         s = Svc()
 
                 p = (i Integer) -> {
@@ -1871,7 +1871,7 @@ describe('effect enforcement', () => {
 
     it('`!` and `.` keep `=>` in their docs', () => {
       const { interface: doc } = compileSource(`
-        use Svc = "./svc" as *() -> { guess () ~> (n: Integer) }
+        use Svc = "./svc" as () -> *{ guess () ~> (n: Integer) }
         s = Svc()
         @a! = {
           :n Integer = s.guess()
@@ -1904,7 +1904,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         term R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) -> {
+        C = (f: () -> ()) -> *{
           @take = (f () -> ()) -> { return 1 }
           @give! = (f () => ()) -> { f() }
         }
@@ -1921,7 +1921,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         term R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) -> {
+        C = (f: () -> ()) -> *{
           @take = (f () -> ()) -> { return 1 }
           @give! = (f () => ()) -> { f() }
         }
@@ -1938,7 +1938,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         term R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) -> {
+        C = (f: () -> ()) -> *{
           @take = (f () -> ()) -> { return 1 }
           @give! = (f () => ()) -> { f() }
         }
@@ -1955,7 +1955,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         term R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) -> {
+        C = (f: () -> ()) -> *{
           @take = (f () -> ()) -> { return 1 }
           @give! = (f () => ()) -> { f() }
         }
@@ -1970,7 +1970,7 @@ describe('effect enforcement', () => {
 
     it('rejects a writing function in a named doc param', () => {
       expect(() => compileSource(`
-        use Svc = "./svc" as *() -> { take (f: () -> ()) -> (n: Integer)
+        use Svc = "./svc" as () -> *{ take (f: () -> ()) -> (n: Integer)
          pos (() -> ()) -> (n: Integer)
          give (f: () => ()) => self }
         a *Integer = 0
@@ -1984,7 +1984,7 @@ describe('effect enforcement', () => {
 
     it('rejects a writing function in a positional doc param', () => {
       expect(() => compileSource(`
-        use Svc = "./svc" as *() -> { take (f: () -> ()) -> (n: Integer)
+        use Svc = "./svc" as () -> *{ take (f: () -> ()) -> (n: Integer)
          pos (() -> ()) -> (n: Integer)
          give (f: () => ()) => self }
         a *Integer = 0
@@ -2000,7 +2000,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         term R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) -> {
+        C = (f: () -> ()) -> *{
           @take = (f () -> ()) -> { return 1 }
           @give! = (f () => ()) -> { f() }
         }
@@ -2014,7 +2014,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         term R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) -> {
+        C = (f: () -> ()) -> *{
           @take = (f () -> ()) -> { return 1 }
           @give! = (f () => ()) -> { f() }
         }
@@ -2026,7 +2026,7 @@ describe('effect enforcement', () => {
         }
       `)).not.toThrow();
       expect(() => compileSource(`
-        use Svc = "./svc" as *() -> { take (f: () -> ()) -> (n: Integer)
+        use Svc = "./svc" as () -> *{ take (f: () -> ()) -> (n: Integer)
          pos (() -> ()) -> (n: Integer)
          give (f: () => ()) => self }
         a *Integer = 0
@@ -2042,7 +2042,7 @@ describe('effect enforcement', () => {
       expect(() => compileSource(`
         term R(f: () -> (), g!: () => ())
         a *Integer = 0
-        C = *(f: () -> ()) -> {
+        C = (f: () -> ()) -> *{
           @take = (f () -> ()) -> { return 1 }
           @give! = (f () => ()) -> { f() }
         }
@@ -2122,7 +2122,7 @@ describe('effect enforcement', () => {
         }
       `)).not.toThrow();
       expect(() => compileSource(`
-        C = *{
+        C = () -> *{
           k *Integer = 0
           @g! = { k <- 1 }
         }
@@ -2185,7 +2185,7 @@ describe('effect enforcement', () => {
   it('a class that writes while constructing must be `!`', () => {
     expect(() => compileSource(`
       use Svc
-      W = *{
+      W = () -> *{
         Svc.ping!()
         @get = { return 1 }
       }
@@ -2195,11 +2195,11 @@ describe('effect enforcement', () => {
 
   it('a file constructor\'s alias and arrow must agree', () => {
     expect(() => compileSource(`
-      use Widget = "./w" as *(a: Integer) => { get () -> (n: Integer) }
+      use Widget = "./w" as (a: Integer) => *{ get () -> (n: Integer) }
       @go = { return 1 }
     `)).toThrow(/alias must be 'Widget!'/);
     expect(() => compileSource(`
-      use Widget! = "./w" as *(a: Integer) -> { get () -> (n: Integer) }
+      use Widget! = "./w" as (a: Integer) -> *{ get () -> (n: Integer) }
       @go = { return 1 }
     `)).toThrow(/can't carry '!'/);
   });
@@ -2210,9 +2210,9 @@ describe('a fresh actor writes only itself — validation', () => {
     expect(() => compileSource(`
             use Svc = "./svc" as {
               ping! () => self
-              Thing *() -> { poke! () => self }
+              Thing () -> *{ poke! () => self }
             }
-            W = *{
+            W = () -> *{
               n *Integer = 0
               @hit! = { n <- 1 }
             }
@@ -2228,9 +2228,9 @@ describe('a fresh actor writes only itself — validation', () => {
     expect(() => compileSource(`
             use Svc = "./svc" as {
               ping! () => self
-              Thing *() -> { poke! () => self }
+              Thing () -> *{ poke! () => self }
             }
-            W = *{
+            W = () -> *{
               n *Integer = 0
               @hit! = { Svc.ping!() }
             }
@@ -2246,9 +2246,9 @@ describe('a fresh actor writes only itself — validation', () => {
     const src = `
       use Svc = "./svc" as {
         ping! () => self
-        Thing *() -> { poke! () => self }
+        Thing () -> *{ poke! () => self }
       }
-      W = *{
+      W = () -> *{
         @hit! = { @out!() }
         @out! = { Svc.ping!() }
       }
@@ -2265,7 +2265,7 @@ describe('a fresh actor writes only itself — validation', () => {
     expect(() => compileSource(`
       use Svc = "./svc" as {
         ping! () => self
-        Thing *() -> { poke! () => self }
+        Thing () -> *{ poke! () => self }
       }
       @go = {
         t = Svc.Thing()
@@ -2279,9 +2279,9 @@ describe('a fresh actor writes only itself — validation', () => {
     expect(() => compileSource(`
             use Svc = "./svc" as {
               ping! () => self
-              Thing *() -> { poke! () => self }
+              Thing () -> *{ poke! () => self }
             }
-            W = *{
+            W = () -> *{
               n *Integer = 0
               @hit! = { n <- 1 }
             }
@@ -2296,9 +2296,9 @@ describe('a fresh actor writes only itself — validation', () => {
     expect(() => compileSource(`
       use Svc = "./svc" as {
         ping! () => self
-        Thing *() -> { poke! () => self }
+        Thing () -> *{ poke! () => self }
       }
-      W = *{
+      W = () -> *{
         @hit! = { Svc.ping!() }
         @hit!()
       }
@@ -2436,7 +2436,7 @@ describe('untracked', () => {
 
   it('a call to an untracked nested actor doesn\'t count', () => {
     expect(() => compileSource(`
-           Logger = *{
+           Logger = () -> *{
              n *Integer = 0
              @add! = { n <- 1 }
            }
@@ -2487,7 +2487,7 @@ const chained = String.raw`
 
     term Item(name: Text)
 
-    C = *{
+    C = () -> *{
       acc *Integer = 0
       @inc! = (i Integer) -> { acc <- acc + i }
       @branch! = (c Boolean) -> {
@@ -2510,7 +2510,7 @@ const chained = String.raw`
       @chainTotal! = (i Integer) -> { return @inc!(i).total() }
     }
 
-    W! = *{
+    W! = () -> *{
       a *Integer = 0
       Svc.note...
       @add! = (i Integer) -> { a <- a + i }
@@ -2559,7 +2559,7 @@ const chained = String.raw`
       return v
     }
 
-    Base! = *{
+    Base! = () -> *{
       Svc.note...
       @one = { return 1 }
     }
@@ -2591,7 +2591,7 @@ const chained = String.raw`
       return v
     }
 
-    P = *{
+    P = () -> *{
       @one = { return 1 }
     }
 
@@ -2619,7 +2619,7 @@ const chained = String.raw`
     }
 
     \ A public class named with !
-    @Pub! = *{
+    @Pub! = () -> *{
       Svc.note...
       @one = { return 5 }
     }
@@ -2715,7 +2715,7 @@ describe('chained calls', () => {
 
 describe('chained calls through a remote', () => {
   const source = `
-    use Thing = "./thing" as *(a: Integer) -> {
+    use Thing = "./thing" as (a: Integer) -> *{
       inc! (Integer) => self
       total () -> (value: Integer)
     }

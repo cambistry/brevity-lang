@@ -44,7 +44,7 @@ describe('a handler replying a call of its own lambda', () => {
       q()
     }
     @private = { return viaPrivate() }
-    K = *{
+    K = () -> *{
       @g = {
         q = () -> 6
         q()

@@ -63,7 +63,7 @@ describe('a reply addressed to a scope of the file actor', () => {
 describe('a reply addressed to a function of an instance', () => {
   const script = `
     use Svc = "svc.bv" as { one () -> (Integer) }
-    @Box = *{
+    @Box = () -> *{
       @get = {
         n Integer = Svc.one()
         return n + 1

@@ -1,6 +1,6 @@
 // A class closes over the actors it's declared in: the class around it, that class's
 // enclosing class, and so on out to the file actor, which is the outermost. `total
-// *Integer = 4` at file level, then `W = *{ @get = { return total } }`: the class reads
+// *Integer = 4` at file level, then `W = () -> *{ @get = { return total } }`: the class reads
 // the file actor's `total`. A class is its own actor, so each read is a message to the
 // actor that owns the name, and `Svc.W()` and `s.W()` read the cells of whichever actor
 // made them. The chain is made of actors, not declarations: an `Inner` that the `Outer`

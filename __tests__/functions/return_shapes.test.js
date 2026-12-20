@@ -230,7 +230,7 @@ describe('a caller\'s annotation', () => {
 
   it('checks a class\'s method', () => {
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @f = (b Boolean) -> {
           if b { return 1 }
           return "x"
@@ -243,7 +243,7 @@ describe('a caller\'s annotation', () => {
       }
     `)).toThrow(/'c\.f\(\)' — it can return Integer \| Text/);
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         @f = (b Boolean) -> {
           if b { return 1 }
           return "x"
@@ -447,7 +447,7 @@ describe('a caller\'s annotation on a value that isn\'t a call', () => {
 
   it('leaves an actor to its `as` at run time', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> v: x as Integer }
+      T = (x Integer) -> *{ @a = () -> v: x as Integer }
       @g = {
         t = T(1)
         n Integer = t
@@ -600,7 +600,7 @@ describe('a caller\'s annotation on an overload', () => {
 describe('a dependency instance held in a handler\'s local', () => {
   it('checks its members', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> { get () -> (Text) }
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (Text) }
       @g = {
         t = Thing(a: 5)
         t.nope()
@@ -611,7 +611,7 @@ describe('a dependency instance held in a handler\'s local', () => {
 
   it('checks a caller\'s annotation', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> { get () -> (Text) }
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (Text) }
       @g = {
         t = Thing(a: 5)
         x Integer = t.get()
@@ -622,7 +622,7 @@ describe('a dependency instance held in a handler\'s local', () => {
 
   it('can be annotated with its own class', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> { get () -> (Text) }
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (Text) }
       @g = {
         t Thing = Thing(a: 5)
         x Text = t.get()
@@ -677,7 +677,7 @@ const script = String.raw`
     if b { return t }
     return i
   }
-  @Box = *{
+  @Box = () -> *{
     @positional = (b Boolean) -> {
       if b { return "x" }
       return 9
@@ -713,7 +713,7 @@ const script = String.raw`
   @seed = { return 9 }
   e = @seed()
 
-  CallC = *{
+  CallC = () -> *{
     k = @four()
     @four = { return 4 }
     @get = { return k }
@@ -775,7 +775,7 @@ const script = String.raw`
   @withReturn = (n Integer) -> {
     if (n > 10) { return "early" } else { n * 2 }
   }
-  TailC = *{
+  TailC = () -> *{
     @m = (b Boolean) -> {
       if (b) { "x" } else { 9 }
     }
@@ -800,7 +800,7 @@ const script = String.raw`
     if (b) return "x"
     nine()
   }
-  GuardC = *{
+  GuardC = () -> *{
     @m = (b Boolean) -> {
       if (b) return "x"
       9
@@ -812,7 +812,7 @@ const script = String.raw`
   }
 
   \ An unannotated bind of a call on an actor
-  ActorB = *{
+  ActorB = () -> *{
     @get = () -> 1
     @named = () -> v: 1
   }
@@ -1183,7 +1183,7 @@ describe('an unannotated bind of a call on an actor', () => {
 
   it('is refused on a named reply', () => {
     expect(() => compileSource(`
-      ActorB = *{
+      ActorB = () -> *{
         @named = () -> v: 1
       }
       @onActorNamed = {

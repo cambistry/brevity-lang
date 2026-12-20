@@ -109,7 +109,7 @@ describe('a typed read of a type\'s value — compile errors', () => {
   it('a reply of the type, read as a type it isn\'t', () => {
     expect(() => compileSource(`
       term Point(Integer, Integer)
-      C = *{
+      C = () -> *{
         @point = {
           return Point(3, 4)
         }

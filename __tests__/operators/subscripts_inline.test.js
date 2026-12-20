@@ -13,10 +13,10 @@ describe('a subscript on each kind of receiver', () => {
         x
       }
     }
-    C = *{
+    C = () -> *{
       @[key Text] = { return "c#{key}" }
     }
-    D = *{ @c = C() }
+    D = () -> *{ @c = C() }
     mk = () -> [5, 6]
     h = (d C) -> { x Text = d["h"]; return x }
     @[key Text] = { return "s#{key}" }
@@ -96,7 +96,7 @@ describe('a subscript in each position a value takes', () => {
         x
       }
     }
-    C = *{
+    C = () -> *{
       @[key Text] = { return "c#{key}" }
     }
     g = (t Text?) -> "g#{t ?? "-"}"

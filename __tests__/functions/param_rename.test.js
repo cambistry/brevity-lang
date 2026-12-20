@@ -82,7 +82,7 @@ describe('named param — rename', () => {
 
   it('a keyed ref param renames', () => {
     expect(() => compileSource(`
-      Wrapper = *(child: inner *) -> { @x = () -> 1 }
+      Wrapper = (child: inner *) -> *{ @x = () -> 1 }
       @test = () -> 1
     `)).not.toThrow();
   });
@@ -115,7 +115,7 @@ describe('type names are reserved', () => {
 
   it('a param may not share the name of a class', () => {
     expect(() => compileSource(`
-      Box = *{ @x = () -> 1 }
+      Box = () -> *{ @x = () -> 1 }
       f = (Box Integer) -> { 1 }
       @test = () -> 1
     `)).toThrow(/has the name of a type in scope/);

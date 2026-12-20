@@ -4,7 +4,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // (notes/every-name-is-typed-2026-12-08.md), so a reply of the names goes out typed.
 describe('a destructure\'s names take their slots\' types', () => {
   const script = `
-    Box = *(n Integer) -> {
+    Box = (n Integer) -> *{
       @get = () -> result: n
       @both = () -> { return n, "box" }
       @mixed = () -> { return n, label: "box" }
@@ -122,7 +122,7 @@ describe('a destructure\'s name no slot types — compile errors', () => {
 describe('a typed bind of a name typed once calls are — compile errors', () => {
   it('a destructured item', () => {
     expect(() => compileSource(`
-      Box = *(n Integer) -> { @get = () -> result: n }
+      Box = (n Integer) -> *{ @get = () -> result: n }
       @go = {
         b = Box(1)
         :result = b.get()
@@ -134,7 +134,7 @@ describe('a typed bind of a name typed once calls are — compile errors', () =>
 
   it('a sub handler\'s param, on an instance\'s function', () => {
     expect(() => compileSource(`
-      C = * {
+      C = () -> *{
         @body *Integer = 0
         @pub = { @body * 2 }
       }
@@ -162,8 +162,8 @@ describe('a typed bind of a name typed once calls are — compile errors', () =>
 
   it('each of its own type compiles', () => {
     expect(() => compileSource(`
-      Box = *(n Integer) -> { @get = () -> result: n }
-      C = * {
+      Box = (n Integer) -> *{ @get = () -> result: n }
+      C = () -> *{
         @body *Integer = 0
         @pub = { @body * 2 }
       }

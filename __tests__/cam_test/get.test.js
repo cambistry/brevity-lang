@@ -7,8 +7,8 @@ const cells = `
     flag *Boolean = true
     a *Integer = 1
     @a *Integer = 2
-    Inner = *{ val *Integer = 0 }
-    Outer = *{ inner = *Inner() }
+    Inner = () -> *{ val *Integer = 0 }
+    Outer = () -> *{ inner = *Inner() }
 `;
 
 describe('test.get — read state vars', () => {
@@ -94,7 +94,7 @@ describe('test.get — by wire label', () => {
 const values = `
     term Point(Integer, Integer)
     term Q(Integer, k: Integer)
-    C = *{ @a = () -> 1 }
+    C = () -> *{ @a = () -> 1 }
     n *Integer = 0
     l *List[Integer] = [1, 2]
     p *Point = Point(3, 4)

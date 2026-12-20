@@ -77,15 +77,15 @@ describe('a keyword\'s inflected names, keys and members', () => {
   });
 
   it.each(keywords)("'.%s' is a member: read, written, and called plain, with '!' and silent", (k) => {
-    expect(() => compileSource(`F = *{
+    expect(() => compileSource(`F = () -> *{
   @${k} = (n Integer) -> n * 2
 }
-W = *{
+W = () -> *{
   t *Integer = 0
   @${k}! = (n Integer) -> { t <- n }
   @${k}. = (n Integer) -> { t <- n }
 }
-P = *{
+P = () -> *{
   @${k} *Integer = 3
 }
 u *Integer = 0
@@ -123,10 +123,10 @@ const byKeyword = (value) => Object.fromEntries(RUN.map(kw => [kw, value(kw)]));
 describe('a keyword\'s inflected names, keys and members, run', () => {
   const script = `
     use Svc = "svc" as { over () -> (Integer) }
-    C = *{
+    C = () -> *{
 ${RUN.map(kw => `      @${kw} = (n Integer) -> n + ${100 + at(kw)}`).join('\n')}
     }
-    Entries = *{
+    Entries = () -> *{
       v *Integer = 0
       set = (n Integer) -> { v <- n }
       update = (n Integer) -> v <- n * 10

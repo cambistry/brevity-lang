@@ -310,10 +310,10 @@ describe('file-level DI — dependency extraction', () => {
 
   it('a class profile\'s optional params are bracketed, a group of each kind', () => {
     const { interface: iface } = extract(`
-      use Thing = "./thing" as *(n Integer, m Integer = 2, k Integer = 3, a: Integer, b: Text = "x") -> { get () -> (value: Integer) }
+      use Thing = "./thing" as (n Integer, m Integer = 2, k Integer = 3, a: Integer, b: Text = "x") -> *{ get () -> (value: Integer) }
       @test = () -> 1
     `);
-    expect(iface.params).toBe('(\n  "./thing": *(Integer, [Integer, Integer], a: Integer, [b: Text]) -> {\n    get () -> (value: Integer)\n  }\n)');
+    expect(iface.params).toBe('(\n  "./thing": (Integer, [Integer, Integer], a: Integer, [b: Text]) -> *{\n    get () -> (value: Integer)\n  }\n)');
   });
 
 });

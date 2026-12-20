@@ -281,7 +281,7 @@ describe('overload — runtime', () => {
     end combine
 
     \ overload — method called on a class actor
-    T = *(x Integer) -> {
+    T = (x Integer) -> *{
       @put = (n Integer) -> v: n
       @put << (s Text) -> v: 0
     }
@@ -593,7 +593,7 @@ describe('overload — runtime', () => {
 
 describe("overload — a class's protected function, by type — runtime", () => {
   const script = `
-    @T = *{
+    @T = () -> *{
       p = (x Integer) -> 1
       p << (x Text) -> 2
       @byInteger = { y Integer = p(5); return y }

@@ -20,7 +20,7 @@ const source = `
   use Svc = "./svc" as {
     take (r: () -> (Integer)) -> ()
   }
-  @Box = *{
+  @Box = () -> *{
     @tally = actor {
       x = () -> 1
       @me = { return self }

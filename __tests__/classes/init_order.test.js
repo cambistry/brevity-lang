@@ -76,12 +76,12 @@ describe('a read before its declaration — validation', () => {
   });
 
   it("a cell passed to a child's constructor", () => {
-    expect(() => compileSource('Child = *(t Integer) -> {\n  @seen = () -> t\n}\nkid = Child(total)\ntotal *Integer = 0\n@v = () -> 1\n'))
+    expect(() => compileSource('Child = (t Integer) -> *{\n  @seen = () -> t\n}\nkid = Child(total)\ntotal *Integer = 0\n@v = () -> 1\n'))
       .toThrow(/'total' is read before its declaration \(by 'kid'\)/);
   });
 
   it('in a class body', () => {
-    expect(() => compileSource('C = *{\n  b Integer = a\n  a *Integer = 1\n  @b = () -> b\n}\n@v = () -> 1\n'))
+    expect(() => compileSource('C = () -> *{\n  b Integer = a\n  a *Integer = 1\n  @b = () -> b\n}\n@v = () -> 1\n'))
       .toThrow(/'a' is read before its declaration \(by 'b'\)/);
   });
 
@@ -90,7 +90,7 @@ describe('a read before its declaration — validation', () => {
   });
 
   it("a class's functions that read a later cell are fine", () => {
-    expect(() => compileSource('W = *{\n  @s = () -> total\n}\nkid = W()\ntotal *Integer = 4\n@v = () -> 1\n')).not.toThrow();
+    expect(() => compileSource('W = () -> *{\n  @s = () -> total\n}\nkid = W()\ntotal *Integer = 4\n@v = () -> 1\n')).not.toThrow();
   });
 });
 
@@ -161,8 +161,8 @@ describe("a read before its declaration in a body — validation", () => {
 describe('a class constructed before a cell its construction reads — validation', () => {
   it('using the child above that cell', () => {
     expect(() => compileSource([
-      'Outer = *{',
-      '  Inner = *{',
+      'Outer = () -> *{',
+      '  Inner = () -> *{',
       '    seen Integer = late',
       '    @seen = () -> seen',
       '  }',
@@ -177,32 +177,32 @@ describe('a class constructed before a cell its construction reads — validatio
   });
 
   it('using it through a function the block calls', () => {
-    expect(() => compileSource('W = *{\n  s Integer = total\n  @s = () -> s\n}\nkid = W()\nask = { return kid.s() }\nn Integer = ask()\ntotal *Integer = 4\n@v = () -> n\n'))
+    expect(() => compileSource('W = () -> *{\n  s Integer = total\n  @s = () -> s\n}\nkid = W()\nask = { return kid.s() }\nn Integer = ask()\ntotal *Integer = 4\n@v = () -> n\n'))
       .toThrow(/'kid' is used before 'total' is declared, and its construction reads 'total' \(by 'n', through 'ask'\)/);
   });
 
   it('constructed through a function, it is waited for, so the read is an error', () => {
-    expect(() => compileSource('W = *{\n  s Integer = total\n  @s = () -> s\n}\nmk = { return W() }\nkid = mk()\ntotal *Integer = 4\n@v = () -> 1\n'))
+    expect(() => compileSource('W = () -> *{\n  s Integer = total\n  @s = () -> s\n}\nmk = { return W() }\nkid = mk()\ntotal *Integer = 4\n@v = () -> 1\n'))
       .toThrow(/'total' is read before its declaration \(by 'kid', through 'mk' → 'W'\)/);
   });
 
   it("its arguments are read on the spot", () => {
-    expect(() => compileSource('W = *(n Integer) -> {\n  s Integer = total + n\n  @s = () -> s\n}\nkid = W(late)\ntotal *Integer = 4\nlate *Integer = 1\n@v = () -> 1\n'))
+    expect(() => compileSource('W = (n Integer) -> *{\n  s Integer = total + n\n  @s = () -> s\n}\nkid = W(late)\ntotal *Integer = 4\nlate *Integer = 1\n@v = () -> 1\n'))
       .toThrow(/'late' is read before its declaration \(by 'kid'\)/);
   });
 });
 
 describe('a class constructed before a cell its construction reads', () => {
   const script = `
-    Outer = *{
-      Inner = *{
+    Outer = () -> *{
+      Inner = () -> *{
         seen Integer = late + 1
       }
       i = Inner()
       late *Integer = 7
       after Integer = late * 10
     }
-    W = *{
+    W = () -> *{
       s Integer = total * 2
     }
     kid = W()
@@ -234,9 +234,9 @@ describe('a class constructed before a cell its construction reads', () => {
 
 describe('a class two levels down reading a later cell', () => {
   const script = `
-    Outer = *{
-      Inner = *{
-        Deep = *{
+    Outer = () -> *{
+      Inner = () -> *{
+        Deep = () -> *{
           d Integer = late
         }
         dd = Deep()

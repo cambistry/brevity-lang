@@ -8,7 +8,7 @@ import { expectBehavior } from '../helpers.js';
 
 describe('class instances — independent state', () => {
   const script = `
-    C = *(@n Integer) -> { @x = () -> 1 }
+    C = (@n Integer) -> *{ @x = () -> 1 }
     c = C(3)
     d = C(4)
     @apart = { a = C(1); b = C(2); x Integer = a.n(); y Integer = b.n(); return r: x * 10 + y }
@@ -40,14 +40,14 @@ describe('class instances — independent state', () => {
 
 describe('class instances — a writer\'s reply written to a cell', () => {
   const script = `
-    Counter = *(start Integer) -> {
+    Counter = (start Integer) -> *{
       n *Integer = start
       @bump! = (by Integer) : Integer -> {
         n <- n + by
         n
       }
     }
-    Once = *(start Integer) -> {
+    Once = (start Integer) -> *{
       n *Integer = start
       @bump! = (by Integer) : Integer -> {
         n <- n + by

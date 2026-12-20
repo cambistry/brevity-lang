@@ -6,12 +6,12 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // type where they agree, their union where they differ.
 describe('a call on a receiver, by its class', () => {
   const script = `
-    Counter = *(n Integer) -> {
+    Counter = (n Integer) -> *{
       @get = () -> value: n
     }
-    @Box = *{ @who = { return "public" } }
-    @Bin = *{ @who = { return "bin" } }
-    @Num = *{ @who = { return 1 } }
+    @Box = () -> *{ @who = { return "public" } }
+    @Bin = () -> *{ @who = { return "bin" } }
+    @Num = () -> *{ @who = { return 1 } }
 
     bound = () -> {
       c = Counter(5)
@@ -117,7 +117,7 @@ describe('a call on a receiver, by its class', () => {
 // a local bound to a cell, an `over` loop's element, a pointer local.
 describe('a destructure of a call on an instance, by its receiver', () => {
   const script = `
-    Bx = *(n Integer) -> {
+    Bx = (n Integer) -> *{
       @both = () -> { return n, "box" }
     }
     bx *Bx = Bx(3)
@@ -162,7 +162,7 @@ describe('a destructure of a call on an instance, by its receiver', () => {
 describe('a name no path of a forwarded reply returns', () => {
   it('is refused as one a plain function doesn\'t return', () => {
     expect(() => compileSource(`
-      Counter = *(n Integer) -> {
+      Counter = (n Integer) -> *{
         @get = () -> value: n
       }
       tp = (c Counter) -> { return c.get() }

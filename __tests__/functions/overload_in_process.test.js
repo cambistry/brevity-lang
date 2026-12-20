@@ -10,13 +10,13 @@ describe('an in-process call to an overload', () => {
   const script = `
     term Point(Integer, Integer)
     term Box(Integer)
-    T = *(n Integer) -> {
+    T = (n Integer) -> *{
       @put = (p Point) -> 1
       @put << (b Box) -> 2
     }
-    A = *{ @k = () -> 1 }
-    B = *{ @k = () -> 2 }
-    U = *{
+    A = () -> *{ @k = () -> 1 }
+    B = () -> *{ @k = () -> 2 }
+    U = () -> *{
       @who = (a A) -> 1
       @who << (b B) -> 2
     }

@@ -24,7 +24,7 @@ const script = `
   e = @seed()
   early! = { f <- 8 }
 
-  Adder = *{
+  Adder = () -> *{
     n *Integer = 0
     @add! = (i Integer) -> { n <- n + i }
     @add!(2)
@@ -45,7 +45,7 @@ const script = `
   chained *Integer = 0
   chained <- 1 <- 2
 
-  Tens = *{
+  Tens = () -> *{
     n *Integer = 1
     n <- n + 10
     @get = { return n }
@@ -57,7 +57,7 @@ const script = `
     return v
   }
 
-  @C = *(k Integer) -> {
+  @C = (k Integer) -> *{
     n *Integer = 0
     if k > 0 {
       n <- k * 2
@@ -72,7 +72,7 @@ const script = `
     m <- 7
   }
 
-  Box = *{
+  Box = () -> *{
     n *Integer = 1
     n <- n + 4
     @get = () -> n
@@ -87,16 +87,16 @@ const script = `
   use Svc = "./svc" as {
     note. () => .
     ping! () => self
-    Thing *() -> { poke! () => self }
+    Thing () -> *{ poke! () => self }
   }
   use One = "svc" as { one () -> (Integer) }
 
-  M! = *{
+  M! = () -> *{
     Svc.note...
     @get = { return 1 }
   }
 
-  P = *{
+  P = () -> *{
     @get! = {
       Svc.ping!()
       return 2
@@ -122,7 +122,7 @@ const script = `
     return n
   }
 
-  W = *{
+  W = () -> *{
     @go! = {
       Svc.ping!()
       t = Svc.Thing()
@@ -136,7 +136,7 @@ const script = `
     return n
   }
 
-  R = *{
+  R = () -> *{
     n Integer = One.one()
     @get = () -> n
   }
@@ -156,7 +156,7 @@ describe('a self-call in a constructor block — validation', () => {
       @go = { return a }
     `)).not.toThrow();
     expect(() => compileSource(`
-      C = *{
+      C = () -> *{
         a *Integer = 0
         @reg! = (i Integer) -> { a <- i }
         @reg!(1)
@@ -360,7 +360,7 @@ describe('the file\'s constructor block: a cell set from another actor\'s reply,
     n Integer = Svc.one()
     t Text = "up!"
     Log.note(t)...
-    C = *{ @hi = () -> "hi" }
+    C = () -> *{ @hi = () -> "hi" }
     c = C()
     held = c
     @go. = { Log.see(held)... }

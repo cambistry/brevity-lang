@@ -7,7 +7,7 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 // includes a constructor profile, the file can construct actors of that
 // dependency at top level:
 //
-//   use Thing = "./thing" as *(a: Integer) -> { get () -> (value: Integer) }
+//   use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
 //
 //   t = Thing(a: 5)
 //
@@ -19,9 +19,9 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 //
 // Three declaration shapes are supported:
 //
-//   use Alias = "…" as *(ctor) -> { iface }   a claimed constructor (compile-time check)
+//   use Alias = "…" as (ctor) -> *{ iface }   a claimed constructor (compile-time check)
 //   use Alias = "…"                           unclaimed: its document is its type
-//   Coerced = Alias as *(ctor) -> { iface }   coercion of a dep to a typed class
+//   Coerced = Alias as (ctor) -> *{ iface }   coercion of a dep to a typed class
 //
 // This file replaces the older `constructs` keyword.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -31,7 +31,7 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 describe('explicit form — compilation', () => {
   it('single dependency with explicit class header compiles', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> {
+      use Thing = "./thing" as (a: Integer) -> *{
         get () -> (value: Integer)
       }
 
@@ -43,7 +43,7 @@ describe('explicit form — compilation', () => {
 
   it('empty class params *() compiles', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *() -> { ping. () => . }
+      use Thing = "./thing" as () -> *{ ping. () => . }
 
       t = Thing()
 
@@ -53,8 +53,8 @@ describe('explicit form — compilation', () => {
 
   it('multiple dependencies with class headers compile', () => {
     expect(() => compileSource(`
-      use DB = "./db" as *(host: Text) -> { lookup (key: Text) -> (value: Text) }
-      use Cache = "./cache" as *(size: Integer) -> { get (key: Text) -> (value: Text) }
+      use DB = "./db" as (host: Text) -> *{ lookup (key: Text) -> (value: Text) }
+      use Cache = "./cache" as (size: Integer) -> *{ get (key: Text) -> (value: Text) }
 
       db = DB(host: "localhost")
       cache = Cache(size: 100)
@@ -79,11 +79,11 @@ describe('explicit form — compilation', () => {
 // Each test has its own dependency alias and path.
 
 const STARTING = `
-  use Thing = "./thing" as *(a: Integer) -> {
+  use Thing = "./thing" as (a: Integer) -> *{
     get () -> (value: Integer)
     ping. () => .
   }
-  use Tagged = "./tagged" as *(tag: Text) -> {
+  use Tagged = "./tagged" as (tag: Text) -> *{
     ping () -> (ok: Text)
   }
   use Doubler::double
@@ -109,10 +109,10 @@ const STARTING = `
 `;
 
 const HANDLERS = `
-  use Calc = "./calc" as *(base: Integer) -> {
+  use Calc = "./calc" as (base: Integer) -> *{
     double (n: Integer) -> (result: Integer)
   }
-  use Thing = "./thing" as *(a: Integer) -> {
+  use Thing = "./thing" as (a: Integer) -> *{
     get () -> (value: Integer)
     ping. () => .
   }
@@ -121,7 +121,7 @@ const HANDLERS = `
   use ... = Math
   use double: D, ... = Math2
 
-  Coerced = Raw as *(a: Integer) -> { get () -> (value: Integer) }
+  Coerced = Raw as (a: Integer) -> *{ get () -> (value: Integer) }
 
   @compute = (
     n: Integer
@@ -336,7 +336,7 @@ describe('explicit form — deferred (function-body) construction', () => {
 describe('explicit form — class arg validation', () => {
   it('rejects wrong class arg type', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> { ping. () => . }
+      use Thing = "./thing" as (a: Integer) -> *{ ping. () => . }
 
       t = Thing(a: "not-an-int")
 
@@ -346,7 +346,7 @@ describe('explicit form — class arg validation', () => {
 
   it('rejects extra class args', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> { ping. () => . }
+      use Thing = "./thing" as (a: Integer) -> *{ ping. () => . }
 
       t = Thing(a: 5, b: 99)
 
@@ -356,7 +356,7 @@ describe('explicit form — class arg validation', () => {
 
   it('rejects missing class args', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer, b: Text) -> { ping. () => . }
+      use Thing = "./thing" as (a: Integer, b: Text) -> *{ ping. () => . }
 
       t = Thing(a: 5)
 
@@ -379,7 +379,7 @@ describe('explicit form — class arg validation', () => {
 describe('explicit form — method call validation', () => {
   it('rejects undefined method on inline interface', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> { ping. () => . }
+      use Thing = "./thing" as (a: Integer) -> *{ ping. () => . }
 
       t = Thing(a: 5)
 
@@ -389,7 +389,7 @@ describe('explicit form — method call validation', () => {
 
   it('rejects wrong arg type at method call site', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> { call. (msg: Text) => . }
+      use Thing = "./thing" as (a: Integer) -> *{ call. (msg: Text) => . }
 
       t = Thing(a: 5)
 
@@ -399,7 +399,7 @@ describe('explicit form — method call validation', () => {
 
   it('rejects returning silent method call', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> { fire. () => . }
+      use Thing = "./thing" as (a: Integer) -> *{ fire. () => . }
 
       t = Thing(a: 5)
 
@@ -444,7 +444,7 @@ describe('constructor block — calls are checked as in a handler body', () => {
 
   it('a method a local class lacks → compile error', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> v: x as Integer }
+      T = (x Integer) -> *{ @a = () -> v: x as Integer }
       t = T(1)
       y = t.zz()
     `)).toThrow(/'T' has no method 'zz'/);
@@ -529,7 +529,7 @@ describe('coercion to typed class — compilation', () => {
     expect(() => compileSource(`
       use Thing = "./thing"
 
-      Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
+      Coerced = Thing as (a: Integer) -> *{ get () -> (value: Integer) }
 
       thing = Coerced(a: 5)
 
@@ -541,7 +541,7 @@ describe('coercion to typed class — compilation', () => {
     expect(() => compileSource(`
       use Thing = "./thing"
 
-      Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
+      Coerced = Thing as (a: Integer) -> *{ get () -> (value: Integer) }
 
       thing = Coerced(a: "not-an-int")
 
@@ -553,7 +553,7 @@ describe('coercion to typed class — compilation', () => {
     expect(() => compileSource(`
       use Thing = "./thing"
 
-      Coerced = Thing as *(a: Integer) -> { get () -> (value: Integer) }
+      Coerced = Thing as (a: Integer) -> *{ get () -> (value: Integer) }
 
       thing = Coerced(a: 5)
 

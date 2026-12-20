@@ -10,7 +10,7 @@ import { createActor } from '../helpers.js';
 const script = `
   use Svc = "svc" as { one () -> (Integer) }
 
-  @Box = *{
+  @Box = () -> *{
     n Integer = Svc.one()
     @get = {
       m Integer = Svc.one()
@@ -25,14 +25,14 @@ const script = `
       return k + j
     }
   }
-  Outer = *{
+  Outer = () -> *{
     q = actor {
       @ask = {
         n Integer = Svc.one()
         return n
       }
     }
-    Inner = *{
+    Inner = () -> *{
       @ask = {
         n Integer = Svc.one()
         return n

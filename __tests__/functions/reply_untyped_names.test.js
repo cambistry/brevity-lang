@@ -54,7 +54,7 @@ describe('a reply of an untyped local, by name', () => {
 // (`$as`), any other value is itself. Bound as anything, it's the value whatever it is.
 describe('a bind of a param of anything', () => {
   const script = `
-    Box = *{
+    Box = () -> *{
       @get = { return 2 }
       @add = (k Integer) -> { return k + 2 }
     }
@@ -79,7 +79,7 @@ describe('a bind of a param of anything', () => {
       return v
     }
     @private = { return viaPrivate(1) }
-    K = *{
+    K = () -> *{
       @f = (an Anything) -> {
         v = an
         return v
@@ -388,7 +388,7 @@ describe('a bind of a call, typed by its function\'s reply', () => {
 describe('a bind of a call replying a dependency\'s reply', () => {
   it('compiles', () => {
     expect(() => compileSource(`
-      use Thing = "./thing" as *(a: Integer) -> {
+      use Thing = "./thing" as (a: Integer) -> *{
         pair () -> (x: Integer)
       }
       t = Thing(a: 5)
@@ -409,7 +409,7 @@ describe('a bind of a call replying a dependency\'s reply', () => {
 describe('a bind of a call replying an actor', () => {
   it('compiles, of a function that calls itself', () => {
     expect(() => compileSource(`
-      Counter = *(n Integer) -> {
+      Counter = (n Integer) -> *{
         @get = () -> value: n
       }
       deeper = (k Integer) -> if (k == 0) Counter(10) else deeper(k - 1)
@@ -423,7 +423,7 @@ describe('a bind of a call replying an actor', () => {
 
   it('compiles, of an `if` of an actor on each branch', () => {
     expect(() => compileSource(`
-      Counter = *(n Integer) -> {
+      Counter = (n Integer) -> *{
         @get = () -> value: n
       }
       either = (big Boolean) -> if (big) Counter(100) else Counter(1)

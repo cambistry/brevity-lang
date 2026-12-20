@@ -23,7 +23,7 @@ import { _bv_malformed, _bv_op_in, _bv_op_out } from '../../src/codegen/javascri
 
 export const DECLS = `
   term P(k: Integer)
-  Box = *(n Integer, @label: Text) -> {
+  Box = (n Integer, @label: Text) -> *{
     @count *Integer = 0
     @get = { return 2 }
     @pair = { return 1, 2 }
@@ -134,7 +134,7 @@ export const PLACES = [
   { name: 'capture', fits: (r) => !several(r),
     body: (r, f) => `held = ${r.expr}\nw = () -> held\n${f.body('w()', r.type)}` },
   { name: 'instance\'s function', fits: (r) => r.type !== null,
-    decls: (r) => `${echo(r)} = *{\n  @echo = (x ${r.type}) -> { return x }\n}`,
+    decls: (r) => `${echo(r)} = () -> *{\n  @echo = (x ${r.type}) -> { return x }\n}`,
     members: (r) => `${echo(r).toLowerCase()} = ${echo(r)}()`,
     body: (r, f) => f.body(`${echo(r).toLowerCase()}.echo(${r.expr})`, r.type) },
 ];
@@ -186,7 +186,7 @@ export function actorSource(place, shapes, run = true) {
   const fns = shapes.map(s => shapeFn(s.id, s.read, s.form, place)).join('\n');
   const runs = run ? shapes.map(s => `@${runner(s.id)} = { return ${call(s)} }`).join('\n') : '';
   const body = place.inClass
-    ? `K = *{\n${indent(lines([members, fns]))}\n}\n${run ? 'k = K()' : ''}`
+    ? `K = () -> *{\n${indent(lines([members, fns]))}\n}\n${run ? 'k = K()' : ''}`
     : lines([members, fns]);
   return [DECLS, indent(lines([decls, body, runs]))].join('\n');
 }
@@ -212,10 +212,10 @@ export function wanted({ read, form }) {
 // Reads of the cases bugs and decisions turned up, each wanted reply stated exactly.
 export const HARVESTED = [
   { name: 'an if of a call on a nullable actor, given an instance',
-    decls: `@Who = *{ @who = { return "public" } }`, params: '(b @Who | null)', expr: 'if (b == null) "none" else b.who()', type: 'Text',
+    decls: `@Who = () -> *{ @who = { return "public" } }`, params: '(b @Who | null)', expr: 'if (b == null) "none" else b.who()', type: 'Text',
     arg: '@Who()', re: 'public', ty: 'Text', note: 'ty Text, from the literal and who()' },
   { name: 'an if of a call on a nullable actor, given null',
-    decls: `@Who = *{ @who = { return "public" } }`, params: '(b @Who | null)', expr: 'if (b == null) "none" else b.who()', type: 'Text',
+    decls: `@Who = () -> *{ @who = { return "public" } }`, params: '(b @Who | null)', expr: 'if (b == null) "none" else b.who()', type: 'Text',
     arg: 'null', re: 'none', ty: 'Text', wire: { args: [null], ty: 'null' }, note: 'ty Text, from the literal' },
 
   { name: "an element of a lambda's rest param",
@@ -295,7 +295,7 @@ export const HARVESTED = [
     re: 0, ty: 'Integer', note: "ty the field's Integer" },
 
   { name: 'a rebound actor name',
-    decls: `Counter = *(n Integer) -> {
+    decls: `Counter = (n Integer) -> *{
     @get = () -> { return n }
   }`, local: `c = Counter(3)
       v1 = c.get()
@@ -303,26 +303,26 @@ export const HARVESTED = [
     re: 7, ty: 'Integer', note: 'ty from the sum' },
 
   { name: 'a lambda passed to an instance that calls it back',
-    decls: `Kb = *{
+    decls: `Kb = () -> *{
     @base = { return 100 }
     @f = (f () -> (Integer)) -> { return f() }
   }`, members: 'kb = Kb()', expr: 'kb.f(() -> kb.base())', type: 'Integer',
     re: 100, ty: 'Integer', note: "ty the param's signature" },
 
   { name: 'a private function passed by name to an instance',
-    decls: `Kc = *{
+    decls: `Kc = () -> *{
     @f = (f () -> (Integer)) -> { return f() }
   }`, members: `kc = Kc()
     helper = () : Integer -> { return 14 }`, expr: 'kc.f(&helper)', type: 'Integer',
     re: 14, ty: 'Integer', note: "ty helper's declared Integer" },
 
   { name: "an if of an instance's published param and a literal",
-    decls: `Lab = *(start Integer, @label: Text = "y") -> {
+    decls: `Lab = (start Integer, @label: Text = "y") -> *{
     @n *Integer = start
   }`, members: 'lb = Lab(1)', expr: 'if (true) lb.label else "z"', type: 'Text',
     re: 'y', ty: 'Text', note: 'ty Text, both branches' },
   { name: "a lambda's if of an instance's published param and a literal",
-    decls: `Lab = *(start Integer, @label: Text = "y") -> {
+    decls: `Lab = (start Integer, @label: Text = "y") -> *{
     @n *Integer = start
   }`, members: 'lb = Lab(1)', local: 'wi = (c Boolean) -> if (c) lb.label else "z"', expr: 'wi(true)', type: 'Text',
     re: 'y', ty: 'Text', note: 'ty Text, both branches' },
@@ -355,16 +355,16 @@ export const HARVESTED = [
     re: 6, ty: 'Integer', note: 'ty from the sum' },
 
   { name: "a map's concat of a call on an actor",
-    decls: '@Pub = *{ @who = { return "public" } }', local: 'xs List[Text] = List.map([@Pub()], (b Actor) -> b.who() + "!")', expr: 'xs', type: 'List[Text]',
+    decls: '@Pub = () -> *{ @who = { return "public" } }', local: 'xs List[Text] = List.map([@Pub()], (b Actor) -> b.who() + "!")', expr: 'xs', type: 'List[Text]',
     re: 'public!', ty: ['%t', 'List', 'Text'], note: "a List of one: ty its element's, the declared List[Text]" },
   { name: 'a concat of a call on an Actor param',
-    decls: '@Pub = *{ @who = { return "public" } }', members: `bodyActor = (b Actor) -> {
+    decls: '@Pub = () -> *{ @who = { return "public" } }', members: `bodyActor = (b Actor) -> {
       t Text = b.who() + "!"
       return t
     }`, expr: 'bodyActor(@Pub())', type: 'Text',
     re: 'public!', ty: 'Text' },
   { name: "a concat of a call on a class's param",
-    decls: '@Pub = *{ @who = { return "public" } }', members: `bodyClass = (b @Pub) -> {
+    decls: '@Pub = () -> *{ @who = { return "public" } }', members: `bodyClass = (b @Pub) -> {
       t Text = b.who() + "!"
       return t
     }`, expr: 'bodyClass(@Pub())', type: 'Text',
@@ -394,7 +394,7 @@ export const HARVESTED = [
     arg: '3', wire: { args: [3], ty: 'Integer' }, re: 'xxx', ty: 'Text', note: 'ty the declared Text' },
 
   { name: "a forwarded reply of a union, its Text",
-    decls: `Cu = *{
+    decls: `Cu = () -> *{
     @m = (b Boolean) -> {
       if b { return "x" }
       return 9
@@ -402,7 +402,7 @@ export const HARVESTED = [
   }`, params: '(b Boolean)', local: 'c = Cu()', expr: 'c.m(b)', type: 'Text | Integer',
     arg: 'true', wire: { args: [true], ty: 'Boolean' }, re: 'x', ty: 'Text', note: "ty the tag the reply came with: its value's member of the union" },
   { name: "a forwarded reply of a union, its Integer",
-    decls: `Cu = *{
+    decls: `Cu = () -> *{
     @m = (b Boolean) -> {
       if b { return "x" }
       return 9
@@ -416,7 +416,7 @@ export const HARVESTED = [
 // `@probe!`.
 export const PROGRAMS = [
   { name: 'a call on a nullable actor after a guard, given an instance', source: `
-  @Box = *{ @who = { return "public" } }
+  @Box = () -> *{ @who = { return "public" } }
   @guarded = (b @Box | null) -> {
     if b == null { return "none" }
     return b.who()
@@ -424,7 +424,7 @@ export const PROGRAMS = [
   @probe = { return @guarded(@Box()) }
 `, re: 'public', ty: 'Text', note: 'ty Text, from the literal and who()' },
   { name: 'a call on a nullable actor after a guard, given null', source: `
-  @Box = *{ @who = { return "public" } }
+  @Box = () -> *{ @who = { return "public" } }
   @guarded = (b @Box | null) -> {
     if b == null { return "none" }
     return b.who()
@@ -454,9 +454,9 @@ export const PROGRAMS = [
 
   { name: "a class function's destructured name beside a file binding of it", source: `
   pair = () -> { return 1, 2 }
-  Box = *{ @get = { return 2 } }
+  Box = () -> *{ @get = { return 2 } }
   b = Box()
-  Run = *{
+  Run = () -> *{
     @run = {
       a Integer, b Integer = pair()
       return a + b
@@ -486,7 +486,7 @@ export const PROGRAMS = [
 `, re: 13, ty: 'Integer', note: 'h written by @keep!(10), then called' },
 
   { name: "a guarded call on a nullable cell's instance, before the set", source: `
-  Counter = *(n Integer) -> {
+  Counter = (n Integer) -> *{
     @get = () -> { return n }
   }
   cur *Counter | null = null
@@ -496,7 +496,7 @@ export const PROGRAMS = [
   }
 `, re: 0, ty: 'Integer', note: 'ty from the literal' },
   { name: "a guarded call on a nullable cell's instance, after the set", source: `
-  Counter = *(n Integer) -> {
+  Counter = (n Integer) -> *{
     @get = () -> { return n }
   }
   cur *Counter | null = null
@@ -511,7 +511,7 @@ export const PROGRAMS = [
   }
 `, re: 8, ty: 'Integer' },
   { name: "a guarded call on a local bound from a nullable cell, before the set", source: `
-  Counter = *(n Integer) -> {
+  Counter = (n Integer) -> *{
     @get = () -> { return n }
   }
   cur *Counter | null = null
@@ -522,7 +522,7 @@ export const PROGRAMS = [
   }
 `, re: 0, ty: 'Integer', note: 'ty from the literal' },
   { name: "a guarded call on a local bound from a nullable cell, after the set", source: `
-  Counter = *(n Integer) -> {
+  Counter = (n Integer) -> *{
     @get = () -> { return n }
   }
   cur *Counter | null = null
@@ -540,7 +540,7 @@ export const PROGRAMS = [
 
   { name: "a named term reply forwarded from an instance's guard", source: `
   term Q(Integer, n: Integer)
-  Maker = *{
+  Maker = () -> *{
     mq = () -> q: Q(2, n: 3)
     @guard = (b Boolean) -> {
       if b { return mq() }
@@ -552,7 +552,7 @@ export const PROGRAMS = [
 `, re: { q: [2, { n: 3 }] }, ty: { q: ':Q' } },
 
   { name: 'a call on an actor replied through anything', source: `
-  Box = *{ @get = { return 2 } }
+  Box = () -> *{ @get = { return 2 } }
   @bare = (an Anything) -> { return an }
   @probe = {
     b = Box()
@@ -562,20 +562,20 @@ export const PROGRAMS = [
 `, re: 2, ty: 'Integer' },
 
   { name: "an instance's cell read through a class's constructor param", source: `
-  Box = *(start Integer, @label: Text = "y") -> {
+  Box = (start Integer, @label: Text = "y") -> *{
     @n *Integer = start
   }
-  K = *(b Box) -> {
+  K = (b Box) -> *{
     @f = { return b.n }
   }
   k = K(Box(2))
   @probe = { return k.f() }
 `, re: 2, ty: 'Integer' },
   { name: "an instance's cell read in a class's lambda local", source: `
-  Box = *(start Integer, @label: Text = "y") -> {
+  Box = (start Integer, @label: Text = "y") -> *{
     @n *Integer = start
   }
-  K = *{
+  K = () -> *{
     kb = Box(2)
     @f = {
       g = () -> { return kb.n }

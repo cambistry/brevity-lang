@@ -7,7 +7,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('slot lambdas — run with the types their slot gives', () => {
   const script = `
-    T = *(x Integer) -> { @a = () -> x }
+    T = (x Integer) -> *{ @a = () -> x }
     ts *List[T] = [T(1), T(2), T(3)]
     xs *List[Integer] = [4, 5, 6]
     @n *Integer = 0
@@ -60,7 +60,7 @@ describe('slot lambdas — checked with the types their slot gives', () => {
 
   it("over: an element's method is checked", () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> x }
+      T = (x Integer) -> *{ @a = () -> x }
       ts *List[T] = []
       xs *List[Integer] = [1, 2]
       @n *Integer = 0
@@ -72,7 +72,7 @@ describe('slot lambdas — checked with the types their slot gives', () => {
 
   it('over: a bind of an element is checked', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> x }
+      T = (x Integer) -> *{ @a = () -> x }
       ts *List[T] = []
       xs *List[Integer] = [1, 2]
       @n *Integer = 0
@@ -84,7 +84,7 @@ describe('slot lambdas — checked with the types their slot gives', () => {
 
   it('List.map is over', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> x }
+      T = (x Integer) -> *{ @a = () -> x }
       ts *List[T] = []
       xs *List[Integer] = [1, 2]
       @n *Integer = 0
@@ -96,7 +96,7 @@ describe('slot lambdas — checked with the types their slot gives', () => {
 
   it('reduce: the element is checked', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> x }
+      T = (x Integer) -> *{ @a = () -> x }
       ts *List[T] = []
       xs *List[Integer] = [1, 2]
       @n *Integer = 0
@@ -108,7 +108,7 @@ describe('slot lambdas — checked with the types their slot gives', () => {
 
   it('sub: the delivered value is checked', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> x }
+      T = (x Integer) -> *{ @a = () -> x }
       ts *List[T] = []
       xs *List[Integer] = [1, 2]
       @n *Integer = 0
@@ -120,7 +120,7 @@ describe('slot lambdas — checked with the types their slot gives', () => {
 
   it('an explicit param type the slot cannot pass is an error', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> x }
+      T = (x Integer) -> *{ @a = () -> x }
       ts *List[T] = []
       xs *List[Integer] = [1, 2]
       @n *Integer = 0
@@ -132,7 +132,7 @@ describe('slot lambdas — checked with the types their slot gives', () => {
 
   it('an explicit param type the slot passes compiles', () => {
     expect(() => compileSource(`
-      T = *(x Integer) -> { @a = () -> x }
+      T = (x Integer) -> *{ @a = () -> x }
       ts *List[T] = []
       xs *List[Integer] = [1, 2]
       @n *Integer = 0

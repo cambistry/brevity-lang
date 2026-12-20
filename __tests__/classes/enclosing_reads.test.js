@@ -10,20 +10,20 @@ const script = `
   total *Integer = 1
   label *Text = "file"
 
-  @Outer = *(n Integer) -> {
+  @Outer = (n Integer) -> *{
     count *Integer = n
     label *Text = "outer"
 
-    Inner = *{
+    Inner = () -> *{
       @get = { return count + total }
       @param = { return n }
       @label = { return label }
     }
 
-    Middle = *{
+    Middle = () -> *{
       depth *Integer = 100
 
-      Deep = *{
+      Deep = () -> *{
         @get = { return depth + count + total }
       }
 
@@ -120,11 +120,11 @@ describe('a class reads the actors it is declared in', () => {
 describe('a class reaches only the actors it is declared in', () => {
   it('a sibling\'s cell is a compile error', () => {
     expect(() => compileSource(`
-      A = *{
+      A = () -> *{
         x *Integer = 1
       }
 
-      B = *{
+      B = () -> *{
         @get = { return x }
       }
     `)).toThrow("'x' is not defined");
@@ -132,9 +132,9 @@ describe('a class reaches only the actors it is declared in', () => {
 
   it('its own inherited function wins over a sibling\'s name', () => {
     expect(() => compileSource(`
-      A = *(a Integer) -> {}
+      A = (a Integer) -> *{}
 
-      T = *{ a = { 1 } }
+      T = () -> *{ a = { 1 } }
       U = T ^ *{
         @c = () -> result: a() as Integer
       }
@@ -143,14 +143,14 @@ describe('a class reaches only the actors it is declared in', () => {
 
   it('a cell of a class nested in a sibling is a compile error', () => {
     expect(() => compileSource(`
-      A = *{
-        In = *{
+      A = () -> *{
+        In = () -> *{
           y *Integer = 1
         }
       }
 
-      B = *{
-        Near = *{
+      B = () -> *{
+        Near = () -> *{
           @get = { return y }
         }
       }
@@ -159,8 +159,8 @@ describe('a class reaches only the actors it is declared in', () => {
 
   it('a cell of a class nested inside it is a compile error', () => {
     expect(() => compileSource(`
-      A = *{
-        In = *{
+      A = () -> *{
+        In = () -> *{
           y *Integer = 1
         }
 
@@ -171,11 +171,11 @@ describe('a class reaches only the actors it is declared in', () => {
 
   it('constructing a class nested in a sibling is a compile error', () => {
     expect(() => compileSource(`
-      A = *{
-        In = *{}
+      A = () -> *{
+        In = () -> *{}
       }
 
-      B = *{
+      B = () -> *{
         @make = { i = In() }
       }
     `)).toThrow(/'In' is declared inside 'A', so only that class and the classes inside it can construct it/);
@@ -183,8 +183,8 @@ describe('a class reaches only the actors it is declared in', () => {
 
   it('constructing a nested class from the file is a compile error', () => {
     expect(() => compileSource(`
-      A = *{
-        In = *{}
+      A = () -> *{
+        In = () -> *{}
       }
 
       @make = { i = In() }
@@ -193,8 +193,8 @@ describe('a class reaches only the actors it is declared in', () => {
 
   it('a class an instance declares is never public', () => {
     expect(() => compileSource(`
-      A = *{
-        @In = *{}
+      A = () -> *{
+        @In = () -> *{}
       }
     `)).toThrow("'@In' is declared in an instance of 'A', and a class an instance declares is its own: write 'In'");
   });

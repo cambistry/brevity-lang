@@ -164,7 +164,7 @@ describe('the child of a parent block in another file', () => {
 });
 
 const parent = `
-  @T = *{} ^ {
+  @T = () -> *{} ^ {
     timeout *Integer = 30
     h = () -> 1
     @connect = { x Integer = timeout * 10 + h(); return x }

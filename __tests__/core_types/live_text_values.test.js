@@ -15,7 +15,7 @@ describe('live text as a value', () => {
     seen *Text = ""
     label = "top {{ n }}"
     joined = label + "!"
-    Watcher = *(t &Text) -> {
+    Watcher = (t &Text) -> *{
       sub t, (v Text) -> { seen <- v }
     }
     @template = () -> "intro {{ n }}"

@@ -8,7 +8,7 @@ describe('a class subscribes to a cell passed to it', () => {
   const script = `
     n *Integer = 0
     @m *Integer = 0
-    Reader = *(P: *Integer) -> {
+    Reader = (P: *Integer) -> *{
       seen *Integer = 0
       sub P, (v Integer) -> { seen <- v }
     }

@@ -343,7 +343,7 @@ describe('use — the manifest', () => {
       @get = () -> 1
     `).ast.dependencies);
     expect(extract(`
-      use Thing = "./thing" as *(a: Integer) -> { get () -> (Integer) }
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (Integer) }
       @get = () -> 1
     `).ast.dependencies).toEqual([
       { type: 'Dependency', name: 'Thing', interface: '{\n  get () -> (Integer)\n}', constructorParams: [{ name: 'a', typeEnc: 'Integer', positional: false }], path: './thing', interfaceDoc: expect.any(Object), constructorArrow: '->' },
@@ -393,7 +393,7 @@ describe('use — in inner scopes, the entry is the file\'s', () => {
 
   it('in a class body', () => {
     expect(extract(`
-      C = *(n Integer) -> {
+      C = (n Integer) -> *{
         use document
         @get = () -> n
       }

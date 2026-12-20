@@ -9,7 +9,7 @@ describe('type coercion — runtime', () => {
     use Store = "/services/store" as {
       ping. () => .
     } | Integer | Text
-    use Service = "./service" as *() -> {
+    use Service = "./service" as () -> *{
       ping. () => .
     } | Integer | Text
     use Svc = "/s" as {
@@ -53,15 +53,15 @@ describe('type coercion — runtime', () => {
     end @serviceText
 
     \ as — values in this file
-    Answer = * {
+    Answer = () -> *{
       as Integer = () -> 42
     }
 
-    NoClauses = * {
+    NoClauses = () -> *{
       @ping = () -> pong: "ok"
     }
 
-    Liar = *(v Anything) -> {
+    Liar = (v Anything) -> *{
       as Integer = () -> v
     }
 
@@ -807,7 +807,7 @@ describe('type coercion — documents supplied through options.remotes', () => {
 describe('type coercion — class ref constructed at the top level', () => {
   it('declared in the header', async () => {
     const actor = await createActor(`
-      use Service = "./service" as *() -> {
+      use Service = "./service" as () -> *{
         ping. () => .
       } | Integer
 
@@ -866,7 +866,7 @@ describe('type coercion — compile errors when the document lacks the as type',
 
   it('class ref, declared in the header', () => {
     expect(() => compileSource(`
-      use Service = "./service" as *() -> {
+      use Service = "./service" as () -> *{
         ping. () => .
       }
       @asInt = () -->
@@ -989,7 +989,7 @@ describe('as — provably wrong is a compile error', () => {
   it('a path as a constructor profile', () => {
     expect(() => compileSource(`
       term Point(x: Integer, y: Integer)
-      Thing = "./thing" as *(a: Integer) -> { get () -> (Integer) }
+      Thing = "./thing" as (a: Integer) -> *{ get () -> (Integer) }
       @go = () -> 1
     `)).toThrow("Cannot render Text as an actor — no such rendering, so this 'as' can only fail");
   });

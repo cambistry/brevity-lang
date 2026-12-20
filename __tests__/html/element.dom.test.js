@@ -3342,7 +3342,7 @@ describe('a reactive hole in an element a class instance makes', () => {
 
   const builderSource = `use document
 use HTML::div
-TextDiv = *(initial Text) -> {
+TextDiv = (initial Text) -> *{
   text *Text = initial
   as HTML::div = () -> <div>{{ text }}</div>
   @retext! = (t Text) -> { text <- t }
@@ -3378,7 +3378,7 @@ describe('binding an element projection', () => {
 
   const builderSource = `use document
 use HTML::div
-TextDiv = *(initial Text) -> {
+TextDiv = (initial Text) -> *{
   text *Text = initial
   as HTML::div = () -> <div>made</div>
 }
@@ -3405,7 +3405,7 @@ TextDiv = *(initial Text) -> {
   it('through `::` is an error that names the form', () => {
     expect(() => compileSource(`
       use HTML::div
-      TextDiv = *(initial Text) -> {
+      TextDiv = (initial Text) -> *{
         text *Text = initial
         as HTML::div = () -> <div>{ text }</div>
       }

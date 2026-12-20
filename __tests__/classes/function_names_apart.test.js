@@ -4,7 +4,7 @@ import { expectBehavior } from '../helpers.js';
 // name is that local, and the class's call reaches its own.
 describe("a class's function names are its own", () => {
   const script = `
-    Reader = *() -> {
+    Reader = () -> *{
       mk = (n Integer) -> n * 10
       @read = (n Integer) -> mk(n)
     }
@@ -14,7 +14,7 @@ describe("a class's function names are its own", () => {
       return k
     }
     @viaClass = (n Integer) -> { return Reader().read(n) }
-    Writer = *() -> {
+    Writer = () -> *{
       @write = (n Integer) -> {
         mk = (m Integer) -> m + 2
         k = mk(n)

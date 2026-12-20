@@ -83,7 +83,7 @@ describe("an inner actor's or an instance's function value, handed out", () => {
   });
 
   it("the file's own private function", async () => {
-    await expectBehavior(script, { input: { id: '1', op: 'ownH', fr: 'c' } }, { output: { id: '1', re: '#<:~own>', ty: ['%f', { re: [], writes: false }], to: 'c' } });
+    await expectBehavior(script, { input: { id: '1', op: 'ownH', fr: 'c' } }, { output: { id: '1', re: '#<:~own>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' } });
   });
 
   it("an instance's private function", async () => {

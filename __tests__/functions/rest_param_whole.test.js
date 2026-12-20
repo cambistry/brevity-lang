@@ -22,7 +22,7 @@ describe('a rest param read whole', () => {
     @viaFnWithOther = (x Integer) -> { return allOf(x, "y"), 1 }
     firstOf = (...ys) -> { return ys[0] }
     @passed = (...xs) -> { return firstOf(xs) }
-    Bx = *() -> {
+    Bx = () -> *{
       @all = (...ys) -> { return ys }
     }
     @viaClass = { return Bx().all(1, "z") }

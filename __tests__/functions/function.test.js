@@ -328,7 +328,7 @@ describe("function — compile errors", () => {
   it("a class's constructor param with no type → compile error", () => {
     expect(() =>
       compileSource(`
-      C = *(n) -> { @get = () -> 1 }
+      C = (n) -> *{ @get = () -> 1 }
       @go = { c = C(1); return 1 }
     `),
     ).toThrow("Param 'n' of 'C' needs a type");

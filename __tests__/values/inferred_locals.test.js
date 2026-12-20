@@ -8,7 +8,7 @@ describe('a local bound with no type, as its value is typed', () => {
     nums = () -> [1, 2, 3]
     count = () -> 3
     pick = () -> Column(slug: "b", n: 2)
-    Echo = *{ @twice = (t Text) -> t + t }
+    Echo = () -> *{ @twice = (t Text) -> t + t }
 
     @list = {
       xs = nums()

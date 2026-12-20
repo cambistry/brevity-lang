@@ -50,7 +50,7 @@ use Cache = "/services/cache"
 
 A dependency's interface is its service document. The host supplies it at compile time via `options.remotes` (`extract()` renders one from any file), and a dependency with none is a compile error. The call says what it does: `Alias(…)` constructs and `Alias.f()` messages, each checked against the document. (`as #` is retired; the document says what it is.)
 
-For tests, an inline claim can stand in for the document: `use Alias = "/path" as { method sig, ... }`, or `as *(params) -> { … }` for a constructor profile. The compiler checks calls against the claim and never consults `options.remotes` for that path, so a mismatch with the real service fails only at runtime.
+For tests, an inline claim can stand in for the document: `use Alias = "/path" as { method sig, ... }`, or `as (params) -> *{ … }` for a constructor profile. The compiler checks calls against the claim and never consults `options.remotes` for that path, so a mismatch with the real service fails only at runtime.
 
 A destructure takes members by name, parens optional: `use :div, :span, p: para = HTML`.
 

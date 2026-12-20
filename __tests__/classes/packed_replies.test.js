@@ -6,10 +6,10 @@ import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js'
 // One a function replied is in __tests__/types/value_types.test.js.
 describe('a function whose value is a call on an actor', () => {
   const script = `
-    Box = *(n Integer) -> {
+    Box = (n Integer) -> *{
       @one = { n }
     }
-    @Pub = *{
+    @Pub = () -> *{
       @one = { 2 }
     }
     term R(Integer, f: () -> (Integer))
@@ -35,7 +35,7 @@ describe('a function whose value is a call on an actor', () => {
       h = () -> { return r.f() }
       h()
     }
-    Holder = *{
+    Holder = () -> *{
       @call = (r R) -> { return r.f() }
     }
     @viaClass = (r R) -> {
@@ -111,7 +111,7 @@ describe('a function whose value is a call on an actor', () => {
 
   // A call on an actor as an `if`'s branch, beside a literal: its reply's one value.
   const branchScript = `
-    @Box = *{ @who = { return "public" } }
+    @Box = () -> *{ @who = { return "public" } }
     bound = (b @Box) -> {
       t Text = if (true) b.who() else "x"
       return t

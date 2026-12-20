@@ -116,7 +116,7 @@ describe('cells, interfaces and constructor profiles', () => {
   });
 
   it('nor is a constructor profile', () => {
-    expect(() => encodeTypeText('*(start: Integer) -> { get () -> (Integer) }', scope)).toThrow("A constructor profile can't be a type here: '*(start: Integer) -> { get () -> (Integer) }'");
+    expect(() => encodeTypeText('(start: Integer) -> *{ get () -> (Integer) }', scope)).toThrow("A constructor profile can't be a type here: '(start: Integer) -> *{ get () -> (Integer) }'");
   });
 });
 
@@ -136,17 +136,17 @@ describe('entry lists', () => {
   });
 
   it('params: positional by position, named by key, defaults optional', () => {
-    expect(encodeParams(parseTypeTree('*(a Integer, b: Text, c: Boolean = true) -> {}').params, scope)).toEqual(['Integer', { b: 'Text', c: ['%opt', 'Boolean'] }]);
+    expect(encodeParams(parseTypeTree('(a Integer, b: Text, c: Boolean = true) -> *{}').params, scope)).toEqual(['Integer', { b: 'Text', c: ['%opt', 'Boolean'] }]);
   });
 
   it('function-typed params', () => {
-    expect(encodeParams(parseTypeTree('*(f (Integer) -> (Text), on: (Point) => .) -> {}').params, scope)).toEqual([
+    expect(encodeParams(parseTypeTree('(f (Integer) -> (Text), on: (Point) => .) -> *{}').params, scope)).toEqual([
       ['%f', { args: ['Integer'], re: ['Text'], writes: false }],
       { on: ['%f', { args: [':Point'], writes: true }] },
     ]);
   });
 
   it('actor-typed params: a class, a service\'s class, a cell, a read-only cell', () => {
-    expect(encodeParams(parseTypeTree('*(t T, c: Svc::C, n *Integer, r: &Text) -> {}').params, scope)).toEqual([':T', 'Integer', { c: './svc:C', r: 'Text' }]);
+    expect(encodeParams(parseTypeTree('(t T, c: Svc::C, n *Integer, r: &Text) -> *{}').params, scope)).toEqual([':T', 'Integer', { c: './svc:C', r: 'Text' }]);
   });
 });

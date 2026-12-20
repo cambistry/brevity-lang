@@ -5,7 +5,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 
 describe('A reply `as Blob` is a Blob where it is called', () => {
   const script = `
-    @Box = *{
+    @Box = () -> *{
       @bytes = { return "ab" as Blob }
       @short = () -> "abc" as Blob
       @named = { return (data: "abcde" as Blob, n: 1) }
@@ -93,7 +93,7 @@ describe('A reply `as Blob` is a Blob where it is called', () => {
 describe('A reply `as Blob` is refused where a Blob is', () => {
   it("an actor's function's reply joined with '+'", () => {
     expect(() => compileSource(`
-      @Box = *{ @bytes = { return "ab" as Blob } }
+      @Box = () -> *{ @bytes = { return "ab" as Blob } }
       @blob = {
         b = @Box()
         x Blob = b.bytes() + b.bytes()
@@ -104,7 +104,7 @@ describe('A reply `as Blob` is refused where a Blob is', () => {
 
   it("a named field's value joined with Text", () => {
     expect(() => compileSource(`
-      @Box = *{ @named = { return (data: "ab" as Blob, n: 1) } }
+      @Box = () -> *{ @named = { return (data: "ab" as Blob, n: 1) } }
       @p = {
         b = @Box()
         (data:, n:) = b.named()

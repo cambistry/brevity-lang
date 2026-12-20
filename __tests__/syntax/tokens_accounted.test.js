@@ -102,6 +102,6 @@ describe('input the parser dropped is an error', () => {
   });
 
   it('a cell\'s `as Type` that conflicts with its type', () => {
-    expect(() => compileSource('C = *{\n  k *Integer = 1 as Text\n  @get = () -> k\n}\n@go = () -> 1\n')).toThrow("Conflicting type declarations for 'k': 'Integer' vs 'Text'");
+    expect(() => compileSource('C = () -> *{\n  k *Integer = 1 as Text\n  @get = () -> k\n}\n@go = () -> 1\n')).toThrow("Conflicting type declarations for 'k': 'Integer' vs 'Text'");
   });
 });
