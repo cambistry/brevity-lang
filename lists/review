@@ -13,3 +13,4 @@ rust-a-function-named-call-doesn-t-build
 a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-checked-against-their-params
 a-recursive-local-function-replying-several-values
 rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-bracketed
+rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build
