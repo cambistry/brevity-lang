@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-constructor-is-a-function-returning-an-actor
+commit: https://github.com/cambistry/brevity-lang/commit/ea1a32b678098e23ec73647569eb2d77ec72e337
 ---
 # A constructor is a function returning an actor
 
