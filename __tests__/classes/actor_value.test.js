@@ -100,6 +100,17 @@ describe('a declared actor as a value — from the file actor', () => {
       return x
     }
 
+    @buildParamUnnamed = {
+      x Integer = makeUnnamed(@N)
+      return x
+    }
+
+    makeUnnamed = (k (Integer) -> *{ x () -> (Integer) }) -> {
+      n = k(5)
+      x Integer = n.x()
+      return x
+    }
+
     @askParam = {
       x Integer = ask(@t)
       return x
@@ -240,11 +251,13 @@ describe('a declared actor as a value — from the file actor', () => {
     );
   });
 
-  it('`k(args)`, `k` a param typed by its constructor profile', async () => {
+  it('`k(args)`, `k` a param typed by its constructor profile, its params named or its types alone', async () => {
     const actor = await createActor(script, { fileName: './c' });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'buildParam', fr: 'c' } },
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'buildParamUnnamed', fr: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 

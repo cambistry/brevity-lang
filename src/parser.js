@@ -1570,7 +1570,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (!separated) throw new Error(`Expected ',' or a newline between params ${where}, got ${shownToken(peek())}`);
       const p = parseOneParam();
       if (p === null) break;
-      ctorParams.push(p);
+      // A positional entry of one word is its type, as an interface's is (`(Integer, a: Integer)`):
+      // a param of no name.
+      if (p.positional && !p.rest && p.type == null && p.typeEnc === undefined && typeof p.name === 'string') {
+        ctorParams.push({ ...p, name: null, type: p.name });
+      } else ctorParams.push(p);
       separated = false;
     }
     expect('RPAREN');

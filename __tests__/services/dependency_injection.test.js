@@ -316,6 +316,14 @@ describe('file-level DI — dependency extraction', () => {
     expect(iface.params).toBe('(\n  "./thing": (Integer, [Integer, Integer], a: Integer, [b: Text]) -> *{\n    get () -> (value: Integer)\n  }\n)');
   });
 
+  it('a class profile\'s positional entry of a type alone is a param of that type', () => {
+    const { interface: iface } = extract(`
+      use Thing = "./thing" as (Integer, a: Integer) -> *{ get () -> (value: Integer) }
+      @test = () -> 1
+    `);
+    expect(iface.params).toBe('(\n  "./thing": (Integer, a: Integer) -> *{\n    get () -> (value: Integer)\n  }\n)');
+  });
+
 });
 
 // ─── options.remotes injection ───────────────────────────────────────────────
