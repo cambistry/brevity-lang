@@ -107,3 +107,9 @@ change.
 Not probed: a value handed through two levels of instance, or kept and called later
 (`an-inner-actor-names-the-actor-around-it-by-its-root-path`); a handed-out public function (no
 form names one: `&pub` doesn't resolve).
+
+## Note from review (2026-12-19, accepted)
+
+- Follow-up: `a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang` (Queued).
+- The note's "A's private `~h` is `:A:~h`" wants the `~` (`:~A:~h`, as built): raised with the
+  user, not yet confirmed.

@@ -28,3 +28,4 @@ erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-repl
 run-the-reply-shape-report-s-programs-in-the-suite
 a-function-passed-to-another-file-actor-is-refused-unhandled
 a-constructor-is-a-function-returning-an-actor
+an-in-file-request-s-fr-is-rooted-at-the-file
