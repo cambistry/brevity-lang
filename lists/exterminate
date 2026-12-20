@@ -1,6 +1,5 @@
 a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 a-file-level-writer-written-as-an-expression-replying-a-writer-s-call-is-refused
-a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 fix-a-cell-read-before-its-first-set-replies-differently-per-target
