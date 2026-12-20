@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/list-sort-given-a-name-that-isn-t-a-function-compiles
 ---
 # `List.sort` given a name that isn't a function compiles
 

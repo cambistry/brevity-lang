@@ -1,2 +1,3 @@
 fences-should-have-to-match-length-as-well
 a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
+list-sort-given-a-name-that-isn-t-a-function-compiles
