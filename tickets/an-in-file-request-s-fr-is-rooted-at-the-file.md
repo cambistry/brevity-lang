@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-in-file-request-s-fr-is-rooted-at-the-file
 ---
 # An in-file request's `fr` is rooted at the file
 
