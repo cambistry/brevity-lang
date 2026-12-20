@@ -79,3 +79,12 @@ Through opre (`s`: `f (f () -> (Integer))`, `w! (f () => (Integer))`), on js, er
 | a lambda in a class's function (`kk.k()`) | js 2, erlang error, rust 1: the lambda goes out unrooted (`#<:k:@0>`), on `main` too: filed `a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted` |
 
 Not probed: a lambda in a guard's branch, the deferred (`-->`) path.
+
+## Decision from review (2026-12-20)
+
+The user confirms: an anonymous function whose body is one expression is walked for writes as a
+braced one is, its writes its definer's. `@exprMap = (xs List[Integer]) -> List.map(xs) (x
+Integer) -> bump!(x)`, which `main` compiles, is refused: it must be named `@exprMap!`.
+
+Follow-ups, filed in Exterminate: `a-local-function-written-as-an-expression-that-writes-needn-t-be-named-bang`,
+`a-cell-of-a-writing-function-type-takes-no-lambda`.
