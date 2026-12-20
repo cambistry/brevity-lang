@@ -1,3 +1,4 @@
+a-rest-param-after-another-param-doesn-t-build-on-erlang
 a-local-function-s-function-param-passed-to-a-list-function-fails
 a-remote-call-as-a-lambda-s-reply-field-isn-t-awaited
 erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong
