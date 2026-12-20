@@ -1,3 +1,4 @@
+a-class-profile-s-bare-positional-type-is-read-as-a-param-name
 js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack
 erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
 a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
