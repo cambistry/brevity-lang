@@ -3,6 +3,7 @@ a-function-bound-again-in-a-body-compiles
 a-rebind-of-another-type-is-refused-everywhere
 a-value-bound-again-at-file-level-is-an-internal-error
 rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build
+a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type
 rust-opre-body-test-times-out-inside-the-suite
 a-file-actor-whose-body-fails-takes-down-the-js-host
