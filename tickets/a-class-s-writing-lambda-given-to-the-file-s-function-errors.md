@@ -27,3 +27,42 @@ handler (`g! = () -> { k <- 5; return 6 }`, `run!(&g!)`), on that ticket's branc
 
 Want: `lamClass!` replies `8`, then `kv` `7`, and the local function's `6` then `5`, on every
 target, a test beside `__tests__/functions/local_writing_fn_by_reference.test.js`.
+
+## Done
+
+A class gave the file a lambda as its bare label (js `"~_lambda_0"`, erlang `<<"~_lambda_0">>`,
+rust `"~_lambda_0"`), which the file took for one of its own; and a class's `&g` as its own address
+(`#<:local:g>`). Each now goes up at its address from the file's root, as a child's own function
+value comes back (`#<:~K:1:lam!:@0>`), and the file calls it there:
+
+- js: `_rootedOwn` beside `_rootPath`, for an outer call's lambda (written addressed) and `&f` args.
+- erlang: an outer call's lambdas written addressed (`erlRootedFn`, `bv_from_`). A class waiting on
+  `outer_self_send` answers a call back to it (`bv_outer_await_`): it hung there, and the file waited
+  on it.
+- rust: an outer call's lambda takes the general path (`rustLambdaWireRef`, `bv_own_fn`).
+
+Test `__tests__/functions/class_fn_value_to_the_file.test.js`, every target: a writing lambda (its
+write the instance's), a reading one, a local `&g`, one that captures a param, a private
+function `&h`, one from a class in a class, one from a private singleton. Its own file: the
+neighbour the ticket named is on an unlanded branch.
+
+The `&g!` case needs `a-body-s-writing-local-function-passed-by-reference`: filed
+`a-class-s-writing-local-function-given-to-the-file-s-function-is-tested` (To Do).
+
+### Probed
+
+`main` is origin/main 165220cf9; each step run alone there.
+
+| shape | main js | main erlang | main rust | branch js / erlang / rust |
+|---|---|---|---|---|
+| a writing lambda (`lamClass!`) | fails | fails | fails | `8`, then `kv` `7` |
+| a reading lambda (`readClass`) | fails | fails | fails | `8` after it (`k` `7`) |
+| a local `&g` (`localClass`) | fails | no reply (60 s) | fails | `9` |
+| a lambda capturing a param (`cap`) | fails | fails | fails | `5` |
+| a private function `&h` (`own`) | right | no reply (60 s) | fails | `20` |
+| from a class in a class (`nest`) | fails | fails | fails | `30` |
+| from a private singleton (`single!`) | fails | fails | fails | `40`, then `sv` `4` |
+| `lambda_value`, `closure_address`, `closure_captures`, `closure_subscribe_interop` | | | | pass, every target |
+
+Not probed: a class's function value given to the file's function and passed on from there to
+another instance.
