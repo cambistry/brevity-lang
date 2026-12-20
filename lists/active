@@ -5,3 +5,4 @@ a-port-actor
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
 list-sort-given-a-name-that-isn-t-a-function-compiles
 a-local-function-written-as-an-expression-that-writes-needn-t-be-named-bang
+a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
