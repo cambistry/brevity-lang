@@ -20,3 +20,4 @@ a-private-function-s-rest-param-refuses-named-args
 a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
 erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
 closures-from-one-site-share-their-captures
+a-sub-to-a-use-name-relays-only-its-first-reply
