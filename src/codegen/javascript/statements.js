@@ -492,9 +492,10 @@ function branchBindValue(ctx, s) {
   // The value is the send itself, not arithmetic on what sends gave back.
   if (/^this\.#(childSend|send)\(/.test(code)) {
     const reply = `BvObject.pack(await ${code})`;
-    return s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? reply : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
+    return s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? `BvObject.whole(${reply})` : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
   }
-  return CALL_LIKE.has(s.value.type) && !(s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') ? `BvObject.one(${code}, ${JSON.stringify(s.name)})` : code;
+  if (!CALL_LIKE.has(s.value.type)) return code;
+  return s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple' ? `BvObject.whole(${code})` : `BvObject.one(${code}, ${JSON.stringify(s.name)})`;
 }
 
 // A block's binds are its own: reads inside it see them, and the enclosing
@@ -840,7 +841,9 @@ export function genTypedAssignStmt(ctx, s, emitBinding, indent, counters) {
     );
   }
   if (s.typeNameEnc === 'Tuple') {
-    if (s.value.type === 'DotCallExpr') return emitBinding(s.name, `BvObject.pack(await ${genExpr(ctx, s.value)})`);
+    // A call's reply, bound whole (BvObject.whole).
+    if (s.value.type === 'DotCallExpr') return emitBinding(s.name, `BvObject.whole(BvObject.pack(await ${genExpr(ctx, s.value)}))`);
+    if (CALL_LIKE.has(s.value.type)) return emitBinding(s.name, `BvObject.whole(${genExpr(ctx, s.value)})`);
     return emitBinding(s.name, genExpr(ctx, s.value));
   }
   // Function-typed variable assignment → lambda dispatch handler

@@ -26,6 +26,31 @@ describe('a rest param read whole', () => {
       f = (...ys) -> ys
       return f(x, k: "w")
     }
+    @viaFnBound = (x Integer) -> {
+      v = allOf(x, "y")
+      return v
+    }
+    @viaFnBoundWithOther = (x Integer) -> {
+      v = allOf(x, "y")
+      return v, 1
+    }
+    @viaFnBranchBound = (x Integer) -> {
+      if on {
+        v = allOf(x, "y")
+        return v
+      }
+      return 0
+    }
+    @viaLambdaBound = (x Integer) -> {
+      f = (...ys) -> ys
+      v = f(x, "w")
+      return v
+    }
+    @hs = (...ys) -> { return ys }
+    @viaHandlerBound = (x Integer) -> {
+      v = @hs(x, "y")
+      return v
+    }
     firstOf = (...ys) -> { return ys[0] }
     @passed = (...xs) -> { return firstOf(xs) }
     Bx = () -> *{
@@ -33,6 +58,10 @@ describe('a rest param read whole', () => {
     }
     @viaClass = { return Bx().all(1, "z") }
     @viaClassNamed = { return Bx().all(1, k: "z") }
+    @viaClassBound = {
+      v = Bx().all(1, "z")
+      return v
+    }
   `;
 
   it('replied whole', async () => {
@@ -88,6 +117,23 @@ describe('a rest param read whole', () => {
     await expectBehavior(script,
       { input: { id: '1', op: { viaFnWithOther: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: [[5, 'y'], 1], ty: [['Integer', 'Text'], 'Integer'], to: 'c' } },
+    );
+  });
+
+  it("a call's reply bound to a name: a private function's, beside another value, in a branch, a lambda's, a handler's, a class's function's", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { viaFnBound: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [5, 'y'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '2', op: { viaFnBoundWithOther: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: [[5, 'y'], 1], ty: [['Integer', 'Text'], 'Integer'], to: 'c' } },
+      { input: { id: '3', op: { viaFnBranchBound: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: [5, 'y'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '4', op: { viaLambdaBound: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: [5, 'w'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '5', op: { viaHandlerBound: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '5', re: [5, 'y'], ty: ['Integer', 'Text'], to: 'c' } },
+      { input: { id: '6', op: 'viaClassBound', fr: 'c' } },
+      { output: { id: '6', re: [1, 'z'], ty: ['Integer', 'Text'], to: 'c' } },
     );
   });
 

@@ -867,3 +867,4 @@ rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-bui
 a-file-function-reading-a-file-level-name-passed-in-a-handler-to-another-actor-goes-out-untyped
 a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
 erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
+js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack

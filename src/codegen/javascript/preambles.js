@@ -967,6 +967,14 @@ const BvObject = {
     if ((Array.isArray(payload) && payload.length === 0) || (typeof payload === 'object' && Object.keys(payload).length === 0)) return { positional: [], named: {}, positional_types: null, named_types: null };
     throw new Error('untagged values');
   },
+  // A call's reply bound whole (a Tuple bind): a reply of one Tuple is that Tuple, as on the wire
+  // (_bv_reply_of; notes/every-name-is-typed-2026-12-08.md).
+  whole(s) {
+    const isPack = (x) => x !== null && typeof x === 'object' && Array.isArray(x.positional) && 'named' in x && 'positional_types' in x;
+    if (!isPack(s)) return s;
+    const v = s.positional.length === 1 && Object.keys(s.named).length === 0 ? s.positional[0] : null;
+    return isPack(v) ? v : s;
+  },
   one(s, name) {
     // A class constructed in place: the actor itself.
     if (typeof s?.receive === 'function') return s;
