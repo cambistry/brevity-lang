@@ -26,3 +26,4 @@ test-same-named-recursive-local-functions-in-two-functions-on-every-target
 a-private-function-s-rest-param-refuses-named-args
 a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
 erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
+js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack

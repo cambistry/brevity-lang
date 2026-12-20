@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack
 ---
 # js: a private function's rest tuple, bound to a name, goes out as its pack
 

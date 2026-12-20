@@ -8,5 +8,4 @@ a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlan
 a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
-js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack
 closures-from-one-site-share-their-captures
