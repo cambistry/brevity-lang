@@ -552,3 +552,26 @@ describe('ref — public refs compile errors', () => {
     `)).toThrow();
   });
 });
+// A file's cell is declared wherever it stands among the file's functions: with no first value, and
+// typed as a List of functions.
+describe('ref — a file cell after a function', () => {
+  const script = `
+    @first = { return 1 }
+    n *Integer
+    fs *List[() -> (Integer)] = [() -> 1, () -> 2]
+    @set! = (k Integer) -> { n <- k }
+    @get = { return n }
+    @count = { return List.size(fs) }
+  `;
+
+  it('a cell with no first value, written and read; a List of functions held', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { 'set!': 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '2', op: 'get', fr: 'c' } },
+      { output: { id: '2', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'count', fr: 'c' } },
+      { output: { id: '3', re: 2, ty: 'Integer', to: 'c' } },
+    );
+  });
+});

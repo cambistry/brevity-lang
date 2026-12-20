@@ -6244,8 +6244,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'DCOLON') throw new Error(`Unexpected '::'`);
       if (asClauseAhead()) {
         asClauses.push(parseAsClause());
-      } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'STAR' && tokens[pos + 2]?.type === 'IDENT' && functions.length === 0) {
-        // Service block: name *Type [= value] — ref declaration before any @ functions
+      } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'STAR' && tokens[pos + 2]?.type === 'IDENT') {
+        // A cell: name *Type [= value], wherever it stands among the functions
         const name = take().value;
         take(); // *
         const typeName = parseType();

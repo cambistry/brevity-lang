@@ -834,3 +834,4 @@ rust-a-header-param-s-spread-in-a-lambda-in-a-class-s-function-doesn-t-build
 rust-a-map-s-braced-function-ending-in-return-doesn-t-build
 js-a-class-s-function-reading-a-file-instance-s-published-param-replies-no-re
 js-a-private-function-kept-by-an-instance-and-called-later-errors
+a-cell-with-no-first-value-after-another-line-isn-t-declared
