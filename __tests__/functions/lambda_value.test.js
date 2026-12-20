@@ -216,9 +216,11 @@ describe('a lambda passed to an instance', () => {
       keeper.keep!(&g)
     }
     @later = (x Integer) -> { return keeper.later(x) }
+    twice = (n Integer) -> n * 2
+    @keptPlain! = { keeper.keep!(&twice) }
   `;
 
-  it('a private function by name; an overload kept by the instance and called later, and one capturing a name of ours', async () => {
+  it('a private function by name; an overload kept by the instance and called later, one capturing a name of ours, and a plain private function', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byFnName', fr: 'c' } },
       { output: { id: '1', re: 14, ty: 'Integer', to: 'c' } },
@@ -230,6 +232,10 @@ describe('a lambda passed to an instance', () => {
       { output: { id: '4', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '5', op: { later: 7 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '5', re: 4, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: 'keptPlain!', fr: 'c' } },
+      { output: { id: '6', re: '#<:>', ty: '*', to: 'c' } },
+      { input: { id: '7', op: { later: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '7', re: 10, ty: 'Integer', to: 'c' } },
     );
   });
 

@@ -5,7 +5,7 @@ import { heldTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
-import { markSendScopes, lambdaValue, lambdaArms, liftedArms } from '../send_scopes.js';
+import { markSendScopes, lambdaValue, lambdaArms, liftedArms, ownFnArms } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
@@ -1087,10 +1087,15 @@ function genClass(ctx, actor, exportKw, remotes = null) {
 
   const allParts = [...publicFnParts, ...lambdaParts, ...accessorParts, ...asClauseParts];
   // Each lambda's address (\`:g:@0\`) with the arm that answers it.
-  const armsJs = JSON.stringify(lambdaArms([
-    ...ctx.lambdaHandlers.map(h => [h.selector ?? ctx.lambdaHandlers.find(x => x.name === h.name && x.selector)?.selector, h.fn]),
-    ...liftedArms(mergedActor.functions),
-  ]));
+  // Its lambdas by address, and its private functions (`:~helper`, ownFnArms): one of ours passed
+  // down to an instance goes as one of ours, and its call comes back up, as on erlang and rust.
+  const armsJs = JSON.stringify({
+    ...Object.fromEntries(ownFnArms([mergedActor]).map(([, at, arm]) => [at, arm])),
+    ...lambdaArms([
+      ...ctx.lambdaHandlers.map(h => [h.selector ?? ctx.lambdaHandlers.find(x => x.name === h.name && x.selector)?.selector, h.fn]),
+      ...liftedArms(mergedActor.functions),
+    ]),
+  });
   const ifChain = allParts.length > 0
     ? allParts.map(({ condition, block }, i) => {
         const kw = i === 0 ? '    if' : '    } else if';
@@ -1542,6 +1547,13 @@ ${actor.spawnable ? `
   // A function value coming back from an actor we hold, written as we see it: one of ours
   // (\`#<..:r:@0>\` there) is \`#<:r:@0>\`, one of an actor further up a \`..\` less.
   #_fnUp(v) {
+    // A function value of ours that went down (#_downArgs): still called as it is, its address
+    // written as we see it again.
+    if (typeof v === 'function' && v[Symbol.for('bv.fn')]) {
+      const { address, ty } = v[Symbol.for('bv.fn')];
+      const up = this.#_fnUp(address);
+      return up === address ? v : _bvFn((...a) => v(...a), up, ty);
+    }
     if (typeof v !== 'string' || !v.startsWith('#<..:') || !v.endsWith('>')) return v;
     const rest = v.slice(5);
     return rest.startsWith('..:') ? '#<' + rest : '#<:' + rest;
@@ -1613,7 +1625,7 @@ ${actor.spawnable ? `
       // comes back as we see it, a \`..\` off (#_fnUp).
       const mine = (v) => {
         if (v === '#<:>') return child;
-        if (typeof v === 'string') return this.#_fnUp(v);
+        if (typeof v === 'string' || typeof v === 'function') return this.#_fnUp(v);
         if (Array.isArray(v)) return v.map(mine);
         if (_bv_is_cell(v)) return _bv_cell(mine(v.head), mine(v.tail));
         if (v && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mine(x)]));
