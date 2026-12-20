@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/list-sort-given-a-function-by-name-says-the-name-is-not-defined
+commit: https://github.com/cambistry/brevity-lang/commit/89d550377e054baec9cf109fd92db74a508d947b
 ---
 # `List.sort` given a function by name says the name isn't defined
 
