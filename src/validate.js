@@ -4631,6 +4631,25 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const extractCallArgs = (expr) => {
     const named = new Map();
     const positional = [];
+    // A call alone in the parens passes its reply on as the args (notes/every-name-is-typed-
+    // 2026-12-08.md): a reply of several values, or named, is checked as those args, each its
+    // slot's type.
+    const [sole, ...more] = expr.args || [];
+    const soleCall = sole && more.length === 0 && sole.type !== 'NamedArgsBag' && sole.positional !== false
+      ? (sole.positional === true ? sole.expr : sole) : null;
+    if (soleCall?.type === 'FunctionCallExpr' || soleCall?.type === 'DotCallExpr') {
+      const shapes = callReturns(soleCall)?.shapes;
+      const [entries] = shapes && !shapes.opaque && !shapes.orSelf && shapes.alternatives.length === 1 ? shapes.alternatives : [];
+      if (entries && (entries.length > 1 || entries.some(e => e.name))) {
+        for (const e of entries) {
+          const slot = { type: 'AsExpr', expr: soleCall, typeNameEnc: e.typeEnc };
+          if (e.name) named.set(e.name, slot); else positional.push(slot);
+        }
+        // A forwarded named value no param takes is dropped
+        // (notes/tuple-is-the-supertype-of-terms-2026-12-19.md).
+        return { named, positional, forwarded: new Set(entries.filter(e => e.name).map(e => e.name)) };
+      }
+    }
     for (const a of (expr.args || [])) {
       if (a.type === 'NamedArgsBag') {
         for (const [k, v] of Object.entries(a.fields)) named.set(k, v);
@@ -4664,7 +4683,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     // params before it, the positionals past them.
     const restWhole = sigPosRest && sigPos.length === 0 && sigNamed.length === 0;
     if (!sigNamedRest && !restWhole) {
-      for (const k of call.named.keys()) if (!allowedNamed.has(k)) return false;
+      for (const k of call.named.keys()) if (!allowedNamed.has(k) && !call.forwarded?.has(k)) return false;
     }
     return true;
   };

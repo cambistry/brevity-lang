@@ -415,6 +415,7 @@ export function lowerAs(ast) {
   };
 
   const lowerStatement = (s, env, out) => {
+    forwardCallReplies(s, env, out);
     hoistBuiltinArgs(s, env, out);
     // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
     if (s.type === 'Assign' && typeof s.name === 'string' && spreadsTuple(s.value)) {
@@ -605,6 +606,76 @@ export function lowerAs(ast) {
     return { ...s, fields: [{ spread: true, name, type: null }] };
   };
 
+  // A call alone in another call's parens passes its reply on as the args
+  // (notes/every-name-is-typed-2026-12-08.md): a reply of several values, or named, is taken
+  // apart first (\`a1, b: a2 = m2()\`), and its values are the call's args (\`k.two!(a1, b: a2)\`).
+  // Out of a statement's calls, not out of a lambda or a branch, which are lowered as their own.
+  const forwardCallReplies = (node, env, out) => {
+    if (!node || typeof node !== 'object' || node.type === 'Function' || node.type === 'IfBranch' || node.type === 'AsExpr') return;
+    if (Array.isArray(node)) { node.forEach(n => forwardCallReplies(n, env, out)); return; }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') forwardCallReplies(v, env, out);
+    if (node.type === 'FunctionCallExpr' || node.type === 'DotCallExpr') forwardsReply(node, env, out);
+  };
+  // A dot call's args are slots (\`{ expr, positional }\`, no type); a function call's, values and a bag.
+  const slotOf = (a) => !a.type && a.expr !== undefined;
+  // The parts of the reply a call's sole arg passes on as its args, or null.
+  const forwardedParts = (node, env) => {
+    const [a, ...more] = node.args || [];
+    if (!a || more.length || a.positional === false) return null;
+    const arg = slotOf(a) ? a.expr : a;
+    if (arg?.type !== 'FunctionCallExpr' && arg?.type !== 'DotCallExpr') return null;
+    if (isCtorCall(arg)) return null;
+    const parts = shapeParts(arg.ty ?? inferType(arg, env));
+    return parts && (parts.pos.length > 1 || Object.keys(parts.named).length) ? parts : null;
+  };
+  const forwardsInto = (node, env) => {
+    if (!node || typeof node !== 'object' || node.type === 'Function' || node.type === 'IfBranch' || node.type === 'AsExpr') return false;
+    if (Array.isArray(node)) return node.some(n => forwardsInto(n, env));
+    if ((node.type === 'FunctionCallExpr' || node.type === 'DotCallExpr') && forwardedParts(node, env)) return true;
+    return Object.entries(node).some(([k, v]) => k !== 'loc' && v && typeof v === 'object' && forwardsInto(v, env));
+  };
+  // The named args a call's callee takes: an own function's, or an instance's of a class here by
+  // the receiver's type; null when it isn't known, or a rest takes any.
+  const takenNames = (node, env) => {
+    let fns = [];
+    if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier') {
+      fns = (ast.actors || []).flatMap(a => a.functions || []).filter(fn => fn.name === node.callee.name);
+    } else if (node.type === 'DotCallExpr') {
+      const path = ownPath(node.object?.ty ?? inferType(node.object, env));
+      const cls = path && (ast.actors || []).find(a => a.name && a.name === path[path.length - 1]?.replace(/^~/, ''));
+      fns = (cls?.functions || []).filter(fn => fn.name === '@' + node.method || fn.name === node.method);
+    }
+    if (!fns.length || fns.some(fn => (fn.params || []).some(p => !p.positional && p.rest))) return null;
+    return new Set(fns.flatMap(fn => (fn.params || []).filter(p => !p.positional).map(p => p.key || p.name)));
+  };
+  const forwardsReply = (node, env, out) => {
+    const parts = forwardedParts(node, env);
+    if (!parts) return false;
+    const [a] = node.args;
+    const slotted = slotOf(a);
+    const arg = slotted ? a.expr : a;
+    // A named value the callee takes no param for is dropped
+    // (notes/tuple-is-the-supertype-of-terms-2026-12-19.md).
+    const taken = takenNames(node, env);
+    const named = Object.entries(parts.named).filter(([key]) => !taken || taken.has(key));
+    const pattern = [];
+    const args = [];
+    const slot = (t, item, argOf) => {
+      const name = raw('a');
+      localTypes.set(name, t);
+      pattern.push(bindLocal({ ...item, name, type: null, typeEnc: t }, t));
+      args.push(argOf(local(name)));
+    };
+    const bag = {};
+    parts.pos.forEach((t, idx) => slot(t, { positional: true, idx }, (expr) => (slotted ? { expr, typeName: null, positional: true } : expr)));
+    for (const [key, t] of named) slot(t, { key }, (expr) => (slotted ? { name: key, expr, typeName: null, positional: false } : (bag[key] = expr, null)));
+    visit(arg, env);
+    out.push({ type: 'DestructureAssign', pattern, source: arg });
+    node.args = args.filter(x => x !== null);
+    if (Object.keys(bag).length) node.args.push({ type: 'NamedArgsBag', fields: bag });
+    return true;
+  };
+
   // A call of the actor's own function given to another actor (\`Log.note(#shout("up"))\`):
   // bound first, as its reply's type, so the send carries its value and that type.
   const hoistOwnCallArgs = (node, env, out) => {
@@ -694,6 +765,16 @@ export function lowerAs(ast) {
       const e = node.expr;
       if (!e.silent && !e.method?.endsWith('.') && (onActor(e) || isMemberCall(e) || onUntyped(e, inner) || ownForward(e))) {
         node.body = [{ type: 'Return', fields: [{ positional: true, expr: e }] }];
+        node.expr = null;
+      }
+    }
+    // A lambda whose value passes a call's reply on as another call's args is one that returns
+    // it, so the reply is taken apart in its body.
+    if (node.type === 'Function' && !Array.isArray(node.body) && node.expr && Array.isArray(node.params)) {
+      const inner = new Map(env);
+      for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
+      if (forwardsInto(node.expr, inner)) {
+        node.body = [{ type: 'Return', fields: [{ positional: true, expr: node.expr }] }];
         node.expr = null;
       }
     }
