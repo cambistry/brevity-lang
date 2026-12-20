@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-passed-to-another-file-actor-is-refused-unhandled
+commit: https://github.com/cambistry/brevity-lang/commit/1eb03c852b9062187213895532d8dd49defe1582
 ---
 # A function passed to another file actor is refused `unhandled`
 
