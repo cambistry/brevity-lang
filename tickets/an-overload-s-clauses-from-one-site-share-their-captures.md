@@ -33,3 +33,19 @@ construction's `n`.
 Want: `callA` `11` and `callB` `21` on every target, a step in
 `__tests__/functions/closures_per_construction.test.js`. The decision of the parent ticket
 applies (2026-12-19, option 1): each construction its own, its id in its address.
+
+## Blocked
+
+Waits on `closures-from-one-site-share-their-captures` (in Review) landing: this one reuses its
+per-construction capture store (js `#_capNew`/`#_caps`, erlang `bv_cap_new_`/`bv_cap_`, rust
+`bv_cap_new`/`bv_cap`) and its id in the address.
+
+Found so far (src/parser.js `settleClauseCalls`): an overload bound in a body and read as a value
+(`&g`) is lifted with `capture` on, `liftOverload(fns, scope, false, true)`: what it reads goes in
+actor cells (`__clauses0_n`), set where it's bound (`stores`), one set per site. Its value is a
+function value of the actor's `~__clauses0` (js `#<:make!:@0:@0>`).
+
+Next, once it lands: rebase on `main`; the bind's stores become one construction (its id in the
+value's address), and the clauses' cell reads read the construction the call's address names, as a
+lambda's captures do. The test is the step in the ticket's Want, in
+`__tests__/functions/closures_per_construction.test.js`.
