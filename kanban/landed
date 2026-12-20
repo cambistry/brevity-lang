@@ -859,3 +859,4 @@ test-same-named-recursive-local-functions-in-two-functions-on-every-target
 a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors
 a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 a-private-function-s-rest-param-refuses-named-args
+a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type

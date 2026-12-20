@@ -6,6 +6,14 @@ import { expectBehavior, compileSource } from '../helpers.js';
 describe('a constructor is a function returning an actor', () => {
   const script = `
     C = (seed Integer) -> *{ @get = { seed } }
+    C << (t Text) -> {
+      len = Text.size(t)
+      *{ @get = { len } }
+    }
+    @P = (n Integer) -> {
+      twice = n * 2
+      *{ @get = { twice } }
+    }
     D = (seed Integer) -> actor { @get = { seed } }
     E = () -> *{ @get = { 1 } }
     F = (n Integer) -> {
@@ -33,6 +41,16 @@ describe('a constructor is a function returning an actor', () => {
     }
 
     @sub = { Sub(4).get() }
+
+    @mix = { @P(2).get() + C("abcd").get() }
+
+    @Q = (n Integer) -> *{ @get = { n } }
+    @Q << (t Text) -> {
+      len = Text.size(t)
+      *{ @get = { len } }
+    }
+    size = () : Integer -> { return C("ab").get() }
+    @clauses = { size() * 10 + @Q("abc").get() }
   `;
 
   it('each form answers its actor: params, no params, a block body reading its local, and a singleton', async () => {
@@ -45,6 +63,14 @@ describe('a constructor is a function returning an actor', () => {
 
   it('a subclass over a constructor with a class block', async () => {
     await expectBehavior(script, { input: { id: '3', op: 'sub', fr: 'c' } }, { output: { id: '3', ty: 'Integer', re: 5, to: 'c' } });
+  });
+
+  it("a block body's local, read by a public class's actor and an overload clause's", async () => {
+    await expectBehavior(script, { input: { id: '4', op: 'mix', fr: 'c' } }, { output: { id: '4', ty: 'Integer', re: 8, to: 'c' } });
+  });
+
+  it("an overload clause's local, returned as a declared Integer and read by a public class's clause", async () => {
+    await expectBehavior(script, { input: { id: '5', op: 'clauses', fr: 'c' } }, { output: { id: '5', ty: 'Integer', re: 23, to: 'c' } });
   });
 });
 

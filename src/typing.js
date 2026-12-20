@@ -331,7 +331,9 @@ class Typer {
 
   // The value an actor's cell is bound to as it's made: its one bind in the actor's body.
   cellValue(d) {
-    const actor = (this.ast.actors || []).find(a => (a.stateVarDecls || []).includes(d));
+    // An overload clause's instance (`C << (t Text) -> { … *{ … } }`) is its function's `actorDef`.
+    const actors = (this.ast.actors || []).flatMap(a => [a, ...(a.functions || []).map(f => f.actorDef).filter(Boolean)]);
+    const actor = actors.find(a => (a.stateVarDecls || []).includes(d));
     const binds = (actor?.initBody || []).filter(s => s?.type === 'StateAssign' && s.name === d.name);
     return binds.length === 1 ? binds[0].value ?? undefined : undefined;
   }
