@@ -1,2 +1,3 @@
 fences-should-have-to-match-length-as-well
 a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
+js-a-private-function-s-rest-tuple-bound-to-a-name-goes-out-as-its-pack
