@@ -817,3 +817,4 @@ a-private-function-passed-by-name-to-an-instance-errors-on-erlang-and-rust
 a-function-value-or-tuple-given-to-an-instance-s-anything-param
 a-service-read-in-a-short-circuit-operand-isn-t-its-value
 a-spread-destructure-of-a-cell-binds-no-names
+a-call-used-as-a-value-in-an-unbraced-lambda-is-marked-as-in-a-braced-one
