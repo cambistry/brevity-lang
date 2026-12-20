@@ -245,14 +245,22 @@ function checkOwnCellSubscriptions(ast) {
 // A lambda replied is tagged with its signature (`['%f', { args, re, writes }]`), and a
 // `*Function` cell's value with `Function`: the reply field's `wireTag`, which each
 // target emits as the slot's tag.
+// Each function's type is its value's (`fnValueForm`), which reads the reply the typer finds
+// (src/typing.js): it gives the lowering's addresses and tags theirs again once the typer has run.
 function lowerFnRefReplies(ast) {
+  const retyped = [];
   for (const actor of ast.actors || []) {
+    const typedLater = (node, key, name) => { retyped.push(() => { node[key] = fnValueForm(actor.functions, name); }); return node[key]; };
     const own = new Set((actor.functions || []).map(f => f.name));
     const fnCells = new Set((actor.stateVarDecls || []).filter(v => v.isRef && v.typeNameEnc === 'Function').map(v => v.name));
     // One of ours as an arg of a type's construction is its address, typed as a function: the
     // field holds the address, so a call through it comes back here. Wherever the construction
     // is: a function's body, a cell's or a constant's value.
-    const fnAddressNode = (e) => ({ type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnValueForm(actor.functions, e.name), ...(e.loc && { loc: e.loc }) });
+    const fnAddressNode = (e) => {
+      const n = { type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnValueForm(actor.functions, e.name), ...(e.loc && { loc: e.loc }) };
+      retyped.push(() => { n.typeEnc = fnValueForm(actor.functions, e.name); typed(n, n.typeEnc); });
+      return n;
+    };
     const ours = (e) => (e?.type === 'FnRef' && own.has(e.name) ? fnAddressNode(e) : e);
     const built = (n) => {
       if (!n || typeof n !== 'object') return;
@@ -304,11 +312,13 @@ function lowerFnRefReplies(ast) {
             if (e?.type === 'FnRef' && own.has(e.name)) {
               f[slot] = fnAddressNode(e);
               f.wireTag = fnValueForm(actor.functions, e.name);
+              typedLater(f, 'wireTag', e.name);
             }
             else if (held) {
               // A bare name is the field's `name`: its value goes in `expr`.
               if (!e) { f.expr = fnAddressNode(held); delete f.name; } else f[slot] = fnAddressNode(held);
               f.wireTag = fnValueForm(actor.functions, held.name);
+              typedLater(f, 'wireTag', held.name);
             }
             else if (e?.type === 'FnRef' && lambdas.has(e.name)) {
               const l = lambdas.get(e.name);
@@ -333,6 +343,7 @@ function lowerFnRefReplies(ast) {
       walk(fn.body);
     }
   }
+  return () => retyped.forEach(r => r());
 }
 
 // A call or a member read through a name whose type includes null is guarded: a
@@ -912,7 +923,7 @@ function validateProgram(ast, options = {}) {
   lowerCellMemberReads(ast);
   lowerPointerWrites(ast);
   checkNullGuards(ast);
-  lowerFnRefReplies(ast);
+  const retypeFnValues = lowerFnRefReplies(ast);
   checkOwnCellSubscriptions(ast);
   run.classEncByName = new Map();
   lowerBareCalls(ast);
@@ -1376,6 +1387,7 @@ function validateProgram(ast, options = {}) {
   // A file binding of an actor, typed by it, as the typer reads it.
   typeFileActorBindings(ast);
   const untyped = typeProgram(ast, remotesParsed, options.remotes);
+  retypeFnValues();
   checkConditions(ast);
 
   // ── Template tags must be imported as destructured elements from a service ──

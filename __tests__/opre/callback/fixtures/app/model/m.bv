@@ -1,5 +1,11 @@
 use S = "/model/s"
 
 g = () -> 5
+n *Integer = 3
+k = 4
+gc = () -> n
+gk = () -> k
 
 @h = () : Integer -> S.f(&g)
+@hc = () : Integer -> S.f(&gc)
+@hk = () : Integer -> S.f(&gk)
