@@ -50,13 +50,15 @@ Scratch tests, then the test itself, on the branch and on `main` 165220cf9 (scra
 
 | shape | `main` js / erlang / rust | branch, all three |
 |---|---|---|
-| `rd = (n Text) : Text -> open(n)` (the ticket's) | `ex: error` / File's address as Text / address | asked, `re: 'one'` |
-| braced, `return open(n)` | the same | asked |
-| a guard's `if c { return open(n) }` | `ex: error` / address / doesn't build | asked (from `:~rg:@0`) |
-| a named slot, `: (t: Text) -> (t: open(n))` | address in `t` | asked, `re: { t: 'one' }` |
-| a lambda, `f = (n Text) : Text -> open(n)` | address | asked |
+| `rd = (n Text) : Text -> open(n)` (the ticket's) | `ex: error` / the File's address as Text / the address | asked, `re: 'one'` |
+| braced, `return open(n)` | js `ex: error`; erlang, rust not seen apart | asked |
+| a guard's `if c { return open(n) }` | not seen apart | asked (from `:~rg:@0`) |
+| a named slot, `: (t: Text) -> (t: open(n))` | not seen apart | asked, `re: { t: 'one' }` |
+| a lambda, `f = (n Text) : Text -> open(n)` | not seen apart | asked |
 | `t Text = open(…)` in a handler's `if` branch | `ex` / asked / E0308 | asked |
-| `g = (n Text) : File -> open(n)`: its own type | not asked / not asked / E0308 (the script) | not asked, `re: 1` |
-| a class's `rd` called by its handler | `$new` out / out / E0308 (the script) | `$new` out (not followed further) |
+| `g = (n Text) : File -> open(n)`: its own type | not asked / not asked / no build (the branch shape in the script) | not asked, `re: 1` |
+| a class's `rd` called by its handler | `$new` out / out / no build (the same) | `$new` out (not followed further) |
 
-On `main` the rust column's script builds no program at all; each failure there is the same build.
+"Not seen apart": on `main` the test stops at its first step. The guard, named slot and lambda on
+js and erlang, with only the reply field lowered: guard js `ex: error`; named and lambda the
+File's address as Text, every target.
