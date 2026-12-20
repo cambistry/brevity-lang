@@ -63,7 +63,7 @@ tested here when `&g!` passes.
 | `&g!` in a class's handler, to the file's `run!` | refused | `ex: error` | no reply (60 s) | `6`, `kv` `5` |
 | an inline writing lambda in the same place | `ex: error`, every target | the same | the same | the same |
 | `&f!` writing a body's own cell (`m *Integer`) | refused | `1` | `ex: error` | codegen refuses `m <- 1` |
-| an inline lambda writing that cell | js `2`, erlang `ex: error`, rust refused | the same | the same | the same |
+| an inline lambda writing that cell | js `2`, erlang fails, rust refused | the same | the same | the same |
 | `&g.` to another actor | refused | `#<:quietOut!:g.>`, `writes: true` | the same | in the test, right |
 
 The class and cell rows fail as the inline lambda does on `main`: filed
