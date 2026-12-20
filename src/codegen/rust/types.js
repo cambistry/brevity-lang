@@ -2027,7 +2027,14 @@ function fnReturnsFunction(fn) {
   return reply.fields.some(f => f.typeEnc === 'Function' || isFn(f.typeEnc));
 }
 
+// A function value given to the actor may be another actor's: a call through it waits for
+// that actor's reply (bv_call_fn).
+const isFnTy = (t) => t === 'Function' || (Array.isArray(t) && t[0] === '%f');
+const takesFnValues = (actor) => (actor.functions || []).some(f => (f.params || []).some(p => isFnTy(p.typeEnc)))
+  || (actor.stateVarDecls || []).some(d => isFnTy(d.typeEnc ?? d.typeNameEnc));
+
 function needsDotCallAwait(actor) {
+  if (takesFnValues(actor)) return true;
   // A constructor block's local bound from a send waits for its reply.
   if ((actor.initBody || []).some(s => (s.type === 'TypedAssign' || s.type === 'Assign') && s.value?.type === 'DotCallExpr')) return true;
   // Only need stdin-based await for non-child DotCallExpr

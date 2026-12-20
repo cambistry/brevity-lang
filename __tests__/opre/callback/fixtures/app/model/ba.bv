@@ -1,0 +1,6 @@
+use S = "/model/s"
+
+g = (n Integer) -> n + 2
+r Integer = S.fa(&g)
+
+@r = () -> r

@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { spawnSync } from 'child_process';
 import { createHash } from 'crypto';
 import { _opre_split as split, _opre_join as join_ } from '../src/codegen/opre_tokens.js';
-import { _bv_malformed, _bv_op_in, _bv_op_out } from '../src/codegen/javascript/runtime/wire.js';
+import { _bv_malformed, _bv_message_map, _bv_op_in, _bv_op_out } from '../src/codegen/javascript/runtime/wire.js';
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
 import { document as COMMAND_DOCUMENT, createCommand } from './command.mjs';
@@ -381,17 +381,39 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     }
     return actors.get(file).ready;
   };
+  // An address in a value is relative to the actor holding it (notes/functions-as-values-2026-11-27.md),
+  // so one crossing from one of the app's actors to another is written as the receiver sees it:
+  // the sender's own (\`#<:~g>\`) under the sender's address, the receiver's own under none.
+  // A function of the sender's own, sent while its body runs, is noted (\`fnOut\`): a call at it is
+  // admitted before the body ends (\`deliver\`).
+  const across = (fromFile, file, msg) => (!actors.has(fromFile) || fromFile === file ? msg : _bv_message_map(msg, (v, t) => {
+    if (typeof v !== 'string' || !v.startsWith('#<') || t === 'Text') return v;
+    if (v.startsWith('#<:')) {
+      const sender = actors.get(fromFile);
+      if (!sender.done && Array.isArray(t) && t[0] === '%f') (sender.fnOut ??= new Set()).add(`:${v.slice(3, -1)}`);
+      return `#<${fromFile}${v.slice(2)}`;
+    }
+    if (v.startsWith(`#<${file}:`)) return `#<${v.slice(2 + file.length)}`;
+    return v;
+  }));
+  const calledBack = (entry, msg) => {
+    // Its op's name, from any form the wire writes it in (\`{ "~g": 3 }\`).
+    const { op } = _bv_op_in(msg);
+    const name = Array.isArray(op) ? op[op.length - 1] : op;
+    return entry.fnOut?.has(msg.to) && typeof name === 'string' && msg.to.split(':').pop() === name;
+  };
   const deliver = (file, fromFile, msg, rest) => {
     // \`use!\`'s \`$use\` brings the actor into existence, if it isn't, and is delivered to no one.
     if (msg.op === '$use') return queueMicrotask(() => { exist(file); });
-    const next = { ...msg, fr: fromOf(fromFile, msg) };
+    const next = { ...across(fromFile, file, msg), fr: fromOf(fromFile, msg) };
     // What's left of the address is relative to the actor it reaches: `:every`.
     if (rest.length) next.to = join_([null, ...rest]); else delete next.to;
     // Every delivery waits a turn, as a message does. A message waits for its actor's body to
-    // run; a reply to what the body asked reaches it while it runs.
+    // run; a reply to what the body asked reaches it while it runs, and so does a call at a
+    // function the body passed out, which is causally inside the body's own call.
     queueMicrotask(() => {
       const entry = actors.get(file);
-      if (entry?.done || (entry?.actor && next.op === undefined)) return entry.actor.receive(next);
+      if (entry?.done || (entry?.actor && (next.op === undefined || calledBack(entry, next)))) return entry.actor.receive(next);
       exist(file).then(() => actors.get(file).actor.receive(next));
     });
   };

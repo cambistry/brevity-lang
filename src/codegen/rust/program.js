@@ -606,6 +606,9 @@ ${sourceArms}
   newArgs.push('sent_from: std::collections::HashMap::new()');
   structFields.push('    sent_to: std::collections::HashMap<String, String>');
   newArgs.push('sent_to: std::collections::HashMap::new()');
+  // Our functions whose values have left us (\`#<:~g>\`): answered at their address (bv_fn_admit).
+  structFields.push('    fn_out: std::collections::HashSet<String>');
+  newArgs.push('fn_out: std::collections::HashSet::new()');
   // The waits under way, innermost last, and the replies to outer ones that came during inner ones.
   structFields.push('    bv_waiting: Vec<String>', '    bv_arrived: std::collections::HashMap<String, Value>');
   newArgs.push('bv_waiting: Vec::new()', 'bv_arrived: std::collections::HashMap::new()');
@@ -2220,7 +2223,10 @@ ${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a =>
     }
 
     fn bv_send(&mut self, msg: Value) {
-        let msg = self.bv_lift(msg);${publishesClasses ? `
+        let msg = self.bv_lift(msg);
+        if let (Some(Value::Array(op)), Some(t)) = (msg.get("op"), msg.get("ty")) {
+            if op.len() > 1 { bv_fn_note(&op[0], t, &mut self.fn_out); bv_fn_note(&op[0], &Value::Array(vec![t.clone()]), &mut self.fn_out); }
+        }${publishesClasses ? `
         let msg = match msg {
             Value::Object(mut m) => {
                 if let Some(Value::Array(op)) = m.get("op").cloned().filter(|o| o.as_array().is_some_and(|a| a.len() > 1)) {
@@ -2565,6 +2571,17 @@ ${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.stri
 
     fn bv_call_fn(&mut self, fn_val: &Value, payload: &Value) -> Value {
         let fn_name = fn_val.as_str().unwrap_or("");
+${hasDotCallAwait ? `        // One of another actor's (\`#<x:~g>\`, notes/functions-as-values-2026-11-27.md): called
+        // there, its last token the op.
+        if let Some(at) = fn_name.strip_prefix("#<").and_then(|s| s.strip_suffix('>')).filter(|a| !a.starts_with(':') && !a.starts_with("..:")) {
+            let op_name = at.rsplit(':').next().unwrap_or(at).to_string();
+            let (op, ty) = match payload {
+                Value::Arg(a, t) => (Value::Array(vec![(**a).clone(), json!(op_name)]), Some((**t).clone())),
+                _ => (json!(op_name), None),
+            };
+            return self.bv_held_send(at.to_string(), op, ty);
+        }
+` : ''}
         self.self_send(fn_name, payload)
     }
 
@@ -2596,8 +2613,11 @@ ${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.stri
     }`;
 
   // Dispatch body — calls handle_op, routes results
-  const dispatchBlock = `        let result = catch_unwind(AssertUnwindSafe(|| {
-            self.handle_op(op_name.as_str(), message, &payload, from, id)
+  const dispatchBlock = `        // A call at the address of a function of ours whose value has left us: made as one of ours,
+        // its reply going where the call came from.
+        let from_in = if bv_fn_admit(&self.fn_out, message.get("to").and_then(|v| v.as_str()), op_name.as_str()) { "__loop" } else { from };
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            self.handle_op(op_name.as_str(), message, &payload, from_in, id)
         }));
         match result {
             Ok((re, ty_re, handled)) => {
@@ -2611,6 +2631,7 @@ ${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.stri
                     let _ = self.binding.send(Value::Object(resp));
                 } else if let Some(re_val) = re {
                     let (re_val, ty_re) = bv_reply(re_val, ty_re);
+                    if let Some(t) = ty_re.as_ref() { bv_fn_note(&re_val, t, &mut self.fn_out); }
                     let mut resp = Map::new();
                     resp.insert("id".to_string(), json!(id));
                     resp.insert("re".to_string(), ${publishesClasses ? 'self.bv_wire_own(&re_val)' : 're_val'});
@@ -2944,6 +2965,37 @@ fn bv_sel(addr: &str) -> String {
 // Whether a call came from outside the process, so it has tags to check.
 #[allow(dead_code)]
 // A message we sent to an address under us (\`__loop\`, bv_held_send) is our own traffic.
+// A function of ours whose value leaves us (\`#<:~g>\`, tagged \`%f\`) is answered at its address
+// from then on, as an instance is once it's published (bv_fn_admit).
+#[allow(dead_code)]
+fn bv_fn_note(v: &Value, t: &Value, out: &mut std::collections::HashSet<String>) {
+    let own = |a: &str| a.strip_prefix("#<:").and_then(|r| r.strip_suffix('>')).filter(|r| !r.is_empty()).map(String::from);
+    match (v, t) {
+        (Value::Fn(a, _), _) => { if let Some(r) = own(a) { out.insert(r); } }
+        (Value::String(a), Value::Array(ts)) if ts.first().and_then(|x| x.as_str()) == Some("%f") => { if let Some(r) = own(a) { out.insert(r); } }
+        (_, Value::Array(ts)) if ts.first().and_then(|x| x.as_str()).is_some_and(|x| x.starts_with('%')) => {}
+        (Value::Array(vs), Value::Array(ts)) if vs.len() == ts.len() => { for (x, y) in vs.iter().zip(ts.iter()) { bv_fn_note(x, y, out); } }
+        (Value::Object(vs), Value::Object(ts)) => { for (k, y) in ts.iter() { if let Some(x) = vs.get(k) { bv_fn_note(x, y, out); } } }
+        _ => {}
+    }
+}
+#[allow(dead_code)]
+fn bv_fn_admit(out: &std::collections::HashSet<String>, to: Option<&str>, op: &str) -> bool {
+    to.and_then(|t| t.strip_prefix(':')).is_some_and(|at| out.contains(at) && at.rsplit(':').next() == Some(op))
+}
+
+// Whether a request is a call at a function of ours whose value has left us: one the body passed
+// out is answered while the body runs, inside the body's own call.
+#[allow(dead_code)]
+fn bv_called_back(out: &std::collections::HashSet<String>, msg: &Value) -> bool {
+    let name = match msg.get("op") {
+        Some(Value::String(n)) => Some(n.as_str()),
+        Some(Value::Array(a)) => a.last().and_then(|v| v.as_str()),
+        Some(Value::Object(m)) if m.len() == 1 => m.keys().next().map(|k| k.as_str()),
+        _ => None,
+    };
+    name.is_some_and(|n| bv_fn_admit(out, msg.get("to").and_then(|v| v.as_str()), n))
+}
 fn bv_from_wire_caller(from: &str) -> bool {
     !matches!(from, "__parent" | "__self" | "__test" | "__loop" | "__dep")
 }
@@ -4378,7 +4430,7 @@ ${heldSingletonArms}            _ => None,
             if msg.get("ex").is_some() && msg_id == target_id && mine {
                 panic!("ex_response");
             }
-            if self.bv_in_body && msg.get("op").is_some() { self.bv_held.push(msg); continue; }
+            if self.bv_in_body && msg.get("op").is_some() && !bv_called_back(&self.fn_out, &msg) { self.bv_held.push(msg); continue; }
             self.receive(&msg);
         }
     }
@@ -4402,7 +4454,7 @@ ${heldSingletonArms}            _ => None,
                 if msg.get("re").is_some_and(|r| bv_bracketed_one(r, msg.get("ty"))) { panic!("ex_response"); }
                 return bv_new_held(&msg);
             }
-            if self.bv_in_body && msg.get("op").is_some() { self.bv_held.push(msg); continue; }
+            if self.bv_in_body && msg.get("op").is_some() && !bv_called_back(&self.fn_out, &msg) { self.bv_held.push(msg); continue; }
             self.receive(&msg);
         }
     }` : ''}

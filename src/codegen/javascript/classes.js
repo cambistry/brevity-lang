@@ -1275,10 +1275,19 @@ ${fieldSection ? fieldSection + '\n' : ''}
           m = { ...m, fr: r.to };
         }
       }
-      b.post(_bv_sorted(_bv_op_out(m)));
+      m = _bv_sorted(_bv_op_out(m));${actor.name ? '' : `
+      // A function of ours whose value leaves us is answered at its address from then on
+      // (_receive), as an instance is once it's published. A lambda's (\`#<:one:@0>\`) is
+      // answered at its address already.
+      _bv_message_map(m, (v, t) => {
+        if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@')) this.#_fnOut.add(v.slice(3, -1));
+        return v;
+      });`}
+      b.post(m);
     } };
   }
-
+${actor.name ? '' : `  #_fnOut = new Set()
+`}
   constructor(binding) { this.#binding = this.#_withReplyFrom(binding);${mergedActor.requestFields ? ' this.#_reqFrom = binding.reqFrom ?? \':\';' : ''}${actor.name ? ' this.#_encl = binding.chain?.[0] ?? null;' : ''}${actor.name && ctx.readsOuter ? ' this.#outer = binding.outer ?? null; this.#chain = binding.chain ?? (binding.outer ? [binding.outer] : []); this.#_at = binding.at ?? null;' : ''}${ext?.base && !ext.remote ? ' this.#base = binding.base ?? null;' : ''}${ext && !ext.isBlock ? ' this.#_layerCtx = binding.layerCtx ?? null;' : ''} }
 
 ${actor.name ? `  // The actor this one's class is declared in, for its address (the file's #_publishBuilt).
@@ -1956,6 +1965,14 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
         this.#pending.delete(id);
       }
     }
+    // A function value of another actor (\`#<x:~g>\`, notes/functions-as-values-2026-11-27.md): sent
+    // to that actor, its last token the op.
+    const _far = Array.isArray(op) ? op[op.length - 1] : op;
+    if (typeof _far === 'string' && _far.startsWith('#<') && _far.endsWith('>') && !_far.startsWith('#<:') && !_far.startsWith('#<..:')) {
+      const at = _far.slice(2, -1);
+      const farOp = Array.isArray(op) ? [...op.slice(0, -1), at.split(':').pop()] : at.split(':').pop();
+      return this.#send(farOp, at, Array.isArray(farOp) && farOp.length > 1 && Array.isArray(farOp[0]) ? [tags ? tags(farOp[0]) : BvObject.argsTy(farOp[0], named)] : undefined);
+    }
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
     const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
@@ -2203,7 +2220,14 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       // An \`$unsub\` has its subscription's id: what that one keeps stays until it is ended.
       if (_op !== '$unsub') this.#_replyFrom.set((message._replyTo || message.fr) + '|' + message.id, { to: message.to, keep: _op === '$sub' || _op === '$sub.' });
     }
-    // A one-slot tuple in brackets, in an op's args or its tags, is malformed wherever it's going:
+${actor.name ? '' : `    // A call through a function value of ours that has left us (#_fnOut), at its address: the
+    // holder calls it as we would (notes/functions-as-values-2026-11-27.md).
+    if ('op' in message && typeof message.to === 'string' && message.to.startsWith(':') && typeof message.fr === 'string' && !message.fr.startsWith('__')
+        && this.#_fnOut.has(message.to.slice(1)) && (Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op) === message.to.split(':').pop()) {
+      const { to: _fnAt, ...call } = message;
+      message = { ...call, fr: '__inner', _replyTo: message._replyTo || message.fr };
+    }
+`}    // A one-slot tuple in brackets, in an op's args or its tags, is malformed wherever it's going:
     // refused before it's routed, as #dispatch refuses one to us.
     if ('op' in message && typeof message.to === 'string' && message.to !== '' && message.to !== ':' && _bv_malformed(message)) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;

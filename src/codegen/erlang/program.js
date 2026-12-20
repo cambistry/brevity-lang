@@ -2289,7 +2289,7 @@ handle_result(_, _Id, _From, _OpName) ->
   {
     dispatchFinal = dispatchBody.replace(
       '            Payload2 = bv_unwire_payload(Message, Payload),\n            Result = handle_op(OpName, Message, Payload2, Id, From),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
-      '            Payload2 = bv_unwire_payload(Message, Payload),\n            {EOp_, EMsg_, EPay_} = bv_entry_op_(OpName, Message, Payload2),\n            Result = bv_entry_ex_(try handle_op(EOp_, EMsg_, EPay_, Id, From)\n            catch error:{bv_as, AsMsg_} ->\n                {caught_error, OpName, AsMsg_};\n            Class_:Reason_:Stack_ ->\n                bv_fault_(OpName, Message, Class_, Reason_, Stack_),\n                {caught_error, OpName}\n            end, OpName),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
+      '            Payload2 = bv_unwire_payload(Message, Payload),\n            {EOp_, EMsg_, EPay_} = bv_entry_op_(OpName, Message, Payload2),\n            Result = bv_entry_ex_(try handle_op(EOp_, EMsg_, EPay_, Id, bv_fn_admit_(To_, OpName, From))\n            catch error:{bv_as, AsMsg_} ->\n                {caught_error, OpName, AsMsg_};\n            Class_:Reason_:Stack_ ->\n                bv_fault_(OpName, Message, Class_, Reason_, Stack_),\n                {caught_error, OpName}\n            end, OpName),\n            handle_result(bv_write_result_(erase(bv_write_), Result), Id, From, OpName)',
     ).replace(
       'handle_result(_, _Id, _From, _OpName) ->\n    ok.',
       'handle_result({caught_error, Op, Msg}, Id, From, _OpName) ->\n    Resp = #{<<"id">> => Id, <<"ex">> => #{bv_ex_key_(Op) => Msg}, <<"to">> => From},\n    io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);\nhandle_result({caught_error, Op}, Id, From, _OpName) ->\n    Ex = #{bv_ex_key_(Op) => <<"error">>},\n    Resp = #{<<"id">> => Id, <<"ex">> => Ex, <<"to">> => From},\n    io:put_chars([json_line_(bv_reply_from_(Resp)), $\n]);\nhandle_result(_, _Id, _From, _OpName) ->\n    ok.',
@@ -2444,6 +2444,10 @@ read_loop() ->
   // self_send helper — routes through dispatch, returns Tuple
   const needsSelfSend = privateFns.length > 0 || ctx.lambdaHandlers.length > 0 || ctx.publicFnNames.size > 0;
   const selfSendFn = needsSelfSend ? `
+%% A function value held with its tag is its address.
+self_send({bv_dyn, F, _}, Payload) -> self_send(F, Payload);
+%% One of another actor's (\`#<x:~g>\`): called there.
+self_send(<<"#<", C, _/binary>> = F, Payload) when C =/= $:, C =/= $. -> bv_object_pack(bv_far_send_(F, Payload));
 %% A function value is its address, #<:g:@0>: sent to here, it's the arm that answers it.
 %% One of another actor in the file, by its root path (\`#<:~A:~h>\`), is called there (bv_rooted_send_).
 self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->
@@ -2454,6 +2458,8 @@ self_send(OpName, Payload) ->
     %% The reply split by its tags, a type's value held as one, not in its wire form.
     bv_tuple_vals_(bv_unwire_reply(Re, Ty), Ty).
 %% The same, its reply's values as they come: a call whose reply's shape is known reads them.
+self_send_re({bv_dyn, F, _}, Payload) -> self_send_re(F, Payload);
+self_send_re(<<"#<", C, _/binary>> = F, Payload) when C =/= $:, C =/= $. -> bv_re_of_(bv_far_send_(F, Payload));
 self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->
     case bv_fn_op_(<<>>, F) of {op, Op_} -> self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;
 self_send_re(OpName, Payload) ->

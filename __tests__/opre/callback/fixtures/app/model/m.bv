@@ -1,0 +1,5 @@
+use S = "/model/s"
+
+g = () -> 5
+
+@h = () : Integer -> S.f(&g)

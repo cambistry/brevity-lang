@@ -1,0 +1,2 @@
+@f = (f () -> (Integer)) -> { return f() }
+@fa = (f (Integer) -> (Integer)) -> f(3)
