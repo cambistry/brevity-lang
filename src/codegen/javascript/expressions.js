@@ -1984,7 +1984,10 @@ export function genValueCondition(ctx, params) {
 
 export function genTypeCondition(ctx, params) {
   if (params.length === 0) return null;
-  if (params.find(p => p.rest)) return null; // rest is the universal matcher
+  // A rest param takes whatever comes after the params before it: those are checked alone.
+  const rest = params.some(p => p.rest);
+  params = params.filter(p => !p.rest);
+  if (params.length === 0) return null;
   const isListOfAny = t => isListEnc(t) && listElementEnc(t) === 'Anything';
   const namedParams = params.filter(p => !p.positional && !isListOfAny(p.typeEnc));
   const named = namedParams.map(p => `[${JSON.stringify(p.key || p.name)},${JSON.stringify(paramTag(ctx, p))}]`);
@@ -1994,6 +1997,7 @@ export function genTypeCondition(ctx, params) {
   // Count required positional params (no default value)
   const requiredPosCount = posParams.filter(p => !p.defaultValue).length;
   const hasOptional = requiredPosCount < posParams.length || namedParams.some(p => p.defaultValue);
+  if (rest) return `_matchTypes(_types, [${named.filter((_, i) => !namedParams[i].defaultValue).join(',')}], [${pos.join(',')}], ${requiredPosCount}, true)`;
   if (hasOptional) {
     const match = `_matchTypes(_types, [${named.filter((_, i) => !namedParams[i].defaultValue).join(',')}], [${pos.join(',')}], ${requiredPosCount})`;
     // With nothing required, a call can leave out every arg, and so every tag.

@@ -175,9 +175,11 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     if (positionalTyped.length > 0) {
       const posTypes = positionalTyped.map(p => expectedLit(p)).join(', ');
       const namedTypes = namedTyped.map(p => `("${p.key || p.name}", ${expectedLit(p)})`).join(', ');
-      const typeCheck = hasOptionalTyped
-        ? `${untaggedOk(params, 'message')}match_types_positional_min(message, &[${posTypes}], &[${namedTypes}], ${requiredPosTypedCount})`
-        : `match_types_positional(message, &[${posTypes}], &[${namedTypes}])`;
+      const typeCheck = params.some(p => p.rest) && !hasOptionalTyped
+        ? `match_types_positional_rest(message, &[${posTypes}], &[${namedTypes}])`
+        : hasOptionalTyped
+          ? `${untaggedOk(params, 'message')}match_types_positional_min(message, &[${posTypes}], &[${namedTypes}], ${requiredPosTypedCount})`
+          : `match_types_positional(message, &[${posTypes}], &[${namedTypes}])`;
       guard = ` if ${checks.join(' && ')} && ${inProcessOr(typeCheck)}`;
     } else if (namedTyped.length > 0) {
       const requiredNamedTyped = namedTyped.filter(p => !p.defaultValue);
@@ -191,7 +193,9 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     const hasOptionalTyped = requiredPosTypedCount < positionalTyped.length;
     const posTypes = positionalTyped.map(p => expectedLit(p)).join(', ');
     const namedTypes = namedTyped.map(p => `("${p.key || p.name}", ${expectedLit(p)})`).join(', ');
-    if (hasOptionalTyped) {
+    if (params.some(p => p.rest) && !hasOptionalTyped) {
+      guard = ` if from == "__self" || from == "__test" || match_types_positional_rest(message, &[${posTypes}], &[${namedTypes}])`;
+    } else if (hasOptionalTyped) {
       guard = ` if from == "__self" || from == "__test" || ${untaggedOk(params, 'message')}match_types_positional_min(message, &[${posTypes}], &[${namedTypes}], ${requiredPosTypedCount})`;
     } else {
       guard = ` if from == "__self" || from == "__test" || match_types_positional(message, &[${posTypes}], &[${namedTypes}])`;

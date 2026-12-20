@@ -108,6 +108,17 @@ const MATCH_TYPES_POSITIONAL_FN = `fn match_types_positional(message: &Value, po
 }
 
 fn match_types_positional_min(message: &Value, pos_types: &[&str], named_types: &[(&str, &str)], min_pos: usize) -> bool {
+    match_types_positional_in(message, pos_types, named_types, min_pos, false)
+}
+
+// A handler with a rest param: the params before it by their tags, and whatever comes after them,
+// named args among it, the rest's.
+#[allow(dead_code)]
+fn match_types_positional_rest(message: &Value, pos_types: &[&str], named_types: &[(&str, &str)]) -> bool {
+    match_types_positional_in(message, pos_types, named_types, pos_types.len(), true)
+}
+
+fn match_types_positional_in(message: &Value, pos_types: &[&str], named_types: &[(&str, &str)], min_pos: usize, rest: bool) -> bool {
     // Its arg's tags (bv_arg_ty): a lone tag is its one value's.
     let t0 = match bv_arg_ty(message) {
         Some(v) => v,
@@ -120,10 +131,10 @@ fn match_types_positional_min(message: &Value, pos_types: &[&str], named_types: 
         None if t0.is_object() => { named_only = vec![t0.clone()]; &named_only }
         None => return false,
     };
-    let has_named_map = !named_types.is_empty() && types_arr.last().map(|v| v.is_object()).unwrap_or(false);
+    let has_named_map = (rest || !named_types.is_empty()) && types_arr.last().map(|v| v.is_object()).unwrap_or(false);
     let named_offset = if has_named_map { 1 } else { 0 };
     let actual_pos_count = types_arr.len().saturating_sub(named_offset);
-    if actual_pos_count < min_pos || actual_pos_count > pos_types.len() {
+    if actual_pos_count < min_pos || (!rest && actual_pos_count > pos_types.len()) {
         return false;
     }
     for (i, &t) in pos_types.iter().take(actual_pos_count).enumerate() {
