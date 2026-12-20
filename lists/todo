@@ -1,7 +1,6 @@
 when-a-closure-construction-s-captures-are-dropped
 a-rest-tuple-of-named-args-bound-to-a-name-is-tested
 a-function-value-relayed-to-an-actor-received-as-an-arg-names-the-wrong-actor
-a-body-s-writing-local-function-passed-by-reference
 whether-a-file-actor-whose-body-failed-exists-afterwards
 decide-which-bind-a-handler-written-between-two-binds-of-a-file-name-reads
 a-lambda-s-positional-param-for-a-named-slot-of-a-function-type
