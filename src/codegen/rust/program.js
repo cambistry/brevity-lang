@@ -3015,6 +3015,14 @@ fn bv_from_wire_caller(from: &str) -> bool {
     !matches!(from, "__parent" | "__self" | "__test" | "__loop" | "__dep")
 }
 
+// Whether a request is to a function value's address of ours (\`:rep:@0\`): its arm answers it.
+// A private function's own address (\`:~helper\`) isn't one: it's ours to pass down (ownFnArms).
+#[allow(dead_code)]
+fn bv_to_fn_value(message: &Value) -> bool {
+    message.get("to").and_then(|v| v.as_str()).map(bv_local_tokens)
+        .is_some_and(|t| t.first().is_some_and(|f| !f.starts_with('~')) && bv_lambda_arm("", &format!(":{}", t.join(":"))).is_some())
+}
+
 // Whether a reply goes to a caller in this process that takes typed values: a parent, a
 // subscription's read (\`__dep\`), an instance subscribed to itself (\`__inst:\`).
 #[allow(dead_code)]

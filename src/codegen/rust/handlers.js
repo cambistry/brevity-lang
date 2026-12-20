@@ -466,9 +466,11 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   G.ctx.ssaScope = savedSsaScope;
   G.ctx.ssaCounts = savedSsaCounts;
 
-  // Outside, only `@name` is exposed.
+  // Outside, only `@name` is exposed, and a function value's address (`:rep:@0`): an overload
+  // bound in a body is a private function, its value's address the one way in.
   const isPrivate = !/^(@|set$|update$|set@|subscribe@|new@|new$)/.test(name);
-  if (isPrivate) guard = guard ? ` if !bv_from_wire_caller(from) && (${guard.replace(/^ if /, '')})` : ' if !bv_from_wire_caller(from)';
+  const inside = '(!bv_from_wire_caller(from) || bv_to_fn_value(message))';
+  if (isPrivate) guard = guard ? ` if ${inside} && (${guard.replace(/^ if /, '')})` : ` if ${inside}`;
   return `            ${JSON.stringify(rustOpKey(name))}${guard} => {\n${lines.join('\n')}\n            }`;
 }
 

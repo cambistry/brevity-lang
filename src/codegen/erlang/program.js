@@ -694,8 +694,10 @@ function genDispatch(ctx, publicFns, actor = null) {
 
   const clauses = [...(actor ? genGetClauses(ctx, 'handle_op', actor).filter(c => c.includes('$sub')) : []), ...genSubscribePrologue(ctx, 'handle_op', actor), ...(actor ? genGetClauses(ctx, 'handle_op', actor).filter(c => !c.includes('$sub')) : [])];
   for (const [op, variants] of grouped) {
-    // Outside, only `@name` is exposed.
-    if (isPrivateOp(op)) clauses.push(`handle_op(${erlOp(op)}, _Message, _Payload, _Id, From) when From =/= <<"__self">>, From =/= <<"__test">>, From =/= <<"__parent">>, From =/= <<"__bv_internal">> ->\n    {error, ${erlExKey(op)}}`);
+    // Outside, only `@name` is exposed, and a function value's address (`:rep:@0`): an overload
+    // bound in a body is a private function, its value's address the one way in.
+    // A private function's own address (`:~helper`) isn't one: it's ours to pass down (ownFnArms).
+    if (isPrivateOp(op)) clauses.push(`handle_op(${erlOp(op)}, Message, Payload, Id, From) when From =/= <<"__self">>, From =/= <<"__test">>, From =/= <<"__parent">>, From =/= <<"__bv_internal">> ->\n    case bv_local_addr_(maps:get(<<"to">>, Message, null)) of\n        <<":~", _/binary>> -> {error, ${erlExKey(op)}};\n        At_ -> case bv_lambda_op_(<<>>, At_, nomatch) of\n            nomatch -> {error, ${erlExKey(op)}};\n            _ -> handle_op(${erlOp(op)}, Message, Payload, Id, <<"__self">>)\n        end\n    end`);
     if (variants.length === 1 && !variants[0].params.some(p => hasType(p) && !p.rest)) {
       // Single function, no type check needed — simple clause
       clauses.push(genPublicFn(ctx, variants[0], false));

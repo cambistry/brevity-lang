@@ -226,8 +226,9 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   } else {
     condition = `${opMatch(name)}`;
   }
-  // Outside, only `@name` is exposed.
-  if (isPrivate) condition += ` && (from === '__parent' || from === '__inner' || from === '__self' || from === '__test')`;
+  // Outside, only `@name` is exposed, and a function value's address (`_toFnValue`): an overload
+  // bound in a body is a private function, its value's address the one way in.
+  if (isPrivate) condition += ` && (_toFnValue || from === '__parent' || from === '__inner' || from === '__self' || from === '__test')`;
   // set@<cell>: after mutation, replay the new value to each registered
   // subscriber using the stored id. Notification shape matches the getter
   // (positional `re` plus `ty` type tag). Additionally, for every public
@@ -2419,8 +2420,12 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
     // A lambda's address (\`:g:@0\`) names the arm that answers it: a request to it
     // runs the arm, and an intrinsic (\`$sub\`) targets it.
     const _lambdaArm = typeof message.to === 'string' ? ${armsJs}[_opre_join([null, ..._bv_local_tokens(message.to)])] : undefined;
-    if (_lambdaArm !== undefined && !(typeof opName === 'string' && opName.startsWith('$'))) opName = _lambdaArm;` : `
-    const _lambdaArm = undefined;`}
+    if (_lambdaArm !== undefined && !(typeof opName === 'string' && opName.startsWith('$'))) opName = _lambdaArm;
+    // A function value's address (\`:rep:@0\`). A private function's own (\`:~helper\`) isn't one: it's
+    // ours to pass down (ownFnArms).
+    const _toFnValue = _lambdaArm !== undefined && !String(_bv_local_tokens(message.to)[0] ?? '').startsWith('~');` : `
+    const _lambdaArm = undefined;
+    const _toFnValue = false;`}
     // An intrinsic (\`$set\`, \`$new\`, \`$sub\`, …) names its cell, class or
     // function as the last token of \`to\` (\`:val\`, \`:Box\`), relative to us.
     const _target = typeof opName === 'string' && opName.startsWith('$') ? (_lambdaArm ?? _bv_local_tokens(message.to).pop() ?? null) : null;${homeExt ? `
