@@ -54,3 +54,55 @@ The work is to pin the rule on every target and fix what breaks it, not to respe
 
 Test (js, erlang, rust, browser): the script above, each `fr` and reply, an inner actor's private
 function value handed out and called back, and an instance's.
+
+## Done
+
+Branch `t/an-in-file-request-s-fr-is-rooted-at-the-file`. Test: `__tests__/cam/rooted_addresses.test.js`
+(js, erlang, rust, browser).
+
+- **`fr`:** the table already held on every target; pinned by the test.
+- **Function values:** a private function or a lambda an inner actor or an instance hands out is
+  its root path, `#<:~A:~h>`, `#<:~Box:1:~f>`, `#<:~A:giveLam:@0>`, wherever in the file it's held
+  (another inner actor given it holds it as it's spelled). A call through one reaches that actor's
+  function, from the file or from another inner actor.
+  - js writes it as it comes back from the child (`_fromChild`, its subscription reads too);
+    erlang and rust where it's made (`bv_scope_at_`, `__scope_at`). Calls go to the actor its
+    longest path names (`_callRooted`, `bv_rooted_send_`, `bv_rooted_call`).
+  - erlang and rust: a payload address a published instance already wrote under its own address
+    isn't put under it again (`cam/address_translation` stays green).
+- **A constructor's reply of itself:** an instance as a value and replying `self` are
+  `#<:~Box:1>`, `ty: ':~Box'`, on every target. The `:` it starts as isn't seen in the file.
+- **erlang, found on the way:** a file with two names one case apart (`B`, `b`) didn't compile on
+  `main` (`variable 'V_B' unsafe in 'case'`, the hydrate's variables). They're named by position.
+- **Spelling:** the ticket and the note's "A's private `~h` is `:A:~h`" write a private singleton
+  without its `~`; the note's own `:~B:viaA`, and a private singleton as a value (`#<:~s>`), have
+  it. The branch writes `:~A:~h`. The note line wants the `~`.
+- **Not here:** a call from outside the file through a handed-out private function answers
+  `unhandled` on `main` and the branch, the file's own `~own` included: filed
+  `a-handed-out-private-function-called-from-outside-the-file-is-unhandled` (To Do). A value
+  passed into an instance (`#<..:r:@0>`) is `an-inner-actor-names-the-actor-around-it-by-its-root-path`'s.
+
+### Probed
+
+The test's two scripts, run on each target; rust on `main` from the same shapes probed before the
+change.
+
+| Shape | `main` js | `main` erlang | `main` rust | branch (js, erlang, rust, browser) |
+|---|---|---|---|---|
+| `fr` table (`:outerToB`, `:~B:viaA`, `:`) | ✓ | compile error (`B`/`b`) | ✓ | ✓ |
+| instance as a value, `self` replied | `#<:~Box:1>` | compile error | `#<:~Box:1>` | `#<:~Box:1>` |
+| A's `&h` | `#<:~h>` | `#<:~h>` | `#<:~h>` | `#<:~A:~h>` |
+| file's `&own` | `#<:~own>` | `#<:~own>` | `#<:~own>` | `#<:~own>` |
+| instance's `&f` | `#<:~f>` | `#<:~f>` | `#<:~f>` | `#<:~Box:1:~f>` |
+| A's lambda | `#<:giveLam:@0>` | `#<:giveLam:@0>` | `#<:give:@0>` | `#<:~A:giveLam:@0>` |
+| instance's lambda | `#<:handLam:@0>` | `#<:handLam:@0>` | `#<:give:@0>` | `#<:~Box:1:handLam:@0>` |
+| file calls A's / instance's value | `ex: error` | `ex: error` | `as Integer: got null` | 5, 8 |
+| file calls A's / instance's lambda | `ex: error` | `ex: error` | `as Integer: got null` | 2, 3 |
+| K given both, calls each | `ex: error` | `ex: error` | `ex: error` | 13 |
+| K holds the instance's | `#<:~f>` | `#<:~f>` | `#<:~f>` | `#<:~Box:1:~f>` |
+| subscription to a handler reading it | — | — | — | `#<:~Box:1:~f>` |
+| call from outside the file (`to: ':~A:~h'`, `':~own'`) | `unhandled` | `unhandled` | `unhandled` | `unhandled` (filed) |
+
+Not probed: a value handed through two levels of instance, or kept and called later
+(`an-inner-actor-names-the-actor-around-it-by-its-root-path`); a handed-out public function (no
+form names one: `&pub` doesn't resolve).
