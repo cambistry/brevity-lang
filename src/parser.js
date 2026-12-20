@@ -8170,20 +8170,43 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (n !== 1 && n !== 2) throw new Error("'sort''s function takes one value (a key) or two (whether the first sorts before the second)");
     return n === 1;
   }
+  // A reference's function is the nearest of its name: a param of a function type, a local
+  // function of an enclosing body, else the file's. Each is counted by the values it takes.
   function settleSortFunctions(program) {
-    const byName = new Map();
-    for (const a of program.actors || []) for (const f of a.functions || []) if (f.name && !byName.has(f.name)) byName.set(f.name, f);
-    const visit = (node) => {
+    const fileFns = new Map();
+    for (const a of program.actors || []) for (const f of a.functions || []) if (f.name && !fileFns.has(f.name)) fileFns.set(f.name, f.params || []);
+    // A function type's values: its positional slots, and each name of its named ones.
+    const typeSlots = (t) => (t[1]?.args || []).flatMap(x => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x) : [x]));
+    const visit = (node, scope) => {
       if (!node || typeof node !== 'object') return;
-      if (Array.isArray(node)) { node.forEach(visit); return; }
-      if (node.type === 'SortByExpr' && node.byKey === null) {
-        const f = byName.get(node.fn.name);
-        if (!f) throw new Error(`'${node.fn.name}' is not defined`);
-        node.byKey = sortsByKey(f.params);
+      if (Array.isArray(node)) {
+        // A body's local functions are in scope for all of it.
+        const local = new Map(scope);
+        for (const st of node) {
+          if ((st?.type === 'Assign' || st?.type === 'TypedAssign') && typeof st.name === 'string') {
+            if (st.value?.type === 'Function') local.set(st.name, st.value.params || []);
+            else if (Array.isArray(st.typeNameEnc) && st.typeNameEnc[0] === '%f') local.set(st.name, typeSlots(st.typeNameEnc));
+          }
+        }
+        node.forEach(n => visit(n, local));
+        return;
       }
-      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
+      if (Array.isArray(node.params)) {
+        scope = new Map(scope);
+        for (const p of node.params) {
+          if (typeof p?.name !== 'string') continue;
+          if (Array.isArray(p.typeEnc) && p.typeEnc[0] === '%f') scope.set(p.name, typeSlots(p.typeEnc));
+          else scope.delete(p.name);
+        }
+      }
+      if (node.type === 'SortByExpr' && node.byKey === null) {
+        const params = scope.get(node.fn.name) ?? fileFns.get(node.fn.name);
+        if (!params) throw new Error(`'${node.fn.name}' is not defined`);
+        node.byKey = sortsByKey(params);
+      }
+      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v, scope);
     };
-    visit(program.actors);
+    visit(program.actors, new Map());
   }
 
   // `over(xs, &f)` and `reduce(a, xs, &f)` of a function that takes the element's index

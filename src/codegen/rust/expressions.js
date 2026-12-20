@@ -1586,28 +1586,36 @@ ${subRegLines.join('\n')}
     let value;
     let env = typeEnv;
     const binds = [];
-    if (expr.fn.type === 'Function') {
+    // A local function by its name is its node, inlined as a written one is.
+    let fn = expr.fn;
+    if (fn.type === 'FnRef' && eCtx?.fnDefs?.get(fn.name)) fn = eCtx.fnDefs.get(fn.name).node;
+    if (fn.type === 'Function') {
       // Its binds, then its value: its last line, or a \`return\` of one value.
-      const body = expr.fn.body || [];
+      const body = fn.body || [];
       const last = body.at(-1);
       const field = (last?.type === 'Return' || last?.type === 'Reply') && last.fields?.length === 1 ? last.fields[0] : null;
       // A bare name returned (\`return k\`) reads its local, typed as it's bound.
       const bound = field && !field.expr && typeof field.name === 'string' ? body.find(st => st.name === field.name) : null;
       const named = bound ? { type: 'Identifier', name: field.name, ty: bound.typeNameEnc, binding: bound.binding ?? field.binding } : null;
       const ret = field?.expr ?? named;
-      const tail = expr.fn.expr ?? ret ?? bodyValue(body)?.expr;
-      const lets = expr.fn.expr ? [] : body.slice(0, -1);
+      const tail = fn.expr ?? ret ?? bodyValue(body)?.expr;
+      const lets = fn.expr ? [] : body.slice(0, -1);
       if (!tail || lets.some(st => st.type !== 'TypedAssign' && st.type !== 'Assign')) throw new Error("A sort's function is its binds and a value");
       env = new Set(typeEnv);
-      expr.fn.params.forEach((p, i) => {
+      fn.params.forEach((p, i) => {
         const t = envTypeOf(p) ?? elem;
         if (t !== undefined) { env.add(p.name); binds.push(`let ${rustIdent(p.name)}: ${rustType(t)} = ${convertFromValue(`${names[i]}.clone()`, t)};`); }
         else binds.push(`let ${rustIdent(p.name)} = ${names[i]}.clone();`);
       });
       for (const st of lets) binds.push(genRustBranchBind(st, env, '').trim());
       value = expr.byKey ? toJsonValue(genRustExpr(tail, env, eCtx), heldTy(tail)) : genRustCondition(tail, env);
+    } else if (!G.ctx.actorFnNames.has(fn.name) && (G.ctx.lambdaVarNames.has(fn.name) || isFn(heldTy(fn)))) {
+      // A local function held as a value, or a function param's: called through its value.
+      binds.push(`let _fv = ${rustSsaResolve(fn.name)}.clone();`);
+      const call = `BvObject::pack(&${callFnCode('_fv', `&Value::Array(vec![${names.map(n => `${n}.clone()`).join(', ')}])`)})${rustOneOrNull()}`;
+      value = expr.byKey ? call : `{ let _r = ${call}; _r != Value::Null && _r != json!(false) }`;
     } else {
-      const call = `self.${rustIdent(expr.fn.name)}_fn(&BvObject { positional: vec![${names.map(n => `${n}.clone()`).join(', ')}], named: BvNamed::new() })${rustOne()}`;
+      const call = `self.${rustIdent(fn.name)}_fn(&BvObject { positional: vec![${names.map(n => `${n}.clone()`).join(', ')}], named: BvNamed::new() })${rustOne()}`;
       value = expr.byKey ? call : `{ let _r = ${call}; _r != Value::Null && _r != json!(false) }`;
     }
     if (expr.byKey) {

@@ -852,3 +852,4 @@ a-constructor-is-a-function-returning-an-actor
 a-use-name-is-the-file-s-own-in-an-address
 a-file-actor-whose-body-fails-takes-down-the-js-host
 rust-a-class-s-cell-with-no-first-value-crashes-codegen
+list-sort-given-a-function-by-name-says-the-name-is-not-defined
