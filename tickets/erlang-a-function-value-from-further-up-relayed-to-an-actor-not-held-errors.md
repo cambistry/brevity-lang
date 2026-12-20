@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
+commit: https://github.com/cambistry/brevity-lang/commit/6a8fedfb4e2c450769e2a8ba52fa301e7efd8904
 ---
 # erlang: a function value from further up, relayed to an actor not held, errors
 
