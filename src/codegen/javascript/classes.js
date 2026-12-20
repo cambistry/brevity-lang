@@ -1368,21 +1368,29 @@ ${actor.spawnable ? `
   // our own, or an address that isn't a function's.
   _callRooted(at, msg) {
     if (!at.startsWith(':') || !at.slice(1).includes(':') || this._armOf(at.slice(1)) !== undefined) return false;
-    // The actor it names: the longest of its paths that's one under us; the rest, its function.
-    const toks = at.slice(1).split(':');
-    for (let n = toks.length - 1; n > 0; n--) {
-      const under = ':' + toks.slice(0, n).join(':');
-      const held = this.#_heldAt(under)${publishesClasses ? ` ?? this.#_instances.get(under.slice(1)) ?? this.#_bornAt.get(under.slice(1))` : ''};
-      if (!held) continue;
-      const arm = held._armOf?.(toks.slice(n).join(':'));
+    const found = this._rootedHeld(at);
+    if (found) {
+      const arm = found.held._armOf?.(found.rest);
       if (arm === undefined) return false;
-      held._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm });
+      found.held._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm });
       return true;
     }
     // Not under us: the path is the file's, so the file's actor delivers it.
     let root = this;
     while (root._enclosing?.()) root = root._enclosing();
     return root !== this && root._callRooted(at, msg);
+  }
+
+  // The actor under us a root path names (\`:~Box:1:mk:@0\`): the longest of its paths that's one,
+  // and the rest, its function's path there; or null.
+  _rootedHeld(at) {
+    const toks = at.slice(1).split(':');
+    for (let n = toks.length - 1; n > 0; n--) {
+      const under = ':' + toks.slice(0, n).join(':');
+      const held = this.#_heldAt(under)${publishesClasses ? ` ?? this.#_instances.get(under.slice(1)) ?? this.#_bornAt.get(under.slice(1))` : ''};
+      if (held) return { held, rest: toks.slice(n).join(':') };
+    }
+    return null;
   }
 
   // The op of ours that answers a function value's path under us (\`~f\`, \`give:@0\`), or undefined.
@@ -2229,7 +2237,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
 ${actor.name ? '' : `    // A call through a function value of ours that has left us (#_fnOut), at its address: the
     // holder calls it as we would (notes/functions-as-values-2026-11-27.md).
     if ('op' in message && typeof message.to === 'string' && message.to.startsWith(':') && typeof message.fr === 'string' && !message.fr.startsWith('__')
-        && this.#_fnOut.has(message.to.slice(1)) && (Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op) === message.to.split(':').pop()) {
+        && this.#_fnOut.has(message.to.slice(1)) && !this._rootedHeld(message.to) && (Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op) === message.to.split(':').pop()) {
       const { to: _fnAt, ...call } = message;
       message = { ...call, fr: '__inner', _replyTo: message._replyTo || message.fr };
     }
@@ -2273,7 +2281,26 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
         if (_born) { _born._receive({ ...message, to: _toks.length > _n ? _opre_join([null, ..._toks.slice(_n)]) : undefined }); return; }
       }
     }` : ''}
-    if (this.#_testFwd.has(message.id)) {
+${actor.name ? '' : `    // A request from outside to a function value of an actor in the file, by its root path
+    // (\`:~Box:1:mk:@0\`): delivered to that actor's arm (_callRooted). Only a lambda's address, or
+    // a function whose value has left us (#_fnOut), is called so. Any other naming an actor of ours
+    // is unhandled, never one of ours of that name.
+    if ('op' in message && typeof message.to === 'string' && message.to.startsWith(':') && message.to.slice(1).includes(':')
+        && typeof message.fr === 'string' && !message.fr.startsWith('__') && this._armOf(message.to.slice(1)) === undefined) {
+      const { to: _at, ...call } = message;
+      const _out = message._route || ((m) => this.#binding.post(m));
+      // Called as the file's own call through it is (fr \`__parent\`), its reply sent back from where it went.
+      const _back = message._replyTo || message.fr;
+      const _found = this._rootedHeld(_at);
+      const _admitted = _found && (_found.rest.split(':').pop().startsWith('@') || this.#_fnOut.has(_at.slice(1)));
+      if (_admitted && this._callRooted(_at, { ...call, fr: '__parent', _route: (m) => _out({ ...m, to: _back, fr: _at }) })) return;
+      if (_found) {
+        const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
+        _out({ id: message.id, ex: { [_op]: 'unhandled' }, to: message._replyTo || message.fr, fr: _at });
+        return;
+      }
+    }
+`}    if (this.#_testFwd.has(message.id)) {
       const cb = this.#_testFwd.get(message.id);
       this.#_testFwd.delete(message.id);
       cb(message);

@@ -1069,9 +1069,9 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     const spreadField = reply.fields.find(f => f.spread);
     // A spread of the function's own args is tagged as they came; any other, by its values.
     if (spreadField && !spreadField.localObject && (fn.params || []).some(p => p?.name === spreadField.name && p.rest)) {
-      lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = bv_arg_ty(&self.wire_msg).as_ref().map(BvObject::splat_ty); }`);
+      lines.push(`                if bv_tags_out(from) { self.wire_tag = bv_arg_ty(&self.wire_msg).as_ref().map(BvObject::splat_ty); }`);
     } else if (spreadField && !childTy) {
-      lines.push(`                if bv_from_wire_caller(from) { self.wire_tag = re.as_ref().and_then(bv_splat_values_ty); }`);
+      lines.push(`                if bv_tags_out(from) { self.wire_tag = re.as_ref().and_then(bv_splat_values_ty); }`);
     }
     if (childTy) {
       lines.push(`                if bv_in_process(from) { re = re.map(|_r| bv_unwire_reply(&_r, &${childTy})); }`);
@@ -1098,7 +1098,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
       lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
     }
     // Tagged as its type, or by the value where the type isn't one.
-    lines.push(`                if bv_from_wire_caller(from) { let _t = json!([${rustSlotTag(tagType === undefined || tagType === null ? 'Anything' : tagType, 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
+    lines.push(`                if bv_tags_out(from) { let _t = json!([${rustSlotTag(tagType === undefined || tagType === null ? 'Anything' : tagType, 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
   }
   // subscribe registration handled by prologue in the child dispatch.
   // set@<cell>: after mutation, notify each registered subscriber. In-process
@@ -1124,7 +1124,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
 }
 
 function tagWireReply(tyBody) {
-  return `if bv_from_wire_caller(from) { self.wire_tag = Some(${tyBody}); }`;
+  return `if bv_tags_out(from) { self.wire_tag = Some(${tyBody}); }`;
 }
 
 // A class's functions' own cells (src/codegen/own_cells.js), by the op that runs each.
@@ -1274,7 +1274,7 @@ ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).si
             if !op.starts_with('$') && !own.contains(&op) && inherited.contains(&op) {
                 let r = self.bv_ctx_send(op, payload, false);
                 // Tagged as the function it ran replies.
-                if bv_from_wire_caller(from) { if let Some(t) = bv_inherited_ty(${JSON.stringify(name)}, op) { self.wire_tag = Some(t); } }
+                if bv_tags_out(from) { if let Some(t) = bv_inherited_ty(${JSON.stringify(name)}, op) { self.wire_tag = Some(t); } }
                 return r;
             }
         }

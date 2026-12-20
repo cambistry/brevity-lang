@@ -1710,6 +1710,37 @@ bv_route_at_(<<"$new">>, To) when is_binary(To) ->
         none -> none
     end;
 bv_route_at_(_, To) -> bv_instance_at_(To).
+%% An actor of ours a request names, and the request as it goes there: one we published, or one
+%% the file holds by its root path (\`:~Box:1:mk:@0\`, bv_rooted_pid_), the longest of its paths that
+%% names one. One by its root path to a lambda's address, or to a function whose value has left
+%% us (bv_fn_out_), is a call of the function there (\`_bv_fn\`): run as the actor's own.
+bv_route_held_(Op, To, M) ->
+    case bv_route_at_(Op, To) of
+        none ->
+            case bv_rooted_held_(To) of
+                {A_, P_} ->
+                    Rest_ = binary:part(To, byte_size(A_) + 2, byte_size(To) - byte_size(A_) - 2),
+                    Last_ = lists:last(binary:split(Rest_, <<":">>, [global])),
+                    case binary:first(Last_) =:= $@ orelse get({bv_fn_out_, binary:part(To, 1, byte_size(To) - 1)}) =:= true of
+                        true -> {A_, P_, M#{<<"_bv_fn">> => true}};
+                        false -> {A_, P_, M}
+                    end;
+                none -> none
+            end;
+        {A_, P_} -> {A_, P_, M}
+    end.
+bv_rooted_held_(<<":", Sel/binary>>) when byte_size(Sel) > 0 ->
+    Toks_ = binary:split(Sel, <<":">>, [global]),
+    Found_ = [{A_, P_} || N_ <- lists:seq(length(Toks_) - 1, 1, -1),
+              A_ <- [iolist_to_binary(lists:join(<<":">>, lists:sublist(Toks_, N_)))],
+              P_ <- [(bv_mod_()):bv_rooted_pid_(A_)],
+              is_pid(P_)],
+    case Found_ of [F_ | _] -> F_; [] -> none end;
+bv_rooted_held_(_) -> none.
+%% Who a request from the wire is from, to the instance it reaches: the actor that holds it, for a
+%% call of one of its functions by its root path (bv_route_held_); else the wire.
+bv_wire_from_(#{<<"_bv_fn">> := true}) -> <<"__parent">>;
+bv_wire_from_(_) -> <<"__bv_wire">>.
 %% An actor's class tag from its address: C:N is of :C; N alone is of ours, :
 %% (a file with a \`new\`). A singleton (s, C:N:s) is a declared actor: no \`new\`
 %% built it, so it's \`*\`.
