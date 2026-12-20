@@ -32,3 +32,38 @@ Refused as `'c' is not defined`, though `c` is the function's param.
 - An `Anything` param given by name: an error that says it isn't known to be a function (not that
   it's undefined), or it's called as a value, whichever the notes settle. A compile-error test for
   each, and a runtime test for any shape that compiles.
+
+## Decision
+
+2026-12-20, from the type checker's rule (src/typing.js: "A function, `Function`, an actor or
+`Anything` is [called]") and sort's need: an `Anything` or `Function` value given to `sort` by
+name is refused, since sort takes a key (one param) or a comparator (two) and such a value's
+params aren't known. `List.map` refuses the same shapes. A direct call `c(1)` of an `Anything`
+param stays as it is.
+
+## Done
+
+- src/parser.js `settleSortFunctions`: a param or a local whose value isn't a function hides a
+  function of its name further out. Given to `sort` by name it's refused: "'larger' is an
+  Integer, which isn't a function" (a compound type quoted, `'Integer | Text'`), "'k' isn't a
+  function" for an untyped local, and for `Anything` or `Function`: "'c' is Anything, so
+  'List.sort' can't tell a key from a comparator: type it '(T) -> (K)' or '(T, T) -> (Boolean)'".
+- `__tests__/core_types/list_sort.test.js`: a compile-error test for each. The js project green
+  (388 suites).
+
+### Probed
+
+Compiled on js, `main` (89d550377) and the branch.
+
+| shape | `main` | branch |
+|---|---|---|
+| an `Integer` param named as a file function (the ticket's) | compiles, reaching the file's | refused, "is an Integer" |
+| the same in a class's function | compiles | refused |
+| `Anything` param (the ticket's) | "'c' is not defined" | refused, can't tell key from comparator |
+| an `Integer` lambda param inside a function param `c` | "'c' is not defined" | refused, "is an Integer" |
+| a function param inside an `Integer` param `c` | ok | ok |
+| a local typed `Function`, written as a lambda | ok | ok |
+| a file function, a local function | ok | ok |
+
+Found: `&k` of a non-function compiles elsewhere (`h = &k`): filed
+`a-reference-to-a-name-that-isn-t-a-function-compiles`.
