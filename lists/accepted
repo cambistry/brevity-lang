@@ -19,7 +19,6 @@ a-rebound-actor-name-is-an-internal-error
 an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked
 a-local-function-s-function-param-passed-to-a-list-function-fails
 a-cell-with-no-first-value-after-another-line-isn-t-declared
-erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
 run-the-reply-shape-report-s-programs-in-the-suite
 a-function-passed-to-another-file-actor-is-refused-unhandled
 a-constructor-is-a-function-returning-an-actor

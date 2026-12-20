@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-an-instance-s-member-read-through-a-constructor-param-or-in-a-lambda-replies-null
+commit: https://github.com/cambistry/brevity-lang/commit/d5c1af19ac6d4c70bccfd815065b423fa7d80d3d
 ---
 # Erlang: an instance's member read through a constructor param, or in a lambda, replies null
 
