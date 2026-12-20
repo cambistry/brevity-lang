@@ -1,4 +1,5 @@
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
+a-function-bound-again-in-a-body-compiles
 a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type
 rust-opre-body-test-times-out-inside-the-suite
 a-file-actor-whose-body-fails-takes-down-the-js-host
