@@ -30,3 +30,31 @@ Related: `a-request-to-an-instance-s-function-value-runs-the-file-s-lambda`,
 `a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted`.
 
 Want: js's reply on every target, with a test.
+
+## Done
+
+- `isDynamicTy` (`src/codegen/ty_tags.js`): a `%f` tag is never dynamic. A function's type is its
+  tag whatever its args take, and the overload's `else -> 0` takes `Anything`, so erlang and rust
+  read `b.mk()`'s reply untyped and it went out as Text.
+- Rust (`expressions.js`, `FnAddress`): every `#<:…>` address of an actor's own goes through
+  `rustOwnFn` (`bv_own_fn`), so an instance's overload (`#<:mk:@0>`) is rooted as a single
+  lambda's is (`#<:~Box:1:mk1:g>`).
+- Test `__tests__/cam/instance_function_values.test.js`: an overload handed out by `return` and
+  as the tail, and a single lambda, on every target.
+
+### Probed
+
+Run on js, erlang and rust, `main` (origin/main at the branch point) beside the branch.
+
+| shape | main js | main erlang | main rust | branch (all three) |
+|---|---|---|---|---|
+| `return b.mk()` (instance's overload) | `#<:~Box:1:mk:@0>`, `%f` | `\#<:~Box:1:mk:@0>`, Text | `\#<:mk:@0>`, Text | `#<:~Box:1:mk:@0>`, `%f` |
+| `b.mk()` as the tail | same as above | Text | Text, unrooted | `#<:~Box:1:mk:@0>`, `%f` |
+| `k = b.mk(); return k` (untyped bind) | `%f` | Text | Text, unrooted | `#<:~Box:1:mk:@0>`, `%f` |
+| `A.mk()` (a singleton's overload) | `#<:~A:mk:@0>`, `%f` | Text | `\#<:mk:@0>`, Text | `#<:~A:mk:@0>`, `%f` |
+| `k = b.mk(); return k(5)` | 15 | 15 | `ex: as Integer: got null` | 15 |
+| the file's own overload (control) | `#<:own:@0>`, `%f` | same | same | same |
+
+Not probed: a typed bind (an overload's type as a name's annotation), and positional or named
+args into the call through it beyond one positional. The lambda an instance passes as an arg is
+`a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted`'s, untouched here.
