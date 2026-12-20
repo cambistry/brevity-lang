@@ -435,10 +435,18 @@ class Typer {
     try {
       const fields = s.fields || [];
       const valueOf = (f) => f.expr ?? f.value;
-      const tyOf = (f) => (valueOf(f) ? this.expr(valueOf(f), ctx) : f.binding ? this.nameTy(f, ctx) : undefined);
+      // A field's `v as T` (its `typeEnc`, src/as_check.js lowerField) gives a T, as a last line's
+      // does: its value is typed all the same.
+      const asTy = (f) => (f.typeEnc !== undefined && f.typeEnc !== 'Tuple' && !f.spread && !f.selfReturn ? f.typeEnc : undefined);
+      const tyOf = (f) => {
+        const t = valueOf(f) ? this.expr(valueOf(f), ctx) : f.binding ? this.nameTy(f, ctx) : undefined;
+        return asTy(f) ?? t;
+      };
       // One positional value alone is the reply: a call's or a tuple's entries pass on.
       if (fields.length === 1 && (fields[0].positional || fields[0].spread) && !fields[0].key) {
-        shape = valueOf(fields[0]) ? this.valueShape(valueOf(fields[0]), ctx) : tupleOf(tyOf(fields[0]));
+        const t = asTy(fields[0]);
+        shape = t !== undefined ? (tyOf(fields[0]), intern(isShape(t) ? t : [t]))
+          : valueOf(fields[0]) ? this.valueShape(valueOf(fields[0]), ctx) : tupleOf(tyOf(fields[0]));
       } else {
         const pos = [];
         const named = {};
