@@ -217,7 +217,8 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   function walkForIdents(node, innerScope = localScope) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { for (const n of node) walkForIdents(n, innerScope); return; }
-    if (node.type === 'Identifier') { if (!innerScope.has(node.name)) freeVars.push(node.name); return; }
+    // A name of an actor this one is declared in is read there (outer_read), never captured.
+    if (node.type === 'Identifier') { if (!innerScope.has(node.name) && !node.outer) freeVars.push(node.name); return; }
     // A name replied as it is (\`return n\`) reads it.
     if (node.type === 'Return' || node.type === 'Reply') {
       for (const f of node.fields || []) if (!(f.expr ?? f.value) && typeof f.name === 'string' && !innerScope.has(f.name)) freeVars.push(f.name);

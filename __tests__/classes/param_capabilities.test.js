@@ -77,9 +77,19 @@ describe('class params — file-level *Geo::Point write-cap', () => {
           x, y = ...coords
           return x * y
         }
+        @lam = {
+          f = () -> {
+            x, y = ...coords
+            return x + y
+          }
+          return f()
+        }
       end C
       @inClass = {
         return C().get()
+      }
+      @inClassLam = {
+        return C().lam()
       }
     `;
 
@@ -92,7 +102,7 @@ describe('class params — file-level *Geo::Point write-cap', () => {
     );
   });
 
-  it('its parts by its spread: in a handler, a lambda, the whole reply and a class\'s function', async () => {
+  it('its parts by its spread: in a handler, a lambda, the whole reply, a class\'s function and a lambda in it', async () => {
     const actor = await createActor(source, { compileOptions: { remotes }, constructorArgs: { coords: { __type: './geo:Point', 0: 1, 1: 2 } } });
     await expectActorBehavior(actor,
       { input: { id: '1', op: 'sum', fr: 't' } },
@@ -103,6 +113,8 @@ describe('class params — file-level *Geo::Point write-cap', () => {
       { output: { id: '3', re: [1, 2], ty: ['Integer', 'Integer'], to: 't' } },
       { input: { id: '4', op: 'inClass', fr: 't' } },
       { output: { id: '4', re: 2, ty: 'Integer', to: 't' } },
+      { input: { id: '5', op: 'inClassLam', fr: 't' } },
+      { output: { id: '5', re: 3, ty: 'Integer', to: 't' } },
     );
   });
 });
