@@ -41,3 +41,27 @@ target, its tag `["%f",{"re":["Integer"]}]` with no writes claim.
 
 2026-12-19, with the user: a lambda's writes claim is read from its body's effects
 (src/effects.js), whatever arrow it's written with.
+
+## Blocked
+
+Waits on `a-function-passed-to-another-file-actor-is-refused-unhandled` landing (Accepted, not on
+`main`). With this branch, `s` takes the lambda (its tag `["%f",{"re":["Integer"],"writes":false}]`),
+but its call back fails (`ex: { f: "error" }`, nothing sent): `#<:@0>` reaches `s` as its own
+address, not `m`'s. Passing a function value to another file is that ticket's fix.
+
+Done (`t/<slug>`, WIP commit):
+- src/typing.js: a local function's tag claims what its name says (`g` reads, `g!` writes), as a
+  named function's does; effects holds the name to the body. `lambdaClaim` gives an anonymous
+  one's.
+- src/effects.js: walking an anonymous function settles its claim from its body (a write in it
+  makes it `writes: true`), its expression body (`() -> 5`) included; and a file's body is walked
+  (writes allowed, its own setup) so its lambdas get theirs.
+- `__tests__/functions/lambda_writes_claim.test.js`: the tag going out for a body's lambda, a
+  handler's, a local function by `&g`, and one that writes (`writes: true`). Green on js, erlang,
+  rust and browser; the js project green (380 suites).
+- `__tests__/opre/lambda_to_reading_param/`: the ticket's app, every target; fails until the
+  parent lands (the host's body failure hangs it too, fixed by
+  `a-file-actor-whose-body-fails-takes-down-the-js-host`, in Review).
+
+Next: once it lands, rebase onto `main`, run the opre test on every target, the full suite,
+self-review, ready.
