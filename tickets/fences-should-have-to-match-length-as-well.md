@@ -1,5 +1,6 @@
 ---
 created: 2026-12-17
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/fences-should-have-to-match-length-as-well
 ---
 # === fences should have to match length as well
 
