@@ -1,3 +1,4 @@
+rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names
 a-writer-s-self-reply-returned-as-a-declared-integer-compiles
 a-file-level-writer-written-as-an-expression-replying-a-writer-s-call-is-refused
 a-cell-of-a-writing-function-type-takes-no-lambda
