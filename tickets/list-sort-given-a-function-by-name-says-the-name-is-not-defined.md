@@ -22,19 +22,29 @@ included. The docs give `List.sort(list) fn`, a lambda written after the call.
 - Else, if sort takes only a lambda written in place, an error that says so, not that a defined
   name isn't.
 
-## Blocked
+## Done
 
-Waits on `a-local-function-s-function-param-passed-to-a-list-function-fails` landing (Accepted,
-not on `main`): its codegen calls a function param through its value where it's given to a List
-function. On `main`, `List.map([n], &c)` of a param `c` replies `ex: error` on js and erlang and
-doesn't build on rust (`c_fn`), and sort goes the same way (js: the same `genLambdaAwareFnArg`).
+- src/parser.js `settleSortFunctions`: a reference's function is found by scope, the nearest of
+  its name: a param of a function type (counted by its type's values), a local function of an
+  enclosing body, else the file's. `'nope' is not defined` stands for a name none has.
+- Sort's codegen calls a function value as map's does (`a-local-function-s-function-param-passed-to-a-list-function-fails`):
+  erlang through `erlCallValue`; rust inlines a local function by its node and calls a function
+  param's value through `callFnCode`, the file's own functions staying method calls.
+- `__tests__/core_types/list_sort.test.js`: `byParam` (`sorted(…, 4)` → `[4, 5]`), `byLocal` (a
+  local key function), and two compile errors (a param of three values; an unknown name). Green
+  on js, erlang, rust and browser; the js project green (387 suites).
 
-Done (`t/<slug>`, WIP commit): the parse. `settleSortFunctions` (src/parser.js) finds a
-reference's function by scope, the nearest of its name: a param of a function type (counted by
-its type's values), a local function of an enclosing body, else the file's. `'nope' is not
-defined` stands for a name none has. Tests in `__tests__/core_types/list_sort.test.js`: `byParam`
-(the ticket's `sorted(…, 4)` → `[4, 5]`), `byLocal` (a local key function), and two compile
-errors (a param of three values; an unknown name). The compile errors pass; the runtime case
-fails on every target until the parent lands (rust: `c_fn`, `size_fn` not found).
-Next: once it lands, rebase onto `main`, run the test on every target (rust's sort path may need
-its own change), self-review, ready.
+### Probed
+
+`main` c9632018f and the branch; every shape run on js, erlang and rust.
+
+| shape | `main` | branch |
+|---|---|---|
+| a comparator param (`sorted(c, n)`, the ticket's) | `'c' is not defined`, every target | `[4, 5]` |
+| a local key function (`&size`) | compiles only where no param shares a name; rust `size_fn` not found | `["a", "cc", "bbb"]` |
+| a key function param (`keyed(k, xs)`) | `'k' is not defined` | `["a", "cc", "bbb"]` |
+| a local function capturing a handler's param (`w = x * n`) | as above | `[3, 2, 1]` |
+| a class's function's local comparator | as above | `[3, 2, 1]` |
+| a lambda's own local function (`f = () -> { g = …; List.sort(…, &g) }`) | as above | js, erlang `["a", "ccc"]`; rust E0425, `g` unbound: `List.map` the same on `main`, filed `rust-a-lambda-s-local-function-given-by-reference-to-a-list-function-doesn-t-build` |
+
+Not probed: a reference given in a guard's branch, the deferred (`-->`) path.
