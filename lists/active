@@ -4,3 +4,4 @@ a-port-constructor
 a-port-actor
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
 a-sum-of-a-public-class-s-call-and-an-overload-clause-s-call-has-no-type
+an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
