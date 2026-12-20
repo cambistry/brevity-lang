@@ -21,3 +21,4 @@ an-instance-s-function-relays-a-callback-s-reply
 rust-a-local-function-called-twice-moves-its-argument
 a-list-cell-passed-as-the-one-arg-to-another-actor-goes-out-as-a-cons-list-on-js
 a-rebound-actor-name-is-an-internal-error
+an-actor-returned-by-a-function-and-bound-to-text-isn-t-asked

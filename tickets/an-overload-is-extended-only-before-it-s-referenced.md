@@ -60,3 +60,38 @@ js compile, `main` (a87d98fb) beside the branch; validation in the parser is sha
 | `g << …` before `h = &g`, at file level and in a body | compiles | compiles; `[5, 7]`, `[1, 14]` (test) |
 | a recursive clause, `g << …` after it | stack overflow | stack overflow: filed |
 | the existing overload tests (clause_lists, overload_values) | pass | pass (full js green) |
+
+## Sent back from review (2026-12-19)
+
+`g << …` after a reference to `g` is refused, with its line, at file level, in a class body and
+in a body, for a reference by `&g`, a call, a lambda, a guard, a named reply, a handler. Two
+references are missed:
+
+1. **One inside interpolation.** At file level it compiles; in a body it's refused with no line
+   (an interpolation's identifiers carry no `loc`).
+
+   ```brevity
+   g = () -> 5
+   @early = () -> "#{g()}"
+   g << (n Integer) -> n
+   ```
+
+2. **A class's function referencing the file's `g` before the clause** compiles: the check walks
+   each actor's own functions and init body.
+
+   ```brevity
+   g = () -> 5
+   Bx = *() -> {
+     @run = () -> g()
+   }
+   g << (n Integer) -> n
+   ```
+
+Both compile on `main` and the branch.
+
+### Before readying again
+
+1. A reference inside interpolation counted, its line taken from its statement where it has
+   none: refused at file level, and in a body with the line.
+2. A nested class's references to the enclosing actor's overload counted.
+3. A compile-error test for each.

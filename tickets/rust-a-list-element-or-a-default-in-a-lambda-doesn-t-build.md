@@ -39,3 +39,42 @@ lambda: its value and in arithmetic", every target: `[5, 6]`.
 | the ticket's: `return xs[0] ?? 0` in a lambda | E0308 twice | `5` | `5`, unchanged |
 | the same plus one (`pick(n) + 1`) | E0308 | `6` | `6` |
 | `return xs[1] ?? 0` in a handler (existing) | `7` | `7` | `7` |
+
+## Sent back from review (2026-12-19)
+
+The `return xs[0] ?? 0` form builds and replies on rust (`toJsonValue` passing a `??` fallback
+through as a Value). The same value in its other places in a lambda still doesn't build on rust,
+E0308 "expected BigInt, found Value" (`let _lfcall_N: BigInt = { … }`: the inlined lambda's
+BigInt slot takes the Value with no `bv_to_bigint`). The same on `main`; js and erlang reply right.
+
+```brevity
+@lamWhole = (n Integer) -> {
+  pick = (m Integer) -> [m, 7][5] ?? 9
+  return pick(n)
+}
+@lamBound = (n Integer) -> {
+  pick = (m Integer) -> {
+    xs List[Integer] = [m, 7]
+    r Integer = xs[0] ?? 0
+    return r
+  }
+  return pick(n)
+}
+@lamNull = (n Integer) -> {
+  pick = (m Integer | null) -> m ?? 4
+  return pick(null), pick(n)
+}
+```
+
+| shape | js / erlang | rust, `main` and branch |
+|---|---|---|
+| the lambda's whole value | `9` | doesn't build |
+| a typed bind in it | `5` | doesn't build |
+| a nullable param's default | `[4, 5]` | doesn't build |
+| `(i Integer) -> xs[i] ?? 0`, capturing `xs`, called twice | `[7, 0]` | doesn't build |
+
+### Before readying again
+
+1. The general path: a `??` value landing in an inlined lambda's typed slot, whether the
+   lambda's whole value, a typed bind, or a nullable param's default.
+2. The four shapes above in the test, every target.

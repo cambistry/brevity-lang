@@ -53,3 +53,26 @@ its shape: from an instance's reply taken apart, and returned beside a value", e
 | `return (a: 1, b: "x"), 5` | bracketed / bracketed / E0382 | unbracketed, `re: [{ a: 1, b: 'x' }, 5]` |
 | a Tuple named as a List cell, a term of one and two fields (the file's) | pass | unchanged |
 | the rest of the suite | | full js green |
+
+## Sent back from review (2026-12-19)
+
+Positional slots go out unbracketed on every target (`destr`, `tupleBeside`, three slots, a
+forward, an `Anything` cell). A named slot still goes out bracketed while its `re` collapses:
+
+```brevity
+@named = { return (p: (a: 1, b: "x"), k: 5) }
+```
+
+| | `main` | branch |
+|---|---|---|
+| js / erlang / rust | `ty: { k: 'Integer', p: [{ a: 'Integer', b: 'Text' }] }` | the same |
+
+Want `ty: { k: 'Integer', p: { a: 'Integer', b: 'Text' } }` (`ty` reduces `[T]` to `T`
+everywhere). The branch reduced only the list-of-slots branch: js `_bv_own_tags`, erlang
+`bv_slot_ty_`, rust `bv_reply`'s array arm.
+
+### Before readying again
+
+1. A named slot's tag reduced from `[T]` to `T`, the map branch of each, js, erlang and rust.
+2. A `named` step in the same test, every target:
+   `re: { k: 5, p: { a: 1, b: 'x' } }, ty: { k: 'Integer', p: { a: 'Integer', b: 'Text' } }`.
