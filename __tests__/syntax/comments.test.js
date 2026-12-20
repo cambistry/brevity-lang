@@ -303,11 +303,14 @@ describe('= fenced block comments', () => {
     expect(fns.map(f => f.name)).toEqual(['@hello']);
   });
 
-  it('closes on an = fence of any length', () => {
+  it('closes only on an = fence of exactly its length', () => {
     const fns = functions(`
-      ==========
-      @bogus = () -> bogus: "stuff"
+      =====
       ===
+      @bogus = () -> bogus: "stuff"
+      =======
+      @also = () -> bogus: "stuff"
+      =====
       @hello = () -> answer: "world"
     `);
     expect(fns.map(f => f.name)).toEqual(['@hello']);

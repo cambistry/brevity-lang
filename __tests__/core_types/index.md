@@ -32,8 +32,9 @@ joined Text = "a" +
   ---
 ```
 
-- A `-` fence is raw text. It closes on a `-` fence of exactly the opener's length, so it can hold other dash lines.
-- An `=` fence has the double-quoted string's escapes, `#{}` and `{{ }}`, and `\` before a line break joins the lines. It closes on any `=` fence.
+- A `-` fence is raw text.
+- An `=` fence has the double-quoted string's escapes, `#{}` and `{{ }}`, and `\` before a line break joins the lines.
+- Either closes on a fence of its kind and exactly the opener's length, so it can hold a fence of another length.
 - The text starts on the line after the opener. The closing fence is alone on its line, and its column is the baseline: that much indentation is removed from each line. A line indented less is a compile error.
 - The final line break is not part of the text; a blank line before the closing fence gives one.
 - A fence that doesn't start its line is text (`doc = ---`, `f(---`). One that starts a line is text when the line before ends in an operator that owes a value (`a +`, or `x =`), and a block comment everywhere else, inside brackets too.

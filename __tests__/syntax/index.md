@@ -24,10 +24,10 @@ ignored source
 
 ===
 A section, or a warning.
-==========
+===
 ```
 
-A `-` comment closes on a `-` fence of exactly its opener's length, so it can hold a shorter or longer `-` fence; an `=` comment closes on any `=` fence. Each kind can hold the other. A block comment is raw: its lines are not read, so `#{…}` and `\x` in one are never errors. One that never closes is a compile error.
+A comment closes on a fence of its kind and exactly its opener's length, so it can hold a shorter or longer fence of its kind. Each kind can hold the other. A block comment is raw: its lines are not read, so `#{…}` and `\x` in one are never errors. One that never closes is a compile error.
 
 A lineal body runs on past a blank line, or a line holding only `\`, to its `end`. A comment between a lineal function's params is transparent.
 

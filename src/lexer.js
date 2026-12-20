@@ -336,8 +336,8 @@ export function tokenize(source) {
   let atLineStart = true;
   // A fence is a line of nothing but `-` or nothing but `=`, three or more. A fence where a
   // value is expected opens text; one that starts a line anywhere else opens a block comment.
-  // Either closes on a fence of its kind: a `-` one of exactly its opener's length, an `=` one
-  // of any length.
+  // Either closes on a fence of its kind and exactly its opener's length, so it holds a fence of
+  // another length.
   let fence = null; // in a block comment: { ch, length, line }
   // The run of three or more `-` or `=` at `at`: its character, length, where the run ends,
   // and where its line ends if nothing else is on it (else -1). Null if there is none.
@@ -352,7 +352,7 @@ export function tokenize(source) {
     return { ch, length: j - at, runEnd: j, end: k >= source.length || source[k] === '\n' ? k : -1 };
   };
   const fenceAt = (at) => { const f = fenceRun(at); return f && f.end >= 0 ? f : null; };
-  const closes = (f, open) => f && f.ch === open.ch && (f.ch === '=' || f.length === open.length);
+  const closes = (f, open) => f && f.ch === open.ch && f.length === open.length;
   // A line that ends in one of these continues on the next (the parser's \`takeOp\`), so a
   // fence that starts the next line is the value it owes.
   const OWING = new Set(['SET', 'UPDATE', 'POWER', 'STAR', 'SLASH', 'PERCENT', 'PLUS', 'MINUS', 'PIPE_FWD',

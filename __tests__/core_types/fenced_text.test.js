@@ -20,7 +20,7 @@ describe('fenced text — runtime', () => {
         Hello, #{name}.\n
         "quoted" \
         joined
-        ==========
+        ===
       return :t
     }
 
@@ -38,6 +38,14 @@ describe('fenced text — runtime', () => {
         =====
         -----
         ----
+      return :t
+    }
+
+    @equalsLines = {
+      t Text = ====
+        ===
+        =====
+        ====
       return :t
     }
 
@@ -170,6 +178,13 @@ describe('fenced text — runtime', () => {
     await expectBehavior(script,
       { input: { id: '4', op: 'dashLines', fr: 'c' } },
       { output: { id: '4', 'ty': { t: 'Text' }, re: { t: '---\n=====\n-----' }, to: 'c' } },
+    );
+  });
+
+  it('an = fence closes only on its own length, so it holds other = fences', async () => {
+    await expectBehavior(script,
+      { input: { id: '4', op: 'equalsLines', fr: 'c' } },
+      { output: { id: '4', 'ty': { t: 'Text' }, re: { t: '===\n=====' }, to: 'c' } },
     );
   });
 
