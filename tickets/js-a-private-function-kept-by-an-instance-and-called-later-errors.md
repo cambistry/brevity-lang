@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/js-a-private-function-kept-by-an-instance-and-called-later-errors
+commit: https://github.com/cambistry/brevity-lang/commit/2095bcb6254294d4c86c572fcd37c6533d4c7375
 ---
 # js: a private function kept by an instance and called later errors
 
