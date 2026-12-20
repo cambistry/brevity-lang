@@ -1096,6 +1096,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       ...liftedArms(mergedActor.functions),
     ]),
   });
+  // Every function of ours a value can name: its lambdas and its private functions.
+  const ownArmsJs = armsJs;
   const ifChain = allParts.length > 0
     ? allParts.map(({ condition, block }, i) => {
         const kw = i === 0 ? '    if' : '    } else if';
@@ -1325,6 +1327,65 @@ ${actor.spawnable ? `
     return Object.hasOwn(held, addr) ? held[addr]() : null;
   }
 
+  // An actor we hold, by its address under us (\`~s\`), or null: a private singleton of ours.
+  _childAddr(child) {
+    const held = { ${heldAtCases} };
+    for (const [at, get] of Object.entries(held)) if (get() === child) return at.slice(1);
+    return null;
+  }
+
+  // Our address from the file's root (\`:~Box:1\`, \`:~A\`; the file's own is \`\`), or null: an
+  // instance as the file's actor numbered it, a singleton under the actor that declares it.
+  _rootPath() {
+    const encl = this._enclosing?.();
+    if (!encl) return '';
+    let root = encl;
+    while (root._enclosing?.()) root = root._enclosing();
+    const born = root._born?.(this);
+    if (born) return born;
+    const at = encl._childAddr?.(this);
+    const up = at ? encl._rootPath?.() : null;
+    return typeof up === 'string' ? up + ':' + at : null;
+  }
+
+  // A call through a function value of an actor in the file (\`:~A:~h\`, \`:~Box:1:~f\`), by its root
+  // path, delivered: to the actor under us it names, or up to the file's actor. False for one of
+  // our own, or an address that isn't a function's.
+  _callRooted(at, msg) {
+    if (!at.startsWith(':') || !at.slice(1).includes(':') || this._armOf(at.slice(1)) !== undefined) return false;
+    // The actor it names: the longest of its paths that's one under us; the rest, its function.
+    const toks = at.slice(1).split(':');
+    for (let n = toks.length - 1; n > 0; n--) {
+      const under = ':' + toks.slice(0, n).join(':');
+      const held = this.#_heldAt(under)${publishesClasses ? ` ?? this.#_instances.get(under.slice(1)) ?? this.#_bornAt.get(under.slice(1))` : ''};
+      if (!held) continue;
+      const arm = held._armOf?.(toks.slice(n).join(':'));
+      if (arm === undefined) return false;
+      held._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm });
+      return true;
+    }
+    // Not under us: the path is the file's, so the file's actor delivers it.
+    let root = this;
+    while (root._enclosing?.()) root = root._enclosing();
+    return root !== this && root._callRooted(at, msg);
+  }
+
+  // The op of ours that answers a function value's path under us (\`~f\`, \`give:@0\`), or undefined.
+  _armOf(at) {
+    const arms = ${ownArmsJs};
+    return Object.hasOwn(arms, ':' + at) ? arms[':' + at] : undefined;
+  }
+
+  // A value one of ours replied, in our namespace: a function of its own (\`#<:~f>\`) at its root
+  // path, \`#<:~Box:1:~f>\` (notes/addresses-are-rooted-at-the-file-2026-12-19.md); any other as it
+  // is.
+  _fromChild(child, v) {
+    if (typeof v !== 'string' || !v.startsWith('#<:') || v === '#<:>' || !v.endsWith('>')) return v;
+    if (child?._armOf?.(v.slice(3, -1)) === undefined) return v;
+    const at = child._rootPath?.();
+    return typeof at === 'string' ? '#<' + at + v.slice(2) : v;
+  }
+
   // An evaluation of a subscription (\`_sub\`): one at a time. One asked for while
   // another runs is run once more when it ends (notes/reactive-reads-2026-12-04.md).
   async #_answer(message) {
@@ -1434,8 +1495,8 @@ ${actor.spawnable ? `
     if (typeof to === 'string' && /^#<(?:[.][.])?:/.test(to)) {
       const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
       const held = this.#_heldAt(_opre_unbracket(to));
-      const msg = { id, op, fr: '__parent', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }) };
-      if (held) held._receive(msg); else this._receive({ ...msg, to: _opre_unbracket(to) });
+      const msg = { id, op: Array.isArray(op) ? [...op.slice(0, -1), _opre_unbracket(to).split(':').pop()] : _opre_unbracket(to).split(':').pop(), fr: '__parent', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }) };
+      if (held) held._receive({ ...msg, op }); else if (!this._callRooted(_opre_unbracket(to), msg)) this._receive({ ...msg, op, to: _opre_unbracket(to) });
       return p;
     }
     return new Promise((resolve, reject) => {
@@ -1559,15 +1620,17 @@ ${actor.spawnable ? `
     return rest.startsWith('..:') ? '#<' + rest : '#<:' + rest;
   }
 
-  // A reply's values, as #_fnUp writes them; its tags kept (BvObject.pack reads them).
-  #_fnUpReply(r) {
+  // A reply's values, as #_fnUp writes them, and a child's own as _fromChild does; its tags kept
+  // (BvObject.pack reads them).
+  #_fnUpReply(r, child) {
     const up = (v) => {
       if (Array.isArray(v)) { const d = v.map(up); return d.some((x, i) => x !== v[i]) ? d : v; }
       if (v && Object.getPrototypeOf(v) === Object.prototype) {
         const d = Object.entries(v).map(([k, x]) => [k, up(x)]);
         return d.every(([k, x]) => x === v[k]) ? v : Object.fromEntries(d);
       }
-      return this.#_fnUp(v);
+      const u = this.#_fnUp(v);
+      return u !== v || !child ? u : this._fromChild(child, v);
     };
     const m = up(r);
     if (m !== r && Array.isArray(m) && r?._ty !== undefined) Object.defineProperty(m, '_ty', { value: r._ty });
@@ -1622,10 +1685,11 @@ ${actor.spawnable ? `
       // A child's self-return arrives untranslated. We're its parent, so the
       // translation is ours: its self address \`#<:>\` means this handle,
       // as the whole value or one slot of several. A function value of ours it was given
-      // comes back as we see it, a \`..\` off (#_fnUp).
+      // comes back as we see it, a \`..\` off (#_fnUp); one of its own, at its root path (_fromChild).
       const mine = (v) => {
         if (v === '#<:>') return child;
-        if (typeof v === 'string' || typeof v === 'function') return this.#_fnUp(v);
+        if (typeof v === 'function') return this.#_fnUp(v);
+        if (typeof v === 'string') { const up = this.#_fnUp(v); return up !== v ? up : this._fromChild(child, v); }
         if (Array.isArray(v)) return v.map(mine);
         if (_bv_is_cell(v)) return _bv_cell(mine(v.head), mine(v.tail));
         if (v && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mine(x)]));
@@ -1691,7 +1755,7 @@ ${actor.spawnable ? `
     dep.value = new Promise((resolve, reject) => this.#pending.set(id, {
       persistent: true,
       handler: (r) => {
-        r = this.#_fnUpReply(r);
+        r = this.#_fnUpReply(r, child);
         if (!dep.got) { dep.got = true; dep.value = Promise.resolve(r); resolve(r); return; }
         dep.value = Promise.resolve(r);
         this.#_republish(sub);
@@ -1875,6 +1939,23 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
       this._receive({ id, op: upCall, to: at, fr: '__inner', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }) });
       return p;
     }` : ''}
+    // A function value of another actor in the file, by its root path (\`#<:~A:~h>\`): called there,
+    // from the calling scope.
+    {
+      const _fv = Array.isArray(op) ? op[op.length - 1] : op;
+      if (typeof _fv === 'string' && _fv.startsWith('#<:') && _fv.endsWith('>')) {
+        const at = _fv.slice(2, -1);
+        const downOp = Array.isArray(op) ? [...op.slice(0, -1), at.split(':').pop()] : at.split(':').pop();
+        const { op: downCall, ty } = _bv_call_op(downOp, Array.isArray(downOp) && downOp.length > 1 && Array.isArray(downOp[0]) ? [tags ? tags(downOp[0]) : BvObject.argsTy(downOp[0], named)] : undefined);
+        const id = _bvLocalId();
+        let settle;
+        const p = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+        const msg = { id, op: downCall, fr: '__parent', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }), ...(scope !== undefined && { _scope: scope }) };
+        this.#pending.set(id, settle);
+        if (this._callRooted(at, msg)) return p;
+        this.#pending.delete(id);
+      }
+    }
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
     const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);

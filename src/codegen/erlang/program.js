@@ -1434,7 +1434,7 @@ function genChildActorCode(ctx, actors) {
       const prefix = `child_${name.toLowerCase()}`;
       // A function value is its address, #<:@N>: sent to here, it's the @N arm.
       // A function value of an actor up the chain (\`#<..:r:@0>\`): called there (bv_up_send_).
-      sections.push(`${prefix}_self_send(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_object_pack(bv_up_send_(F, Payload));\n${prefix}_self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_re_of_(bv_up_send_(F, Payload));\n${prefix}_self_send_re(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->\n    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),\n    ${prefix}_self_send_re(case bv_lambda_arm_(${erlString(lambdaClassKey(name))}, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
+      sections.push(`${prefix}_self_send(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_object_pack(bv_up_send_(F, Payload));\n${prefix}_self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_re_of_(bv_up_send_(F, Payload));\n${prefix}_self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
     }
 
     // Generate per-class start_internal_<class>/1 + bv_loop_<class>/0 so
@@ -1995,9 +1995,10 @@ ${putLines},
   // Hydrate function — restores actor state from captured data
   // Each value as its cell's type holds it: a captured number by its lexeme, a Float's or a
   // Decimal's read into its kind; a Blob's base64 as its bytes.
-  const hydrated = (n) => (['Float', 'Decimal', 'Blob'].includes(cellType.get(n)) ? `bv_hydrate_(V_${erlVarName(n)}, <<"${cellType.get(n)}">>)` : `V_${erlVarName(n)}`);
-  const hydrateLines = allStateNames.map(n =>
-    `    case maps:find(${erlOp(n)}, State) of {ok, V_${erlVarName(n)}} -> put(${erlStateKey(ctx, n)}, ${hydrated(n)}); error -> ok end`,
+  // Each cell's variable by its place: two names one case apart (`B`, `b`) are one Erlang variable.
+  const hydrated = (n, v) => (['Float', 'Decimal', 'Blob'].includes(cellType.get(n)) ? `bv_hydrate_(${v}, <<"${cellType.get(n)}">>)` : v);
+  const hydrateLines = allStateNames.map((n, i) =>
+    `    case maps:find(${erlOp(n)}, State) of {ok, V${i}_} -> put(${erlStateKey(ctx, n)}, ${hydrated(n, `V${i}_`)}); error -> ok end`,
   );
   const hydrateFn = allStateNames.length > 0
     ? `hydrate(State) ->\n${hydrateLines.join(',\n')}.`
@@ -2444,18 +2445,17 @@ read_loop() ->
   const needsSelfSend = privateFns.length > 0 || ctx.lambdaHandlers.length > 0 || ctx.publicFnNames.size > 0;
   const selfSendFn = needsSelfSend ? `
 %% A function value is its address, #<:g:@0>: sent to here, it's the arm that answers it.
-self_send(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
-    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
-    self_send(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
+%% One of another actor in the file, by its root path (\`#<:~A:~h>\`), is called there (bv_rooted_send_).
+self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->
+    case bv_fn_op_(<<>>, F) of {op, Op_} -> self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;
 self_send(OpName, Payload) ->
     {Msg_, Arg_} = bv_arg_in_(Payload, #{}),
     {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),
     %% The reply split by its tags, a type's value held as one, not in its wire form.
     bv_tuple_vals_(bv_unwire_reply(Re, Ty), Ty).
 %% The same, its reply's values as they come: a call whose reply's shape is known reads them.
-self_send_re(<<"#<:", Sel/binary>>, Payload) when byte_size(Sel) > 0 ->
-    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
-    self_send_re(case bv_lambda_arm_(<<>>, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end, Payload);
+self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->
+    case bv_fn_op_(<<>>, F) of {op, Op_} -> self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;
 self_send_re(OpName, Payload) ->
     {Msg_, Arg_} = bv_arg_in_(Payload, #{}),
     {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),
@@ -2660,9 +2660,14 @@ bv_unwire_payload(Message, Payload0) ->
     ...ctx.lambdaHandlers.map(lh => [lambdaSelector(ctx, lh), lh.fn]),
     ...allActors.flatMap(a => liftedArms(a.functions)),
   ]).concat(ownFnArms(allActors)).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
+  // The actor in the file at a root path (\`~A\`, \`~Box:1\`), as the file's actor holds it: a private
+  // singleton, or an instance it published or numbered.
+  const rootedRows = allActors.filter(a => a.singletonOf && !a.membersOf && !a.enclosing && !publicLabel(a))
+    .map(a => `bv_rooted_pid_(${erlString(selfAddress(a.singletonOf).slice(1))}) -> get(state_b_${a.singletonOf});`);
   const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
 ${armRows.join('\n')}
 bv_lambda_arm_(_, _) -> nomatch.
+${rootedRows.join('\n')}${rootedRows.length ? '\n' : ''}bv_rooted_pid_(At) -> case get({bv_instance, At}) of undefined -> get({bv_born, At}); P_ -> P_ end.
 `;
   return `-module(${moduleName}).
 -export([${exportList.join(', ')}]).

@@ -26,6 +26,7 @@ import {
   erlTypeTag,
   erlTyOf,
   erlSlotTag,
+  erlRootedFn,
 } from './types.js';
 import { bindLocalName } from '../local_names.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -695,7 +696,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             lines.push(`${I}put('${capKey}', ${erlCaptureSource(ctx, c, typeEnv, stmtCtx)}),`);
           }
           if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, scope: body, captures });
-          lines.push(`${I}${varName} = ${erlString(lambdaValue(selector, s.value))},`);
+          lines.push(`${I}${varName} = ${erlRootedFn(ctx, lambdaValue(selector, s.value))},`);
         }
       } else if (s.value?.type === 'DotCallExpr' && (
         (s.value.object.type === 'FunctionCallExpr' && s.value.object.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.object.callee.name)) ||

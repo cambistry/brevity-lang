@@ -82,7 +82,7 @@ function callFnCode(ref, payload) {
   return cls
     // A function value is its address, #<:g:@0>: the class's arm that answers it.
     // One of an actor holding us, or further up (\`#<..:r:@0>\`), runs there (bv_up_call).
-    ? `{ let _fv = (${ref}).clone(); if _fv.as_str().is_some_and(|s| s.starts_with("#<..:")) { self.bv_up_call(_fv.as_str().unwrap_or(""), ${payload}) } else { self.child_${cls}_dispatch(&{ let _f = _fv.as_str().unwrap_or(""); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent") } }`
+    ? `{ let _fv = (${ref}).clone(); if _fv.as_str().is_some_and(|s| s.starts_with("#<..:")) { self.bv_up_call(_fv.as_str().unwrap_or(""), ${payload}) } else if let Some(_r) = self.bv_rooted_call(_fv.as_str().unwrap_or(""), ${payload}) { _r } else { self.child_${cls}_dispatch(&{ let _o = self.bv_own_at(_fv.as_str().unwrap_or("")); let _f = _o.as_deref().unwrap_or(_fv.as_str().unwrap_or("")); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent") } }`
     : `self.bv_call_fn(&${ref}, ${payload})`;
 }
 
@@ -251,7 +251,8 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   // A captured function value is a handler's name, not a number.
   const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: lambdaValue(selector, fnNode) } : {};
   if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
-  return { value: `Value::String(${JSON.stringify(lambdaValue(selector, fnNode))}.to_string())`, stores };
+  // At its root path, as the actor's own functions are (bv_own_fn).
+  return { value: rustOwnFn(lambdaValue(selector, fnNode)), stores };
 }
 
 // A lambda written as a value (an arg, a field): its address, what it captures stored first.
@@ -1385,7 +1386,7 @@ ${subRegLines.join('\n')}
   }
   // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is.
   if (expr.type === 'FnRef' && G.ctx.actorFnNames.has(expr.name)) {
-    return `Value::String(${JSON.stringify(fnAddressOf(expr.name))}.to_string())`;
+    return rustOwnFn(fnAddressOf(expr.name));
   }
   if (expr.type === 'FnRef') {
     return rustSsaResolve(expr.name);
@@ -1938,7 +1939,7 @@ ${subRegLines.join('\n')}
   if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;
   if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(actorAddress(G.ctx.fileName, expr))}.to_string())`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') return `json!(${JSON.stringify(valueAddressOf(expr, expr.address))})`;
+  if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return /^#<:[^:]+>$/.test(a) ? rustOwnFn(a) : `json!(${JSON.stringify(a)})`; }
   throw new Error(`Unsupported Rust expression: ${expr.type}`);
 }
 
@@ -2577,6 +2578,13 @@ function rustInstanceDynArg(cls, method, at, node, code, typeEnv) {
   }
   return rustDynArgOf(decl, at, node, code);
 }
+// One of the actor's own functions as a value (`#<:~h>`), at its root path
+// (notes/addresses-are-rooted-at-the-file-2026-12-19.md; bv_own_fn).
+function rustOwnFn(addr) {
+  // The file's own are as they're written: its root path is its own.
+  if (!G.ctx.childStatePrefix) return `Value::String(${JSON.stringify(addr)}.to_string())`;
+  return `self.bv_own_fn(${JSON.stringify(addr.slice(2, -1))})`;
+}
 const paramAt = (decl, at) => (typeof at === 'string'
   ? (decl?.params || []).find(p => p.positional === false && (p.key || p.name) === at)
   : (decl?.params || []).filter(p => p.positional)[at]);
@@ -2584,7 +2592,7 @@ function rustDynArgOf(decl, at, node, code) {
   const param = paramAt(decl, at);
   if (!param || !isDynamicTy(param.typeEnc)) return code;
   if (node?.type === 'FnRef' && G.ctx.actorFnNames.has(node.name)) {
-    return `Value::Fn(${JSON.stringify(fnAddressOf(node.name))}.to_string(), Box::new(json!(${JSON.stringify(fnValueForm(G.ctx.actorFns, node.name))})))`;
+    return `Value::Fn(${rustOwnFn(fnAddressOf(node.name))}.as_str().unwrap_or("").to_string(), Box::new(json!(${JSON.stringify(fnValueForm(G.ctx.actorFns, node.name))})))`;
   }
   const t = heldTy(node);
   if (t === 'Blob') return `bv_dyn(${code}, Some(&json!("Blob")))`;

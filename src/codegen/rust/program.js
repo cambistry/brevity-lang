@@ -2047,6 +2047,18 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         state.get(key).cloned().unwrap_or_else(|| panic!("outer read of {} before it is declared in {:?}", token, owner))
     }
 
+    // The actor at a root path in the file (\`~A\`, \`~Box:1\`), by the address it was made with
+    // (\`__scope_at\`), or None.
+    #[allow(dead_code)]
+    fn bv_rooted_owner(&self, at: &str) -> Option<String> {
+        let want = format!(":{}", at);
+        let is = |s: &std::collections::HashMap<String, Value>| s.get("__scope_at").and_then(|v| v.as_str()) == Some(want.as_str());
+        if is(&self.state) && !self.state_owner.is_empty() { return Some(self.state_owner.clone()); }
+        if let Some((o, _)) = self.outer_states.iter().rev().find(|(o, s)| !o.is_empty() && is(s)) { return Some(o.clone()); }
+${(allActors || []).filter(a => a.name && G.ctx.actorInfo?.has(a.name)).map(a => `        if let Some((id, _)) = self.${a.name.toLowerCase()}_instances.iter().find(|(_, s)| is(s)) { return Some(format!("${a.name.toLowerCase()}/{}", id)); }`).join('\n')}
+        None
+    }
+
     fn state_of(&self, owner: &str) -> Option<&std::collections::HashMap<String, Value>> {
         if owner == self.state_owner { return Some(&self.state); }
         if let Some((_, s)) = self.outer_states.iter().rev().find(|(o, _)| o == owner) { return Some(s); }
@@ -2512,6 +2524,39 @@ ${ownerAtArms}        None
         if scope.is_empty() { if at.is_empty() { ":".to_string() } else { at.to_string() } } else { format!("{}{}", at, scope) }
     }
 
+    // A function value of ours written by our root path (\`#<:~A:~h>\` in A), as we write it
+    // here (\`#<:~h>\`), or None.
+    #[allow(dead_code)]
+    fn bv_own_at(&self, f: &str) -> Option<String> {
+        let at = f.strip_prefix("#<:").and_then(|s| s.strip_suffix('>'))?;
+        let mine = self.state.get("__scope_at").and_then(|v| v.as_str()).map(|s| s.trim_start_matches(':')).filter(|s| !s.is_empty()).map(|s| format!("{}:", s))?;
+        at.strip_prefix(mine.as_str()).map(|rest| format!("#<:{}>", rest))
+    }
+
+    // A call through a function value of another actor in the file, by its root path
+    // (\`#<:~A:~h>\`, \`#<:~Box:1:~f>\`): run there. None for one of ours, or no actor at the path.
+    #[allow(dead_code)]
+    fn bv_rooted_call(&mut self, f: &str, payload: &Value) -> Option<Value> {
+${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.strip_suffix('>'))?;
+        if self.bv_own_at(f).is_some() || ${G.ctx.readsOuter ? 'bv_lambda_arm(&bv_class_key(self.state_owner.split_once(\'/\').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("")), &format!(":{}", at)).or_else(|| bv_lambda_arm("", &format!(":{}", at)))' : 'bv_lambda_arm("", &format!(":{}", at))'}.is_some() { return None; }
+        // The actor it names: the longest of its paths that names one; the rest, its function there.
+        let toks: Vec<&str> = at.split(':').collect();
+        let (owner, rest) = (1..toks.len()).rev().find_map(|n| self.bv_rooted_owner(&toks[..n].join(":")).map(|o| (o, toks[n..].join(":"))))?;
+        let class = bv_class_key(owner.split_once('/').map(|(c, _)| c).unwrap_or(""));
+        let op = bv_lambda_arm(&class, &format!(":{}", rest)).map(str::to_string).unwrap_or(rest);
+        Some(self.send_to_owner(&owner, &op, payload))
+` : `        let _ = (f, payload);
+        None
+`}    }
+
+    // One of our own functions as a value (\`:~h\`), at its root path: the file's \`#<:~h>\`, A's
+    // \`#<:~A:~h>\`, an instance's under the address it was made with.
+    #[allow(dead_code)]
+    fn bv_own_fn(&self, own: &str) -> Value {
+        let at = self.state.get("__scope_at").and_then(|v| v.as_str()).unwrap_or("");
+        Value::String(format!("#<{}{}>", at, own))
+    }
+
     // A local call from \`scope\`, which the callee's \`(:fr)\` reads.
     #[allow(dead_code)]
     fn self_send_at(&mut self, scope: String, op_name: &str, payload: &Value) -> Value { self.call_scope = scope; self.self_send(op_name, payload) }
@@ -2532,6 +2577,11 @@ ${ownerAtArms}        None
     // A local call, its args tagged (bv_call_in).
     fn self_send(&mut self, op_name: &str, payload: &Value) -> Value { self.self_send_msg(op_name, &json!({}), &bv_call_in(payload.clone())) }
     fn self_send_msg(&mut self, op_name: &str, msg: &Value, payload: &Value) -> Value {
+        // One of another actor in the file, by its root path, is called there (bv_rooted_call).
+        if let Some(r) = self.bv_rooted_call(op_name, payload) { return r; }
+        // One of ours by our root path (\`#<:~A:~h>\` in A) is ours.
+        let _own = self.bv_own_at(op_name);
+        let op_name = _own.as_deref().unwrap_or(op_name);
         // A function value is its address, #<:g:@0>: sent to here, it's the arm that answers it.
         let op_name = match op_name.strip_prefix("#<").and_then(|s| s.strip_suffix('>')) {
             Some(at) => ${G.ctx.readsOuter ? 'bv_lambda_arm(&bv_class_key(self.state_owner.split_once(\'/\').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("")), at).or_else(|| bv_lambda_arm("", at))' : 'bv_lambda_arm("", at)'}.unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at)),

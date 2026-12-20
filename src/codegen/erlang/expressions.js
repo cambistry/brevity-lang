@@ -23,6 +23,7 @@ import {
   inferLiteralType,
   erlLambdaUsesOuterRefs,
   erlGenLambdaArgLabel,
+  erlRootedFn,
   erlCaptureSource,
   erlSlotTag,
   erlTypeTag,
@@ -314,7 +315,7 @@ function erlDynArgsOf(ctx, decl, nodes, codes) {
 function erlDynArgOf(ctx, param, node, code) {
   if (!param || !isDynamicTy(param.typeEnc)) return code;
   if (node?.type === 'FnRef' && ctx.actorFnNames.has(node.name)) {
-    return `{bv_dyn, ${erlString(fnAddressOf(node.name))}, ${erlJson(fnValueForm(ctx.actorFns, node.name))}}`;
+    return `{bv_dyn, ${erlRootedFn(ctx, fnAddressOf(node.name))}, ${erlJson(fnValueForm(ctx.actorFns, node.name))}}`;
   }
   const t = heldTy(node);
   if (t === 'Blob') return `bv_dyn_(${code}, <<"Blob">>)`;
@@ -985,7 +986,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'FnRef') {
     // As a value, a function reference is its address (\`#<:~f>\`), as a lambda's is; a call
     // through it reaches the function (self_send).
-    if (ctx.actorFnNames.has(expr.name)) return erlString(fnAddressOf(expr.name));
+    if (ctx.actorFnNames.has(expr.name)) return erlRootedFn(ctx, fnAddressOf(expr.name));
     // A local holding a lambda is its label already, whatever its arity.
     if (ctx.lambdaVarNames.has(expr.name)) return genExpr(ctx, { type: 'Identifier', name: expr.name }, typeEnv, sCtx);
     // A local holding a function value: what the name holds here.
@@ -1208,7 +1209,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'CellAddress') return erlString(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return erlString(actorAddress(ctx.fileName, expr));
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') return erlString(valueAddressOf(expr, expr.address));
+  if (expr.type === 'FnAddress') return erlRootedFn(ctx, valueAddressOf(expr, expr.address));
   throw new Error(`Unsupported Erlang expression: ${expr.type}`);
 }
 

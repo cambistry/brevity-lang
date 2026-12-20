@@ -276,6 +276,10 @@ bv_opre_join_(Ts) -> iolist_to_binary(lists:join(<<":">>, [bv_opre_quote_(T) || 
 bv_opre_under_(<<":">>, Name) -> <<":", Name/binary>>;
 bv_opre_under_(<<":", _/binary>> = A, Name) -> <<":", Name/binary, A/binary>>;
 bv_opre_under_(A, _) -> A.
+bv_under_once_(Inner, Name) ->
+    P_ = <<":", Name/binary, ":">>,
+    N_ = byte_size(P_),
+    case Inner of <<P_:N_/binary, _/binary>> -> Inner; _ -> bv_opre_under_(Inner, Name) end.
 %% Every #<…> in a value, its relative addresses under the child Name.
 bv_under_payload_(B, Name) when is_binary(B) -> case binary:match(B, <<"#<">>) of nomatch -> B; _ -> bv_under_bracketed_(B, Name, <<>>) end;
 bv_under_payload_(L, Name) when is_list(L) -> [bv_under_payload_(X, Name) || X <- L];
@@ -287,7 +291,8 @@ bv_under_bracketed_(<<>>, _, Acc) -> Acc;
 bv_under_bracketed_(<<$\\\\, C, R/binary>>, Name, Acc) -> bv_under_bracketed_(R, Name, <<Acc/binary, $\\\\, C>>);
 bv_under_bracketed_(<<"#<", R/binary>> = B, Name, Acc) ->
     case bv_bracket_close_(R, <<>>) of
-        {Inner_, After_} -> bv_under_bracketed_(After_, Name, <<Acc/binary, "#<", (bv_opre_under_(Inner_, Name))/binary, ">">>);
+        %% One the child wrote at its root path (\`#<:Box:1:~x>\`, a function of its own) is under it already.
+        {Inner_, After_} -> bv_under_bracketed_(After_, Name, <<Acc/binary, "#<", (bv_under_once_(Inner_, Name))/binary, ">">>);
         none -> <<Acc/binary, B/binary>>
     end;
 bv_under_bracketed_(<<C, R/binary>>, Name, Acc) -> bv_under_bracketed_(R, Name, <<Acc/binary, C>>).
@@ -2602,7 +2607,59 @@ bv_answer_outer_op_(From, Class, {bv_fn_value, <<"#<:", Sel/binary>>}, Payload, 
     S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
     Op_ = case (bv_mod_()):bv_lambda_arm_(Class, <<":", S_/binary>>) of nomatch -> S_; A_ -> A_ end,
     bv_answer_own_op_(From, Class, Op_, Payload, Ref);
+%% One by its root path (bv_rooted_send_): ours, its arm answers; the file's actor passes it to the
+%% actor its path names.
+bv_answer_outer_op_(From, _Class, {bv_fn_rooted, F}, Payload, Ref) ->
+    case bv_fn_op_(bv_my_class_(), F) of
+        {op, Op_} -> bv_answer_own_op_(From, bv_my_class_(), Op_, Payload, Ref);
+        rooted ->
+            case bv_outer_() =:= self() andalso bv_rooted_at_(F) of
+                P_ when is_pid(P_), P_ =/= self() -> P_ ! {bv_outer_op, From, <<>>, {bv_fn_rooted, F}, Payload, Ref};
+                _ -> From ! {bv_error, Ref, <<"unhandled">>}
+            end
+    end;
 bv_answer_outer_op_(From, Class, Op, Payload, Ref) -> bv_answer_own_op_(From, Class, Op, Payload, Ref).
+%% A function value's op here (\`#<:~h>\`, \`#<:g:@0>\`, ours by our root path \`#<:~A:~h>\`), or
+%% \`rooted\`: another actor's in the file, by its root path.
+bv_fn_op_(Class, <<"#<:", Sel/binary>>) ->
+    S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
+    case (bv_mod_()):bv_lambda_arm_(Class, <<":", S_/binary>>) of
+        nomatch ->
+            Own_ = case get(bv_scope_at_) of
+                <<":", At_/binary>> when byte_size(At_) > 0 ->
+                    N_ = byte_size(At_),
+                    case S_ of <<At_:N_/binary, ":", R_/binary>> -> {ok, R_}; _ -> none end;
+                _ -> none
+            end,
+            case Own_ of
+                {ok, R2_} -> case (bv_mod_()):bv_lambda_arm_(Class, <<":", R2_/binary>>) of nomatch -> {op, R2_}; A2_ -> {op, A2_} end;
+                none -> case binary:match(S_, <<":">>) of nomatch -> {op, S_}; _ -> rooted end
+            end;
+        A_ -> {op, A_}
+    end.
+%% The actor a function value's root path names, as the file's actor holds it: the longest of its
+%% paths that names one (\`~A\` of \`~A:give:@0\`), or none.
+bv_rooted_at_(<<"#<:", Sel/binary>>) ->
+    Toks_ = binary:split(binary:part(Sel, 0, byte_size(Sel) - 1), <<":">>, [global]),
+    Found_ = [P_ || N_ <- lists:seq(length(Toks_) - 1, 1, -1),
+              P_ <- [(bv_mod_()):bv_rooted_pid_(iolist_to_binary(lists:join(<<":">>, lists:sublist(Toks_, N_))))],
+              is_pid(P_)],
+    case Found_ of [P1_ | _] -> P1_; [] -> none end.
+%% A call through a function value of another actor in the file (\`#<:~A:~h>\`, \`#<:~Box:1:~f>\`):
+%% to the file's actor, which passes it to the actor its path names. Its reply's values, as
+%% bv_up_send_'s.
+bv_rooted_send_(F, Payload) ->
+    Ref_ = make_ref(),
+    Msg_ = {bv_outer_op, self(), <<>>, {bv_fn_rooted, F}, Payload, Ref_},
+    case bv_outer_() =:= self() of
+        true ->
+            case bv_rooted_at_(F) of
+                P_ when is_pid(P_) -> P_ ! Msg_;
+                _ -> error(bv_call_failed)
+            end;
+        false -> bv_outer_() ! Msg_
+    end,
+    bv_up_await_(Ref_).
 %% A function value of the actor that holds us, or of one further up (\`#<..:r:@0>\`,
 %% notes/lambda-address-2026-11-30.md): its call goes to the holder, a level of \`..\` taken off,
 %% and is made there. Its reply's values, as a self_send_re's.
@@ -4004,6 +4061,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'bv_unwire_payload/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_rooted_pid_/1', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'bv_unwire_payload/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

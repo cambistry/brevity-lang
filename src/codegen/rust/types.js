@@ -1069,7 +1069,10 @@ fn bv_under_payload(v: &Value, name: &str) -> Value {
                         inner.push(d);
                     }
                     out.push_str("#<");
-                    if closed { out.push_str(&bv_opre_under(&inner, name)); out.push('>'); } else { out.push_str(&inner); }
+                    // One the child wrote at its root path (\`#<:Box:1:~x>\`, a function of its own) is
+                    // under it already.
+                    let rooted = inner.starts_with(&format!(":{}:", name));
+                    if closed { out.push_str(&if rooted { inner.clone() } else { bv_opre_under(&inner, name) }); out.push('>'); } else { out.push_str(&inner); }
                     continue;
                 }
                 out.push(c);

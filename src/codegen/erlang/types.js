@@ -305,6 +305,16 @@ function erlLambdaUsesOuterRefs(ctx, funcNode) {
 // selector. A non-wire lambda keeps its bare `_lambda_N` local dispatch key
 // (used directly in self_send). The internal `_lambda_N` name is kept for
 // capture keys regardless.
+// A function of the actor's own as a value (`#<:~h>`, a lambda's `#<:give:@0>`), at its root path
+// (notes/addresses-are-rooted-at-the-file-2026-12-19.md): the file's `#<:~h>`, A's `#<:~A:~h>`, an
+// instance's under the address it's made with.
+export function erlRootedFn(ctx, addr) {
+  const own = addr.slice(2, -1);
+  if (!/^:./.test(own)) return erlString(addr);
+  if (ctx.scopeAtRuntime) return `<<"#<"/utf8, (bv_from_(${erlString(own)}))/binary, ">"/utf8>>`;
+  return erlString(`#<${ctx.scopeAt ?? ''}${own}>`);
+}
+
 function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {}) {
   // A body generated again (each clause of a function, say) names the same arm: the lambda has
   // one address, and its captures are put under that arm's name.
@@ -322,9 +332,9 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
   // If there are captures, emit put() calls as side effects before returning the label
   if (freeVars.length > 0) {
     const stores = captures.map(c => `put('_cap_${lambdaName}_${c.name}', ${erlCaptureSource(ctx, c, typeEnv, sCtx)})`).join(', ');
-    return `begin ${stores}, <<"${labelValue}">> end`;
+    return `begin ${stores}, ${wire ? erlRootedFn(ctx, labelValue) : `<<"${labelValue}">>`} end`;
   }
-  return `<<"${labelValue}">>`;
+  return wire ? erlRootedFn(ctx, labelValue) : `<<"${labelValue}">>`;
 }
 
 export {
