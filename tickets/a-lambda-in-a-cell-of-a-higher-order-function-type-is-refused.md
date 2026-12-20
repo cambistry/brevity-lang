@@ -55,5 +55,6 @@ rows that compile are run in the test on js, erlang, rust and browser.
 | `h`'s cell, its lambda's header `: Text` | refused (declared type differs) | refused (signature mismatch) |
 
 Not probed: a handler's (`@`) param of that type (a handler isn't called by its bare name, so the
-test uses a local function), optional and bracketed function-typed inputs. The error's line
-number is one past the source's (line 2 for a one-line source), on `main` too.
+test uses a local function), optional and bracketed function-typed inputs. The error names the
+line after the binding, on `main` too: filed as
+`a-function-signature-mismatch-names-the-line-after-its-binding`.
