@@ -368,6 +368,50 @@ describe('a List of tuples', () => {
     `)).toThrow("a List's elements are values, never a tuple");
   });
 
+  // A List function builds its List of what its function gives: a tuple there is refused too.
+  it('a List function whose function gives a tuple written out is refused', () => {
+    expect(() => compileSource(`
+      @go = (cs List[Text]) -> List.map(cs) (c Text) -> (c, k: 2)
+    `)).toThrow("a List's elements are values, never a tuple");
+  });
+
+  it('one whose function gives a tuple bound in it is refused', () => {
+    expect(() => compileSource(`
+      @go = (cs List[Text]) -> {
+        List.map(cs) (c Text) -> {
+          t = (c, k: 2)
+          t
+        }
+      }
+    `)).toThrow("a List's elements are values, never a tuple");
+  });
+
+  it('one whose function returns a tuple is refused', () => {
+    expect(() => compileSource(`
+      @go = (cs List[Text]) -> {
+        List.map(cs) (c Text) -> {
+          return (c, k: 2)
+        }
+      }
+    `)).toThrow("a List's elements are values, never a tuple");
+  });
+
+  it('one given a function by name that replies a tuple is refused', () => {
+    expect(() => compileSource(`
+      w = (c Text) -> { t = (c, k: 2); return t }
+      @go = (cs List[Text]) -> List.map(cs, &w)
+    `)).toThrow("a List's elements are values, never a tuple");
+  });
+
+  it('a field of a tuple bound in the function is a value: the List stands', () => {
+    expect(() => compileSource(`
+      @go = (cs List[Text]) -> List.map(cs) (c Text) -> {
+        t = (c, k: 2)
+        t.k
+      }
+    `)).not.toThrow();
+  });
+
   it('a value in parens is the value: a List of it stands', () => {
     expect(() => compileSource(`
       @go = {

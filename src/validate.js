@@ -4247,6 +4247,10 @@ function checkListElements(ast) {
     return (Array.isArray(t) ? t : Object.values(t)).some(ofShape);
   };
   const isTuple = (e) => e?.type === 'ObjectConstructor' || e?.type === 'ObjectLiteral';
+  // A List typed by the typed tree: of tuples where its element is a shape of more than one value,
+  // or one with a named value (an empty one is a function's that gives nothing).
+  const isTupleShape = (t) => isShapeEnc(t) && (t.length > 1 || t.some(e => e && typeof e === 'object' && !Array.isArray(e)));
+  const ofTuples = (t) => Array.isArray(t) && t[0] === '%t' && t[1] === 'List' && Array.isArray(t[2]) && t[2].some(isTupleShape);
   // The names a body holds a tuple in: bound to one, or typed to a shape.
   const tuplesIn = (fn) => {
     const names = new Set();
@@ -4265,6 +4269,8 @@ function checkListElements(ast) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(n => walk(n, held)); return; }
     for (const k of ['typeEnc', 'typeNameEnc', 'returnTypeEnc']) if (ofShape(node[k])) refuse();
+    // A value whose type says it's a List of tuples (a List function's whose function gives one).
+    if (ofTuples(node.ty)) refuse();
     if (Array.isArray(node.params) && node.body) held = new Set([...held, ...tuplesIn(node)]);
     if (node.type === 'ListLiteral') {
       for (const el of node.elements || []) {
