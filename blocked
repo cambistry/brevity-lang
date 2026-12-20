@@ -6,5 +6,4 @@ an-inner-actor-names-the-actor-around-it-by-its-root-path
 a-port-constructor
 a-port-actor
 a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
-list-sort-given-a-function-by-name-says-the-name-is-not-defined
 a-lambda-passed-to-another-actor-is-refused-by-a-reading-param
