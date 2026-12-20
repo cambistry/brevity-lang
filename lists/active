@@ -7,5 +7,4 @@ the-reader-takes-an-unreduced-inner-ty
 a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang
 a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
-a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
