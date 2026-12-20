@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound
+commit: https://github.com/cambistry/brevity-lang/commit/80cdc7e7de975abeb91f09d3afac21bfab1946c9
 ---
 # Rust: a lambda of no params with a braced body, called as the tail, is unbound
 
