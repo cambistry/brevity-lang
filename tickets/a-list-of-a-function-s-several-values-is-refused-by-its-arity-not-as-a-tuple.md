@@ -65,3 +65,36 @@ only the wording differing.
 | `[P("a", k: 2)]`, a held `P` twice, `List.map` to `P` | build | build; the map run on every target |
 
 Not probed: a reduce (`List.reduce` isn't a List function here), the deferred path.
+
+## Sent back from review (2026-12-20)
+
+A regression: a List literal holding a call of several values compiles, where `main` refuses it.
+
+```brevity
+pair = () -> (1, 2)
+@go = { xs = [pair()]; return xs }
+@typed = { xs List[Integer] = [pair()]; return xs }
+```
+
+| shape | `main` (81e3ba5e3) | branch |
+|---|---|---|
+| `xs = [pair()]` | refused, "a List's elements are values, never a tuple" | compiles; js `ex: { go: "'_': the destructure got 2 values for 1" }`, erlang the same for `'xs'` |
+| `xs List[Integer] = [pair()]` | refused | compiles; the same at runtime |
+
+`checkListElements` narrowed `main`'s `ofTuples(node.ty)` (any node whose type is a List of
+tuples) to `node.fn && ofTuples(node.ty)` (a List function's), so a literal's element that is a
+call is no longer refused.
+
+Decision (the user, 2026-12-20): Open 1 of `notes/tuple-is-the-supertype-of-terms-2026-12-19.md`
+is confirmed as refused: a map whose function replies a literal tuple builds no `List[Tuple]` (the
+literal is no `Tuple(…)`). The branch's refusals and their reason ("a List's element is one
+value") stand.
+
+Before readying again:
+
+1. Refuse a List element that is a call of several values, typed List or not, as `main` does, in
+   the new wording ("'pair()' replies 2 values, and a List's element is one value").
+2. A compile-error test for each of the two shapes above.
+3. Probe the general path again: a call of several values as an element at file level, in a
+   class's function, in a lambda, nested (`[[pair()]]`), and spread (`[...pair()]`, if it's a
+   form).
