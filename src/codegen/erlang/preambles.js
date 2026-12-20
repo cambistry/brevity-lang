@@ -2612,7 +2612,15 @@ outer_self_send(Level, Op, Payload, Silent) ->
     end,
     case Silent of
         true -> bv_object_pack([]);
-        false -> receive {bv_reply, Ref_, V_} -> bv_object_pack(V_); {bv_error, Ref_, _} -> error(bv_call_failed) end
+        false -> bv_outer_await_(Ref_)
+    end.
+%% While it waits, the actor it asked may call a function value of ours it was given
+%% (\`#<:~K:1:lam!:@0>\`): answered, and the wait goes on.
+bv_outer_await_(Ref) ->
+    receive
+        {bv_reply, Ref, V_} -> bv_object_pack(V_);
+        {bv_error, Ref, _} -> error(bv_call_failed);
+        {bv_outer_op, OFrom_, OClass_, OOp_, OPayload_, ORef_} -> bv_answer_outer_op_(OFrom_, OClass_, OOp_, OPayload_, ORef_), bv_outer_await_(Ref)
     end.
 bv_answer_outer_op_(From, _Class, {<<"$set">>, Token} = Op, Payload, Ref) when Token =/= null ->
     case bv_forwards_(Token) of

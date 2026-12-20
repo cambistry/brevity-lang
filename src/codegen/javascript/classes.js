@@ -1365,6 +1365,16 @@ ${actor.spawnable ? `
     return typeof up === 'string' ? up + ':' + at : null;
   }
 
+  // A function value of ours (\`#<:lam!:@0>\`, \`#<:local:g>\`) as the file sees it: at our root path
+  // (\`#<:~kk:lam!:@0>\`), as one comes back to it from us (_fromChild). One no arm of ours answers
+  // (a value we hold, another actor's) goes as it is.
+  _rootedOwn(v) {
+    if (typeof v !== 'string' || !v.startsWith('#<:') || v === '#<:>' || !v.endsWith('>')) return v;
+    if (this._armOf(v.slice(3, -1)) === undefined) return v;
+    const at = this._rootPath();
+    return typeof at === 'string' ? '#<' + at + v.slice(2) : v;
+  }
+
   // A call through a function value of an actor in the file (\`:~A:~h\`, \`:~Box:1:~f\`), by its root
   // path, delivered: to the actor under us it names, or up to the file's actor. False for one of
   // our own, or an address that isn't a function's.

@@ -1024,6 +1024,10 @@ export function genExpr(ctx, expr) {
     ctx.usesChildSend = true;
     const name = expr.callee.name;
     const genArg = arg => {
+      // A class's function value goes up as the file sees it: at its address from the file's root
+      // (`#<:~kk:lam!:@0>`, _rootedOwn).
+      if (arg.type === 'Function' && ctx.currentActor?.name) return `this._rootedOwn(${genLambdaArgLabel(ctx, arg, { wire: true })})`;
+      if (arg.type === 'FnRef' && ctx.currentActor?.name) return `this._rootedOwn(${genExpr(ctx, arg)})`;
       if (arg.type === 'Function') return genLambdaArgLabel(ctx, arg);
       return CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
     };
