@@ -2020,7 +2020,9 @@ function genFunctionCallExpr(ctx, expr, typeEnv, sCtx) {
     const directCall = namedBag
       ? `(${callee})(${[...posArgs, ...Object.values(namedBag.fields).map(v => genExpr(ctx, v, typeEnv, sCtx))].join(', ')})`
       : `(${callee})(${posArgs.join(', ')})`;
-    return `case is_binary(${callee}) of true -> ${erlOneOf(ctx, `self_send(${callee}, ${selfSendPayload})`)}; false -> ${directCall} end`;
+    // Sent to ourself: a class's instance its own self-send, as its other self-sends are.
+    const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
+    return `case is_binary(${callee}) of true -> ${erlOneOf(ctx, `${send}(${callee}, ${selfSendPayload})`)}; false -> ${directCall} end`;
   }
   if (namedBag) {
     const namedArgs = Object.values(namedBag.fields).map(v => genExpr(ctx, v, typeEnv, sCtx));

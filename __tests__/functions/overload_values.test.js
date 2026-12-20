@@ -60,6 +60,20 @@ describe('an overload as a value, and a tuple of functions', () => {
       return lc(n), ld(1)
     }
     @lambdaSwap! = { lc <- (m Integer) -> "z" }
+    term Hf(fn: () -> (Integer))
+    Bx = *() -> {
+      e *(Integer) -> (Text) = (n Integer) -> "e"
+      bh *Hf = Hf(fn: () -> 9)
+      @run = (n Integer) -> e(n)
+      @runTerm = { return bh.fn() }
+      @swap! = (k Integer) -> { e <- (n Integer) -> "w" }
+    }
+    @viaClass = (n Integer) -> { return Bx().run(n), Bx().runTerm() }
+    @viaClassSwapped = (n Integer) -> {
+      b = Bx()
+      b.swap!(1)
+      return b.run(n)
+    }
     @group = { return (0 -> "z", (s Text) -> s) }
     @held = {
       h = (0 -> "z", (s Text) -> s)
@@ -114,6 +128,15 @@ describe('an overload as a value, and a tuple of functions', () => {
       { output: { id: '2', re: '#<:>', ty: '*', to: 'c' } },
       { input: { id: '3', op: { lambdaCell: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: ['z', 6], ty: ['Text', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a class\'s cell holds its own lambda, beside the file\'s, and one written to it; a term\'s lambda in a class\'s cell', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { viaClass: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: ['e', 9], ty: ['Text', 'Integer'], to: 'c' } },
+      { input: { id: '2', op: { viaClassSwapped: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: 'w', ty: 'Text', to: 'c' } },
     );
   });
 

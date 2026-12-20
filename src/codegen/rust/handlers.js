@@ -521,12 +521,15 @@ function lambdaValueLine(expr, retType, typeEnv) {
 // Whether a body binds a name of its own before its value.
 const bindsLocals = (body) => (body || []).some(s => ['Assign', 'TypedAssign', 'RefDecl', 'DestructureAssign', 'ListDestructure'].includes(s?.type));
 
-function genRustLambdaArms(start, privateFns) {
+// `earlier`: the indexes of handlers registered before `start` that are these arms' too (a class's cell
+// lambdas, registered as its init was made).
+function genRustLambdaArms(start, privateFns, earlier = []) {
   const arms = [];
   // Add lambda handler arms (registered during call site codegen + pre-init)
   // Use index loop since nested lambdas may add new handlers during iteration
   const lambdaEntries = [];
-  for (let li = start; li < G.ctx.lambdaHandlers.length; li++) {
+  const indexes = function* () { yield* earlier; for (let li = start; li < G.ctx.lambdaHandlers.length; li++) yield li; };
+  for (const li of indexes()) {
     const lh = G.ctx.lambdaHandlers[li];
     if (lh.fn.emptyOverload) continue;
     const { name, fn: fnNode, captures } = lh;
@@ -1154,6 +1157,17 @@ function genRustChildDispatch(actor) {
   for (const [n, t] of outerTypesOf(actor)) if (t !== undefined && !classTypes.has(n)) classTypes.set(n, t);
   // Lambdas its methods lift are its own: their arms are here, with its state in.
   const lambdaStart = G.ctx.lambdaHandlers.length;
+  // A lambda its cells hold (a cell's first value, a term's field there) is its own too: registered
+  // before its arms are, so it has one, as the file's cell lambdas do (program.js _preInitLambdas).
+  const cellFns = [];
+  const cellLambdas = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(cellLambdas); return; }
+    if (node.type === 'Function') { cellFns.push(node); rustLambdaValue(node, classTypes); return; }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc') cellLambdas(v);
+  };
+  for (const st of actor.initBody || []) if (st.type === 'StateAssign') cellLambdas(st.value);
+  const earlierCellLambdas = G.ctx.lambdaHandlers.map((h, i) => (i < lambdaStart && cellFns.includes(h.fn) ? i : -1)).filter(i => i >= 0);
   const arms = [
     ...publicFns.map(h => genRustChildPublicFn(h, eCtx, classTypes, true, publicFns.filter(o => o.name === h.name).length > 1)),
     ...privateFns.map(h => genRustChildPublicFn(h, eCtx, classTypes, false, privateFns.filter(o => o.name === h.name).length > 1)),
@@ -1181,7 +1195,7 @@ function genRustChildDispatch(actor) {
     arms.push(`            "$as" if ${guard} => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                if bv_from_wire_caller(from) { self.wire_tag = Some(${tag}); }\n            }`);
   }
   // Each in handle_op's shape (`re`, `ty_re`, `handled`), run as a closure here.
-  const lambdaArms = genRustLambdaArms(lambdaStart, privateFns).map((arm) => {
+  const lambdaArms = genRustLambdaArms(lambdaStart, privateFns, earlierCellLambdas).map((arm) => {
     const m = /^(\s*"[^"]*"(?: if [^\n]*?)?) => \{\n([\s\S]*)\n\s*\}$/.exec(arm);
     if (!m) throw new Error(`unexpected lambda arm shape: ${arm.slice(0, 80)}`);
     return `${m[1]} => {

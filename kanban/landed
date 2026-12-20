@@ -840,3 +840,4 @@ a-function-replying-a-value-as-blob-is-typed-text
 rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused
 a-recursive-function-with-a-clause-added-overflows-the-compiler
 an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is
+erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong
