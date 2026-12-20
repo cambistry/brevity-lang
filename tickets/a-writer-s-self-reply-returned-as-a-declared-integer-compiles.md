@@ -54,3 +54,19 @@ Compiled on js, erlang and rust, alike on each (`main` 165220cf9, the branch).
 | `mk = () : K -> { return k }`, an instance | ok | ok |
 
 Not run: what the refused shapes replied on `main` (each now a compile error).
+
+## Sent back from review (2026-12-20)
+
+`return bump!(1)` declared `: Integer` is refused. Three paths that return a writer's self still
+compile, though their Text versions are refused on main:
+
+| shape | branch | the Text version, main |
+|---|---|---|
+| a braced tail, `f! = () : Integer -> { bump!(1) }` | compiles; js, erlang `ex: "as Integer: got Text"` | `{ c <- 1; "x" }` refused |
+| an if-expression, `return if (x > 0) bump!(x) else 0` | compiles; `ex: error` | refused ("a path returns Text \| Integer") |
+| a tuple element, `: (Integer, Integer)` with `return (bump!(1), 2)` | compiles; `ex: error` | `("a", 2)` refused |
+
+`actorAsScalar` matches only a type that is exactly `'Actor'`, and the tail isn't checked.
+
+1. Refuse all three: the tail value, a union holding `Actor`, a tuple's element; a compile-error
+   test of each, where the existing ones are.

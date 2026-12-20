@@ -76,3 +76,28 @@ Compiled on js. The runtime rows ran on js, erlang, rust and browser through the
 | a cell of a higher-order type, `ap *(f: (Integer) => (Integer)) -> (Integer) = (f: …) : Integer -> 1` | refused: malformed literal signature | the same; filed `a-lambda-in-a-cell-of-a-higher-order-function-type-is-refused` (Exterminate) |
 
 Not probed: a class's cell, a `=> self` or `=> .` cell. The js project is green (390 suites).
+
+## Sent back from review (2026-12-20)
+
+A `=>` cell takes a writing lambda, every target. Three gaps:
+
+1. A file-level typed bind of a writing type compiles but builds invalid js and erlang:
+   `f! () => (Integer) = () -> { bump!(6); return c }`: js SyntaxError (`#b_f!`), erlang .erl
+   syntax error; rust replies 6. (In a body: 6 on js and erlang.)
+2. A `=>` cell given bare to a `->` param makes a reading handler write:
+
+   ```brevity
+   ar = (k () -> (Integer)) : Integer -> k()
+   @hidden = { return ar(cw) }
+   ```
+
+   `c` goes 10 → 11 on every target. `ar(&k)` of a `=>` param is refused ("'&k' writes"), main and
+   branch.
+3. Cells typed `=> self`, `=> .` and `=> ()` still take no lambda (params of those types do), and
+   nothing is filed.
+
+Steps:
+1. Valid js and erlang for a file-level `!` typed bind of `=>` type; a runtime test, every target.
+2. Refuse a `=>` cell (any `=>` name) given to a `->` slot, as `&k` is; a compile test, `cr <- k` of
+   a `=>` param included.
+3. `=> self`, `=> .`, `=> ()` cells take a lambda, with runtime tests; or file it and name it here.

@@ -54,3 +54,20 @@ shape compiled on `main`.
 | `&c` of a file cell | refused ("use '*c'") | the same |
 
 Not probed: a reference to an actor's field (`&a.b`), which isn't a `FnRef`.
+
+## Sent back from review (2026-12-20)
+
+A nullable value still takes a reference:
+
+```brevity
+@r = (k Text | null) -> &k
+@s = (k Integer | null) -> { h = &k; return 1 }
+```
+
+Both compile on main and on the branch, every target. The `FnRef` check counts `m === 'null'`, but
+the type is `['%or', 'Text', null]` (a JS `null`), so the null member counts as maybe a function.
+
+1. Count a `null` member as a value: `&k` of `T | null` refused for a non-function `T`; `((F)) | null`
+   stays a reference.
+2. Compile-error tests for `k Integer | null` (bound) and `k Text | null` (replied).
+3. Optional: `&P` of a term's own name reads "'P' is a 'P'"; say it's a term.

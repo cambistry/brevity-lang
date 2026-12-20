@@ -77,3 +77,29 @@ noted (js and erlang, by the tests).
 | `g! = () : Integer -> bump!(1)` (`bump!` replies self) | refused | compiles: filed `a-writer-s-self-reply-returned-as-a-declared-integer-compiles` (the braced form compiles on `main`) |
 
 Not probed: a `.` local written as an expression (the same check), a lineal body.
+
+## Sent back from review (2026-12-20)
+
+`g = () -> bump!(1)` is refused and `g! = …` runs, every target. A `.` local written as an
+expression now compiles, and on rust its write doesn't run:
+
+```brevity
+@h! = () -> {
+  g. = () -> bump!(13)
+  g.()
+  return c
+}
+```
+
+| | main | branch |
+|---|---|---|
+| `g. = () -> bump!(13)` | refused ("'@h!' never writes") | js 13, erlang 13, rust `c` unchanged |
+| `g. = () -> { bump!(11) }` braced | 11, all | 11, all |
+
+The parser's settle pass covers only names ending `!`.
+
+1. Settle a `.` local's expression body as a `!` one's.
+2. A runtime test of `g. = () -> bump!(n)` called, every target.
+
+`rust-a-typed-bang-local-s-braced-tail-value-doesn-t-build` (Accepted) relies on this branch's js
+`Reply` change and lands after it.

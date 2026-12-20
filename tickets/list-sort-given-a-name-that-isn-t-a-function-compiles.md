@@ -71,3 +71,31 @@ Compiled on js, erlang and rust, alike on each, `main` (89d550377) and the branc
 
 Found: `&k` of a non-function compiles elsewhere (`h = &k`): filed
 `a-reference-to-a-name-that-isn-t-a-function-compiles`.
+
+## Sent back from review (2026-12-20)
+
+The ticket's case is fixed, but the new refusal is false for an untyped name that holds a
+function:
+
+```brevity
+inc = (a Integer) -> a + 1
+@g = (xs List[Integer]) -> {
+  h = &inc
+  return List.sort(xs, &h)
+}
+```
+
+| shape | main | branch |
+|---|---|---|
+| `h = &inc; List.sort(xs, &h)` | "'h' is not defined" | "'h' isn't a function" |
+| `h = mk()` (mk replies a function); `h = c` (c a function param) | "not defined" | "'h' isn't a function" |
+| `List.map([…], (f) -> List.sort(xs, &f))`, untyped lambda param | "not defined" | "'f' isn't a function" |
+
+`h(x)` and `List.map(xs, &h)` compile on both. Any bind whose value isn't a `Function` literal and
+has no `%f` type is recorded as a value.
+
+1. A name is a non-function only where its type is known not to be a function: a `FnRef` value
+   takes its target's type; better, settle every name from the typed tree.
+2. A runtime test of `h = &inc; List.sort(xs, &h)` on every target.
+3. Nits: a local rebinding a file function's name reports "isn't a function" ahead of "Cannot
+   re-bind"; a term is shown "a P" here and "a 'P'" in `a-reference-to-a-name-that-isn-t-a-function-compiles`.

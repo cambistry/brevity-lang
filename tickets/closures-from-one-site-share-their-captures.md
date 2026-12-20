@@ -95,3 +95,50 @@ Run on js, erlang and rust. `main` is origin/main 165220cf9.
 | `closure_address`, `closure_captures`, `closure_subscribe_interop`, `lambda_captures_per_call`, `lambda_value` | | | pass, every target |
 
 Not probed: a closure that captures, subscribed to (`$sub` at its address).
+
+## Sent back from review (2026-12-20)
+
+The ticket's bug is fixed on every target (`make!(1,0)`, `make!(2,1)`: `callA` 1, `callB` 2).
+Three faults:
+
+1. **Regression: any `<site>:<digits>` is answered.** `_bv_arm`/`_bv_cap_key` (js), `bv_cap_arm_`
+   (erlang), `bv_cap_arm` (rust) map any numeric suffix to the site's arm.
+
+   ```brevity
+   @nc = (y Integer) -> {
+     g = (x Integer) -> x + 1
+     return &g
+   }
+   ```
+
+   | request | main | branch |
+   |---|---|---|
+   | `:nc:g:5` (a site capturing nothing) | unhandled (js, erlang) | 2 |
+   | `:recur:g:99` (never made) | unhandled, all | another construction's captures (js 8, erlang 7, rust 8) |
+   | `:recur:g` (a capturing site's bare path, no value's address now) | 8 | answers (erlang 7) |
+
+2. **js: a recursive capturing closure reads the last construction's captures.**
+
+   ```brevity
+   @recur = (n Integer) -> {
+     g = (k Integer) -> {
+       if (k == 0) { return n }
+       return g(k - 1)
+     }
+     return &g
+   }
+   ```
+
+   After `recur(7)`, `recur(8)`: a request to `:recur:g:1` with `g: 2` replies js 8; erlang, rust 7.
+   The self-call goes by the site path with no `_cap`.
+
+3. **erlang, rust: the construction note is never cleared.** `bv_cap_at_` / `BV_CAP_AT` outlive the
+   call; their recursion is right only because the note is still set, and a later call with no id
+   reads the last noted.
+
+Steps:
+1. Answer `<site>:<id>` only for a construction that exists, at a site that captures; anything
+   else is refused as main does (a capturing site's bare path included). A test of each refusal.
+2. A capturing closure's call to itself is its own construction's: a `recur` step in
+   `closures_per_construction.test.js` (request `:…:1` after a second construction, the first's value).
+3. Scope the erlang and rust note to the arm's call.

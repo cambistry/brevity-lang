@@ -45,3 +45,27 @@ Run on js, erlang and rust, alike on each (a scratch test; `main` 165220cf9 in a
 | a call's value, `C(Text.upper("ab"))` | `"AB"` | 4 |
 | an Integer name, `C(n)` | 7 | 7 |
 | an Integer literal into a Decimal clause, `D(3)` (`D << (t Text)`) | 1 | 1 |
+
+## Sent back from review (2026-12-20)
+
+`C(t)` with `t Text` now takes the Text clause, every target. Two faults:
+
+1. **Regression, every target: a widening match beats an exact clause after it.**
+
+   ```brevity
+   D = (x Decimal) -> *{ @get = { "dec" } }
+   D << (n Integer) -> *{ @get = { "int" } }
+   @go = { D(3).get() }
+   ```
+
+   main "int", branch "dec" (`assignable(Integer, Decimal)` matches first). A function overload
+   takes the exact clause: `f = (x Decimal) -> { "dec" }`, `f << (n Integer) -> { "int" }`, `f(3)` and
+   `f(n)` reply "int" on main. Constructors should agree.
+2. **rust: in a lambda.** `h = (x Text) -> { C(x).get() }; h(t)` errors on rust (main and branch);
+   js and erlang 4. A non-overloaded constructor there works, so the rust lambda path skips the
+   picker.
+
+Steps:
+1. Prefer the exact clause, as function overloads do (or share their matcher); a runtime test of
+   `D(3)` with the Decimal clause first, replying "int".
+2. Fix the rust lambda path; test it.

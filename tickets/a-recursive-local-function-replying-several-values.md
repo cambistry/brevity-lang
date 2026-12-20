@@ -60,3 +60,28 @@ Run on js, erlang and rust (a scratch test; `main` 165220cf9 in a scratch worktr
 
 Not changed: a guard after a bind of a recursive call (`r = fact(k - 1)` first) recurses on every
 target, as the program says.
+
+## Sent back from review (2026-12-20)
+
+`span`'s recursion runs on every target (`[1, 10]`). One regression, erlang:
+
+```brevity
+@gbg = (n Integer) -> {
+  f = (k Integer) -> {
+    if k <= 0 { return 0 }
+    m Integer = k - 1
+    if m == 0 { return 100 }
+    return m
+  }
+  v Integer = f(n)
+  return v
+}
+```
+
+main 0 / 100 / 4 (n = 0 / 1 / 5), every target; branch erlang doesn't build (`variable 'M__1' is
+unbound`). With `body[0]` a guard, every bind moves into the chain's final branch, after the later
+guards that read it. Rust places binds after the leading guards and is right.
+
+1. erlang: each bind before the guard after it (as rust does, or by statement index as a handler's
+   `hasLeadingGuard` path).
+2. The guard–bind–guard shape, recursive and not, in `recursion.test.js`, every target.

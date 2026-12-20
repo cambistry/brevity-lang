@@ -63,3 +63,18 @@ Scratch tests, then the test itself, on the branch and on `main` 165220cf9 (scra
 "Not seen apart": on `main` the test stops at its first step. The guard, named slot and lambda on
 js and erlang, with only the reply field lowered: guard js `ex: error`; named and lambda the
 File's address as Text, every target.
+
+## Sent back from review (2026-12-20)
+
+`(n Text) : Text -> open(n)` is asked `$as`, every target. Two faults:
+
+1. **Regression, rust:** `@m = { return List.map([1], (i Integer) : Text -> mkOne()) }` built on main
+   (replying the address) and now fails cargo (E0308, `let …: String = asraw28_v`), taking the
+   file's every handler down. The lambda rewrite makes the typed bind of a class instance in a
+   List lambda that `rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build`
+   (Accepted) fixes; with its `src` on top, `re: "one"`.
+2. **No test of a class instance:** the only test is fs-only, so browser never runs the change.
+
+1. Rebase onto that ticket once it lands.
+2. A shared (non-fs) test: `List.map([1], (i Integer) : Text -> mkOne())`, `rd = () : Text -> mkOne()`,
+   `rn = () : (t: Text) -> (t: mkOne())`.

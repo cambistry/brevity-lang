@@ -53,3 +53,11 @@ Compiled on rust, erlang and js (`main` c253f0f49, the branch); run by the tests
 
 Not probed: a typed `!` local passed to a List function (`&g!` of a body's `!` function is refused,
 `a-body-s-writing-local-function-passed-by-reference`).
+
+## Accepted (2026-12-20), note
+
+On js a typed `!` local whose tail is settled to a `Reply` replies self: `g! = (x Integer) : Integer
+-> { c <- x }`, `v Integer = g!(4)` gives js `#<:>`, erlang and rust 4; `{ put!(1) + 1 }` the same
+(main too). `a-local-function-written-as-an-expression-that-writes-needn-t-be-named-bang`'s js
+`Reply` change in `genFunctionBodyCode` fixes it (4, 2): land after it, and add a js-reading
+runtime step of a tail write and an arithmetic tail (`{ put!(1) + 1 }`) there or here.

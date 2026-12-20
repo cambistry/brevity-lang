@@ -12,3 +12,5 @@ erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors
 rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build
 test-same-named-recursive-local-functions-in-two-functions-on-every-target
 a-private-function-s-rest-param-refuses-named-args
+a-class-profile-s-bare-positional-type-is-read-as-a-param-name
+rust-a-typed-bang-local-s-braced-tail-value-doesn-t-build

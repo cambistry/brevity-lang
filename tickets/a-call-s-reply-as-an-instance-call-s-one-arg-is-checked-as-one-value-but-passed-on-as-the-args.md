@@ -79,3 +79,28 @@ Run on js, erlang and rust; `main` is the same on all three.
 
 Not probed: a forwarded reply into a remote service's call over opre. A sole arg of one value is
 unchanged; the js project is green.
+
+## Sent back from review (2026-12-20)
+
+Decided with the user: a forwarded reply's named field with no receiver is dropped, not
+refused (notes/tuple-is-the-supertype-of-terms-2026-12-19.md). `g` is arity 1, and `two()`'s
+reply destructures as one positional.
+
+```brevity
+g = (x Integer) -> x
+two = () -> (1, k: 2)
+@go = { g(two()) }
+```
+
+| | main js / erlang / rust | branch |
+|---|---|---|
+| `g(two())` | ex / 1 / 1 | refused, "Got 1 positional, named: k", all |
+| `List.map([1], (i Integer) -> g(mixed()))` | refused | js, erlang "y"; rust `ex: "as Integer: got null"` |
+
+The rust failure is an older bug: `List.map([1], (i Integer) -> { x, b: y = mixed(); return x })`
+replies the same ex on rust on main (js 7). Filed:
+`rust-a-destructure-in-a-list-function-s-lambda-replies-null` (To Do).
+
+1. `g(two())` replies `1` on every target; a runtime test.
+2. Keep `forwarded`'s refusal (all named, no positional for `x`): that's a count, not a dropped field.
+3. The `List.map` forwarding shape in the test, once the filed rust bug is fixed (or fix it here).

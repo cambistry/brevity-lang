@@ -63,3 +63,27 @@ each.
 | a param `(apply Text)` beside a file `apply` | ok | ok |
 | a file `allOf = (...ys)`, `allOf(1, k: "y")` | refused | `[1, { k: 'y' }]` on each |
 | a local `w = (...a) -> a["k"]`, `w(1, k: "n")` | `"n"` | `"n"` |
+
+## Sent back from review (2026-12-20)
+
+The ticket's ask is done (a local function's call and an expression lambda's call are checked).
+But `clauseAccepts` now lets any positional rest take named args, a rest after a param included:
+
+```brevity
+after = (n Integer, ...xs) -> xs
+@go = { after(1, k: "y") }
+```
+
+main refuses it; the branch replies `{k: "y"}` on every target. What a rest after a param holds
+is the open question of `a-rest-param-after-another-param` (Exterminate), not this ticket's.
+`a-private-function-s-rest-param-refuses-named-args` (Accepted) takes a lone rest only
+(`sigPosRest && sigPos.length === 0 && sigNamed.length === 0`) and edits the same `clauseAccepts`
+line and `rest_param_whole.test.js` script.
+
+1. Narrow the rest change to a lone rest; `after(1, k: "y")` stays refused.
+2. Rebase onto `a-private-function-s-rest-param-refuses-named-args` once it lands: one
+   `clauseAccepts` change, one set of rest tests (`viaFnNamed` folded into its steps).
+3. Optional: a call to a local function is checked against the bind in force where it's written.
+   With `apply = (n Integer) -> n`, `a Integer = apply(1)`, then `apply = (s Text) -> s`, the branch
+   refuses the correct `apply(1)`. (The rebind itself should be refused: a function name is
+   never bound again, 2026-12-19.)

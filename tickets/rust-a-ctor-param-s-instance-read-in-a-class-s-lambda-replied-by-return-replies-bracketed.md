@@ -54,3 +54,24 @@ worktree).
 | the lambda's tail `g()` | 2 / 2 / `[2]` (the ticket said 2) | 2 |
 | a class's own instance (`kb`), `return g()` | 2 / 2 / `[2]` | 2 |
 | two values, `return held.f(), held.g()` | `[2, 2]`, all | `[2, 2]` |
+
+## Sent back from review (2026-12-20)
+
+`return g()` over `b.n` replies 2 on rust. The fix takes `.one()` of every instance call's reply,
+and so breaks one that replies several:
+
+```brevity
+Box = (n Integer) -> *{ @pair = { return @n, 3 } }
+K = (b Box) -> *{
+  @pl = {
+    g = () -> { return b.pair() }
+    return g()
+  }
+}
+```
+
+rust: main `[[2,3]]` (the ticket's bug), branch `ex: error`; erlang `[2,3]`.
+
+1. `.one()` only where the instance call replies one value; several pass on as the reply.
+2. `return b.pair()` in the lambda in `instance_cell_reads.test.js`, `re: [2, 3]`. js errors there,
+   main too: fix it or file it and name it.

@@ -59,3 +59,25 @@ Run on js, erlang and rust, `main` (origin/main at the branch point) beside the 
 Not probed: a typed bind (an overload's type as a name's annotation), and positional or named
 args into the call through it beyond one positional. The lambda an instance passes as an arg is
 `a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted`'s, untouched here.
+
+## Sent back from review (2026-12-20)
+
+`b.mk()` goes out `%f`, rooted, every target. One regression, erlang and rust: `isDynamicTy`
+false for every `%f` sends a function value out with its declared type where it's wider than the
+value.
+
+```brevity
+g5 = () -> 5
+id = (f () -> (Anything)) -> f
+@viaId = { return id(&g5) }
+```
+
+main erlang and rust: `ty: ['%f', { re: ['Integer'], writes: false }]` (the value's); branch:
+`re: ['Anything']`. A `ty` is the value's real type, never `Anything`
+(notes/every-name-is-typed-2026-12-08.md). The overload's `args: ['Anything']` (its `else`) is
+its real type and is right.
+
+1. Keep the value's own tag where the declared function type is wider; an overload whose `else`
+   takes `Anything` still goes out `%f`.
+2. `viaId` in the test, every target. js replies `re: ['Anything']` there on main: fix it here or
+   file it and name it.

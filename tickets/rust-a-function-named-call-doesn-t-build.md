@@ -97,3 +97,21 @@ rust (a scratch test).
 | a local `u_x Integer = 3`, `u_x + 1` | 4 | 4 |
 | a param `(u_k Integer)`, `u_k + 1` | 5 | 5 |
 | a cell `u_c *Integer`, written and read | 2 | 2 |
+
+## Sent back from review (2026-12-20)
+
+Both points of the 2026-12-19 send-back are met. One regression, rust:
+
+```brevity
+K = (u_seed Integer) -> *{ @get = { u_seed } }
+B = (bv_seed Integer) -> *{ @get = { bv_seed } }
+@k = { K(3).get() + B(4).get() }
+```
+
+main replies 7; the branch doesn't build (E0425 "cannot find value `u_seed`", `bv_seed`) at
+`self.state.insert("b_u_seed".to_string(), bv_bigint_to_value(&u_seed))`: the binding is escaped
+(`u_u_seed`), the state store reads the raw name.
+
+1. Route the constructor param's state store through `rustIdent`; check every other raw-name
+   writer in `src/codegen/rust/program.js` (`initParams` / `constructorParams` inserts, `stateKey`).
+2. `K` and `B` above in `names_the_runtime_uses.test.js`, replying 7, every target.

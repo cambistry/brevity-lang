@@ -53,3 +53,7 @@ Compiled (js) on `main` 165220cf9 and the branch; the param form run on every ta
 | `(start Integer)`, a named one | an `Integer` param | the same |
 
 Not probed: a file header's dependency (a `*` header refuses DI; no other header form takes one).
+
+## Accepted (2026-12-20)
+
+With follow-up `a-profile-s-positional-param-s-type-isn-t-checked-at-the-call` (To Do).
