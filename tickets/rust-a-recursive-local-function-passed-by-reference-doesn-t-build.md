@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-recursive-local-function-passed-by-reference-doesn-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/dc0cd120ef6aba9485dcc1b378dd68f56abe8917
 ---
 # Rust: a recursive local function passed by reference doesn't build
 
