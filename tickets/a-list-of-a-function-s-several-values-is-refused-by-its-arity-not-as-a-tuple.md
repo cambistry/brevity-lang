@@ -30,12 +30,37 @@ stands; its reason is that an element is one value.
 - Not here: a named field written and not received (`t = (c, k: 2)`), `Tuple(…)`, and the note's
   open items.
 
-## Blocked
+## Done
 
-Waits on `rust-a-map-whose-lambda-s-value-is-a-tuple-bound-in-it-is-refused` landing (Accepted,
-not on `main`): it adds the `checkListElements` refusal of a List built from a function's several
-values that this ticket rewords. The user chose (2026-12-19) to wait for it to land in Accepted's
-order rather than move it up or build on its branch.
+- src/validate.js `checkListElements`: each refusal says what it refused and how many values,
+  resting on the 2026-12-19 note ("a List's element is one value"):
+  - `the List function's function replies 2 values, and a List's element is one value`
+    (`'w' replies …` for one given by name);
+  - `a tuple written in a List is 2 values, …` (`… is a named value, and a List's element is one
+    value, unnamed`; `… is no value, …` for `()`);
+  - `'t' holds 2 values, …` (a name holding one);
+  - `'List[(Integer, k: Text)]' takes elements of 2 values, …` (a type written; one inferred is
+    refused where its value is made).
+- Tests: `core_types/list_validation.test.js`'s describe rests on the note, each case with its
+  message; a runtime describe, `List.map(cs, (c Text) -> P(c, k: 2))` replying a List of `:P`,
+  green on js, erlang, rust and browser. `clause_lists`'s `[(), ()]` case and
+  `object_put_get`'s comment follow. The js project green (387 suites).
 
-Done: nothing beyond the worktree (`.worktrees/<slug>`, `t/<slug>` from `origin/main`).
-Next: once it lands, rebase onto `main` and do the Want list.
+### Probed
+
+Compiled on js, `main` (81e3ba5e3) and the branch: the same sources refused and accepted on both,
+only the wording differing.
+
+| shape | `main` | branch |
+|---|---|---|
+| `xs = [(1, 2)]` | refused | refused, "a tuple written in a List is 2 values" |
+| `[[(1, 2)]]` | refused | the same |
+| `xs = List.map(cs) (c Text) -> (c, 2)` (inferred bind) | refused | refused at the List function |
+| a function whose value is that map | refused | the same |
+| a return type `: (List[(Text, Integer)])` | refused | refused, by its type |
+| a cell `xs *List[(Integer, Integer)]` | refused | the same |
+| `List.find` / `List.filter` given a tuple | the condition error | the same |
+| a param typed `(Integer, Integer)` put in a List | the shape-param error | the same |
+| `[P("a", k: 2)]`, a held `P` twice, `List.map` to `P` | build | build; the map run on every target |
+
+Not probed: a reduce (`List.reduce` isn't a List function here), the deferred path.
