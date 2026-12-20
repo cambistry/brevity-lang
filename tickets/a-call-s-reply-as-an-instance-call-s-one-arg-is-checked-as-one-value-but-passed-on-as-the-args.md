@@ -42,3 +42,39 @@ as the one arg passes its tuple on.
 - The check reads a call's reply alone in the parens as the args it is: `fits` compiles and
   replies `5`; `forwarded` is refused at compile time (`keep!` takes `x`, given `a:` and `b:`).
 - Rust passes it on as js and erlang do. Runtime tests, every target.
+
+## Done
+
+A call alone in another call's parens passes its reply on as the args.
+
+- **Check** (`src/validate.js` `extractCallArgs`): a sole call arg whose reply is several values,
+  or named, is read as those args, each typed by its slot. This covers every call the arg check
+  reads: own functions, constructors and instance functions.
+- **Lowering** (`src/as_check.js` `forwardCallReplies`, run first in `lowerStatement`): the
+  reply is taken apart first (`a1, b: a2 = m2()`), and its values become the call's args, as slots
+  for a dot call and as values plus a bag for a function call. A lambda whose value forwards
+  (`() -> g(m2())`) becomes one that returns it, so the reply is taken apart in its body.
+- Test: `functions/reply_as_args.test.js`, on js, erlang, rust and browser. It covers each runtime
+  shape below and both refusals.
+
+### Probed
+
+Run on js, erlang and rust; `main` is the same on all three.
+
+| shape | `main` | branch |
+|---|---|---|
+| `k.keep!(one())`, `keep! = (x: Anything)`, `one = () -> (x: 5)` (the ticket's `fits`) | refused: `Got 1 positional` | `5` |
+| `k.two!(mixed())`, `two! = (a Integer, b: Text)`, `mixed = () -> (7, b: "y")` | refused | `"y"` |
+| `k.two!(j.pair())`, another actor's reply | refused | `"z"` |
+| `k.two!(mixed())` in a class's function | refused | `"y"` |
+| `return g(mixed())`, an own function | refused: `'g()' … Got 1 positional` | `"y"` |
+| `g(mixed())` as the handler's whole value | refused | `"y"` |
+| `R(mixed())`, a constructor | refused: `'R()' … Got 1 positional` | `"y"` |
+| `v Text = g(mixed())` | refused | `"y"` |
+| `if k > 0 { return g(mixed()) }` | refused | `"y"` |
+| `f = () -> g(mixed())`, and `{ return g(mixed()) }` | refused | `"y"` |
+| `b.keep!(named())`, `keep! = (x Anything)` (the ticket's `forwarded`) | compiles | refused: `Got 0 positional, named: a, b` |
+| `g(pair())`, `g = (x Integer)`, `pair = () -> (1, 2)` | compiles | refused: `Got 2 positional` |
+
+Not probed: a forwarded reply into a remote service's call over opre. A sole arg of one value is
+unchanged; the js project is green.
