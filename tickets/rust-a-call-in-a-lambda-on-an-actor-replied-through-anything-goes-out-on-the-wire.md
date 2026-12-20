@@ -51,3 +51,37 @@ unchanged (the change is rust's codegen alone). main is `bc61bdc3`.
 
 Not probed: a launched call (`w.poke()...`) in a lambda (the lambda must then be named `f!`/`f.`),
 a call on a cell's held address inside a lambda.
+
+## Sent back from review (2026-12-19)
+
+The no-arg, positional, named, two-word-class (`BoxItem`) and class's-function shapes stay in
+process on rust and reply right. **A call as an operand fails:**
+
+```brevity
+Box = *{ @get = { return 2 } }
+@bare = (an Anything) -> { return an }
+@operand = {
+  b = Box()
+  f = () -> {
+    w = @bare(b)
+    return w.get() + 1
+  }
+  return f()
+}
+```
+
+| | `main` | branch |
+|---|---|---|
+| rust | goes out: `op: 'get', to: 'box/2'` | `ex: error` |
+| js | `3` | `3` |
+
+The expression form's `child_dispatch` result goes to `bv_dyn_arith` raw
+(`bv_dyn_arith(&bv_val(&{ … self.child_dispatch(&_to, "get", …) … }), …)`); the bare
+`return w.get()` works only because its reply is packed (`BvObject::pack`). Any other direct use of
+the value (a comparison, interpolation) likely fails the same way.
+
+### Before readying again
+
+1. The in-process call's result unwrapped to the call's value in the expression form:
+   `w.get() + 1` replies `3` on rust.
+2. The operand and named-arg shapes in the test, a runtime test every target.
