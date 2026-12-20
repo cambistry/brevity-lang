@@ -33,3 +33,46 @@ should be held to its name the same way.
 
 - `g = () -> bump!(1)` refused as the braced form is, `g!` accepted; its tag then claims
   `writes: true`. A compile-error test, and the tag going out, on every target.
+
+## Done
+
+- src/effects.js `checkLocalFunction`: a local function written as an expression is held to its
+  name as a braced one is: `g = () -> bump!(1)` is refused, "'g' writes (bump!(…)), so it must be
+  named 'g!' or 'g.'". On `main` its expression wasn't walked: `g` passed, and the handler
+  defining it was even told it "never writes".
+- src/parser.js, the writer settle pass: a `!` local written as an expression was given an empty
+  body, its expression dropped (refused "never writes"; it never ran). Untyped, it's settled as a
+  braced body of that one line (a call a statement, the function replying self); typed, it
+  returns its value, a final write replying the cell, as `{ c <- x }` does.
+- js (src/codegen/javascript/statements.js `genFunctionBodyCode`): a `Reply` in a local
+  function's body (a typed `!` one's final write, settled to reply the cell) was skipped, so the
+  function replied self. It returns as `return` does. On `main` too, braced:
+  `g! = (x Integer) : Integer -> { c <- x }` replied `#<:>` on js, 7 on erlang.
+- Tests: `__tests__/functions/bang.test.js` (the refusal); `__tests__/functions/lambda_writes_claim.test.js`
+  (`g!` of a call runs it; typed, of a call, of a write and braced, each replies its value).
+  Green on js, erlang, rust and browser; the js project green (389 suites).
+- The tag of `g!` going out (`writes: true`), the ticket's other want, waits on `&g!` of a body's
+  `!` function, refused ("can't be passed by reference yet"): that's
+  `a-body-s-writing-local-function-passed-by-reference` (To Do), noted there.
+
+### Probed
+
+Compiled on js, erlang and rust, alike on each (`main` c253f0f49, the branch), and run where
+noted (js and erlang, by the tests).
+
+| shape | `main` | branch |
+|---|---|---|
+| `g = () -> bump!(1)` (the ticket's) | compiles; the handler refused as "never writes" | refused, "'g' writes" |
+| `g = () -> { bump!(1); return 1 }` | refused | refused |
+| `g = (x Integer) -> c <- x` | refused | refused |
+| `g! = () -> bump!(1)`, called | refused, "never writes" | compiles; runs `bump!` (`c` is 4) |
+| `g! = () : Integer -> put!(5)` | refused | 5 |
+| `g! = (x Integer) : Integer -> c <- x` | compiles, js replies self | 6 |
+| `g! = (x Integer) : Integer -> { c <- x }` | js self, erlang 7 | 7 on both |
+| `g! = () -> c + 1` (a read) | refused, "never writes" | refused, "returns self, so a final value is discarded" |
+| in a class's function, `g = () -> d <- 2` | refused | refused |
+| file level, `f! = () -> bump!(1)` | refused, "final value is discarded" | the same: filed `a-file-level-writer-written-as-an-expression-replying-a-writer-s-call-is-refused` |
+| `g! = () : Integer -> { put!(1) }` | rust codegen error | the same: filed `rust-a-typed-bang-local-s-braced-tail-value-doesn-t-build` |
+| `g! = () : Integer -> bump!(1)` (`bump!` replies self) | refused | compiles: filed `a-writer-s-self-reply-returned-as-a-declared-integer-compiles` (the braced form compiles on `main`) |
+
+Not probed: a `.` local written as an expression (the same check), a lineal body.
