@@ -51,3 +51,46 @@ the closure's address (`#<:make!:g:7>`). When a construction's captures are drop
 An overload in parens that reads its function's names captures by the same means
 (`an-overload-that-reads-its-function-s-names-is-no-value`, decision A): fixed here, fixed for
 both.
+
+## Done
+
+The ticket's program is written `L = () -> *{` (a class) on `main` today.
+
+- Each construction of a closure that captures is its own: its site's address with an id last,
+  counted per site (`#<:make!:g:1>`), its captures kept under it by the actor that made it. A
+  call through the address reads that construction's captures. One that captures nothing keeps
+  its site's address. `notes/closures-per-construction-2026-12-20.md` (on the branch).
+  - js: `#_capNew` / `#_caps`; `_bv_arm` and `_bv_cap_key` (`runtime/wire.js`) read the id where
+    an address becomes an arm (dispatch, `_sel`, `_armOf`, `#_downArgs`); the arm reads
+    `_capSet`.
+  - erlang: `bv_cap_new_`; `bv_lambda_arm_`'s last clause reads the id (`bv_cap_arm_`) and notes
+    the construction; the arm reads `bv_cap_`.
+  - rust: `bv_cap_new`, `bv_cap_arm` (a thread-local note), `bv_cap`.
+- rust, needed by the test: a lambda given to an instance held in a variable (a param, or bound
+  by an `if`) is written down a level (`bv_fn_down`), as for one held by name; on `main` it
+  went as the instance's own and `callA` replied `ex: error`, with no capture involved.
+- `lambda_value.test.js`: the two capturing closures replied are `#<:lamCaptures:g:1>`,
+  `#<:lamWritten:@0:1>`.
+- Test `__tests__/functions/closures_per_construction.test.js`, every target.
+- Filed: `when-a-closure-construction-s-captures-are-dropped` (the decision's follow-up) and
+  `an-overload-s-clauses-from-one-site-share-their-captures` (To Do).
+- Two branches change `#_downArgs` (`a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors`,
+  `erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors`, both in
+  Review): the one landing after this takes `_bv_arm(arms, at)` where it reads `arms[at]`.
+
+### Probed
+
+Run on js, erlang and rust. `main` is origin/main 165220cf9.
+
+| shape | main js / erlang | main rust | branch js / erlang / rust |
+|---|---|---|---|
+| a named local function, kept by `la`, then the site makes another for `lb` (the ticket's) | `callA` `2` | `2` | `1`, `callB` `2` |
+| an inline lambda, given to an instance bound by an `if` | `callA` `40` (for `30`) | `ex: error` | `105`, `106` |
+| an inline lambda in a private function, given each instance | not run | not run | `30`, `40` |
+| no capture, a lambda given to an instance held in a param or bound by an `if` | right | `ex: error` | right |
+| a closure made in an instance (`M`), kept by the file's `la` | not run | not run | js `ex: error` (`a-class-s-function-value-…-doesn-t-hold-errors`'s case, in Review); erlang, rust right |
+| an overload that captures, kept by `la` then `lb` | not run | not run | `21` for `11`, every target: filed |
+| `closure_address`, `closure_captures`, `closure_subscribe_interop`, `lambda_captures_per_call`, `lambda_value` | | | pass, every target |
+
+Not probed: a closure that captures, subscribed to (`$sub` at its address), and one replied out of
+the file and called back by its address.
