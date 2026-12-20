@@ -9,5 +9,4 @@ a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 an-overload-s-clauses-from-one-site-share-their-captures
-a-body-s-writing-local-function-passed-by-reference
 a-class-s-writing-lambda-given-to-the-file-s-function-errors

@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-body-s-writing-local-function-passed-by-reference
 ---
 # A body's writing local function should pass by reference
 

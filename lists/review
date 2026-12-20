@@ -17,3 +17,4 @@ test-same-named-recursive-local-functions-in-two-functions-on-every-target
 a-private-function-s-rest-param-refuses-named-args
 closures-from-one-site-share-their-captures
 a-sub-to-a-use-name-relays-only-its-first-reply
+a-body-s-writing-local-function-passed-by-reference
