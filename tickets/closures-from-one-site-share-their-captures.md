@@ -33,7 +33,12 @@ their captures follows from it and no note decides it.
 Want: each construction a closure of its own, its captures its own, on every target; a runtime
 test (the shape above: `callA` `1` after both constructions).
 
-## Open: how (the user's call)
+## Decision
+
+2026-12-19, with the user: option 1, captures stay home, one set per construction, its id in
+the closure's address (`#<:make!:g:7>`). When a construction's captures are dropped is a follow-up.
+
+## Options considered
 
 1. Captures stay home, one set per construction: each construction an id in its address
    (`#<:make!:g:7>`), its captures kept under it. Captured values never leave the actor, and state

@@ -39,3 +39,10 @@ handler's failure is, or one naming the body), on every target, and the host goe
 
 Test (opre, every target): the app above, `go` answered `ex`, and a second app on the same host
 still answering.
+
+## Decision
+
+2026-12-19, with the user: each request waiting on the failed body (the one that brought it into
+existence and each held for it) is answered the op's `error`, `ex: { <op>: "error" }`, as a
+handler's failure is, on every target, and the host goes on. Whether the actor exists afterwards
+is a follow-up.
