@@ -98,3 +98,25 @@ Before readying again:
 3. Probe the general path again: a call of several values as an element at file level, in a
    class's function, in a lambda, nested (`[[pair()]]`), and spread (`[...pair()]`, if it's a
    form).
+
+### Answered (2026-12-20)
+
+1. src/validate.js `checkListElements`: an element of a List literal whose type is a shape of
+   several values (a named one included) is refused, by the shape the typed tree gives it:
+   "'pair()' replies 2 values, and a List's element is one value"; an instance's call by its
+   name (`'k.two()'`).
+2. `__tests__/core_types/list_validation.test.js`: the two shapes above, and an instance's call.
+3. Probed, compiled on js, erlang and rust alike (`main` 89d550377, the branch):
+
+| shape | `main` | branch |
+|---|---|---|
+| `xs = [pair()]` | refused, "never a tuple" | refused, "'pair()' replies 2 values" |
+| `xs List[Integer] = [pair()]` | refused | refused |
+| `[one(), pair()]` | compiles | refused |
+| `[named()]` (`(a: 1)`) | refused | refused, "replies a named value … unnamed" |
+| at file level, in a class's function, in a lambda | refused | refused |
+| nested, `[[pair()]]` | refused | refused |
+| `return [pair()]`, `len([pair()])` | refused | refused |
+| `[k.two()]`, an instance's | refused | refused, "'k.two()' replies 2 values" |
+| `[...pair()]` | not a form ("'...…' reads a value's fields as a bind…") | the same |
+| `[one(), 2]` | ok | ok |
