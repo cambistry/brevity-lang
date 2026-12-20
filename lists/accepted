@@ -1,7 +1,6 @@
 rust-a-map-s-braced-function-ending-in-return-doesn-t-build
 rust-a-no-param-lambda-with-a-braced-body-called-as-the-tail-is-unbound
 rust-a-lambda-local-s-term-value-as-a-handler-s-tail-doesn-t-build
-a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held
 rust-a-recursive-local-function-passed-by-reference-doesn-t-build
 rust-a-header-param-s-spread-in-a-lambda-in-a-class-s-function-doesn-t-build
 an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is

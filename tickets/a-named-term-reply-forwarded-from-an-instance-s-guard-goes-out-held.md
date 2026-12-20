@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-named-term-reply-forwarded-from-an-instance-s-guard-goes-out-held
+commit: https://github.com/cambistry/brevity-lang/commit/18d3a27c8339637149570e4f16cf35d9130acce9
 ---
 # A named term reply forwarded from an instance's guard goes out held
 
