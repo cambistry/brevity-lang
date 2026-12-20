@@ -1682,9 +1682,9 @@ ${subRegLines.join('\n')}
       const tracked = eCtx.fnDefs.get(fn.name);
       if (tracked) fn = tracked.node;
     }
-    // A local function held as a value (\`&w\` where \`w\` is lifted: named in a branch, say):
-    // called through its value for each element.
-    if (fn.type === 'FnRef' && G.ctx.lambdaVarNames.has(fn.name)) {
+    // A local function held as a value (\`&w\` where \`w\` is lifted: named in a branch, say), or a
+    // function param's: called through its value for each element.
+    if (fn.type === 'FnRef' && (G.ctx.lambdaVarNames.has(fn.name) || isFn(heldTy(fn)))) {
       const call = callFnCode('_fv', '&Value::Array(vec![_el.clone()])');
       return `{ let _fv = ${rustSsaResolve(fn.name)}.clone(); let mut _out: Vec<Value> = Vec::new(); if let Some(_arr) = (${coll}).as_array().cloned() { for _el in _arr { let _cfr = ${call}; _out.push(BvObject::pack(&_cfr)${rustOneOrNull()}); } } Value::Array(_out) }`;
     }
@@ -1796,7 +1796,7 @@ ${subRegLines.join('\n')}
       if (tracked) fn = tracked.node;
     }
     // A local function held as a value, as for a map: called through its value with (acc, item).
-    if (fn.type === 'FnRef' && G.ctx.lambdaVarNames.has(fn.name)) {
+    if (fn.type === 'FnRef' && (G.ctx.lambdaVarNames.has(fn.name) || isFn(heldTy(fn)))) {
       const step = `{ let _cfr = ${callFnCode('_fv', '&Value::Array(vec![_acc.clone(), _el.clone()])')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`;
       const fv = `let _cv = (${coll}).clone(); let _fv = ${rustSsaResolve(fn.name)}.clone();`;
       return expr.initial

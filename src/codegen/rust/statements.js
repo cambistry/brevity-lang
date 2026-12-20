@@ -17,7 +17,7 @@ import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
   scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustArgTag, rustTypeWireWrap,
-  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress, isDepConstruction, writtenTuple } from './types.js';
+  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress, isDepConstruction, writtenTuple, isValueCode } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { valueArray } from './int_repr.js';
 import {
@@ -286,6 +286,12 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
       } else if (namedBagP && namedBagP.fields && (pp.key || pp.name) in namedBagP.fields) {
         arg = namedBagP.fields[pp.key || pp.name];
       }
+      // A function arg (a lambda, \`&f\`): calls of it in the body are inlined; it's bound to its value
+      // too, for any other read (a pass on to a List function), as a statement's inlining binds it.
+      if (arg?.type === 'Function' || arg?.type === 'FnRef') {
+        const value = arg.type === 'Function' ? rustLambdaWireRef(arg, typeEnv) : genRustExpr(arg, typeEnv);
+        blockLines.push(`${I}    #[allow(unused_variables)] let ${rustIdent(pp.name)}: Value = ${value};`);
+      }
       if (arg?.type === 'Function') {
         fnFunctionParams.set(pp.name, { kind: 'inline', node: arg });
         continue;
@@ -313,7 +319,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     // In the body, a param or a name it binds is its own \`let\`, not a caller's name of it.
     const callerSsaScope = G.ctx.ssaScope;
     G.ctx.ssaScope = new Map(callerSsaScope ?? []);
-    for (const pp of fnParams) if (!fnFunctionParams.has(pp.name)) G.ctx.ssaScope.set(pp.name, rustIdent(pp.name));
+    for (const pp of fnParams) G.ctx.ssaScope.set(pp.name, rustIdent(pp.name));
     for (const bs of fnBody) if ((bs.type === 'TypedAssign' || bs.type === 'Assign') && typeof bs.name === 'string') G.ctx.ssaScope.set(bs.name, rustIdent(bs.name));
     // Process fn body statements
     const fnTypeEnv = scopeNames(fnParams, fnBody);
@@ -1102,7 +1108,9 @@ export function rustInlineTypedValue(bs, typeEnv, I, lines) {
   const ownCall = v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier'
     && (v.outerFnCall || v.inheritedCall || G.ctx.actorFnNames.has(v.callee.name));
   if (ownCall && rustType(bs.typeNameEnc) !== 'Value') return convertFromValue(genRustExpr(v, typeEnv), bs.typeNameEnc);
-  return genRustExpr(v, typeEnv);
+  // A Value (a fold's, an element's) taken as the bind's type, as a branch's typed bind does.
+  const code = genRustExpr(v, typeEnv);
+  return isValueCode(code) && rustType(bs.typeNameEnc) !== 'Value' ? convertFromValue(code, bs.typeNameEnc) : code;
 }
 
 function genRustTypedAssign(...args) {

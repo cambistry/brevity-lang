@@ -2032,6 +2032,14 @@ function genFunctionCallExpr(ctx, expr, typeEnv, sCtx) {
   return `${callee}(${posArgs.join(', ')})`;
 }
 
+// A call of a function value a name holds (a function param): sent to its address, as a call
+// through the value is, or called where it's a fun.
+function erlCallValue(ctx, v, args) {
+  const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
+  const payload = args.length === 1 ? `bv_arg_(${args[0]})` : `bv_args_([${args.join(', ')}], #{})`;
+  return `case is_binary(${v}) of true -> bv_object_one(${send}(${v}, ${payload})); false -> ${v}(${args.join(', ')}) end`;
+}
+
 function genOverExpr(ctx, expr, typeEnv, sCtx) {
   const list = erlListOf(expr.collection, genExpr(ctx, expr.collection, typeEnv, sCtx));
   // Each element's type, the list's, which tags the call on it.
@@ -2083,7 +2091,7 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
     fn = `fun(Item_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, bv_arg_(Item_))) end`;
   } else if (expr.fn.type === 'FnRef') {
-    fn = erlVarName(expr.fn.name);
+    fn = `fun(Item_) -> ${erlCallValue(ctx, erlVarName(expr.fn.name), ['Item_'])} end`;
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
     const item = takesIndex(expr) ? 'Item_, Ix_' : 'Item_';
@@ -2107,7 +2115,7 @@ function genReduceExpr(ctx, expr, typeEnv, sCtx) {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
     fn = `fun(Item_, Acc_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, bv_args_([Acc_, Item_], #{}))) end`;
   } else if (expr.fn.type === 'FnRef') {
-    fn = erlVarName(expr.fn.name);
+    fn = `fun(Item_, Acc_) -> ${erlCallValue(ctx, erlVarName(expr.fn.name), ['Acc_', 'Item_'])} end`;
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
     fn = ix ? `fun(Item_, Acc_, Ix_) -> ${erlEachCall(ctx, expr.fn, label, 'Acc_, Item_, Ix_', [heldTy(expr), elementTy, 'Integer'])} end`

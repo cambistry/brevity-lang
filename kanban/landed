@@ -842,3 +842,4 @@ a-recursive-function-with-a-clause-added-overflows-the-compiler
 an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is
 erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong
 a-remote-call-as-a-lambda-s-reply-field-isn-t-awaited
+a-local-function-s-function-param-passed-to-a-list-function-fails

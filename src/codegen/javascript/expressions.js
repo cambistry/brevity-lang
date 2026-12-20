@@ -503,8 +503,9 @@ export function genLambdaAwareFnArg(ctx, fnExpr) {
     const one = alternatives.length === 1 && !orSelf && !opaque && alternatives[0].length === 1 && alternatives[0][0].name == null;
     return send(genLambdaArgLabel(ctx, fnExpr), one ? { pos: 1, named: [] } : null);
   }
-  // Its values tagged by what they are, as a slot of Anything's are.
-  return `((f) => async (...a) => BvObject.one(await f(BvObject.byTy(a, BvObject.argsTy(a))), '_'))(${genExpr(ctx, fnExpr)})`;
+  // Its values tagged by what they are, as a slot of Anything's are. A function value held as its
+  // address (a lambda given for a param) is sent to there, as a call through the value is.
+  return `((f) => async (...a) => BvObject.one(typeof f === 'string' ? BvObject.pack(await this.#selfSend([a, f], undefined, false)) : await f(BvObject.byTy(a, BvObject.argsTy(a))), '_'))(${genExpr(ctx, fnExpr)})`;
 }
 
 // Resolve a source-level identifier to its current SSA-suffixed name via

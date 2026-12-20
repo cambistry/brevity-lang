@@ -20,6 +20,26 @@ describe('a function given to a local function\'s function param', () => {
       }
       return g((x Integer) -> x + k, 10)
     }
+    mapAll = (h (Integer) -> (Integer), n Integer) -> List.map([n], &h)
+    @passOn = (k Integer) -> {
+      g = (h (Integer) -> (Integer), n Integer) -> List.map([n], &h)
+      return g((x Integer) -> x + 1, k), g(&f, k), mapAll((x Integer) -> x + 1, k), mapAll(&f, k)
+    }
+    keep = (p (Integer) -> (Boolean), n Integer) -> List.filter([n, n + 1], &p)
+    first = (p (Integer) -> (Boolean), n Integer) -> List.find([n, n + 1], &p)
+    @picked = (k Integer) -> {
+      a = keep((x Integer) -> x > 4, k)
+      b = first((x Integer) -> x > 4, k)
+      return a, b
+    }
+    add = (a Integer, b Integer) -> a + b
+    @foldOn = (k Integer) -> {
+      g = (h (Integer, Integer) -> (Integer), n Integer) -> {
+        r Integer = reduce(0, [n, n], &h)
+        return r
+      }
+      return g((a Integer, b Integer) -> a * 10 + b, k), g(&add, k)
+    }
   `;
 
   it('called in its value and in a bind', async () => {
@@ -30,6 +50,17 @@ describe('a function given to a local function\'s function param', () => {
       { output: { id: '2', re: 12, ty: 'Integer', to: 'c' } },
       { input: { id: '3', op: { captured: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '3', re: 16, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('passed on to a List function, a map, a reduce, a filter and a find: a lambda and the actor\'s own, by a local function and the actor\'s', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { passOn: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [5, 12, 5, 12], ty: [['%t', 'List', 'Integer'], ['%t', 'List', 'Integer'], ['%t', 'List', 'Integer'], ['%t', 'List', 'Integer']], to: 'c' } },
+      { input: { id: '2', op: { foldOn: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: [44, 8], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: { picked: 4 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: [5, 5], ty: [['%t', 'List', 'Integer'], 'Integer'], to: 'c' } },
     );
   });
 });
