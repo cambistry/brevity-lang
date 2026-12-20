@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-replying-a-value-as-blob-is-typed-text
+commit: https://github.com/cambistry/brevity-lang/commit/22f8956d11ebbe8d5b846a99507d7d18d59881ba
 ---
 # A function replying a value `as Blob` is typed Text
 
