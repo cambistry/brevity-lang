@@ -40,3 +40,32 @@ shows it: `{ op: "one", to: ":Svc", fr: "c" }` goes out to the parent's name (`t
 and its reply comes back to the caller `{ re: 4, to: "c", fr: ":Svc" }`; a handle's likewise
 (`to: ":File:2:read"` out as `File:2:read`). Today the file answers such a request
 `ex: { one: "unhandled" }` (js, erlang).
+
+## Done
+
+A request to the file by a `use` name (`to: ":Svc"`, or a path under it, `":Svc:3"`,
+`":File:1"`) goes out under its source (`./svc`, `'a:./b'` quoted, `File:1`), `fr: ":"`, and
+its reply (`re` or `ex`) comes back to the caller under the caller's id, `fr` the `to` it
+named. js (`classes.js`, beside the test forward), erlang (`bv_use_relay_`, ahead of
+`bv_route_at_`), rust (`bv_use_relay`, first in `dispatch`). The names are
+`dependencyAddressing(ast).useSources`: a class reached through a dependency, and a `use`
+that only destructures (`use :inc = "./math"`), name none.
+
+Tests: `__tests__/cam/use_names.test.js` (js, erlang, rust, browser) and
+`__tests__/opre/use_names/` (opre, on js, erlang and rust: a sibling file `:M`, and a `File`
+handle the file holds, `:File:1`).
+
+### Probed
+
+| Shape | main | branch |
+|---|---|---|
+| `op: "n", to: ":Svc"` | `ex: { n: "unhandled" }` (js, erlang; rust not probed) | out `to: "./svc"`, back `fr: ":Svc"` (js, erlang, rust, browser) |
+| args, a path under the name (`op: { add: 2 }`, `to: ":Svc:3"`) | not probed | out `./svc:3` with its args and `ty`, back `fr: ":Svc:3"` (all four) |
+| an `ex` reply, a source holding a colon (`:Odd`, `"a:./b"`) | not probed | out `'a:./b'`, the `ex` back `fr: ":Odd"` (all four) |
+| the file's own `Svc.n()` | `to: "./svc", fr: ":own"` | unchanged (all four) |
+| opre: a sibling file `:M`; a held `File` handle `:File:1` `read` | not probed | `fr: ":M"`; `re: [text, version], fr: ":File:1"` (js, erlang, rust) |
+| a destructuring `use :inc = "./math"` | — | names nothing (`dependency_address` green on all four) |
+| `$sub` to `:Svc:n` | not probed | first reply relayed, later ones dropped (js, erlang): filed `a-sub-to-a-use-name-relays-only-its-first-reply` |
+
+Not probed: a request by a `use` name while the file waits on its own call (erlang blocks
+in the relay as in any call), and `use Command` / `use Dir` beyond `File`.
