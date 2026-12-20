@@ -3,3 +3,4 @@ a-list-of-a-function-s-several-values-is-refused-by-its-arity-not-as-a-tuple
 list-sort-given-a-name-that-isn-t-a-function-compiles
 a-local-function-written-as-an-expression-that-writes-needn-t-be-named-bang
 a-reference-to-a-name-that-isn-t-a-function-compiles
+rust-a-typed-bang-local-s-braced-tail-value-doesn-t-build
