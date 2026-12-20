@@ -1,3 +1,4 @@
+a-lambda-passed-to-another-actor-is-refused-by-a-reading-param
 list-sort-given-a-function-by-name-says-the-name-is-not-defined
 rust-a-class-s-cell-with-no-first-value-crashes-codegen
 a-file-actor-whose-body-fails-takes-down-the-js-host

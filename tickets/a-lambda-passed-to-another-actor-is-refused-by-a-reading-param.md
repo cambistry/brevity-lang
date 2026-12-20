@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-passed-to-another-actor-is-refused-by-a-reading-param
+commit: https://github.com/cambistry/brevity-lang/commit/c253f0f49a498575fe48b71aba52d8a97988bc40
 ---
 # A lambda passed to another actor is refused by a reading param
 
