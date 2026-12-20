@@ -1615,9 +1615,11 @@ ${actor.spawnable ? `
   // A function value of ours crossing into an actor we hold is written as it sees it: under the
   // actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`
   // (notes/lambda-address-2026-11-30.md, notes/lambda-address-from-an-instance-2026-12-09.md).
-  #_down(op) {
+  // To an actor that isn't ours (\`k\`, the file's, sent to by an instance), ours is at our root
+  // path (\`#<:~Bx:1:pass:g>\`), as the file names it (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+  #_down(op, child) {
     if (!Array.isArray(op) || op.length < 2 || !Array.isArray(op[0])) return op;
-    return [this.#_downArgs(op[0]), ...op.slice(1)];
+    return [this.#_downArgs(op[0], child), ...op.slice(1)];
   }
 
   // A function value coming back from an actor we hold, written as we see it: one of ours
@@ -1654,8 +1656,10 @@ ${actor.spawnable ? `
 
   // A call's or a construction's args, as #_down writes them: one in a value's field or a
   // List's item too. A value holding none is passed as it is.
-  #_downArgs(args) {
+  #_downArgs(args, child) {
     const arms = ${armsJs};
+    const root = child && typeof child._enclosing === 'function' && child._enclosing() !== this ? this._rootPath?.() : null;
+    const as = (at) => typeof root === 'string' ? '#<' + root + at + '>' : '#<..' + at + '>';
     const down = (v) => {
       if (Array.isArray(v)) {
         const d = v.map(down);
@@ -1675,12 +1679,12 @@ ${actor.spawnable ? `
       if (typeof v === 'function' && v[Symbol.for('bv.fn')]) {
         const { address, ty } = v[Symbol.for('bv.fn')];
         const at = typeof address === 'string' && address.startsWith('#<') && address.endsWith('>') ? address.slice(2, -1) : null;
-        return at !== null && arms[at] !== undefined ? _bvFn((...a) => v(...a), '#<..' + at + '>', ty) : v;
+        return at !== null && arms[at] !== undefined ? _bvFn((...a) => v(...a), as(at), ty) : v;
       }
       if (typeof v !== 'string' || !v.startsWith('#<') || !v.endsWith('>')) return v;
       const at = v.slice(2, -1);
       if (at.startsWith('..:')) return '#<..:' + at + '>';
-      return arms[at] !== undefined ? '#<..' + at + '>' : v;
+      return arms[at] !== undefined ? as(at) : v;
     };
     return args.map(down);
   }
@@ -1689,7 +1693,7 @@ ${actor.spawnable ? `
   async #childSend(child, op, scope, named = false, tags = undefined) {
     // An actor held by its address is sent to there.
     if (_bv_is_addr(child)) child = child.address;
-    if (typeof child !== 'string') op = this.#_down(op);
+    if (typeof child !== 'string') op = this.#_down(op, child);
     // A self-return from a remote yields an address, not a handle: \`to\` is
     // the address itself (#out drops the brackets that mark it as a value).
     const ty = tags ?? (Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined);
@@ -1722,7 +1726,7 @@ ${actor.spawnable ? `
   // any that comes is dropped.
   #childFire(child, op, scope, named = false) {
     if (_bv_is_addr(child)) child = child.address;
-    if (typeof child !== 'string') op = this.#_down(op);
+    if (typeof child !== 'string') op = this.#_down(op, child);
     const ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [BvObject.argsTy(op[0], named)] : undefined;
     if (typeof child === 'string') { this.#fire(op, child.startsWith('#<') && child.endsWith('>') ? child.slice(2, -1) : child, ty); return; }
     const call = _bv_call_op(op, ty);
@@ -1754,7 +1758,7 @@ ${actor.spawnable ? `
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     if (!ans || ans.sub.ended || typeof child?.receive !== 'function' || typeof name !== 'string'
         || name.endsWith('!') || name.endsWith('.') || name.startsWith('$')) return this.#childSend(child, op, scope, named);
-    op = this.#_down(op);
+    op = this.#_down(op, child);
     const args = Array.isArray(op) && op.length > 1 ? op[0] : null;
     // Each instance by a number of its own: two read alike are two dependencies.
     if (!this.#_childKeys.has(child)) this.#_childKeys.set(child, this.#_childKeys.size);
