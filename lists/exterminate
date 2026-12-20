@@ -18,7 +18,6 @@ the-board-s-watch-reads-a-file-git-is-replacing
 a-value-that-isn-t-a-scalar-interpolates-differently-on-each-target
 js-a-list-in-interpolation-is-object-object
 a-list-indexed-with-brackets-compiles-to-broken-code
-a-sub-to-a-use-name-relays-only-its-first-reply
 a-handed-out-private-function-called-from-outside-the-file-is-unhandled
 a-service-read-given-to-list-map-in-a-short-circuit-s-right-operand-isn-t-its-value
 a-call-of-a-term-a-union-or-an-actor-isn-t-refused-by-its-type
