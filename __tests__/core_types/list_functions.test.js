@@ -39,6 +39,14 @@ describe('List.map, filter, find, sum', () => {
       v Integer = sum(xs)
       return v
     }
+    @inLambda = {
+      f = () -> {
+        g = (t Text) -> Text.size(t)
+        v List[Integer] = List.map(["ccc", "a"], &g)
+        return v
+      }
+      return f()
+    }
     @tens = { List.map([1, 2]) (x) -> { x * 10 } }
     @pair = { [1, 2] }
     @viaOwn = { @tens }
@@ -48,6 +56,13 @@ describe('List.map, filter, find, sum', () => {
       return v
     }
   `;
+
+  it("map by a lambda's local function, by its name", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inLambda', fr: 'c' } },
+      { output: { id: '1', re: [3, 1], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+    );
+  });
 
   it('map and filter, with a block and a reference', async () => {
     await expectBehavior(script,

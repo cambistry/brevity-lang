@@ -606,13 +606,15 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
 
       // Track nested function definitions within inlined body. One called only as
       // a statement's whole value (`x = g()`) is inlined there; one called anywhere
-      // else (`return g()`, `g() + 1`) stays a function value, called through it.
+      // else (`return g()`, `g() + 1`) or referenced (`&g`, given to a List function)
+      // stays a function value, called through it.
       const callsOf = (name) => {
         let n = 0;
         const walk = (node) => {
           if (!node || typeof node !== 'object') return;
           if (Array.isArray(node)) { node.forEach(walk); return; }
           if (node.type === 'FunctionCallExpr' && node.callee?.name === name) n++;
+          if (node.type === 'FnRef' && node.name === name) n++;
           for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v);
         };
         walk(funcNode.body ?? funcNode.expr);

@@ -36,6 +36,14 @@ describe('List.sort by a function', () => {
       v List[Text] = List.sort(xs, &size)
       return v
     }
+    @inLambda = {
+      f = () -> {
+        g = (t Text) -> Text.size(t)
+        v List[Text] = List.sort(["ccc", "a"], &g)
+        return v
+      }
+      return f()
+    }
     @stable = () -> {
       xs List[Text] = ["b2", "a1", "b1", "a2"]
       v List[Text] = sort(xs) (s Text, t Text) -> { Text.take(s, 1) < Text.take(t, 1) }
@@ -67,6 +75,13 @@ describe('List.sort by a function', () => {
       { output: { id: '1', re: [4, 5], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '2', op: 'byLocal', fr: 'c' } },
       { output: { id: '2', re: ['a', 'cc', 'bbb'], ty: ['%t', 'List', ['Text', 'Text', 'Text']], to: 'c' } },
+    );
+  });
+
+  it("by a lambda's local function, by its name", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inLambda', fr: 'c' } },
+      { output: { id: '1', re: ['a', 'ccc'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
     );
   });
 
