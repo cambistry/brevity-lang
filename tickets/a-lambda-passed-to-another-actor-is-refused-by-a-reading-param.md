@@ -42,26 +42,39 @@ target, its tag `["%f",{"re":["Integer"]}]` with no writes claim.
 2026-12-19, with the user: a lambda's writes claim is read from its body's effects
 (src/effects.js), whatever arrow it's written with.
 
-## Blocked
+## Done
 
-Waits on `a-function-passed-to-another-file-actor-is-refused-unhandled` landing (Accepted, not on
-`main`). With this branch, `s` takes the lambda (its tag `["%f",{"re":["Integer"],"writes":false}]`),
-but its call back fails (`ex: { f: "error" }`, nothing sent): `#<:@0>` reaches `s` as its own
-address, not `m`'s. Passing a function value to another file is that ticket's fix.
+- src/typing.js, src/effects.js: an anonymous function's tag claims what its body does
+  (`writes: true` for a write in it, `false` otherwise), settled as effects walks it
+  (`lambdaClaim`); a file's body is walked too, its own writes allowed, so its lambdas have theirs.
+  A local function's tag claims what its name says (`g` reads, `g!` writes), as a named
+  function's; effects holds the name to the body.
+- js (src/codegen/javascript/classes.js): a local function's value leaving the file isn't taken
+  for one of the file's functions (`#_fnOut`): its call back is answered by its arm at its
+  address, as a lambda's is. It was `unhandled` (op `g` with no `to`).
+- rust (src/codegen/rust/program.js): a lambda written as a value in a body line other than a
+  cell's (`r Integer = S.f(() -> 6)`) is registered before the dispatch, so it has an arm while
+  the body runs. It was `unhandled` at `:@0`.
+- Tests: `__tests__/functions/lambda_writes_claim.test.js` (the tag going out: the body's
+  lambda, a handler's, `&g`, one that writes), green on js, erlang, rust and browser;
+  `__tests__/opre/lambda_to_reading_param/` (the ticket's app, `h`, `&g`, the body's `r`, through
+  the root), green on every target. The opre project green (22 suites); the js project green
+  (388).
 
-Done (`t/<slug>`, WIP commit):
-- src/typing.js: a local function's tag claims what its name says (`g` reads, `g!` writes), as a
-  named function's does; effects holds the name to the body. `lambdaClaim` gives an anonymous
-  one's.
-- src/effects.js: walking an anonymous function settles its claim from its body (a write in it
-  makes it `writes: true`), its expression body (`() -> 5`) included; and a file's body is walked
-  (writes allowed, its own setup) so its lambdas get theirs.
-- `__tests__/functions/lambda_writes_claim.test.js`: the tag going out for a body's lambda, a
-  handler's, a local function by `&g`, and one that writes (`writes: true`). Green on js, erlang,
-  rust and browser; the js project green (380 suites).
-- `__tests__/opre/lambda_to_reading_param/`: the ticket's app, every target; fails until the
-  parent lands (the host's body failure hangs it too, fixed by
-  `a-file-actor-whose-body-fails-takes-down-the-js-host`, in Review).
+### Probed
 
-Next: once it lands, rebase onto `main`, run the opre test on every target, the full suite,
-self-review, ready.
+Through opre (`s`: `f (f () -> (Integer))`, `w! (f () => (Integer))`), on js, erlang and rust. On
+`main` every row below to `f` is `ex: { f: "unhandled" }` at `s` (no claim on the tag).
+
+| shape | branch, js / erlang / rust |
+|---|---|
+| a handler's lambda (`S.f(() -> 5)`) | 5 |
+| a local function, `&g` | 8 |
+| the body's lambda, reading a body name (`S.f(() -> seed + 1)`) | 4 |
+| a lambda capturing a handler's param (`n * 2`, `n = 4`) | 8 |
+| a lambda that writes, to `f` (reading) | compile error at `m`: "'f' takes a read-only function here, but this one writes" (as on `main`) |
+| a lambda that writes, to `w!` | 2 |
+| `&g!`, a body's writing local function | refused at compile, "can't be passed by reference yet", as on `main`: filed `a-body-s-writing-local-function-passed-by-reference` |
+| a lambda in a class's function (`kk.k()`) | js 2, erlang error, rust 1: the lambda goes out unrooted (`#<:k:@0>`), on `main` too: filed `a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted` |
+
+Not probed: a lambda in a guard's branch, the deferred (`-->`) path.
