@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-and-rust-a-lambda-held-in-a-class-s-cell-answers-wrong
+commit: https://github.com/cambistry/brevity-lang/commit/bd2491b4fd9c0de022424312b736996e59b0a54c
 ---
 # Erlang and rust: a lambda held in a class's cell answers wrong
 
