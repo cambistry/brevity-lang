@@ -15,7 +15,6 @@ a-lambda-passed-as-an-arg-is-not-checked-against-its-param
 a-union-arg-to-a-builtin-s-typed-param-isn-t-refused
 rust-opre-body-test-times-out-inside-the-suite
 the-board-s-watch-reads-a-file-git-is-replacing
-closures-from-one-site-share-their-captures
 a-value-that-isn-t-a-scalar-interpolates-differently-on-each-target
 js-a-list-in-interpolation-is-object-object
 a-list-indexed-with-brackets-compiles-to-broken-code
