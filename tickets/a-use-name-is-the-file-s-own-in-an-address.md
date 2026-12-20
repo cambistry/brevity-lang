@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-use-name-is-the-file-s-own-in-an-address
 ---
 # A `use` name is the file's own in an address
 
