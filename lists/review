@@ -5,3 +5,4 @@ a-function-bound-again-in-a-body-compiles
 a-value-bound-again-at-file-level-is-an-internal-error
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
 rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire
+a-constructor-is-a-function-returning-an-actor

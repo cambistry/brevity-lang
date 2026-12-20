@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-constructor-is-a-function-returning-an-actor
 ---
 # A constructor is a function returning an actor
 
