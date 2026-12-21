@@ -1,6 +1,7 @@
 ---
 created: 2026-12-20
 depends_on: closures-from-one-site-share-their-captures
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-overload-s-clauses-from-one-site-share-their-captures
 ---
 # An overload's clauses from one site share their captures
 
