@@ -2612,7 +2612,8 @@ outer_self_send(Level, Op, Payload, Silent) ->
     end,
     case Silent of
         true -> bv_object_pack([]);
-        false -> receive {bv_reply, Ref_, V_} -> bv_object_pack(V_); {bv_error, Ref_, _} -> error(bv_call_failed) end
+        %% A call back into us meanwhile (a lambda of ours the op calls) is answered (bv_up_await_).
+        false -> bv_object_pack(bv_up_await_(Ref_))
     end.
 bv_answer_outer_op_(From, _Class, {<<"$set">>, Token} = Op, Payload, Ref) when Token =/= null ->
     case bv_forwards_(Token) of
@@ -2700,7 +2701,9 @@ bv_up_await_(Ref) ->
         {bv_reply, Ref, V_} -> V_;
         {bv_error, Ref, _} -> error(bv_call_failed);
         {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, Scope_), bv_up_await_(Ref);
-        {bv_dispatch, From_, Op_, Payload_, Id_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, get(bv_req_from_)), bv_up_await_(Ref)
+        {bv_dispatch, From_, Op_, Payload_, Id_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, get(bv_req_from_)), bv_up_await_(Ref);
+        %% One of our functions by its root path (bv_rooted_send_).
+        {bv_outer_op, From_, Class_, {bv_fn_rooted, _} = Op_, Payload_, ORef_} -> bv_answer_outer_op_(From_, Class_, Op_, Payload_, ORef_), bv_up_await_(Ref)
     end.
 bv_up_dispatch_(From, Op, Payload, Id, Scope) ->
     Saved_ = {get(bv_caller_), get(bv_req_from_)},

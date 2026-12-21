@@ -1024,7 +1024,15 @@ export function genExpr(ctx, expr) {
     ctx.usesChildSend = true;
     const name = expr.callee.name;
     const genArg = arg => {
-      if (arg.type === 'Function') return genLambdaArgLabel(ctx, arg);
+      // A lambda leaves the class: it goes as its address at its root path, answered by its arm
+      // here (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+      if (arg.type === 'Function') return `this._fromChild(this, ${genLambdaArgLabel(ctx, arg, { wire: true })})`;
+      // A local function of ours, by reference (`&g`), the same.
+      if (arg.type === 'FnRef' && ctx.lambdaVarNames.has(arg.name)) return `this._fromChild(this, ${genExpr(ctx, arg)})`;
+      if (arg.type === 'NamedArgsBag') {
+        const fields = Object.entries(arg.fields).map(([k, v]) => `${JSON.stringify(k)}: ${v.type === 'Function' || v.type === 'FnRef' ? genArg(v) : genExpr(ctx, v)}`);
+        return `_bvNamedArgs({ ${fields.join(', ')} })`;
+      }
       return CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
     };
     const op = expr.args.length === 0

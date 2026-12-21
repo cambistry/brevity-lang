@@ -1685,7 +1685,8 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
   // (src/outer_reads.js); a silent one doesn't wait.
   if (expr.outerFnCall) {
     const silent = name.endsWith('.') || !!expr.launched;
-    const inner = genActorFnCallExprBody(ctx, { ...expr, outerFnCall: false }, typeEnv, sCtx);
+    // A lambda leaves the class: it goes as its address, answered by its arm here.
+    const inner = genActorFnCallExprBody(ctx, { ...expr, outerFnCall: false, lambdasLeave: true }, typeEnv, sCtx);
     const args = inner.slice(inner.indexOf('(') + 1, -1);
     return `outer_self_send(${expr.outerLevel}, ${args}, ${silent})`;
   }
@@ -1707,7 +1708,7 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
   const posArgs = erlDynArgs(ctx, name, posNodes, posNodes.map(a => {
     // One that reads or writes a cell of the body it's in does so in its place (`ref_m`), in its
     // arm: the call runs it here, while the body's cell is there.
-    if (a.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, a, sCtx?.refVars)) return erlGenLambdaArgLabel(ctx, a, typeEnv, sCtx);
+    if (a.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, a, sCtx?.refVars)) return erlGenLambdaArgLabel(ctx, a, typeEnv, sCtx, { wire: !!expr.lambdasLeave });
     return argCode(a);
   }));
   const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
