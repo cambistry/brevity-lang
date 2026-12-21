@@ -99,3 +99,39 @@ has no `%f` type is recorded as a value.
 2. A runtime test of `h = &inc; List.sort(xs, &h)` on every target.
 3. Nits: a local rebinding a file function's name reports "isn't a function" ahead of "Cannot
    re-bind"; a term is shown "a P" here and "a 'P'" in `a-reference-to-a-name-that-isn-t-a-function-compiles`.
+
+### Answered (2026-12-21)
+
+1. **A name is a non-function only where its type is known not to be one.** An untyped local
+   takes its value's entry (`entryOf`): a lambda's params, a `FnRef`'s or an identifier's target,
+   a call of a function with a reply type written, or a value never a function (a literal, an
+   operator's, a list, a construction). Anything else, and an untyped param, isn't known: refused
+   "'h' has no function type written, so 'List.sort' can't tell a key from a comparator". Settling
+   those from the typed tree is filed: `list-sort-settles-its-function-from-the-typed-tree` (To Do).
+2. **Runtime test,** every target: `h = &larger`, `h = mk()` (its reply typed a function), and
+   `h = c` (a function param), each sorted by `&h`. Erlang read a bound name raw (`H`, unbound
+   beside `H__1`): `genSortByExpr` reads it as an identifier.
+3. **Nits:** a local of a file function's name is left to the rebind check ("Cannot re-bind");
+   a term is named "a 'P'", a tuple "a tuple", a List "a List", as
+   `a-reference-to-a-name-that-isn-t-a-function-compiles` names them.
+
+Rebased onto `main` (af01473c2), clean.
+
+### Probed (2026-12-21)
+
+Compiled with the js target (the parser is shared); the shapes that compile run on every target in
+the test. `main` af01473c2.
+
+| shape | main | branch |
+|---|---|---|
+| the ticket's, an `Integer` param of a file function's name | compiles | refused, "is an Integer" |
+| `h = &larger`; in a handler, a class's function, a lambda | "'h' is not defined" | compiles (runs, every target) |
+| `h = c`, `c` a function param | "not defined" | compiles (runs) |
+| `h = c`, `c` an `Integer` param | "not defined" | refused, "is an Integer" |
+| `h = mk()`, `mk`'s reply typed a function | "not defined" | compiles (runs) |
+| `h = mk()`, `mk` untyped | "not defined" | refused, "no function type written": filed |
+| an untyped lambda param in a `map` | "not defined" | refused, "no function type written": filed |
+| `k = 3` / `k = "x" + "y"` | "not defined" | "is an Integer" / "isn't a function" |
+| a term param / `Integer \| Text` / `Anything` | "not defined" | "a 'P'" / quoted / can't tell |
+| a local rebinding a file function's name | "Cannot re-bind" | "Cannot re-bind" |
+| `&nope` | "not defined" | "not defined" |
