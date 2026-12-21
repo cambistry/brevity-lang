@@ -113,6 +113,13 @@ assigning *Text = ""
 assignAt *Integer = 0
 
 ------------------------------------------------------------------------
+`w`: the ticket whose dependencies are highlighted ("" when none is):
+the cards on screen it depends on. The next key or mouse press ends it,
+and does nothing else.
+------------------------------------------------------------------------
+linking *Text = ""
+
+------------------------------------------------------------------------
 The claims, by the slug claimed: the station, its handle and colour, the
 claim's age a card's tag shows once stale, whether this station holds
 it, whether it's stale, and the claim said in full. A claim is stale
@@ -250,6 +257,12 @@ stateOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
   why = if (i < 0) "" else List.at(blockeds, i) as Text
   why
+}
+
+\ Whether a card is one the ticket `w` highlights depends on.
+highlit = (slug Text) -> {
+  deps List[Text] = List.map(Text.split(dependsOf(linking), ",")) (d Text) -> { Text.trim(d) }
+  linking != "" and List.contains(deps, slug)
 }
 
 \ The tickets a ticket depends on landing, as its front matter says them; "" for none.
@@ -539,7 +552,8 @@ scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -
 
 ------------------------------------------------------------------------
 A column's body: its cards from the first shown, the cursor's reversed,
-the carried one marked and the one under the pointer grey, a claim's
+the carried one marked, a dependency `w` highlights cyan and the one
+under the pointer grey, a claim's
 handle keeping its colour in each, to the height. `pointed` is the
 pointer's line in the body, -1 when it's not over this column.
 ------------------------------------------------------------------------
@@ -552,7 +566,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
     plain List[Text] = dependStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls)))
     from = List.size(out)
     under = pointed >= from and pointed < from + List.size(ls)
-    style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else if under { "\u{1b}[90m" } else { "" }
+    style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else if highlit(slug) { "\u{1b}[30;46m" } else if under { "\u{1b}[90m" } else { "" }
     \ The cursor's, the carried or the pointer's style, again after each reset a claim's styling or a check makes.
     styled = if (style == "") plain else List.map(plain) (l Text) -> { "#{style}#{Text.replace(Text.replace(l, "\u{1b}[0m", "\u{1b}[0m#{style}"), "\u{1b}[39m", "\u{1b}[39m#{style}")}\u{1b}[0m" }
     out <- List.concat(out, styled)
@@ -721,7 +735,9 @@ are.
 ------------------------------------------------------------------------
 keysLine = () -> {
   dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
-  if prompting {
+  if linking != "" {
+    fit("#{linking}'s dependencies on screen, in cyan: any key ends", width)
+  } else if prompting {
     fit("New ticket title: #{prompt}", width)
   } else if assigning != "" {
     hint = "  ←→ choose  enter assign  esc cancel"
@@ -767,7 +783,7 @@ keysLine = () -> {
   } else {
     \ `g` only for a ticket with a commit to open.
     hub = if (commitOf(selected) == "") "" else "g github  "
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  s rename  d delete  u release  b block  a assign  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  s rename  d delete  u release  b block  a assign  w deps  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
   }
 }
 
@@ -1542,12 +1558,25 @@ statusOf = (slug Text) -> {
 }
 
 ------------------------------------------------------------------------
+`w`: the selected ticket's dependencies highlighted, those on screen;
+one that depends on none says so.
+------------------------------------------------------------------------
+link! = {
+  s Text = selected
+  if s != "" and dependsOf(s) == "" { message <- "#{s} depends on nothing" }
+  else if s != "" { linking <- s }
+}
+
+------------------------------------------------------------------------
 `a`: the selected ticket, assigned, unassigned once confirmed; else the
-stations known offered to assign it to, this one first chosen.
+stations known offered to assign it to, this one first chosen. Not in
+WIP, where its claim says who works it.
 ------------------------------------------------------------------------
 assign! = {
   s Text = selected
-  if s != "" and assignedOf(s) != "" {
+  if s != "" and statusOf(s) == "active" {
+    message <- "#{s} is in WIP: its claim says who works it"
+  } else if s != "" and assignedOf(s) != "" {
     confirming <- s
     unassigning <- true
   } else if s != "" {
@@ -1677,6 +1706,7 @@ browseKey! = (k Text) -> {
     confirming <- s
   }
   if k == "b" { block! }
+  if k == "w" { link! }
   if k == "a" { assign! }
   if k == "c" { copy!("slug") }
   if k == "C" { copy!("title") }
@@ -1726,7 +1756,9 @@ key! = (k Text) -> {
   inKey <- true
   message <- ""
   pointerX <- 0 - 1  \ No card is grey until the pointer moves again.
-  if (prompting) promptKey!(k) else if (assigning != "") assignKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k)
+  ending = linking != ""
+  linking <- ""
+  if (ending) {} else if (prompting) promptKey!(k) else if (assigning != "") assignKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k)
   here = selected
   cursorCard <- here
   inKey <- false
@@ -1753,6 +1785,11 @@ pointerX *Integer = 0 - 1  \ The pointer's cell as it last moved, -1 when its ca
 pointerY *Integer = 0
 
 mouse! = (kind Text, x Integer, y Integer, at Integer) -> {
+  if linking != "" and kind != "move" {
+    linking <- ""
+    paint!
+    return
+  }
   browsing = not prompting and assigning == "" and renaming == "" and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
   if pressing and (kind == "drag" or kind == "release") {
     pointerX <- 0 - 1

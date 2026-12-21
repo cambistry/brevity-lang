@@ -190,38 +190,38 @@ describe('the board\'s claims', () => {
     expect(lines.some((l) => l.includes('* Alpha [pro3]'))).toBe(true);
   });
 
-  it('a assigns the selected ticket to a station chosen, or not when escaped; again, it unassigns it once confirmed', async () => {
-    const claim = readFileSync(join(claims, 'alpha'), 'utf8');
-    rmSync(join(claims, 'alpha'));
+  it('a assigns the selected ticket to a station chosen, or not when escaped; again, it unassigns it once confirmed; not in WIP', async () => {
+    // In WIP, its claim says who works it.
+    expect(await key('a')).toContain('alpha is in WIP: its claim says who works it');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha\n');
     // The stations known: those that have claimed.
     writeFileSync(join(root, '.kanban', 'stations'), 'Christophers-MacBook-Pro-3\nChriss-Mac-mini\n');
     let lines = await key('r');
-    for (let i = 0; i < 10 && !lines.some((l) => /Alpha\s*»/.test(l)); i++) lines = await key('r');
+    lines = await key('\x1b[D');
+    for (let i = 0; i < 5 && !lines.some((l) => /«- Beta\s*»/.test(l)); i++) lines = await key('\x1b[B');
     lines = await key('a');
-    expect(lines.at(-1)).toMatch(/^Assign alpha to: \[pro3\]  mini /);
+    expect(lines.at(-1)).toMatch(/^Assign beta to: \[pro3\]  mini /);
     lines = await key('\x1b');
     expect(lines.at(-1)).not.toMatch(/^Assign/);
-    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha\n');
+    expect(readFileSync(join(tickets, 'beta.md'), 'utf8')).toBe('# Beta\n');
     await key('a');
     lines = await key('\x1b[C');
-    expect(lines.at(-1)).toMatch(/^Assign alpha to:  pro3  \[mini\]/);
+    expect(lines.at(-1)).toMatch(/^Assign beta to:  pro3  \[mini\]/);
     lines = await key('\r');
-    for (let i = 0; i < 10 && !lines.some((l) => l.includes('Alpha [mini]')); i++) lines = await screen();
-    expect(lines.some((l) => l.includes('Alpha [mini]'))).toBe(true);
-    expect(lines).toContain('assigned alpha to mini');
-    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nassigned: Chriss-Mac-mini\n---\n# Alpha\n');
+    for (let i = 0; i < 10 && !lines.some((l) => l.includes('Beta [mini]')); i++) lines = await screen();
+    expect(lines.some((l) => l.includes('Beta [mini]'))).toBe(true);
+    expect(lines).toContain('assigned beta to mini');
+    expect(readFileSync(join(tickets, 'beta.md'), 'utf8')).toBe('---\nassigned: Chriss-Mac-mini\n---\n# Beta\n');
     lines = await key('a');
-    expect(lines.at(-1)).toBe('Unassign alpha from mini? (y/n)');
+    expect(lines.at(-1)).toBe('Unassign beta from mini? (y/n)');
     await key('n');
-    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nassigned: Chriss-Mac-mini\n---\n# Alpha\n');
+    expect(readFileSync(join(tickets, 'beta.md'), 'utf8')).toBe('---\nassigned: Chriss-Mac-mini\n---\n# Beta\n');
     await key('a');
     lines = await key('y');
-    for (let i = 0; i < 10 && lines.some((l) => l.includes('Alpha [mini]')); i++) lines = await screen();
-    expect(lines).toContain('unassigned alpha');
-    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha\n');
-    writeFileSync(join(claims, 'alpha'), claim);
-    lines = await key('r');
-    for (let i = 0; i < 10 && !lines.some((l) => l.includes('Alpha [pro3]')); i++) lines = await key('r');
+    for (let i = 0; i < 10 && lines.some((l) => l.includes('Beta [mini]')); i++) lines = await screen();
+    expect(lines).toContain('unassigned beta');
+    expect(readFileSync(join(tickets, 'beta.md'), 'utf8')).toBe('# Beta\n');
+    await key('\x1b[C');
   });
 
   it('a move into WIP doesn\'t claim a ticket assigned to another station', async () => {
@@ -292,5 +292,39 @@ describe('the board\'s claims', () => {
     const shown = await key('\r');
     expect(shown).toContain('delta depends on alpha: not claimed');
     expect(existsSync(join(claims, 'delta'))).toBe(false);
+  });
+
+  it('w highlights the selected ticket\'s dependencies on screen, across columns, until the next key, which does nothing else', async () => {
+    // Gamma, in Queued, depends on delta, now in WIP beside it.
+    await key('j');
+    await key('q');
+    await key('[');
+    const paint = async (k) => {
+      written.length = 0;
+      stdin.emit('data', k);
+      let last = '';
+      for (let i = 0; i < 50 && !last; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? '';
+      }
+      return last.split('\r\n');
+    };
+    let lines = await paint('w');
+    expect(lines.find((l) => l.includes('Delta'))).toMatch(/\x1b\[30;46m[^\n]*Delta/);
+    expect(lines.find((l) => l.includes('Epsilon'))).not.toMatch(/\x1b\[30;46m/);
+    expect(lines.at(-1)).toMatch(/gamma's dependencies on screen, in cyan: any key ends/);
+    // b ends it, blocking nothing.
+    lines = await paint('b');
+    expect(lines.find((l) => l.includes('Delta'))).not.toMatch(/\x1b\[30;46m/);
+    expect(readFileSync(join(tickets, 'gamma.md'), 'utf8')).toBe('---\ndepends_on: delta\n---\n# Gamma\n');
+    // A mouse wheel ends it too.
+    lines = await paint('w');
+    expect(lines.find((l) => l.includes('Delta'))).toMatch(/\x1b\[30;46m/);
+    lines = await paint('\x1b[<65;60;8M');
+    expect(lines.find((l) => l.includes('Delta'))).not.toMatch(/\x1b\[30;46m/);
+    // A ticket that depends on none says so.
+    await key('\x1b[D');
+    await key('\x1b[B');
+    expect(await key('w')).toContain('alpha depends on nothing');
   });
 });
