@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+depends_on: closures-from-one-site-share-their-captures
 ---
 # An overload's clauses from one site share their captures
 
