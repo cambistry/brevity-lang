@@ -1,5 +1,6 @@
 ---
 created: 2026-12-20
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-body-s-cell-written-by-a-function-it-passes-fails-on-erlang-and-rust
 ---
 # A body's cell written by a function it passes fails on erlang and rust
 
