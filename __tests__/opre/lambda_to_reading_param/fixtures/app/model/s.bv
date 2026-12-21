@@ -1,1 +1,2 @@
 @f = (f () -> (Integer)) -> { return f() }
+@w! = (f () => (Integer)) -> { return f() }

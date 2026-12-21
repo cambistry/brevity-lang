@@ -1229,17 +1229,6 @@ describe('a `!` function by name', () => {
     });
   });
 
-  it('a `!` function declared in a body can\'t be passed by reference yet', () => {
-    expect(() => compileSource(`
-      run! = (f () => ()) -> { f() }
-      @go! = {
-        m *Integer = 0
-        f! = { m <- 1 }
-        run!(&f!)
-        return m
-      }
-    `)).toThrow(/'&f!' — a '!' function declared in a body can't be passed by reference yet/);
-  });
 });
 
 describe('a function named like a builtin', () => {

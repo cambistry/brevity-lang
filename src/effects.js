@@ -236,9 +236,6 @@ export function checkEffects(ast, remotesParsed = {}) {
           member(node, node.property, scope);
           return;
         case 'FnRef':
-          if (scope.localFunctions.has(node.name) && isSuffixed(node.name)) {
-            throw new Error(`'&${node.name}' — a '${node.name.slice(-1)}' function declared in a body can't be passed by reference yet. Declare it at file level`);
-          }
           if (refWrites(node, scope)) scope.write(`&${node.name}`);
           return;
         case 'ExprStatement':

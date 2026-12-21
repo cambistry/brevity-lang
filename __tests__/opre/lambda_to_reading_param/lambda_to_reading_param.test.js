@@ -4,7 +4,8 @@ import { fileURLToPath } from 'url';
 import { appOf, start } from '../../../opre/host.mjs';
 
 // A lambda given to another actor's reading param (`f () -> (Integer)`) is taken: its tag says it
-// doesn't write, read from its body (an anonymous one's) or its name (a local function's).
+// doesn't write, read from its body (an anonymous one's) or its name (a local function's). One
+// that writes goes to a writing param (`f () => (Integer)`) as such.
 const root = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 rmSync(join(root, 'app', '.opre-build'), { recursive: true, force: true });
 
@@ -31,5 +32,10 @@ describe.each(['js', 'erlang', 'rust'])('a lambda given to another actor\'s read
 
   it('through the root', async () => {
     expect(await host.send(app, { id: '4', op: 'go', fr: 'c' })).toEqual({ id: '4', re: 5n, ty: 'Integer', to: 'c' });
+  });
+
+  it("a local function that writes, to a writing param, by its name", async () => {
+    expect(await host.send(app, { id: '5', op: 'localWriting!', to: '/model/m', fr: 'c' })).toEqual({ id: '5', re: 4n, ty: 'Integer', to: 'c' });
+    expect(await host.send(app, { id: '6', op: 'c', to: '/model/m', fr: 'c' })).toEqual({ id: '6', re: 3n, ty: 'Integer', to: 'c' });
   });
 });
