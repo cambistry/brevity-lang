@@ -1,1 +1,2 @@
 a-value-bound-again-at-file-level-is-an-internal-error
+closures-from-one-site-share-their-captures
