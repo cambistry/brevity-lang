@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-typed-bang-local-s-braced-tail-value-doesn-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/8dbc427a3cfcc472fe1a3f39a20118c3b4794495
 ---
 # Fix: rust: a typed `!` local's braced tail value doesn't build
 
