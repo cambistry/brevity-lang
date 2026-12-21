@@ -451,6 +451,17 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
   tickets[fileOf(slug)].front_matter <- TicketMeta(created: m.created, commit: m.commit, depends_on: m.depends_on, blocked: m.blocked, assigned: if (station == "") null else station)
 }
 
+\ A ticket's front matter as written, a line each, its fences dropped; none for a slug with no
+\ file or a file with none.
+@front = (slug Text) -> {
+  found TicketFile | null = tickets[fileOf(slug)]
+  d TicketFile = found ?? TicketFile("")
+  t Text = ...d
+  head = if (Text.starts_with(t, "---\n")) Text.before(Text.after(t, "---\n"), "\n---\n") else ""
+  ls List[Text] = List.filter(Text.lines(head)) (l) -> { Text.trim(l) != "" }
+  return ls
+}
+
 \ Whether a slug has a ticket file.
 @has = (slug Text) -> {
   d TicketFile | null = tickets[fileOf(slug)]

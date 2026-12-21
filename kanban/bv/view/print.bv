@@ -4,7 +4,7 @@ its name, its status and how many cards it has, then a line for each
 card, its title and slug, its claimant's handle (else the handle of the
 station it's assigned to), `!rejected` while a
 rejection of it is open, and what it waits on: `!blocked` (`blocked:
-design`), `!paused` (`blocked: paused`), `!waiting` (`depends_on`); a
+design`), `!paused` (`blocked: paused`), `!depends` (`depends_on`); a
 blank line after each. All of the columns, or
 those whose statuses are named. This station's cards have `*` for a
 bullet.
@@ -81,7 +81,7 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
   }
   waits List[Text] = List.map(ts) (t Tickets::Ticket) -> {
     held = if (t.blocked == "paused") " !paused" else if (t.blocked == "") "" else " !blocked"
-    dep = if (t.depends == "") "" else " !waiting"
+    dep = if (t.depends == "") "" else " !depends"
     "#{held}#{dep}"
   }
   out *Text = ""

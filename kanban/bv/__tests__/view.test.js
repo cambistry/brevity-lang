@@ -433,7 +433,7 @@ describe('the board\'s view', () => {
     expect([readFileSync(join(lists, 'ideas'), 'utf8'), readFileSync(join(lists, 'todo'), 'utf8')]).toEqual(['alpha\nbeta\ngamma\n', 'delta\nomega\n']);
   });
 
-  it('enter peeks at the ticket: its title, column and file, then its body', async () => {
+  it('enter peeks at the ticket: its title, column and file, its front matter, then its body', async () => {
     expect(await key('\r')).toEqual([
       ' Alpha is a ticket with quite a long title that needs wrapping onto a second line and more',
       ' Ideas  ·  alpha.md',
@@ -472,7 +472,14 @@ describe('the board\'s view', () => {
       ' (no description)',
     ]);    // Past the empty column, wrapping to the first; and back, past it again.
     expect((await key('l')).slice(0, 2)).toEqual([' Alpha is a ticket with quite a long title that needs wrapping onto a second line and more', ' Ideas  ·  alpha.md']);
-    expect((await key('h')).slice(0, 2)).toEqual([' Delta', ' To Do  ·  delta.md']);
+    // Its front matter as written, between its file and the rule.
+    expect((await key('h')).slice(0, 5)).toEqual([
+      ' Delta',
+      ' To Do  ·  delta.md',
+      ' commit: https://github.com/o/r/commit/d1e2',
+      '──────────────────────────────────────────────────────────────────────────────────────────',
+      ' (no description)',
+    ]);
   });
 
   it('esc closes it, on the card it reached; f turns the split pane on and off', async () => {
@@ -745,6 +752,22 @@ describe('the board\'s view', () => {
     const line = raw.split('\r\n').find((l) => l.includes('Eta'));
     expect(line).toMatch(/^.*\x1b\[7m.*\x1b\[38;5;\d+m[^\x1b]+\x1b\[0m\x1b\[7m/);
     rmSync(join(root, '.kanban', 'claims', 'eta'));
+    await screen();
+  });
+
+  it('an assigned card no one claims has its station\'s handle in its colour, in any column', async () => {
+    writeFileSync(join(root, '.kanban', 'stations'), 'elsewhere\n');
+    writeFileSync(join(tickets, 'eta.md'), '---\nassigned: elsewhere\n---\n# Eta\n');
+    let raw = '';
+    for (const end = Date.now() + 10000; Date.now() < end && !/Eta.*\x1b\[38;5;\d+melse/.test(raw);) {
+      await new Promise((r) => setTimeout(r, 20));
+      raw = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? raw;
+    }
+    const line = raw.split('\r\n').find((l) => l.includes('Eta'));
+    // Its brackets dim, its handle coloured; the cursor's reverse started again after each.
+    expect(line).toMatch(/Eta \x1b\[2m\[\x1b\[0m(\x1b\[7m)?\x1b\[38;5;\d+melse\x1b\[0m(\x1b\[7m)?\x1b\[2m\]/);
+    writeFileSync(join(tickets, 'eta.md'), '# Eta\n');
+    rmSync(join(root, '.kanban', 'stations'));
     await screen();
   });
 

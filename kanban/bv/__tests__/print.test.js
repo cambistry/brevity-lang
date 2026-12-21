@@ -71,7 +71,7 @@ describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) =>
         // with no ticket file.
         '## Inbox (inbox, 3)',
         '- Delta  [delta] [mini]',
-        '- Alpha  [alpha] !paused !waiting',
+        '- Alpha  [alpha] !paused !depends',
         '- gone  (not found here: no ticket file in this checkout)  [gone]',
         '',
         '## Active (active, 1)',

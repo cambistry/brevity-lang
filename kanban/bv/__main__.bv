@@ -126,9 +126,10 @@ claimOwn *List[Boolean] = []
 claimStale *List[Boolean] = []
 claimLines *List[Text] = []
 \ The stations known (Claims.stations, those claiming and this one), and each one's handle at the
-\ same place: what `a` assigns a ticket to, and an assigned card's tag names.
+\ same place, and its colour: what `a` assigns a ticket to, and an assigned card's tag names.
 knownStations *List[Text] = []
 knownHandles *List[Text] = []
+knownColours *List[Integer] = []
 claimRuns *Integer = 0  \ How many reads of the claims have started.
 me *Text = ""
 staleMinutes *Float = 240.0
@@ -217,7 +218,7 @@ cardLines = (title Text, w Integer, mark Text, tail Text) -> {
 ------------------------------------------------------------------------
 A card by its slug, in the column of a status, with its tag: a claimed
 one's handle, else the handle of the station it's assigned to, and what
-it waits on (stateOf), ` [handle: Blocked]`, ` [Waiting]`. Its bullet: `✓ ` in Done, and in Review or Accepted when its branch
+it waits on (stateOf), ` [handle: Blocked]`, ` [Depends]`. Its bullet: `✓ ` in Done, and in Review or Accepted when its branch
 holds main (it needs no rebase); else `* ` when this station claims it,
 and `- `.
 ------------------------------------------------------------------------
@@ -237,7 +238,7 @@ cardOf = (slug Text, w Integer, status Text) -> {
 ------------------------------------------------------------------------
 What a ticket waits on, as its tag says it: `Blocked` on the user's
 input (`blocked: design`), `Paused` set aside (`blocked: paused`),
-`Waiting` on a ticket landing (`depends_on`), both when it's both;
+`Depends` on a ticket landing (`depends_on`), both when it's both;
 "" when it waits on nothing.
 ------------------------------------------------------------------------
 \ The same after a claim's line: `, blocked`.
@@ -250,7 +251,7 @@ stateOf = (slug Text) -> {
   why = if (i < 0) "" else List.at(blockeds, i) as Text
   deps = if (i < 0) "" else List.at(dependses, i) as Text
   held = if (why == "paused") "Paused" else if (why == "") "" else "Blocked"
-  waits = if (deps == "") "" else "Waiting"
+  waits = if (deps == "") "" else "Depends"
   if (held != "" and waits != "") "#{held}, #{waits}" else "#{held}#{waits}"
 }
 
@@ -297,11 +298,24 @@ checkStyled = (slug Text, status Text, ls List[Text]) -> {
 
 ------------------------------------------------------------------------
 A claimed card's lines as they show: this station's bold, a stale one
-dim, the handle in its station's colour between dim brackets.
+dim, the handle in its station's colour between dim brackets. An
+assigned card no one claims has its station's handle in that colour.
 ------------------------------------------------------------------------
 claimStyled = (slug Text, ls List[Text]) -> {
   i = List.index_of(claimSlugs, slug)
-  if i < 0 { ls } else {
+  to = assignedOf(slug)
+  k = List.index_of(knownStations, to)
+  if i < 0 and k >= 0 {
+    handle = List.at(knownHandles, k) as Text
+    colour = List.at(knownColours, k) as Integer
+    l = List.last(ls) as Text
+    at = Text.index_of(l, " [#{handle}")
+    after = Text.from(l, at + 2 + Text.size(handle))
+    says = Text.before(after, "]")
+    rest = Text.from(after, Text.size(says) + 1)
+    tagged = if (at < 0) l else "#{Text.take(l, at + 1)}\u{1b}[2m[\u{1b}[0m\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m#{says}\u{1b}[2m]\u{1b}[0m#{rest}"
+    List.append(List.take(ls, List.size(ls) - 1), tagged)
+  } else if i < 0 { ls } else {
     bold = if (List.at(claimOwn, i) == true) "\u{1b}[1m" else ""
     dim = if (List.at(claimStale, i) == true) "\u{1b}[2m" else ""
     cs = "#{bold}#{dim}"
@@ -726,14 +740,15 @@ columnOf = (slug Text) -> {
 }
 
 ------------------------------------------------------------------------
-The peek: the ticket's title, its column, date and file name, a rule,
-then its body from the first line shown, and the keys, with which lines
+The peek: the ticket's title, its column, date and file name, its front
+matter's lines as written, a rule, then its body from the first line shown, and the keys, with which lines
 show when not all fit.
 ------------------------------------------------------------------------
 paintPeek! = {
   lines List[Text] = Peek.lines(peeking, width - 2)
+  front List[Text] = Tickets.front(peeking)
   count = List.size(lines)
-  space Integer = Math.max(1, height - 4)
+  space Integer = Math.max(1, height - 4 - List.size(front))
   peekTop <- clamp(peekTop, 0, Math.max(0, count - space))
   when = if (createdOf(peeking) == "") "" else "  ·  #{createdOf(peeking)}"
   shown List[Text] = over(List.range(space)) (y) -> {
@@ -744,7 +759,8 @@ paintPeek! = {
   hub = if (commitOf(peeking) == "") "" else "g github  "
   ci = List.index_of(claimSlugs, peeking)
   claim = if (ci < 0) "" else "  ·  #{List.at(claimLines, ci)}#{stateLine(peeking)}"
-  top List[Text] = ["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m", Text.repeat("─", width)]
+  fronted List[Text] = List.map(front) (l Text) -> { "\u{1b}[2m#{fit(" #{l}", width)}\u{1b}[0m" }
+  top List[Text] = List.concat(List.concat(["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m"], fronted), [Text.repeat("─", width)])
   foot Text = if confirming != "" and releasing { fit("Release the claim on #{confirming}? (y/n)", width) }
     else if confirming != "" { fit("Delete #{confirming}.md? (y/n)", width) }
     else if message != "" { fit(message, width) }
@@ -1851,6 +1867,7 @@ refreshClaims! = {
     claimLines <- lines
     knownStations <- known
     knownHandles <- knownHs
+    knownColours <- List.map(known) (n Text) -> { Station.colour(n) }
     forgetHeights!
   }
 }

@@ -106,7 +106,7 @@ Why it waits is in its front matter, beside its column (`kanban/claim.mjs`):
   landing clears its own slug.
 
 A ticket can be both blocked and waiting. The board's tag says which: `Blocked`, `Paused`,
-`Waiting`.
+`Depends`.
 
 1. A `## Blocked` section on the ticket in `.kanban`, committed and pushed on `kanban`: what it
    waits on (the question, the options and the leaning; or the tickets, by slug), what's done,
