@@ -94,3 +94,35 @@ Steps:
 2. Check calls of a class constructor's profile-typed param; a test.
 3. Read a typed local's type in `checkProfileParamCalls` as the `use` path does; test
    `s Text = "x"; k(s)`.
+
+### Answered (2026-12-21)
+
+1. **A subclass's instance fits its parent's slot:** `fits` passes the class's ancestors
+   (`inClasses(actorByName)`) to `assignable`, from every caller of `validateConstructorCall`.
+   Test: positional and named on a `use`, and a profile param.
+2. **A class constructor's profile-typed param is checked:** `checkProfileParamCalls` takes an
+   `Actor`'s params as a function's. Test: `C = (k (Integer) -> *{…}) -> *{ @m = { n = k("x") … } }`.
+3. **A typed local's type is read:** the pass takes the names a body binds (`buildTypeEnv`), as the
+   `use` path does. Test: `s Text = "x"; k(s)`.
+
+Rebased onto `main` (af01473c2), clean.
+
+### Probed (2026-12-21)
+
+Compiled with the js target (validation is shared); `main` af01473c2.
+
+| shape | main | branch |
+|---|---|---|
+| `use (T)`, `Thing(u)`, `u U` a subclass | compiles | compiles |
+| `use (t: T)`, `Thing(t: u)` | compiles | compiles |
+| coercion `Raw as (T) -> *{…}`, `R(u)` | compiles | compiles |
+| param `k (T) -> *{…}`, `k(u)` | compiles | compiles |
+| `use (T)`, `Thing(v)`, `V` unrelated | compiles | refused: expected T, got V |
+| `use (U)`, `Thing(t)`, a parent for a subclass slot | compiles | refused: expected U, got T |
+| class constructor param `k`, `k("x")` | compiles | refused: arg 1 |
+| class constructor param `k`, `k(3)` | compiles | compiles |
+| class constructor param `k`, in a lambda of its function, `k("x")` | compiles | refused: arg 1 |
+| typed local `s Text = "x"`, `k(s)` | compiles | refused: arg 1 |
+| typed local `s Integer = 3`, `k(s)` | compiles | compiles |
+| untyped local `s = "x"`, `k(s)` | compiles | refused: arg 1 |
+| a handler's param typed by a profile | refused: a profile can't be a type here | the same |
