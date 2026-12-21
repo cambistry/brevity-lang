@@ -33,3 +33,22 @@ A local constructor in a class's function fails the same.
 - A decision from the user, asked before building: whether an actor literal is a value anywhere
   an expression stands (`a = *{ … }` in a body, a new actor each time it's evaluated), and so
   what a local one is (a class, with its family checks, or an unnamed actor).
+
+## Blocked
+
+**Question (central design, asked before building; 2026-12-21):** is an actor literal a value
+anywhere an expression stands, and what is a local one?
+
+The note (`a-constructor-is-a-function-returning-an-actor-2026-12-19.md`) says "anything that
+returns a new actor is one [a constructor]: a class", and "`port` and `*` each make something,
+after `->` or anywhere an expression stands". The leaning reads that literally:
+
+- **Anywhere an expression stands:** `a = *{ … }` in a body, an arg, a `return`, an `if` branch,
+  each evaluation a new actor, closing over the call's params and locals.
+- **A function answering one is a class wherever it's bound,** a local `mk = (n Integer) -> *{ … }`
+  and a lambda arg included, with the family checks (`k mk`, `mk::x`) scoped to where it's visible.
+- **A bare literal not returned from a function** (`a = *{ … }` in a body, `G`'s `if` branches) is
+  an unnamed actor of its interface, not a class: no family to check.
+
+Nothing is built. Next, once answered: a worktree from `main`; parse `*{` as a primary expression,
+then a new actor per evaluation on js, erlang and rust, with the ticket's runtime test.
