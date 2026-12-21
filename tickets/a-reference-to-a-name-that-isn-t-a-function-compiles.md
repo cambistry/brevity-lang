@@ -71,3 +71,31 @@ the type is `['%or', 'Text', null]` (a JS `null`), so the null member counts as 
    stays a reference.
 2. Compile-error tests for `k Integer | null` (bound) and `k Text | null` (replied).
 3. Optional: `&P` of a term's own name reads "'P' is a 'P'"; say it's a term.
+
+### Answered (2026-12-21)
+
+1. **A `null` member is a value:** the `FnRef` check counts a JS `null` as `'null'` is, so `&k` of
+   `T | null` is refused for a non-function `T`. A one-slot tuple is read as its slot, so
+   `((F)) | null` (held `[["%f", …]]`) stays a reference: test that it compiles.
+2. **Tests:** `k Integer | null` bound and `k Text | null` replied, refused; in
+   `functions/clause_lists.test.js`, every target.
+3. **`&P` of a term's own name** reads "'P' is a term, which isn't a function"; test.
+
+Rebased onto `main` (af01473c2), clean.
+
+### Probed (2026-12-21)
+
+Compiled with the js target (typing is shared); `main` af01473c2.
+
+| shape | main | branch |
+|---|---|---|
+| `&k`, `k Text \| null`, replied | compiles | refused, quoting the union |
+| `&k`, `k Integer \| null`, bound | compiles | refused |
+| `&k`, `k Integer \| Text \| null` | compiles | refused |
+| `&p`, `p P \| null`, a term | compiles | refused |
+| `&k`, `k ((Integer) -> (Integer)) \| null` | compiles | compiles |
+| `&k`, `k Anything \| null` | compiles | compiles |
+| `&b`, `b B \| null`, an instance | compiles | compiles |
+| `&P`, a term's own name | compiles | refused, "is a term" |
+| `&k`, `k Integer` (the ticket's) | compiles | refused |
+| a file function | compiles | compiles |
