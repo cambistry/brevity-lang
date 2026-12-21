@@ -11,7 +11,6 @@ a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-value-bound-again-at-file-level-is-an-internal-error
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 closures-from-one-site-share-their-captures
-an-overload-s-clauses-from-one-site-share-their-captures
 a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
 a-class-s-writing-lambda-given-to-the-file-s-function-errors
 a-sub-to-a-use-name-relays-only-its-first-reply

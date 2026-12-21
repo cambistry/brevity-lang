@@ -11,6 +11,7 @@ a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
 a-split-declaration-skips-its-type-and-order-checks
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
 a-function-bound-again-in-a-body-compiles
+an-overload-s-clauses-from-one-site-share-their-captures
 a-rebind-of-another-type-is-refused-everywhere
 rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build
 a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
