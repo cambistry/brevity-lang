@@ -83,3 +83,32 @@ Also, every target: a second `$sub` with the same id, `to` and sender overwrites
    then a sub update and an `ex` before the request's reply. Optionally the handler-wait variant.
 3. A second `$sub` of the same id, `to` and sender closes the earlier relay (its `$unsub` sent, it
    forgotten); or file the question as a follow-up and name it here.
+
+### Answered (2026-12-21)
+
+1. **erlang: a relayed subscription's replies go back in arrival order while the file waits.**
+   `bv_await_line_loop_` hands a reply under an open relay's id (`{bv_use_sub_, Id}`), `re` or
+   `ex`, to `bv_use_sub_reply_` as it comes (exported to the runtime). Queuing the `ex` behind the
+   `re` would have kept their order but sent both after the awaited reply, unlike js and rust.
+2. **Tests,** `__tests__/cam/use_names.test.js`, every target: a sub open, then a handler's own
+   call awaited (`own`), a sub update and an `ex`, then the call's reply; and the same with a
+   relayed request in flight. Both fail on erlang without the fix.
+3. **A second `$sub` of one id, `to` and sender** is the wire's question: filed
+   `a-second-sub-of-one-id-to-and-sender-by-a-use-name-orphans-the-first` (To Do).
+
+Rebased onto `main` (af01473c2), clean.
+
+Filed: `a-relayed-request-s-reply-is-held-while-the-file-waits-on-its-own-call` (Exterminate).
+
+### Probed (2026-12-21)
+
+`main` af01473c2, the branch, js / erlang / rust.
+
+| shape | main | branch |
+|---|---|---|
+| sub open, `own` awaited, update, `ex`, then `own`'s reply | js, rust right; erlang loses the update (review) | right, all |
+| sub open, a relayed request in flight, update, `ex`, its reply | js, rust right; erlang loses the update (review) | right, all |
+| `$sub.` to `:Svc`, `own` awaited, two updates, `own`'s `ex`, an update | not run | js right; erlang, rust hold the first: filed |
+| a `$sub`'s first reply while `own` is awaited | js right; erlang, rust held | the same: filed |
+| a plain relayed request's reply while `own` is awaited | js right; erlang, rust held | the same: filed |
+| `cam/use_names.test.js`, every step | | pass, js / erlang / rust / browser |
