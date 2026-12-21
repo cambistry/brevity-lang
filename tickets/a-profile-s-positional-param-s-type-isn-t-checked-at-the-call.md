@@ -61,3 +61,36 @@ Compiled with the js target; validation is shared by every target. `main` is 0c6
 
 The classes/ tests pass on js, erlang, rust and browser. Not probed: an optional or defaulted
 profile entry, a rest entry, an arg whose type comes from a call's reply.
+
+## Sent back from review (2026-12-21)
+
+The positional check holds on a `use`, a coercion and a profile param, from a handler, a file
+function, a class's function, a constructor and file level; `(@N)` reads as the type `@N`. Three
+faults:
+
+1. **Regression: a subclass instance doesn't fit its parent's slot.**
+
+   ```brevity
+   T = (x Integer) -> *{ @a = () -> x }
+   U = T ^ (x Integer, y Integer) -> *{ super(x) }
+   use Thing = "./thing" as (T) -> *{ get () -> (value: Integer) }
+   @go = (u U) -> { Thing(u).get() }
+   ```
+
+   main compiles it; the branch refuses "'Thing()' constructor arg 1: expected T, got U", every
+   target. The same for a named entry (`(t: T)`, `Thing(t: u)`) and a profile param
+   (`k (T) -> *{…}`, `k(u)`). A plain function takes it on both (`f = (t T) -> 1; f(u)`), as a
+   typed local does. `fits` calls `assignable` without `supertypes`.
+2. **A class constructor's profile-typed param isn't checked:**
+   `C = (k (Integer) -> *{ get () -> (value: Integer) }) -> *{ @m = { n = k("x") … } }` compiles on
+   js and erlang. `checkProfileParamCalls` takes only `Function`/`FunctionDecl` params.
+3. **A profile param given a typed local isn't checked:**
+   `make = (k (Integer) -> *{…}) -> { s Text = "x"; n = k(s) … }` compiles. The pass reads the
+   params' types only; the `use` path reads locals too.
+
+Steps:
+1. Pass the class's ancestors (`supertypes`) to `assignable` in `fits`; a compile test that a
+   subclass arg is accepted, positional and named, for a `use` and a profile param.
+2. Check calls of a class constructor's profile-typed param; a test.
+3. Read a typed local's type in `checkProfileParamCalls` as the `use` path does; test
+   `s Text = "x"; k(s)`.
