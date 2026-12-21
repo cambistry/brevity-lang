@@ -15,10 +15,10 @@ memory/testing.md); this file is the cycle and each step's procedure.
 
 | Arguments | Steps of the work order | Stops when |
 |---|---|---|
-| none | 1 to 5, the whole order | `claim.mjs work` prints nothing |
+| none | 1 to 4, the whole order | `claim.mjs work` prints nothing |
 | `accepted` | 1 alone | nothing Accepted is left to land, or another station holds the landing slot |
-| `wip` | 2 and 3 | no ticket of this station's in WIP can move: each is in Review or still blocked |
-| `queued` | 2, 3, then 4 | this station's WIP is as for `wip`, and Queued has no unclaimed ticket |
+| `wip` | 2 | this station has no ticket in WIP: each is readied or set aside |
+| `queued` | 2, then 3 | this station's WIP is as for `wip`, and Queued has no ticket to take |
 
 Anything else: name the variants and stop. A variant never does a step outside its row: `wip`
 and `queued` land and refresh nothing; `accepted` touches no ticket in WIP or Queued.
@@ -27,20 +27,19 @@ and `queued` land and refresh nothing; `accepted` touches no ticket in WIP or Qu
 
 Checked between tickets, never mid-ticket (one test process at a time: a WIP ticket's run leaves
 no bandwidth for another). One ticket a pass, then from the top again.
-`node kanban/claim.mjs work` says which, as `land|resume|unblock|queued|refresh <slug>`; under a
+`node kanban/claim.mjs work` says which, as `land|resume|queued|refresh <slug>`; under a
 variant, take only the lines of its steps (read the board for a step `work` didn't reach:
 `npm run board -- --print accepted active queued`).
 
 1. **Land** the top Accepted ticket, while no other station lands ([Landing](#landing)).
    `node kanban/claim.mjs accepted` first: it moves to Done each Accepted ticket already on
    `main`, and lists the rest.
-2. **Resume** this station's ticket in WIP neither blocked nor waiting.
-3. **Unblock** one of this station's blocked or waiting ones whose blocker has resolved (its
-   questions answered on the ticket, the tickets it waits on landed), with no other of its own in
-   WIP moving ([Unblocking](#unblocking)).
-4. **Take** the top of Queued ([Starting a ticket](#starting-a-ticket)).
-5. **Refresh** the first ticket in Review behind `main` that no other station refreshes
-   ([Refreshing](#refreshing)), when there's nothing to resume, unblock or take. Only while
+2. **Resume** this station's ticket in WIP.
+3. **Take** the top of Queued that waits on nothing and isn't assigned to another station
+   ([Starting a ticket](#starting-a-ticket)): one blocked, paused or depending on others is
+   passed by until it waits on nothing ([Unblocking](#unblocking)).
+4. **Refresh** the first ticket in Review behind `main` that no other station refreshes
+   ([Refreshing](#refreshing)), when there's nothing to resume or take. Only while
    nothing is Accepted: a landing moves `main`, and every ticket in Review is behind it again.
 
 Then, per ticket: claimed > done and green > self-reviewed > readied with `kanban/review.mjs` >
@@ -48,8 +47,8 @@ the next. One ticket at a time, never two in one tree.
 
 - A ticket in Review already on `main` (no `t/<slug>` on origin, a `commit:` in its front matter)
   needs nothing: it waits for acceptance, and once accepted `claim.mjs accepted` moves it to Done.
-- A rejected ticket (the `rejected` list) is taken up as an unblocked one: after the active
-  ticket, before any new Queued one ([Rejected](#rejected)).
+- A rejected ticket (the `rejected` list) is taken up after the active ticket, before any new
+  Queued one ([Rejected](#rejected)).
 - Review → Accepted and Won't Do are the user's moves, never made here.
 
 ## Starting a ticket
@@ -59,14 +58,20 @@ stays on `main` for the user's design sessions: never switched off `main`, never
 ticket work. (Tickets sometimes need the user while they're away: a parked branch lets the queue
 move on, and a separate worktree keeps ticket work out of the tree other sessions use.)
 
-1. **Claim it:** `node kanban/claim.mjs next` (the top Queued ticket no station claims nor is
-   assigned to another; it prints the slug) or `node kanban/claim.mjs claim <slug>`. It moves the line to the bottom of WIP and
-   pushes. Exit 2: another station holds it, or it's assigned to another (`assigned:` in
-   its front matter, the user's); take the next. A ticket the user moved to WIP on
+1. **Claim it:** `node kanban/claim.mjs next` (the top Queued ticket no station claims, that
+   waits on nothing and isn't assigned to another; it prints the slug) or
+   `node kanban/claim.mjs claim <slug>`. It moves the line to the bottom of WIP and pushes.
+   Exit 2: another station holds it, it's assigned to another (`assigned:` in its front
+   matter, the user's), or it waits; take the next. A claim is a process claim: it holds only
+   in WIP, and goes when the ticket leaves. An assignment stays in every column until the
+   ticket is Accepted. A ticket the user moved to WIP on
    this station's board is claimed already. A station may hold several claims. A claim released
    (`claim.mjs release <slug>`) puts the ticket back in Queued, where it was, never left in WIP
    unclaimed.
-2. **The worktree,** from the main checkout:
+2. **The worktree,** from the main checkout. A ticket set aside with its work pushed (a
+   `t/<slug>` on origin, linked in its `commit:`) resumes on that branch: its worktree kept
+   here, or `git worktree add .worktrees/<slug> -b t/<slug> origin/t/<slug>`, then
+   `git rebase main` in it. Otherwise:
    ```
    git worktree add .worktrees/<slug> -b t/<slug> main
    ln -s ../../node_modules .worktrees/<slug>/node_modules
@@ -94,9 +99,9 @@ move on, and a separate worktree keeps ticket work out of the tree other session
 
 ## Parking a ticket
 
-A ticket is parked when the work moves on to another while it waits: on a question for the user
-that a sensible default can't settle, or on other tickets that must land first. Any question
-counts, not only design: scope, whether to land, what to defer.
+WIP holds only the tickets being worked. A ticket that waits is set aside, out of WIP: on a
+question for the user that a sensible default can't settle, on other tickets that must land
+first, or paused. Any question counts, not only design: scope, whether to land, what to defer.
 
 Why it waits is in its front matter, beside its column (`kanban/claim.mjs`):
 - `blocked: design`: it needs the user's input (`claim.mjs block <slug>`).
@@ -110,12 +115,18 @@ A ticket can be both blocked and waiting. The board's tag says which: `Blocked`,
 
 1. A `## Blocked` section on the ticket in `.kanban`, committed and pushed on `kanban`: what it
    waits on (the question, the options and the leaning; or the tickets, by slug), what's done,
-   what's next. Enough to resume from cold: memory of the ticket won't survive compaction.
-2. Commit on `t/<slug>` with the message `WIP: <slug>` (branch only). Never stash: stashes are
-   shared across worktrees and invisible on the board.
+   what's next. Enough to resume from cold, on any station: memory of the ticket won't survive
+   compaction, and its claim goes.
+2. Work on its branch worth keeping: commit it on `t/<slug>` as `WIP: <slug>`. None worth
+   keeping: discard it in the worktree. Never stash: stashes are shared across worktrees and
+   invisible on the board. A worktree with work not committed stops step 4.
 3. For a question: ask in chat, naming the slug, and send a push notification.
-4. `node kanban/claim.mjs block <slug>` for a question, `depend <slug> <dep>…` for tickets it
-   waits on (it stays in WIP, claimed), then on in the work order.
+4. `node kanban/claim.mjs block <slug>` for a question (`paused` after it for a pause),
+   `depend <slug> <dep>…` for tickets it waits on. It goes to the top of Queued, its claim
+   released, its assignment kept. Its branch, with commits beyond `main`, is pushed to origin
+   (standing-authorized), linked in its `commit:`, and its worktree kept; with none, the
+   worktree and branch are removed. `--drop` removes them even with commits, for work not worth
+   keeping. Then on in the work order.
 
 **Merge trouble is never "blocked"** (2026-12-08): a rebase conflict, a red suite after a rebase,
 or `main` unable to catch up is settled in the same pass. Resolve the conflict keeping both
@@ -126,13 +137,14 @@ question, and then the ticket waits on that one question.
 
 ## Unblocking
 
-- Read the whole ticket file before judging it still blocked: the user answers anywhere in it (a
-  `## Response to blocker` under the Blocked section). Printing only the Blocked section's head
-  once missed an answer.
-- The user answered: write the answer into the ticket in `.kanban`, in place of `## Blocked`, as
-  a decision, and `claim.mjs unblock <slug>`. The tickets it waited on landed (its
-  `depends_on` gone, each landing clearing its own): drop the section and `git rebase main`.
-- Finish the active ticket first. Then resume it, before any new Queued ticket.
+A ticket set aside waits in Queued, where the user may move it anywhere, and is taken again as
+any Queued ticket is once it waits on nothing: its `blocked` cleared, its `depends_on` gone
+(each landing clears its own).
+- The user answers in chat, or clears `blocked` on the board (`b`): write the answer into the
+  ticket in `.kanban`, in place of `## Blocked`, as a decision, and `claim.mjs unblock <slug>`
+  when it's still blocked. Read the whole ticket file first: the user answers anywhere in it (a
+  `## Response to blocker` under the Blocked section).
+- The tickets it waited on landed: drop the section when it's taken again.
 
 ## Rejected
 
@@ -222,7 +234,7 @@ sends straight to `main` on a green `review.mjs` run (2026-12-09) lands with `--
   held. An obvious conflict (a neighbour's change beside the ticket's): resolve it in the
   worktree, commit, land again; repeat until it lands.
 - One that needs the user's input: a `## Blocked` section saying what, the ticket
-  `blocked: design`; landing it again waits for the answer.
+  `blocked: design` (`claim.mjs block`); landing it again waits for the answer.
 
 ## Refreshing
 

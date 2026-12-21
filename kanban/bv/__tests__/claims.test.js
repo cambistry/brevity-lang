@@ -127,25 +127,43 @@ describe('the board\'s claims', () => {
     expect(existsSync(join(claims, 'alpha'))).toBe(false);
   });
 
-  it('b blocks the card in its front matter, then pauses it, then neither, in its tag; it stays in WIP', async () => {
+  it('b blocks the card in its front matter, then pauses it, then neither; one in WIP goes to the top of Queued, its claim released', async () => {
     await key(' ');
     await key('\x1b[D');
     let lines = await key('\r');
     for (let i = 0; i < 20 && !lines.some((l) => l.includes('[pro3]')); i++) lines = await screen();
     lines = await key('b');
-    for (let i = 0; i < 20 && !lines.some((l) => l.includes('[pro3: Blocked]')); i++) lines = await screen();
-    expect(lines.some((l) => l.includes('Alpha [pro3: Blocked]'))).toBe(true);
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Alpha [Blocked]')); i++) lines = await screen();
     expect(lines).toContain('blocked alpha');
     expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nblocked: design\n---\n# Alpha\n');
-    expect(readFileSync(join(lists, 'active'), 'utf8')).toBe('alpha\n');
+    expect(readFileSync(join(lists, 'active'), 'utf8')).toBe('');
+    expect(readFileSync(join(lists, 'queued'), 'utf8')).toBe('alpha\n');
+    expect(existsSync(join(claims, 'alpha'))).toBe(false);
+    // Carried back into WIP, it waits: not claimed.
+    await key(' ');
+    await key('\x1b[D');
+    await key('\x1b[D');
+    lines = await key('\r');
+    expect(lines).toContain('alpha waits (blocked): not claimed');
+    expect(existsSync(join(claims, 'alpha'))).toBe(false);
+    // Paused there, it goes back.
     lines = await key('b');
-    for (let i = 0; i < 20 && !lines.some((l) => l.includes('[pro3: Paused]')); i++) lines = await screen();
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Alpha [Paused]')); i++) lines = await screen();
     expect(lines).toContain('paused alpha');
     expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nblocked: paused\n---\n# Alpha\n');
+    expect(readFileSync(join(lists, 'queued'), 'utf8')).toBe('alpha\n');
     lines = await key('b');
     for (let i = 0; i < 20 && lines.some((l) => l.includes('Paused]')); i++) lines = await screen();
-    expect(lines.some((l) => l.includes('Alpha [pro3]'))).toBe(true);
+    expect(lines).toContain('unblocked alpha');
     expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha\n');
+    // Waiting on nothing, carried into WIP, it's claimed again.
+    await key(' ');
+    await key('\x1b[D');
+    await key('\x1b[D');
+    lines = await key('\r');
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Alpha [pro3]')); i++) lines = await screen();
+    expect(lines.some((l) => l.includes('Alpha [pro3]'))).toBe(true);
+    expect(readFileSync(join(lists, 'active'), 'utf8')).toBe('alpha\n');
   });
 
   it('a card waiting on a ticket landing says so, claimed or not, and blocked first when it\'s both', async () => {
@@ -216,5 +234,18 @@ describe('the board\'s claims', () => {
     expect(lines).toContain('beta is assigned to Chriss-Mac-mini');
     expect(existsSync(join(claims, 'beta'))).toBe(false);
     expect(readFileSync(join(lists, 'active'), 'utf8')).toContain('beta');
+  });
+
+  it('a move into Accepted clears a ticket\'s assignment', async () => {
+    writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\naccepted  Accepted\ndone    Done\n');
+    let lines = await key('r');
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Accepted')); i++) lines = await key('r');
+    expect(lines.some((l) => /«- Beta \[mini\]/.test(l))).toBe(true);
+    await key(' ');
+    await key('\x1b[C');
+    lines = await key('\r');
+    for (let i = 0; i < 20 && lines.some((l) => l.includes('Beta [mini]')); i++) lines = await screen();
+    expect(readFileSync(join(lists, 'accepted'), 'utf8')).toBe('beta\n');
+    expect(readFileSync(join(tickets, 'beta.md'), 'utf8')).toBe('# Beta\n');
   });
 });

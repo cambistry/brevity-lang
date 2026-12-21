@@ -9,14 +9,16 @@
 //   node kanban/claim.mjs work             say what this station does next, in the work order
 //   node kanban/claim.mjs touch <slug>     record activity on this station's claim
 //   node kanban/claim.mjs release <slug>   remove this station's claim
-//   node kanban/claim.mjs block <slug> [design|paused]
+//   node kanban/claim.mjs block <slug> [design|paused] [--drop]
 //                                          a ticket blocked (`blocked:` in its front matter):
 //                                          on the user's input (design, the default), or set
-//                                          aside on purpose (paused)
+//                                          aside on purpose (paused); one in WIP set aside
+//                                          (`setAside`)
 //   node kanban/claim.mjs unblock <slug>   its `blocked:` cleared
-//   node kanban/claim.mjs depend <slug> <dep>…
+//   node kanban/claim.mjs depend <slug> <dep>… [--drop]
 //                                          the tickets it waits on landing, added to its
-//                                          `depends_on:`; each landing clears its own slug
+//                                          `depends_on:`; each landing clears its own slug;
+//                                          one in WIP set aside (`setAside`)
 //   node kanban/claim.mjs assign <slug> <station>|-
 //                                          a ticket, in any column, assigned to a station
 //                                          (`assigned:` in its front matter), by its name or
@@ -32,7 +34,11 @@
 //                                          and print those to land
 //   node kanban/claim.mjs list             print the claims
 //
-// A ticket assigned to a station (`assigned:`) is that station's to claim: `claim` refuses it
+// WIP holds only the tickets being worked: a claim to work one is a process claim, and holds
+// only in WIP. A ticket blocked or depending on others is set aside: to the top of Queued, its
+// claim released, and it isn't claimed again (`claim` refuses it; `next` and `work` pass it
+// by) until it waits on nothing. A ticket assigned to a station (`assigned:`) keeps it in every
+// column until it's Accepted, and is that station's to claim: `claim` refuses it
 // to any other, and `next` and `work` pass it by. Each station names itself in `stations`, one
 // name a line, when it claims: the stations a ticket can be assigned to.
 //
@@ -54,6 +60,8 @@ import { answerRejections } from './rejections.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
 const WORKTREE = process.env.KANBAN_WORKTREE || path.join(REPO, '.kanban');
+// The checkout whose `.worktrees/<slug>` hold the tickets' branches (a test's stand-in).
+const CHECKOUT = process.env.KANBAN_REPO || REPO;
 const CLAIMS = path.join(WORKTREE, 'claims');
 const LISTS = path.join(WORKTREE, 'lists');
 const TICKETS = path.join(WORKTREE, 'tickets');
@@ -100,7 +108,14 @@ function register(station) {
   return ['stations'];
 }
 // Whether a ticket waits: blocked, or on a ticket not yet landed.
-const waits = (slug) => { const f = frontOfSlug(slug); return !!f.blocked || depsOf(f).length > 0; };
+const waits = (slug) => !!whyWaits(slug);
+// Why a ticket waits, as a refusal says it; null when it doesn't.
+const whyWaits = (slug) => {
+  const f = frontOfSlug(slug);
+  const deps = depsOf(f);
+  if (f.blocked) return `is blocked (${f.blocked})`;
+  return deps.length ? `depends on ${deps.join(', ')}` : null;
+};
 // `key` set to `value` (cleared with none) in each of `slugs`' tickets; each file it changes is
 // added to `touched`.
 function setFront(slugs, key, value, touched) {
@@ -226,6 +241,7 @@ export function claim(slug) {
     const held = heldOf(slug);
     if (held && held.station !== me()) return { ok: false, by: held.station };
     if (assignedElsewhere(slug, me())) return { ok: false, assigned: assignedOf(slug) };
+    if (waits(slug)) return { ok: false, waits: whyWaits(slug) };
     const now = new Date().toISOString();
     const voided = voidClaims().filter(s => s !== slug);
     for (const s of voided) fs.rmSync(path.join(CLAIMS, s));
@@ -251,7 +267,7 @@ export function claim(slug) {
 export function next() {
   pull();
   for (const slug of readList('queued')) {
-    if (heldOf(slug) || assignedElsewhere(slug, me())) continue;
+    if (heldOf(slug) || assignedElsewhere(slug, me()) || waits(slug)) continue;
     if (claim(slug).ok) return slug;
   }
   return null;
@@ -410,8 +426,8 @@ export function work() {
   const active = own('active');
   const working = active.find(s => !waits(s));
   if (working) return [`resume ${working}`];
-  const queued = readList('queued').find(s => !b.heldOf(s, st) && !assignedElsewhere(s, mine));
-  return [...active.map(s => `unblock ${s}`), ...(queued ? [`queued ${queued}`] : [])];
+  const queued = readList('queued').find(s => !b.heldOf(s, st) && !assignedElsewhere(s, mine) && !waits(s));
+  return queued ? [`queued ${queued}`] : [];
 }
 
 // The repository's page on github.com, its owner and repository those of `origin` as configured
@@ -473,17 +489,57 @@ function noteBranch(slugs, slug, touched) {
 // instead (noteCommit).
 // A ticket blocked for `reason` (BLOCK_REASONS), or unblocked with none: `blocked:` in its
 // front matter. A claimed one stays in WIP, claimed.
-export function setBlocked(slug, reason) {
+export function setBlocked(slug, reason, { drop = false } = {}) {
   if (reason != null && !BLOCK_REASONS.includes(reason)) throw new Error(`kanban: a ticket is blocked for ${BLOCK_REASONS.join(' or ')}, not '${reason}'`);
+  pull();
+  if (!fs.existsSync(ticketFile(slug))) throw new Error(`kanban: ${slug} has no ticket`);
+  const parked = reason ? park(slug, { drop }) : null;
   for (let i = 0; i < TRIES; i++) {
     pull();
-    if (!fs.existsSync(ticketFile(slug))) throw new Error(`kanban: ${slug} has no ticket`);
     const touched = new Set();
     setFront([slug], 'blocked', reason, touched);
+    if (parked) noteBranch([slug], slug, touched);
+    if (reason) setAside(slug, touched);
     if (!touched.size) return;
     if (commitAndPush(`${reason ? `blocked (${reason})` : 'unblocked'}: ${slug}`, [...touched])) return;
   }
   throw new Error(`kanban: could not push ${slug}'s blocked field after ${TRIES} tries`);
+}
+
+// A ticket in WIP set aside, as one that waits is: to the top of Queued, its claim released.
+// Each path it changes is added to `touched`.
+function setAside(slug, touched) {
+  if (!readList('active').includes(slug)) return;
+  writeList('active', readList('active').filter(s => s !== slug));
+  writeList('queued', [slug, ...readList('queued').filter(s => s !== slug)]);
+  touched.add('lists/active').add('lists/queued');
+  if (fs.existsSync(path.join(CLAIMS, slug))) { fs.rmSync(path.join(CLAIMS, slug)); touched.add(`claims/${slug}`); }
+}
+
+// A ticket in WIP's branch, set aside with it, when this station works it in
+// `.worktrees/<slug>`: with commits on it beyond `main`, pushed to origin and the worktree
+// kept (true: its link goes in the ticket); with none, or `drop`, the worktree and branch
+// removed. Uncommitted work in the worktree stops it.
+function park(slug, { drop = false } = {}) {
+  if (!readList('active').includes(slug)) return false;
+  const wt = path.join(CHECKOUT, '.worktrees', slug);
+  const branch = `t/${slug}`;
+  const local = (...args) => execFileSync('git', ['-C', CHECKOUT, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+  const has = (...args) => { try { local(...args); return true; } catch { return false; } };
+  if (!has('rev-parse', '--verify', '-q', `refs/heads/${branch}`)) return false;
+  if (fs.existsSync(wt)) {
+    const dirty = execFileSync('git', ['-C', wt, 'status', '--porcelain'], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+    if (dirty) throw new Error(`kanban: ${slug}'s worktree has work not committed; commit it (WIP: ${slug}) or discard it first`);
+  }
+  const ahead = Number(local('rev-list', '--count', `main..${branch}`));
+  if (ahead > 0 && !drop) {
+    if (local('remote').split('\n').includes('origin')) local('push', '-q', '-u', 'origin', branch);
+    return true;
+  }
+  if (fs.existsSync(wt)) local('worktree', 'remove', '--force', wt);
+  local('branch', '-q', '-D', branch);
+  has('config', '--remove-section', `branch.${branch}`);
+  return false;
 }
 
 // A ticket assigned to a station, named in full or by its handle among the stations known (those
@@ -518,13 +574,17 @@ function claimsByStation() {
 }
 
 // The tickets `slug` waits on landing, added to its `depends_on`.
-export function setDepends(slug, deps) {
+export function setDepends(slug, deps, { drop = false } = {}) {
+  pull();
+  if (!fs.existsSync(ticketFile(slug))) throw new Error(`kanban: ${slug} has no ticket`);
+  const parked = park(slug, { drop });
   for (let i = 0; i < TRIES; i++) {
     pull();
-    if (!fs.existsSync(ticketFile(slug))) throw new Error(`kanban: ${slug} has no ticket`);
     const held = depsOf(frontOfSlug(slug));
     const touched = new Set();
     setFront([slug], 'depends_on', [...held, ...deps.filter(d => !held.includes(d))].join(', '), touched);
+    if (parked) noteBranch([slug], slug, touched);
+    setAside(slug, touched);
     if (!touched.size) return;
     if (commitAndPush(`depends: ${slug} on ${deps.join(' ')}`, [...touched])) return;
   }
@@ -569,6 +629,7 @@ export function landed(slug, { commit, answers = [] }) {
     const held = fs.existsSync(path.join(CLAIMS, slug));
     if (held) fs.rmSync(path.join(CLAIMS, slug));
     setFront(slugs, 'blocked', null, touched);
+    setFront(slugs, 'assigned', null, touched);
     clearDependency(slugs, touched);
     if (commitAndPush(`landed: ${slugs.join(' ')}`, [...touched, ...(held ? [`claims/${slug}`] : [])])) return;
   }
@@ -626,12 +687,12 @@ if (MAIN) {
       console.log(s);
     } else if (cmd === 'claim' && slug) {
       const r = claim(slug);
-      if (!r.ok) { console.error(r.assigned ? `kanban: ${slug} is assigned to ${r.assigned}` : `kanban: ${slug} is claimed by ${r.by}`); process.exit(2); }
+      if (!r.ok) { console.error(r.waits ? `kanban: ${slug} ${r.waits}` : r.assigned ? `kanban: ${slug} is assigned to ${r.assigned}` : `kanban: ${slug} is claimed by ${r.by}`); process.exit(2); }
     } else if (cmd === 'touch' && slug) touch(slug);
     else if (cmd === 'release' && slug) release(slug);
-    else if (cmd === 'block' && slug) setBlocked(slug, rest[0] ?? 'design');
+    else if (cmd === 'block' && slug) setBlocked(slug, rest.find(a => !a.startsWith('--')) ?? 'design', { drop: rest.includes('--drop') });
     else if (cmd === 'unblock' && slug) setBlocked(slug, null);
-    else if (cmd === 'depend' && slug && rest.length) setDepends(slug, rest);
+    else if (cmd === 'depend' && slug && rest.some(a => !a.startsWith('--'))) setDepends(slug, rest.filter(a => !a.startsWith('--')), { drop: rest.includes('--drop') });
     else if (cmd === 'assign' && slug && rest.length) setAssigned(slug, rest[0]);
     else if (cmd === 'review' && slug) review(slug, { commit: commitArg, answers: answersArg });
     else if (cmd === 'landed' && slug && commitArg) landed(slug, { commit: commitArg, answers: answersArg });
@@ -647,7 +708,7 @@ if (MAIN) {
         if (c) console.log(`${s}  ${c.station}${c.agent ? ' (agent)' : ''}${c.work ? ` to ${c.work}` : ''}  since ${c.since}  last ${c.last}`);
       }
     } else {
-      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] | unblock <slug> | depend <slug> <dep>… | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | accepted | list');
+      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] [--drop] | unblock <slug> | depend <slug> <dep>… [--drop] | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | accepted | list');
       process.exit(64);
     }
   } catch (e) {

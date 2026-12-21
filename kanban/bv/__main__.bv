@@ -959,13 +959,17 @@ drop! = {
 
 ------------------------------------------------------------------------
 A move into Active claims the card for this station, unless another
-holds it or it's assigned to another. A claim holds only in Active: a move anywhere else (Review,
+holds it, it's assigned to another, or it waits (blocked, or depending
+on others). A move into Accepted clears its assignment. A claim holds only in Active: a move anywhere else (Review,
 back to Queued) releases it, whoever holds it.
 ------------------------------------------------------------------------
 claimByMove! = (card Text, from Text, to Text) -> {
   held = List.contains(claimSlugs, card)
   elsewhere = assignedOf(card) != "" and assignedOf(card) != me
-  if from != to and to == "active" and not held and elsewhere { message <- "#{card} is assigned to #{assignedOf(card)}" }
+  state = stateOf(card)
+  if from != to and to == "accepted" and assignedOf(card) != "" { Tickets.set_assigned!(card, "") }
+  if from != to and to == "active" and not held and state != "" { message <- "#{card} waits (#{Text.lower(state)}): not claimed" }
+  else if from != to and to == "active" and not held and elsewhere { message <- "#{card} is assigned to #{assignedOf(card)}" }
   else if from != to and to == "active" and not held { claim!(card) }
   else if from != to and to != "active" and held { unclaim!(card) }
 }
@@ -1445,8 +1449,8 @@ edit! = {
 ------------------------------------------------------------------------
 ------------------------------------------------------------------------
 `b`: the selected ticket blocked on the user's input (`blocked: design`),
-then paused (`blocked: paused`), then neither, in its front matter. A
-claimed one stays in WIP, claimed.
+then paused (`blocked: paused`), then neither, in its front matter. One
+in WIP is set aside, to the top of Queued.
 ------------------------------------------------------------------------
 block! = {
   s Text = selected
@@ -1455,9 +1459,37 @@ block! = {
   next = if (was == "") "design" else if (was == "design") "paused" else ""
   if s != "" {
     Tickets.set_blocked!(s, next)
+    if next != "" and statusOf(s) == "active" { setAside!(s) }
     message <- if (next == "design") "blocked #{s}" else if (next == "paused") "paused #{s}" else "unblocked #{s}"
     sync!
   }
+}
+
+------------------------------------------------------------------------
+A ticket in WIP that waits, set aside: to the top of Queued, its claim
+released, the cursor going with it.
+------------------------------------------------------------------------
+setAside! = (s Text) -> {
+  shownStatuses List[Text] = List.map(List.range(List.size(board))) (k Integer) -> { slugAt(k) }
+  qi = List.index_of(shownStatuses, "queued")
+  cards List[Text] = allAt(qi)
+  first Text = if (List.size(cards) == 0) "" else List.first(cards) as Text
+  above Text = if (first == s) "" else first
+  Board.place_near!(s, "queued", "", above, 0)
+  if List.contains(claimSlugs, s) { unclaim!(s) }
+  refresh!
+  focus!(s)
+}
+
+\ The status whose column holds a card, "" for none.
+statusOf = (slug Text) -> {
+  found *Text = ""
+  i *Integer = 0
+  repeat while i < List.size(board) and found == "" {
+    found <- if (List.contains(cardsAt(i), slug)) slugAt(i) else found
+    i <- i + 1
+  }
+  found
 }
 
 ------------------------------------------------------------------------
