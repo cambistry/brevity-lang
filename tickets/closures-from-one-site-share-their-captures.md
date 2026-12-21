@@ -173,13 +173,13 @@ Filed: `a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-c
 
 | shape | main | branch |
 |---|---|---|
-| `:nc:g:5`, a number after a site capturing nothing | js, erlang unhandled; rust 2 | unhandled, all |
+| `:nc:g:5`, a number after a site capturing nothing | js, erlang unhandled (the review's); rust not run | unhandled, all |
 | `:recur:g:99`, never made | unhandled, all | unhandled, all |
 | `:recur:g`, a capturing site's own path | 8 (last made) | unhandled, all |
 | `:recur:g:1` after `recur(8)`, `g: 2` (the recursion) | n/a (no ids) | 7, all |
 | a non-capturing recursive closure at its address, `g: 2` / `g: 0` | js, erlang tagged; rust no `ty` | tagged, all |
-| a capturing recursive closure called in the function that made it (`rl`) | | 9, all |
-| a class's function replying a capturing closure, called by the file (`useC`) | | 6, all |
-| a capturing closure called twice in its maker (`twice`) | | 20, all |
+| a capturing recursive closure called in the function that made it (`rl`) | not run | 9, all |
+| a class's function replying a capturing closure, called by the file (`useC`) | not run | 6, all |
+| a capturing closure called twice in its maker (`twice`) | not run | 20, all |
 | `$sub` to a capturing closure that reads a cell, then the cell written | first answer, no replay | first answer 101, no replay: filed |
-| every test file (the worktree's path matched the pattern) | | 39984 pass, js / erlang / rust / browser |
+| every test file (the worktree's path matched the pattern) |  | 39984 pass, js / erlang / rust / browser |
