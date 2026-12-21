@@ -115,3 +115,28 @@ main replies 7; the branch doesn't build (E0425 "cannot find value `u_seed`", `b
 1. Route the constructor param's state store through `rustIdent`; check every other raw-name
    writer in `src/codegen/rust/program.js` (`initParams` / `constructorParams` inserts, `stateKey`).
 2. `K` and `B` above in `names_the_runtime_uses.test.js`, replying 7, every target.
+
+### Answered (2026-12-21)
+
+1. **A constructor param's state store** (src/codegen/rust/handlers.js `genRustChildInit`) reads
+   the escaped name, as its `let` binds it. The other raw-name writers checked: program.js's
+   `initParams` and `constructorParams` inserts take the value from the args (`v.clone()`) under
+   `stateKey`, a string key, never a Rust name; no other emitter reads a param by its raw name.
+2. **Test:** `K = (u_seed Integer)` and `B = (bv_seed Integer)`, `@ctor` replying 7, in
+   `functions/names_the_runtime_uses.test.js`; green on js, erlang, rust and browser. The js
+   project green (10005).
+
+Rebased onto `main` (af01473c2), clean; squashed to one commit.
+
+#### Probed (2026-12-21)
+
+Run on js, erlang and rust (a scratch test; `main` af01473c2 in a scratch worktree): the same on
+all three, each side.
+
+| shape | `main` | branch |
+|---|---|---|
+| `K(3).get() + B(4).get()`, `u_seed` and `bv_seed` constructor params | 7 | 7 |
+| `T = (bv_t Text)`, `T("x").get()` | "x" | "x" |
+| a default reading an earlier param, `D = (bv_a Integer, bv_b Integer = bv_a + 1)`, `D(1)` | 2 | 2 |
+| a reference param, `R = (bv_r &Text)`, `R(&t)` | "r" | "r" |
+| a cell from a param, `bv_c *Integer = bv_s`, `S(5)` | 5 | 5 |
