@@ -1,0 +1,37 @@
+---
+created: 2026-12-21
+---
+# A function value in a slot declared wider than it goes out untagged, or as Text
+
+Follow-up of `an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust`
+(its review's `viaId`, 2026-12-21). That branch tags a function value replied through a param
+declared wider than it (`() -> (Anything)`) by the value's own signature. These shapes fail the
+same way on `main` (af01473c2) and on that branch:
+
+```brevity
+g5 = () -> 5
+idNamed = (f () -> (Anything)) -> { return k: f }
+C = () -> *{
+  @pass = (f () -> (Anything)) -> { return f }
+}
+c = C()
+held *(() -> (Anything)) = &g5
+@named = { return idNamed(&g5) }
+@typed = {
+  k () -> (Anything) = &g5
+  return k
+}
+@inClass = { return c.pass(&g5) }
+@cell = { return held }
+```
+
+| shape | js | erlang | rust |
+|---|---|---|---|
+| `named` | `ty: { k: […'Anything'] }` | right | right |
+| `typed` | right (that branch) | `re: '\#<:~g5>'`, `ty: 'Text'` | same as erlang |
+| `inClass` | `re: ['Anything']` | right | `re: ['Anything']` |
+| `cell` | `ex: error` | `\#<:~g5>`, Text | `re: []`, `ty: []` |
+
+Expected on every target: `re: '#<:~g5>'` (in `k` for `named`), `ty: ['%f', { re: ['Integer'],
+writes: false }]`, the value's own tag (notes/every-name-is-typed-2026-12-08.md), with a test
+beside `__tests__/cam/instance_function_values.test.js`.
