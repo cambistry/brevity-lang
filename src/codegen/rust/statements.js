@@ -488,8 +488,8 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
       // Its value: the body's last line (src/type_infer.js), past its guards.
       const value = bodyValue(funcNode.body);
       const implRet = value && !guards.includes(value) ? value : null;
-      bodyStmts = funcNode.body.filter(st => st.type !== 'ImplicitReturn' && st.type !== 'Return' && st !== implRet);
-      returnNode = funcNode.body.find(st => st.type === 'Return');
+      bodyStmts = funcNode.body.filter(st => st.type !== 'ImplicitReturn' && st.type !== 'Return' && st.type !== 'Reply' && st !== implRet);
+      returnNode = funcNode.body.find(st => st.type === 'Return' || st.type === 'Reply');
       innerExpr = implRet ? implRet.expr : null;
       // If no ImplicitReturn, use last body statement's variable as return
       if (!innerExpr && !returnNode && bodyStmts.length > 0) {

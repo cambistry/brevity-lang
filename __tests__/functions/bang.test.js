@@ -122,6 +122,22 @@ describe('! functions — runtime', () => {
     @p *Integer = 0
 
     @ret! = { return a <- 5 }
+    put! = (x Integer) : Integer -> {
+      a <- x
+      return x
+    }
+    @typedTail! = {
+      g! = () : Integer -> { put!(8) }
+      return g!()
+    }
+    @typedTailBound! = {
+      g! = (x Integer) : Integer -> {
+        b <- x
+        put!(x + 1)
+      }
+      v Integer = g!(2)
+      return v
+    }
     @regroup! = {
       a <- (b <- 3)
       return (a, b)
@@ -405,6 +421,20 @@ describe('! functions — runtime', () => {
   });
 
   // ── Runtime ──────────────────────────────────────────────────────────────────
+
+  it('a typed `!` local function replies its last value', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'typedTail!', fr: 'c' } },
+      { output: { id: '1', re: 8, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('a typed `!` local function replies its last value, after a write, bound', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'typedTailBound!', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
+    );
+  });
 
   it('an anonymous function in a `=> (Integer)` slot — writes, and returns its value', async () => {
     await expectBehavior(script,
