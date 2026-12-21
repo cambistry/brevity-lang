@@ -1,6 +1,7 @@
 ---
 created: 2026-12-20
 depends_on: an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 ---
 # A request to an instance's function value runs the file's lambda of that name
 
