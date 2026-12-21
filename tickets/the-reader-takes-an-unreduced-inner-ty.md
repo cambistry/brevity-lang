@@ -1,5 +1,6 @@
 ---
 created: 2026-12-12
+blocked: design
 ---
 # The reader takes an unreduced `[T]` inside a `ty`
 
