@@ -2789,7 +2789,9 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}let _ = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &bv_call_in(${payload}), "__parent", "");`);
         } else {
           const lc = spawnClass.toLowerCase();
-          lines.push(`${I}{ let _args = bv_call_in(${payload}); self.${instDispatchAt(lc, idVar)}${method}, &_args, "", "__parent"); }`);
+          // Its function values go in as the instance sees them (bv_fn_down), as a call's do.
+          const down = G.ctx.readsOuter ? ' let _args = self.bv_fn_down(&_args);' : '';
+          lines.push(`${I}{ let _args = bv_call_in(${payload});${down} self.${instDispatchAt(lc, idVar)}${method}, &_args, "", "__parent"); }`);
         }
       } else if (s.expr.type === 'DotCallExpr' && (() => {
         const dotObjName = s.expr.object.type === 'RefRead' ? s.expr.object.name : (s.expr.object.type === 'Identifier' ? s.expr.object.name : null);

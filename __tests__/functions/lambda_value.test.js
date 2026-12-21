@@ -3,7 +3,8 @@ import { expectBehavior, createActor } from '../helpers.js';
 // A lambda as a value is its address, relative to its actor, tagged with its
 // signature; one in a `*Function` cell is tagged `Function`. Its address is under the
 // scope it's written in: `:lam:g` for a local named function of `lam`'s, `:@0` for a
-// lambda at the actor's level. A call through the value reaches the lambda, and so
+// lambda at the actor's level; one that captures a name, each construction its own, its id last
+// (`:lamCaptures:g:1`). A call through the value reaches the lambda, and so
 // does a request to its address (notes/from-names-the-sending-scope-2026-11-29.md).
 
 describe('a lambda as a value', () => {
@@ -75,9 +76,9 @@ describe('a lambda as a value', () => {
   it('one that captures a name is tagged by what it computes from it: by reference, written as the reply, an overload', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { lamCaptures: 10 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '1', re: '#<:lamCaptures:g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '1', re: '#<:lamCaptures:g:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
       { input: { id: '2', op: { lamWritten: 10 }, ty: 'Integer', fr: 't' } },
-      { output: { id: '2', re: '#<:lamWritten:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
+      { output: { id: '2', re: '#<:lamWritten:@0:1>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 't' } },
       { input: { id: '3', op: { overloadCaptures: 10 }, ty: 'Integer', fr: 't' } },
       { output: { id: '3', re: '#<:overloadCaptures:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }, { args: ['Anything'], re: ['Integer'], writes: false }], to: 't' } },
     );

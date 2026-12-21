@@ -459,6 +459,11 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
       const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : ssaResolve(ctx, v);
       return `this.#_cap_${lambdaName}_${jsIdent(v)} = ${src}`;
     }).join(', ');
+    // A value: each construction its own (#_capNew), its captures kept under its id.
+    if (wire && labelValue.startsWith('#<:')) {
+      const caps = freeVars.map(v => `${JSON.stringify(`_cap_${lambdaName}_${jsIdent(v)}`)}: ${ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : ssaResolve(ctx, v)}`).join(', ');
+      return `(${stores}, this.#_capNew(${JSON.stringify(labelValue.slice(2, -1))}, { ${caps} }))`;
+    }
     return `(${stores}, ${JSON.stringify(labelValue)})`;
   }
   return JSON.stringify(labelValue);

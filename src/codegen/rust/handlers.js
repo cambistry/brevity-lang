@@ -4,6 +4,7 @@ import { bodyValue } from '../../return_shapes.js';
 import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
 import { nextLambdaNumber } from '../lambda_numbers.js';
+import { lambdaValue } from '../send_scopes.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, orAny } from '../enc_names.js';
 import { isFn, isList, listElement, isInstance } from '../../type_enc.js';
 import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
@@ -543,10 +544,16 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     const lambdaLines = [];
 
     // Load captured variables from actor state
+    const siteAddr = lh.selector ? lambdaValue(lh.selector, fnNode) : null;
+    const sitePath = captures?.length && typeof siteAddr === 'string' && siteAddr.startsWith('#<:') ? siteAddr.slice(2, -1) : null;
+    // A construction called by its address (bv_cap_arm): its captures, and its value of itself, its
+    // own (bv_cap_note).
+    if (sitePath) lambdaLines.push('                let _cap_note = bv_cap_note();');
     if (captures && captures.length > 0) {
       for (const cap of captures) {
         const capKey = `_cap_${cap.lambdaName}_${cap.name}`;
-        const raw = `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
+        // A construction's own, called by its address (bv_cap); else as last made.
+        const raw = sitePath ? `self.bv_cap(&_cap_note, ${JSON.stringify(sitePath)}, ${JSON.stringify(cap.name)}, "${capKey}")` : `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
         // Read back as its type where the lambda was made; one not known is an Integer. A Tuple is
         // held as a BvObject, as it's read.
         const read = cap.isFn ? raw : cap.typeEnc === 'Tuple' ? `BvObject::pack(&${raw})` : cap.typeEnc !== undefined && cap.typeEnc !== 'Integer' ? convertFromValue(raw, cap.typeEnc) : intFromValue(raw);
@@ -555,7 +562,11 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     }
 
     // A function that calls itself: its own value, under its name.
-    if (lh.selfName) lambdaLines.push(`                let ${rustIdent(lh.selfName)} = Value::String(${JSON.stringify(lh.selfValue)}.to_string());`);
+    if (lh.selfName) {
+      const site = `${JSON.stringify(lh.selfValue)}.to_string()`;
+      const own = sitePath ? `match &_cap_note { Some((p, k)) if p == ${JSON.stringify(sitePath)} => format!("#<{}>", k), _ => ${site} }` : site;
+      lambdaLines.push(`                let ${rustIdent(lh.selfName)} = Value::String(${own});`);
+    }
 
     // Destructure params from _s. A rest param is the args whole, a Tuple, as a handler's is.
     const paramTypes = new Map(params.map(p => [p.name, p.rest ? 'Tuple' : envTypeOf(p)]));
@@ -629,7 +640,9 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
         function makeReturnFromFields(fields, env = capTypeEnv) {
           const refNames = lambdaCells;
           const reBody = genRustReBody(fields, env, refNames);
-          return `re = Some(${reBody}); handled = true; return (re, ty_re, handled);`;
+          // Tagged as a plain return's is.
+          const ty = genRustTyBody(fields, env, refNames);
+          return `re = Some(${reBody}); ${ty ? `ty_re = Some(${ty}); ` : ''}handled = true; return (re, ty_re, handled);`;
         }
 
         const genBranchLines = (branchBody, branchIndent) => inRustBranchScope(() => {
@@ -673,6 +686,8 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
         if (termReturn) {
           const refNames = lambdaCells;
           lambdaLines.push(`${I}re = Some(${genRustReBody(termReturn.fields, capTypeEnv, refNames)});`);
+          const ty = genRustTyBody(termReturn.fields, capTypeEnv, refNames);
+          if (ty) lambdaLines.push(`${I}ty_re = Some(${ty});`);
         }
       } else if (fnNode.body.some(s => s.type === 'Return')) {
         const refNames = lambdaCells;

@@ -696,7 +696,10 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             lines.push(`${I}put('${capKey}', ${erlCaptureSource(ctx, c, typeEnv, stmtCtx)}),`);
           }
           if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, scope: body, captures });
-          lines.push(`${I}${varName} = ${erlRootedFn(ctx, lambdaValue(selector, s.value))},`);
+          // Each construction its own (bv_cap_new_): its id in its address, its captures kept under it.
+          const value = lambdaValue(selector, s.value);
+          const caps = `#{${captures.map(c => `${erlString(c.name)} => ${erlCaptureSource(ctx, c, typeEnv, stmtCtx)}`).join(', ')}}`;
+          lines.push(`${I}${varName} = ${captures.length > 0 && value.startsWith('#<:') ? `bv_cap_new_(${erlString(value.slice(2, -1))}, ${erlRootedFn(ctx, value)}, ${caps})` : erlRootedFn(ctx, value)},`);
         }
       } else if (s.value?.type === 'DotCallExpr' && (
         (s.value.object.type === 'FunctionCallExpr' && s.value.object.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.object.callee.name)) ||

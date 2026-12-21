@@ -1195,7 +1195,12 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
   if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(s.value, v) })) });
   const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
   if (snap) captureCode += `\n        ${snap}`;
-  return captureCode + emitBinding(s.name, JSON.stringify(lambdaValue(selector, s.value)));
+  // Each construction its own (#_capNew): its address its site's path and an id, its captures kept
+  // under it.
+  const value = lambdaValue(selector, s.value);
+  if (freeVars.length === 0 || !value.startsWith('#<:')) return captureCode + emitBinding(s.name, JSON.stringify(value));
+  const caps = freeVars.map(v => `${JSON.stringify(`_cap_${lambdaName}_${jsIdent(v)}`)}: ${ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v))}`).join(', ');
+  return captureCode + emitBinding(s.name, `this.#_capNew(${JSON.stringify(value.slice(2, -1))}, { ${caps} })`);
 }
 
 // ── catch / label-invoke ──────────────────────────────────────────────────────

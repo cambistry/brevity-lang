@@ -1547,15 +1547,22 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   }
 
   // Self-reference constant for recursive lambdas
+  // A construction called by its address (bv_cap_arm_): its captures, and its value of itself, its
+  // own (bv_cap_note_).
+  const siteLh = ctx.lambdaHandlers.find(h => h.name === lName && h.selector);
+  const siteAddr = siteLh ? lambdaValue(siteLh.selector, siteLh.fn) : null;
+  const sitePath = captures?.length && typeof siteAddr === 'string' && siteAddr.startsWith('#<:') ? siteAddr.slice(2, -1) : null;
+  if (sitePath) lines.push(`${I}CapNote_ = bv_cap_note_(),`);
   if (lVarName) {
-    lines.push(`${I}${erlVarName(lVarName)} = ${lambdaSelfRef(ctx, lName)},`);
+    const self = lambdaSelfRef(ctx, lName);
+    lines.push(`${I}${erlVarName(lVarName)} = ${sitePath ? `bv_cap_self_(CapNote_, ${erlString(sitePath)}, ${self})` : self},`);
   }
 
-  // Load captures from process dictionary
+  // Load captures from process dictionary.
   if (captures && captures.length > 0) {
     for (const cap of captures) {
       const held = cap.rest ? `{${erlVarName(cap.name)}_pos, ${erlVarName(cap.name)}_named}` : erlVarName(cap.name);
-      lines.push(`${I}${held} = get('_cap_${cap.lambdaName}_${cap.name}'),`);
+      lines.push(`${I}${held} = ${sitePath ? `bv_cap_(CapNote_, ${erlString(sitePath)}, ${erlString(cap.name)}, '_cap_${cap.lambdaName}_${cap.name}')` : `get('_cap_${cap.lambdaName}_${cap.name}')`},`);
     }
   }
 
@@ -2702,17 +2709,60 @@ bv_unwire_payload(Message, Payload0) ->
   }
   // Each lambda's address (`:g:@0`), under the class whose instance holds it (`box`;
   // the file actor's, `<<>>`), with the arm that answers it.
+  // A site whose closures capture answers only at a construction's own path (bv_cap_site_).
+  const capSites = lambdaArmRows(ctx.lambdaHandlers.filter(lh => lh.captures?.length).map(lh => [lambdaSelector(ctx, lh), lh.fn]));
+  const capKeys = new Set(capSites.map(([cls, at]) => cls + ' ' + at));
   const armRows = lambdaArmRows([
     ...ctx.lambdaHandlers.map(lh => [lambdaSelector(ctx, lh), lh.fn]),
     ...allActors.flatMap(a => liftedArms(a.functions)),
-  ]).concat(ownFnArms(allActors)).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
+  ]).concat(ownFnArms(allActors)).filter(([cls, at]) => !capKeys.has(cls + ' ' + at))
+    .map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
+  const capSiteRows = capSites.map(([cls, at, arm]) => `bv_cap_site_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
   // The actor in the file at a root path (\`~A\`, \`~Box:1\`), as the file's actor holds it: a private
   // singleton, or an instance it published or numbered.
   const rootedRows = allActors.filter(a => a.singletonOf && !a.membersOf && !a.enclosing && !publicLabel(a))
     .map(a => `bv_rooted_pid_(${erlString(selfAddress(a.singletonOf).slice(1))}) -> get(state_b_${a.singletonOf});`);
   const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
 ${armRows.join('\n')}
+bv_lambda_arm_(Class, At) when is_binary(At) -> bv_cap_arm_(Class, At);
 bv_lambda_arm_(_, _) -> nomatch.
+%% One construction of a closure is its site's path and its id (\`:make!:g:7\`): when it was made, at
+%% a site whose closures capture, its site's arm answers, the construction noted for the arm to
+%% take (bv_cap_note_). Nothing else answers: no id, no site's own path.
+bv_cap_arm_(Class, At) ->
+    case re:run(At, <<"^(.*):([0-9]+)$">>, [{capture, [1], binary}]) of
+        {match, [Path_]} ->
+            case get({bv_caps_, At}) of
+                undefined -> nomatch;
+                _ -> case bv_cap_site_(Class, Path_) of
+                    nomatch -> nomatch;
+                    Arm_ -> put(bv_cap_at_, {Path_, At}), Arm_
+                end
+            end;
+        _ -> nomatch
+    end.
+${capSiteRows.join('\n')}${capSiteRows.length ? '\n' : ''}bv_cap_site_(_, _) -> nomatch.
+%% The construction noted for the arm that runs, taken: a note lasts only until its arm starts.
+bv_cap_note_() -> erase(bv_cap_at_).
+%% A closure made: its site's next id, its captures kept under it, and its address \`Addr\` with the
+%% id last.
+bv_cap_new_(Path, Addr, Caps) ->
+    N_ = case get({bv_cap_seq_, Path}) of undefined -> 1; P_ -> P_ + 1 end,
+    put({bv_cap_seq_, Path}, N_),
+    Id_ = integer_to_binary(N_),
+    put({bv_caps_, <<Path/binary, ":", Id_/binary>>}, Caps),
+    <<(binary:part(Addr, 0, byte_size(Addr) - 1))/binary, ":", Id_/binary, ">">>.
+%% A capture as an arm reads it: its construction's (\`Note\`, bv_cap_note_), when it is one of this
+%% site's; else as last made.
+bv_cap_(Note, Path, Name, Field) ->
+    case Note of
+        {Path, Key_} -> case get({bv_caps_, Key_}) of #{Name := V_} -> V_; _ -> get(Field) end;
+        _ -> get(Field)
+    end.
+%% A closure's value of itself, as its arm runs: its construction's address (\`Note\`), when it is
+%% one of this site's; else the site's.
+bv_cap_self_(Note, Path, Site) ->
+    case Note of {Path, Key_} -> <<"#<", Key_/binary, ">">>; _ -> Site end.
 ${rootedRows.join('\n')}${rootedRows.length ? '\n' : ''}bv_rooted_pid_(At) -> case get({bv_instance, At}) of undefined -> get({bv_born, At}); P_ -> P_ end.
 `;
   return `-module(${moduleName}).

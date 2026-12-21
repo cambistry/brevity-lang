@@ -245,17 +245,21 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   const uniqueFreeVars = [...new Set(freeVars)].filter(v => v !== selfName && boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v) && !G.ctx.refNames?.has(v));
   // Store captures in actor state — resolve through OUTER scope
   // before descending into the lambda body.
-  const stores = uniqueFreeVars.map(v => {
+  const capJsonOf = (v) => {
     const capType = rustNameTy({ binding: findBinding(fnNode, v) });
     const capVal = rustSsaResolve(v);
-    const capJson = capType === 'Integer' ? intToValue(capVal) : capType === 'Tuple' ? toJsonValue(capVal, 'Tuple') : `json!(${capVal})`;
-    return `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`;
-  });
+    return capType === 'Integer' ? intToValue(capVal) : capType === 'Tuple' ? toJsonValue(capVal, 'Tuple') : `json!(${capVal})`;
+  };
+  const stores = uniqueFreeVars.map(v => `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJsonOf(v)});`);
   // A captured function value is a handler's name, not a number.
   const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: lambdaValue(selector, fnNode) } : {};
   if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...(G.ctx.refNames ?? [])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
-  // At its root path, as the actor's own functions are (bv_own_fn).
-  return { value: rustOwnFn(lambdaValue(selector, fnNode)), stores };
+  // At its root path, as the actor's own functions are (bv_own_fn); one that captures, each
+  // construction its own (bv_cap_new), its captures kept under its id.
+  const addr = lambdaValue(selector, fnNode);
+  if (uniqueFreeVars.length === 0 || !addr.startsWith('#<:')) return { value: rustOwnFn(addr), stores };
+  const caps = uniqueFreeVars.map(v => `(${JSON.stringify(v)}, ${capJsonOf(v)})`).join(', ');
+  return { value: `{ let _a = ${rustOwnFn(addr)}; self.bv_cap_new(${JSON.stringify(addr.slice(2, -1))}, _a, vec![${caps}]) }`, stores };
 }
 
 // A lambda written as a value (an arg, a field): its address, what it captures stored first.

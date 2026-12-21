@@ -335,7 +335,10 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
   // If there are captures, emit put() calls as side effects before returning the label
   if (freeVars.length > 0) {
     const stores = captures.map(c => `put('_cap_${lambdaName}_${c.name}', ${erlCaptureSource(ctx, c, typeEnv, sCtx)})`).join(', ');
-    return `begin ${stores}, ${wire ? erlRootedFn(ctx, labelValue) : `<<"${labelValue}">>`} end`;
+    // A value: each construction its own (bv_cap_new_), its captures kept under its id.
+    const caps = `#{${captures.map(c => `${erlString(c.name)} => ${erlCaptureSource(ctx, c, typeEnv, sCtx)}`).join(', ')}}`;
+    const value = wire && labelValue.startsWith('#<:') ? `bv_cap_new_(${erlString(labelValue.slice(2, -1))}, ${erlRootedFn(ctx, labelValue)}, ${caps})` : wire ? erlRootedFn(ctx, labelValue) : `<<"${labelValue}">>`;
+    return `begin ${stores}, ${value} end`;
   }
   return wire ? erlRootedFn(ctx, labelValue) : `<<"${labelValue}">>`;
 }

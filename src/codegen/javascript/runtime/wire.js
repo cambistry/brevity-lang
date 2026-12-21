@@ -424,6 +424,24 @@ export function _bv_local_tokens(to) {
   return tokens[0] === null ? tokens.slice(1) : tokens;
 }
 
+// The arm that answers a function value's path (`:make!:g`), of `arms`, or undefined. One
+// construction of a closure is its site's path and its id (`:make!:g:7`), its captures kept under
+// it by the actor that made it (`caps`). Only one that was made is answered: a site that captures
+// (`sites`) answers by no path of its own, and a site that doesn't by no id.
+export function _bv_arm(arms, at, caps, sites) {
+  if (typeof at !== 'string') return undefined;
+  if (Object.hasOwn(arms, at)) return sites?.includes(at) ? undefined : arms[at];
+  const key = _bv_cap_key(arms, at, caps, sites);
+  return key === null ? undefined : arms[/^(.*):[0-9]+$/.exec(key)[1]];
+}
+// The construction a path names (`:make!:g:7`), when it is one made of a site that captures: the
+// key its captures are kept under; else null.
+export function _bv_cap_key(arms, at, caps, sites) {
+  if (typeof at !== 'string' || Object.hasOwn(arms, at)) return null;
+  const m = /^(.*):([0-9]+)$/.exec(at);
+  return m !== null && Object.hasOwn(arms, m[1]) && sites?.includes(m[1]) && caps?.has(at) ? at : null;
+}
+
 // Slice 12 inbound: walk a packed Tuple (`positional` + `named`)
 // alongside the parallel ty tag object and reconstruct any
 // type-valued slot. Slots whose tag names no known type pass through.
