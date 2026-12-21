@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+blocked: paused
 ---
 # An instance names the actor holding it by its root path
 
