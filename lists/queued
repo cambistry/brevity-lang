@@ -8,6 +8,7 @@ a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlan
 an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
+a-value-bound-again-at-file-level-is-an-internal-error
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 an-overload-s-clauses-from-one-site-share-their-captures
 a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
