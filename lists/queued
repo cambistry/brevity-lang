@@ -5,8 +5,8 @@ a-port-actor
 a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
 the-reader-takes-an-unreduced-inner-ty
 a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang
-a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
+a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 an-overload-s-clauses-from-one-site-share-their-captures
 a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
