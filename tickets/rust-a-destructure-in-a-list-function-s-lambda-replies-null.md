@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-destructure-in-a-list-function-s-lambda-replies-null
+commit: https://github.com/cambistry/brevity-lang/commit/2de5cf17a35df5801892ad197c25c145c8681678
 ---
 # rust: a destructure in a List function's lambda replies null
 
