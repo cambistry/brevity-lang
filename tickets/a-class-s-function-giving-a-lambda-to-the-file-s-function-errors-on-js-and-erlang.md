@@ -1,6 +1,5 @@
 ---
 created: 2026-12-20
-blocked: paused
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang
 ---
 # A class's function giving a lambda to the file's function errors on js and erlang
