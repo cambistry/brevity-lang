@@ -1,0 +1,20 @@
+---
+created: 2026-12-21
+---
+# A file lambda relayed back to the file through an instance errors
+
+Found probing `a-class-s-writing-lambda-given-to-the-file-s-function-errors` (2026-12-21). On
+`main` (af01473c2) and that branch alike, js, erlang and rust.
+
+```brevity
+look = (f () -> (Integer)) : Integer -> { return f() }
+B = () -> *{ @relay = (f () -> (Integer)) : Integer -> look(&f) }
+bb = B()
+@fromFile = { return bb.relay(() -> 50) }
+```
+
+`fromFile` replies `ex: { fromFile: "error" }`; want `50`. The same relay of an instance's lambda
+(`aa.viaB()`, A's lambda through `bb.relay`) replies right, and so does one passed on to a second
+instance (`cc.relay(&f)`): only the file's own value coming back to the file fails.
+
+Want: `50` on every target, a test beside `__tests__/functions/class_fn_value_to_the_file.test.js`.
