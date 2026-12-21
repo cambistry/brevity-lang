@@ -67,3 +67,36 @@ The `&g!` case needs `a-body-s-writing-local-function-passed-by-reference`: file
 
 Not probed: a class's function value given to the file's function and passed on from there to
 another instance.
+
+## Sent back from review (2026-12-21)
+
+The ticket's cases are right on every target once merged onto `main`. Two things:
+
+1. **Regression, js: a function value an instance holds by a param, relayed up to the file's
+   function, is rooted at the instance.**
+
+   ```brevity
+   look = (f () -> (Integer)) : Integer -> { return f() }
+   B = () -> *{ @relay = (f () -> (Integer)) : Integer -> look(&f) }
+   bb = B()
+   A = () -> *{
+     a *Integer = 3
+     @viaB = () : Integer -> bb.relay(() -> a + 10)
+   }
+   aa = A()
+   @viaB = { return aa.viaB() }
+   ```
+
+   main js and erlang reply 13; the branch's js `ex: { viaB: error }` (erlang 13). B's `&f` is
+   generated `this._rootedOwn(f)`, and `_rootedOwn` prefixes B's root path to any `#<:…>`, A's
+   lambda's included.
+2. **Merge conflict in `src/codegen/rust/expressions.js`.** `main`'s f14ca9cc0 ("rust: a lambda
+   given to the file's function stores what it captures") already sends every positional lambda
+   through `rustLambdaWireRef`, which covers this branch's rust hunk; `main` passes every case of
+   `class_fn_value_to_the_file.test.js` on rust.
+
+Steps:
+1. Rebase onto `main`; take `main`'s side of the rust conflict (the branch's rust hunk drops).
+2. js: wrap an `&` arg in `_rootedOwn` only when it names the class's own function or local,
+   never a param or a value it holds (or have `_rootedOwn` leave an address not its own alone).
+3. The `viaB` relay above in `class_fn_value_to_the_file.test.js`, replying 13, every target.
