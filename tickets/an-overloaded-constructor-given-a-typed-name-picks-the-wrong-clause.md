@@ -23,49 +23,43 @@ same.
 ## Done
 
 - src/codegen/constructor_clauses.js `constructorClause`: one picker for an overloaded
-  constructor's clause, used by js (`expressions.js`), erlang and rust (`statements.js`), each of
-  which had its own copy. An arg's type is its typed-tree `ty` (a literal's own where it has
-  none), judged against each param by `assignable`. The copies read a type off literals only, so
-  a name, a param or a call matched the first clause of its arity.
-- `__tests__/classes/overload.test.js`: `@byName` (a Text param, `Wrapper(t).kind()`) and
-  `@byBind` (`s Text = "a"; w = Wrapper(s)`), each taking the Text clause. Green on js, erlang,
-  rust and browser with the overload, constructor, star and instance-failure tests; the js
-  project green (389 suites).
+  constructor's clause, shared by js (`expressions.js`), erlang and rust (`statements.js`),
+  each of which had its own copy reading a type off literals only. An arg's type is its
+  typed-tree `ty` (a literal's own where it has none). Of the clauses of the call's arity, the
+  exact one wins, else the first that takes the args (`assignable`: an Integer to a Decimal), as a
+  function's overload picks.
+- rust: `rustConstructorClass` (statements.js) is the one candidate list, used by a bind and by
+  a construction in expression position (a lambda's chain receiver), which built the primary
+  class. `spawnedClassOf` reads a chain temp's clause off the construction it declares, so a call
+  on it goes to that clause's class.
+- `__tests__/classes/overload.test.js`: `@byName`, `@byBind`, `@exact` (`D(3)`, the Decimal
+  clause first, "int"), `@exactName` (`D(n)`, "int") and `@inLambda` (`h = (x Text) -> { C(x).get() }`,
+  4). Green on js, erlang, rust and browser with the constructor, star and instance tests; the js
+  project green (10009).
 
-### Probed
+### Answered (2026-12-21)
 
-Run on js, erlang and rust, alike on each (a scratch test; `main` 165220cf9 in a scratch worktree).
-`C = (n Integer) -> *{ @get = { n } }`, `C << (t Text) -> *{ @get = { 4 } }`.
+The review's two faults:
+1. **The exact clause wins:** `D(3)` and `D(n)` reply "int" with the Decimal clause first. `D(n)`
+   replied "dec" on `main` too.
+2. **rust, in a lambda:** fixed (above); `@inLambda` replies 4 on every target.
+
+Rebased onto `main` (af01473c2), clean.
+
+### Probed (2026-12-21)
+
+Run on js, erlang and rust (a scratch test; `main` af01473c2 in a scratch worktree). js and erlang
+alike on each; rust where it differs. `C = (n Integer)` / `C << (t Text)` (`@get` n / 4);
+`D = (x Decimal)` / `D << (n Integer)` ("dec" / "int").
 
 | shape | `main` | branch |
 |---|---|---|
-| `@param = (t Text) -> { C(t).get() }` (the ticket's) | `re: "ab"`, the Integer clause | 4 |
-| through a file function, `size = (t Text) -> { return C(t).get() }` | `"ab"` | 4 |
-| a typed bind, `s Text = "a"; c = C(s)` | `"a"` | 4 |
-| a call's value, `C(Text.upper("ab"))` | `"AB"` | 4 |
+| `D(3).get()` | "int" | "int" |
+| `D(n).get()`, `n Integer` | "dec" | "int" |
+| in a lambda, `h = (x Text) -> { C(x).get() }; h(t)` | "ab"; rust an error | 4 |
+| an untyped bind, `c = C(t); c.get()` | "ab"; rust an error | 4 |
+| a class's function, `K().m(t)` with `@m = (t Text) -> { C(t).get() }` | "ab"; rust an error | 4 |
+| a file function, a guard then `return C(t).get()` | "ab"; rust an error | 4 |
 | an Integer name, `C(n)` | 7 | 7 |
-| an Integer literal into a Decimal clause, `D(3)` (`D << (t Text)`) | 1 | 1 |
 
-## Sent back from review (2026-12-20)
-
-`C(t)` with `t Text` now takes the Text clause, every target. Two faults:
-
-1. **Regression, every target: a widening match beats an exact clause after it.**
-
-   ```brevity
-   D = (x Decimal) -> *{ @get = { "dec" } }
-   D << (n Integer) -> *{ @get = { "int" } }
-   @go = { D(3).get() }
-   ```
-
-   main "int", branch "dec" (`assignable(Integer, Decimal)` matches first). A function overload
-   takes the exact clause: `f = (x Decimal) -> { "dec" }`, `f << (n Integer) -> { "int" }`, `f(3)` and
-   `f(n)` reply "int" on main. Constructors should agree.
-2. **rust: in a lambda.** `h = (x Text) -> { C(x).get() }; h(t)` errors on rust (main and branch);
-   js and erlang 4. A non-overloaded constructor there works, so the rust lambda path skips the
-   picker.
-
-Steps:
-1. Prefer the exact clause, as function overloads do (or share their matcher); a runtime test of
-   `D(3)` with the Decimal clause first, replying "int".
-2. Fix the rust lambda path; test it.
+Not probed: named args (a constructor clause is chosen by its positional params alone, on both).
