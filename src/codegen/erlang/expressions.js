@@ -2148,7 +2148,8 @@ function genSortByExpr(ctx, expr, typeEnv, sCtx) {
   let call;
   if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args);
   else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) call = `${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${send}(${genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx)}, ${erlCallArg(args)}))`;
-  else if (expr.fn.type === 'FnRef') call = erlCallValue(ctx, erlVarName(expr.fn.name), args);
+  // A name bound to a function value, read as its binding is (a rebind's renamed name).
+  else if (expr.fn.type === 'FnRef') call = erlCallValue(ctx, genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx), args);
   else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = erlEachCall(ctx, expr.fn, erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx), args);
   else call = `(${genExpr(ctx, expr.fn, typeEnv, sCtx)})(${args.join(', ')})`;
   if (expr.byKey) return `[V_ || {_, V_} <- lists:keysort(1, [{(fun(X_) -> ${call} end)(X_), X_} || X_ <- ${list}])]`;

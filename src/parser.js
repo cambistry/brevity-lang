@@ -1,5 +1,5 @@
 import { restartNameCounters } from './name_counters.js';
-import { withInstanceTypes } from './type_enc.js';
+import { withInstanceTypes, show as showType } from './type_enc.js';
 import { LIVE_DECLARED, liveJoin } from './live_text.js';
 import { lowerTypePatterns } from './type_patterns.js';
 import { rejectUnusedWrites, settleDeclaredWriter } from './writer_body.js';
@@ -8197,9 +8197,25 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // function of an enclosing body, else the file's. Each is counted by the values it takes.
   function settleSortFunctions(program) {
     const fileFns = new Map();
-    for (const a of program.actors || []) for (const f of a.functions || []) if (f.name && !fileFns.has(f.name)) fileFns.set(f.name, f.params || []);
+    const fileDecls = new Map();
+    for (const a of program.actors || []) for (const f of a.functions || []) if (f.name && !fileFns.has(f.name)) { fileFns.set(f.name, f.params || []); fileDecls.set(f.name, f); }
     // A function type's values: its positional slots, and each name of its named ones.
     const typeSlots = (t) => (t[1]?.args || []).flatMap(x => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x) : [x]));
+    const fnType = (t) => (Array.isArray(t) && t.length === 1 && Array.isArray(t[0]) ? t[0] : t);
+    const isFnType = (t) => Array.isArray(fnType(t)) && fnType(t)[0] === '%f';
+    // What a name bound to `v` is, as a sort reads it: a function's values (an array), a value of a
+    // type (`{ value }`), or not known (`{ unknown }`). Only a value that is never a function is one.
+    const NEVER_FN = { IntLiteral: 'Integer', StringLiteral: 'Text', InterpolatedString: 'Text', DecimalLiteral: 'Decimal', FloatLiteral: 'Float', BoolLiteral: 'Boolean', BinaryExpr: undefined, ListLiteral: undefined, TypeConstruction: undefined };
+    const entryOf = (v, scope) => {
+      if (v?.type === 'Function') return v.params || [];
+      if (v?.type === 'FnRef' || v?.type === 'Identifier') return scope.get(v.name) ?? fileFns.get(v.name) ?? { unknown: true };
+      if (v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && !scope.has(v.callee.name)) {
+        const t = fileDecls.get(v.callee.name)?.declaredReturnEnc;
+        if (isFnType(t)) return typeSlots(fnType(t));
+      }
+      if (v && Object.hasOwn(NEVER_FN, v.type)) return { value: v.type === 'TypeConstruction' ? v.typeNameEnc : NEVER_FN[v.type] };
+      return { unknown: true };
+    };
     const visit = (node, scope) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) {
@@ -8209,6 +8225,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if ((st?.type === 'Assign' || st?.type === 'TypedAssign') && typeof st.name === 'string') {
             if (st.value?.type === 'Function') local.set(st.name, st.value.params || []);
             else if (Array.isArray(st.typeNameEnc) && st.typeNameEnc[0] === '%f') local.set(st.name, typeSlots(st.typeNameEnc));
+            // A value of a type written hides a function of the name further out; an untyped one is
+            // what its value is.
+            else if (st.typeNameEnc !== undefined) local.set(st.name, { value: st.typeNameEnc });
+            else local.set(st.name, entryOf(st.value, local));
+            // One of a file function's name, not a param's, is a rebind of it, refused as one later.
+            if (!scope.has(st.name) && fileFns.has(st.name)) local.delete(st.name);
           }
         }
         node.forEach(n => visit(n, local));
@@ -8219,12 +8241,34 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         for (const p of node.params) {
           if (typeof p?.name !== 'string') continue;
           if (Array.isArray(p.typeEnc) && p.typeEnc[0] === '%f') scope.set(p.name, typeSlots(p.typeEnc));
-          else scope.delete(p.name);
+          // A param that isn't a function hides one of its name further out; an untyped one isn't
+          // known.
+          else scope.set(p.name, p.typeEnc === undefined ? { unknown: true } : { value: p.typeEnc });
         }
       }
       if (node.type === 'SortByExpr' && node.byKey === null) {
         const params = scope.get(node.fn.name) ?? fileFns.get(node.fn.name);
         if (!params) throw new Error(`'${node.fn.name}' is not defined`);
+        if (!Array.isArray(params)) {
+          const name = node.fn.name;
+          // Of a value that may be any function, its params aren't known: a key's one, or a
+          // comparator's two.
+          if (params.value === 'Anything' || params.value === 'Function') {
+            throw new Error(`'${name}' is ${params.value}, so 'List.sort' can't tell a key from a comparator: type it '(T) -> (K)' or '(T, T) -> (Boolean)'`);
+          }
+          if (params.unknown) {
+            throw new Error(`'${name}' has no function type written, so 'List.sort' can't tell a key from a comparator: type it '(T) -> (K)' or '(T, T) -> (Boolean)'`);
+          }
+          const t = params.value === undefined ? null : showType(params.value);
+          // As a reference's type names it (src/typing.js): a core type bare, a tuple and a List by
+          // kind, a term by its name quoted, any other type quoted.
+          const an = (w) => `${/^[AEIOU]/.test(w) ? 'an' : 'a'} ${w}`;
+          const v = params.value;
+          const shown = t && (t === 'Tuple' || (v && typeof v === 'object' && !Array.isArray(v)) ? 'a tuple'
+            : Array.isArray(v) && v[0] === '%t' && v[1] === 'List' ? 'a List'
+            : /^\w+$/.test(t) ? (ASTNodes.BUILTIN_TYPE_NAMES.has(t) ? an(t) : `a '${t}'`) : `'${t}'`);
+          throw new Error(shown ? `'${name}' is ${shown}, which isn't a function` : `'${name}' isn't a function`);
+        }
         node.byKey = sortsByKey(params);
       }
       for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v, scope);
