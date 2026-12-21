@@ -2,3 +2,4 @@ a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-j
 a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang
 an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 a-value-bound-again-at-file-level-is-an-internal-error
+closures-from-one-site-share-their-captures
