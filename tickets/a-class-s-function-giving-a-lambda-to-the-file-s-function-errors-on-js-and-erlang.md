@@ -28,24 +28,33 @@ with which the class case replies `true` on rust. The class's own lambda, called
 
 Expected: `true` on every target, with a runtime test.
 
-## Blocked
+## Done
 
-Waits on `rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names`
-landing: its rust change is this ticket's rust half. With that change applied here (uncommitted,
-one run) rust replies `true`, `true`, `4`, `true` to the four shapes. Without it, it errors on
-the three positional ones.
-
-Done (committed on `t/a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang` as WIP):
 - js (`src/codegen/javascript/expressions.js`, an outer call's args): a lambda goes as its
-  address at the class's root path (`this._fromChild(this, …)`), positional or named. Before, it
-  went as a local dispatch key (`~_lambda_0`) the file actor doesn't have.
+  address at the class's root path (`this._fromChild(this, …)`), positional or named, and so does
+  a local function of the class passed by reference (`&g`). Before, a lambda went as a local
+  dispatch key (`~_lambda_0`) and a local function as `#<:byRef:g>`; the file actor has neither.
 - erlang: the outer call's lambdas go wired (`lambdasLeave` in `genActorFnCallExprBody`), rooted
-  by `bv_from_`. `outer_self_send` waits by `bv_up_await_`, which answers a call back into
-  the class meanwhile, and that wait now also answers a call by root path (`bv_fn_rooted`).
-  Before, the class deadlocked waiting on the file actor's reply.
-- Test: `classes/lambda_to_outer_function.test.js`, with no capture, with one, passed on to
-  `List.filter`, and named: green on js, erlang and browser. Rust waits on the fix above.
+  by `bv_from_`. `outer_self_send` waits by `bv_up_await_`, which answers a call back into the
+  class meanwhile, and that wait also answers a call by root path (`bv_fn_rooted`). Before, the
+  class deadlocked waiting on the file actor's reply.
+- rust: `rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names` (landed).
+- Test: `classes/lambda_to_outer_function.test.js`: no capture, a capture, passed on to
+  `List.filter`, named, and a local function by reference, positional and named. Green on js,
+  erlang, rust and browser.
 
-Next: once that ticket lands, rebase onto `main`. Then run the test on every target, the js and
-erlang projects (`bv_up_await_` serves other waits too), probe `main` vs the branch (handler-level
-controls, a class two levels deep), write Done with its `### Probed` table, and ready it.
+### Probed
+
+Run on `main` (af01473c2) and the branch, `(n Integer)` given 3, each expecting `true`.
+
+| shape | js main | js branch | erlang main | erlang branch | rust main | rust branch |
+|---|---|---|---|---|---|---|
+| a handler's lambda to the file's function (control) | true | true | true | true | true | true |
+| a class's private function by reference (`&priv`) | true | true | timeout | true | true | true |
+| a class's local function by reference, named (`p: &g`) | ex | true | timeout | true | true | true |
+| a class's local function by reference, positional | ex | true | timeout | true | true | true |
+| an instance's instance's lambda (two levels deep) | ex | true | ex | true | true | true |
+| bound to a typed name (`v Boolean = called(…)`) | ex | true | ex | true | true | true |
+| in a guard (`if b { return called(…) }`) | ex | true | ex | true | true | true |
+
+Not probed: a lambda handed from a class to a function of another file (`a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted`).
