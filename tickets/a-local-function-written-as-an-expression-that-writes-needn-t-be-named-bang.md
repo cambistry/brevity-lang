@@ -114,3 +114,31 @@ to the steps above:
    target, of `g! = () : Integer -> c <- 3` given as `S.w(&g!)` to another actor, going out
    `['%f', { re: ['Integer'], writes: true }]` and called back, replying 3 (js and erlang do, with
    both branches merged).
+
+### Answered (2026-12-21)
+
+1. **A `.` local written as an expression** (src/parser.js, beside the `!` settle pass) is given
+   the body its braced form parses to: the one line, an `ImplicitReturn`, a write its statement.
+   It isn't settled, as a braced `.` one isn't. `g. = () -> bump!(13)` runs on every target.
+2. **Test** (`functions/lambda_writes_claim.test.js`): `@quietRuns!`, `g. = () -> bump!(13)` called,
+   replying 13.
+3. **The tag of an expression-written `g!`**, `a-body-s-writing-local-function-passed-by-reference`
+   being on `main`: `@exprWriting!`, `g! = () : Integer -> c <- 3` given as `S.w(&g!)`, goes out
+   `['%f', { re: ['Integer'], writes: true }]` and, called back, replies 3.
+
+Green on js, erlang, rust and browser (`lambda_writes_claim`, `bang`); the js project green
+(10009). Rebased onto `main` (af01473c2), clean; squashed to one commit.
+
+#### Probed (2026-12-21)
+
+Compiled on js, erlang and rust, alike on each; run on all three where a value is shown (a scratch
+test; `main` af01473c2 in a scratch worktree).
+
+| shape | `main` | branch |
+|---|---|---|
+| `g. = () -> bump!(13)` in `@h!`, called (the review's) | refused, "'@h!' never writes" | 13 |
+| the same in a reading `@h` | compiles: a write the handler's name hides | refused, "'@h' writes (g.(…))" |
+| `g. = (x Integer) -> c <- x`, `g.(21)` | 21 | 21 |
+| in a class's function, `g. = () -> d <- 2` | 2 | 2 |
+| `g. = () -> c + 1` (a read) in `@h!` | refused, "'@h!' never writes" | the same |
+| `g = () -> bump!(1)` | refused, "'@h!' never writes" | refused, "'g' writes" |
