@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-blocked: paused
+blocked: design
 ---
 # An actor literal after an arrow in a local function, an arg, a return or an if doesn't parse
 
