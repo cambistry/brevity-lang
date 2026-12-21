@@ -109,3 +109,33 @@ last reads the last.
 3. A function bound again at file level refused (the decision), or left to
    `a-function-bound-again-in-a-body-compiles` and named.
 4. The comment's placement.
+
+### Answered (2026-12-21)
+
+1. **A class's function reads the bind in force where it's written.** `lowerFileRebinds` takes
+   each actor declared in the file (a class, a singleton, one nested in them) at its last line, as
+   a function is. One between two binds reads the earlier bind's cell, unless it has a name of its
+   own of that spelling: a cell or a constructor param. Test, every target: a class and a singleton
+   between the binds read `5`, a class after them `6`, a class with its own `g` its own.
+2. **`a-split-declaration-skips-its-type-and-order-checks`** hasn't landed (Exterminate). This
+   branch is rebased onto `main` (af01473c2), so that ticket is the one to rebase onto this one
+   when it's worked.
+3. **A function bound again at file level** is left to `a-function-bound-again-in-a-body-compiles`
+   (Exterminate), which takes the decision that a function is never bound again. A term, an actor
+   or a value to an actor changing type at file level are `a-rebind-of-another-type-is-refused-everywhere`'s
+   file-level clause.
+4. The `checkLateNameBinds` comment is above its function, and its backticks unescaped.
+
+Rebased: two conflicts in `src/validate.js` with `main`'s `retagFunctionReplies`, which landed at
+the same spot. Both kept.
+
+Probed beside it, `main` (af01473c2) and the branch, js / erlang / rust, `g = 5` … `g = 7`:
+
+| shape between the binds | main | branch |
+|---|---|---|
+| a class's function (`K().m()`) | internal error | 5 / 5 / 5 |
+| a singleton's function | internal error | 5 / 5 / 5 |
+| a class with a constructor param `g` (`P(40).m()`) | internal error | 40 / 40 / 40 |
+| a class nested in a class | internal error | 5 / 5 / 5 |
+| a lambda in a class's function | internal error | 5 / 5 / 5 |
+| a class after both binds | internal error | 6 (test) / 7 (probe) |
