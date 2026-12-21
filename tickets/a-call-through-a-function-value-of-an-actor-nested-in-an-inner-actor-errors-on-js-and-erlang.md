@@ -1,6 +1,5 @@
 ---
 created: 2026-12-19
-blocked: paused
 ---
 # A call through a function value of an actor nested in an inner actor errors on js and erlang
 
