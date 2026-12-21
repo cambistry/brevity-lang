@@ -8,3 +8,4 @@ a-class-s-writing-lambda-given-to-the-file-s-function-errors
 a-sub-to-a-use-name-relays-only-its-first-reply
 list-sort-given-a-name-that-isn-t-a-function-compiles
 a-reference-to-a-name-that-isn-t-a-function-compiles
+an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
