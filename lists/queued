@@ -3,7 +3,6 @@ a-port-constructor
 an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
 a-port-actor
 the-reader-takes-an-unreduced-inner-ty
-a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang
 an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
