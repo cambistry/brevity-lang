@@ -20,6 +20,7 @@ name: testing description: How to run tests (scoping, full suite, one at a time,
 
 ## Rust
 - `rust/cache/` self-invalidates (keyed by code hash, swept by mtime), so don't clear it as a routine step. Suspect it only when results are inexplicable, and ask before deleting.
+- **Watch its size** (2026-12-18): it reached 8.3 GB (8,300 files) with 5 GB free, and the machine hung (Chrome quit to free space). Its expiry is known to leak (no age-out; entries without a test file are kept for ever). Keep an eye on it, don't fix it unasked: check `du -sh rust/cache` and `df -h /` before every full-suite or `report:shapes` run, and with under 5 GB free, tell the user before running (2026-12-18). Above that, run.
 - Scratch builds use a scratchpad `CARGO_TARGET_DIR`, never `rust/w*/target`. That once cached wrong binaries.
 - Replies from other programs, or `unhandled` from code that works by hand, mean a polluted workspace or cache.
 
@@ -32,3 +33,4 @@ name: testing description: How to run tests (scoping, full suite, one at a time,
 - This applies to multi-actor and wire tests too: no `ask`/`network` wrappers, no asserting on `posts` or `net.external`.
 - No `\n`-escaped Brevity in test source.
 - Compile errors: `expect(() => compileSource(...)).toThrow(...)`, one source per case. State rules, not lists of bad spellings.
+- **The reply-shape matrix is transitional** (2026-12-19): `reply_shapes.js`, its matrix tests and `report:shapes` are a scaffold for the large refactor, to be mostly removed for targeted tests on edges subject to regression (`retire-the-reply-shape-matrix-for-targeted-tests`). Don't grow its machinery; a fix's test goes beside its neighbours as a targeted test, not as a new matrix row.

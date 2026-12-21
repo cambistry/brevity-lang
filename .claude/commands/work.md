@@ -91,6 +91,9 @@ move on, and a separate worktree keeps ticket work out of the tree other session
 3. **Design questions first:** a ticket's design questions go to the user, and the answers into
    the ticket, before its code. One a sensible default settles is settled: the default written
    into the ticket, the narrower decision filed as a follow-up. One it can't: park the ticket.
+   **Central design takes no defaults** (2026-12-19): addressing, the wire, the namespace, what an
+   actor or a file is. Every question there, a ticket's reading of its note included, goes to
+   the user before code; a default taken there once had to be walked back.
 4. **Work, test and commit inside `.worktrees/<slug>`.** Name it in every command
    (`cd .worktrees/<slug> && …`) rather than trusting a carried `cd`. From a worktree, the ticket
    is `../../.kanban/tickets/<slug>.md`; ticket text and board moves happen in `.kanban`

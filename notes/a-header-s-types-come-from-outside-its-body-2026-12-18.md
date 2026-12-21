@@ -28,8 +28,8 @@ term Point(Integer, Integer)       \ error: Point is declared in the body this h
 - The caller constructs the file. It can only pass a value of a type it can name, and a type the
   file declares inside itself isn't there until the file has been made.
 
-## Open
+## A class's header (the user, 2026-12-19)
 
-- The same holds for a class's header (`Box = *(p: P) --> … end Box` with `P` declared inside
-  `Box`), by the same reason. A type declared at file level, outside the class, may type the
+- **The same holds for a class's header**, by the same reason: `Box = *(p: P) --> … end Box` with `P`
+  declared inside `Box` is an error. A type declared at file level, outside the class, may type the
   class's header.
