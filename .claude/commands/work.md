@@ -110,8 +110,9 @@ Why it waits is in its front matter, beside its column (`kanban/claim.mjs`):
 - `depends_on: a, b`: it waits on those tickets landing (`claim.mjs depend <slug> a b`). Each
   landing clears its own slug.
 
-A ticket can be both blocked and waiting. The board's tag says which: `Blocked`, `Paused`,
-`Depends`.
+A ticket can be both blocked and waiting. On the board, the tag says why it's blocked, in red (`design`,
+`paused`), and a bold `!` bullet that it depends on others, the `!` red in Queued while one of them
+won't land before it's reached.
 
 1. A `## Blocked` section on the ticket in `.kanban`, committed and pushed on `kanban`: what it
    waits on (the question, the options and the leaning; or the tickets, by slug), what's done,

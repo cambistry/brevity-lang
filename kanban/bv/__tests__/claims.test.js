@@ -133,7 +133,8 @@ describe('the board\'s claims', () => {
     let lines = await key('\r');
     for (let i = 0; i < 20 && !lines.some((l) => l.includes('[pro3]')); i++) lines = await screen();
     lines = await key('b');
-    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Alpha [Blocked]')); i++) lines = await screen();
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Alpha [design]')); i++) lines = await screen();
+    expect(lines.some((l) => l.includes('Alpha [design]'))).toBe(true);
     expect(lines).toContain('blocked alpha');
     expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nblocked: design\n---\n# Alpha\n');
     expect(readFileSync(join(lists, 'active'), 'utf8')).toBe('');
@@ -144,16 +145,17 @@ describe('the board\'s claims', () => {
     await key('\x1b[D');
     await key('\x1b[D');
     lines = await key('\r');
-    expect(lines).toContain('alpha waits (blocked): not claimed');
+    expect(lines).toContain('alpha is blocked (design): not claimed');
     expect(existsSync(join(claims, 'alpha'))).toBe(false);
     // Paused there, it goes back.
     lines = await key('b');
-    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Alpha [Paused]')); i++) lines = await screen();
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('Alpha [paused]')); i++) lines = await screen();
+    expect(lines.some((l) => l.includes('Alpha [paused]'))).toBe(true);
     expect(lines).toContain('paused alpha');
     expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nblocked: paused\n---\n# Alpha\n');
     expect(readFileSync(join(lists, 'queued'), 'utf8')).toBe('alpha\n');
     lines = await key('b');
-    for (let i = 0; i < 20 && lines.some((l) => l.includes('Paused]')); i++) lines = await screen();
+    for (let i = 0; i < 20 && lines.some((l) => l.includes('paused]')); i++) lines = await screen();
     expect(lines).toContain('unblocked alpha');
     expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha\n');
     // Waiting on nothing, carried into WIP, it's claimed again.
@@ -166,7 +168,7 @@ describe('the board\'s claims', () => {
     expect(readFileSync(join(lists, 'active'), 'utf8')).toBe('alpha\n');
   });
 
-  it('a card waiting on a ticket landing says so, claimed or not, and blocked first when it\'s both', async () => {
+  it('a card depending on a ticket landing has ! for its bullet, claimed or not, its tag why it\'s blocked too, as written', async () => {
     const claim = readFileSync(join(claims, 'alpha'), 'utf8');
     writeFileSync(join(tickets, 'alpha.md'), '---\ndepends_on: beta\n---\n# Alpha\n');
     const until = async (want) => {
@@ -174,18 +176,18 @@ describe('the board\'s claims', () => {
       for (let i = 0; i < 10 && !lines.some((l) => l.includes(want)); i++) lines = await key('r');
       return lines;
     };
-    let lines = await until('Alpha [pro3: Depends]');
-    expect(lines.some((l) => l.includes('Alpha [pro3: Depends]'))).toBe(true);
+    let lines = await until('! Alpha [pro3]');
+    expect(lines.some((l) => l.includes('! Alpha [pro3]'))).toBe(true);
     writeFileSync(join(tickets, 'alpha.md'), '---\ndepends_on: beta\nblocked: design\n---\n# Alpha\n');
-    lines = await until('Alpha [pro3: Blocked, Depends]');
-    expect(lines.some((l) => l.includes('Alpha [pro3: Blocked, Depends]'))).toBe(true);
+    lines = await until('! Alpha [pro3: design]');
+    expect(lines.some((l) => l.includes('! Alpha [pro3: design]'))).toBe(true);
     rmSync(join(claims, 'alpha'));
-    lines = await until('Alpha [Blocked, Depends]');
-    expect(lines.some((l) => l.includes('Alpha [Blocked, Depends]'))).toBe(true);
+    lines = await until('! Alpha [design]');
+    expect(lines.some((l) => l.includes('! Alpha [design]'))).toBe(true);
     writeFileSync(join(claims, 'alpha'), claim);
     writeFileSync(join(tickets, 'alpha.md'), '# Alpha\n');
-    lines = await until('Alpha [pro3]');
-    expect(lines.some((l) => l.includes('Alpha [pro3]'))).toBe(true);
+    lines = await until('* Alpha [pro3]');
+    expect(lines.some((l) => l.includes('* Alpha [pro3]'))).toBe(true);
   });
 
   it('a assigns the selected ticket to a station chosen, or not when escaped; again, it unassigns it once confirmed', async () => {
@@ -247,5 +249,48 @@ describe('the board\'s claims', () => {
     for (let i = 0; i < 20 && lines.some((l) => l.includes('Beta [mini]')); i++) lines = await screen();
     expect(readFileSync(join(lists, 'accepted'), 'utf8')).toBe('beta\n');
     expect(readFileSync(join(tickets, 'beta.md'), 'utf8')).toBe('# Beta\n');
+  });
+
+  it('a card in Queued depending on one not in WIP, Review or Accepted nor above it has its ! red; a ! is bold', async () => {
+    writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\nqueued  Queued\naccepted  Accepted\ndone    Done\n');
+    // Gamma waits on delta, below it; delta on alpha, in WIP; epsilon on gamma, above it, and
+    // on beta, in Accepted.
+    writeFileSync(join(tickets, 'gamma.md'), '---\ndepends_on: delta\n---\n# Gamma\n');
+    writeFileSync(join(tickets, 'delta.md'), '---\ndepends_on: alpha\n---\n# Delta\n');
+    // Epsilon is blocked too: why, in its tag, in red.
+    writeFileSync(join(tickets, 'epsilon.md'), '---\ndepends_on: gamma, beta\nblocked: design\n---\n# Epsilon\n');
+    writeFileSync(join(lists, 'queued'), 'gamma\ndelta\nepsilon\n');
+    const raw = async (want) => {
+      let last = '';
+      for (let i = 0; i < 20 && !want.test(last); i++) {
+        written.length = 0;
+        stdin.emit('data', 'r');
+        await new Promise((r) => setTimeout(r, 100));
+        last = written.filter((w) => w.startsWith('\x1b[H')).pop() ?? last;
+      }
+      return last.split('\r\n');
+    };
+    await raw(/Queued/);
+    await key('j');
+    await key('q');
+    let lines = await raw(/Epsilon/);
+    const line = (title) => lines.find((l) => l.includes(title)) ?? '';
+    expect(line('Gamma')).toMatch(/\x1b\[1m\x1b\[31m!\x1b\[39m(\x1b\[7m)?\x1b\[22m Gamma/);
+    expect(line('Gamma')).not.toMatch(/Gamma.*\x1b\[31m/);
+    expect(line('Delta')).toMatch(/\x1b\[1m!\x1b\[22m Delta/);
+    expect(line('Epsilon')).toMatch(/Epsilon \x1b\[2m\[\x1b\[0m(\x1b\[7m)?\x1b\[31mdesign\x1b\[39m(\x1b\[7m)?\x1b\[2m\]/);
+    expect(line('Epsilon')).toMatch(/\x1b\[1m!\x1b\[22m Epsilon/);
+    // Delta above gamma: neither is red.
+    writeFileSync(join(lists, 'queued'), 'delta\ngamma\nepsilon\n');
+    lines = await raw(/Epsilon/);
+    for (let i = 0; i < 20 && /\x1b\[31m/.test(line('Gamma')); i++) lines = await raw(/Epsilon/);
+    expect(line('Gamma')).not.toMatch(/\x1b\[31m/);
+    // Delta, on top, carried into WIP: it depends on alpha, so isn't claimed.
+    await key('[');
+    await key(' ');
+    await key('\x1b[D');
+    const shown = await key('\r');
+    expect(shown).toContain('delta depends on alpha: not claimed');
+    expect(existsSync(join(claims, 'delta'))).toBe(false);
   });
 });

@@ -217,10 +217,11 @@ cardLines = (title Text, w Integer, mark Text, tail Text) -> {
 
 ------------------------------------------------------------------------
 A card by its slug, in the column of a status, with its tag: a claimed
-one's handle, else the handle of the station it's assigned to, and what
-it waits on (stateOf), ` [handle: Blocked]`, ` [Depends]`. Its bullet: `✓ ` in Done, and in Review or Accepted when its branch
-holds main (it needs no rebase); else `* ` when this station claims it,
-and `- `.
+one's handle, else the handle of the station it's assigned to, and
+why it's blocked (stateOf), ` [handle: design]`, ` [paused]`. Its
+bullet: `✓ ` in Done, and in Review or Accepted when its branch holds
+main (it needs no rebase); else `! ` when it depends on others landing;
+else `* ` when this station claims it, and `- `.
 ------------------------------------------------------------------------
 cardOf = (slug Text, w Integer, status Text) -> {
   i = List.index_of(claimSlugs, slug)
@@ -229,30 +230,64 @@ cardOf = (slug Text, w Integer, status Text) -> {
   who = if (to == "") says else if (says == "") to else "#{to}: #{says}"
   tail = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
   own = i >= 0 and List.at(claimOwn, i) == true
-  mark = if (checked(slug, status)) "✓ " else if (own) "* " else "- "
+  mark = if (checked(slug, status)) "✓ " else if (dependsOf(slug) != "") "! " else if (own) "* " else "- "
   title = titleOf(slug)
   ls List[Text] = cardLines(title, w, mark, tail)
   ls
 }
 
 ------------------------------------------------------------------------
-What a ticket waits on, as its tag says it: `Blocked` on the user's
-input (`blocked: design`), `Paused` set aside (`blocked: paused`),
-`Depends` on a ticket landing (`depends_on`), both when it's both;
-"" when it waits on nothing.
+Why a ticket is blocked, as its tag says it: its front matter's
+`blocked` as written (`design`, `paused`); "" when it isn't. What it
+depends on is its bullet's (cardOf).
 ------------------------------------------------------------------------
-\ The same after a claim's line: `, blocked`.
+\ The same after a claim's line: `, design`.
 stateLine = (slug Text) -> {
   state = stateOf(slug)
-  if (state == "") "" else ", #{Text.lower(state)}"
+  if (state == "") "" else ", #{state}"
 }
 stateOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
   why = if (i < 0) "" else List.at(blockeds, i) as Text
-  deps = if (i < 0) "" else List.at(dependses, i) as Text
-  held = if (why == "paused") "Paused" else if (why == "") "" else "Blocked"
-  waits = if (deps == "") "" else "Depends"
-  if (held != "" and waits != "") "#{held}, #{waits}" else "#{held}#{waits}"
+  why
+}
+
+\ The tickets a ticket depends on landing, as its front matter says them; "" for none.
+dependsOf = (slug Text) -> {
+  i = List.index_of(slugs, slug)
+  if (i < 0) "" else List.at(dependses, i) as Text
+}
+
+------------------------------------------------------------------------
+Whether a ticket in Queued depends on one that won't land before it's
+reached: one neither in WIP, Review or Accepted nor above it in Queued
+(one in any other column, or with no card).
+------------------------------------------------------------------------
+unmet = (slug Text, status Text) -> {
+  deps List[Text] = List.filter(List.map(Text.split(dependsOf(slug), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
+  qi = List.index_of(List.map(List.range(List.size(board))) (k Integer) -> { slugAt(k) }, "queued")
+  queued List[Text] = allAt(qi)
+  at = List.index_of(queued, slug)
+  late List[Text] = List.filter(deps) (d Text) -> {
+    st = statusOf(d)
+    q = List.index_of(queued, d)
+    not (st == "active" or st == "review" or st == "accepted" or (st == "queued" and q >= 0 and q < at))
+  }
+  status == "queued" and List.size(late) > 0
+}
+
+------------------------------------------------------------------------
+A card's lines as its dependencies make them: its `!` bold, and red in
+Queued while one won't land before it's reached (unmet).
+------------------------------------------------------------------------
+dependStyled = (slug Text, status Text, ls List[Text]) -> {
+  if dependsOf(slug) == "" { ls } else {
+    first = List.first(ls) as Text
+    at = Text.index_of(first, "! ")
+    bang = if (unmet(slug, status)) reddened("!") else "!"
+    bolded = if (at < 0) first else "#{Text.take(first, at)}\u{1b}[1m#{bang}\u{1b}[22m#{Text.from(first, at + 1)}"
+    List.concat([bolded], List.from(ls, 1))
+  }
 }
 
 \ Names, each once, at its first place; "" dropped.
@@ -300,7 +335,11 @@ checkStyled = (slug Text, status Text, ls List[Text]) -> {
 A claimed card's lines as they show: this station's bold, a stale one
 dim, the handle in its station's colour between dim brackets. An
 assigned card no one claims has its station's handle in that colour.
+Why a card is blocked, in its tag, is red.
 ------------------------------------------------------------------------
+\ Text in red, its colour alone reset after.
+reddened = (t Text) -> "\u{1b}[31m#{t}\u{1b}[39m"
+
 claimStyled = (slug Text, ls List[Text]) -> {
   i = List.index_of(claimSlugs, slug)
   to = assignedOf(slug)
@@ -313,9 +352,16 @@ claimStyled = (slug Text, ls List[Text]) -> {
     after = Text.from(l, at + 2 + Text.size(handle))
     says = Text.before(after, "]")
     rest = Text.from(after, Text.size(says) + 1)
-    tagged = if (at < 0) l else "#{Text.take(l, at + 1)}\u{1b}[2m[\u{1b}[0m\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m#{says}\u{1b}[2m]\u{1b}[0m#{rest}"
+    why = if (Text.starts_with(says, ": ")) ": #{reddened(Text.from(says, 2))}" else says
+    tagged = if (at < 0) l else "#{Text.take(l, at + 1)}\u{1b}[2m[\u{1b}[0m\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m#{why}\u{1b}[2m]\u{1b}[0m#{rest}"
     List.append(List.take(ls, List.size(ls) - 1), tagged)
-  } else if i < 0 { ls } else {
+  } else if i < 0 {
+    state = stateOf(slug)
+    l = List.last(ls) as Text
+    at = if (state == "") 0 - 1 else Text.index_of(l, " [#{state}]")
+    tagged = if (at < 0) l else "#{Text.take(l, at + 1)}\u{1b}[2m[\u{1b}[0m#{reddened(state)}\u{1b}[2m]\u{1b}[0m#{Text.from(l, at + 3 + Text.size(state))}"
+    List.append(List.take(ls, List.size(ls) - 1), tagged)
+  } else {
     bold = if (List.at(claimOwn, i) == true) "\u{1b}[1m" else ""
     dim = if (List.at(claimStale, i) == true) "\u{1b}[2m" else ""
     cs = "#{bold}#{dim}"
@@ -326,7 +372,8 @@ claimStyled = (slug Text, ls List[Text]) -> {
     l = List.last(ls) as Text
     at = Text.index_of(l, " [#{handle}#{says}]")
     after = at + 3 + Text.size(handle) + Text.size(says)
-    tagged = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m#{cs}#{says}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
+    why = if (state == "") "" else ": #{reddened(state)}"
+    tagged = if at < 0 { "#{cs}#{l}\u{1b}[0m" } else { "#{cs}#{Text.take(l, at + 1)}\u{1b}[0m\u{1b}[2m[\u{1b}[0m#{cs}\u{1b}[38;5;#{colour}m#{handle}\u{1b}[0m#{cs}#{why}\u{1b}[0m\u{1b}[2m]\u{1b}[0m#{cs}#{Text.from(l, after)}\u{1b}[0m" }
     List.append(List.map(List.take(ls, List.size(ls) - 1)) (x Text) -> { if (cs == "") x else "#{cs}#{x}\u{1b}[0m" }, tagged)
   }
 }
@@ -502,7 +549,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   repeat while k < List.size(cards) and List.size(out) < space {
     slug = List.at(cards, k) as Text
     ls List[Text] = cardOf(slug, cw, status)
-    plain List[Text] = checkStyled(slug, status, claimStyled(slug, ls))
+    plain List[Text] = dependStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls)))
     from = List.size(out)
     under = pointed >= from and pointed < from + List.size(ls)
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else if under { "\u{1b}[90m" } else { "" }
@@ -967,8 +1014,10 @@ claimByMove! = (card Text, from Text, to Text) -> {
   held = List.contains(claimSlugs, card)
   elsewhere = assignedOf(card) != "" and assignedOf(card) != me
   state = stateOf(card)
+  deps = dependsOf(card)
+  why = if (state != "") "is blocked (#{state})" else if (deps != "") "depends on #{deps}" else ""
   if from != to and to == "accepted" and assignedOf(card) != "" { Tickets.set_assigned!(card, "") }
-  if from != to and to == "active" and not held and state != "" { message <- "#{card} waits (#{Text.lower(state)}): not claimed" }
+  if from != to and to == "active" and not held and why != "" { message <- "#{card} #{why}: not claimed" }
   else if from != to and to == "active" and not held and elsewhere { message <- "#{card} is assigned to #{assignedOf(card)}" }
   else if from != to and to == "active" and not held { claim!(card) }
   else if from != to and to != "active" and held { unclaim!(card) }
@@ -1486,7 +1535,7 @@ statusOf = (slug Text) -> {
   found *Text = ""
   i *Integer = 0
   repeat while i < List.size(board) and found == "" {
-    found <- if (List.contains(cardsAt(i), slug)) slugAt(i) else found
+    found <- if (List.contains(allAt(i), slug)) slugAt(i) else found
     i <- i + 1
   }
   found
