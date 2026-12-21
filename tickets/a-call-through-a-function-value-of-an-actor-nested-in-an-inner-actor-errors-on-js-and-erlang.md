@@ -34,3 +34,34 @@ Outer = actor {
 
 - `callNested` replies `9` on every target, with a runtime test beside
   `__tests__/cam/rooted_addresses.test.js`; an instance inside an inner actor checked the same.
+
+## Done
+
+- js: `_callRooted` passes a rooted call on down through each actor its path names (`within`).
+- erlang: a singleton inside a singleton gets a `bv_rooted_pid_` row at its full root path
+  (`~Outer:~Inner`), read in its holder's process. A held actor whose path still has more after
+  its own prefix passes the call on (`bv_fn_op_` answers `rooted`).
+- Found on the way, on every target: an instance of a class declared in a singleton was addressed
+  under the singleton's internal class name (`#<:~Outer_singleton:~Box:1:~f>`). It's now under
+  the cell, `#<:~Outer:~Box:1:~f>` (`class_sites.js`).
+- Test: `__tests__/cam/rooted_addresses.test.js`, "a function value of an actor nested in an
+  inner actor, called": the inner actor's inner actor's value and an instance's in an inner
+  actor, each replied and called.
+
+### Probed
+
+The ticket's shape in its other places, run (js, erlang, rust), on `main` (af01473c2) and the branch:
+
+| shape | js main | js branch | erlang main | erlang branch | rust main | rust branch |
+|---|---|---|---|---|---|---|
+| inner actor's inner actor's private fn, called | ex | 9 | ex | 9 | 9 | 9 |
+| the same, replied | `#<:~Outer:~Inner:~g>` | same | same | same | same | same |
+| its lambda, called with an arg | ex | 2 | ex | 2 | 2 | 2 |
+| three singletons deep (`~Outer:~Mid:~Deep:~d`) | ex | 4 | ex | 4 | 4 | 4 |
+| an instance's in an inner actor's inner actor, called | 7 | 7 | 7 | 7 | 7 | 7 |
+| an instance's in an inner actor, replied | `~Outer_singleton` | `~Outer` | `~Outer_singleton` | `~Outer` | `~Outer_singleton` | `~Outer` |
+| handed to another inner actor that calls it | ex | 9 | ex | 9 | 9 | 9 |
+| the same, by a named arg | ex | 9 | ex | 9 | 9 | 9 |
+
+Not probed: an instance inside an instance's singleton (no fixed path, `underInstance`). That's
+covered by `an-inner-actor-names-the-actor-around-it-by-its-root-path`.
