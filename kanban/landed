@@ -872,3 +872,4 @@ a-class-profile-s-bare-positional-type-is-read-as-a-param-name
 fences-should-have-to-match-length-as-well
 rust-a-typed-bang-local-s-braced-tail-value-doesn-t-build
 a-body-s-writing-local-function-passed-by-reference
+rust-a-destructure-in-a-list-function-s-lambda-replies-null

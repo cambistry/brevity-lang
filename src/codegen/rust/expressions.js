@@ -1729,21 +1729,6 @@ ${subRegLines.join('\n')}
       for (const bs of bodyStmts) {
         if (bs.type === 'TypedAssign' && bs.value.type === 'FunctionCallExpr' && bs.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.value.callee.name)) {
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(rustOneOf(bs.value, typeEnv), bs.typeNameEnc)};`);
-        } else if (bs.type === 'DestructureAssign' && bs.source.type === 'FunctionCallExpr' && bs.source.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.source.callee.name)) {
-          // Destructure from function call: result: sq : Integer = square(item)
-          const pcExpr = genRustFnCallExpr(bs.source, typeEnv);
-          const tmpVar = `_ds_${bs.pattern[0]?.name || 'tmp'}`;
-          stmtLines.push(`let ${tmpVar} = ${pcExpr};`);
-          for (const item of bs.pattern) {
-            if (!item.name) continue;
-            const key = item.key || item.name;
-            const accessor = `${tmpVar}.named.get("${key}").cloned().unwrap_or(Value::Null)`;
-            if (item.typeEnc !== undefined) {
-              stmtLines.push(`let ${rustIdent(item.name)}: ${rustType(item.typeEnc)} = ${convertFromValue(accessor, item.typeEnc)};`);
-            } else {
-              stmtLines.push(`let ${rustIdent(item.name)} = ${accessor};`);
-            }
-          }
         } else if (bs.type === 'TypedAssign' && (bs.value.type === 'DotCallExpr' || bs.value.type === 'DotAccessExpr')) {
           // A call on another actor waits for its reply, whose one value takes the bind's type;
           // a field of a value is read as it is.
@@ -1768,7 +1753,8 @@ ${subRegLines.join('\n')}
         } else if (bs.type === 'ExprStatement') {
           stmtLines.push(`${genRustExpr(bs.expr, typeEnv, eCtx)};`);
         } else if (bs.type === 'DestructureAssign' || bs.type === 'RefDecl' || bs.type === 'SetStatement') {
-          // As in a body: a reply's values by position (a Dir entry's `read`), a local cell, or a
+          // As in a body: a reply's values by position and key (a Dir entry's `read`, a function's
+          // `x, b: y = mixed()`), a local cell, or a
           // write to one (the loop runs in place, so an enclosing body's cell is in reach).
           stmtLines.push(genRustBodyStatement(bs, typeEnv, ''));
         } else {
