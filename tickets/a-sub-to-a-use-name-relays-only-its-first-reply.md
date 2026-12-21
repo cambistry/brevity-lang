@@ -55,3 +55,31 @@ A subscription by one relays its first reply and drops the rest (js, erlang; rus
 
 Not probed: a relayed subscription whose caller goes away without a `$unsub` (it stays open, as
 any subscription does).
+
+## Sent back from review (2026-12-21)
+
+Each reply relays on every target, but on erlang an update is lost when an `ex` follows it while
+the file waits on another reply (a relayed request in flight, or a handler's own call):
+
+```
+> { id:'a', op:'$sub', to:':Svc:n', fr:'c' }   > { id:'1', re:4 }
+> { id:'b', op:'n', to:':Svc', fr:'c' }         (out as id '2')
+> { id:'1', re:5 }   > { id:'1', ex:{ $sub:'gone' } }   > { id:'2', re:7 }
+js, rust: a re 5, a ex gone, b re 7        erlang: a ex gone, b re 7
+```
+
+The same with `@own = () : Integer -> Svc.n()` awaiting in place of `b`: erlang loses re 5. main
+loses it too (and every later reply). The cause: `bv_await_line_loop_` queues a `re` not for its
+wait for `read_loop`, but dispatches an `ex` at once; the `ex` reaches `bv_use_sub_reply_` first
+and erases the relay, so the queued `re` finds none.
+
+Also, every target: a second `$sub` with the same id, `to` and sender overwrites the first's key;
+`$unsub` then ends only the second, and the first relays on forever, without `fr`
+(`{id:'a', re:7, to:'c'}`).
+
+1. erlang: a relayed subscription's replies in arrival order while the file waits (queue its
+   `ex` behind the `re` before it, or route both through `bv_use_sub_reply_` as they come).
+2. A cam step beside the three new ones, every target: a sub open, a relayed request in flight,
+   then a sub update and an `ex` before the request's reply. Optionally the handler-wait variant.
+3. A second `$sub` of the same id, `to` and sender closes the earlier relay (its `$unsub` sent, it
+   forgotten); or file the question as a follow-up and name it here.
