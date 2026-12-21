@@ -65,8 +65,9 @@ positionals; named fields are below). Bears on "A List's elements are values, ne
 
 1. **A List of tuples.** A term is a `Tuple` and `List[Pos]` stands, so 2026-12-11's "a List's
    elements are values, never tuples" can't stand as written. Is `List[Tuple]` / `[Tuple(1, 2)]`
-   allowed? Is a map whose function replies a literal tuple (`(c Text) -> (c, k: 2)`) then a
-   `List[Tuple]`, or still refused (the literal is not a `Tuple(…)`)? The map ticket waits on this.
+   allowed? Settled for one case (the user, 2026-12-20): a map whose function replies a literal tuple
+   (`(c Text) -> (c, k: 2)`) is refused, never a `List[Tuple]`: the literal is no `Tuple(…)`. A List's
+   element is one value, and a literal of several values, or a call replying several, isn't one.
 2. **A rest param: `Tuple` or List?** The user, earlier the same day: "`...args` → List". A
    `Tuple` keeps named args through a rest; a List takes positionals only.
 3. **A cell of `Tuple`** (`c *Tuple`). 2026-12-07 refused a tuple as a cell's type: state that is a
