@@ -10,3 +10,4 @@ list-sort-given-a-name-that-isn-t-a-function-compiles
 a-reference-to-a-name-that-isn-t-a-function-compiles
 an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
 rust-a-function-named-call-doesn-t-build
+a-local-function-written-as-an-expression-that-writes-needn-t-be-named-bang
