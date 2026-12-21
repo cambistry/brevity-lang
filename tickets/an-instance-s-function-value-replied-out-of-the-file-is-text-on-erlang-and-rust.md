@@ -81,3 +81,27 @@ its real type and is right.
    takes `Anything` still goes out `%f`.
 2. `viaId` in the test, every target. js replies `re: ['Anything']` there on main: fix it here or
    file it and name it.
+
+### Answered (2026-12-21)
+
+1. `isDynamicTy` reads a function's type by its replies. A clause whose `re` is a union or holds
+   `Anything` makes it dynamic; `Anything` in its args doesn't. So an overload whose `else` takes
+   `Anything` still goes out `%f`, and `() -> (Anything)` is tagged by the value. erlang and rust
+   follow from that alone.
+2. js (`genTyBody`): a function slot declared wider than its value takes the value's own tag
+   (`_bvFn`'s) where it's read, the declared one otherwise. Before, it always took the declared
+   type. `viaId` is in the test and passes on js, erlang, rust and browser.
+
+Probed beside it, `main` (af01473c2) and the branch, js / erlang / rust:
+
+| shape | main | branch |
+|---|---|---|
+| `return id(&g5)` (`viaId`) | ✕ / ✓ / ✓ | ✓ / ✓ / ✓ |
+| `k () -> (Anything) = &g5; return k` | ✕ / ✕ / ✕ | ✓ / ✕ / ✕ |
+| `return k: f` through a wider param | ✕ / ✓ / ✓ | ✕ / ✓ / ✓ |
+| a class's function passing it back | ✕ / ✓ / ✕ | ✕ / ✓ / ✕ |
+| a cell `*(() -> (Anything))` | ✕ / ✕ / ✕ | ✕ / ✕ / ✕ |
+| `exact(&g5)`, declared `() -> (Integer)` (control) | ✓ / ✓ / ✓ | ✓ / ✓ / ✓ |
+
+No regression. The four still failing fail on `main` too: filed as
+`a-function-value-in-a-slot-declared-wider-goes-out-untagged` (top of To Do).
