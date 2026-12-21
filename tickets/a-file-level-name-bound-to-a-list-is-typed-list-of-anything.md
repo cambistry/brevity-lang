@@ -1,5 +1,6 @@
 ---
 created: 2026-12-19
+depends_on: a-value-bound-again-at-file-level-is-an-internal-error
 ---
 # A file-level name bound to a List is typed `List[Anything]`
 
