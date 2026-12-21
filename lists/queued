@@ -7,7 +7,6 @@ a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 an-overload-s-clauses-from-one-site-share-their-captures
-a-sub-to-a-use-name-relays-only-its-first-reply
 list-sort-given-a-name-that-isn-t-a-function-compiles
 a-reference-to-a-name-that-isn-t-a-function-compiles
 an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
