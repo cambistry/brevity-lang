@@ -1,7 +1,6 @@
 ---
 created: 2026-12-20
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
-assigned: Chriss-Mac-mini
 ---
 # A profile's positional param's type isn't checked at the call
 
