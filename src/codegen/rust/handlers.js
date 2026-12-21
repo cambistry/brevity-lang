@@ -597,8 +597,11 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
         const tail = bodyValue(fnNode.body);
         if (tail) functionAnalysis.tailValue = tail.expr;
       }
-      // The lambda's own cells, read from their places, as a handler's are.
-      const lambdaCells = new Set(fnNode.body.filter(s => s.type === 'RefDecl').map(s => s.name));
+      // The lambda's own cells, read from their places, as a handler's are; and the cells of the
+      // body it's written in, which it reads and writes in theirs.
+      const lambdaCells = new Set([...(lh.refs ?? []), ...fnNode.body.filter(s => s.type === 'RefDecl').map(s => s.name)]);
+      const savedRefNames = G.ctx.refNames;
+      G.ctx.refNames = lambdaCells;
       const savedSsaScope = G.ctx.ssaScope;
       const savedSsaCounts = G.ctx.ssaCounts;
       // Lambda inlined inside handle_op match arm: early returns short-circuit
@@ -690,6 +693,7 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
       }
       G.ctx.ssaScope = savedSsaScope;
       G.ctx.ssaCounts = savedSsaCounts;
+      G.ctx.refNames = savedRefNames;
     } else if (fnNode.expr) {
       lambdaLines.push(lambdaValueLine(fnNode.expr, declaredReturn(fnNode) ?? heldTy(fnNode.expr), capTypeEnv));
       lambdaLines.push(...lambdaReplyTag(fnNode));

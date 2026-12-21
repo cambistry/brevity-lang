@@ -240,7 +240,9 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   // Only a name the enclosing body binds is captured: a dependency, a class or a type is reached
   // as it is.
   const boundOutside = (v) => !!G.ctx.ssaScope?.has(v) || typeEnv.has(v);
-  const uniqueFreeVars = [...new Set(freeVars)].filter(v => v !== selfName && boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v));
+  // A cell of the body it's written in (`m *Integer = 0`) is read and written in its place, as the
+  // body's own are (refs): not captured.
+  const uniqueFreeVars = [...new Set(freeVars)].filter(v => v !== selfName && boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v) && !G.ctx.refNames?.has(v));
   // Store captures in actor state — resolve through OUTER scope
   // before descending into the lambda body.
   const stores = uniqueFreeVars.map(v => {
@@ -251,7 +253,7 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   });
   // A captured function value is a handler's name, not a number.
   const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: lambdaValue(selector, fnNode) } : {};
-  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
+  if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...(G.ctx.refNames ?? [])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
   // At its root path, as the actor's own functions are (bv_own_fn).
   return { value: rustOwnFn(lambdaValue(selector, fnNode)), stores };
 }

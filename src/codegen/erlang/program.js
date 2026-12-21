@@ -1582,7 +1582,8 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     const implicitReturn = bodyValue(body);
     const ssaEnv = buildSSAEnv(body);
     const restVars = new Set([...params.filter(p => p.rest), ...(captures || []).filter(c => c.rest)].map(r => r.name));
-    const sCtx = { restVars, refVars: new Set(), childActorRefs: new Map(), ssaEnv };
+    // The cells of the body it's written in, read and written in their places (ref_m).
+    const sCtx = { restVars, refVars: new Set(ctx.lambdaHandlers.find(h => h.name === lName && h.fn === fnNode)?.refs ?? []), childActorRefs: new Map(), ssaEnv };
     // Lambdas dispatch through handle_op so their early returns share the
     // op_return throw shape; the wrap below catches it and produces {ok,Re,Ty}.
     const lambdaHasEarlyWhile = bodyHasErlWhileEarlyReturn(body);

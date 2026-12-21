@@ -191,9 +191,12 @@ export function checkEffects(ast, remotesParsed = {}) {
         case 'Function': {
           // An anonymous function's writes belong to the function defining it; its tag says
           // whether it writes (decided 2026-12-19: by its body, whatever its arrow).
+          // A write to a cell of the body it's written in is no write of the body's, the cell being
+          // its own; the lambda's tag says it writes (`fire!(() -> { m <- 2 })`).
           let writes = false;
-          const inner = { ...scope, locals: new Set(scope.locals), write: (w) => { writes = true; scope.write(w); } };
-          for (const p of node.params || []) inner.locals.add(p.name);
+          const bodyCells = new Set(scope.locals);
+          const inner = { ...scope, locals: new Set(scope.locals), write: (w) => { writes = true; scope.write(w); }, writesCell: (n) => { if (bodyCells.has(n)) writes = true; else scope.writesCell?.(n); } };
+          for (const p of node.params || []) { inner.locals.add(p.name); bodyCells.delete(p.name); }
           walk(node.body ?? node.expr, inner);
           lambdaClaim(node, writes);
           return;
@@ -204,7 +207,7 @@ export function checkEffects(ast, remotesParsed = {}) {
           // settleClauseCalls) is no write of the function's, as a lambda's is none.
           if (!node.capture && !scope.locals.has(node.name) && !untrackedCells.has(node.name)) {
             scope.write(`${node.name} ${node.updateOp || '<-'} …`);
-          }
+          } else if (scope.locals.has(node.name)) scope.writesCell?.(node.name);
           escapeNames(node.value ?? node.args, scope);
           walk(node.value ?? node.args, scope);
           return;

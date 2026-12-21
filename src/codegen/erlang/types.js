@@ -238,11 +238,13 @@ function erlCaptureSource(ctx, cap, typeEnv, sCtx) {
 }
 
 // Check if a lambda references outer refs — these can't be lifted to dispatch handlers
-function erlLambdaUsesOuterRefs(ctx, funcNode) {
+// `bodyCells`: the cells of the body it's written in, which its arm reads and writes in their
+// places (sCtx.refVars) when it's called while that body runs.
+function erlLambdaUsesOuterRefs(ctx, funcNode, bodyCells = null) {
   // One that exits an enclosing `catch` runs inline, where its label is.
   if (exitsOuterLabel(funcNode)) return true;
   const body = funcNode.body || [];
-  const localRefs = new Set();
+  const localRefs = new Set(bodyCells ?? []);
   for (const s of body) {
     if (s.type === 'RefDecl') localRefs.add(s.name);
   }
@@ -277,7 +279,7 @@ function erlLambdaUsesOuterRefs(ctx, funcNode) {
       return expr.args.some(a => a.expr && hasRefRead(a.expr));
     }
     if (expr.type === 'ListLiteral') return expr.elements.some(hasRefRead);
-    if (expr.type === 'Function') return erlLambdaUsesOuterRefs(ctx, expr);
+    if (expr.type === 'Function') return erlLambdaUsesOuterRefs(ctx, expr, bodyCells);
     return false;
   }
   for (const s of body) {
@@ -322,11 +324,12 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
   const n = existing ? null : nextLambdaNumber(ctx);
   const lambdaName = existing?.name ?? `_lambda_${n}`;
   const selector = existing ? existing.selector : (wire ? `@${n}` : null);
-  const freeVars = erlCollectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
+  // A cell of the body it's written in is read in its place (ref_m), not captured.
+  const freeVars = erlCollectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v) && !sCtx?.refVars?.has(v));
   const captures = freeVars.map(v => erlCapture(funcNode, v, lambdaName, sCtx));
   if (!existing) {
     for (const v of freeVars) ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
-    ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures });
+    ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures, refs: [...(sCtx?.refVars ?? [])] });
   }
   const labelValue = wire ? lambdaValue(selector, funcNode) : wireLabel(lambdaName);
   // If there are captures, emit put() calls as side effects before returning the label

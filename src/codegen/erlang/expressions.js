@@ -1705,7 +1705,9 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
   };
   const posNodes = expr.args.filter(a => a.type !== 'NamedArgsBag');
   const posArgs = erlDynArgs(ctx, name, posNodes, posNodes.map(a => {
-    if (a.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, a)) return erlGenLambdaArgLabel(ctx, a, typeEnv, sCtx);
+    // One that reads or writes a cell of the body it's in does so in its place (`ref_m`), in its
+    // arm: the call runs it here, while the body's cell is there.
+    if (a.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, a, sCtx?.refVars)) return erlGenLambdaArgLabel(ctx, a, typeEnv, sCtx);
     return argCode(a);
   }));
   const namedBag = expr.args.find(a => a.type === 'NamedArgsBag');
