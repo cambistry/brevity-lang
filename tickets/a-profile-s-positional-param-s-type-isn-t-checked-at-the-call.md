@@ -22,7 +22,7 @@ Also: `(@N) -> *{ … }` as a profile entry is refused "'N' isn't in scope — t
 ## Done
 
 `validateConstructorCall` (`src/validate.js`) checks a positional arg by its place, as it checks a
-named one by its key. It reads a name's type as well as a literal's. That covers a `use` and a
+named one by its key. It reads a name's type as well as a literal's, judged assignable to the slot (a shape to a `Tuple`, as `div(data: d)` in `html/element.dom` gives). That covers a `use` and a
 coercion. A param typed by a profile was never checked: a pass (`checkProfileParamCalls`) checks
 its calls against the profile. Its entries are encoded in the file's scope as a `use`'s are
 (`<key>Profile`, `src/parser_types.js`).
