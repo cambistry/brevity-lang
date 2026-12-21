@@ -1,5 +1,4 @@
 a-bind-of-a-reply-drops-its-unreceived-named-fields
-a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
 a-body-s-cell-written-by-a-local-function-passed-by-reference-is-tested
 a-class-s-handler-cell-written-by-a-lambda-it-passes-is-tested
 a-class-s-writing-local-function-given-to-the-file-s-function-is-tested
