@@ -80,7 +80,7 @@ Each change the board makes (a drop, a new, edited or deleted ticket) commits `l
 
 - A card moved from Review to reJected asks `Rejected because:` on the status line. Enter appends the reason to the ticket as a dated `## Rejected` section, committed and pushed with it; Esc skips it. The move stands either way. A longer reason, or a note on any ticket, is written with `e`.
 
-`npm run board -- --print [status…]` prints the board as text; a ticket with a rejection no fix has answered ends `!rejected`.
+`npm run board -- --print [status…]` prints the board as text; a ticket with a rejection no fix has answered ends `!rejected`, and one that waits `!blocked`, `!paused` or `!waiting`.
 
 `npm run profile:bv -- [--load <n>] [--keys <n>]` measures the bv board (`kanban/bv`) over a copy of `.kanban`: its startup, then each kind of key's time to paint (median, 90th percentile, slowest), CPU, bytes written and messages, and where the keys' CPU goes, by kind of work and by function. `--load` runs n busy processes beside it, as a test run does. Compare runs on one machine under the same `--load`; the baseline is in the `profile-the-bv-board` ticket.
 

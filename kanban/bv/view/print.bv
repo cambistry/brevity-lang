@@ -1,8 +1,10 @@
 ========================================================================
 The board as text, as `npm run board -- --print` writes it: each column,
 its name, its status and how many cards it has, then a line for each
-card, its title and slug, its claimant's handle, and `!rejected` while a
-rejection of it is open; a blank line after each. All of the columns, or
+card, its title and slug, its claimant's handle, `!rejected` while a
+rejection of it is open, and what it waits on: `!blocked` (`blocked:
+design`), `!paused` (`blocked: paused`), `!waiting` (`depends_on`); a
+blank line after each. All of the columns, or
 those whose statuses are named. This station's cards have `*` for a
 bullet.
 ========================================================================
@@ -70,6 +72,11 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
     r = t.rejected
     r
   }
+  waits List[Text] = List.map(ts) (t Tickets::Ticket) -> {
+    held = if (t.blocked == "paused") " !paused" else if (t.blocked == "") "" else " !blocked"
+    dep = if (t.depends == "") "" else " !waiting"
+    "#{held}#{dep}"
+  }
   out *Text = ""
   i *Integer = 0
   k *Integer = 0
@@ -88,10 +95,11 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
       found = at >= 0 and List.at(titles, at) != ""
       title = if (not found) "#{card}  (not found here: no ticket file in this checkout)" else List.at(titles, at) as Text
       rejected = if (at >= 0 and List.at(open, at) == true) " !rejected" else ""
+      waiting = if (at < 0) "" else List.at(waits, at) as Text
       ci = List.index_of(claimed, card)
       handle = if (ci < 0) "" else " [#{List.at(hs, ci)}]"
       bullet = if (ci >= 0 and List.at(stations, ci) == me) "*" else "-"
-      out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}\n"
+      out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}#{waiting}\n"
       k <- k + 1
     }
     out <- if (shown) "#{out}\n" else out
