@@ -5,7 +5,6 @@ a-port-actor
 the-reader-takes-an-unreduced-inner-ty
 a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
-a-value-bound-again-at-file-level-is-an-internal-error
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 closures-from-one-site-share-their-captures
 an-overload-s-clauses-from-one-site-share-their-captures
