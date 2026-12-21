@@ -1,6 +1,7 @@
 ---
 created: 2026-12-19
 blocked: paused
+assigned: Chriss-Mac-mini
 ---
 # An instance names the actor holding it by its root path
 
