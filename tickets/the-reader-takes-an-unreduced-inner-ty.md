@@ -2,7 +2,6 @@
 created: 2026-12-12
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-reader-takes-an-unreduced-inner-ty
 blocked: design
-assigned: Christophers-MacBook-Pro-3
 ---
 # The reader takes an unreduced `[T]` inside a `ty`
 
