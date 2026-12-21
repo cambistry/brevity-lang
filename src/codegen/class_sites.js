@@ -12,6 +12,11 @@
 import { homeOf } from '../outer_reads.js';
 import { FILE_CLASS } from '../singleton_classes.js';
 
+// A singleton's class (`Outer_singleton`) is at its cell's address, `~Outer`.
+const tokenOf = (a) => (a.singletonOf && !a.membersOf
+  ? (a.singletonOf.startsWith('@') ? a.singletonOf.slice(1) : '~' + a.singletonOf)
+  : classToken(a));
+
 export const classToken = (a) =>
   (a.isPublic ? (a.selector ?? (a.sourceName ?? a.name).replace(/^@/, '')) : '~' + (a.sourceName ?? a.name).replace(/^@/, ''));
 
@@ -24,13 +29,13 @@ export function classSites(program) {
     // A class block stands for its class.
     if (node.membersOf) return pathOf(byName.get(node.membersOf), seen);
     const site = homeOf(node);
-    if (site === null) return [classToken(node)];
+    if (site === null) return [tokenOf(node)];
     const encl = byName.get(site);
     if (!encl) return null;
     // Declared in an instance body: no fixed path.
     if (!encl.singletonOf && !encl.membersOf) return null;
     const above = pathOf(encl, seen);
-    return above && [...above, classToken(node)];
+    return above && [...above, tokenOf(node)];
   };
   // The path from the instance it's declared in down to it, or null.
   const underInstance = (node, seen = new Set()) => {

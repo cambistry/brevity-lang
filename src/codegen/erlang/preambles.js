@@ -2637,7 +2637,7 @@ bv_answer_outer_op_(From, _Class, {bv_fn_rooted, F}, Payload, Ref) ->
     case bv_fn_op_(bv_my_class_(), F) of
         {op, Op_} -> bv_answer_own_op_(From, bv_my_class_(), Op_, Payload, Ref);
         rooted ->
-            case bv_outer_() =:= self() andalso bv_rooted_at_(F) of
+            case bv_rooted_at_(F) of
                 P_ when is_pid(P_), P_ =/= self() -> P_ ! {bv_outer_op, From, <<>>, {bv_fn_rooted, F}, Payload, Ref};
                 _ -> From ! {bv_error, Ref, <<"unhandled">>}
             end
@@ -2655,8 +2655,12 @@ bv_fn_op_(Class, <<"#<:", Sel/binary>>) ->
                     case S_ of <<At_:N_/binary, ":", R_/binary>> -> {ok, R_}; _ -> none end;
                 _ -> none
             end,
+            %% Ours by our root path; one still a path (\`~Inner:~g\`) is an actor's under us.
             case Own_ of
-                {ok, R2_} -> case (bv_mod_()):bv_lambda_arm_(Class, <<":", R2_/binary>>) of nomatch -> {op, R2_}; A2_ -> {op, A2_} end;
+                {ok, R2_} -> case (bv_mod_()):bv_lambda_arm_(Class, <<":", R2_/binary>>) of
+                    nomatch -> case binary:match(R2_, <<":">>) of nomatch -> {op, R2_}; _ -> rooted end;
+                    A2_ -> {op, A2_}
+                end;
                 none -> case binary:match(S_, <<":">>) of nomatch -> {op, S_}; _ -> rooted end
             end;
         A_ -> {op, A_}

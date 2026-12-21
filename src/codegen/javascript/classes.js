@@ -1366,9 +1366,14 @@ ${actor.spawnable ? `
   }
 
   // A call through a function value of an actor in the file (\`:~A:~h\`, \`:~Box:1:~f\`), by its root
-  // path, delivered: to the actor under us it names, or up to the file's actor. False for one of
-  // our own, or an address that isn't a function's.
-  _callRooted(at, msg) {
+  // path, delivered: to the actor under us it names, however deep (\`:~Outer:~Inner:~g\`), or up
+  // to the file's actor. False for one of our own, or an address that isn't a function's.
+  // \`within\`: \`at\` is under us, from the actor holding us; one of our own is delivered here.
+  _callRooted(at, msg, within = false) {
+    if (within && at.startsWith(':')) {
+      const arm = this._armOf(at.slice(1));
+      if (arm !== undefined) { this._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm }); return true; }
+    }
     if (!at.startsWith(':') || !at.slice(1).includes(':') || this._armOf(at.slice(1)) !== undefined) return false;
     // The actor it names: the longest of its paths that's one under us; the rest, its function.
     const toks = at.slice(1).split(':');
@@ -1377,11 +1382,13 @@ ${actor.spawnable ? `
       const held = this.#_heldAt(under)${publishesClasses ? ` ?? this.#_instances.get(under.slice(1)) ?? this.#_bornAt.get(under.slice(1))` : ''};
       if (!held) continue;
       const arm = held._armOf?.(toks.slice(n).join(':'));
-      if (arm === undefined) return false;
+      // Deeper: the actor it names is under that one.
+      if (arm === undefined) return held._callRooted?.(':' + toks.slice(n).join(':'), msg, true) ?? false;
       held._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm });
       return true;
     }
     // Not under us: the path is the file's, so the file's actor delivers it.
+    if (within) return false;
     let root = this;
     while (root._enclosing?.()) root = root._enclosing();
     return root !== this && root._callRooted(at, msg);

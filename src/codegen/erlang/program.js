@@ -2707,9 +2707,19 @@ bv_unwire_payload(Message, Payload0) ->
     ...allActors.flatMap(a => liftedArms(a.functions)),
   ]).concat(ownFnArms(allActors)).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
   // The actor in the file at a root path (\`~A\`, \`~Box:1\`), as the file's actor holds it: a private
-  // singleton, or an instance it published or numbered.
-  const rootedRows = allActors.filter(a => a.singletonOf && !a.membersOf && !a.enclosing && !publicLabel(a))
-    .map(a => `bv_rooted_pid_(${erlString(selfAddress(a.singletonOf).slice(1))}) -> get(state_b_${a.singletonOf});`);
+  // singleton, or an instance it published or numbered. One in a singleton (\`~Outer:~Inner\`), as
+  // the singleton holding it does: read in that one's process.
+  const byActorName = new Map(allActors.map(a => [a.name, a]));
+  const rootedPath = (a, seen = new Set()) => {
+    if (!a?.singletonOf || a.membersOf || publicLabel(a) || seen.has(a)) return null;
+    seen.add(a);
+    const own = selfAddress(a.singletonOf).slice(1);
+    if (!a.enclosing) return own;
+    const up = rootedPath(byActorName.get(a.enclosing), seen);
+    return up && up + ':' + own;
+  };
+  const rootedRows = allActors.map(a => [a, rootedPath(a)]).filter(([, at]) => at)
+    .map(([a, at]) => `bv_rooted_pid_(${erlString(at)}) -> ${a.enclosing ? `case get(state_b_${a.singletonOf}) of P_ when is_pid(P_) -> P_; _ -> get(state_${a.enclosing.toLowerCase()}_b_${a.singletonOf}) end` : `get(state_b_${a.singletonOf})`};`);
   const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
 ${armRows.join('\n')}
 bv_lambda_arm_(_, _) -> nomatch.
