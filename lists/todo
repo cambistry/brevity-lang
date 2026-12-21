@@ -1,3 +1,4 @@
+rust-a-destructure-in-a-sort-s-or-a-reduce-s-function-is-refused
 a-read-only-param-takes-a-lambda-that-writes-its-body-s-cell
 a-bind-of-a-reply-drops-its-unreceived-named-fields
 a-body-s-cell-written-by-a-local-function-passed-by-reference-is-tested
