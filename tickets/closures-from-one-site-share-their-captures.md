@@ -142,3 +142,44 @@ Steps:
 2. A capturing closure's call to itself is its own construction's: a `recur` step in
    `closures_per_construction.test.js` (request `:…:1` after a second construction, the first's value).
 3. Scope the erlang and rust note to the arm's call.
+
+### Answered (2026-12-21)
+
+1. **Only a construction that was made answers.** js `_bv_arm`/`_bv_cap_key` take the actor's
+   constructions and its capturing sites; erlang's capturing sites leave `bv_lambda_arm_` for
+   `bv_cap_site_`, and `bv_cap_arm_` answers only an id kept (`{bv_caps_, At}`); rust likewise
+   (`bv_cap_site`), the made check by the actor that holds the state (`bv_made_arm`, at dispatch).
+   An id never made, an id after a site capturing nothing, and a capturing site's own path are
+   unhandled: a test of each.
+2. **A closure's call to itself is its own construction's**, on every target: its value of itself
+   is the construction running (js `_capAt`, erlang `bv_cap_self_`, rust the taken note). Test:
+   `recur(7)`, `recur(8)`; `:recur:g:1` with `g: 2` replies `7`, `:recur:g:2` with `g: 0` `8`.
+3. **The note is scoped to the arm:** erlang `bv_cap_note_()` and rust `bv_cap_note()` take it as
+   the arm starts; captures and the self value read the taken note.
+
+Also fixed, needed by the test: rust tagged no reply of a lambda with guarded returns
+(`if … { return … }` then `return …`), on `main` too; tagged as a plain return's is.
+
+Rebased onto `main` (af01473c2): conflicts in js `classes.js` (`#_aside` beside `#_caps`;
+`#_downArgs`'s `as`/`shed` kept, its lookups through `_bv_arm`) and rust `expressions.js` (`refs`
+kept beside the construction). Both sides kept.
+
+Filed: `a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes`
+(Exterminate).
+
+### Probed (2026-12-21)
+
+`main` af01473c2, the branch, js / erlang / rust.
+
+| shape | main | branch |
+|---|---|---|
+| `:nc:g:5`, a number after a site capturing nothing | js, erlang unhandled; rust 2 | unhandled, all |
+| `:recur:g:99`, never made | unhandled, all | unhandled, all |
+| `:recur:g`, a capturing site's own path | 8 (last made) | unhandled, all |
+| `:recur:g:1` after `recur(8)`, `g: 2` (the recursion) | n/a (no ids) | 7, all |
+| a non-capturing recursive closure at its address, `g: 2` / `g: 0` | js, erlang tagged; rust no `ty` | tagged, all |
+| a capturing recursive closure called in the function that made it (`rl`) | | 9, all |
+| a class's function replying a capturing closure, called by the file (`useC`) | | 6, all |
+| a capturing closure called twice in its maker (`twice`) | | 20, all |
+| `$sub` to a capturing closure that reads a cell, then the cell written | first answer, no replay | first answer 101, no replay: filed |
+| every test file (the worktree's path matched the pattern) | | 39984 pass, js / erlang / rust / browser |
