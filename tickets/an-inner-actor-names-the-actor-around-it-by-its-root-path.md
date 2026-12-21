@@ -32,11 +32,29 @@ later.
 
 ## Blocked
 
-On `an-in-file-request-s-fr-is-rooted-at-the-file` landing (in Review, 2026-12-19). Nothing is
-built. That branch writes a function value at its root path and routes a call through one by it
-(js `_callRooted`, erlang `bv_rooted_send_`, rust `bv_rooted_call`); this ticket replaces the `..`
-forms (`bv_fn_down_`, `bv_fn_up_`, js `#_fnUp`/`#_down`) with that routing, so it's built on it.
+**Question (scope, central design; 2026-12-21):** does this ticket also make an instance write its
+own function values at its root path inside it, from creation?
 
-Next: once it lands, a worktree from `main`; drop the `..` rewrites both ways and route a held
-value's call by its root path from inside an instance (two levels deep, a construction's arg, a
-field of a value passed in, one kept and called later).
+Today an instance's own lambda is `#<:r:@0>` in its own frame (`_fromChild` roots it only on
+the way out to its parent). If the file's lambda in `@r` reaches the instance as `#<:r:@0>`, as
+the note wants, and the instance has its own `@r` with a lambda (`:r:@0` among its arms), a call
+through the file's value runs the instance's own lambda. `..` is what keeps the two apart today.
+The note says an instance's own is `#<:~Box:1:@0>`, so the file's spelling only becomes safe once
+the instance's own values are rooted too.
+
+- **A (leaning):** this ticket does both, on every target. The instance writes its own function
+  values at its root path (`_rootPath()` + its arm), and a call through one of its own is
+  recognised by that prefix. `#<..:`, `bv_fn_down_`/`bv_fn_up_`, js `#_down`/`#_fnUp` and the
+  rooting in `_fromChild` all go. This takes in part of
+  `a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted`: its args leaving rooted.
+- **B:** split the rooting of an instance's own values into its own ticket, queued ahead of this one,
+  with this ticket depending on it.
+
+Nothing is built. Probe on `main` (af01473c2): a file's lambda passed through an instance into
+the instance's own instance and replied back out of the file comes back `#<:back:@0>` on js and
+rust, but `#<..:back:@0>` on erlang, a `..` leaking out of the file. This ticket fixes that.
+
+Next, once answered: a worktree from `main`. Per A: root an instance's own function values at
+creation on js, then erlang and rust. Drop the `..` rewrites both ways. Test: two levels deep, a
+construction's arg, a field of a value passed in, one kept and called later, and an instance with an
+arm of the file's lambda's name.
