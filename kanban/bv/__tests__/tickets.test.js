@@ -47,9 +47,9 @@ describe('the board\'s tickets', () => {
     expect(await tickets_('1', ['alpha', 'beta', 'nope'])).toEqual({
       id: '1',
       re: [
-        { slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false, commit: 'https://github.com/o/r/commit/a1', blocked: '', depends: '' },
-        { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', depends: '' },
-        { slug: 'nope', title: '', created: '', rejected: false, commit: '', blocked: '', depends: '' },
+        { slug: 'alpha', title: 'Alpha', created: '2026-11-30', rejected: false, commit: 'https://github.com/o/r/commit/a1', blocked: '', depends: '', assigned: '' },
+        { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', depends: '', assigned: '' },
+        { slug: 'nope', title: '', created: '', rejected: false, commit: '', blocked: '', depends: '', assigned: '' },
       ],
       ty: ['%t', 'List', [':Ticket', ':Ticket', ':Ticket']],
       to: 'c',
@@ -74,7 +74,7 @@ describe('the board\'s tickets', () => {
       .toEqual({ id: '2', re: '#<:>', ty: '*', to: 'c' });
     expect(await host.send(main, { id: 'S', op: '$sub', to: './model/tickets:shown', fr: 'c' })).toEqual({
       id: 'S',
-      re: { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', depends: '' },
+      re: { slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', depends: '', assigned: '' },
       ty: ['%t', 'List', ':Ticket'],
       to: 'c',
       fr: ':shown',
@@ -86,7 +86,7 @@ describe('the board\'s tickets', () => {
     await until(async () => pulled('S').length > 0);
     expect(pulled('S')).toEqual([{
       id: 'S',
-      re: { slug: 'beta', title: 'Beta, seen', created: '', rejected: false, commit: '', blocked: '', depends: '' },
+      re: { slug: 'beta', title: 'Beta, seen', created: '', rejected: false, commit: '', blocked: '', depends: '', assigned: '' },
       ty: ['%t', 'List', ':Ticket'],
       to: 'c',
       fr: ':shown',
@@ -94,7 +94,7 @@ describe('the board\'s tickets', () => {
     writeFileSync(join(tickets, 'alpha.md'), alpha);
     writeFileSync(join(tickets, 'beta.md'), beta);
     await until(async () => pulled('S').length > 1);
-    expect(pulled('S').at(-1).re).toEqual({ slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', depends: '' });
+    expect(pulled('S').at(-1).re).toEqual({ slug: 'beta', title: 'Beta', created: '', rejected: false, commit: '', blocked: '', depends: '', assigned: '' });
   });
 
   it('under a filter, shows every card\'s ticket whose slug or title holds each word', async () => {
@@ -163,7 +163,7 @@ describe('the board\'s tickets', () => {
     await until(async () => (await unfiled('n')).re.includes('epsilon'));
     expect(await unfiled('2')).toEqual({ id: '2', re: ['epsilon', 'gamma', 'alpha', 'beta', 'delta'], ty: texts(['epsilon', 'gamma', 'alpha', 'beta', 'delta']), to: 'c' });
     expect(await tickets_('3', ['epsilon'])).toEqual({
-      id: '3', re: { slug: 'epsilon', title: 'Epsilon', created: '2026-12-04', rejected: false, commit: '', blocked: '', depends: '' }, ty: ['%t', 'List', ':Ticket'], to: 'c',
+      id: '3', re: { slug: 'epsilon', title: 'Epsilon', created: '2026-12-04', rejected: false, commit: '', blocked: '', depends: '', assigned: '' }, ty: ['%t', 'List', ':Ticket'], to: 'c',
     });
     rmSync(join(tickets, 'epsilon.md'));
     await until(async () => !(await unfiled('n')).re.includes('epsilon'));

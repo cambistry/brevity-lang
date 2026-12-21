@@ -39,7 +39,7 @@ width *Integer = 80
 height *Integer = 24
 board *List[Board::Column] = []
 \ Each ticket shown so far, by its slug, and its title ("" when it has no file), date, commit,
-\ why it's blocked and what it waits on at the same place: the tickets in the columns' windows as
+\ why it's blocked, what it waits on and the station it's assigned to at the same place: the tickets in the columns' windows as
 \ each is read (Tickets.shown).
 slugs *List[Text] = []
 titles *List[Text] = []
@@ -47,6 +47,7 @@ createds *List[Text] = []
 commits *List[Text] = []
 blockeds *List[Text] = []
 dependses *List[Text] = []
+assigneds *List[Text] = []
 col *Integer = 0  \ The cursor's column, and the first column shown.
 left *Integer = 0
 
@@ -88,6 +89,7 @@ prompting *Boolean = false
 prompt *Text = ""
 confirming *Text = ""
 releasing *Boolean = false  \ `u`: the confirm is a claim's release, not a deletion.
+unassigning *Boolean = false  \ `a`: the confirm is a ticket's unassignment, not a deletion.
 
 ------------------------------------------------------------------------
 A card dropped from Review into reJected: its slug, while the board asks
@@ -104,6 +106,13 @@ renaming *Text = ""
 newSlug *Text = ""
 
 ------------------------------------------------------------------------
+`a`: the ticket being assigned ("" when none is), and the station
+chosen, by its place in knownStations.
+------------------------------------------------------------------------
+assigning *Text = ""
+assignAt *Integer = 0
+
+------------------------------------------------------------------------
 The claims, by the slug claimed: the station, its handle and colour, the
 claim's age a card's tag shows once stale, whether this station holds
 it, whether it's stale, and the claim said in full. A claim is stale
@@ -116,6 +125,10 @@ claimAged *List[Text] = []
 claimOwn *List[Boolean] = []
 claimStale *List[Boolean] = []
 claimLines *List[Text] = []
+\ The stations known (Claims.stations, those claiming and this one), and each one's handle at the
+\ same place: what `a` assigns a ticket to, and an assigned card's tag names.
+knownStations *List[Text] = []
+knownHandles *List[Text] = []
 claimRuns *Integer = 0  \ How many reads of the claims have started.
 me *Text = ""
 staleMinutes *Float = 240.0
@@ -203,15 +216,17 @@ cardLines = (title Text, w Integer, mark Text, tail Text) -> {
 
 ------------------------------------------------------------------------
 A card by its slug, in the column of a status, with its tag: a claimed
-one's handle, and what it waits on (stateOf), ` [handle: Blocked]`,
-` [Waiting]`. Its bullet: `✓ ` in Done, and in Review or Accepted when its branch
+one's handle, else the handle of the station it's assigned to, and what
+it waits on (stateOf), ` [handle: Blocked]`, ` [Waiting]`. Its bullet: `✓ ` in Done, and in Review or Accepted when its branch
 holds main (it needs no rebase); else `* ` when this station claims it,
 and `- `.
 ------------------------------------------------------------------------
 cardOf = (slug Text, w Integer, status Text) -> {
   i = List.index_of(claimSlugs, slug)
   says = stateOf(slug)
-  tail = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (says == "") "" else " [#{says}]"
+  to = assignedHandle(slug)
+  who = if (to == "") says else if (says == "") to else "#{to}: #{says}"
+  tail = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
   own = i >= 0 and List.at(claimOwn, i) == true
   mark = if (checked(slug, status)) "✓ " else if (own) "* " else "- "
   title = titleOf(slug)
@@ -237,6 +252,29 @@ stateOf = (slug Text) -> {
   held = if (why == "paused") "Paused" else if (why == "") "" else "Blocked"
   waits = if (deps == "") "" else "Waiting"
   if (held != "" and waits != "") "#{held}, #{waits}" else "#{held}#{waits}"
+}
+
+\ Names, each once, at its first place; "" dropped.
+distinct = (ns List[Text]) -> {
+  out *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(ns) {
+    n = List.at(ns, i) as Text
+    out <- if (n == "" or List.contains(out, n)) out else List.append(out, n)
+    i <- i + 1
+  }
+  out
+}
+
+\ The station a ticket is assigned to, its full name and its handle; "" for none.
+assignedOf = (slug Text) -> {
+  i = List.index_of(slugs, slug)
+  if (i < 0) "" else List.at(assigneds, i) as Text
+}
+assignedHandle = (slug Text) -> {
+  to = assignedOf(slug)
+  k = List.index_of(knownStations, to)
+  if (to == "") "" else if (k < 0) to else List.at(knownHandles, k) as Text
 }
 
 checked = (slug Text, status Text) -> {
@@ -624,12 +662,24 @@ keysLine = () -> {
   dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
   if prompting {
     fit("New ticket title: #{prompt}", width)
+  } else if assigning != "" {
+    hint = "  ←→ choose  enter assign  esc cancel"
+    ks *Text = ""
+    i *Integer = 0
+    repeat while i < List.size(knownHandles) {
+      h = List.at(knownHandles, i) as Text
+      ks <- if (i == assignAt) "#{ks} [#{h}]" else "#{ks}  #{h} "
+      i <- i + 1
+    }
+    "#{fit("Assign #{assigning} to:#{ks}", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if renaming != "" {
     hint = "  enter rename  esc cancel"
     "#{fit("Rename #{renaming}.md to: #{newSlug}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if rejecting != "" {
     hint = "  enter add  esc skip"
     "#{fit("Rejected because: #{reason}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
+  } else if confirming != "" and unassigning {
+    fit("Unassign #{confirming} from #{assignedHandle(confirming)}? (y/n)", width)
   } else if confirming != "" and releasing {
     fit("Release the claim on #{confirming}? (y/n)", width)
   } else if confirming != "" {
@@ -656,7 +706,7 @@ keysLine = () -> {
   } else {
     \ `g` only for a ticket with a commit to open.
     hub = if (commitOf(selected) == "") "" else "g github  "
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  s rename  d delete  u release  b block  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  s rename  d delete  u release  b block  a assign  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
   }
 }
 
@@ -893,12 +943,14 @@ drop! = {
 
 ------------------------------------------------------------------------
 A move into Active claims the card for this station, unless another
-holds it. A claim holds only in Active: a move anywhere else (Review,
+holds it or it's assigned to another. A claim holds only in Active: a move anywhere else (Review,
 back to Queued) releases it, whoever holds it.
 ------------------------------------------------------------------------
 claimByMove! = (card Text, from Text, to Text) -> {
   held = List.contains(claimSlugs, card)
-  if from != to and to == "active" and not held { claim!(card) }
+  elsewhere = assignedOf(card) != "" and assignedOf(card) != me
+  if from != to and to == "active" and not held and elsewhere { message <- "#{card} is assigned to #{assignedOf(card)}" }
+  else if from != to and to == "active" and not held { claim!(card) }
   else if from != to and to != "active" and held { unclaim!(card) }
 }
 claim! = (card Text) -> {
@@ -1318,10 +1370,20 @@ doesn't.
 confirmKey! = (k Text) -> {
   slug Text = confirming
   release Boolean = releasing
+  unassign Boolean = unassigning
   confirming <- ""
   releasing <- false
-  if (k == "y" or k == "Y") and release { release!(slug) }
+  unassigning <- false
+  if (k == "y" or k == "Y") and unassign { unassign!(slug) }
+  else if (k == "y" or k == "Y") and release { release!(slug) }
   else if k == "y" or k == "Y" { delete!(slug) }
+}
+
+\ `a`, confirmed: a ticket's assignment cleared.
+unassign! = (slug Text) -> {
+  Tickets.set_assigned!(slug, "")
+  message <- "unassigned #{slug}"
+  sync!
 }
 
 ------------------------------------------------------------------------
@@ -1380,6 +1442,40 @@ block! = {
     message <- if (next == "design") "blocked #{s}" else if (next == "paused") "paused #{s}" else "unblocked #{s}"
     sync!
   }
+}
+
+------------------------------------------------------------------------
+`a`: the selected ticket, assigned, unassigned once confirmed; else the
+stations known offered to assign it to, this one first chosen.
+------------------------------------------------------------------------
+assign! = {
+  s Text = selected
+  if s != "" and assignedOf(s) != "" {
+    confirming <- s
+    unassigning <- true
+  } else if s != "" {
+    assigning <- s
+    assignAt <- Math.max(0, List.index_of(knownStations, me))
+  }
+}
+
+------------------------------------------------------------------------
+Choosing the station to assign a ticket to: left and right (or up and
+down) move along them, enter assigns it, esc doesn't.
+------------------------------------------------------------------------
+assignKey! = (k Text) -> {
+  n = List.size(knownStations)
+  if k == "enter" and n > 0 {
+    s = assigning
+    to = List.at(knownStations, assignAt) as Text
+    assigning <- ""
+    Tickets.set_assigned!(s, to)
+    message <- "assigned #{s} to #{List.at(knownHandles, assignAt)}"
+    sync!
+  }
+  else if k == "esc" or k == "ctrl-c" { assigning <- "" }
+  else if (k == "left" or k == "up") and n > 0 { assignAt <- (assignAt + n - 1) % n }
+  else if (k == "right" or k == "down") and n > 0 { assignAt <- (assignAt + 1) % n }
 }
 
 copy! = (what Text) -> {
@@ -1484,6 +1580,7 @@ browseKey! = (k Text) -> {
     confirming <- s
   }
   if k == "b" { block! }
+  if k == "a" { assign! }
   if k == "c" { copy!("slug") }
   if k == "C" { copy!("title") }
   if k == "g" {
@@ -1532,7 +1629,7 @@ key! = (k Text) -> {
   inKey <- true
   message <- ""
   pointerX <- 0 - 1  \ No card is grey until the pointer moves again.
-  if (prompting) promptKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k)
+  if (prompting) promptKey!(k) else if (assigning != "") assignKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k)
   here = selected
   cursorCard <- here
   inKey <- false
@@ -1559,7 +1656,7 @@ pointerX *Integer = 0 - 1  \ The pointer's cell as it last moved, -1 when its ca
 pointerY *Integer = 0
 
 mouse! = (kind Text, x Integer, y Integer, at Integer) -> {
-  browsing = not prompting and renaming == "" and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
+  browsing = not prompting and assigning == "" and renaming == "" and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
   if pressing and (kind == "drag" or kind == "release") {
     pointerX <- 0 - 1
     drag!(kind, x, y)
@@ -1706,7 +1803,11 @@ refreshClaims! = {
     s = c.station
     s
   }
-  hs = Station.handles(stations)
+  named List[Text] = Claims.stations
+  known List[Text] = distinct(List.concat(named, List.concat(stations, [me])))
+  everyHandle = Station.handles(List.concat(stations, known))
+  hs = List.take(everyHandle, List.size(stations))
+  knownHs = List.from(everyHandle, List.size(stations))
   slugs2 *List[Text] = []
   colours *List[Integer] = []
   aged *List[Text] = []
@@ -1748,6 +1849,8 @@ refreshClaims! = {
     claimOwn <- own
     claimStale <- stale
     claimLines <- lines
+    knownStations <- known
+    knownHandles <- knownHs
     forgetHeights!
   }
 }
@@ -1783,12 +1886,14 @@ held! = (ts List[Tickets::Ticket]) -> {
       commits <- List.append(commits, t.commit)
       blockeds <- List.append(blockeds, t.blocked)
       dependses <- List.append(dependses, t.depends)
+      assigneds <- List.append(assigneds, t.assigned)
     } else {
       titles <- List.concat(List.append(List.take(titles, i), t.title), List.from(titles, i + 1))
       createds <- List.concat(List.append(List.take(createds, i), t.created), List.from(createds, i + 1))
       commits <- List.concat(List.append(List.take(commits, i), t.commit), List.from(commits, i + 1))
       blockeds <- List.concat(List.append(List.take(blockeds, i), t.blocked), List.from(blockeds, i + 1))
       dependses <- List.concat(List.append(List.take(dependses, i), t.depends), List.from(dependses, i + 1))
+      assigneds <- List.concat(List.append(List.take(assigneds, i), t.assigned), List.from(assigneds, i + 1))
     }
     k <- k + 1
   }
@@ -1822,7 +1927,7 @@ rebased onto, nothing pushed. While a card is carried or a key is
 awaited it waits for the next.
 ------------------------------------------------------------------------
 poll! = {
-  if grabbed == "" and not prompting and renaming == "" and rejecting == "" and confirming == "" and not filtering { Sync.poll... }
+  if grabbed == "" and not prompting and assigning == "" and renaming == "" and rejecting == "" and confirming == "" and not filtering { Sync.poll... }
 }
 
 ------------------------------------------------------------------------

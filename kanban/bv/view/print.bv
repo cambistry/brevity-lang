@@ -1,7 +1,8 @@
 ========================================================================
 The board as text, as `npm run board -- --print` writes it: each column,
 its name, its status and how many cards it has, then a line for each
-card, its title and slug, its claimant's handle, `!rejected` while a
+card, its title and slug, its claimant's handle (else the handle of the
+station it's assigned to), `!rejected` while a
 rejection of it is open, and what it waits on: `!blocked` (`blocked:
 design`), `!paused` (`blocked: paused`), `!waiting` (`depends_on`); a
 blank line after each. All of the columns, or
@@ -58,7 +59,13 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
     s = c.station
     s
   }
-  hs = Station.handles(stations)
+  assignees List[Text] = List.map(ts) (t Tickets::Ticket) -> {
+    a = t.assigned
+    a
+  }
+  every = Station.handles(List.concat(stations, assignees))
+  hs = List.take(every, List.size(stations))
+  ahs = List.from(every, List.size(stations))
   me = Station.name
   slugs List[Text] = List.map(ts) (t Tickets::Ticket) -> {
     s = t.slug
@@ -97,7 +104,8 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
       rejected = if (at >= 0 and List.at(open, at) == true) " !rejected" else ""
       waiting = if (at < 0) "" else List.at(waits, at) as Text
       ci = List.index_of(claimed, card)
-      handle = if (ci < 0) "" else " [#{List.at(hs, ci)}]"
+      to = if (at < 0) "" else List.at(assignees, at) as Text
+      handle = if (ci >= 0) " [#{List.at(hs, ci)}]" else if (to == "") "" else " [#{List.at(ahs, at)}]"
       bullet = if (ci >= 0 and List.at(stations, ci) == me) "*" else "-"
       out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}#{waiting}\n"
       k <- k + 1

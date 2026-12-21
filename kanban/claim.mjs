@@ -17,6 +17,10 @@
 //   node kanban/claim.mjs depend <slug> <dep>…
 //                                          the tickets it waits on landing, added to its
 //                                          `depends_on:`; each landing clears its own slug
+//   node kanban/claim.mjs assign <slug> <station>|-
+//                                          a ticket, in any column, assigned to a station
+//                                          (`assigned:` in its front matter), by its name or
+//                                          its handle; `-` clears it
 //   node kanban/claim.mjs review <slug> [--commit <c>] [--answers <slug>…]
 //                                          move a ticket to Review, its claim removed, and
 //                                          each ticket it answers with it (kanban/review.mjs)
@@ -27,6 +31,10 @@
 //   node kanban/claim.mjs accepted         move the Accepted tickets already on main to Done,
 //                                          and print those to land
 //   node kanban/claim.mjs list             print the claims
+//
+// A ticket assigned to a station (`assigned:`) is that station's to claim: `claim` refuses it
+// to any other, and `next` and `work` pass it by. Each station names itself in `stations`, one
+// name a line, when it claims: the stations a ticket can be assigned to.
 //
 // A claim holds while its ticket is in Active (WIP), blocked or not; one to land it, in
 // Accepted too; one to refresh it, in Review too. One left on a ticket anywhere else (moved there by hand or by a
@@ -40,7 +48,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { stationName, isAgent, parseClaim, formatClaim } from './station.mjs';
+import { stationName, isAgent, parseClaim, formatClaim, handles } from './station.mjs';
 import { answerRejections } from './rejections.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -49,6 +57,7 @@ const WORKTREE = process.env.KANBAN_WORKTREE || path.join(REPO, '.kanban');
 const CLAIMS = path.join(WORKTREE, 'claims');
 const LISTS = path.join(WORKTREE, 'lists');
 const TICKETS = path.join(WORKTREE, 'tickets');
+const STATIONS = path.join(WORKTREE, 'stations');
 // Why a ticket isn't moving, in its front matter, beside its column: `blocked: design` (it needs
 // the user's input) or `blocked: paused` (set aside on purpose), and `depends_on: a, b` (the
 // tickets it waits on landing). Its body says what it waits for.
@@ -77,6 +86,19 @@ function withFront(text, key, value) {
   return lines.length ? `---\n${lines.join('\n')}\n---\n${body}` : body;
 }
 const depsOf = (front) => (front.depends_on ?? '').split(',').map(d => d.trim()).filter(Boolean);
+// The station a ticket is assigned to, or null.
+const assignedOf = (slug) => frontOfSlug(slug).assigned || null;
+// Whether a ticket is assigned to a station other than `station`.
+const assignedElsewhere = (slug, station) => { const a = assignedOf(slug); return !!a && a !== station; };
+// The stations named in `stations`.
+const namedStations = () => (fs.existsSync(STATIONS) ? fs.readFileSync(STATIONS, 'utf8').split('\n').map(l => l.trim()).filter(Boolean) : []);
+// `station` named in `stations`, if it isn't: the path to commit, or none.
+function register(station) {
+  const named = namedStations();
+  if (named.includes(station)) return [];
+  fs.writeFileSync(STATIONS, [...named, station].map(n => `${n}\n`).join(''));
+  return ['stations'];
+}
 // Whether a ticket waits: blocked, or on a ticket not yet landed.
 const waits = (slug) => { const f = frontOfSlug(slug); return !!f.blocked || depsOf(f).length > 0; };
 // `key` set to `value` (cleared with none) in each of `slugs`' tickets; each file it changes is
@@ -203,6 +225,7 @@ export function claim(slug) {
     if (!fs.existsSync(path.join(WORKTREE, 'tickets', `${slug}.md`))) throw new Error(`kanban: no ticket ${slug}`);
     const held = heldOf(slug);
     if (held && held.station !== me()) return { ok: false, by: held.station };
+    if (assignedElsewhere(slug, me())) return { ok: false, assigned: assignedOf(slug) };
     const now = new Date().toISOString();
     const voided = voidClaims().filter(s => s !== slug);
     for (const s of voided) fs.rmSync(path.join(CLAIMS, s));
@@ -216,17 +239,19 @@ export function claim(slug) {
     }
     const active = readList('active');
     if (!active.includes(slug)) writeList('active', [...active, slug]);
+    const named = register(me());
     const message = voided.length ? `claim: ${slug}; release ${voided.join(' ')}` : `claim: ${slug}`;
-    if (commitAndPush(message, [`claims/${slug}`, 'lists/active', ...touched, ...voided.map(s => `claims/${s}`)])) return { ok: true };
+    if (commitAndPush(message, [`claims/${slug}`, 'lists/active', ...touched, ...voided.map(s => `claims/${s}`), ...named])) return { ok: true };
   }
   throw new Error(`kanban: could not push the claim on ${slug} after ${TRIES} tries`);
 }
 
-// Claims the top Queued ticket no station claims, and returns its slug (null when none).
+// Claims the top Queued ticket no station claims nor is assigned to another, and returns its
+// slug (null when none).
 export function next() {
   pull();
   for (const slug of readList('queued')) {
-    if (heldOf(slug)) continue;
+    if (heldOf(slug) || assignedElsewhere(slug, me())) continue;
     if (claim(slug).ok) return slug;
   }
   return null;
@@ -385,7 +410,7 @@ export function work() {
   const active = own('active');
   const working = active.find(s => !waits(s));
   if (working) return [`resume ${working}`];
-  const queued = readList('queued').find(s => !b.heldOf(s, st));
+  const queued = readList('queued').find(s => !b.heldOf(s, st) && !assignedElsewhere(s, mine));
   return [...active.map(s => `unblock ${s}`), ...(queued ? [`queued ${queued}`] : [])];
 }
 
@@ -459,6 +484,37 @@ export function setBlocked(slug, reason) {
     if (commitAndPush(`${reason ? `blocked (${reason})` : 'unblocked'}: ${slug}`, [...touched])) return;
   }
   throw new Error(`kanban: could not push ${slug}'s blocked field after ${TRIES} tries`);
+}
+
+// A ticket assigned to a station, named in full or by its handle among the stations known (those
+// in `stations` and those claiming), or its assignment cleared with none (or `-`).
+export function setAssigned(slug, who) {
+  for (let i = 0; i < TRIES; i++) {
+    pull();
+    if (!fs.existsSync(ticketFile(slug))) throw new Error(`kanban: ${slug} has no ticket`);
+    let station = null;
+    if (who != null && who !== '-') {
+      const known = [...new Set([...namedStations(), ...Object.values(claimsByStation()), me()])];
+      const hs = handles(known);
+      station = known.find(n => n === who) ?? known.find(n => hs.get(n) === who);
+      if (!station) throw new Error(`kanban: no station '${who}'; known: ${known.map(n => `${n} (${hs.get(n)})`).join(', ')}`);
+    }
+    const touched = new Set();
+    setFront([slug], 'assigned', station, touched);
+    if (!touched.size) return;
+    if (commitAndPush(station ? `assign: ${slug} to ${station}` : `unassign: ${slug}`, [...touched])) return;
+  }
+  throw new Error(`kanban: could not push ${slug}'s assignment after ${TRIES} tries`);
+}
+// The stations holding claims, by the slug claimed.
+function claimsByStation() {
+  if (!fs.existsSync(CLAIMS)) return {};
+  const out = {};
+  for (const s of fs.readdirSync(CLAIMS).filter(n => !n.startsWith('.'))) {
+    const c = parseClaim(fs.readFileSync(path.join(CLAIMS, s), 'utf8'));
+    if (c) out[s] = c.station;
+  }
+  return out;
 }
 
 // The tickets `slug` waits on landing, added to its `depends_on`.
@@ -570,12 +626,13 @@ if (MAIN) {
       console.log(s);
     } else if (cmd === 'claim' && slug) {
       const r = claim(slug);
-      if (!r.ok) { console.error(`kanban: ${slug} is claimed by ${r.by}`); process.exit(2); }
+      if (!r.ok) { console.error(r.assigned ? `kanban: ${slug} is assigned to ${r.assigned}` : `kanban: ${slug} is claimed by ${r.by}`); process.exit(2); }
     } else if (cmd === 'touch' && slug) touch(slug);
     else if (cmd === 'release' && slug) release(slug);
     else if (cmd === 'block' && slug) setBlocked(slug, rest[0] ?? 'design');
     else if (cmd === 'unblock' && slug) setBlocked(slug, null);
     else if (cmd === 'depend' && slug && rest.length) setDepends(slug, rest);
+    else if (cmd === 'assign' && slug && rest.length) setAssigned(slug, rest[0]);
     else if (cmd === 'review' && slug) review(slug, { commit: commitArg, answers: answersArg });
     else if (cmd === 'landed' && slug && commitArg) landed(slug, { commit: commitArg, answers: answersArg });
     else if (cmd === 'accepted') for (const s of accepted()) console.log(s);
@@ -590,7 +647,7 @@ if (MAIN) {
         if (c) console.log(`${s}  ${c.station}${c.agent ? ' (agent)' : ''}${c.work ? ` to ${c.work}` : ''}  since ${c.since}  last ${c.last}`);
       }
     } else {
-      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] | unblock <slug> | depend <slug> <dep>… | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | accepted | list');
+      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] | unblock <slug> | depend <slug> <dep>… | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | accepted | list');
       process.exit(64);
     }
   } catch (e) {

@@ -59,9 +59,10 @@ stays on `main` for the user's design sessions: never switched off `main`, never
 ticket work. (Tickets sometimes need the user while they're away: a parked branch lets the queue
 move on, and a separate worktree keeps ticket work out of the tree other sessions use.)
 
-1. **Claim it:** `node kanban/claim.mjs next` (the top Queued ticket no station claims; it prints
-   the slug) or `node kanban/claim.mjs claim <slug>`. It moves the line to the bottom of WIP and
-   pushes. Exit 2: another station holds it; take the next. A ticket the user moved to WIP on
+1. **Claim it:** `node kanban/claim.mjs next` (the top Queued ticket no station claims nor is
+   assigned to another; it prints the slug) or `node kanban/claim.mjs claim <slug>`. It moves the line to the bottom of WIP and
+   pushes. Exit 2: another station holds it, or it's assigned to another (`assigned:` in
+   its front matter, the user's); take the next. A ticket the user moved to WIP on
    this station's board is claimed already. A station may hold several claims. A claim released
    (`claim.mjs release <slug>`) puts the ticket back in Queued, where it was, never left in WIP
    unclaimed.

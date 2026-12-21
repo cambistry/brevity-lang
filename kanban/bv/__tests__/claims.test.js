@@ -169,4 +169,52 @@ describe('the board\'s claims', () => {
     lines = await until('Alpha [pro3]');
     expect(lines.some((l) => l.includes('Alpha [pro3]'))).toBe(true);
   });
+
+  it('a assigns the selected ticket to a station chosen, or not when escaped; again, it unassigns it once confirmed', async () => {
+    const claim = readFileSync(join(claims, 'alpha'), 'utf8');
+    rmSync(join(claims, 'alpha'));
+    // The stations known: those that have claimed.
+    writeFileSync(join(root, '.kanban', 'stations'), 'Christophers-MacBook-Pro-3\nChriss-Mac-mini\n');
+    let lines = await key('r');
+    for (let i = 0; i < 10 && !lines.some((l) => /Alpha\s*»/.test(l)); i++) lines = await key('r');
+    lines = await key('a');
+    expect(lines.at(-1)).toMatch(/^Assign alpha to: \[pro3\]  mini /);
+    lines = await key('\x1b');
+    expect(lines.at(-1)).not.toMatch(/^Assign/);
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha\n');
+    await key('a');
+    lines = await key('\x1b[C');
+    expect(lines.at(-1)).toMatch(/^Assign alpha to:  pro3  \[mini\]/);
+    lines = await key('\r');
+    for (let i = 0; i < 10 && !lines.some((l) => l.includes('Alpha [mini]')); i++) lines = await screen();
+    expect(lines.some((l) => l.includes('Alpha [mini]'))).toBe(true);
+    expect(lines).toContain('assigned alpha to mini');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nassigned: Chriss-Mac-mini\n---\n# Alpha\n');
+    lines = await key('a');
+    expect(lines.at(-1)).toBe('Unassign alpha from mini? (y/n)');
+    await key('n');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nassigned: Chriss-Mac-mini\n---\n# Alpha\n');
+    await key('a');
+    lines = await key('y');
+    for (let i = 0; i < 10 && lines.some((l) => l.includes('Alpha [mini]')); i++) lines = await screen();
+    expect(lines).toContain('unassigned alpha');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha\n');
+    writeFileSync(join(claims, 'alpha'), claim);
+    lines = await key('r');
+    for (let i = 0; i < 10 && !lines.some((l) => l.includes('Alpha [pro3]')); i++) lines = await key('r');
+  });
+
+  it('a move into WIP doesn\'t claim a ticket assigned to another station', async () => {
+    writeFileSync(join(tickets, 'beta.md'), '---\nassigned: Chriss-Mac-mini\n---\n# Beta\n');
+    let lines = await key('r');
+    lines = await key('\x1b[D');
+    for (let i = 0; i < 5 && !lines.some((l) => /«- Beta/.test(l)); i++) lines = await key('\x1b[B');
+    expect(lines.some((l) => /«- Beta \[mini\]/.test(l))).toBe(true);
+    await key(' ');
+    await key('\x1b[C');
+    lines = await key('\r');
+    expect(lines).toContain('beta is assigned to Chriss-Mac-mini');
+    expect(existsSync(join(claims, 'beta'))).toBe(false);
+    expect(readFileSync(join(lists, 'active'), 'utf8')).toContain('beta');
+  });
 });

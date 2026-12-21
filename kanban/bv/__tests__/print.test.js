@@ -32,7 +32,8 @@ writeFileSync(join(lists, 'review'), 'gamma\nepsilon\n');
 writeFileSync(join(tickets, 'alpha.md'), '---\ndepends_on: gamma\nblocked: paused\n---\n# Alpha\n');
 writeFileSync(join(tickets, 'beta.md'), '---\nblocked: design\n---\n# Beta\n');
 writeFileSync(join(tickets, 'gamma.md'), '# Gamma\n\n## Rejected 2026-12-02\n\nwhy\n');
-writeFileSync(join(tickets, 'delta.md'), '---\ncreated: 2026-12-01\n---\n# Delta\n');
+// Assigned, and claimed by none: its station's handle.
+writeFileSync(join(tickets, 'delta.md'), '---\ncreated: 2026-12-01\nassigned: Chriss-Mac-mini\n---\n# Delta\n');
 // A title as written: a lone `\\`, a pair, and `#<`.
 writeFileSync(join(tickets, 'epsilon.md'), '# Epsilon `\\`, `\\\\` and #< as written\n');
 writeFileSync(join(claims, 'beta'), 'station: Christophers-MacBook-Pro-3\nsince: 2026-12-02T10:00:00.000Z\nlast: 2026-12-02T10:00:00.000Z\n');
@@ -69,7 +70,7 @@ describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) =>
         // Inbox: the tickets no other list holds, newest first, then any its list names
         // with no ticket file.
         '## Inbox (inbox, 3)',
-        '- Delta  [delta]',
+        '- Delta  [delta] [mini]',
         '- Alpha  [alpha] !paused !waiting',
         '- gone  (not found here: no ticket file in this checkout)  [gone]',
         '',

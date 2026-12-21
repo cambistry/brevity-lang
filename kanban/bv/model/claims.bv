@@ -8,8 +8,10 @@ session there made it, since when, and its last activity.
   since: 2026-12-01T12:00:00.000Z
   last: 2026-12-01T12:30:00.000Z
 
+And the stations known, <board>/stations, one full name a line: each
+names itself there as it claims, and a ticket is assigned to one of them.
 ========================================================================
-use Dir
+use Dir, File
 use Station = "/system/station"
 use Place = "/model/place"
 
@@ -20,6 +22,7 @@ term Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
 term ClaimFile(Text)
 
 claims = Dir[ClaimFile]("#{board}/claims/*")
+stationsFile = File("#{board}/stations")
 
 all *List[Claim] = []
 
@@ -84,7 +87,31 @@ A ticket claimed for this station, if no one claims it: "ok", or
   me = Station.name
   now = Station.now
   r = claims[slug].write!(ClaimFile("station: #{me}\nsince: #{now}\nlast: #{now}\n"), if: null)
+  if r == "ok" { register!(me) }
   return r
+}
+
+------------------------------------------------------------------------
+The stations known: those the stations file names, in its order.
+------------------------------------------------------------------------
+@stations = {
+  text, version = stationsFile.read
+  named List[Text] = namesIn(text ?? "")
+  return named
+}
+namesIn = (text Text) -> {
+  trimmed List[Text] = List.map(Text.lines(text)) (l) -> { Text.trim(l) }
+  List.filter(trimmed) (l) -> { l != "" }
+}
+
+\ A station named in the stations file, at its end, if it isn't.
+register! = (station Text) -> {
+  text, version = stationsFile.read
+  was = text ?? ""
+  if not List.contains(namesIn(was), station) {
+    ended = if (was == "" or Text.ends_with(was, "\n")) was else "#{was}\n"
+    stationsFile.write!("#{ended}#{station}\n", if: version)
+  }
 }
 
 ------------------------------------------------------------------------
@@ -114,6 +141,7 @@ Kept current: the listing, and each claim as it changes, on disk or
 through here.
 ------------------------------------------------------------------------
 sub claims.names, (ns List[Text]) -> { reload!(ns) }
+sub stationsFile.read, (t Text | null, v Text | null) -> { @changes <- @changes + 1 }
 sub... claims, (name Text, c ClaimFile | null) -> {
   ns List[Text] = claims.names
   reload!(ns)

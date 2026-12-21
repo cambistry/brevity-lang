@@ -78,6 +78,45 @@ describe('claiming', () => {
     fs.chmodSync(hook, 0o755);
   };
 
+  it('a station claiming names itself in stations, once', () => {
+    run('alpha', 'claim', 'x');
+    run('alpha', 'claim', 'y');
+    run('beta', 'claim', 'z');
+    git(station('alpha'), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    expect(lines('alpha', 'stations')).toEqual(['alpha', 'beta']);
+  });
+
+  it('a ticket assigned to a station, by its name or handle, from any station and in any column, is that station\'s to claim', () => {
+    run('beta', 'claim', 'z');
+    expect(run('alpha', 'assign', 'x', 'beta').status).toBe(0);
+    expect(lines('alpha', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'assigned: beta', '---', '# x']);
+    expect(lines('alpha', 'lists/queued')).toEqual(['x', 'y']);
+    const r = run('alpha', 'claim', 'x');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('kanban: x is assigned to beta\n');
+    expect(run('alpha', 'next').stdout).toBe('y\n');
+    expect(run('beta', 'next').stdout).toBe('x\n');
+    expect(lines('beta', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'assigned: beta', '---', '# x']);
+  });
+
+  it('an assignment names a known station, and - clears it', () => {
+    const r = run('alpha', 'assign', 'x', 'gamma');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('kanban: no station \'gamma\'; known: alpha (alph)\n');
+    expect(run('alpha', 'assign', 'x', 'alph').status).toBe(0);
+    expect(lines('alpha', 'tickets/x.md')).toContain('assigned: alpha');
+    expect(run('alpha', 'assign', 'x', '-').status).toBe(0);
+    expect(lines('alpha', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', '---', '# x']);
+  });
+
+  it('work passes by a Queued ticket assigned to another station', () => {
+    run('beta', 'claim', 'z');
+    run('beta', 'release', 'z');
+    run('alpha', 'assign', 'x', 'beta');
+    expect(run('alpha', 'work').stdout).toBe('queued y\n');
+    expect(run('beta', 'work').stdout).toBe('queued x\n');
+  });
+
   it('a claim refused at the push is tried again after a pull', () => {
     raceWith('x');
     expect(run('beta', 'claim', 'y').status).toBe(0);
