@@ -100,3 +100,27 @@ Steps:
 2. js: wrap an `&` arg in `_rootedOwn` only when it names the class's own function or local,
    never a param or a value it holds (or have `_rootedOwn` leave an address not its own alone).
 3. The `viaB` relay above in `class_fn_value_to_the_file.test.js`, replying 13, every target.
+
+### Answered (2026-12-21)
+
+1. **Rebased onto `main`** (af01473c2). Rust: `main`'s side taken, and the branch's rust hunk
+   dropped (`main` sends every positional lambda through `rustLambdaWireRef`). Erlang
+   `expressions.js` conflicted too: `main`'s `sCtx?.refVars` and the branch's
+   `{ wire: !!expr.lambdasUp }`, both kept.
+2. **js: `_rootedOwn` roots only a value of its own:** one no arm of the instance answers
+   (`_armOf`), a param it holds or another actor's, goes as it is.
+3. **Test:** the `viaB` relay in `class_fn_value_to_the_file.test.js`, `13`, every target.
+
+Filed: `a-file-lambda-relayed-back-to-the-file-through-an-instance-errors` (Exterminate).
+
+### Probed (2026-12-21)
+
+`main` af01473c2, the branch, js / erlang / rust.
+
+| shape | main | branch |
+|---|---|---|
+| A's lambda relayed by `bb.relay(&f)` to the file's `look` (`viaB`) | 13 / 13 / 13 | 13 / 13 / 13 |
+| A's lambda passed on by `bb` to `cc.relay(&f)`, then to `look` (`on`) | 33 / 33 / 33 | 33 / 33 / 33 |
+| the file's lambda relayed back through `bb.relay` (`fromFile`) | error, all | error, all: filed |
+| `look(f)`, a function param passed bare | refused "use &f" | the same |
+| `class_fn_value_to_the_file.test.js`, every case | | pass, js / erlang / rust / browser |
