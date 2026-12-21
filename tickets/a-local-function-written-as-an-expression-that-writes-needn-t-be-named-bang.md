@@ -103,3 +103,14 @@ The parser's settle pass covers only names ending `!`.
 
 `rust-a-typed-bang-local-s-braced-tail-value-doesn-t-build` (Accepted) relies on this branch's js
 `Reply` change and lands after it.
+
+## Note from review of `a-body-s-writing-local-function-passed-by-reference` (2026-12-21)
+
+That ticket (Accepted) makes `&g!` of a body's writing function pass; the tag test of an
+expression-written `g!` it took over from here waits on this branch's parser settle pass. Added
+to the steps above:
+
+3. Once `a-body-s-writing-local-function-passed-by-reference` is on `main`: a runtime test, every
+   target, of `g! = () : Integer -> c <- 3` given as `S.w(&g!)` to another actor, going out
+   `['%f', { re: ['Integer'], writes: true }]` and called back, replying 3 (js and erlang do, with
+   both branches merged).
