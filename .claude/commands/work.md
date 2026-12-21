@@ -34,10 +34,10 @@ variant, take only the lines of its steps (read the board for a step `work` didn
 1. **Land** the top Accepted ticket, while no other station lands ([Landing](#landing)).
    `node kanban/claim.mjs accepted` first: it moves to Done each Accepted ticket already on
    `main`, and lists the rest.
-2. **Resume** this station's ticket in WIP not flagged blocked.
-3. **Unblock** one of this station's flagged blocked whose blocker has resolved (its questions
-   answered on the ticket, the tickets it waited on landed), with no other of its own in WIP
-   unflagged ([Unblocking](#unblocking)).
+2. **Resume** this station's ticket in WIP neither blocked nor waiting.
+3. **Unblock** one of this station's blocked or waiting ones whose blocker has resolved (its
+   questions answered on the ticket, the tickets it waits on landed), with no other of its own in
+   WIP moving ([Unblocking](#unblocking)).
 4. **Take** the top of Queued ([Starting a ticket](#starting-a-ticket)).
 5. **Refresh** the first ticket in Review behind `main` that no other station refreshes
    ([Refreshing](#refreshing)), when there's nothing to resume, unblock or take. Only while
@@ -93,9 +93,19 @@ move on, and a separate worktree keeps ticket work out of the tree other session
 
 ## Parking a ticket
 
-A ticket is blocked when the work moves on to another while it waits: on a question for the user
+A ticket is parked when the work moves on to another while it waits: on a question for the user
 that a sensible default can't settle, or on other tickets that must land first. Any question
 counts, not only design: scope, whether to land, what to defer.
+
+Why it waits is in its front matter, beside its column (`kanban/claim.mjs`):
+- `blocked: design`: it needs the user's input (`claim.mjs block <slug>`).
+- `blocked: paused`: set aside by a process choice or the user's word, not otherwise blocked
+  (`claim.mjs block <slug> paused`).
+- `depends_on: a, b`: it waits on those tickets landing (`claim.mjs depend <slug> a b`). Each
+  landing clears its own slug.
+
+A ticket can be both blocked and waiting. The board's tag says which: `Blocked`, `Paused`,
+`Waiting`.
 
 1. A `## Blocked` section on the ticket in `.kanban`, committed and pushed on `kanban`: what it
    waits on (the question, the options and the leaning; or the tickets, by slug), what's done,
@@ -103,7 +113,8 @@ counts, not only design: scope, whether to land, what to defer.
 2. Commit on `t/<slug>` with the message `WIP: <slug>` (branch only). Never stash: stashes are
    shared across worktrees and invisible on the board.
 3. For a question: ask in chat, naming the slug, and send a push notification.
-4. `node kanban/claim.mjs block <slug>` (it stays in WIP, claimed), then on in the work order.
+4. `node kanban/claim.mjs block <slug>` for a question, `depend <slug> <dep>…` for tickets it
+   waits on (it stays in WIP, claimed), then on in the work order.
 
 **Merge trouble is never "blocked"** (2026-12-08): a rebase conflict, a red suite after a rebase,
 or `main` unable to catch up is settled in the same pass. Resolve the conflict keeping both
@@ -118,9 +129,9 @@ question, and then the ticket waits on that one question.
   `## Response to blocker` under the Blocked section). Printing only the Blocked section's head
   once missed an answer.
 - The user answered: write the answer into the ticket in `.kanban`, in place of `## Blocked`, as
-  a decision. The tickets it waited on landed: drop the section and `git rebase main`.
-- Finish the active ticket first. Then `node kanban/claim.mjs unblock <slug>` and resume it,
-  before any new Queued ticket.
+  a decision, and `claim.mjs unblock <slug>`. The tickets it waited on landed (its
+  `depends_on` gone, each landing clearing its own): drop the section and `git rebase main`.
+- Finish the active ticket first. Then resume it, before any new Queued ticket.
 
 ## Rejected
 
@@ -209,8 +220,8 @@ sends straight to `main` on a green `review.mjs` run (2026-12-09) lands with `--
 - A conflict or a red run keeps the landing claim: settle it and land again at once, the slot
   held. An obvious conflict (a neighbour's change beside the ticket's): resolve it in the
   worktree, commit, land again; repeat until it lands.
-- One that needs the user's input: a `## Blocked` section saying what, the ticket flagged
-  blocked; landing it again waits for the answer.
+- One that needs the user's input: a `## Blocked` section saying what, the ticket
+  `blocked: design`; landing it again waits for the answer.
 
 ## Refreshing
 

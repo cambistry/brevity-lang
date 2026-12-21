@@ -148,30 +148,37 @@ describe('a claim\'s life', () => {
     expect(claimer('alpha', 'x')).toBe('beta');
   });
 
-  it('a ticket flagged blocked stays in WIP, its claim held', () => {
+  it('a blocked ticket says why in its front matter, and stays in WIP, its claim held', () => {
     run('alpha', 'claim', 'x');
     expect(run('alpha', 'block', 'x').status).toBe(0);
-    expect(lines('alpha', 'blocked')).toEqual(['x']);
+    expect(lines('alpha', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'blocked: design', '---', '# x']);
     expect(lines('alpha', 'lists/active')).toEqual(['x']);
     expect(run('beta', 'claim', 'x').status).toBe(2);
     expect(run('beta', 'claim', 'y').status).toBe(0);
     expect(claimer('alpha', 'x')).toBe('alpha');
+    expect(run('alpha', 'block', 'x', 'paused').status).toBe(0);
+    expect(lines('alpha', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'blocked: paused', '---', '# x']);
     expect(run('alpha', 'unblock', 'x').status).toBe(0);
-    expect(lines('alpha', 'blocked')).toEqual([]);
+    expect(lines('alpha', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', '---', '# x']);
   });
 
-  it('only the station holding a ticket flags it', () => {
-    run('alpha', 'claim', 'x');
-    const r = run('beta', 'block', 'x');
+  it('a ticket is blocked for design or paused, nothing else', () => {
+    const r = run('alpha', 'block', 'x', 'later');
     expect(r.status).toBe(1);
-    expect(r.stderr).toBe("kanban: x isn't this station's ticket in WIP\n");
+    expect(r.stderr).toBe("kanban: a ticket is blocked for design or paused, not 'later'\n");
   });
 
-  it('a ticket readied for review loses its flag', () => {
+  it('a ticket readied for review is no longer blocked', () => {
     run('alpha', 'claim', 'x');
     run('alpha', 'block', 'x');
     expect(run('alpha', 'review', 'x').status).toBe(0);
-    expect(lines('alpha', 'blocked')).toEqual([]);
+    expect(lines('alpha', 'tickets/x.md')).not.toContain('blocked: design');
+  });
+
+  it('a ticket names the tickets it waits on landing, each once', () => {
+    expect(run('alpha', 'depend', 'x', 'y').status).toBe(0);
+    expect(run('alpha', 'depend', 'x', 'z', 'y').status).toBe(0);
+    expect(lines('alpha', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'depends_on: y, z', '---', '# x']);
   });
 
   it('another station\'s claim is not released', () => {
@@ -299,6 +306,17 @@ git update-ref refs/heads/kanban "$c"
     expect(fs.readFileSync(path.join(station('beta'), 'claims', 'x'), 'utf8')).toMatch(/^station: beta$/m);
   });
 
+  it('a landing clears its slug from each ticket waiting on it, and only its own', () => {
+    run('alpha', 'depend', 'x', 'y', 'z');
+    run('alpha', 'depend', 'z', 'y');
+    setLists('alpha', { queued: ['x', 'z'], accepted: ['y'] });
+    run('alpha', 'land', 'y');
+    expect(run('alpha', 'landed', 'y', '--commit', 'abc1234').status).toBe(0);
+    git(station('beta'), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    expect(lines('beta', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'depends_on: z', '---', '# x']);
+    expect(lines('beta', 'tickets/z.md')).toEqual(['---', 'created: 2026-12-01', '---', '# z']);
+  });
+
   it('the landing\'s note removes the landing claim', () => {
     setLists('alpha', { queued: ['y', 'z'], accepted: ['x'] });
     run('alpha', 'land', 'x');
@@ -332,11 +350,14 @@ git update-ref refs/heads/kanban "$c"
     expect(run('beta', 'work').stdout).toBe('queued z\n');
   });
 
-  it('work: this station\'s WIP ticket, else its blocked ones and the top of Queued', () => {
+  it('work: this station\'s WIP ticket, else its blocked or waiting ones and the top of Queued', () => {
     run('alpha', 'claim', 'x');
     expect(run('alpha', 'work').stdout).toBe('resume x\n');
     expect(run('beta', 'work').stdout).toBe('queued y\n');
     run('alpha', 'block', 'x');
+    expect(run('alpha', 'work').stdout).toBe('unblock x\nqueued y\n');
+    run('alpha', 'unblock', 'x');
+    run('alpha', 'depend', 'x', 'z');
     expect(run('alpha', 'work').stdout).toBe('unblock x\nqueued y\n');
     setLists('alpha', { queued: [] , active: []});
     expect(run('beta', 'work').stdout).toBe('');

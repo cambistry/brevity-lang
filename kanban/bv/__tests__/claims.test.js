@@ -127,7 +127,7 @@ describe('the board\'s claims', () => {
     expect(existsSync(join(claims, 'alpha'))).toBe(false);
   });
 
-  it('b flags this station\'s card in WIP blocked, in its tag, and clears it again; it stays in WIP', async () => {
+  it('b blocks the card in its front matter, then pauses it, then neither, in its tag; it stays in WIP', async () => {
     await key(' ');
     await key('\x1b[D');
     let lines = await key('\r');
@@ -136,11 +136,37 @@ describe('the board\'s claims', () => {
     for (let i = 0; i < 20 && !lines.some((l) => l.includes('[pro3: Blocked]')); i++) lines = await screen();
     expect(lines.some((l) => l.includes('Alpha [pro3: Blocked]'))).toBe(true);
     expect(lines).toContain('blocked alpha');
-    expect(readFileSync(join(root, '.kanban', 'blocked'), 'utf8')).toBe('alpha\n');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nblocked: design\n---\n# Alpha\n');
     expect(readFileSync(join(lists, 'active'), 'utf8')).toBe('alpha\n');
     lines = await key('b');
-    for (let i = 0; i < 20 && lines.some((l) => l.includes('Blocked]')); i++) lines = await screen();
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('[pro3: Paused]')); i++) lines = await screen();
+    expect(lines).toContain('paused alpha');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('---\nblocked: paused\n---\n# Alpha\n');
+    lines = await key('b');
+    for (let i = 0; i < 20 && lines.some((l) => l.includes('Paused]')); i++) lines = await screen();
     expect(lines.some((l) => l.includes('Alpha [pro3]'))).toBe(true);
-    expect(readFileSync(join(root, '.kanban', 'blocked'), 'utf8')).toBe('');
+    expect(readFileSync(join(tickets, 'alpha.md'), 'utf8')).toBe('# Alpha\n');
+  });
+
+  it('a card waiting on a ticket landing says so, claimed or not, and blocked first when it\'s both', async () => {
+    const claim = readFileSync(join(claims, 'alpha'), 'utf8');
+    writeFileSync(join(tickets, 'alpha.md'), '---\ndepends_on: beta\n---\n# Alpha\n');
+    const until = async (want) => {
+      let lines = await key('r');
+      for (let i = 0; i < 10 && !lines.some((l) => l.includes(want)); i++) lines = await key('r');
+      return lines;
+    };
+    let lines = await until('Alpha [pro3: Waiting]');
+    expect(lines.some((l) => l.includes('Alpha [pro3: Waiting]'))).toBe(true);
+    writeFileSync(join(tickets, 'alpha.md'), '---\ndepends_on: beta\nblocked: design\n---\n# Alpha\n');
+    lines = await until('Alpha [pro3: Blocked, Waiting]');
+    expect(lines.some((l) => l.includes('Alpha [pro3: Blocked, Waiting]'))).toBe(true);
+    rmSync(join(claims, 'alpha'));
+    lines = await until('Alpha [Blocked, Waiting]');
+    expect(lines.some((l) => l.includes('Alpha [Blocked, Waiting]'))).toBe(true);
+    writeFileSync(join(claims, 'alpha'), claim);
+    writeFileSync(join(tickets, 'alpha.md'), '# Alpha\n');
+    lines = await until('Alpha [pro3]');
+    expect(lines.some((l) => l.includes('Alpha [pro3]'))).toBe(true);
   });
 });

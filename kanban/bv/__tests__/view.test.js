@@ -748,12 +748,11 @@ describe('the board\'s view', () => {
     await screen();
   });
 
-  it('s renames the ticket\'s file, its title\'s slug offered: its card, claim, flag and the tickets naming it follow; a slug another ticket has is refused', async () => {
+  it('s renames the ticket\'s file, its title\'s slug offered: its card, claim and the tickets naming it follow; a slug another ticket has is refused', async () => {
     const now = new Date().toISOString();
     writeFileSync(join(tickets, 'eta.md'), '# Eta Theta\n');
     writeFileSync(join(tickets, 'iota.md'), '# Iota\n\nAfter eta, not eta-ray.\n');
     writeFileSync(join(root, '.kanban', 'claims', 'eta'), `station: elsewhere\nagent: no\nsince: ${now}\nlast: ${now}\n`);
-    writeFileSync(join(root, '.kanban', 'blocked'), 'eta\n');
     let lines = [];
     for (let i = 0; i < 20 && !lines.some((l) => l.includes('Eta Theta')); i++) lines = await screen();
     expect((await key('s'))[8]).toBe('Rename eta.md to: eta-theta█                                      enter rename  esc cancel');
@@ -768,14 +767,12 @@ describe('the board\'s view', () => {
     expect(readFileSync(join(lists, 'rejected'), 'utf8')).toBe('kappa\ntheta\niota\n');
     expect(existsSync(join(root, '.kanban', 'claims', 'eta'))).toBe(false);
     expect(readFileSync(join(root, '.kanban', 'claims', 'theta'), 'utf8')).toBe(`station: elsewhere\nagent: no\nsince: ${now}\nlast: ${now}\n`);
-    expect(readFileSync(join(root, '.kanban', 'blocked'), 'utf8')).toBe('theta\n');
     await key('s');
     for (let i = 0; i < 'eta-theta'.length; i++) await key('\x7f');
     for (const k of 'kappa') await key(k);
     expect((await key('\r'))[8]).toBe('kappa.md is already a ticket');
     expect(existsSync(join(tickets, 'theta.md'))).toBe(true);
     rmSync(join(root, '.kanban', 'claims', 'theta'));
-    rmSync(join(root, '.kanban', 'blocked'));
     await screen();
   });
 

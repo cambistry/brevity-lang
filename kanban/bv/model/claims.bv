@@ -8,10 +8,8 @@ session there made it, since when, and its last activity.
   since: 2026-12-01T12:00:00.000Z
   last: 2026-12-01T12:30:00.000Z
 
-And the tickets in WIP flagged blocked: <board>/blocked, one slug per
-line. A flagged ticket stays in WIP, claimed (kanban/claim.mjs `block`).
 ========================================================================
-use Dir, File
+use Dir
 use Station = "/system/station"
 use Place = "/model/place"
 
@@ -22,14 +20,6 @@ term Claim(slug: Text, station: Text, agent: Boolean, since: Text, last: Text)
 term ClaimFile(Text)
 
 claims = Dir[ClaimFile]("#{board}/claims/*")
-
-term Flags(Text)
-
-flags = File[Flags]("#{board}/blocked")
-
-flagged *List[Text] = []
-
-@flagged = () -> flagged
 
 all *List[Claim] = []
 
@@ -108,28 +98,8 @@ it changed since it was read.
 }
 
 ------------------------------------------------------------------------
-The flags as the file says.
-------------------------------------------------------------------------
-reflag! = (text Text) -> {
-  trimmed List[Text] = List.map(Text.lines(text)) (l Text) -> { Text.trim(l) }
-  flagged <- List.filter(trimmed) (l Text) -> { l != "" }
-  @changes <- @changes + 1
-}
-
-------------------------------------------------------------------------
-A ticket's blocked flag set, or cleared when it's set.
-------------------------------------------------------------------------
-@toggle! = (slug Text) -> {
-  now List[Text] = if List.contains(flagged, slug) { List.filter(flagged) (s Text) -> { s != slug } } else { List.append(flagged, slug) }
-  joined = List.join(now, "\n")
-  flags <- Flags(if joined == "" { "" } else { "#{joined}\n" })
-  flagged <- now
-  @changes <- @changes + 1
-}
-
-------------------------------------------------------------------------
-A ticket's claim and blocked flag, under a new slug: its claim's file
-written under it and the old deleted, and its flag's line rewritten.
+A ticket's claim, under a new slug: its claim's file written under it
+and the old deleted.
 ------------------------------------------------------------------------
 @rename! = (from Text, to Text) -> {
   text, version = claims[from].read
@@ -137,21 +107,12 @@ written under it and the old deleted, and its flag's line rewritten.
     claims[to].write!(ClaimFile(text ?? ""), if: null)
     claims[from].delete!(if: version)
   }
-  reflagged!(from, to)
-}
-reflagged! = (from Text, to Text) -> {
-  if not List.contains(flagged, from) { return }
-  now List[Text] = List.map(flagged) (s Text) -> { if (s == from) to else s }
-  flags <- Flags("#{List.join(now, "\n")}\n")
-  flagged <- now
-  @changes <- @changes + 1
 }
 
 ------------------------------------------------------------------------
-Kept current: the listing, each claim as it changes, on disk or through
-here, and the flags.
+Kept current: the listing, and each claim as it changes, on disk or
+through here.
 ------------------------------------------------------------------------
-sub flags.read, (t Text | null, v Text | null) -> { reflag!(t ?? "") }
 sub claims.names, (ns List[Text]) -> { reload!(ns) }
 sub... claims, (name Text, c ClaimFile | null) -> {
   ns List[Text] = claims.names

@@ -7,15 +7,17 @@ use Place = "/model/place"
 
 board Text = Place.folder
 
-term TicketMeta(created: Text | null, commit: Text | null)
+term TicketMeta(created: Text | null, commit: Text | null, depends_on: Text | null, blocked: Text | null)
 
 ------------------------------------------------------------------------
 A ticket: `rejected` when a `## Rejected` section of its body has no
 `Answered by` line (notes/rejection-comments-2026-12-02.md); `commit`
-its landing's page, or "" before it lands. One with no file has the
-title "".
+its landing's page, or "" before it lands; `blocked` why it waits
+(`design`, `paused`), "" when it doesn't; `depends` the tickets it
+waits on landing, "" for none (kanban/claim.mjs). One with no file has
+the title "".
 ------------------------------------------------------------------------
-term Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text)
+term Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text, blocked: Text, depends: Text)
 
 ------------------------------------------------------------------------
 A ticket's file: a front matter (between `---` lines) and a body after
@@ -27,7 +29,9 @@ term TicketFile(Text) {
     head = if (Text.starts_with(t, "---\n")) Text.before(Text.after(t, "---\n"), "\n---\n") else ""
     created Text | null = field(head, "created")
     commit Text | null = field(head, "commit")
-    TicketMeta(created: created, commit: commit)
+    depends Text | null = field(head, "depends_on")
+    blocked Text | null = field(head, "blocked")
+    TicketMeta(created: created, commit: commit, depends_on: depends, blocked: blocked)
   }
   set @front_matter = (d self, m TicketMeta) -> {
     b = body(d)
@@ -68,7 +72,7 @@ term TicketFile(Text) {
     m TicketMeta = front_matter(d)
     h Text = heading(b)
     title = if (h == "") slug else h
-    Ticket(slug: slug, title: title, created: m.created ?? "", rejected: rejection(b), commit: m.commit ?? "")
+    Ticket(slug: slug, title: title, created: m.created ?? "", rejected: rejection(b), commit: m.commit ?? "", blocked: m.blocked ?? "", depends: m.depends_on ?? "")
   }
   \ A body's heading: its first line that is `#`, a space or a tab, then text (board.mjs's
   \ `^#\s+(.+)$`); "" when none is.
@@ -103,7 +107,10 @@ term TicketFile(Text) {
   head = (m TicketMeta) -> {
     created = if (m.created == null) "" else "created: #{m.created}\n"
     commit = if (m.commit == null) "" else "commit: #{m.commit}\n"
-    if (created == "" and commit == "") "" else "---\n#{created}#{commit}---\n"
+    depends = if (m.depends_on == null) "" else "depends_on: #{m.depends_on}\n"
+    blocked = if (m.blocked == null) "" else "blocked: #{m.blocked}\n"
+    all = "#{created}#{commit}#{depends}#{blocked}"
+    if (all == "") "" else "---\n#{all}---\n"
   }
 }
 
@@ -117,7 +124,7 @@ slugOf = (name Text) -> Text.before(name, ".md")
 A ticket read from its file now; one with no file has no title.
 ------------------------------------------------------------------------
 ticketAt = (slug Text, d TicketFile | null) -> {
-  t Ticket = if (d == null) Ticket(slug: slug, title: "", created: "", rejected: false, commit: "") else TicketFile.ticket(d ?? TicketFile(""), slug)
+  t Ticket = if (d == null) Ticket(slug: slug, title: "", created: "", rejected: false, commit: "", blocked: "", depends: "") else TicketFile.ticket(d ?? TicketFile(""), slug)
   t
 }
 
@@ -157,7 +164,7 @@ Column = () -> *{
     slugs List[Text] = List.take(List.from(@cards, @top), @height)
     r List[Ticket] = List.map(slugs) (s Text) -> {
       d TicketFile | null = tickets["#{s}.md"]
-      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "") else TicketFile.ticket(d ?? TicketFile(""), s)
+      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "", blocked: "", depends: "") else TicketFile.ticket(d ?? TicketFile(""), s)
       t
     }
     return r
@@ -165,7 +172,7 @@ Column = () -> *{
   @matching = (words List[Text]) -> {
     all List[Ticket] = List.map(@cards) (s Text) -> {
       d TicketFile | null = tickets["#{s}.md"]
-      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "") else TicketFile.ticket(d ?? TicketFile(""), s)
+      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "", blocked: "", depends: "") else TicketFile.ticket(d ?? TicketFile(""), s)
       t
     }
     hits List[Ticket] = List.filter(all) (t Ticket) -> {
@@ -289,7 +296,7 @@ A new ticket's file, written only if none has its slug: "ok", or
 "conflict".
 ------------------------------------------------------------------------
 @create! = (slug Text, title Text, created Text) -> {
-  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(created: created, commit: null))
+  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(created: created, commit: null, depends_on: null, blocked: null))
   r Text = tickets[fileOf(slug)].write!(doc, if: null)
   return r
 }
@@ -422,6 +429,15 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
   b Text = tickets[fileOf(slug)].body
   ended = if (b == "" or Text.ends_with(b, "\n")) b else "#{b}\n"
   tickets[fileOf(slug)].body <- "#{ended}\n## Rejected #{date}\n\n#{Text.trim(reason)}\n"
+}
+
+\ A ticket blocked for a reason (`design`, `paused`), or unblocked with "": its front matter's
+\ `blocked`, the rest of it kept.
+@set_blocked! = (slug Text, reason Text) -> {
+  d TicketFile | null = tickets[fileOf(slug)]
+  if d == null { return }
+  m TicketMeta = TicketFile.front_matter(d ?? TicketFile(""))
+  tickets[fileOf(slug)].front_matter <- TicketMeta(created: m.created, commit: m.commit, depends_on: m.depends_on, blocked: if (reason == "") null else reason)
 }
 
 \ Whether a slug has a ticket file.
