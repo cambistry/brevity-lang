@@ -138,4 +138,4 @@ Probed beside it, `main` (af01473c2) and the branch, js / erlang / rust, `g = 5`
 | a class with a constructor param `g` (`P(40).m()`) | internal error | 40 / 40 / 40 |
 | a class nested in a class | internal error | 5 / 5 / 5 |
 | a lambda in a class's function | internal error | 5 / 5 / 5 |
-| a class after both binds | internal error | 6 (test) / 7 (probe) |
+| a class after both binds (the test, `g = g + 1`) | internal error | 6 / 6 / 6 |
