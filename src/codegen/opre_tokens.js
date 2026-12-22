@@ -129,12 +129,15 @@ export function _opre_unbracket(v) {
 
 // Is a received message malformed in its address fields? `to` and `fr` hold a
 // bare address and `ty` bare tags: an address value's `#<…>` belongs only in a
-// payload. A receiver rejects such a message and never routes it.
+// payload. A segment `..` is the file system's, never an address's
+// (notes/addresses-are-rooted-at-the-file-2026-12-19.md). A receiver rejects such a
+// message and never routes it.
 export function _opre_bad_address(message) {
   const bracketed = (v) => typeof v === 'string' && v.startsWith('#<');
+  const upward = (v) => typeof v === 'string' && /(?:^|:)\.\.(?::|$)/.test(v);
   const anyTag = (v) => (bracketed(v) || (Array.isArray(v) ? v.some(anyTag)
     : (v !== null && typeof v === 'object' && Object.values(v).some(anyTag))));
-  return bracketed(message?.to) || bracketed(message?.fr) || anyTag(message?.ty);
+  return bracketed(message?.to) || bracketed(message?.fr) || upward(message?.to) || upward(message?.fr) || anyTag(message?.ty);
 }
 
 // The functions above, for the JS runtime preamble.

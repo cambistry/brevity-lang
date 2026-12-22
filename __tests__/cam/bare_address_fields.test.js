@@ -44,3 +44,16 @@ describe('bracketed address fields are rejected', () => {
     );
   });
 });
+
+// `..` is the file system's (a `use` path's `../`), never a segment of an address: a `to` or `fr`
+// holding one is malformed (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+describe('an address with a `..` segment is rejected', () => {
+  it('leading, or after the root', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'get', to: '..:get', fr: 'c' } },
+      { output: { id: '1', ex: { get: 'bad_address' }, to: 'c' } },
+      { input: { id: '2', op: 'get', to: ':..:get', fr: 'c' } },
+      { output: { id: '2', ex: { get: 'bad_address' }, to: 'c' } },
+    );
+  });
+});

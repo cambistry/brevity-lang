@@ -211,14 +211,10 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
                 ${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, <<"op">> => ${opExpr}, <<"to">> => bv_to_addr_(${v.addr})${erlFrom(ctx)}${tyExpr ? `, <<"ty">> => ${tyExpr}` : ''}}),
                 bv_put_request_(bv_wire_out_(${v.msg})),
                 ${tail}`;
-  // In a class, one of an actor holding us (`#<..:r:@0>`) is called there (its self_send).
-  const upArm = ctx.selfSendPrefix ? `<<"#<..:", _/binary>> ->
-                ${selfTail};
-            ` : '';
   const code = `begin
         ${v.addr} = ${addr},
         case ${v.addr} of
-            ${upArm}<<"#<:", _/binary>> ->
+            <<"#<:", _/binary>> ->
                 ${selfTail};
             _ ->
                 ${postBranch}
@@ -826,8 +822,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
           // the end of the block joins it (src/init_order.js).
           const sync = expr.deferredConstruct ? 'bv_join_' : 'bv_spawn_sync_';
           const iifeBody = subRegLines.length > 0
-            ? `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${erlDownArgs(initArgsExpr)}, ${erlSpawnCtx(ctx, cName, expr)}])), ${subRegLines.join(', ')}, NewPid_`
-            : `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${erlDownArgs(initArgsExpr)}, ${erlSpawnCtx(ctx, cName, expr)}])), NewPid_`;
+            ? `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${initArgsExpr}, ${erlSpawnCtx(ctx, cName, expr)}])), ${subRegLines.join(', ')}, NewPid_`
+            : `NewPid_ = ${sync}(spawn(?MODULE, start_internal_${lc}, [${initArgsExpr}, ${erlSpawnCtx(ctx, cName, expr)}])), NewPid_`;
           return `(fun() -> ${iifeBody} end)()`;
         }
       }
@@ -1414,12 +1410,6 @@ function genChildDotCallAwait(ctx, expr, typeEnv, sCtx) {
     end`);
 }
 
-// A construction's args: a function value of ours among them is written as the instance sees it
-// (bv_fn_down_; notes/lambda-address-from-an-instance-2026-12-09.md).
-export function erlDownArgs(initArgsExpr) {
-  return initArgsExpr === '#{}' || initArgsExpr === '[]' ? initArgsExpr : `bv_fn_down_(${initArgsExpr})`;
-}
-
 // True when a ref cell's declared type union contains Self — meaning the
 // cell holds a spawned-instance PID rather than a flat actor address.
 // What a class spawned here starts with: the file actor, the message counter, and the
@@ -1431,7 +1421,8 @@ export function erlDownArgs(initArgsExpr) {
 // block first, and its parent, each in the home's cell; so does a class whose block it is.
 // The outer context a construction passes, with its \`fr\` when the class reads it
 // (\`*(x)(:fr)\`): the calling scope, or a \`$new\`'s from as it arrived.
-// It's held by the actor building it, which a function value it's given is under (\`#<..:r:@0>\`).
+// It's held by the actor building it, through which a call through a function value that isn't
+// its own goes (bv_rooted_send_).
 export function erlSpawnCtx(ctx, cls, call) {
   const node = ctx.actorInfo?.get(cls)?.actor ?? ctx.program?.actors?.find(a => a.name === cls);
   const held = (outer) => `{bv_holder, {bv_my_class_(), self()}, ${outer}}`;

@@ -57,15 +57,9 @@ export function blockHeads(actorNodes, node) {
   return heads;
 }
 
-// A construction's args, \`vals\` generated from \`args\`: a function value of ours among them is
-// written as the instance sees it (#_downArgs; notes/lambda-address-from-an-instance-2026-12-09.md).
-// Literals hold none.
-const LITERALS = new Set(['IntLiteral', 'FloatLiteral', 'StringLiteral', 'DecimalLiteral', 'BoolLiteral', 'NullLiteral']);
-function downVals(ctx, args, vals) {
-  if (args.every(a => LITERALS.has(a.type))) return vals;
-  ctx.usesChildSend = true;
-  return `...this.#_downArgs([${vals}])`;
-}
+// A function value as a class writes it: at its instance's root path (`#<:~Box:1:r:@0>`), the one
+// spelling it has in the whole file (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+export const ownAddress = (ctx, address) => (ctx.inClass ? `this._own(${JSON.stringify(address)})` : JSON.stringify(address));
 
 // \`call\`: the construction, whose calling scope its class's \`(:fr)\` reads.
 export function childBinding(ctx, cls, call = null) {
@@ -462,9 +456,9 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
       const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : ssaResolve(ctx, v);
       return `this.#_cap_${lambdaName}_${jsIdent(v)} = ${src}`;
     }).join(', ');
-    return `(${stores}, ${JSON.stringify(labelValue)})`;
+    return `(${stores}, ${wire ? ownAddress(ctx, labelValue) : JSON.stringify(labelValue)})`;
   }
-  return JSON.stringify(labelValue);
+  return wire ? ownAddress(ctx, labelValue) : JSON.stringify(labelValue);
 }
 
 // A lambda bound to a name keeps its captures as they were when it was made, beside the name;
@@ -718,7 +712,7 @@ export function genExpr(ctx, expr) {
     // signature (_bvFn), as it goes out bare (src/validate.js lowerFnRefReplies).
     if (ctx.actorFnNames.has(expr.name)) {
       const call = `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), "${wireLabel(expr.name)}"], undefined, Object.keys(_s.named).length > 0)))`;
-      return `_bvFn(${call}, ${JSON.stringify(valueAddressOf(expr, fnAddressOf(expr.name)))}, ${JSON.stringify(fnValueForm(ctx.actorFns, expr.name))})`;
+      return `_bvFn(${call}, ${ownAddress(ctx, valueAddressOf(expr, fnAddressOf(expr.name)))}, ${JSON.stringify(fnValueForm(ctx.actorFns, expr.name))})`;
     }
     // A local lambda is its address, a value like any other.
     if (ctx.lambdaVarNames.has(expr.name)) return ssaResolve(ctx, expr.name);
@@ -1055,7 +1049,7 @@ export function genExpr(ctx, expr) {
         const binding = childBinding(ctx, ctx.currentActor?.name, expr);
         const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
         const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
-        return vals ? `await this.constructor.create(${binding}, ${downVals(ctx, expr.args, vals)})` : `await this.constructor.create(${binding})`;
+        return vals ? `await this.constructor.create(${binding}, ${vals})` : `await this.constructor.create(${binding})`;
       }
       // Actor construction — constructor args passed directly
       if (ctx.actorNames.has(name)) {
@@ -1079,11 +1073,11 @@ export function genExpr(ctx, expr) {
           const match = constructorClause(candidates, expr.args);
           if (match) {
             const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
-            return vals ? `await ${match.className}.create(${binding}, ${downVals(ctx, expr.args, vals)})` : `await ${match.className}.create(${binding})`;
+            return vals ? `await ${match.className}.create(${binding}, ${vals})` : `await ${match.className}.create(${binding})`;
           }
           // Fallback: pass all args to primary (let it fail at runtime if wrong)
           const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
-          return vals ? `await ${name}.create(${binding}, ${downVals(ctx, expr.args, vals)})` : `await ${name}.create(${binding})`;
+          return vals ? `await ${name}.create(${binding}, ${vals})` : `await ${name}.create(${binding})`;
         }
         if (expr.args.length > 0) {
           // A ref param (`*Type`, or read-only `&Type`) that the class
@@ -1128,11 +1122,11 @@ export function genExpr(ctx, expr) {
             }
             for (const a of positionalArgs) orderedArgs.push(genArg(a));
             const vals = orderedArgs.join(', ');
-            return `await ${name}.create(${binding}, ${downVals(ctx, [...expr.args.filter(a => a.type !== 'NamedArgsBag'), ...Object.values(namedFields)], vals)})`;
+            return `await ${name}.create(${binding}, ${vals})`;
           }
           const posParams = (ctx.actorNames.get(name)?.initParams || []).filter(p => p.positional);
           const vals = expr.args.map((a, i) => cellHandleArg(posParams[i], a) ?? genArg(a)).join(', ');
-          return `await ${name}.create(${binding}, ${downVals(ctx, expr.args, vals)})`;
+          return `await ${name}.create(${binding}, ${vals})`;
         }
         return `await ${name}.create(${binding})`;
       }
@@ -1417,7 +1411,7 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'CellAddress') return JSON.stringify(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return JSON.stringify(actorAddress(ctx.fileName, expr));
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') return JSON.stringify(valueAddressOf(expr, expr.address));
+  if (expr.type === 'FnAddress') return ownAddress(ctx, valueAddressOf(expr, expr.address));
   if (expr.type === 'DotAccessExpr') {
     // A sub-service (`Svc.s`) is its address (src/opre.js).
     if (expr.opreAddress) return JSON.stringify(expr.opreAddress.wire);

@@ -191,8 +191,8 @@ describe('a lambda calling an imported function', () => {
   });
 });
 
-// A lambda passed into an instance is its address as the instance sees it: under the actor
-// around it, `#<..:r:@0>`, one `..` a level. A call through it there goes up to the lambda.
+// A lambda passed into an instance keeps its address, `#<:r:@0>`, at every depth
+// (notes/addresses-are-rooted-at-the-file-2026-12-19.md). A call through it there goes to the lambda.
 describe('a lambda passed to an instance', () => {
   const script = `
     J = () -> *{
@@ -331,10 +331,10 @@ describe('a lambda passed to an instance', () => {
   });
 });
 
-// A lambda given to an instance other than as a call's arg is written as the instance sees it
-// too, where it crosses in: a construction's arg, a field of a value. One the
-// instance keeps is called after the call that gave it, its holder found then (one `..` a level,
-// notes/lambda-address-from-an-instance-2026-12-09.md). One it replies to us comes back a `..` less.
+// A lambda given to an instance other than as a call's arg keeps its address too: a
+// construction's arg, a field of a value. One the instance keeps is called after the call that
+// gave it, by its path; one it replies to us comes back as we wrote it
+// (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
 describe('a lambda given to an instance other than as a call\'s arg', () => {
   const script = `
     term R(g: () -> (Integer))

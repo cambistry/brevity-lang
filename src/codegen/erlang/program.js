@@ -34,6 +34,7 @@ import {
   branchSSAEnv,
   resolveSSAName,
   erlSlotTag,
+  erlRootedFn,
 } from './types.js';
 import {
   genExpr,
@@ -1444,8 +1445,7 @@ function genChildActorCode(ctx, actors) {
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
       const prefix = `child_${name.toLowerCase()}`;
       // A function value is its address, #<:@N>: sent to here, it's the @N arm.
-      // A function value of an actor up the chain (\`#<..:r:@0>\`): called there (bv_up_send_).
-      sections.push(`${prefix}_self_send(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_object_pack(bv_up_send_(F, Payload));\n${prefix}_self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(<<"#<..:", _/binary>> = F, Payload) ->\n    bv_re_of_(bv_up_send_(F, Payload));\n${prefix}_self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
+      sections.push(`${prefix}_self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
     }
 
     // Generate per-class start_internal_<class>/1 + bv_loop_<class>/0 so
@@ -1529,7 +1529,7 @@ function lambdaSelector(ctx, lh) {
 
 function lambdaSelfRef(ctx, lName) {
   const lh = ctx.lambdaHandlers.find(h => h.name === lName && h.selector);
-  return lh ? erlString(lambdaValue(lh.selector, lh.fn)) : erlOp(lName);
+  return lh ? erlRootedFn(ctx, lambdaValue(lh.selector, lh.fn)) : erlOp(lName);
 }
 
 function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {

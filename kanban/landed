@@ -886,3 +886,4 @@ a-cell-of-a-writing-function-type-takes-no-lambda
 a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
 a-sub-to-a-use-name-relays-only-its-first-reply
 an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
+an-inner-actor-names-the-actor-around-it-by-its-root-path

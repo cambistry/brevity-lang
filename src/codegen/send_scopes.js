@@ -64,9 +64,8 @@ export function lambdaArmRows(handlers) {
   return [...rows.values()];
 }
 // An actor's private functions by address (\`:~helper\`), each answered by its op: a function of
-// ours passed by name to an instance we hold goes down to it as one of ours, as a lambda does
-// (bv_fn_down_, bv_fn_down), and its call comes back up to us. [class, address, arm], as
-// lambdaArmRows' rows.
+// ours passed by name to another actor is at our root path, as a lambda is, and its call comes
+// back to us. [class, address, arm], as lambdaArmRows' rows.
 export const ownFnArms = (actors) => (actors || []).flatMap(a => (a.functions || [])
   .filter(f => typeof f.name === 'string' && /^[a-z_]/i.test(f.name))
   .map(f => [a.name ? lambdaClassKey(a.name) : '', `:~${f.name}`, `~${f.name}`]));

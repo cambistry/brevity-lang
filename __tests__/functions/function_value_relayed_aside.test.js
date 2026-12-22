@@ -1,8 +1,8 @@
 import { expectBehavior } from '../helpers.js';
 
 // A function value an instance was given, passed on to an actor it doesn't hold (`k`, held by an
-// actor up the chain), goes as that actor sees it: the file's lambda is `#<..:relay:@0>` to `bx`
-// and to `k` alike (notes/lambda-address-from-an-instance-2026-12-09.md).
+// actor up the chain), keeps its spelling: the file's lambda is `#<:relay:@0>` to `bx` and to `k`
+// alike (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
 describe('a function value from further up, relayed to an actor not held', () => {
   const script = `
     K = () -> *{

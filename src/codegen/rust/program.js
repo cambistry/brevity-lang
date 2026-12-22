@@ -1528,67 +1528,6 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
         st
     }
 
-    // A function value of ours crossing into an instance we hold is written as it sees it: under
-    // the actor around it, \`#<..:r:@0>\`; one from further up gets another \`..\`
-    // (notes/lambda-address-2026-11-30.md).
-    #[allow(dead_code)]
-    fn bv_fn_down(&self, v: &Value) -> Value {
-        match v {
-            Value::String(s) => {
-                if let Some(rest) = s.strip_prefix("#<..:") { return Value::String(format!("#<..:..:{}", rest)); }
-                let class = self.state_owner.split_once('/').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("");
-                match s.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) {
-                    Some(at) if at.starts_with(':') && bv_lambda_arm(&bv_class_key(class), at).is_some() => Value::String(format!("#<..{}>", at)),
-                    _ => v.clone(),
-                }
-            }
-            Value::Actor(..) | Value::Fn(..) => v.map_addr(&|s| self.bv_fn_down(&Value::String(s.to_string())).as_str().unwrap_or(s).to_string()),
-            Value::Tuple(e, t) => Value::Tuple(Box::new(self.bv_fn_down(e)), t.clone()),
-            Value::Array(a) => Value::Array(a.iter().map(|x| self.bv_fn_down(x)).collect()),
-            Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), self.bv_fn_down(x))).collect()),
-            Value::Arg(a, t) => Value::Arg(Box::new(self.bv_fn_down(a)), t.clone()),
-            Value::Re(r, t) => Value::Re(Box::new(self.bv_fn_down(r)), t.clone()),
-            _ => v.clone(),
-        }
-    }
-
-    // A function value coming back from an instance we hold, written as we see it: one of ours
-    // (\`#<..:r:@0>\` there) is \`#<:r:@0>\`, one of an actor further up a \`..\` less.
-    #[allow(dead_code)]
-    fn bv_fn_up(&self, v: &Value) -> Value {
-        match v {
-            Value::String(s) => match s.strip_prefix("#<..:") {
-                Some(rest) if rest.starts_with("..:") => Value::String(format!("#<{}", rest)),
-                Some(rest) => Value::String(format!("#<:{}", rest)),
-                None => v.clone(),
-            },
-            Value::Actor(..) | Value::Fn(..) => v.map_addr(&|s| self.bv_fn_up(&Value::String(s.to_string())).as_str().unwrap_or(s).to_string()),
-            Value::Tuple(e, t) => Value::Tuple(Box::new(self.bv_fn_up(e)), t.clone()),
-            Value::Array(a) => Value::Array(a.iter().map(|x| self.bv_fn_up(x)).collect()),
-            Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), self.bv_fn_up(x))).collect()),
-            Value::Arg(a, t) => Value::Arg(Box::new(self.bv_fn_up(a)), t.clone()),
-            Value::Re(r, t) => Value::Re(Box::new(self.bv_fn_up(r)), t.clone()),
-            _ => v.clone(),
-        }
-    }
-
-    // A function value of the actor holding the running instance, or of one further up
-    // (\`#<..:r:@0>\`, one \`..\` a level): run as that actor, its arm answering. Each instance
-    // keeps the actor that built it (\`__holder\`): set aside while it waits on a call into us
-    // (outer_states), or in its pool when the lambda is called later.
-    #[allow(dead_code)]
-    fn bv_up_call(&mut self, f: &str, payload: &Value) -> Value {
-        let mut at = f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')).unwrap_or("");
-        let mut owner = self.state_owner.clone();
-        while let Some(rest) = at.strip_prefix("..:") {
-            at = rest;
-            owner = self.state_of(&owner).and_then(|st| st.get("__holder")).and_then(|v| v.as_str()).unwrap_or("").to_string();
-        }
-        let class = owner.split_once('/').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("").to_string();
-        let arm = bv_lambda_arm(&bv_class_key(&class), &format!(":{}", at)).map(str::to_string).unwrap_or_else(|| at.to_string());
-        self.send_to_owner(&owner, &arm, payload)
-    }
-
     // The actors a class constructed here is declared in, innermost first: this actor
     // and the ones it's declared in, from the one that is the enclosing class ("" is the file).
     fn outers_for(&self, enclosing: &str) -> Value {
@@ -2559,10 +2498,19 @@ ${ownerAtArms}        None
     #[allow(dead_code)]
     fn bv_rooted_call(&mut self, f: &str, payload: &Value) -> Option<Value> {
 ${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.strip_suffix('>'))?;
-        if self.bv_own_at(f).is_some() || ${G.ctx.readsOuter ? 'bv_lambda_arm(&bv_class_key(self.state_owner.split_once(\'/\').map(|(c, _)| c).filter(|c| *c != "self").unwrap_or("")), &format!(":{}", at)).or_else(|| bv_lambda_arm("", &format!(":{}", at)))' : 'bv_lambda_arm("", &format!(":{}", at))'}.is_some() { return None; }
+        // An instance's own are under its root path; any other is another actor's, the file's
+        // included (notes/addresses-are-rooted-at-the-file-2026-12-19.md). The file's own are its arms.
+        let in_instance = self.state.get("__scope_at").and_then(|v| v.as_str()).is_some_and(|s| s.len() > 1);
+        if in_instance { if self.bv_own_at(f).is_some() { return None; } }
+        else if bv_lambda_arm("", &format!(":{}", at)).is_some() || !at.contains(':') { return None; }
         // The actor it names: the longest of its paths that names one; the rest, its function there.
         let toks: Vec<&str> = at.split(':').collect();
-        let (owner, rest) = (1..toks.len()).rev().find_map(|n| self.bv_rooted_owner(&toks[..n].join(":")).map(|o| (o, toks[n..].join(":"))))?;
+        let Some((owner, rest)) = (1..toks.len()).rev().find_map(|n| self.bv_rooted_owner(&toks[..n].join(":")).map(|o| (o, toks[n..].join(":")))) else {
+            // None names it: from an instance, the file's own, run as the file's actor.
+            if !in_instance { return None; }
+            let op = bv_lambda_arm("", &format!(":{}", at)).map(str::to_string).unwrap_or_else(|| at.to_string());
+            return Some(self.send_to_owner("", &op, payload));
+        };
         let class = bv_class_key(owner.split_once('/').map(|(c, _)| c).unwrap_or(""));
         let op = bv_lambda_arm(&class, &format!(":{}", rest)).map(str::to_string).unwrap_or(rest);
         Some(self.send_to_owner(&owner, &op, payload))
@@ -2588,7 +2536,7 @@ ${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.stri
         let fn_name = fn_val.as_str().unwrap_or("");
 ${hasDotCallAwait ? `        // One of another actor's (\`#<x:~g>\`, notes/functions-as-values-2026-11-27.md): called
         // there, its last token the op.
-        if let Some(at) = fn_name.strip_prefix("#<").and_then(|s| s.strip_suffix('>')).filter(|a| !a.starts_with(':') && !a.starts_with("..:")) {
+        if let Some(at) = fn_name.strip_prefix("#<").and_then(|s| s.strip_suffix('>')).filter(|a| !a.starts_with(':')) {
             let op_name = at.rsplit(':').next().unwrap_or(at).to_string();
             let (op, ty) = match payload {
                 Value::Arg(a, t) => (Value::Array(vec![(**a).clone(), json!(op_name)]), Some((**t).clone())),

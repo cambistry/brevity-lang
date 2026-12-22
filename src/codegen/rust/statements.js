@@ -30,7 +30,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustDownArgs, rustUpArm, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
+  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -194,7 +194,7 @@ function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
     lines.push(`${I}    self.${lc}_next_id.set(_id + 1);`);
     lines.push(`${I}    self.${lc}_instances.insert(_id, std::collections::HashMap::new());`);
     // Args first: one may construct a class too, which needs `self` itself.
-    lines.push(`${I}    let _init_args = ${rustDownArgs(initArgsExpr)};`);
+    lines.push(`${I}    let _init_args = ${initArgsExpr};`);
     lines.push(`${I}    ${constructionFrom(childActor, s.value)}self.child_${lc}_init_at(_id, &_init_args);`);
     if (subRegLines.length > 0) lines.push(...subRegLines);
     lines.push(`${I}    bv_inst_ref(${JSON.stringify(lc)}, _id)`);
@@ -996,7 +996,7 @@ function refCallbackReply(expr, typeEnv, I) {
   return [
     `{`,
     `${I}    let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv)};`,
-    `${I}    ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") { ${selfAddrCall(posVals)} } else {`,
+    `${I}    if _addr == "#<:>" || _addr.starts_with("#<:") { ${selfAddrCall(posVals)} } else {`,
     `${I}        let seq = self.send_seq.get(); self.send_seq.set(seq + 1);`,
     `${I}        let send_id = seq.to_string();`,
     `${I}        let mut send_msg = Map::new();`,

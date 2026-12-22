@@ -14,7 +14,7 @@ import {
   genListDestructureAssign, genPackedReturn, genTyBody, jsSlotTag, jsTyOf,
   collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
-  jsOne, genDestructureSource, snapshotCaptures, genOneHeld,
+  jsOne, genDestructureSource, snapshotCaptures, genOneHeld, ownAddress,
 } from './expressions.js';
 
 // Escape a string for use inside a #<...> wire address.
@@ -1200,7 +1200,7 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
   if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(s.value, v) })) });
   const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
   if (snap) captureCode += `\n        ${snap}`;
-  return captureCode + emitBinding(s.name, JSON.stringify(lambdaValue(selector, s.value)));
+  return captureCode + emitBinding(s.name, ownAddress(ctx, lambdaValue(selector, s.value)));
 }
 
 // ── catch / label-invoke ──────────────────────────────────────────────────────

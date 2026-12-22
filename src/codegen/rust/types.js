@@ -1121,7 +1121,8 @@ fn bv_addr_to(v: &str) -> String {
 }
 
 // A received message is malformed when its \`to\` or \`fr\` holds an address
-// value's \`#<…>\`, or any of its \`ty\` tags does: those fields are bare.
+// value's \`#<…>\`, or any of its \`ty\` tags does: those fields are bare. A segment \`..\` is the
+// file system's, never an address's (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
 #[allow(dead_code)]
 fn bv_bad_address(msg: &Value) -> bool {
     fn bracketed(v: Option<&Value>) -> bool { v.and_then(|v| v.as_str()).is_some_and(|t| t.starts_with("#<")) }
@@ -1133,7 +1134,8 @@ fn bv_bad_address(msg: &Value) -> bool {
             _ => false,
         }
     }
-    bracketed(msg.get("to")) || bracketed(msg.get("fr")) || msg.get("ty").is_some_and(any_tag)
+    fn upward(v: Option<&Value>) -> bool { v.and_then(|v| v.as_str()).is_some_and(|t| t.split(':').any(|s| s == "..")) }
+    bracketed(msg.get("to")) || bracketed(msg.get("fr")) || upward(msg.get("to")) || upward(msg.get("fr")) || msg.get("ty").is_some_and(any_tag)
 }
 
 // A message as it goes out: its \`to\` is bare, never an address value's

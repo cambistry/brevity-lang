@@ -81,8 +81,8 @@ function callFnCode(ref, payload) {
   const cls = G.ctx.childSelfSendPrefix;
   return cls
     // A function value is its address, #<:g:@0>: the class's arm that answers it.
-    // One of an actor holding us, or further up (\`#<..:r:@0>\`), runs there (bv_up_call).
-    ? `{ let _fv = (${ref}).clone(); if _fv.as_str().is_some_and(|s| s.starts_with("#<..:")) { self.bv_up_call(_fv.as_str().unwrap_or(""), ${payload}) } else if let Some(_r) = self.bv_rooted_call(_fv.as_str().unwrap_or(""), ${payload}) { _r } else { self.child_${cls}_dispatch(&{ let _o = self.bv_own_at(_fv.as_str().unwrap_or("")); let _f = _o.as_deref().unwrap_or(_fv.as_str().unwrap_or("")); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent") } }`
+    // Another actor's in the file, the file's included, runs there by its root path (bv_rooted_call).
+    ? `{ let _fv = (${ref}).clone(); if let Some(_r) = self.bv_rooted_call(_fv.as_str().unwrap_or(""), ${payload}) { _r } else { self.child_${cls}_dispatch(&{ let _o = self.bv_own_at(_fv.as_str().unwrap_or("")); let _f = _o.as_deref().unwrap_or(_fv.as_str().unwrap_or("")); match _f.strip_prefix("#<").and_then(|x| x.strip_suffix('>')) { Some(at) => bv_lambda_arm(${JSON.stringify(lambdaClassKey(cls))}, at).map(str::to_string).unwrap_or_else(|| at.strip_prefix(':').unwrap_or(at).to_string()), None => _f.to_string() } }, ${payload}, "", "__parent") } }`
     : `self.bv_call_fn(&${ref}, ${payload})`;
 }
 
@@ -252,7 +252,8 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
     return `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`;
   });
   // A captured function value is a handler's name, not a number.
-  const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: lambdaValue(selector, fnNode) } : {};
+  // Its own name in its body is its value, at its root path too.
+  const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: rustOwnFn(lambdaValue(selector, fnNode)) } : {};
   if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...(G.ctx.refNames ?? [])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
   // At its root path, as the actor's own functions are (bv_own_fn).
   return { value: rustOwnFn(lambdaValue(selector, fnNode)), stores };
@@ -922,7 +923,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
         let _id = self.${lc}_next_id.get();
         self.${lc}_next_id.set(_id + 1);
         self.${lc}_instances.insert(_id, std::collections::HashMap::new());
-        let _init_args = ${rustDownArgs(initArgsExpr)};
+        let _init_args = ${initArgsExpr};
         ${expr.deferredConstruct
     // Its construction waits on our later cells: it runs after the last of their
     // lines (src/init_order.js, withDeferredRuns). Its address is made here.
@@ -1130,7 +1131,7 @@ ${subRegLines.join('\n')}
           G.ctx.needsAwaitNew = true;
           return `${one ? 'BvObject::pack(&' : ''}{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
-        ${rustUpArm(posVals)}if _addr == "#<:>" || _addr.starts_with("#<:") {
+        if _addr == "#<:>" || _addr.starts_with("#<:") {
             ${selfAddrCall(posVals)}
         } else {
             let seq = self.send_seq.get(); self.send_seq.set(seq + 1);
@@ -1146,7 +1147,7 @@ ${subRegLines.join('\n')}
         }
         return `{
         let _addr = ${refAddrExpr(expr.object, ref.field, typeEnv, eCtx)};
-        ${rustUpArm(posVals, true)}if _addr == "#<:>" || _addr.starts_with("#<:") {
+        if _addr == "#<:>" || _addr.starts_with("#<:") {
             let _ = ${selfAddrCall(posVals)};
             Value::Null
         } else {
@@ -2810,14 +2811,6 @@ export function instancePayload(args, typeEnv, eCtx, cls = null, method = null) 
   return `{ let mut _arr: Vec<Value> = vec![${positional.map(pos).join(', ')}]; let mut _nm = Map::new(); ${inserts()} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
 }
 
-// In a class, a reference field holding a function value of an actor holding us (\`#<..:r:@0>\`):
-// its call runs there (bv_up_call). \`quiet\`: its reply isn't waited for.
-export function rustUpArm(args, quiet = false) {
-  if (!G.ctx.childSelfSendPrefix) return '';
-  const call = `self.bv_up_call(&_addr, &bv_call_in(json!([${args}])))`;
-  return `if _addr.starts_with("#<..:") { ${quiet ? `let _ = ${call}; Value::Null` : call} } else `;
-}
-
 // A construction's args, in its params' order (a named one in its param's place, a missing one
 // null). A lambda goes as its address (rustLambdaWireRef), not its body.
 export function rustInitArgs(args, childActor, typeEnv, eCtx) {
@@ -2838,21 +2831,12 @@ export function rustInitArgs(args, childActor, typeEnv, eCtx) {
   return 'json!({})';
 }
 
-// A construction's args: a function value of ours among them is written as the instance sees it
-// (bv_fn_down; notes/lambda-address-from-an-instance-2026-12-09.md).
-export function rustDownArgs(args) {
-  // Built first: a lambda among them stores its captures.
-  return G.ctx.readsOuter ? `{ let _a = ${args}; self.bv_fn_down(&_a) }` : args;
-}
-
 function classCall(lc, ref, method, payload, expr) {
-  // Its function values go in as it sees them (bv_fn_down).
-  const down = G.ctx.readsOuter ? ' let _p = self.bv_fn_down(&_p);' : '';
   if (expr.method.endsWith('.') || expr.launched) {
-    return `{ let _inst = ${ref}.clone(); let _p = bv_call_in(${payload});${down} self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;
+    return `{ let _inst = ${ref}.clone(); let _p = bv_call_in(${payload}); self.bv_deferred.push_back(Box::new(move |s: &mut Actor| { let _ = s.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent"); })); Value::Null }`;
   }
   if (expr.type === 'DotCallExpr') instancePackedReplies.add(expr);
-  return `{ let _inst = ${ref}.clone(); let _p = bv_call_in(${payload});${down} self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
+  return `{ let _inst = ${ref}.clone(); let _p = bv_call_in(${payload}); self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
 }
 
 // A call's wire op: the lowered one (`$get` for a cell read, src/opre.js), else
