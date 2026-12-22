@@ -31,12 +31,14 @@ const NOT_TYPES = new Set(['.', '()']);
 
 // A type with no encoding keeps why (`<key>Unencoded`), what it is (`<key>Kind`:
 // `ctor` for a constructor profile, `iface` for an interface) and its type tree
-// (`<key>Tree`, src/type_tree.js).
+// (`<key>Tree`, src/type_tree.js); a profile, its params' types encoded (`<key>Profile`), as a
+// `use`'s are.
 const setEnc = (node, key, value) => {
   if (value?.unencoded) {
     node[`${key}Unencoded`] = value.unencoded;
     node[`${key}Kind`] = value.kind;
     node[`${key}Tree`] = value.tree;
+    if (value.profile) node[`${key}Profile`] = value.profile;
   } else node[`${key}Enc`] = value;
 };
 
@@ -72,7 +74,10 @@ export function encodeAstTypes(ast, remotes = null) {
     if (!cache.has(key)) {
       const tree = parseTypeTree(text);
       if (tree.k === 'ctor' || tree.k === 'iface') {
-        try { encodeType(tree, sc); } catch (e) { cache.set(key, { unencoded: e.message, kind: tree.k, tree }); }
+        try { encodeType(tree, sc); } catch (e) {
+          const profile = tree.k === 'ctor' ? tree.params.map(p => ({ name: p.name, key: p.key, positional: p.positional, optional: p.optional, typeEnc: p.text ? encode(p.text, sc) : undefined })) : undefined;
+          cache.set(key, { unencoded: e.message, kind: tree.k, tree, ...(profile && { profile }) });
+        }
       } else cache.set(key, intern(encodeType(tree, sc)));
     }
     return cache.get(key);

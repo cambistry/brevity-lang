@@ -364,6 +364,123 @@ describe('explicit form — class arg validation', () => {
     `)).toThrow(/don't match|missing/i);
   });
 
+  it('checks a positional class arg by its place', () => {
+    expect(() => compileSource(`
+      use Thing = "./thing" as (Integer, Text) -> *{ get () -> (value: Integer) }
+
+      @go = { Thing(1, 2).get() }
+    `)).toThrow("'Thing()' constructor arg 2: expected Text, got Integer");
+  });
+
+  it('checks a class arg by the type of the name given', () => {
+    expect(() => compileSource(`
+      use Thing = "./thing" as (Integer) -> *{ get () -> (value: Integer) }
+
+      @go = (s Text) -> { Thing(s).get() }
+    `)).toThrow("'Thing()' constructor arg 1: expected Integer, got Text");
+  });
+
+  it('takes a named positional entry by its place or its name', () => {
+    expect(() => compileSource(`
+      use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
+
+      @go = { Thing(4).get() }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
+
+      @go = { Thing("x").get() }
+    `)).toThrow("'Thing()' constructor arg 'seed': expected Integer, got Text");
+    expect(() => compileSource(`
+      use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
+
+      @go = { Thing(seed: "x").get() }
+    `)).toThrow("'Thing()' constructor arg 'seed': expected Integer, got Text");
+  });
+
+  it('checks a coercion\'s positional class arg', () => {
+    expect(() => compileSource(`
+      use Raw = "./thing"
+      T = Raw as (Integer) -> *{ get () -> (value: Integer) }
+
+      @go = { T("x").get() }
+    `)).toThrow("'T()' constructor arg 1: expected Integer, got Text");
+  });
+
+  it('checks a call of a param typed by a profile', () => {
+    expect(() => compileSource(`
+      make = (k (Integer) -> *{ x () -> (Integer) }) -> {
+        n = k("x")
+        x Integer = n.x()
+        return x
+      }
+      @go = { 1 }
+    `)).toThrow("'k()' constructor arg 1: expected Integer, got Text");
+  });
+
+  it('takes a public class as a bare profile entry', () => {
+    expect(() => compileSource(`
+      @N = actor {
+        @get = { 1 }
+      }
+      make = (k (@N) -> *{ x () -> (Integer) }) -> {
+        n = k(3)
+        x Integer = n.x()
+        return x
+      }
+      @go = { 1 }
+    `)).toThrow("'k()' constructor arg 1: expected @N, got Integer");
+  });
+
+  it('takes a subclass\'s instance for a class entry, positional or named, of a use or a param', () => {
+    expect(() => compileSource(`
+      T = (x Integer) -> *{ @a = () -> x }
+      U = T ^ (x Integer, y Integer) -> *{ super(x) }
+      use Thing = "./thing" as (T) -> *{ get () -> (value: Integer) }
+      @go = (u U) -> { Thing(u).get() }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      T = (x Integer) -> *{ @a = () -> x }
+      U = T ^ (x Integer, y Integer) -> *{ super(x) }
+      use Thing = "./thing" as (t: T) -> *{ get () -> (value: Integer) }
+      @go = (u U) -> { Thing(t: u).get() }
+    `)).not.toThrow();
+    expect(() => compileSource(`
+      T = (x Integer) -> *{ @a = () -> x }
+      U = T ^ (x Integer, y Integer) -> *{ super(x) }
+      make = (k (T) -> *{ x () -> (Integer) }, u U) -> {
+        n = k(u)
+        x Integer = n.x()
+        return x
+      }
+      @go = { 1 }
+    `)).not.toThrow();
+  });
+
+  it('checks a call of a class constructor\'s param typed by a profile', () => {
+    expect(() => compileSource(`
+      C = (k (Integer) -> *{ get () -> (value: Integer) }) -> *{
+        @m = {
+          n = k("x")
+          return n.get()
+        }
+      }
+      @go = { 1 }
+    `)).toThrow("'k()' constructor arg 1: expected Integer, got Text");
+  });
+
+  it('checks a profile param\'s call by the type of a typed local given', () => {
+    expect(() => compileSource(`
+      make = (k (Integer) -> *{ x () -> (Integer) }) -> {
+        s Text = "x"
+        n = k(s)
+        x Integer = n.x()
+        return x
+      }
+      @go = { 1 }
+    `)).toThrow("'k()' constructor arg 1: expected Integer, got Text");
+  });
+
   it('rejects construction against (Alias) { iface } service-only form', () => {
     expect(() => compileSource(`
       use Thing = "./thing" as { ping. () => . }

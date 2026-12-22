@@ -1571,9 +1571,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const p = parseOneParam();
       if (p === null) break;
       // A positional entry of one word is its type, as an interface's is (`(Integer, a: Integer)`):
-      // a param of no name.
+      // a param of no name. A public class's (`(@N)`) is `@N`.
       if (p.positional && !p.rest && p.type == null && p.typeEnc === undefined && typeof p.name === 'string') {
-        ctorParams.push({ ...p, name: null, type: p.name });
+        const { accessor, ...rest } = p;
+        ctorParams.push({ ...rest, name: null, type: accessor ? `@${p.name}` : p.name });
       } else ctorParams.push(p);
       separated = false;
     }

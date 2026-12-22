@@ -3790,6 +3790,7 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
   // ── Per-actor augmented dep sets ────────────────────────────────────────
   const { localDepNames, localRemotes, localFactoryDecls } = actorDeps(actor, dependencyNames, remotesParsed, factoryDecls);
 
+  checkProfileParamCalls(actor, actorByName);
   // Validate constructor calls in constructorBody (top-level init)
   const initTypeEnv = buildTypeEnv([], actor.constructorBody || []);
   for (const s of (actor.constructorBody || [])) {
@@ -3801,7 +3802,7 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
       // function calls routed to the source service, not dep constructor calls
       if (destructuredMembers.has(depName)) continue;
       if (localFactoryDecls[depName]) {
-        validateConstructorCall(s.value, localFactoryDecls, initTypeEnv);
+        validateConstructorCall(s.value, localFactoryDecls, initTypeEnv, actorByName);
       } else {
         throw new Error(
           `Cannot construct '${depName}' — its dependency declaration has no constructor signature. ` +
@@ -5429,7 +5430,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (n.type === 'Function') return;
       if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier'
           && dependencyNames.has(n.callee.name) && factoryDecls[n.callee.name]) {
-        validateConstructorCall(n, factoryDecls, typeEnv);
+        validateConstructorCall(n, factoryDecls, typeEnv, actorByName);
       }
       for (const k in n) constructs(n[k]);
     };
@@ -6530,13 +6531,14 @@ function checkNestedBlocks(node, visible) {
 
 // ── Constructor call validation ─────────────────────────────────────────
 
-function validateConstructorCall(expr, factoryDecls, _typeEnv) {
+function validateConstructorCall(expr, factoryDecls, typeEnv, actorByName) {
   const name = expr.callee.name;
   const declaredParams = factoryDecls[name];
   if (!declaredParams) return;
 
-  // Build a single signature from the constructor params
-  const sig = { params: declaredParams.map(p => ({ name: p.key || p.name, typeEnc: p.typeEnc, ...(p.optional && { optional: true }) })) };
+  // A positional entry by its place, whether it's named (`(seed Integer)`) or not; a named one by
+  // its key (a document's entries are named ones).
+  const sig = { params: declaredParams.map(p => ({ name: p.positional === true || !(p.key || p.name) ? null : p.key || p.name, label: p.name, typeEnc: p.typeEnc, ...(p.optional && { optional: true }) })) };
 
   // Extract call args — may come from parseCallArgs (NamedArgsBag) or parseSendArgs (direct)
   const callNamed = new Map();
@@ -6553,13 +6555,17 @@ function validateConstructorCall(expr, factoryDecls, _typeEnv) {
     }
   }
 
+  // A named positional entry (`(seed Integer)`) is given by its place or by its name
+  // (`Store(name: n)`).
+  for (const p of sig.params) if (!p.name && p.label && callNamed.has(p.label)) p.name = p.label;
+
+  const sigStr = `(${sig.params.map(p => p.name ? `${p.name}: ${shown(p.typeEnc)}` : p.label ? `${p.label} ${shown(p.typeEnc)}` : shown(p.typeEnc)).join(', ')})`;
   const sigPositional = sig.params.filter(p => !p.name);
   const sigNamed = sig.params.filter(p => p.name);
   const requiredPositional = sigPositional.filter(p => !p.optional).length;
 
   // Check positional count (accounting for optional params)
   if (callPositional.length < requiredPositional || callPositional.length > sigPositional.length) {
-    const sigStr = `(${sig.params.map(p => p.name ? `${p.name}: ${shown(p.typeEnc)}` : shown(p.typeEnc)).join(', ')})`;
     throw new Error(`'${name}()' arguments don't match constructor signature: ${sigStr}. Expected ${requiredPositional === sigPositional.length ? sigPositional.length : requiredPositional + '-' + sigPositional.length} positional arg(s), got ${callPositional.length}`);
   }
 
@@ -6570,7 +6576,6 @@ function validateConstructorCall(expr, factoryDecls, _typeEnv) {
   const missing = [...requiredNamedKeys].filter(k => !callNamedKeys.has(k));
   const extra = [...callNamedKeys].filter(k => !allNamedKeys.has(k));
   if (missing.length > 0 || extra.length > 0) {
-    const sigStr = `(${sig.params.map(p => p.name ? `${p.name}: ${shown(p.typeEnc)}` : shown(p.typeEnc)).join(', ')})`;
     const parts = [];
     if (missing.length) parts.push(`missing: ${missing.join(', ')}`);
     if (extra.length) parts.push(`unexpected: ${extra.join(', ')}`);
@@ -6578,23 +6583,65 @@ function validateConstructorCall(expr, factoryDecls, _typeEnv) {
   }
 
   // Check types
+  // A literal's type, or a name's.
   const argType = (a) => {
     if (a.typeNameEnc !== undefined) return a.typeNameEnc;
-    if (a.expr) return inferLiteralTypeEnc(a.expr);
+    if (a.expr) return inferArgType(a.expr, typeEnv);
     return undefined;
   };
 
+  // A positional one by its place, a named one by its key.
+  // Whatever a slot takes (a shape for a Tuple, a member for a union, a subclass's instance for a
+  // class's), unless it's sure not to.
+  const fits = (want, got, literal) => got === undefined || want === undefined || assignable(got, want, { ...inClasses(actorByName), literal }) !== false;
+  sigPositional.forEach((sp, i) => {
+    const ca = callPositional[i];
+    if (!ca) return;
+    const ct = argType(ca.expr ? ca : { expr: ca });
+    if (!fits(sp.typeEnc, ct, ca.expr ?? ca)) throw new Error(`'${name}()' constructor arg ${sp.label ? `'${sp.label}'` : i + 1}: expected ${shown(sp.typeEnc)}, got ${shown(ct)}`);
+  });
   for (const sp of sigNamed) {
     const ca = callNamed.get(sp.name);
     if (!ca) continue;
     const ct = argType(ca);
-    if (ct !== undefined && sp.typeEnc !== undefined && !encMembers(sp.typeEnc).some(m => m === ct || m === 'Anything')) {
+    if (!fits(sp.typeEnc, ct, ca.expr)) {
       throw new Error(`'${name}()' constructor arg '${sp.name}': expected ${shown(sp.typeEnc)}, got ${shown(ct)}`);
     }
   }
 }
 
 // ── Remote call validation ────────────────────────────────────────────────
+
+// A param typed by a constructor profile (`k (Integer) -> *{ … }`), a function's or a class
+// constructor's, called (`k("x")`): its args checked against the profile (`typeProfile`,
+// src/parser_types.js), as a `use`'s are (validateConstructorCall). `scope` holds the profiles of
+// the params in reach, by name, and the names' types: the params', and the typed names a body binds
+// (buildTypeEnv).
+const PROFILE_SCOPES = new Set(['Function', 'FunctionDecl', 'Actor']);
+function checkProfileParamCalls(node, actorByName, scope = { profiles: new Map(), types: new Map() }) {
+  if (Array.isArray(node)) { node.forEach(n => checkProfileParamCalls(n, actorByName, scope)); return; }
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node.params) && PROFILE_SCOPES.has(node.type)) {
+    const inner = { profiles: new Map(scope.profiles), types: new Map(scope.types) };
+    for (const p of node.params) {
+      if (typeof p?.name !== 'string') continue;
+      inner.profiles.delete(p.name);
+      inner.types.delete(p.name);
+      if (p.typeProfile) inner.profiles.set(p.name, p.typeProfile);
+      else if (p.typeEnc !== undefined) inner.types.set(p.name, p.typeEnc);
+    }
+    for (const body of [node.body, node.initBody, node.constructorBody]) {
+      if (!Array.isArray(body)) continue;
+      for (const [n, t] of buildTypeEnv([], body)) { inner.profiles.delete(n); inner.types.set(n, t); }
+    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'params') checkProfileParamCalls(v, actorByName, inner);
+    return;
+  }
+  if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && scope.profiles.has(node.callee.name)) {
+    validateConstructorCall(node, { [node.callee.name]: scope.profiles.get(node.callee.name) }, scope.types, actorByName);
+  }
+  for (const v of Object.values(node)) checkProfileParamCalls(v, actorByName, scope);
+}
 
 function validateRemoteCall(expr, remotesParsed, typeEnv, actorByName) {
   const actorName = expr.object.name;
