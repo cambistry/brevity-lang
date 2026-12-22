@@ -95,6 +95,12 @@ export const replyShapes = (re) => (isUnion(re) ? members(re).map(m => (Array.is
 export const isEncoding = (t) => t === null || typeof t === 'string' || Array.isArray(t);
 // An anonymous shape: an entry list, a plain array.
 export const isShape = (t) => Array.isArray(t) && !isTagged(t);
+// A reply's type holding several values: a tuple of more than one, or named ones; a one-slot
+// tuple is its slot (`[T]` is `T`).
+export const replyHoldsSeveral = (t) => {
+  const one = isShape(t) && t.length === 1 ? t[0] : t;
+  return (isShape(one) && one.length > 1) || (one !== null && typeof one === 'object' && !Array.isArray(one));
+};
 // A reply of positional values and named ones, in each of its shapes: held untagged, its last
 // value is the named ones.
 export const isMixedReply = (t) => t !== undefined && t !== null && !isNamedEntries(t)

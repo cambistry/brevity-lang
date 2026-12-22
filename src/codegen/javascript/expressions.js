@@ -14,7 +14,7 @@ import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.j
 import { inferLiteralType } from './types.js';
 import { isOneValue } from '../../type_infer.js';
 import { selfSlotTag } from '../../actor_values.js';
-import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance } from '../../type_enc.js';
+import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance, replyHoldsSeveral } from '../../type_enc.js';
 import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, hasGeneric } from '../enc_names.js';
 import { enclosingChain } from '../../outer_reads.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
@@ -1939,6 +1939,12 @@ export function genReBody(ctx, fields) {
   }
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional);
+  // A send replying several values (a tuple of more than one, or named ones), all of the reply:
+  // its tuple passed on, as a spread's is.
+  if (pos.length === 1 && named.length === 0 && replyHoldsSeveral(pos[0].expr?.ty)) {
+    const raw = genExpr(ctx, pos[0].expr);
+    if (isSendCode(raw)) return `BvObject.splat(BvObject.pack(await ${raw}))`;
+  }
   const posVal = f => {
     // A function of ours (`&f`) leaves as its address, as on every target.
     let raw = f.expr ? genExpr(ctx, f.expr) : (ctx.stateVarNames.has(f.name) ? `this.#${stateKey(f.name)}` : ssaResolve(ctx, f.name));

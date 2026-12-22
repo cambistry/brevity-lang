@@ -7,6 +7,7 @@ describe('an instance\'s public cell, read through a reference', () => {
     Box = (start Integer) -> *{
       @n *Integer = start
       @get = { @n }
+      @pair = { return @n, 3 }
     }
     Peer = (@name: Text) -> *{
       @hi = { name }
@@ -31,9 +32,25 @@ describe('an instance\'s public cell, read through a reference', () => {
     Held = (b Box) -> *{
       @f = { return b.n }
       @g = { return b.get() }
+      @fl = {
+        g = () -> { return b.n }
+        return g()
+      }
+      @gl = {
+        g = () -> { return b.get() }
+        return g()
+      }
+      @pl = {
+        g = () -> { return b.pair() }
+        return g()
+      }
     }
     held = Held(Box(2))
     @viaCtorParam = { return held.f(), held.g() }
+    @viaCtorLambda = { return held.fl() }
+    @viaCtorLambdaGet = { return held.gl() }
+    @viaCtorLambdaPair = { return held.pl() }
+    @viaLambdaOne = { return holder.f() }
     Holder = () -> *{
       kb = Box(2)
       @f = {
@@ -75,6 +92,24 @@ describe('an instance\'s public cell, read through a reference', () => {
       { output: { id: '1', re: [2, 2], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '2', op: 'viaLambda', fr: 'c' } },
       { output: { id: '2', re: [2, 2], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it("a cell through a class's constructor param, in its lambda, replied as one value: read and called", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaCtorLambda', fr: 'c' } },
+      { output: { id: '1', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'viaCtorLambdaGet', fr: 'c' } },
+      { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'viaLambdaOne', fr: 'c' } },
+      { output: { id: '3', re: 2, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("a call replying several values, through a class's constructor param, in its lambda", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaCtorLambdaPair', fr: 'c' } },
+      { output: { id: '1', re: [2, 3], ty: ['Integer', 'Integer'], to: 'c' } },
     );
   });
 

@@ -12,7 +12,7 @@ import { withoutNull, isFunctionValue, isOneValue, oneTy } from '../../type_infe
 import { bindLocalName } from '../local_names.js';
 import { heldTy, rustNameTy, findBinding } from '../../shape_holds.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
-import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, isInstance } from '../../type_enc.js';
+import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, isInstance, replyHoldsSeveral } from '../../type_enc.js';
 import { typeText, classNameOf, envTypeOf, leadsWithList, declaredReturn, orAny, classOfNullable, ownClassNamed } from '../enc_names.js';
 import { argForParam } from '../../call_args.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -2415,10 +2415,22 @@ function genRustFnReturn(fields, typeEnv) {
 
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && !f.spread);
+  // A call on an instance replies its reply's list: a value of the reply is its one value, as an
+  // operand's is. One replying several is a tuple, passed on whole as the reply when it's all of it.
+  // Several: a tuple of more than one, or named values (`[{ a: … }]`, a one-slot tuple read as its slot).
+  const several = (e) => replyHoldsSeveral(e?.ty);
+  if (pos.length === 1 && named.length === 0 && several(pos[0].expr)) {
+    const code = genRustExpr(pos[0].expr, typeEnv);
+    if (/^\{ let _inst = [\s\S]*_dispatch_at\([^;]*\) \}$/.test(code)) return `BvObject::pack(&(${code}))`;
+  }
+  const value = (e) => {
+    const code = genRustExpr(e, typeEnv);
+    return instancePackedReplies.has(e) && !several(e) && !isFieldRead(code) && !RUST_ONE_END.test(code) ? `BvObject::pack(&(${code})).one()` : code;
+  };
 
   const posVals = pos.map(f => {
     const t = f.typeEnc ?? (f.name ? rustNameTy(f) : null) ?? heldTy(f.expr);
-    if (f.expr) return forceJsonWrap(toJsonValue(genRustExpr(f.expr, typeEnv), t));
+    if (f.expr) return forceJsonWrap(toJsonValue(value(f.expr), t));
     if (f.name) {
       if (f.name && f.name.startsWith('$')) return resolveVarExpr(f.name);
       if (G.ctx.stateVarNames?.has(f.name)) return genRustExpr({ type: 'Identifier', name: f.name }, typeEnv);
@@ -2436,7 +2448,7 @@ function genRustFnReturn(fields, typeEnv) {
         const sigilType = rustNameTy(f) ?? f.typeEnc;
         val = f.sigil.startsWith('$') ? resolveVarExpr(f.sigil) : (sigilType ? forceJsonWrap(toJsonValue(rustSsaResolve(f.sigil), sigilType)) : `bv_val(${rustSsaResolve(f.sigil)})`);
       } else if (f.key !== undefined) {
-        val = forceJsonWrap(toJsonValue(genRustExpr(f.value, typeEnv), f.typeEnc ?? heldTy(f.value)));
+        val = forceJsonWrap(toJsonValue(value(f.value), f.typeEnc ?? heldTy(f.value)));
         key = f.key;
       }
       return `_bv_map.insert(${JSON.stringify(key)}, ${val});`;
