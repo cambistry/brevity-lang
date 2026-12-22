@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-cell-of-a-writing-function-type-takes-no-lambda
+commit: https://github.com/cambistry/brevity-lang/commit/b32f1632c0d7a6fb8dab5e083fdf2a3b2e199d98
 ---
 # A cell of a writing function type takes no lambda
 
