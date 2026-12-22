@@ -4,14 +4,16 @@ its name, its status and how many cards it has, then a line for each
 card, its title and slug, its claimant's handle (else the handle of the
 station it's assigned to), `!rejected` while a
 rejection of it is open, and what it waits on: `!blocked` (`blocked:
-design`), `!paused` (`blocked: paused`), `!depends` (`depends_on`); a
-blank line after each. All of the columns, or
-those whose statuses are named. This station's cards have `*` for a
-bullet.
+design`), `!paused` (`blocked: paused`), `!depends` (`depends_on`), and
+last `⎇` when work is kept on it, a worktree here or a branch `t/<slug>`
+here or on origin (Sync.trees, Sync.branched); a blank line after each.
+All of the columns, or those whose statuses are named. This station's
+cards have `*` for a bullet.
 ========================================================================
 use Board = "/model/board"
 use Tickets = "/model/tickets"
 use Claims = "/model/claims"
+use Sync = "/model/sync"
 use Station = "/system/station"
 
 ------------------------------------------------------------------------
@@ -21,7 +23,8 @@ The board read now, as text.
   cols List[Board::Column] = Board.arranged!
   ts List[Tickets::Ticket] = Tickets.tickets(cardsOf(only, cols))
   cs List[Claims::Claim] = Claims.read!
-  t Text = render(only, ts, cols, cs)
+  kept List[Text] = List.concat(Sync.worktrees!, Sync.branches!)
+  t Text = render(only, ts, cols, cs, kept)
   return t
 }
 
@@ -33,7 +36,8 @@ watch of them prints as they change.
   cols List[Board::Column] = Board.columns
   ts List[Tickets::Ticket] = Tickets.tickets(cardsOf(only, cols))
   cs List[Claims::Claim] = Claims.all
-  t Text = render(only, ts, cols, cs)
+  kept List[Text] = List.concat(Sync.trees, Sync.branched)
+  t Text = render(only, ts, cols, cs, kept)
   return t
 }
 
@@ -50,7 +54,7 @@ cardsOf = (only List[Text], cols List[Board::Column]) -> {
   out
 }
 
-render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], cs List[Claims::Claim]) -> {
+render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], cs List[Claims::Claim], kept List[Text]) -> {
   claimed List[Text] = List.map(cs) (c Claims::Claim) -> {
     s = c.slug
     s
@@ -107,7 +111,8 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
       to = if (at < 0) "" else List.at(assignees, at) as Text
       handle = if (ci >= 0) " [#{List.at(hs, ci)}]" else if (to == "") "" else " [#{List.at(ahs, at)}]"
       bullet = if (ci >= 0 and List.at(stations, ci) == me) "*" else "-"
-      out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}#{waiting}\n"
+      branch = if (List.contains(kept, card)) " ⎇" else ""
+      out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}#{waiting}#{branch}\n"
       k <- k + 1
     }
     out <- if (shown) "#{out}\n" else out

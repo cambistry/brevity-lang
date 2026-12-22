@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import { cpSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
@@ -38,6 +39,12 @@ writeFileSync(join(tickets, 'delta.md'), '---\ncreated: 2026-12-01\nassigned: Ch
 writeFileSync(join(tickets, 'epsilon.md'), '# Epsilon `\\`, `\\\\` and #< as written\n');
 writeFileSync(join(claims, 'beta'), 'station: Christophers-MacBook-Pro-3\nsince: 2026-12-02T10:00:00.000Z\nlast: 2026-12-02T10:00:00.000Z\n');
 writeFileSync(join(claims, 'gamma'), 'station: Chriss-Mac-mini\nsince: 2026-12-02T10:00:00.000Z\nlast: 2026-12-02T10:00:00.000Z\n');
+// Work kept on a ticket: delta's branch, alpha's worktree (its branch `t/alpha`).
+const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, encoding: 'utf8' });
+git('init', '-q', '-b', 'main');
+git('commit', '-q', '--allow-empty', '-m', 'one');
+git('branch', 't/delta');
+git('worktree', 'add', '-q', join(root, 'alpha-tree'), '-b', 't/alpha');
 
 // The app run with these args, on a target: what it writes, and how it ends. Its host closes
 // as it ends; the erlang VM and the rust processes exit before the file's end.
@@ -70,8 +77,8 @@ describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) =>
         // Inbox: the tickets no other list holds, newest first, then any its list names
         // with no ticket file.
         '## Inbox (inbox, 3)',
-        '- Delta  [delta] [mini]',
-        '- Alpha  [alpha] !paused !depends',
+        '- Delta  [delta] [mini] ⎇',
+        '- Alpha  [alpha] !paused !depends ⎇',
         '- gone  (not found here: no ticket file in this checkout)  [gone]',
         '',
         '## Active (active, 1)',

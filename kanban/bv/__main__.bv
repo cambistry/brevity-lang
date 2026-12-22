@@ -141,6 +141,8 @@ claimRuns *Integer = 0  \ How many reads of the claims have started.
 me *Text = ""
 staleMinutes *Float = 240.0
 current *List[Text] = []  \ The tickets whose branch holds origin's main (Sync.current).
+trees *List[Text] = []  \ The tickets with a worktree here (Sync.trees).
+branched *List[Text] = []  \ The tickets with a branch, here or on origin (Sync.branched).
 grabFrom *Text = ""  \ The column a carried card was grabbed from.
 ------------------------------------------------------------------------
 `j`: a column's key typed so far, and the cursor as it was before, to go
@@ -225,7 +227,8 @@ cardLines = (title Text, w Integer, mark Text, tail Text) -> {
 ------------------------------------------------------------------------
 A card by its slug, in the column of a status, with its tag: a claimed
 one's handle, else the handle of the station it's assigned to, and
-why it's blocked (stateOf), ` [handle: design]`, ` [paused]`. Its
+why it's blocked (stateOf), ` [handle: design]`, ` [paused]`; then ` ⎇`
+when work is kept on it, a worktree or a branch (keptStyled). Its
 bullet: `✓ ` in Done, and in Review or Accepted when its branch holds
 main (it needs no rebase); else `! ` when it depends on others landing;
 else `* ` when this station claims it, and `- `.
@@ -235,7 +238,8 @@ cardOf = (slug Text, w Integer, status Text) -> {
   says = stateOf(slug)
   to = assignedHandle(slug)
   who = if (to == "") says else if (says == "") to else "#{to}: #{says}"
-  tail = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
+  tag = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
+  tail = if (kept(slug)) "#{tag} ⎇" else tag
   own = i >= 0 and List.at(claimOwn, i) == true
   mark = if (checked(slug, status)) "✓ " else if (dependsOf(slug) != "") "! " else if (own) "* " else "- "
   title = titleOf(slug)
@@ -326,6 +330,9 @@ assignedHandle = (slug Text) -> {
   if (to == "") "" else if (k < 0) to else List.at(knownHandles, k) as Text
 }
 
+\ Whether work is kept on a ticket: a worktree here, or a branch here or on origin.
+kept = (slug Text) -> List.contains(trees, slug) or List.contains(branched, slug)
+
 checked = (slug Text, status Text) -> {
   status == "done" or ((status == "review" or status == "accepted") and List.contains(current, slug))
 }
@@ -341,6 +348,19 @@ checkStyled = (slug Text, status Text, ls List[Text]) -> {
   colour = if (status == "done") "32" else "97"
   if not checked(slug, status) or at < 0 { ls } else {
     List.concat(["#{Text.take(first, at)}\u{1b}[#{colour}m✓\u{1b}[39m#{Text.from(first, at + 1)}"], List.from(ls, 1))
+  }
+}
+
+------------------------------------------------------------------------
+A card's `⎇` as it shows: green for a worktree here, yellow for a branch
+alone. Only its colour is reset after it, as the `✓`'s is.
+------------------------------------------------------------------------
+keptStyled = (slug Text, ls List[Text]) -> {
+  l = List.last(ls) as Text
+  at = Text.index_of(l, "⎇")
+  colour = if (List.contains(trees, slug)) "32" else "33"
+  if not kept(slug) or at < 0 { ls } else {
+    List.append(List.take(ls, List.size(ls) - 1), "#{Text.take(l, at)}\u{1b}[#{colour}m⎇\u{1b}[39m#{Text.from(l, at + 1)}")
   }
 }
 
@@ -563,7 +583,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   repeat while k < List.size(cards) and List.size(out) < space {
     slug = List.at(cards, k) as Text
     ls List[Text] = cardOf(slug, cw, status)
-    plain List[Text] = dependStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls)))
+    plain List[Text] = keptStyled(slug, dependStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls))))
     from = List.size(out)
     under = pointed >= from and pointed < from + List.size(ls)
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else if highlit(slug) { "\u{1b}[30;46m" } else if under { "\u{1b}[90m" } else { "" }
@@ -2129,6 +2149,17 @@ begin! = {
     current <- cs
     if grabbed == "" { paint! }
   }
+  \ A card's `⎇` lengthens its tag: its height may change.
+  sub Sync.trees, (ts List[Text]) -> {
+    trees <- ts
+    forgetHeights!
+    if grabbed == "" { paint! }
+  }
+  sub Sync.branched, (bs List[Text]) -> {
+    branched <- bs
+    forgetHeights!
+    if grabbed == "" { paint! }
+  }
   sub Terminal.size, (columns: Integer, rows: Integer) -> {
     width <- columns
     height <- rows
@@ -2161,7 +2192,7 @@ statuses named, and the end.
 ------------------------------------------------------------------------
 `--watch [status…]`: the board as `--print` writes it, then again each
 time it changes, each print ending with a line `.`. It only reads: no
-git, no writes.
+git, no writes, so no card's `⎇` (Sync.trees, read with a sync).
 ------------------------------------------------------------------------
 watched *List[Text] = []
 watchText *Text = ""

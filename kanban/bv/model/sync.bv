@@ -215,11 +215,43 @@ with each sync and poll, the branches it no longer has dropped.
 
 current! = {
   fetched Integer = code!(["fetch", "-q", "--prune", remote, "+refs/heads/main:refs/remotes/#{remote}/main", "+refs/heads/t/*:refs/remotes/#{remote}/t/*"])
+  \ What's kept first, so a card's `✓` never shows before its `⎇`.
+  kept!
   if fetched == 0 {
     refs = out!(["for-each-ref", "--contains", "refs/remotes/#{remote}/main", "--format=%(refname:lstrip=4)", "refs/remotes/#{remote}/t/"])
     now List[Text] = List.filter(Text.lines(refs)) (l) -> { l != "" }
     if now != @current { @current <- now }
   }
+}
+
+------------------------------------------------------------------------
+The tickets with work kept on them: a worktree here, its branch `t/<slug>`
+(`trees`); a branch `t/<slug>`, here or on origin as last fetched, with
+no worktree or with one (`branched`). Read with each sync and poll, after
+`current`'s fetch, and on demand (`worktrees!`, `branches!`, for the
+print): from what git holds, never from origin.
+------------------------------------------------------------------------
+@trees *List[Text] = []
+@branched *List[Text] = []
+
+kept! = {
+  ts List[Text] = @worktrees!()
+  bs List[Text] = @branches!()
+  if ts != @trees { @trees <- ts }
+  if bs != @branched { @branched <- bs }
+}
+@worktrees! = () : List[Text] -> {
+  listed = out!(["worktree", "list", "--porcelain"])
+  heads List[Text] = List.filter(Text.lines(listed)) (l Text) -> { Text.starts_with(l, "branch refs/heads/t/") }
+  slugs List[Text] = List.map(heads) (l Text) -> { Text.from(l, Text.size("branch refs/heads/t/")) }
+  return List.sort(slugs)
+}
+@branches! = () : List[Text] -> {
+  refs = out!(["for-each-ref", "--format=%(refname)", "refs/heads/t/", "refs/remotes/#{remote}/t/"])
+  slugs List[Text] = List.map(List.filter(Text.lines(refs)) (l Text) -> { l != "" }) (l Text) -> {
+    if (Text.starts_with(l, "refs/heads/t/")) Text.from(l, Text.size("refs/heads/t/")) else Text.from(l, Text.size("refs/remotes/#{remote}/t/"))
+  }
+  return List.sort(List.unique(slugs))
 }
 
 ------------------------------------------------------------------------

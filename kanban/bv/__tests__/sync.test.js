@@ -190,12 +190,38 @@ describe('the board\'s sync', () => {
     expect(lines.slice(0, 4)).toEqual([
       '«‹Review 1 / 2                              »    Done 1',
       '───────────────────────────────────────────   ───────────────────────────────────────────',
-      '«✓ Beta                                     »   ✓ Alpha',
+      // Beta's branch is on origin: its `⎇`.
+      '«✓ Beta ⎇                                   »   ✓ Alpha',
       '- gamma  (not found here: no ticket file in',
     ]);
     const last = painted[painted.length - 1];
     expect(last).toContain('\x1b[97m✓\x1b[39m\x1b[7m Beta');
     expect(last).toContain('\x1b[32m✓\x1b[39m Alpha');
+  });
+
+  it('a card with work kept on it ends in `⎇`: green for a worktree here, yellow for a branch alone, here or on origin', async () => {
+    // Alpha's worktree, here; beta's and gamma's branches, origin's (the case above).
+    git(kanban, 'worktree', 'add', '-q', join(root, 'alpha-tree'), '-b', 't/alpha');
+    painted.length = 0;
+    intervals[0].fn();
+    await until(() => painted.some((p) => p.includes('\x1b[32m⎇')));
+    let lines = await screen();
+    expect(lines.slice(2, 3)).toEqual(['«✓ Beta ⎇                                   »   ✓ Alpha ⎇']);
+    const last = painted[painted.length - 1];
+    expect(last).toContain('Alpha \x1b[32m⎇\x1b[39m');
+    expect(last).toContain('Beta \x1b[33m⎇\x1b[39m\x1b[7m');
+    // Its worktree gone, its branch kept: yellow; its branch gone too: nothing.
+    git(kanban, 'worktree', 'remove', join(root, 'alpha-tree'));
+    painted.length = 0;
+    intervals[0].fn();
+    await until(() => painted.some((p) => p.includes('Alpha \x1b[33m⎇')));
+    expect(painted[painted.length - 1]).toContain('Alpha \x1b[33m⎇\x1b[39m');
+    git(kanban, 'branch', '-q', '-D', 't/alpha');
+    painted.length = 0;
+    intervals[0].fn();
+    await until(() => painted.some((p) => !p.includes('Alpha \x1b[33m')));
+    lines = await screen();
+    expect(lines.slice(2, 3)).toEqual(['«✓ Beta ⎇                                   »   ✓ Alpha']);
   });
 
   it('an edit not committed that origin also made is merged card by card over the rebase, and nothing left unmerged', async () => {
