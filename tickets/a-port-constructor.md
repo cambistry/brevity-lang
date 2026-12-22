@@ -8,7 +8,7 @@ depends_on: an-inner-actor-names-the-actor-around-it-by-its-root-path
 `notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A port is a boundary", from `inter-actor-piping`.
 
 ```brevity
-@Worker = (name Text) -> port {
+@Worker = (name Text) -> port *{
   @run = (report (Text) -> ()) -> {
     report(name + " is done")
   }
