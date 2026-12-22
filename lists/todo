@@ -1,3 +1,5 @@
+a-declared-type-over-an-if-or-an-instance-call-replying-an-actor-isn-t-asked
+a-declared-shape-with-a-slot-missing-compiles
 a-forwarded-reply-s-named-value-into-a-remote-service-s-call-isn-t-dropped
 an-instance-call-replying-several-values-passed-on-as-a-class-s-reply-errors
 a-cell-typed-to-a-writer-replying-self-silent-or-nothing-takes-no-lambda
