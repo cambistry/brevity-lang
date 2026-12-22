@@ -74,3 +74,54 @@ then a new actor per evaluation on js, erlang and rust, with the ticket's runtim
    a cell not its own writes, 2026-12-21).
 
 Into a note before it closes (the 12-19 constructor note's open "anywhere" made concrete).
+
+## Done
+
+- `*{ … }` / `actor { … }` parses as a primary wherever an expression stands, a call's receiver
+  included (`*{ … }.get()`); a `*` before `{` is never a product (`if (b) *{ … }`).
+- The parser declares its members as a class of no writable name (`Lit__N`, `literal`), in the
+  actor body it's written in. src/names.js resolves its body where it's written; what it reads of
+  the function around it (params, locals, a lambda's params, at any depth of literals) are its
+  captures. Once typed, src/actor_literals.js makes each capture a param of that class, typed as
+  the typer found it, and the literal that class's construction: a new actor per evaluation.
+  Classes declared in a literal resolve in its scope too.
+- Two erlang gaps `main` has for named classes too, fixed: a call on a local function's reply
+  (`mk(1).get()`, `mk = (n) -> C(n, k)`) took the packed reply as the pid; a call on a union of
+  the file's own classes (`if (b) A() else B()`) went out as a remote send.
+- Decision 4 (a body's cell read live) isn't built: refused by name, filed as
+  `an-actor-literal-reads-a-body-s-cell-live`. Decision 3's family checks on a local constructor:
+  `a-local-constructor-is-a-class-for-the-family-checks`. A constructor given as an arg
+  (`use0((n Integer) -> *{ … })`, the ticket's `go2`) fails as any function value given for an
+  `Actor` or constructor-profile param does on `main` (`$new` sent to it):
+  `a-constructor-given-as-an-arg-is-called-as-the-function-it-is`; the arg case tested is a
+  literal given directly (`use0(*{ … })`).
+- Note: `notes/an-actor-literal-is-a-value-anywhere-2026-12-22.md`.
+- Test: `classes/actor_literal_value.test.js`.
+
+### Probed
+
+| Shape | main (js / erlang / rust) | branch js | branch erlang | branch rust |
+|---|---|---|---|---|
+| local fn `mk = (n) -> *{ n + k }`, `mk(1).get() + mk(2).get()` | parse error | 5 | 5 | 5 |
+| literal as an arg, `use0(*{ … k })` | parse error | 4 | 4 | 4 |
+| block body `return *{ … start }`, `F(5)` | parse error | 10 | 10 | 10 |
+| `if (b) *{ … } else *{ … }`, both paths | parse error | 1, 2 | 1, 2 | 1, 2 |
+| bound in a body, two evaluations each with a cell | parse error | 21 (apart) | 21 | 21 |
+| bound, two handlers, `return a.get(), a.tag()` | parse error | `[7,'t']` | same | same |
+| class declared in a literal reading a capture; literal in a literal's handler | parse error | 82 | 82 | 82 |
+| local constructor in a class's handler (`seed`, `n`, `m`) | parse error | 111 | 111 | 111 |
+| literal reading a file cell | parse error | 3 | 3 | 3 |
+| guard `if (b) { return *{ … }.get() }` | parse error | 1 | 1 | 1 |
+| typed bind `a Actor = *{ … }` | parse error | 6 | 6 | 6 |
+| named reply `@pair = { return lo: k, hi: k + 1 }` | parse error | `{lo,hi}` tagged | same | same |
+| a function's whole value `{ *{ … }.get() }` | parse error | 8 | 8 | 8 |
+| in a loop body, a capture per iteration | parse error | 6 | 6 | 6 |
+| lambda to `over` answering literals, then `.get()` each | parse error | `[10,20]` | — | — |
+| body cell read by a literal | parse error | refused | refused | refused |
+| a constructor lambda given as an arg (`go2` as written) | parse error | `$new` to the lambda | — | — |
+| named class from a local fn, `.get()` (no literal) | 2 / error / 2 | 2 | 2 | 2 |
+| `if (b) A() else B()`, `.get()` (no literal) | 1 / sends out / 1 | 1 | 1 | 1 |
+| instance made in a handler, replied out, called | error / — / 0 | same | — | same: filed |
+
+Not probed: the deferred path (`~>`) on a literal's handler; the browser beyond the test file
+(passes); `over` with literals on erlang and rust.
