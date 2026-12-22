@@ -2285,24 +2285,61 @@ ${dispatchInner}
 %% A request to a \`use\` name of ours (\`:Svc\`, \`:File:2:read\`): sent on under the name our parent
 %% knows it by (\`svc.bv\`, \`File:2:read\`), and its reply relayed back from the \`to\` it named
 %% (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
-bv_use_relay_(Message, <<":", _/binary>> = To, From) when is_binary(From), From =/= <<>> ->
+%% A subscription stays open, each reply relayed, until an ex ends it; the caller's \`$unsub\` of it
+%% (its id, its \`to\`) goes out as the relay's, and it hears no more.
+bv_use_relay_(Message, To, From) ->
+    case bv_use_sub_reply_(Message) of
+        relayed -> relayed;
+        none -> bv_use_relay_req_(Message, To, From)
+    end.
+%% A later reply to a subscription relayed (read_loop takes it): back under the caller's.
+bv_use_sub_reply_(Message) ->
+    case {maps:is_key(<<"op">>, Message), get({bv_use_sub_, maps:get(<<"id">>, Message, null)})} of
+        {false, {Cid_, Cfr_, Key_}} ->
+            Back_ = (maps:without([<<"id">>, <<"to">>, <<"fr">>], Message))#{<<"id">> => Cid_, <<"to">> => Cfr_},
+            io:put_chars([json_line_(bv_reply_from_(Back_)), $\n]),
+            case maps:is_key(<<"ex">>, Message) of
+                true -> erase({bv_use_sub_, maps:get(<<"id">>, Message)}), erase({bv_use_key_, Key_});
+                false -> ok
+            end,
+            relayed;
+        _ -> none
+    end.
+bv_use_relay_req_(Message, <<":", _/binary>> = To, From) when is_binary(From), From =/= <<>> ->
     case catch bv_opre_split_(To) of
         [self, Head_ | Rest_] when is_binary(Head_) ->
             case bv_use_source_(Head_) of
                 none -> none;
                 Src_ ->
-                    Id_ = integer_to_binary(bv_next_seq_()),
-                    Out_ = (maps:without([<<"id">>, <<"to">>, <<"fr">>], Message))#{<<"id">> => Id_, <<"to">> => bv_opre_join_([Src_ | Rest_]), <<"fr">> => <<":">>},
-                    io:put_chars([json_line_(bv_reply_from_(Out_)), $\n]),
-                    {_, R_} = bv_await_line_(Id_),
-                    %% Its \`fr\` is the \`to\` the request named, as any reply's (bv_reply_from_).
-                    Back_ = (maps:without([<<"id">>, <<"to">>, <<"fr">>], R_))#{<<"id">> => maps:get(<<"id">>, Message, <<>>), <<"to">> => From},
-                    io:put_chars([json_line_(bv_reply_from_(Back_)), $\n]),
-                    relayed
+                    At_ = bv_opre_join_([Src_ | Rest_]),
+                    Op_ = maps:get(<<"op">>, Message, null),
+                    Cid_ = maps:get(<<"id">>, Message, <<>>),
+                    Key_ = {From, Cid_, To},
+                    case Op_ =:= <<"$unsub">> andalso get({bv_use_key_, Key_}) of
+                        Open_ when is_binary(Open_) ->
+                            erase({bv_use_key_, Key_}), erase({bv_use_sub_, Open_}),
+                            erase({bv_reply_from, From, Cid_}), erase({bv_unsub_from, From, Cid_}),
+                            Out_ = (maps:without([<<"id">>, <<"to">>, <<"fr">>], Message))#{<<"id">> => Open_, <<"to">> => At_, <<"fr">> => <<":">>},
+                            io:put_chars([json_line_(bv_reply_from_(Out_)), $\n]),
+                            relayed;
+                        _ ->
+                            Id_ = integer_to_binary(bv_next_seq_()),
+                            Out_ = (maps:without([<<"id">>, <<"to">>, <<"fr">>], Message))#{<<"id">> => Id_, <<"to">> => At_, <<"fr">> => <<":">>},
+                            io:put_chars([json_line_(bv_reply_from_(Out_)), $\n]),
+                            {_, R_} = bv_await_line_(Id_),
+                            %% Its \`fr\` is the \`to\` the request named, as any reply's (bv_reply_from_).
+                            Back_ = (maps:without([<<"id">>, <<"to">>, <<"fr">>], R_))#{<<"id">> => Cid_, <<"to">> => From},
+                            io:put_chars([json_line_(bv_reply_from_(Back_)), $\n]),
+                            case (Op_ =:= <<"$sub">> orelse Op_ =:= <<"$sub.">>) andalso not maps:is_key(<<"ex">>, R_) of
+                                true -> put({bv_use_sub_, Id_}, {Cid_, From, Key_}), put({bv_use_key_, Key_}, Id_);
+                                false -> ok
+                            end,
+                            relayed
+                    end
             end;
         _ -> none
     end;
-bv_use_relay_(_, _, _) -> none.
+bv_use_relay_req_(_, _, _) -> none.
 ${useSourceRows}bv_use_source_(_) -> none.
 
 %% A reply of one null value is tagged; null untagged is no reply.
@@ -2423,6 +2460,9 @@ read_loop() ->
     case bv_next_line_() of
         eof -> ok;
         {line, Message} ->
+                    case bv_use_sub_reply_(Message) of
+                    relayed -> ok;
+                    none ->
                     case maps:find(<<"re">>, Message) of
                         ${newReplyHandler};
                         error ->
@@ -2462,6 +2502,7 @@ read_loop() ->
                             end
                             end
                         end
+                    end
                     end,
                     read_loop()
     end.`;

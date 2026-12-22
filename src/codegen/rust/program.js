@@ -4048,6 +4048,8 @@ ${captureMethod}
         }
     }
     fn bv_receive(&mut self, message: &Value) {
+        // A later reply to a subscription relayed by a \`use\` name (bv_use_relay).
+        if message.get("op").is_none() && self.bv_use_relay(message) { return; }
         // A bracketed \`to\`, \`fr\` or \`ty\` is malformed: rejected, never routed.
         if bv_bad_address(message) {
             let op = message.get("op").and_then(|o| o.as_str().map(str::to_string).or_else(|| o.as_array().and_then(|a| a.last()).and_then(|v| v.as_str()).map(str::to_string)));
@@ -4108,6 +4110,22 @@ ${(G.ctx.armMethods || []).join('\n\n')}
         let _ = message;
         false
     }` : `
+        // A subscription stays open, each reply relayed, until an ex ends it; the caller's \`$unsub\`
+        // of it (its id, its \`to\`) goes out as the relay's, and it hears no more.
+        if message.get("op").is_none() {
+            let rid = message.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let Some(open) = self.state.get(&format!("__usesub:{}", rid)).cloned() else { return false };
+            let Value::Object(mut back) = message.clone() else { return false };
+            back.insert("id".to_string(), open.get(0).cloned().unwrap_or(json!("")));
+            back.insert("to".to_string(), open.get(1).cloned().unwrap_or(json!("")));
+            back.remove("fr");
+            if back.contains_key("ex") {
+                self.state.remove(&format!("__usesub:{}", rid));
+                self.state.remove(&format!("__usekey:{}", open.get(2).and_then(|k| k.as_str()).unwrap_or("")));
+            }
+            let _ = self.binding.send(Value::Object(back));
+            return true;
+        }
         let sources: &[(&str, &str)] = &[${(G.ctx.useSources || []).map(([n, src]) => `(${JSON.stringify(n)}, ${JSON.stringify(src)})`).join(', ')}];
         let Some(to) = message.get("to").and_then(|v| v.as_str()).filter(|t| t.starts_with(':')).map(String::from) else { return false };
         let from = message.get("fr").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -4115,10 +4133,26 @@ ${(G.ctx.armMethods || []).join('\n\n')}
         let toks = bv_local_tokens(&to);
         let Some(src) = toks.first().and_then(|h| sources.iter().find(|(n, _)| n == h)).map(|(_, s)| s.to_string()) else { return false };
         let Value::Object(mut out) = message.clone() else { return false };
+        let at = std::iter::once(src).chain(toks[1..].iter().cloned()).map(|t| bv_opre_quote(&t)).collect::<Vec<_>>().join(":");
+        let op = message.get("op").and_then(|o| o.as_str()).unwrap_or("").to_string();
+        let cid = message.get("id").cloned().unwrap_or(json!(""));
+        let key = format!("{}\u{0}{}\u{0}{}", from, cid.as_str().unwrap_or(""), to);
+        if op == "$unsub" {
+            if let Some(open) = self.state.remove(&format!("__usekey:{}", key)) {
+                let rid = open.as_str().unwrap_or("").to_string();
+                self.state.remove(&format!("__usesub:{}", rid));
+                self.binding.forget_reply_from(message);
+                out.insert("id".to_string(), json!(rid));
+                out.insert("to".to_string(), json!(at));
+                out.insert("fr".to_string(), json!(":"));
+                let _ = self.binding.send(Value::Object(out));
+                return true;
+            }
+        }
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let id = seq.to_string();
-        let at = std::iter::once(src).chain(toks[1..].iter().cloned()).map(|t| bv_opre_quote(&t)).collect::<Vec<_>>().join(":");
+        let mut ended = true;
         out.insert("id".to_string(), json!(id));
         out.insert("to".to_string(), json!(at));
         out.insert("fr".to_string(), json!(":"));
@@ -4127,7 +4161,8 @@ ${(G.ctx.armMethods || []).join('\n\n')}
         while let Some(msg) = self.bv_next_msg(&id) {
             if msg.get("op").is_none() && msg.get("id").and_then(|v| v.as_str()) == Some(id.as_str()) {
                 let Value::Object(mut back) = msg else { break };
-                back.insert("id".to_string(), message.get("id").cloned().unwrap_or(json!("")));
+                ended = back.contains_key("ex");
+                back.insert("id".to_string(), cid.clone());
                 // Its \`fr\` is the \`to\` the request named, as any reply's (Binding::send).
                 back.insert("to".to_string(), json!(from));
                 let _ = self.binding.send(Value::Object(back));
@@ -4136,6 +4171,10 @@ ${(G.ctx.armMethods || []).join('\n\n')}
             self.receive(&msg);
         }
         self.bv_waiting.pop();
+        if !ended && (op == "$sub" || op == "$sub.") {
+            self.state.insert(format!("__usesub:{}", id), json!([cid, from, key]));
+            self.state.insert(format!("__usekey:{}", key), json!(id));
+        }
         true
     }`}
 

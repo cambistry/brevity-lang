@@ -3307,6 +3307,12 @@ bv_await_line_loop_(To, Id) ->
                     case bv_reply_to_(M_, To, Id) of
                         true -> bv_reply_kind_(M_);
                         false ->
+                            %% A reply to a subscription relayed by a \`use\` name, its \`ex\` too, goes back
+                            %% as it comes, in the order it came (bv_use_sub_reply_).
+                            Relayed_ = not maps:is_key(<<"op">>, M_) andalso get({bv_use_sub_, maps:get(<<"id">>, M_, null)}) =/= undefined,
+                            case Relayed_ of
+                                true -> (bv_mod_()):bv_use_sub_reply_(M_), bv_want_line_(), bv_await_line_loop_(To, Id);
+                                false ->
                             case maps:is_key(<<"re">>, M_) of
                                 %% Another reply isn't this wait's: it's queued for the idle loop, which may
                                 %% be waiting on it (the reply to a construction made as the file starts).
@@ -3319,6 +3325,7 @@ bv_await_line_loop_(To, Id) ->
                                         %% A call served while this waits may itself wait, and queue this wait's reply.
                                         _ -> (bv_mod_()):dispatch(M_), bv_await_queued_(To, Id)
                                     end
+                            end
                             end
                     end
             end;
@@ -4135,6 +4142,6 @@ ${RUNTIME}`;
 const RUNTIME_IMPORT = `-import(brevity_rt, [${RUNTIME_FUNCTIONS.join(', ')}]).`;
 
 // What brevity_rt calls back in an actor's module: each generated module exports these.
-const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_rooted_pid_/1', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'bv_unwire_payload/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2'];
+const RUNTIME_CALLBACKS = ['bv_lambda_arm_/2', 'bv_rooted_pid_/1', 'bv_type_name/1', 'bv_type_fields/1', 'bv_type_tys/1', 'bv_type_dflt/1', 'bv_forward_ty_/2', 'bv_class_site/1', 'bv_source_key/1', 'bv_read_/2', 'bv_run_as_/3', 'bv_unwire_reply/2', 'bv_unwire_payload/2', 'dispatch/1', 'bv_block_info_/1', 'bv_block_base_class_/1', 'bv_block_remote_/1', 'bv_wire_in_/6', 'bv_block_instance_/1', 'bv_inherited_ty_/2', 'bv_fn_ty_/2', 'bv_inherited_owner_/2', 'bv_cell_ty_/2', 'bv_use_sub_reply_/1'];
 
 export { RUNTIME_CALLBACKS, RUNTIME_MODULE, RUNTIME_IMPORT, RESERVED_ERL_VARS, erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp, erlExKey };

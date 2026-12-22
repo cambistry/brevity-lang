@@ -1262,6 +1262,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   #_aside = new WeakMap()
   #_newPending = new Map()
   #_testFwd = new Map()
+  // Each subscription relayed by a \`use\` name, by its caller, id and \`to\`: the relay's id.
+  #_useSubs = new Map()
   #_cellSubs = new Map()
   #nextId = 0
   // Calls that never leave us (to an actor we hold, to ourselves) take a local id
@@ -2285,10 +2287,10 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
         if (_born) { _born._receive({ ...message, to: _toks.length > _n ? _opre_join([null, ..._toks.slice(_n)]) : undefined }); return; }
       }
     }` : ''}
-    if (this.#_testFwd.has(message.id)) {
+    if (!('op' in message) && this.#_testFwd.has(message.id)) {
       const cb = this.#_testFwd.get(message.id);
-      this.#_testFwd.delete(message.id);
-      cb(message);
+      // One that stays (a subscription's) says so.
+      if (cb(message) !== true) this.#_testFwd.delete(message.id);
       return;
     }${!actor.name && Object.keys(useNames).length ? `
     // A request to a \`use\` name of ours (\`:Svc\`, \`:File:2:read\`): sent on under the name our parent
@@ -2298,15 +2300,32 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
       const _toks = _bv_local_tokens(message.to);
       const _dep = ${JSON.stringify(useNames)};
       if (_toks.length && Object.hasOwn(_dep, _toks[0])) {
-        const _id = String(++this.#nextId);
         const { id: _cid, fr: _cfr } = message;
+        const { _route, _scope, ...out } = message;
+        const _at = _opre_join([_dep[_toks[0]], ..._toks.slice(1)]);
+        // A subscription stays open, each reply relayed, until an ex ends it; the caller's \`$unsub\`
+        // of it (its id, its \`to\`) goes out as the relay's, and it hears no more.
+        const _key = JSON.stringify([_cfr, _cid, message.to]);
+        const _open = message.op === '$unsub' ? this.#_useSubs.get(_key) : undefined;
+        if (_open !== undefined) {
+          this.#_useSubs.delete(_key);
+          this.#_testFwd.delete(_open);
+          this.#_replyFrom.delete(_cfr + '|' + _cid);
+          this.#binding.post({ ...out, id: _open, to: _at, fr: ':' });
+          return;
+        }
+        const _sub = message.op === '$sub' || message.op === '$sub.';
+        const _id = String(++this.#nextId);
         // Its \`fr\` is the \`to\` the request named, as any reply's (#_withReplyFrom).
         this.#_testFwd.set(_id, (reply) => {
           const { id: _r, to: _t, fr: _f, ...rest } = reply;
-          this.#binding.post({ ...rest, id: _cid, to: _cfr });
+          // An \`$unsub\`'s answer is from where it named (its subscription's \`to\`).
+          this.#binding.post({ ...rest, id: _cid, to: _cfr, ...(message.op === '$unsub' ? { fr: message.to } : {}) });
+          if (_sub && !('ex' in reply)) return true;
+          if (_sub) this.#_useSubs.delete(_key);
         });
-        const { _route, _scope, ...out } = message;
-        this.#binding.post({ ...out, id: _id, to: _opre_join([_dep[_toks[0]], ..._toks.slice(1)]), fr: ':' });
+        if (_sub) this.#_useSubs.set(_key, _id);
+        this.#binding.post({ ...out, id: _id, to: _at, fr: ':' });
         return;
       }
     }` : ''}${!actor.name && ctx.readsOuter ? `
