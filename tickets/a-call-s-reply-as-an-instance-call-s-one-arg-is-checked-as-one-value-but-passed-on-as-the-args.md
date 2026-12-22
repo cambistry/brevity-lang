@@ -104,3 +104,39 @@ replies the same ex on rust on main (js 7). Filed:
 1. `g(two())` replies `1` on every target; a runtime test.
 2. Keep `forwarded`'s refusal (all named, no positional for `x`): that's a count, not a dropped field.
 3. The `List.map` forwarding shape in the test, once the filed rust bug is fixed (or fix it here).
+
+### Answered (2026-12-22)
+
+1. **`g(two())` replies `1` on every target.** A named value the callee takes no param for is
+   dropped, in the check (`src/validate.js` `extractCallArgs` marks a forwarded reply's names;
+   `clauseAccepts` lets one no param takes pass) and in the lowering (`src/as_check.js`
+   `takenNames`: an own function's named params, or an instance's of a class here by the
+   receiver's type; a named rest takes every name). Runtime test, `@dropped` and
+   `@droppedOnInstance`, in `functions/reply_as_args.test.js`.
+2. **`forwarded`'s refusal is kept:** all named, no positional for `x`, still "Got 0
+   positional, named: a, b" (the compile test stands).
+3. **The `List.map` shape is in the test** (`@inMap`, `["y"]`): its rust bug
+   (`rust-a-destructure-in-a-list-function-s-lambda-replies-null`) is landed.
+
+Green on js, erlang, rust and browser (20); the js project green (10009). One commit.
+
+#### Probed (2026-12-22)
+
+Run on js, erlang and rust (a scratch test; `main` af01473c2 in a scratch worktree).
+`h = (x Integer) -> x`, `two = () -> (1, k: 2)`, `Box.keepOne! = (x Integer)`, `R = (x Integer) -> *{…}`.
+
+| shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `h(two())`, the handler's whole value | ex / 1 / 1 | 1 |
+| `return h(two())` | ex / 1 / 1 | 1 |
+| `v Integer = h(two())` | ex / 1 / 1 | 1 |
+| `if k > 0 { return h(two()) }` | ex / 1 / 1 | 1 |
+| `f = () -> h(two())` | ex / 1 / 1 | 1 |
+| in a class's function | 1 / ex / 1 | 1 |
+| `b.keepOne!(two())`, an instance | 1 / 1 / ex | 1 |
+| `b.keepOne!(j.pair())`, another actor's reply | 1 / 1 / ex | 1 |
+| `R(two())`, a constructor | 1 / `[1, { k: 2 }]` / 1 | 1 |
+| `List.map([1], (i Integer) -> h(two()))` | ex / `[1]` / `[1]` | `[1]` |
+
+Not probed: a forwarded reply into a remote service's call over opre (its params aren't known
+here, so its named values are sent on).
