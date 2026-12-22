@@ -70,3 +70,15 @@ none              children: []                            ty: { children: ['%t',
 The element writers (js, erlang, rust), the browser host's reader and the DOM/xml fixtures change
 to it; then the erlang and rust readers take the same walk, with a test per reader of the three
 rows, the `re` side too.
+
+## Blocked
+
+Paused 2026-12-22: set aside for `a-card-marks-a-ticket-with-a-branch-or-worktree` at the user's
+word. Done on `t/the-reader-takes-an-unreduced-inner-ty` (two `WIP:` commits): the js reader
+(`_bv_inner_unreduced`); `children` and an attr's live parts tagged as a List
+(`listTag`, src/codegen/dom_new_ty.js, shared by every target's writer); the xml and live-text
+fixtures to the decided form. Green: the js project (10004); the element tests on erlang and
+rust. Red: the dom project, the browser host's reader of `children` (closure_child,
+reactive_element, onclick, style, attributes, xml_text_interpolation: 32 tests). Next: the
+browser host's `$new` reader takes a lone child and a List tag; then the erlang and rust readers'
+walk, and a test per reader of the three rows, `re` too.
