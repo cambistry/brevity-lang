@@ -23,3 +23,10 @@ actor, a capture set placed, a `typeEnc`-family field read.
 - The node shapes for an arm and a closure construction proposed in the note, for the user.
 
 No generated code changes.
+
+## Blocked
+
+2026-12-22: its note, `notes/codegen-decides-nothing-2026-12-22.md`, is on no ref: not on `main`,
+origin or any branch, and not in the main checkout. The inventory's places ("Where") and the
+proposed node shapes are the note's, and this is central design (no defaults): it waits for the
+note to be pushed to `main`. Nothing done; no branch.
