@@ -1,7 +1,6 @@
 ---
 created: 2026-12-19
 assigned: Chriss-Mac-mini
-blocked: design
 ---
 # An instance names the actor holding it by its root path
 
@@ -59,3 +58,14 @@ Next, once answered: a worktree from `main`. Per A: root an instance's own funct
 creation on js, then erlang and rust. Drop the `..` rewrites both ways. Test: two levels deep, a
 construction's arg, a field of a value passed in, one kept and called later, and an instance with an
 arm of the file's lambda's name.
+
+## Decision
+
+2026-12-22, with the user: **A**, all in this ticket, on every target. An instance writes its own
+function values at its root path from creation (`#<:~Box:1:r:@0>`, `_rootPath()` + its arm), and
+a call through one of its own is recognised by that path; a value passed in keeps its spelling
+(`#<:r:@0>` at every depth). Both halves are one rule (notes/addresses-are-rooted-at-the-file-2026-12-19.md):
+the file's value unrewritten is safe only once an instance's own are rooted, or a same-named arm
+in the instance would take a call meant for the file's. `#<..:`, `bv_fn_down_`/`bv_fn_up_`, js
+`#_down`/`#_fnUp` and the rooting in `_fromChild` all go. The erlang leak (a value passed two
+instances deep and replied out of the file coming back `#<..:back:@0>`) is fixed by it.
