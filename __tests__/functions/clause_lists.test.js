@@ -799,6 +799,108 @@ describe('a value that isn\'t a function is not called — compile errors', () =
   });
 });
 
+describe('a value that isn\'t a function has no reference — compile errors', () => {
+  it('an Integer param, bound', () => {
+    expect(() => compileSource(`
+      @r = (k Integer) -> {
+        h = &k
+        return 1
+      }
+    `)).toThrow("'&k': 'k' is an Integer, which isn't a function");
+  });
+
+  it('a Text param, replied', () => {
+    expect(() => compileSource(`
+      @r = (k Text) -> &k
+    `)).toThrow("'&k': 'k' is a Text, which isn't a function");
+  });
+
+  it('an Integer param, passed to a function param', () => {
+    expect(() => compileSource(`
+      ap = (f (Integer) -> (Integer)) -> f(1)
+      @r = (k Integer) -> ap(&k)
+    `)).toThrow("'&k': 'k' is an Integer, which isn't a function");
+  });
+
+  it('a file-level Integer', () => {
+    expect(() => compileSource(`
+      count = 3
+      ap = (f (Integer) -> (Integer)) -> f(1)
+      @r = { return ap(&count) }
+    `)).toThrow("'&count': 'count' is an Integer, which isn't a function");
+  });
+
+  it('a tuple', () => {
+    expect(() => compileSource(`
+      @r = {
+        t = (1, 2)
+        h = &t
+        return 1
+      }
+    `)).toThrow("'&t': 't' is a tuple, which isn't a function");
+  });
+
+  it('a List', () => {
+    expect(() => compileSource(`
+      @r = {
+        xs = [1]
+        h = &xs
+        return 1
+      }
+    `)).toThrow("'&xs': 'xs' is a List, which isn't a function");
+  });
+
+  it('a term', () => {
+    expect(() => compileSource(`
+      term P(n: Integer)
+      @r = (p P) -> {
+        h = &p
+        return 1
+      }
+    `)).toThrow("'&p': 'p' is a 'P', which isn't a function");
+  });
+
+  it('a union none of whose members is a function', () => {
+    expect(() => compileSource(`
+      @r = (k Integer | Text) -> {
+        h = &k
+        return 1
+      }
+    `)).toThrow("'&k': 'k' is 'Integer | Text', which isn't a function");
+  });
+
+  it('a value that may be null, bound', () => {
+    expect(() => compileSource(`
+      @s = (k Integer | null) -> {
+        h = &k
+        return 1
+      }
+    `)).toThrow("'&k': 'k' is 'Integer | null', which isn't a function");
+  });
+
+  it('a value that may be null, replied', () => {
+    expect(() => compileSource(`
+      @r = (k Text | null) -> &k
+    `)).toThrow("'&k': 'k' is 'Text | null', which isn't a function");
+  });
+
+  it('a function that may be null is one', () => {
+    expect(() => compileSource(`
+      @r = (k ((Integer) -> (Integer)) | null) -> &k
+    `)).not.toThrow();
+  });
+
+  it("a term's own name", () => {
+    expect(() => compileSource(`
+      term P(n: Integer)
+      @r = {
+        h = &P
+        return 1
+      }
+    `)).toThrow("'&P': 'P' is a term, which isn't a function");
+  });
+});
+
 // A clause's body is checked with the name it binds, as written.
 describe('overloads in parens — a clause body is checked', () => {
   it('a bind of a bound head', () => {

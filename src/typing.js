@@ -23,7 +23,7 @@ import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import {
   intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
-  genericOf, unionOf, members, replyUnionOf, isUnion,
+  genericOf, unionOf, members, replyUnionOf, isUnion, show,
 } from './type_enc.js';
 
 // A tuple of entries no declaration gives: a rest param's, and what the compiler holds a whole
@@ -42,6 +42,9 @@ const STATEMENTS = new Set([
 const LEAVES = new Set(['NoMatch', 'Fail', 'Decline', 'LabelInvoke']);
 // The types of values that aren't called: a scalar's, a tuple's.
 const VALUE_TYPES = new Set(['Integer', 'Text', 'Boolean', 'Decimal', 'Float', 'Blob', 'GraphemeText', 'Timestamp', 'Duration', TUPLE]);
+const isListTy = (t) => Array.isArray(t) && t[0] === '%t' && t[1] === 'List';
+// A value that isn't a function, as an error names it: `an Integer`, `a tuple`, `a List`.
+const shownValue = (t) => (isShape(t) || t === 'Tuple' ? 'a tuple' : isListTy(t) ? 'a List' : `${/^[AEIOU]/.test(t) ? 'an' : 'a'} ${t}`);
 const COMPARISONS = new Set(['==', '!=', '===', '!==', '<', '>', '<=', '>=']);
 // Nodes that hold others and are no value of their own.
 const HOLDERS = new Set(['IfBranch', 'NamedArgsBag', 'TypeField', 'AsClause']);
@@ -549,7 +552,23 @@ class Typer {
 
   exprTy(e, ctx) {
     switch (e.type) {
-      case 'Identifier': case 'RefRead': case 'FnRef': case 'RefArg':
+      case 'FnRef': {
+        // A reference is to a function: a value that isn't one has none to give (a call of it
+        // says the same, below).
+        const t = this.nameTy(e, ctx);
+        // A union is one when a member may be: none is, a null among them, and it's refused as its
+        // members are. A term's own name is the term.
+        // A one-slot tuple is its slot (`[T]` is `T`).
+        const value = (m) => (Array.isArray(m) && m.length === 1 ? value(m[0])
+          : VALUE_TYPES.has(m) || isShape(m) || isListTy(m) || m === null || m === 'null' || !!this.termOf(m));
+        if (t !== undefined && members(t).every(value)) {
+          const term = this.termOf(t) && t.replace(/^:/, '');
+          const shown = isUnion(t) ? `'${show(t)}'` : term === e.name ? 'a term' : term ? `a '${term}'` : shownValue(t);
+          throw new Error(`'&${e.name}': '${e.name}' is ${shown}, which isn't a function`);
+        }
+        return t;
+      }
+      case 'Identifier': case 'RefRead': case 'RefArg':
         return this.nameTy(e, ctx);
       // A hole's reference: its function's (a live one's or a grant's, by the rules below).
       case 'closure_ref':
@@ -826,8 +845,7 @@ class Typer {
     // A value that isn't a function isn't called: a scalar or a tuple (a List says so where it's
     // read, src/validate.js). A function, \`Function\`, an actor or \`Anything\` is.
     if (t !== undefined && (VALUE_TYPES.has(t) || isShape(t))) {
-      const shown = isShape(t) || t === 'Tuple' ? 'a tuple' : `${/^[AEIOU]/.test(t) ? 'an' : 'a'} ${t}`;
-      throw new Error(`'${callee?.name ?? 'this value'}' is ${shown}, which isn't called`);
+      throw new Error(`'${callee?.name ?? 'this value'}' is ${shownValue(t)}, which isn't called`);
     }
     const sigs = isFn(t) ? fnSignatures(t) : [];
     if (sigs.length > 1) {
