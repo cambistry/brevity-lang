@@ -593,7 +593,7 @@ export function handleTypedAssign_FunctionCallExpr(s, typeEnv, fnDefs, I, lines)
       // copied first so non-shadowed outer names still resolve via
       // their SSA suffix.
       const childScope = new Map(innerSsaScopeBefore);
-      for (const fp of funcParams) childScope.set(fp.name, fp.name);
+      for (const fp of funcParams) childScope.set(fp.name, rustIdent(fp.name));
       for (const bs of bodyStmts) {
         if ((bs.type === 'TypedAssign' || bs.type === 'Assign') && bs.name) childScope.set(bs.name, rustIdent(bs.name));
       }

@@ -880,3 +880,4 @@ a-value-bound-again-at-file-level-is-an-internal-error
 a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
 an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust
 rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-bracketed
+rust-a-function-named-call-doesn-t-build

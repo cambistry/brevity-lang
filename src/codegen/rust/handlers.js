@@ -1409,7 +1409,7 @@ function genRustChildInit(actor) {
     else lines.push(`        let ${rustIdent(p.name)}: ${rustType(p.typeEnc)} = ${convertFromValue(genRustDefaulted(p, opt, paramTypes), p.typeEnc)};`);
     // Store it as state (unprefixed — parent code reads these too) before the
     // next param: a default reads the params before it from there.
-    const storeVal = p.typeEnc === 'Integer' && !p.readonly ? `bv_bigint_to_value(&${p.name})` : `json!(${p.name})`;
+    const storeVal = p.typeEnc === 'Integer' && !p.readonly ? `bv_bigint_to_value(&${rustIdent(p.name)})` : `json!(${rustIdent(p.name)})`;
     lines.push(`        self.state.insert("${stateKey(p.name)}".to_string(), ${storeVal});`);
   }
 

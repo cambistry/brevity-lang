@@ -1532,6 +1532,10 @@ function rustIdent(name) {
   // `set.val` (a protected cell's setter) has a `.` inside, too.
   name = name.replace(/\./g, '_d_').replace(/~/g, '_t_');
   if (RUST_KEYWORDS.has(name)) return `r#${name}`;
+  // `bv_` names the runtime's own (`bv_call_fn`, `bv_as`): a name of the program's is kept out of
+  // it, so `bv_call`'s method isn't the runtime's `bv_call_fn`. A `u_` name is escaped too, so no two
+  // names meet (`u_bv_call` and `bv_call`).
+  if (name.startsWith('bv_') || name.startsWith('u_')) return `u_${name}`;
   return name;
 }
 
