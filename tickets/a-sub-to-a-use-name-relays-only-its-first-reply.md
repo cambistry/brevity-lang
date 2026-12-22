@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-sub-to-a-use-name-relays-only-its-first-reply
+commit: https://github.com/cambistry/brevity-lang/commit/48d19d48f150d77d41dbc9d646051c668106ae13
 ---
 # A `$sub` to a `use` name relays only its first reply
 
