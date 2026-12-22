@@ -78,3 +78,27 @@ File's address as Text, every target.
 1. Rebase onto that ticket once it lands.
 2. A shared (non-fs) test: `List.map([1], (i Integer) : Text -> mkOne())`, `rd = () : Text -> mkOne()`,
    `rn = () : (t: Text) -> (t: mkOne())`.
+
+### Answered (2026-12-22)
+
+1. **Rebased onto `main`** (af01473c2), which holds
+   `rust-a-class-instance-from-a-function-bound-to-text-in-a-list-map-lambda-doesn-t-build`: clean.
+   `List.map([1], (i Integer) : Text -> mkOne())` builds on rust and replies `"one"`.
+2. **A shared test** (`keywords/self_as.test.js`, beside the `mkOne` steps): `rd = () : Text ->
+   mkOne()`, `rn = () : (t: Text) -> (t: mkOne())` and the `List.map` lambda, each asked:
+   `"one"`, `{ t: "one" }`, `["one"]`. Green on js, erlang, rust and browser; the fs test on js,
+   erlang and rust; the js project green (10006). Squashed to one commit.
+
+#### Probed (2026-12-22)
+
+Run on js, erlang and rust (a scratch test; `main` af01473c2 in a scratch worktree). `One` has
+`as Text = () -> "one"`; `mkOne = () -> One()`.
+
+| shape | `main` js / erlang / rust | branch, all three |
+|---|---|---|
+| `rd = () : Text -> mkOne()` | error / error / `"one/1"` | `"one"` |
+| `rn = () : (t: Text) -> (t: mkOne())` | the address, typed `:~One`, all | `{ t: "one" }` |
+| `List.map([1], (i Integer) : Text -> mkOne())` | the address / the address, `:~One` / the same | `["one"]`, `List[Text]` |
+| braced, `() : Text -> { return mkOne() }` | error / error / `"one/1"` | `"one"` |
+| a class's function, `rk = () : Text -> mkOne()` | error / error / `"one/1"` | `"one"` |
+| its own type, `own = () : One -> mkOne()`, `own().hi()` | 2, all | 2 |
