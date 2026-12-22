@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
+commit: https://github.com/cambistry/brevity-lang/commit/2e236337f60a4af73ad6edee0d618a13e97e998f
 ---
 # A function's value that is an actor, typed Text, isn't asked
 
