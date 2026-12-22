@@ -1,3 +1,4 @@
+a-value-bound-again-at-file-level-is-an-internal-error
 a-writer-s-self-reply-returned-as-a-declared-integer-compiles
 a-reference-to-a-name-that-isn-t-a-function-compiles
 a-body-s-cell-written-by-a-function-it-passes-fails-on-erlang-and-rust

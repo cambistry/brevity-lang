@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-value-bound-again-at-file-level-is-an-internal-error
+commit: https://github.com/cambistry/brevity-lang/commit/3cec0eed05666cdb429b110b53472e9085bc6a72
 ---
 # A value bound again at file level is an internal error
 
