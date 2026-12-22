@@ -22,7 +22,7 @@ The user, 2026-12-22:
 
 - **The glyph:** `⎇` (U+2387).
 - **Where:** last on the card, in the two-line list view, after its `[…]` info.
-- **Its colour:** green for a worktree here; the card's text colour for a branch only on origin.
+- **Its colour:** green for a worktree here; yellow for a branch only on origin.
   Neither, nothing.
 - **A worktree is kept here only while its ticket is in WIP** (the process rule behind it, in
   `.claude/commands/work.md`): a green glyph outside WIP is a tree to remove.
