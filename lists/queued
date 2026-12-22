@@ -7,7 +7,6 @@ a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted
 a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 an-overload-s-clauses-from-one-site-share-their-captures
-a-cell-of-a-writing-function-type-takes-no-lambda
 rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-bracketed
 a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
 a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args
