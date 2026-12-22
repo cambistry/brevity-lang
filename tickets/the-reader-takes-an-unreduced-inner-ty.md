@@ -1,7 +1,6 @@
 ---
 created: 2026-12-12
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-reader-takes-an-unreduced-inner-ty
-blocked: design
 ---
 # The reader takes an unreduced `[T]` inside a `ty`
 
@@ -54,3 +53,19 @@ Options:
 Next, either way: the erlang reader (`bv_bad_wire_`, `bv_bad_arg_ty_`, src/codegen/erlang/
 preambles.js) and rust's (`bv_bad_arg_ty`, `bv_bracketed_one`, src/codegen/rust/types.js) take
 the same walk; a test per reader of the three rows, the `re` side too.
+
+## Decision
+
+2026-12-22, with the user: **option 1.** An element's `$new` `children` is a List, and travels as
+one (notes/opre-list-tags-2026-12-10.md), as live text already does: no carve-out in the readers.
+
+```
+one child         children: 'hi'                          ty: { children: ['%t', 'List', 'Text'] }
+a reactive hole   children: '#<:~Box:1:make:@0>'          ty: { children: ['%t', 'List', ['%f', { re: ['Text'], writes: false }]] }
+several           children: ['[', '#<:~Shown:1:@0>', ']'] ty: { children: ['%t', 'List', ['Text', ['%f', …], 'Text']] }
+none              children: []                            ty: { children: ['%t', 'List'] }
+```
+
+The element writers (js, erlang, rust), the browser host's reader and the DOM/xml fixtures change
+to it; then the erlang and rust readers take the same walk, with a test per reader of the three
+rows, the `re` side too.
