@@ -75,3 +75,35 @@ rust: main `[[2,3]]` (the ticket's bug), branch `ex: error`; erlang `[2,3]`.
 1. `.one()` only where the instance call replies one value; several pass on as the reply.
 2. `return b.pair()` in the lambda in `instance_cell_reads.test.js`, `re: [2, 3]`. js errors there,
    main too: fix it or file it and name it.
+
+### Answered (2026-12-22)
+
+1. **`.one()` only of a call replying one value** (src/codegen/rust/expressions.js
+   `genRustFnReturn`): a reply's type holding several values (`replyHoldsSeveral`, src/type_enc.js:
+   a tuple of more than one, or named ones, a one-slot tuple read as its slot) isn't unpacked. One
+   that is all of the reply, an instance's dispatch, passes on whole (`BvObject::pack` of its
+   list). The review's `return b.pair()` in the lambda: `[2, 3]` on rust.
+2. **js:** a send replying several values, all of the reply, passes its tuple on as a spread does
+   (`genReBody`, `BvObject.splat`): `pl` replies `[2, 3]` on js (`ex: error` on `main`). Test
+   `@viaCtorLambdaPair`, `re: [2, 3]`, every target.
+3. Errors left, `main` too, filed `an-instance-call-replying-several-values-passed-on-as-a-class-s-reply-errors`
+   (To Do): a class handler's `return b.pair()` (js, rust), a lambda's tail `b.pair()` (js), a
+   named reply in a lambda (js).
+
+Green on js, erlang, rust and browser (`instance_cell_reads`); the js project green (10006). Rebased
+onto `main` (af01473c2), clean; squashed to one commit.
+
+#### Probed (2026-12-22)
+
+Run on js, erlang and rust (a scratch test; `main` af01473c2 in a scratch worktree). `Box` has
+`@pair = { return @n, 3 }` and `@named = { return a: @n, b: 3 }`; `K = (b Box)`; erlang is right
+in every row, on both.
+
+| shape | `main` js / rust | branch js / rust |
+|---|---|---|
+| `g = () -> { return b.pair() }`, `return g()` (the review's) | error / `[[2, 3]]` | `[2, 3]` / `[2, 3]` |
+| `g = () -> { return b.named() }` | error / `[{ a: 2, b: 3 }]` | error / `{ a: 2, b: 3 }`: filed |
+| `g = () -> { return b.n }` (the ticket's) | 2 / `[2]` | 2 / 2 |
+| a lambda's tail, `g = () -> { b.pair() }` | error / `[2, 3]` | the same: filed |
+| a class's handler, `return b.pair()` | error / error | the same: filed |
+| a file lambda, `return bx.pair()` | `[5, 3]` / `[5, 3]` | the same |
