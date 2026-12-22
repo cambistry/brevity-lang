@@ -1,6 +1,5 @@
 ---
 created: 2026-12-19
-blocked: design
 ---
 # An actor literal after an arrow in a local function, an arg, a return or an if doesn't parse
 
@@ -53,3 +52,25 @@ after `->` or anywhere an expression stands". The leaning reads that literally:
 
 Nothing is built. Next, once answered: a worktree from `main`; parse `*{` as a primary expression,
 then a new actor per evaluation on js, erlang and rust, with the ticket's runtime test.
+
+## Decision
+
+2026-12-22, with the user:
+
+1. **An actor literal is a value anywhere an expression stands:** after `->`, a body's value, a
+   `return`, an arg, an `if` branch, a bind (`a = *{ … }` in a body). Each evaluation makes a new
+   actor, closing over the call's params and locals. Only a file-level `S = *{ … }` is a
+   singleton (evaluated once).
+2. **(a) The literal is an actor, never a class:** nothing can call it to make another. Its type
+   is its interface.
+3. **(b) A function answering a new actor is a class, wherever it's bound** (`mk` local, `F`'s
+   block body returning one, `G` returning one of two: its instance type the union of what its
+   paths return, as notes/an-actor-is-an-addressed-tuple-2026-12-21.md has a class's). The family
+   checks (`k mk`) hold where the name is in scope. A constructor given as an arg has no name: no
+   family check, its instances checked by interface.
+4. **A body's cell the literal reads is read live,** as a lambda's is: in `F = (n Integer) -> { c
+   *Integer = n; a = *{ @get = { c } }; c <- 99; return a }`, `F(5).get()` is 99. The cell lives as
+   long as the actor holding it. A write to it from inside the actor is a write (a function writing
+   a cell not its own writes, 2026-12-21).
+
+Into a note before it closes (the 12-19 constructor note's open "anywhere" made concrete).
