@@ -35,3 +35,31 @@ held *(() -> (Anything)) = &g5
 Expected on every target: `re: '#<:~g5>'` (in `k` for `named`), `ty: ['%f', { re: ['Integer'],
 writes: false }]`, the value's own tag (notes/every-name-is-typed-2026-12-08.md), with a test
 beside `__tests__/cam/instance_function_values.test.js`.
+
+## Note from review of `an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust` (2026-12-22)
+
+Three more shapes where a slot's type goes out in place of the value's, the same on `main`
+(af01473c2) and that branch:
+
+```brevity
+g5 = () -> 5
+any1 = (x Anything) -> 1
+id = (f () -> (Anything)) -> f
+idU = (f () -> (Integer | Text)) -> f
+narrowArgs = (f (Integer) -> (Integer)) -> f
+Box = () -> *{
+  @wide = { return id(&g5) }
+}
+b = Box()
+@viaUnion = { return idU(&g5) }
+@contraArgs = { return narrowArgs(&any1) }
+@classWide = { return b.wide() }
+```
+
+| shape | js | erlang | rust | expected, every target |
+|---|---|---|---|---|
+| `viaUnion`, a reply declared a union | `re: [['%or', 'Integer', 'Text']]` | the same | the same | `re: ['Integer']` |
+| `contraArgs`, a value taking wider args than its slot | `args: ['Integer']` | the same | the same | `args: ['Anything'], re: ['Integer']` |
+| `classWide`, an instance's handler returning `id(&g5)` | `ex: error` | `#<:~Box:1:~g5>`, `re: ['Integer']` | the same as erlang | erlang's |
+
+Each is the value's own tag (notes/every-name-is-typed-2026-12-08.md), args as well as replies.
