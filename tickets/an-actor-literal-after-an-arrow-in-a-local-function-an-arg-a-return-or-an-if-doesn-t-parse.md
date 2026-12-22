@@ -116,7 +116,7 @@ Into a note before it closes (the 12-19 constructor note's open "anywhere" made 
 | named reply `@pair = { return lo: k, hi: k + 1 }` | parse error | `{lo,hi}` tagged | same | same |
 | a function's whole value `{ *{ … }.get() }` | parse error | 8 | 8 | 8 |
 | in a loop body, a capture per iteration | parse error | 6 | 6 | 6 |
-| lambda to `over` answering literals, then `.get()` each | parse error | `[10,20]` | — | — |
+| lambda to `over` answering literals, then `.get()` each | parse error | `[10,20]`, each tagged | same | same |
 | body cell read by a literal | parse error | refused | refused | refused |
 | a constructor lambda given as an arg (`go2` as written) | parse error | `$new` to the lambda | — | — |
 | named class from a local fn, `.get()` (no literal) | 2 / error / 2 | 2 | 2 | 2 |
@@ -124,4 +124,4 @@ Into a note before it closes (the 12-19 constructor note's open "anywhere" made 
 | instance made in a handler, replied out, called | error / — / 0 | same | — | same: filed |
 
 Not probed: the deferred path (`~>`) on a literal's handler; the browser beyond the test file
-(passes); `over` with literals on erlang and rust.
+(passes).
