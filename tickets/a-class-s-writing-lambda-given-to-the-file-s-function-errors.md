@@ -1,4 +1,5 @@
 ---
+blocked: design
 created: 2026-12-20
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-s-writing-lambda-given-to-the-file-s-function-errors
 ---
@@ -124,3 +125,11 @@ Filed: `a-file-lambda-relayed-back-to-the-file-through-an-instance-errors` (Exte
 | the file's lambda relayed back through `bb.relay` (`fromFile`) | error, all | error, all: filed |
 | `look(f)`, a function param passed bare | refused "use &f" | the same |
 | `class_fn_value_to_the_file.test.js`, every case | | pass, js / erlang / rust / browser |
+
+## Blocked
+
+2026-12-22, at the bulk landing (the user): waits on the coming restructure. Accepted, but not
+landed: its branch and `a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang` each add their own mechanism for the same call (a class's function value
+reaching the file's actor, or an actor under it), and the root-path rule (`an-inner-actor-names-the-actor-around-it-by-its-root-path`, landing now)
+replaces the routing they build on (B's js `_rootedOwn` and erlang `bv_outer_await_`/`lambdasUp` against A's `_fromChild`/`bv_up_await_`/`lambdasLeave`; B conflicts with root-path in js classes.js). Rebuilt on that rule after the restructure, with one
+mechanism for every target's call back into a class; its tests are what the rebuilt code passes.

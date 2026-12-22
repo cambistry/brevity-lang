@@ -1,4 +1,5 @@
 ---
+blocked: design
 created: 2026-12-19
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
 ---
@@ -66,3 +67,11 @@ The ticket's shape in its other places, run (js, erlang, rust), on `main` (af014
 
 Not probed: an instance inside an instance's singleton (no fixed path, `underInstance`). That's
 covered by `an-inner-actor-names-the-actor-around-it-by-its-root-path`.
+
+## Blocked
+
+2026-12-22, at the bulk landing (the user): waits on the coming restructure. Accepted, but not
+landed: its branch and the root-path branch each add their own mechanism for the same call (a class's function value
+reaching the file's actor, or an actor under it), and the root-path rule (`an-inner-actor-names-the-actor-around-it-by-its-root-path`, landing now)
+replaces the routing they build on (both rewrite js `_callRooted` (`within` here, `below` there) and erlang's routing of a value under an instance). Rebuilt on that rule after the restructure, with one
+mechanism for every target's call back into a class; its tests are what the rebuilt code passes.

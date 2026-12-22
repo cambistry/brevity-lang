@@ -1,8 +1,5 @@
-a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
-a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang
 a-value-bound-again-at-file-level-is-an-internal-error
 a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
-a-class-s-writing-lambda-given-to-the-file-s-function-errors
 a-reference-to-a-name-that-isn-t-a-function-compiles
 an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
 rust-a-function-named-call-doesn-t-build
