@@ -2192,7 +2192,7 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
   const enclosingNow = G.ctx.enclosingLocals;
   const constructsClass = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(s.value.callee.name);
   const fromChild = s.type === 'TypedAssign' && s.typeNameEnc !== undefined && s.value?.type === 'Identifier'
-    && (enclosingNow?.childActorRefs?.has(s.value.name) || !!spawnedClassOf(s.value));
+    && (enclosingNow?.childActorRefs?.has(s.value.name) || !!spawnedClassOf(s.value) || holdsAddress(s.value));
   // A call to an imported function (\`use :ping = S\`) is a request, which waits too.
   const callsImported = s.value?.type === 'FunctionCallExpr' && G.ctx.destructuredMembers?.has(s.value.callee?.name);
   // A bind typed as a class whose instances are spawned holds one: later calls on it are the instance's.

@@ -291,18 +291,36 @@ export function lowerAs(ast) {
     fn.body[fn.body.length - 1] = { type: 'Reply', fields: [{ positional: true, expr }] };
   };
 
+  // A call replying an actor, its value taken as a type of another kind (`t Text = open(…)`):
+  // the actor is asked for it.
+  const asksActor = (e, t, env) => e?.type === 'FunctionCallExpr' && !isCtorCall(e) && t !== undefined && t !== 'Anything' && t !== 'Tuple'
+    && ((held) => heldActor(held) && t !== held)(e.ty ?? inferType(e, env));
+
   const lowerField = (f, env, pre) => {
     if (f.selfReturn || f.spread || f.typeEnc === undefined) return;
     const source = f.expr ?? f.value ?? (f.name ? nameRead(f.name, f.binding)
       : f.sigil ? typed({ type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, f.binding?.ty) : null);
     if (!source || source.type === 'StateVar') return;
     if (f.typeEnc === 'Tuple' && SCALARS.has(inferType(source, env))) { delete f.typeEnc; return; }
+    const put = (value) => {
+      if (f.value !== undefined) f.value = value;
+      else if (f.sigil) { f.key = f.sigil; f.value = value; delete f.sigil; delete f.ref; }
+      else { f.expr = value; delete f.name; }
+    };
+    // A call replying an actor, its value typed as another kind (`(n Text) : Text -> open(n)`):
+    // the actor bound first, then asked, as a typed bind of the call is.
+    if (asksActor(source, f.typeEnc, env)) {
+      const actor = raw('v');
+      pre.push(assign(actor, source));
+      actorish.add(actor);
+      const name = raw('v');
+      lowerStatement(typedAssign(name, f.typeEnc, local(actor)), env, pre);
+      put(local(name));
+      return;
+    }
     const desc = descFor(f.typeEnc, source, env);
     if (desc === null) return;
-    const value = checked(source, f.typeEnc, desc, pre);
-    if (f.value !== undefined) f.value = value;
-    else if (f.sigil) { f.key = f.sigil; f.value = value; delete f.sigil; delete f.ref; }
-    else { f.expr = value; delete f.name; }
+    put(checked(source, f.typeEnc, desc, pre));
   };
 
   const bindScope = (s, env) => {
@@ -440,16 +458,13 @@ export function lowerAs(ast) {
     }
     // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
     // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
-    if (s.type === 'TypedAssign' && s.value?.type === 'FunctionCallExpr' && !isCtorCall(s.value)) {
-      const held = s.value.ty ?? inferType(s.value, env);
-      if (heldActor(held) && s.typeNameEnc !== held && s.typeNameEnc !== 'Anything' && s.typeNameEnc !== 'Tuple') {
-        visit(s.value, env);
-        const name = raw(s.name);
-        lowerStatement(assign(name, s.value), env, out);
-        actorish.add(name);
-        lowerStatement({ ...s, value: local(name) }, env, out);
-        return;
-      }
+    if (s.type === 'TypedAssign' && asksActor(s.value, s.typeNameEnc, env)) {
+      visit(s.value, env);
+      const name = raw(s.name);
+      lowerStatement(assign(name, s.value), env, out);
+      actorish.add(name);
+      lowerStatement({ ...s, value: local(name) }, env, out);
+      return;
     }
     // A name holding an actor bound to its own type, or to Anything, is that actor: bound as it
     // is, not asked (\`p One = o\`, o holding a One). Another type asks it (\`t Text = o\`).
@@ -694,6 +709,16 @@ export function lowerAs(ast) {
       const e = node.expr;
       if (!e.silent && !e.method?.endsWith('.') && (onActor(e) || isMemberCall(e) || onUntyped(e, inner) || ownForward(e))) {
         node.body = [{ type: 'Return', fields: [{ positional: true, expr: e }] }];
+        node.expr = null;
+      }
+    }
+    // A lambda whose value is a call replying an actor, its declared type another kind
+    // (`(n Text) : Text -> open(n)`): one that returns it, so its reply's field asks the actor.
+    if (node.type === 'Function' && !Array.isArray(node.body) && node.expr && Array.isArray(node.params)) {
+      const inner = new Map(env);
+      for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
+      if (asksActor(node.expr, node.declaredReturnEnc, inner)) {
+        node.body = [{ type: 'Return', fields: [{ positional: true, expr: node.expr, typeEnc: node.declaredReturnEnc }] }];
         node.expr = null;
       }
     }

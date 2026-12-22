@@ -196,6 +196,11 @@ const classes = `
         return t
       })
     }
+    rd = () : Text -> mkOne()
+    rn = () : (t: Text) -> (t: mkOne())
+    @valueTyped = { return rd() }
+    @valueNamed = { return rn() }
+    @valueInMap = { return List.map([1], (i Integer) : Text -> mkOne()) }
 `;
 
 describe('as clauses', () => {
@@ -261,6 +266,17 @@ describe('as clauses', () => {
       { output: { id: '7', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
       { input: { id: '8', op: 'returnedInClassMap', fr: 'c' } },
       { output: { id: '8', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
+    );
+  });
+
+  it("a function's value that is an instance, typed Text: one expression, a named slot, a List's lambda", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'valueTyped', fr: 'c' } },
+      { output: { id: '1', re: 'one', ty: 'Text', to: 'c' } },
+      { input: { id: '2', op: 'valueNamed', fr: 'c' } },
+      { output: { id: '2', re: { t: 'one' }, ty: { t: 'Text' }, to: 'c' } },
+      { input: { id: '3', op: 'valueInMap', fr: 'c' } },
+      { output: { id: '3', re: 'one', ty: ['%t', 'List', 'Text'], to: 'c' } },
     );
   });
 

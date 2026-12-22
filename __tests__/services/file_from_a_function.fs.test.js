@@ -145,3 +145,81 @@ describe('an actor a function returns, bound to Text', () => {
     );
   });
 });
+
+// A function's value that is a call replying an actor, its type another kind, is the actor asked
+// for it: a one-expression function's, a returned one's, a guard's, a named slot's and a lambda's;
+// and a typed bind of the call in an `if`'s branch.
+const valued = `
+  use File
+  open = (n Text) -> File("./#{n}")
+  whole = (n Text) : Text -> open(n)
+  braced = (n Text) : Text -> {
+    return open(n)
+  }
+  guarded = (n Text, c Boolean) : Text -> {
+    if c { return open(n) }
+    return "no"
+  }
+  named = (n Text) : (t: Text) -> (t: open(n))
+  @whole = { return whole("one.txt") }
+  @braced = { return braced("one.txt") }
+  @guarded = { return guarded("one.txt", true) }
+  @named = { return named("one.txt") }
+  @lambda = {
+    f = (n Text) : Text -> open(n)
+    return f("one.txt")
+  }
+  @inBranch = {
+    if List.size([1]) == 1 {
+      t Text = open("one.txt")
+      return t
+    }
+    return "no"
+  }
+`;
+
+describe('a function\'s value that is an actor, typed as another kind', () => {
+  it('is asked for it: one expression, returned, in a guard, in a named slot, a lambda\'s; bound in a branch', async () => {
+    await createActor(valued, {
+      compileOptions: { remotes },
+      expects: [
+        { input: { id: 'w', op: 'whole', fr: 'c' } },
+        { output: { id: '1', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
+        { output: { id: '2', op: { $as: 'Text' }, ty: 'Type', to: 'File:1', fr: ':~whole' } },
+        { input: { id: '2', re: 'one', ty: 'Text' } },
+        { output: { id: 'w', re: 'one', ty: 'Text', to: 'c' } },
+        { input: { id: 'b', op: 'braced', fr: 'c' } },
+        { output: { id: '3', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '3', re: '#<File:2>', ty: 'File', fr: 'File' } },
+        { output: { id: '4', op: { $as: 'Text' }, ty: 'Type', to: 'File:2', fr: ':~braced' } },
+        { input: { id: '4', re: 'one', ty: 'Text' } },
+        { output: { id: 'b', re: 'one', ty: 'Text', to: 'c' } },
+        { input: { id: 'g', op: 'guarded', fr: 'c' } },
+        { output: { id: '5', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '5', re: '#<File:3>', ty: 'File', fr: 'File' } },
+        { output: { id: '6', op: { $as: 'Text' }, ty: 'Type', to: 'File:3', fr: ':~guarded:@0' } },
+        { input: { id: '6', re: 'one', ty: 'Text' } },
+        { output: { id: 'g', re: 'one', ty: 'Text', to: 'c' } },
+        { input: { id: 'n', op: 'named', fr: 'c' } },
+        { output: { id: '7', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '7', re: '#<File:4>', ty: 'File', fr: 'File' } },
+        { output: { id: '8', op: { $as: 'Text' }, ty: 'Type', to: 'File:4', fr: ':~named' } },
+        { input: { id: '8', re: 'one', ty: 'Text' } },
+        { output: { id: 'n', re: { t: 'one' }, ty: { t: 'Text' }, to: 'c' } },
+        { input: { id: 'l', op: 'lambda', fr: 'c' } },
+        { output: { id: '9', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '9', re: '#<File:5>', ty: 'File', fr: 'File' } },
+        { output: { id: '10', op: { $as: 'Text' }, ty: 'Type', to: 'File:5', fr: ':lambda:f' } },
+        { input: { id: '10', re: 'one', ty: 'Text' } },
+        { output: { id: 'l', re: 'one', ty: 'Text', to: 'c' } },
+        { input: { id: 'i', op: 'inBranch', fr: 'c' } },
+        { output: { id: '11', op: { $new: './one.txt' }, ty: 'Text', to: 'File', fr: ':~open' } },
+        { input: { id: '11', re: '#<File:6>', ty: 'File', fr: 'File' } },
+        { output: { id: '12', op: { $as: 'Text' }, ty: 'Type', to: 'File:6', fr: ':inBranch:@0' } },
+        { input: { id: '12', re: 'one', ty: 'Text' } },
+        { output: { id: 'i', re: 'one', ty: 'Text', to: 'c' } },
+      ],
+    });
+  });
+});

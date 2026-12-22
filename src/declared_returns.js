@@ -19,8 +19,8 @@ function declare(fn) {
     const fields = r.fields ?? [];
     if (fields.length === 0 || fields[0]?.selfReturn) throw new Error(`${shownName(fn)} declares its return type, so each 'return' gives a value of it`);
     if (fields.length === 1 && fields[0].positional && fields[0].typeEnc === undefined) fields[0].typeEnc = t;
-    // Several values, of a declared shape (\`: (Text, k: Integer)\`): each its slot's.
-    else if (fields.length > 1 && isShapeEnc(t)) {
+    // Several values, or a named one, of a declared shape (\`: (Text, k: Integer)\`, \`: (t: Text)\`): each its slot's.
+    else if ((fields.length > 1 || !fields[0].positional) && isShapeEnc(t)) {
       const list = Array.isArray(t) ? t : [t];
       const named = list.find(e => e !== null && typeof e === 'object' && !Array.isArray(e)) ?? {};
       const positional = list.filter(e => !(e !== null && typeof e === 'object' && !Array.isArray(e)));

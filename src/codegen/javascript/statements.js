@@ -483,13 +483,36 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
 }
 
 // A bind inside a branch or loop. A send waits for its reply, and a Tuple keeps it whole.
-function branchBindValue(ctx, s) {
-  // A typed bind from a child: the child's projection to the type, as a body's bind.
-  if (s.type === 'TypedAssign' && s.value?.type === 'Identifier' && s.typeNameEnc !== undefined && ctx.childActorVars?.has(s.value.name)) {
-    const resolved = ctx.ssaScope?.get(s.value.name) || s.value.name;
-    const target = ctx.childActorVars.get(s.value.name) ? `${resolved}.value` : resolved;
-    return `(await this.#childSend(${target}, [[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], undefined, false, [['Type']]))[0]`;
+// A typed bind of a name holding an actor (`n Integer = c`): the actor asked for the type
+// (`$as`); null for a bind of anything else.
+function actorAskedAs(ctx, s) {
+  if (s.type !== 'TypedAssign' || s.value?.type !== 'Identifier' || s.typeNameEnc === undefined) return null;
+  const varName = s.value.name;
+  const resolved = ctx.ssaScope?.get(varName) || varName;
+  const op = `[[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"]`;
+  // A child: its projection to the type.
+  if (ctx.childActorVars?.has(varName)) {
+    const target = ctx.childActorVars.get(varName) ? `${resolved}.value` : resolved;
+    return `(await this.#childSend(${target}, ${op}, undefined, false, [['Type']]))[0]`;
   }
+  // An instance of a class here, held in this process (`o = mkOne()`): asked as one made in place.
+  if (heldActorTyped(ctx, s.value) && ctx.actorNames?.has(classNameOf(nameTy(s.value)))) {
+    return `(await this.#childSend(${resolved}, ${op}, undefined, false, [['Type']]))[0]`;
+  }
+  // One the body made, or one whose type is an actor's (`f = mk()`, mk replying a `File`).
+  if (ctx.localInstanceVars?.has(varName) || heldActorTyped(ctx, s.value)) {
+    return `(await this.#send(${op}, ${resolved}${sendTail(s, "[['Type']]")}))[0]`;
+  }
+  if (ctx.remoteInstanceVars?.has(varName)) {
+    return `(await this.#send(${op}, this.#${stateKey(varName)}${sendTail(s, "[['Type']]")}))[0]`;
+  }
+  return null;
+}
+
+function branchBindValue(ctx, s) {
+  // A typed bind of a name holding an actor: asked, as a body's bind is.
+  const asked = actorAskedAs(ctx, s);
+  if (asked !== null) return asked;
   const code = genExpr(ctx, s.value);
   // The value is the send itself, not arithmetic on what sends gave back.
   if (/^this\.#(childSend|send)\(/.test(code)) {
@@ -812,28 +835,8 @@ export function genTypedAssignStmt(ctx, s, emitBinding, indent, counters) {
     const target = ctx.stateVarNames.has(s.value.name) ? `this.#${stateKey(s.value.name)}` : JSON.stringify(ctx.depAddress(s.value.name));
     return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], ${target}${sendTail(s, "[['Type']]")}))[0]`);
   }
-  // Typed assign from child actor ref: n Integer = c → childSend [Type, as]
-  if (s.value.type === 'Identifier' && s.typeNameEnc !== undefined) {
-    const varName = s.value.name;
-    if (ctx.childActorVars?.has(varName)) {
-      const resolved = ctx.ssaScope?.get(varName) || varName;
-      const target = ctx.childActorVars.get(varName) ? `${resolved}.value` : resolved;
-      return emitBinding(s.name, `(await this.#childSend(${target}, [[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], undefined, false, [['Type']]))[0]`);
-    }
-    // An instance of a class here, held in this process (\`o = mkOne()\`): asked as one made in place.
-    if (heldActorTyped(ctx, s.value) && ctx.actorNames?.has(classNameOf(nameTy(s.value)))) {
-      const resolved = ctx.ssaScope?.get(varName) || varName;
-      return emitBinding(s.name, `(await this.#childSend(${resolved}, [[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], undefined, false, [['Type']]))[0]`);
-    }
-    // One the body made, or one whose type is an actor's (\`f = mk()\`, mk replying a \`File\`).
-    if (ctx.localInstanceVars?.has(varName) || heldActorTyped(ctx, s.value)) {
-      const resolved = ctx.ssaScope?.get(varName) || varName;
-      return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], ${resolved}${sendTail(s, "[['Type']]")}))[0]`);
-    }
-    if (ctx.remoteInstanceVars?.has(varName)) {
-      return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], this.#${stateKey(varName)}${sendTail(s, "[['Type']]")}))[0]`);
-    }
-  }
+  const asked = actorAskedAs(ctx, s);
+  if (asked !== null) return emitBinding(s.name, asked);
   if (s.value.type === 'IfExpr') {
     const tmpVar = `_if${counters.ifIdx++}`;
     return (
