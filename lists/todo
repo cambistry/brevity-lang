@@ -1,3 +1,6 @@
+a-constructor-given-as-an-arg-is-called-as-the-function-it-is
+an-actor-literal-reads-a-body-s-cell-live
+a-local-constructor-is-a-class-for-the-family-checks
 a-declared-type-over-an-if-or-an-instance-call-replying-an-actor-isn-t-asked
 a-declared-shape-with-a-slot-missing-compiles
 a-forwarded-reply-s-named-value-into-a-remote-service-s-call-isn-t-dropped
