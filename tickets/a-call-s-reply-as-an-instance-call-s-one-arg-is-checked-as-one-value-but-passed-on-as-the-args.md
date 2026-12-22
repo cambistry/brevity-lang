@@ -139,4 +139,4 @@ Run on js, erlang and rust (a scratch test; `main` af01473c2 in a scratch worktr
 | `List.map([1], (i Integer) -> h(two()))` | ex / `[1]` / `[1]` | `[1]` |
 
 Not probed: a forwarded reply into a remote service's call over opre (its params aren't known
-here, so its named values are sent on).
+here, so its named values are sent on): filed, `a-forwarded-reply-s-named-value-into-a-remote-service-s-call-isn-t-dropped` (To Do).
