@@ -3,7 +3,6 @@ a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
 an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
 rust-a-function-named-call-doesn-t-build
 a-local-function-written-as-an-expression-that-writes-needn-t-be-named-bang
-a-writer-s-self-reply-returned-as-a-declared-integer-compiles
 a-cell-of-a-writing-function-type-takes-no-lambda
 rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-bracketed
 a-function-s-value-that-is-an-actor-typed-text-isn-t-asked

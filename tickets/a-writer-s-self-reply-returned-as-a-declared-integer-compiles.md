@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-writer-s-self-reply-returned-as-a-declared-integer-compiles
+commit: https://github.com/cambistry/brevity-lang/commit/1a306a15560daaf953094785a3d1097b83b2c394
 ---
 # A writer's self reply, returned from a function declared `Integer`, compiles
 

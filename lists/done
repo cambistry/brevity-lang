@@ -1,3 +1,4 @@
+a-writer-s-self-reply-returned-as-a-declared-integer-compiles
 a-reference-to-a-name-that-isn-t-a-function-compiles
 a-body-s-cell-written-by-a-function-it-passes-fails-on-erlang-and-rust
 rust-a-destructure-in-a-list-function-s-lambda-replies-null
