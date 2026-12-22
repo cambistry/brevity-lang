@@ -62,11 +62,14 @@ gone on every target (js `#_down`/`#_fnUp`/`_fromChild`/`#_aside`, erlang
   can call back into the instance between (`callbackTwoDown`). Straight to the file's actor, that
   instance sat in `bv_await_`, which doesn't answer calls.
 - **js:** a `$new` instance's binding leaves an address already under its path as it is.
+- **rust:** a recursive local function's own name in its body is its value at its root path too
+  (`selfValue`); unrooted, an instance's call of it went to the file's actor (the reply-shape
+  matrix's recursive cases in a class).
 - **`..` in a `to` or `fr` is a bad address** on every target (`_opre_bad_address`,
   `bv_bad_address_`, `bv_bad_address`); a `use` path's `../` is a file path, not a segment.
 - Tests: `functions/function_value_rooted.test.js` (called there, two levels deep, a
   construction's arg, a field of a value, kept and called later, beside a same-named arm; and
-  passed two in and replied out); `cam/bare_address_fields.test.js` (`..:get`, `:..:get`). Green
+  an instance's recursive local function; passed two in and replied out); `cam/bare_address_fields.test.js` (`..:get`, `:..:get`). Green
   on js, erlang, rust and browser; the js project green (10007).
 
 ### Probed
