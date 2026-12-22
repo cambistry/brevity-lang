@@ -30,35 +30,6 @@ Test (js, erlang, rust, browser): an actor's lambda passed into an instance it h
 back, two levels deep, a construction's arg and a field of a value passed in; one kept and called
 later.
 
-## Blocked
-
-**Question (scope, central design; 2026-12-21):** does this ticket also make an instance write its
-own function values at its root path inside it, from creation?
-
-Today an instance's own lambda is `#<:r:@0>` in its own frame (`_fromChild` roots it only on
-the way out to its parent). If the file's lambda in `@r` reaches the instance as `#<:r:@0>`, as
-the note wants, and the instance has its own `@r` with a lambda (`:r:@0` among its arms), a call
-through the file's value runs the instance's own lambda. `..` is what keeps the two apart today.
-The note says an instance's own is `#<:~Box:1:@0>`, so the file's spelling only becomes safe once
-the instance's own values are rooted too.
-
-- **A (leaning):** this ticket does both, on every target. The instance writes its own function
-  values at its root path (`_rootPath()` + its arm), and a call through one of its own is
-  recognised by that prefix. `#<..:`, `bv_fn_down_`/`bv_fn_up_`, js `#_down`/`#_fnUp` and the
-  rooting in `_fromChild` all go. This takes in part of
-  `a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted`: its args leaving rooted.
-- **B:** split the rooting of an instance's own values into its own ticket, queued ahead of this one,
-  with this ticket depending on it.
-
-Nothing is built. Probe on `main` (af01473c2): a file's lambda passed through an instance into
-the instance's own instance and replied back out of the file comes back `#<:back:@0>` on js and
-rust, but `#<..:back:@0>` on erlang, a `..` leaking out of the file. This ticket fixes that.
-
-Next, once answered: a worktree from `main`. Per A: root an instance's own function values at
-creation on js, then erlang and rust. Drop the `..` rewrites both ways. Test: two levels deep, a
-construction's arg, a field of a value passed in, one kept and called later, and an instance with an
-arm of the file's lambda's name.
-
 ## Decision
 
 2026-12-22, with the user: **A**, all in this ticket, on every target. An instance writes its own
@@ -69,3 +40,10 @@ the file's value unrewritten is safe only once an instance's own are rooted, or 
 in the instance would take a call meant for the file's. `#<..:`, `bv_fn_down_`/`bv_fn_up_`, js
 `#_down`/`#_fnUp` and the rooting in `_fromChild` all go. The erlang leak (a value passed two
 instances deep and replied out of the file coming back `#<..:back:@0>`) is fixed by it.
+
+Probe on `main` (af01473c2): a file's lambda passed through an instance into the instance's own
+instance and replied back out of the file comes back `#<:back:@0>` on js and rust,
+`#<..:back:@0>` on erlang.
+
+Test: two levels deep, a construction's arg, a field of a value passed in, one kept and called
+later, and an instance with an arm of the file's lambda's name.
