@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-depends_on: rename-opre-host-and-other-opre-references-and-files-to
 ---
 # Tickets cite opre paths renamed to plover
 

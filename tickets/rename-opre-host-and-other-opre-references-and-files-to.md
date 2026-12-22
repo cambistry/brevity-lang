@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rename-opre-host-and-other-opre-references-and-files-to
+commit: https://github.com/cambistry/brevity-lang/commit/c2f976aeda814e2af01ed12ff70e7cca9400ee37
 ---
 # rename opre host and other opre references and files to plover throughout the repo
 
