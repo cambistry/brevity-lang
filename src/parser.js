@@ -304,7 +304,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return node;
   };
   const AST = { ...ASTNodes };
-  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
+  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'assign', 'typedAssign', 'functionDecl', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
     AST[k] = located(ASTNodes[k]);
   }
   // `*a <- v`: the statement built for a name read from a `cellWrite` token writes the cell.
@@ -6796,7 +6796,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           ...(!typeName && !fromCallee && { typeUnknown: true }),
           isRef,
         });
-        initBody.push(AST.stateAssign(stmt.name, stmt.value, { isRef }));
+        // The cell's bind keeps the line it was read on (lowerFileRebinds orders by it).
+        initBody.push({ ...AST.stateAssign(stmt.name, stmt.value, { isRef }), ...(stmt.loc && { loc: stmt.loc }) });
       } else if (stmt.type === 'DestructureAssign' || stmt.type === 'ListDestructure') {
         // Each name a cell, as a bind's is, made once its lone names are settled
         // (lowerBodyDestructures): it holds the destructure's place in the body till then.

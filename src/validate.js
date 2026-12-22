@@ -1336,6 +1336,7 @@ function validateProgram(ast, options = {}) {
   }
   callServiceFunctionsInInitializers(ast, destructuredMembers);
 
+  lowerFileRebinds(ast);
   // ── Every name in value position is bound (src/names.js) ───────────────
   resolveNames(ast);
   readDestructuredReads(ast, remotesParsed);
@@ -5197,7 +5198,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // A bind of a name: its first gives the name its type; a later one is checked against it.
   const bindName = (s) => {
     if (!nameTypes.has(s.name)) {
-      nameTypes.set(s.name, s.type === 'TypedAssign' ? s.typeNameEnc : firstType(s.value));
+      // A bind with no type written (a file's `g = 5` reaches here a TypedAssign of none) takes its
+      // value's.
+      nameTypes.set(s.name, s.type === 'TypedAssign' && s.typeNameEnc !== undefined ? s.typeNameEnc : firstType(s.value));
       return;
     }
     const kept = nameTypes.get(s.name);
@@ -6287,10 +6290,6 @@ function lowerListDestructureCalls(ast) {
   lower(ast.actors);
 }
 
-// A typed bind of a name whose type was found only once every call was typed (a destructured
-// item's, a lambda's param's: a \`sub\` handler's, an \`over\`'s), marked \`lateCheck\` where the
-// body's check met it: checked against the name's type now (src/typing.js), as one known then is
-// (checkAnnotationValue).
 // A reply's field that is a lambda, or a name bound to one, is tagged by its signature before the
 // typing pass (above, wireTag); the reply it gives, worked out from the lambda alone, is `Anything`
 // where it reads a name it captures. Its type in the typed tree has that name typed where it's
@@ -6320,6 +6319,73 @@ function retagFunctionReplies(ast) {
   for (const actor of ast.actors || []) { fns = actor.functions || []; walk(actor.functions); }
 }
 
+// A file is an actor scope: a name bound again at file level is a rebind, as in a body (the user,
+// 2026-12-18). What's made between one bind and the next (a function, the next bind's value) reads
+// the name as bound there; the last bind is the name every later reader sees. Each bind but the last
+// is a cell of its own (`__rb1_g`), its readers in its stretch of the file reading that cell. A
+// bind's or a function's line orders them (a function's, its last), and an actor's declared in the
+// file, a class's or a singleton's, is its last too: its functions read the bind in force there,
+// unless it has a name of its own of that spelling.
+function lowerFileRebinds(ast) {
+  const file = (ast.actors || []).find(a => !a.name);
+  if (!file) return;
+  const lastLine = (n) => {
+    if (!n || typeof n !== 'object') return 0;
+    if (Array.isArray(n)) return n.reduce((m, x) => Math.max(m, lastLine(x)), 0);
+    let m = n.loc?.line ?? 0;
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') m = Math.max(m, lastLine(v));
+    return m;
+  };
+  const inner = (ast.actors || []).filter(a => a !== file && !a.remoteStub)
+    .map(a => ({ a, line: lastLine([a.functions, a.initBody, a.constructorBody]) }));
+  const ownsName = (a, name) => [...(a.stateVarDecls || []), ...(a.params || []), ...(a.initParams || [])].some(d => d?.name === name);
+  const binds = new Map();
+  for (const st of file.initBody || []) {
+    if (st.type !== 'StateAssign' || st.isRef || typeof st.name !== 'string' || !st.loc?.line) continue;
+    if (!binds.has(st.name)) binds.set(st.name, []);
+    binds.get(st.name).push(st);
+  }
+  for (const [name, list] of binds) {
+    const decls = (file.stateVarDecls || []).filter(d => d.name === name);
+    if (list.length < 2 || decls.length !== list.length) continue;
+    for (let i = 0; i < list.length - 1; i++) {
+      const hidden = `__rb${i + 1}_${name}`;
+      const from = list[i].loc.line;
+      const to = list[i + 1].loc.line;
+      list[i].name = hidden;
+      decls[i].name = hidden;
+      for (const fn of file.functions || []) if (fn.loc?.line > from && fn.loc.line < to) renameReads(fn, name, hidden);
+      for (const { a, line } of inner) {
+        if (line <= from || line >= to || ownsName(a, name)) continue;
+        renameReads([a.functions, a.initBody, a.constructorBody], name, hidden);
+      }
+      for (const st of file.initBody) if (st !== list[i] && st.loc?.line > from && st.loc.line <= to) renameReads(st.type === 'StateAssign' ? st.value : st, name, hidden);
+    }
+  }
+}
+
+// A read of `name` in `node` made a read of `to`: a name, a call of it, `&name`, a reply's field that
+// names it (a named one keeps its label). A function whose param is `name` reads its own.
+function renameReads(node, name, to) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) { node.forEach(n => renameReads(n, name, to)); return; }
+  if ((node.type === 'Function' || node.type === 'FunctionDecl') && (node.params || []).some(p => p?.name === name)) return;
+  if ((node.type === 'Identifier' || node.type === 'RefRead' || node.type === 'FnRef') && node.name === name) node.name = to;
+  if (node.type === 'Reply' || node.type === 'Return') {
+    for (const [i, fd] of (node.fields || []).entries()) {
+      if (fd.expr || fd.value) continue;
+      // \`return :g\` is \`return g: g\`, its value the name read.
+      if (fd.sigil === name && !fd.ref) node.fields[i] = { key: name, value: { type: 'Identifier', name: to }, type: fd.type ?? null };
+      else if (fd.name === name) { if (!fd.positional) fd.key = fd.key ?? name; fd.name = to; }
+    }
+  }
+  for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') renameReads(v, name, to);
+}
+
+// A typed bind of a name whose type was found only once every call was typed (a destructured
+// item's, a lambda's param's: a `sub` handler's, an `over`'s), marked `lateCheck` where the
+// body's check met it: checked against the name's type now (src/typing.js), as one known then is
+// (checkAnnotationValue).
 function checkLateNameBinds(ast, actorByName) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
