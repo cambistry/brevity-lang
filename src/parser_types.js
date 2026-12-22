@@ -17,7 +17,7 @@ export const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement'
   'DecimalLiteral', 'Dependency', 'DestructureAssign', 'DomConstructor', 'DotAccessExpr', 'DotCallExpr', 'ExprStatement',
   'FileParam', 'FloatLiteral', 'FnRef', 'ForStatement', 'Function', 'FunctionCallExpr', 'FunctionDecl', 'FunctionType',
   'GraphemeTextMethodExpr', 'HtmlLiteral', 'Identifier', 'IfBranch', 'IfExpr', 'ImplicitReturn', 'IndexExpr', 'IndexSet', 'EntryReplay', 'EntryGrant', 'MemberFnRef',
-  'IntLiteral', 'InterpolatedString', 'LiveText', 'LiveTextJoin', 'NoMatch', 'Decline', 'Fail', 'KeepArg', 'SpreadRead', 'SortByExpr', 'LabelInvoke', 'Lambda', 'LaunchStatement', 'ListDestructure',
+  'IntLiteral', 'InterpolatedString', 'LiveText', 'LiveTextJoin', 'NoMatch', 'Decline', 'Fail', 'KeepArg', 'SpreadRead', 'SortByExpr', 'LabelInvoke', 'Lambda', 'LaunchStatement', 'ActorLiteral', 'ListDestructure',
   'ListLiteral', 'ListMethodExpr', 'MathMethodExpr', 'NamedArgsBag', 'NullLiteral', 'ObjectConstructor', 'ObjectLiteral',
   'OuterSet', 'OverExpr', 'ParenExpr', 'PresenceCheck', 'Program', 'QualifiedMember', 'ReduceExpr', 'RefArg', 'RefDecl',
   'RefRead', 'RegexLiteral', 'RemoteNew', 'Reply', 'Return', 'RunDeferred', 'SelfValue', 'ServiceCoercion', 'SetChain', 'SetExpr',

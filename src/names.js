@@ -51,13 +51,25 @@ class Scope {
   }
   // What `name` is bound to here; undefined if unbound.
   binding(name) {
-    for (let s = this; s; s = s.parent) if (s.kinds.has(name)) return s.kinds.get(name);
-    return undefined;
+    return this.find(name, () => true);
   }
   // The cell `name` reads here: a class's function of the name (`@title = { return @title }`)
   // is no cell, and a read of the cell reaches past it.
   cell(name) {
-    for (let s = this; s; s = s.parent) if (s.kinds.has(name) && s.kinds.get(name).kind !== 'function') return s.kinds.get(name);
+    return this.find(name, (b) => b.kind !== 'function');
+  }
+  // The first binding of `name` out from here that `ok` takes. One a function binds, found past
+  // an actor literal's scope (`literal`), is a capture of that literal, and of each it's in.
+  find(name, ok) {
+    const crossed = [];
+    for (let s = this; s; s = s.parent) {
+      if (s.kinds.has(name) && ok(s.kinds.get(name))) {
+        const b = s.kinds.get(name);
+        if (s.local) for (const lit of crossed) lit.captures.add(b);
+        return b;
+      }
+      if (s.literal) crossed.push(s.literal);
+    }
     return undefined;
   }
   // What `name` is here: 'cell', 'function', 'class', 'namespace' or 'value';
@@ -142,6 +154,12 @@ function actorNames(actor, classes) {
   return names;
 }
 
+// The actor literal a class is declared in, at any depth; undefined for none.
+export function literalOf(actor, classes) {
+  for (let a = classes.get(actor?.enclosing); a; a = classes.get(a.enclosing)) if (a.literal) return a;
+  return undefined;
+}
+
 // What an unbound `name` might have meant, as the rest of a message.
 function alternative(name, scope) {
   for (let sc = scope; sc; sc = sc.parent) {
@@ -201,10 +219,12 @@ export function resolveNames(program) {
   global.add('class', ...Object.keys(program.importedTypes || {}));
 
   const actorScopes = new Map();
+  // An actor literal's scope, by its class: the classes declared in it are in it.
+  const literalScopes = new Map();
   const scopeOf = (actor) => {
     const key = actor?.name ?? null;
     if (actorScopes.has(key)) return actorScopes.get(key);
-    const parent = actor?.name ? scopeOf(classes.get(actor.enclosing) ?? actors.find(a => !a.name)) : global;
+    const parent = literalScopes.get(actor?.enclosing) ?? (actor?.name ? scopeOf(classes.get(actor.enclosing) ?? actors.find(a => !a.name)) : global);
     const scope = new Scope(parent);
     // `class` in a class names it.
     if (actor?.name) scope.bind('value', CLASS_SELF, actor);
@@ -237,6 +257,7 @@ export function resolveNames(program) {
   // or from the block's start (isForward).
   const visitBlock = (stmts, parent) => {
     const scope = new Scope(parent);
+    scope.local = !!parent?.local;
     for (const s of stmts) if (isForward(s)) for (const [kind, name, decl] of bindsOf(s)) scope.bind(kind, name, decl);
     for (const s of stmts) {
       visit(s, scope);
@@ -246,6 +267,7 @@ export function resolveNames(program) {
 
   const visitFunction = (fn, parent) => {
     const scope = new Scope(parent);
+    scope.local = true;
     // A default may read any param, a later one too.
     for (const p of fn.params || []) {
       scope.bind('value', p?.name, p);
@@ -356,6 +378,19 @@ export function resolveNames(program) {
       case 'Reply': case 'Return':
         visitFields(node, scope);
         return;
+      // An actor literal: its class, its names in the scope it's written in. What it reads of the
+      // function around it are its captures (src/actor_literals.js).
+      case 'ActorLiteral': {
+        const cls = classes.get(node.className);
+        const own = new Scope(scope);
+        own.literal = cls;
+        Object.defineProperty(cls, 'captures', { value: new Set(), configurable: true, enumerable: false });
+        for (const [kind, name, decl] of actorNames(cls, classes)) own.bind(kind, name, decl);
+        literalScopes.set(cls.name, own);
+        visitActor(cls, own);
+        for (const a of actors) if (!a.literal && literalOf(a, classes) === cls) visitActor(a, scopeOf(a));
+        return;
+      }
     }
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v, scope);
   };
@@ -368,5 +403,6 @@ export function resolveNames(program) {
     for (const c of actor.asClauses || []) visit(c.expr, scope);
   };
 
-  for (const actor of actors) visitActor(actor, scopeOf(actor));
+  // An actor literal is visited where it's written, and the classes declared in it with it.
+  for (const actor of actors) if (!actor.literal && !literalOf(actor, classes)) visitActor(actor, scopeOf(actor));
 }

@@ -1526,7 +1526,10 @@ export function heldInstance(ctx, obj) {
   if (!obj || obj.type === 'DotAccessExpr' || obj.type === 'DotCallExpr') return false;
   // An instance of the file's own class (\`class(…)\`): its process.
   if (heldTy(obj) === CLASS_SELF) return true;
-  return !!ownClassNamed(ctx.actorInfo, classOfNullable(heldTy(obj)));
+  // One of several of ours (`if (b) A() else B()`): each of them a process here.
+  const t = heldTy(obj);
+  const of = t === undefined ? [] : members(t).filter(m => m !== null);
+  return of.length > 0 && of.every(m => !!ownClassNamed(ctx.actorInfo, classNameOf(m)));
 }
 
 // A receiver holding an instance this body made or was given (heldInstance), called as one: a
@@ -1553,7 +1556,9 @@ function erlInstanceCallArg(ctx, expr, typeEnv, sCtx, cls = classNameOf(heldTy(e
 function genErlSelfSpawnedDispatch(ctx, expr, typeEnv, sCtx) {
   // A call replying the instance: its one value, the pid.
   const ownCall = expr.object.type === 'FunctionCallExpr' && expr.object.callee?.type === 'Identifier' && ctx.actorFnNames?.has(expr.object.callee.name);
-  const pidExpr = ownCall ? erlOneCall(ctx, expr.object, typeEnv, sCtx) : genExpr(ctx, expr.object, typeEnv, sCtx);
+  // A local function's call replies its packed reply, as a value of it is: its one value.
+  const localCall = !ownCall && expr.object.type === 'FunctionCallExpr' && expr.object.callee?.binding?.kind === 'function';
+  const pidExpr = ownCall ? erlOneCall(ctx, expr.object, typeEnv, sCtx) : localCall ? `bv_object_one(${genExpr(ctx, expr.object, typeEnv, sCtx)})` : genExpr(ctx, expr.object, typeEnv, sCtx);
   const method = erlString(memberOp(expr.method));
   const payload = erlInstanceCallArg(ctx, expr, typeEnv, sCtx);
   // A silent or launched call isn't waited for: it's delivered, and runs once the

@@ -353,6 +353,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   let stopAtLineEnd = 0;
   // How many actor bodies we're in: 1 is the file's own.
   let actorBodyDepth = 0;
+  // The classes of each actor body being parsed, innermost last: where an actor literal written
+  // in an expression is declared (parseActorLiteral).
+  const literalHomes = [];
+  let literalSeq = 0;
   // The names bound to live strings at an actor's level (src/live_text.js).
   const liveTextNames = new Set();
 
@@ -3340,6 +3344,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let result;
     if (qualified) {
       result = qualified;
+    } else if (actorLiteralAt(pos) !== -1 && literalHomes.length) {
+      result = parseActorLiteral();
     } else if (peek().type === 'KEYWORD' && peek().value === 'use') {
       result = parseUseExpr();
     } else if (atClass()) {
@@ -3734,7 +3740,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   function parseMulExpr() {
     let left = parseExpExpr();
-    while (['STAR', 'SLASH', 'PERCENT'].includes(peek().type)) {
+    // A `*` before a brace is an actor literal (`if (c) *{ … }`), never a product.
+    while (['STAR', 'SLASH', 'PERCENT'].includes(peek().type) && actorLiteralAt(pos) === -1) {
       const op = takeOp().value;
       left = AST.binaryExpr(op, left, parseExpExpr());
     }
@@ -6081,9 +6088,24 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     try { return parseActorBodyIn(isEnd); } finally { actorBodyDepth--; }
   }
 
+  // An actor literal where an expression stands (`*{ … }`, `actor { … }`): a new actor each time
+  // it's evaluated, never a class (notes/a-constructor-is-a-function-returning-an-actor-2026-12-19.md).
+  // Its members are a class's of no name the source can write, declared in the actor body it's
+  // written in, which src/actor_literals.js gives the names it reads as its constructor's params.
+  function parseActorLiteral() {
+    const head = take(); // * or actor
+    const name = `Lit__${++literalSeq}`;
+    const nested = parseConstructorBody(name);
+    const actor = AST.actor(name, { params: [], functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: [], constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes: [], overloadMode: 'create' });
+    Object.defineProperty(actor, 'literal', { value: true, enumerable: false });
+    literalHomes[literalHomes.length - 1].push(actor);
+    return { type: 'ActorLiteral', className: name, ...(head.loc && { loc: head.loc }) };
+  }
+
   function parseActorBodyIn(isEnd) {
     const functions = [];
     const nestedActors = [];
+    literalHomes.push(nestedActors);
     const ownTypes = [];
     const asClauses = [];
     const constructorBody = [];
@@ -6823,6 +6845,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     for (const decl of [...functions, ...stateVarDecls]) {
       if (untrackedDecls.has(decl.name)) decl.untracked = true;
     }
+    literalHomes.pop();
     return { functions, nestedActors, stateVarDecls, initBody, initParams: [], constructorBody, asClauses, types: ownTypes };
   }
 

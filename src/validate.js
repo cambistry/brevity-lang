@@ -26,6 +26,7 @@ import { lowerOwnCellWrites } from './published_cells.js';
 import { markOuterReads } from './outer_reads.js';
 import { resolveNames, point } from './names.js';
 import { typeProgram, typed } from './typing.js';
+import { lowerActorLiterals } from './actor_literals.js';
 import { resolveTypeNames } from './type_names.js';
 import { markForwardedReplies, markReplyShapes } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
@@ -1388,6 +1389,8 @@ function validateProgram(ast, options = {}) {
   typeFileActorBindings(ast);
   const untyped = typeProgram(ast, remotesParsed, options.remotes);
   retypeFnValues();
+  // An actor literal, its captures typed: its class's construction (src/actor_literals.js).
+  lowerActorLiterals(ast);
   checkConditions(ast);
 
   // ── Template tags must be imported as destructured elements from a service ──

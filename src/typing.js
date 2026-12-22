@@ -89,7 +89,8 @@ export function lambdaClaim(fn, writes) {
 
 export function typeProgram(ast, remotes = {}, supplied = null) {
   const typer = new Typer(ast, remotes, supplied);
-  for (const actor of ast.actors || []) typer.actor(actor);
+  // An actor literal's class is walked where it's written, its captures typed by then.
+  for (const actor of ast.actors || []) if (!actor.literal) typer.actor(actor);
   for (const actor of ast.actors || []) typer.sweep([actor.functions, actor.initBody, actor.constructorBody, actor.initParams, actor.asClauses]);
   // The first value no rule types, if any.
   return typer.untyped.values().next().value;
@@ -145,6 +146,8 @@ class Typer {
     // Each walk is a round (its context's `round`): a node typed in it isn't typed again.
     this.round = 0;
     this.typedAt = new WeakMap();
+    // Each actor literal's class walked where it's written.
+    this.literals = new Set();
   }
 
   // ── Actors and functions ───────────────────────────────────────────────────
@@ -559,6 +562,12 @@ class Typer {
         return this.lambda(e, ctx);
       case 'FunctionCallExpr':
         return this.call(e, ctx);
+      // An actor literal: an instance of its class.
+      case 'ActorLiteral': {
+        const cls = this.classes.get(e.className);
+        if (!this.literals.has(cls)) { this.literals.add(cls); this.actor(cls); }
+        return this.classAddress(cls);
+      }
       case 'DotCallExpr':
         return this.dotCall(e, ctx);
       case 'DotAccessExpr':
