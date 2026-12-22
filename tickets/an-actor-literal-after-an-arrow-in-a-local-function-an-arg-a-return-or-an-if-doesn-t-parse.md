@@ -118,10 +118,11 @@ Into a note before it closes (the 12-19 constructor note's open "anywhere" made 
 | in a loop body, a capture per iteration | parse error | 6 | 6 | 6 |
 | lambda to `over` answering literals, then `.get()` each | parse error | `[10,20]`, each tagged | same | same |
 | body cell read by a literal | parse error | refused | refused | refused |
+| a literal called, `*{ … }()`, and through a name, `a()` | parse error | refused | refused | refused |
 | a constructor lambda given as an arg (`go2` as written) | parse error | `$new` to the lambda | — | — |
 | named class from a local fn, `.get()` (no literal) | 2 / error / 2 | 2 | 2 | 2 |
 | `if (b) A() else B()`, `.get()` (no literal) | 1 / sends out / 1 | 1 | 1 | 1 |
 | instance made in a handler, replied out, called | error / — / 0 | same | — | same: filed |
 
-Not probed: the deferred path (`~>`) on a literal's handler; the browser beyond the test file
+Not probed: a call on the reply of a function-typed param that answers an instance (`f(1).get()`, erlang's local-call fix keys on a local function); the deferred path (`~>`) on a literal's handler; the browser beyond the test file
 (passes).
