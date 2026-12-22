@@ -107,7 +107,7 @@ describe('live text as a value', () => {
       compileOptions: { remotes },
       expects: [
         { input: { id: '1', op: 'content', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['intro ', '#<:template:@0>'] } }, ty: { children: ['Text', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':content' } },
+        { output: { id: '1', op: { $new: { children: ['intro ', '#<:template:@0>'] } }, ty: { children: ['%t', 'List', ['Text', ['%f', { re: ['Text'], writes: false }]]] }, to: 'Scene:node', fr: ':content' } },
       ],
     });
   });

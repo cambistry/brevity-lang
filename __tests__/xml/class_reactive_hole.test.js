@@ -56,7 +56,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'build.', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['#<:~Box:1:make:@0>'] } }, ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { output: { id: '1', op: { $new: { children: '#<:~Box:1:make:@0>' } }, ty: { children: ['%t', 'List', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
         { input: { id: 's', op: '@0', to: ':~Box:1:make:@0', fr: 'Scene' } },
         { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', fr: ':~Box:1:make:@0' } },
       ],
@@ -68,9 +68,9 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'both.', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['#<:~Box:1:make:@0>'] } }, ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { output: { id: '1', op: { $new: { children: '#<:~Box:1:make:@0>' } }, ty: { children: ['%t', 'List', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
         { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', fr: 'Scene:node' } },
-        { output: { id: '2', op: { $new: { children: ['#<:~Box:1:shout:@0>'] } }, ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:shout' } },
+        { output: { id: '2', op: { $new: { children: '#<:~Box:1:shout:@0>' } }, ty: { children: ['%t', 'List', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:shout' } },
         { input: { id: 's', op: '@0', to: ':~Box:1:shout:@0', fr: 'Scene' } },
         { output: { id: 's', re: 'ready!', ty: 'Text', to: 'Scene', fr: ':~Box:1:shout:@0' } },
         { input: { id: 't', op: '@0', to: ':~Box:1:make:@0', fr: 'Scene' } },
@@ -86,7 +86,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'made', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['#<:~Box:1:make:@0>'] } }, ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { output: { id: '1', op: { $new: { children: '#<:~Box:1:make:@0>' } }, ty: { children: ['%t', 'List', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
         { input: { id: 's', op: '@0', to: ':~Box:1:make:@0', fr: 'Scene' } },
         { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', fr: ':~Box:1:make:@0' } },
         { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', fr: 'Scene:node' } },
@@ -101,7 +101,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'forwarded', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['#<:~Box:1:make:@0>'] } }, ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { output: { id: '1', op: { $new: { children: '#<:~Box:1:make:@0>' } }, ty: { children: ['%t', 'List', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
         { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', fr: 'Scene:node' } },
         { output: { id: 'a', re: '#<Scene:node:1>', ty: 'Scene:node', to: 'c' } },
       ],
@@ -114,7 +114,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
       compileOptions: { remotes },
       expects: [
         { input: { id: 'a', op: 'made', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['#<:~Box:1:make:@0>'] } }, ty: { children: [['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
+        { output: { id: '1', op: { $new: { children: '#<:~Box:1:make:@0>' } }, ty: { children: ['%t', 'List', ['%f', { re: ['Text'], writes: false }]] }, to: 'Scene:node', fr: ':~Box:1:make' } },
         { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Box:1:make', fr: 'Scene:node' } },
         { output: { id: 'a', re: '#<Scene:node:1>', ty: 'Scene:node', to: 'c' } },
       ],
@@ -127,7 +127,7 @@ describe('a reactive hole in an element a class instance\'s function makes', () 
         compileOptions: { remotes },
         expects: [
           { input: { id: 'a', op: 'project.', fr: 'c' } },
-          { output: { id: '1', op: { $new: { children: ['[', '#<:~Shown:1:@0>', ']'] } }, ty: { children: ['Text', ['%f', { re: ['Text'], writes: false }], 'Text'] }, to: 'Scene:node', fr: ':~Shown:1' } },
+          { output: { id: '1', op: { $new: { children: ['[', '#<:~Shown:1:@0>', ']'] } }, ty: { children: ['%t', 'List', ['Text', ['%f', { re: ['Text'], writes: false }], 'Text']] }, to: 'Scene:node', fr: ':~Shown:1' } },
           { input: { id: '1', re: '#<Scene:node:1>', ty: 'Scene:node', to: ':~Shown:1', fr: 'Scene:node' } },
           { input: { id: 's', op: '@0', to: ':~Shown:1:@0', fr: 'Scene' } },
           { output: { id: 's', re: 'ready', ty: 'Text', to: 'Scene', fr: ':~Shown:1:@0' } },
@@ -151,11 +151,11 @@ describe('an element a host\'s class makes', () => {
       compileOptions: { remotes: [{ path: 'HTML', service: domDocument }] },
       expects: [
         { input: { id: 'a', op: 'make', fr: 'c' } },
-        { output: { id: '1', op: { $new: { children: ['hi'] } }, ty: { children: ['Text'] }, to: 'HTML:div', fr: ':make' } },
+        { output: { id: '1', op: { $new: { children: 'hi' } }, ty: { children: ['%t', 'List', 'Text'] }, to: 'HTML:div', fr: ':make' } },
         { input: { id: '1', re: '#<HTML:div:1>', ty: 'HTML:div', fr: 'HTML' } },
         { output: { id: 'a', re: '#<HTML:div:1>', ty: 'HTML:div', to: 'c' } },
         { input: { id: 'b', op: 'forwarded', fr: 'c' } },
-        { output: { id: '2', op: { $new: { children: ['hi'] } }, ty: { children: ['Text'] }, to: 'HTML:div', fr: ':make' } },
+        { output: { id: '2', op: { $new: { children: 'hi' } }, ty: { children: ['%t', 'List', 'Text'] }, to: 'HTML:div', fr: ':make' } },
         { input: { id: '2', re: '#<HTML:div:2>', ty: 'HTML:div', fr: 'HTML' } },
         { output: { id: 'b', re: '#<HTML:div:2>', ty: 'HTML:div', to: 'c' } },
       ],
