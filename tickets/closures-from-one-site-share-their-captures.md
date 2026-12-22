@@ -1,6 +1,7 @@
 ---
 created: 2026-12-18
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/closures-from-one-site-share-their-captures
+blocked: design
 ---
 # Closures from one site share their captures
 
