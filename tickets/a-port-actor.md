@@ -3,26 +3,26 @@ created: 2026-12-19
 depends_on: a-port-constructor
 assigned: Chriss-Mac-mini
 ---
-# Porting what's already made with `port!`
+# Porting what's already made with `port`
 
-`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "Porting what's already made: `port!`".
+`notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "Porting what's already made: `port!`", as respelled by `notes/port-takes-an-actor-2026-12-22.md`: `port(A)`, no bang (porting is wiring, not a write); its semantics unchanged.
 
 ```brevity
 A Svc = actor { … }      \ a working service
 
-@claim! = { port!(A) }
+@claim = { port(A) }
 ```
 
 ```brevity
-C = *{ … }
+C = () -> *{ … }
 
 @instance = {
   c = C()
   c.jzoojz
-  port!(c)
+  port(c)
 }
 
-@instance2 = C()(.jzoojz) |> port!
+@instance2 = C()(.jzoojz) |> port
 ```
 
 ## Order
@@ -34,9 +34,10 @@ C = *{ … }
 
 ## Work
 
-- `port!` takes any value, a declared actor or an instance, and answers a port of it to the
-  caller, its adopter. `port` takes only a body: `-> port A` is a parse error.
-- A binding given to `port!` becomes unbound. Its type is the actor's own interface (`A Svc`); a
+- `port(A)` takes an actor already made, a declared actor or an instance, and answers a port of it
+  to the caller, its adopter. `port *{ … }` ports a literal (`a-port-constructor`). No bang:
+  porting is wiring, not a data write (notes/port-takes-an-actor-2026-12-22.md).
+- A binding given to `port` becomes unbound. Its type is the actor's own interface (`A Svc`); a
   bare `Actor` is refused.
 - A read of an unbound binding is a compile error where the move is visible (a later read in the
   block, a closure that captured it before), and an error reply at run time otherwise (a handler
@@ -47,7 +48,7 @@ C = *{ … }
 - An address handed out before the port is refused at the adapter, at run time.
 
 Test (opre, every target): both apps above, `instance` in both forms; a second `claim!` failing;
-`A`'s state seen through the port; a read of `c` after `port!(c)` and a closure capturing `c`,
+`A`'s state seen through the port; a read of `c` after `port(c)` and a closure capturing `c`,
 each a compile error; a handler's read of `A` after `claim!` failing; an address of `c` that
 `jzoojz` handed out refused; a call to `A` delivered before the port finishing.
 

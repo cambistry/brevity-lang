@@ -31,7 +31,7 @@ w = Lib.Worker("indexer")
 
 - **Depends on** the three before it, and `a-constructor-is-a-function-returning-an-actor`
   (Queued): `port { … }` is an expression of the actor literal's kind.
-- **Blocks** `a-port-actor`: `port!` is this adapter, with a move.
+- **Blocks** `a-port-actor`: `port` is this adapter, with a move.
 
 ## Work
 

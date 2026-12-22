@@ -93,7 +93,7 @@ export {Instance, buildConstructor};
   unchanged; the service doc marks it a port constructor.
 - **A colon is mine, a bare name is my parent's,** and a ported instance is the root of its own
   namespace under its adopter, severed from home. `notes/addresses-are-rooted-at-the-file-2026-12-19.md`.
-- Built by `a-port-constructor`, then `a-port-actor` (`port!` moves a declared actor into a
+- Built by `a-port-constructor`, then `a-port-actor` (`port` moves a declared actor into a
   port), after `an-in-file-request-s-fr-is-rooted-at-the-file`,
   `a-use-name-is-the-file-s-own-in-an-address` and
   `an-inner-actor-names-the-actor-around-it-by-its-root-path`.
