@@ -18,10 +18,11 @@ on it, a worktree here or a `t/<slug>` on origin: a small trailing branch glyph,
 
 ## Decision
 
-- **The glyph** (the user, 2026-12-22): `⎇` (U+2387), a horizontal branch, one column wide. If
-  it renders poorly in a terminal: `⌥` (U+2325) or `⊶` (U+22B6).
+The user, 2026-12-22:
 
-## Open
-
-- **One glyph or two:** whether a worktree here and a branch only on origin look different (e.g.
-  the glyph green for a worktree here, dim for origin only).
+- **The glyph:** `⎇` (U+2387).
+- **Where:** last on the card, in the two-line list view, after its `[…]` info.
+- **Its colour:** green for a worktree here; the card's text colour for a branch only on origin.
+  Neither, nothing.
+- **A worktree is kept here only while its ticket is in WIP** (the process rule behind it, in
+  `.claude/commands/work.md`): a green glyph outside WIP is a tree to remove.
