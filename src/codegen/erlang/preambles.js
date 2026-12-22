@@ -4069,6 +4069,8 @@ function erlStateKey(ctx, name) {
   } else {
     prefix = 'b_'; bare = name;
   }
+  // A writer's name (`f! () => (Integer) = …`): an atom holds no `!`, and no Brevity name ends `@`.
+  if (typeof bare === 'string') bare = bare.replace(/!/g, '@');
   if (!ctx.childStatePrefix) return `state_${prefix}${bare}`;
   if (ctx.childConstructorParams && ctx.childConstructorParams.has(name)) return `state_${prefix}${bare}`;
   return `state_${ctx.childStatePrefix}_${prefix}${bare}`;

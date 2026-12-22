@@ -1327,13 +1327,27 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return m ? m[1] : null;
   }
 
+  // A signature with its own arrow (not a param's) written `->`.
+  function readingArrow(sig) {
+    let depth = 0;
+    for (let i = 0; i < sig.length; i++) {
+      if (sig[i] === '(') depth++;
+      else if (sig[i] === ')') depth--;
+      else if (depth === 0 && sig.startsWith(' => ', i)) return sig.slice(0, i) + ' -> ' + sig.slice(i + 4);
+    }
+    return sig;
+  }
+
   function checkFunctionSignature(fnSig, rhsExpr) {
     // An overload in parens: each clause has its own profile, so the typer checks it as a
     // function-typed param's arg is checked (src/assignable.js).
     if (rhsExpr.clauseList) return;
     if (rhsExpr.type === 'Function') {
+      // A lambda's writes claim is its body's (src/typing.js lambdaClaim), whatever its arrow, and
+      // effects holds it to the slot's arrow (src/effects.js checkSlot). Here its profile alone is
+      // matched: the slot's own arrow read as the literal's.
       const rhsSig = getFunctionLiteralSignature(rhsExpr);
-      if (rhsSig !== fnSig) {
+      if (rhsSig !== readingArrow(fnSig)) {
         throw new Error(`function signature mismatch: expected ${fnSig}, got ${rhsSig}`);
       }
       return;

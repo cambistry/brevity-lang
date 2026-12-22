@@ -107,7 +107,9 @@ export function stateKey(name) {
   if (typeof name !== 'string') return name;
   if (name.startsWith('@')) return `a_${name.slice(1)}`;
   if (name.startsWith('#')) return `h_${name.slice(1)}`;
-  return `b_${name}`;
+  // A writer's name (`f! () => (Integer) = …`): `!` is no identifier's, and `$` is no Brevity
+  // name's, so it meets none.
+  return `b_${name.replace(/!/g, '$')}`;
 }
 
 export const CALL_LIKE = new Set(['FunctionCallExpr']);

@@ -13,6 +13,7 @@ import { buildTypeTable } from './codegen/type_table.js';
 import { settleWriterBody, eachReturn } from './writer_body.js';
 import { warn } from './warnings.js';
 import { lambdaClaim } from './typing.js';
+import * as AST from './ast.js';
 
 const isSuffixed = (name) => name.endsWith('!') || name.endsWith('.');
 
@@ -65,8 +66,15 @@ function typeNamer(ast) {
 // An anonymous function in a `=>` slot follows the rules of a `!` function, and
 // what it yields has to be what the slot's result says: self for `=> self`, a value
 // for `=> (T)`, nothing for `=> .`. An empty `=> ()` takes falling off the end.
+// One written as an expression is a braced body of that one line; where the slot wants a value,
+// it returns it, as a typed `!` function's does.
 function settleWritingSlot(fn, type, calleeLabel) {
   const reply = fnReply(type);
+  if (!fn.body && fn.expr) {
+    const wantsValue = reply !== 'silent' && reply !== 'self' && reply !== 'orSelf' && reply !== 'empty';
+    fn.body = [wantsValue ? AST.returnNode([{ expr: fn.expr, type: null, positional: true }]) : AST.exprStatement(fn.expr)];
+    fn.expr = null;
+  }
   if (reply === 'silent') {
     eachReturn(fn.body || [], (r) => {
       if (r.fields?.length) throw new Error(`'${calleeLabel}' takes a silent function here ('=> .'), but this one returns a value`);
@@ -112,6 +120,10 @@ export function checkEffects(ast, remotesParsed = {}) {
     // `@log` doesn't make a write to `log` untracked.
     const untrackedCells = new Set((actor.stateVarDecls || []).filter(d => d.untracked).map(d => d.name));
     const stateNames = new Set((actor.stateVarDecls || []).map(d => d.name.replace(/^@/, '')));
+    // A cell's type, by its name: a cell of a function type is a slot as a param of one is.
+    const cellTypes = new Map((actor.stateVarDecls || []).map(d => [d.name.replace(/^@/, ''), d.typeNameEnc]));
+    // A cell of a writing function type: a call through it writes, as one through a `=>` param does.
+    const writingCells = new Set([...cellTypes].filter(([, t]) => fnArrow(t) === '=>').map(([n]) => n));
     const functions = functionsOf(actor);
     const claimed = claimedByActor.get(actor);
     const inherits = new Set();
@@ -169,12 +181,18 @@ export function checkEffects(ast, remotesParsed = {}) {
           return;
         // A constructor block building its own child: writing its fields is setup.
         case 'StateAssign':
+          // A file's setup writes its cells as its own (its walk holds them local); a function
+          // stored in one writes them as any function does.
+          checkCell(node.name, node.value, { ...scope, locals: new Set([...scope.locals].filter(n => !ownCells.has(n))) });
           walk(node.value, scope);
           if (isConstruction(receiverRoot(node.value))) scope.fresh.add(node.name);
           return;
         case 'Assign':
         case 'TypedAssign': {
           if (node.value?.type === 'Function') {
+            // Typed `->`, the name takes only a function that doesn't write. (A `!` name's body is
+            // settled as a `!` function's, src/parser.js.)
+            if (node.type === 'TypedAssign' && fnArrow(node.typeNameEnc) === '->') checkSlot(node.value, node.typeNameEnc, node.name, 'type', scope);
             checkLocalFunction(node, scope);
             return;
           }
@@ -208,6 +226,7 @@ export function checkEffects(ast, remotesParsed = {}) {
           if (!node.capture && !scope.locals.has(node.name) && !untrackedCells.has(node.name)) {
             scope.write(`${node.name} ${node.updateOp || '<-'} …`);
           } else if (scope.locals.has(node.name)) scope.writesCell?.(node.name);
+          if (node.type === 'SetStatement' && !scope.locals.has(node.name)) checkCell(node.name, node.value, scope);
           escapeNames(node.value ?? node.args, scope);
           walk(node.value ?? node.args, scope);
           return;
@@ -277,6 +296,9 @@ export function checkEffects(ast, remotesParsed = {}) {
         escapeNames(arg, scope);
         walk(arg, scope);
       }
+      // A call through a cell of a writing function type writes.
+      const cell = node.callee?.type === 'RefRead' || node.callee?.type === 'Identifier' ? node.callee.name.replace(/^@/, '') : null;
+      if (cell && writingCells.has(cell) && !scope.locals.has(node.callee.name)) { scope.write(`${node.callee.name}(…)`); return; }
       if (!name) { walk(node.callee, scope); return; }
       if (classes.has(name)) {
         if (classes.get(name).sourceName) scope.write(`${name}!(…)`);
@@ -338,19 +360,30 @@ export function checkEffects(ast, remotesParsed = {}) {
         ...args.filter(isNamed).map(a => [a, slot(a.name)]),
         ...Object.entries(args.find(a => a.type === 'NamedArgsBag')?.fields || {}).map(([k, v]) => [v, slot(k)]),
       ];
-      for (const [arg, type] of passed) {
-        const value = arg.expr ?? arg;
-        if (fnArrow(type) === '=>' && value?.type === 'Function') settleWritingSlot(value, type, calleeLabel);
-        if (fnArrow(type) !== '->') continue;
-        if (value?.type === 'FnRef' && refWrites(value, scope)) {
-          throw new Error(`'${calleeLabel}' takes a read-only function here, but '&${value.name}' writes. Its param type would need '=>'`);
-        }
-        if (value?.type !== 'Function') continue;
-        let why = null;
-        const inner = { ...scope, locals: new Set(scope.locals), write: (w) => { why ??= w; }, discard: () => {} };
-        walk(value, inner);
-        if (why) throw new Error(`'${calleeLabel}' takes a read-only function here, but this one writes (${why}). Its param type would need '=>'`);
+      for (const [arg, type] of passed) checkSlot(arg.expr ?? arg, type, calleeLabel, 'param type', scope);
+    };
+    // A function given to a slot of a function type (a param, a cell, a typed bind): to a `=>` one, it follows a
+    // `!` function's rules (settleWritingSlot); a `->` one takes only one that doesn't write.
+    const checkSlot = (value, type, label, slot, scope) => {
+      if (fnArrow(type) === '=>' && value?.type === 'Function') settleWritingSlot(value, type, label);
+      if (fnArrow(type) !== '->') return;
+      if (value?.type === 'FnRef' && refWrites(value, scope)) {
+        throw new Error(`'${label}' takes a read-only function here, but '&${value.name}' writes. Its ${slot} would need '=>'`);
       }
+      // A name holding a writing function (a `=>` cell or param), given bare, as `&k` is.
+      if ((value?.type === 'Identifier' || value?.type === 'RefRead')
+          && (refWrites(value, scope) || fnArrow(cellTypes.get(value.name.replace(/^@/, ''))) === '=>')) {
+        throw new Error(`'${label}' takes a read-only function here, but '${value.name}' writes. Its ${slot} would need '=>'`);
+      }
+      if (value?.type !== 'Function') return;
+      let why = null;
+      const inner = { ...scope, locals: new Set(scope.locals), write: (w) => { why ??= w; }, discard: () => {} };
+      walk(value, inner);
+      if (why) throw new Error(`'${label}' takes a read-only function here, but this one writes (${why}). Its ${slot} would need '=>'`);
+    };
+    const checkCell = (name, value, scope) => {
+      const type = cellTypes.get(name.replace(/^@/, ''));
+      if (type !== undefined) checkSlot(value, type, name, 'type', scope);
     };
 
     // A doc's `=> (Type) | self` may yield a value, so nothing can be chained on it.
