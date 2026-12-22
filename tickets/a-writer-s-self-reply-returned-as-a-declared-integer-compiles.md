@@ -70,3 +70,37 @@ compile, though their Text versions are refused on main:
 
 1. Refuse all three: the tail value, a union holding `Actor`, a tuple's element; a compile-error
    test of each, where the existing ones are.
+
+### Answered (2026-12-22)
+
+All three refused (src/validate.js `checkDeclaredReturns`):
+1. **A braced tail:** a typed writer's tail call is a statement, typed its reply; it's checked as
+   a path. "'f!' declares 'Integer', and a path returns Actor", at file level and in a handler (a
+   local's tail was already a value).
+2. **An if-expression:** `actorAsScalar` takes a union holding `Actor`: "a path returns Actor |
+   Integer"; `: Integer | null` with `if … bump!(x) else null` too.
+3. **A tuple's element:** a path of several positional values is checked slot by slot against a
+   declared tuple (it was skipped): "declares '(Integer, Integer)', and a path returns (Actor,
+   Integer)".
+
+Tests: the three in `functions/return_types.test.js`. Green on js, erlang, rust and browser
+(`return_types`, `return_shapes`); the js project green (10012). Rebased onto `main` (af01473c2),
+clean; squashed to one commit.
+
+#### Probed (2026-12-22)
+
+Compiled with the js target (the check is in the shared front end; the tests run it on every
+target); `main` af01473c2.
+
+| shape | `main` | branch |
+|---|---|---|
+| `f! = () : Integer -> { bump!(1) }` | compiles | refused, "a path returns Actor" |
+| `@h! = () : Integer -> { bump!(1) }`, a handler's tail | compiles | refused |
+| `return if (x > 0) bump!(x) else 0` | compiles | refused, "Actor \| Integer" |
+| the same, `: Integer \| null`, `else null` | compiles | refused, "Actor \| null" |
+| `: (Integer, Integer)`, `return (bump!(1), 2)` | compiles | refused, "(Actor, Integer)" |
+| `return bump!(1)`, file level and a local's tail | compiles | refused |
+| the Text versions (`"x"` tail, `if … "a"`, `("a", 2)`) | refused | the same |
+| untyped `f!` and `: self` with a `bump!(1)` tail; `: (Actor, Integer)` | compile | compile |
+
+Not run: the erlang and rust compile probe, which hung outside jest; the tests ran them instead.
