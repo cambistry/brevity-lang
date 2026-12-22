@@ -2,7 +2,7 @@
 created: 2026-12-12
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-reader-takes-an-unreduced-inner-ty
 ---
-# ↟ The reader takes an unreduced `[T]` inside a `ty`
+# ⎇ The reader takes an unreduced `[T]` inside a `ty`
 
 `notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md`: "`ty` collapses everywhere, `op`
 included: … `[T]` reduces to `T` at every level." The reader refuses an outer `[T]` but not an
