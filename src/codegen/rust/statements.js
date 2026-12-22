@@ -1,4 +1,5 @@
 import { receiverClassesBy } from '../../receiver_classes.js';
+import { constructorClause } from '../constructor_clauses.js';
 import { takesIndex } from '../../list_methods.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
@@ -138,40 +139,24 @@ function handleTypedAssign_LocalInstanceVar(s, I, lines) {
   return true;
 }
 
+// The class of an overloaded constructor's clause a call takes (constructorClause): `name` itself
+// when it has no overloads, or none matches.
+export function rustConstructorClass(name, args) {
+  if (!G.ctx.constructorOverloads?.has(name)) return name;
+  const positional = (a) => (a?.actor?.initParams || []).filter(p => p.positional);
+  const candidates = [
+    { className: name, params: positional(G.ctx.actorInfo.get(name)) },
+    ...G.ctx.constructorOverloads.get(name).map(ov => {
+      const info = G.ctx.actorInfo.get(ov.mangledName);
+      return { className: ov.mangledName, params: info?.actor?.initParams ? positional(info) : (ov.params || []).filter(p => p.positional) };
+    }),
+  ];
+  return constructorClause(candidates, args.filter(a => a.type !== 'NamedArgsBag'))?.className ?? name;
+}
+
 // Branch 7: Actor construction with constructor overloads
 function handleTypedAssign_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
-  let actorName = s.value.callee.name;
-  // Constructor overload dispatch
-  if (G.ctx.constructorOverloads?.has(actorName)) {
-    const overloads = G.ctx.constructorOverloads.get(actorName);
-    const argCount = s.value.args.filter(a => a.type !== 'NamedArgsBag').length;
-    const inferArgType = arg => {
-      if (arg.type === 'IntLiteral') return 'Integer';
-      if (arg.type === 'StringLiteral') return 'Text';
-      if (arg.type === 'DecimalLiteral') return 'Decimal';
-      if (arg.type === 'BoolLiteral') return 'Boolean';
-      return null;
-    };
-    const argTypes = s.value.args.filter(a => a.type !== 'NamedArgsBag').map(inferArgType);
-    const primaryInfo = G.ctx.actorInfo.get(actorName);
-    const primaryParams = (primaryInfo?.actor?.initParams || []).filter(p => p.positional);
-    const candidates = [
-      { className: actorName, params: primaryParams },
-      ...overloads.map(ov => {
-        const ovInfo = G.ctx.actorInfo.get(ov.mangledName);
-        const ovParams = (ovInfo?.actor?.initParams || ov.params || []).filter(p => p.positional);
-        return { className: ov.mangledName, params: ovParams };
-      }),
-    ];
-    const match = candidates.find(c => {
-      if (c.params.length !== argCount) return false;
-      for (let j = 0; j < argCount; j++) {
-        if (argTypes[j] && c.params[j]?.typeEnc !== undefined && c.params[j].typeEnc !== "Anything" && argTypes[j] !== c.params[j].typeEnc) return false;
-      }
-      return true;
-    });
-    if (match) actorName = match.className;
-  }
+  const actorName = rustConstructorClass(s.value.callee.name, s.value.args);
   const childActor = G.ctx.actorInfo.get(actorName)?.actor;
   const needsSpawn = classNeedsSpawnedInstances(childActor);
 

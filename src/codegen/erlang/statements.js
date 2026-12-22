@@ -1,4 +1,5 @@
 import { receiverClassesBy } from '../../receiver_classes.js';
+import { constructorClause } from '../constructor_clauses.js';
 import { lambdaValue } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // ── Statement codegen for Erlang ─────────────────────────────────────────────
@@ -518,15 +519,6 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // Constructor overload dispatch: select variant by arity/types
         if (ctx.constructorOverloads?.has(actorName)) {
           const overloads = ctx.constructorOverloads.get(actorName);
-          const argCount = s.value.args.filter(a => a.type !== 'NamedArgsBag').length;
-          const inferArgType = arg => {
-            if (arg.type === 'IntLiteral') return 'Integer';
-            if (arg.type === 'StringLiteral') return 'Text';
-            if (arg.type === 'DecimalLiteral') return 'Decimal';
-            if (arg.type === 'BoolLiteral') return 'Boolean';
-            return null;
-          };
-          const argTypes = s.value.args.filter(a => a.type !== 'NamedArgsBag').map(inferArgType);
           // Check primary actor first
           const primaryInfo = ctx.actorInfo.get(actorName);
           const primaryParams = (primaryInfo?.actor?.initParams || []).filter(p => p.positional);
@@ -539,13 +531,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
               return { className: ov.mangledName, params: ovParams };
             }),
           ];
-          const match = candidates.find(c => {
-            if (c.params.length !== argCount) return false;
-            for (let j = 0; j < argCount; j++) {
-              if (argTypes[j] && c.params[j]?.typeEnc !== undefined && c.params[j].typeEnc !== "Anything" && argTypes[j] !== c.params[j].typeEnc) return false;
-            }
-            return true;
-          });
+          const match = constructorClause(candidates, s.value.args.filter(a => a.type !== 'NamedArgsBag'));
           if (match) actorName = match.className;
         }
         // If the class needs per-instance state (declares an @peer Self|null

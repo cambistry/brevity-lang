@@ -342,7 +342,62 @@ describe('class overload — runtime', () => {
       :result = s.kind()
       return :result as Text
     end @testRectKind
+
+    \ constructor overload — a typed name picks its clause
+    @byName = (t Text) -> { Wrapper(t).kind() }
+    @byBind = {
+      s Text = "a"
+      w = Wrapper(s)
+      return w.kind()
+    }
+    \ an exact clause beats a widening one before it
+    D = (x Decimal) -> *{ @get = { "dec" } }
+    D << (n Integer) -> *{ @get = { "int" } }
+    @exact = { return D(3).get() }
+    @exactName = (n Integer) -> { D(n).get() }
+    \ in a lambda
+    C = (n Integer) -> *{ @get = { n } }
+    C << (t Text) -> *{ @get = { 4 } }
+    @inLambda = (t Text) -> {
+      h = (x Text) -> { C(x).get() }
+      return h(t)
+    }
   `;
+
+  it('constructor overload — a Text param picks the Text clause', async () => {
+    await expectBehavior(script,
+      { input: { id: '20', op: { byName: 'ab' }, ty: 'Text', fr: 'c' } },
+      { output: { id: '20', ty: { result: 'Text' }, re: { result: 'text' }, to: 'c' } },
+    );
+  });
+
+  it('constructor overload — a bound Text name picks the Text clause', async () => {
+    await expectBehavior(script,
+      { input: { id: '21', op: 'byBind', fr: 'c' } },
+      { output: { id: '21', ty: { result: 'Text' }, re: { result: 'text' }, to: 'c' } },
+    );
+  });
+
+  it('constructor overload — the exact clause beats a widening one before it', async () => {
+    await expectBehavior(script,
+      { input: { id: '22', op: 'exact', fr: 'c' } },
+      { output: { id: '22', re: 'int', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('constructor overload — an Integer name takes the exact clause too', async () => {
+    await expectBehavior(script,
+      { input: { id: '24', op: { exactName: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '24', re: 'int', ty: 'Text', to: 'c' } },
+    );
+  });
+
+  it('constructor overload — a Text name in a lambda picks the Text clause', async () => {
+    await expectBehavior(script,
+      { input: { id: '23', op: { inLambda: 'ab' }, ty: 'Text', fr: 'c' } },
+      { output: { id: '23', re: 4, ty: 'Integer', to: 'c' } },
+    );
+  });
 
   // ── Runtime: << appends constructor clause ───────────────────────────────────
 

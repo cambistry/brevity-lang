@@ -26,7 +26,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { fnAddressOf, fnValueForm } from '../fn_signature.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
-import { genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
+import { rustConstructorClass, genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { BLOB_FROM_TEXT } from '../../text_methods.js';
@@ -895,7 +895,8 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   // delivers the cell's current value as initial notification, and
   // returns the new instance ref ("<class>/<id>").
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(expr.callee.name)) {
-    const cName = expr.callee.name;
+    // An overloaded constructor's clause, as a bind's (rustConstructorClass).
+    const cName = rustConstructorClass(expr.callee.name, expr.args);
     const childActor = G.ctx.actorInfo.get(cName)?.actor;
     if (childActor && classNeedsSpawnedInstances(childActor)) {
       const lc = cName.toLowerCase();
@@ -2766,6 +2767,13 @@ export function spawnedClassOf(node) {
   if (!b || b.kind !== 'value' || node.outer || G.ctx.stateVarNames?.has(node.name)) return null;
   // A construction's class, as codegen chose it (a constructor overload's clause, \`class(…)\`).
   if (G.ctx.constructedClass?.has(b)) return G.ctx.constructedClass.get(b);
+  // A bind codegen made no record of (a chain's receiver): an overloaded constructor's clause, read
+  // off the construction it declares.
+  const v = b.decl?.value;
+  if (v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && G.ctx.constructorOverloads?.has(v.callee.name)) {
+    const cls = rustConstructorClass(v.callee.name, v.args);
+    if (classNeedsSpawnedInstances(G.ctx.actorInfo.get(cls)?.actor)) return cls;
+  }
   const t = rustNameTy(node);
   if (t === CLASS_SELF) return '__self__';
   const cls = ownClassNamed(G.ctx.actorInfo, classOfNullable(t));

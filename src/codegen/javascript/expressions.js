@@ -1,4 +1,5 @@
 import { fnAddressOf, fnValueForm } from '../fn_signature.js';
+import { constructorClause } from '../constructor_clauses.js';
 import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
@@ -1065,16 +1066,6 @@ export function genExpr(ctx, expr) {
           const overloads = ctx.constructorOverloads.get(name);
           const primaryInfo = ctx.actorNames.get(name);
           const primaryParams = (primaryInfo?.initParams || []).filter(p => p.positional);
-          const argCount = expr.args.length;
-          // Infer argument types from AST literals
-          const inferArgType = arg => {
-            if (arg.type === 'IntLiteral') return 'Integer';
-            if (arg.type === 'StringLiteral') return 'Text';
-            if (arg.type === 'DecimalLiteral') return 'Decimal';
-            if (arg.type === 'BoolLiteral') return 'Boolean';
-            return null; // unknown
-          };
-          const argTypes = expr.args.map(inferArgType);
           // Build list: [{className, params}] — primary first, then overloads
           // Use actorNames for merged params (includes inherited from supertypes)
           const candidates = [
@@ -1085,15 +1076,7 @@ export function genExpr(ctx, expr) {
               return { className: ov.mangledName, params: mergedParams };
             }),
           ];
-          // Find matching candidate: arity first, then types
-          const match = candidates.find(c => {
-            if (c.params.length !== argCount) return false;
-            // If arg types are known, check they match param types
-            for (let i = 0; i < argCount; i++) {
-              if (argTypes[i] && c.params[i]?.typeEnc !== undefined && c.params[i].typeEnc !== "Anything" && argTypes[i] !== c.params[i].typeEnc) return false;
-            }
-            return true;
-          });
+          const match = constructorClause(candidates, expr.args);
           if (match) {
             const vals = expr.args.length > 0 ? expr.args.map(genArg).join(', ') : '';
             return vals ? `await ${match.className}.create(${binding}, ${downVals(ctx, expr.args, vals)})` : `await ${match.className}.create(${binding})`;
