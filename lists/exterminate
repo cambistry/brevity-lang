@@ -64,4 +64,3 @@ a-function-value-in-a-list-can-t-be-typed-or-called
 rust-a-destructure-in-a-sort-s-or-a-reduce-s-function-is-refused
 a-file-level-writer-written-as-an-expression-replying-a-writer-s-call-is-refused
 a-cell-typed-to-a-writer-replying-self-silent-or-nothing-takes-no-lambda
-an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse
