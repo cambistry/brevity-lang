@@ -4,7 +4,7 @@ import { createHash } from 'crypto';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { extract, compile } from '../index.js';
-import { _opre_split as _opreSplit, _opre_join as _opreJoin, _opre_quote as _opreQuote, _opre_resolve as _opreResolve, _opre_map_bracketed as _opreMap } from '../src/codegen/opre_tokens.js';
+import { _plover_split as _ploverSplit, _plover_join as _ploverJoin, _plover_quote as _ploverQuote, _plover_resolve as _ploverResolve, _plover_map_bracketed as _ploverMap } from '../src/codegen/plover_tokens.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -79,8 +79,8 @@ export async function runActor(args) {
 // construction failed throws. See
 // notes/multi-actor-test-harness-2026-04-20.md.
 
-const _opreInbound = (address, name) => {
-  const head = _opreQuote(name);
+const _ploverInbound = (address, name) => {
+  const head = _ploverQuote(name);
   if (address === head) return ':';
   return typeof address === 'string' && address.startsWith(head + ':') ? address.slice(head.length) : address;
 };
@@ -96,13 +96,13 @@ export async function runActors(actors, { messages = [] } = {}) {
   const failures = {};
   const external = [];
   const globalize = (v, self) => {
-    if (typeof v === 'string') return _opreMap(v, (a) => _opreResolve(a, self));
+    if (typeof v === 'string') return _ploverMap(v, (a) => _ploverResolve(a, self));
     if (Array.isArray(v)) return v.map(x => globalize(x, self));
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, globalize(x, self)]));
     return v;
   };
   const globalizeTy = (v, self) => {
-    if (typeof v === 'string') return _opreResolve(v, self);
+    if (typeof v === 'string') return _ploverResolve(v, self);
     if (Array.isArray(v)) return v.map(x => globalizeTy(x, self));
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, globalizeTy(x, self)]));
     return v;
@@ -117,19 +117,19 @@ export async function runActors(actors, { messages = [] } = {}) {
       while (seen[name] < actor.posts.length) {
         const msg = actor.posts[seen[name]++];
         moved = true;
-        const tokens = typeof msg.to === 'string' && !msg.to.startsWith(':') ? _opreSplit(msg.to) : [];
+        const tokens = typeof msg.to === 'string' && !msg.to.startsWith(':') ? _ploverSplit(msg.to) : [];
         const target = tokens.length && Object.hasOwn(live, tokens[0]) ? tokens[0] : null;
         if (!target) { external.push(msg); continue; }
-        const self = _opreQuote(name);
+        const self = _ploverQuote(name);
         const { fr: from, ty, as } = msg;
         const rest = { ...msg };
         for (const k of ['to', 'fr', 'ty', 'as']) delete rest[k];
         const forwarded = {
           ...globalize(rest, self),
-          ...(tokens.length > 1 && { to: _opreJoin([null, ...tokens.slice(1)]) }),
-          fr: from ? _opreResolve(from, self) : self,
+          ...(tokens.length > 1 && { to: _ploverJoin([null, ...tokens.slice(1)]) }),
+          fr: from ? _ploverResolve(from, self) : self,
           // An address under the receiver comes in relative to it, as it went out.
-          ...(as !== undefined && { as: _opreInbound(_opreResolve(as, self), target) }),
+          ...(as !== undefined && { as: _ploverInbound(_ploverResolve(as, self), target) }),
           ...(ty !== undefined && { ty: globalizeTy(ty, self) }),
         };
         // A delivery the receiver fails on (it exits): it takes nothing more.
@@ -172,7 +172,7 @@ export async function runActors(actors, { messages = [] } = {}) {
 // against `child`, whose parents are in `parent`, another file it `use`s at `path`
 // (compiled against that file's published doc, the two run with runActors). Each
 // input goes to the file; each output is checked against both: what the file posts,
-// and what the pair posts to no actor of it. See notes/opre-extend-and-as-2026-11-20.md
+// and what the pair posts to no actor of it. See notes/plover-extend-and-as-2026-11-20.md
 // ("The semantics are layers, local parents included").
 //
 //   await expectLocalAndRemote({ local, parent, child },

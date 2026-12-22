@@ -13,7 +13,7 @@ after:   { re: '#<@Box/1>', ty: '@Box' }         { ty: { coords: '::Point' } }
 
 - **Tags carry their sigil.** Class `@Name` or `authority @Name`; type `::Name` or `authority ::Name`;
   built-in scalars bare (`Integer`, `Text`, `null`, `List of Integers`).
-- **Local vs global (Opre convention):** a string that starts with a delimiter is local; a global
+- **Local vs global (Plover convention):** a string that starts with a delimiter is local; a global
   starts with a word character. Each parent puts its address in front of a local `ty` tag
   (`::Point` → `main ::Point`) and leaves a global one alone. Translation sites now test "starts
   with a word character" instead of listing delimiters, for `#<…>` addresses, `from` and `ty` alike.

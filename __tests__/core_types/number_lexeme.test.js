@@ -1,6 +1,6 @@
 import { expectBehavior } from '../helpers.js';
 
-// A number's lexeme is its kind (notes/opre-untagged-scalars-2026-12-09.md): an Integer's has no
+// A number's lexeme is its kind (notes/plover-untagged-scalars-2026-12-09.md): an Integer's has no
 // fraction or exponent, a Decimal's a fraction, a Float's an exponent. Each reply here is read by
 // its lexeme against its tag, and each input is written by its tag.
 describe('a number replied and received by its lexeme', () => {

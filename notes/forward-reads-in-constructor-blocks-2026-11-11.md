@@ -91,7 +91,7 @@ can't see which: `Svc` is another actor. A fire-and-forget `Svc.init(&z)...` nev
   wait, so handing it a cell before that cell's line stays an error.
 - **Deferred:** rules 2, 4 and 5 for any reader (a reference handed out before a cell's
   line, reads that wait on it, runtime cycle detection). They rest on the turn rule in
-  `cells-as-actors-ordering-2026-11-11.md`, whose token is to be decided with Opre's
+  `cells-as-actors-ordering-2026-11-11.md`, whose token is to be decided with Plover's
   transactions. Until then, handing out a reference before a cell's line is a compile
   error; move the declaration up.
 - **The one cross-actor read that exists today** is a nested class reading a cell of the

@@ -388,7 +388,7 @@ describe('the file\'s constructor block: a cell set from another actor\'s reply,
     await expect(actor.sendAsync({ id: 'g', test: { get: '~n' }, fr: 't' })).rejects.toThrow();
   });
 
-  it('an actor it binds with no type is sent as the actor (notes/opre-text-and-addresses-2026-11-27.md)', async () => {
+  it('an actor it binds with no type is sent as the actor (notes/plover-text-and-addresses-2026-11-27.md)', async () => {
     await createActor(fileReply, {
       expects: [
         { output: { id: '1', op: 'one', to: 'svc' } },

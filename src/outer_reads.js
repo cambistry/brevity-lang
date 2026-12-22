@@ -316,8 +316,8 @@ export function markOuterReads(program) {
       }
       if (node.type === 'FunctionCallExpr') checkCall(node, bound);
       if (node.type === 'SetStatement') markSet(node, bound);
-      // Its address is global (src/opre.js): a dependency, or a path through one.
-      const dep = node.type === 'DotCallExpr' && node.opre?.address.kind === 'static' ? node.opre.address.dep : null;
+      // Its address is global (src/plover.js): a dependency, or a path through one.
+      const dep = node.type === 'DotCallExpr' && node.plover?.address.kind === 'static' ? node.plover.address.dep : null;
       if (actor.name && dep && dependencies.has(dep)
           && !own.has(dep) && !bound.has(dep) && !chain.some(l => l.owner !== null && l.names.has(dep))) {
         node.outerCall = true;

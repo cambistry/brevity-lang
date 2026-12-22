@@ -19,7 +19,7 @@
 //   rust/cache/<hash>       — compiled binary (statically linked, runs from anywhere)
 //   rust/cache/<hash>.meta  — JSON provenance: { testFile, createdAt }
 //
-// opre keeps the binaries it builds here too, as their entries are (opre/kept_builds.mjs), and
+// plover keeps the binaries it builds here too, as their entries are (plover/kept_builds.mjs), and
 // this sweep sweeps them.
 //
 // The hash is the first 16 hex chars of SHA-256(generated_rust_code). This

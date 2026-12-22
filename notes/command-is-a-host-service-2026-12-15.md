@@ -14,7 +14,7 @@ mode = List.first(Command.args)
 ```
 
 - **`args`**: `List[Text]`, the arguments after the app's path, raw and in order. For
-  `opre run kanban/bv --print active`, `["--print", "active"]`.
+  `plover run kanban/bv --print active`, `["--print", "active"]`.
 - **`program`**: `Text`, the app's path as it was given (`kanban/bv`), for a usage message.
 - **`cwd`**: `Text`, the absolute folder it was run from (decided 2026-12-16). A relative path in
   `args` is read from it, as any command-line path is, not from the app's root:

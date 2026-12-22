@@ -1,7 +1,7 @@
 // BvDecimal, BvObject and _bvAsKind are the preamble's, where these functions are stringified (preambles.js);
 // a function here reads them only when they are there.
 /* global BvDecimal, BvObject, _bvAsKind */
-import { _opre_split } from '../../opre_tokens.js';
+import { _plover_split } from '../../plover_tokens.js';
 
 // Wire format helpers. A typed value goes on the wire as a list
 // (notes/positional-type-fields-2026-11-26.md): the positional values given
@@ -43,7 +43,7 @@ export function _bv_to_wire(v, _bv_types) {
   if (Object.keys(named).length > 0) out.push(named);
   // A type of one positional field, with no named value, travels as that field's value, and one of
   // named fields only as their object, its tag saying what it is
-  // (notes/opre-one-slot-inside-2026-12-10.md, notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+  // (notes/plover-one-slot-inside-2026-12-10.md, notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md).
   return out.length === 1 && (decl.pos === 1 || n === 0) ? out[0] : out;
 }
 
@@ -87,7 +87,7 @@ export function _bv_type_name(tag, _bv_types) {
 }
 
 // Text is plain in a program. On the wire a literal `#<` is `\#<` and a literal `\` is
-// `\\` (notes/opre-text-and-addresses-2026-11-27.md): a value tagged `Text` is escaped
+// `\\` (notes/plover-text-and-addresses-2026-11-27.md): a value tagged `Text` is escaped
 // going out and unescaped coming in, walked alongside its tag (`Text`, a List's, positional and
 // named slots). Any other tagged form passes.
 // A List is an array, or its cells (`{ head, tail }`, ending in an empty array or null), as
@@ -200,7 +200,7 @@ export function _bv_sorted(v) {
 }
 
 // A List's tag: `['%t', 'List', T]`, `T` its elements' types by position, a tuple: one element's
-// tag alone, none for an empty List (notes/opre-list-tags-2026-12-10.md). A List's type, as the
+// tag alone, none for an empty List (notes/plover-list-tags-2026-12-10.md). A List's type, as the
 // compiler writes a declared one, is `['%t', 'List', [el]]`: each element is an `el`.
 export function _bv_is_list_tag(tag) { return Array.isArray(tag) && tag[0] === '%t' && tag[1] === 'List'; }
 // A List type's element type; undefined for a List's tag.
@@ -260,7 +260,7 @@ export function _bv_tagged(v, t) {
   }
   return [v, t];
 }
-// A tag with each union slot's tag the type of the value held there (notes/opre-list-tags-2026-12-10.md),
+// A tag with each union slot's tag the type of the value held there (notes/plover-list-tags-2026-12-10.md),
 // read from the value as the program holds it: in its wire form (_bv_out) a Decimal is a Number,
 // as a Float is. A whole Float is a Float, a js Number, though it looks an Integer.
 export function _bv_own_tags(v, t) {
@@ -408,7 +408,7 @@ export function _bv_sel(addr) {
   // A function value (_bvFn): its address.
   if (typeof addr === 'function' && addr[Symbol.for('bv.fn')]) addr = addr[Symbol.for('bv.fn')].address;
   if (typeof addr === 'string' && addr.startsWith('#<') && addr.endsWith('>')) {
-    const tokens = _opre_split(addr.slice(2, -1));
+    const tokens = _plover_split(addr.slice(2, -1));
     const last = tokens[tokens.length - 1];
     return typeof last === 'string' ? last : addr;
   }
@@ -420,7 +420,7 @@ export function _bv_sel(addr) {
 export function _bv_local_tokens(to) {
   if (typeof to !== 'string' || to === '') return [];
   let tokens;
-  try { tokens = _opre_split(to); } catch { return []; }
+  try { tokens = _plover_split(to); } catch { return []; }
   return tokens[0] === null ? tokens.slice(1) : tokens;
 }
 
@@ -442,8 +442,8 @@ export function _bv_unwire_packed(s, types, _bv_types) {
 }
 
 // A tuple of one positional value and no named part is that value, and one of named values only is
-// their object, in a reply (notes/opre-one-slot-tuple-2026-12-09.md,
-// notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md). An op's arg tuple is always a list, so
+// their object, in a reply (notes/plover-one-slot-tuple-2026-12-09.md,
+// notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md). An op's arg tuple is always a list, so
 // each \`op\` element's JSON type says what it is: a name, args, a subop. A \`ty\` reduces \`[T]\` to
 // \`T\` at every level, an op's included: a one-value arg tuple's tag is that value's alone.
 //
@@ -540,7 +540,7 @@ export function _bv_reply_of(re, ty) {
   if (_bv_tuple_value(re[0]) && Array.isArray(one) && one.length === 1 && !_bv_lone_tag(one)) return { re: re[0], ty: one[0] };
   return { re: re[0], ty: one };
 }
-// A call as it crosses the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a
+// A call as it crosses the wire (notes/plover-op-call-object-2026-12-15.md): the bare name, or a
 // one-key object, its key the name, its value the arg tuple collapsed as a reply is. Inside, a
 // runtime holds `[args, name]`. In: a message's `op` (and its `test`'s) as held, or the refusal
 // `{ refused: { key, code } }`; the args read by `ty`, a lone tag one value, and the name as the

@@ -73,7 +73,7 @@ emit-isn-t-a-write
 empty-re
 empty-re-should-be-consistent-either-or
 empty-structure-return
-encode-a-brevity-type-as-an-opre-type
+encode-a-brevity-type-as-an-plover-type
 encode-types-before-the-parse-time-lowerings
 epic-remote-superclasses-inheritance-from-a-class-in
 erlang-a-class-can-t-reach-its-file-actor-while-the-file
@@ -113,7 +113,7 @@ interpolate-graphemetext-into-text
 investigate-retire-constructor-return-as
 js-a-type-in-an-instance-s-reply-is-tagged-with-the
 js-tags-every-return-path-with-one-type
-k-v-is-canonical-opre-k-v-is-consumable-but-should-not-be
+k-v-is-canonical-plover-k-v-is-consumable-but-should-not-be
 lambda-arrow-body-can-t-be-an-if-expression-js-codegen
 lexical-scope-test-the-boundaries-in-one-place
 lineal-header-syntax-rethink-cleanup
@@ -123,7 +123,7 @@ list-functions
 local-and-remote-parents-behave-the-same
 local-bv-pages-served-from-repo-with-tests
 local-subscribe-to-both-public-and-private-ref-cells
-lower-remote-calls-to-opre-messages-in-one-shared-pass
+lower-remote-calls-to-plover-messages-in-one-shared-pass
 make-dom-construction-honest
 many-rust-timeouts-after-cache-flush-or-after-code-changes
 math
@@ -142,9 +142,9 @@ no-space-after-name-in-a-type-declaration
 no-var-only-const
 onclick-handler
 op-arg-lists-always-bracketed-retire-the-bare-k-v-payload
-opre-addresses-colon-replaces-space-as-the-token-separator
-opre-addresses-tokens-and-the-self
-opre-val1-val2-should-never-be-generated-but-should-be
+plover-addresses-colon-replaces-space-as-the-token-separator
+plover-addresses-tokens-and-the-self
+plover-val1-val2-should-never-be-generated-but-should-be
 optional-parens-on-all-zero-arity-calls
 params-document-still-emits-the-retired-header-shape
 parser-decides-type-vs-name-by-capitalization
@@ -302,7 +302,7 @@ a-bind-in-an-if-value-branch-is-checked
 text-function-args-and-operands-are-type-checked
 a-lambda-as-a-value-is-its-address
 use-v-type
-opre-escape-a-literal-in-message-strings
+plover-escape-a-literal-in-message-strings
 a-call-through-a-name-that-may-be-null-is-guarded
 js-test-get-on-a-list-cell-replies-the-internal-linked-list
 an-as-in-an-argument-does-not-project
@@ -362,7 +362,7 @@ objects-in-parens-on-a-bind
 remove-the-flat-call-paths-for-class-instances
 constructor-blocks-bind-cells-the-way-handlers-do
 subscription-updates-name-their-sender
-opre-file-tests-prove-one-representative-per-path
+plover-file-tests-prove-one-representative-per-path
 keywords-can-t-be-bare-names-inflected-forms-must-work
 remaining-gaps-in-a-a-a-as-separate-names
 the-board-keeps-a-list-line-whose-ticket-it-cannot-find
@@ -410,7 +410,7 @@ a-reply-of-a-call-goes-out-without-ty
 npm-run-test-browser-and-address-any-failures
 a-dir-entry-s-views-chain
 a-subscript-works-inline-wherever-a-value-does
-opre-s-file-and-dir-are-tested-through-opre
+plover-s-file-and-dir-are-tested-through-plover
 a-forwarded-reply-carries-the-ty-it-came-with
 one-test-process-per-machine-enforced-by-a-lock
 paths-to-actors-work-with-or-without-language-extension
@@ -424,9 +424,9 @@ an-extensionless-use-path-resolving-to-one-actor-is-tested
 three-equals-signs-is-a-syntax-error
 prefer-use-svc-fn-to-use-fn-svc-in-test-suite-for-single
 what-an-app-s-scratch-dir-implies
-comments-and-test-titles-use-current-opre-addresses
+comments-and-test-titles-use-current-plover-addresses
 an-element-s-address-reply-is-typed-and-a-hole-read-while-waiting-is-tested
-opre-runs-a-bv-actor-a-bv-uses
+plover-runs-a-bv-actor-a-bv-uses
 a-ref-param-holds-a-granted-address-across-functions
 a-list-of-a-type-goes-on-the-wire-in-its-wire-form
 a-destructure-short-of-values-is-a-runtime-error
@@ -472,7 +472,7 @@ improve-board-app-file-structure
 use-fence-comment-blocks-for-section-functions
 the-board-polls-github-on-its-clock
 x-then-newline-equals-should-expect-a-value
-fix-opre-file-sends-text-unescaped
+fix-plover-file-sends-text-unescaped
 fix-js-a-typed-binding-from-an-if-skips-its-conversion
 the-board-s-editor-edits-a-ticket-through-a-scratch-file
 a-capturing-lambda-beside-a-dir-entry-in-a-function-has-no-arm
@@ -480,7 +480,7 @@ fix-js-a-private-call-as-list-at-s-index-is-not-unwrapped
 text-should-normalize-so-slugs-keep-accented-letters
 develop-plan-to-track-and-follow-up-on-board-bv-bugs-and
 fix-js-a-cell-set-from-a-remote-call-holds-its-promise
-opre-keeps-every-fault
+plover-keeps-every-fault
 fix-js-sends-a-private-function-s-result-as-an-args-bag
 fix-a-silent-send-ending-a-statement-if-s-branch-is-a-used-value
 profile-the-bv-board
@@ -510,7 +510,7 @@ object-put-and-get-take-a-computed-key
 the-bv-board-starts-and-stops-as-board-mjs-does
 rust-s-open-object-is-a-sorted-pair-vector
 fix-bv-board-shows-a-column-for-an-empty-unnamed-list
-fix-opre-dir-s-watcher-test-is-flaky
+fix-plover-dir-s-watcher-test-is-flaky
 fix-an-untyped-local-loses-its-inferred-type
 a-one-value-bind-short-of-its-value-names-it
 an-actor-in-an-untyped-file-binding-is-sent-tagged-text
@@ -524,7 +524,7 @@ fix-bv-board-s-ticket-data-differs-from-board-mjs
 fix-a-remote-reply-bound-in-a-nested-block-sends-ty-null
 fix-the-bv-print-shows-a-title-s-backslash-doubled
 a-loop-is-written-in-an-if-s-block
-opre-should-reuse-an-unchanged-build
+plover-should-reuse-an-unchanged-build
 reading-an-actor-s-own-protected-and-private-entries
 compiling-against-the-html-manifest-reads-it-anew-each-time
 known-object-shapes-compile-to-slots
@@ -617,7 +617,7 @@ a-destructure-of-an-object-led-by-a-name-doesn-t-parse
 a-landing-or-refresh-claim-is-verified-on-origin
 top-ticket-line-of-the-last-three-board-columns-is-offset
 remove-the-board-s-workarounds-for-fixed-compiler-bugs
-opre-gives-an-outside-call-no-from
+plover-gives-an-outside-call-no-from
 sub-sub-both-supported
 an-object-reply-s-named-values-read-as-positionals-on-erlang-and-rust
 nested-destructuring-in-params
@@ -717,7 +717,7 @@ fix-return-of-an-if-whose-branches-are-calls-of-several-values-says-no-type
 rust-a-lambda-reading-a-field-of-a-term-is-unsupported
 a-lambda-local-replying-a-call-of-several-values-on-an-instance
 a-checked-in-matrix-of-reply-shapes-compiled-on-every-target
-opre-a-one-slot-tuple-should-travel-as-its-value
+plover-a-one-slot-tuple-should-travel-as-its-value
 erlang-a-lambda-local-reading-an-instance-s-field-replies-null
 erlang-an-untyped-bind-of-an-anything-param-sends-it-as
 a-function-value-passed-to-a-class-s-function-errors
@@ -736,7 +736,7 @@ the-reply-shape-matrix-builds-through-each-target-s-compiler
 typed-tree-one-assignability-function
 the-bv-board-builds-and-runs-on-rust
 typed-tree-bindings-and-one-typing-pass
-change-opre-from-to-fr
+change-plover-from-to-fr
 typed-tree-each-target-s-values-describe-themselves
 a-condition-refuses-a-nullable-boolean
 a-several-values-reply-in-a-named-field-is-refused-with-one-error-everywhere
@@ -753,7 +753,7 @@ typed-tree-js-values-describe-themselves
 a-bound-name-is-never-typed-by-a-raw-tuple-shape
 typed-tree-rust-values-describe-themselves
 overloads-are-tuples-a-the-paren-syntax
-opre-op-args-as-a-call-object
+plover-op-args-as-a-call-object
 local-and-remote-still-times-out-under-full-suite-load
 correct-code-documentation
 documentation-prose-accuracy
@@ -768,7 +768,7 @@ a-local-overload-called-as-the-reply-replies-ty-f
 an-overload-piped-inside-another-overload-s-clause-fails
 rust-an-if-of-an-instance-s-field-and-a-literal-doesn-t-build
 rust-a-concat-of-a-call-on-an-actor-is-quoted
-opre-a-file-removed-between-its-stat-and-its-read-throws-in-a-dir-s-watch
+plover-a-file-removed-between-its-stat-and-its-read-throws-in-a-dir-s-watch
 rust-a-remote-call-replying-a-float-as-a-reply-s-field-doesn-t-build
 rust-a-lambda-destructured-from-a-tuple-and-called-replies-null
 rust-a-lambda-passed-to-a-local-function-s-function-param-doesn-t-build
@@ -887,3 +887,4 @@ a-function-s-value-that-is-an-actor-typed-text-isn-t-asked
 a-sub-to-a-use-name-relays-only-its-first-reply
 an-overloaded-constructor-given-a-typed-name-picks-the-wrong-clause
 an-inner-actor-names-the-actor-around-it-by-its-root-path
+rename-opre-host-and-other-opre-references-and-files-to

@@ -2,7 +2,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 
 // A reply is positional, and one that carries an address is no exception: the
 // address is its one value, `re: '#<…>'`, and its tag is `ty: t`, each alone, as a
-// one-slot tuple is (notes/opre-one-slot-tuple-2026-12-09.md).
+// one-slot tuple is (notes/plover-one-slot-tuple-2026-12-09.md).
 //
 //   $new                      re: '#<:Box:1>'   ty: ':Box'   (its maker)
 //   a self-return, the file   re: '#<:>'        ty: '*'      (no `$new` built it)
@@ -11,7 +11,7 @@ import { createActor, expectActorBehavior } from '../helpers.js';
 // Named values alone are a reply's object (`re: { ok: 'pong' }`). Receiving, a reply to `$new`
 // names its actor as its one value; a one-slot `re` in brackets, or named values alone in
 // brackets, is malformed, whatever the call. See notes/actors-not-classes-2026-11-18.md,
-// notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md.
+// notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md.
 
 describe('replies that carry an address', () => {
   const script = `

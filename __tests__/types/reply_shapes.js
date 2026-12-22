@@ -12,10 +12,10 @@ export const ANY = Object.freeze({ any: 'value' });
 // (`members`: a cell, a bind, a function; in a class's place, the class's own), lines above it
 // (`local`), and the function's params; then, run, the args it's called with (`arg`) and its reply
 // (`re`, `ty`) as it goes on the wire: one value is itself, named values alone their object, other
-// tuples a list (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md); `ty` reduces `[T]` to `T`.
+// tuples a list (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md); `ty` reduces `[T]` to `T`.
 // A read whose value is one tuple (a rest param, a tuple literal) says so (`tuple`): it's one value,
 // though its reply is a list. A read whose args are values also gives them as they go on the wire
-// (`wire`: the op's args and their `ty`, notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md),
+// (`wire`: the op's args and their `ty`, notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md),
 // sent to the shape where it's a handler; `args: []` sends its bare name. A row's `note` says what
 // its wanted reply rests on. A written message the runtimes refuse as malformed, or a `ty` holding
 // an unreduced `[T]` at any level, throws as this module loads, naming its row.
@@ -91,7 +91,7 @@ export const READS = [
     wire: { args: [[1, 2]], ty: ['%t', 'List', ['Integer', 'Integer']] } },
   { name: 'a param of a List of one', params: '(ys List[Integer])', expr: 'ys', type: 'List[Integer]',
     arg: '[7]', re: 7, ty: ['%t', 'List', 'Integer'], wire: { args: [7], ty: ['%t', 'List', 'Integer'] },
-    note: 'a List of one is its element, its tag the List\'s (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md)' },
+    note: 'a List of one is its element, its tag the List\'s (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md)' },
   { name: 'an element of a List param', params: '(ys List[Integer])', expr: 'ys[0]', type: 'Integer | null',
     arg: '[1, 2]', re: 1, ty: 'Integer', wire: { args: [[1, 2]], ty: ['%t', 'List', ['Integer', 'Integer']] } },
   { name: 'a param of a term', params: '(pp P)', expr: 'pp.k', type: 'Integer',
@@ -248,10 +248,10 @@ export const HARVESTED = [
 
   { name: 'a mixed List held as anything',
     expr: '[1, "a"]', type: 'Anything',
-    re: [1, 'a'], ty: ['%t', 'List', ['Integer', 'Text']], note: "a List's tag is its elements' by position (notes/opre-list-tags-2026-12-10.md)" },
+    re: [1, 'a'], ty: ['%t', 'List', ['Integer', 'Text']], note: "a List's tag is its elements' by position (notes/plover-list-tags-2026-12-10.md)" },
   { name: 'a List held by an anything param',
     params: '(an Anything)', expr: 'an', type: 'Anything',
-    arg: '[1, 2]', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], wire: { args: [[1, 2]], ty: ['%t', 'List', ['Integer', 'Integer']] }, note: "a List's tag is its elements' by position (notes/opre-list-tags-2026-12-10.md)" },
+    arg: '[1, 2]', re: [1, 2], ty: ['%t', 'List', ['Integer', 'Integer']], wire: { args: [[1, 2]], ty: ['%t', 'List', ['Integer', 'Integer']] }, note: "a List's tag is its elements' by position (notes/plover-list-tags-2026-12-10.md)" },
 
   { name: "a recursive local function as an if branch's value",
     params: '(n Integer)', local: `f = (k Integer, acc Integer) : Integer -> if (k <= 1) acc else f(k - 1, acc * k)

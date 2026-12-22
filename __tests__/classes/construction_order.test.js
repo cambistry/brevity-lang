@@ -5,7 +5,7 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // cell of the subclass's declared below that line is a compile error, followed through
 // calls and overrides. Before this check, every target built the actor and read the cell
 // unset (JS and Rust: null; Erlang: an unset value), failing at the first use.
-// See notes/opre-extend-and-as-2026-11-20.md ("Instance layers": construction order).
+// See notes/plover-extend-and-as-2026-11-20.md ("Instance layers": construction order).
 
 describe('construction order across layers — compile errors', () => {
   it("a parent's body calls an override that reads a cell below super", () => {

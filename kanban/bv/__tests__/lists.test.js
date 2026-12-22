@@ -3,9 +3,9 @@ import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } f
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../opre/host.mjs';
+import { appOf, start } from '../../../plover/host.mjs';
 
-// The board's lists actor (kanban/bv/model/lists.bv), run by opre beside the board's root, over a
+// The board's lists actor (kanban/bv/model/lists.bv), run by plover beside the board's root, over a
 // .kanban and a columns file of its own: each message to it whole, and its reply whole.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-lists-'));
@@ -15,7 +15,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(join(root, '.kanban', 'tickets'), { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.plover-build|\.scratch/.test(src) });
 writeFileSync(join(root, '.kanban', 'columns'), '# status-slug  Column name\ninbox   Inbox\n\ntodo    To Do   # next\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\n\nbeta\n');
 writeFileSync(join(lists, 'todo'), '');

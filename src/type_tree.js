@@ -1,5 +1,5 @@
 // A type as the parser's type grammar reads it (src/parser.js), before it is
-// encoded as an Opre type (src/opre_types.js). `renderType` gives the text the
+// encoded as an Plover type (src/plover_types.js). `renderType` gives the text the
 // AST holds for a type.
 //
 //   { k: 'name', path: ['Svc', 'Point'] }       `Svc::Point`; `['@Pub']` for `@Pub`

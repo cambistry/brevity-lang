@@ -16,7 +16,7 @@ value the clause matches (`values-in-params-2026-12-04.md`), `|>` as settled.
 
 `fn = (x Integer) -> …` then `fn << …`: a List would make a function a different thing
 once its second clause arrives, since `[f]` is a List and not `f`. A one-slot tuple is its value
-(`opre-one-slot-tuple-2026-12-09.md`), so `(f)` is `f`: a function is its own one-clause overload,
+(`plover-one-slot-tuple-2026-12-09.md`), so `(f)` is `f`: a function is its own one-clause overload,
 `fn << g` makes `(f, g)`, and the empty overload is `()`. Nothing changes kind. A shape also keeps
 what dispatch needs, each clause's profile in order, which `List[union]` loses.
 
@@ -100,7 +100,7 @@ val |> (
 - **Spread:** `a-tuple-alone-in-a-call-s-parens-is-its-args` makes `apply((&f, &g))` mean
   `apply(&f, &g)`. It applies to a literal only: `apply(h)` passes one value. An overload literal as
   a call's sole arg is bound first.
-- **Named slots are an actor's shape, not a value's.** In Opre, `to` walks named parts and `op`
+- **Named slots are an actor's shape, not a value's.** In Plover, `to` walks named parts and `op`
   picks a named method and calls it: a shape-typed slot is a part, a function-typed slot a method,
   and a positional part an overload. A tuple has no address (`tuple-is-a-form-2026-12-07.md`), so a
   named tuple of functions is an actor's type, never a by-value tuple; `(a: f, b: g)` as a value is
@@ -155,5 +155,5 @@ Stage A turns the second and third into ordinary errors; Stage B's 1 and 4 make 
   `return-unhandled-2026-12-04.md` (a responder that declines, one chained after it taking the
   message).
 - Whether `to` and a chain prefix are one thing (`{ to: "&:kid", op: … }` against
-  `["kid", …]`), which ties this to `$tap` (`opre-call-objects-and-tap-2026-12-15.md`).
+  `["kid", …]`), which ties this to `$tap` (`plover-call-objects-and-tap-2026-12-15.md`).
 - Destructuring a named overload into its clauses (`a, b = fn`): refused, or allowed.

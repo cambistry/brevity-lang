@@ -1,7 +1,7 @@
 # Messaging a Plover host is joining a context — 2026-12-18
 
 Answers the `messaging-a-plover-host` ticket. Decided with the user, 2026-12-17/18. Builds on
-`stack-and-origin-2026-11-24.md` (a parent translates addresses), `opre-targets-2026-12-10.md` (how
+`stack-and-origin-2026-11-24.md` (a parent translates addresses), `plover-targets-2026-12-10.md` (how
 each target's actor runs) and `board-host-2026-11-27.md` (the program sees only Plover messages).
 
 ## How a host reaches its actors
@@ -48,7 +48,7 @@ The host opens no listening socket and gains no inbound path of its own.
 ## The connection to Bluster beside the one to a child
 
 **Alike at the message level.** Both carry Plover packets as JSON lines, and the host translates at
-each edge alike: a `to` it can't resolve goes out (`leave`, `external` in `opre/host.mjs`), with
+each edge alike: a `to` it can't resolve goes out (`leave`, `external` in `plover/host.mjs`), with
 `fr` written under the sender; an arriving `to` is resolved as a child's reply is. An app can't
 tell whether its outside is Bluster or a parent host. That is what's worth keeping: an app can
 then be used as an actor inside another app, and one build runs under either.

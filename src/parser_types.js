@@ -1,12 +1,12 @@
 // Part of the parser (src/parser.js): once a file's names are settled, every type
-// it writes is encoded as an Opre type (src/opre_types.js), in place of its text. A node's
+// it writes is encoded as an Plover type (src/plover_types.js), in place of its text. A node's
 // `typeName` becomes a `typeNameEnc`, a param's `type` a `typeEnc`, and so on, for
 // the keys below; an inline interface is read into `interfaceDoc`. A construction's
 // `typeName` is the name it's made by, and stays beside its encoding. Names resolve in the file's scope (src/service_doc.js,
 // fileScope), and inside a class, in the class's: a type it declares is named bare.
 
 import { parseTypeTree } from './parser.js';
-import { encodeType, typeScope } from './opre_types.js';
+import { encodeType, typeScope } from './plover_types.js';
 import { intern } from './type_enc.js';
 import { fileScope, readDocument, documentClassTypes } from './service_doc.js';
 import { parseInterface, parseParamsDocument } from './parser_interface.js';
@@ -65,7 +65,7 @@ export function encodeAstTypes(ast, remotes = null) {
   for (const [path, service] of entries) if (service && typeof service === 'object') documentClassTypes(service, path, classTypes);
   const scope = fileScope(ast, remoteDocs(remotes), classTypes);
   const cache = new Map();
-  // A constructor profile or an interface has no encoding (src/opre_types.js): a
+  // A constructor profile or an interface has no encoding (src/plover_types.js): a
   // name typed with one carries its text, and why it has no encoding
   // (`<key>Unencoded`), for where an encoding is needed.
   const encode = (text, sc) => {
@@ -180,7 +180,7 @@ export function readParamsDocument(params) {
   });
 }
 
-// `text`, a type as the parser reads one, encoded in `scope` (src/opre_types.js).
+// `text`, a type as the parser reads one, encoded in `scope` (src/plover_types.js).
 export function encodeTypeText(text, scope = typeScope()) {
   return encodeType(parseTypeTree(text), scope);
 }

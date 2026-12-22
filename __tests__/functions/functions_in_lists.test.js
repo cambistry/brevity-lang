@@ -1,7 +1,7 @@
 import { expectBehavior } from '../helpers.js';
 
 // A function value in a List goes out as its address, tagged with its own signature, beside
-// values of other types each tagged as itself (notes/opre-list-tags-2026-12-10.md: no `ty` holds
+// values of other types each tagged as itself (notes/plover-list-tags-2026-12-10.md: no `ty` holds
 // `%or`).
 describe('functions in a List', () => {
   const script = `

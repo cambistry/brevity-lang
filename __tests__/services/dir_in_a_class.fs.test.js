@@ -1,5 +1,5 @@
 import { createActor } from '../helpers.js';
-import { document as DIR } from '../../opre/dir.mjs';
+import { document as DIR } from '../../plover/dir.mjs';
 
 // A class reads the entries of a Dir its actor holds, `ds[k]`, as the actor does
 // (notes/dir-names-entries-and-path-2026-12-01.md): from its own functions and from a

@@ -69,7 +69,7 @@ erl_crash.dump
 
 # Ticket worktrees (one branch per ticket)
 .worktrees/
-.opre-build/
+.plover-build/
 
 # An app's scratch files (notes/app-scratch-files-2026-12-01.md)
 .scratch/

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../opre/host.mjs';
+import { appOf, start } from '../../../plover/host.mjs';
 
 // kanban/bv/system/git.mjs: git commands, one at a time in the order they arrive, against a
 // temporary repository.

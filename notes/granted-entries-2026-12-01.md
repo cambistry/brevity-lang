@@ -2,7 +2,7 @@
 
 Follows `bracket-access-2026-11-30.md` (an entry is an address) and
 `cells-as-actors-ordering-2026-11-11.md` (a cell is an actor; rule 2, the owner's own traffic is
-handled at once; T3 deferred to Opre).
+handled at once; T3 deferred to Plover).
 
 ## Decision
 
@@ -41,5 +41,5 @@ handled at once; T3 deferred to Opre).
 
 `src/entry_grants.js`: a function with a ref param of a value type takes addresses (every actor-
 level one, and a local one granted an entry). In it, a read of the param is a `$get` to the
-address it holds and `x <- v` a `$set` (`heldAt`, addressed by `src/opre.js` at the value as it
+address it holds and `x <- v` a `$set` (`heldAt`, addressed by `src/plover.js` at the value as it
 is); at its calls, a grant is the address it grants (`EntryAddress`, `CellAddress`).

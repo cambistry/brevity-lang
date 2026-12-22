@@ -121,7 +121,7 @@ function liveReplies(actor) {
     if (reply?.length !== 1 || !reply[0].positional || reply[0].expr?.type !== 'LiveText') continue;
     fn.liveReply = true;
     // One value, a List of its parts, tagged by position as any List is: a Text part \`Text\`, a hole
-    // \`&Text\` (notes/opre-list-tags-2026-12-10.md).
+    // \`&Text\` (notes/plover-list-tags-2026-12-10.md).
     const parts = reply[0].expr.parts.map(p => (p.hole ? '&Text' : 'Text'));
     reply[0].wireTag = ['%t', 'List', parts.length === 1 ? parts[0] : parts];
   }

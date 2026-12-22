@@ -1,4 +1,4 @@
-// A clock, as an opre actor (opre/host.mjs): ticks, answered as a subscription.
+// A clock, as an plover actor (plover/host.mjs): ticks, answered as a subscription.
 //
 //   use Clock = "/system/clock"
 //   sub... Clock.every(seconds: 15), (now Text) { … }                    // after 15 s, and every 15 s
@@ -9,7 +9,7 @@
 // interval, as JS's setInterval's does, unless `immediate` asks for one at once. Its timers
 // come through the binding, so a test ticks it by hand.
 
-// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/plover-text-and-addresses-2026-11-27.md):
 // what this actor replies goes out escaped.
 const walk = (f) => function go(v) {
   if (typeof v === 'string') return f(v);
@@ -25,7 +25,7 @@ export const document = {
   },
 };
 
-// A call on the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// A call on the wire (notes/plover-op-call-object-2026-12-15.md): the bare name, or a one-key object,
 // its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
 const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
 const call = (msg) => {

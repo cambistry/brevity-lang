@@ -27,4 +27,4 @@ maybe List[Integer | null] = [1, null]
 
 ## Encoding
 
-The Opre encoding is unchanged for lists: `List[Integer]` is `[['Integer'], {'%t': 'List'}]`. A container is `[param, {'%t': X}]` with `param` its element's type, wrapped `[…]` only for `List` (a list holds any number of its element). So `Signed[Integer]` is `['Integer', {'%t': 'Signed'}]`, and the old "many" reading, `Signed of Integers`, is written `Signed[List[Integer]]`: `[[['Integer'], {'%t': 'List'}], {'%t': 'Signed'}]`.
+The Plover encoding is unchanged for lists: `List[Integer]` is `[['Integer'], {'%t': 'List'}]`. A container is `[param, {'%t': X}]` with `param` its element's type, wrapped `[…]` only for `List` (a list holds any number of its element). So `Signed[Integer]` is `['Integer', {'%t': 'Signed'}]`, and the old "many" reading, `Signed of Integers`, is written `Signed[List[Integer]]`: `[[['Integer'], {'%t': 'List'}], {'%t': 'Signed'}]`.

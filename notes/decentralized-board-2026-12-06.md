@@ -7,7 +7,7 @@ other projects'. Exploratory: the decisions below are the user's; the rest is le
 
 It is the right dog food. The problem is decentralized multi-station state coordination against
 real cryptographic security: addressed actors across trust boundaries, subscription, and
-capabilities as types, which is what Brevity and opre are for.
+capabilities as types, which is what Brevity and plover are for.
 
 ## Decisions
 

@@ -11,7 +11,7 @@ import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf, fnSignatureForm, fnValueForm } from './codegen/fn_signature.js';
 import { replyShapes } from './type_enc.js';
 import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
-import { _opre_split as splitAddress, _opre_quote as quoteToken } from './codegen/opre_tokens.js';
+import { _plover_split as splitAddress, _plover_quote as quoteToken } from './codegen/plover_tokens.js';
 import { inferType, markFunctionValues, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, ANY_LIST } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads, shownExpr } from './type_value_reads.js';
@@ -40,7 +40,7 @@ import { buildsBase } from './super_calls.js';
 import { lowerBareCalls, lowerBareMemberCalls } from './bare_calls.js';
 import { classEncIn, receiverClassesBy } from './receiver_classes.js';
 import { rejectUnusedValues } from './unused_values.js';
-import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './opre.js';
+import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './plover.js';
 
 
 // The name a subscription's target starts from: \`a\` in \`sub a\`, \`sub a.val\`, \`sub a[k]\`.
@@ -3628,7 +3628,7 @@ function checkTextArgsAndOperands(ast) {
 // like a constructor manifest (so the caller can fall back to a plain service).
 
 // A remote's document as `options.remotes` gives it, a JSON document
-// (notes/opre-type-encoding-2026-11-21.md), from the service at `path`: its
+// (notes/plover-type-encoding-2026-11-21.md), from the service at `path`: its
 // interface, as the compiler reads one, and the params of its `new` when it is a
 // constructor document, a service whose own `$new` replies `:`, an instance of itself.
 export function readRemote(service, { path = null, params = null } = {}) {
@@ -4264,7 +4264,7 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
 }
 
 // A List's elements are values, and a tuple is a form, not a value of a type
-// (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md): no List is typed to a shape, and none
+// (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md): no List is typed to a shape, and none
 // is built of tuples, written in place or held in a name.
 // An actor literal bound to a name (`S = *{ … }`, `S = actor { … }`) is an actor, made once: it
 // isn't a function, so `S()` is refused
@@ -5493,7 +5493,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       // Direct dependency call: Remote.call()
       if (isRemoteSend(dotCall)) {
         validateRemoteCall(dotCall, remotesParsed, typeEnv, actorByName);
-      } else if (dotCall.opre?.address.kind === 'static' || dotCall.opre?.address.path?.length) {
+      } else if (dotCall.plover?.address.kind === 'static' || dotCall.plover?.address.path?.length) {
         // Through a sub-service, or a local bound to one.
         validateLoweredCall(dotCall, typeEnv, actorByName);
       }
@@ -6689,7 +6689,7 @@ function validateRemoteCall(expr, remotesParsed, typeEnv, actorByName) {
 }
 
 // A call through a sub-service (`Svc.s.get()`), checked against the document its
-// lowered address leads to (src/opre.js).
+// lowered address leads to (src/plover.js).
 function validateLoweredCall(expr, typeEnv, actorByName) {
   const resolved = resolveLoweredCall(expr);
   if (!resolved) return;
@@ -6700,7 +6700,7 @@ function validateLoweredCall(expr, typeEnv, actorByName) {
     const subs = Object.keys(doc.__services || {});
     throw new Error(`'${label}' has no function '${expr.method}'. Available: ${[...opNames, ...subs].join(', ') || 'none'}`);
   }
-  matchRemoteSigs(expr, sigs, label, expr.opre.address.dep ?? null, typeEnv, actorByName);
+  matchRemoteSigs(expr, sigs, label, expr.plover.address.dep ?? null, typeEnv, actorByName);
 }
 
 // Whether a call's args fit one of a document's signatures. `label` names the

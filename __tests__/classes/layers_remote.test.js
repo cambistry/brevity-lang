@@ -10,7 +10,7 @@ import { extract } from '../../index.js';
 //   to the instance as callbacks; inherited cells are `~` ops at the layer;
 // - the parent class records its extender classes, builds a layer for an actor under
 //   one, runs its code there in that actor's context, and answers only that actor.
-// One test runs the two together. See notes/opre-extend-and-as-2026-11-20.md
+// One test runs the two together. See notes/plover-extend-and-as-2026-11-20.md
 // ("Instance layers").
 
 const DOC = {

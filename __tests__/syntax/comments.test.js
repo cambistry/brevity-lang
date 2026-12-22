@@ -128,7 +128,7 @@ describe('\\\\ inline comments', () => {
 
 // The code around an inline comment runs as if it weren't there, the commented-out part not at
 // all: `* 10` and `"C:\\dir"` sit inside comments. On the wire a literal backslash is escaped,
-// `\\` (notes/opre-text-and-addresses-2026-11-27.md).
+// `\\` (notes/plover-text-and-addresses-2026-11-27.md).
 describe('\\\\ inline comments, run', () => {
   const script = String.raw`
     @add = (a Integer, b Integer) -> a \\ * 10 \\ + b

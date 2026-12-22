@@ -10,7 +10,7 @@
 
 import { domDocument, documentDocument, jsDocument } from './dom_documents.js';
 import { _bv_text_map, _bv_text_unesc, _bv_args_of, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
-import { _opre_split as split, _opre_join as join, _opre_quote as quote, _opre_is_relative as isRelative, _opre_resolve as resolve, _opre_map_bracketed as mapBracketed, _opre_unbracket as unbracket, _opre_bad_address as badAddress } from '../opre_tokens.js';
+import { _plover_split as split, _plover_join as join, _plover_quote as quote, _plover_is_relative as isRelative, _plover_resolve as resolve, _plover_map_bracketed as mapBracketed, _plover_unbracket as unbracket, _plover_bad_address as badAddress } from '../plover_tokens.js';
 
 const documentDI = 'use document\n';
 // A file that declares its own DI or shape: a constructor form (delimited
@@ -1377,7 +1377,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     return v;
   }
 
-  // A one-slot tuple is its value here as everywhere (notes/opre-one-slot-inside-2026-12-10.md): a
+  // A one-slot tuple is its value here as everywhere (notes/plover-one-slot-inside-2026-12-10.md): a
   // message holding one in brackets is refused. A reply's one value goes bare; a List the host
   // replies is tagged a List, its elements unread, as its tag says what an array is; named values
   // are a tuple of names only, `[{ … }]`.
@@ -1571,7 +1571,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // relative tag (`:`, `:Box`, `:Point`) is resolved whole. An address
   // that doesn't start with `:` is global and passes through. Structural walk
   // (not JSON round-trip) so BigInt and other non-JSON primitives survive.
-  // See notes/opre-colon-separator-2026-11-14.md.
+  // See notes/plover-colon-separator-2026-11-14.md.
   function rewriteAddressStrings(v, selfAddr) {
     if (typeof v === 'string') return mapBracketed(v, (a) => resolve(a, selfAddr));
     if (Array.isArray(v)) return v.map(el => rewriteAddressStrings(el, selfAddr));

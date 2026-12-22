@@ -34,15 +34,15 @@ report fixed meanwhile.
 
 - **A regex literal's type is `Regex`** (the user's). A Text or Blob method that takes a pattern of
   its own kind takes a Regex there too.
-- **File and Dir are typed by the host's documents**, never by the compiler (the user's): opre's
-  `opre/file.mjs` and `opre/dir.mjs`, which every compile of them is given. A Dir's entry is
+- **File and Dir are typed by the host's documents**, never by the compiler (the user's): plover's
+  `plover/file.mjs` and `plover/dir.mjs`, which every compile of them is given. A Dir's entry is
   described in its document as the node `":[*]"` under its instance (every `:[key]`, by the
   encoding's rule for a node under a node): File's instance.
 - **An `if` whose branches give different types gives their union** (`if (c) 1 else "a"` is
   `Integer | Text`), as a call on a union of classes replies their union where they differ. One with
   no `else`, where a value stands, gives its branch's type or null.
 - **A bare type in a document names a type of the service's parent**
-  (notes/opre-type-encoding-2026-11-21.md): the typer finds it among the classes of the documents
+  (notes/plover-type-encoding-2026-11-21.md): the typer finds it among the classes of the documents
   the compile is given (the `document` service's `body` is HTML's). A builtin's name is never one.
 - **A dependency whose document declares a class of its own name answers as that class**
   (`use document`), as validate already reads it.

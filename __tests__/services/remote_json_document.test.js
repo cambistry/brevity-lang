@@ -2,7 +2,7 @@ import { compileSource } from '../helpers.js';
 import { extract } from '../../index.js';
 import { readDocument } from '../../src/service_doc.js';
 
-// Compiling against another service's JSON document (notes/opre-type-encoding-2026-11-21.md):
+// Compiling against another service's JSON document (notes/plover-type-encoding-2026-11-21.md):
 // validation and the effects check read it as they read doc text. An op with no `writes`
 // claim is a purported read, today's `~>`: a function not named with a bang may call it,
 // and then makes no claim itself.

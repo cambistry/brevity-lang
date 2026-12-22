@@ -8,7 +8,7 @@ import { expectBehavior } from '../helpers.js';
 // A class's node lists its parents under `extends`, in order, each an address. Its
 // `$new` takes its own params when it has a constructor of its own, and its parents'
 // when it hasn't. Its instances' interface (`instance`) is the composite: its own ops, then
-// what it inherits that it doesn't define (notes/opre-type-encoding-2026-11-21.md).
+// what it inherits that it doesn't define (notes/plover-type-encoding-2026-11-21.md).
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const v = [{ re: [{ v: 'Integer' }], writes: false }];

@@ -25,7 +25,7 @@ function, but it's too heavy for an attribute that appears everywhere. Rejected 
 - `of`, `kind`, `made-by`: too vague, or suggest an instance.
 - `cls`: names only half the cases.
 
-(Brevity's own vocabulary retired "constructor" as a noun. This is HTML / Opre vocabulary.)
+(Brevity's own vocabulary retired "constructor" as a noun. This is HTML / Plover vocabulary.)
 
 ## How it's determined
 
@@ -49,7 +49,7 @@ function, but it's too heavy for an attribute that appears everywhere. Rejected 
 
 ## On the wire
 
-**An optional Opre envelope key on `#new`**, beside `id` / `to` / `from` / `ty`. It describes the
+**An optional Plover envelope key on `#new`**, beside `id` / `to` / `from` / `ty`. It describes the
 request, not the element's content, so it goes in the envelope, not the args Object (where it
 could also collide with a real HTML attribute). It can extend to other factory verbs, if any
 arise; the test is whether the receiver creates something persistent that it attributes to the
@@ -93,7 +93,7 @@ The HTML service copies `ctor` to an attribute, verbatim:
 <div ctor="main @component">…</div>
 ```
 
-- **HTML knows nothing of Brevity.** An actor asked it, over Opre, to make an element; `ctor` is
+- **HTML knows nothing of Brevity.** An actor asked it, over Plover, to make an element; `ctor` is
   its record of which member asked. Any client language can send it. No `bv-` prefix, and no
   synthesized or hashed names: the address is the identity.
 - **The literal address, space included.** Class names are space-separated, which forced

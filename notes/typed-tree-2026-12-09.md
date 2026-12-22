@@ -3,7 +3,7 @@
 Decided with the user, 2026-12-09. Builds `every-name-is-typed-2026-12-08.md` (its rule, that every
 name has a type and no pass meets "unknown") into the compiler's structure. Extends
 `numeric-types-2026-04-21.md` (literals written into a declared type). Supersedes, in
-`opre-one-slot-tuple-2026-12-09.md`, "An empty List's is `Anything`".
+`plover-one-slot-tuple-2026-12-09.md`, "An empty List's is `Anything`".
 
 ## The problem
 
@@ -27,7 +27,7 @@ unbraced, guarded, captured, in a private function, on another target.
 
 ## Decision
 
-1. **Every expression and every binding has one `ty`,** an Opre type encoding (`src/type_enc.js`,
+1. **Every expression and every binding has one `ty`,** an Plover type encoding (`src/type_enc.js`,
    interned). It replaces the per-node type fields. A compile-time-only form, if one is ever
    needed, never goes on the wire.
 2. **A name refers to its binding** (a param, a local, a cell, a capture), and the binding holds the
@@ -102,4 +102,4 @@ Each phase ends green, with the matrix no worse.
   `typed-tree-target-values-2026-12-15.md`: no, on any target.
 - Which of today's ~100 validate passes need types, and so where each falls in the new order.
   Answered in `typed-tree-pass-inventory-2026-12-10.md`.
-- `opre-untagged-scalars-2026-12-09.md` stays a separate proposal; nothing here depends on it.
+- `plover-untagged-scalars-2026-12-09.md` stays a separate proposal; nothing here depends on it.

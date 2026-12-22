@@ -6,7 +6,7 @@
 
 import { show, ownNames } from './type_enc.js';
 import { renderType } from './type_tree.js';
-import { _opre_quote as quote, _opre_split as split } from './codegen/opre_tokens.js';
+import { _plover_quote as quote, _plover_split as split } from './codegen/plover_tokens.js';
 
 // Each dependency's address, and each name one binds, by the alias the file gives it.
 export function dependencyAliases(ast) {

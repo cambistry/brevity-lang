@@ -1,6 +1,6 @@
 # A file actor exists from its first message — 2026-12-02
 
-Decided (the user). Supersedes the root's `start.` message in opre (`opre/host.mjs`), which had
+Decided (the user). Supersedes the root's `start.` message in plover (`plover/host.mjs`), which had
 no note behind it, and step 2 of "The host" in `board-host-2026-11-27.md` as far as it implies the
 host creates more than the root.
 

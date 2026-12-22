@@ -660,7 +660,7 @@ export function lowerTypeNamespaces(program) {
         }
         // An actor reached by its address, a dependency or a value typed as an actor: its
         // entry's address is its own with the key's token after it, \`…:[k]\`, and a read
-        // sends \`$get\` there (src/opre.js, \`entry\`).
+        // sends \`$get\` there (src/plover.js, \`entry\`).
         if (recv?.type === 'Identifier' && heldActor(recv.name) && !(parent?.type === 'SubscribeCall' && parent.target === n)) {
           replace(n, { type: 'DotCallExpr', object: recv, method: 'at__', args: [], entryKey: entryKey(key, shownSubscript(n)), entryOp: '$get' });
           return;
@@ -1018,7 +1018,7 @@ function lowerFileViews(body, outer, ctx) {
   const callOn = (f, method, args) => (typeof f === 'string' ? { type: 'DotCallExpr', object: id(f), method, args } : entryCall(f, method, args));
 
   // ── A Dir's entries (notes/dir-names-entries-and-path-2026-12-01.md) ──
-  // Each use of `ds[k]` is a File message to the entry's address, `<ds>:[k]` (src/opre.js,
+  // Each use of `ds[k]` is a File message to the entry's address, `<ds>:[k]` (src/plover.js,
   // `entry`), its text read and written as the Dir's type.
   const FILE_CALLS = new Set(['read', 'write!', 'delete!']);
   const entryCall = (e, method, args) => ({ type: 'DotCallExpr', object: id(e.dir), method, args, entryKey: e.key, entryOp: method });

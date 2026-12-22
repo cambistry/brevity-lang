@@ -8,7 +8,7 @@ grants; `File` and `Dir` as host actors) and `stack-and-origin-2026-11-24.md` (a
 translates addresses).
 
 ## What was considered
-- **A language-agnostic `opre build` / `opre run` toolchain.** Dropped: Tensile (`tensile run`,
+- **A language-agnostic `plover build` / `plover run` toolchain.** Dropped: Tensile (`tensile run`,
   a separate repo) already builds and hosts actor trees in any language. A second toolchain
   here would duplicate it.
 - **Growing Tensile into the board's host.** Dropped for now: this repo shouldn't recreate or
@@ -42,7 +42,7 @@ Shaped like Tensile's `js-host.mjs`.
    existing test of a subscription to a remote, not from a separate spec.
 
 ## Why it stays thin
-- **The program sees only Opre messages,** never Node APIs. Tensile, a Rust host or a Bluster
+- **The program sees only Plover messages,** never Node APIs. Tensile, a Rust host or a Bluster
   node can replace the script without changing the program.
 - **Other targets:** the same handler table works behind a stdio pipe in place of
   `binding.post`. Add that only when a target needs it.

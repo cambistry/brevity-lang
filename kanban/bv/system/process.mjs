@@ -1,4 +1,4 @@
-// The process an app runs in, as an opre actor (opre/host.mjs): its environment, today's
+// The process an app runs in, as an plover actor (plover/host.mjs): its environment, today's
 // date, and its exit. It handles signals itself: SIGTERM and SIGHUP end the process, with
 // the conventional codes, and none reaches the program.
 //
@@ -24,7 +24,7 @@ export const document = {
 
 const SIGNALS = { SIGTERM: 143, SIGHUP: 129 };
 
-// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/opre-text-and-addresses-2026-11-27.md):
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/plover-text-and-addresses-2026-11-27.md):
 // what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its
 // cells (head, tail), which are walked as any object is.
 const walk = (f) => function go(v) {
@@ -40,7 +40,7 @@ const wire = walk((t) => t.replace(/\\/g, '\\\\').replace(/#</g, '\\#<'));
 const today = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-// A call on the wire (notes/opre-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// A call on the wire (notes/plover-op-call-object-2026-12-15.md): the bare name, or a one-key object,
 // its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
 const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
 const call = (msg) => {

@@ -124,7 +124,7 @@ C = () -> *{ … }
   actor or an instance, is ported with `port!`; `-> port A` is not a form, since it would leave
   `A` a live local meaning the port has severed.
 - **`port!` takes any value and answers a port of it** to the caller, who becomes its adopter. A
-  fresh value (`C()(.jzoojz) |> port!`, the tap of `opre-call-objects-and-tap-2026-12-15.md`) has
+  fresh value (`C()(.jzoojz) |> port!`, the tap of `plover-call-objects-and-tap-2026-12-15.md`) has
   nothing to invalidate.
 - **A binding given to `port!` becomes unbound,** never `null`: its type stays the actor's own
   interface (`A Svc`, not `Svc | null`), and a bare `Actor` is refused, since the port's service doc

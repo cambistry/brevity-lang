@@ -3,9 +3,9 @@ import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, ex
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../opre/host.mjs';
+import { appOf, start } from '../../../plover/host.mjs';
 
-// The board's tickets actor (kanban/bv/model/tickets.bv), run by opre beside the board's root, over a
+// The board's tickets actor (kanban/bv/model/tickets.bv), run by plover beside the board's root, over a
 // .kanban of its own: each message to it whole, and its reply whole.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-tickets-'));
@@ -16,7 +16,7 @@ mkdirSync(tickets, { recursive: true });
 mkdirSync(join(root, '.kanban', 'lists'), { recursive: true });
 writeFileSync(join(root, '.kanban', 'columns'), '');
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.opre-build|\.scratch/.test(src) });
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.plover-build|\.scratch/.test(src) });
 writeFileSync(join(tickets, 'alpha.md'), '---\ncreated: 2026-11-30\nstatus: review\ncommit: https://github.com/o/r/commit/a1\n---\n# Alpha\n\nThe first.\n');
 writeFileSync(join(tickets, 'beta.md'), 'C# notes come first\n\n# Beta\n');
 

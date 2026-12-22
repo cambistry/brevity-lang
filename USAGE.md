@@ -19,7 +19,7 @@ const output = compile(ast, { target: 'js' });
 
 - `ast`: parsed Brevity AST
 - `interface.params`: the file actor's manifest
-- `interface.service`: the Plover service document for the public surface, as JSON (`notes/opre-type-encoding-2026-11-21.md`)
+- `interface.service`: the Plover service document for the public surface, as JSON (`notes/plover-type-encoding-2026-11-21.md`)
 
 `compile()` takes that AST and emits source for `js`, `browser`, `rust`, or `erlang`.
 
@@ -30,7 +30,7 @@ const warnings = [];
 const output = compile(ast, { target: 'js', warnings });
 ```
 
-`opre build` prints them to stderr as `warning: <message> (<file>:<line>)`, and the browser compiler logs them to the console.
+`plover build` prints them to stderr as `warning: <message> (<file>:<line>)`, and the browser compiler logs them to the console.
 
 ## File actor params
 

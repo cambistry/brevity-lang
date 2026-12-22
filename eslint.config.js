@@ -4,7 +4,7 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['node_modules/**', 'convert_tests*.py', '**/.opre-build/**'],
+    ignores: ['node_modules/**', 'convert_tests*.py', '**/.plover-build/**'],
   },
   js.configs.recommended,
   {

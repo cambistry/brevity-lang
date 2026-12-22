@@ -58,7 +58,7 @@ needs a meaning (today it drops the element on all three targets).
 HTML declares `__add_trace__` on its elements and keeps the list in an attribute, `trace`
 (checked free of conflicts in Chromium 147: no HTML, SVG or MathML attribute or DOM property of
 that name). Entries separated by spaces, matched with CSS `~=`, which needs addresses without
-spaces: colon-separated per `opre-colon-separator-2026-11-14.md`
+spaces: colon-separated per `plover-colon-separator-2026-11-14.md`
 (`trace="main:template main:component"`), or a per-attribute encoding of today's space-separated
 addresses.
 

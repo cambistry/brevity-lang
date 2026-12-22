@@ -2,7 +2,7 @@
 
 Decided in discussion: "Any op/re traveling without type info is highly suspect."
 
-**Made a rule 2026-12-02 (the user):** "An op with args and no ty is malformed opre. Needs to be
+**Made a rule 2026-12-02 (the user):** "An op with args and no ty is malformed plover. Needs to be
 fixed from that end." The sender tags, and that includes the messages a program sends itself (an
 own call, a view, a peer, a lambda). A receiver unpacks by the tags alone, never by looking at the
 values (`object-model-2026-12-02.md`, The wire).

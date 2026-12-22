@@ -53,7 +53,7 @@ This drops the coercion of a tuple into a term at a typed bind (slice 9 of
 
 `(o (Integer, Integer))` puts a tuple inside the tuple a param list already is, and aliases the
 call's shape as a bound value of its own. That is what made `f((1, 2))` ambiguous: under
-`opre-one-slot-tuple-2026-12-09.md`, "a tuple alone in a call's parens is its args", so
+`plover-one-slot-tuple-2026-12-09.md`, "a tuple alone in a call's parens is its args", so
 `sum((n, 2))` is `sum(n, 2)`, arity 2, while a param typed `(Integer, Integer)` asked for arity 1.
 With no shape-typed param the rule has nothing to collide with: `sum((n, 2))` can only be a call
 of two args.

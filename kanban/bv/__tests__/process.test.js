@@ -1,6 +1,6 @@
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../opre/host.mjs';
+import { appOf, start } from '../../../plover/host.mjs';
 
 // kanban/bv/system/process.mjs: the process an app runs in. It sees a stand-in for Node's
 // process here, so its exits and signal handlers can be watched.

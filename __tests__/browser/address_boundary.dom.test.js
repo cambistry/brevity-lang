@@ -13,7 +13,7 @@ import { compileActor } from '../helpers.js';
 // makes (`self`, `&x`), or a global one the harness sends in, typed as a function.
 // A Text is text: its `#<` goes out escaped, and the boundary leaves it.
 // See notes/at-sigil-internal-and-quoted-names-2026-11-12.md and
-// notes/opre-text-and-addresses-2026-11-27.md.
+// notes/plover-text-and-addresses-2026-11-27.md.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const source = `

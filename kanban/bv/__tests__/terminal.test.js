@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../opre/host.mjs';
+import { appOf, start } from '../../../plover/host.mjs';
 
 // kanban/bv/system/terminal.mjs: the screen, keys, size, a command handed the terminal, and the
 // terminal restored whatever happens. Its process, streams and spawn are stand-ins here.

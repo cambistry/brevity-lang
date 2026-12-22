@@ -229,7 +229,7 @@ its own.
 - **A function that cannot change.** One that reads nothing subscribable refuses `$sub`, as a
   `-> once` function does; deciding it needs the compiler to find such functions through their
   calls. Later.
-- **Where a typed file's views run.** opre's File holds text; a view is compiled into the
+- **Where a typed file's views run.** plover's File holds text; a view is compiled into the
   program that names the type.
 - **A subscription a program ends itself.** `$unsub` is sent by the runtime here. Whether `sub`
   gives something to end it with is not decided.

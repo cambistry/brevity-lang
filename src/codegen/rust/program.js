@@ -42,7 +42,7 @@ ${tyArms.join('\n')}
 
 // What each class block declares (by wire name), its override table, its own
 // address and the cells it inherits: for \`$extend\` and forwarding
-// (notes/opre-extend-and-as-2026-11-20.md).
+// (notes/plover-extend-and-as-2026-11-20.md).
 function genBlockInfoFn(actors) {
   const strs = (xs) => `&[${xs.map(x => JSON.stringify(x)).join(', ')}]`;
   const fwdTyArms = actors.filter(a => a.name && (a.membersOf || a.isPublic || a.remoteLayers?.length)).flatMap(a => (a.forwardCells || [])
@@ -195,12 +195,12 @@ ${arms.join('\n')}
 // program.js — Program assembly and entry for Rust codegen
 import { dependencyAddressing } from '../dep_address.js';
 import { classSites } from '../class_sites.js';
-import { _opre_join as joinTokens } from '../opre_tokens.js';
+import { _plover_join as joinTokens } from '../plover_tokens.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
 import { typeTag, hasType, envTypeOf, dependencyAliases, orAny } from '../enc_names.js';
 import { isFn } from '../../type_enc.js';
 import { addressToken, wireLabel, selfAddress } from '../wire_labels.js';
-import { _opre_quote as quoteToken } from '../opre_tokens.js';
+import { _plover_quote as quoteToken } from '../plover_tokens.js';
 import * as AST from '../../ast.js';
 import { argForParam } from '../../call_args.js';
 import {
@@ -628,7 +628,7 @@ ${sourceArms}
   structFields.push('    bv_waiting: Vec<String>', '    bv_arrived: std::collections::HashMap<String, Value>');
   newArgs.push('bv_waiting: Vec::new()', 'bv_arrived: std::collections::HashMap::new()');
   // While its body runs, a message that comes as it waits on a reply is kept for after it: a
-  // message waits for its actor's body, as opre's host has it.
+  // message waits for its actor's body, as plover's host has it.
   structFields.push('    bv_in_body: bool', '    bv_held: Vec<Value>');
   newArgs.push('bv_in_body: true', 'bv_held: Vec::new()');
   // A silent or launched call into one of our classes: run once this turn ends.
@@ -1619,7 +1619,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         let mut msg = Map::new();
         msg.insert("id".to_string(), json!(id.clone()));
         // \`$extend\`'s record: the names it overrides, its block's and its instances', each a
-        // List of Text (notes/opre-extend-and-as-2026-11-20.md).
+        // List of Text (notes/plover-extend-and-as-2026-11-20.md).
         // A message with \`as\` is the delegation's, untyped, unless its tags are given (a
         // cell's \`$set\` to an extender).
         let ty = if wire_op == "$extend" {
@@ -1778,7 +1778,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
     // \`$extend\` to the class block \`owner\`: \`from\`'s override table, checked against
     // what the block declares, and recorded. A block with a base registers the
     // extender with it too, as \`as_\`, with the names it or the extender overrides in
-    // the base's terms. See notes/opre-extend-and-as-2026-11-20.md.
+    // the base's terms. See notes/plover-extend-and-as-2026-11-20.md.
     #[allow(dead_code)]
     fn bv_extend_at(&mut self, owner: &str, from: &str, as_: &str, table: &Value, from_owner: &str) {
         let class = owner.split_once('/').map(|(c, _)| c).unwrap_or("").to_string();
@@ -1825,7 +1825,7 @@ ${hasBlocks ? `    // A class block that extends another holds it as its base: t
         self.bv_extend_at(&base, self_label, self_label, &table, &me);
     }
 
-    // ── Delegation (notes/opre-extend-and-as-2026-11-20.md, "as: a delegated call") ──
+    // ── Delegation (notes/plover-extend-and-as-2026-11-20.md, "as: a delegated call") ──
     // A delegated call runs the block's own definition in a context: an extender's
     // record, kept in the running block's state (\`__ctx\`) for the call. A name in
     // the context's table resolves at the extender, by a callback to it (\`from\` us,
@@ -2887,7 +2887,7 @@ fn bv_local_tag(t: &Value, addr: &str) -> Value {
     match t {
         Value::String(s) if s == ":*" => json!(bv_addr_class(addr)),
         Value::String(s) if s.starts_with(':') && bv_type_name(s).is_some() => t.clone(),
-        Value::String(s) if bv_opre_is_relative(s) => json!(bv_opre_under(s, addr)),
+        Value::String(s) if bv_plover_is_relative(s) => json!(bv_plover_under(s, addr)),
         Value::Array(a) => Value::Array(a.iter().map(|x| bv_local_tag(x, addr)).collect()),
         Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), bv_local_tag(x, addr))).collect()),
         _ => t.clone(),
@@ -2915,7 +2915,7 @@ fn bv_inst_id(v: &Value) -> u32 { bv_inst_id_opt(v).unwrap_or(0) }
 // passes through unchanged.
 fn bv_sel(addr: &str) -> String {
     if addr.starts_with("#<") && addr.ends_with('>') {
-        match bv_opre_split(&addr[2..addr.len() - 1]).last() {
+        match bv_plover_split(&addr[2..addr.len() - 1]).last() {
             Some(Some(t)) => t.clone(),
             _ => addr.to_string(),
         }
@@ -3463,7 +3463,7 @@ fn bv_str_float(v: f64) -> String {
     format!("{}{}e{}", sign, m_with_dot, e_signed)
 }
 
-// A number's lexeme is its kind (notes/opre-untagged-scalars-2026-12-09.md): an Integer's has no
+// A number's lexeme is its kind (notes/plover-untagged-scalars-2026-12-09.md): an Integer's has no
 // fraction or exponent, a Decimal's a fraction, a Float's an exponent. A Number keeps its lexeme,
 // in the program as on the wire.
 fn bv_lexeme_kind(s: &str) -> &'static str {
@@ -3583,7 +3583,7 @@ fn bv_to_wire(v: &Value, fields: &[&str]) -> Value {
     if !named.is_empty() { out.push(Value::Object(named)); }
     // A type of one positional field, with no named value, travels as that field's value, and one
     // of named values alone as their object, its tag the type's
-    // (notes/opre-one-slot-inside-2026-12-10.md, notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+    // (notes/plover-one-slot-inside-2026-12-10.md, notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md).
     if out.len() == 1 && (pos == 1 || n == 0) { return out.remove(0); }
     Value::Array(out)
 }
@@ -4081,7 +4081,7 @@ ${(G.ctx.armMethods || []).join('\n\n')}
         let toks = bv_local_tokens(&to);
         let Some(src) = toks.first().and_then(|h| sources.iter().find(|(n, _)| n == h)).map(|(_, s)| s.to_string()) else { return false };
         let Value::Object(mut out) = message.clone() else { return false };
-        let at = std::iter::once(src).chain(toks[1..].iter().cloned()).map(|t| bv_opre_quote(&t)).collect::<Vec<_>>().join(":");
+        let at = std::iter::once(src).chain(toks[1..].iter().cloned()).map(|t| bv_plover_quote(&t)).collect::<Vec<_>>().join(":");
         let op = message.get("op").and_then(|o| o.as_str()).unwrap_or("").to_string();
         let cid = message.get("id").cloned().unwrap_or(json!(""));
         let key = format!("{}\u{0}{}\u{0}{}", from, cid.as_str().unwrap_or(""), to);
@@ -4182,7 +4182,7 @@ ${publishesClasses ? `        // An actor made by \`#new\` has its own address (
         // singleton its token (\`s\`, \`Box 1 tally\`): the longest published
         // address the received \`to\` starts with. It is relative to us.
         let _inst_addr = message.get("to").and_then(|v| v.as_str()).and_then(|to| {
-            let segs: Vec<String> = bv_local_tokens(to).iter().map(|t| bv_opre_quote(t)).collect();
+            let segs: Vec<String> = bv_local_tokens(to).iter().map(|t| bv_plover_quote(t)).collect();
             // \`$new\` to a class's own label (\`:C\`) builds one here, though its
             // members are published there.
             let whole = segs.join(":");
@@ -4219,7 +4219,7 @@ ${publishesClasses ? `            if let Some(addr) = &_inst_addr { resp.insert(
         let payload = raw_payload.unwrap_or(json!({}));${(allActors || []).some(a => a.isPublic && !a.membersOf && !a.singletonOf) ? `
         // A class of ours extended from another file (its \`instance\` section), or a
         // layer built for one there, \`$new\` with \`as\` from an actor under a recorded
-        // extender (notes/opre-extend-and-as-2026-11-20.md, "Instance layers").
+        // extender (notes/plover-extend-and-as-2026-11-20.md, "Instance layers").
         if let Some(t) = op_name.strip_prefix("$extend ") {
             if let Some(names) = bv_class_ext(t) {
                 let arg = payload.as_array().and_then(|a| a.first()).unwrap_or(&payload).clone();

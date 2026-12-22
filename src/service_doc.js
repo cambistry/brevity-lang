@@ -1,15 +1,15 @@
-// The Opre service document (notes/opre-type-encoding-2026-11-21.md, "The
+// The Plover service document (notes/plover-type-encoding-2026-11-21.md, "The
 // document"): a tree of addresses, each node listing the ops it takes (`public`,
 // `protected`), the types it declares (`types`), and its nested addresses under
 // keys with a leading colon.
 //
 // `interfaceNode` builds a node from an interface as the compiler reads one
 // (the shape parseInterface gives, src/parser_interface.js), its types
-// encoded by src/opre_types.js.
+// encoded by src/plover_types.js.
 
-import { cellNode, typeScope, SELF } from './opre_types.js';
+import { cellNode, typeScope, SELF } from './plover_types.js';
 import { intern, translate, isInterned, fnReply, replyUnionOf, replyShapes, isEncoding, optionalOf, isOptional, optionalType, isNamedEntries } from './type_enc.js';
-import { _opre_quote as quote } from './codegen/opre_tokens.js';
+import { _plover_quote as quote } from './codegen/plover_tokens.js';
 import { wireLabel } from './codegen/wire_labels.js';
 
 const WRITES = { read: false, write: true };

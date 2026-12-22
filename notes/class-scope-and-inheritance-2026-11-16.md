@@ -269,7 +269,7 @@ Open:
 ## Open, with no other home
 
 - **Atomic read-modify-write** on another actor's cell (`class::total <- class::total + 1`
-  is two messages). Being explored separately; related to Opre op chains and call-scoped
+  is two messages). Being explored separately; related to Plover op chains and call-scoped
   turns.
 - **`x::class` on another actor:** the class of an actor other than self, presumably from
   its `ty` at run time; then `x::class.count` reaches that class's block.

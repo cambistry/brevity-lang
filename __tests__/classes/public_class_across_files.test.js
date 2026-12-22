@@ -1,5 +1,5 @@
 import { compileActor, compileSource, createActor, expectActorBehavior, expectBehavior } from '../helpers.js';
-import { resolve } from '../../src/codegen/opre_tokens.js';
+import { resolve } from '../../src/codegen/plover_tokens.js';
 
 // A public class constructed from another file. `$new` with the class as selector;
 // the reply's address names a sub-actor of whichever actor constructed it.

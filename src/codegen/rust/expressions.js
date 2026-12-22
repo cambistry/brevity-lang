@@ -7,7 +7,7 @@ import { isSendOperand } from '../send_operands.js';
 // expressions.js — Expression generation for Rust codegen
 import { isDependencyValue } from '../dep_address.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
-import { _opre_join as joinAddress, _opre_quote as quoteToken } from '../opre_tokens.js';
+import { _plover_join as joinAddress, _plover_quote as quoteToken } from '../plover_tokens.js';
 import { withoutNull, isFunctionValue, isOneValue, oneTy } from '../../type_infer.js';
 import { bindLocalName } from '../local_names.js';
 import { heldTy, rustNameTy, findBinding } from '../../shape_holds.js';
@@ -1257,7 +1257,7 @@ ${subRegLines.join('\n')}
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
     // A call to its entry (`ds[k].read()`) goes to the entry's address, below.
-    if ((isRemoteInst || isLocalInst) && !expr.opre?.address?.entry && !expr.opre?.address?.held) {
+    if ((isRemoteInst || isLocalInst) && !expr.plover?.address?.entry && !expr.plover?.address?.held) {
       const to = isLocalInst
         ? `bv_addr_to(bv_addr_str(&${rustSsaResolve(dotObjName)}))`
         : `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`;
@@ -1301,22 +1301,22 @@ ${subRegLines.join('\n')}
       }
       return `{ let _cn = ${childRef}; self.child_dispatch(&_cn, ${method}, &bv_call_in(${payload}), "", "__parent") }`;
     }
-    // The address the front end worked out (src/opre.js): a dependency, a member
+    // The address the front end worked out (src/plover.js): a dependency, a member
     // path through it (`Svc.s.get()` is `@get` to `Svc @s`), or a local bound to one.
     // Any other receiver is a value holding an address.
     // A call's reply (\`d.c()\`, a member read on an actor) is its one value: the actor it holds.
     // The receiver's value, as the address is worked out from it (a held read's, below).
     let rootCode = null;
-    const to = rustOpreTo(expr, (root) => (rootCode = root.type === 'DotCallExpr' ? `{ let _r = ${genRustExpr(root, typeEnv, eCtx)}; BvObject::pack(&_r)${rustOne()} }` : genRustExpr(root, typeEnv, eCtx)));
+    const to = rustPloverTo(expr, (root) => (rootCode = root.type === 'DotCallExpr' ? `{ let _r = ${genRustExpr(root, typeEnv, eCtx)}; BvObject::pack(&_r)${rustOne()} }` : genRustExpr(root, typeEnv, eCtx)));
     const method = JSON.stringify(wireOpOf(expr));
     // A value holding an address may name an actor under us (`#<:x>`): bv_held_send
     // delivers it here, or sends it out (src/codegen/rust/program.js).
     // A one-way write to a granted address (`$set.`, src/entry_grants.js) goes there too, unwaited.
-    const held = expr.opre?.address?.kind !== 'static' && (!(expr.method.endsWith('.') || expr.launched) || expr.entryOp === '$set.');
+    const held = expr.plover?.address?.kind !== 'static' && (!(expr.method.endsWith('.') || expr.launched) || expr.entryOp === '$set.');
     if (held) G.ctx.needsAwaitNew = true;
     // Its receiver is worked out before the send borrows \`self\` (a construction does too).
     // A read through a granted address is the entry's one value.
-    if (held && expr.opre?.address?.held && positional.length === 0 && named.length === 0) {
+    if (held && expr.plover?.address?.held && positional.length === 0 && named.length === 0) {
       const read = `{ let _to = ${to}; let _r = self.bv_held_send(_to, json!(${method}), None); BvObject::pack(&_r)${rustOne()} }`;
       // A \`&Text\` param holding live text's parts, not an address: read as their join.
       if (wireOpOf(expr) !== '$get' || !rootCode) return read;
@@ -1844,9 +1844,9 @@ ${subRegLines.join('\n')}
     }
     throw new Error("rust: a reduce's function has no value to fold");
   }
-  if (expr.type === 'DotAccessExpr' && expr.opreAddress) {
-    // A sub-service (`Svc.s`) is its address (src/opre.js).
-    return `Value::String(${JSON.stringify(expr.opreAddress.wire)}.to_string())`;
+  if (expr.type === 'DotAccessExpr' && expr.ploverAddress) {
+    // A sub-service (`Svc.s`) is its address (src/plover.js).
+    return `Value::String(${JSON.stringify(expr.ploverAddress.wire)}.to_string())`;
   }
   if (expr.type === 'DotAccessExpr') {
     // Silent reference-field invocation with no args: `v.endpoint!` (bang rode
@@ -1934,7 +1934,7 @@ ${subRegLines.join('\n')}
     const t = rustNameTy(expr) ?? (G.ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.typeNameEnc;
     const ours = typeof t === 'string' && (G.ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
     const at = ours ? `self.bv_wire_own(&bv_val(${v}.clone()))` : `bv_val(${v}.clone())`;
-    return `json!(format!("#<{}:{}>", bv_addr_to(bv_addr_str(&${at})), bv_opre_quote(&format!("[{}]", ${genRustExpr(expr.key, typeEnv, eCtx)}))))`;
+    return `json!(format!("#<{}:{}>", bv_addr_to(bv_addr_str(&${at})), bv_plover_quote(&format!("[{}]", ${genRustExpr(expr.key, typeEnv, eCtx)}))))`;
   }
   if (expr.type === 'CellAddress') return `json!(${JSON.stringify(`#<:${wireLabel(expr.name)}>`)})`;
   // A Tuple bound into an \`Anything\` or union slot, its layout beside it (bv_tuple_value).
@@ -2702,13 +2702,13 @@ function restPast(whole, params) {
 
 export { genRustBodyStatement, genRustDefaulted, positionalIndexes, genRustExpr, genRustIfBranch, genRustIfExpr, genRustFnMethod, genRustFnReturn, genRustFnCallExpr, genRustDestructure, genRustCondition, genRustDefaultValue, isRustGuardIf, buildRustGuardBlock, buildRustGuardChainExpr, inRustBranchScope, genRustBranchBind, precomputeGuardedFnCall };
 
-// Where a lowered call goes (src/opre.js), as a Rust String expression: the
+// Where a lowered call goes (src/plover.js), as a Rust String expression: the
 // static address, or a value holding one with the member path after it
 // (`b.tally.get()` is `<b> tally`). `gen` renders the receiver it starts from.
-export function rustOpreTo(expr, gen) {
-  const address = expr.opre?.address;
+export function rustPloverTo(expr, gen) {
+  const address = expr.plover?.address;
   // An actor's entry: the key's token after the address, \`…:[k]\`.
-  const entry = (to) => (address?.entry ? `format!("{}:{}", ${to}, bv_opre_quote(&format!("[{}]", ${gen(address.entry)})))` : to);
+  const entry = (to) => (address?.entry ? `format!("{}:{}", ${to}, bv_plover_quote(&format!("[{}]", ${gen(address.entry)})))` : to);
   if (address?.kind === 'static') return entry(`${JSON.stringify(address.wire)}.to_string()`);
   let root = expr.object;
   for (let i = 0; i < (address?.path?.length || 0); i++) root = root.object;
@@ -2839,8 +2839,8 @@ function classCall(lc, ref, method, payload, expr) {
   return `{ let _inst = ${ref}.clone(); let _p = bv_call_in(${payload}); self.bv_run_deferred(); self.${instDispatchAt(lc, '_inst')}${method}, &_p, "", "__parent") }`;
 }
 
-// A call's wire op: the lowered one (`$get` for a cell read, src/opre.js), else
+// A call's wire op: the lowered one (`$get` for a cell read, src/plover.js), else
 // the member called.
-export const wireOpOf = (expr) => expr.opre?.op ?? memberOp(expr.method);
+export const wireOpOf = (expr) => expr.plover?.op ?? memberOp(expr.method);
 
-export const isOpreAddressed = (expr) => expr?.opre?.address.kind === 'static' || !!expr?.opre?.address.path?.length || !!expr?.opre?.address.entry || !!expr?.opre?.address.held;
+export const isPloverAddressed = (expr) => expr?.plover?.address.kind === 'static' || !!expr?.plover?.address.path?.length || !!expr?.plover?.address.entry || !!expr?.plover?.address.held;

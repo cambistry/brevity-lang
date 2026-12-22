@@ -7,7 +7,7 @@ import { selfSlotTag } from '../../actor_values.js';
 import { isFn, isUnion, isInstance, isMixedReply, isShape } from '../../type_enc.js';
 import { typeText, classNameOf, hasType, envTypeOf, orAny, classOfNullable } from '../enc_names.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
-import { _opre_join as joinAddress } from '../opre_tokens.js';
+import { _plover_join as joinAddress } from '../plover_tokens.js';
 import { returnsOnlySelf } from '../../chains.js';
 import { argForParam } from '../../call_args.js';
 import { asDescriptor } from '../../as_check.js';
@@ -30,7 +30,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isOpreAddressed, rustOpreTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
+  isPloverAddressed, rustPloverTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
 
 function genRustDefaultExpr(param, typeEnv) {
   let expr = genRustExpr(param.defaultValue, typeEnv);
@@ -408,7 +408,7 @@ function handleTypedAssign_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
 // Branch 10: Tuple type assign
 function handleTypedAssign_ObjectType(s, typeEnv, sCtx, I, lines) {
   const dotName = s.value.type === 'DotCallExpr' && (s.value.object.type === 'RefRead' || s.value.object.type === 'Identifier') ? s.value.object.name : null;
-  if (isOpreAddressed(s.value) || (dotName && (G.ctx.remoteInstanceVars.has(dotName) || holdsAddress(s.value.object)))) {
+  if (isPloverAddressed(s.value) || (dotName && (G.ctx.remoteInstanceVars.has(dotName) || holdsAddress(s.value.object)))) {
     const reply = genRustRemoteDotCallAwait(s.value, typeEnv, I, lines);
     // Split by the tags it came with (notes/object-model-2026-12-02.md): its last tag a map, its
     // last value is its named part.
@@ -1858,7 +1858,7 @@ function isRemoteDotCall(v) {
   if (v?.type !== 'DotCallExpr') return false;
   const o = v.object;
   const dn = o.type === 'RefRead' || o.type === 'Identifier' ? o.name : null;
-  return isOpreAddressed(v) || (!!dn && (G.ctx.remoteInstanceVars.has(dn) || holdsAddress(o)));
+  return isPloverAddressed(v) || (!!dn && (G.ctx.remoteInstanceVars.has(dn) || holdsAddress(o)));
 }
 
 function genRustAssignRemoteDotCall(s, typeEnv, I, lines) {
@@ -1879,16 +1879,16 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       const isRemoteInst = dotObjName && G.ctx.remoteInstanceVars.has(dotObjName);
       const isLocalInst = dotObjName && holdsAddress(expr.object);
       const named = expr.args.filter(a => !a.positional);
-      // The address the front end worked out (src/opre.js), or a value holding one.
+      // The address the front end worked out (src/plover.js), or a value holding one.
       // The receiver's value, as the address is worked out from it (a held read's, below).
       let rootCode = null;
-      const to = isOpreAddressed(expr)
-        ? rustOpreTo(expr, (root) => (rootCode = genRustExpr(root, typeEnv)))
+      const to = isPloverAddressed(expr)
+        ? rustPloverTo(expr, (root) => (rootCode = genRustExpr(root, typeEnv)))
         : isLocalInst
         ? `bv_addr_to(bv_addr_str(&${rustSsaResolve(dotObjName)}))`
         : isRemoteInst
           ? `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`
-          : rustOpreTo(expr, (root) => genRustExpr(root, typeEnv));
+          : rustPloverTo(expr, (root) => genRustExpr(root, typeEnv));
       const method = JSON.stringify(wireOpOf(expr));
       const positional = expr.args.filter(a => a.positional);
       // A name is cloned: a union's tag reads it again after the op is built.
@@ -1913,7 +1913,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       const tempName = `_dc${G.ctx.fnTempCounter++}`;
       // A ref param's granted address (src/entry_grants.js) may be under us, a cell or a hole of
       // ours: bv_held_send delivers it here, as the expression's form does.
-      if (expr.opre?.address?.held) {
+      if (expr.plover?.address?.held) {
         G.ctx.needsAwaitNew = true;
         const send = `{ let _to = ${to}; self.bv_held_send(_to, ${opJson}, None) }`;
         // A \`&Text\` param holding live text's parts, not an address: read as their join.
@@ -2738,7 +2738,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           lines.push(`${I}    sub_msg.insert("op".to_string(), ${wireOpExpr});${rustFrom('sub_msg')}`);
           // A Dir's entry (src/type_namespaces.js): its key's token before the member. A
           // subscription to the actor itself names no member.
-          const entry = target.entryKey ? `format!(":{}", bv_opre_quote(&format!("[{}]", ${genRustExpr(target.entryKey, typeEnv)})))` : 'String::new()';
+          const entry = target.entryKey ? `format!(":{}", bv_plover_quote(&format!("[{}]", ${genRustExpr(target.entryKey, typeEnv)})))` : 'String::new()';
           const member = !target.whole ? JSON.stringify(joinAddress([null, toSelector])) : '""';
           lines.push(`${I}    sub_msg.insert("to".to_string(), json!(format!("{}{}{}", _at, ${entry}, ${member})));`);
           if (tyExpr) lines.push(`${I}    sub_msg.insert("ty".to_string(), ${tyExpr}); bv_call_msg(&mut sub_msg);`);

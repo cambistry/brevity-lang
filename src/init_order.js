@@ -310,7 +310,7 @@ function checkBodyOrder(actor) {
 // from a line to a cell declared below it is an error across layers too: a parent's
 // body calling an override that reads a cell below `super`, or one parent's body
 // reaching, through the child, a cell of another parent built below it.
-// See notes/opre-extend-and-as-2026-11-20.md ("Instance layers": construction order).
+// See notes/plover-extend-and-as-2026-11-20.md ("Instance layers": construction order).
 function checkMergedOrder(actors) {
   const byName = new Map(actors.filter(a => a.name).map(a => [a.name, a]));
   const shownName = (a) => (a.sourceName ?? a.name ?? '').replace(/^@/, '').replace(/__pub$/, '').replace(/[!.]$/, '');

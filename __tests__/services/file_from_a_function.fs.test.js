@@ -1,5 +1,5 @@
 import { createActor, expectActorBehavior } from '../helpers.js';
-import { document as FILE } from '../../opre/file.mjs';
+import { document as FILE } from '../../plover/file.mjs';
 
 // An actor a function returns, bound to Text, is asked for its Text (`$as`), as one made in place:
 // in a handler, a lambda and a class's function, by a local function or the file's; and one a

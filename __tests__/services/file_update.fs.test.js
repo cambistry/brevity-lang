@@ -1,5 +1,5 @@
 import { createActor } from '../helpers.js';
-import { document as FILE } from '../../opre/file.mjs';
+import { document as FILE } from '../../plover/file.mjs';
 
 // `<|` on a File of a type: an update that replaces every field uses nothing of what the
 // File holds, so it is one unconditional write, with nothing read. (A File holds a type of one

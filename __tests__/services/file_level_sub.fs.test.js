@@ -1,5 +1,5 @@
 import { createActor } from '../helpers.js';
-import { document as FILE } from '../../opre/file.mjs';
+import { document as FILE } from '../../plover/file.mjs';
 
 // A File made at file level is there for what follows it at file level: a `sub` on it
 // waits for the host's reply to its `$new`, then subscribes to the File it names

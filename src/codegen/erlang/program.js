@@ -18,7 +18,7 @@ import * as AST from '../../ast.js';
 import { wireLabel, selfAddress } from '../wire_labels.js';
 import { publicLabel, replyTy } from '../../singleton_classes.js';
 import { paramTag, typeTag, typeText, classNameOf, valueFitType, hasType, dependencyAliases, envTypeOf, orAny } from '../enc_names.js';
-import { _opre_quote as quoteToken } from '../opre_tokens.js';
+import { _plover_quote as quoteToken } from '../plover_tokens.js';
 import { isOwnCallStatement } from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import { lowerChains } from '../../chains.js';
@@ -532,7 +532,7 @@ function genRunAs(actors) {
   return clauses.sort((x, y) => x.startsWith('bv_run_as_(_') - y.startsWith('bv_run_as_(_')).join(';\n') + '.';
 }
 
-// An actor that runs its functions in a context (notes/opre-extend-and-as-2026-11-20.md):
+// An actor that runs its functions in a context (notes/plover-extend-and-as-2026-11-20.md):
 // a class block, a published class (built as a layer for an extender in another file),
 // and a class whose parent is in another file (it builds layers there).
 const isExtensible = (a) => !!a.name && (!!a.membersOf || !!a.isPublic || !!a.remoteLayers?.length);
@@ -543,7 +543,7 @@ const selectorOf = (a) => a.selector ?? (a.sourceName ?? a.name).replace(/^@/, '
 // What each actor's names read as, for an outer read answered by bv_answer_outer_:
 // the same table `$get` reads.
 // Each class block's {Names, Table, Self, Forwards} and the class of its base, for
-// \`$extend\` and forwarding (notes/opre-extend-and-as-2026-11-20.md).
+// \`$extend\` and forwarding (notes/plover-extend-and-as-2026-11-20.md).
 function genBlockInfo(actors, ctx = {}) {
   const bins = (xs) => `[${xs.map(erlString).join(', ')}]`;
   const blocks = actors.filter(a => a.membersOf && a.name);
@@ -1780,7 +1780,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
   // A published class of ours with no block of its own, extended from another file:
   // its \`$extend\` (the \`instance\` section) is recorded, and \`$new\` with \`as\` from an
   // actor under a recorded extender builds a layer, in that actor's context
-  // (notes/opre-extend-and-as-2026-11-20.md, "Instance layers").
+  // (notes/plover-extend-and-as-2026-11-20.md, "Instance layers").
   // One with a block of its own: its block records the \`$extend\`, and tells us.
   const homeClasses = allActors.filter(a => a.isPublic && !a.membersOf && !a.singletonOf);
   allClauses.unshift(...homeClasses.flatMap(a => {
@@ -2239,8 +2239,8 @@ bv_reject_address_(Message0) ->
     end.
 
 bv_dispatch_checked_(Message0) ->
-    %% A malformed message is invalid Opre, refused wherever it's met
-    %% (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+    %% A malformed message is invalid Plover, refused wherever it's met
+    %% (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md).
     case maps:get(<<"op">>, Message0, null) of
         [_ | [_ | _]] = Op_ ->
             case bv_bad_tuple_(Message0) of
@@ -2306,12 +2306,12 @@ bv_use_sub_reply_(Message) ->
         _ -> none
     end.
 bv_use_relay_req_(Message, <<":", _/binary>> = To, From) when is_binary(From), From =/= <<>> ->
-    case catch bv_opre_split_(To) of
+    case catch bv_plover_split_(To) of
         [self, Head_ | Rest_] when is_binary(Head_) ->
             case bv_use_source_(Head_) of
                 none -> none;
                 Src_ ->
-                    At_ = bv_opre_join_([Src_ | Rest_]),
+                    At_ = bv_plover_join_([Src_ | Rest_]),
                     Op_ = maps:get(<<"op">>, Message, null),
                     Cid_ = maps:get(<<"id">>, Message, <<>>),
                     Key_ = {From, Cid_, To},
@@ -2410,7 +2410,7 @@ handle_result(_, _Id, _From, _OpName) ->
   }
   // Each entry point records its module: brevity_rt calls back into it.
   // While its body runs, a message that comes as it waits on a reply is kept for after it
-  // (bv_in_body_): a message waits for its actor's body, as opre's host has it.
+  // (bv_in_body_): a message waits for its actor's body, as plover's host has it.
   const mainLoop = `start(StartArgs_) ->
     put(bv_mod, ?MODULE),
     put(bv_in_body_, true),

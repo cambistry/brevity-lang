@@ -15,7 +15,7 @@ A function is subscribable when:
    A call to a non-subscribable function is a one-shot read: it doesn't make the caller
    replay.
 2. **It makes no writes.** Re-running a `<-` repeats it. The service doc already carries
-   `writes` per op (`opre-type-encoding-2026-11-21.md`), and the effects check reads it.
+   `writes` per op (`plover-type-encoding-2026-11-21.md`), and the effects check reads it.
 3. **No actor it makes escapes**, by any route:
    - **return:** it's in the result;
    - **write:** it's stored, with `<-`, in a cell or field outside the function (already

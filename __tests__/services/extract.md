@@ -46,7 +46,7 @@ Read back (a remote's `params` in `compile` options), the scalar entries give th
 
 ## `interface.service`
 
-The service document is JSON (`notes/opre-type-encoding-2026-11-21.md`). Public `@` handlers appear in it as ops, by their wire names. Private and bare helper functions do not.
+The service document is JSON (`notes/plover-type-encoding-2026-11-21.md`). Public `@` handlers appear in it as ops, by their wire names. Private and bare helper functions do not.
 
 ```brevity
 @greet = (name: Text) -> greeting: "hi"

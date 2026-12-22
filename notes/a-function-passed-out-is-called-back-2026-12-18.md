@@ -1,7 +1,7 @@
 # A function passed out in a body is called back while the body runs (2026-12-18)
 
 A file actor's body runs before any message to it is handled: messages that arrive meanwhile
-wait (opre/README.md). A body that passes one of its functions to another actor (`S.f(&g)`) and
+wait (plover/README.md). A body that passes one of its functions to another actor (`S.f(&g)`) and
 waits on the reply would then never see `S` call `g`: a deadlock.
 
 ## Decision

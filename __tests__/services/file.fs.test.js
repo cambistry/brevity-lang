@@ -1,10 +1,10 @@
 import { compileSource, createActor } from '../helpers.js';
-import { document as FILE } from '../../opre/file.mjs';
+import { document as FILE } from '../../plover/file.mjs';
 
 // `File` is a service of the host (notes/file-and-dir-are-host-services-2026-11-29.md):
 // `File(path)` asks the host for the representative of that path, and every use is a
-// message to it. The host is played here by the test, with File's own document; opre's
-// is tested in __tests__/opre/files. Each target only sends the messages.
+// message to it. The host is played here by the test, with File's own document; plover's
+// is tested in __tests__/plover/files. Each target only sends the messages.
 
 const script = `
   use File

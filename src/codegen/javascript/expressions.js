@@ -21,7 +21,7 @@ import { enclosingChain } from '../../outer_reads.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { isDynamicTy, tyMembers } from '../ty_tags.js';
 import { wireLabel, selfAddress, memberOp, actorAddress } from '../wire_labels.js';
-import { _opre_join as joinAddress, _opre_split as _opre_split_tokens } from '../opre_tokens.js';
+import { _plover_join as joinAddress, _plover_split as _plover_split_tokens } from '../plover_tokens.js';
 import { JS_BLOB_METHODS, JS_TEXT_METHODS, JS_GRAPHEME_METHODS, JS_LIST_METHODS, dispatchMethod } from './method_tables.js';
 
 // Map Brevity identifiers to valid JS identifiers
@@ -1135,7 +1135,7 @@ export function genExpr(ctx, expr) {
       // A class in another file, constructed in place.
       if (ctx.constructorCoercions?.has(name) && ctx.depWireTargets?.some(([n]) => n === name)) {
         const to = expr.viaInstance
-          ? `_opre_unbracket(${genExpr(ctx, { type: 'Identifier', name: expr.viaInstance })}) + ${JSON.stringify(':' + expr.viaSelector)}`
+          ? `_plover_unbracket(${genExpr(ctx, { type: 'Identifier', name: expr.viaInstance })}) + ${JSON.stringify(':' + expr.viaSelector)}`
           : JSON.stringify(ctx.constructorCoercions.get(name));
         return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, to, expr)}`, 'Anything');
       }
@@ -1255,30 +1255,30 @@ export function genExpr(ctx, expr) {
         return isOneValue(expr) ? awaitSendValue(send, '_') : send;
       }
     }
-    // A message to an address the front end worked out (src/opre.js): a dependency,
+    // A message to an address the front end worked out (src/plover.js): a dependency,
     // a member path through it (`Svc.s.get()` is `@get` to `Svc s`), or a local
     // bound to one. A silent one (`note.`) has no reply to wait for. In a class, the
     // file actor makes it (`#out`).
     // A path through an actor of a dependency's class (`b.tally.get()`) goes to its
     // runtime address with the member tokens after it.
-    if (expr.opre?.address.kind === 'static' || expr.opre?.address.path?.length || expr.opre?.address.entry || expr.opre?.address.held) {
-      const { address, op: wireOp } = expr.opre;
+    if (expr.plover?.address.kind === 'static' || expr.plover?.address.path?.length || expr.plover?.address.entry || expr.plover?.address.held) {
+      const { address, op: wireOp } = expr.plover;
       const positional = expr.args.filter(a => a.positional);
       const named = expr.args.filter(a => !a.positional);
       const base = address.kind === 'static' ? JSON.stringify(address.wire)
-        : address.path.length ? `(_opre_unbracket(${genExpr(ctx, opreRoot(expr))}) + ${JSON.stringify(':' + joinAddress(address.path))})`
-        : `_opre_unbracket(${genExpr(ctx, opreRoot(expr))})`;
+        : address.path.length ? `(_plover_unbracket(${genExpr(ctx, ploverRoot(expr))}) + ${JSON.stringify(':' + joinAddress(address.path))})`
+        : `_plover_unbracket(${genExpr(ctx, ploverRoot(expr))})`;
       // An actor's entry: the key's token after the address, \`…:[k]\`.
       // A granted address, as the param holds it: bracketed, so one under us is delivered
       // here (#send) and any other posted.
-      const to = address.held ? genExpr(ctx, opreRoot(expr))
-        : address.entry ? `(${base} + ':' + _opre_quote('[' + ${genExpr(ctx, address.entry)} + ']'))` : base;
+      const to = address.held ? genExpr(ctx, ploverRoot(expr))
+        : address.entry ? `(${base} + ':' + _plover_quote('[' + ${genExpr(ctx, address.entry)} + ']'))` : base;
       const method = JSON.stringify(wireOp);
       const send = (op, ty) => {
         if (expr.method.endsWith('.') || expr.launched) return `this.#fire(${op}, ${to}${sendTail(expr, ty)})`;
         // A write through a granted address waits for its ack at an entry (\`…:[k]\`, its
         // \`set […]\` replies); a cell's \`$set\` has no reply, so it's posted.
-        if (address.held && wireOp === '$set') return `(/^[~#]?\\[/.test(_bv_local_tokens(_opre_unbracket(${to})).pop() ?? '') ? this.#send(${op}, ${to}${sendTail(expr, ty)}) : this.#fire(${op}, ${to}${sendTail(expr, ty)}))`;
+        if (address.held && wireOp === '$set') return `(/^[~#]?\\[/.test(_bv_local_tokens(_plover_unbracket(${to})).pop() ?? '') ? this.#send(${op}, ${to}${sendTail(expr, ty)}) : this.#fire(${op}, ${to}${sendTail(expr, ty)}))`;
         // A \`&Text\` param holding live text's parts, not an address: read as their join.
         if (address.held && wireOp === '$get') return `this.#_sendHeld(${op}, ${to}${sendTail(expr, ty)})`;
         // Its reply, where its type is known, comes in as that type when its own tag names none
@@ -1317,7 +1317,7 @@ export function genExpr(ctx, expr) {
       ? ctx.destructuredClasses?.get(dotObjName) : null;
     if (classMember) {
       const { op, ty } = genCallOp(ctx, expr.args.filter(a => a.positional), expr.args.filter(a => !a.positional), JSON.stringify(memberOp(expr.method)));
-      const to = JSON.stringify(joinAddress([..._opre_split_tokens(classMember.service), classMember.remote]));
+      const to = JSON.stringify(joinAddress([..._plover_split_tokens(classMember.service), classMember.remote]));
       return expr.method.endsWith('.') || expr.launched ? `this.#fire(${op}, ${to}${sendTail(expr, ty)})` : `this.#send(${op}, ${to}${sendTail(expr, ty)})`;
     }
     const isRemote = dotObjName && ctx.remoteInstanceVars.has(dotObjName);
@@ -1406,15 +1406,15 @@ export function genExpr(ctx, expr) {
     const t = nameTy(expr) ?? (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.typeNameEnc
       ?? (ctx.currentActor?.initBody || []).find(s => s?.type === 'StateAssign' && s.name === expr.object)?.value?.callee?.name;
     const ours = typeof t === 'string' && (ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
-    return `('#<' + _opre_unbracket(${ours ? `this.#_wireOwn(${v})` : v}) + ':' + _opre_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
+    return `('#<' + _plover_unbracket(${ours ? `this.#_wireOwn(${v})` : v}) + ':' + _plover_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
   }
   if (expr.type === 'CellAddress') return JSON.stringify(`#<:${wireLabel(expr.name)}>`);
   if (expr.type === 'ActorValue') return JSON.stringify(actorAddress(ctx.fileName, expr));
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return ownAddress(ctx, valueAddressOf(expr, expr.address));
   if (expr.type === 'DotAccessExpr') {
-    // A sub-service (`Svc.s`) is its address (src/opre.js).
-    if (expr.opreAddress) return JSON.stringify(expr.opreAddress.wire);
+    // A sub-service (`Svc.s`) is its address (src/plover.js).
+    if (expr.ploverAddress) return JSON.stringify(expr.ploverAddress.wire);
     // A member read on the result of a `!` call: a call on the handle it yielded.
     if (isChainReceiver(ctx, expr.object)) {
       ctx.usesChildSend = true;
@@ -2000,9 +2000,9 @@ export function genTypeCondition(ctx, params) {
 }
 
 // The receiver a lowered call's address path starts from: `b` for `b.tally.get()`.
-function opreRoot(call) {
+function ploverRoot(call) {
   let node = call.object;
-  for (let i = 0; i < (call.opre?.address.path?.length || 0); i++) node = node.object;
+  for (let i = 0; i < (call.plover?.address.path?.length || 0); i++) node = node.object;
   return node;
 }
 

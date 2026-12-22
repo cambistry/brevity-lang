@@ -1,4 +1,4 @@
-// The browser host's service documents (notes/opre-type-encoding-2026-11-21.md):
+// The browser host's service documents (notes/plover-type-encoding-2026-11-21.md):
 // `document`, the page's singleton actor, and `HTML`, the element classes.
 //
 // `document` is self-contained: a caller can `use :document` without also using

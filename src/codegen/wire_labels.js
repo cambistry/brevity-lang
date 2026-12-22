@@ -1,4 +1,4 @@
-import { _opre_quote as quote } from './opre_tokens.js';
+import { _plover_quote as quote } from './plover_tokens.js';
 
 // How an actor's own labels are spelled on the wire.
 //
@@ -53,7 +53,7 @@ export function intrinsicArm(name) {
   return { op: intrinsicOp(op), target: wireLabel(label) };
 }
 
-// A label as a token of an Opre address. The token is the wire name.
+// A label as a token of an Plover address. The token is the wire name.
 export function addressToken(name) {
   return wireLabel(name);
 }

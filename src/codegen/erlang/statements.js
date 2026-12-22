@@ -8,7 +8,7 @@ import { nextLambdaNumber } from '../lambda_numbers.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
-import { _opre_join as joinAddress } from '../opre_tokens.js';
+import { _plover_join as joinAddress } from '../plover_tokens.js';
 import { argForParam } from '../../call_args.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn } from '../../type_enc.js';
@@ -52,7 +52,7 @@ import {
   refFieldInvocationErl,
   genExprScalar,
   erlCondValue,
-  isOpreAddressed,
+  isPloverAddressed,
   erlFrom,
   erlOneOf, erlOneCall, erlReplySlots,
   genStatementExpr,
@@ -182,7 +182,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   const wireOpExpr = buildOpExpr(wireOp);
   const internalOpExpr = wireOpExpr;
   // The arg tuple, always a list, and its tags reduced: one value's, or named values only's map,
-  // alone (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+  // alone (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md).
   let payloadExpr = 'null';
   let tyExpr = null;
   const internalTyExpr = null;
@@ -704,7 +704,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // Use genDotCallAwait for remote calls that return values
         const dotObj = s.value.object;
         const dotObjName = dotObj.type === 'RefRead' ? dotObj.name : (dotObj.type === 'Identifier' ? dotObj.name : null);
-        const needsAwait = isOpreAddressed(s.value)
+        const needsAwait = isPloverAddressed(s.value)
           || (dotObjName && (ctx.remoteInstanceVars.has(dotObjName) || holdsAddress(ctx, dotObj)))
           || refFieldInvocationErl(ctx, dotObj, s.value.method)?.discipline === 'callback';
         if (needsAwait && s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') {
@@ -832,7 +832,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         const hintTag = typeHint === undefined ? `bv_ty_of(${sv}, [])`
           : !isDynamicTy(typeHint) ? `<<"${typeText(typeHint, ctx.depAliases)}">>`
           : erlTyOf(ctx, typeHint, sv);
-        // One value: its tag alone (notes/opre-one-slot-inside-2026-12-10.md).
+        // One value: its tag alone (notes/plover-one-slot-inside-2026-12-10.md).
         const tyField = `, <<"ty">> => ${hintTag}`;
         const toBin = erlString(joinAddress([ctx.depSource(s.objectName), toSelector]));
         // One-way, \`$set.\`, or waited on, \`$set\` (notes/writes-are-one-way-2026-12-07.md).
@@ -1488,7 +1488,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
         lines.push(`${I}${erlVarName(p.name)} = ${wrapParam(raw, p, posIdx)},`);
       } else if (soleTuple) {
         // A function of one Tuple: one arg is it, and several are it whole, as \`f((1, 2))\` is
-        // \`f(1, 2)\` (notes/opre-one-slot-tuple-2026-12-09.md).
+        // \`f(1, 2)\` (notes/plover-one-slot-tuple-2026-12-09.md).
         lines.push(`${I}${erlVarName(p.name)} = case {S_pos, S_named} of {[One_], []} -> ${wrapParam('One_', p, posIdx)}; All_ -> All_ end,`);
       } else {
         const raw = `lists:nth(${posIdx + 1}, S_pos)`;
@@ -1544,7 +1544,7 @@ function genReplyBody(ctx, fields, typeEnv, sCtx) {
     const namedMap = genReplyNamedMap(ctx, named, typeEnv, sCtx);
     return `[${posVals}, ${namedMap}]`;
   } else if (pos.length === 1) {
-    // One value and no named part: the reply is that value (notes/opre-one-slot-inside-2026-12-10.md).
+    // One value and no named part: the reply is that value (notes/plover-one-slot-inside-2026-12-10.md).
     return genReplyFieldVal(ctx, pos[0], typeEnv, sCtx);
   } else if (pos.length > 0) {
     const posVals = pos.map(f => genReplyFieldVal(ctx, f, typeEnv, sCtx)).join(', ');

@@ -3,9 +3,9 @@
 Findings for phase 3 of `typed-tree-2026-12-09.md` (decisions 7 and 8), answering its open point
 "whether each target's in-memory values already describe themselves". Read from each target's
 runtime and codegen; js probed by running compiled programs, erlang and rust by reading generated
-code. Rules it measures against: `opre-list-tags-2026-12-10.md` (a
-List's tag), `opre-op-args-bracketed-re-collapsed-2026-12-11.md` (a reply collapses),
-`opre-untagged-scalars-2026-12-09.md` ("A number's lexeme is its kind", decided).
+code. Rules it measures against: `plover-list-tags-2026-12-10.md` (a
+List's tag), `plover-op-args-bracketed-re-collapsed-2026-12-11.md` (a reply collapses),
+`plover-untagged-scalars-2026-12-09.md` ("A number's lexeme is its kind", decided).
 
 ## The answer: no, on any target
 
@@ -73,7 +73,7 @@ as an actor (`bv_wire_own`); erlang encodes a pid or a fun not converted first a
 
 ## null is no List
 
-Settled: an empty List is `[]` (`opre-list-tags-2026-12-10.md`: `return []` is `re: []`,
+Settled: an empty List is `[]` (`plover-list-tags-2026-12-10.md`: `return []` is `re: []`,
 `ty: ["%t", "List"]`), and `null` isn't one. js still takes it for one, the gap
 `session-2026-11-01-as-renders-or-fails.md` names: `null as List[Integer]` passes (an inbound
 `null`, its `List.size` 0), where erlang refuses it; a param typed `List[Integer]` refuses `null` on

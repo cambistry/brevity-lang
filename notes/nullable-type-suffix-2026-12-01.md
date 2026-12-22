@@ -3,7 +3,7 @@
 ## Decision
 `T?` is `T | null`, in every position a type is written: cells and locals (`x *Text?`, `x Text?`),
 params positional and named (`(t Ticket?, n: Integer?)`), type fields, generics and unions
-(`List[Text?]`, `List[Text]?`, `Text? | Integer`), and so in interface documents and the opre
+(`List[Text?]`, `List[Text]?`, `Text? | Integer`), and so in interface documents and the plover
 encoding, which see only the union.
 
 - `?` binds to the type name, tighter than `*`: `*Text?` is a cell of a nullable Text.
