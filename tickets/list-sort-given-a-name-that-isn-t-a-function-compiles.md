@@ -135,3 +135,41 @@ the test. `main` af01473c2.
 | a term param / `Integer \| Text` / `Anything` | "not defined" | "a 'P'" / quoted / can't tell |
 | a local rebinding a file function's name | "Cannot re-bind" | "Cannot re-bind" |
 | `&nope` | "not defined" | "not defined" |
+
+## Sent back from review (2026-12-22)
+
+The ticket's case is refused, `h = &neg` and `h = mkTyped()` sort, and the erlang bind fix stands.
+But the refusal rests on the parser guessing types before the typer runs:
+
+```brevity
+larger = (a Integer, b Integer) -> a > b
+mk = () -> &larger
+@g = {
+  h = mk()
+  return List.sort([2, 1, 3], &h)
+}
+```
+
+| shape | main | branch |
+|---|---|---|
+| `h = mk()` (`mk` untyped), sorted by `&h` | "'h' is not defined" | "'h' has no function type written, so 'List.sort' can't tell a key from a comparator" |
+| `h = if (c) &larger else &larger`, sorted | "not defined" | the same refusal |
+| the same `h`, called (`h(1, 2)`) or given to `List.map` by name | compiles | compiles |
+
+`settleSortFunctions` (src/parser.js) gains `entryOf`, a `NEVER_FN` table and a scope of its own: a
+typer beside `src/typing.js` (the retrospective of 2026-12-22: one rule, decided once, from the
+typed tree). "No function type written" is no language rule: `h` is typed, inferred
+(notes/every-name-is-typed-2026-12-08.md); the refusal is the parser not seeing it.
+
+Not confirmed (the user, 2026-12-22): a name with no function type written refused by `sort`.
+
+Folded in: `list-sort-settles-its-function-from-the-typed-tree` (Won't Do, into this ticket).
+
+Before readying again:
+1. Key or comparator decided after typing, from the name's `ty`; the refusals (not a function,
+   `Anything`, `Function`) from the same.
+2. `entryOf`, `NEVER_FN` and the parser's scope for sort deleted: a name resolves to its binding in
+   the typer.
+3. `h = mk()`, the `if` form and an untyped lambda param in `List.map`
+   (`(f) -> List.sort([2, 1], &f)` over a `List[(Integer, Integer) -> (Boolean)]`) compile and sort,
+   runtime tests on every target.

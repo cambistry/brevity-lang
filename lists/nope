@@ -30,3 +30,4 @@ typed-tree-erlang-values-describe-themselves
 typed-tree-values-cross-in-one-place
 docs-self-sends-implementation-describes-selfsend-and-fr-self
 a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
+list-sort-settles-its-function-from-the-typed-tree

@@ -24,3 +24,5 @@ mk = () -> &larger
 for `f`. Want: a name's function type, written or inferred, settles the sort (from
 `src/typing.js`'s types), both shapes compiling and sorting on every target; a runtime test beside
 `__tests__/core_types/list_sort.test.js`.
+
+**Folded into `list-sort-given-a-name-that-isn-t-a-function-compiles`** (its review, 2026-12-22): settled there, from the typed tree.
