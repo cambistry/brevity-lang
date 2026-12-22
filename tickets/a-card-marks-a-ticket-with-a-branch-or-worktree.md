@@ -1,5 +1,6 @@
 ---
 created: 2026-12-22
+assigned: Chriss-Mac-mini
 ---
 # A card marks a ticket with a branch or a worktree
 
