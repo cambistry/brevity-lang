@@ -418,7 +418,9 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       _lastTypedName = null;
       _lastSetName = null;
       code += `\n  await ${genExpr(ctx, s.expr)};`;
-    } else if (s.type === 'Return') {
+    } else if (s.type === 'Return' || s.type === 'Reply') {
+      // A reply settled into the body (a typed `!` function's final write, src/writer_body.js)
+      // returns as `return` does.
       _lastTypedName = null;
       _lastSetName = null;
       code += `\n  return ${genPackedReturn(ctx, s.fields, s.forwardFields)};`;

@@ -8022,8 +8022,27 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         settle(node);
       }
       // A `!` function declared in a body follows the same rules.
+      // One written as an expression: with a type, it returns its value, as
+      // `{ return … }` does; with none, it's settled as a braced body of that one line.
       if ((node.type === 'Assign' || node.type === 'TypedAssign') && node.name?.endsWith('!') && node.value?.type === 'Function') {
+        if (!node.value.body && node.value.expr) {
+          const typed = node.value.declaredReturn !== undefined || node.value.declaredReturnEnc !== undefined;
+          const e = node.value.expr;
+          node.value.body = [!typed ? { type: 'ImplicitReturn', expr: e, typeName: null }
+            // A final write replies the cell, as a braced body's does (settleDeclaredWriter).
+            : e.type === 'SetExpr' ? AST.setStatement(e.name, e.value, { updateOp: e.updateOp, waits: e.waits })
+            : AST.returnNode([{ expr: e, type: null, positional: true }])];
+          delete node.value.expr;
+        }
         settle({ name: node.name, body: node.value.body ?? (node.value.body = []), declaredReturn: node.value.declaredReturn, declaredReturnEnc: node.value.declaredReturnEnc });
+      }
+      // A `.` one written as an expression is the braced body of that one line, as `{ … }` parses it.
+      if ((node.type === 'Assign' || node.type === 'TypedAssign') && node.name?.endsWith('.') && node.value?.type === 'Function'
+          && !node.value.body && node.value.expr) {
+        const e = node.value.expr;
+        node.value.body = [e.type === 'SetExpr' ? AST.setStatement(e.name, e.value, { updateOp: e.updateOp, waits: e.waits })
+          : { type: 'ImplicitReturn', expr: e, typeName: null }];
+        delete node.value.expr;
       }
       for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v);
     };

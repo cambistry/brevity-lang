@@ -429,7 +429,8 @@ export function checkEffects(ast, remotesParsed = {}) {
         discard: () => {},
       };
       for (const p of node.value.params || []) if (!p.ref) locals.add(p.name);
-      const body = node.value.body;
+      // A body written as one expression is held to the name as a braced one is.
+      const body = node.value.body ?? (node.value.expr ? [node.value.expr] : []);
       // Writes to the enclosing function's cells are writes for the name, but not for
       // the caller of the enclosing function.
       const probe = { ...inner, locals: new Set() };

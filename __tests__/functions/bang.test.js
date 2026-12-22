@@ -1523,6 +1523,17 @@ describe('effect enforcement', () => {
     `)).toThrow(/'f' writes/);
   });
 
+  it('one written as an expression answers for its name too', () => {
+    expect(() => compileSource(`
+      a *Integer = 0
+      bump! = (i Integer) -> { a <- i }
+      @go! = {
+        f = () -> bump!(1)
+        f()
+      }
+    `)).toThrow("'f' writes (bump!(…)), so it must be named 'f!' or 'f.'");
+  });
+
   it('an anonymous function\'s writes belong to the function defining it', () => {
     expect(() => compileSource(`
       a *Integer = 0

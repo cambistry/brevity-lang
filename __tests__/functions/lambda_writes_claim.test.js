@@ -13,6 +13,28 @@ describe("a lambda's writes claim, given to another actor", () => {
       g = () -> 8
       return S.f(&g)
     }
+    bump! = (x Integer) -> { c <- x }
+    @runs! = {
+      g! = () -> bump!(4)
+      g!()
+      return c
+    }
+    put! = (x Integer) : Integer -> {
+      c <- x
+      return x
+    }
+    @typed! = {
+      g! = () : Integer -> put!(5)
+      return g!()
+    }
+    @typedWrite! = {
+      g! = (x Integer) : Integer -> c <- x
+      return g!(6)
+    }
+    @bracedWrite! = {
+      g! = (x Integer) : Integer -> { c <- x }
+      return g!(7)
+    }
     @writing! = () : Integer -> S.w(() -> {
       c <- 1
       return 2
@@ -27,6 +49,15 @@ describe("a lambda's writes claim, given to another actor", () => {
     @localQuiet! = () : Integer -> {
       g. = () -> { c <- 5 }
       return S.q(&g.)
+    }
+    @quietRuns! = {
+      g. = () -> bump!(13)
+      g.()
+      return c
+    }
+    @exprWriting! = () : Integer -> {
+      g! = () : Integer -> c <- 3
+      return S.w(&g!)
     }
   `;
 
@@ -46,6 +77,34 @@ describe("a lambda's writes claim, given to another actor", () => {
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'local', fr: 'c' } },
       { output: { id: '2', op: { f: '#<:local:g>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s', fr: ':local' } });
+  });
+
+  it('a local one written as an expression runs it', async () => {
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    await expectActorBehavior(actor,
+      { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
+      { input: { id: 'a', op: 'runs!', fr: 'c' } },
+      { output: { id: 'a', re: 4, ty: 'Integer', to: 'c' } });
+  });
+
+  it('a quiet one written as an expression runs it', async () => {
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    await expectActorBehavior(actor,
+      { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
+      { input: { id: 'a', op: 'quietRuns!', fr: 'c' } },
+      { output: { id: 'a', re: 13, ty: 'Integer', to: 'c' } });
+  });
+
+  it('one with a type returns its value, a final write the cell', async () => {
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    await expectActorBehavior(actor,
+      { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
+      { input: { id: 'a', op: 'typed!', fr: 'c' } },
+      { output: { id: 'a', re: 5, ty: 'Integer', to: 'c' } },
+      { input: { id: 'b', op: 'typedWrite!', fr: 'c' } },
+      { output: { id: 'b', re: 6, ty: 'Integer', to: 'c' } },
+      { input: { id: 'c', op: 'bracedWrite!', fr: 'c' } },
+      { output: { id: 'c', re: 7, ty: 'Integer', to: 'c' } });
   });
 
   it('one that writes says so', async () => {
@@ -74,5 +133,17 @@ describe("a lambda's writes claim, given to another actor", () => {
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'localQuiet!', fr: 'c' } },
       { output: { id: '2', op: { q: '#<:localQuiet!:g.>' }, ty: ['%f', { re: [], writes: true }], to: './s', fr: ':localQuiet!' } });
+  });
+
+  it("a local one written as an expression that writes says so, and is called back", async () => {
+    const actor = await createActor(script, { expects: [{ output: { id: '1', op: { f: '#<:@0>' }, ty: ['%f', { re: ['Integer'], writes: false }], to: './s' } }] });
+    await expectActorBehavior(actor,
+      { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
+      { input: { id: 'a', op: 'exprWriting!', fr: 'c' } },
+      { output: { id: '2', op: { w: '#<:exprWriting!:g!>' }, ty: ['%f', { re: ['Integer'], writes: true }], to: './s', fr: ':exprWriting!' } },
+      { input: { id: 'b', op: 'g!', to: ':exprWriting!:g!', fr: './s' } },
+      { output: { id: 'b', re: 3, ty: 'Integer', to: './s', fr: ':exprWriting!:g!' } },
+      { input: { id: '2', re: 3, ty: 'Integer', to: ':exprWriting!' } },
+      { output: { id: 'a', re: 3, ty: 'Integer', to: 'c' } });
   });
 });
