@@ -16,9 +16,12 @@ on it, a worktree here or a `t/<slug>` on origin: a small trailing branch glyph,
   `refs/remotes/origin/t/*` (the board's sync fetches); no network call per repaint.
 - Tests beside the board's (`npm run test:board`), and the change copied to `~/code/kulakanban`.
 
+## Decision
+
+- **The glyph** (the user, 2026-12-22): `⎇` (U+2387), a horizontal branch, one column wide. If
+  it renders poorly in a terminal: `⌥` (U+2325) or `⊶` (U+22B6).
+
 ## Open
 
 - **One glyph or two:** whether a worktree here and a branch only on origin look different (e.g.
   the glyph green for a worktree here, dim for origin only).
-- **The glyph:** `⎇` (U+2387) renders in most terminal fonts; a Nerd Font branch glyph doesn't
-  everywhere.
