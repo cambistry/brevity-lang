@@ -101,3 +101,39 @@ Steps:
 2. Refuse a `=>` cell (any `=>` name) given to a `->` slot, as `&k` is; a compile test, `cr <- k` of
    a `=>` param included.
 3. `=> self`, `=> .`, `=> ()` cells take a lambda, with runtime tests; or file it and name it here.
+
+### Answered (2026-12-22)
+
+Rebased onto `main` (af01473c2). Conflicts in src/effects.js (main's `writesCell` beside this
+branch's `checkCell`) and src/parser.js (main's `replyTypeText` beside `readingArrow`): both kept.
+
+1. **A file-level `!` typed bind of `=>` type:** its field was `#b_f!` on js and its state atom
+   `state_b_f!` on erlang, both invalid. A `!` in a name is `$` in a js field (`stateKey`) and
+   `@` in an erlang atom (`erlStateKey`); no Brevity name holds `$` or ends `@`, so neither meets
+   another. Runtime test `@fileBound!` (6), every target.
+2. **A writing name given bare to a `->` slot** is refused as `&k` is (src/effects.js
+   `checkSlot`): a `=>` param (`refWrites`) or a `=>` cell. "'ar' takes a read-only function
+   here, but 'cw' writes. Its param type would need '=>'". Compile tests: `ar(cw)`, `cr <- cw`,
+   `cr <- k` of a `=>` param.
+3. **`=> self`, `=> .`, `=> ()` cells:** three separate parser faults, filed
+   `a-cell-typed-to-a-writer-replying-self-silent-or-nothing-takes-no-lambda` (To Do), each
+   diagnosed there.
+
+Green on js, erlang, rust and browser (`writing_function_slots`, `lambda_writes_claim`); the js
+project green (10013). Squashed to one commit.
+
+#### Probed (2026-12-22)
+
+Compiled with the js target (effects is shared); runtime rows ran on every target through the
+test. On `main` (af01473c2) a `=>` cell takes no lambda at all, so every row with one is refused
+there with "function signature mismatch".
+
+| shape | `main` | branch |
+|---|---|---|
+| `fileBound! () => (Integer) = …` at file level, called | refused (signature) | 6, every target |
+| `ar(cw)`, `cw` a `=>` cell, `ar` a `->` param (the review's) | refused (signature) | refused, "'cw' writes" |
+| `cr <- cw` | refused (signature) | refused, "'cw' writes" |
+| `cr <- k`, `k` a `=>` param | refused (signature) | refused, "'k' writes" |
+| `ar(k)`, `k` a `=>` param, bare | refused | refused, "use &k" (as before) |
+| `ar(cr)`, a `->` cell to a `->` param | refused (signature) | compiles |
+| `aw(cw)`, `aw(cr)`, to a `=>` param | refused (signature) | compile |
