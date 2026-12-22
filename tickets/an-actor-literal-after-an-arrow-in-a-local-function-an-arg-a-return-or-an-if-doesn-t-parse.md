@@ -34,3 +34,38 @@ A local constructor in a class's function fails the same.
 - A decision from the user, asked before building: whether an actor literal is a value anywhere
   an expression stands (`a = *{ … }` in a body, a new actor each time it's evaluated), and so
   what a local one is (a class, with its family checks, or an unnamed actor).
+
+## Sent back from review (2026-12-22)
+
+Branch `t/an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse`
+(`8a0694043`) stays on origin. The parse and value work holds for `go`, `F`, `G`, `fresh!`,
+`bound`, `nested` and a class's local constructor, and `*{ … }.get()` works (untested).
+
+**Found.** Compiled on js, erlang and rust, branch beside `origin/main`; run on js and erlang:
+
+| Shape | `main` | Branch |
+|---|---|---|
+| The ticket's `go2`: `use0 = (m (Integer) -> *{ get () -> (Integer) }) -> m(4).get()`, `@go2 = { use0((n Integer) -> *{ @get = { n } }) }` | parse error | compiles; **hangs**: sends `{ op: { $new: 4 }, to: '~_lambda_0' }` out to the host, no reply (js and erlang) |
+| `G = (b Boolean) -> { if (b) *{ @get = { 1 }; @only = { 5 } } else *{ @get = { 2 } } }`, `@u = { G(false).only() }` | parse error | compiles untyped; `ex: { onlyF: 'error' }` at run time. Typed (`x Integer = G(true).only()`): internal `No type for this DotCallExpr` |
+| `v List[Integer] = List.map([1, 2]) (x) -> { *{ @get = { x } }.get() }` | parse error | internal `No type for this Identifier` |
+| `Mk = (n Integer) -> *{ @get = { n } }` in a body, then `k Mk = Mk(1)` | parse error | `'Mk' is not a type` (file-level `Mk` works) |
+
+The test swapped the ticket's `go2` (a constructor as an arg) for a literal passed as `Actor`, so
+the named case is untested.
+
+**Before readying again:**
+
+1. Make the ticket's `go2` work (`4` on every target) and test that shape, not a substitute.
+2. The note `notes/an-actor-literal-is-a-value-anywhere-2026-12-22.md` opens "Decided (the
+   user)", but this ticket records no decision. Mark decisions 2 ("never a class: nothing can
+   call it") and 3 (`k mk` family checks) provisional, pending `class-as-a-tuple`
+   (`notes/an-actor-is-an-addressed-tuple-2026-12-21.md`: positional `$` clauses make an actor
+   callable; identity comes from the address), and drop the claim that `k mk` holds: it isn't
+   built.
+3. Get the user's confirmation of decisions 1 and 4 into this ticket.
+
+**Notes, for the typing pass rather than this branch:** the union member and the trailing-block
+literal are the typer not typing a node in the new path, the family of the "has no type" tickets.
+A member only some of a union's paths define should be a compile error, typed or untyped; the
+literal in a trailing block should type or be refused. Fix here only if a typing pass hasn't
+reached them.
