@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-function-named-call-doesn-t-build
+commit: https://github.com/cambistry/brevity-lang/commit/ea2164a6f03ae882fe0b33c964bc943fc503d2e8
 ---
 # Rust: a function named `call` doesn't build
 
