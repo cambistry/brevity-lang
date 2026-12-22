@@ -356,6 +356,28 @@ describe('a caller\'s annotation', () => {
     `)).toThrow(/some of its paths return self/);
   });
 
+  it('a writer that only returns self, bound to a typed name', () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      bump! = (x Integer) -> { c <- x }
+      @h! = {
+        v Integer = bump!(1)
+        return v
+      }
+    `)).toThrow("Cannot bind 'v Integer' to 'bump!()' — it returns self, not a value");
+  });
+
+  it('one bound to an Actor takes it', () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      bump! = (x Integer) -> { c <- x }
+      @h! = {
+        v Actor = bump!(1)
+        return 1
+      }
+    `)).not.toThrow();
+  });
+
   it('checks a function with params', () => {
     expect(() => compileSource(`
       h = (b Boolean) -> { return "a" }

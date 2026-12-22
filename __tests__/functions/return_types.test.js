@@ -84,6 +84,65 @@ describe('a return type in the header — compile errors', () => {
     `)).toThrow("This function declares 'Text', and a path returns Integer");
   });
 
+  // A writer with no return type replies self, an actor, which no scalar is.
+  it("a writer's self, returned", () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      bump! = (x Integer) -> { c <- x }
+      f! = () : Integer -> { return bump!(1) }
+      @h! = { return f!() }
+    `)).toThrow("'f!' declares 'Integer', and a path returns Actor (line 4)");
+  });
+
+  it("a writer's self, returned by a local function", () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      bump! = (x Integer) -> { c <- x }
+      @h! = {
+        g! = () : Integer | null -> { return bump!(1) }
+        return g!()
+      }
+    `)).toThrow("This function declares 'Integer | null', and a path returns Actor");
+  });
+
+  it("a writer's self, returned by a class's handler", () => {
+    expect(() => compileSource(`
+      K = () -> *{
+        d *Integer = 0
+        w! = () -> { d <- 1 }
+        @k! = () : Text -> { return w!() }
+      }
+      @h = { return 1 }
+    `)).toThrow("'@k!' declares 'Text', and a path returns Actor");
+  });
+
+  it("a writer's self, a braced body's tail", () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      bump! = (x Integer) -> { c <- x }
+      f! = () : Integer -> { bump!(1) }
+      @h! = { return f!() }
+    `)).toThrow("'f!' declares 'Integer', and a path returns Actor (line 4)");
+  });
+
+  it("a writer's self, one branch of an if", () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      bump! = (x Integer) -> { c <- x }
+      f! = (x Integer) : Integer -> { return if (x > 0) bump!(x) else 0 }
+      @h! = { return f!(1) }
+    `)).toThrow("'f!' declares 'Integer', and a path returns Actor | Integer (line 4)");
+  });
+
+  it("a writer's self, a tuple's element", () => {
+    expect(() => compileSource(`
+      c *Integer = 0
+      bump! = (x Integer) -> { c <- x }
+      f! = () : (Integer, Integer) -> { return (bump!(1), 2) }
+      @h! = { return f!() }
+    `)).toThrow("'f!' declares '(Integer, Integer)', and a path returns (Actor, Integer) (line 4)");
+  });
+
   it('a silent function takes none', () => {
     expect(() => compileSource(`
       t *Integer = 0

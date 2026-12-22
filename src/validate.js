@@ -2749,16 +2749,28 @@ function checkDeclaredReturns(ast) {
   for (const actor of ast.actors || []) {
     const check = (fn) => {
       const declared = fn.declaredReturnEnc;
-      for (const { node } of returnPaths(fn)) {
+      const refuse = (t, node) => {
+        throw new Error(`${fn.name ? `'${fn.name}'` : 'This function'} declares '${shown(declared)}', and a path returns ${shown(t)}${node.loc?.line ? ` (line ${node.loc.line})` : ''}`);
+      };
+      const paths = returnPaths(fn);
+      // A tail call of a writer is the function's value: a statement, typed its reply (a writer's
+      // self, `Actor`).
+      const tail = fn.body?.at(-1);
+      if (tail?.type === 'ExprStatement' && tail.expr?.ty !== undefined) paths.push({ node: { fields: [{ positional: true, expr: tail.expr }], loc: tail.loc } });
+      for (const { node } of paths) {
         const fields = node.fields ?? [];
+        // A tuple's elements, each against its slot: an actor is never a scalar.
+        if (fields.length > 1 && Array.isArray(declared) && declared.length === fields.length && fields.every(x => x.positional && x.expr)) {
+          const ts = fields.map(x => x.expr.resultTypeEnc ?? x.expr.ty ?? literalsType(x.expr));
+          if (ts.some((t, i) => t !== undefined && actorAsScalar(t, declared[i]))) refuse(ts, node);
+          continue;
+        }
         if (fields.length !== 1 || !fields[0].positional) continue;
         const f = fields[0];
         const value = f.expr ?? (f.name ? { type: 'Identifier', name: f.name } : null);
         // Its type is its `ty` (src/typing.js); a name replied bare, its binding's.
         const t = f.expr ? f.expr.resultTypeEnc ?? f.expr.ty ?? literalsType(f.expr) : f.binding?.ty;
-        if (t !== undefined && canJudgeEnc(t, actorByName) && canJudgeEnc(declared, actorByName) && assignable(t, declared, { ...inClasses(actorByName), literal: value }) === false) {
-          throw new Error(`${fn.name ? `'${fn.name}'` : 'This function'} declares '${shown(declared)}', and a path returns ${shown(t)}${node.loc?.line ? ` (line ${node.loc.line})` : ''}`);
-        }
+        if (t !== undefined && (actorAsScalar(t, declared) || (canJudgeEnc(t, actorByName) && canJudgeEnc(declared, actorByName) && assignable(t, declared, { ...inClasses(actorByName), literal: value }) === false))) refuse(t, node);
         widenLiteral(value, declared);
       }
     };
@@ -5939,6 +5951,11 @@ const comparable = (m) => m === null || (typeof m === 'string' && COMPARABLE_SCA
 
 // Whether validation can judge an encoded type: built-in scalars and classes of
 // this file whose actors have no `as` clauses.
+// An actor (a writer's self, an address) is never a scalar: a type of scalars alone judges it,
+// as one that names a class or an interface can't; a union holding one, as it may be one.
+const actorAsScalar = (t, declared) => declared !== undefined && encMembers(t).includes('Actor')
+  && encMembers(declared).every(comparable);
+
 function canJudgeEnc(t, actorByName) {
   // Every value is typed (notes/every-name-is-typed-2026-12-08.md).
   if (t === undefined) throw new Error('internal: a type to judge reached the checks unknown');
@@ -6063,7 +6080,7 @@ function remoteReturnShapes(call, remotesParsed, typeEnv, dependencyNames, selec
 }
 
 function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actorByName) {
-  if (opaque || alternatives.length === 0) return;
+  if (opaque || alternatives.length === 0 && !(orSelf && s.type === 'TypedAssign' && actorAsScalar('Actor', s.typeNameEnc))) return;
   const mismatch = (declared, actual) => canJudgeEnc(declared, actorByName) && canJudgeEnc(actual, actorByName)
     && assignable(actual, declared, inClasses(actorByName)) === false;
 
@@ -6082,7 +6099,7 @@ function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actor
       }
       throw new Error(`Cannot bind '${s.name}' to '${label}()' — one of its paths returns only named fields (${names}); handle its shapes separately`);
     }
-    if (orSelf) throw new Error(`Cannot bind '${s.name} ${declared}' to '${label}()' — some of its paths return self, not a value`);
+    if (orSelf) throw new Error(`Cannot bind '${s.name} ${declared}' to '${label}()' — ${alternatives.length ? 'some of its paths return' : 'it returns'} self, not a value`);
     const known = slots.filter(Boolean).map(slot => slot.typeEnc).filter(t => t !== undefined);
     const bad = known.find(type => mismatch(declaredEnc, type));
     if (bad !== undefined) {
