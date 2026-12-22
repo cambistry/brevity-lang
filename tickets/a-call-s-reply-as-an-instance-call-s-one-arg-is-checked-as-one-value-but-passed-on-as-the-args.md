@@ -140,3 +140,35 @@ Run on js, erlang and rust (a scratch test; `main` af01473c2 in a scratch worktr
 
 Not probed: a forwarded reply into a remote service's call over opre (its params aren't known
 here, so its named values are sent on): filed, `a-forwarded-reply-s-named-value-into-a-remote-service-s-call-isn-t-dropped` (To Do).
+
+## Sent back from review (2026-12-22)
+
+Every runtime shape is right and the same on js, erlang and rust (`h(two())` 1, `add(pair())` 7,
+`both(two())` 12, through a function param 7, in a Text interpolation `"7"`, the forwarded call
+run once). Each 2026-12-20 point is met. One regression:
+
+```brevity
+add = (a Integer, b Integer) -> a + b
+tx = () -> ("a", 2)
+@go = { return add(tx()) }
+```
+
+| | main | branch |
+|---|---|---|
+| `add(tx())` | refused (by its count, "Got 1 positional") | compiles; `ex: error` at run time, every target |
+
+A forwarded value's type is never checked. `extractCallArgs` makes each part
+`{ type: 'AsExpr', expr: soleCall, typeNameEnc: e.typeEnc }`; `argTypeOf` doesn't type it, and
+`checkClauseTypes` skips it (`if (argType === undefined) continue;`). A silent acceptance, and a
+slot judged without its type (memory/compiler.md, notes/every-name-is-typed-2026-12-08.md).
+
+Structure (the retrospective of 2026-12-22: one rule, decided once, from the typed tree): the
+check reads the reply's parts from `callReturns(…).shapes`, the lowering from
+`arg.ty ?? inferType(…)`; "a named value no param takes is dropped" is written twice
+(`call.forwarded` in the check, `takenNames` in the lowering).
+
+Before readying again:
+1. Each forwarded part is checked against its param by its own type (`e.typeEnc`, the slot's):
+   `add(tx())` refused, positional and named (`both(k: …)` given a Text), a compile-error test of each.
+2. The check and the lowering take the reply's parts from one source, the typed tree's `ty`: no
+   `callReturns(…).shapes` or `inferType` for this rule. Which names a callee takes, read once.
