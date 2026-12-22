@@ -1,0 +1,23 @@
+---
+depends_on: codegen-decides-nothing-inventory-and-its-check, a-bind-is-one-node-its-type-always-set, codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
+created: 2026-12-22
+---
+# `ty` is the one type field
+
+notes/codegen-decides-nothing-2026-12-22.md decision 2 (typed-tree-2026-12-09.md decision 1). Depends on
+`codegen-decides-nothing-inventory-and-its-check`, `a-bind-is-one-node-its-type-always-set` and
+`codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding`.
+
+Codegen reads `typeEnc`/`typeNameEnc` 829 times (js 66, erlang 71, rust 272, shared 420)
+against 149 reads of `.ty`; the front end writes seven `*Enc` fields besides (`resultTypeEnc`,
+`shapeEnc`, `outerTypeEnc`, `__asTypesEnc`, `attestedAsEnc`, …). A type right in `ty` and
+wrong in `typeEnc` is a bug at whichever site reads the latter.
+
+## Work
+
+- Every read after the typer takes `ty` (a node's, a binding's). The written type stays on its
+  parse node for the typer alone.
+- The `'Anything'` fallbacks in codegen (19) go: a missing `ty` throws as internal.
+- The rust natives stay (the user, 2026-12-16), each chosen by `ty`.
+- Gate: generated code identical per target where behaviour is unchanged, or each difference
+  named; the check's allowlist for these reads empty.

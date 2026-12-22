@@ -1,0 +1,21 @@
+---
+depends_on: ty-is-the-one-type-field
+created: 2026-12-22
+---
+# The lowered tree carries each slot's wire tag
+
+notes/codegen-decides-nothing-2026-12-22.md decision 1, for tags. Depends on `ty-is-the-one-type-field`.
+
+Which `ty` a value goes out with (tagged or bare, a function's `%f` profile, a List's element,
+a union's member) is chosen in each codegen: `ty_tags.js` (`isDynamicTy`, `wireTypes`), and
+`genTyBody` and `tyOf` in js, erlang and rust, each with its own fallbacks. Bugs from it:
+`a-function-value-in-a-slot-declared-wider-goes-out-untagged`,
+`a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed`,
+`a-rest-param-s-profile-in-a-function-tag` (Exterminate).
+
+## Work
+
+- The front end writes each wire slot's tag (static, or read from the value at run time) on the
+  lowered tree, once, reduced as the wire wants (`[T]` to `T` at every level).
+- Each codegen emits that tag; `genTyBody`/`tyOf` keep only their emission.
+- The three bugs above checked, fixed by this or named.
