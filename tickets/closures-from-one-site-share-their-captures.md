@@ -183,3 +183,37 @@ Filed: `a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-c
 | a capturing closure called twice in its maker (`twice`) | not run | 20, all |
 | `$sub` to a capturing closure that reads a cell, then the cell written | first answer, no replay | first answer 101, no replay: filed |
 | every test file (the worktree's path matched the pattern) |  | 39984 pass, js / erlang / rust / browser |
+
+## Blocked
+
+Parked from Review (the user, 2026-12-22): it waits on the inventory of the decisions each codegen
+makes instead of emitting (the retrospective of 2026-12-22: decision 6 of
+`notes/typed-tree-2026-12-09.md`, "codegen reads `ty` and never infers", held only as "no
+`inferType`").
+
+The branch decides the same things at compile time three times, once per codegen: which sites
+capture, a construction's address with its id, which captures each construction keeps (js
+`#_capNew`/`_bv_arm`/`_bv_cap_key`, erlang `bv_cap_new_`/`bv_cap_arm_`/`bv_cap_site_`, rust
+`bv_cap_new`/`bv_cap_arm`/`bv_made_arm`), and the js copy misses one of js's entry points: a
+closure an instance hands to another actor, called by its root path, reads the last construction's
+captures (js `7, 7` for `6, 7`; erlang and rust right):
+
+```brevity
+K = () -> *{
+  make = (n Integer) -> {
+    g = () -> n + 1
+    return &g
+  }
+  @hand! = (n Integer, slot Integer) -> {
+    f = make(n)
+    if (slot == 0) { la.keep!(f) } else { lb.keep!(f) }
+  }
+}
+```
+
+Next, once the inventory settles the form: the compile-time decisions lowered once in the front
+end (a construction node carrying its site, its id and its capture list), each target emitting one
+runtime primitive for it. The ticket's behaviour, its decision (2026-12-19) and its tests stand;
+the review of 2026-12-22 found every other shape right on every target (the ticket's, two
+constructions replied out and called back, the bare site and a never-made id unhandled, each
+instance counting its own ids, a stale note after `$unsub` or a refused request).
