@@ -10,8 +10,11 @@ const mentionsAnything = (t) => t === 'Anything' || (Array.isArray(t) ? t.some(m
   : t && typeof t === 'object' ? Object.values(t).some(mentionsAnything) : false);
 const ENC_KINDS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Tuple']);
 
-// True when the declared type can't be the tag: a union, or `Anything` anywhere in it.
+// True when the declared type can't be the tag: a union, or `Anything` anywhere in it. A
+// function's type is by its replies: what its args take is its own (`else -> 0` takes
+// `Anything`), but a reply declared wider than the value's (`() -> (Anything)`) can't be its tag.
 export function isDynamicTy(t) {
+  if (Array.isArray(t) && t[0] === '%f') return t.slice(1).some((c) => c && typeof c === 'object' && isDynamicTy(c.re));
   return t !== undefined && (mentionsAnything(t) || isUnion(t));
 }
 

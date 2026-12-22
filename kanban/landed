@@ -878,3 +878,4 @@ a-reference-to-a-name-that-isn-t-a-function-compiles
 a-writer-s-self-reply-returned-as-a-declared-integer-compiles
 a-value-bound-again-at-file-level-is-an-internal-error
 a-profile-s-positional-param-s-type-isn-t-checked-at-the-call
+an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust

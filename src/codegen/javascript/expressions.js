@@ -1833,6 +1833,14 @@ export function genTyBody(ctx, fields, reply = null) {
     const read = ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName);
     return jsTyOf(ctx, t, read);
   };
+  // A function's tag is its signature; one declared with a reply wider than the value's
+  // (`() -> (Anything)`) is the value's own, where it's read (_bvFn's).
+  const fnTag = (t, varName, inReply) => {
+    const declared = JSON.stringify(t === 'Function' ? 'Function' : typeTag(ctx, t));
+    if (t === 'Function' || !isDynamicTy(t)) return declared;
+    const read = varName ? (ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName)) : reply && inReply;
+    return read ? `((_f) => (typeof _f === 'function' && _f[Symbol.for('bv.fn')] ? _f[Symbol.for('bv.fn')].ty : ${declared}))(${read})` : declared;
+  };
   const posTypes = [];
   for (const [i, f] of pos.entries()) {
     // A `self` slot is tagged with a bare `:`, "my class"; the parent fills it in.
@@ -1843,7 +1851,7 @@ export function genTyBody(ctx, fields, reply = null) {
     // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
     if (t === undefined) throw new Error(`internal: a reply's value reached js codegen with no type`);
     // A function is tagged with its signature (typeTag), or `Function` when it has none.
-    if (isFunctionType(t)) { posTypes.push(JSON.stringify(t === 'Function' ? 'Function' : typeTag(ctx, t))); continue; }
+    if (isFunctionType(t)) { posTypes.push(fnTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), `${reply}[${i}]`)); continue; }
     const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `${reply}[${i}]`);
     if (tag === null) return null;
     posTypes.push(tag);
@@ -1861,7 +1869,7 @@ export function genTyBody(ctx, fields, reply = null) {
       varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
     }
     if (t === undefined) throw new Error(`internal: a reply's '${key}' reached js codegen with no type`);
-    if (isFunctionType(t)) { namedTypes.push(`${JSON.stringify(key)}: ${JSON.stringify(t === 'Function' ? 'Function' : typeTag(ctx, t))}`); continue; }
+    if (isFunctionType(t)) { namedTypes.push(`${JSON.stringify(key)}: ${fnTag(t, varName, mixed ? `${reply}[${reply}.length - 1][${JSON.stringify(key)}]` : `${reply}[${JSON.stringify(key)}]`)}`); continue; }
     const tag = slotTag(t, varName, reply && (mixed ? `${reply}[${reply}.length - 1][${JSON.stringify(key)}]` : `${reply}[${JSON.stringify(key)}]`));
     if (tag === null) return null;
     namedTypes.push(`${JSON.stringify(key)}: ${tag}`);

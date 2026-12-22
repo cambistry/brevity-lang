@@ -1939,7 +1939,7 @@ ${subRegLines.join('\n')}
   if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;
   if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(actorAddress(G.ctx.fileName, expr))}.to_string())`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
-  if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return /^#<:[^:]+>$/.test(a) ? rustOwnFn(a) : `json!(${JSON.stringify(a)})`; }
+  if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return a.startsWith('#<:') ? rustOwnFn(a) : `json!(${JSON.stringify(a)})`; }
   throw new Error(`Unsupported Rust expression: ${expr.type}`);
 }
 
