@@ -50,6 +50,12 @@ the next. One ticket at a time, never two in one tree.
 - A rejected ticket (the `rejected` list) is taken up after the active ticket, before any new
   Queued one ([Rejected](#rejected)).
 - Review → Accepted and Won't Do are the user's moves, never made here.
+- **A worktree is kept here only while its ticket is in WIP** (2026-12-22). Leaving WIP (readied,
+  parked), its branch is on origin and its worktree and local `t/<slug>` are removed; it comes back
+  from origin when the ticket is worked again. The scripts don't remove it yet (`readying-and-parking-remove-the-ticket-s-worktree`):
+  once one has pushed, `git worktree remove .worktrees/<slug>` and `git branch -D t/<slug>`.
+- A ticket in Won't Do keeps no branch (2026-12-22): its worktree, its local `t/<slug>` and its
+  `t/<slug>` on origin are deleted when it's met there, as a landing deletes a landed one's.
 
 ## Starting a ticket
 
@@ -69,8 +75,8 @@ move on, and a separate worktree keeps ticket work out of the tree other session
    (`claim.mjs release <slug>`) puts the ticket back in Queued, where it was, never left in WIP
    unclaimed.
 2. **The worktree,** from the main checkout. A ticket set aside with its work pushed (a
-   `t/<slug>` on origin, linked in its `commit:`) resumes on that branch: its worktree kept
-   here, or `git worktree add .worktrees/<slug> -b t/<slug> origin/t/<slug>`, then
+   `t/<slug>` on origin, linked in its `commit:`) resumes on that branch:
+   `git worktree add .worktrees/<slug> -b t/<slug> origin/t/<slug>`, then
    `git rebase main` in it. Otherwise:
    ```
    git worktree add .worktrees/<slug> -b t/<slug> main
@@ -128,7 +134,7 @@ won't land before it's reached.
 4. `node kanban/claim.mjs block <slug>` for a question (`paused` after it for a pause),
    `depend <slug> <dep>…` for tickets it waits on. It goes to the top of Queued, its claim
    released, its assignment kept. Its branch, with commits beyond `main`, is pushed to origin
-   (standing-authorized), linked in its `commit:`, and its worktree kept; with none, the
+   (standing-authorized), linked in its `commit:`; then its worktree goes (WIP only, above). With none, the
    worktree and branch are removed. `--drop` removes them even with commits, for work not worth
    keeping. Then on in the work order.
 
@@ -154,8 +160,8 @@ any Queued ticket is once it waits on nothing: its `blocked` cleared, its `depen
 
 A ticket the user rejects from Review goes to the `rejected` list, and its open `## Rejected`
 section (no `Answered by` line) says why; `--print` marks it `!rejected`. Read that before the
-fix. Its work is still on its branch, its worktree kept: fix it there and ready it again with
-`review.mjs`. A fix filed as its own ticket goes to Review with
+fix. Its work is on its branch on origin: a worktree from it ([Starting a ticket](#starting-a-ticket)),
+the fix there, and `review.mjs` again. A fix filed as its own ticket goes to Review with
 `review.mjs <fix> --answers <rejected-slug>`, which moves the rejected one back with it;
 `land.mjs` answers the section when it lands.
 
@@ -208,7 +214,7 @@ caught; the send-backs cost a cycle each.)
    - A test-only branch: only its tests, on every project that runs them (memory/testing.md).
 
    It brings `main` up to `origin/main`, rebases the branch onto it, runs the tests, pushes
-   `t/<slug>` and moves the ticket to Review, its claim released. The worktree stays.
+   `t/<slug>` and moves the ticket to Review, its claim released. Then its worktree goes (WIP only, above).
 5. A conflict or a red run stops it, nothing pushed: fix it in the worktree and run it again at
    once. Never stash or touch the user's edits.
 
