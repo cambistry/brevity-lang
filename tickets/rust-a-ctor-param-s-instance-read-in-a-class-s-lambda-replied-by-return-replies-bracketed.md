@@ -1,6 +1,6 @@
 ---
 created: 2026-12-19
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-bracketed
+commit: https://github.com/cambistry/brevity-lang/commit/f7e471e8e21316f0327b6ac7627e83d854f7562c
 ---
 # Rust: a constructor param's instance read in a class's lambda, replied by `return g()`, replies bracketed
 
