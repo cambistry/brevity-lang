@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-local-function-written-as-an-expression-that-writes-needn-t-be-named-bang
+commit: https://github.com/cambistry/brevity-lang/commit/7c25889b4058ef5e66cd764160378eab2155df68
 ---
 # A local function written as an expression that writes needn't be named `!`
 
