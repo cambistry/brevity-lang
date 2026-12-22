@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-card-marks-a-ticket-with-a-branch-or-worktree
+commit: https://github.com/cambistry/brevity-lang/commit/f7659b2602d8846fad4a0b3e0df623326cdd935c
 ---
 # A card marks a ticket with a branch or a worktree
 
