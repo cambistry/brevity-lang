@@ -126,3 +126,11 @@ Into a note before it closes (the 12-19 constructor note's open "anywhere" made 
 
 Not probed: a call on the reply of a function-typed param that answers an instance (`f(1).get()`, erlang's local-call fix keys on a local function); the deferred path (`~>`) on a literal's handler; the browser beyond the test file
 (passes).
+
+## Blocked
+
+Waits only on its readying run: disk is at 3.2 GiB free, under the 5 GB the full suite needs
+the user's OK for (memory/testing.md). The work is done, committed on `t/an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse` (8a0694043),
+self-reviewed, its Probed table above; js full project green (10006), the new test green on js,
+erlang, rust and browser. Next: with the OK (or space freed), resume the worktree and run
+`node kanban/review.mjs <slug> --test "npm run test"`.
