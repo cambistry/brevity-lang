@@ -1,6 +1,7 @@
 ---
 created: 2026-12-19
 assigned: Chriss-Mac-mini
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-inner-actor-names-the-actor-around-it-by-its-root-path
 ---
 # An instance names the actor holding it by its root path
 
