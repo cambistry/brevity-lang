@@ -7,7 +7,9 @@ Follow-up of `the-tree-contract-and-its-check` (notes/tree-contract-2026-12-22.m
 fields front-end passes set that codegen reads, and that no Queued restructure replaces, are
 listed uncontracted under this ticket in `src/tree_contract.js` (`DECIDE`): `address`,
 `selector`, `blockParent`, `launched`, `grantOf`, `ctxCell`, `subscribed`, `liveArg`,
-`deferredConstruct`, `pendingCells`, … about 60, 464 codegen reads on the allowlist.
+`deferredConstruct`, `pendingCells`, the class block's `singletonOf`, `membersOf`,
+`membersClass`, `enclosing` (the parser sets them on nodes it built), … 72 fields, 647 codegen
+reads on the allowlist.
 
 ## Want
 
@@ -23,3 +25,11 @@ Each decided, by reading what codegen does with it:
 - **Dead**: dropped from the pass and codegen.
 
 No field contracted without a reason (the user, 2026-12-22).
+
+## The scan's gaps (notes/tree-contract-2026-12-22.md, Open)
+
+- A field set by a computed key (`n[k] = …`, `{ [k]: v }`) isn't found.
+- Structure is told by name: a field the parser builds a node with that a pass also sets (`cell` on
+  a pass's `CellNotify`, `defaultValue` set by type_defaults.js, `supertype` renamed by
+  singleton_classes.js, `optional`) passes as structure. Each decided as the rest, or the scan
+  taught to tell a pass's write from structure.
