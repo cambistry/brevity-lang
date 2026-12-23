@@ -82,32 +82,14 @@ two = () -> { return 1, 2, k: "a" }
 }
 ```
 
-## Blocked
+## Decisions
 
-2026-12-23, taken and parked before any code (no branch): the first question, how the tree holds a
-rest param's type in its body, is the language's, and no default settles it.
-
-`f = (...xs) -> xs` is one body for every call: `f(1, k: "a")` and `f("x")` reply different slots.
-Every value in the tree is typed, so `xs`, `xs[0]` and `xs.k` inside `f` need a type that isn't a
-tuple marker. Options:
-
-- **A. A rest marker the call resolves.** `xs`'s binding is typed `rest of f`, a placeholder; a read
-  of a slot of it (`xs[0]`, `xs.k`) is typed `slot 0 of f's rest`. At each call the placeholder is
-  bound to the call's args, slot by slot, and the call's reply type is substituted through it. The
-  body is typed once and emitted once; its slots' tags travel at run time as they do. It's a type
-  variable, bound only by a rest.
-- **B. The function typed per call.** Each call with a new args shape types `f`'s body again with
-  `xs` its args' slots: every name in the body has a concrete type, per call. Codegen still emits one
-  body, so the tree holds several typings of one body, and a target reading a slot's type in it has to
-  pick the call's.
-- **C. A rest is typed by its declaration** (`...xs (Integer, k: Text)`), so it isn't per call. That
-  contradicts decision 4 ("a rest param is typed per call").
-
-Leaning A: the reply is the only place a call sees the body's types, the body stays typed and emitted
-once, and the placeholder is a type, not a tuple.
-
-Also offered: split the rest param into its own ticket, so this one goes ahead now with the rest
-(the typer's other `'Tuple'`s, the held cells, the temps' bindings, one predicate, the runtimes and
-the wire), with a rest param typed `'Tuple'` until the split lands.
-
-Next: the answer into this ticket as a decision; then a branch from `main`.
+2026-12-23, the user, on how the tree holds a rest param in its body: **it has no type; it's a
+tuple.** `f = (...xs) -> xs` holds the caller's args. `xs` is a tuple, so its binding carries no
+`ty` and no placeholder for one (the leaning toward a "rest of f" placeholder type is dropped). Its
+slots are typed per call, by that call's args (notes/tuple-is-no-type-2026-12-23.md: "its slots
+typed per call as its caller's args are … each slot tagged as it came").
+- Reading, to be checked in the work: the tree marks the binding a tuple, which is not a type, and a
+  call types its reply from its own args where the body forwards or reads `xs`. Inside the body a slot
+  read (`xs[0]`, `xs.k`) is that call's arg, and its tag travels with it at run time. The contract's
+  "every bind typed" holds for a tuple's binding by its slots, not by a `ty` of its own.
