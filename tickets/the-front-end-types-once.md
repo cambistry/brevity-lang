@@ -1,5 +1,5 @@
 ---
-depends_on: codegen-decides-nothing-inventory-and-its-check
+depends_on: codegen-decides-nothing-inventory-and-its-check, validate-s-body-checks-read-ty
 created: 2026-12-22
 ---
 # The front end types once

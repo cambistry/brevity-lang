@@ -1,4 +1,5 @@
 ---
+depends_on: codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
 created: 2026-12-14
 ---
 # Validate's body checks read `ty`

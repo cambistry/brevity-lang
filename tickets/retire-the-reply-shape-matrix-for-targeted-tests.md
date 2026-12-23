@@ -1,4 +1,5 @@
 ---
+depends_on: one-answer-to-what-a-call-replies, the-receiver-lookups-still-matching-one-type, the-front-end-types-once, the-lowered-tree-carries-each-slot-s-wire-tag, the-lowered-tree-names-each-function-value-s-arm, a-closure-construction-is-one-node
 created: 2026-12-19
 ---
 # Retire the reply-shape matrix for targeted tests

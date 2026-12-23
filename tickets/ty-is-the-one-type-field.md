@@ -15,8 +15,10 @@ wrong in `typeEnc` is a bug at whichever site reads the latter.
 
 ## Work
 
-- Every read after the typer takes `ty` (a node's, a binding's). The written type stays on its
-  parse node for the typer alone.
+- Every read in codegen takes `ty` (a node's, a binding's), and nothing after the typer writes the
+  old fields. The written type stays on its parse node for the typer alone. The front end's own
+  reads are `validate-s-body-checks-read-ty`'s, `one-answer-to-what-a-call-replies`'s,
+  `the-receiver-lookups-still-matching-one-type`'s and `the-front-end-types-once`'s.
 - The `'Anything'` fallbacks in codegen (19) go: a missing `ty` throws as internal.
 - The rust natives stay (the user, 2026-12-16), each chosen by `ty`.
 - Gate: generated code identical per target where behaviour is unchanged, or each difference

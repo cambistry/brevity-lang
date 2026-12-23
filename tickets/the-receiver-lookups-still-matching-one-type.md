@@ -1,4 +1,5 @@
 ---
+depends_on: validate-s-body-checks-read-ty, ty-is-the-one-type-field
 created: 2026-12-09
 ---
 # The receiver lookups still matching one type

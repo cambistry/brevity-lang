@@ -1,5 +1,5 @@
 ---
-depends_on: codegen-decides-nothing-inventory-and-its-check
+depends_on: codegen-decides-nothing-inventory-and-its-check, ty-is-the-one-type-field
 created: 2026-12-22
 ---
 # A closure construction is one node

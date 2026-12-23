@@ -1,4 +1,5 @@
 ---
+depends_on: a-bind-is-one-node-its-type-always-set
 created: 2026-12-15
 ---
 # Codegen reads a param's and a bind's type from its binding
