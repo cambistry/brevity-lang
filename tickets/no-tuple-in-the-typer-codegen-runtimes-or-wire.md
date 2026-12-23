@@ -88,6 +88,8 @@ tuple.** `f = (...xs) -> xs` holds the caller's args. `xs` is a tuple, so its bi
 `ty` and no placeholder for one (the leaning toward a "rest of f" placeholder type is dropped). Its
 slots are typed per call, by that call's args (notes/tuple-is-no-type-2026-12-23.md: "its slots
 typed per call as its caller's args are … each slot tagged as it came").
+  notes/list-spread-and-gather-2026-12-23.md agrees: "An untyped rest is a tuple; a rest typed `List`
+  is a List. A rest param likewise." A `List`-typed rest gathering is that note's, not this ticket's.
 - Reading, to be checked in the work: the tree marks the binding a tuple, which is not a type, and a
   call types its reply from its own args where the body forwards or reads `xs`. Inside the body a slot
   read (`xs[0]`, `xs.k`) is that call's arg, and its tag travels with it at run time. The contract's
