@@ -39,3 +39,42 @@ decision 6.
 - The join is by field name: a codegen read can't show its node's kind.
 - Each contract field names its `front` test; the check finds the test, and that the printer
   shows the field.
+
+## Done
+
+- **The contract** (`src/tree_contract.js`, notes/tree-contract-2026-12-22.md): `Assign`'s
+  `declares`, `binding` (a rebind's: names.js points a rebind to the binding it rebinds, as it
+  points a read) and `declared`; `Binding`'s `ty`. Each names its `front` test (`bind.test.js`).
+  The printer reads the bind's type from its binding's `ty`, not `typeNameEnc`.
+- **The sort** (`UNCONTRACTED`): 103 fields, each under a ticket. `the-lowered-tree-names-each-call-s-kind`
+  takes the call-routing fields (`outer*`, `inherited*`, `plover`, `wireTarget`, `via*`,
+  `remote*`, … 342 reads); `the-lowered-tree-carries-each-slot-s-wire-tag` `wireTag`;
+  `one-answer-to-what-a-call-replies` `forwardFields`, `replyShape`, `replyOrSelf`, `replyTy`;
+  `a-typed-bind-of-a-held-actor-is-lowered-once` `desc`, `soleValue`;
+  `codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding` `decl`, `lambdaParam`. The rest,
+  58 (464 reads, collisions among them: `ast`, `t`, `f`), under
+  `the-tree-fields-codegen-reads-are-each-decided`, filed at the top of To Do.
+- **The join:** the scanner finds the fields passes set (`treeFields`: an assignment, a
+  `defineProperty`, an object literal's key, in src/ outside the parser's modules, less the
+  parser's own and the type fields) and counts each codegen read of a listed one, not called, as a
+  `read:<field>` place: the allowlist grows by 553 rows (830 in all).
+- **The check** (`__tests__/front/contract.test.js`): each contract field's test exists; the
+  printer shows each (a change to the field changes the line, a case per field, the cases matched
+  to the contract); every field a pass sets that codegen reads is contracted or listed; the list
+  holds none codegen doesn't read, none contracted, each under a slug. Scan tests for `read:` and
+  `treeFields` in `__tests__/codegen/decides_nothing.test.js`.
+- **Not found by the scan:** a field set by a computed key (the note's Open).
+
+### Probed
+
+No compiler module changes: `src/tree_contract.js` is read by the scanner and the tests alone
+(`grep -rl tree_contract src` finds only itself), and the printer is a test helper. Generated
+code is therefore identical to `main` on every target; nothing compiled or run.
+
+| Shape | front | js | erlang | rust | browser |
+|---|---|---|---|---|---|
+| `bind.test.js` (binds in a body, at file level; a rebind) | green | n/a | n/a | n/a | n/a |
+| `contract.test.js` | green | n/a | n/a | n/a | n/a |
+| `decides_nothing.test.js` (inventory, scan) | n/a | green | green | green | green |
+
+Tested as a test-only branch: those files on each project that runs them.
