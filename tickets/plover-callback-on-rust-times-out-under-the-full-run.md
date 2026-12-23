@@ -18,3 +18,13 @@ Seen on the combined tree of `a-bind-is-one-node-its-type-always-set` and
   take it out of the test's time: started in `beforeAll`, or the host made ready before the first
   `send`. No longer timeout for the test.
 - The same in the other plover suites that start a rust actor in their first `it`.
+
+## Seen again (2026-12-22)
+
+- On `main` (ae0039a88), `npm run test:plover` alone: `callback` (4) and `body` (1) on rust, the
+  first `send` over 5000 ms; the suites took 365 s and 259 s.
+- On a combined tree beside it: `callback`, `body` and `lambda_to_reading_param` on rust, in a
+  plover-only run too; in the full run, 24 rust tests across four suites (`command` as well),
+  most on the 300 000 ms `beforeAll` (the build). Each passes run alone (33 of 33).
+- So it isn't the full run's load alone: plover's own suites, run side by side, start enough rust
+  actors at once to push a first send past 5 s. Every plover suite with a rust actor is in scope.
