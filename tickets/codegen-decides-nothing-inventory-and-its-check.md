@@ -72,3 +72,37 @@ language shape to probe: generated code is `main`'s on every target. The check i
 | `decides_nothing.test.js` on js, erlang, rust, browser | absent | 16 passed |
 | a new `n.typeEnc ?? 'Anything'` in a codegen file | not caught | caught, both kinds (`over …`) |
 | the scan's own sample (each kind, by function) | absent | passes |
+
+## Sent back from review (2026-12-22)
+
+The check misses a type read made through a front-end helper: it scans only `src/codegen`, so a
+codegen call of a `src/` function that reads a type field itself counts as nothing.
+
+- `rustNameTy` (src/shape_holds.js) reads `d.typeNameEnc ?? d.typeEnc ?? … ?? heldTy(n.value)`;
+  rust codegen calls it 79 times (`expressions.js` 34, `statements.js` 40, others 5).
+- `replyTy` (src/singleton_classes.js) reads `typeEnc` and tests it against `'Anything'`.
+
+Planted in `src/codegen/rust/statements.js`:
+
+```js
+export function probeNew(n) { return rustNameTy(n) ?? replyTy(n); }
+```
+
+| | main | branch |
+|---|---|---|
+| the planted call | no check | not caught (no over/under) |
+
+Also: a type written as `'Anything'` in an object (`typeNameEnc: 'Anything'`, rust
+`handlers.js:1544`, `program.js:394`) isn't counted; the scan skips object keys.
+
+Before readying again:
+
+1. Count each codegen call of a `src/` helper that reads a type field other than `ty`: at least
+   `rustNameTy` and `replyTy`, by listing them per module or by scanning the imported function
+   for type-field reads. Check `assignable` (`literalsType`), `param_defaults`, `type_defaults`
+   and `outer_reads` too; `held`, `heldTy`, `nameTy`, `captureTy`, `findBinding` read only `ty`
+   or the tree. Each new row under its ticket.
+2. Count a type field written with `'Anything'` as an object property.
+3. Bring the 829/19 figures in the note's head and in `ty-is-the-one-type-field` into line with
+   the measured 568 and 23.
+4. A case in the scan's sample test for a helper call.
