@@ -79,3 +79,39 @@ code is therefore identical to `main` on every target; nothing compiled or run.
 | `decides_nothing.test.js` (inventory, scan) | n/a | green | green | green | green |
 
 Tested as a test-only branch: those files on each project that runs them.
+
+## Sent back from review (2026-12-22)
+
+Fields the parser also sets escape the check: `treeFields` takes any name the parser's modules
+assign as structure, and the parser does some lowering itself, so decided fields the Decisions
+name (`singletonOf`, `membersOf`) pass with no ticket.
+
+| Field | parser sets | pass sets | codegen reads |
+|---|---|---|---|
+| `singletonOf` | parser.js:5403, 5972 | singleton_classes.js | 48 |
+| `membersOf` | parser.js:5973 | singleton_classes.js | 49 |
+| `membersClass` | parser.js:5564, 6637 | singleton_classes.js | 10 |
+| `enclosing` | parser.js:337 | singleton_classes.js | 17 |
+
+Planted in `src/codegen/rust/statements.js`:
+
+```js
+export function probeNew(a) { return a.singletonOf ?? a.membersOf; }
+```
+
+| | main | branch |
+|---|---|---|
+| the planted reads | no check | not caught: no scan place, `contract.test.js` green |
+
+Others set by both and read by codegen, to sort the same way: `__protected`, `__types`, `cell`,
+`supertype`, `sourceName`, `defaultValue`, `optional`.
+
+Before readying again:
+
+1. Structure is what the parser builds a node with (the `ast.js` constructors and the parser's
+   node literals), not any assignment in the parser's modules; or the decided fields the parser
+   sets are listed: at least `singletonOf`, `membersOf`, `membersClass`, `enclosing`.
+2. Each field newly found sorted under its ticket, as the rest were, with its `read:` rows.
+3. The computed-key gap (the note's Open) in `the-tree-fields-codegen-reads-are-each-decided`,
+   or filed.
+4. A scan test case for a field set by both the parser and a pass.
