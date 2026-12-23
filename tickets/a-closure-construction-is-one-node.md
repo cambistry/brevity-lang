@@ -1,6 +1,7 @@
 ---
 created: 2026-12-22
 depends_on: codegen-decides-nothing-inventory-and-its-check, ty-is-the-one-type-field, the-tree-contract-and-its-check
+blocked: design
 assigned: Chriss-Mac-mini
 ---
 # A closure construction is one node
