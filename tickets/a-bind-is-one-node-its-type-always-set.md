@@ -1,5 +1,6 @@
 ---
 created: 2026-12-18
+assigned: Chriss-Mac-mini
 ---
 # A bind is one node, its type always set
 
