@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
-depends_on: the-tree-contract-and-its-check
 ---
 # The lowered tree names each function value's arm
 

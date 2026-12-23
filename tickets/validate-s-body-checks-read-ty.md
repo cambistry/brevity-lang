@@ -1,7 +1,7 @@
 ---
 created: 2026-12-14
-depends_on: codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
+depends_on: codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
 ---
 # Validate's body checks read `ty`
 

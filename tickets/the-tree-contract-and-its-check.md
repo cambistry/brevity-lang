@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-tree-contract-and-its-check
+commit: https://github.com/cambistry/brevity-lang/commit/888a081516abee2aec1876d32a28ecd4f68fdcef
 ---
 # The tree's contract, and its check
 

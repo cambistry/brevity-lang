@@ -1,7 +1,7 @@
 ---
 created: 2026-12-09
-depends_on: validate-s-body-checks-read-ty, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
+depends_on: validate-s-body-checks-read-ty
 ---
 # One answer to "what does this call reply?"
 
