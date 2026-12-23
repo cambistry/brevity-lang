@@ -1,6 +1,7 @@
 ---
-depends_on: a-bind-is-one-node-its-type-always-set
 created: 2026-12-15
+depends_on: a-bind-is-one-node-its-type-always-set
+assigned: Chriss-Mac-mini
 ---
 # Codegen reads a param's and a bind's type from its binding
 
