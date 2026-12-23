@@ -36,20 +36,28 @@ No generated code changes.
 
 - **The inventory:** notes/codegen-decides-nothing-2026-12-22.md, "Where" (on the branch),
   rules 1 to 8 by rule, each with its places per target, its carrier and its ticket. Measured on
-  main 7e0e5e4f6: 568 type-field reads in 206 functions (the note's head figure of 829 counted
-  differently; `ty-is-the-one-type-field` still says 829 and 19), 23 `'Anything'` fallbacks, 12
-  typer calls.
+  main 63345cd53: 568 type-field reads in 206 functions, 107 calls of a front-end function that
+  reads one (`rustNameTy` 86), 25 `'Anything'` given for a missing type, 14 typer calls;
+  `ty-is-the-one-type-field` carries the same figures.
 - **The check:** `__tests__/codegen/decides_nothing.test.js`, against
-  `__tests__/codegen/decides_nothing_allowlist.json` (206 rows: file, function, kind, count,
+  `__tests__/codegen/decides_nothing_allowlist.json` (272 rows: file, function, kind, count,
   ticket), scanned by `scripts/codegen_reads.mjs` (espree; `--write` rewrites the allowlist,
   keeping each row's ticket). A new place fails it, and so does a place given up and not taken
   off. Kinds: a read of `typeEnc`, `typeNameEnc` or any `…TypeEnc`, `shapeEnc`,
   `attestedAsEnc`, `__asTypesEnc` (member, destructured or named by a string); `'Anything'`
-  given by `??`, `||`, a conditional or a default; a call of what codegen imports from
+  given by `??`, `||`, a conditional or a default, or written as a type field's value
+  (`typeNameEnc: 'Anything'`, `ty: 'Anything'`); a call of a front-end function that reads a type
+  field itself, or through what it calls in its module or another (`helper:`, by
+  `helperReaders`: `rustNameTy`, `replyTy`, `outer_reads`'s, `subclass`'s through `super_calls`
+  and `service_doc`'s `entries`), the front end's entry points excepted (`parse`,
+  `runExtractPasses`, `compileAst`, which the browser's compiler runs); a call of what codegen imports from
   type_infer, typing, return_shapes, call_types, as_check or validate, except what reads only
   the tree's shape or a type's structure (`bodyValue`, `bodied`, `withTailReply`,
   `isFunctionValue`, `isOneValue`, `withoutNull`, `nullableElement`) and `readRemote` (a
-  document emitted as data). The wire-tag, arm and capture decisions are in the inventory, not
+  document emitted as data), and of `literalsType` and `assignable` (src/assignable.js), with which
+  `constructorClause` types an arg and picks an overloaded constructor's clause (its row under
+  `the-lowered-tree-names-each-call-s-kind`). A type's algebra giving `'Anything'` (`listElement`,
+  `show`) reads no node, and isn't a helper read. The wire-tag, arm and capture decisions are in the inventory, not
   the check: they're whole functions, which their tickets replace.
 - **The split:** every rule is in a queued ticket. Two were in none, filed in Queued ahead of
   `retire-the-reply-shape-matrix-for-targeted-tests` (which doesn't yet depend on them):
@@ -72,7 +80,10 @@ language shape to probe: generated code is `main`'s on every target. The check i
 |---|---|---|
 | `decides_nothing.test.js` on js, erlang, rust, browser | absent | 16 passed |
 | a new `n.typeEnc ?? 'Anything'` in a codegen file | not caught | caught, both kinds (`over …`) |
-| the scan's own sample (each kind, by function) | absent | passes |
+| the scan's own sample (each kind, by function; a helper call; `'Anything'` written) | absent | passes |
+| the review's plant: `probeNew(n) { return rustNameTy(n) ?? replyTy(n); }` in `rust/statements.js` | not caught | caught: `over … helper:rustNameTy`, `over … helper:replyTy` |
+| a planted `({ ...n, typeNameEnc: 'Anything' })` in `rust/statements.js` | not caught | caught: `over … anything` |
+| the plants removed | | no over, no under |
 
 ## Sent back from review (2026-12-22)
 
@@ -107,3 +118,12 @@ Before readying again:
 3. Bring the 829/19 figures in the note's head and in `ty-is-the-one-type-field` into line with
    the measured 568 and 23.
 4. A case in the scan's sample test for a helper call.
+
+Answered (2026-12-22): 1. helper reads counted, by `helperReaders` (above); of the modules named,
+`assignable`'s `literalsType` and `assignable` count as typers, and what codegen calls of
+`param_defaults` and `type_defaults` reads no type field. 2. `'Anything'` written as a type field
+counted: rs `genRustProgram` (program.js:394) and `genRustChildMethods` (handlers.js:1544), the two
+the review named.
+3. The note's figures were already the measured ones on the branch; `ty-is-the-one-type-field`'s
+brought into line (568, 107 through helpers, 25). 4. The sample covers a helper call, a helper
+that doesn't read (`heldTy`), a type's algebra (`listElement`) and `'Anything'` written.

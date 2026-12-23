@@ -9,8 +9,10 @@ notes/codegen-decides-nothing-2026-12-22.md decision 2 (typed-tree-2026-12-09.md
 `codegen-decides-nothing-inventory-and-its-check`, `a-bind-is-one-node-its-type-always-set` and
 `codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding`.
 
-Codegen reads `typeEnc`/`typeNameEnc` 829 times (js 66, erlang 71, rust 272, shared 420)
-against 149 reads of `.ty`; the front end writes seven `*Enc` fields besides (`resultTypeEnc`,
+Codegen reads a type field besides `ty` 568 times, in 206 functions (`typeNameEnc` 336, `typeEnc`
+175, the rest `targetTypeEnc`, `outerTypeEnc`, `paramTypeEnc`, …; rust 374, erlang 93, js 80, shared
+21), and through a front-end function that reads one 107 times (`rustNameTy` 86): the inventory's
+allowlist, `__tests__/codegen/decides_nothing_allowlist.json`. The front end writes seven `*Enc` fields besides (`resultTypeEnc`,
 `shapeEnc`, `outerTypeEnc`, `__asTypesEnc`, `attestedAsEnc`, …). A type right in `ty` and
 wrong in `typeEnc` is a bug at whichever site reads the latter.
 
@@ -20,7 +22,8 @@ wrong in `typeEnc` is a bug at whichever site reads the latter.
   old fields. The written type stays on its parse node for the typer alone. The front end's own
   reads are `validate-s-body-checks-read-ty`'s, `one-answer-to-what-a-call-replies`'s,
   `the-receiver-lookups-still-matching-one-type`'s and `the-front-end-types-once`'s.
-- The `'Anything'` fallbacks in codegen (19) go: a missing `ty` throws as internal.
+- The `'Anything'` codegen gives a missing type (25, a written `typeNameEnc: 'Anything'` among them) goes: a missing `ty` throws as internal.
+- The front-end functions codegen calls read `ty` too (`rustNameTy`, `replyTy`, `outer_reads`'s, `subclass`'s through `super_calls` and `service_doc`), or codegen reads `ty` in their place.
 - The rust natives stay (the user, 2026-12-16), each chosen by `ty`.
 - Gate: generated code identical per target where behaviour is unchanged, or each difference
   named; the check's allowlist for these reads empty.
