@@ -1,7 +1,7 @@
 ---
 created: 2026-12-15
 assigned: Chriss-Mac-mini
-depends_on: tuple-is-no-type, no-tuple-in-the-typer-codegen-runtimes-or-wire
+depends_on: no-tuple-in-the-typer-codegen-runtimes-or-wire
 ---
 # Codegen reads a param's and a bind's type from its binding
 

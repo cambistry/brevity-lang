@@ -1,6 +1,5 @@
 ---
 created: 2026-12-23
-depends_on: tuple-is-no-type
 ---
 # No `Tuple` in the typer, codegen, runtimes or wire
 
