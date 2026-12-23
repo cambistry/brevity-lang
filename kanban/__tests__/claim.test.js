@@ -111,8 +111,8 @@ describe('claiming', () => {
   });
 
   it('work passes by a Queued ticket assigned to another station', () => {
-    run('beta', 'claim', 'z');
-    run('beta', 'release', 'z');
+    run('beta', 'claim', 'x');
+    run('beta', 'release', 'x');
     run('alpha', 'assign', 'x', 'beta');
     expect(run('alpha', 'work').stdout).toBe('queued y\n');
     expect(run('beta', 'work').stdout).toBe('queued x\n');
@@ -152,13 +152,17 @@ describe('a git step that meets another writer for a moment', () => {
 });
 
 describe('a claim\'s life', () => {
-  it('touch records activity; release removes it', () => {
-    run('alpha', 'claim', 'x');
-    const before = fs.readFileSync(path.join(station('alpha'), 'claims', 'x'), 'utf8');
-    expect(run('alpha', 'touch', 'x').status).toBe(0);
-    expect(fs.readFileSync(path.join(station('alpha'), 'claims', 'x'), 'utf8')).not.toBe(before);
-    expect(run('alpha', 'release', 'x').status).toBe(0);
-    expect(claimer('beta', 'x')).toBe(null);
+  it('touch records activity; release removes it, the ticket to the top of Queued, its assignment kept', () => {
+    run('alpha', 'claim', 'y');
+    run('alpha', 'assign', 'y', 'alpha');
+    const before = fs.readFileSync(path.join(station('alpha'), 'claims', 'y'), 'utf8');
+    expect(run('alpha', 'touch', 'y').status).toBe(0);
+    expect(fs.readFileSync(path.join(station('alpha'), 'claims', 'y'), 'utf8')).not.toBe(before);
+    expect(run('alpha', 'release', 'y').status).toBe(0);
+    expect(claimer('beta', 'y')).toBe(null);
+    expect(lines('beta', 'lists/active')).toEqual([]);
+    expect(lines('beta', 'lists/queued')).toEqual(['y', 'x', 'z']);
+    expect(lines('beta', 'tickets/y.md')).toContain('assigned: alpha');
   });
 
   // A move by hand, as a board or a person makes one: `slug` out of Active into `to`, pushed.
@@ -342,6 +346,15 @@ describe('landing and refresh claims', () => {
     expect(run('beta', 'claim', 'z').status).toBe(0);
     expect(claimer('alpha', 'x')).toBe('alpha');
     expect(claimer('alpha', 'y')).toBe('beta');
+  });
+
+  it('a refresh claim released leaves its ticket in Review', () => {
+    setLists('alpha', { queued: ['z'], review: ['x', 'y'] });
+    run('alpha', 'refresh', 'x');
+    expect(run('alpha', 'release', 'x').status).toBe(0);
+    expect(claimer('beta', 'x')).toBe(null);
+    expect(lines('beta', 'lists/review')).toEqual(['x', 'y']);
+    expect(lines('beta', 'lists/queued')).toEqual(['z']);
   });
 
   it('a landing claim drops every refresh claim, and none is taken while it holds', () => {

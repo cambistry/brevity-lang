@@ -72,8 +72,8 @@ move on, and a separate worktree keeps ticket work out of the tree other session
    in WIP, and goes when the ticket leaves. An assignment stays in every column until the
    ticket is Accepted. A ticket the user moved to WIP on
    this station's board is claimed already. A station may hold several claims. A claim released
-   (`claim.mjs release <slug>`) puts the ticket back in Queued, where it was, never left in WIP
-   unclaimed.
+   (`claim.mjs release <slug>`) puts the ticket back at the top of Queued, its assignment kept,
+   never left in WIP unclaimed: a claim is its ticket's being in WIP.
 2. **The worktree,** from the main checkout. A ticket set aside with its work pushed (a
    `t/<slug>` on origin, linked in its `commit:`) resumes on that branch:
    `git worktree add .worktrees/<slug> -b t/<slug> origin/t/<slug>`, then

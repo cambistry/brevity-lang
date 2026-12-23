@@ -8,7 +8,8 @@
 //   node kanban/claim.mjs refresh <slug>   claim a ticket in Review to refresh it
 //   node kanban/claim.mjs work             say what this station does next, in the work order
 //   node kanban/claim.mjs touch <slug>     record activity on this station's claim
-//   node kanban/claim.mjs release <slug>   remove this station's claim
+//   node kanban/claim.mjs release <slug>   remove this station's claim; a ticket in WIP to the top
+//                                          of Queued, its assignment kept
 //   node kanban/claim.mjs block <slug> [design|paused] [--drop]
 //                                          a ticket blocked (`blocked:` in its front matter):
 //                                          on the user's input (design, the default), or set
@@ -229,7 +230,8 @@ function board(wt) {
   };
   // The claims that don't hold.
   const voidClaims = (st = statuses()) => fs.existsSync(claims) ? fs.readdirSync(claims).filter(f => !f.startsWith('.') && !heldOf(f, st)) : [];
-  return { ...on(wt), claims, readList, claimOf, statuses, heldOf, voidClaims };
+  const writeList = (status, slugs) => fs.writeFileSync(path.join(lists, status), slugs.map(s => `${s}\n`).join(''));
+  return { ...on(wt), claims, readList, writeList, claimOf, statuses, heldOf, voidClaims };
 }
 const { heldOf, voidClaims } = board(WORKTREE);
 
@@ -288,7 +290,9 @@ export function touch(slug, { board: wt = WORKTREE } = {}) {
   throw new Error(`kanban: could not push activity on ${slug} after ${TRIES} tries`);
 }
 
-// Removes this station's claim on `slug`.
+// Removes this station's claim on `slug`. A claim is its ticket's being in WIP: one there goes
+// back to the top of Queued (as `setAside` puts one), its assignment kept. One elsewhere (a
+// refresh's, in Review) stays where it is.
 export function release(slug, { board: wt = WORKTREE } = {}) {
   if (!fs.existsSync(wt)) return;
   const b = board(wt);
@@ -296,10 +300,17 @@ export function release(slug, { board: wt = WORKTREE } = {}) {
   for (let i = 0; i < TRIES; i++) {
     b.pull();
     const held = b.claimOf(slug);
-    if (!held) return;
-    if (held.station !== mine) throw new Error(`kanban: ${slug} is claimed by ${held.station}, not ${mine}`);
-    fs.rmSync(path.join(b.claims, slug));
-    if (b.commitAndPush(`claim: release ${slug}`, [`claims/${slug}`])) return;
+    const inWip = b.readList('active').includes(slug);
+    if (!held && !inWip) return;
+    if (held && held.station !== mine) throw new Error(`kanban: ${slug} is claimed by ${held.station}, not ${mine}`);
+    const touched = [];
+    if (held) { fs.rmSync(path.join(b.claims, slug)); touched.push(`claims/${slug}`); }
+    if (inWip) {
+      b.writeList('active', b.readList('active').filter(s => s !== slug));
+      b.writeList('queued', [slug, ...b.readList('queued').filter(s => s !== slug)]);
+      touched.push('lists/active', 'lists/queued');
+    }
+    if (b.commitAndPush(`claim: release ${slug}`, touched)) return;
   }
   throw new Error(`kanban: could not push the release of ${slug} after ${TRIES} tries`);
 }
