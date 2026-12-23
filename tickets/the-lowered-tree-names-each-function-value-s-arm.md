@@ -1,6 +1,7 @@
 ---
-depends_on: codegen-decides-nothing-inventory-and-its-check
 created: 2026-12-22
+depends_on: codegen-decides-nothing-inventory-and-its-check
+assigned: Chriss-Mac-mini
 ---
 # The lowered tree names each function value's arm
 
