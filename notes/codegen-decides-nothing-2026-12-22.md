@@ -51,12 +51,16 @@ are listed one by one, by function, in `__tests__/codegen/decides_nothing_allowl
   `readableNames` 2 (src/outer_reads.js), each target. What codegen calls of `param_defaults`
   (`orderParamsForDefaults`, `isLiteralDefault`) and `type_defaults` (`wireDefault`) reads no
   type field; `held`, `heldTy`, `nameTy` read only `ty` or the tree.
-- 25 `'Anything'` given for a missing type (`?? 'Anything'`, a default, a conditional, or written
-  as a type field, `typeNameEnc: 'Anything'`): js 10 (`tyOf` 4, `tailTy`, `genPublicFn`,
-  `genFnMethod`, `genExpr`, `genOneHeld`), rs 8 (`genRustFnCallExprBody` 2, `tyOf`,
-  `genRustPublicFnCode`, `genRustChildPublicFnCode`, `genRustAssignFnCall`, and written:
-  `genRustProgram`, `genRustChildMethods`), erl 3 (`tyOf`, `slot`, `erlTailReply`), shared 4 (`enc_names.js`
-  `orAny`, `valueFitType` 2; `fn_signature.js` `enc`), and the js runtime's `_bv_write_of`.
+- 33 `'Anything'` given as a type, wherever it stands (a fallback, a default, a conditional, an
+  argument, an entry's value, a return, a type field written): js 14 (`tyOf` 4, `genExpr` 4 (3 of
+  them `genOneHeld`'s arg, a `$new`'s reply typed), `genFunctionBodyCode`'s `genOneHeld` arg, `tailTy`, `genPublicFn`,
+  `genFnMethod`, `genOneHeld`, and the js runtime's `_bv_write_of`), rs 10 (`genRustFnCallExprBody`
+  2, `tyOf`, `genRustPublicFnCode`, `genRustChildPublicFnCode`, `genRustAssignFnCall`,
+  `handleTypedBind_LocalInstanceVar`'s `rustType('Anything')`, `bind`'s `convertFromValue`, and
+  written: `genRustProgram`, `genRustChildMethods`), erl 4 (`tyOf`, `slot`, `erlTailReply`,
+  `genChildActorCode`'s coerced child typed), shared 4 (`enc_names.js` `orAny`, `valueFitType` 2;
+  `fn_signature.js` `enc`), the browser runtime's `hostTag` 1. One compared (`=== 'Anything'`, a
+  `case`, `.includes`), a key, or in a set of names names the type, and isn't counted.
 - `oneTy` (src/type_infer.js, which reads `resultTypeEnc` first): rs `genRustExprBody` 3, erl
   `genExprBody` 2.
 - Carrier: `ty` on every node and binding. Ticket: `ty-is-the-one-type-field`.

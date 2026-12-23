@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // What codegen reads and decides that it shouldn't (notes/codegen-decides-nothing-2026-12-22.md,
 // decision 6): in each src/codegen file, by the named function it stands in, each read of a type
-// field other than `ty`, each `'Anything'` given where a type is missing or written as a type
-// field, each call of a front-end typer, and each call of a front-end function that reads a type
-// field itself (helperReaders). __tests__/codegen/decides_nothing.test.js holds them to the allowlist beside
-// it, each place naming the ticket that removes it.
+// field other than `ty`, each `'Anything'` given as a type (givesType), and each reference to a
+// front-end typer or to a front-end function that reads a type field itself (helperReaders).
+// __tests__/codegen/decides_nothing.test.js holds them to the allowlist beside it, each place
+// naming the ticket that removes it.
 //
 //   node scripts/codegen_reads.mjs           the places as they stand, against the allowlist
 //   node scripts/codegen_reads.mjs --write   the allowlist rewritten to them, tickets kept
@@ -38,22 +38,16 @@ const NOT_TYPERS = new Set([
 // The front end's other functions that read a type field besides `ty`, or give `'Anything'` for a
 // missing type, themselves or through what they call: a codegen call of one reads that type too.
 // Keyed `<module path from src>:<name>`; a typer module's functions are typers, counted as such.
+// `sources` (`{ 'a.js': text }`) in place of src/'s files, for a test.
 let readersMemo = null;
-export function helperReaders() {
-  if (readersMemo) return readersMemo;
+export function helperReaders(sources = null) {
+  if (readersMemo && !sources) return readersMemo;
   const src = join(ROOT, 'src');
-  const files = readdirSync(src).filter(f => f.endsWith('.js') && !TYPER_MODULES.has(f));
+  const files = Object.keys(sources ?? {}).length ? Object.keys(sources) : readdirSync(src).filter(f => f.endsWith('.js') && !TYPER_MODULES.has(f));
   const reads = new Set(); // `<file>:<fn>` that read directly
   const calls = new Map(); // `<file>:<fn>` -> Set of `<file>:<fn>` it calls
   for (const f of files) {
-    const ast = espree.parse(readFileSync(join(src, f), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' });
-    const imported = new Map();
-    for (const st of ast.body) {
-      if (st.type !== 'ImportDeclaration') continue;
-      const at = relative(src, resolve(src, st.source.value));
-      if (at.includes('/') || at.startsWith('..') || TYPER_MODULES.has(at)) continue;
-      for (const sp of st.specifiers) if (sp.imported) imported.set(sp.local.name, `${at}:${sp.imported.name}`);
-    }
+    const ast = espree.parse(sources?.[f] ?? readFileSync(join(src, f), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' });
     const tops = new Map();
     for (const st of ast.body) {
       const d = st.type === 'ExportNamedDeclaration' ? st.declaration : st;
@@ -62,32 +56,130 @@ export function helperReaders() {
         if (v.id.type === 'Identifier' && (v.init?.type === 'ArrowFunctionExpression' || v.init?.type === 'FunctionExpression')) tops.set(v.id.name, v.init);
       }
     }
+    const refOf = references(ast, join(src, f), [...tops.keys()]);
     for (const [name, fn] of tops) {
       const id = `${f}:${name}`;
       const out = new Set();
+      // What it calls or hands on, by name, through a namespace or an alias.
       visit(fn, null, (node, parent) => {
         if (readsTypeField(node, parent)) reads.add(id);
-        if (node.type === 'CallExpression' && node.callee.type === 'Identifier') {
-          const c = node.callee.name;
-          if (tops.has(c) && c !== name) out.add(`${f}:${c}`);
-          else if (imported.has(c)) out.add(imported.get(c));
-        }
+        const key = refOf(node);
+        if (key && key !== id && !TYPER_MODULES.has(key.split(':')[0])) out.add(key);
       });
       calls.set(id, out);
     }
   }
-  const memo = new Map();
-  const reader = (id, seen = new Set()) => {
-    if (memo.has(id)) return memo.get(id);
-    if (seen.has(id)) return false;
-    seen.add(id);
-    const r = reads.has(id) || [...(calls.get(id) || [])].some(c => reader(c, seen));
-    if (r || seen.size === 1) memo.set(id, r);
-    return r;
-  };
-  readersMemo = new Set([...calls.keys()].filter(id => !FRONT_END.has(id) && reader(id)));
-  return readersMemo;
+  // A reader is one that reads, or calls one that does: from those that read, back along each call.
+  const callers = new Map();
+  for (const [id, out] of calls) for (const c of out) (callers.get(c) ?? callers.set(c, new Set()).get(c)).add(id);
+  const isReader = new Set();
+  const queue = [...reads].filter(id => !FRONT_END.has(id));
+  while (queue.length) {
+    const id = queue.pop();
+    if (isReader.has(id)) continue;
+    isReader.add(id);
+    for (const c of callers.get(id) ?? []) if (!FRONT_END.has(c)) queue.push(c);
+  }
+  const found = new Set([...calls.keys()].filter(id => isReader.has(id)));
+  if (!sources) readersMemo = found;
+  return found;
 }
+
+// What each reference in a module names of another's, or of its own: `<module path from src>:<name>`.
+// A named import, a namespace's member (`TI.oneTy`), an alias of either in the scope it's declared
+// in (`const f = rustNameTy`, `const { rustNameTy: r } = SH`), and with `tops`, the module's own
+// top-level functions. A param or local of the same name shadows it. `refOf(node)` gives what a
+// reference names, or null; the declarations themselves (imports, an alias's two sides) are none.
+function references(ast, file, tops = null) {
+  const src = join(ROOT, 'src');
+  const top = new Map(); // local name -> key, or null where shadowed
+  const spaces = new Map(); // namespace's local name -> module
+  for (const st of ast.body) {
+    if (st.type !== 'ImportDeclaration') continue;
+    const at = relative(src, resolve(dirname(file), st.source.value));
+    for (const sp of st.specifiers) {
+      if (sp.type === 'ImportNamespaceSpecifier') spaces.set(sp.local.name, at);
+      else if (sp.imported) top.set(sp.local.name, `${at}:${sp.imported.name}`);
+    }
+  }
+  if (tops) for (const name of tops) if (!top.has(name)) top.set(name, `${relative(src, file)}:${name}`);
+  const refs = new WeakMap();
+  const skip = new WeakSet();
+  const lookup = (name, chain) => {
+    for (let i = chain.length - 1; i >= 0; i--) if (chain[i].has(name)) return chain[i].get(name);
+    return undefined;
+  };
+  const named = (node, chain) => {
+    if (node?.type === 'Identifier') return lookup(node.name, chain) ?? null;
+    if (node?.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier'
+      && lookup(node.object.name, chain) === undefined && spaces.has(node.object.name)) {
+      return `${spaces.get(node.object.name)}:${node.property.name}`;
+    }
+    return null;
+  };
+  const shadow = (pattern, scope) => {
+    if (!pattern) return;
+    if (pattern.type === 'Identifier') scope.set(pattern.name, null);
+    else if (pattern.type === 'ObjectPattern') pattern.properties.forEach(p => shadow(p.type === 'RestElement' ? p.argument : p.value, scope));
+    else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(e => shadow(e, scope));
+    else if (pattern.type === 'AssignmentPattern') shadow(pattern.left, scope);
+    else if (pattern.type === 'RestElement') shadow(pattern.argument, scope);
+  };
+  const walk = (node, parent, chain) => {
+    if (!node || typeof node.type !== 'string') return;
+    if (node.type === 'ImportDeclaration') return;
+    if (FUNCTION_TYPES.has(node.type)) {
+      if (node.id && node.type !== 'FunctionDeclaration') skip.add(node.id);
+      const scope = new Map();
+      node.params.forEach(p => shadow(p, scope));
+      chain = [...chain, scope];
+    }
+    if (node.type === 'VariableDeclarator' && node.init) {
+      const scope = chain[chain.length - 1];
+      if (node.id.type === 'Identifier') {
+        const key = named(node.init, chain);
+        // A top-level function declared so (`const encOf = (r) => …`) keeps its own name.
+        if (key || !(scope === top && tops?.includes(node.id.name))) scope.set(node.id.name, key);
+        skip.add(node.id);
+        if (key) skip.add(node.init);
+      } else if (node.id.type === 'ObjectPattern' && node.init.type === 'Identifier' && spaces.has(node.init.name)) {
+        for (const p of node.id.properties) {
+          if (p.type !== 'Property' || p.value.type !== 'Identifier') { shadow(p, scope); continue; }
+          scope.set(p.value.name, `${spaces.get(node.init.name)}:${keyName(p.key, p.computed)}`);
+          skip.add(p.value); skip.add(p.key);
+        }
+        skip.add(node.init);
+      } else {
+        shadow(node.id, scope);
+      }
+    }
+    if (!skip.has(node) && (node.type === 'Identifier' || node.type === 'MemberExpression') && isReference(node, parent)) {
+      const key = named(node, chain);
+      if (key) refs.set(node, key);
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'parent' || !v || typeof v !== 'object') continue;
+      if (Array.isArray(v)) v.forEach(c => walk(c, node, chain));
+      else walk(v, node, chain);
+    }
+  };
+  walk(ast, null, [top]);
+  return (node) => refs.get(node) ?? null;
+}
+
+// Whether an Identifier stands as a reference: not a member's or key's name, a declaration's id,
+// or a param.
+function isReference(node, parent) {
+  if (node.type !== 'Identifier') return true;
+  if (parent?.type === 'MemberExpression' && parent.property === node && !parent.computed) return false;
+  if (parent?.type === 'Property' && parent.key === node && !parent.computed && !parent.shorthand) return false;
+  if ((parent?.type === 'VariableDeclarator' || FUNCTION_TYPES.has(parent?.type)) && parent.id === node) return false;
+  if (FUNCTION_TYPES.has(parent?.type) && parent.params.includes(node)) return false;
+  if (parent?.type === 'MethodDefinition' || parent?.type === 'PropertyDefinition') return parent.key !== node;
+  return true;
+}
+
+const FUNCTION_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
 // A node that reads a type field besides `ty`. (A type's algebra giving `'Anything'`, `listElement`
 // of a non-List, reads no node: its caller's read of the field is counted where it stands.)
@@ -98,11 +190,21 @@ function readsTypeField(node, parent) {
   return false;
 }
 
-// `typeNameEnc: 'Anything'`, `ty: 'Anything'`: a type field written as `'Anything'`.
-const anythingWritten = (node) => {
-  const name = keyName(node.key, node.computed);
-  return (name === 'ty' || isTypeField(name)) && isAnything(node.value);
-};
+// Whether an `'Anything'` gives a type, wherever it stands: a fallback, an argument, an entry's
+// value, a return, a type field written. Not one compared (`=== 'Anything'`, a `case`, `.includes`,
+// `.has`), a key, or a name in a set of names (an array of literals alone): those name the type,
+// and decide nothing.
+const COMPARES = new Set(['==', '===', '!=', '!==']);
+const TESTS = new Set(['includes', 'has', 'indexOf']);
+function givesType(node, parent) {
+  if (parent?.type === 'BinaryExpression' && COMPARES.has(parent.operator)) return false;
+  if (parent?.type === 'SwitchCase' && parent.test === node) return false;
+  if (parent?.type === 'Property' && parent.key === node) return false;
+  if (parent?.type === 'MemberExpression' && parent.property === node) return false;
+  if (parent?.type === 'ArrayExpression' && parent.elements.every(e => e?.type === 'Literal')) return false;
+  if (parent?.type === 'CallExpression' && parent.callee.type === 'MemberExpression' && TESTS.has(keyName(parent.callee.property, parent.callee.computed))) return false;
+  return true;
+}
 
 function visit(node, parent, f) {
   if (!node || typeof node.type !== 'string') return;
@@ -143,23 +245,19 @@ const keyName = (n, computed) => (computed ? (n?.type === 'Literal' ? n.value : 
 
 // The places in one file's source (at `file`, for its imports): [{ fn, kind, n }], `kind` as `field:<name>`, `anything`,
 // `typer:<name>` or `helper:<name>`, `fn` the nearest named function around it (`(module)` at its top).
-export function placesIn(source, file) {
+// A typer or helper is counted wherever it's referred to: called, through a namespace or an alias,
+// or handed on as a value (`xs.map(rustNameTy)`).
+export function placesIn(source, file, readers = helperReaders()) {
   const ast = espree.parse(source, { ecmaVersion: 'latest', sourceType: 'module' });
-  const typers = new Set();
-  const helpers = new Set();
-  const readers = helperReaders();
-  for (const st of ast.body) {
-    if (st.type !== 'ImportDeclaration') continue;
-    const at = relative(join(ROOT, 'src'), resolve(dirname(file), st.source.value));
-    if (TYPER_MODULES.has(at)) {
-      for (const sp of st.specifiers) if (!NOT_TYPERS.has(sp.imported?.name ?? sp.local.name)) typers.add(sp.local.name);
-    } else {
-      for (const sp of st.specifiers) {
-        if (sp.imported && TYPER_FNS.has(`${at}:${sp.imported.name}`)) typers.add(sp.local.name);
-        else if (sp.imported && readers.has(`${at}:${sp.imported.name}`)) helpers.add(sp.local.name);
-      }
-    }
-  }
+  const refOf = references(ast, file);
+  // What a reference to another module's function is: a typer, a helper that reads a type field,
+  // or neither.
+  const kindOf = (key) => {
+    const [at, name] = key.split(':');
+    if (TYPER_MODULES.has(at)) return NOT_TYPERS.has(name) ? null : `typer:${name}`;
+    if (TYPER_FNS.has(key)) return `typer:${name}`;
+    return readers.has(key) ? `helper:${name}` : null;
+  };
   const counts = new Map();
   const add = (fn, kind) => { const k = `${fn}\u0000${kind}`; counts.set(k, (counts.get(k) || 0) + 1); };
   const nameOf = (node, parent) => {
@@ -176,24 +274,21 @@ export function placesIn(source, file) {
     if (node.type === 'MemberExpression') {
       const name = keyName(node.property, node.computed);
       if (isTypeField(name)) add(fn, `field:${name}`);
+      const key = refOf(node);
+      const kind = key && kindOf(key);
+      if (kind) add(fn, kind);
     } else if (node.type === 'Property' && parent?.type === 'ObjectPattern') {
       const name = keyName(node.key, node.computed);
       if (isTypeField(name)) add(fn, `field:${name}`);
     } else if (node.type === 'Literal' && isTypeField(node.value) && !(parent?.type === 'MemberExpression' && parent.property === node) && !(parent?.type === 'Property' && parent.key === node)) {
       // A field named by a string: `n[k]` over `['typeEnc', …]`, `k === 'typeNameEnc'`.
       add(fn, `field:${node.value}`);
-    } else if (node.type === 'LogicalExpression' && (node.operator === '??' || node.operator === '||') && isAnything(node.right)) {
+    } else if (isAnything(node) && givesType(node, parent)) {
       add(fn, 'anything');
-    } else if (node.type === 'ConditionalExpression' && (isAnything(node.consequent) || isAnything(node.alternate))) {
-      add(fn, 'anything');
-    } else if (node.type === 'AssignmentPattern' && isAnything(node.right)) {
-      add(fn, 'anything');
-    } else if (node.type === 'Property' && parent?.type === 'ObjectExpression' && anythingWritten(node)) {
-      add(fn, 'anything');
-    } else if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && typers.has(node.callee.name)) {
-      add(fn, `typer:${node.callee.name}`);
-    } else if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && helpers.has(node.callee.name)) {
-      add(fn, `helper:${node.callee.name}`);
+    } else {
+      const key = refOf(node);
+      const kind = key && kindOf(key);
+      if (kind) add(fn, kind);
     }
     for (const [k, v] of Object.entries(node)) {
       if (k === 'parent' || !v || typeof v !== 'object') continue;
