@@ -2,7 +2,6 @@
 // (notes/tuple-is-a-form-2026-12-07.md), held as every target holds one: its type for codegen is
 // `Tuple`, the shape kept beside it (`shapeEnc`). The front end has typed what it destructures from
 // the shape already (src/call_types.js).
-import { isList } from './type_enc.js';
 import { typedBind } from './ast.js';
 
 // A shape's encoding: its positional types then a map of its named ones (`['Integer', {k: 'Text'}]`),
@@ -71,8 +70,9 @@ export const captureTy = (fn, name) => bindingTy(findBinding(fn, name));
 export function rustNameTy(n) {
   const b = n?.binding ?? n?.declares;
   const d = b?.decl ?? n;
-  // A rest param's args are a Tuple; a List destructure's rest (`[h, ...t]`) is the List its binding says.
-  if (d?.rest && !isList(b?.ty)) return 'Tuple';
+  // A rest param's args are a Tuple; a destructure's rest is what its binding says: a List's
+  // (`[h, ...t]`) a List, a tuple's rest of one slot that slot's type.
+  if (d?.rest && (b?.ty === undefined || b.ty === 'Tuple')) return 'Tuple';
   if (d?.type === 'Assign' && d.value?.type === 'Function') return 'Function';
   // The null type is `null`: `??` would take it for unknown.
   const t = b?.ty !== undefined ? b.ty : d?.typeNameEnc ?? d?.typeEnc ?? (n?.binding ? undefined : n?.typeNameEnc ?? n?.typeEnc) ?? heldTy(n?.value);

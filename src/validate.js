@@ -914,8 +914,71 @@ function typeSlot(item, t) {
   Object.defineProperty(item, 'typeInferred', { value: true, configurable: true, enumerable: false });
 }
 
+// A bind takes one value: one of a tuple written for it is its one positional
+// (notes/tuple-is-no-type-2026-12-23.md). A named value written there is made and abandoned,
+// and several positionals are several values: each is refused. A tuple is held by `...t = …`.
+// A tuple of functions is one value, an overload (notes/overloads-are-tuples-2026-12-15.md). A
+// bind with its type written is checked against it.
+const FUNCTION_VALUES = new Set(['FnRef', 'Function']);
+const isOverload = (v) => (v.args || []).every(a => a.positional && !a.spread && FUNCTION_VALUES.has(a.expr?.type));
+function checkWrittenTupleBinds(ast) {
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'Assign' && !n.declared && !n.holdsTuple && typeof n.name === 'string' && (n.value?.type === 'ObjectLiteral' || n.value?.type === 'ObjectConstructor') && !isOverload(n.value)) {
+      const args = n.value.args || [];
+      const at = n.value.loc?.line ?? n.loc?.line;
+      const line = at ? ` (line ${at})` : '';
+      const named = args.find(a => !a.positional && !a.spread);
+      if (named) throw new Error(`'${n.name}' takes one value, and the named '${named.key ?? named.name}' written for it is made and abandoned${line}. Hold the tuple: '...${n.name} = …'`);
+      if (args.some(a => a.spread)) throw new Error(`'${n.name}' takes one value, and a tuple is spread for it${line}. Hold the tuple: '...${n.name} = …'`);
+      const count = args.length;
+      if (count !== 1) throw new Error(`'${n.name}' takes one value, and ${count} are written${line}. Take them apart: '${Array.from({ length: Math.max(count, 2) }, (_, i) => String.fromCharCode(97 + i)).join(', ')} = …', or hold the tuple: '...${n.name} = …'`);
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
+}
+
+// A tuple given as an arg spreads into the call's args by standing there (notes/tuple-is-no-type-2026-12-23.md):
+// `f(t)`, `t` holding `(1, k: "a")`, is `f(t[0], k: t["k"])`, each slot read typed as it is.
+function spreadTupleArgs(ast) {
+  const slotsOf = (e) => ((e?.type === 'Identifier' || e?.type === 'RefRead') && isShapeEnc(e.ty) ? e.ty : null);
+  const read = (e, at, key, ty) => typed({ type: 'IndexExpr', object: e, index: key === null ? String(at) : null, key, ...(e.loc && { loc: e.loc }) }, ty);
+  const spread = (args) => {
+    if (!args.some(slotsOf)) return args;
+    // The tuples' names first, a later one taking the place of an earlier; the names written
+    // with them last, as a merge takes the last (\`(...t, k: 2)\`).
+    const out = [];
+    const named = {};
+    const written = args.find(a => a?.type === 'NamedArgsBag');
+    for (const a of args) {
+      if (a === written) continue;
+      const t = slotsOf(a);
+      if (!t) { out.push(a); continue; }
+      let at = 0;
+      for (const entry of Array.isArray(t) ? t : [t]) {
+        if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+          for (const [k, ty] of Object.entries(entry)) named[k] = read(a, null, k, ty);
+        } else out.push(read(a, at++, null, entry));
+      }
+    }
+    const fields = { ...named, ...written?.fields };
+    if (Object.keys(fields).length) out.push(written ? { ...written, fields } : { type: 'NamedArgsBag', fields });
+    return out;
+  };
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if ((n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr') && Array.isArray(n.args)) n.args = spread(n.args);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && v && typeof v === 'object') walk(v);
+  };
+  for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
+}
+
 function validateProgram(ast, options = {}) {
   run.ast = ast;
+  checkWrittenTupleBinds(ast);
   checkValueIfReturns(ast);
   lowerTailIfValues(ast);
   hoistArgAs(ast);
@@ -1388,6 +1451,7 @@ function validateProgram(ast, options = {}) {
   typeFileActorBindings(ast);
   const untyped = typeProgram(ast, remotesParsed, options.remotes);
   retypeFnValues();
+  spreadTupleArgs(ast);
   checkConditions(ast);
 
   // ── Template tags must be imported as destructured elements from a service ──
@@ -3182,9 +3246,17 @@ function checkTypeDestructure(ast) {
   function checkOne(s) {
     const t = sourceTypeName(s.source);
     const decl = typesByName.get(t);
-    // A spread reads a declared type's fields, or a Tuple's: a scalar or a List has none.
+    // A spread reads a declared type's fields: a tuple is taken apart as it is, and a scalar or
+    // a List has none.
     if (!decl && (s.spreadSource || s.spreadRead)) {
       const held = t;
+      if (held === 'Tuple' || isShape(held) || isNamedEntries(held)) {
+        const e = s.source;
+        const src = e?.type === 'Identifier' ? e.name : e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? `${e.callee.name}(…)` : '…';
+        const names = s.pattern.map(i => (i.named ? `:${i.name}` : i.name)).join(', ');
+        const apart = s.pattern.length > 1 ? `, '${names} = ${src}'` : '';
+        throw new Error(`'...${src}' takes a type's value apart, and ${e?.type === 'Identifier' ? `'${src}'` : 'this'} is a tuple: a destructure takes it apart as it is${apart}`);
+      }
       if (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held)) {
         const src = s.source?.type === 'Identifier' ? s.source.name : '…';
         const shownHeld = show(held);

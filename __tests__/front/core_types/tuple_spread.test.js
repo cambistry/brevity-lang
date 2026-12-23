@@ -4,7 +4,7 @@ import { compileTree } from '../helpers.js';
 // length is known only as it runs (notes/tuple-is-a-form-2026-12-07.md).
 describe('a spread of anything but a tuple — compile errors', () => {
   it('in parens', () => {
-    expect(() => compileTree(`@f = (n Integer) -> { b = (...n, z: 3); return b }`)).toThrow("'...n' spreads a value of Integer, which has no parts");
+    expect(() => compileTree(`@f = (n Integer) -> { ...b = (...n, z: 3); return b }`)).toThrow("'...n' spreads a value of Integer, which has no parts");
   });
 
   it('in a reply', () => {
@@ -12,10 +12,10 @@ describe('a spread of anything but a tuple — compile errors', () => {
   });
 
   it('of a List', () => {
-    expect(() => compileTree(`@f = (xs List[Integer]) -> { b = (...xs, z: 3); return b }`)).toThrow("'...xs' spreads a List, whose length is known only as it runs");
+    expect(() => compileTree(`@f = (xs List[Integer]) -> { ...b = (...xs, z: 3); return b }`)).toThrow("'...xs' spreads a List, whose length is known only as it runs");
   });
 
   it('of a union of such types', () => {
-    expect(() => compileTree(`@f = (t Text | null) -> { b = (...t, z: 3); return b }`)).toThrow("'...t' spreads a value of Text | null, which has no parts");
+    expect(() => compileTree(`@f = (t Text | null) -> { ...b = (...t, z: 3); return b }`)).toThrow("'...t' spreads a value of Text | null, which has no parts");
   });
 });

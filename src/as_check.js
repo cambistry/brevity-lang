@@ -582,6 +582,11 @@ export function lowerAs(ast) {
     const rest = s.pattern.find(i => i.rest);
     const others = s.pattern.filter(i => i !== rest);
     let source = s.source;
+    // \`...t = v\` of one value: a tuple of one slot is its value (the collapse rule), bound as it is.
+    if (s.holdsTuple) {
+      const t = inferType(source, env);
+      if (t !== undefined && t !== 'Tuple' && t !== 'Anything' && !isShapeEnc(t)) { lowerStatement(typedAssign(rest.name, t, source), env, out); return; }
+    }
     if (source?.type !== 'Identifier' && source?.type !== 'RefRead') {
       // Bound whole: as its shape where that's known, else as a tuple.
       const name = raw('r');

@@ -13,7 +13,7 @@ describe('a bind', () => {
     r0 = sq(1)
     w0 Integer = sq(2)
     c0 = if (k0 > 2) 1 else 0
-    p0 = (a: 1, b: "x")
+    ...p0 = (a: 1, b: "x")
     Box = () -> *{
       @get = {
         n1 Integer = 1
@@ -22,7 +22,7 @@ describe('a bind', () => {
         r1 = sq(1)
         w1 Integer = sq(2)
         c1 = if (k1 > 2) 1 else 0
-        p1 = (a: 1, b: "x")
+        ...p1 = (a: 1, b: "x")
         return n1 + k1 + r1 + w1 + c1 + p1.a
       }
     }
@@ -33,7 +33,7 @@ describe('a bind', () => {
       r2 = sq(1)
       w2 Integer = sq(2)
       c2 = if (k2 > 2) 1 else 0
-      p2 = (a: 1, b: "x")
+      ...p2 = (a: 1, b: "x")
       return n2 + k2 + r2 + w2 + c2 + p2.a
     }
     @go = {
@@ -43,7 +43,7 @@ describe('a bind', () => {
       r3 = sq(1)
       w3 Integer = sq(2)
       c3 = if (k3 > 2) 1 else 0
-      p3 = (a: 1, b: "x")
+      ...p3 = (a: 1, b: "x")
       lam = () -> {
         n4 Integer = 1
         j4 = 2
@@ -51,7 +51,7 @@ describe('a bind', () => {
         r4 = sq(1)
         w4 Integer = sq(2)
         c4 = if (k4 > 2) 1 else 0
-        p4 = (a: 1, b: "x")
+        ...p4 = (a: 1, b: "x")
         return n4 + k4 + r4 + w4 + c4 + p4.a
       }
       file Integer = n0 + k0 + r0 + w0 + c0 + p0.a

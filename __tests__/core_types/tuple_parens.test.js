@@ -18,8 +18,8 @@ describe('parens build a tuple', () => {
       return a * 10 + k
     }
     @bound = (n Integer) -> {
-      o = (n, n + 1)
-      p = (k: n)
+      ...o = (n, n + 1)
+      ...p = (k: n)
       a, b = o
       k: k = p
       return a * 100 + b * 10 + k
@@ -40,8 +40,8 @@ describe('parens build a tuple', () => {
       return g
     }
     @read = (n Integer) -> {
-      o = (n, a: "x")
-      p = (n, a: "y")
+      ...o = (n, a: "x")
+      ...p = (n, a: "y")
       return a: o.a, b: p.a
     }
   `;

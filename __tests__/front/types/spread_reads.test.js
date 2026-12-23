@@ -60,7 +60,7 @@ describe('a spread read — compile errors', () => {
       term M(m: Integer)
       @go = {
         a = M(m: 2)
-        b = (...a, n: 1)
+        ...b = (...a, n: 1)
         return b
       }
     `)).toThrow("'...a' takes a M apart where a tuple is made: a type's value is taken apart by a destructure, '… = ...a', and its names replied (line 5)");

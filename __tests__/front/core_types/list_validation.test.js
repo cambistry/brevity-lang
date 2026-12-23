@@ -55,7 +55,7 @@ describe('a List of tuples', () => {
   it('a tuple held in a name, put in a List, is refused', () => {
     expect(() => compileTree(`
       @go = {
-        t = (1, 2)
+        ...t = (1, 2)
         xs = [t, t]
         return xs
       }
@@ -109,7 +109,7 @@ describe('a List of tuples', () => {
     expect(() => compileTree(`
       @go = (cs List[Text]) -> {
         List.map(cs) (c Text) -> {
-          t = (c, k: 2)
+          ...t = (c, k: 2)
           t
         }
       }
@@ -128,7 +128,7 @@ describe('a List of tuples', () => {
 
   it('one given a function by name that replies a tuple is refused', () => {
     expect(() => compileTree(`
-      w = (c Text) -> { t = (c, k: 2); return t }
+      w = (c Text) -> { ...t = (c, k: 2); return t }
       @go = (cs List[Text]) -> List.map(cs, &w)
     `)).toThrow("'w' replies 2 values, and a List's element is one value");
   });

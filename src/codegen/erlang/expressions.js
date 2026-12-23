@@ -612,10 +612,11 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
 
   if (expr.type === 'IndexExpr') {
     const obj = genExpr(ctx, expr.object, typeEnv, sCtx);
+    // A tuple, held whole as \`{Pos, Named}\` (a rest param's parts are bound beside it).
     if (expr.key !== null) {
-      return `bv_kw_get_(${erlString(expr.key)}, ${obj}_named, null)`;
+      return `bv_kw_get_(${erlString(expr.key)}, element(2, ${obj}), null)`;
     }
-    return `lists:nth(${Number(expr.index) + 1}, ${obj}_pos)`;
+    return `lists:nth(${Number(expr.index) + 1}, element(1, ${obj}))`;
   }
 
   if (expr.type === 'ObjectConstructor') {

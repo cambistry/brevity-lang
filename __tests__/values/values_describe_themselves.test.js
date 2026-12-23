@@ -9,6 +9,7 @@ describe('a value through `Anything` keeps its kind', () => {
     term Q(Integer)
     term P(x: Integer, y: Integer)
     id = (x Anything) -> x
+    idN = (x: Anything) -> x
     g = (k Integer) -> k + 1
     @float = { return id(4e0) }
     @decimal = {
@@ -24,24 +25,25 @@ describe('a value through `Anything` keeps its kind', () => {
     @one = { return id(Q(3)) }
     @two = { return id(P(x: 1, y: 2)) }
     @pair = { return (head: 1, tail: 2) }
-    @pairThrough = { return id((head: 1, tail: 2)) }
+    @pairThrough = { return idN(x: (head: 1, tail: 2)) }
     @pairLam = {
-      f = (x Anything) -> x
-      return f((head: 1, tail: 2))
+      f = (x: Anything) -> x
+      return f(x: (head: 1, tail: 2))
     }
     Box = () -> *{
       @inner = {
-        f = (x Anything) -> x
-        return f((head: 3, tail: 4))
+        f = (x: Anything) -> x
+        return f(x: (head: 3, tail: 4))
       }
-      @pass = (x Anything) -> x
+      @pass = (x: Anything) -> x
     }
     bx = Box()
     @pairInCls = { return bx.inner() }
-    @pairCls = { return bx.pass((head: 1, tail: 2)) }
+    @pairCls = { return bx.pass(x: (head: 1, tail: 2)) }
     Box2 = () -> *{
       n *Anything = 0
       @put. = (x Anything) -> { n <- x }
+      @putN. = (x: Anything) -> { n <- x }
       @keep! = (x Anything) -> { n <- x }
       @keepN! = (x: Anything) -> { n <- x }
       @get = { return n }
@@ -64,7 +66,7 @@ describe('a value through `Anything` keeps its kind', () => {
     }
     @dTuple = {
       b = Box2()
-      b.put((a: 1, b: "x"))...
+      b.putN(x: (a: 1, b: "x"))...
       return b.get()
     }
     @kFn = {
@@ -74,7 +76,7 @@ describe('a value through `Anything` keeps its kind', () => {
     }
     @kTuple = {
       b = Box2()
-      r = b.keep!((a: 1, b: "x"))
+      b.keepN!(x: (a: 1, b: "x"))
       return b.get()
     }
     @blobEq = {

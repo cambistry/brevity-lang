@@ -5,17 +5,17 @@ import { expectBehavior } from '../helpers.js';
 describe('a lambda in a tuple, taken apart and called', () => {
   const script = `
     @three = (n Integer) -> {
-      t = (() -> 1, 2)
+      ...t = (() -> 1, 2)
       a, b = t
       return a() + b
     }
     @named = (n Integer) -> {
-      t = (n, add: (x Integer) -> x + 1)
+      ...t = (n, add: (x Integer) -> x + 1)
       m, :add = t
       return add(m)
     }
     @captured = (n Integer) -> {
-      t = (() -> n * 10, 1)
+      ...t = (() -> n * 10, 1)
       g, k = t
       return g() + k
     }

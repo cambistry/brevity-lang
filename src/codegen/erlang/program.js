@@ -1554,8 +1554,10 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   // Load captures from process dictionary
   if (captures && captures.length > 0) {
     for (const cap of captures) {
-      const held = cap.rest ? `{${erlVarName(cap.name)}_pos, ${erlVarName(cap.name)}_named}` : erlVarName(cap.name);
-      lines.push(`${I}${held} = get('_cap_${cap.lambdaName}_${cap.name}'),`);
+      // A rest param is held whole, its parts beside it, as where it's bound (erlRestBind).
+      const v = erlVarName(cap.name);
+      lines.push(`${I}${v} = get('_cap_${cap.lambdaName}_${cap.name}'),`);
+      if (cap.rest) lines.push(`${I}{${v}_pos, ${v}_named} = ${v},`);
     }
   }
 

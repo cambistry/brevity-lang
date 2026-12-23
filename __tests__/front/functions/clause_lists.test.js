@@ -285,7 +285,7 @@ describe('a value that isn\'t a function is not called — compile errors', () =
 
   it('a file-level tuple', () => {
     expect(() => compileTree(`
-      pair = (3, "a")
+      ...pair = (3, "a")
       @b = (n Integer) -> pair(n)
     `)).toThrow("'pair' is a tuple, which isn't called");
   });
@@ -293,7 +293,7 @@ describe('a value that isn\'t a function is not called — compile errors', () =
   it('a file-level tuple holding a function', () => {
     expect(() => compileTree(`
       g = (x Integer) -> x
-      mixed = (&g, 3)
+      ...mixed = (&g, 3)
       @c = (n Integer) -> mixed(n)
     `)).toThrow("'mixed' is a tuple, which isn't called");
   });
@@ -301,7 +301,7 @@ describe('a value that isn\'t a function is not called — compile errors', () =
   it('a tuple bound in a body', () => {
     expect(() => compileTree(`
       @d = (n Integer) -> {
-        t = (3, "a")
+        ...t = (3, "a")
         return t(n)
       }
     `)).toThrow("'t' is a tuple, which isn't called");
@@ -311,7 +311,7 @@ describe('a value that isn\'t a function is not called — compile errors', () =
     expect(() => compileTree(`
       g = (x Integer) -> x
       @c = (n Integer) -> {
-        mixed = (&g, 3)
+        ...mixed = (&g, 3)
         return mixed(n)
       }
     `)).toThrow("'mixed' is a tuple, which isn't called");
@@ -352,7 +352,7 @@ describe('a value that isn\'t a function has no reference — compile errors', (
   it('a tuple', () => {
     expect(() => compileTree(`
       @r = {
-        t = (1, 2)
+        ...t = (1, 2)
         h = &t
         return 1
       }

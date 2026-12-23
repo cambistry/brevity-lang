@@ -1864,7 +1864,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (isDestructureStart()) {
         // A reply's values taken apart, as in a body.
         const stmt = peek().type === 'LBRACKET' ? parseListDestructureAssign() : parseDestructureAssign();
-        for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+        for (const item of stmt.pattern ?? [stmt]) if (!item.discard && item.name) declareLocal(item.name);
         body.push(stmt);
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
         const name = take().value;
@@ -2079,22 +2079,22 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           pos = savedPos2;
           if (peek().type === 'LBRACKET') {
             const stmt = parseListDestructureAssign();
-            for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+            for (const item of stmt.pattern ?? [stmt]) if (!item.discard && item.name) declareLocal(item.name);
             body.push(stmt);
           } else {
             const stmt = parseDestructureAssign();
-            for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+            for (const item of stmt.pattern ?? [stmt]) if (!item.discard && item.name) declareLocal(item.name);
             body.push(stmt);
           }
         }
       } else if (isDestructureStart()) {
         if (peek().type === 'LBRACKET') {
           const stmt = parseListDestructureAssign();
-          for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+          for (const item of stmt.pattern ?? [stmt]) if (!item.discard && item.name) declareLocal(item.name);
           body.push(stmt);
         } else {
           const stmt = parseDestructureAssign();
-          for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+          for (const item of stmt.pattern ?? [stmt]) if (!item.discard && item.name) declareLocal(item.name);
           body.push(stmt);
         }
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
@@ -4187,6 +4187,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const pattern = parseDestructureItems(paren);
     if (paren) expect('RPAREN');
     expect('EQUALS');
+    // A tuple held whole, \`...t = v\` (notes/tuple-is-no-type-2026-12-23.md), \`v\` any value a
+    // bind takes: one written out is bound as it is; any other is the destructure of its rest
+    // alone, all of it, a value of no parts its one slot.
+    if (!paren && pattern.length === 1 && pattern[0].rest) {
+      const v = parseRHSValue(pattern[0].name);
+      if (v.type === 'ObjectLiteral' || v.type === 'ObjectConstructor') return { ...AST.assign(pattern[0].name, v), holdsTuple: true };
+      return { ...AST.destructureAssign(pattern, v), holdsTuple: true };
+    }
     const stmt = AST.destructureAssign(pattern, parseDestructureSource());
     // A cell item is a cell from here on; its value, read before, sees the names as they were.
     for (const q of pattern) if (q.cell) { declareLocal(q.name); addRef(q.name, q.type); }
@@ -4507,6 +4515,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return i < tokens.length && tokens[i + 1]?.type === 'EQUALS';
     }
     if (t0 === 'DISCARD') return true;
+    // A tuple held whole: \`...t = two()\`, a destructure of its rest alone.
+    if (t0 === 'ELLIPSIS' && t1 === 'IDENT' && t2 === 'EQUALS') return true;
     if (t0 === 'IDENT' && t1 === 'COMMA') {
       // Scan past comma-separated pattern to find =
       let i = pos;
@@ -4828,7 +4838,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return out[0];
     }
     const stmt = parseDestructureAssign();
-    for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+    for (const item of stmt.pattern ?? [stmt]) if (!item.discard && item.name) declareLocal(item.name);
     return stmt;
   }
 
@@ -5172,11 +5182,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (isDestructureStart()) {
         if (peek().type === 'LBRACKET') {
           const stmt = parseListDestructureAssign();
-          for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+          for (const item of stmt.pattern ?? [stmt]) if (!item.discard && item.name) declareLocal(item.name);
           body.push(stmt);
         } else {
           const stmt = parseDestructureAssign();
-          for (const item of stmt.pattern) if (!item.discard && item.name) declareLocal(item.name);
+          for (const item of stmt.pattern ?? [stmt]) if (!item.discard && item.name) declareLocal(item.name);
           body.push(stmt);
         }
       } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'LT' && tokens[pos + 2]?.type === 'LT') {
@@ -6199,7 +6209,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (!coreDestructureAhead() && !actorKeyAhead() && isDestructureStart()) {
         const stmt = peek().type === 'LBRACKET' ? parseListDestructureAssign() : parseDestructureAssign();
         if (published) stmt.published = published;
-        for (const q of stmt.pattern) {
+        for (const q of stmt.pattern ?? [stmt]) {
           if (!q.cell) continue;
           if (q.name.startsWith('#')) throw new Error(`'${q.shown}' doesn't parse at an actor's level, on a line of its own or in a destructure`);
           if (q.name.startsWith('@')) functions.push(...publicCellAccessors(q.name.slice(1), q.type));
@@ -7812,7 +7822,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
 
     if (peek().type === 'AT' || peek().type === 'IDENT' || peek().type === 'HASH_IDENT' ||
-               coreDestructureAhead() ||
+               coreDestructureAhead() || (peek().type === 'ELLIPSIS' && isDestructureStart()) ||
                peek().type === 'STRING' || peek().type === 'INTERP_STRING' || peek().type === 'NUMBER' ||
                peek().type === 'LPAREN' || peek().type === 'LBRACKET' || asClauseAhead() ||
                // An entry's handler: `#[k]` and `set …[k]` are read there, to be refused or taken.
@@ -8585,6 +8595,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function lowerBodyDestructures() {
     bodyDestructures.forEach(({ at, initBody, stateVarDecls, functions }, k) => {
       const { stmt } = at;
+      // \`...t = v\`: the cell holds v whole, as the held value of any other destructure is held.
+      if (stmt.holdsTuple && stmt.pattern.length === 1 && stmt.pattern[0].rest) {
+        stateVarDecls.push({ name: stmt.pattern[0].name, typeName: 'Tuple', isRef: false });
+        initBody.splice(initBody.indexOf(at), 1, AST.stateAssign(stmt.pattern[0].name, stmt.source, { isRef: false }));
+        return;
+      }
       const held = `d${k}__body`;
       // The taker's locals are renamed, as the cells have the names; a named item keeps its key.
       const bare = (name) => name.replace(/^[@#]/, '');

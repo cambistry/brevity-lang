@@ -13,7 +13,7 @@ describe('a tuple\'s fields by name, and keyed state', () => {
     pairs *List[Pair] = [Pair("key", "val")]
 
     @field = {
-      o = (1, a: "x")
+      ...o = (1, a: "x")
       :a = o
       return a
     }

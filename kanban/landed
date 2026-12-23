@@ -896,3 +896,4 @@ the-front-test-project
 the-tree-contract-and-its-check
 declared-marks-only-a-written-type
 compile-errors-are-front-tests
+tuple-is-no-type

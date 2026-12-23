@@ -11,7 +11,7 @@ describe('a tuple\'s tag', () => {
       return r: (k, b: "x")
     }
     @any = (k Integer) -> {
-      o = (k, b: "x")
+      ...o = (k, b: "x")
       x Anything = o
       return v: x
     }

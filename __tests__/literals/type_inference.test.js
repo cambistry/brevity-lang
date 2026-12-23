@@ -39,13 +39,13 @@ describe('literal type inference — runtime', () => {
 
     \ literal type inference — tuple fields
       @intField = () -->
-        s = (count: 7)
+        ...s = (count: 7)
         count: Integer = s
         return :count
       end @intField
 
       @strField = () -->
-        s = (label: "hello")
+        ...s = (label: "hello")
         label: Text = s
         return :label
       end @strField

@@ -62,13 +62,14 @@ describe('a name typed by a tuple shape — compile errors', () => {
   });
 });
 
-// A term is nominal: a tuple of its shape is not one.
+// A term is nominal: a tuple of its shape is not one. A tuple standing as an arg spreads into the
+// call's args (notes/tuple-is-no-type-2026-12-23.md).
 describe('a tuple passed to a term param — compile errors', () => {
   it('written in the call', () => {
     expect(() => compileTree(`
       term Keyed(Integer, n: Integer)
       g = (o Keyed) -> 1
       @f = { return g((1, n: 2)) }
-    `)).toThrow("'g()' positional arg 1: '(Integer, n: Integer)' is not assignable to 'Keyed'");
+    `)).toThrow("'g()' call doesn't match any function signature: (Keyed). Got 1 positional, named: n.");
   });
 });

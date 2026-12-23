@@ -7,8 +7,8 @@ import { expectBehavior } from '../helpers.js';
 describe('== and != on tuples', () => {
   const script = `
     @bound = (n Integer) -> {
-      a = (n, 2)
-      b = (n, 2)
+      ...a = (n, 2)
+      ...b = (n, 2)
       return a == b
     }
     @inPlace = (n Integer) -> {
@@ -16,8 +16,8 @@ describe('== and != on tuples', () => {
       return r
     }
     @named = (n Integer) -> {
-      a = (n, k: "x")
-      b = (n, k: "y")
+      ...a = (n, k: "x")
+      ...b = (n, k: "y")
       return a == b, a != b
     }
     @empty = () -> {

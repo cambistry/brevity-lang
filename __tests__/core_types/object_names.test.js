@@ -6,12 +6,12 @@ import { expectBehavior, inNameOrder } from '../helpers.js';
 describe('a tuple\'s names, sorted on the wire', () => {
   const script = `
     @built = {
-      o = (zed: 1, alpha: 2, mid: 3)
+      ...o = (zed: 1, alpha: 2, mid: 3)
       return o
     }
     @replied = { return zed: 1, alpha: 2, mid: 3 }
     @nested = {
-      inner = (b: 1, a: 2)
+      ...inner = (b: 1, a: 2)
       return z: inner, y: "y"
     }
 
@@ -76,20 +76,20 @@ describe('a tuple\'s names, sorted on the wire', () => {
 describe('a reply\'s spreads and the fields beside them', () => {
   const script = `
     @plus = {
-      a = (x: 1, y: 2)
+      ...a = (x: 1, y: 2)
       return ...a, z: 3
     }
     @two = {
-      a = (x: 1)
-      b = (y: 2)
+      ...a = (x: 1)
+      ...b = (y: 2)
       return ...a, ...b
     }
     @clash = {
-      a = (x: 1, z: 9)
+      ...a = (x: 1, z: 9)
       return ...a, z: 3
     }
     both = () -> {
-      a = (m: 2)
+      ...a = (m: 2)
       return ...a, n: 1
     }
   `;

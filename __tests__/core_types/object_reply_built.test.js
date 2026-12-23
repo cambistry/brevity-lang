@@ -7,7 +7,7 @@ describe('a tuple built in a reply', () => {
   const script = `
     @f = (k Integer) -> (k, b: k + 1)
     @g = (k Integer) -> {
-      o = (k, b: k + 1)
+      ...o = (k, b: k + 1)
       o
     }
   `;

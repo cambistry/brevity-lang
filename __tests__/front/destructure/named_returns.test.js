@@ -17,7 +17,7 @@ describe('named destructure — rejected when the callee returns no such name', 
 
   it('a tuple among several returned values carries no names', () => {
     expect(() => compileTree(`
-      f = (n Integer) -> { r = (x: n); return r, 7 }
+      f = (n Integer) -> { ...r = (x: n); return r, 7 }
       @test = { :x Integer = f(1); return result: x }
     `)).toThrow(/Cannot destructure 'x' from 'f\(\)'/);
   });

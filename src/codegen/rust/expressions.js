@@ -21,7 +21,7 @@ import {
   resolveVarExpr, forceJsonWrap, convertBranchExpr, isBoolExpr,
   scopeNames, findMutableVars, analyzeFunctions, rsStore, stateKey,
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag, rustArgTag,
-  instDispatchAt, rustTypeTag, isFieldRead, isValueCode, cellInsert, cellNames, holdsAddress, isDepConstruction, writtenTuple } from './types.js';
+  instDispatchAt, rustTypeTag, isFieldRead, isValueCode, cellInsert, cellNames, holdsAddress, isDepConstruction, writtenTuple, builtTuple } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { fnAddressOf, fnValueForm } from '../fn_signature.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
@@ -805,7 +805,8 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     return `(${left} ${rustOp} ${right})`;
   }
   if (expr.type === 'IndexExpr') {
-    const obj = genRustExpr(expr.object, typeEnv, eCtx);
+    // A tuple as a BvObject, however it's held (a rest param, a body's, a cell's, a lambda's).
+    const obj = rustObjectOf(expr.object, typeEnv);
     if (expr.key !== null) {
       return `${obj}.named.get(${JSON.stringify(expr.key)}).cloned().unwrap_or(Value::Null)`;
     }
@@ -1744,8 +1745,8 @@ ${subRegLines.join('\n')}
           // An actor's address, or an instance of a class here (`o = mkOne()`, `t Text = o`): asked
           // for the type, as a body asks it.
           stmtLines.push(genRustBodyStatement(bs, typeEnv, ''));
-        } else if (typedBind(bs) && bs.typeNameEnc === 'Tuple' && writtenTuple(bs.value)) {
-          // A Tuple written out is held as built (a BvObject), as a body binds it.
+        } else if (typedBind(bs) && bs.typeNameEnc === 'Tuple' && builtTuple(bs.value)) {
+          // A Tuple written out, or taken from one, is held as built (a BvObject), as a body binds it.
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
         } else if (typedBind(bs)) {
           // An \`if\` gives the bind's type, each branch made one; a Value (a fold's) is taken as it.
@@ -1914,7 +1915,7 @@ ${subRegLines.join('\n')}
     })();
     // A field of a tuple: its named part's (src/call_types.js marks the read).
     if (heldTy(expr.object) === 'Tuple') {
-      return `(${genRustExpr(expr.object, typeEnv, eCtx)}).bv_object().named.get(${JSON.stringify(expr.property)}).cloned().unwrap_or(Value::Null)`;
+      return `${rustObjectOf(expr.object, typeEnv)}.named.get(${JSON.stringify(expr.property)}).cloned().unwrap_or(Value::Null)`;
     }
     // Nothing says what an untyped local holds (a reply, say): read the field off
     // whatever value it is, as JS does.
@@ -1974,8 +1975,8 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
         lastTypedName = s.name;
         if (s.value.type === 'IfExpr') {
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${genRustIfExpr(s.value, typeEnv, eCtx, indent, rustType(s.typeNameEnc))};`);
-        } else if (s.typeNameEnc === 'Tuple' && writtenTuple(s.value)) {
-          // A Tuple written out is held as built (a BvObject), as a body binds it.
+        } else if (s.typeNameEnc === 'Tuple' && builtTuple(s.value)) {
+          // A Tuple written out, or taken from one, is held as built (a BvObject), as a body binds it.
           lines.push(`${indent}let ${rustIdent(s.name)} = ${genRustExpr(s.value, typeEnv, eCtx)};`);
         } else if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
           // A Tuple bind keeps the reply whole (a reply that forwards it); any other its one value.
@@ -2004,7 +2005,7 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
       } else if (untypedBind(s)) {
         lastTypedName = s.name;
         const knownType = rustNameTy(s);
-        if (writtenTuple(s.value)) {
+        if (builtTuple(s.value)) {
           lines.push(`${indent}let ${rustIdent(s.name)} = ${genRustExpr(s.value, typeEnv, eCtx)};`);
         } else if (knownType) {
           // A Value (a cell's, a fallback's) taken as the type it's known by.
@@ -2219,8 +2220,8 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
     if (['Integer', 'Float', 'Text', 'Boolean'].includes(t) && isValueCode(val)) return `${indent}let ${mintRustSsa(s.name)}: ${rustType(t)} = ${convertFromValue(val, t)};`;
     return `${indent}let ${mintRustSsa(s.name)} = ${val};`;
   }
-  // A Tuple written out is bound as it is built, as outside a branch.
-  if (s.typeNameEnc === 'Tuple' && writtenTuple(s.value)) {
+  // A Tuple written out, or taken from one, is bound as it is built, as outside a branch.
+  if (s.typeNameEnc === 'Tuple' && builtTuple(s.value)) {
     return `${indent}let ${mintRustSsa(s.name)} = ${val};`;
   }
   if (fromValue) return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
@@ -2549,8 +2550,10 @@ function genRustFnCallExprBody(expr, typeEnv) {
     return `{ let _v = ${v}; _tys.push(json!(${rustSlotTag(t ?? 'Anything', '_v')})); _v }`;
   });
   const inserts = namedBag ? Object.entries(namedBag.fields).map(([key, val]) => {
-    const raw = `${genRustExpr(val, typeEnv)}${val.type === 'Identifier' && !!spawnedClassOf(val) ? '.clone()' : ''}`;
     const t = argType(val);
+    // A tuple in a named slot is held whole, its layout with it, as an instance's call holds one.
+    if (t === 'Tuple') return `{ let _v = ${genRustExpr({ type: 'TupleAsValue', expr: val }, typeEnv)}; _ntys.insert(${JSON.stringify(key)}.to_string(), bv_ty_of(&_v, &[])); _bv_map.insert(${JSON.stringify(key)}.to_string(), _v); }`;
+    const raw = `${genRustExpr(val, typeEnv)}${val.type === 'Identifier' && !!spawnedClassOf(val) ? '.clone()' : ''}`;
     return `{ let _v = ${keepLocal(val, raw, toJsonValue(raw, orAny(t)))}; _ntys.insert(${JSON.stringify(key)}.to_string(), json!(${rustSlotTag(t ?? 'Anything', '_v')})); _bv_map.insert(${JSON.stringify(key)}.to_string(), _v); }`;
   }).join(' ') : '';
   const named = namedBag

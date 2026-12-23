@@ -306,7 +306,7 @@ describe('a List of tuples', () => {
   it('a field of a tuple bound in the function is a value: the List stands', () => {
     expect(() => compileSource(`
       @go = (cs List[Text]) -> List.map(cs) (c Text) -> {
-        t = (c, k: 2)
+        ...t = (c, k: 2)
         t.k
       }
     `)).not.toThrow();

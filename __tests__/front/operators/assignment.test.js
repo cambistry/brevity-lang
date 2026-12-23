@@ -168,8 +168,8 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
   it('a tuple of another shape', () => {
     expect(() => compileTree(`
       @f = {
-        o = (1, 2)
-        o = (3, n: 4)
+        ...o = (1, 2)
+        ...o = (3, n: 4)
         return o
       }
     `)).toThrow("Cannot bind 'o' to a value that is (Integer, n: Integer): a rebind keeps the name's type, (Integer, Integer)");

@@ -74,7 +74,7 @@ describe('structure — runtime', () => {
     ) -->
       x Integer = 10
       f = { x }
-      s = (fn: &f)
+      ...s = (fn: &f)
       :fn = s
       result Integer = fn()
       return result
@@ -92,23 +92,23 @@ describe('structure — runtime', () => {
       ...args
     ) -->
       a, b = args
-      s = (a, b)
+      ...s = (a, b)
       return (...s)
     end @constructTyped
 
     @constructNamed = () -->
-      s = (a: "alpha", b: "beta")
+      ...s = (a: "alpha", b: "beta")
       return (...s)
     end @constructNamed
 
     @constructMixed = () -->
-      s = (1, 2, x: "extra")
+      ...s = (1, 2, x: "extra")
       return (...s)
     end @constructMixed
 
     \ a tuple returned
     @rawStructureTwoArity = () -->
-      s = (100, 200)
+      ...s = (100, 200)
       return s
     end @rawStructureTwoArity
   `;

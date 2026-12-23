@@ -1607,6 +1607,8 @@ function convertFromValue(expr, brevityType) {
 const FIELD_READ = /^\((.+)\)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
 // A Tuple written out, \`(a, k: b)\`: held as built, a BvObject, wherever it's bound.
 export const writtenTuple = (v) => v?.type === 'ObjectLiteral' || v?.type === 'ObjectConstructor';
+// A tuple held as it's built (a BvObject): one written out, or one taken from another (a rest, a merge).
+export const builtTuple = (v) => writtenTuple(v) || v?.type === 'TupleRest' || v?.type === 'ObjectMerge';
 // A field of a Tuple held as built (a BvObject): its named part's, a Value.
 const TUPLE_FIELD_READ = /^\(\w+\)\.bv_object\(\)\.named\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
 export const isFieldRead = (expr) => {

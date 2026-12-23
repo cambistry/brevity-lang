@@ -324,6 +324,8 @@ class Typer {
     // declared with its type alone (`n Integer`).
     // One the file binds with no type written (\`p = (1, k: "a")\`) is its value's, as a body's is.
     else if (d.typeUnknown && d.typeNameEnc === 'Anything' && !d.isRef && this.cellValue(d) !== undefined) ty = this.valueTy(this.cellValue(d));
+    // One holding a call's whole reply, for a destructure the file writes, the same.
+    else if (d.typeNameEnc === TUPLE && !d.isRef && this.cellValue(d) !== undefined) ty = this.valueTy(this.cellValue(d));
     else if (d.type === 'RefDecl' || d.type === 'StateVarDecl' || d.type === 'BareTypeDecl' || ((d.isRef !== undefined || b.kind === 'cell') && 'typeNameEnc' in d)) { ty = d.typeNameEnc; declared = true; }
     else if (d.typeEnc !== undefined) { ty = this.paramTy(d); declared = !d.typeInferred; }
     else ty = this.paramTy(d);
@@ -504,11 +506,22 @@ class Typer {
     const shape = s.type === 'ListDestructure' ? null : copy ?? this.termEntries(t) ?? tupleOf(t);
     const positional = Array.isArray(shape) ? shape.filter(x => !isNamedEntries(x)) : [];
     const named = Array.isArray(shape) ? shape.find(isNamedEntries) : undefined;
+    // A rest holds the slots the other items leave, each typed: its \`ty\` is theirs. The tuple
+    // is no type (notes/tuple-is-no-type-2026-12-23.md).
+    const restSlots = () => {
+      if (!Array.isArray(shape)) return undefined;
+      const taken = (s.pattern || []).filter(q => q && !q.rest);
+      const pos = positional.slice(taken.filter(q => q.positional || q.discard).length);
+      const keys = new Set(taken.filter(q => !q.positional && !q.discard).map(q => q.key ?? q.name));
+      const left = Object.fromEntries(Object.entries(named ?? {}).filter(([k]) => !keys.has(k)));
+      return collapse(Object.keys(left).length ? [...pos, left] : pos);
+    };
     for (const it of s.pattern || []) {
       if (!it || (it.typeEnc !== undefined && !it.typeInferred)) continue;
       const slot = recursed ? RECURSING
         : s.type === 'ListDestructure' ? (isList(t) ? (it.rest ? t : listElement(t)) : undefined)
         : t === TUPLE ? 'Anything'
+        : it.rest ? restSlots()
         : it.positional ? positional[it.idx] : named?.[it.key ?? it.name];
       this.slots.set(it, slot);
     }

@@ -18,7 +18,7 @@ import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
   scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustArgTag, rustTypeWireWrap,
-  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress, isDepConstruction, writtenTuple, isValueCode } from './types.js';
+  instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress, isDepConstruction, builtTuple, isValueCode } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { valueArray } from './int_repr.js';
 import {
@@ -749,7 +749,7 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
           if (bs.typeNameEnc === 'Tuple' && bsVal.type === 'FunctionCallExpr') {
             blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
-          } else if (bs.typeNameEnc === 'Tuple' && writtenTuple(bsVal)) {
+          } else if (bs.typeNameEnc === 'Tuple' && builtTuple(bsVal)) {
             // A Tuple written out is held as built, as a body binds it.
             blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bsVal, typeEnv)};`);
           } else if (bsVal.type === 'DotCallExpr' || bsVal.type === 'DotAccessExpr') {
@@ -1410,7 +1410,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
             if (typedBind(bs)) {
               if (bs.typeNameEnc === 'Tuple' && bs.value.type === 'FunctionCallExpr') {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bs.value, typeEnv)};`);
-              } else if (bs.typeNameEnc === 'Tuple' && writtenTuple(bs.value)) {
+              } else if (bs.typeNameEnc === 'Tuple' && builtTuple(bs.value)) {
                 // A tuple built here is held as built, as a body's bind holds it.
                 blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
               } else {
@@ -1418,7 +1418,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               }
             } else if (untypedBind(bs)) {
               const knownType = inferLiteralType(bs.value);
-              if (writtenTuple(bs.value)) {
+              if (builtTuple(bs.value)) {
                 // A tuple built here is held as built, as a body's bind holds it.
                 blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
               } else if (knownType) {
@@ -2296,7 +2296,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if (s.type === 'Assign' && isRemoteDotCall(s.value)) {
       genRustAssignRemoteDotCall(s, typeEnv, I, lines);
     } else if (untypedBind(s)) {
-      if (writtenTuple(s.value)) {
+      if (builtTuple(s.value)) {
         const rhs = genRustExpr(s.value, typeEnv);
         lines.push(`${I}let ${mintRustSsa(s.name)} = ${rhs};`);
       } else {

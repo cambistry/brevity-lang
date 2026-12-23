@@ -6,7 +6,7 @@ describe('a tuple asked for a key — compile errors', () => {
   it('Tuple names nothing: no has', () => {
     expect(() => compileTree(`
       @f = (k Text) -> {
-        o = (1, a: 1)
+        ...o = (1, a: 1)
         h Boolean = Tuple.has(o, k)
         return h
       }

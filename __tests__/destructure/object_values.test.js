@@ -4,7 +4,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // its named ones by name.
 
 const script = `
-  held = (1, n: 2)
+  ...held = (1, n: 2)
   @direct = {
     a Integer, n: Integer = held
     return a + n

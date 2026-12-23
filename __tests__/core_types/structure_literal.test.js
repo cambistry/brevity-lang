@@ -11,7 +11,7 @@ describe('RHS object literal', () => {
     @posTwo = () -->
       a Integer = 10
       b Integer = 20
-      s = a, b
+      ...s = a, b
       return ...s
     end @posTwo
 
@@ -19,7 +19,7 @@ describe('RHS object literal', () => {
       a Integer = 1
       b Integer = 2
       c Integer = 3
-      s = a, b, c
+      ...s = a, b, c
       return ...s
     end @posThree
 
@@ -28,12 +28,12 @@ describe('RHS object literal', () => {
     @namedSigil = () -->
       a Integer = 11
       b Integer = 22
-      s = :a, :b
+      ...s = :a, :b
       return ...s
     end @namedSigil
 
     @namedKeyValue = () -->
-      s = x: 5, y: 10
+      ...s = x: 5, y: 10
       return ...s
     end @namedKeyValue
 
@@ -44,12 +44,12 @@ describe('RHS object literal', () => {
       b Integer = 2
       c Integer = 30
       d Integer = 40
-      s = a, b, :c, :d
+      ...s = a, b, :c, :d
       return ...s
     end @mixedSigil
 
     @mixedLiteral = () -->
-      s = 1, 2, x: "val"
+      ...s = 1, 2, x: "val"
       return ...s
     end @mixedLiteral
 
@@ -58,7 +58,7 @@ describe('RHS object literal', () => {
     @roundtrip = () -->
       x Integer = 5
       y Integer = 6
-      s = x, y
+      ...s = x, y
       a, b = s
       return sum: (a + b) as Integer
     end @roundtrip
@@ -125,21 +125,21 @@ describe('a tuple in parens on a bind', () => {
   const script = `
     @named = {
       a Integer = 3
-      x = (:a)
+      ...x = (:a)
       return ...x
     }
     @namedTwo = {
       a Integer = 3
       b Integer = 4
-      x = (:a, :b)
+      ...x = (:a, :b)
       return ...x
     }
     @mixed = {
-      x = (1, b: 2)
+      ...x = (1, b: 2)
       return x
     }
     @typedBare = {
-      x = a: 1
+      ...x = a: 1
       return ...x
     }
     @grouped = {

@@ -42,28 +42,28 @@ const script = `
   @created = (cs List[Text]) -> {
     List.map(cs) (c Text) -> {
       m Meta = Meta(created: c)
-      t = (created: m.created ?? "")
+      ...t = (created: m.created ?? "")
       t.created
     }
   }
   @branchTuple = (c Text) -> {
     r Text = if c == "" { "none" } else {
-      t = (created: c, n: 1)
+      ...t = (created: c, n: 1)
       t.created
     }
     return r
   }
   @lambdaTuple = (cs List[Text]) -> List.map(cs) (c Text) -> {
-    t = (c, k: 2)
+    ...t = (c, k: 2)
     t.k
   }
   @filtered = (cs List[Text]) -> List.filter(cs) (c Text) -> {
-    t = (c, k: Text.size(c))
+    ...t = (c, k: Text.size(c))
     t.k > 1
   }
   @localTuple = (c Text) -> {
     f = (x Text) -> {
-      t = (created: x)
+      ...t = (created: x)
       t.created
     }
     return f(c)
