@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-blocked: design
 ---
 # Codegen decides nothing: the inventory, and the check that holds it
 
