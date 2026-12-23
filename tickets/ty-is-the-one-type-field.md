@@ -1,7 +1,7 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
-depends_on: a-bind-is-one-node-its-type-always-set, codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding, the-tree-contract-and-its-check
+depends_on: codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding, the-tree-contract-and-its-check
 ---
 # `ty` is the one type field
 

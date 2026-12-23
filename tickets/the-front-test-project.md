@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-depends_on: a-bind-is-one-node-its-type-always-set
 assigned: Chriss-Mac-mini
 ---
 # The `front` test project

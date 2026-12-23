@@ -1,7 +1,7 @@
 ---
 created: 2026-12-15
-depends_on: a-bind-is-one-node-its-type-always-set, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
+depends_on: the-tree-contract-and-its-check
 ---
 # Codegen reads a param's and a bind's type from its binding
 
