@@ -9,9 +9,9 @@
 // written one, absorbs the rest of its union.
 
 import { inferType } from './type_infer.js';
-import { intern, members as encMembers, unionOf, fnOf } from './type_enc.js';
+import { intern, members as encMembers, unionOf, fnOf, hasRun } from './type_enc.js';
 import { fnSignatureForm } from './codegen/fn_signature.js';
-import { isShapeEnc } from './shape_holds.js';
+import { isShapeEnc, holdsTuple } from './shape_holds.js';
 import { typedBind, untypedBind } from './ast.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
@@ -152,7 +152,7 @@ const tupleCalls = (body) => {
   const scan = (n) => {
     if (!n || typeof n !== 'object' || n.type === 'Function') return;
     if (Array.isArray(n)) { n.forEach(scan); return; }
-    if (typedBind(n) && n.typeNameEnc === 'Tuple' && typeof n.name === 'string') {
+    if (typedBind(n) && holdsTuple(n) && typeof n.name === 'string') {
       const v = n.value?.type === 'AsExpr' ? n.value.expr : n.value;
       out.set(n.name, out.has(n.name) || !['FunctionCallExpr', 'DotCallExpr'].includes(v?.type) ? null : v);
     }
@@ -182,13 +182,14 @@ export function returnShapes(fn, forward = null) {
     // A spread of a value of a known shape gives that shape's slots; of any other, none known.
     const spreadSlots = (f) => {
       const t = f.expr ? f.expr.ty ?? inferType(f.expr, env) : nameTy(f, f.name, env);
-      if (!isShapeEnc(t)) return null;
+      // A run's count is known only as it runs.
+      if (!isShapeEnc(t) || hasRun(t)) return null;
       return (Array.isArray(t) ? t : [t]).flatMap(e => (e !== null && typeof e === 'object' && !Array.isArray(e)
         ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc }))
         : [{ name: null, typeEnc: e }]));
     };
-    // A reply of one Tuple (a rest param's) is its values, of no shape known here.
-    const soleTuple = fields.length === 1 && fields[0].positional && !fields[0].spread && fieldTypeEnc(fields[0], env) === 'Tuple';
+    // A reply of one tuple holding a run (a rest param's) is its values, of no shape known here.
+    const soleTuple = fields.length === 1 && fields[0].positional && !fields[0].spread && hasRun(fieldTypeEnc(fields[0], env));
     if (soleTuple || fields.some(f => f.rest || (f.spread && !spreadSlots(f)))) opaque = true;
     // A reply of one value typed by a shape (a call's reply, an \`if\` of calls) is its values: a
     // call passes its tuple on (notes/every-name-is-typed-2026-12-08.md).

@@ -12,7 +12,7 @@ import { argForParam } from '../../call_args.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
-import { heldTy, nameTy } from '../../shape_holds.js';
+import { heldTy, nameTy, isTupleTy, holdsTuple } from '../../shape_holds.js';
 import {
   inferLiteralType,
   buildSSAEnv,
@@ -329,7 +329,7 @@ function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, line
 // A bind of a call on an instance this generic path reaches (one a class holds, say): its packed
 // reply's one value; a Tuple bind keeps it whole. \`code\` is generated first: it marks the reply.
 function oneOfInstance(code, s) {
-  if (packedReplies.get(s.value) !== 'instance' || (typedBind(s) && s.typeNameEnc === 'Tuple')) return code;
+  if (packedReplies.get(s.value) !== 'instance' || (holdsTuple(s))) return code;
   return `bv_object_one(${code}, ${erlString(s.name)})`;
 }
 
@@ -636,14 +636,14 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         }
         lines.push(`${I}${varName} = ${erlString(actorName.toLowerCase())},`);
       } else if (typedBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
-        if (s.typeNameEnc === 'Tuple') {
+        if (isTupleTy(s.typeNameEnc)) {
           lines.push(`${I}${varName} = ${genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx)},`);
         } else {
           lines.push(`${I}${varName} = ${erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
         }
       } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
         lines.push(`${I}${varName} = ${erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
-      } else if (typedBind(s) && s.typeNameEnc === 'Tuple' && s.value?.type === 'ObjectConstructor') {
+      } else if (holdsTuple(s) && s.value?.type === 'ObjectConstructor') {
         lines.push(`${I}${varName} = ${genExpr(ctx, s.value, typeEnv, stmtCtx)},`);
       } else if (typedBind(s) && s.value?.type === 'ObjectConstructor') {
         lines.push(`${I}${varName} = bv_object_one(${genExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
@@ -656,7 +656,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // A call through a function value: a Tuple bind keeps its reply whole (a reply that
         // forwards it); any other binds its one value.
         const reply = genErlLambdaVarCall(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${typedBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
+        lines.push(`${I}${varName} = ${holdsTuple(s) ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'FunctionCallExpr') {
         lines.push(`${I}${varName} = bv_object_one(${genFunctionCallExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
       } else if (s.value?.type === 'Function') {
@@ -687,7 +687,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         (s.value.object.type === 'Identifier' && stmtCtx.childActorRefs?.has(s.value.object.name))
       )) {
         const reply = genChildDotCallAwait(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${typedBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
+        lines.push(`${I}${varName} = ${holdsTuple(s) ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier'
           && (stmtCtx.childActorRefs?.has(s.value.object.name) || heldHere(ctx, s.value.object))) {
         // Bare field read on a child actor: v = c.val — same shape as no-args DotCallExpr
@@ -697,7 +697,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // Self-spawned PID: the dispatch awaits and packs the reply. A Tuple bind keeps it whole;
         // any other binds its sole positional.
         const reply = genExpr(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${typedBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
+        lines.push(`${I}${varName} = ${holdsTuple(s) ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'DotCallExpr') {
         // Use genDotCallAwait for remote calls that return values
         const dotObj = s.value.object;
@@ -705,7 +705,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         const needsAwait = isPloverAddressed(s.value)
           || (dotObjName && (ctx.remoteInstanceVars.has(dotObjName) || holdsAddress(ctx, dotObj)))
           || refFieldInvocationErl(ctx, dotObj, s.value.method)?.discipline === 'callback';
-        if (needsAwait && typedBind(s) && s.typeNameEnc === 'Tuple') {
+        if (needsAwait && holdsTuple(s)) {
           lines.push(`${I}${varName} = ${genDotCallAwait(ctx, s.value, typeEnv, stmtCtx)},`);
         } else if (needsAwait) {
           lines.push(`${I}${varName} = bv_object_one(${genDotCallAwait(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
@@ -1458,7 +1458,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   // A slot of Anything or a union: a positional arg held as what its tag says it is (bv_dyn_).
   const dyn = (expr, p, at) => (message && typeof at === 'number' && isDynamicTy(p.typeEnc) && !p.ref ? `bv_dyn_(${expr}, bv_pos_tag_(${message}, S_pos, S_named, ${at}))` : expr);
   const wrapParam = (expr, p, at) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
-    : p.typeEnc === 'Tuple' && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
+    : isTupleTy(p.typeEnc) && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
     : builtByClass(p) ? dyn(`bv_held_pid_(${expr})`, p, at) : dyn(expr, p, at);
   const typeEnv = new Set(params.map(p => p.name));
   // An expression default runs only when the arg is missing.
@@ -1475,7 +1475,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const posAt = new Map();
   let k = 0;
   for (const p of params) if (p.positional && !p.rest) posAt.set(p, k++);
-  const soleTuple = !rest && k === 1 && !named && params.some(p => p.positional && p.typeEnc === 'Tuple' && !p.ref && !p.defaultValue);
+  const soleTuple = !rest && k === 1 && !named && params.some(p => p.positional && isTupleTy(p.typeEnc) && !p.ref && !p.defaultValue);
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) continue;
     if (p.positional) {
@@ -1595,7 +1595,7 @@ function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
       if (raw.includes('self_send(')) {
         const t = heldTy(f.expr);
         // One replying a Tuple (a rest param's) gives that Tuple, held as one is.
-        if (f.expr.type === 'FunctionCallExpr' && t === 'Tuple') return wireWrap(`bv_object_pack(${raw})`);
+        if (f.expr.type === 'FunctionCallExpr' && isTupleTy(t)) return wireWrap(`bv_object_pack(${raw})`);
         return wireWrap(f.expr.type === 'FunctionCallExpr' && t !== undefined && t !== null && isDynamicTy(t) ? `bv_re_held_(${raw})` : erlOneOf(ctx, raw));
       }
       // A member read of an instance (\`b.label\`) is a message to it, its reply packed: its one
@@ -1664,7 +1664,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   if (spread) {
     const t = spread.binding?.ty ?? (spread.value ? heldTy(spread.value) : undefined);
     // Its tags reduced, as a reply's are: a names-only shape's is its map.
-    return t !== undefined && t !== null && t !== 'Tuple' && !isDynamicTy(t) ? `bv_reduce_ty_(${erlSlotTag(ctx, t, null)})` : null;
+    return t !== undefined && t !== null && !isTupleTy(t) && !isDynamicTy(t) ? `bv_reduce_ty_(${erlSlotTag(ctx, t, null)})` : null;
   }
 
   const pos = fields.filter(f => f.positional);
@@ -1685,9 +1685,9 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   const mixed = pos.length > 0 && named.length > 0;
   const slotTag = (t, varName, inReply) => {
     // A Tuple, by its shape, read from its value by name (src/tuple_slots.js names one built in place).
-    if (t === 'Tuple' && varName) return `bv_object_ty_(${readValue(varName)})`;
+    if (isTupleTy(t) && varName) return `bv_object_ty_(${readValue(varName)})`;
     // One built in the reply (`if (c) () else (1, 2)`), from the reply's value.
-    if (t === 'Tuple' && inReply) return `bv_object_ty_(${inReply})`;
+    if (isTupleTy(t) && inReply) return `bv_object_ty_(${inReply})`;
     if (!isDynamicTy(t)) return erlJson(erlTypeTag(ctx, t));
     if (!varName) return reply && inReply ? erlTyOf(ctx, t, inReply) : null;
     return erlTyOf(ctx, t, readValue(varName));

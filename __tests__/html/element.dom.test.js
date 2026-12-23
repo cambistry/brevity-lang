@@ -903,10 +903,10 @@ describe('HTML element compile — geometry / scroll / focus / cloning', () => {
     `)).not.toThrow();
   });
 
-  it('div.bounding_client_rect() compiles — a tuple return', () => {
+  it('div.bounding_client_rect() compiles — a tuple return, held by its spread', () => {
     expect(() => compileWithHTML(`
       use HTML::div
-      @test. = { d = div(); r = d.bounding_client_rect() }
+      @test. = { d = div(); ...r = d.bounding_client_rect() }
     `)).not.toThrow();
   });
 

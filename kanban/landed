@@ -898,3 +898,4 @@ declared-marks-only-a-written-type
 compile-errors-are-front-tests
 tuple-is-no-type
 the-lowered-tree-names-each-function-value-s-arm
+no-tuple-in-the-typer-codegen-runtimes-or-wire

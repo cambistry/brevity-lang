@@ -153,7 +153,9 @@ export const REFUSED = [
   { read: /^a call of two values( on an instance)?$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "'w()' replies 2 values, and this takes one value" },
   { read: /^a call of two values$/, form: /^named$/, place: /./, error: "'pair()' replies 2 values, and this takes one value" },
   { read: /^a call of two values on an instance$/, form: /^named$/, place: /./, error: "'bx.pair()' replies 2 values, and this takes one value" },
-  { read: /^a call of two values/, form: /^bound$/, place: /./, error: "replies 2 values, and a bind takes one. Take them apart: 'a, b = …'" },
+  { read: /replying its rest param$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "'w()' replies 2 values, and this takes one value" },
+  { read: /replying its rest param$/, form: /^named$/, place: /./, error: "'wa()' replies 2 values, and this takes one value" },
+  { read: /^a call of two values|replying its rest param$/, form: /^bound$/, place: /./, error: "replies 2 values, and a bind takes one. Take them apart: 'a, b = …'" },
 ];
 // Any other read of several values is refused where one value is asked for: a named field takes
 // one value, an untyped bind needs a type.
@@ -235,10 +237,11 @@ export const HARVESTED = [
   { name: 'a rest param in parens', tuple: true,
     params: '(...xs)', expr: '(xs)', type: null,
     arg: '5, "x"', re: [5, 'x'], ty: ['Integer', 'Text'], wire: { args: [5, 'x'], ty: ['Integer', 'Text'] }, note: 'as a rest param' },
-  { name: "a call of a lambda replying its rest param", tuple: true,
+  // Its reply is its args' slots, typed by them: several values, as a call of two is.
+  { name: "a call of a lambda replying its rest param",
     local: 'wa = (...a) -> a', expr: 'wa(3, "q")', type: null,
     re: [3, 'q'], ty: ['Integer', 'Text'], note: 'as its braced form; ty from the args' },
-  { name: "a call of a braced lambda replying its rest param", tuple: true,
+  { name: "a call of a braced lambda replying its rest param",
     local: 'wa = (...a) -> { return a }', expr: 'wa(4, "r")', type: null,
     re: [4, 'r'], ty: ['Integer', 'Text'], note: 'ty from the args' },
 

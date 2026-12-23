@@ -29,7 +29,7 @@ import {
   erlTypeTag,
 } from './types.js';
 import { isFunctionValue, isOneValue, oneTy } from '../../type_infer.js';
-import { held, heldTy, nameTy } from '../../shape_holds.js';
+import { heldTy, nameTy, isTupleTy, holdsTuple } from '../../shape_holds.js';
 import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
@@ -70,18 +70,18 @@ function erlArgHelpers(ctx, typeEnv, sCtx) {
     const raw = a.expr && erlOwnCall(ctx, a.expr) ? erlOneCall(ctx, a.expr, typeEnv, sCtx)
       : a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
     // A Tuple as its entries, which a lone one's are the args of (notes/object-model-2026-12-02.md).
-    if (argType(a) === 'Tuple') return `bv_object_wire(${raw})`;
+    if (isTupleTy(argType(a))) return `bv_object_wire(${raw})`;
     // Else as held: the request puts it in its wire form as it leaves (bv_op_msg_).
     return raw;
   };
   // A union or `Anything` arg is tagged from its value, read again only when it is a name.
   // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
-  const argTag = a => (argType(a) === 'Tuple' && (!a.expr || a.expr.type === 'Identifier'))
+  const argTag = a => (isTupleTy(argType(a)) && (!a.expr || a.expr.type === 'Identifier'))
     // A Tuple is tagged with its shape (bv_object_ty_).
     ? `bv_object_ty_(${a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)})`
     : a.expr?.grantOf ? erlString(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, ctx.depAliases)}`) : erlSlotTag(ctx, argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
     ? (a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name)) : null);
-  const argIsTuple = a => argType(a) === 'Tuple';
+  const argIsTuple = a => isTupleTy(argType(a));
   return { argVal, argTag, argIsTuple };
 }
 
@@ -330,7 +330,7 @@ export function erlCallArgTyped(ctx, pos, named = []) {
   const binds = [];
   const slot = ([node, code]) => {
     const t = node && Object.hasOwn(node, 'ty') ? node.ty : node?.type === 'Function' ? undefined : heldTy(node) ?? inferLiteralType(node);
-    if (t !== undefined && !isDynamicTy(t) && t !== 'Tuple') return [code, erlSlotTag(ctx, t, null)];
+    if (t !== undefined && !isDynamicTy(t) && !isTupleTy(t)) return [code, erlSlotTag(ctx, t, null)];
     const v = `CallArg${erlArgSeq.next()}_`;
     binds.push(`${v} = ${code}`);
     return [v, erlSlotTag(ctx, t ?? 'Anything', v)];
@@ -373,7 +373,7 @@ const packed = (expr, kind, code) => { packedReplies.set(expr, kind); return cod
 // known; else as it came.
 function packTyped(ctx, expr, code) {
   const t = heldTy(expr);
-  return t !== undefined && t !== null && t !== 'Tuple' && !isDynamicTy(t) ? `bv_object_typed_(${code}, ${erlSlotTag(ctx, t, null)})` : `bv_object_pack(${code})`;
+  return t !== undefined && t !== null && !isTupleTy(t) && !isDynamicTy(t) ? `bv_object_typed_(${code}, ${erlSlotTag(ctx, t, null)})` : `bv_object_pack(${code})`;
 }
 
 // A List function's call of its function on its values: the reply's one value, read from its
@@ -1192,7 +1192,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     }
     // Nothing says what an untyped local holds (a reply, say): read the field off
     // whatever value it is, as JS does.
-    const untyped = objStaticType === undefined || objStaticType === null || objStaticType === 'Anything' || objStaticType === 'Tuple';
+    const untyped = objStaticType === undefined || objStaticType === null || objStaticType === 'Anything' || isTupleTy(objStaticType);
     if (untyped && (expr.object?.type === 'Identifier' || expr.object?.type === 'DotAccessExpr')) {
       return `bv_dot_(${erlString(expr.property)}, ${genExpr(ctx, expr.object, typeEnv, sCtx)})`;
     }
@@ -1507,7 +1507,7 @@ export function holdsAddress(ctx, node) {
   // body that made it or in a lambda that captured it.
   const made = b.decl?.value;
   if (made?.type === 'FunctionCallExpr' && made.callee?.type === 'Identifier' && ctx.dependencyNames?.has(made.callee.name) && !ctx.destructuredMembers?.has(made.callee.name)) return true;
-  const t = b.ty === undefined ? undefined : held(b.ty);
+  const t = b.ty;
   // One typed as a dependency's instance (\`f = mk()\`, mk replying a \`File\`) holds its address.
   return t === null || t === 'Anything' || !!ctx.dependencyTypes?.has(t) || (!!ctx.remoteClassNames?.has(t) && !ctx.actorInfo?.has(t));
 }

@@ -2,7 +2,7 @@ import { localNames } from '../local_names.js';
 // types.js — Pure helpers and type utilities for Rust codegen
 import { INT_TYPE, intFromValue, intToValue, isIntValue } from './int_repr.js';
 import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
-import { findBinding, rustNameTy } from '../../shape_holds.js';
+import { findBinding, rustNameTy, isTupleTy, holdsTuple } from '../../shape_holds.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
@@ -45,8 +45,6 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     if expected.starts_with('[') {
         return bv_from_str(expected).map(|e| tag_fits(tag, &e)).unwrap_or(false);
     }
-    // A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.
-    if expected == "Tuple" && (tag.is_object() || (tag.is_array() && !bv_is_tagged(tag))) { return true; }
     tag.as_str().map(|a| type_member_of(a, expected)).unwrap_or(false)
 }
 
@@ -1320,7 +1318,7 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
         .or_else(|| {
             let types: Vec<&(&str, &str)> = m.iter().filter(|e| e.0 != "null").collect();
             let wire_of_type = types.len() == 1 && types[0].0.starts_with(':') && pick("null").is_some();
-            if (k == "List" || (k == "Tuple" && v.is_object())) && wire_of_type { Some(types[0]) } else { None }
+            if (k == "List" || (k.is_empty() && v.is_object())) && wire_of_type { Some(types[0]) } else { None }
         })
         .or_else(|| pick("*"));
     if let Some(e) = hit { return bv_tag_value(e.1); }
@@ -1333,6 +1331,8 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
             bv_list_tag(a.iter().map(|x| bv_ty_of(x, &el)).collect())
         }
         Value::Object(o) if o.contains_key("__type") => json!(k),
+        // A tuple's named slots, each its own.
+        Value::Object(o) => Value::Object(o.iter().map(|(x, v)| (x.clone(), bv_ty_of(v, &[]))).collect()),
         _ => json!(k),
     }
 }
@@ -1452,7 +1452,7 @@ export function rustArgTag(t, valueExpr) {
 
 export function rustSlotTag(t, valueExpr) {
   // A Tuple is tagged with its shape, its entries' tags, never a name (notes/tuple-2026-12-06.md).
-  if (t === 'Tuple' && valueExpr) return `bv_object_ty(&${valueExpr})`;
+  if (isTupleTy(t) && valueExpr) return `bv_object_ty(&${valueExpr})`;
   if (!isDynamicTy(t)) { const tag = rustTypeTag(t); return tag ? JSON.stringify(tag) : 'null'; }
   return valueExpr ? rustTyOf(t, valueExpr) : 'null';
 }
@@ -1652,7 +1652,7 @@ const isInstanceSend = (expr) => /^\{ let _inst = [\s\S]*_dispatch_at\([^;]*\) \
 function toJsonValue(expr, brevityType) {
   if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr) || isInstanceSend(expr)) return expr;
   // A Tuple is held as a BvObject or a Value; either is a Value here.
-  if (brevityType === 'Tuple') return `bv_val(&(${expr}))`;
+  if (isTupleTy(brevityType)) return `bv_val(&(${expr}))`;
   // Element-returning list helpers always produce a Value (Value::Null on
   // out-of-range, Value::* otherwise). Inference reports the element's type
   // (Integer/Decimal/Text/...), but the runtime call already yields Value —
@@ -1769,7 +1769,7 @@ function outerRead(expr) {
 // it (bv_cell_put_object).
 function cellInsert(name, val, t) {
   // The value first: it may read the state, or call through \`self\`.
-  if (t === 'Tuple') return `{ let _o = (${val}).bv_object(); bv_cell_put_object(&mut self.state, "${stateKey(name)}", _o); }`;
+  if (isTupleTy(t)) return `{ let _o = (${val}).bv_object(); bv_cell_put_object(&mut self.state, "${stateKey(name)}", _o); }`;
   return `{ let _v = ${forceJsonWrap(toJsonValue(val, t))}; self.state.insert("${stateKey(name)}".to_string(), _v); }`;
 }
 
@@ -1864,7 +1864,7 @@ function analyzeFunctions(body, mutableVars) {
 
     // s = (fn: (x Integer) -> …) — a tuple of functions only, in parens or bare
     // (A bind with no type of a tuple binds it whole: notes/tuple-is-a-form-2026-12-07.md.)
-    if (((typedBind(s) && s.typeNameEnc === 'Tuple') || untypedBind(s)) && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
+    if (((holdsTuple(s)) || untypedBind(s)) && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
       if (isFunctionOnlyConstructor(s.value)) {
         skipSet.add(i);
         const sc = new Map();
@@ -1968,6 +1968,8 @@ function needsJsonWrap(expr) {
 function convertBranchExpr(raw, expr, targetType, brevityType) {
   // A branch that names a local takes a copy: the local is still read after the \`if\`.
   if (expr.type === 'Identifier' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(raw) && targetType !== 'Value') return `${raw}.clone()`;
+  // A tuple, made a Value with its layout beside it (bv_tuple_value), so it's split again as it was.
+  if (targetType === 'Value' && isTupleTy(brevityType)) return `bv_tuple_value(&(${raw}).bv_object())`;
   // A literal widened to a Float (a Decimal one into \`Integer | Float\`) is made a Value as a Float is.
   if (targetType === 'Value' && brevityType === 'Float' && /Literal$/.test(expr.type)) return toJsonValue(raw, 'Float');
   if (targetType === 'Value' && expr.type === 'IntLiteral') return intToValue(raw);
@@ -2020,7 +2022,7 @@ function needsObject(actor) {
       if (s.type === 'DestructureAssign') return true;
       if (untypedBind(s) && s.value.type === 'IndexExpr') return true;
       if (untypedBind(s) && s.value.type === 'Function') return true;
-      if (typedBind(s) && s.typeNameEnc === 'Tuple') return true;
+      if (holdsTuple(s)) return true;
       if (typedBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
       if (untypedBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
       if (typedBind(s) && s.value.type === 'FunctionCallExpr') return true;

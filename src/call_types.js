@@ -1,5 +1,6 @@
 import { returnShapes, mergeShapes, withTailReply, lambdaLocals, bodied, docReturnShapes, ownCallShapes } from './return_shapes.js';
-import { isUnion, isInstance, ownNames, isShape, isNamedEntries, fnSignature, isSelf } from './type_enc.js';
+import { isUnion, isInstance, ownNames, isShape, isNamedEntries, fnSignature, isSelf, isRun, hasRun } from './type_enc.js';
+import { isShapeEnc, holdsTuple } from './shape_holds.js';
 import { receiverClassesBy, classEncIn } from './receiver_classes.js';
 import { typedBind } from './ast.js';
 
@@ -91,8 +92,8 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     return names?.length === 1 ? byName.get(names[0]) ?? null : null;
   };
   const classOfConstruction = (v) => (v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && byName.get(v.callee.name)?.name ? byName.get(v.callee.name) : null);
-  // A Tuple's slot is tagged by what it holds, as its value says.
-  const known = (t) => t !== undefined && t !== 'Anything' && t !== 'Tuple' && !isUnion(t);
+  // A tuple's slot, or a run's, is tagged by what it holds, as its value says.
+  const known = (t) => t !== undefined && t !== 'Anything' && !isShapeEnc(t) && !isRun(t) && !isUnion(t);
   const fieldsOf = (shape) => {
     if (!shape || shape.orSelf || shape.opaque || shape.alternatives.length !== 1) return null;
     const [only] = shape.alternatives;
@@ -114,8 +115,8 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
   // A call's reply as its type gives it (src/typing.js): one value, or a shape's entries.
   const tyShape = (v) => {
     const t = (v?.type === 'AsExpr' ? v.expr : v)?.ty;
-    // A tuple of entries unknown is tagged by its values, as they were made.
-    if (t === undefined || t === null || t === 'Tuple') return null;
+    // A tuple holding a run is tagged by its values, as they were made.
+    if (t === undefined || t === null || hasRun(t)) return null;
     const slots = (isShape(t) ? t : [t]).flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc })) : [{ name: null, typeEnc: e }]));
     return { alternatives: [slots], orSelf: false, opaque: false };
   };
@@ -192,7 +193,7 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
       if ((n.type === 'Assign' || n.type === 'StateAssign') && typeof n.name === 'string') {
         const ks = classesOfType(n.typeNameEnc);
         bind(n.name, ks.length ? ks : [classOfConstruction(n.value)].filter(Boolean));
-        if (typedBind(n) && n.typeNameEnc === 'Tuple') objects.set(n.name, n.value);
+        if (typedBind(n) && holdsTuple(n)) objects.set(n.name, n.value);
       }
       for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
     };
@@ -224,7 +225,7 @@ export function replyFieldsOf(fn) {
   const re = fnSignature(fn.ty)?.re;
   if (!Array.isArray(re) || isUnion(re) || !re.length || re.some(isSelf)) return null;
   const only = re.flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc })) : [{ name: null, typeEnc: e }]));
-  // A Tuple's tag is its shape, which only its value gives (notes/tuple-2026-12-06.md).
-  if (!only.every(x => x.typeEnc !== undefined && x.typeEnc !== 'Anything' && x.typeEnc !== 'Tuple' && !isUnion(x.typeEnc))) return null;
+  // A tuple's tag is its shape, which only its value gives (notes/tuple-2026-12-06.md); a run's too.
+  if (!only.every(x => x.typeEnc !== undefined && x.typeEnc !== 'Anything' && !isShapeEnc(x.typeEnc) && !isRun(x.typeEnc) && !isUnion(x.typeEnc))) return null;
   return only.map(x => (x.name ? { key: x.name, typeEnc: x.typeEnc } : { positional: true, typeEnc: x.typeEnc }));
 }

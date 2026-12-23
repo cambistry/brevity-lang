@@ -2,7 +2,7 @@ import { armOf, lambdaIdent, lambdaValue, overloadIdent } from '../send_scopes.j
 import { sendTail, fromField, selfScope } from './send_from.js';
 import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
-import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy, isTupleTy, holdsTuple } from '../../shape_holds.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn, isList as isListEnc, isInstance } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
@@ -517,10 +517,10 @@ function branchBindValue(ctx, s) {
   // The value is the send itself, not arithmetic on what sends gave back.
   if (/^this\.#(childSend|send)\(/.test(code)) {
     const reply = `BvObject.pack(await ${code})`;
-    return typedBind(s) && s.typeNameEnc === 'Tuple' ? `BvObject.whole(${reply})` : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
+    return holdsTuple(s) ? `BvObject.whole(${reply})` : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
   }
   if (!CALL_LIKE.has(s.value.type)) return code;
-  return typedBind(s) && s.typeNameEnc === 'Tuple' ? `BvObject.whole(${code})` : `BvObject.one(${code}, ${JSON.stringify(s.name)})`;
+  return holdsTuple(s) ? `BvObject.whole(${code})` : `BvObject.one(${code}, ${JSON.stringify(s.name)})`;
 }
 
 // A block's binds are its own: reads inside it see them, and the enclosing
@@ -845,7 +845,7 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
       emitBinding(s.name, tmpVar)
     );
   }
-  if (s.typeNameEnc === 'Tuple') {
+  if (isTupleTy(s.typeNameEnc)) {
     // A call's reply, bound whole (BvObject.whole).
     if (s.value.type === 'DotCallExpr') return emitBinding(s.name, `BvObject.whole(BvObject.pack(await ${genExpr(ctx, s.value)}))`);
     if (CALL_LIKE.has(s.value.type)) return emitBinding(s.name, `BvObject.whole(${genExpr(ctx, s.value)})`);

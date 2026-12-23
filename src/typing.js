@@ -23,12 +23,9 @@ import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import {
   intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
-  genericOf, unionOf, members, replyUnionOf, isUnion, show,
+  genericOf, unionOf, members, replyUnionOf, isUnion, show, isRun, runType, REST_RUN, hasRun, slotAt, slotOf,
 } from './type_enc.js';
 
-// A tuple of entries no declaration gives: a rest param's, and what the compiler holds a whole
-// reply in (src/as_check.js).
-const TUPLE = 'Tuple';
 
 // The statements a body holds; any other node a walk meets is a value.
 const STATEMENTS = new Set([
@@ -41,10 +38,10 @@ const STATEMENTS = new Set([
 // What leaves instead of giving a value: a branch ending in one gives its `if` none.
 const LEAVES = new Set(['NoMatch', 'Fail', 'Decline', 'LabelInvoke']);
 // The types of values that aren't called: a scalar's, a tuple's.
-const VALUE_TYPES = new Set(['Integer', 'Text', 'Boolean', 'Decimal', 'Float', 'Blob', 'GraphemeText', 'Timestamp', 'Duration', TUPLE]);
+const VALUE_TYPES = new Set(['Integer', 'Text', 'Boolean', 'Decimal', 'Float', 'Blob', 'GraphemeText', 'Timestamp', 'Duration']);
 const isListTy = (t) => Array.isArray(t) && t[0] === '%t' && t[1] === 'List';
 // A value that isn't a function, as an error names it: `an Integer`, `a tuple`, `a List`.
-const shownValue = (t) => (isShape(t) || t === 'Tuple' ? 'a tuple' : isListTy(t) ? 'a List' : `${/^[AEIOU]/.test(t) ? 'an' : 'a'} ${t}`);
+const shownValue = (t) => (isShape(t) ? 'a tuple' : isListTy(t) ? 'a List' : `${/^[AEIOU]/.test(t) ? 'an' : 'a'} ${t}`);
 const COMPARISONS = new Set(['==', '!=', '===', '!==', '<', '>', '<=', '>=']);
 // Nodes that hold others and are no value of their own.
 const HOLDERS = new Set(['IfBranch', 'NamedArgsBag', 'TypeField', 'AsClause']);
@@ -57,11 +54,11 @@ const boundNames = new WeakMap();
 export const typed = (node, ty) => { if (ty !== undefined) set(node, 'ty', ty); return node; };
 
 // A reply's entry list as one value: a one-entry positional list is its type
-// (notes/plover-one-slot-tuple-2026-12-09.md). A tuple of entries unknown is itself.
-export const collapse = (shape) => (shape === undefined || shape === TUPLE ? shape
-  : shape.length === 1 && !isNamedEntries(shape[0]) ? shape[0] : intern(shape));
-// A value's entry list: a tuple's own (one of entries unknown, itself), any other value's one entry.
-const tupleOf = (ty) => (ty === undefined || ty === TUPLE ? ty : isShape(ty) ? ty : [ty]);
+// (notes/plover-one-slot-tuple-2026-12-09.md). A run of slots is no one value: a list of it stays.
+export const collapse = (shape) => (shape === undefined ? shape
+  : shape.length === 1 && !isNamedEntries(shape[0]) && !isRun(shape[0]) ? shape[0] : intern(shape));
+// A value's entry list: a tuple's own, any other value's one entry.
+const tupleOf = (ty) => (ty === undefined ? ty : isShape(ty) ? ty : [ty]);
 // A spread's entries, in its place among \`pos\` and \`named\`.
 const spreadInto = (pos, named, t) => {
   const spread = tupleOf(t);
@@ -250,7 +247,8 @@ class Typer {
     const named = {};
     for (const p of params || []) {
       const t = this.paramTy(p);
-      if (p.positional === false) named[p.key || p.name] = t; else pos.push(t);
+      if (p.rest) pos.push(REST_RUN);
+      else if (p.positional === false) named[p.key || p.name] = t; else pos.push(t);
     }
     return entries(pos, named);
   }
@@ -275,7 +273,8 @@ class Typer {
     // Typed with a constructor profile or an interface, which have no encoding
     // (a-constructor-profile-or-interface-as-a-param-s-type): an actor.
     if (p.typeKind === 'ctor' || p.typeKind === 'iface') return 'Actor';
-    if (p.rest) return TUPLE;
+    // A rest: its caller's args, a run of slots each tagged as it came.
+    if (p.rest) return intern([REST_RUN]);
     return this.hints.get(p);
   }
 
@@ -312,9 +311,8 @@ class Typer {
       const clauses = this.overloads(d).map(f => this.fnType(f));
       ty = clauses.includes(undefined) ? undefined : clauses.length === 1 ? clauses[0] : intern(fnOf(clauses.flatMap(fnSignatures)));
     }
-    // A bind held as a `Tuple` (src/as_check.js: a call's whole reply), or typed by inference
-    // (src/validate.js typeBind), is its value's.
-    else if (declaredBind(d) && d.typeNameEnc !== undefined && d.typeNameEnc !== TUPLE) { ty = d.typeNameEnc; declared = true; }
+    // A bind's written type; one typed by inference (src/validate.js typeBind) is its value's.
+    else if (declaredBind(d) && d.typeNameEnc !== undefined) { ty = d.typeNameEnc; declared = true; }
     else if (typedBind(d)) ty = this.valueTy(d.value);
     else if (untypedBind(d) || d.type === 'StateAssign') {
       if (d.value?.type === 'Function' && typeof d.name === 'string') boundNames.set(d.value, d.name);
@@ -324,8 +322,6 @@ class Typer {
     // declared with its type alone (`n Integer`).
     // One the file binds with no type written (\`p = (1, k: "a")\`) is its value's, as a body's is.
     else if (d.typeUnknown && d.typeNameEnc === 'Anything' && !d.isRef && this.cellValue(d) !== undefined) ty = this.valueTy(this.cellValue(d));
-    // One holding a call's whole reply, for a destructure the file writes, the same.
-    else if (d.typeNameEnc === TUPLE && !d.isRef && this.cellValue(d) !== undefined) ty = this.valueTy(this.cellValue(d));
     else if (d.type === 'RefDecl' || d.type === 'StateVarDecl' || d.type === 'BareTypeDecl' || ((d.isRef !== undefined || b.kind === 'cell') && 'typeNameEnc' in d)) { ty = d.typeNameEnc; declared = true; }
     else if (d.typeEnc !== undefined) { ty = this.paramTy(d); declared = !d.typeInferred; }
     else ty = this.paramTy(d);
@@ -464,7 +460,7 @@ class Typer {
       const valueOf = (f) => f.expr ?? f.value;
       // A field's `v as T` (its `typeEnc`, src/as_check.js lowerField) gives a T, as a last line's
       // does: its value is typed all the same.
-      const asTy = (f) => (f.typeEnc !== undefined && f.typeEnc !== 'Tuple' && !f.spread && !f.selfReturn ? f.typeEnc : undefined);
+      const asTy = (f) => (f.typeEnc !== undefined && !f.spread && !f.selfReturn ? f.typeEnc : undefined);
       const tyOf = (f) => {
         const t = valueOf(f) ? this.expr(valueOf(f), ctx) : f.binding ? this.nameTy(f, ctx) : undefined;
         return asTy(f) ?? t;
@@ -511,7 +507,10 @@ class Typer {
     const restSlots = () => {
       if (!Array.isArray(shape)) return undefined;
       const taken = (s.pattern || []).filter(q => q && !q.rest);
-      const pos = positional.slice(taken.filter(q => q.positional || q.discard).length);
+      // A run past the taken positionals stays, the rest's own.
+      const n = taken.filter(q => q.positional || q.discard).length;
+      const run = positional.findIndex(isRun);
+      const pos = run !== -1 && run < n ? [positional[run]] : positional.slice(n);
       const keys = new Set(taken.filter(q => !q.positional && !q.discard).map(q => q.key ?? q.name));
       const left = Object.fromEntries(Object.entries(named ?? {}).filter(([k]) => !keys.has(k)));
       return collapse(Object.keys(left).length ? [...pos, left] : pos);
@@ -520,9 +519,8 @@ class Typer {
       if (!it || (it.typeEnc !== undefined && !it.typeInferred)) continue;
       const slot = recursed ? RECURSING
         : s.type === 'ListDestructure' ? (isList(t) ? (it.rest ? t : listElement(t)) : undefined)
-        : t === TUPLE ? 'Anything'
         : it.rest ? restSlots()
-        : it.positional ? positional[it.idx] : named?.[it.key ?? it.name];
+        : it.positional ? (Array.isArray(shape) ? slotAt(shape, it.idx) : undefined) : (Array.isArray(shape) ? slotOf(shape, it.key ?? it.name) : undefined);
       this.slots.set(it, slot);
     }
     if (recursed) throw new Recursion();
@@ -610,8 +608,6 @@ class Typer {
         const named = {};
         for (const a of e.args || []) {
           const t = this.expr(a.expr ?? a.value, ctx);
-          // A spread of a tuple of no known shape builds one of none.
-          if (a.spread && tupleOf(t) === TUPLE) return TUPLE;
           if (a.spread) spreadInto(pos, named, t);
           else if (a.positional) pos.push(t); else named[a.key ?? a.name] = t;
         }
@@ -632,7 +628,13 @@ class Typer {
       // An attribute's value of parts (src/extract_passes.js): live text where a hole is one.
       case 'parts': this.children(e, ctx); return (e.parts || []).some(p => p?.type === 'closure_ref') ? '&Text' : 'Text';
       case 'text': case 'strinterp': case 'RequestFrom': this.children(e, ctx); return 'Text';
-      case 'ObjectMerge': this.children(e, ctx); return 'Tuple';
+      // A merge (\`...a, z: 3\`): its parts' slots, in order, a later name over an earlier.
+      case 'ObjectMerge': {
+        const pos = [];
+        const named = {};
+        for (const part of e.parts || []) spreadInto(pos, named, this.expr(part, ctx));
+        return collapse(entries(pos, named));
+      }
       case 'RegexLiteral': return 'Regex';
       // `super(…)` in a constructor block builds the base, and gives nothing.
       case 'SuperCall':
@@ -696,9 +698,10 @@ class Typer {
       case 'IndexExpr': {
         const recv = this.expr(e.object, ctx);
         if (typeof e.index === 'object') this.expr(e.index, ctx);
-        if (recv === TUPLE) return 'Anything';
         if (isList(recv)) return nullableElement(recv);
-        if (isShape(recv) && /^\d+$/.test(String(e.index))) return recv[Number(e.index)];
+        if (isShape(recv) && /^\d+$/.test(String(e.index))) return slotAt(recv, Number(e.index));
+        // A run's slot by a key or an index known when it runs: the run's type.
+        if (hasRun(recv)) return runType(recv.find(isRun));
         return undefined;
       }
     }
@@ -848,7 +851,7 @@ class Typer {
         const sigs = clauses.map(f => ({ args: this.paramsShape((f.params || []).filter(p => !p.rest)), rest: (f.params || []).some(p => p.rest), partial: (f.params || []).some(p => p.matchValues), clause: f }));
         if (!sigs.some(sg => sg.args === undefined)) return collapse(joinReplies(this.reachedSigs(sigs, e.args).map(sg => this.fnReply(sg.clause))));
       }
-      return collapse(joinReplies(clauses.map(f => this.fnReply(f))));
+      return collapse(this.byRest(joinReplies(clauses.map(f => this.fnReply(f))), fn, e.args));
     }
     const t = callee ? this.expr(callee, ctx) : undefined;
     // A function that may be null has nothing to call until a guard rules null out, as for a
@@ -910,6 +913,46 @@ class Typer {
     }
   }
 
+  // A reply holding its function's rest, at a call: the rest's run is the call's args past the
+  // fixed params, each typed as it's given (\`allOf(x, k: "y")\`, \`(Integer, k: Text)\`). A run of
+  // \`Anything\` is a rest's (src/type_enc.js REST_RUN).
+  byRest(reply, fn, args) {
+    if (reply === undefined || !(fn?.params || []).some(p => p.rest)) return reply;
+    const list = Array.isArray(args) ? args : args ? [args] : [];
+    const fixed = (fn.params || []).filter(p => !p.rest && p.positional !== false).length;
+    const keys = new Set((fn.params || []).filter(p => p.positional === false).map(p => p.key || p.name));
+    const pos = [];
+    const named = {};
+    let i = 0;
+    for (const a of list) {
+      if (a?.type === 'NamedArgsBag') {
+        for (const [k, v] of Object.entries(a.fields || {})) if (!keys.has(k)) named[k] = v?.ty;
+        continue;
+      }
+      const value = a?.expr && !a.type ? a.expr : a;
+      if (!a?.type && typeof a?.name === 'string' && !a.positional) { if (!keys.has(a.name)) named[a.name] = value?.ty; continue; }
+      if (i++ < fixed) continue;
+      if (a?.spread) spreadInto(pos, named, value?.ty); else pos.push(value?.ty);
+    }
+    const given = entries(pos, named);
+    if (given === undefined) return reply;
+    // The rest replied whole is the call's args; held in a slot, they're one value there, a
+    // tuple of one slot that slot's (\`withOne(5)\`, \`(Integer, Integer)\`).
+    const sub = (t, top = false) => {
+      if (!isShape(t)) return isUnion(t) ? intern(unionOf(members(t).map(m => sub(m, top)))) : t;
+      if (t.length === 1 && t[0] === REST_RUN) return top ? given : collapse(given);
+      const p = [];
+      const n = {};
+      for (const x of t) {
+        if (x === REST_RUN) spreadInto(p, n, given);
+        else if (isNamedEntries(x)) for (const [k, v] of Object.entries(x)) n[k] = sub(v);
+        else p.push(sub(x));
+      }
+      return entries(p, n);
+    };
+    return sub(reply, true);
+  }
+
   arg(value, param, ctx) {
     if (!value || typeof value !== 'object') return;
     // A shorthand arg (`f(:key)`): its name's binding's.
@@ -961,7 +1004,7 @@ class Typer {
       this.args(args, fns[0].params || [], ctx);
       // A function every path of which returns the actor (`inc!`) replies the receiver.
       if (typeof t === 'string' && method.endsWith('!') && fns.every(returnsOnlySelf)) return [t];
-      return joinReplies(fns.map(f => this.fnReply(f)));
+      return joinReplies(fns.map(f => this.byRest(this.fnReply(f), f, args)));
     }
     // A silent field's call (`s.dismiss.`) is of the field stored without its `.`, and replies nothing.
     const held = t === undefined ? undefined : this.fieldTy(t, method) ?? this.fieldTy(t, method.replace(/\.$/, ''));
@@ -1102,8 +1145,7 @@ class Typer {
   fieldTy(t, name) {
     if (t === 'Anything' || t === 'Actor') return 'Anything';
     if (isShape(t)) {
-      const named = t.find(isNamedEntries);
-      return /^\d+$/.test(name) ? t[Number(name)] : named?.[name];
+      return /^\d+$/.test(name) ? slotAt(t, Number(name)) : slotOf(t, name);
     }
     const decl = this.termOf(t);
     if (decl) return (decl.fields || []).find(f => f.name === name)?.paramTypeEnc;

@@ -1,7 +1,7 @@
-// A Tuple built in place in a slot that goes on the wire, a reply's field or a call's arg, is bound
-// to a Tuple local first, and the slot reads it: its tag is then its shape, read from the value by
-// name, on every target (notes/tuple-2026-12-06.md). A call isn't moved: a Tuple bind of a call
-// takes its whole reply.
+// A tuple built in place in a slot that goes on the wire, a reply's field or a call's arg, is bound
+// to a local first, and the slot reads it: its tag is then its shape, read from the value by name,
+// on every target (notes/tuple-2026-12-06.md). The local is typed by its value, its slots' types
+// (src/typing.js). A call isn't moved.
 
 import { nameCounter } from './name_counters.js';
 
@@ -11,7 +11,7 @@ export function bindTupleSlots(ast) {
   const built = (e) => e?.type === 'ObjectConstructor';
   const bind = (expr, pre) => {
     const name = `__tuple_slot${seq.next()}`;
-    pre.push({ type: 'Assign', declared: true, name, typeNameEnc: 'Tuple', value: expr });
+    pre.push({ type: 'Assign', name, value: expr });
     return { type: 'Identifier', name };
   };
   // The calls a statement makes directly: its own expression, a bind's value, a reply's fields.

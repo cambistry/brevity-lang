@@ -27,7 +27,7 @@ import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
 import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey } from './expressions.js';
-import { heldTy } from '../../shape_holds.js';
+import { heldTy, isTupleTy } from '../../shape_holds.js';
 import { localNames, bindLocalName } from '../local_names.js';
 import {
   buildSSAEnv,
@@ -203,7 +203,7 @@ function genReturnValue(ctx, expr, typeEnv, replyCtx, name = null) {
     const isLocalCall = expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
       && (ctx.lambdaVarNames.has(expr.callee.name) || ctx.actorFnNames.has(expr.callee.name));
     // One replying a Tuple (a rest param's) gives that Tuple, held as one is.
-    if (isLocalCall && expr.ty === 'Tuple') return `bv_object_pack(${code})`;
+    if (isLocalCall && isTupleTy(expr.ty)) return `bv_object_pack(${code})`;
     return isLocalCall ? erlOneOf(ctx, code) : code;
   } finally { ctx.bindName = savedBindName; }
 }

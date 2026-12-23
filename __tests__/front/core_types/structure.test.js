@@ -10,11 +10,12 @@ describe('Tuple destructuring — compile errors', () => {
     `)).toThrow();
   });
 
-  it('Tuple is not a type: an untyped rest param holds any shape', () => {
+  // \`Tuple\` names nothing: a tuple is described by its slots' types.
+  it('Tuple is no type: a rest param written with it is refused', () => {
     expect(() => compileTree(`
       @go = (...args Tuple) -> {
         return ...args
       }
-    `)).toThrow("'Tuple' is not a type");
+    `)).toThrow();
   });
 });

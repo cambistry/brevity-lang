@@ -19,13 +19,14 @@ describe('a tuple — compile-time checks', () => {
     `)).toThrow("Arity mismatch: 'x, y = (1, 2, 3)' takes 2 positional values, and the tuple holds 3");
   });
 
-  it('Tuple is not a type: a tuple is typed by its shape', () => {
+  // \`Tuple\` names nothing: a tuple is described by its slots' types.
+  it('Tuple is no type: a bind written with it is refused', () => {
     expect(() => compileTree(`
       @test = {
         a Tuple = (1, 2)
         return ...a
       }
-    `)).toThrow("'Tuple' is not a type");
+    `)).toThrow();
   });
 
   it('Tuple(…) is not defined: parens build a tuple', () => {

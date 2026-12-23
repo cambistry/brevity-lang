@@ -7,7 +7,6 @@ import { renamePublicClasses, validateWithSourceNames } from './subclass.js';
 import { settleOverrideTables } from './service_shape.js';
 import { documentClassTypes } from './service_doc.js';
 import { withInstanceTypes } from './type_enc.js';
-import { holdShapesAsTuples } from './shape_holds.js';
 import { flattenClasses } from './flatten_classes.js';
 import { nameClassCells } from './singleton_classes.js';
 import { nameFnArms } from './fn_arms.js';
@@ -23,7 +22,6 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     renamePublicClasses(ast);
     nameClassCells(ast);
     validateWithSourceNames(validate, ast, options);
-    holdShapesAsTuples(ast);
     if (flatten) flattenClasses(ast);
     // Each function value's address and arm, and each node's sending scope.
     nameFnArms(ast);

@@ -1,6 +1,6 @@
 import { fnAddressOf, fnValueForm } from '../fn_signature.js';
 import { constructorClause } from '../constructor_clauses.js';
-import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { armOf, lambdaIdent, lambdaValue, valueAddressOf } from '../send_scopes.js';
@@ -1264,7 +1264,7 @@ export function genExpr(ctx, expr) {
         // Its reply, where its type is known, comes in as that type when its own tag names none
         // this program knows.
         const t = heldTy(expr);
-        const want = t !== undefined && t !== null && t !== 'Tuple' && !isDynamicTy(t) ? jsSlotTag(ctx, t, null) : null;
+        const want = t !== undefined && t !== null && !isTupleTy(t) && !isDynamicTy(t) ? jsSlotTag(ctx, t, null) : null;
         return want ? `this.#send(${op}, ${to}${sendTail(expr, ty)}).then(r => _bvReplyAs(r, ${want}))` : `this.#send(${op}, ${to}${sendTail(expr, ty)})`;
       };
       if (positional.length === 0 && named.length === 0) return send(method);
@@ -1443,7 +1443,7 @@ export function genExpr(ctx, expr) {
     }
     const obj = genExpr(ctx, expr.object);
     // A field of a tuple: its named part's (src/call_types.js marks the read).
-    if (heldTy(expr.object) === 'Tuple') return `(BvObject.pack(${obj}).named[${JSON.stringify(expr.property)}] ?? null)`;
+    if (isTupleTy(heldTy(expr.object))) return `(BvObject.pack(${obj}).named[${JSON.stringify(expr.property)}] ?? null)`;
     return `${obj}.${expr.property}`;
   }
   // An `if` as a value: its branches run as they do in a statement, into a local. It waits only
@@ -1578,8 +1578,8 @@ export function genValue(ctx, expr, name = '_') {
   return givesReply ? `BvObject.one(${code}, ${JSON.stringify(name)})` : code;
 }
 
-// A reply slot's type: as declared or inferred, or a Tuple's for a Tuple built in place.
-const replySlotType = (t, expr) => (t !== undefined ? t : expr?.type === 'ObjectConstructor' ? 'Tuple' : undefined);
+// A reply slot's type: as declared or inferred, or a tuple's built in place, its slots'.
+const replySlotType = (t, expr) => (t !== undefined ? t : expr?.type === 'ObjectConstructor' ? expr.ty : undefined);
 
 // A named reply field, its value as held (_bv_out puts it in its wire form where the reply leaves).
 export function genReplyField(ctx, field) {
@@ -1609,7 +1609,7 @@ export function genDestructure(ctx, params, indent = '        ') {
   const hasDefaults = params.some(p => p.defaultValue);
   const hasIntParams = params.some(p => p.typeEnc === 'Integer' && !p.ref);
   const hasDecParams = params.some(p => p.typeEnc === 'Decimal' && !p.ref);
-  const hasObjParams = params.some(p => p.typeEnc === 'Tuple' && !p.ref);
+  const hasObjParams = params.some(p => isTupleTy(p.typeEnc) && !p.ref);
   const hasDynParams = params.some(p => isDynamicTy(p.typeEnc) && !p.ref);
   // \`tag\`: the arg's tag on the message, where it has them (\`_types\`, a handler's).
   const wrapParam = (expr, p, tag) => {
@@ -1617,7 +1617,7 @@ export function genDestructure(ctx, params, indent = '        ') {
     if (p.typeEnc === 'Integer') return `_bvAs(${expr}, "Integer", "Integer")`;
     if (p.typeEnc === 'Decimal') return `BvDecimal.from(${expr})`;
     // A Tuple comes as its entries, split by its tag (its shape).
-    if (p.typeEnc === 'Tuple') return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
+    if (isTupleTy(p.typeEnc)) return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     // A slot of \`Anything\` or a union: the arg held as what its tag says it is (_bvDyn).
     if (isDynamicTy(p.typeEnc)) return `_bvDyn(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     return expr;
@@ -1707,10 +1707,10 @@ export function argWireVal(ctx, a) {
   // A shorthand \`:name\` reads the name as written: a cell, or a local by its binding.
   const t = argTypeOf(ctx, a);
   // A call of the actor's own function passes its reply's one value.
-  const base = a.expr && t !== 'Tuple' && isOwnCall(ctx, a.expr) ? jsOne(ctx, a.expr, '_')
+  const base = a.expr && !isTupleTy(t) && isOwnCall(ctx, a.expr) ? jsOne(ctx, a.expr, '_')
     : a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : ssaResolve(ctx, a.name));
   // A Tuple's call, its one value.
-  if (t === 'Tuple' && a.expr && CALL_LIKE.has(a.expr.type)) return jsOne(ctx, a.expr, '_', true);
+  if (isTupleTy(t) && a.expr && CALL_LIKE.has(a.expr.type)) return jsOne(ctx, a.expr, '_', true);
   return base;
 }
 
@@ -1723,7 +1723,7 @@ function argTag(ctx, a) {
     ? (a.expr.type === 'Identifier' ? genExpr(ctx, a.expr) : null)
     : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
   // A Tuple is tagged with its shape, its entries' tags, as a reply's is (BvObject.splatTy).
-  if (argTypeOf(ctx, a) === 'Tuple' && read) return `BvObject.shapeTy(BvObject.pack(${read}))`;
+  if (isTupleTy(argTypeOf(ctx, a)) && read) return `BvObject.shapeTy(BvObject.pack(${read}))`;
   return jsSlotTag(ctx, argTypeOf(ctx, a), read);
 }
 
@@ -1782,7 +1782,7 @@ export function genTyBody(ctx, fields, reply = null) {
   const mixed = pos.length > 0 && named.length > 0;
   const slotTag = (t, varName, inReply) => {
     // A Tuple, by its shape: read by its name, or from the reply, which keeps it (BvObject.wire).
-    if (t === 'Tuple' && (varName || (reply && inReply))) {
+    if (isTupleTy(t) && (varName || (reply && inReply))) {
       const read = varName ? (ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName)) : inReply;
       return `BvObject.shapeTy(BvObject.pack(${read}))`;
     }
@@ -1859,7 +1859,7 @@ export function genOneHeld(ctx, code, t) {
 
 export function jsSlotTag(ctx, t, read) {
   // A Tuple is tagged with its shape, its entries' tags, never a name (notes/tuple-2026-12-06.md).
-  if (t === 'Tuple' && read) return `BvObject.shapeTy(BvObject.pack(${read}))`;
+  if (isTupleTy(t) && read) return `BvObject.shapeTy(BvObject.pack(${read}))`;
   if (!isDynamicTy(t)) return JSON.stringify(typeTag(ctx, t));
   return read ? jsTyOf(ctx, t, read) : 'null';
 }
@@ -1912,8 +1912,8 @@ export function genReBody(ctx, fields) {
     const t = posSlotType(f);
     // A call's reply is its one value; of a call of anything (a union, \`Anything\`), the reply as
     // held, which may be a tuple.
-    if (f.expr && CALL_LIKE.has(f.expr.type) && t !== undefined && t !== null && t !== 'Tuple' && isDynamicTy(t) && !isOwnCall(ctx, f.expr)) return `BvObject.held(${genExpr(ctx, f.expr)})`;
-    const value = f.expr && CALL_LIKE.has(f.expr.type) ? jsOne(ctx, f.expr, name ?? 'value', t === 'Tuple') : raw;
+    if (f.expr && CALL_LIKE.has(f.expr.type) && t !== undefined && t !== null && !isTupleTy(t) && isDynamicTy(t) && !isOwnCall(ctx, f.expr)) return `BvObject.held(${genExpr(ctx, f.expr)})`;
+    const value = f.expr && CALL_LIKE.has(f.expr.type) ? jsOne(ctx, f.expr, name ?? 'value', isTupleTy(t)) : raw;
     return value;
   };
   if (pos.length > 0 && named.length > 0) {

@@ -1015,9 +1015,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let typeName = tok.value;
     let q = false;
     if (nullable(typeName)) { typeName = typeName.slice(0, -1); q = true; }
-    // A tuple's type is its shape (notes/tuple-is-a-form-2026-12-07.md): \`Tuple\` is the
-    // compiler's own name for a value held as one, which it reads back (\`typeOnly\`), never written.
-    if (typeName === 'Tuple' && !typeOnly) throw new Error(`'Tuple' is not a type`);
     if (!q && atTypeArg(pos)) {
       take(); // [
       typeNamesRead?.push(typeName);
@@ -8595,9 +8592,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function lowerBodyDestructures() {
     bodyDestructures.forEach(({ at, initBody, stateVarDecls, functions }, k) => {
       const { stmt } = at;
-      // \`...t = v\`: the cell holds v whole, as the held value of any other destructure is held.
+      // \`...t = v\`: the cell holds v whole, as the held value of any other destructure is held,
+      // typed by it (src/typing.js): its slots' types.
       if (stmt.holdsTuple && stmt.pattern.length === 1 && stmt.pattern[0].rest) {
-        stateVarDecls.push({ name: stmt.pattern[0].name, typeName: 'Tuple', isRef: false });
+        stateVarDecls.push({ name: stmt.pattern[0].name, typeName: 'Anything', typeUnknown: true, isRef: false });
         initBody.splice(initBody.indexOf(at), 1, AST.stateAssign(stmt.pattern[0].name, stmt.source, { isRef: false }));
         return;
       }
@@ -8636,8 +8634,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         initBody.splice(initBody.indexOf(at), 1, ...sets);
         return;
       }
-      const heldType = stmt.type === 'DestructureAssign' && !spread ? 'Tuple' : null;
-      stateVarDecls.push({ name: held, typeName: heldType || 'Anything', ...(!heldType && { typeUnknown: true }), isRef: false });
+      // The held value, typed by it: a reply's slots' types.
+      stateVarDecls.push({ name: held, typeName: 'Anything', typeUnknown: true, isRef: false });
       initBody.splice(initBody.indexOf(at), 1, AST.stateAssign(held, inner, { isRef: false }), ...sets);
     });
     // Its cells are made; the statement stays only to be checked (lowerCellDestructures skips it).

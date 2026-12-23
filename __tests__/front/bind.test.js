@@ -122,3 +122,41 @@ describe('a bind', () => {
     expect(() => printContract({ type: 'Reply' })).toThrow('no contract for a Reply');
   });
 });
+
+// The binds the checks write, each typed by its value: a call's reply bound to be taken apart, a
+// spread bind's rest and merge, a tuple built in an arg or replied whole (notes/every-name-is-typed-2026-12-08.md).
+describe('a bind the checks write', () => {
+  const tree = compileTree(`
+    f = (a Integer, ...rest) -> rest
+    two = () -> { return x: 1, y: 2 }
+    g = (x Integer, k: Text) -> x
+    pair = () -> {
+      x = 1
+      return ((x, k: "a"))
+    }
+    @go = {
+      ...r = f(1, 2, 3)
+      ...m = (...r, j: 3)
+      ...q = two()
+      :x, ...o = q
+      n = g((1, k: "a"))
+      return r, m, o, x, n
+    }
+  `);
+  const binds = (name) => functionIn(tree, name).body.filter(s => s.type === 'Assign').map(printContract);
+
+  it('is typed, as each the source wrote', () => {
+    expect(binds('@go')).toEqual([
+      'asraw1_r (Integer, Integer) declared',
+      'r (Integer, Integer)',
+      'm (Integer, Integer, j: Integer)',
+      'asraw2_r (x: Integer, y: Integer) declared',
+      'q (x: Integer, y: Integer)',
+      'o (y: Integer)',
+      '__tuple_slot1 (Integer, k: Text)',
+      'asraw3_n Integer',
+      'n Integer',
+    ]);
+    expect(binds('pair')).toEqual(['x Integer', '__built_object1 (Integer, k: Text)']);
+  });
+});

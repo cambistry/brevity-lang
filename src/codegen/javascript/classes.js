@@ -1,7 +1,7 @@
 import { bodyValue } from '../../return_shapes.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
-import { heldTy } from '../../shape_holds.js';
+import { heldTy, isTupleTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
@@ -98,7 +98,7 @@ function createContext() {
 const ONCE_ANS = '\n        const _bv_ans = null;';
 
 // A tail value's type: a tuple taken as one value is read by its value (\`Anything\`).
-const tailTy = (e) => { const t = heldTy(e); return t === 'Tuple' ? 'Anything' : t; };
+const tailTy = (e) => { const t = heldTy(e); return isTupleTy(t) ? 'Anything' : t; };
 
 function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateNames = []) {
   // Skip actorDef constructor clauses — dispatched via actor construction, not message dispatch
@@ -946,7 +946,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       const send = s.value.type === 'DotCallExpr' && (local.startsWith('this.#childSend(') || local.startsWith('this.#send('));
       if (send) local = `BvObject.pack(await ${local})`;
       const call = send || s.value.type === 'FunctionCallExpr';
-      if (call && s.typeNameEnc !== 'Tuple') local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
+      if (call && !isTupleTy(s.typeNameEnc)) local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
       return `    const ${jsIdent(s.name)} = ${local};`;
     }
     // A cell set from a call is bound to a local first (src/as_check.js).
@@ -1517,7 +1517,7 @@ ${actor.spawnable ? `
     if (typeof to === 'function' && to[Symbol.for('bv.fn')]) to = to[Symbol.for('bv.fn')].address;
     // Its args as the wire takes them, by what they are (_bv_out_args): made here, not where they're written.
     if (Array.isArray(op) && op.length > 1) { let a; [a, ty] = _bv_out_args(op[0], ty); op = [a, ...op.slice(1)]; }
-    ({ op, ty } = _bv_call_op(op, _bvTupleTags(op, ty)));
+    ({ op, ty } = _bv_call_op(op, ty));
     const id = String(++this.#nextId);
     // A Text arg goes on the wire escaped (_bv_text_map).
     if (ty !== undefined && Array.isArray(op) && op.length > 1) op = [_bv_text_map(op[0], _bv_arg_tags(op[0], _bv_op_tys({ op, ty })[0]), _bv_text_esc), ...op.slice(1)];
@@ -1551,7 +1551,7 @@ ${actor.spawnable ? `
     // Fire-and-forget: post with no pending and no reply awaited. Used for
     // silent reference-field invocations (v.endpoint!) -- there is no reply
     // to consume, and unlike #send the caller never suspends on one.
-    ({ op, ty } = _bv_call_op(op, _bvTupleTags(op, ty)));
+    ({ op, ty } = _bv_call_op(op, ty));
     const id = String(++this.#nextId);
     // A Text arg goes on the wire escaped (_bv_text_map), as #send's does.
     if (ty !== undefined && Array.isArray(op) && op.length > 1) op = [_bv_text_map(op[0], _bv_arg_tags(op[0], _bv_op_tys({ op, ty })[0]), _bv_text_esc), ...op.slice(1)];
@@ -2061,7 +2061,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     if (!re.some(v => own(v) || (named(v) && Object.values(v).some(own)))) return ty;
     const kind = (v) => (own(v) ? this.#_tyOf.get(v) : v === null || v === undefined ? 'null' : typeof v === 'bigint' ? 'Integer'
       : typeof v === 'number' ? 'Float' : typeof v === 'string' ? 'Text' : typeof v === 'boolean' ? 'Boolean'
-      : typeof v.__type === 'string' ? v.__type : 'Tuple');
+      : typeof v.__type === 'string' ? v.__type : _bvTyOf(v, []));
     const slot = (v, t) => (own(v) ? this.#_tyOf.get(v) : t ?? kind(v));
     return re.map((v, i) => (named(v) && !own(v)
       ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, slot(x, ty?.[i]?.[k])]))

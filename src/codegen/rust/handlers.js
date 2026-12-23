@@ -5,7 +5,7 @@ import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
 import { armOf } from '../send_scopes.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, orAny } from '../enc_names.js';
-import { isFn, isList, listElement, isInstance } from '../../type_enc.js';
+import { isFn, isList, listElement, isInstance, intern, REST_RUN } from '../../type_enc.js';
 import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
 
@@ -28,7 +28,7 @@ import {
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
-import { heldTy, rustNameTy } from '../../shape_holds.js';
+import { heldTy, rustNameTy, isTupleTy } from '../../shape_holds.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
@@ -549,7 +549,7 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
         const raw = `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
         // Read back as its type where the lambda was made; one not known is an Integer. A Tuple is
         // held as a BvObject, as it's read.
-        const read = cap.isFn ? raw : cap.typeEnc === 'Tuple' ? `BvObject::pack(&${raw})` : cap.typeEnc !== undefined && cap.typeEnc !== 'Integer' ? convertFromValue(raw, cap.typeEnc) : intFromValue(raw);
+        const read = cap.isFn ? raw : isTupleTy(cap.typeEnc) ? `BvObject::pack(&${raw})` : cap.typeEnc !== undefined && cap.typeEnc !== 'Integer' ? convertFromValue(raw, cap.typeEnc) : intFromValue(raw);
         lambdaLines.push(`                let ${rustIdent(cap.name)} = ${read};`);
       }
     }
@@ -557,8 +557,8 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     // A function that calls itself: its own value, under its name.
     if (lh.selfName) lambdaLines.push(`                let ${rustIdent(lh.selfName)} = ${lh.selfValue};`);
 
-    // Destructure params from _s. A rest param is the args whole, a Tuple, as a handler's is.
-    const paramTypes = new Map(params.map(p => [p.name, p.rest ? 'Tuple' : envTypeOf(p)]));
+    // Destructure params from _s. A rest param is the args whole, a tuple, as a handler's is.
+    const paramTypes = new Map(params.map(p => [p.name, p.rest ? intern([REST_RUN]) : envTypeOf(p)]));
     // A positional one by its place among the positional ones, a named one by its key: its args
     // split by their tags, as a handler's are, the named ones last.
     const positionals = params.filter(p => p.positional !== false);

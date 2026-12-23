@@ -9,7 +9,7 @@ import { inferType, oneTy } from './type_infer.js';
 import { typed } from './typing.js';
 import { Binding, declare, point } from './names.js';
 import { ownCallShapes } from './return_shapes.js';
-import { members, isUnion, isList, listElement, isFn, isInstance, ownPath } from './type_enc.js';
+import { members, isUnion, isList, listElement, isFn, isInstance, ownPath, intern, REST_RUN } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { declaredBind, typedBind, untypedBind } from './ast.js';
@@ -165,17 +165,28 @@ export function lowerAs(ast) {
   const locals = new Map();
   const bindLocal = (node, t) => { const b = new Binding('value', node.name, node); b.ty = t; locals.set(node.name, b); declare(node, b); return node; };
   const typedAssign = (name, t, value) => { localTypes.set(name, t); return bindLocal({ type: 'Assign', declared: true, name, typeNameEnc: t, value }, t); };
+  // A bind the source wrote, lowered here and typed from its value: its own binding, the one its
+  // reads point to, typed \`t\`.
+  const inferredAssign = (src, b, t, value) => {
+    const node = { type: 'Assign', typeInferred: true, name: src.name, typeNameEnc: t, value, ...(src.loc && { loc: src.loc }) };
+    const own = b ?? new Binding('value', src.name, node);
+    own.ty = t;
+    declare(node, own);
+    return node;
+  };
   const assign = (name, value) => { localTypes.set(name, value?.ty); return bindLocal({ type: 'Assign', name, value }, value?.ty); };
   // A read of a name bound already, pointing to its binding as a read the source wrote would.
   const nameRead = (name, binding, ty = binding?.ty) => { const n = typed({ type: 'Identifier', name }, ty); point(n, binding); return n; };
   const local = (name) => { const n = typed({ type: 'Identifier', name }, localTypes.get(name)); point(n, locals.get(name)); return n; };
-  const OBJECT = 'Tuple';
+  // A reply held whole, a tuple: its slots' types, a run of them where they're known only as it
+  // runs (an actor of no type known here).
+  const wholeTy = (t) => (isShapeEnc(t) ? t : t === undefined || t === 'Anything' ? intern([REST_RUN]) : intern([t]));
   // A local, so a cell's sigil (\`@o *Integer = f()\`) is no part of its name.
   const raw = (name) => `asraw${++seq}_${name.replace(/^[@#]/, '')}`;
 
   // The check a value needs against t: null when it's settled at compile time.
   const descFor = (t, expr, env) => {
-    if (t === undefined || t === 'Tuple' || t === 'Anything') return null;
+    if (t === undefined || isShapeEnc(t) || t === 'Anything') return null;
     const desc = asDescriptor(t, typeDecls);
     if (desc === null) return null;
     if (isActorSource(expr)) return desc;
@@ -189,7 +200,7 @@ export function lowerAs(ast) {
   const onLocalChild = (e) => e?.object && (e.object.type === 'FunctionCallExpr' ? classes.has(e.object.callee?.name) : localChildren.has(e.object.name));
   // An own function's reply is its one value, as the bind types it.
   const ownCall = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && ownFns.has(e.callee.name) && !members_.has(e.callee.name);
-  const rawType = (t, desc, expr) => (desc?.t && isRemoteCall(expr) && !onLocalChild(expr) && !ownCall(expr) ? OBJECT : t);
+  const rawType = (t, desc, expr) => (desc?.t && isRemoteCall(expr) && !onLocalChild(expr) && !ownCall(expr) ? wholeTy(expr.ty) : t);
 
   // An `as` on a value in statement position: anything that needs a typed bind's
   // machinery (a call, an actor) binds first, then the check reads the local.
@@ -257,8 +268,9 @@ export function lowerAs(ast) {
       // is; one given in a slot (a map's) gives its value as it is.
       if (lambdaDepth > 0 && !(boundAt.at(-1) && ((sole && whole) || (source.type === 'DotCallExpr' && onActor(source))))) continue;
       const name = raw('r');
-      pre.push(whole ? typedAssign(name, OBJECT, source) : assign(name, source));
-      env.set(name, whole ? 'Tuple' : undefined);
+      const wt = wholeTy(source.ty);
+      pre.push(whole ? typedAssign(name, wt, source) : assign(name, source));
+      env.set(name, whole ? wt : undefined);
       if (whole) {
         delete f.expr;
         delete f.positional;
@@ -294,7 +306,7 @@ export function lowerAs(ast) {
 
   // A call replying an actor, its value taken as a type of another kind (`t Text = open(…)`):
   // the actor is asked for it.
-  const asksActor = (e, t, env) => e?.type === 'FunctionCallExpr' && !isCtorCall(e) && t !== undefined && t !== 'Anything' && t !== 'Tuple'
+  const asksActor = (e, t, env) => e?.type === 'FunctionCallExpr' && !isCtorCall(e) && t !== undefined && t !== 'Anything' && !isShapeEnc(t)
     && ((held) => heldActor(held) && t !== held)(e.ty ?? inferType(e, env));
 
   const lowerField = (f, env, pre) => {
@@ -302,7 +314,6 @@ export function lowerAs(ast) {
     const source = f.expr ?? f.value ?? (f.name ? nameRead(f.name, f.binding)
       : f.sigil ? typed({ type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, f.binding?.ty) : null);
     if (!source || source.type === 'StateVar') return;
-    if (f.typeEnc === 'Tuple' && SCALARS.has(inferType(source, env))) { delete f.typeEnc; return; }
     const put = (value) => {
       if (f.value !== undefined) f.value = value;
       else if (f.sigil) { f.key = f.sigil; f.value = value; delete f.sigil; delete f.ref; }
@@ -351,9 +362,6 @@ export function lowerAs(ast) {
     if (s.value?.type === 'IfExpr' && t !== undefined) typedBranches(s.value, t, env);
     const claimed = s.value?.attestedAsEnc !== undefined;
     const remote = isRemoteCall(s.value) || isActorSource(s.value);
-    if (s.value && t === 'Tuple' && claimed && SCALARS.has(inferType(s.value, env))) {
-      s.value = { type: 'ObjectConstructor', args: [{ positional: true, expr: s.value }] };
-    }
     if (!s.value || !(claimed || remote)) { out.push(s); return; }
     const desc = descFor(t, s.value, env);
     if (desc === null) { out.push(s); return; }
@@ -369,8 +377,9 @@ export function lowerAs(ast) {
       out.push(s);
       return;
     }
-    localTypes.set(name, rawType(t, desc, s.value));
-    out.push({ ...s, name, typeNameEnc: rawType(t, desc, s.value) });
+    const rt = rawType(t, desc, s.value);
+    localTypes.set(name, rt);
+    out.push(bindLocal({ ...s, name, typeNameEnc: rt }, rt));
     // The name the source bound, its type projected from the reply: declared only where the
     // source wrote its type, as its bind was.
     const projected = typedAssign(s.name, t, asExpr(local(name), t, desc));
@@ -382,7 +391,7 @@ export function lowerAs(ast) {
     out.push(s);
     if (!isRemoteCall(s.source)) return;
     for (const item of s.pattern || []) {
-      const desc = item.typeEnc !== undefined && !item.discard && item.typeEnc !== 'Tuple' ? asDescriptor(item.typeEnc, typeDecls) : null;
+      const desc = item.typeEnc !== undefined && !item.discard && !isShapeEnc(item.typeEnc) ? asDescriptor(item.typeEnc, typeDecls) : null;
       if (desc === null) continue;
       const name = raw(item.name);
       localTypes.set(name, item.declares?.ty);
@@ -442,8 +451,8 @@ export function lowerAs(ast) {
     // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
     if (untypedBind(s) && typeof s.name === 'string' && spreadsTuple(s.value)) {
       visit(s.value, env);
-      const t = mergedShape(s.value.parts, env) ?? 'Tuple';
-      out.push({ type: 'Assign', declared: true, name: s.name, typeNameEnc: t, value: s.value, ...(s.loc && { loc: s.loc }) });
+      const t = mergedShape(s.value.parts, env) ?? s.value.ty;
+      out.push(inferredAssign(s, s.declares, t, s.value));
       env.set(s.name, t);
       return;
     }
@@ -457,7 +466,7 @@ export function lowerAs(ast) {
       visit(s.value, env);
       const t = env.get(s.name) ?? actorCells.get(s.name);
       const name = raw(s.name);
-      lowerStatement(t === undefined || t === 'Tuple' ? assign(name, s.value) : typedAssign(name, t, s.value), env, out);
+      lowerStatement(t === undefined || isShapeEnc(t) ? assign(name, s.value) : typedAssign(name, t, s.value), env, out);
       out.push({ ...s, value: local(name) });
       return;
     }
@@ -507,7 +516,6 @@ export function lowerAs(ast) {
     }
     if (s.type === 'ImplicitReturn' && s.typeNameEnc !== undefined && s.expr) {
       visit(s.expr, env);
-      if (s.typeNameEnc === 'Tuple' && SCALARS.has(inferType(s.expr, env))) delete s.typeNameEnc;
       const desc = descFor(s.typeNameEnc, s.expr, env);
       if (desc !== null) s.expr = checked(s.expr, s.typeNameEnc, desc, out);
       out.push(s);
@@ -527,7 +535,7 @@ export function lowerAs(ast) {
     const last = t[t.length - 1];
     return last !== null && typeof last === 'object' && !Array.isArray(last) ? { pos: t.slice(0, -1), named: { ...last } } : { pos: [...t], named: {} };
   };
-  const shapeOf = ({ pos, named }) => (Object.keys(named).length ? (pos.length ? [...pos, named] : named) : pos);
+  const shapeOf = ({ pos, named }) => intern(Object.keys(named).length ? [...pos, named] : pos);
   // The shape a merge of these parts has, where each part's is known: positionals in order, of a
   // name given twice the last.
   const mergedShape = (parts, env) => {
@@ -585,13 +593,13 @@ export function lowerAs(ast) {
     // \`...t = v\` of one value: a tuple of one slot is its value (the collapse rule), bound as it is.
     if (s.holdsTuple) {
       const t = inferType(source, env);
-      if (t !== undefined && t !== 'Tuple' && t !== 'Anything' && !isShapeEnc(t)) { lowerStatement(typedAssign(rest.name, t, source), env, out); return; }
+      if (t !== undefined && t !== 'Anything' && !isShapeEnc(t)) { lowerStatement(typedAssign(rest.name, t, source), env, out); return; }
     }
     if (source?.type !== 'Identifier' && source?.type !== 'RefRead') {
       // Bound whole: as its shape where that's known, else as a tuple.
       const name = raw('r');
       const t = inferType(source, env);
-      lowerStatement(typedAssign(name, isShapeEnc(t) ? t : 'Tuple', source), env, out);
+      lowerStatement(typedAssign(name, wholeTy(isShapeEnc(t) ? t : source.ty), source), env, out);
       source = local(name);
     } else visit(source, env);
     // They take part of it, as \`x, ... = a\` does: a prefix (src/validate.js).
@@ -600,8 +608,8 @@ export function lowerAs(ast) {
     const names = others.filter(i => i.named || i.key !== undefined).map(i => i.key ?? i.name);
     // Its shape, where the source's is known: the source's but those.
     const from = shapeParts(env.get(source.name));
-    const t = from ? shapeOf({ pos: from.pos.slice(skip), named: Object.fromEntries(Object.entries(from.named).filter(([k]) => !names.includes(k))) }) : 'Tuple';
-    out.push({ type: 'Assign', declared: true, name: rest.name, typeNameEnc: t, value: { type: 'TupleRest', source, skip, names }, ...(s.loc && { loc: s.loc }) });
+    const t = from ? shapeOf({ pos: from.pos.slice(skip), named: Object.fromEntries(Object.entries(from.named).filter(([k]) => !names.includes(k))) }) : wholeTy(rest.declares?.ty);
+    out.push(inferredAssign({ name: rest.name, loc: s.loc }, rest.declares, t, typed({ type: 'TupleRest', source, skip, names }, t)));
     env.set(rest.name, t);
   };
 
@@ -626,8 +634,9 @@ export function lowerAs(ast) {
     flush();
     const name = raw('m');
     parts.forEach(part => visit(part, env));
-    out.push({ type: 'Assign', declared: true, name, typeNameEnc: 'Tuple', value: { type: 'ObjectMerge', parts } });
-    env.set(name, 'Tuple');
+    const mt = mergedShape(parts, env) ?? intern([REST_RUN]);
+    out.push({ type: 'Assign', declared: true, name, typeNameEnc: mt, value: typed({ type: 'ObjectMerge', parts }, mt) });
+    env.set(name, mt);
     return { ...s, fields: [{ spread: true, name, type: null }] };
   };
 
@@ -671,7 +680,7 @@ export function lowerAs(ast) {
 
   // An `as` inside an expression has nowhere to hoist to, so it wraps in place.
   const wrapInPlace = (holder, key, t, env) => {
-    if (t === 'Tuple' || !holder[key]) return;
+    if (isShapeEnc(t) || !holder[key]) return;
     const desc = descFor(t, holder[key], env);
     if (desc !== null) holder[key] = asExpr(holder[key], t, desc);
   };
@@ -685,7 +694,7 @@ export function lowerAs(ast) {
     const assigned = new Set(fn.body.filter(s => s.type === 'Assign').map(s => s.name));
     const checks = [];
     for (const p of params) {
-      if (!p?.name || p.rest || p.defaultValue || assigned.has(p.name) || p.typeEnc === undefined || p.typeEnc === 'Tuple') continue;
+      if (!p?.name || p.rest || p.defaultValue || assigned.has(p.name) || p.typeEnc === undefined || isShapeEnc(p.typeEnc)) continue;
       const desc = asDescriptor(p.typeEnc, typeDecls);
       // The param is the checked value: the check reads the wire form into the type's own (a List, …).
       if (desc !== null) checks.push(typedAssign(p.name, p.typeEnc, asExpr(nameRead(p.name, p.declares, p.typeEnc), p.typeEnc, desc)));
@@ -700,7 +709,8 @@ export function lowerAs(ast) {
     // An actor: its cells' types, for a set of one.
     if (Array.isArray(node.stateVarDecls) && Array.isArray(node.functions)) {
       const saved = actorCells;
-      actorCells = new Map(node.stateVarDecls.filter(d => d?.name).map(d => [d.name, d.typeNameEnc]));
+      // Each cell's type, its binding's: one the file binds with none written is its value's.
+      actorCells = new Map(node.stateVarDecls.filter(d => d?.name).map(d => [d.name, d.declares?.ty ?? d.typeNameEnc]));
       try {
         for (const [k, v] of Object.entries(node)) if (k !== 'type' && v && typeof v === 'object') visit(v, BLOCKS.has(k) ? new Map(env) : env);
       } finally { actorCells = saved; }
@@ -858,7 +868,8 @@ export function lowerAs(ast) {
     for (const s of actor.initBody || []) {
       hoistBuiltinArgs(s, env, out);
       const decl = s.type === 'StateAssign' ? (actor.stateVarDecls || []).find(d => d.name === s.name) : null;
-      const t = decl?.typeNameEnc;
+      // The cell's type, its binding's: one bound with none written is its value's.
+      const t = decl?.declares?.ty ?? decl?.typeNameEnc;
       if (!decl || !(isCall(s.value) || s.value?.attestedAsEnc !== undefined)) {
         out.push(s);
         if (s.type === 'StateAssign') env.set(s.name, t);
@@ -879,7 +890,7 @@ export function lowerAs(ast) {
   // the cell's type whichever branch gives it.
   const markCellCalls = (actor) => {
     const ownFns = new Set((actor.functions || []).map(f => f.name));
-    const cellTypes = new Map((actor.stateVarDecls || []).map(d => [d.name, d.typeNameEnc]));
+    const cellTypes = new Map((actor.stateVarDecls || []).map(d => [d.name, d.declares?.ty ?? d.typeNameEnc]));
     const isOwnCall = (v) => v?.type === 'FunctionCallExpr' && (ownFns.has(v.callee?.name) || v.outerFnCall);
     const holdsOwnCall = (v) => {
       if (!v || typeof v !== 'object') return false;
@@ -891,7 +902,7 @@ export function lowerAs(ast) {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(n => mark(n, cells)); return; }
       if (node.type === 'RefDecl' && typeof node.name === 'string') cells.set(node.name, node.typeNameEnc);
-      if (node.type === 'SetStatement' && isOwnCall(node.value) && cells.get(node.name) !== 'Tuple') {
+      if (node.type === 'SetStatement' && isOwnCall(node.value) && !isShapeEnc(cells.get(node.name))) {
         // Its reply comes back in its wire form, read into the cell's type as a bind's is.
         const t = cells.get(node.name);
         const desc = known(t) ? asDescriptor(t, typeDecls) : null;
@@ -899,7 +910,7 @@ export function lowerAs(ast) {
         else node.soleValue = true;
       } else if (node.type === 'SetStatement' && (node.value?.type === 'IfExpr' || node.value?.type === 'CatchExpr') && holdsOwnCall(node.value)) {
         const t = cells.get(node.name);
-        const desc = known(t) && t !== 'Tuple' ? asDescriptor(t, typeDecls) : null;
+        const desc = known(t) && !isShapeEnc(t) ? asDescriptor(t, typeDecls) : null;
         if (desc !== null) node.value = asExpr(node.value, t, desc);
       }
       for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') mark(v, cells);

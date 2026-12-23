@@ -431,7 +431,7 @@ function _bv_num_op(a, op, b) {
   // Arithmetic is on numbers (two Texts under + join); any other operand fails.
   if (_BV_ARITH.has(op)) {
     if (op === '+' && typeof a === 'string' && typeof b === 'string') return a + b;
-    if (!_bvIsNum(a) || !_bvIsNum(b)) throw new Error("arithmetic '" + op + "' on a non-number: " + _bvAsKind(a) + ' and ' + _bvAsKind(b));
+    if (!_bvIsNum(a) || !_bvIsNum(b)) throw new Error("arithmetic '" + op + "' on a non-number: " + _bvKindShown(a) + ' and ' + _bvKindShown(b));
   }
   if (typeof a === 'number' || typeof b === 'number') return _bv_float_op(a, op, b);
   if (a instanceof BvDecimal || b instanceof BvDecimal) return _bv_dec_op(a, op, b);
@@ -591,18 +591,6 @@ const _bv_utf8_of = (b) => { try { return new TextDecoder('utf-8', { fatal: true
 const _L_NIL = Object.freeze([]);
 // A copy of a value (a message's) may hold another empty array: any one ends a list.
 const _L_END = (l) => l == null || (Array.isArray(l) && l.length === 0);
-// An op's arg tags, a Tuple's taken from the value it is: an arg built by an expression is tagged
-// \`Tuple\` where it's sent, its value read once, and its shape kept beside it (BvObject.wire).
-const _bvTupleTags = (op, ty) => {
-  if (!Array.isArray(op) || !Array.isArray(op[0]) || !Array.isArray(ty) || !Array.isArray(ty[0])) return ty;
-  if (!JSON.stringify(ty[0]).includes('"Tuple"')) return ty;
-  const args = op[0];
-  const fill = (v, t) => (t === 'Tuple' && typeof BvObject !== 'undefined' ? BvObject.shapeTy(BvObject.pack(v)) : t);
-  const tags = ty[0].map((t, i) => (t !== null && typeof t === 'object' && !Array.isArray(t)
-    ? Object.fromEntries(Object.entries(t).map(([k, x]) => [k, fill(args[i]?.[k], x)]))
-    : fill(args[i], t)));
-  return [tags, ...ty.slice(1)];
-};
 // A reply's one value, a Tuple (the compiler knows it is one): its entries keep their shape beside
 // them (its tag, not enumerable), so it is read and tagged again as the Tuple it is (BvObject.pack).
 const _bvFirst = (re) => {
@@ -652,7 +640,7 @@ const _bvByTag = (v, t, fr) => {
 // address tagged as an actor (\`*\`, a class's tag) is held so, never as a Text.
 // By its tag alone: a string tagged as no type (\`*\`, a class's tag) is an actor's address. A tag
 // spelled under its sender (\`:Note\` from \`./svc:note\`) names the sender's type.
-const _BV_NOT_ACTOR = new Set(['Text', 'Blob', 'Anything', 'null', 'Integer', 'Float', 'Decimal', 'Boolean', 'Type', 'Tuple']);
+const _BV_NOT_ACTOR = new Set(['Text', 'Blob', 'Anything', 'null', 'Integer', 'Float', 'Decimal', 'Boolean', 'Type']);
 const _bvIsTypeTag = (t, fr) => !!_bv_type_name(t)
   || (typeof fr === 'string' && !fr.startsWith('#<') && t.startsWith(':') && !!_bv_type_name(fr.split(':')[0] + t));
 const _bvDyn = (v, t, fr) => (typeof t === 'string' && typeof v === 'string' && !_BV_NOT_ACTOR.has(t) && !_bvIsTypeTag(t, fr) ? new BvAddr(v, t) : v);
@@ -668,11 +656,14 @@ const _bvAsKind = (v) => {
   if (_bv_is_addr(v)) return v.ty;
   if (typeof v === 'function' && v[Symbol.for('bv.fn')]) return v[Symbol.for('bv.fn')].ty;
   if (typeof v.__type === 'string') return v.__type;
-  // A Tuple's entries keep its shape beside them (BvObject.wire, _bvFirst): a Tuple, not a List.
-  if (Array.isArray(v) && v._ty !== undefined) return 'Tuple';
+  // A tuple has no kind: its tag is its slots' (_bvTyOf). Its entries keep its shape beside them
+  // (BvObject.wire, _bvFirst): a tuple, not a List.
+  if (Array.isArray(v) && v._ty !== undefined) return undefined;
   if (Array.isArray(v) || _bv_is_cell(v)) return 'List';
-  return 'Tuple';
+  return undefined;
 };
+// A value's kind as an error names it: a tuple by what it is.
+const _bvKindShown = (v) => _bvAsKind(v) ?? 'a tuple';
 // Whether an arg value with no tag of its own on the message can be a param of type
 // \`t\`. A scalar member is judged by the value's kind; a declared type by the type
 // a typed value carries (\`__type\`), as \`_matchTypes\` judges a tag. Any other
@@ -719,14 +710,14 @@ const _bvTyOf = (v, m) => {
     || (k === 'Integer' && (pick('Float') || pick('Decimal')))
     || (k === 'null' && pick('List'))
     || (k === 'List' && Array.isArray(v) && v.length > 0 && wireOfType && types[0])
-    || (k === 'Tuple' && _bv_plain(v) && wireOfType && types[0])
+    || (k === undefined && _bv_plain(v) && wireOfType && types[0])
     || pick('*');
-  // A Tuple is tagged with its shape, never a name (notes/tuple-2026-12-06.md).
-  // Only a Tuple's own value has one: a plain object, or entries keeping their shape.
-  const tupleValue = k === 'Tuple' && typeof BvObject !== 'undefined' && v !== null && typeof v === 'object'
+  // A tuple is tagged with its slots' types, never a name (notes/tuple-is-no-type-2026-12-23.md).
+  // Only a tuple's own value has them: a plain object, or entries keeping their shape.
+  const tupleValue = k === undefined && typeof BvObject !== 'undefined' && v !== null && typeof v === 'object'
     && ((Array.isArray(v) && v._ty !== undefined) || Object.getPrototypeOf(v) === Object.prototype);
   const shape = () => BvObject.shapeTy(Array.isArray(v) || (Array.isArray(v.positional) && 'named' in v) ? BvObject.pack(v) : BvObject.shaped(v, true));
-  if (hit) return hit[1] === 'Tuple' && tupleValue ? shape() : hit[1];
+  if (hit) return hit[1];
   // A List carries the List form, never its elements' tags alone: a plain list of tags is a
   // tuple's (notes/plover-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
   // its own (notes/plover-list-tags-2026-12-10.md).
@@ -735,7 +726,8 @@ const _bvTyOf = (v, m) => {
     return _bv_list_tag(_bv_items(v).map(x => _bvTyOf(x, el)));
   }
   if (typeof v?.__type === 'string') return v.__type;
-  return tupleValue ? shape() : k;
+  // Of no kind and no tuple's slots: an actor held as itself (\`*\`).
+  return tupleValue ? shape() : k ?? '*';
 };
 const _bvAsFields = (v, d) => {
   // A positional field's key is its index; positional values fill only those.
@@ -873,8 +865,7 @@ function _bvAs(v0, d, name) {
   if (r === _BV_AS_NO && v !== null && typeof v === 'object' && typeof v.__type === 'string' && '0' in v) r = _bvAsTry(v['0'], d);
   if (r === _BV_AS_NO) {
     // A tuple is a form, not a type: named so.
-    const kind = _bvAsKind(v);
-    const e = new Error('as ' + name + ': got ' + (kind === 'Tuple' ? 'a tuple' : kind));
+    const e = new Error('as ' + name + ': got ' + _bvKindShown(v));
     e.bvEx = e.message;
     throw e;
   }
@@ -1093,8 +1084,6 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
       return entriesOf(actual[2], expected[2]);
     }
     if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);
-    // A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.
-    if (expected === 'Tuple' && actual && typeof actual === 'object' && !tagged(actual)) return true;
     // A function is tagged with its signature (\`['%f', sig]\`): the same one, or any for \`Function\`.
     if (Array.isArray(actual) && actual[0] === '%f') return expected === 'Function' || JSON.stringify(actual) === JSON.stringify(expected);
     const key = _bv_type_name(actual);

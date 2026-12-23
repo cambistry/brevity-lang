@@ -39,7 +39,7 @@ export const dependency = (name, { interface: iface = null, constructorParams = 
 // Type names that never need an import.
 export const BUILTIN_TYPE_NAMES = new Set([
   'Integer', 'Text', 'Boolean', 'Decimal', 'Float', 'Blob', 'GraphemeText', 'Anything', 'class', 'Actor',
-  'Function', 'List', 'Map', 'Array', 'Tuple', 'Null', 'Timestamp', 'Duration',
+  'Function', 'List', 'Map', 'Array', 'Null', 'Timestamp', 'Duration',
 ]);
 
 export const fileParam = (name, { type = null, positional = false, defaultValue = null, accessor = null, key = null, typeOrLocal = false } = {}) =>

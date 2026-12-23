@@ -378,14 +378,20 @@ bv_as_kind(V) when is_binary(V) -> <<"Text">>;
 bv_as_kind({bv_decimal, _, _}) -> <<"Decimal">>;
 bv_as_kind(V) when is_list(V) -> <<"List">>;
 bv_as_kind(#{<<"__type">> := T}) -> T;
-bv_as_kind(_) -> <<"Tuple">>.
+%% An actor held as itself.
+bv_as_kind(V) when is_pid(V) -> <<"*">>;
+%% A tuple has no kind: its tag is its slots' (bv_ty_of).
+bv_as_kind(_) -> undefined.
+%% The tag of a value of no kind: a tuple's named slots, each its own.
+bv_kind_ty_(undefined, V) when is_map(V) -> maps:map(fun(_, X) -> bv_ty_of(X, []) end, V);
+bv_kind_ty_(K, _) -> K.
 %% A value bound to a slot of Anything or a union, where its type says nothing of what it is
 %% (notes/typed-tree-target-values-2026-12-15.md): a binary that is an actor's address, a Blob or
 %% a function value held with its tag, never taken for a Text. Its tag is the message's (an arg
 %% from the wire) or its type's (an arg of ours).
 %% By its tag alone: a type's value is its map by here, so a binary tagged as no type of ours
 %% (\`*\`, a class's tag) is an actor's address.
-bv_dyn_(V, T) when is_binary(V), is_binary(T), T =/= <<"Text">>, T =/= <<"Anything">>, T =/= <<"null">>, T =/= <<"Type">>, T =/= <<"Tuple">> ->
+bv_dyn_(V, T) when is_binary(V), is_binary(T), T =/= <<"Text">>, T =/= <<"Anything">>, T =/= <<"null">>, T =/= <<"Type">> ->
     case T =:= <<"Blob">> orelse (bv_mod_()):bv_type_name(T) =:= undefined of
         true -> {bv_dyn, V, T};
         false -> V
@@ -401,7 +407,7 @@ bv_blob_(B) when is_binary(B) -> {bv_dyn, B, <<"Blob">>};
 bv_blob_(L) when is_list(L) -> [bv_blob_(X) || X <- L];
 bv_blob_(V) -> V.
 %% A kind as an error names it: a tuple is a form, not a type.
-bv_as_shown(<<"Tuple">>) -> <<"a tuple">>;
+bv_as_shown(undefined) -> <<"a tuple">>;
 bv_as_shown(K) -> K.
 bv_as_try(V, <<"Integer">>) when is_integer(V) -> {ok, V};
 bv_as_try(V, <<"Integer">>) when is_float(V) -> case V == trunc(V) of true -> {ok, trunc(V)}; false -> no end;
@@ -1815,7 +1821,7 @@ bv_wire_own_tys_(Re, Ty) ->
             Slot = fun(V, T) ->
                 case Own(V) of
                     true -> bv_addr_class_(get({bv_addr_of, V}));
-                    false when T =:= undefined; T =:= null -> bv_as_kind(V);
+                    false when T =:= undefined; T =:= null -> bv_ty_of(V, []);
                     false -> T
                 end
             end,
@@ -2037,8 +2043,8 @@ bv_ty_of(V, M) ->
         none when is_list(V), length(Types_) =:= 1 -> case Types_ of [{<<":", _/binary>>, T1}] -> T1; _ -> bv_list_ty_(V, [E || {Ek, _} = E <- M, Ek =/= <<"List">>]) end;
         none when is_list(V) -> bv_list_ty_(V, [E || {Ek, _} = E <- M, Ek =/= <<"List">>]);
         none when is_map(V), is_map_key(<<"__type">>, V) -> K;
-        none when is_map(V), length(Types_) =:= 1 -> case Types_ of [{<<":", _/binary>>, T1}] -> T1; _ -> K end;
-        none -> K
+        none when is_map(V), length(Types_) =:= 1 -> case Types_ of [{<<":", _/binary>>, T1}] -> T1; _ -> bv_kind_ty_(K, V) end;
+        none -> bv_kind_ty_(K, V)
     end.
 %% A List carries the List form, never its elements' tags alone: a plain list of tags is a
 %% tuple's (notes/plover-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
@@ -3609,9 +3615,6 @@ type_member_of([<<"%t">>, AN, AP], [<<"%t">>, EN, EP]) -> type_member_of(AN, EN)
 type_member_of(_, [<<"%t">> | _]) -> false;
 type_member_of(Actual, Expected) when is_list(Expected) ->
     (not bv_tagged_form_(Expected)) andalso bv_entries_of_(Actual, Expected);
-%% A Tuple is tagged with its shape: its entries' tags, or its named ones' alone.
-type_member_of(Actual, <<"Tuple">>) when is_map(Actual) -> true;
-type_member_of(Actual, <<"Tuple">>) when is_list(Actual) -> not bv_tagged_form_(Actual);
 %% \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged with
 %% its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.
 type_member_of(Actual, <<"*">>) when is_binary(Actual) ->

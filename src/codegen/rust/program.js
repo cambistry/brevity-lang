@@ -1479,15 +1479,16 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
         let kind = |v: &Value| -> Value {
             if let Some(a) = own(v) { return json!(bv_addr_class(&a)); }
             if let Some(t) = v.own_tag() { return t; }
+            // A tuple has no kind: its tag is its slots'.
+            if bv_as_kind(v).is_empty() { return bv_ty_of(v, &[]); }
             json!(match v {
                 Value::Null => "null".to_string(),
                 Value::Bool(_) => "Boolean".to_string(),
                 Value::Int(_) | Value::Dec(_) | Value::Float(_) => bv_as_kind(v),
                 Value::String(_) => "Text".to_string(),
                 Value::Array(_) => "List".to_string(),
-                Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or("Tuple").to_string(),
-                Value::Blob(_) | Value::Actor(..) | Value::Fn(..) | Value::Arg(..) | Value::Re(..) => unreachable!(),
-                Value::Tuple(..) => "Tuple".to_string(),
+                Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or_default().to_string(),
+                Value::Blob(_) | Value::Actor(..) | Value::Fn(..) | Value::Arg(..) | Value::Re(..) | Value::Tuple(..) => unreachable!(),
             })
         };
         let at = |i: usize| ty.as_ref().and_then(|t| t.as_array()).and_then(|t| t.get(i)).cloned();
@@ -2975,6 +2976,8 @@ fn bv_in_process(from: &str) -> bool {
     matches!(from, "__parent" | "__dep") || from.starts_with("__inst:")
 }
 
+// A value's kind, as a union's member names it. A tuple has none (\`""\`): its tag is its slots'
+// (bv_ty_of).
 fn bv_as_kind(v: &Value) -> String {
     // A value held with what it is (bv_dyn): its tag.
     if let Some(Value::String(t)) = v.own_tag() { return t; }
@@ -2986,12 +2989,18 @@ fn bv_as_kind(v: &Value) -> String {
         Value::Dec(_) => "Decimal".to_string(),
         Value::Float(_) => "Float".to_string(),
         Value::Array(_) => "List".to_string(),
-        Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or("Tuple").to_string(),
+        Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or_default().to_string(),
         Value::Blob(_) | Value::Actor(..) => "*".to_string(),
         Value::Fn(..) => "Function".to_string(),
-        Value::Tuple(..) => "Tuple".to_string(),
+        Value::Tuple(..) => String::new(),
         Value::Arg(..) | Value::Re(..) => unreachable!("a call or reply held in the process is no value"),
     }
+}
+
+// A value's kind as an error names it: a tuple by what it is.
+fn bv_kind_shown(v: &Value) -> String {
+    let k = bv_as_kind(v);
+    if k.is_empty() { "a tuple".to_string() } else { k }
 }
 
 fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
@@ -3096,7 +3105,7 @@ fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
     match bv_as_try(v, d).or_else(field) {
         Some(r) => r,
         // A tuple is a form, not a type: named so.
-        None => panic!("bv_as:as {}: got {}", name, match bv_as_kind(v).as_str() { "Tuple" => "a tuple".to_string(), k => k.to_string() }),
+        None => panic!("bv_as:as {}: got {}", name, bv_kind_shown(v)),
     }
 }
 
@@ -3395,7 +3404,7 @@ fn bv_dyn_arith(a: &Value, op: &str, b: &Value) -> Value {
     }
     // Arithmetic is on numbers: any other operand fails, never reads as 0.
     if !a.is_number() || !b.is_number() {
-        panic!("arithmetic '{}' on a non-number: {} and {}", op, bv_as_kind(a), bv_as_kind(b));
+        panic!("arithmetic '{}' on a non-number: {} and {}", op, bv_kind_shown(a), bv_kind_shown(b));
     }
     let kind = |v: &Value| bv_as_kind(v);
     if kind(a) == "Float" || kind(b) == "Float" {

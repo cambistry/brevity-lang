@@ -10,7 +10,7 @@
 //   supertypes  a class instance's type to its ancestors' types
 //   remoteName  a type to the name a remote's document gives it, or null
 
-import { isUnion, members, isList, listElement, isInstance, intern, unionOf, isFn, fnSignatures, isNamedEntries } from './type_enc.js';
+import { isUnion, members, isList, listElement, isInstance, intern, unionOf, isFn, fnSignatures, isNamedEntries, hasRun, isRun, runType } from './type_enc.js';
 import { isShapeEnc } from './shape_holds.js';
 
 // What a literal's own type is, and the wider types that take it: an Integer literal a Decimal or
@@ -81,8 +81,18 @@ export function assignable(from, to, opts = {}) {
   if (isList(from) && (to === 'List' || isList(to))) {
     return to === 'List' || assignable(listElement(from), listElement(to), { ...opts, literal: null }) === true;
   }
-  // A tuple the compiler holds whole (`Tuple`) and a shape, either way.
-  if ((from === 'Tuple' && isShapeEnc(to)) || (to === 'Tuple' && isShapeEnc(from))) return true;
+  // Slots wanted with a run among them (\`[['%many', T]]\`, a document's \`data\`): a tuple whose
+  // slots fit, each past the fixed ones a T.
+  if (hasRun(to) && isShapeEnc(from)) {
+    const parts = (t) => (isNamedEntries(t) ? { pos: [], named: t } : { pos: t.filter(x => !isNamedEntries(x)), named: t.find(isNamedEntries) ?? {} });
+    const want = parts(to);
+    const given = parts(from);
+    const at = want.pos.findIndex(isRun);
+    const each = runType(want.pos[at]);
+    const fits = (g, w) => assignable(g, w, { ...opts, literal: null }) === true;
+    return given.pos.every((g, i) => fits(g, i < at ? want.pos[i] : each))
+      && Object.entries(given.named).every(([k, g]) => fits(g, want.named[k] ?? each));
+  }
   // A remote's type, by the name its document gives it.
   if (opts.remoteName && opts.remoteName(from) !== null && opts.remoteName(from) === to) return true;
   // A class's instance is its ancestors'.

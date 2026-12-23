@@ -47,7 +47,7 @@ const keyOf = (t) => JSON.stringify(t);
 export const isSelf = (t) => t === ':*';
 
 // A tagged form: an array headed by its tag.
-const TAGS = new Set(['%or', '%opt', '%f', '%t']);
+const TAGS = new Set(['%or', '%opt', '%f', '%t', '%many']);
 export const isTagged = (t) => Array.isArray(t) && TAGS.has(t[0]);
 // A tagged form's operands, or an array's items.
 export const operands = (t) => (isTagged(t) ? t.slice(1) : t);
@@ -118,6 +118,31 @@ export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isAr
 
 // ── Generics ──────────────────────────────────────────────────────────────────
 // A generic: its name (an address), then its parameters, one entry list.
+// A run of slots, any number, each a T (`['%many', 'Anything']`), standing among a tuple's
+// entries: a rest param's args, positional and named, their count the value's
+// (notes/plover-tagged-forms-2026-11-24.md; a rest function's type,
+// revisit-a-rest-function-s-type-as-a-run-of-slots).
+export const runOf = (t) => ['%many', t];
+export const isRun = (t) => Array.isArray(t) && t[0] === '%many';
+export const runType = (t) => (isRun(t) ? t[1] : undefined);
+// A rest param's slots: one run of Anything, each slot tagged as it came.
+export const REST_RUN = intern(runOf('Anything'));
+// Whether an entry list holds a run.
+export const hasRun = (t) => isShape(t) && t.some(isRun);
+// The slot at a position of an entry list: the run's type past its fixed positionals.
+export const slotAt = (t, i) => {
+  const pos = t.filter(x => !isNamedEntries(x));
+  const at = pos.findIndex(isRun);
+  return at === -1 || i < at ? pos[i] : runType(pos[at]);
+};
+// The slot of a name in an entry list: its named entry, else a run's type.
+export const slotOf = (t, k) => {
+  const named = t.find(isNamedEntries);
+  if (named && k in named) return named[k];
+  const run = t.find(isRun);
+  return run ? runType(run) : undefined;
+};
+
 export const genericOf = (name, params) => ['%t', name, params];
 export const isGeneric = (t) => Array.isArray(t) && t[0] === '%t';
 // A generic's name (`List`), or null.
@@ -226,6 +251,7 @@ export function show(t, nameOf = showName, opts = {}) {
     if (opts.bareList && name === 'List' && listElement(t) === 'Anything') return nameOf(name);
     return `${nameOf(name)}[${showEntries(genericParams(t), nameOf, opts)}]`;
   }
+  if (isRun(t)) return `...${show(runType(t), nameOf, opts)}`;
   if (isShape(t)) return `(${showFields(t, nameOf, opts)})`;
   throw new Error(`Unrecognized type: ${JSON.stringify(t)}`);
 }

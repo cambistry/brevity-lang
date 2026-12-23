@@ -8,7 +8,7 @@ import { members, isUnion, isList } from '../type_enc.js';
 
 const mentionsAnything = (t) => t === 'Anything' || (Array.isArray(t) ? t.some(mentionsAnything)
   : t && typeof t === 'object' ? Object.values(t).some(mentionsAnything) : false);
-const ENC_KINDS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Tuple']);
+const ENC_KINDS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean']);
 
 // True when the declared type can't be the tag: a union, or `Anything` anywhere in it. A
 // function's type is by its replies: what its args take is its own (`else -> 0` takes

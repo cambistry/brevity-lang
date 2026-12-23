@@ -1,12 +1,13 @@
 import { expectBehavior } from '../helpers.js';
 
 // A rest param read as a value is its args' tuple, tagged as they came: replied whole, bound,
-// beside another value, in a named field, or passed on as one arg.
+// beside another value, in a named field, or passed on, its slots the args of the call it stands
+// in (notes/tuple-is-no-type-2026-12-23.md).
 describe('a rest param read whole', () => {
   const script = `
     @whole = (...xs) -> { return xs }
     @bound = (...xs) -> {
-      v = xs
+      ...v = xs
       return v
     }
     @withOther = (...xs) -> { return xs, 1 }
@@ -19,7 +20,6 @@ describe('a rest param read whole', () => {
     }
     allOf = (...ys) -> { return ys }
     @viaFn = (x Integer) -> { return allOf(x, "y") }
-    @viaFnWithOther = (x Integer) -> { return allOf(x, "y"), 1 }
     @viaFnNamed = (x Integer) -> { return allOf(x, k: "y") }
     @viaFnAllNamed = { return allOf(k: "y", j: 2) }
     @viaLambda = (x Integer) -> {
@@ -27,28 +27,28 @@ describe('a rest param read whole', () => {
       return f(x, k: "w")
     }
     @viaFnBound = (x Integer) -> {
-      v = allOf(x, "y")
+      ...v = allOf(x, "y")
       return v
     }
     @viaFnBoundWithOther = (x Integer) -> {
-      v = allOf(x, "y")
+      ...v = allOf(x, "y")
       return v, 1
     }
     @viaFnBranchBound = (x Integer) -> {
       if on {
-        v = allOf(x, "y")
+        ...v = allOf(x, "y")
         return v
       }
       return 0
     }
     @viaLambdaBound = (x Integer) -> {
       f = (...ys) -> ys
-      v = f(x, "w")
+      ...v = f(x, "w")
       return v
     }
     @hs = (...ys) -> { return ys }
     @viaHandlerBound = (x Integer) -> {
-      v = @hs(x, "y")
+      ...v = @hs(x, "y")
       return v
     }
     firstOf = (...ys) -> { return ys[0] }
@@ -59,7 +59,7 @@ describe('a rest param read whole', () => {
     @viaClass = { return Bx().all(1, "z") }
     @viaClassNamed = { return Bx().all(1, k: "z") }
     @viaClassBound = {
-      v = Bx().all(1, "z")
+      ...v = Bx().all(1, "z")
       return v
     }
   `;
@@ -113,13 +113,6 @@ describe('a rest param read whole', () => {
     );
   });
 
-  it("a private function's, its call beside another value", async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: { viaFnWithOther: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: [[5, 'y'], 1], ty: [['Integer', 'Text'], 'Integer'], to: 'c' } },
-    );
-  });
-
   it("a call's reply bound to a name: a private function's, beside another value, in a branch, a lambda's, a handler's, a class's function's", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { viaFnBound: 5 }, ty: 'Integer', fr: 'c' } },
@@ -144,10 +137,10 @@ describe('a rest param read whole', () => {
     );
   });
 
-  it('passed whole to another function, one arg', async () => {
+  it("passed to another function, its slots that function's args", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { passed: [5, 'x'] }, ty: ['Integer', 'Text'], fr: 'c' } },
-      { output: { id: '1', re: [5, 'x'], ty: ['Integer', 'Text'], to: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 

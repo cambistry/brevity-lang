@@ -1,5 +1,5 @@
 import { assignable, widenLiteral, literalsType } from './assignable.js';
-import { isShapeEnc, heldTy, held } from './shape_holds.js';
+import { isShapeEnc, heldTy } from './shape_holds.js';
 import { bindTupleSlots } from './tuple_slots.js';
 import { typeParamsFromDefaults } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
@@ -2231,8 +2231,8 @@ function checkTypedValues(ast) {
   // are several.
   const own = (v) => v.type === 'FunctionCallExpr' && (!!calleeFn(v) || isFn(v.callee?.binding?.decl?.typeEnc));
   const notOne = (sh) => sh.length !== 1 || sh[0].name !== null;
-  // One whose every value is a tuple made (\`(x, y)\`), or a name bound to one, gives one value, that
-  // tuple.
+  // One whose every value is a tuple made (\`(x, y)\`), a name bound to one, or its rest read whole
+  // (\`(...ys) -> ys\`), gives one value, that tuple.
   const MADE = new Set(['ObjectConstructor', 'ObjectLiteral']);
   const made = (x) => MADE.has(x?.type) || ((x?.type === 'Identifier' || x?.type === 'RefRead') && MADE.has(x.binding?.decl?.value?.type));
   const madeTuple = (v) => { const fn = calleeFn(v); const vs = fn ? givenValues(fn) : []; return vs.length > 0 && vs.every(made); };
@@ -2258,7 +2258,10 @@ function checkTypedValues(ast) {
     const walkReturns = (x) => {
       if (!x || typeof x !== 'object' || x.type === 'Function') return;
       if (Array.isArray(x)) { x.forEach(walkReturns); return; }
-      if ((x.type === 'Return' || x.type === 'Reply') && x.fields?.length === 1 && x.fields[0].positional !== false && x.fields[0].expr) out.push(x.fields[0].expr);
+      // A name replied alone (\`return ys\`) is its read.
+      const f = (x.type === 'Return' || x.type === 'Reply') && x.fields?.length === 1 && x.fields[0].positional !== false ? x.fields[0] : null;
+      if (f?.expr) out.push(f.expr);
+      else if (f?.binding) out.push({ type: 'Identifier', name: f.name, binding: f.binding });
       for (const [k, v] of Object.entries(x)) if (k !== 'loc' && v && typeof v === 'object') walkReturns(v);
     };
     walkReturns(fn.body);
@@ -2306,7 +2309,7 @@ function checkTypedValues(ast) {
       const name = it.shownName ?? it.name;
       // Typed by its slot: so marked, as one written is read. A rebind keeps its name's type.
       const t = it.declares ? it.declares.ty : it.binding?.ty;
-      if (!none && t !== undefined) { typeSlot(it, held(t)); continue; }
+      if (!none && t !== undefined) { typeSlot(it, t); continue; }
       if (s.type === 'ListDestructure' && restOf) throw new Error(`'${name}' needs a type: '${src.name}' is its function's args, a tuple, not a List. Write it: '${name} T'`);
       if (s.type === 'ListDestructure') throw new Error(`'${name}' needs a type: nothing gives the List's elements one. Write it: '${name} T'`);
       if (positional && it.positional && it.idx >= positional.length) throw new Error(`Arity mismatch: '${label(src)}' returns ${positional.length} positional values, and this destructure takes ${takes}`);
@@ -2338,7 +2341,7 @@ function checkTypedValues(ast) {
       const t = heldTy(n.value);
       if (t === 'Anything' || (INFERRED_BINDS.has(n.value.type) && isDataType(t))) typeBind(n, t);
     }
-    if (typedBind(n) && !isShape(n.typeNameEnc) && n.typeNameEnc !== 'Tuple' && n.typeNameEnc !== 'Anything') oneValue(n.value);
+    if (typedBind(n) && !isShape(n.typeNameEnc) && n.typeNameEnc !== 'Anything') oneValue(n.value);
     if (n.type === 'DestructureAssign' || n.type === 'ListDestructure') items(n);
     const forwards = (n.type === 'Reply' || n.type === 'Return') && (n.fields || []).length === 1 && n.fields[0]?.positional !== false && isCall(n.fields[0]?.expr);
     if ((n.type === 'Reply' || n.type === 'Return') && !forwards) (n.fields || []).forEach(field);
@@ -3237,8 +3240,8 @@ function checkTypeDestructure(ast) {
   function soleBind(s) {
     if (!isSoleDestructure(s) || s.spreadRead || s.spreadSource || s.bindsObject || ['ObjectConstructor', 'ObjectLiteral'].includes(s.source?.type)) return null;
     const t = sourceTypeName(s.source);
-    // A tuple, held as one or typed by its shape (a call's reply of several values): taken apart.
-    if (t === undefined || t === null || t === 'Tuple' || t === 'Anything' || isShape(t) || isNamedEntries(t)) return null;
+    // A tuple, typed by its shape (a call's reply of several values): taken apart.
+    if (t === undefined || t === null || t === 'Anything' || isShape(t) || isNamedEntries(t)) return null;
     const item = s.pattern[0];
     return { type: 'Assign', declared: true, name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(s.loc && { loc: s.loc }) };
   }
@@ -3250,7 +3253,7 @@ function checkTypeDestructure(ast) {
     // a List has none.
     if (!decl && (s.spreadSource || s.spreadRead)) {
       const held = t;
-      if (held === 'Tuple' || isShape(held) || isNamedEntries(held)) {
+      if (isShape(held) || isNamedEntries(held)) {
         const e = s.source;
         const src = e?.type === 'Identifier' ? e.name : e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? `${e.callee.name}(…)` : '…';
         const names = s.pattern.map(i => (i.named ? `:${i.name}` : i.name)).join(', ');
@@ -4777,8 +4780,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // Types here are encoded. `class` in a param's type is the class it's declared
   // in, as the parser encoded it. A class of another file constructed through its
   // service (`Svc.Counter(…)`) fits a param typed with its name there (`Counter`).
-  // A tuple written out is of its shape, where its entries' types are known (literalShape):
-  // 'Tuple' narrows to any shape.
+  // A tuple written out is of its shape, where its entries' types are known (literalShape).
   const argTypeOf = (expr) => literalShape(expr, typeEnv)
     ?? inferExpressionTypeEnc(expr, typeEnv, actorNameSet) ?? literalsType(expr);
   const remoteName = (t) => (typeof t === 'string' && t.includes(':') ? splitAddress(t).filter(x => x !== '*').at(-1) : null);
@@ -4872,7 +4874,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
     // A tuple is of no type but a shape: no scalar, List, union or term (a term is nominal),
     // `n Integer = (1, 2)`, `n Integer | null = ()`, `p Pair = (1, 2)`.
-    if (isShapeEnc(t) && declared !== 'Tuple' && declared !== 'Anything') {
+    if (isShapeEnc(t) && declared !== 'Anything') {
       throw new Error(`Cannot ${verb} '${name} ${sigil}${shown(declared)}' to a value that is ${shown(t)}`);
     }
     if (!encMembers(t).every(isPlain)) return;
@@ -5471,7 +5473,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     // Call-result shape checks: `:x = f()` needs a named `x`; `x T = f()`
     // needs a positional. Only where f's returns are statically known.
     const callSrc = s.type === 'DestructureAssign' ? s.source
-      : (typedBind(s) && s.typeNameEnc !== 'Tuple' ? s.value : null);
+      : (typedBind(s) && !isShapeEnc(s.typeNameEnc) ? s.value : null);
     if (s.type === 'DestructureAssign') checkNamedFields(s.pattern, s.source);
     const callShape = callSrc ? resolveCall(callSrc) : null;
     if (callShape) {
@@ -5900,13 +5902,15 @@ function spreadObjectReturns(ast) {
   // A lambda's return node is `Return`; a handler's / function's is `Reply`.
   // A param's tags came with the request. A local's didn't, so it forwards none.
   const locals = new Set();
+  // What a name bound to a tuple written out (\`p = (1, k: "a")\`) holds, in the scope's map.
+  const BUILT = Symbol('a tuple written out');
   // A tuple built and replied whole (\`-> (k, b: 1)\`): bound to a local first, and that spread.
   let seq = 0;
   const isBuilt = (e) => e?.type === 'ObjectConstructor';
   const viaLocal = (expr) => {
     const name = `__built_object${++seq}`;
     locals.add(name);
-    return [{ type: 'Assign', declared: true, name, typeNameEnc: 'Tuple', value: expr }, { spread: true, name, localObject: true }];
+    return [{ type: 'Assign', name, value: expr }, { spread: true, name, localObject: true }];
   };
   // \`top\`: a function's own body, whose last expression is its reply (an \`if\` branch's is the
   // branch's value).
@@ -5938,9 +5942,9 @@ function spreadObjectReturns(ast) {
     }
     if (typedBind(node) && node.name) { types.set(node.name, node.typeNameEnc); locals.add(node.name); }
     // A bind of a tuple literal binds the tuple (notes/tuple-is-a-form-2026-12-07.md).
-    if (untypedBind(node) && typeof node.name === 'string' && (node.value?.type === 'ObjectConstructor' || node.value?.type === 'ObjectLiteral')) { types.set(node.name, 'Tuple'); locals.add(node.name); }
-    // A tuple: held as one, or typed by its shape (a bind of one, a param).
-    const isObject = (name) => types.get(name) === 'Tuple' || isShapeEnc(types.get(name));
+    if (untypedBind(node) && typeof node.name === 'string' && (node.value?.type === 'ObjectConstructor' || node.value?.type === 'ObjectLiteral')) { types.set(node.name, BUILT); locals.add(node.name); }
+    // A tuple: one built, or typed by its shape (a bind of one, a param).
+    const isObject = (name) => types.get(name) === BUILT || isShapeEnc(types.get(name));
     if ((node.type === 'Reply' || node.type === 'Return') && node.fields?.length === 1) {
       const f = node.fields[0];
       if (f.positional && f.name && !f.expr && f.typeEnc === undefined && isObject(f.name)) {
@@ -6840,8 +6844,6 @@ function matchRemoteSigs(expr, sigs, label, dep, typeEnv, actorByName) {
     for (let i = 0; i < callPositional.length; i++) {
       const callType = argType(callPositional[i]);
       const sigType = sigPositional[i]?.typeEnc;
-      // A tuple built for the arg is held as one, and checked against the shape where it runs.
-      if (callType === 'Tuple' && isShapeEnc(sigType)) continue;
       if (callType !== undefined && sigType !== undefined && assignable(callType, sigType, inClasses(actorByName)) === false) {
         errors.push(`positional arg ${i + 1}: expected ${shown(sigType)}, got ${shown(callType)}`);
         typeMismatch = true;

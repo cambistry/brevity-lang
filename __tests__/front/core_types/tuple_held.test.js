@@ -21,6 +21,24 @@ describe('a tuple held — compile errors', () => {
     `)).toThrow("'s' takes one value, and 2 are written (line 3). Take them apart: 'a, b = …', or hold the tuple: '...s = …'");
   });
 
+  // A call of a function replying its rest is typed by its args: several values, as a call of two is.
+  it('nor a call replying its rest, given two args', () => {
+    expect(() => compileTree(`
+      allOf = (...ys) -> { return ys }
+      @go = {
+        v = allOf(1, "y")
+        return v
+      }
+    `)).toThrow("'allOf()' replies 2 values, and a bind takes one. Take them apart: 'a, b = …'");
+  });
+
+  it('a call replying its rest, beside another value: one value is asked for', () => {
+    expect(() => compileTree(`
+      allOf = (...ys) -> { return ys }
+      @go = { return allOf(1, "y"), 1 }
+    `)).toThrow("'allOf()' replies 2 values, and this takes one value");
+  });
+
   it('nor a tuple spread for it', () => {
     expect(() => compileTree(`
       @go = {

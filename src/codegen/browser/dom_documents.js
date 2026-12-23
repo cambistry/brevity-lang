@@ -30,7 +30,7 @@
 // they inherit from their parents.
 
 import { expandInheritance } from '../../service_doc.js';
-import { unionOf, optionalOf, fnOf, genericOf } from '../../type_enc.js';
+import { unionOf, optionalOf, fnOf, genericOf, intern, REST_RUN } from '../../type_enc.js';
 
 // Element's attributes. A subclass with params of its own takes only those
 // (notes/super-2026-11-19.md), so each such class's `$new` states Element's too.
@@ -67,7 +67,8 @@ const ELEMENT_ARGS = {
   itemtype: optionalOf('Text'),
   writingsuggestions: optionalOf('Text'),
   virtualkeyboardpolicy: optionalOf('Text'),
-  data: optionalOf('Tuple'),
+  // \`data-*\`: any named slots.
+  data: optionalOf(intern([REST_RUN])),
   aria: optionalOf(':Aria'),
 };
 
@@ -376,7 +377,7 @@ export const domDocument = expandInheritance({
         scroll_height: [{ re: ['Integer'], writes: false }],
         scroll_top: [{ re: ['Decimal'], writes: false }],
         scroll_left: [{ re: ['Decimal'], writes: false }],
-        bounding_client_rect: [{ re: ['Tuple'], writes: false }],
+        bounding_client_rect: [{ re: [{ x: 'Float', y: 'Float', width: 'Float', height: 'Float', top: 'Float', right: 'Float', bottom: 'Float', left: 'Float' }], writes: false }],
         client_rects: [{ re: [genericOf('List', ['Objects'])], writes: false }],
         'focus!': [
           { re: [':*'], writes: true },
