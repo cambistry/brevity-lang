@@ -1,6 +1,7 @@
 ---
 created: 2026-12-15
 assigned: Chriss-Mac-mini
+blocked: design
 ---
 # Codegen reads a param's and a bind's type from its binding
 
