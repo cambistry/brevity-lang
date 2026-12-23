@@ -56,33 +56,16 @@ term".
      `...t` that structures nothing (`x, :k = ...t` is `x, :k = t`).
    - So the 2026-12-19 note's `f(...t)` and `x, :k = ...t` are superseded too.
 
-## Blocked
+## Decisions (the user, 2026-12-23, answering the Blocked section)
 
-**Question: a rest param `(...xs)`, with `Tuple` gone.** Left open in
-notes/tuple-is-the-supertype-of-terms-2026-12-19.md (Open 2, "`Tuple` or List?"; the user earlier
-that day: "`...args` → List"). Today it is typed `Tuple` (src/typing.js `if (p.rest) return TUPLE`)
-and `__tests__/functions/rest_param_whole.test.js` replies it whole, tagged as its args came
-(`re: [5, 'y'], ty: ['Integer', 'Text']`, named args kept).
-- **A. A List** (`...args` → List): positional args only, one element type; `rest_param_whole`'s
-  mixed and named cases refused, or typed `List[Integer | Text]`.
-- **B. A tuple, its slots its caller's args:** typed per call, read or forwarded whole, each slot
-  tagged as it came. Named args kept. The typer carries it as the args' shape at each call,
-  never `Tuple`.
-- **C. Rest params go:** a tuple is forced only by a spread destructure (`...t = args`), so a
-  function taking any args is `(...)`-less.
-Leaning **B**, which keeps `rest_param_whole`; asking because it sets what a rest param's `ty`
-is on the wire (central design).
-
-**Readings to confirm** (the notes, applied; no code yet):
-1. `a = (1, k: "a")` binds `a` its one value, `1` (a-type-value-destructures-only-by-spread
-   2026-12-05: "`x = (1, k: 2)` \ 1"); today it binds the shape, and `__tests__/front/bind.test.js`
-   holds that from the uncommitted 2026-12-22 note. That case changes to `a Integer`.
-2. A term still destructures by spread, `x, y = ...t` (2026-12-05 stands, the new note's "A term
-   ... is destructured only by spread"): a spread that feeds a destructure structures, so it isn't
-   the lone `...t` the note refuses. The refused lone form is `x, :k = ...t` with `t` a tuple.
-3. `...t = two()` is new syntax: it doesn't parse today ("got EQUALS"). `a, ...more = two()` parses
-   and types `more` `Tuple`; `more` takes the rest's shape.
-4. `merge` (`...a, z: 3`) types as the merged shape, not `Tuple`.
-
-Probed on main 7a7073a6b (front end, `compileTree`): spread bind, rest destructure, rest param,
-`f(t)`, `f(...t)`, term spread, merge. Nothing on the branch.
+4. **A rest param `(...xs)` is a tuple of its caller's args** (option B): typed per call as those
+   args' shape, never `Tuple`; read or forwarded whole, each slot tagged as it came; named args
+   kept. `__tests__/functions/rest_param_whole.test.js` stands.
+5. **A List conversion is explicit:** a rest param, a tuple, is never taken as a List implicitly.
+6. **The readings stand:**
+   - `a = (1, k: "a")` binds `a` its one value, `1` (`a Integer`): `bind.test.js`'s shape case
+     changes.
+   - A term destructures by spread, `x, y = ...t`: a spread feeding a destructure structures.
+     The lone spread refused is a tuple's, `x, :k = ...t`.
+   - `...t = two()` is new syntax; `a, ...more = two()` types `more` as the rest's shape.
+   - A merge (`...a, z: 3`) types as the merged shape.
