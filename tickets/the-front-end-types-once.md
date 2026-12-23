@@ -1,7 +1,7 @@
 ---
 created: 2026-12-22
-depends_on: codegen-decides-nothing-inventory-and-its-check, validate-s-body-checks-read-ty, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
+depends_on: validate-s-body-checks-read-ty, the-tree-contract-and-its-check
 ---
 # The front end types once
 

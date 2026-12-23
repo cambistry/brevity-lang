@@ -1,7 +1,7 @@
 ---
 created: 2026-12-22
-depends_on: codegen-decides-nothing-inventory-and-its-check, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
+depends_on: the-tree-contract-and-its-check
 ---
 # The lowered tree names each function value's arm
 

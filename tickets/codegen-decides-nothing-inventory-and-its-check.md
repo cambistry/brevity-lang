@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/codegen-decides-nothing-inventory-and-its-check
+commit: https://github.com/cambistry/brevity-lang/commit/7ca3bf522482918bf8164943bdf841fd4b6543d7
 ---
 # Codegen decides nothing: the inventory, and the check that holds it
 

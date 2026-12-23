@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
-depends_on: codegen-decides-nothing-inventory-and-its-check
 ---
 # The codegen check counts every `'Anything'` and namespace calls
 
