@@ -1,0 +1,59 @@
+// The lowered tree's contract (notes/front-end-tests-2026-12-22.md decisions 3 and 6;
+// notes/codegen-decides-nothing-2026-12-22.md decision 6): what codegen may read of each node
+// kind, beside the parser's structure. Each field names the `front` test that holds it
+// (__tests__/front/), and the printer (__tests__/front/helpers.js printContract) shows it.
+// A field enters with the ticket that settles its rule, never as it stands.
+export const CONTRACT = {
+  // A bind: the binding it declares (`declares`), or for a rebind the one it rebinds (`binding`,
+  // as a read points to its own: src/names.js); that binding's `ty` is its type. `declared`: that
+  // type was written.
+  Assign: { declares: 'bind.test.js', binding: 'bind.test.js', declared: 'bind.test.js' },
+  Binding: { ty: 'bind.test.js' },
+};
+
+// The fields front-end passes set on the tree that codegen reads, not in the contract: each read
+// of one is a place on the inventory's allowlist (scripts/codegen_reads.mjs), under the ticket
+// that replaces the field or decides it. `__tests__/front/contract.test.js` fails on a field
+// codegen reads that is in neither list.
+const CALL_KIND = 'the-lowered-tree-names-each-call-s-kind';
+const DECIDE = 'the-tree-fields-codegen-reads-are-each-decided';
+export const UNCONTRACTED = {
+  // What a call is: a message to an enclosing actor, an inherited member, a plover op, a remote's.
+  outer: CALL_KIND, outerFnCall: CALL_KIND, outerLevel: CALL_KIND, outerClass: CALL_KIND,
+  outerBase: CALL_KIND, outerSelf: CALL_KIND, outerCall: CALL_KIND,
+  inheritedCall: CALL_KIND, inheritedFrom: CALL_KIND, inheritedOwners: CALL_KIND, inheritedTys: CALL_KIND,
+  plover: CALL_KIND, ploverAddress: CALL_KIND, wireTarget: CALL_KIND,
+  viaInstance: CALL_KIND, viaBlock: CALL_KIND, passesRequestFrom: CALL_KIND,
+  remoteLayers: CALL_KIND, remoteBase: CALL_KIND, remoteClass: CALL_KIND, remoteClassNames: CALL_KIND,
+  heldRemote: CALL_KIND, dependencyTypes: CALL_KIND, dependencyNames: CALL_KIND, forwardFns: CALL_KIND,
+  isClass: CALL_KIND, home: CALL_KIND, viaSelector: CALL_KIND, held: CALL_KIND, localObject: CALL_KIND,
+  inheritedParams: CALL_KIND, inheritedFunctions: CALL_KIND, inheritedState: CALL_KIND, inheritedInit: CALL_KIND,
+  relative: CALL_KIND, wire: CALL_KIND,
+  // A slot's tag on the wire.
+  wireTag: 'the-lowered-tree-carries-each-slot-s-wire-tag',
+  // What a call replies.
+  forwardFields: 'one-answer-to-what-a-call-replies', replyShape: 'one-answer-to-what-a-call-replies',
+  replyOrSelf: 'one-answer-to-what-a-call-replies', replyTy: 'one-answer-to-what-a-call-replies',
+  // A typed bind of what may hold an actor: ask it, or check the value.
+  desc: 'a-typed-bind-of-a-held-actor-is-lowered-once', soleValue: 'a-typed-bind-of-a-held-actor-is-lowered-once',
+  // Where codegen takes a name's type other than its binding's `ty`.
+  decl: 'codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding',
+  lambdaParam: 'codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding',
+};
+for (const f of [
+  'address', 'selector', 'blockParent', 'launched', 'hole', 'grantOf', 'remotes', 'ctxCell',
+  'prefix', 'subscribed', 'names', 're', 'instance', 'liveArg', 'overrideTable', 'instanceNames',
+  'entryKey', 'className', 'pointer', 'deferredConstruct', 'forwardCells', 'doc', 'pendingCells',
+  'sole', 'reason', 'extensionNames', 'crossModuleTypes', 'slots', 'n', 'instanceTables', 'whole',
+  'gets', 'spawnable', 'site', 'fns', 'liveShape', 'writes', 'entryOp', 'cls', 'importedTypes',
+  'ast', 'env', 'to', 'block', 'u', 'l', 't', 'f', 'field', 'opaque', 'paramName', 'param', 'open',
+  'base', 'int', 'c', 'node', 'sourceAlias',
+  // Set on a built node, by the parser's own lowering or by a pass, the parser building no node
+  // with them: a class block's layers (`singletonOf`, `membersOf`, `membersClass`, `enclosing`),
+  // a function's or a type's names, a document's parts; `message` a collision (an error's).
+  'singletonOf', 'membersOf', 'membersClass', 'enclosing', 'cellGetter', 'bareName', 'owner',
+  'ownerTokens', 'sourceName', 'interfaceDoc', 'instanceTypes', '__types', '__protected', 'message',
+]) UNCONTRACTED[f] = DECIDE;
+
+// Whether codegen may read `field` without a ticket: a contract field of some kind.
+export const contracted = (field) => Object.values(CONTRACT).some(fields => Object.hasOwn(fields, field));

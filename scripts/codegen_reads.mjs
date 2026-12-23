@@ -2,7 +2,8 @@
 // What codegen reads and decides that it shouldn't (notes/codegen-decides-nothing-2026-12-22.md,
 // decision 6): in each src/codegen file, by the named function it stands in, each read of a type
 // field other than `ty`, each `'Anything'` given as a type (givesType), and each reference to a
-// front-end typer or to a front-end function that reads a type field itself (helperReaders).
+// front-end typer or to a front-end function that reads a type field itself (helperReaders), and
+// each read of a field a front-end pass sets that the tree's contract doesn't hold (src/tree_contract.js).
 // __tests__/codegen/decides_nothing.test.js holds them to the allowlist beside it, each place
 // naming the ticket that removes it.
 //
@@ -15,6 +16,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import * as espree from 'espree';
+import { UNCONTRACTED } from '../src/tree_contract.js';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const ALLOWLIST = join(ROOT, '__tests__', 'codegen', 'decides_nothing_allowlist.json');
@@ -230,7 +232,62 @@ export const TICKETS = {
   anything: 'ty-is-the-one-type-field',
   typer: 'the-front-end-types-once',
   helper: 'ty-is-the-one-type-field',
+  read: (name) => UNCONTRACTED[name],
 };
+const ticketFor = (kind) => { const [k, name] = kind.split(':'); const t = TICKETS[k]; return typeof t === 'function' ? t(name) : t; };
+
+// The fields front-end passes set on the tree, besides the parser's structure and the type fields
+// counted as such: each `x.f = …`, `Object.defineProperty(x, 'f', …)`, and key of an object
+// literal (a node's, or a record the tree holds: a dependency's `wireTarget`). Structure is what
+// the parser builds a node with: a key of an object literal in the parser's modules (ast.js's
+// constructors, the parser's node literals). A field the parser sets on a node it has built
+// (`classNode.singletonOf = …`) is lowering, the parser's own pass, and counted as a pass's.
+// `sources` (`{ 'a.js': text }`) in place of src/'s files, for a test.
+const PARSER = new Set(['parser.js', 'parser_types.js', 'parser_interface.js', 'lexer.js', 'ast.js']);
+export function treeFields(sources = null) {
+  const files = sources ?? Object.fromEntries(readdirSync(join(ROOT, 'src')).filter(f => f.endsWith('.js'))
+    .map(f => [f, readFileSync(join(ROOT, 'src', f), 'utf8')]));
+  // `{ set, literal }`: the names a module sets on what it holds, and the keys of its object literals.
+  const writes = (source) => {
+    const set = new Set();
+    const literal = new Set();
+    const isDefine = (n) => n?.type === 'CallExpression' && n.callee.type === 'MemberExpression'
+      && keyName(n.callee.property, n.callee.computed) === 'defineProperty';
+    visit(espree.parse(source, { ecmaVersion: 'latest', sourceType: 'module' }), null, (n, parent) => {
+      if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression') set.add(keyName(n.left.property, n.left.computed));
+      if (isDefine(n) && n.arguments[1]?.type === 'Literal') set.add(n.arguments[1].value);
+      // A property's descriptor (`{ value, enumerable }`) is no field of the tree's.
+      if (n.type === 'ObjectExpression' && !(isDefine(parent) && parent.arguments[2] === n)) for (const q of n.properties) if (q.type === 'Property') literal.add(keyName(q.key, q.computed));
+    });
+    const named = (xs) => new Set([...xs].filter(name => typeof name === 'string'));
+    return { set: named(set), literal: named(literal) };
+  };
+  const all = Object.entries(files).map(([f, src]) => [f, writes(src)]);
+  const structure = new Set(all.filter(([f]) => PARSER.has(f)).flatMap(([, w]) => [...w.literal]));
+  return new Set(all.flatMap(([f, w]) => [...w.set, ...(PARSER.has(f) ? [] : w.literal)])
+    .filter(name => !structure.has(name) && !isTypeField(name)));
+}
+
+// The fields codegen reads of `fields` (a set of names), anywhere: a member read that isn't a call,
+// or a destructured key. For the contract's check: each is contracted or UNCONTRACTED.
+export function codegenReadsOf(fields) {
+  const found = new Set();
+  for (const path of codegenFiles()) {
+    visit(espree.parse(readFileSync(path, 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' }), null, (n, parent) => {
+      const name = fieldRead(n, parent);
+      if (name !== null && fields.has(name)) found.add(name);
+    });
+  }
+  return found;
+}
+
+// The field a node reads, when it reads one of the tree's: `x.f` not called (`x.f()` is a method),
+// or `{ f }` destructured.
+function fieldRead(node, parent) {
+  if (node.type === 'MemberExpression' && !(parent?.type === 'CallExpression' && parent.callee === node)) return keyName(node.property, node.computed);
+  if (node.type === 'Property' && parent?.type === 'ObjectPattern') return keyName(node.key, node.computed);
+  return null;
+}
 
 export function codegenFiles(dir = join(ROOT, 'src', 'codegen')) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -244,7 +301,7 @@ const isAnything = (n) => n?.type === 'Literal' && n.value === 'Anything';
 const keyName = (n, computed) => (computed ? (n?.type === 'Literal' ? n.value : null) : n?.type === 'Identifier' || n?.type === 'PrivateIdentifier' ? n.name : null);
 
 // The places in one file's source (at `file`, for its imports): [{ fn, kind, n }], `kind` as `field:<name>`, `anything`,
-// `typer:<name>` or `helper:<name>`, `fn` the nearest named function around it (`(module)` at its top).
+// `typer:<name>`, `helper:<name>` or `read:<name>` (an uncontracted field), `fn` the nearest named function around it (`(module)` at its top).
 // A typer or helper is counted wherever it's referred to: called, through a namespace or an alias,
 // or handed on as a value (`xs.map(rustNameTy)`).
 export function placesIn(source, file, readers = helperReaders()) {
@@ -271,6 +328,8 @@ export function placesIn(source, file, readers = helperReaders()) {
   const walk = (node, parent, fn) => {
     if (!node || typeof node.type !== 'string') return;
     if (FUNCTIONS.has(node.type)) fn = nameOf(node, parent) ?? fn;
+    const read = fieldRead(node, parent);
+    if (read !== null && Object.hasOwn(UNCONTRACTED, read)) add(fn, `read:${read}`);
     if (node.type === 'MemberExpression') {
       const name = keyName(node.property, node.computed);
       if (isTypeField(name)) add(fn, `field:${name}`);
@@ -323,7 +382,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const found = places();
   if (process.argv.includes('--write')) {
     const ticketOf = new Map(allowed.map(p => [key(p), p.ticket]));
-    const rows = found.map(p => ({ ...p, ticket: ticketOf.get(key(p)) ?? TICKETS[p.kind.split(':')[0]] }));
+    const rows = found.map(p => ({ ...p, ticket: ticketOf.get(key(p)) ?? ticketFor(p.kind) }));
     writeFileSync(ALLOWLIST, `[\n${rows.map(r => `  ${JSON.stringify(r)}`).join(',\n')}\n]\n`);
     console.log(`${rows.length} places written`);
   } else {

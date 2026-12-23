@@ -1,10 +1,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { ROOT, ALLOWLIST, places, placesIn, against, helperReaders } from '../../scripts/codegen_reads.mjs';
+import { ROOT, ALLOWLIST, places, placesIn, against, helperReaders, treeFields } from '../../scripts/codegen_reads.mjs';
 
 // Codegen decides nothing (notes/codegen-decides-nothing-2026-12-22.md, decision 6): what it reads
 // of a type besides `ty`, itself or through a front-end function that reads it, the `'Anything'` it
-// gives a missing type, and the front-end typers it calls, held to the allowlist, each place naming the ticket that removes it. A new place fails;
+// gives a missing type, the front-end typers it calls, and its reads of fields the tree's contract doesn't hold
+// (src/tree_contract.js), held to the allowlist, each place naming the ticket that removes it. A new place fails;
 // a place removed is taken off the allowlist (`node scripts/codegen_reads.mjs --write`).
 const allowed = JSON.parse(readFileSync(ALLOWLIST, 'utf8'));
 const { over, under } = against(places(), allowed);
@@ -113,5 +114,53 @@ describe('the scan', () => {
       'a.js:reads', 'b.js:handsOn', 'b.js:local', 'b.js:viaAlias', 'b.js:viaSpace',
       'c.js:first', 'c.js:outside', 'c.js:second', 'c.js:third',
     ]);
+  });
+
+  it("counts a read of a field the contract doesn't hold, not a call of it or a contract field's", () => {
+    const file = join(ROOT, 'src', 'codegen', 'js', 'scan_sample.js');
+    const source = `
+      function genCall(c) {
+        const { outerLevel } = c;
+        return c.outerFnCall ? c.plover.address + outerLevel : c.ty;
+      }
+      const genBind = (s) => s.declares.ty + (s.declared ? 1 : 0) + s.plover.get(s.name);
+    `;
+    expect(placesIn(source, file)).toEqual([
+      { fn: 'genCall', kind: 'read:outerLevel', n: 1 },
+      { fn: 'genCall', kind: 'read:outerFnCall', n: 1 },
+      { fn: 'genCall', kind: 'read:address', n: 1 },
+      { fn: 'genCall', kind: 'read:plover', n: 1 },
+      { fn: 'genBind', kind: 'read:plover', n: 1 },
+    ]);
+  });
+
+  it("finds the fields a front-end pass sets, apart from the parser's and the type fields", () => {
+    const fields = treeFields({
+      'parser.js': `export const call = (callee, args) => ({ type: 'Call', callee, args });`,
+      'pass.js': `export function lower(c, deps) {
+                    c.outerLevel = 1;
+                    c.args = [];
+                    c.typeEnc = 'Integer';
+                    Object.defineProperty(c, 'declares', { value: null });
+                    deps.push({ name: c.callee, wireTarget: 'x' });
+                    return { type: 'Call', callee: c.callee, viaInstance: true };
+                  }`,
+    });
+    expect([...fields].sort()).toEqual(['declares', 'name', 'outerLevel', 'viaInstance', 'wireTarget']);
+  });
+
+  // Structure is what the parser builds a node with; a field it sets on a built node is its own
+  // lowering, found as a pass's, whether or not a pass sets it too.
+  it('finds a field the parser sets on a node it built, and one both it and a pass set', () => {
+    const fields = treeFields({
+      'parser.js': `export function parseClass(name) {
+                      const node = { type: 'Actor', name, functions: [] };
+                      node.singletonOf = name;
+                      Object.defineProperty(node, 'ownerTokens', { value: [] });
+                      return node;
+                    }`,
+      'pass.js': `export function lower(a) { a.singletonOf = a.name; a.functions = []; }`,
+    });
+    expect([...fields].sort()).toEqual(['ownerTokens', 'singletonOf']);
   });
 });

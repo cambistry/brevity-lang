@@ -1,0 +1,57 @@
+import { existsSync } from 'fs';
+import { join } from 'path';
+import { CONTRACT, UNCONTRACTED, contracted } from '../../src/tree_contract.js';
+import { ROOT, treeFields, codegenReadsOf } from '../../scripts/codegen_reads.mjs';
+import { compileTree, functionIn, printContract } from './helpers.js';
+
+// The tree's contract (src/tree_contract.js; notes/front-end-tests-2026-12-22.md decisions 3 and
+// 6): each field held by a `front` test and shown by the printer, and every field a front-end pass
+// sets that codegen reads either in it or listed under the ticket that decides it.
+describe("the tree's contract", () => {
+  it('names a front test for each field, one that exists', () => {
+    const missing = Object.entries(CONTRACT).flatMap(([kind, fields]) => Object.entries(fields)
+      .filter(([, test]) => !existsSync(join(ROOT, '__tests__', 'front', test))).map(([field]) => `${kind}.${field}`));
+    expect(missing).toEqual([]);
+  });
+
+  // Each field changed, the printed line changes: the printer shows it. A field the contract
+  // gains needs its case here.
+  const tree = compileTree(`
+    @go = {
+      n Integer = 1
+      n = 2
+      return n
+    }
+  `);
+  const [bind, rebind] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
+  const binding = bind.declares;
+  const changes = {
+    'Assign.declares': [bind, (n) => { n.declares = { ...binding, ty: 'Text' }; }],
+    'Assign.binding': [rebind, (n) => { n.binding = { ...binding, ty: 'Text' }; }],
+    'Assign.declared': [bind, (n) => { n.declared = !n.declared; }],
+    'Binding.ty': [bind, (n) => { n.declares = Object.assign(Object.create(Object.getPrototypeOf(binding)), binding, { ty: 'Text' }); }],
+  };
+
+  it('has a change for each field, to show the printer shows it', () => {
+    expect(Object.keys(changes).sort()).toEqual(Object.entries(CONTRACT).flatMap(([kind, fields]) => Object.keys(fields).map(f => `${kind}.${f}`)).sort());
+  });
+
+  it.each(Object.keys(changes))('is shown by the printer: %s', (field) => {
+    const [node, change] = changes[field];
+    const changed = Object.create(Object.getPrototypeOf(node), Object.getOwnPropertyDescriptors(node));
+    change(changed);
+    expect(printContract(changed)).not.toEqual(printContract(node));
+  });
+
+  const read = codegenReadsOf(treeFields());
+
+  it('holds or lists, under a ticket, every field a pass sets that codegen reads', () => {
+    expect([...read].filter(f => !contracted(f) && !Object.hasOwn(UNCONTRACTED, f)).sort()).toEqual([]);
+  });
+
+  it('lists only fields codegen reads, none of them contracted, each under a ticket', () => {
+    expect(Object.keys(UNCONTRACTED).filter(f => !read.has(f))).toEqual([]);
+    expect(Object.keys(UNCONTRACTED).filter(contracted)).toEqual([]);
+    expect(Object.entries(UNCONTRACTED).filter(([, t]) => !/^[a-z0-9-]+$/.test(t))).toEqual([]);
+  });
+});

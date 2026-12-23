@@ -23,13 +23,16 @@ export function functionIn(tree, name, actor = null) {
   return f;
 }
 
-// A node as its contract has it, one line: a bind `name Type`, with ` declared` when its type is
-// the declaration its value is checked against. A node kind with no contract yet is refused.
+// A node as its contract has it, one line: a bind `name Type`, its binding's type, with
+// ` declared` when that type was written. A node kind with no contract yet is refused.
 export function printContract(node) {
   switch (node?.type) {
+    // Its contract (src/tree_contract.js): its binding (the one it declares, or rebinds), by that
+    // binding's `ty`, and `declared`.
     case 'Assign': {
-      if (node.typeNameEnc === undefined) throw new Error(`'${node.name}' is bound with no type`);
-      return `${node.name} ${show(node.typeNameEnc)}${node.declared ? ' declared' : ''}`;
+      const ty = (node.declares ?? node.binding)?.ty;
+      if (ty === undefined) throw new Error(`'${node.name}' is bound with no type`);
+      return `${node.name} ${show(ty)}${node.declared ? ' declared' : ''}`;
     }
     default:
       throw new Error(`no contract for a ${node?.type ?? typeof node}`);
