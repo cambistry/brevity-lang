@@ -56,3 +56,46 @@ failure (`bind_value`, a branch's last untyped bind gave null: every bind sets t
 value), erlang 1 (`rest_param_whole`, an own call's bind read by its binding's type), rust 340 in
 16 files, mostly `E0308` (the untyped path binds a `Value` where the typed binds the native
 type): the reason for C. Nothing on a branch yet.
+
+3. **Default taken in building it (2026-12-23):** the seven `decl`/`lambdaParam` reads move to
+   the Binding, which answers what codegen asked its declaration: `value` (a bind's value, read
+   as it stands), `dependency` (a header's dependency binds it), `byParam` (a param binds it) and
+   `lambdaParam` (a lambda's param), each a contract field with a `front` test
+   (`binding.test.js`). The one `decl` read left in codegen is an imported type's declaration
+   (`importedTypes`, type_table.js), not a binding's: listed under
+   `the-tree-fields-codegen-reads-are-each-decided`.
+
+## Done
+
+- **Binds:** codegen reads a bind's type as `bindTy` (its binding's, else its value's), never
+  `typeNameEnc`. Validate's copies are gone: `typeEveryBind` checks and no longer writes, and
+  `typeBind` marks `decoded` (asserting the binding agrees). The front-end checks that run
+  before the typer read `typedTy` (the written type, else a decoded bind's binding).
+- **Params and items:** `typeLambdaParams` and `typeSlot` mark the slot `decoded` and write no
+  type; codegen reads `slotTy` (the written type, else a decoded slot's binding).
+- **Copies that dropped a binding:** a pass's own binds get one (`boundAs`), a bind remade keeps
+  its binding (`copyBind`), and base_layers' `renameHidden` copies keep non-enumerable fields.
+- **Contract:** `Assign.decoded` (`typeInferred` renamed); `Binding.value`, `dependency`,
+  `byParam`, `lambdaParam`. The inventory has no row under this ticket. The `slotTy` places sit
+  under `ty-is-the-one-type-field`, as the `typeEnc` reads they replace did: a written param type
+  is still `typeEnc`.
+- **Gate:** every source the js project compiles (4055, saved by key from a hooked run), each
+  compiled for js, erlang and rust in one process on `main` and on the branch: 12165 outputs, all
+  identical (code hash, or the same compile error). So the reply-shape report can't change, and it
+  wasn't rerun.
+
+### Probed
+
+| Shape | js main / branch | erlang main / branch | rust main / branch |
+|---|---|---|---|
+| Typed bind and untyped bind (written, decoded, plain), at file level, in a handler, a class's function, a private function, a lambda | identical | identical | identical |
+| Rebind of a typed name (`d Decimal = 1.5; d = 2`) | identical | identical | identical |
+| Destructure items, typed by slot and written; a sole destructure | identical | identical | identical |
+| Lambda and `sub` params typed where they're passed; overload clause params; `Actor` params | identical | identical | identical |
+| Inherited base cells (`base::total` in a subclass) | identical | identical | identical |
+| Nullable union params (`List[Integer] \| null`) | identical | identical | identical |
+| Every other source the js project compiles | identical | identical | identical |
+
+"Identical" means the same generated code, compared by hash over the whole corpus. Nothing ran
+beyond the suite: with the code the same, nothing a run could show differs. Not probed: sources
+no test compiles.
