@@ -1,6 +1,5 @@
 ---
 created: 2026-12-23
-blocked: design
 ---
 # `Tuple` is no type
 
