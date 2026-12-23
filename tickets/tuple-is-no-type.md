@@ -1,5 +1,6 @@
 ---
 created: 2026-12-23
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/tuple-is-no-type
 ---
 # `Tuple` is no type
 
