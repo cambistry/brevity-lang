@@ -1,5 +1,5 @@
 ---
-depends_on: ty-is-the-one-type-field
+depends_on: ty-is-the-one-type-field, the-tree-contract-and-its-check
 created: 2026-12-22
 ---
 # The lowered tree names each call's kind
@@ -33,3 +33,10 @@ The front end settles part: `outerFnCall`/`outerLevel`, `inheritedCall`, `call.p
   binding and `ty`.
 - Each codegen emits by it; its name sets for sorting calls go.
 - A runtime test on every target for each kind where today's targets disagree.
+
+## Tests (notes/front-end-tests-2026-12-22.md)
+
+- The rule this ticket lowers is tested in `front`, against the tree's contract: the fields it adds
+  to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
+- Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
+  built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.

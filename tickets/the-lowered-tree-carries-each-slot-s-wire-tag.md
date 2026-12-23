@@ -1,6 +1,6 @@
 ---
 created: 2026-12-22
-depends_on: ty-is-the-one-type-field
+depends_on: ty-is-the-one-type-field, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
 ---
 # The lowered tree carries each slot's wire tag
@@ -20,3 +20,10 @@ a union's member) is chosen in each codegen: `ty_tags.js` (`isDynamicTy`, `wireT
   lowered tree, once, reduced as the wire wants (`[T]` to `T` at every level).
 - Each codegen emits that tag; `genTyBody`/`tyOf` keep only their emission.
 - The three bugs above checked, fixed by this or named.
+
+## Tests (notes/front-end-tests-2026-12-22.md)
+
+- The rule this ticket lowers is tested in `front`, against the tree's contract: the fields it adds
+  to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
+- Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
+  built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.

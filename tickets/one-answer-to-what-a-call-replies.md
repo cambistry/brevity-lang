@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-depends_on: validate-s-body-checks-read-ty
+depends_on: validate-s-body-checks-read-ty, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
 ---
 # One answer to "what does this call reply?"
@@ -119,3 +119,10 @@ receiver expression and a union's classes; `forwardFrom`, given a scope, a lambd
 included; `callReturns`, merging a union's methods as paths). Started from `main`, the two would
 rewrite the same code apart. Nothing done. Next, once it lands: branch from `main`, survey the
 askers listed above against the code as it then is.
+
+## Tests (notes/front-end-tests-2026-12-22.md)
+
+- The rule this ticket lowers is tested in `front`, against the tree's contract: the fields it adds
+  to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
+- Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
+  built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.

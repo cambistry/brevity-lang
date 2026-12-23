@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-depends_on: validate-s-body-checks-read-ty, ty-is-the-one-type-field
+depends_on: validate-s-body-checks-read-ty, ty-is-the-one-type-field, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
 ---
 # The receiver lookups still matching one type
@@ -36,3 +36,10 @@ Still matching one type exactly, so a union or a nullable receiver gets no class
 
 Want: each moved onto `receiverClassesBy` (or removed where another lookup now covers it), with a
 case for each that a union or nullable receiver reaches, a runtime test on every target.
+
+## Tests (notes/front-end-tests-2026-12-22.md)
+
+- The rule this ticket lowers is tested in `front`, against the tree's contract: the fields it adds
+  to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
+- Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
+  built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-22
-depends_on: codegen-decides-nothing-inventory-and-its-check, a-bind-is-one-node-its-type-always-set, codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
+depends_on: codegen-decides-nothing-inventory-and-its-check, a-bind-is-one-node-its-type-always-set, codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
 ---
 # `ty` is the one type field
@@ -24,3 +24,10 @@ wrong in `typeEnc` is a bug at whichever site reads the latter.
 - The rust natives stay (the user, 2026-12-16), each chosen by `ty`.
 - Gate: generated code identical per target where behaviour is unchanged, or each difference
   named; the check's allowlist for these reads empty.
+
+## Tests (notes/front-end-tests-2026-12-22.md)
+
+- The rule this ticket lowers is tested in `front`, against the tree's contract: the fields it adds
+  to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
+- Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
+  built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.

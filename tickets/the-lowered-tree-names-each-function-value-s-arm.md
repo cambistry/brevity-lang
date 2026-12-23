@@ -1,6 +1,6 @@
 ---
 created: 2026-12-22
-depends_on: codegen-decides-nothing-inventory-and-its-check
+depends_on: codegen-decides-nothing-inventory-and-its-check, the-tree-contract-and-its-check
 assigned: Chriss-Mac-mini
 ---
 # The lowered tree names each function value's arm
@@ -24,3 +24,10 @@ and are parked on it (Exterminate, `blocked: design`):
   each target as data.
 - Each runtime's routing reads the table: no target decides an arm by its own rules.
 - The three parked branches' tests pass on it; those tickets closed into this one or rebuilt small.
+
+## Tests (notes/front-end-tests-2026-12-22.md)
+
+- The rule this ticket lowers is tested in `front`, against the tree's contract: the fields it adds
+  to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
+- Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
+  built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.
