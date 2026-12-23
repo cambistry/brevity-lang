@@ -1,6 +1,7 @@
 ---
 created: 2026-12-22
 depends_on: the-front-test-project, codegen-decides-nothing-inventory-and-its-check
+assigned: Chriss-Mac-mini
 ---
 # The tree's contract, and its check
 
