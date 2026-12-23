@@ -1,11 +1,11 @@
 codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
+the-lowered-tree-names-each-function-value-s-arm
 ty-is-the-one-type-field
 validate-s-body-checks-read-ty
 one-answer-to-what-a-call-replies
 the-receiver-lookups-still-matching-one-type
 the-front-end-types-once
 the-lowered-tree-carries-each-slot-s-wire-tag
-the-lowered-tree-names-each-function-value-s-arm
 a-closure-construction-is-one-node
 a-typed-bind-of-a-held-actor-is-lowered-once
 the-lowered-tree-names-each-call-s-kind
