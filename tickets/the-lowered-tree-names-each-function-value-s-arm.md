@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-names-each-function-value-s-arm
+commit: https://github.com/cambistry/brevity-lang/commit/bfc6283f82ed32d33cab4804a7b05c738382f320
 ---
 # The lowered tree names each function value's arm
 
