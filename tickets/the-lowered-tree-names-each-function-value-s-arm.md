@@ -1,6 +1,7 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
+blocked: design
 ---
 # The lowered tree names each function value's arm
 
