@@ -1,6 +1,7 @@
 import { returnShapes, mergeShapes, withTailReply, lambdaLocals, bodied, docReturnShapes, ownCallShapes } from './return_shapes.js';
 import { isUnion, isInstance, ownNames, isShape, isNamedEntries, fnSignature, isSelf } from './type_enc.js';
 import { receiverClassesBy, classEncIn } from './receiver_classes.js';
+import { declaredBind } from './ast.js';
 
 // The shape of a call's reply, where its function, the actor's own, has one
 // (notes/object-model-2026-12-02.md): \`replyShape\` on the call, its positional count and its
@@ -188,10 +189,10 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     const scan = (n) => {
       if (!n || typeof n !== 'object' || n.type === 'Function') return;
       if (Array.isArray(n)) { n.forEach(scan); return; }
-      if ((n.type === 'Assign' || n.type === 'TypedAssign' || n.type === 'StateAssign') && typeof n.name === 'string') {
+      if ((n.type === 'Assign' || n.type === 'StateAssign') && typeof n.name === 'string') {
         const ks = classesOfType(n.typeNameEnc);
         bind(n.name, ks.length ? ks : [classOfConstruction(n.value)].filter(Boolean));
-        if (n.type === 'TypedAssign' && n.typeNameEnc === 'Tuple') objects.set(n.name, n.value);
+        if (declaredBind(n) && n.typeNameEnc === 'Tuple') objects.set(n.name, n.value);
       }
       for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
     };

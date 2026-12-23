@@ -7,6 +7,7 @@ import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
 import { typeTag, typeText, classNameOf } from '../enc_names.js';
+import { declaredBind, undeclaredBind } from '../../ast.js';
 
 // The Rust generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by
 // its address. A scalar's encoding is its name, so `rustType('Integer')` reads one.
@@ -1845,12 +1846,12 @@ function analyzeFunctions(body, mutableVars) {
 
     // f = () { x }  OR  f : Function = |x| { ... }
     // Skip overload <</Function() — they don't create new function definitions
-    if ((s.type === 'Assign' && s.value.type === 'Function') ||
-        (s.type === 'TypedAssign' && s.value.type === 'Function')) {
+    if ((undeclaredBind(s) && s.value.type === 'Function') ||
+        (declaredBind(s) && s.value.type === 'Function')) {
       if (s.value.overloadMode === 'append' || s.value.emptyOverload) continue;
       // Skip if this function name has subsequent overload operators (<<) in the body
       const hasOverload = body.slice(i + 1).some(ss =>
-        (ss.type === 'Assign' || ss.type === 'TypedAssign') &&
+        ss.type === 'Assign' &&
         ss.name === s.name &&
         ss.value?.type === 'Function' &&
         ss.value.overloadMode === 'append',
@@ -1862,7 +1863,7 @@ function analyzeFunctions(body, mutableVars) {
 
     // s = (fn: (x Integer) -> …) — a tuple of functions only, in parens or bare
     // (A bind with no type of a tuple binds it whole: notes/tuple-is-a-form-2026-12-07.md.)
-    if (((s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') || s.type === 'Assign') && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
+    if (((declaredBind(s) && s.typeNameEnc === 'Tuple') || undeclaredBind(s)) && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
       if (isFunctionOnlyConstructor(s.value)) {
         skipSet.add(i);
         const sc = new Map();
@@ -1946,7 +1947,7 @@ function analyzeFunctions(body, mutableVars) {
 function findMutableVars(body) {
   const assigned = new Map();
   for (const s of body) {
-    if (s.type === 'TypedAssign' || s.type === 'Assign') {
+    if (s.type === 'Assign') {
       assigned.set(s.name, (assigned.get(s.name) || 0) + 1);
     }
   }
@@ -2016,12 +2017,12 @@ function needsObject(actor) {
     if (h.params.some(p => p.rest)) return true;
     for (const s of h.body) {
       if (s.type === 'DestructureAssign') return true;
-      if (s.type === 'Assign' && s.value.type === 'IndexExpr') return true;
-      if (s.type === 'Assign' && s.value.type === 'Function') return true;
-      if (s.type === 'TypedAssign' && s.typeNameEnc === 'Tuple') return true;
-      if (s.type === 'TypedAssign' && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
-      if (s.type === 'Assign' && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
-      if (s.type === 'TypedAssign' && s.value.type === 'FunctionCallExpr') return true;
+      if (undeclaredBind(s) && s.value.type === 'IndexExpr') return true;
+      if (undeclaredBind(s) && s.value.type === 'Function') return true;
+      if (declaredBind(s) && s.typeNameEnc === 'Tuple') return true;
+      if (declaredBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
+      if (undeclaredBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
+      if (declaredBind(s) && s.value.type === 'FunctionCallExpr') return true;
     }
   }
   return false;
@@ -2042,7 +2043,7 @@ const takesFnValues = (actor) => (actor.functions || []).some(f => (f.params || 
 function needsDotCallAwait(actor) {
   if (takesFnValues(actor)) return true;
   // A constructor block's local bound from a send waits for its reply.
-  if ((actor.initBody || []).some(s => (s.type === 'TypedAssign' || s.type === 'Assign') && s.value?.type === 'DotCallExpr')) return true;
+  if ((actor.initBody || []).some(s => s.type === 'Assign' && s.value?.type === 'DotCallExpr')) return true;
   // Only need stdin-based await for non-child DotCallExpr
   return actor.functions.filter(f => f.name && (f.name.startsWith('@') || f.name === 'set' || f.name === 'update')).some(h => h.body.some(s => {
     if (s.type !== 'DestructureAssign' || s.source.type !== 'DotCallExpr') return false;
@@ -2076,7 +2077,7 @@ function classRefersToSelf(actor) {
     ...(actor.initBody || []),
   ];
   for (const d of decls) {
-    if ((d.type === 'RefDecl' || d.type === 'TypedAssign') && d.typeNameEnc !== undefined) {
+    if ((d.type === 'RefDecl' || declaredBind(d)) && d.typeNameEnc !== undefined) {
       if (members(d.typeNameEnc).some(m => typeof m === 'string' && own(m))) return true;
     }
   }

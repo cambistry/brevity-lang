@@ -9,6 +9,7 @@
 // A declared type's value opens by spread, its stored fields; a Tuple destructures as it is; an
 // actor opens by its named keys (lowerActorKeys).
 import * as AST from './ast.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 export function lowerTypePatterns(actors, types) {
   const declared = new Set(types.flatMap(t => [t.name, t.bareName].filter(Boolean)));
@@ -26,7 +27,7 @@ export function lowerTypePatterns(actors, types) {
     const read = AST.identifier(name);
     const from = isType(typeName) ? { type: 'SpreadRead', expr: read } : read;
     const patternShown = written(typeName, pattern);
-    return [...(whole ? [] : [{ ...AST.typedAssign(name, typeName, source), patternShown }]), { ...AST.destructureAssign(pattern, from), patternShown }];
+    return [...(whole ? [] : [{ ...AST.assign(name, source, typeName), patternShown }]), { ...AST.destructureAssign(pattern, from), patternShown }];
   };
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
@@ -70,8 +71,8 @@ function lowerActorKeys(actors, types) {
   const classes = new Set(actors.map(a => a.name).filter(n => /^[A-Z]/.test(n ?? '')));
   const classOf = (t) => (typeof t === 'string' && classes.has(t) ? t : null);
   // A name's class: a param's or a typed bind's, or a bind of a class's constructor.
-  const bound = (s) => (s.type === 'TypedAssign' ? classOf(s.typeName)
-    : s.type === 'Assign' && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' ? classOf(s.value.callee.name) : null);
+  const bound = (s) => (declaredBind(s) ? classOf(s.typeName)
+    : undeclaredBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' ? classOf(s.value.callee.name) : null);
   // Each use of a key's local in \`node\`: a call sends, a read reads. Stops at a function whose
   // params take the name.
   const rewrite = (node, subst) => {
@@ -80,7 +81,7 @@ function lowerActorKeys(actors, types) {
       for (let i = 0; i < node.length; i++) {
         node[i] = rewrite(node[i], subst);
         const s = node[i];
-        if ((s?.type === 'Assign' || s?.type === 'TypedAssign') && subst.has(s.name)) {
+        if (s?.type === 'Assign' && subst.has(s.name)) {
           subst = new Map([...subst].filter(([k]) => k !== s.name));
         }
       }
@@ -105,7 +106,7 @@ function lowerActorKeys(actors, types) {
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) {
         const s = node[i];
-        if (s?.name && (s.type === 'Assign' || s.type === 'TypedAssign')) {
+        if (s?.name && s.type === 'Assign') {
           const c = bound(s);
           if (c) env.set(s.name, c); else env.delete(s.name);
         }

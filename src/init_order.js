@@ -35,7 +35,7 @@ import { buildsBase, parentView } from './super_calls.js';
 // The names a constructor-block statement declares.
 function declaredNames(s) {
   switch (s.type) {
-    case 'RefDecl': case 'TypedAssign': case 'Assign': case 'StateAssign':
+    case 'RefDecl': case 'Assign': case 'StateAssign':
     case 'BareTypeDecl': case 'ServiceCoercion':
       return s.name ? [s.name] : [];
     case 'DestructureAssign': case 'ListDestructure':
@@ -270,13 +270,13 @@ export function checkInitOrder(ast) {
 function checkBodyOrder(actor) {
   const noClasses = { nestedClass: () => null, constructionReads: () => ({ own: new Map(), writes: new Map(), outer: [] }) };
   const top = new Set([actor.constructorBody, actor.initBody]);
-  const isCell = (s) => s?.type === 'RefDecl' || ((s?.type === 'Assign' || s?.type === 'TypedAssign') && s.isRef);
+  const isCell = (s) => s?.type === 'RefDecl' || (s?.type === 'Assign' && s.isRef);
   const checkBlock = (body) => {
     const declaredAt = new Map();
     body.forEach((s, i) => { if (isCell(s) && !declaredAt.has(s.name)) declaredAt.set(s.name, i); });
     if (!declaredAt.size) return;
     const functions = body
-      .filter(s => (s?.type === 'Assign' || s?.type === 'TypedAssign') && s.value?.type === 'Function')
+      .filter(s => s?.type === 'Assign' && s.value?.type === 'Function')
       .map(s => ({ name: s.name, params: s.value.params, body: s.value.body ?? [s.value.expr] }));
     const reader = makeReader({ functions }, noClasses);
     body.forEach((s, i) => {
@@ -390,7 +390,7 @@ function checkMembersOrder(actor, s, call, ctx, early, actors) {
 // The class construction a statement is, if it's nothing else: `i = Inner(…)`. (A bare
 // `Inner()` in a constructor block is read as a declaration of `Inner`, not a call.)
 function constructionCall(s) {
-  const e = (s.type === 'TypedAssign' || s.type === 'Assign') ? s.value : null;
+  const e = s.type === 'Assign' ? s.value : null;
   return e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? e : null;
 }
 

@@ -12,6 +12,7 @@ import { inferType } from './type_infer.js';
 import { intern, members as encMembers, unionOf, fnOf } from './type_enc.js';
 import { fnSignatureForm } from './codegen/fn_signature.js';
 import { isShapeEnc } from './shape_holds.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
 
@@ -24,9 +25,9 @@ function scopeTypesEnc(params, body, outer = null) {
     if (p.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
   }
   for (const s of body || []) {
-    if ((s?.type === 'TypedAssign' || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && s.typeNameEnc !== undefined) {
+    if ((declaredBind(s) || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && s.typeNameEnc !== undefined) {
       env.set(s.name, s.typeNameEnc);
-    } else if (s?.type === 'Assign') {
+    } else if (undeclaredBind(s)) {
       const t = inferType(s.value, env);
       if (t !== undefined) env.set(s.name, t);
     } else if (s?.type === 'DestructureAssign') {
@@ -114,7 +115,7 @@ export function lambdaLocals(body) {
   const scan = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(scan); return; }
-    if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') bound.set(n.name, bound.has(n.name) ? null : n.value);
+    if (n.type === 'Assign' && typeof n.name === 'string') bound.set(n.name, bound.has(n.name) ? null : n.value);
     for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
   };
   scan(body);
@@ -151,7 +152,7 @@ const tupleCalls = (body) => {
   const scan = (n) => {
     if (!n || typeof n !== 'object' || n.type === 'Function') return;
     if (Array.isArray(n)) { n.forEach(scan); return; }
-    if (n.type === 'TypedAssign' && n.typeNameEnc === 'Tuple' && typeof n.name === 'string') {
+    if (declaredBind(n) && n.typeNameEnc === 'Tuple' && typeof n.name === 'string') {
       const v = n.value?.type === 'AsExpr' ? n.value.expr : n.value;
       out.set(n.name, out.has(n.name) || !['FunctionCallExpr', 'DotCallExpr'].includes(v?.type) ? null : v);
     }

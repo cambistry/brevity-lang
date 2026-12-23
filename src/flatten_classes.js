@@ -26,7 +26,7 @@
 const KNOWN = new Set([
   'Identifier', 'RefRead', 'IntLiteral', 'FloatLiteral', 'DecimalLiteral', 'StringLiteral',
   'BoolLiteral', 'NullLiteral', 'BinaryExpr', 'AsExpr', 'IfExpr', 'IfBranch',
-  'TypedAssign', 'RefDecl', 'StateAssign', 'SetStatement', 'Reply', 'ImplicitReturn',
+  'Assign', 'RefDecl', 'StateAssign', 'SetStatement', 'Reply', 'ImplicitReturn',
   'Return', 'SilentTerminator', 'ExprStatement', 'WhileStatement', 'FunctionCallExpr',
   'ListLiteral', 'ListMethodExpr', 'TextMethodExpr', 'MathMethodExpr', 'InterpolatedString',
   'SizeExpr', 'IndexExpr', 'CellNotify', 'FnReplay',
@@ -54,8 +54,8 @@ const mentions = (name) => {
 
 // The constructions of `cls` at the top of `body`: a statement of `type` writing a
 // cell from `Class(args)`.
-function construction(body, type, cls) {
-  return (body || []).filter(s => s?.type === type && s.value?.type === 'FunctionCallExpr'
+function construction(body, is, cls) {
+  return (body || []).filter(s => is(s) && s.value?.type === 'FunctionCallExpr'
     && s.value.callee?.type === 'Identifier' && s.value.callee.name === cls.name);
 }
 
@@ -75,8 +75,8 @@ function refusal(ast, cls, parent, plan) {
   if ((ast.types || []).some(t => t.ownerClass === cls.name)) return 'declares types';
 
   // Its one construction: `c = C(args)` at the top of the parent's init.
-  const inits = construction(parent.initBody, 'StateAssign', cls);
-  const ctors = construction(parent.constructorBody, 'TypedAssign', cls);
+  const inits = construction(parent.initBody, s => s?.type === 'StateAssign', cls);
+  const ctors = construction(parent.constructorBody, s => s?.type === 'Assign', cls);
   if (inits.length !== 1 || ctors.length > 1) return 'not built once at the top of its actor';
   const cell = inits[0].name;
   if (ctors.length && ctors[0].name !== cell) return 'built into two cells';
@@ -133,7 +133,7 @@ function refusal(ast, cls, parent, plan) {
       if (Object.keys(node).some(k => !['type', 'callee', 'args', 'resultTypeEnc', 'loc'].includes(k))) return "calls in a form it doesn't know";
       return walkBody(node.args, locals, inInit);
     }
-    const declares = !inInit && (node.type === 'TypedAssign' || node.type === 'RefDecl');
+    const declares = !inInit && (node.type === 'Assign' || node.type === 'RefDecl');
     if (declares) {
       if (members.has(node.name) || fnNames.has(node.name) || parentNames.has(node.name)) return `local ${node.name} meets a name`;
       locals.add(node.name);
@@ -207,7 +207,8 @@ function refusal(ast, cls, parent, plan) {
   for (const a of ast.actors) {
     if (a === cls) continue;
     strings(a, (s, k, node) => {
-      if (node === inits[0].value.callee || node === ctors[0]?.value.callee || node === decl) return;
+      // The cell's own bind and declaration, which the rewrite replaces, name it as their type.
+      if (node === inits[0].value.callee || node === ctors[0]?.value.callee || node === ctors[0] || node === decl) return;
       if (isClass(s) || (a !== parent && s === cell)) elsewhere.push(`${a.name ?? 'file'}.${k}`);
     });
   }
@@ -264,7 +265,7 @@ function flatten(ast, cls, parent, { cell, decl, init, ctor, members, fnNames, f
     ...(cls.initBody || []),
   ]);
   if (ctor) splice(parent.constructorBody, ctor, [
-    ...params.map((p, i) => ({ type: 'TypedAssign', name: name(p.name), value: ctor.value.args[i], typeNameEnc: p.typeEnc })),
+    ...params.map((p, i) => ({ type: 'Assign', declared: true, name: name(p.name), value: ctor.value.args[i], typeNameEnc: p.typeEnc })),
     ...(cls.constructorBody || []),
   ]);
   for (const f of fns) parent.functions.push({ ...f, name: fnNames.get(bare(f.name)) });

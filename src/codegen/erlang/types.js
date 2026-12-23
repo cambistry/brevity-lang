@@ -56,7 +56,7 @@ function buildSSAEnv(body) {
 
   for (let i = 0; i < body.length; i++) {
     const s = body[i];
-    if (s.type === 'TypedAssign' || s.type === 'Assign') {
+    if (s.type === 'Assign') {
       // Skip overload <</Function() — they don't create new variable bindings
       if (s.value?.type === 'Function' && (s.value.overloadMode === 'append' || s.value.emptyOverload)) continue;
       const n = counts.get(s.name) || 0;
@@ -179,7 +179,7 @@ function erlCollectFreeVars(ctx, funcNode) {
 
   function walkBody(body) {
     for (const s of body) {
-      if (s.type === 'TypedAssign' || s.type === 'Assign') {
+      if (s.type === 'Assign') {
         walkExpr(s.value);
         localDefs.add(s.name);
       } else if (s.type === 'ImplicitReturn') {
@@ -283,7 +283,7 @@ function erlLambdaUsesOuterRefs(ctx, funcNode, bodyCells = null) {
     return false;
   }
   for (const s of body) {
-    if (s.type === 'Assign' || s.type === 'TypedAssign') {
+    if (s.type === 'Assign') {
       if (hasRefRead(s.value)) return true;
     }
     if (s.type === 'ImplicitReturn' && hasRefRead(s.expr)) return true;

@@ -10,8 +10,9 @@ import { ownCallType } from './call_types.js';
 import { isFn, fnSignature, show, intern, translate } from './type_enc.js';
 import { typed, collapse } from './typing.js';
 import { encodeTypeText } from './parser_types.js';
+import { declaredBind } from './ast.js';
 
-const DECLS = new Set(['Assign', 'TypedAssign', 'RefDecl', 'StateAssign']);
+const DECLS = new Set(['Assign', 'RefDecl', 'StateAssign']);
 
 // Every name a function declares, anywhere in its body. Shadowing is checked
 // against all of them at once: a function name reused as a local is that local.
@@ -37,7 +38,7 @@ function functionLocals(fn) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
-    if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string' && n.value?.type === 'Function') out.set(n.name, n.value);
+    if (n.type === 'Assign' && typeof n.name === 'string' && n.value?.type === 'Function') out.set(n.name, n.value);
     for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
   };
   walk(fn.body);
@@ -193,7 +194,7 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
     // The file's bindings to a service's construction, seen from all its bodies.
     const fileServices = new Map();
     for (const s of [...(actor.initBody || []), ...(actor.constructorBody || [])]) {
-      if ((s?.type === 'Assign' || s?.type === 'TypedAssign') && typeof s.name === 'string' && serviceOf(s.value)) fileServices.set(s.name, serviceOf(s.value));
+      if (s?.type === 'Assign' && typeof s.name === 'string' && serviceOf(s.value)) fileServices.set(s.name, serviceOf(s.value));
     }
     const bodies = (actor.functions || []).filter(fn => fn?.type === 'FunctionDecl' && Array.isArray(fn.body));
     const top = [actor.initBody, actor.constructorBody].filter(Array.isArray);
@@ -208,9 +209,9 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
       const scan = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(scan); return; }
-        if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') {
+        if (n.type === 'Assign' && typeof n.name === 'string') {
           if (isCtor(n.value)) actorLocals.set(n.name, n.value.callee.name);
-          else if (n.type === 'TypedAssign' && classes.has(classNameOf(n.typeNameEnc))) actorLocals.set(n.name, classNameOf(n.typeNameEnc));
+          else if (declaredBind(n) && classes.has(classNameOf(n.typeNameEnc))) actorLocals.set(n.name, classNameOf(n.typeNameEnc));
           else if (serviceOf(n.value)) services.set(n.name, serviceOf(n.value));
           else shadowed.add(n.name);
         }

@@ -62,7 +62,7 @@ describe('type cross-module reference — Foo::Bar', () => {
       }
     `);
     const fn = ast.actors[0].functions.find(f => f.name === '@go');
-    const decl = fn.body.find(s => s.type === 'TypedAssign');
+    const decl = fn.body.find(s => s.type === 'Assign' && s.declared);
     expect(decl.name).toBe('p');
     expect(decl.typeNameEnc).toBe('Geom:Point');
   });

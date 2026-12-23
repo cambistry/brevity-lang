@@ -65,7 +65,7 @@ function addImplicitBlock(actors, byName, a, parentBlock) {
     body.splice(at + 1, 0, st);
   };
   place(declarer.initBody, { type: 'StateAssign', name: cell, value: make() });
-  place(declarer.constructorBody, { type: 'TypedAssign', name: cell, typeName: null, value: make() });
+  place(declarer.constructorBody, { type: 'Assign', name: cell, value: make() });
   const block = { type: 'Actor', name: blockName, params: [], functions: [], stateVarDecls: [], initBody: [], constructorBody: [], initParams: [], asClauses: [], supertypes: [], singletonOf: cell, membersOf: a.name, ...(a.enclosing !== undefined && { enclosing: a.enclosing }) };
   Object.defineProperty(block, 'implicitBlock', { value: true, configurable: true, enumerable: false });
   actors.push(block);
@@ -309,7 +309,7 @@ export function lowerInheritedBlockCells(actors) {
       }
       if (node.type === 'ForStatement' && node.name) bound = new Set([...bound, node.name]);
       if (Array.isArray(node.body)) {
-        const locals = node.body.filter(st => (st?.type === 'Assign' || st?.type === 'TypedAssign' || st?.type === 'RefDecl') && typeof st.name === 'string').map(st => st.name);
+        const locals = node.body.filter(st => (st?.type === 'Assign' || st?.type === 'RefDecl') && typeof st.name === 'string').map(st => st.name);
         if (locals.length) bound = new Set([...bound, ...locals]);
       }
       if ((node.type === 'Identifier' || node.type === 'RefRead') && !node.outerBase) {
@@ -542,7 +542,7 @@ export function lowerBlockDelegation(actors) {
       }
       if (node.type === 'ForStatement' && node.name) bound = new Set([...bound, node.name]);
       if (Array.isArray(node.body)) {
-        const locals = node.body.filter(st => (st?.type === 'Assign' || st?.type === 'TypedAssign' || st?.type === 'RefDecl') && typeof st.name === 'string').map(st => st.name);
+        const locals = node.body.filter(st => (st?.type === 'Assign' || st?.type === 'RefDecl') && typeof st.name === 'string').map(st => st.name);
         if (locals.length) bound = new Set([...bound, ...locals]);
       }
       if (node.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && !bound.has(node.callee.name)) {
@@ -967,7 +967,7 @@ function reachThrough(byName, block, at, name, op = null) {
   const type = (byName.get(at)?.stateVarDecls || []).find(d => d.name === name)?.typeName ?? 'Anything';
   const cell = { type: 'Identifier', name, viaClass: at };
   b.functions.push(op === null
-    ? { type: 'FunctionDecl', name: fn, params: [], body: [{ type: 'TypedAssign', name: 'v', typeName: type, value: cell }, { type: 'Reply', fields: [{ name: 'v', positional: true }] }] }
+    ? { type: 'FunctionDecl', name: fn, params: [], body: [{ type: 'Assign', declared: true, name: 'v', typeName: type, value: cell }, { type: 'Reply', fields: [{ name: 'v', positional: true }] }] }
     : { type: 'FunctionDecl', name: fn, params: [{ name: 'v', type, positional: true }], body: [{ type: 'SetStatement', name, value: { type: 'Identifier', name: 'v' }, viaClass: at, ...(op !== '<-' && { updateOp: op }) }] });
   return fn;
 }

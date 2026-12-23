@@ -3,6 +3,7 @@
 // `Tuple`, the shape kept beside it (`shapeEnc`). The front end has typed what it destructures from
 // the shape already (src/call_types.js).
 import { isList } from './type_enc.js';
+import { declaredBind } from './ast.js';
 
 // A shape's encoding: its positional types then a map of its named ones (`['Integer', {k: 'Text'}]`),
 // or the map alone; a tagged form (`['%t', …]`, `['%or', …]`) is not one.
@@ -24,7 +25,7 @@ export function holdShapesAsTuples(ast) {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(visit); return; }
     // A bind, a local ref, or a file-level binding (an actor's \`stateVarDecls\`, which carry no type).
-    if ((n.type === 'TypedAssign' || n.type === 'RefDecl' || (n.type === undefined && typeof n.name === 'string')) && n.typeNameEnc !== undefined) {
+    if ((declaredBind(n) || n.type === 'RefDecl' || (n.type === undefined && typeof n.name === 'string')) && n.typeNameEnc !== undefined) {
       const h = held(n.typeNameEnc);
       if (h !== n.typeNameEnc) { n.shapeEnc = n.typeNameEnc; n.typeNameEnc = h; }
     }
@@ -72,7 +73,7 @@ export function rustNameTy(n) {
   const d = b?.decl ?? n;
   // A rest param's args are a Tuple; a List destructure's rest (`[h, ...t]`) is the List its binding says.
   if (d?.rest && !isList(b?.ty)) return 'Tuple';
-  if ((d?.type === 'Assign' || d?.type === 'TypedAssign') && d.value?.type === 'Function') return 'Function';
+  if (d?.type === 'Assign' && d.value?.type === 'Function') return 'Function';
   // The null type is `null`: `??` would take it for unknown.
   const t = b?.ty !== undefined ? b.ty : d?.typeNameEnc ?? d?.typeEnc ?? (n?.binding ? undefined : n?.typeNameEnc ?? n?.typeEnc) ?? heldTy(n?.value);
   return t !== undefined ? held(t) : undefined;

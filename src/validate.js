@@ -33,7 +33,7 @@ import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeSh
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
 import { BLOB_FROM_TEXT } from './text_methods.js';
-import { BUILTIN_TYPE_NAMES, launchStatement, binaryExpr, nullLiteral } from './ast.js';
+import { BUILTIN_TYPE_NAMES, launchStatement, binaryExpr, nullLiteral, declaredBind, undeclaredBind } from './ast.js';
 import { LIST_METHODS } from './list_methods.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX } from './subclass.js';
 import { buildsBase } from './super_calls.js';
@@ -61,7 +61,7 @@ function checkParamSubscribes(ast) {
       fn = { name: node.name ?? name, params: new Set((node.params || []).map(p => p?.name).filter(Boolean)) };
     }
     // A lambda's name is the one it's bound to.
-    if ((node.type === 'Assign' || node.type === 'TypedAssign') && node.value?.type === 'Function') {
+    if (node.type === 'Assign' && node.value?.type === 'Function') {
       visit(node.value, fn, node.name);
       return;
     }
@@ -127,7 +127,7 @@ function refuseUntypedParams(ast) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
-    if ((n.type === 'Assign' || n.type === 'TypedAssign') && n.value?.type === 'Function') {
+    if (n.type === 'Assign' && n.value?.type === 'Function') {
       for (const p of n.value.params || []) if (untyped(p)) refuse(p, n.name, n.value.params);
     }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
@@ -281,9 +281,9 @@ function lowerFnRefReplies(ast) {
       const collect = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(collect); return; }
-        if ((n.type === 'Assign' || n.type === 'TypedAssign') && n.value?.type === 'Function') lambdas.set(n.name, n.value);
-        if (n.type === 'Assign' || n.type === 'TypedAssign') binds.set(n.name, (binds.get(n.name) ?? 0) + 1);
-        if (n.type === 'Assign' && n.value?.type === 'FnRef' && own.has(n.value.name)) refs.set(n.name, n.value);
+        if (n.type === 'Assign' && n.value?.type === 'Function') lambdas.set(n.name, n.value);
+        if (n.type === 'Assign') binds.set(n.name, (binds.get(n.name) ?? 0) + 1);
+        if (undeclaredBind(n) && n.value?.type === 'FnRef' && own.has(n.value.name)) refs.set(n.name, n.value);
         for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') collect(n[k]);
       };
       collect(fn.body);
@@ -383,7 +383,7 @@ function walkGuarded(ast, visit) {
       const collect = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(collect); return; }
-        if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && n.name && n.typeNameEnc !== undefined) types.set(n.name, n.typeNameEnc);
+        if ((declaredBind(n) || n.type === 'RefDecl') && n.name && n.typeNameEnc !== undefined) types.set(n.name, n.typeNameEnc);
         if (n.type === 'Function') for (const p of n.params || []) if (p.name) types.set(p.name, p.typeEnc);
         for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') collect(n[k]);
       };
@@ -501,7 +501,7 @@ function checkNullableUses(ast) {
         if (t !== undefined) throw new Error(`'${n.op}' takes a value, and this one may be null (${shown(t)}): ${fix(t)}`);
       }
     }
-    if (n.type === 'TypedAssign' && n.typeNameEnc !== undefined && n.typeNameEnc !== 'Anything'
+    if (declaredBind(n) && n.typeNameEnc !== undefined && n.typeNameEnc !== 'Anything'
         && !encMembers(n.typeNameEnc).includes(null)) {
       const t = maybeNull(n.value);
       if (t !== undefined) throw new Error(`Cannot bind '${n.name} ${shown(n.typeNameEnc)}' to a value that may be null (${shown(t)}): ${fix(t)}`);
@@ -547,7 +547,7 @@ function checkNullableUses(ast) {
         if (t !== undefined) throw new Error(`A ${shown(list)} holds no null, and this value may be null (${shown(t)}): ${fix(t)}`);
       }
     };
-    if ((n.type === 'TypedAssign' || n.type === 'RefDecl') && n.value?.type === 'ListLiteral') putsIn(n.typeNameEnc, n.value.elements || []);
+    if ((declaredBind(n) || n.type === 'RefDecl') && n.value?.type === 'ListLiteral') putsIn(n.typeNameEnc, n.value.elements || []);
     if (writes && n.value?.type === 'ListLiteral') putsIn(types.get(n.name), n.value.elements || []);
     if (n.type === 'ListMethodExpr' && ['append', 'prepend', 'replace', 'replace_first'].includes(n.method)) {
       putsIn(inferType(n.args[0], types), n.method === 'append' || n.method === 'prepend' ? [n.args[1]] : [n.args[2]]);
@@ -594,7 +594,7 @@ function lowerPointerWrites(ast) {
     const collect = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(collect); return; }
-      if (n.type === 'Assign' || n.type === 'TypedAssign') {
+      if (n.type === 'Assign') {
         const built = n.value?.type === 'FunctionCallExpr' && !n.value.callee?.cellType ? byName.get(n.value.callee?.name) : null;
         const cls = classOf(n.typeNameEnc) ?? (n.typeNameEnc === undefined ? built : null);
         if (cls) actors.set(n.name, cls);
@@ -686,7 +686,7 @@ function lowerRemotePointerWrites(ast, remotesParsed, factoryDecls) {
     const collect = (n) => {
       if (!n || typeof n !== 'object' || n.type === 'Function') return;
       if (Array.isArray(n)) { n.forEach(collect); return; }
-      if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') {
+      if (n.type === 'Assign' && typeof n.name === 'string') {
         const cls = remoteClass(n.value);
         if (cls) names.set(n.name, cls); else names.delete(n.name);
       }
@@ -706,7 +706,7 @@ function lowerRemotePointerWrites(ast, remotesParsed, factoryDecls) {
             const asks = items.map(it => {
               const value = { type: 'DotCallExpr', object: { ...s.source }, method: it.key ?? it.name, args: [] };
               return it.typeEnc !== undefined
-                ? { type: 'TypedAssign', name: it.name, typeNameEnc: it.typeEnc, value }
+                ? { type: 'Assign', declared: true, name: it.name, typeNameEnc: it.typeEnc, value }
                 : { type: 'Assign', name: it.name, value };
             });
             n.splice(i, 1, ...asks);
@@ -759,7 +759,7 @@ function hoistArgAs(ast) {
   let seq = 0;
   const bind = (pre, value, t) => {
     const name = `__asarg${seq++}`;
-    pre.push({ type: 'TypedAssign', name, typeNameEnc: t, value: { ...value, attestedAsEnc: t } });
+    pre.push({ type: 'Assign', declared: true, name, typeNameEnc: t, value: { ...value, attestedAsEnc: t } });
     return { type: 'Identifier', name };
   };
   const ownsBody = (n) => Array.isArray(n.body) || n.type === 'Function';
@@ -905,7 +905,7 @@ function lowerTailIfValues(ast) {
 // An untyped bind given the type inferred for it: a typed bind from here on, marked so (not
 // enumerable) that the typing pass (src/typing.js) tells it from one written.
 function typeBind(s, t) {
-  s.type = 'TypedAssign';
+  s.declared = true;
   s.typeNameEnc = t;
   Object.defineProperty(s, 'typeInferred', { value: true, configurable: true, enumerable: false });
 }
@@ -1051,7 +1051,7 @@ function validateProgram(ast, options = {}) {
   );
   const isUseAlias = (node) => (
     node && typeof node === 'object' &&
-    (node.type === 'Assign' || node.type === 'StateAssign' || (node.type === 'TypedAssign' && node.typeNameEnc === undefined)) &&
+    (undeclaredBind(node) || node.type === 'StateAssign' || (declaredBind(node) && node.typeNameEnc === undefined)) &&
     node.value?.type === 'Identifier' && node.value.fromUse
   );
   // Does `arr` (a block, or a constructor body) bind `name` with a scoped DI
@@ -1073,7 +1073,7 @@ function validateProgram(ast, options = {}) {
       }
       if ((node.type === 'Actor' && Array.isArray(node.functions)) && bindsIn(node.constructorBody, from)) return;
       if (guard) {
-        if (['Assign', 'TypedAssign', 'SetStatement', 'StateAssign', 'RefDecl'].includes(node.type) && node.name === from) throw again();
+        if (['Assign', 'SetStatement', 'StateAssign', 'RefDecl'].includes(node.type) && node.name === from) throw again();
         if (node.type === 'DestructureAssign' && (node.pattern || []).some(e => e.name === from)) throw again();
         if (Array.isArray(node.params) && node.params.some(p => p?.name === from)) throw again();
       }
@@ -2048,6 +2048,26 @@ function validateProgram(ast, options = {}) {
   markForwardedReplies(ast, remotesParsed);
   markReplyShapes(ast);
   markFunctionValues(ast);
+  typeEveryBind(ast);
+}
+
+// Every bind typed, once the checks have run (notes/every-name-is-typed-2026-12-08.md): one
+// whose type wasn't written takes its binding's, as the typer found it (src/typing.js); one a
+// pass made after the typer, its value's. One with neither is refused here, the one place.
+function typeEveryBind(ast) {
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'Assign' && typeof n.name === 'string' && n.typeNameEnc === undefined) {
+      // One a pass made declared, of a type it didn't have, declares none.
+      delete n.declared;
+      const t = (n.declares ?? n.binding)?.ty ?? n.value?.ty;
+      if (t === undefined) throw new Error(`internal: '${n.name}' is bound with no type`);
+      n.typeNameEnc = t;
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast.actors);
 }
 
 // A local bound with no type (\`xs = nums()\`) takes its value's static type: a call's reply,
@@ -2139,8 +2159,8 @@ function checkTypedValues(ast) {
   const calleeFn = (v, depth = 0) => {
     const d = v?.type === 'FunctionCallExpr' || v?.type === 'FnRef' ? (v.callee ?? v)?.binding?.decl : null;
     if (d?.type === 'FunctionDecl') return d;
-    if ((d?.type === 'Assign' || d?.type === 'TypedAssign') && d.value?.type === 'Function') return d.value;
-    if (d?.type === 'Assign' && d.value?.type === 'FnRef' && depth < 8) return calleeFn(d.value, depth + 1);
+    if (d?.type === 'Assign' && d.value?.type === 'Function') return d.value;
+    if (undeclaredBind(d) && d.value?.type === 'FnRef' && depth < 8) return calleeFn(d.value, depth + 1);
     return null;
   };
   // A function of this file's, a lambda or a name of a function type: what it replies is its own.
@@ -2236,7 +2256,7 @@ function checkTypedValues(ast) {
     if (Array.isArray(n)) { n.forEach(walk); return; }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
     // A bind of no type written (one inference typed included, `typeBind`).
-    if ((n.type === 'Assign' || (n.type === 'TypedAssign' && n.typeInferred)) && typeof n.name === 'string' && n.declares && n.value && (noType(n.value) || (isCall(n.value) && !madeTuple(n.value) && !!replySlots(n.value).some(notOne)))) {
+    if ((undeclaredBind(n) || (declaredBind(n) && n.typeInferred)) && typeof n.name === 'string' && n.declares && n.value && (noType(n.value) || (isCall(n.value) && !madeTuple(n.value) && !!replySlots(n.value).some(notOne)))) {
       // A call of several positional values: refused by its count. A bind takes one value; the
       // values are taken apart (notes/a-tuple-shape-types-only-a-function-2026-12-16.md).
       const counts = !noType(n.value) && isCall(n.value) ? replySlots(n.value).map(sh => (sh.every(sl => sl.name === null) ? sh.length : null)) : [];
@@ -2251,11 +2271,11 @@ function checkTypedValues(ast) {
     }
     // A bind of no type written takes its value's: data's, read as a typed bind is, or anything
     // (notes/untyped-binds-take-their-value-s-type-2026-12-02.md).
-    if (n.type === 'Assign' && typeof n.name === 'string' && n.declares && n.value) {
+    if (undeclaredBind(n) && typeof n.name === 'string' && n.declares && n.value) {
       const t = heldTy(n.value);
       if (t === 'Anything' || (INFERRED_BINDS.has(n.value.type) && isDataType(t))) typeBind(n, t);
     }
-    if (n.type === 'TypedAssign' && !isShape(n.typeNameEnc) && n.typeNameEnc !== 'Tuple' && n.typeNameEnc !== 'Anything') oneValue(n.value);
+    if (declaredBind(n) && !isShape(n.typeNameEnc) && n.typeNameEnc !== 'Tuple' && n.typeNameEnc !== 'Anything') oneValue(n.value);
     if (n.type === 'DestructureAssign' || n.type === 'ListDestructure') items(n);
     const forwards = (n.type === 'Reply' || n.type === 'Return') && (n.fields || []).length === 1 && n.fields[0]?.positional !== false && isCall(n.fields[0]?.expr);
     if ((n.type === 'Reply' || n.type === 'Return') && !forwards) (n.fields || []).forEach(field);
@@ -2389,7 +2409,7 @@ function typeLambdaParams(ast) {
       const label = t?.type === 'DotAccessExpr' ? `${t.object?.name}.${t.property}` : t?.name;
       for (const p of n.params || []) if (untyped(p)) refuse(p, `'sub ${label}'`);
     }
-    const binds = (n.type === 'Assign' || n.type === 'TypedAssign') && n.value?.type === 'Function';
+    const binds = n.type === 'Assign' && n.value?.type === 'Function';
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') check(v, binds && k === 'value');
   };
   for (const actor of ast.actors || []) {
@@ -2407,7 +2427,7 @@ function typeUntypedBinds(ast) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
-    if (n.type === 'Assign' && typeof n.name === 'string' && n.declares) {
+    if (undeclaredBind(n) && typeof n.name === 'string' && n.declares) {
       const tuple = (n.value?.type === 'ObjectConstructor' || n.value?.type === 'ObjectLiteral') && !(n.value.args || []).some(x => x.spread);
       const t = tuple ? n.declares.ty : INFERRED_BINDS.has(n.value?.type) ? heldTy(n.value) : undefined;
       if (isDataType(t)) typeBind(n, t);
@@ -2453,7 +2473,7 @@ function settleElidedDots(ast, remotesParsed) {
     };
     const collectLocals = (body, into) => {
       for (const s of Array.isArray(body) ? body : []) {
-        if ((s?.type === 'Assign' || s?.type === 'TypedAssign' || s?.type === 'RefDecl') && s.name) into.add(s.name);
+        if ((s?.type === 'Assign' || s?.type === 'RefDecl') && s.name) into.add(s.name);
       }
     };
     const top = new Set((actor.initParams || []).map(p => p.name).filter(Boolean));
@@ -3005,7 +3025,7 @@ function checkTypeFieldAccess(ast) {
   function walkBody(body) {
     for (const s of (body || [])) {
       // A silent reference call yields no value, so it cannot be bound.
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') && isSilentRefCall(s.value)) {
+      if (s.type === 'Assign' && isSilentRefCall(s.value)) {
         throw new Error(`Silent reference call has no value to bind`);
       }
       walkExpr(s);
@@ -3157,7 +3177,7 @@ function checkTypeDestructure(ast) {
     // A tuple, held as one or typed by its shape (a call's reply of several values): taken apart.
     if (t === undefined || t === null || t === 'Tuple' || t === 'Anything' || isShape(t) || isNamedEntries(t)) return null;
     const item = s.pattern[0];
-    return { type: 'TypedAssign', name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(s.loc && { loc: s.loc }) };
+    return { type: 'Assign', declared: true, name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(s.loc && { loc: s.loc }) };
   }
 
   function checkOne(s) {
@@ -3794,7 +3814,7 @@ function validateOneActor(actor, actorInfo, dependencyNames, remotesParsed, fact
   // Validate constructor calls in constructorBody (top-level init)
   const initTypeEnv = buildTypeEnv([], actor.constructorBody || []);
   for (const s of (actor.constructorBody || [])) {
-    if ((s.type === 'RefDecl' || s.type === 'TypedAssign') &&
+    if ((s.type === 'RefDecl' || s.type === 'Assign') &&
         s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' &&
         localDepNames.has(s.value.callee.name)) {
       const depName = s.value.callee.name;
@@ -3891,14 +3911,14 @@ function actorDeps(actor, dependencyNames, remotesParsed, factoryDecls) {
 function actorStateTypes(actor, localDepNames) {
   const stateTypeEnv = new Map();
   for (const s of (actor.constructorBody || [])) {
-    if ((s.type === 'RefDecl' || s.type === 'TypedAssign') && s.typeNameEnc !== undefined) {
+    if ((s.type === 'RefDecl' || declaredBind(s)) && s.typeNameEnc !== undefined) {
       stateTypeEnv.set(s.name, s.typeNameEnc);
     }
     // Infer actor type from class calls against declared dependencies
     // (or against class coercions, which are in localDepNames):
     //   t = Thing(args)    →  t : Thing
     //   t = Coerced(args)  →  t : Coerced
-    if ((s.type === 'RefDecl' || s.type === 'TypedAssign') && s.typeNameEnc === undefined &&
+    if ((s.type === 'RefDecl' || s.type === 'Assign') && s.typeNameEnc === undefined &&
         s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' &&
         localDepNames.has(s.value.callee.name)) {
       stateTypeEnv.set(s.name, classEnc(s.value.callee.name));
@@ -4052,7 +4072,7 @@ function checkSilentTopLevelUsage(actor, constructorNames = new Set()) {
   const requiresFaf = (name) => new Error(`'${name}' is silent — call it '${name.replace(/\.$/, '')}(…)...' (fire-and-forget)`);
   for (const fn of actor.functions) {
     for (const s of fn.body) {
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
+      if (s.type === 'Assign' &&
           s.value?.type === 'FunctionCallExpr' && s.value.callee?.name && silentFns.has(s.value.callee.name)) {
         throw requiresFaf(s.value.callee.name);
       }
@@ -4115,7 +4135,7 @@ function checkEmptyOverloadCalls(actor) {
     const walk = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(walk); return; }
-      if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string') binds.push(n);
+      if (n.type === 'Assign' && typeof n.name === 'string') binds.push(n);
       for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object' && v.type !== 'Function') walk(v);
     };
     walk(fn.body);
@@ -4151,7 +4171,7 @@ function checkVoidFunctionUsage(actor, constructorNames = new Set()) {
   // Collect void-returning lambdas (`x = () -> { }`, `x = () -> ()`, etc.)
   for (const fn of actor.functions) {
     for (const s of fn.body) {
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
+      if (s.type === 'Assign' &&
           s.value?.type === 'Function' && s.value.returnType === '()') {
         voidNames.add(s.name);
       }
@@ -4162,13 +4182,13 @@ function checkVoidFunctionUsage(actor, constructorNames = new Set()) {
   for (const fn of actor.functions) {
     for (const s of fn.body) {
       // Direct assignment: x = void()
-      if ((s.type === 'Assign' || s.type === 'TypedAssign' || s.type === 'DestructureAssign') &&
+      if ((s.type === 'Assign' || s.type === 'DestructureAssign') &&
           s.value?.type === 'FunctionCallExpr' && s.value.callee?.name && voidNames.has(s.value.callee.name)) {
         throw new Error(`Cannot bind result of '${s.value.callee.name}' — '()' is not a value`);
       }
 
       // Used in expression: x = 1 + void()
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value) {
+      if (s.type === 'Assign' && s.value) {
         if (s.value.type !== 'FunctionCallExpr') {
           const found = findVoidCallInExpr(s.value, voidNames);
           if (found) throw new Error(`Cannot use result of '${found}' in an expression — '()' is not a value`);
@@ -4176,7 +4196,7 @@ function checkVoidFunctionUsage(actor, constructorNames = new Set()) {
       }
 
       // Used as argument: double(void())
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
+      if (s.type === 'Assign' &&
           s.value?.type === 'FunctionCallExpr' && !voidNames.has(s.value.callee?.name)) {
         for (const a of (s.value.args || [])) {
           const arg = a.expr || a;
@@ -4217,7 +4237,7 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
   // Collect silent lambdas
   for (const fn of actor.functions) {
     for (const s of fn.body) {
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
+      if (s.type === 'Assign' &&
           s.value?.type === 'Function' && s.value.returnType === '.') {
         silentNames.add(s.name);
       }
@@ -4228,13 +4248,13 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
   for (const fn of actor.functions) {
     for (const s of fn.body) {
       // Direct assignment: x = silent()
-      if ((s.type === 'Assign' || s.type === 'TypedAssign' || s.type === 'DestructureAssign') &&
+      if ((s.type === 'Assign' || s.type === 'DestructureAssign') &&
           s.value?.type === 'FunctionCallExpr' && s.value.callee?.name && silentNames.has(s.value.callee.name)) {
         throw new Error(`Cannot assign result of silent function '${s.value.callee.name}' — it has no return value`);
       }
 
       // Used in expression: x = 1 + silent()
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value) {
+      if (s.type === 'Assign' && s.value) {
         // Skip direct call (caught above), check sub-expressions
         if (s.value.type !== 'FunctionCallExpr') {
           const found = findSilentCallInExpr(s.value, silentNames);
@@ -4243,7 +4263,7 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
       }
 
       // Used as argument: double(silent())
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
+      if (s.type === 'Assign' &&
           s.value?.type === 'FunctionCallExpr' && !silentNames.has(s.value.callee?.name)) {
         for (const a of (s.value.args || [])) {
           const arg = a.expr || a;
@@ -4322,7 +4342,7 @@ function checkListElements(ast) {
     const visit = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(visit); return; }
-      if ((n.type === 'Assign' || n.type === 'TypedAssign') && typeof n.name === 'string'
+      if (n.type === 'Assign' && typeof n.name === 'string'
         && (isTuple(n.value) || isShapeEnc(n.typeNameEnc))) names.set(n.name, isTuple(n.value) ? fieldCount(n.value) : count(n.typeNameEnc));
       for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
     };
@@ -4436,7 +4456,7 @@ function buildTypeEnv(params, body) {
   const add = (name, d, written) => { const t = d.declares?.ty ?? written; if (t !== undefined) env.set(name, t); };
   for (const p of params) if (!p.rest && p.name) add(p.name, p, p.typeEnc);
   for (const s of body) {
-    if (s.type === 'TypedAssign' || s.type === 'BareTypeDecl' || s.type === 'RefDecl' || s.type === 'Assign') {
+    if (declaredBind(s) || s.type === 'BareTypeDecl' || s.type === 'RefDecl' || undeclaredBind(s)) {
       if (typeof s.name === 'string' && !env.has(s.name)) add(s.name, s, s.typeNameEnc);
     } else if (s.type === 'DestructureAssign') {
       for (const item of s.pattern) if (!item.discard && item.name && !env.has(item.name)) add(item.name, item, item.typeEnc);
@@ -4513,8 +4533,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // a call whose every clause returns one class (\`b = document.body()\`).
   const soleRemoteClass = (call) => soleRemoteClassOf(call, remotesParsed, typeEnv, dependencyNames);
   for (const s of body) {
-    // A constructor block's unannotated bind is a TypedAssign with no typeName.
-    const unannotated = s.type === 'Assign' || (s.type === 'TypedAssign' && s.typeNameEnc === undefined && !s.rhsType);
+    // A bind with no type written; a declared one a pass left without its type, unless its value
+    // is attested (`rhsType`).
+    const unannotated = undeclaredBind(s) || (declaredBind(s) && s.typeNameEnc === undefined && !s.rhsType);
     if (!unannotated || (typeEnv.get(s.name) !== undefined && typeEnv.get(s.name) !== 'Anything')) continue;
     const constructs = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier'
       && (actorMethods?.has(s.value.callee.name) || actorNameSet?.has(s.value.callee.name)) ? s.value.callee.name : null;
@@ -4525,7 +4546,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // Method-existence check: every `obj.method()` must name a method defined on
   // obj's declared actor class (own or inherited). Skips when the type is a
   // dependency (remote calls validated elsewhere) or cannot be determined.
-  // A TypedAssign's declared type takes precedence — `x T = U(...)` resolves
+  // A declared bind's type takes precedence — `x T = U(...)` resolves
   // to T, so calling a U-only method on x is rejected (Liskov).
   // A receiver's classes where it's written (\`scope\`, the names' types there): a name's, by its
   // type (receiverClasses), else the class it was built of; any other value's, by its type.
@@ -4800,7 +4821,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       }
       return;
     }
-    if (node.type === 'TypedAssign') {
+    if (declaredBind(node)) {
       checkInstanceFits(node.name, node.typeNameEnc, node.value, 'bind', '');
       // Scalars are judged where a bind is (checkAnnotationValue); a declared type or a List
       // here, and a List or a tuple bound where a scalar is declared.
@@ -4911,7 +4932,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     throw errors[0];
   };
   // The names this body binds to a List.
-  const listLocals = new Set((Array.isArray(body) ? body : []).filter(st => (st?.type === 'Assign' || st?.type === 'TypedAssign')
+  const listLocals = new Set((Array.isArray(body) ? body : []).filter(st => st?.type === 'Assign'
     && (st.value?.type === 'ListLiteral' || /^List\b/.test(typeof st.typeNameEnc === 'string' ? st.typeNameEnc : ''))).map(st => st.name));
   const walkForCallChecks = (node) => {
     if (!node || typeof node !== 'object') return;
@@ -4960,7 +4981,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
 
   // A call to something in this file: its label, the shape of its returns for
   // the named-field checks, and the definitions it can reach (`fns`).
-  const shadowed = (name) => body.some(b => (b.type === 'Assign' || b.type === 'TypedAssign') && b.name === name);
+  const shadowed = (name) => body.some(b => b.type === 'Assign' && b.name === name);
   // \`objType\`: a receiver's class by its name, from the scope the call is written in.
   const resolveCall = (callSrc, objClasses = receiverClassesIn(typeEnv)) => {
     if (callSrc.type === 'FunctionCallExpr' && callSrc.callee?.type === 'Identifier') {
@@ -5199,24 +5220,23 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // A bind of a name: its first gives the name its type; a later one is checked against it.
   const bindName = (s) => {
     if (!nameTypes.has(s.name)) {
-      // A bind with no type written (a file's `g = 5` reaches here a TypedAssign of none) takes its
-      // value's.
-      nameTypes.set(s.name, s.type === 'TypedAssign' && s.typeNameEnc !== undefined ? s.typeNameEnc : firstType(s.value));
+      // A bind with no type written (a file's `g = 5` too) takes its value's.
+      nameTypes.set(s.name, declaredBind(s) && s.typeNameEnc !== undefined ? s.typeNameEnc : firstType(s.value));
       return;
     }
     const kept = nameTypes.get(s.name);
     if (kept === undefined || kept === null) throw new Error(`internal: '${s.name}' was bound with no type`);
     // A name bound to an actor, bound again to one: of its class or a subclass of it, as any rebind
     // keeps its name's type (notes/every-name-is-typed-2026-12-08.md).
-    const now = s.type === 'TypedAssign' ? s.typeNameEnc : firstType(s.value);
+    const now = declaredBind(s) ? s.typeNameEnc : firstType(s.value);
     if (isInstance(kept) && isInstance(now)) {
       // An instance of a subclass is a value of its parent's type (a first bind takes one so).
       if (assignable(now, kept, inClasses(actorByName)) === false) throw new Error(`Cannot bind '${s.name}' to a value that is ${shown(now)}: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
       return;
     }
     if (mentionsAnythingEnc(kept)) return;
-    if (s.type === 'TypedAssign' && s.typeNameEnc === kept) return;
-    const as = { ...s, type: 'TypedAssign', typeNameEnc: kept, rebind: true };
+    if (declaredBind(s) && s.typeNameEnc === kept) return;
+    const as = { ...s, type: 'Assign', declared: true, typeNameEnc: kept, rebind: true };
     const value = isCall(s.value) ? null : literalValue(s.value);
     // A tuple's shape against the name's: the same shape (shapes are interned).
     if (isShapeEnc(kept) && isShapeEnc(value?.type)) {
@@ -5248,7 +5268,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         const arg = item.positional ? positional[item.idx] : args.find(a => !a.positional && (a.key ?? a.name) === (item.key ?? item.name));
         const value = arg?.expr ?? arg?.value;
         if (!value) continue;
-        bindName(written !== undefined ? { type: 'TypedAssign', name: item.name, typeNameEnc: written, value } : { type: 'Assign', name: item.name, value });
+        bindName(written !== undefined ? { type: 'Assign', declared: true, name: item.name, typeNameEnc: written, value } : { type: 'Assign', name: item.name, value });
         continue;
       }
       const slots = slotTypes(called, item);
@@ -5269,7 +5289,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   };
   const checkRebind = (s) => {
     if (s.type === 'DestructureAssign') { bindItems(s); return; }
-    if ((s.type !== 'Assign' && s.type !== 'TypedAssign') || typeof s.name !== 'string' || s.value?.type === 'Function') return;
+    if ((s.type !== 'Assign') || typeof s.name !== 'string' || s.value?.type === 'Function') return;
     bindName(s);
   };
 
@@ -5277,7 +5297,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     checkRebind(s);
     // ── Ref param validation at construction site ──────────────────
     // When b = B(a) and B has * ref params, check that a has the required methods
-    if ((s.type === 'Assign' || s.type === 'TypedAssign') &&
+    if (s.type === 'Assign' &&
         s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' &&
         actorRefRequirements?.has(s.value.callee.name)) {
       const targetActor = s.value.callee.name;
@@ -5380,7 +5400,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     // Call-result shape checks: `:x = f()` needs a named `x`; `x T = f()`
     // needs a positional. Only where f's returns are statically known.
     const callSrc = s.type === 'DestructureAssign' ? s.source
-      : (s.type === 'TypedAssign' && s.typeNameEnc !== 'Tuple' ? s.value : null);
+      : (declaredBind(s) && s.typeNameEnc !== 'Tuple' ? s.value : null);
     if (s.type === 'DestructureAssign') checkNamedFields(s.pattern, s.source);
     const callShape = callSrc ? resolveCall(callSrc) : null;
     if (callShape) {
@@ -5401,7 +5421,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const called = callReturns(callSrc, callShape);
       if (called && s.type === 'DestructureAssign') checkPositionalCount(s.pattern, called.label, called.shapes, s.prefix);
       if (called) checkAnnotationCovers(s, called.label, called.shapes, actorByName);
-      else if (s.type === 'TypedAssign' && !isCall(callSrc)) {
+      else if (declaredBind(s) && !isCall(callSrc)) {
         const value = valueType(callSrc);
         // A name of no type yet, or of anything (a destructured item's, a lambda's param's, typed
         // once every call is): checked when it has one (checkLateNameBinds).
@@ -5436,12 +5456,12 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     };
     constructs(s);
 
-    // as-clause type check on TypedAssign + FunctionCallExpr (actor construction)
-    if (s.type === 'TypedAssign' && s.value?.type === 'FunctionCallExpr' && s.value.callee?.name && actorInfo) {
+    // as-clause type check on a declared bind of a FunctionCallExpr (actor construction)
+    if (declaredBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.name && actorInfo) {
       checkAsClauseMatch(s.typeNameEnc, s.value.callee.name, actorInfo);
     }
-    // as-type check for dependency typed assign: n Integer = Dep or n Integer = Dep()
-    if (s.type === 'TypedAssign' && s.typeNameEnc !== undefined) {
+    // as-type check for a dependency's declared bind: n Integer = Dep or n Integer = Dep()
+    if (declaredBind(s) && s.typeNameEnc !== undefined) {
       const depName = s.value?.type === 'Identifier' ? s.value.name
         : (s.value?.type === 'FunctionCallExpr' ? s.value.callee?.name : null);
       // A dependency's own class is no conversion: `t Thing = Thing()`.
@@ -5524,7 +5544,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
 
     // Reject assigning result of remote send when not allowed
-    if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'DotCallExpr') {
+    if (s.type === 'Assign' && s.value?.type === 'DotCallExpr') {
       const dep = asDepCall(s.value);
       if (dep) checkRemoteSendAssignable(dep, remotesParsed);
     }
@@ -5534,7 +5554,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
 
     // Function literal validation
-    if ((s.type === 'TypedAssign' || s.type === 'Assign') && s.value?.type === 'Function' && s.value.body) {
+    if (s.type === 'Assign' && s.value?.type === 'Function' && s.value.body) {
       checkWhileReturnType(s.value);
       const fnTypeEnv = buildTypeEnv(s.value.params || [], s.value.body, null, dependencyNames);
       withOuterNames(fnTypeEnv, s.value.params || []);
@@ -5700,7 +5720,7 @@ function checkTypeConsistency(body) {
   for (const s of body) {
     if (s.type === 'BareTypeDecl') {
       checkAndSet(s.name, s.typeNameEnc);
-    } else if (s.type === 'TypedAssign') {
+    } else if (declaredBind(s)) {
       checkAndSet(s.name, s.typeNameEnc);
     } else if (s.type === 'RefDecl' && s.typeNameEnc !== undefined) {
       checkAndSet(s.name, s.typeNameEnc);
@@ -5745,7 +5765,7 @@ function knownReturnShape(fns, outerTypes = new Map()) {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(walk); return; }
       if (node.type === 'Function') return;
-      if (node.type === 'TypedAssign' && node.typeNameEnc !== undefined) types.set(node.name, node.typeNameEnc);
+      if (declaredBind(node) && node.typeNameEnc !== undefined) types.set(node.name, node.typeNameEnc);
       if (node.type === 'Reply' || node.type === 'Return' || node.type === 'ImplicitReturn') returns.push(node);
       for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v);
     };
@@ -5815,7 +5835,7 @@ function spreadObjectReturns(ast) {
   const viaLocal = (expr) => {
     const name = `__built_object${++seq}`;
     locals.add(name);
-    return [{ type: 'TypedAssign', name, typeNameEnc: 'Tuple', value: expr }, { spread: true, name, localObject: true }];
+    return [{ type: 'Assign', declared: true, name, typeNameEnc: 'Tuple', value: expr }, { spread: true, name, localObject: true }];
   };
   // \`top\`: a function's own body, whose last expression is its reply (an \`if\` branch's is the
   // branch's value).
@@ -5845,9 +5865,9 @@ function spreadObjectReturns(ast) {
       walk(node.body, inner, node.type === 'Function' ? 'Return' : 'Reply', true);
       return;
     }
-    if (node.type === 'TypedAssign' && node.name) { types.set(node.name, node.typeNameEnc); locals.add(node.name); }
+    if (declaredBind(node) && node.name) { types.set(node.name, node.typeNameEnc); locals.add(node.name); }
     // A bind of a tuple literal binds the tuple (notes/tuple-is-a-form-2026-12-07.md).
-    if (node.type === 'Assign' && typeof node.name === 'string' && (node.value?.type === 'ObjectConstructor' || node.value?.type === 'ObjectLiteral')) { types.set(node.name, 'Tuple'); locals.add(node.name); }
+    if (undeclaredBind(node) && typeof node.name === 'string' && (node.value?.type === 'ObjectConstructor' || node.value?.type === 'ObjectLiteral')) { types.set(node.name, 'Tuple'); locals.add(node.name); }
     // A tuple: held as one, or typed by its shape (a bind of one, a param).
     const isObject = (name) => types.get(name) === 'Tuple' || isShapeEnc(types.get(name));
     if ((node.type === 'Reply' || node.type === 'Return') && node.fields?.length === 1) {
@@ -6084,11 +6104,11 @@ function remoteReturnShapes(call, remotesParsed, typeEnv, dependencyNames, selec
 }
 
 function checkAnnotationCovers(s, label, { alternatives, orSelf, opaque }, actorByName) {
-  if (opaque || alternatives.length === 0 && !(orSelf && s.type === 'TypedAssign' && actorAsScalar('Actor', s.typeNameEnc))) return;
+  if (opaque || alternatives.length === 0 && !(orSelf && declaredBind(s) && actorAsScalar('Actor', s.typeNameEnc))) return;
   const mismatch = (declared, actual) => canJudgeEnc(declared, actorByName) && canJudgeEnc(actual, actorByName)
     && assignable(actual, declared, inClasses(actorByName)) === false;
 
-  if (s.type === 'TypedAssign') {
+  if (declaredBind(s)) {
     const declaredEnc = s.typeNameEnc;
     if (declaredEnc === undefined || declaredEnc === 'Anything') return;
     // A bind typed by a shape takes the whole reply, a tuple (notes/tuple-is-a-form-2026-12-07.md).
@@ -6199,12 +6219,12 @@ function checkFunctionTypeClauses(ast, actorByName) {
     const declared = new Map();
     for (const s of list) {
       if (!s || typeof s !== 'object') continue;
-      if (s.type === 'Assign' && s.value?.type === 'Function') {
+      if (undeclaredBind(s) && s.value?.type === 'Function') {
         if (s.value.emptyOverload && s.value.declaredTypeEnc !== undefined) declared.set(s.name, s.value.declaredTypeEnc);
         else if (s.value.overloadMode === 'append' && declared.has(s.name)) check(s.name, declared.get(s.name), s.value);
       }
       // A typed name's or cell's value.
-      if (s.type === 'TypedAssign' || s.type === 'RefDecl') checkValue(s.name, s.typeNameEnc, s.value);
+      if (declaredBind(s) || s.type === 'RefDecl') checkValue(s.name, s.typeNameEnc, s.value);
     }
   };
   // A function, or an overload in parens lifted to the actor (src/parser.js settleClauseCalls):
@@ -6278,7 +6298,7 @@ function lowerListDestructureCalls(ast) {
         const t = call ? listOfItems(s) : undefined;
         if (t !== undefined) {
           const name = `__ld${seq++}`;
-          n.splice(i, 0, { type: 'TypedAssign', name, typeNameEnc: t, value: s.source, ...(s.loc && { loc: s.loc }) });
+          n.splice(i, 0, { type: 'Assign', declared: true, name, typeNameEnc: t, value: s.source, ...(s.loc && { loc: s.loc }) });
           s.source = typed({ type: 'Identifier', name }, t);
           i++;
         }
@@ -6391,7 +6411,7 @@ function checkLateNameBinds(ast, actorByName) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
-    if (n.type === 'TypedAssign' && n.lateCheck && n.typeNameEnc !== undefined && (n.value?.type === 'Identifier' || n.value?.type === 'RefRead')) {
+    if (declaredBind(n) && n.lateCheck && n.typeNameEnc !== undefined && (n.value?.type === 'Identifier' || n.value?.type === 'RefRead')) {
       const type = n.value.binding?.ty;
       if (type !== undefined && type !== null && type !== 'Anything') checkAnnotationValue(n, { type, narrowable: true, literal: false }, actorByName);
     }
@@ -6486,7 +6506,7 @@ const BLOCK_LABELS = {
 };
 
 function boundNames(s) {
-  if (s.type === 'Assign' || s.type === 'TypedAssign' || s.type === 'BareTypeDecl' || s.type === 'RefDecl') {
+  if (s.type === 'Assign' || s.type === 'BareTypeDecl' || s.type === 'RefDecl') {
     return [s.name];
   }
   if (s.type === 'DestructureAssign' || s.type === 'ListDestructure') {

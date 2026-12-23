@@ -97,12 +97,12 @@ describe('type declarations — compile checks', () => {
 });
 
 describe('conflicting type declarations — compile errors', () => {
-  it('bare decl then conflicting TypedAssign → error', () => {
+  it('bare decl then a conflicting typed bind → error', () => {
     expect(() => compileSource(`@go = { x Integer; x Text = "hello"; return result: x }\n`))
       .toThrow(/Conflicting type declarations for 'x'/);
   });
 
-  it('TypedAssign then conflicting bare decl', () => {
+  it('a typed bind then a conflicting bare decl', () => {
     expect(() => compileSource(`@go = { x Text = "hello"; x Integer; return result: x }\n`))
       .toThrow(/Conflicting type declarations for 'x'/);
   });

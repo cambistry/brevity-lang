@@ -16,6 +16,7 @@ import { typed } from './typing.js';
 import { lowerConstructionChains } from './chains.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX as PUBLIC_SUFFIX } from './subclass.js';
 import { _plover_join as joinAddress, _plover_quote as quoteToken, _plover_split as splitAddress } from './codegen/plover_tokens.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 // A constructor entry as the document of what it constructs.
 function docOfClass(type) {
@@ -114,7 +115,7 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
   const aliasOf = new Map(ast.dependencies.filter(d => d.type === 'Dependency' && d.path && !d.destructures).map(d => [d.path, d.name]));
   // `Svc::Point` names a type in Svc's document. A class has no `::` form.
   const checkQualifiedType = (node) => {
-    if (node.type !== 'TypedAssign' || node.typeNameEnc === undefined || !node.typeNameQualified) return;
+    if (!declaredBind(node) || node.typeNameEnc === undefined || !node.typeNameQualified) return;
     for (const a of addressesIn(node.typeNameEnc)) {
       // The file's own (a class's type), the parser resolved.
       if (a.startsWith(':') || !a.includes(':')) continue;
@@ -141,15 +142,15 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
     const scope = isFunction ? new Map(instances) : instances;
     const inside = inFunction || isFunction;
     checkQualifiedType(node);
-    if (['Assign', 'TypedAssign', 'StateAssign'].includes(node.type)) {
+    if (['Assign', 'StateAssign'].includes(node.type)) {
       const call = doesConstruct(node.value, scope);
       if (call) {
         const { method, object } = node.value;
         if (call.viaInstance && node.type === 'StateAssign') {
           throw new Error(`Cannot construct '${method}' on '${object.name}' at file level — '${object.name}' has no address yet; do it in a function`);
         }
-        if (node.type === 'TypedAssign' && namesClass(node.typeNameEnc, method, null)) {
-          node.type = 'Assign';
+        if (declaredBind(node) && namesClass(node.typeNameEnc, method, null)) {
+          delete node.declared;
           delete node.typeNameEnc;
         }
         node.value = lower(node.value, call);
@@ -157,8 +158,8 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
       }
       if (node.value?.type === 'FunctionCallExpr' && node.value.callee?.type === 'Identifier') {
         const dep = ast.dependencies.find(d => d.name === node.value.callee.name);
-        if (dep?.wireTarget && node.type === 'TypedAssign' && namesClass(node.typeNameEnc, dep.wireClass, dep)) {
-          node.type = 'Assign';
+        if (dep?.wireTarget && declaredBind(node) && namesClass(node.typeNameEnc, dep.wireClass, dep)) {
+          delete node.declared;
           delete node.typeNameEnc;
         } else if (typesOf(dep?.name) && !dep.wireTarget) {
           scope.set(node.name, dep.name);
@@ -248,7 +249,7 @@ function inferActorParams(ast) {
     const visit = (node, locals) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(n => visit(n, locals)); return; }
-      if (node.type === 'Assign' && node.name) {
+      if (undeclaredBind(node) && node.name) {
         const cls = classOfArg(node.value, locals);
         if (cls) locals.set(node.name, cls);
       }

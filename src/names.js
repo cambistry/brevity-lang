@@ -111,7 +111,7 @@ function bindsOf(s) {
   switch (s.type) {
     case 'RefDecl':
       return [['cell', s.name, s]];
-    case 'Assign': case 'TypedAssign': case 'StateAssign': case 'BareTypeDecl': case 'ServiceCoercion':
+    case 'Assign': case 'StateAssign': case 'BareTypeDecl': case 'ServiceCoercion':
       return [[s.isRef ? 'cell' : s.value?.type === 'Function' ? 'function' : 'value', s.name, s]];
     case 'DestructureAssign': case 'ListDestructure':
       return patternItems(s.pattern).map(p => ['value', p.name, p]);
@@ -122,7 +122,7 @@ function bindsOf(s) {
 
 // Bound from the block's start: a cell, a local function, a `use` binding.
 const isForward = (s) => s?.type === 'RefDecl'
-  || ((s?.type === 'Assign' || s?.type === 'TypedAssign') && (s.value?.type === 'Function' || s.value?.fromUse));
+  || (s?.type === 'Assign' && (s.value?.type === 'Function' || s.value?.fromUse));
 
 // An actor's own names, with what each one is and what binds it.
 function actorNames(actor, classes) {

@@ -14,6 +14,7 @@ import { settleWriterBody, eachReturn } from './writer_body.js';
 import { warn } from './warnings.js';
 import { lambdaClaim } from './typing.js';
 import * as AST from './ast.js';
+import { declaredBind } from './ast.js';
 
 const isSuffixed = (name) => name.endsWith('!') || name.endsWith('.');
 
@@ -187,12 +188,11 @@ export function checkEffects(ast, remotesParsed = {}) {
           walk(node.value, scope);
           if (isConstruction(receiverRoot(node.value))) scope.fresh.add(node.name);
           return;
-        case 'Assign':
-        case 'TypedAssign': {
+        case 'Assign': {
           if (node.value?.type === 'Function') {
             // Typed `->`, the name takes only a function that doesn't write. (A `!` name's body is
             // settled as a `!` function's, src/parser.js.)
-            if (node.type === 'TypedAssign' && fnArrow(node.typeNameEnc) === '->') checkSlot(node.value, node.typeNameEnc, node.name, 'type', scope);
+            if (declaredBind(node) && fnArrow(node.typeNameEnc) === '->') checkSlot(node.value, node.typeNameEnc, node.name, 'type', scope);
             checkLocalFunction(node, scope);
             return;
           }
@@ -729,7 +729,7 @@ export function purportedFunctions(ast, remoteDocs = {}) {
       const visit = (node) => {
         if (!node || typeof node !== 'object') return;
         if (Array.isArray(node)) { node.forEach(visit); return; }
-        if ((node.type === 'Assign' || node.type === 'TypedAssign') && node.name) {
+        if (node.type === 'Assign' && node.name) {
           const source = sourceOf(node.value, known) ?? typeNameOf(node.typeNameEnc);
           if (source) known.set(node.name, source);
         }

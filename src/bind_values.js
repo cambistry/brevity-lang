@@ -5,7 +5,7 @@
 
 import * as AST from './ast.js';
 
-const BINDS = new Set(['Assign', 'TypedAssign', 'DestructureAssign']);
+const BINDS = new Set(['Assign', 'DestructureAssign']);
 
 // The value a bind statement evaluates to, or null for a statement that isn't one.
 export function bindValue(s) {
@@ -42,7 +42,7 @@ export function settleBindValues(program, { skip = () => false } = {}) {
         node.body.push(node.type === 'Function' ? AST.returnNode(fields) : AST.reply(fields));
       } else if (v) node.body.push(AST.implicitReturn(v));
     }
-    const named = (node.type === 'Assign' || node.type === 'TypedAssign') ? node.name : undefined;
+    const named = node.type === 'Assign' ? node.name : undefined;
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v, k === 'value' ? named : undefined);
   };
   visit(program.actors);

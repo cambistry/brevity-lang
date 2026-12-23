@@ -9,6 +9,7 @@ import { MATH_METHODS } from './math_methods.js';
 import { listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
 import { assignable } from './assignable.js';
 import { heldTy, isShapeEnc } from './shape_holds.js';
+import { declaredBind } from './ast.js';
 
 const NUMERIC = new Set(['Integer', 'Float', 'Decimal']);
 export const ANY_LIST = listOf('Anything');
@@ -84,7 +85,7 @@ const markValue = (e, kind) => {
 // reads. The nodes whose value (\`value\`, \`expr\`, \`source\`) is one of those.
 const CALLS = new Set(['FunctionCallExpr', 'DotCallExpr']);
 const unusedValue = (n) => n.type === 'ExprStatement'
-  || ['Assign', 'TypedAssign', 'RefDecl', 'StateAssign', 'DestructureAssign', 'ListDestructure'].includes(n.type);
+  || ['Assign', 'RefDecl', 'StateAssign', 'DestructureAssign', 'ListDestructure'].includes(n.type);
 export function markFunctionValues(ast) {
   // A body's last line, a call written as a statement too (\`{ r.f() }\`, as withTailReply takes
   // it), unless the body is silent; then each value it uses. A lambda's body is a function's.
@@ -179,13 +180,13 @@ const reduceType = (r, seed, seeded) => {
 function bodyValueType(body, env) {
   if (!Array.isArray(body) || !body.length) return undefined;
   const local = new Map(env || []);
-  const bound = (st) => (st.type === 'TypedAssign' ? st.typeNameEnc ?? st.typeName : inferType(st.value, local));
+  const bound = (st) => (declaredBind(st) ? st.typeNameEnc ?? st.typeName : inferType(st.value, local));
   for (const st of body.slice(0, -1)) {
-    if (st.type === 'Assign' || st.type === 'TypedAssign') { const t = bound(st); if (known(t)) local.set(st.name, t); }
+    if (st.type === 'Assign') { const t = bound(st); if (known(t)) local.set(st.name, t); }
   }
   const last = body[body.length - 1];
   if (last.type === 'ImplicitReturn' && last.expr) return last.typeNameEnc ?? inferType(last.expr, local);
-  if (last.type === 'Assign' || last.type === 'TypedAssign') return bound(last);
+  if (last.type === 'Assign') return bound(last);
   return undefined;
 }
 

@@ -521,7 +521,7 @@ export function lowerSuperCalls(actors, chain) {
       const binds = s.type === 'ExprStatement' && lowered.get(s.expr);
       if (!binds) return [s];
       const typeOf = new Map(parentView(byName, byName.get(s.expr.layer), chain).cells.map(c => [c.name, c]));
-      return binds.map(b => ({ type: 'TypedAssign', name: b.name, ...typeFields(typeOf.get(b.name), 'typeName'), value: b.value }));
+      return binds.map(b => ({ type: 'Assign', declared: true, name: b.name, ...typeFields(typeOf.get(b.name), 'typeName'), value: b.value }));
     });
   }
 }

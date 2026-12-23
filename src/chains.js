@@ -4,6 +4,7 @@
 
 import { resolveSuperclassChain } from './subclass.js';
 import { Binding, declare, point } from './names.js';
+import { undeclaredBind } from './ast.js';
 
 const isCtorCall = (node, actorNames) =>
   node?.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && actorNames.has(node.callee.name);
@@ -41,7 +42,7 @@ export function checkChainReceivers(program) {
   const check = (node, locals) => {
     if (!node || typeof node !== 'object' || node.type === 'Function') return;
     if (Array.isArray(node)) { node.forEach(n => check(n, locals)); return; }
-    if (node.type === 'Assign' && classes.has(node.value?.callee?.name)) locals.set(node.name, classes.get(node.value.callee.name));
+    if (undeclaredBind(node) && classes.has(node.value?.callee?.name)) locals.set(node.name, classes.get(node.value.callee.name));
     if ((node.type === 'DotCallExpr' || node.type === 'DotAccessExpr') && node.object?.type === 'DotCallExpr' && node.object.method?.endsWith('!')) {
       const fn = classOf(node.object.object, locals)?.functions?.find(f => f.name === '@' + node.object.method);
       if (fn && !returnsOnlySelf(fn)) {
@@ -67,7 +68,7 @@ function callArgsOf(sendArgs = []) {
   return args;
 }
 
-const CHAIN_ROOTS = { ExprStatement: 'expr', ImplicitReturn: 'expr', Assign: 'value', TypedAssign: 'value', SetStatement: 'value', DestructureAssign: 'source' };
+const CHAIN_ROOTS = { ExprStatement: 'expr', ImplicitReturn: 'expr', Assign: 'value', SetStatement: 'value', DestructureAssign: 'source' };
 
 // A chain from a call on this actor: `@add!(1).add!(2)`, `bump!(1).total`. A self-return
 // is this actor, so the chain is a run of self-calls: each `!` call becomes a statement,
@@ -128,7 +129,7 @@ export function lowerSelfChains(program) {
       const collect = (node) => {
         if (!node || typeof node !== 'object') return;
         if (Array.isArray(node)) { node.forEach(collect); return; }
-        if ((node.type === 'Assign' || node.type === 'TypedAssign') && node.value?.type === 'Function') localFunctions.add(node.name);
+        if (node.type === 'Assign' && node.value?.type === 'Function') localFunctions.add(node.name);
         for (const v of Object.values(node)) if (v && typeof v === 'object') collect(v);
       };
       collect(fn.body);
@@ -222,5 +223,5 @@ export function lowerChains(program, options = {}) {
   visit(program.actors);
 }
 
-const STATEMENTS = new Set(['Assign', 'TypedAssign', 'ExprStatement', 'Reply', 'Return', 'ImplicitReturn', 'SetStatement',
+const STATEMENTS = new Set(['Assign', 'ExprStatement', 'Reply', 'Return', 'ImplicitReturn', 'SetStatement',
   'WhileStatement', 'SilentTerminator', 'RefDecl', 'DestructureAssign', 'LaunchStatement', 'ActorSetStatement', 'ActorFieldSet']);

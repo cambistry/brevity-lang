@@ -63,15 +63,15 @@ are listed one by one, by function, in `__tests__/codegen/decides_nothing_allowl
 
 ### 2. A bind's path, by whether its type was written
 
-Each target emits `TypedAssign` and `Assign` on paths of their own, and the paths disagree.
+Each target emits a declared and an undeclared `Assign` on paths of their own, and the paths disagree.
 
 | Rule | js | erl | rs |
 |---|---|---|---|
-| The path, by node kind | `genFunctionBodyCode` (an untyped chain of its own), `genTypedAssignStmt`, `genLocals` | `genLocals` (`s.type === 'TypedAssign'` checks inside), `genIfBlockBody` | `genRustLocals`, `genRustBranchBind`, `genRustCatchBodyStmt`, the `handleTypedAssign_*` branches, `genRustDestructureAssignBody`, `genRustAssignFnCall`: about seven copies |
-| A Tuple bound whole, or its one value taken | `branchBindValue`, `genTypedAssignStmt`; an untyped tuple written out: `.positional[0]` in `genFunctionBodyCode`, refused in `genLocals` | `oneOfInstance`, `genLocals` | `genRustTypedAssignBody`; `analyzeFunctions` takes an untyped one as a Tuple |
+| The path, by `declared` | `genFunctionBodyCode` (an untyped chain of its own), `genTypedBindStmt`, `genLocals` | `genLocals` (`declaredBind(s)` checks inside), `genIfBlockBody` | `genRustLocals`, `genRustBranchBind`, `genRustCatchBodyStmt`, the `handleTypedBind_*` branches, `genRustDestructureAssignBody`, `genRustAssignFnCall`: about seven copies |
+| A Tuple bound whole, or its one value taken | `branchBindValue`, `genTypedBindStmt`; an untyped tuple written out: `.positional[0]` in `genFunctionBodyCode`, refused in `genLocals` | `oneOfInstance`, `genLocals` | `genRustTypedBindBody`; `analyzeFunctions` takes an untyped one as a Tuple |
 | The type of a bind none was written for | `localNames`/`bindLocalName` (shared `local_names.js`, by `declares.ty ?? heldTy`) | `genIfBlockBody` (typed binds only) | `genRustLocals` (`rustNameTy`, else `heldTy`, else `Value`); `inferLiteralType` in the inline paths |
 | A literal's type | `types.js` `inferLiteralType` | `types.js` `inferLiteralType` | `types.js` `inferLiteralType` (and validate's `inferLiteralTypeEnc`) |
-| A function value lifted | by node kind (`genTypedAssignStmt` vs `genFunctionBodyCode`/`genLocals`) | not by kind | not by kind |
+| A function value lifted | by node kind (`genTypedBindStmt` vs `genFunctionBodyCode`/`genLocals`) | not by kind | not by kind |
 | A rebind | `genLocals`'s `seen` gate, untyped only | `getSSANameForAssignment` | `findMutableVars`, `mintRustSsa` |
 
 Carrier: one `Assign`, its `ty` always set and `declared` when written; whole or one value read
@@ -81,9 +81,9 @@ from that `ty`. Tickets: `a-bind-is-one-node-its-type-always-set`,
 ### 3. A typed bind of a name holding an actor: the actor asked, or the value checked
 
 `n T = c`, `c` an actor (a child, an instance here, a remote) or a value: asked for `T` (`$as`)
-or checked (`bv_as`). js `actorAskedAs`, `genTypedAssignStmt`; erl `genLocals` (the
-`holdsAddress` branch); rs `handleTypedAssign_ChildActorRef`, `_RemoteInstanceVar`,
-`_LocalInstanceVar` (calls `asDescriptor` itself), `genRustTypedAssignBody`. Each sorts the
+or checked (`bv_as`). js `actorAskedAs`, `genTypedBindStmt`; erl `genLocals` (the
+`holdsAddress` branch); rs `handleTypedBind_ChildActorRef`, `_RemoteInstanceVar`,
+`_LocalInstanceVar` (calls `asDescriptor` itself), `genRustTypedBindBody`. Each sorts the
 holder by its own name sets. Carrier: the bind's value lowered by `as_check` to an `AsExpr`
 that says which (ask or check) and holds its descriptor. Ticket:
 `a-typed-bind-of-a-held-actor-is-lowered-once`.
@@ -107,7 +107,7 @@ that says which (ask or check) and holds its descriptor. Ticket:
 | An `$as` clause's reply | `genClass` (run time when dynamic) | none | `handlers.js` (always static) |
 | A reply's fields (`replyFieldsOf`, src/call_types.js) | `genClass` | `genLambdaHandlerInner` | `lambdaReplyTag` |
 | A function value's `%f` profile (`returnShapes`) | shared `fn_signature.js` `fnSignatureForm` | | |
-| A Tuple in a dynamic slot keeps its layout | | | `handleTypedAssign_Generic`, `genRustTypedAssignBody` |
+| A Tuple in a dynamic slot keeps its layout | | | `handleTypedBind_Generic`, `genRustTypedBindBody` |
 
 The front end settles part: `lowerFnRefReplies` (`wireTag`, validate), `liveReplies`
 (extract_passes), `markForwardedReplies` (`forwardFields`, call_types), `bindTupleSlots`.
@@ -153,12 +153,12 @@ what the call is, the lowered tree's. Carrier: each call node names its kind and
 | Rule | js | erl | rs |
 |---|---|---|---|
 | Which names are captured | `collectFreeVars` | `erlCollectFreeVars` (also walks `while`) | `rustLambdaValue` (`boundOutside`), `findFreeVarsSimple` (inlined functions) |
-| Filters at each site (`selfName`, own functions, refs) | `genLambdaArgLabel`, `wrapWithCapture`, `genFunctionBodyCode`, `genTypedAssignStmt`, `genLocals`, `genLiftedLambdaBind` | `genLocals`, `erlGenLambdaArgLabel` (only it drops refs) | `rustLambdaValue` |
+| Filters at each site (`selfName`, own functions, refs) | `genLambdaArgLabel`, `wrapWithCapture`, `genFunctionBodyCode`, `genTypedBindStmt`, `genLocals`, `genLiftedLambdaBind` | `genLocals`, `erlGenLambdaArgLabel` (only it drops refs) | `rustLambdaValue` |
 | Lifted to an arm, or kept inline | `lambdaUsesOuterRefs` | `erlLambdaUsesOuterRefs` (a different test) | `analyzeFunctions`, `genRustLocals` (overloads, recursion, use) |
 | A captured cell: live, or as it held | live (a shared box) | as it held (`erlCaptureSource`) when bound; live (`ref_m`) as an arg | live (`self.refs`, `lambdaCells`) |
 | Snapshot at bind, restored per send | `snapshotCaptures`, `restoreCaptures` | `erlRestoreCaptures` (regenerates the source at the call: the value at call time) | written once at the bind |
 | A capture's type | `captureTy` (shape_holds) | `erlCapture` | `rustNameTy`; `handlers.js` reads an unknown one as an Integer |
-| An appended overload's captures | `genTypedAssignStmt`, `genLocals` | `genLocals` | `genRustLocals` (`captures: []`: dropped) |
+| An appended overload's captures | `genTypedBindStmt`, `genLocals` | `genLocals` | `genRustLocals` (`captures: []`: dropped) |
 | A name bound more than once, captured | none | none | `analyzeFunctions`, `findMutableVars`, `substituteCaptures` |
 | A function's own cells saved and restored per call | none | shared `own_cells.js` `ownCellNames` | `ownCellsByOp` |
 | Which functions replay when a cell is set | shared `ref_captures.js` `capturedRefs`, its map rebuilt in js `genClass`, erl `genProgram`, rs `genRustProgram` and `handlers.js` |

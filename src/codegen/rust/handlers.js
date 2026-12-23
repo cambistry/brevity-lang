@@ -37,7 +37,7 @@ import {
 } from './expressions.js';
 import {
   genRustLocals, genRustReBody, genRustReWireOne, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
-  handleTypedAssign_FunctionCallExpr,
+  handleTypedBind_FunctionCallExpr,
 } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 import { enclosingFnNames } from '../fn_signature.js';
@@ -92,7 +92,7 @@ function handlerValue(rawBody, reply) {
 
 
 // A call of a local function with params, in a reply: inlined into a bind of its type, as a
-// typed bind of the call is (handleTypedAssign_FunctionCallExpr), and the reply reads that.
+// typed bind of the call is (handleTypedBind_FunctionCallExpr), and the reply reads that.
 // Whether it was.
 const inlineSeq = nameCounter();
 function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
@@ -100,7 +100,7 @@ function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   const fnNode = functionAnalysis.fnDefs.get(expr.callee.name)?.node;
   // Inlined, its lines are binds and its reply, all the inline generator takes (statements.js);
   // one with any other (a List's destructure) is called.
-  const INLINED = ['TypedAssign', 'Assign', 'Reply', 'Return', 'ImplicitReturn'];
+  const INLINED = ['Assign', 'Reply', 'Return', 'ImplicitReturn'];
   if ((fnNode?.body || []).some(st => !INLINED.includes(st.type))) return false;
   // One with a rest param takes the args whole: it's called through its value, not inlined by
   // position.
@@ -110,7 +110,7 @@ function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   const t = expectedType ?? heldTy(expr) ?? own();
   if (t === undefined || t === null) return false;
   const tmp = `_lfcall_${inlineSeq.next() - 1}`;
-  handleTypedAssign_FunctionCallExpr({ type: 'TypedAssign', name: tmp, typeNameEnc: t, value: expr }, typeEnv, functionAnalysis.fnDefs, '                ', lines);
+  handleTypedBind_FunctionCallExpr({ type: 'Assign', declared: true, name: tmp, typeNameEnc: t, value: expr }, typeEnv, functionAnalysis.fnDefs, '                ', lines);
   markPrecomputed(expr, rustSsaResolve(tmp));
   return true;
 }
@@ -525,7 +525,7 @@ function lambdaValueLine(expr, retType, typeEnv) {
 }
 
 // Whether a body binds a name of its own before its value.
-const bindsLocals = (body) => (body || []).some(s => ['Assign', 'TypedAssign', 'RefDecl', 'DestructureAssign', 'ListDestructure'].includes(s?.type));
+const bindsLocals = (body) => (body || []).some(s => ['Assign', 'RefDecl', 'DestructureAssign', 'ListDestructure'].includes(s?.type));
 
 // `earlier`: the indexes of handlers registered before `start` that are these arms' too (a class's cell
 // lambdas, registered as its init was made).
@@ -640,7 +640,7 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
               out.push(genGuardBlock(bs.expr, branchIndent));
             } else if (bs.type === 'Return') {
               out.push(`${branchIndent}${makeReturnFromFields(bs.fields, env)}`);
-            } else if (bs.type === 'TypedAssign' || bs.type === 'Assign') {
+            } else if (bs.type === 'Assign') {
               out.push(genRustBranchBind(bs, env, branchIndent));
             } else {
               // Any other statement (a write, a send, a reply taken apart): as in a body.
@@ -850,7 +850,7 @@ function rustGuardBlock(ifExpr, bI, typeEnv, makeReturnLines, makeRetExpr = null
         out.push(genRustWhileStatement(bs, env, bII, makeRetExpr));
       } else if (bs.type === 'Return') {
         out.push(makeReturnLines(bs.fields, bII, env));
-      } else if (bs.type === 'TypedAssign' || bs.type === 'Assign') {
+      } else if (bs.type === 'Assign') {
         out.push(genRustBranchBind(bs, env, bII, enclosing));
       } else {
         // Writes and calls: anything else a branch does before it returns. An expression
@@ -1426,7 +1426,7 @@ function genRustChildInit(actor) {
 
   for (let bi = 0; bi < initBody.length; bi++) {
     const s = initBody[bi];
-    if (s.type === 'TypedAssign' || s.type === 'Assign') {
+    if (s.type === 'Assign') {
       const run = blockBindRun(initBody, bi);
       lines.push(genRustBlockBind(run, initTypeEnv, '        '));
       bi += run.length - 1;

@@ -280,7 +280,7 @@ export function collectFreeVars(ctx, funcNode) {
 
   function walkBody(body) {
     for (const s of body) {
-      if (s.type === 'TypedAssign' || s.type === 'Assign') {
+      if (s.type === 'Assign') {
         walkExpr(s.value);
         localDefs.add(s.name);
       } else if (s.type === 'ImplicitReturn') {
@@ -393,7 +393,7 @@ export function lambdaUsesOuterRefs(ctx, funcNode) {
     return false;
   }
   for (const s of body) {
-    if (s.type === 'Assign' || s.type === 'TypedAssign') {
+    if (s.type === 'Assign') {
       if (hasRefRead(s.value)) return true;
     }
     if (s.type === 'ImplicitReturn' && hasRefRead(s.expr)) return true;

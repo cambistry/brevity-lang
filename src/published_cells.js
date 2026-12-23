@@ -41,7 +41,7 @@ function declaredNames(fn) {
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (['RefDecl', 'Assign', 'TypedAssign', 'BareTypeDecl', 'FunctionDecl', 'ForStatement'].includes(node.type) && node.name) names.add(node.name);
+    if (['RefDecl', 'Assign', 'BareTypeDecl', 'FunctionDecl', 'ForStatement'].includes(node.type) && node.name) names.add(node.name);
     for (const p of Array.isArray(node.params) ? node.params : []) if (p?.name) names.add(p.name);
     for (const item of Array.isArray(node.pattern) ? node.pattern : []) if (item?.name) names.add(item.name);
     for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v);

@@ -1,4 +1,5 @@
 import { selfAddress } from './codegen/wire_labels.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 // An actor is a value: any declared actor (an actor with a `new`, a singleton, the
 // file) named where a value goes is its address, `ActorValue`, typed
@@ -19,7 +20,7 @@ import { selfAddress } from './codegen/wire_labels.js';
 
 export const ACTOR_TYPE = 'Actor';
 
-const BINDS = new Set(['Assign', 'TypedAssign']);
+const BINDS = new Set(['Assign']);
 const FUNCTIONS = new Set(['Function', 'FunctionDecl']);
 // Keys whose Identifier isn't a value read: what's called, messaged or qualified.
 const NOT_VALUE_KEYS = new Set(['callee', 'object', 'receiver', 'target']);
@@ -161,13 +162,13 @@ export function lowerActorValues(actors, byName) {
     for (const root of roots) statementLists(root, (list) => {
       for (const s of list) {
         // `k = self` holds the actor's own address.
-        if (s?.type === 'Assign' && s.value?.type === 'SelfValue' && !s.isRef) Object.assign(s, { type: 'TypedAssign', typeName: ACTOR_TYPE, typeNameEnc: ACTOR_TYPE });
+        if (undeclaredBind(s) && s.value?.type === 'SelfValue' && !s.isRef) Object.assign(s, { type: 'Assign', declared: true, typeName: ACTOR_TYPE, typeNameEnc: ACTOR_TYPE });
         if (!BINDS.has(s?.type) || s.value?.type !== 'ActorValue' || s.isRef || cells.has(s.name)) continue;
         const written = shownName(s.value.name ?? 'class');
-        if (s.type === 'TypedAssign' && !takesDeclared(s.typeName)) {
+        if (declaredBind(s) && !takesDeclared(s.typeName)) {
           throw new Error(`'${s.name} ${s.typeName} = ${written}': '${s.name} ${s.typeName}' takes an actor '${s.typeName}' built, and '${written}' itself isn't one — write '${s.name} Actor = ${written}'`);
         }
-        if (s.type === 'Assign') Object.assign(s, { type: 'TypedAssign', typeName: ACTOR_TYPE, typeNameEnc: ACTOR_TYPE });
+        if (undeclaredBind(s)) Object.assign(s, { type: 'Assign', declared: true, typeName: ACTOR_TYPE, typeNameEnc: ACTOR_TYPE });
         if (s.value.name !== null) rename(list, s.name, s.value.name);
       }
     });
@@ -178,7 +179,7 @@ export function lowerActorValues(actors, byName) {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(collect); return; }
       if (FUNCTIONS.has(n.type)) for (const p of n.params || []) runtimeNames.add(p.name);
-      if ((n.type === 'Assign' || n.type === 'TypedAssign' || n.type === 'RefDecl') && n.value?.type !== 'ActorValue') runtimeNames.add(n.name);
+      if ((n.type === 'Assign' || n.type === 'RefDecl') && n.value?.type !== 'ActorValue') runtimeNames.add(n.name);
       for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') collect(v);
     };
     roots.forEach(collect);

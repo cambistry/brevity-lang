@@ -794,7 +794,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const VALUE_TYPES = new Set(['Text', 'Integer', 'Decimal', 'Float', 'Boolean', 'Anything']);
   // A cell set from a call is stored from the block's local the call was bound to
   // (src/as_check.js): the cell is what it holds.
-  const boundTo = new Map(initBody.filter(s => s.type === 'TypedAssign' || s.type === 'Assign').map(s => [s.name, s.value]));
+  const boundTo = new Map(initBody.filter(s => s.type === 'Assign').map(s => [s.name, s.value]));
   const valueOf = (s) => {
     let v = s.value;
     while (v?.type === 'Identifier' && boundTo.has(v.name)) v = boundTo.get(v.name);
@@ -943,7 +943,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     if (s.value === null) return `    this.#${stateKey(s.name)} = undefined;`;
     // A local of the block (src/as_check.js lowers a cell set from a call to one, then
     // stores it): a call's reply, a Tuple, or its one value.
-    if (s.type === 'TypedAssign' || s.type === 'Assign') {
+    if (s.type === 'Assign') {
       let local = genExpr(ctx, s.value);
       const send = s.value.type === 'DotCallExpr' && (local.startsWith('this.#childSend(') || local.startsWith('this.#send('));
       if (send) local = `BvObject.pack(await ${local})`;

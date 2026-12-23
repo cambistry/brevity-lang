@@ -35,6 +35,7 @@ import { LIST_METHODS } from './list_methods.js';
 const LIST_FUNCTIONS = new Set(['map', 'filter', 'find', 'sum']);
 import { MATH_METHODS } from './math_methods.js';
 import { settleBindValues, bindValue } from './bind_values.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 // The bang form (`*x.method!(...)`) is a distinct method name from its pure
 // counterpart, not a modifier. It exists only on the receiver-ref form, and
@@ -304,7 +305,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return node;
   };
   const AST = { ...ASTNodes };
-  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'assign', 'typedAssign', 'functionDecl', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
+  for (const k of ['identifier', 'refRead', 'fnRef', 'refArg', 'assign', 'functionDecl', 'setStatement', 'actorSetStatement', 'actorFieldSet', 'reply', 'returnNode', 'functionCallExpr', 'implicitReturn', 'exprStatement']) {
     AST[k] = located(ASTNodes[k]);
   }
   // `*a <- v`: the statement built for a name read from a `cellWrite` token writes the cell.
@@ -663,7 +664,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const bindingsOf = (st) => {
       switch (st?.type) {
         case 'RefDecl': return [[st.name, true]];
-        case 'Assign': case 'TypedAssign': case 'StateAssign': return [[st.name, !!st.isRef]];
+        case 'Assign': case 'StateAssign': return [[st.name, !!st.isRef]];
         case 'DestructureAssign': case 'ListDestructure':
           return (st.pattern || []).filter(q => !q.discard && typeof q.name === 'string').map(q => [q.name, !!q.cell]);
         default: return [];
@@ -1858,8 +1859,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         takeOp(); // SET (<-) or UPDATE (<|)
         const value = parseArgValue();
         body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined, waits }));
-      } else if (isTypedAssignStart(true)) {
-        parseTypedAssign(body);
+      } else if (isTypedBindStart(true)) {
+        parseTypedBind(body);
       } else if (isDestructureStart()) {
         // A reply's values taken apart, as in a body.
         const stmt = peek().type === 'LBRACKET' ? parseListDestructureAssign() : parseDestructureAssign();
@@ -1871,7 +1872,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         declareLocal(name);
         const value = parseRHSValue(name);
         body.push(value.type === 'TypedValue'
-          ? AST.typedAssign(name, value.typeName, value.expr)
+          ? AST.assign(name, value.expr, value.typeName)
           : AST.assign(name, value));
       } else if (peek().type === 'DOLLAR_IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
         const name = take().value;
@@ -1945,15 +1946,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // EQUALS
       const value = parseExpr();
       body.push(AST.stateAssign(name, value));
-    } else if (isTypedAssignStart(true)) {
-      parseTypedAssign(body);
+    } else if (isTypedBindStart(true)) {
+      parseTypedBind(body);
     } else if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
       const name = take().value;
       take(); // EQUALS
       declareLocal(name);
       const value = parseRHSValue(name);
       body.push(value.type === 'TypedValue'
-        ? AST.typedAssign(name, value.typeName, value.expr)
+        ? AST.assign(name, value.expr, value.typeName)
         : AST.assign(name, value));
     } else {
       pushExprOrBang(body, parseLoopCall());
@@ -2056,11 +2057,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined, waits }));
           }
         }
-      } else if (isTypedAssignStart(true)) {
+      } else if (isTypedBindStart(true)) {
         if (isRef(peek().value)) {
           throw new Error(`Cannot re-bind ref '${peek().value}' with typed assignment — use '${peek().value} <- value' to set`);
         }
-        parseTypedAssign(body);
+        parseTypedBind(body);
       } else if (isBareTypeDeclStart()) {
         const name = take().value;
         const typeName = parseType();
@@ -2129,7 +2130,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             paramsKnown.add(name);
           }
           if (value.type === 'TypedValue') {
-            body.push(AST.typedAssign(name, value.typeName, value.expr));
+            body.push(AST.assign(name, value.expr, value.typeName));
           } else {
             body.push(AST.assign(name, value));
           }
@@ -2142,7 +2143,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           functionNames.add(name);
         }
         if (value.type === 'TypedValue') {
-          body.push(AST.typedAssign(name, value.typeName, value.expr));
+          body.push(AST.assign(name, value.expr, value.typeName));
         } else {
           body.push(AST.assign(name, value));
         }
@@ -2491,7 +2492,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Assignment as last statement → implicit return of assigned value
       if (!isSilent && body.length > 0) {
         const last = body[body.length - 1];
-        if (last.type === 'Assign' || last.type === 'TypedAssign') {
+        if (last.type === 'Assign') {
           const typeName = last.typeName || null;
           body.push(AST.implicitReturn(AST.identifier(last.name), typeName));
         }
@@ -3855,7 +3856,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // A call's value is its reply's one value, which a typed bind takes.
       const callee = fn.type === 'FnRef' ? AST.identifier(fn.name) : fn;
       keep = AST.functionNode([{ name: '__x', type: null, positional: true }], [
-        AST.typedAssign('__keep', 'Boolean', AST.functionCallExpr(callee, [AST.identifier('__x')])),
+        AST.assign('__keep', AST.functionCallExpr(callee, [AST.identifier('__x')]), 'Boolean'),
         AST.implicitReturn(each('__x', AST.identifier('__keep'))),
       ]);
     }
@@ -4534,7 +4535,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
     }
     // typed positional as first of multi-item: `a Type, ...`
-    // (single `a Type = expr` is caught first by isTypedAssignStart)
+    // (single `a Type = expr` is caught first by isTypedBindStart)
     if (t0 === 'IDENT' && t1 === 'IDENT') {
       if (tokens[pos + 1 + typeLength(pos+1)]?.type === 'COMMA') return true;
     }
@@ -4613,7 +4614,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       consume(); // COMMA
       return parseRHSObjectLiteral(firstElem);
     }
-    // Single typed value with no comma: promote to TypedValue for caller to emit TypedAssign
+    // Single typed value with no comma: promote to TypedValue for caller to emit a declared bind
     if (firstType !== null) {
       return AST.typedValue(value, firstType);
     }
@@ -4674,7 +4675,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return AST.objectLiteral(args.map(spreadEntry));
   }
 
-  function parseTypedAssign(body, { onEmptyClauses = null, onGroup = null } = {}) {
+  function parseTypedBind(body, { onEmptyClauses = null, onGroup = null } = {}) {
     // name Type = expr   — typed assignment (whitespace between name and type)
     // name *Type = expr  — ref declaration (prefix `*` is the cell sigil)
     const nameTok = take();
@@ -4778,12 +4779,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (isRefDecl) {
       body.push(AST.refDecl(name, typeName, value));
     } else {
-      body.push(AST.typedAssign(name, typeName, value));
+      body.push(AST.assign(name, value, typeName));
     }
   }
 
   // In a function body a private name takes a type too: `#t Integer = 3`.
-  function isTypedAssignStart(privateToo = false) {
+  function isTypedBindStart(privateToo = false) {
     if (peek().type !== 'IDENT' && !(privateToo && peek().type === 'HASH_IDENT')) return false;
     // \`Point(x, y) = p\` is a type pattern's bind (isDestructureStart).
     if (typePatternBindAhead()) return false;
@@ -4804,7 +4805,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const t0 = peek().type;
     const t1 = tokens[pos + 1]?.type;
     if (t0 === 'IDENT' && t1 === 'EQUALS') return !isRef(peek().value);
-    if (t0 === 'IDENT' && t1 !== 'STAR' && t1 !== 'COMMA' && isTypedAssignStart()) return !isRef(peek().value);
+    if (t0 === 'IDENT' && t1 !== 'STAR' && t1 !== 'COMMA' && isTypedBindStart()) return !isRef(peek().value);
     if ((t0 === 'IDENT' && t1 === 'COMMA') || t0 === 'SIGIL') return isDestructureStart();
     return false;
   }
@@ -4819,11 +4820,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // EQUALS
       declareLocal(name);
       const value = parseRHSValue(name);
-      return value.type === 'TypedValue' ? AST.typedAssign(name, value.typeName, value.expr) : AST.assign(name, value);
+      return value.type === 'TypedValue' ? AST.assign(name, value.expr, value.typeName) : AST.assign(name, value);
     }
     if (peek().type === 'IDENT' && tokens[pos + 1]?.type !== 'COMMA') {
       const out = [];
-      parseTypedAssign(out);
+      parseTypedBind(out);
       return out[0];
     }
     const stmt = parseDestructureAssign();
@@ -5156,11 +5157,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             body.push(AST.setStatement(name, firstExpr, { updateOp: isUpdate ? '<|' : undefined, waits }));
           }
         }
-      } else if (isTypedAssignStart(true)) {
+      } else if (isTypedBindStart(true)) {
         if (isRef(peek().value)) {
           throw new Error(`Cannot re-bind ref '${peek().value}' with typed assignment — use '${peek().value} <- value' to set`);
         }
-        parseTypedAssign(body);
+        parseTypedBind(body);
       } else if (isBareTypeDeclStart()) {
         const name = take().value;
         const typeName = parseType();
@@ -5222,7 +5223,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             paramsKnown.add(name);
           }
           if (value.type === 'TypedValue') {
-            body.push(AST.typedAssign(name, value.typeName, value.expr));
+            body.push(AST.assign(name, value.expr, value.typeName));
           } else {
             body.push(AST.assign(name, value));
           }
@@ -5235,7 +5236,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           functionNames.add(name);
         }
         if (value.type === 'TypedValue') {
-          body.push(AST.typedAssign(name, value.typeName, value.expr));
+          body.push(AST.assign(name, value.expr, value.typeName));
         } else {
           body.push(AST.assign(name, value));
         }
@@ -5490,7 +5491,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           throw new Error(`Cannot infer type for public constant '@${op}'`);
         }
         declareLocal('@' + op);
-        if (constructorBody) constructorBody.push(AST.typedAssign('@' + op, typeName, value));
+        if (constructorBody) constructorBody.push(AST.assign('@' + op, value, typeName));
         // A type's block reads its constants itself (src/type_namespaces.js).
         if (inTypeBlock) return [];
         const getter = AST.functionDecl('@' + op, [], [
@@ -5561,7 +5562,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Its singleton layer: `@C = (params) -> *{ … } ^ { members }`.
       if (members) {
         classNode.membersClass = members.actor.name;
-        if (constructorBody) constructorBody.push(AST.typedAssign(members.cell, null, AST.functionCallExpr(AST.identifier(members.actor.name), [])));
+        if (constructorBody) constructorBody.push(AST.assign(members.cell, AST.functionCallExpr(AST.identifier(members.actor.name), []), null));
         return [classNode, members.actor];
       }
       return classNode;
@@ -6472,9 +6473,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         } else {
           functions.push(node);
         }
-      } else if (isTypedAssignStart()) {
+      } else if (isTypedBindStart()) {
         // Top-level typed assignment: name : Type = expr
-        parseTypedAssign(constructorBody, {
+        parseTypedBind(constructorBody, {
           onEmptyClauses: (name, declaredType) => functions.push(Object.assign(AST.functionDecl(name, [], [], { emptyOverload: true }), { declaredType })),
           // The group's clauses, its first holding the type they're checked against.
           onGroup: (name, value, declaredType) => {
@@ -6489,7 +6490,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // Top-level bare type declaration: name Type
         const name = take().value;
         const typeName = parseType();
-        constructorBody.push(AST.typedAssign(name, typeName, null));
+        constructorBody.push(AST.assign(name, null, typeName));
       } else if (peek().type === 'HASH_IDENT') {
         const op = '#' + take().value;
         declCtx = declFor(op);
@@ -6599,7 +6600,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             const nested = parseSingletonMembers(cls, op);
             nestedActors.push(AST.actor(cls, { params: [], functions: nested.functions, stateVarDecls: nested.stateVarDecls, initBody: nested.initBody, initParams: [], constructorBody: nested.constructorBody, asClauses: nested.asClauses, supertypes: [], overloadMode: 'create' }));
             nestedActors[nestedActors.length - 1].singletonOf = op;
-            constructorBody.push(AST.typedAssign(op, null, AST.functionCallExpr(AST.identifier(cls), [])));
+            constructorBody.push(AST.assign(op, AST.functionCallExpr(AST.identifier(cls), []), null));
             continue;
           }
           // Constructor: name = (params) -> *{ body } | name = *(params) --> … | name = () -> *{ body }
@@ -6634,7 +6635,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               if (members) {
                 nestedActors.push(members.actor);
                 nestedActors[nestedActors.length - 2].membersClass = members.actor.name;
-                constructorBody.push(AST.typedAssign(members.cell, null, AST.functionCallExpr(AST.identifier(members.actor.name), [])));
+                constructorBody.push(AST.assign(members.cell, AST.functionCallExpr(AST.identifier(members.actor.name), []), null));
               }
             }
             continue;
@@ -6679,7 +6680,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
               typeName = consumeTypeAttestation();
               value.attestedAs = typeName;
             }
-            constructorBody.push(AST.typedAssign(op, typeName, value));
+            constructorBody.push(AST.assign(op, value, typeName));
             continue;
           }
           let params;
@@ -6779,7 +6780,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       return null;
     }
     const isCall = (value) => value?.type === 'FunctionCallExpr' && value.callee?.type === 'Identifier';
-    // A TypedAssign that constructs against a declared dependency (or a
+    // A file bind that constructs against a declared dependency (or a
     // class coercion of one) is conceptually a ref decl: it produces
     // an actor reference. Mark such state vars as isRef so codegens
     // that key on isRef (erlang/rust) emit `new` for them.
@@ -6789,7 +6790,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         depRefNames.add(stmt.name);
       }
       // An alias of a `use("…")` is its dependency (src/validate.js).
-      if ((stmt.type === 'TypedAssign' || stmt.type === 'Assign') && stmt.value?.type === 'UseExpr') depRefNames.add(stmt.name);
+      if (stmt.type === 'Assign' && stmt.value?.type === 'UseExpr') depRefNames.add(stmt.name);
     }
     const isDepConstructorCall = (value) =>
       value?.type === 'FunctionCallExpr' && value.callee?.type === 'Identifier' &&
@@ -6799,7 +6800,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     for (const stmt of constructorBody) {
       if (stmt.type === 'ExprStatement' || stmt.type === 'SetStatement' || stmt.type === 'ActorFieldSet' || stmt.type === 'Return') {
         initBody.push(stmt);
-      } else if (stmt.type === 'TypedAssign' || stmt.type === 'RefDecl') {
+      } else if ((stmt.type === 'Assign' && !stmt.useStatement) || stmt.type === 'RefDecl') {
+        // A bind here is a cell, typed or not; an inner `use`'s binding is its dependency's.
         const isRef = stmt.type === 'RefDecl' || isDepConstructorCall(stmt.value);
         const fromCallee = !stmt.typeName && !stmt.rhsType && isCall(stmt.value);
         const typeName = stmt.typeName || stmt.rhsType || inferType(stmt.value);
@@ -8038,7 +8040,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // A `!` function declared in a body follows the same rules.
       // One written as an expression: with a type, it returns its value, as
       // `{ return … }` does; with none, it's settled as a braced body of that one line.
-      if ((node.type === 'Assign' || node.type === 'TypedAssign') && node.name?.endsWith('!') && node.value?.type === 'Function') {
+      if (node.type === 'Assign' && node.name?.endsWith('!') && node.value?.type === 'Function') {
         if (!node.value.body && node.value.expr) {
           const typed = node.value.declaredReturn !== undefined || node.value.declaredReturnEnc !== undefined;
           const e = node.value.expr;
@@ -8051,7 +8053,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         settle({ name: node.name, body: node.value.body ?? (node.value.body = []), declaredReturn: node.value.declaredReturn, declaredReturnEnc: node.value.declaredReturnEnc });
       }
       // A `.` one written as an expression is the braced body of that one line, as `{ … }` parses it.
-      if ((node.type === 'Assign' || node.type === 'TypedAssign') && node.name?.endsWith('.') && node.value?.type === 'Function'
+      if (node.type === 'Assign' && node.name?.endsWith('.') && node.value?.type === 'Function'
           && !node.value.body && node.value.expr) {
         const e = node.value.expr;
         node.value.body = [e.type === 'SetExpr' ? AST.setStatement(e.name, e.value, { updateOp: e.updateOp, waits: e.waits })
@@ -8068,7 +8070,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const collect = (node) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(collect); return; }
-      if (node.type === 'FunctionDecl' || ((node.type === 'Assign' || node.type === 'TypedAssign') && node.value?.type === 'Function')) declared.add(node.name);
+      if (node.type === 'FunctionDecl' || (node.type === 'Assign' && node.value?.type === 'Function')) declared.add(node.name);
       for (const v of Object.values(node)) if (v && typeof v === 'object') collect(v);
     };
     collect(program.actors);
@@ -8099,7 +8101,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return;
       }
       if (node.type === 'RefDecl') cells.add(node.name);
-      else if (node.type === 'Assign' || node.type === 'TypedAssign') cells.delete(node.name);
+      else if (node.type === 'Assign') cells.delete(node.name);
       if (node.type === 'Return' || node.type === 'Reply') {
         for (const f of node.fields || []) {
           if (!f.expr && !f.spread && cells.has(f.name)) f.expr = { type: 'RefRead', name: f.name };
@@ -8241,7 +8243,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // A body's local functions are in scope for all of it.
         const local = new Map(scope);
         for (const st of node) {
-          if ((st?.type === 'Assign' || st?.type === 'TypedAssign') && typeof st.name === 'string') {
+          if (st?.type === 'Assign' && typeof st.name === 'string') {
             if (st.value?.type === 'Function') local.set(st.name, st.value.params || []);
             else if (Array.isArray(st.typeNameEnc) && st.typeNameEnc[0] === '%f') local.set(st.name, typeSlots(st.typeNameEnc));
           }
@@ -8279,7 +8281,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // A local lambda is known from its bind on.
         const here = new Map(locals);
         for (const n of node) {
-          if ((n?.type === 'Assign' || n?.type === 'TypedAssign') && n.value?.type === 'Function') here.set(n.name, n.value);
+          if (n?.type === 'Assign' && n.value?.type === 'Function') here.set(n.name, n.value);
           visit(n, here);
         }
         return;
@@ -8356,7 +8358,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const bindsIn = (node, scope) => {
       if (!node || typeof node !== 'object' || node.type === 'Function') return;
       if (Array.isArray(node)) { node.forEach(x => bindsIn(x, scope)); return; }
-      if ((node.type === 'TypedAssign' || node.type === 'Assign') && typeof node.name === 'string' && !scope.has(node.name)) scope.set(node.name, node.typeNameEnc ?? 'Anything');
+      if (node.type === 'Assign' && typeof node.name === 'string' && !scope.has(node.name)) scope.set(node.name, node.typeNameEnc ?? 'Anything');
       for (const item of (typeof node.type === 'string' && node.type.endsWith('DestructureAssign')) ? node.pattern || [] : []) if (item?.name && !scope.has(item.name)) scope.set(item.name, item.typeEnc ?? 'Anything');
       for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') bindsIn(v, scope);
     };
@@ -8465,17 +8467,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       };
       // A statement list's own overloads: a name bound to a group, or to a function added to.
       const settleList = (list, scope) => {
-        const binds = (s) => s?.type === 'Assign' && typeof s.name === 'string' && s.value?.type === 'Function';
+        const binds = (s) => undeclaredBind(s) && typeof s.name === 'string' && s.value?.type === 'Function';
         // One declared a function type (`f (Integer) -> (Text) = ()`) is that one type: its
         // clauses are checked against it where they're bound (src/validate.js).
-        const declared = new Set(list.filter(s => s?.type === 'TypedAssign' || (binds(s) && s.value.emptyOverload && (s.value.declaredType != null || s.value.declaredTypeEnc !== undefined))).map(s => s.name));
+        const declared = new Set(list.filter(s => declaredBind(s) || (binds(s) && s.value.emptyOverload && (s.value.declaredType != null || s.value.declaredTypeEnc !== undefined))).map(s => s.name));
         const names = [...new Set(list.filter(s => binds(s) && !declared.has(s.name) && (isGroup(s.value) || s.value.overloadMode === 'append')).map(s => s.name))];
         let out = list;
         // A name bound once to a tuple of the actor's functions (`h = (&f, &g)`): called, it tries
         // their clauses in order, each forwarding to its function; read, it's the tuple
         // (notes/overloads-are-tuples-2026-12-15.md, "Tuples of functions as values").
-        for (const s of list.filter(x => x?.type === 'Assign' && ofFns(x.value))) {
-          if (list.filter(x => x?.type === 'Assign' && x.name === s.name).length !== 1) continue;
+        for (const s of list.filter(x => undeclaredBind(x) && ofFns(x.value))) {
+          if (list.filter(x => undeclaredBind(x) && x.name === s.name).length !== 1) continue;
           const lifted = liftTuple(s.value, scope);
           const at = out.indexOf(s);
           out = out.map((x, i) => (i > at ? callsOf(x, s.name, lifted) : x));
@@ -8502,7 +8504,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const lift = (node, scope) => {
         if (!node || typeof node !== 'object') return node;
         if (Array.isArray(node)) {
-          const list = node.some(s => s?.type === 'Assign') ? settleList(node, scope) : node;
+          const list = node.some(s => undeclaredBind(s)) ? settleList(node, scope) : node;
           const out = list.map(x => lift(x, scope));
           return out.some((x, i) => x !== node[i]) || list !== node ? out : node;
         }

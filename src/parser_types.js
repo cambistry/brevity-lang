@@ -10,6 +10,7 @@ import { encodeType, typeScope } from './plover_types.js';
 import { intern } from './type_enc.js';
 import { fileScope, readDocument, documentClassTypes } from './service_doc.js';
 import { parseInterface, parseParamsDocument } from './parser_interface.js';
+import { declaredBind } from './ast.js';
 
 // A node's `type` is its kind; a param's or field's `type` is a type.
 export const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement', 'ActorValue', 'AnonymousHtmlActor', 'AsClause',
@@ -22,7 +23,7 @@ export const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement'
   'OuterSet', 'OverExpr', 'ParenExpr', 'PresenceCheck', 'Program', 'QualifiedMember', 'ReduceExpr', 'RefArg', 'RefDecl',
   'RefRead', 'RegexLiteral', 'RemoteNew', 'Reply', 'Return', 'RunDeferred', 'SelfValue', 'ServiceCoercion', 'SetChain', 'SetExpr',
   'SetStatement', 'SilentTerminator', 'SizeExpr', 'StateAssign', 'StateVar', 'StringLiteral', 'SubscribeCall',
-  'TextMethodExpr', 'TypeConstruction', 'TypeDecl', 'TypeField', 'TypedAssign', 'TypedValue',
+  'TextMethodExpr', 'TypeConstruction', 'TypeDecl', 'TypeField', 'TypedValue',
   'UnaryExpr', 'UseExpr', 'UseValue', 'WhileStatement', 'text', 'dom', 'interp', 'handler', 'closure_ref', 'strinterp']);
 // Keys whose string value is a type.
 const TYPE_KEYS = ['typeName', 'paramType', 'targetType', 'attestedAs', 'valueType', 'returnType', 'declaredType', 'declaredReturn'];
@@ -146,7 +147,7 @@ export function encodeAstTypes(ast, remotes = null) {
   for (const a of ast.actors || []) {
     const owner = ownerOf(a);
     // A file-level bind's value is in the actor's `initBody`, its declaration a `stateVarDecls` entry.
-    shapedByAs = new Set((a.initBody || []).filter(st => (st?.type === 'TypedAssign' || st?.type === 'StateAssign') && attested(st.value)).map(st => st.name));
+    shapedByAs = new Set((a.initBody || []).filter(st => (declaredBind(st) || st?.type === 'StateAssign') && attested(st.value)).map(st => st.name));
     visit(a, owner ? inside(root, owner) : root);
   }
   // A pass that makes a type after the parse (a call that is a construction, say)

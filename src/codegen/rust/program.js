@@ -250,7 +250,7 @@ function genRustProgram(actor, allActors) {
       if (!s) continue;
       if (s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'RefRead') return true;
       if (s.type === 'WhileStatement' && Array.isArray(s.body) && bodyMutatesRefs(s.body)) return true;
-      if ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'Function' && bodyMutatesRefs(s.value.body)) return true;
+      if (s.type === 'Assign' && s.value?.type === 'Function' && bodyMutatesRefs(s.value.body)) return true;
     }
     return false;
   }
@@ -442,8 +442,8 @@ ${sourceArms}
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && !inlined(k)) valueLambdas(v);
   };
   for (const s of (actor.initBody || [])) {
-    if (s.type === 'StateAssign' || ((s.type === 'Assign' || s.type === 'TypedAssign') && s.value?.type === 'Function')) continue;
-    valueLambdas(s.type === 'Assign' || s.type === 'TypedAssign' ? s.value : s);
+    if (s.type === 'StateAssign' || (s.type === 'Assign' && s.value?.type === 'Function')) continue;
+    valueLambdas(s.type === 'Assign' ? s.value : s);
   }
 
   // Reset the per-actor needsAwaitNew flag before dispatch generation;
@@ -551,7 +551,7 @@ ${sourceArms}
   // The tags of the last reply a call to ourself got, which say how it unpacks (BvObject::tagged).
   structFields.push('    last_self_ty: Option<Value>');
   // The tags of the last reply awaited from another actor, which say how it unpacks as one
-  // Tuple (handleTypedAssign_ObjectType).
+  // Tuple (handleTypedBind_ObjectType).
   structFields.push('    last_reply_ty: Option<Value>');
   newArgs.push('last_self_ty: None');
   newArgs.push('last_reply_ty: None');
@@ -716,7 +716,7 @@ ${sourceArms}
         newsSent.splice(newsSent.indexOf(name), 1);
         stateInitLines.push(`    if let Some(_p) = actor.state.get("_pending_new_${name}").and_then(|v| v.as_str()).map(str::to_string) { let _a = actor.await_new_response(&_p); actor.state.insert("${stateKey(name)}".to_string(), _a); actor.state.remove("_pending_new_${name}"); }`);
       }
-      if (s.type === 'TypedAssign' || s.type === 'Assign') {
+      if (s.type === 'Assign') {
         // There's no \`self\` in main: the block's binds go through \`actor\`.
         const run = blockBindRun(initBody, bi);
         stateInitLines.push(genRustBlockBind(run, initTypeEnv, '    ').replace(/\bself\./g, 'actor.'));

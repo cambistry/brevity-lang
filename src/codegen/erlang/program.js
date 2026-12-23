@@ -160,7 +160,7 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
     const ssaEnv = branchSSAEnv(ctx, effects, outer.stmtIdx, outer.ssaEnv);
     // The branch's binds are typed as its statements read them (a typed value taken apart).
     const branchEnv = new Set(outer.typeEnv);
-    for (const s of effects) if (s.type === 'TypedAssign' || s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'ListDestructure') bindLocalName(branchEnv, s);
+    for (const s of effects) if (s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'ListDestructure') bindLocalName(branchEnv, s);
     const code = effects.length ? genLocals(ctx, effects, branchEnv, { ...outer, stmtIdx, ssaEnv, inBranch: true }, indent).map(l => `${l.trim()}\n${indent}`).join('') : '';
     const scope = { ...outer, stmtIdx: stmtIdx + effects.length, ssaEnv, typeEnv: branchEnv };
     return code + (genBranchBody(branchBody, indent, scope, isTail) ?? otherwise());
@@ -1103,7 +1103,7 @@ function genCamInit(ctx, actor) {
     lines.push(...paramLines);
   }
 
-  // Generate init body statements (StateAssign, TypedAssign, etc.). Cells a class
+  // Generate init body statements (StateAssign, Assign, etc.). Cells a class
   // constructed here waits on are held until their lines (src/init_order.js).
   const pendingCells = actor.pendingCells || [];
   if (pendingCells.length) lines.push(`${I}bv_pending_cells_([${pendingCells.map(n => erlString(wireLabel(n))).join(', ')}]),`);
@@ -1647,7 +1647,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       const bodyStmts = body.filter(s => s.type !== 'ImplicitReturn' && s.type !== 'Reply');
       if (bodyStmts.length > 0) {
         const last = bodyStmts[bodyStmts.length - 1];
-        if (last.type === 'TypedAssign' || last.type === 'Assign') {
+        if (last.type === 'Assign') {
           const lastSSA = resolveSSAName(last.name, body.length, ssaEnv);
           lines.push(`${I}{ok, ${erlVarName(lastSSA)}, bv_ty_of(${erlVarName(lastSSA)}, [])}`);
         } else if (last.type === 'WhileStatement') {
@@ -1907,9 +1907,9 @@ function genProgram(ctx, actor, allActors, options = {}) {
   };
   for (let bi = 0; bi < blockStatements.length; bi++) {
     const s = blockStatements[bi];
-    if (s.type === 'TypedAssign' || s.type === 'Assign') {
+    if (s.type === 'Assign') {
       let end = bi;
-      while (blockStatements[end]?.type === 'TypedAssign' || blockStatements[end]?.type === 'Assign') end++;
+      while (blockStatements[end]?.type === 'Assign') end++;
       const run = blockStatements.slice(bi, end + 1);
       awaitNews(run);
       const sCtx = { restVars: new Set(), refVars: new Set(), ssaEnv: buildSSAEnv(run) };

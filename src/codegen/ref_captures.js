@@ -41,7 +41,7 @@ function ownReads(fn) {
     if (node.type === 'RefRead' && node.name) reads.add(node.name);
     if (node.type === 'Identifier' && node.name) names.add(node.name);
     if (node.type === 'RefDecl' && node.name) own.add(node.name);
-    if ((node.type === 'TypedAssign' || node.type === 'Assign') && node.name) own.add(node.name);
+    if (node.type === 'Assign' && node.name) own.add(node.name);
     if ((node.type === 'Function' || node.type === 'FunctionDecl') && node.params) {
       for (const p of node.params) if (p.name) own.add(p.name);
     }

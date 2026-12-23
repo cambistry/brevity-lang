@@ -61,11 +61,14 @@ export const refDecl = (name, typeName, value) =>
 export const bareTypeDecl = (name, typeName) =>
   ({ type: 'BareTypeDecl', name, typeName });
 
-export const typedAssign = (name, typeName, value) =>
-  ({ type: 'TypedAssign', name, typeName, value });
+// A bind. Its type is always set once the checks have run (src/validate.js typeEveryBind);
+// `declared` when it's the declaration the value is checked against: written (`n T = …`), or
+// given by a pass as if written.
+export const assign = (name, value, typeName = null) =>
+  (typeName != null ? { type: 'Assign', name, typeName, declared: true, value } : { type: 'Assign', name, value });
 
-export const assign = (name, value) =>
-  ({ type: 'Assign', name, value });
+export const declaredBind = (n) => n?.type === 'Assign' && n.declared === true;
+export const undeclaredBind = (n) => n?.type === 'Assign' && n.declared !== true;
 
 export const stateAssign = (name, value, { isRef = false } = {}) =>
   ({ type: 'StateAssign', name, value, ...(isRef && { isRef }) });

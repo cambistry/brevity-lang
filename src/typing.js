@@ -14,7 +14,7 @@
 import { receiverDoc } from './plover.js';
 import { readDocument } from './service_doc.js';
 import { CLASS_SELF } from './singleton_classes.js';
-import { BUILTIN_TYPE_NAMES } from './ast.js';
+import { BUILTIN_TYPE_NAMES, declaredBind, undeclaredBind } from './ast.js';
 import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
@@ -32,7 +32,7 @@ const TUPLE = 'Tuple';
 
 // The statements a body holds; any other node a walk meets is a value.
 const STATEMENTS = new Set([
-  'Assign', 'TypedAssign', 'StateAssign', 'DestructureAssign', 'ListDestructure', 'BodyDestructure', 'Reply',
+  'Assign', 'StateAssign', 'DestructureAssign', 'ListDestructure', 'BodyDestructure', 'Reply',
   'Return', 'ImplicitReturn', 'ExprStatement', 'SetStatement', 'ActorSetStatement', 'ActorFieldSet', 'IndexSet',
   'OuterSet', 'BaseSet', 'WhileStatement', 'SilentTerminator', 'EntryReplay', 'CellNotify', 'RefDecl',
   'StateVarDecl', 'LaunchStatement', 'FunctionDecl', 'BareTypeDecl', 'ServiceCoercion', 'Dependency', 'TypeDecl',
@@ -314,9 +314,9 @@ class Typer {
     }
     // A bind held as a `Tuple` (src/as_check.js: a call's whole reply), or typed by inference
     // (src/validate.js typeBind), is its value's.
-    else if (d.type === 'TypedAssign' && d.typeNameEnc !== undefined && d.typeNameEnc !== TUPLE && !d.typeInferred) { ty = d.typeNameEnc; declared = true; }
-    else if (d.type === 'TypedAssign') ty = this.valueTy(d.value);
-    else if (d.type === 'Assign' || d.type === 'StateAssign') {
+    else if (declaredBind(d) && d.typeNameEnc !== undefined && d.typeNameEnc !== TUPLE && !d.typeInferred) { ty = d.typeNameEnc; declared = true; }
+    else if (declaredBind(d)) ty = this.valueTy(d.value);
+    else if (undeclaredBind(d) || d.type === 'StateAssign') {
       if (d.value?.type === 'Function' && typeof d.name === 'string') boundNames.set(d.value, d.name);
       ty = d.value?.type === 'Function' ? this.fnType(d.value) : this.valueTy(d.value);
     }
@@ -426,7 +426,7 @@ class Typer {
   stmt(s, ctx) {
     if (!s || typeof s !== 'object') return;
     switch (s.type) {
-      case 'Assign': case 'TypedAssign': case 'StateAssign':
+      case 'Assign': case 'StateAssign':
         if (s.value?.type === 'Function') this.lambda(s.value, ctx);
         else this.expr(s.value, ctx);
         return;
@@ -753,7 +753,7 @@ class Typer {
           if (LEAVES.has(last?.expr?.type)) return;
           // A branch's `null` is typed: its type is `null`.
           t = br.typeNameEnc ?? last?.typeNameEnc ?? (last?.expr && last.expr.ty !== undefined ? last.expr.ty
-            : last && (last.type === 'Assign' || last.type === 'TypedAssign') ? this.bindingTyOfStmt(last) : undefined);
+            : last && last.type === 'Assign' ? this.bindingTyOfStmt(last) : undefined);
         }
       } catch (e) {
         if (!(e instanceof Recursion)) throw e;
@@ -777,7 +777,7 @@ class Typer {
   }
 
   bindingTyOfStmt(s) {
-    return s.type === 'TypedAssign' ? s.typeNameEnc : s.value?.ty;
+    return declaredBind(s) ? s.typeNameEnc : s.value?.ty;
   }
 
   // ── Calls and fields ───────────────────────────────────────────────────────
@@ -809,7 +809,7 @@ class Typer {
     if (d?.type === 'Dependency') { this.args(e.args, [], ctx); return d.path ?? 'Actor'; }
     if (d?.type === 'TypeDecl') { named(); return `:${d.name}`; }
     if (d?.type === 'ServiceCoercion' && d.constructorParams) { this.args(e.args, d.constructorParams, ctx); return this.bindingTy(b); }
-    const declFn = d && (d.type === 'FunctionDecl' || (d.type === 'Assign' && d.value?.type === 'Function')) ? (d.type === 'FunctionDecl' ? d : d.value) : null;
+    const declFn = d && (d.type === 'FunctionDecl' || (undeclaredBind(d) && d.value?.type === 'Function')) ? (d.type === 'FunctionDecl' ? d : d.value) : null;
     // An empty overload typed as a function (`f (Integer) -> (Text) = ()`), its clauses appended:
     // called as they are. Untyped (`C = Function()`), it's a class's constructor.
     const typedClauses = declFn?.emptyOverload && d.type === 'FunctionDecl' && isFn(declFn.declaredTypeEnc) ? this.overloads(d) : [];
@@ -1201,7 +1201,7 @@ const valueBranch = (br) => (br?.type === 'IfExpr' ? isValueIf(br)
 // A block's last line when it's a bind: its value is what it bound.
 const lastBind = (body) => {
   const last = Array.isArray(body) ? body[body.length - 1] : null;
-  return last?.type === 'Assign' || last?.type === 'TypedAssign' ? last : null;
+  return last?.type === 'Assign' ? last : null;
 };
 
 // Whether a block always leaves: its last line returns or fails.

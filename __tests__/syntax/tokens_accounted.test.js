@@ -13,7 +13,7 @@ const PARSER = readFileSync(join(SRC, 'parser.js'), 'utf8');
 // A parse helper called as a statement, its result unused.
 // These return nothing: they add what they parse to the array they're given,
 // or to the file's state.
-const VOID_HELPERS = new Set(['parseTypedAssign', 'consumeOverloadOp', 'parseUse', 'parseUseStatement',
+const VOID_HELPERS = new Set(['parseTypedBind', 'consumeOverloadOp', 'parseUse', 'parseUseStatement',
   'parseUseShorthands', 'parseFileHeaderBody', 'parseFileHeaderEntries']);
 const droppedResults = (source) => source.split('\n').flatMap((line, i) => {
   const m = line.match(/(?:^\s*|\belse\s+|\)\s+|\{\s*)((?:parse|consume)[A-Z]\w*)\([^;]*\);/);

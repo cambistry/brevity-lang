@@ -59,7 +59,7 @@ export function lowerEntryGrants(program) {
     const locals = (body) => {
       if (!Array.isArray(body)) return;
       const lambdas = new Map();
-      for (const s of body) if ((s?.type === 'Assign' || s?.type === 'TypedAssign') && isFn(s.value)) lambdas.set(s.name, s.value);
+      for (const s of body) if (s?.type === 'Assign' && isFn(s.value)) lambdas.set(s.name, s.value);
       calls(body, (c) => {
         const callee = c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? lambdas.get(c.callee.name) : null;
         if (callee && grants(c).length) takesAddresses.add(callee);
@@ -121,7 +121,7 @@ export function lowerEntryGrants(program) {
     const callSites = (body, lambdas, held) => {
       if (!Array.isArray(body)) return;
       const scope = new Map(lambdas);
-      for (const s of body) if ((s?.type === 'Assign' || s?.type === 'TypedAssign') && isFn(s.value)) scope.set(s.name, s.value);
+      for (const s of body) if (s?.type === 'Assign' && isFn(s.value)) scope.set(s.name, s.value);
       calls(body, (c) => {
         const args = c.args || [];
         // A cell passed bare to a function that takes addresses goes as one too.

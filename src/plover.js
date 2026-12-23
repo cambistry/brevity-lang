@@ -36,7 +36,7 @@ import { _plover_join as joinAddress } from './codegen/plover_tokens.js';
 
 const withDoc = (obj, doc) => Object.defineProperty(obj, 'doc', { value: doc, enumerable: false });
 
-const isBinding = (n) => (n?.type === 'Assign' || n?.type === 'TypedAssign') && typeof n.name === 'string';
+const isBinding = (n) => n?.type === 'Assign' && typeof n.name === 'string';
 
 // Every name a function binds anywhere in its body, with how many times.
 function bindingCounts(fn) {

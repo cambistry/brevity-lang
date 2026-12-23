@@ -15,6 +15,7 @@ import * as AST from './ast.js';
 import { capturedRefs } from './codegen/ref_captures.js';
 import { typeText } from './codegen/enc_names.js';
 import { LIVE_DECLARED, liveJoin } from './live_text.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 function hasRefRead(node) {
   if (!node || typeof node !== 'object') return false;
@@ -73,7 +74,7 @@ function boundIn(fn) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (node.type === 'Function' || node.type === 'FunctionDecl') return;
-    if (['Assign', 'TypedAssign', 'RefDecl'].includes(node.type) && node.name) names.add(node.name);
+    if (['Assign', 'RefDecl'].includes(node.type) && node.name) names.add(node.name);
     for (const k of Object.keys(node)) if (k !== 'type') walk(node[k]);
   };
   walk(fn.body);
@@ -209,7 +210,7 @@ function liveReads(actor) {
           }
           continue;
         }
-        if (node.type === 'Assign' && k === 'value' && isLive(v)) { liveLocals.add(node.name); walk(v); continue; }
+        if (undeclaredBind(node) && k === 'value' && isLive(v)) { liveLocals.add(node.name); walk(v); continue; }
         if (v.type === 'LiveText' && !v.liveArg) throw new Error(STRAY_LIVE);
         if (isLive(v) && !v.liveArg && node.type !== 'LiveTextJoin') node[k] = { type: 'LiveTextJoin', expr: v };
         walk(v);
@@ -330,7 +331,7 @@ export function synthesizeTemplateClosures(ast) {
         }
         return node;
       }
-      if (node.type === 'TypedAssign' && !(typeof node.typeName === 'string' && node.typeName.startsWith('&'))) {
+      if (declaredBind(node) && !(typeof node.typeName === 'string' && node.typeName.startsWith('&'))) {
         node.value = hoist(node.value, locals, false, inFn);
         return node;
       }
@@ -357,7 +358,7 @@ export function synthesizeTemplateClosures(ast) {
       }
       // A live string bound to a local name is the local's value, its parts.
       if (node.type === 'Function' || node.type === 'FunctionDecl') {
-        for (const st of Array.isArray(node.body) ? node.body : []) if (st.type === 'Assign') st.value = liveJoin(st.value, isLive);
+        for (const st of Array.isArray(node.body) ? node.body : []) if (undeclaredBind(st)) st.value = liveJoin(st.value, isLive);
         locals = new Set([...locals, ...boundIn(node)]);
       }
       const within = inFn || node.type === 'Function' || node.type === 'FunctionDecl';
@@ -809,7 +810,7 @@ function bindRequestFields(ast) {
     for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
     if (n.requestFields && n.type === 'Actor') { readRequestFields(n); return; }
     if (!n.requestFields || (n.type !== 'FunctionDecl' && n.type !== 'Function')) return;
-    const binds = n.requestFields.map(f => ({ type: 'TypedAssign', name: f.name, value: { type: 'RequestFrom' }, typeNameEnc: 'Text' }));
+    const binds = n.requestFields.map(f => ({ type: 'Assign', declared: true, name: f.name, value: { type: 'RequestFrom' }, typeNameEnc: 'Text' }));
     if (Array.isArray(n.body)) n.body.unshift(...binds);
     else if (n.expr) { n.body = [...binds, { type: 'ImplicitReturn', expr: n.expr, typeName: null }]; delete n.expr; }
     else n.body = binds;

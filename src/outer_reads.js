@@ -150,7 +150,7 @@ function boundAnywhere(root) {
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walk); return; }
-    if ((node.type === 'Assign' || node.type === 'TypedAssign' || node.type === 'ForStatement') && typeof node.name === 'string') names.add(node.name);
+    if ((node.type === 'Assign' || node.type === 'ForStatement') && typeof node.name === 'string') names.add(node.name);
     if (node.type === 'DestructureAssign' || node.type === 'ListDestructure') collect(node.pattern);
     if (node.type === 'FunctionDecl' || node.type === 'Function') collect(node.params);
     for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v);
@@ -310,7 +310,7 @@ export function markOuterReads(program) {
       if (node.type === 'ForStatement' && node.name) bound = new Set([...bound, node.name]);
       if (Array.isArray(node.body)) {
         // A bind's name, or each a destructure takes apart (\`a, b = pair()\`): locals of the body.
-        const locals = node.body.flatMap(st => (st?.type === 'Assign' || st?.type === 'TypedAssign' || st?.type === 'RefDecl') && typeof st.name === 'string' ? [st.name]
+        const locals = node.body.flatMap(st => (st?.type === 'Assign' || st?.type === 'RefDecl') && typeof st.name === 'string' ? [st.name]
           : st?.type === 'DestructureAssign' || st?.type === 'ListDestructure' ? (st.pattern || st.names || []).map(it => it?.name).filter(n => typeof n === 'string') : []);
         if (locals.length) bound = new Set([...bound, ...locals]);
       }

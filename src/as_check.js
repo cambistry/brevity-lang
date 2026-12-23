@@ -12,6 +12,7 @@ import { ownCallShapes } from './return_shapes.js';
 import { members, isUnion, isList, listElement, isFn, isInstance, ownPath } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 // Types here are encoded (src/type_enc.js).
 
@@ -126,7 +127,7 @@ export function lowerAs(ast) {
   const collectActors = (node, inFunctions = false) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(n => collectActors(n, inFunctions)); return; }
-    const bind = (node.type === 'Assign' || node.type === 'TypedAssign' || node.type === 'RefDecl') && typeof node.name === 'string';
+    const bind = (node.type === 'Assign' || node.type === 'RefDecl') && typeof node.name === 'string';
     const ctor = bind && isCtorCall(node.value);
     if (ctor) actorish.add(node.name);
     // An instance of a class here, by the bind's type written, or by its value's: a call replying one
@@ -163,7 +164,7 @@ export function lowerAs(ast) {
   // points to it, its type the bind's.
   const locals = new Map();
   const bindLocal = (node, t) => { const b = new Binding('value', node.name, node); b.ty = t; locals.set(node.name, b); declare(node, b); return node; };
-  const typedAssign = (name, t, value) => { localTypes.set(name, t); return bindLocal({ type: 'TypedAssign', name, typeNameEnc: t, value }, t); };
+  const typedAssign = (name, t, value) => { localTypes.set(name, t); return bindLocal({ type: 'Assign', declared: true, name, typeNameEnc: t, value }, t); };
   const assign = (name, value) => { localTypes.set(name, value?.ty); return bindLocal({ type: 'Assign', name, value }, value?.ty); };
   // A read of a name bound already, pointing to its binding as a read the source wrote would.
   const nameRead = (name, binding, ty = binding?.ty) => { const n = typed({ type: 'Identifier', name }, ty); point(n, binding); return n; };
@@ -283,8 +284,8 @@ export function lowerAs(ast) {
     if (!expr || expr.silent || expr.method?.endsWith('.')) return;
     const scope = new Map(env);
     for (const s of fn.body.slice(0, -1)) {
-      if (s.type === 'TypedAssign' || s.type === 'RefDecl') scope.set(s.name, s.typeNameEnc);
-      else if (s.type === 'Assign' && typeof s.name === 'string') scope.set(s.name, inferType(s.value, scope));
+      if (declaredBind(s) || s.type === 'RefDecl') scope.set(s.name, s.typeNameEnc);
+      else if (undeclaredBind(s) && typeof s.name === 'string') scope.set(s.name, inferType(s.value, scope));
     }
     if (!(onActor(expr) || isMemberCall(expr) || onUntyped(expr, scope) || ownForward(expr))) return;
     if (fn.body.some(s => s.type === 'SilentTerminator' || s.type === 'Reply')) return;
@@ -324,8 +325,8 @@ export function lowerAs(ast) {
   };
 
   const bindScope = (s, env) => {
-    if (s.type === 'TypedAssign' || s.type === 'RefDecl') env.set(s.name, s.typeNameEnc);
-    else if (s.type === 'Assign') env.set(s.name, inferType(s.value, env));
+    if (declaredBind(s) || s.type === 'RefDecl') env.set(s.name, s.typeNameEnc);
+    else if (undeclaredBind(s)) env.set(s.name, inferType(s.value, env));
   };
 
   // A typed bind's value that is an \`if\`: each branch's tail value takes the bind's check, so a
@@ -435,10 +436,10 @@ export function lowerAs(ast) {
   const lowerStatement = (s, env, out) => {
     hoistBuiltinArgs(s, env, out);
     // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
-    if (s.type === 'Assign' && typeof s.name === 'string' && spreadsTuple(s.value)) {
+    if (undeclaredBind(s) && typeof s.name === 'string' && spreadsTuple(s.value)) {
       visit(s.value, env);
       const t = mergedShape(s.value.parts, env) ?? 'Tuple';
-      out.push({ type: 'TypedAssign', name: s.name, typeNameEnc: t, value: s.value, ...(s.loc && { loc: s.loc }) });
+      out.push({ type: 'Assign', declared: true, name: s.name, typeNameEnc: t, value: s.value, ...(s.loc && { loc: s.loc }) });
       env.set(s.name, t);
       return;
     }
@@ -458,7 +459,7 @@ export function lowerAs(ast) {
     }
     // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
     // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
-    if (s.type === 'TypedAssign' && asksActor(s.value, s.typeNameEnc, env)) {
+    if (declaredBind(s) && asksActor(s.value, s.typeNameEnc, env)) {
       visit(s.value, env);
       const name = raw(s.name);
       lowerStatement(assign(name, s.value), env, out);
@@ -468,16 +469,16 @@ export function lowerAs(ast) {
     }
     // A name holding an actor bound to its own type, or to Anything, is that actor: bound as it
     // is, not asked (\`p One = o\`, o holding a One). Another type asks it (\`t Text = o\`).
-    if (s.type === 'TypedAssign' && s.value?.type === 'Identifier' && isActorSource(s.value)) {
+    if (declaredBind(s) && s.value?.type === 'Identifier' && isActorSource(s.value)) {
       const held = localTypes.get(s.value.name) ?? s.value.ty ?? env.get(s.value.name);
       if (s.typeNameEnc === 'Anything' || (held !== undefined && JSON.stringify(s.typeNameEnc) === JSON.stringify(held))) {
-        s.type = 'Assign';
+        delete s.declared;
         out.push(s);
         bindScope(s, env);
         return;
       }
     }
-    if (s.type === 'TypedAssign' || s.type === 'RefDecl') {
+    if (declaredBind(s) || s.type === 'RefDecl') {
       visit(s.value, env);
       lowerTypedBind(s, env, out);
       bindScope(s, env);
@@ -590,7 +591,7 @@ export function lowerAs(ast) {
     // Its shape, where the source's is known: the source's but those.
     const from = shapeParts(env.get(source.name));
     const t = from ? shapeOf({ pos: from.pos.slice(skip), named: Object.fromEntries(Object.entries(from.named).filter(([k]) => !names.includes(k))) }) : 'Tuple';
-    out.push({ type: 'TypedAssign', name: rest.name, typeNameEnc: t, value: { type: 'TupleRest', source, skip, names }, ...(s.loc && { loc: s.loc }) });
+    out.push({ type: 'Assign', declared: true, name: rest.name, typeNameEnc: t, value: { type: 'TupleRest', source, skip, names }, ...(s.loc && { loc: s.loc }) });
     env.set(rest.name, t);
   };
 
@@ -615,7 +616,7 @@ export function lowerAs(ast) {
     flush();
     const name = raw('m');
     parts.forEach(part => visit(part, env));
-    out.push({ type: 'TypedAssign', name, typeNameEnc: 'Tuple', value: { type: 'ObjectMerge', parts } });
+    out.push({ type: 'Assign', declared: true, name, typeNameEnc: 'Tuple', value: { type: 'ObjectMerge', parts } });
     env.set(name, 'Tuple');
     return { ...s, fields: [{ spread: true, name, type: null }] };
   };
@@ -650,7 +651,7 @@ export function lowerAs(ast) {
       for (const [k, v] of Object.entries(x)) if (k !== 'loc' && v && typeof v === 'object') refs(v);
     };
     refs(list);
-    for (const s of list) if ((s?.type === 'Assign' || s?.type === 'TypedAssign') && s.value?.type === 'Function' && !given.has(s.name)) boundLambdas.add(s.value);
+    for (const s of list) if (s?.type === 'Assign' && s.value?.type === 'Function' && !given.has(s.name)) boundLambdas.add(s.value);
     for (const s of list) {
       if (s && typeof s === 'object' && !Array.isArray(s)) lowerStatement(s, env, out);
       else out.push(s);
@@ -671,7 +672,7 @@ export function lowerAs(ast) {
     const leading = fn.body.findIndex(s => s.type !== 'BareTypeDecl');
     const at = leading === -1 ? fn.body.length : leading;
     const params = [...fn.params, ...fn.body.slice(0, at).map(s => ({ name: s.name, typeEnc: s.typeNameEnc }))];
-    const assigned = new Set(fn.body.filter(s => s.type === 'Assign' || s.type === 'TypedAssign').map(s => s.name));
+    const assigned = new Set(fn.body.filter(s => s.type === 'Assign').map(s => s.name));
     const checks = [];
     for (const p of params) {
       if (!p?.name || p.rest || p.defaultValue || assigned.has(p.name) || p.typeEnc === undefined || p.typeEnc === 'Tuple') continue;
@@ -907,6 +908,6 @@ export function lowerAs(ast) {
 
 const BLOCKS = new Set(['body', 'then', 'else', 'thenBranch', 'elseBranch']);
 const STATEMENTS = new Set([
-  'Assign', 'TypedAssign', 'RefDecl', 'DestructureAssign', 'Reply', 'Return', 'ImplicitReturn',
+  'Assign', 'RefDecl', 'DestructureAssign', 'Reply', 'Return', 'ImplicitReturn',
   'ExprStatement', 'ListDestructure', 'StateAssign', 'LaunchStatement', 'BareTypeDecl', 'SetStatement',
 ]);

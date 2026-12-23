@@ -11,7 +11,7 @@ export function bindTupleSlots(ast) {
   const built = (e) => e?.type === 'ObjectConstructor';
   const bind = (expr, pre) => {
     const name = `__tuple_slot${seq.next()}`;
-    pre.push({ type: 'TypedAssign', name, typeNameEnc: 'Tuple', value: expr });
+    pre.push({ type: 'Assign', declared: true, name, typeNameEnc: 'Tuple', value: expr });
     return { type: 'Identifier', name };
   };
   // The calls a statement makes directly: its own expression, a bind's value, a reply's fields.
@@ -50,7 +50,7 @@ export function bindTupleSlots(ast) {
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
-      if (node.some(s => s && typeof s === 'object' && typeof s.type === 'string' && (s.type === 'Reply' || s.type === 'Return' || s.type === 'ExprStatement' || s.type === 'Assign' || s.type === 'TypedAssign'))) settle(node);
+      if (node.some(s => s && typeof s === 'object' && typeof s.type === 'string' && (s.type === 'Reply' || s.type === 'Return' || s.type === 'ExprStatement' || s.type === 'Assign'))) settle(node);
       node.forEach(walk);
       return;
     }

@@ -1,3 +1,4 @@
+import { declaredBind } from './ast.js';
 // `...v`, a value's stored fields read as they are (notes/spread-reads-a-type-s-fields-2026-12-05.md):
 // never through the type's `as` clauses. It is the one way into a declared type's value
 // (notes/a-type-value-destructures-only-by-spread-2026-12-05.md), and what a bind or a
@@ -5,7 +6,7 @@
 //   x = ...v, x T = ...v   v's one positional field; named ones may be left
 //   a, b = ...v            v's fields, every positional one accounted for
 // Anywhere else it is refused. src/validate.js checkTypeDestructure checks the counts.
-const BINDS = new Set(['Assign', 'TypedAssign']);
+const BINDS = new Set(['Assign']);
 const DESTRUCTURES = new Set(['DestructureAssign', 'ListDestructure']);
 
 const shown = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name : '…');
@@ -13,7 +14,7 @@ const shown = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name
 export function lowerSpreadReads(ast) {
   const seen = new WeakSet();
   const bindOf = (s) => {
-    const entry = { positional: true, name: s.name, idx: 0, ...(s.type === 'TypedAssign' && s.typeNameEnc !== undefined ? { typeEnc: s.typeNameEnc } : { type: null }) };
+    const entry = { positional: true, name: s.name, idx: 0, ...(declaredBind(s) && s.typeNameEnc !== undefined ? { typeEnc: s.typeNameEnc } : { type: null }) };
     return { type: 'DestructureAssign', pattern: [entry], source: s.value.expr, spreadRead: true, ...(s.loc && { loc: s.loc }) };
   };
   const walk = (n) => {

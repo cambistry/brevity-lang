@@ -34,7 +34,7 @@ function asBranchBody(rest) {
 // order as it is.
 function canMove(s, classes) {
   if (isReturn(s) || isGuard(s) || s.type === 'SetStatement' || s.type === 'ExprStatement' || s.type === 'ListDestructure') return true;
-  if (s.type !== 'Assign' && s.type !== 'TypedAssign') return false;
+  if (s.type !== 'Assign') return false;
   const value = s.value;
   if (value?.type === 'Function') return false;
   return !(value?.type === 'FunctionCallExpr' && classes.has(value.callee?.name));

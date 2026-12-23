@@ -22,6 +22,7 @@ import { isFn, isList, ownNames, unionOf } from './type_enc.js';
 import { inferType } from './type_infer.js';
 import { typeShown } from './type_shown.js';
 import { entryWrite } from './entry_grants.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 // A lambda's body as a function declaration's: its top-level `return` is the reply.
 const asDeclBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));
@@ -93,7 +94,7 @@ export function hoistTypeNamespaces(program) {
       // A destructure's item too (\`@a *Integer, b = …\`).
       const cell = (s.pattern || []).find(q => q?.cell);
       if (cell) throw new Error(`'${s.published?.has(cell.name) ? '@' : ''}${cell.name}' in ${where}: a type's block holds functions and constants, and this is a cell`);
-      if (!['TypedAssign', 'DestructureAssign', 'ListDestructure'].includes(s.type)) throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions and constants`);
+      if (!['Assign', 'DestructureAssign', 'ListDestructure'].includes(s.type)) throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions and constants`);
     }
     if ((ns.nestedActors || []).length || (ns.types || []).length) {
       throw new Error(`${where[0].toUpperCase()}${where.slice(1)} holds functions and constants`);
@@ -149,7 +150,7 @@ export function hoistTypeNamespaces(program) {
     // A constant is a function of nothing, its value; a destructure's name, one that takes
     // the destructure's value apart and gives that name.
     for (const s of ns.constructorBody || []) {
-      if (s.type === 'TypedAssign') {
+      if (s.type === 'Assign') {
         const fn = { type: 'FunctionDecl', name: baseOf(s.name), params: [], body: [{ type: 'Reply', fields: [{ expr: s.value, type: s.typeName ?? null, positional: true }], tailValue: true }] };
         declare(s.name, { fn, clauses: [fn], constant: true });
         continue;
@@ -223,7 +224,7 @@ export function hoistTypeNamespaces(program) {
     const boundIn = (f) => {
       const names = new Set((f.params || []).map(q => q?.name));
       walk(f.body, (n) => {
-        if (['TypedAssign', 'Assign', 'RefDecl'].includes(n.type) && typeof n.name === 'string') names.add(n.name);
+        if (['Assign', 'RefDecl'].includes(n.type) && typeof n.name === 'string') names.add(n.name);
         if (Array.isArray(n.pattern)) for (const q of n.pattern) if (q?.name) names.add(q.name);
         if (n.type === 'Function') for (const q of n.params || []) if (q?.name) names.add(q.name);
       });
@@ -457,7 +458,7 @@ export function lowerTypeNamespaces(program) {
         key = step.key;
         if (!['Identifier', 'RefRead', 'IntLiteral', 'StringLiteral'].includes(key.type)) {
           const k = `chain${seq}_key${i}`;
-          stmts.push({ type: 'TypedAssign', name: k, typeNameEnc: step.keyEnc ?? entry.fn.params[1]?.typeEnc, value: key });
+          stmts.push({ type: 'Assign', declared: true, name: k, typeNameEnc: step.keyEnc ?? entry.fn.params[1]?.typeEnc, value: key });
           key = { type: 'Identifier', name: k };
         }
       }
@@ -484,7 +485,7 @@ export function lowerTypeNamespaces(program) {
       const partEnc = entry ? givesType(entry) : field.paramTypeEnc;
       if (partEnc === undefined) throw new Error(`'${written}': '${shown}${keyed ? '[…]' : `.${name}`}' gives no one type, so its parts can't be written`);
       const part = `chain${seq}_${i}`;
-      stmts.push({ type: 'TypedAssign', name: part, typeNameEnc: partEnc, value: entry ? call(entry, [current, ...keyArgs]) : { type: 'DotAccessExpr', object: current, property: name } });
+      stmts.push({ type: 'Assign', declared: true, name: part, typeNameEnc: partEnc, value: entry ? call(entry, [current, ...keyArgs]) : { type: 'DotAccessExpr', object: current, property: name } });
       current = { type: 'Identifier', name: part };
       enc = partEnc;
       above = keyed ? `${above}[…]` : `${above}.${name}`;
@@ -493,7 +494,7 @@ export function lowerTypeNamespaces(program) {
     let next = null;
     if (mode === 'update') {
       const nv = `chain${seq}_updated`;
-      stmts.push({ type: 'TypedAssign', name: nv, typeNameEnc: enc, value: updated(enc, current, given, written) });
+      stmts.push({ type: 'Assign', declared: true, name: nv, typeNameEnc: enc, value: updated(enc, current, given, written) });
       next = { type: 'Identifier', name: nv };
     }
     // From the last part up: each new value of the one above it.
@@ -508,7 +509,7 @@ export function lowerTypeNamespaces(program) {
         : { type: 'TypeConstruction', typeName: shownOf(t), typeNameEnc: e, args: [{ type: 'NamedArgsBag', fields: Object.fromEntries((t.fields || []).map(f => [f.name, f.name === name ? args[0].expr : { type: 'DotAccessExpr', object: value, property: f.name }])) }] };
       if (i === 0) { stmts.push({ type: 'SetStatement', name: root, value: whole }); break; }
       const nv = `chain${seq}_new${i}`;
-      stmts.push({ type: 'TypedAssign', name: nv, typeNameEnc: e, value: whole });
+      stmts.push({ type: 'Assign', declared: true, name: nv, typeNameEnc: e, value: whole });
       next = { type: 'Identifier', name: nv };
     }
     return stmts;
@@ -574,10 +575,10 @@ export function lowerTypeNamespaces(program) {
       const values = new Map(params.filter(p => p?.name).map(p => [p.name, p.typeEnc]));
       walk(body, (n) => {
         if (n.type === 'RefDecl' && typeof n.name === 'string') cells.set(n.name, n.typeNameEnc);
-        if (n.type === 'TypedAssign' && typeof n.name === 'string') values.set(n.name, n.typeNameEnc);
+        if (declaredBind(n) && typeof n.name === 'string') values.set(n.name, n.typeNameEnc);
         // An untyped bind of a declared type's value (\`t = T(n: 1)\`) or of a List (\`xs = [n, 7]\`) is
         // of that type, from its first bind.
-        if (n.type === 'Assign' && typeof n.name === 'string' && !values.has(n.name)) {
+        if (undeclaredBind(n) && typeof n.name === 'string' && !values.has(n.name)) {
           const t = inferType(n.value, values);
           if (t !== undefined && (declared.has(t) || isList(t))) values.set(n.name, t);
         }
@@ -616,7 +617,7 @@ export function lowerTypeNamespaces(program) {
       const actorVars = new Map();
       const isActorCtor = (e) => e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' && actorNames.has(e.callee.name);
       walk([actor.initBody, body], (m) => {
-        if (['StateAssign', 'Assign', 'TypedAssign', 'RefDecl'].includes(m.type) && typeof m.name === 'string' && isActorCtor(m.value)) actorVars.set(m.name, m.value.callee.name);
+        if (['StateAssign', 'Assign', 'RefDecl'].includes(m.type) && typeof m.name === 'string' && isActorCtor(m.value)) actorVars.set(m.name, m.value.callee.name);
       });
       // The actor's handler for its entries, `@at__` or `@set_at__!`, checked.
       const entryHandler = (name, handler, written, shown) => {
@@ -1041,7 +1042,7 @@ function lowerFileViews(body, outer, ctx) {
     const c = files.get(dir);
     if (c.plain) return value;
     const k = fileSeq.next();
-    pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: c.enc, value });
+    pre.push({ type: 'Assign', declared: true, name: `file${k}_value`, typeNameEnc: c.enc, value });
     pre.push(storedText(k));
     return id(`file${k}_text`);
   };
@@ -1049,7 +1050,7 @@ function lowerFileViews(body, outer, ctx) {
   const decodeParam = (dir, param, t, head) => {
     if (!param?.name) return;
     const c = files.get(dir);
-    head.push({ type: 'TypedAssign', name: param.name, typeNameEnc: param.typeEnc ?? (c.plain ? unionOf(['Text', null]) : unionOf([c.enc, null])), value: contentOfText(dir, t) });
+    head.push({ type: 'Assign', declared: true, name: param.name, typeNameEnc: param.typeEnc ?? (c.plain ? unionOf(['Text', null]) : unionOf([c.enc, null])), value: contentOfText(dir, t) });
   };
   const isDir = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead') && !!files.get(e.name)?.dir;
   // The statements a use of a Dir's entry is, or null when `s` uses none.
@@ -1060,7 +1061,7 @@ function lowerFileViews(body, outer, ctx) {
     const bindKey = (key) => {
       if (!key || ['Identifier', 'RefRead', 'StringLiteral'].includes(key.type)) return key;
       const name = `file${fileSeq.next()}_key`;
-      pre.push({ type: 'TypedAssign', name, typeNameEnc: 'Text', value: key });
+      pre.push({ type: 'Assign', declared: true, name, typeNameEnc: 'Text', value: key });
       return id(name);
     };
     const bindKeys = (n) => {
@@ -1071,7 +1072,7 @@ function lowerFileViews(body, outer, ctx) {
       for (const k of Object.keys(n)) if (k !== 'loc' && n[k] && typeof n[k] === 'object') bindKeys(n[k]);
     };
     bindKeys(s);
-    if ((s.type === 'TypedAssign' || s.type === 'RefDecl') && entryOf(s.value)) {
+    if ((declaredBind(s) || s.type === 'RefDecl') && entryOf(s.value)) {
       s.value = readEntry(entryOf(s.value), pre);
       return [...pre, s];
     }
@@ -1193,7 +1194,7 @@ function lowerFileViews(body, outer, ctx) {
     const k = fileSeq.next();
     const t2 = `file${k}_new`, r = `file${k}_written`;
     post.push({ type: 'DestructureAssign', spreadRead: true, spreadSource: true, pattern: [{ positional: true, name: t2, idx: 0, typeEnc: 'Text' }], source: { type: 'RefRead', name: c } });
-    post.push({ type: 'TypedAssign', name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true, typeNameEnc: 'Text' }, { name: 'if', expr: id(v), positional: false, typeNameEnc: MAYBE_TEXT }]) });
+    post.push({ type: 'Assign', declared: true, name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true, typeNameEnc: 'Text' }, { name: 'if', expr: id(v), positional: false, typeNameEnc: MAYBE_TEXT }]) });
     post.push({ type: 'ExprStatement', expr: { type: 'IfExpr', cond: { type: 'BinaryExpr', op: '===', left: id(r), right: { type: 'StringLiteral', value: 'conflict' } }, then: { type: 'IfBranch', body: [{ type: 'ExprStatement', expr: { type: 'Fail', reason: 'conflict' } }] }, else: null } });
   };
   // Each use of a File's content in `node`, its root swapped for the cell; the reads go in `pre`.
@@ -1255,7 +1256,7 @@ function lowerFileViews(body, outer, ctx) {
       if (c && !c.plain) files.set(name, c);
       i++;
     }
-    if ((s.type === 'Assign' || s.type === 'TypedAssign') && typeof s.name === 'string') {
+    if (s.type === 'Assign' && typeof s.name === 'string') {
       const c = fileContent(s.value, ctx);
       if (c) { files.set(s.name, c); fileContent(s.value, { ...ctx, strip: true }); continue; }
       files.delete(s.name);
@@ -1270,7 +1271,7 @@ function lowerFileViews(body, outer, ctx) {
     const cells = new Map();
     let replace = null;
     // `x T = f`: the content, bound as its type; `x Text = f`, its text.
-    if ((s.type === 'TypedAssign' || s.type === 'RefDecl') && isFile(s.value)) {
+    if ((declaredBind(s) || s.type === 'RefDecl') && isFile(s.value)) {
       const { c } = readInto(s.value.name, pre);
       s.value = { type: 'RefRead', name: c };
     } else if ((s.type === 'SetStatement' || s.type === 'ActorSetStatement') && s.updateOp === '<|' && isFile({ type: 'Identifier', name: s.name })
@@ -1280,7 +1281,7 @@ function lowerFileViews(body, outer, ctx) {
       const k = fileSeq.next();
       const { enc } = files.get(s.name);
       const given = s.type === 'SetStatement' ? [{ expr: s.value, positional: true }] : s.args;
-      pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: enc, value: ctx.construction(enc, given) });
+      pre.push({ type: 'Assign', declared: true, name: `file${k}_value`, typeNameEnc: enc, value: ctx.construction(enc, given) });
       pre.push(storedText(k));
       replace = [{ type: 'SetStatement', name: s.name, value: id(`file${k}_text`) }];
     } else if ((s.type === 'SetStatement' || s.type === 'ActorSetStatement') && s.updateOp === '<|' && isFile({ type: 'Identifier', name: s.name })) {
@@ -1293,7 +1294,7 @@ function lowerFileViews(body, outer, ctx) {
       // `f <- v`: v, a C, written whole.
       const k = fileSeq.next();
       const { name, enc } = files.get(s.name);
-      pre.push({ type: 'TypedAssign', name: `file${k}_value`, typeNameEnc: enc, value: s.value });
+      pre.push({ type: 'Assign', declared: true, name: `file${k}_value`, typeNameEnc: enc, value: s.value });
       pre.push(storedText(k));
       s.value = id(`file${k}_text`);
     } else if (s.type === 'ActorFieldSet' && isFile({ type: 'Identifier', name: s.objectName })) {
@@ -1319,8 +1320,8 @@ function lowerFileViews(body, outer, ctx) {
         const { c } = readInto(s.source.name, pre);
         const it = positional[0];
         pre.push(it.typeEnc !== undefined
-          ? { type: 'TypedAssign', name: it.name, typeNameEnc: it.typeEnc, value: { type: 'RefRead', name: c } }
-          : { type: 'TypedAssign', name: it.name, typeNameEnc: files.get(s.source.name).enc, value: { type: 'RefRead', name: c } });
+          ? { type: 'Assign', declared: true, name: it.name, typeNameEnc: it.typeEnc, value: { type: 'RefRead', name: c } }
+          : { type: 'Assign', declared: true, name: it.name, typeNameEnc: files.get(s.source.name).enc, value: { type: 'RefRead', name: c } });
         s.pattern = s.pattern.filter(x => x !== it);
         if (!s.pattern.length) replace = [];
       }
@@ -1335,7 +1336,7 @@ function lowerFileViews(body, outer, ctx) {
       sub.target = { type: 'DotAccessExpr', object: id(f), property: 'read' };
       sub.params = [{ name: t, typeEnc: unionOf(['Text', null]), positional: true }, { name: `file${k}_version`, typeEnc: unionOf(['Text', null]), positional: true }];
       const head = [{ type: 'RefDecl', name: c, typeNameEnc: enc, value: { type: 'TypeConstruction', typeName: name, typeNameEnc: enc, args: [id(t)] } }];
-      if (param?.name) head.push({ type: 'TypedAssign', name: param.name, typeNameEnc: param.typeEnc ?? enc, value: { type: 'RefRead', name: c } });
+      if (param?.name) head.push({ type: 'Assign', declared: true, name: param.name, typeNameEnc: param.typeEnc ?? enc, value: { type: 'RefRead', name: c } });
       sub.body = [...head, ...(sub.body || [])];
     } else {
       swapReads(s, pre, cells);

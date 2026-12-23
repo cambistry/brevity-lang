@@ -97,7 +97,7 @@ export function resolveTypePaths(ast, remotesParsed = {}, dependencyNames = new 
   const collect = (node, scope, env) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(n => collect(n, scope, env)); return; }
-    if ((node.type === 'Assign' || node.type === 'TypedAssign' || node.type === 'RefDecl') && node.name) {
+    if ((node.type === 'Assign' || node.type === 'RefDecl') && node.name) {
       const c = classOfValue(node.value, scope) ?? classOfType(node.typeNameEnc, scope);
       if (c) env.set(node.name, c);
     }
