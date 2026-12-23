@@ -33,3 +33,10 @@ leaves is `'Tuple'` as the compiler's own type, from the typer to the runtimes.
   dedicated `'Tuple' is not a type` (src/parser.js ~1020) goes, its tests asserting only that the
   form errors. Both wait on the compiler writing no `'Tuple'` itself: taken out first, the
   `as_check` temps fail name resolution (25 front/js failures).
+
+## Done when
+
+- **`Tuple` is retired from the language** (the user, 2026-12-23): no type, constant, builtin
+  name, tag or runtime kind called `Tuple`, in the compiler, the generated code, the runtimes or on
+  the wire. Source spelling `Tuple` is an ordinary unknown name (resolve error), with no
+  dedicated diagnostic. A grep of src/ for `'Tuple'`/`"Tuple"` finds none.
