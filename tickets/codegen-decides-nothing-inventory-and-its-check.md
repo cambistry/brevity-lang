@@ -29,3 +29,45 @@ No generated code changes.
 - 2026-12-22: its note is on `main` (7e0e5e4f6); unblocked. Taken ahead of
   `a-bind-is-one-node-its-type-always-set` (the user), whose typed/untyped path split per target
   is one of the choices this inventories.
+
+## Done
+
+- **The inventory:** notes/codegen-decides-nothing-2026-12-22.md, "Where" (on the branch),
+  rules 1 to 8 by rule, each with its places per target, its carrier and its ticket. Measured on
+  main 7e0e5e4f6: 568 type-field reads in 206 functions (the note's head figure of 829 counted
+  differently; `ty-is-the-one-type-field` still says 829 and 19), 23 `'Anything'` fallbacks, 12
+  typer calls.
+- **The check:** `__tests__/codegen/decides_nothing.test.js`, against
+  `__tests__/codegen/decides_nothing_allowlist.json` (206 rows: file, function, kind, count,
+  ticket), scanned by `scripts/codegen_reads.mjs` (espree; `--write` rewrites the allowlist,
+  keeping each row's ticket). A new place fails it, and so does a place given up and not taken
+  off. Kinds: a read of `typeEnc`, `typeNameEnc` or any `…TypeEnc`, `shapeEnc`,
+  `attestedAsEnc`, `__asTypesEnc` (member, destructured or named by a string); `'Anything'`
+  given by `??`, `||`, a conditional or a default; a call of what codegen imports from
+  type_infer, typing, return_shapes, call_types, as_check or validate, except what reads only
+  the tree's shape or a type's structure (`bodyValue`, `bodied`, `withTailReply`,
+  `isFunctionValue`, `isOneValue`, `withoutNull`, `nullableElement`) and `readRemote` (a
+  document emitted as data). The wire-tag, arm and capture decisions are in the inventory, not
+  the check: they're whole functions, which their tickets replace.
+- **The split:** every rule is in a queued ticket. Two were in none, filed in Queued ahead of
+  `retire-the-reply-shape-matrix-for-targeted-tests` (which doesn't yet depend on them):
+  `a-typed-bind-of-a-held-actor-is-lowered-once` (rule 3) and
+  `the-lowered-tree-names-each-call-s-kind` (rule 6). Own cells saved per call and replays on
+  a cell set are put with `a-closure-construction-is-one-node` (rule 7) and asked about below.
+- **The node shapes,** proposed in the note's "Open", for the user: `FnAddress` grown to every
+  function value, naming a row of one arm table (`ast.arms`), numbered once in source order;
+  and `Closure` (`site`, `fn`, `captures` by name, binding, `ty` and `by: value | cell`).
+  Questions for the user: a construction's identity (addressed under its site, or the site's
+  one address holding captures per holder); whether own cells and replays read `captures` or
+  keep lists of their own.
+
+### Probed
+
+No compiler or target source changes (notes, a script, a test and its fixture), so there is no
+language shape to probe: generated code is `main`'s on every target. The check itself:
+
+| What | main | branch |
+|---|---|---|
+| `decides_nothing.test.js` on js, erlang, rust, browser | absent | 16 passed |
+| a new `n.typeEnc ?? 'Anything'` in a codegen file | not caught | caught, both kinds (`over …`) |
+| the scan's own sample (each kind, by function) | absent | passes |
