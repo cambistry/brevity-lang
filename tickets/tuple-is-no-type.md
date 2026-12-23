@@ -57,8 +57,8 @@ term".
 
 ## Decisions (the user, 2026-12-23, answering the Blocked section)
 
-4. **A rest param `(...xs)` is a tuple of its caller's args** (option B): typed per call as those
-   args' shape, never `Tuple`; read or forwarded whole, each slot tagged as it came; named args
+4. **A rest param `(...xs)` is a tuple of its caller's args** (option B): its slots typed per call as
+   its caller's args are, never `Tuple`; read or forwarded whole, each slot tagged as it came; named args
    kept. `__tests__/functions/rest_param_whole.test.js` stands.
 5. **A List conversion is explicit:** a rest param, a tuple, is never taken as a List implicitly.
 6. **The readings stand:**
@@ -67,7 +67,10 @@ term".
      positional; a named value written there, which nothing receives, is refused. So
      `p = (a: 1, b: "x")` is refused too; a tuple is held only by `...p = …`. `bind.test.js`'s
      `p` cases change.
-   - A term destructures by spread, `x, y = ...t`: a spread feeding a destructure structures.
-     The lone spread refused is a tuple's, `x, :k = ...t`.
-   - `...t = two()` is new syntax; `a, ...more = two()` types `more` as the rest's shape.
-   - A merge (`...a, z: 3`) types as the merged shape.
+   - A term destructures by spread, `x, y = ...t`: a term needs `...` to be taken as a raw
+     tuple (the user, 2026-12-23). The lone spread refused is a tuple's, `x, :k = ...t`.
+   - `...t = two()` is new syntax, the generic way to force a tuple from any value (the user,
+     2026-12-23): a call's reply, a written tuple, a term's fields, one value.
+   - A tuple is no type, so nothing makes it "typed": its slots are. `more` in
+     `a, ...more = two()` holds the slots left, each typed; a merge (`...a, z: 3`) is a tuple of
+     the merged slots, each typed (the user, 2026-12-23). Its `ty` is its slots'.
