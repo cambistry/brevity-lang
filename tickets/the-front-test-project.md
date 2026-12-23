@@ -1,6 +1,7 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-front-test-project
 ---
 # The `front` test project
 
