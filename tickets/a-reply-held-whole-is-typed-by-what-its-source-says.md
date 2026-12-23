@@ -1,0 +1,53 @@
+---
+created: 2026-12-23
+---
+# A reply held whole is typed by what its source says
+
+From `no-tuple-in-the-typer-codegen-runtimes-or-wire`'s review (2026-12-23), gap 4. Where the
+compiler held "a tuple of slots unknown" it wrote `'Tuple'`; that branch writes a run of slots,
+`[["%many", "Anything"]]`, in the same places, standing for the same thing. A run there is
+`Tuple` renamed.
+
+## Decisions
+
+2026-12-23, the user:
+
+- **No type information at all: it doesn't compile.** A reply nothing types (no document, no
+  declaration, an actor of no type known here) is refused where it's held or read, an ordinary
+  compile error asking for its type.
+- **A source that says `Anything`: the reply is `Anything`.** One value, typed `Anything`; never a
+  tuple, never a run. What arrives at run time is typed as whatever arrives, a subtype of
+  `Anything`: each value tagged as it came (`_bvDyn`, `bv_dyn_`, `bv_dyn`).
+- The DOM document's `data` arg becomes a `Map`, once there is one: a note on
+  `map-type-package`, not this ticket's.
+
+## Want
+
+- **`src/as_check.js` `wholeTy`:** a reply's `ty` undefined is a compile error (above); `Anything`
+  stays `Anything`, not `intern([REST_RUN])`.
+
+  ```brevity
+  use S = "S" as { get () -> Anything }   // whatever form a document gives Anything in
+  @go = {
+    ...t = S.get()       // t Anything: one value, tagged as it came
+    return t.k           // a read off an Anything, as for any Anything
+  }
+  ```
+
+  First, measure its reach: which tests and fixtures hold a reply of no type (a call on an actor
+  held through `Anything`, a remote with no document), and name each in the ticket before
+  changing it. A test that relies on one is given the type, or becomes a compile-error test.
+- **Rust's `precomputeGuardedFnCall`** writes a bind in codegen with a type it chose (the run;
+  `'Tuple'` before). It takes the call's own reply type, or the bind is lowered in the front end
+  (notes/codegen-decides-nothing-2026-12-22.md). No decision is the user's here.
+- With `an-untyped-rest-param-is-refused` and `data`'s `Map`, `REST_RUN` has no reader left: it
+  and whatever of `%many` nothing reads go, whichever lands last.
+
+## Done when
+
+- A reply with no type information held whole or read fails to compile; `front` tests for it.
+- A reply typed `Anything` held whole is `Anything`: a `front` test of the bind's type, and a
+  runtime test on every target that its value goes back out tagged as it came.
+- `precomputeGuardedFnCall` decides no type; the decides-nothing allowlist no longer.
+- No run of slots written where no rest stands.
+- `npm run test` green; the reply-shape report no row worse.
