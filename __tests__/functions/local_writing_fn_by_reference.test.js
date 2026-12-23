@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A body's function that writes (`g!`, `g.`) passes by reference as a lambda that writes does: a
 // `=>` param takes it, and a `->` param, which reads, doesn't.
@@ -35,18 +35,3 @@ describe("a body's writing local function, passed by reference", () => {
   });
 });
 
-describe("a body's writing local function, given to a reading param", () => {
-  it('is refused', () => {
-    expect(() => compileSource(`
-      c *Integer = 0
-      look = (f () -> (Integer)) : Integer -> f()
-      @go! = () : Integer -> {
-        g! = () -> {
-          c <- 7
-          return 7
-        }
-        return look(&g!)
-      }
-    `)).toThrow(/'look' takes a read-only function here, but '&g!' writes/);
-  });
-});

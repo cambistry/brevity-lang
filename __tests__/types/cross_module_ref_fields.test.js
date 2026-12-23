@@ -55,13 +55,6 @@ describe('cross-module type with reference fields', () => {
     `, { remotes })).not.toThrow();
   });
 
-  it('rejects a name the service does not export', () => {
-    expect(() => compileSource(`
-      use Widget
-      @handle = (c: Widget::NoSuch) -> ok: 1
-    `, { remotes })).toThrow(/not exported by 'Widget'/);
-  });
-
   it('invoking c.press... fires to the endpoint address the value carries', async () => {
     const actor = await (await compileActor(script, { compileOptions: { remotes } })).spawn();
     await actor.sendAsync({ id: '1', op: { 'press.': { c: ctl } }, 'ty': { c: 'Widget:Control' }, fr: 'c' });

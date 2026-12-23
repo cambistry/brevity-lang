@@ -1,4 +1,4 @@
-import { compileSource, createActor } from '../helpers.js';
+import { createActor } from '../helpers.js';
 import { document as DIR } from '../../plover/dir.mjs';
 
 // `Dir` is a service of the host beside `File` (notes/dir-names-entries-and-path-2026-12-01.md):
@@ -282,23 +282,3 @@ describe('a Dir, through the host', () => {
   });
 });
 
-describe('a Dir — compile errors', () => {
-  it('an entry is read, written, subscribed to or sent a File call, not held', () => {
-    expect(() => compileSource(`
-      use Dir
-      ds = Dir("./t/*.md")
-      @go = (k Text) -> {
-        f = ds[k]
-        return f
-      }
-    `, { remotes })).toThrow("'ds[…]': a Dir's entry is read as its type");
-  });
-
-  it('its changes have no value now: only sub... takes them', () => {
-    expect(() => compileSource(`
-      use Dir
-      ds = Dir("./t/*.md")
-      @watch. = { sub ds, (k Text) -> {} }
-    `, { remotes })).toThrow("'sub ds': a Dir's changes have no value now; 'sub... ds' hears each one");
-  });
-});

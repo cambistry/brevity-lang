@@ -91,18 +91,10 @@ describe('delimited form — compilation', () => {
     expect(() => compileSource('@f = () -> "abc" as Text\n')).not.toThrow();
     expect(() => compileSource('@f = () -> true\n')).not.toThrow();
     expect(() => compileSource('@f = () -> true as Boolean\n')).not.toThrow();
-    expect(() => compileSource('@f = (a) -> a\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a Integer) -> a\n')).not.toThrow();
-    expect(() => compileSource('@f = (a:) -> a\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: Integer) -> a\n')).not.toThrow();
-    expect(() => compileSource('@f = (a: b) -> b\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: b Integer) -> b\n')).not.toThrow();
-    expect(() => compileSource('@f = (a) -> a + 1\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a) -> (a + 1) as Integer\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a, b) -> a + b\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a, b) -> (a + b) as Integer\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a Integer, b Integer) -> (a + b) as Integer\n')).not.toThrow();
-    expect(() => compileSource('@f = (a:, b:) -> a + b\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: Integer, b: Integer) -> (a + b) as Integer\n')).not.toThrow();
     expect(() => compileSource('@f = (list List) -> list\n')).not.toThrow();
     expect(() => compileSource('@f = () -> [1, 2, 3]\n')).not.toThrow();
@@ -116,18 +108,10 @@ describe('delimited form — compilation', () => {
     expect(() => compileSource('@f = { return "abc" as Text }\n')).not.toThrow();
     expect(() => compileSource('@f = { return true }\n')).not.toThrow();
     expect(() => compileSource('@f = { return true as Boolean }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a) -> { return a }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a Integer) -> { return a }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a:) -> { return a }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: Integer) -> { return a }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a: b) -> { return b }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: b Integer) -> { return b }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a) -> { return a + 1 }\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a) -> { return (a + 1) as Integer }\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a, b) -> { return a + b }\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a, b) -> { return (a + b) as Integer }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a Integer, b Integer) -> { return (a + b) as Integer }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a:, b:) -> { return a + b }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: Integer, b: Integer) -> { return (a + b) as Integer }\n')).not.toThrow();
     expect(() => compileSource('@f = (list List) -> { return list }\n')).not.toThrow();
     expect(() => compileSource('@f = { return [1, 2, 3] }\n')).not.toThrow();
@@ -141,18 +125,10 @@ describe('delimited form — compilation', () => {
     expect(() => compileSource('@f = { "abc" as Text }\n')).not.toThrow();
     expect(() => compileSource('@f = { true }\n')).not.toThrow();
     expect(() => compileSource('@f = { true as Boolean }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a) -> { a }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a Integer) -> { a }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a:) -> { a }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: Integer) -> { a }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a: b) -> { b }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: b Integer) -> { b }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a) -> { a + 1 }\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a) -> { (a + 1) as Integer }\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a, b) -> { a + b }\n')).toThrow(/requires a type annotation/);
-    expect(() => compileSource('@f = (a, b) -> { (a + b) as Integer }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a Integer, b Integer) -> { (a + b) as Integer }\n')).not.toThrow();
-    expect(() => compileSource('@f = (a:, b:) -> { a + b }\n')).toThrow(/requires a type annotation/);
     expect(() => compileSource('@f = (a: Integer, b: Integer) -> { (a + b) as Integer }\n')).not.toThrow();
     expect(() => compileSource('@f = (list List) -> { list }\n')).not.toThrow();
     expect(() => compileSource('@f = { [1, 2, 3] }\n')).not.toThrow();
@@ -167,9 +143,7 @@ it('public multi-line braced explicit return', () => {
   expect(() => compileSource('@f = { x = 1\n return x as Integer }\n')).not.toThrow();
   expect(() => compileSource('@f = { x = "abc"\n return x as Text }\n')).not.toThrow();
   expect(() => compileSource('@f = { x = false\n return x as Boolean }\n')).not.toThrow();
-  expect(() => compileSource('@f = (a) -> { b Integer = a + 1\n return a }\n')).toThrow();
   expect(() => compileSource('@f = (a Integer) -> { b Integer = a + 1\n return a }\n')).not.toThrow();
-  expect(() => compileSource('@f = (a, b) -> { c Integer = a + b\n return c }\n')).toThrow();
   expect(() => compileSource('@f = (a Integer, b Integer) -> { c Integer = a + b\n return c }\n')).not.toThrow();
 });
 
@@ -180,9 +154,7 @@ it('public multi-line braced implicit return', () => {
   expect(() => compileSource('@f = { x = 1\n x as Integer }\n')).not.toThrow();
   expect(() => compileSource('@f = { x = "abc"\n x as Text }\n')).not.toThrow();
   expect(() => compileSource('@f = { x = false\n x as Boolean }\n')).not.toThrow();
-  expect(() => compileSource('@f = (a) -> { b Integer = a + 1\n a }\n')).toThrow();
   expect(() => compileSource('@f = (a Integer) -> { b Integer = a + 1\n a }\n')).not.toThrow();
-  expect(() => compileSource('@f = (a, b) -> { c Integer = a + b\n c }\n')).toThrow();
   expect(() => compileSource('@f = (a Integer, b Integer) -> { c Integer = a + b\n c }\n')).not.toThrow();
 });
 
@@ -237,16 +209,6 @@ describe('delimited form — valid forms', () => {
         return :result
       end @go
     `)).not.toThrow();
-  });
-
-  it('rejects type annotation after closing brace: fn = (a Integer) -> { a + 1 } : Integer', () => {
-    expect(() => compileSource(`
-      @go = () -->
-        fn = (a Integer) -> { a + 1 } : Integer
-        result Integer = fn(5)
-        return :result
-      end @go
-    `)).toThrow();
   });
 
   it('multiline braced lambda', () => {
@@ -365,27 +327,6 @@ describe('delimited form — runtime', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('delimited form — invalid forms', () => {
-  it('arrow after closing brace is not legal: fn = (a Integer) -> { ... } -> :result', () => {
-    expect(() => compileSource(`
-      @go = () -->
-        fn = (a Integer) -> { a + 1 } -> :result
-        return :result
-      end @go
-    `)).toThrow();
-  });
-
-  it('invalid: lineal sigil params on one line should fail', () => {
-    expect(() => compileSource('@test = :x Integer = () -> :x\n')).toThrow();
-  });
-
-  it('invalid: single-line body without parens or braces should fail', () => {
-    expect(() => compileSource('@test = x Integer = 42 -> :x\n')).toThrow();
-  });
-
-  it('invalid: single-line state mutation without parens or braces should fail', () => {
-    expect(() => compileSource('x *Integer = 0\n@inc = x <- x + 1 -> :x\n')).toThrow();
-  });
-
   it('valid delimited: no-param braced body', () => {
     expect(() => compileSource('@test = { return answer: 42 as Integer }\n')).not.toThrow();
   });

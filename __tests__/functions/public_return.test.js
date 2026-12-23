@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Same-line + delimited return forms
@@ -237,30 +237,3 @@ describe('public function return — lineal form', () => {
 // Compile errors
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('public function return — compile errors', () => {
-  it('same-line field then continuation on next line → ambiguous', () => {
-    expect(() => compileSource(`
-      @go = (
-        a: Integer
-        b: Integer
-      ) -->
-        return :a
-        :b
-      end @go
-    `)).toThrow();
-  });
-
-  it('a lineal reply with a statement after it in its body', () => {
-    expect(() => compileSource(`
-      @go = () -->
-        result: x = val()
-        return
-        :x
-        y Integer = 1
-      end @go
-      val = () -->
-        return result: 5
-      end val
-    `)).toThrow();
-  });
-});

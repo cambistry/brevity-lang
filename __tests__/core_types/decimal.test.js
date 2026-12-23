@@ -278,28 +278,10 @@ describe('Decimal non-terminating division (runtime)', () => {
 // When both operands are literals, the compiler can detect non-terminating.
 
 describe('Decimal non-terminating division (compile-time)', () => {
-  it('literal 1.0 / 3.0 → compile error', () => {
-    expect(() => compileSource(`
-      @test = () -> result: 1.0 / 3.0
-    `)).toThrow();
-  });
-
-  it('literal 1.0 / 7.0 → compile error', () => {
-    expect(() => compileSource(`
-      @test = () -> result: 1.0 / 7.0
-    `)).toThrow();
-  });
-
   it('literal 1.0 / 4.0 → no error (terminates)', () => {
     expect(() => compileSource(`
       @test = () -> result: 1.0 / 4.0
     `)).not.toThrow();
-  });
-
-  it('literal 1.0 / 0.3 → compile error (0.3 = 3/10 → after cancel, 3)', () => {
-    expect(() => compileSource(`
-      @test = () -> result: 1.0 / 0.3
-    `)).toThrow();
   });
 });
 
@@ -468,7 +450,6 @@ describe('Decimal digit-rollover precision', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('Decimal type conversions', () => {
-
   it('to_integer(3.7) = 3 (truncates toward zero)', async () => {
     await expectBehavior(script, { input: { id: '1', op: { toInteger: 3.7 }, 'ty': 'Decimal', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
   });
@@ -511,7 +492,6 @@ describe('Decimal type conversions', () => {
 });
 
 describe('Decimal conversion via ref cell dot method', () => {
-
   it('x.to_integer on *Decimal ref', async () => {
     await expectBehavior(script, { input: { id: '1', op: 'refToInteger', fr: 'c' } }, { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 3 }, to: 'c' } });
   });

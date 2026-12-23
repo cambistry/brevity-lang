@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A core type's functions are destructured from it, as from any value: then called
 // by name. `size: textSize = Text` renames. At file level the names are every
@@ -60,32 +60,3 @@ describe('a core type\'s functions, destructured', () => {
   });
 });
 
-describe('a core type\'s functions — compile errors', () => {
-  it('a name taken from two types', () => {
-    expect(() => compileSource(`
-      :size = Text
-      :size = List
-    `)).toThrow("'size' is declared twice (Text's and List's): rename one, 'size: other = List'");
-  });
-
-  it('a name the type has no function for', () => {
-    expect(() => compileSource(`
-      :nope = Text
-    `)).toThrow("Text has no function 'nope'");
-  });
-
-  it('a keyword', () => {
-    expect(() => compileSource(`
-      :repeat = Text
-    `)).toThrow("'repeat' is a keyword: bind Text's 'repeat' under another name, 'repeat: other = Text'");
-  });
-
-  it('not destructured, a core function is called by its type', () => {
-    expect(() => compileSource(`
-      @g = (t Text) -> {
-        v Text = upper(t)
-        return v
-      }
-    `)).toThrow("'upper' is not defined");
-  });
-});

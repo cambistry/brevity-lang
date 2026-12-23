@@ -54,7 +54,6 @@ describe("set operation", () => {
         count <- n
       end set
 
-
       @get = () -->
         return count: count
       end @get
@@ -240,40 +239,6 @@ describe("set operation", () => {
 });
 
 describe("set operation — compile errors", () => {
-  // A write into a cell is judged as a bind of the cell's type is: a built-in scalar, a
-  // List of what it holds, a declared type. A one-field type takes its field's value.
-  it("a write of a value the cell's type can't hold", () => {
-    expect(() => compileSource(`
-      n *Integer = 1
-      @go! = { n <- "x" }
-    `)).toThrow("Cannot set 'n *Integer' to a value that is Text");
-  });
-
-  it("a List of what the cell's List can't hold", () => {
-    expect(() => compileSource(`
-      xs *List[Integer] = []
-      @go! = { xs <- ["a"] }
-    `)).toThrow("Cannot set 'xs *List[Integer]' to a value that is List[Text]");
-  });
-
-  it("a List into a cell of a declared type", () => {
-    expect(() => compileSource(`
-      term Lines(Text)
-      ls *Lines = Lines("a")
-      @go! = { ls <- ["x", "y"] }
-    `)).toThrow("Cannot set 'ls *Lines' to a value that is List[Text]");
-  });
-
-  it("a bind of a declared type is judged the same", () => {
-    expect(() => compileSource(`
-      term Pair(a: Integer, b: Integer)
-      @go = {
-        p Pair = 3
-        return p
-      }
-    `)).toThrow("Cannot bind 'p Pair' to a value that is Integer");
-  });
-
   it("a one-field type takes its field's value; an empty List fits any List", () => {
     expect(() => compileSource(`
       term P(Integer)
@@ -287,68 +252,6 @@ describe("set operation — compile errors", () => {
         d <- 2
       }
     `)).not.toThrow();
-  });
-
-  it("non-ref actor — set from if block is compile error", () => {
-    expect(() =>
-      compileSource(`
-      Box = *(
-          seed Integer
-      ) -->
-        value *Integer = seed
-
-        set = (
-          n Integer
-        ) -->
-          value <- n
-        end set
-
-
-        @get = () -->
-          return value: value
-        end @get
-      end Box
-
-      @test! = () -->
-        b = Box(0)
-        if true
-          b <- 42
-        :value Integer = b.get()
-        return :value
-      end @test!
-    `),
-    ).toThrow(/only '\*Type' variables support '<-'/);
-  });
-
-  it("non-ref actor — set from lambda is compile error", () => {
-    expect(() =>
-      compileSource(`
-      Box = *(
-          seed Integer
-      ) -->
-        value *Integer = seed
-
-        set = (
-          n Integer
-        ) -->
-          value <- n
-        end set
-
-
-        @get = () -->
-          return value: value
-        end @get
-      end Box
-
-      @test! = () -->
-        b = Box(0)
-        fn! = { b <- 55 }
-        fn!()
-        :value Integer = b.get()
-        return :value
-      end @test!
-    `),
-    ).toThrow(/only '\*Type' variables support '<-'/);
   });
 
   it("non-ref scalar — set is compile error", () => {

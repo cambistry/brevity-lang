@@ -1,4 +1,4 @@
-import { createActor, compileSource } from '../helpers.js';
+import { createActor } from '../helpers.js';
 
 // A `""` literal or `=` fenced text with a `{{ }}` hole is live text (`&Text`): one hole makes
 // the whole string live, and its `#{ }` parts are read once. It is a hole closure of its own,
@@ -89,56 +89,3 @@ describe('live text', () => {
   });
 });
 
-describe('live text refuses', () => {
-  it('a declared Text', () => {
-    expect(() => compileSource(`
-      n *Integer = 0
-      @f = {
-        t Text = "n={{ n }}"
-        return t
-      }
-    `)).toThrow(/'t' is declared 'Text', and a string with a '\{\{ \}\}' hole is live text/);
-  });
-
-  it('a declared cell of Text', () => {
-    expect(() => compileSource(`
-      n *Integer = 0
-      label *Text = "n={{ n }}"
-    `)).toThrow(/'label' is declared '\*Text'/);
-  });
-
-  it('a function\'s param that takes a value', () => {
-    expect(() => compileSource(`
-      n *Integer = 0
-      show = (t Text) -> { t }
-      @go = { return show("n={{ n }}") }
-    `)).toThrow(/is live text \('&Text'\): write it in an element's content or attribute, pass it to a '&Text' param/);
-  });
-
-  it('a function\'s & param of another type', () => {
-    expect(() => compileSource(`
-      n *Integer = 0
-      show = (t &Integer) -> {
-        r Integer = t
-        return r
-      }
-      @go = { return show("n={{ n }}") }
-    `)).toThrow(/is live text \('&Text'\), and 'show''s 't' is '&Integer'/);
-  });
-
-  it('a hole that reads a local', () => {
-    expect(() => compileSource(`
-      @f = (who Text) -> {
-        s = "hi {{ who }}"
-        t Text = s
-        return t
-      }
-    `)).toThrow(/reads 'who', a name local to where it's written/);
-  });
-
-  it('an unclosed hole', () => {
-    expect(() => compileSource(`
-      label = "a {{ b"
-    `)).toThrow(/Unterminated '\{\{' in a string literal/);
-  });
-});

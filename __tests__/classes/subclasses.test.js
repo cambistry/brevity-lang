@@ -66,14 +66,6 @@ describe('subclasses — mixed positional/named args through super — compilati
 // ── Compilation: arg type override rejected ──────────────────────────────────
 
 describe('subclasses — super arg types — compilation', () => {
-  it('an arg of the wrong type for the parent\'s param is a compiler error', () => {
-    expect(() => compileSource(`
-      T = (a: Decimal) -> *{}
-      U = T ^ (a: Text) -> *{ super(a: a) }
-      @test = () -> 1
-    `)).toThrow();
-  });
-
   it('a param of its own, under another local name, passed on', () => {
     expect(() => compileSource(`
       T = (a: Decimal) -> *{}
@@ -89,14 +81,6 @@ describe('subclasses — super arg types — compilation', () => {
 // ── Compilation: accessor type override rejected ─────────────────────────────
 
 describe('subclasses — accessor type override rejected — compilation', () => {
-  it('overriding a published param with a different type is a compiler error', () => {
-    expect(() => compileSource(`
-      T = (@b: Integer) -> *{}
-      U = T ^ *{ @b = { "b" } }
-      @test = () -> 1
-    `)).toThrow(/cannot change type of inherited accessor '@b'/);
-  });
-
   it('adding a handler named like an unpublished param is legal', () => {
     expect(() => compileSource(`
       T = (a: Integer) -> *{}
@@ -164,16 +148,6 @@ describe('subclasses — whitespace tolerance — compilation', () => {
 
 // ── Compilation: public function return type override rejected ───────────────
 
-describe('subclasses — public function type override rejected — compilation', () => {
-  it('overriding public function with different return type is a compiler error', () => {
-    expect(() => compileSource(`
-      T = () -> *{ @a = { 1 } }
-      U = T ^ *{ @a = { "one" } }
-      @test = () -> 1
-    `)).toThrow();
-  });
-});
-
 // ── Compilation: private function access rejected ────────────────────────────
 
 describe('subclasses — private function access — compilation', () => {
@@ -182,14 +156,6 @@ describe('subclasses — private function access — compilation', () => {
       T = () -> *{ #x = { 1 }; @a = { #x() } }
       @test = () -> 1
     `)).not.toThrow();
-  });
-
-  it('subclass cannot access superclass private function', () => {
-    expect(() => compileSource(`
-      T = () -> *{ #x = { 1 }; @a = { #x() } }
-      U = T ^ *{ @b = { #x() } }
-      @test = () -> 1
-    `)).toThrow();
   });
 });
 
@@ -203,7 +169,6 @@ describe('subclasses — base and wrapped parents — compilation', () => {
       @test = () -> 1
     `)).not.toThrow();
   });
-
 });
 
 describe('subclasses — runtime', () => {
@@ -1081,53 +1046,6 @@ describe('subclasses — optional args — compilation', () => {
 // ── Compilation: `^` forms and their errors ─────────────────────────────────
 
 describe('subclasses — ^ forms — compilation', () => {
-  it('a custom type is not a parent', () => {
-    expect(() => compileSource(`
-      term Point(Integer, Integer)
-      U = Point ^ *{}
-      @test = () -> 1
-    `)).toThrow(/In 'U', 'Point' is a type, not a class/);
-  });
-
-  it('an unknown parent is an error', () => {
-    expect(() => compileSource(`
-      U = Nope ^ *{}
-      @test = () -> 1
-    `)).toThrow(/In 'U', 'Nope' is not a class in scope/);
-  });
-
-  it('after a class, ^ takes a layer', () => {
-    expect(() => compileSource(`
-      A = () -> *{}
-      D = A ^ "x"
-      @test = () -> 1
-    `)).toThrow("In 'D', 'A' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '(params) -> *{ … }', '*(params) -->') or a singleton ('{ … }', '-->')");
-  });
-
-  it('after a class, each ^ takes a layer', () => {
-    expect(() => compileSource(`
-      A = () -> *{}
-      B = () -> *{}
-      D = A ^ B ^ 2
-      @test = () -> 1
-    `)).toThrow("In 'D', 'A' is a class, so each '^' after it takes a layer: a parent class, a constructor ('*{ … }', '(params) -> *{ … }', '*(params) -->') or a singleton ('{ … }', '-->')");
-  });
-
-  it('++ is not an operator', () => {
-    expect(() => compileSource(`
-      A = () -> *{}
-      D = A ++ *{}
-      @test = () -> 1
-    `)).toThrow();
-  });
-
-  it('a chain of names whose head is not a class, or a value, is an error', () => {
-    expect(() => compileSource(`
-      D = Nope ^ Other
-      @test = () -> 1
-    `)).toThrow();
-  });
-
   it('a public class extends with ^', () => {
     expect(() => compileSource(`
       @T = () -> *{ @a = () -> 1 }

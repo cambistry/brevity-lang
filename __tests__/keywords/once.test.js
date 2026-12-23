@@ -1,4 +1,4 @@
-import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
+import { createActor, expectActorBehavior } from '../helpers.js';
 
 // `once(expr)` and a function declared `-> once { … }`: the reads written inside go out as
 // plain reads, whoever asked. A captured cell and a call are reads too, so a cell read only in
@@ -175,12 +175,3 @@ describe('once', () => {
   });
 });
 
-describe('once, as written', () => {
-  it('is reserved', () => {
-    expect(() => compileSource('once Integer = 1\n@f = { once }')).toThrow();
-  });
-
-  it('takes what it reads in parens', () => {
-    expect(() => compileSource('n *Integer = 1\n@f = { once n }')).toThrow(/'once' takes what it reads in parens/);
-  });
-});

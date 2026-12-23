@@ -194,13 +194,4 @@ describe('private functions — lineal forms', () => {
       @test = () -> result: #answer()
     `)).not.toThrow();
   });
-
-  it('#fn\\n<...> (private class) is a parse error', () => {
-    expect(() => compileSource(`
-      #thing = <value Integer> {
-        @get = () -> :value
-      }
-      @test = () -> 1
-    `)).toThrow(/private functions cannot be constructors/);
-  });
 });

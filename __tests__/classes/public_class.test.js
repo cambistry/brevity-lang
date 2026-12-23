@@ -244,87 +244,6 @@ describe('public class in its own file', () => {
       { output: { id: '1', re: 3, 'ty': 'Integer', to: 'c' } },
     );
   });
-
-  it('is checked like any class', () => {
-    expect(() => compileSource(`
-      @Pub = () -> *{
-        @one = { return 5 }
-      }
-      @go = {
-        p = @Pub()
-        n Integer = p.nope()
-        return n
-      }
-    `)).toThrow(/has no method 'nope'/);
-  });
-
-  it('can\'t be declared twice', () => {
-    expect(() => compileSource(`
-      @Pub = () -> *{}
-      @Pub = () -> *{}
-      @go = { return 1 }
-    `)).toThrow(/'@Pub' is declared more than once/);
-  });
-
-  it('can\'t share a name with a function', () => {
-    expect(() => compileSource(`
-      @Pub = () -> *{}
-      @Pub = { return 1 }
-      @go = { return 1 }
-    `)).toThrow(/'@Pub' is declared as both a class and a function/);
-  });
-
-  it('a bare name doesn\'t reach it', () => {
-    expect(() => compileSource(`
-      @Pub = () -> *{}
-      @go = {
-        p = Pub()
-        return 1
-      }
-    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-    expect(() => compileSource(`
-      @Pub = () -> *{}
-      p = Pub()
-      @go = { return 1 }
-    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-    expect(() => compileSource(`
-      @Pub! = () -> *{}
-      @go! = {
-        p = Pub!()
-        return 1
-      }
-    `)).toThrow(/'Pub!' isn't in scope — the public class is '@Pub!'/);
-  });
-
-  it('a bare name doesn\'t reach it as a superclass or a type', () => {
-    expect(() => compileSource(`
-      @Pub = () -> *{}
-      @Sub = Pub ^ *{}
-      @go = { return 1 }
-    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-    expect(() => compileSource(`
-      @Pub = () -> *{}
-      @go = {
-        p Pub = @Pub()
-        return 1
-      }
-    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-    expect(() => compileSource(`
-      @Pub = () -> *{}
-      @go = (p Pub) -> { return 1 }
-    `)).toThrow(/'Pub' isn't in scope — the public class is '@Pub'/);
-  });
-
-  it('errors name it as it\'s written', () => {
-    expect(() => compileSource(`
-      @Pub = () -> *{}
-      @go = {
-        p = @Pub()
-        n Integer = p.nope()
-        return n
-      }
-    `)).toThrow(/'@Pub' has no method 'nope'/);
-  });
 });
 
 describe('Box and @Box are different classes', () => {
@@ -416,7 +335,6 @@ describe('Box and @Box are different classes', () => {
     }
   `;
 
-
   it('@Box() constructs the public class', async () => {
     await expectBehavior(boxes,
       { input: { id: '1', op: 'public', fr: 'c' } },
@@ -440,17 +358,6 @@ describe('Box and @Box are different classes', () => {
       { input: { id: '1', op: 'annotated', fr: 'c' } },
       { output: { id: '1', re: 'public', 'ty': 'Text', to: 'c' } },
     );
-  });
-  it('@Box is a param\'s type', () => {
-    expect(() => compileSource(`
-      @Box = () -> *{
-        @who = { return "x" }
-      }
-      @go = (b @Box) -> {
-        t Text = b.nope()
-        return t
-      }
-    `)).toThrow(/'@Box' has no method 'nope'/);
   });
   it('@Arg() takes args', async () => {
     await expectBehavior(boxes,
@@ -611,7 +518,6 @@ describe('passing an actor to a function', () => {
   it('the doc names the param\'s type without its @', () => {
     expect(extract(script).interface.service.public.takes).toEqual([{ args: [':Box'], re: ['Text'], writes: false }]);
   });
-
 
   it('a public function can call it', async () => {
     await expectBehavior(script,

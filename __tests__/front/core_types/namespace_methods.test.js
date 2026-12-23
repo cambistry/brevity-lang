@@ -1,0 +1,34 @@
+import { compileTree } from '../helpers.js';
+
+describe('namespace methods — what a builtin answers', () => {
+  it('a method it does not have', () => {
+    expect(() => compileTree('@go = () -> Text.nope("hi")\n')).toThrow("'Text' has no method 'nope'");
+  });
+
+  it('in an assignment', () => {
+    expect(() => compileTree('@go = {\n  x Text = Text.nope("hi")\n  return x\n}\n')).toThrow("'Text' has no method 'nope'");
+  });
+
+  it('on a number namespace', () => {
+    expect(() => compileTree('@go = () -> Integer.nope(1)\n')).toThrow("'Integer' has no method 'nope'");
+  });
+
+  it('a member read without a call names one of its methods too', () => {
+    expect(() => compileTree('@go = {\n  x = List.zork\n  return x\n}\n')).toThrow("'List' has no method 'zork'");
+  });
+
+  it('a member read without a call is one that takes no argument', () => {
+    expect(() => compileTree('@go = (l List) -> {\n  x Anything = List.first + (l)\n  return x\n}\n')).toThrow("'List.first' takes arguments: 'List.first(…)'");
+  });
+
+  it('a bang is part of the name', () => {
+    expect(() => compileTree('@go! = {\n  t *Text = "hi"\n  x Text = Text.upper!(t)\n  return x\n}\n')).toThrow("'Text' has no method 'upper!'");
+  });
+});
+
+describe('namespace methods — a name the file binds', () => {
+  it('a param named like a namespace', () => {
+    // The param, not the namespace: an Integer, which has no methods.
+    expect(() => compileTree('@go = (Math Integer) -> Math.nope(1)\n')).toThrow("'Math.nope(…)': an Integer has no method 'nope'");
+  });
+});

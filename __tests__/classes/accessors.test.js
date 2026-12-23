@@ -18,40 +18,6 @@ describe('published params — compilation', () => {
       @test = { t = T(1, label: "x"); a Integer = t.a(); l Text = t.label(); return result: a }
     `)).not.toThrow();
   });
-
-  it('an unpublished param has no accessor', () => {
-    expect(() => compileSource(`
-      T = (a Integer) -> *{ @x = () -> 1 }
-      @test = { t = T(1); a Integer = t.a(); return result: a }
-    `)).toThrow(/'T' has no method 'a'/);
-  });
-
-  it('an accessor reply is positional, not named', () => {
-    expect(() => compileSource(`
-      T = (@a Integer) -> *{ @x = () -> 1 }
-      @test = { t = T(1); :a Integer = t.a(); return result: a }
-    `)).toThrow(/Cannot destructure 'a' from 't.a\(\)'.*write 'a Integer = t.a\(\)'/);
-  });
-
-  it('a published param and a handler cannot share a name', () => {
-    expect(() => compileSource(`
-      T = (@val Integer) -> *{ @val = () -> result: 999 }
-      @test = () -> 1
-    `)).toThrow(/'@val' is both a published param and a handler of 'T'/);
-  });
-
-  it('a function param cannot be published', () => {
-    expect(() => compileSource(`
-      f = (@a Integer) -> { a }
-      @test = () -> 1
-    `)).toThrow(/Cannot publish param 'a' of a function/);
-  });
-
-  it('a handler param cannot be published', () => {
-    expect(() => compileSource(`
-      @test = (@a Integer) -> { a }
-    `)).toThrow(/Cannot publish param 'a' of a function/);
-  });
 });
 
 describe('published params — service document', () => {

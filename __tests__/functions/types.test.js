@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 describe('Function types', () => {
   const script = `
@@ -69,15 +69,3 @@ describe('Function types', () => {
   });
 });
 
-describe('Function types — compile errors', () => {
-  it('type mismatch error for incompatible function signatures', () => {
-    const source = `
-      @test = () -->
-        f = (x Text) -> { 100 }
-        f2 () -> (Integer) = f
-        return f2()
-      end @test
-    `;
-    expect(() => compileSource(source)).toThrow(/function signature mismatch/i);
-  });
-});

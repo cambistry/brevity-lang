@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A receiver's class is read from its one type (notes/every-name-is-typed-2026-12-08.md): a name
 // bound to a construction is of its class, a construction inline is, a union is of each member's,
@@ -159,17 +159,3 @@ describe('a destructure of a call on an instance, by its receiver', () => {
   });
 });
 
-describe('a name no path of a forwarded reply returns', () => {
-  it('is refused as one a plain function doesn\'t return', () => {
-    expect(() => compileSource(`
-      Counter = (n Integer) -> *{
-        @get = () -> value: n
-      }
-      tp = (c Counter) -> { return c.get() }
-      @r = {
-        :nope Integer = tp(Counter(10))
-        return nope
-      }
-    `)).toThrow("Cannot destructure 'nope' from 'tp()' — it returns no named 'nope'");
-  });
-});

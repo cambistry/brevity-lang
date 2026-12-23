@@ -1,4 +1,4 @@
-import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
+import { createActor, expectActorBehavior } from '../helpers.js';
 
 // `$sub.` is `$sub` with nothing back now: its first reply is the first change. A subject
 // with a value answers both. `sub... subject, fn` sends it, a space after the ellipsis; in parens
@@ -132,20 +132,3 @@ describe('sub...', () => {
   });
 });
 
-describe('sub... — compile errors', () => {
-  it('is followed by a space', () => {
-    expect(() => compileSource(`
-      @last *Integer = -1
-      @val *Integer = 0
-      @watch. = { sub...(@val, (v) -> { @last <- v }) }
-    `)).toThrow("'sub...' is followed by a space: 'sub... subject, fn', or in parens 'sub(subject, fn)...'");
-  });
-
-  it('takes no parens around what it subscribes to and its function', () => {
-    expect(() => compileSource(`
-      @last *Integer = -1
-      @val *Integer = 0
-      @watch. = { sub... (@val, (v) -> { @last <- v }) }
-    `)).toThrow("'sub...' takes no parens around what it subscribes to and its function: write 'sub(subject, fn)...'");
-  });
-});

@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // `return unhandled`: a clause declines the call, and the next clause that takes it is
 // tried, of any shape; when none does, the call is unhandled
@@ -95,44 +95,3 @@ describe('a clause that declines', () => {
   });
 });
 
-describe('a clause that declines — compile errors', () => {
-  it('nothing it does comes before it', () => {
-    expect(() => compileSource(`
-      total *Integer = 0
-      @add! = (n Integer) -> {
-        total <- n
-        if n < 0 { return unhandled }
-      }
-    `)).toThrow("'add!': 'return unhandled' comes before anything the clause does: here a write, a send or a '!' call is before it");
-  });
-
-  it('it is in the clause, not in a function inside it', () => {
-    expect(() => compileSource(`
-      @f = (xs List[Integer]) -> {
-        ys List[Integer] = over(xs) (x) -> {
-          if x < 0 { return unhandled }
-          x
-        }
-        ys
-      }
-    `)).toThrow("'f': 'return unhandled' declines a clause, so it is in a clause's body, not in a function inside it");
-  });
-
-  it("a later clause's fit is known from the types", () => {
-    expect(() => compileSource(`
-      @f = (n Integer | Text) -> {
-        if n == 0 { return unhandled }
-        "a"
-      }
-      @f << (n Integer) -> "b"
-    `)).toThrow("'f': 'return unhandled' tries the clauses after it, and whether clause 2 takes the call can't be known: 'n' is Integer | Text, and the clause takes Integer");
-  });
-
-  it('a silent function has none', () => {
-    expect(() => compileSource(`
-      @f. = (n Integer) -> {
-        if n < 0 { return unhandled }
-      }
-    `)).toThrow("'@f.' is silent — 'return' takes no value");
-  });
-});

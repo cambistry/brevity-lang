@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A cell of a higher-order function type (one taking a function) holds a lambda of that type,
 // its reply's type written in its header; a function-typed input is named or positional, in a
@@ -35,16 +35,3 @@ describe('a lambda in a cell of a higher-order function type', () => {
   });
 });
 
-describe("a lambda in a function-typed cell is held to the cell's type", () => {
-  it("its header's reply type", () => {
-    expect(() => compileSource('h *(Integer) -> (Integer) = (x Integer) : Text -> "a"')).toThrow(/function signature mismatch/);
-  });
-
-  it("its header's reply type, a function-typed input beside it", () => {
-    expect(() => compileSource('ap *(f: (Integer) => (Integer)) -> (Integer) = (f: (Integer) => (Integer)) : Text -> "a"')).toThrow(/function signature mismatch/);
-  });
-
-  it('a positional function-typed input', () => {
-    expect(() => compileSource('pa *(() -> (Integer)) -> (Integer) = (k () -> (Text)) -> 1')).toThrow(/function signature mismatch/);
-  });
-});

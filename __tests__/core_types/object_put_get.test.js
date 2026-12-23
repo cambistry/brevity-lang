@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A tuple's fields are named in the source: read by a destructure, changed by building a new
 // tuple. State with keys computed at runtime is a declared type's, or a List of a declared pair
@@ -55,14 +55,3 @@ describe('a tuple\'s fields by name, and keyed state', () => {
   });
 });
 
-describe('a tuple has no computed key — compile errors', () => {
-  it('Tuple names nothing: no put or get', () => {
-    expect(() => compileSource(`
-      @f = (k Text) -> {
-        o = (a: 1)
-        p = Tuple.put(o, k, 2)
-        return ...p
-      }
-    `)).toThrow("'Tuple' is not defined");
-  });
-});

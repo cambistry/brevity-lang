@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // Inside `( )` and `[ ]`, a line break separates items as a comma does. A line that
 // ends in an operator continues on the next; otherwise the next line is a new item,
@@ -94,13 +94,3 @@ describe('line breaks in brackets', () => {
   });
 });
 
-describe('line breaks in brackets — compile errors', () => {
-  it('a next line starting with . is a new item, not a member call', () => {
-    expect(() => compileSource(`
-      @f = (t Text) -> [
-        t
-        .size()
-      ]
-    `)).toThrow();
-  });
-});

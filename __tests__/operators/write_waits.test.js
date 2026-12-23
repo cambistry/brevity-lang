@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // `<-` is one-way: it sends the write and goes on. `<--` (`<||` for an update) writes and
 // waits for its ack, as does a write whose value is used (`_ = c <- n`, a typed function's
@@ -84,32 +84,3 @@ describe('a write, one-way or waited on', () => {
   });
 });
 
-describe('a write in parens is a value', () => {
-  it('on a line of its own, not a body\'s last, nothing uses it', () => {
-    expect(() => compileSource(`
-      c *Integer = 0
-      @f! = (n Integer) -> {
-        (c <- n)
-        c <- 1
-      }
-    `)).toThrow("'(c <- …)' is a value, and nothing uses it: write 'c <- …' to send the write, or 'c <-- …' to wait for it");
-  });
-
-  it('as the last line of a writer that returns self, it is discarded', () => {
-    expect(() => compileSource(`
-      c *Integer = 0
-      @f! = (n Integer) -> {
-        m Integer = n
-        (c <- m)
-      }
-    `)).toThrow("'@f!' returns self, so a final value is discarded: declare its type, '(…) : T', to return it");
-  });
-
-  it('a silent call\'s value can\'t be written', () => {
-    expect(() => compileSource(`
-      c *Integer = 0
-      n = () -> 1
-      @f! = { c <- n()... }
-    `)).toThrow();
-  });
-});

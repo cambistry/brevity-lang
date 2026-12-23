@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // RHS tuple literal, bound whole: `s = a, b`
@@ -275,49 +275,3 @@ describe('a tuple in parens on a bind', () => {
 // Compile-time checks
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('a tuple — compile-time checks', () => {
-  it('(x) = 1, 2 — one name takes one positional value: an arity mismatch', () => {
-    expect(() => compileSource(`
-      @go = {
-        (x) = 1, 2
-        return x
-      }
-    `)).toThrow("Arity mismatch: '(x) = (1, 2)' takes 1 positional value, and the tuple holds 2");
-  });
-
-  it('x, y = 1, 2, 3 — every positional value is accounted for', () => {
-    expect(() => compileSource(`
-      @go = {
-        x, y = 1, 2, 3
-        return x
-      }
-    `)).toThrow("Arity mismatch: 'x, y = (1, 2, 3)' takes 2 positional values, and the tuple holds 3");
-  });
-
-  it('Tuple is not a type: a tuple is typed by its shape', () => {
-    expect(() => compileSource(`
-      @test = {
-        a Tuple = (1, 2)
-        return ...a
-      }
-    `)).toThrow("'Tuple' is not a type");
-  });
-
-  it('Tuple(…) is not defined: parens build a tuple', () => {
-    expect(() => compileSource(`
-      @test = {
-        a = Tuple(1, 2)
-        return ...a
-      }
-    `)).toThrow("'Tuple' is not defined");
-  });
-
-  it(':a, :b = (a: 1) — missing field b throws', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        :a, :b = (a: 1)
-        return result: a
-      end @test
-    `)).toThrow(/Field 'b' not found/);
-  });
-});

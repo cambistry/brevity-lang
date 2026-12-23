@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A literal takes the numeric type declared where it's written, when that type is at least as
 // wide as its own: an Integer literal a Decimal or a Float, a Decimal literal a Float
@@ -211,83 +211,3 @@ describe('an if of literals written where a wider type is declared', () => {
   });
 });
 
-describe('a literal where a narrower type is declared', () => {
-  it('is refused in a bind', () => {
-    expect(() => compileSource(`
-      @f = {
-        x Integer = 1.5
-        return x
-      }
-    `)).toThrow("Cannot bind 'x Integer' to a value that is Decimal");
-  });
-
-  it('is refused in a default', () => {
-    expect(() => compileSource(`
-      @f = (x Integer = 1.5) -> { return x }
-    `)).toThrow("Param 'x': its default is a Decimal, and it takes an Integer");
-  });
-
-  it('is refused in a return', () => {
-    expect(() => compileSource(`
-      @f = () : Integer -> { return 1.5 }
-    `)).toThrow("'@f' declares 'Integer', and a path returns Decimal");
-  });
-
-  it('is refused in an arg', () => {
-    expect(() => compileSource(`
-      g = (x Integer) -> { return x }
-      @f = { return g(1.5) }
-    `)).toThrow("'g()' positional arg 1: 'Decimal' is not assignable to 'Integer'");
-  });
-
-  it('is refused in a term\'s field', () => {
-    expect(() => compileSource(`
-      term T(x: Integer)
-      @f = { return T(x: 1.5) }
-    `)).toThrow("Type construction 'T(...)' named arg 'x': 'Decimal' is not assignable to 'Integer'");
-  });
-
-  it('a Float literal goes into no other type', () => {
-    expect(() => compileSource(`
-      @f = {
-        x Decimal = 1.5e0
-        return x
-      }
-    `)).toThrow("Cannot bind 'x Decimal' to a value that is Float");
-  });
-
-  it('is refused in an if of literals, as each branch\'s literal would be', () => {
-    expect(() => compileSource(`
-      @f = (c Boolean) -> {
-        x Integer = if (c) 1 else 2.5
-        return x
-      }
-    `)).toThrow("Cannot bind 'x Integer' to a value that can be Integer | Decimal");
-  });
-
-  it('is refused in an arg of an if of literals', () => {
-    expect(() => compileSource(`
-      g = (x Integer) -> { return x }
-      @f = (c Boolean) -> g(if (c) 1 else 2.5)
-    `)).toThrow("'g()' positional arg 1: 'Integer | Decimal' is not assignable to 'Integer'");
-  });
-
-  it('is refused in a return of an if of literals', () => {
-    expect(() => compileSource(`
-      @f = (c Boolean) : Decimal -> if (c) 1 else 2.5e0
-    `)).toThrow("'@f' declares 'Decimal', and a path returns Integer | Float");
-  });
-
-  it('is refused in a cell write of an if of literals', () => {
-    expect(() => compileSource(`
-      x *Integer = 0
-      @f. = (c Boolean) -> { x <- if (c) 1 else 2.5 }
-    `)).toThrow("Cannot set 'x *Integer' to a value that is Integer | Decimal");
-  });
-
-  it('is refused in a default of an expression of literals', () => {
-    expect(() => compileSource(`
-      @f = (x Integer = 1 + 0.5) -> { return x }
-    `)).toThrow("Param 'x': its default is a Decimal, and it takes an Integer");
-  });
-});

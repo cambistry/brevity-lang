@@ -31,18 +31,6 @@ describe('Type | null — valid syntax', () => {
   });
 });
 
-describe('Type | null — a plural is not a type', () => {
-  it('Integers | null throws', () => {
-    expect(() => compileSource(`@test = { x Integers | null = null; return result: 0 }\n`))
-      .toThrow();
-  });
-
-  it('Texts | null throws', () => {
-    expect(() => compileSource(`@test = { x Texts | null = null; return result: 0 }\n`))
-      .toThrow();
-  });
-});
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // Type | null runtime behaviour
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -133,19 +121,6 @@ describe('T? — the same type as T | null', () => {
       }
     `)).not.toThrow();
   });
-
-  it('a `?` after a type argument is the type\'s only when it follows the bracket', () => {
-    expect(() => compileSource('c *List[Text] ? = null\n')).toThrow();
-  });
-
-  it('`as T??` reads as a nullable type and a stray `?`', () => {
-    expect(() => compileSource(`
-      @f = (y Text) -> {
-        x Text? = null as Text?? y
-        return 1
-      }
-    `)).toThrow("Expected a line break or ';' after a statement, got QUESTION (line 3)");
-  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -188,30 +163,13 @@ describe('General unions — valid syntax', () => {
       end @pick
     `)).not.toThrow();
   });
-
-  it('a plural in a multi-member union', () => {
-    expect(() => compileSource(`@test = { x Integers | Text = 1; return result: 0 }\n`))
-      .toThrow();
-  });
 });
 
 // After a `|`, any type a name may hold: a function type, as before it. A tuple shape types no
 // name, alone or in a union (notes/a-tuple-shape-types-only-a-function-2026-12-16.md).
 describe('General unions — a member after the bar is any type', () => {
-  it('a tuple, in a param: refused', () => {
-    expect(() => compileSource(`@f = (x Integer | (Integer, Integer)) -> 1\n`)).toThrow("a name isn't typed by a tuple shape");
-  });
-
-  it('a structure, in a cell: refused', () => {
-    expect(() => compileSource(`c *Integer | (a: Integer, b: Text) = 1\n@get = () -> 1\n`)).toThrow("a name isn't typed by a tuple shape");
-  });
-
   it('a function type, in a cell', () => {
     expect(() => compileSource(`f *Integer | (Integer) -> (Integer) = 1\n@get = () -> 1\n`)).not.toThrow();
-  });
-
-  it('a tuple, in a local: refused', () => {
-    expect(() => compileSource(`@test = { x Integer | (Integer, Integer) = 1; return result: 0 }\n`)).toThrow("a name isn't typed by a tuple shape");
   });
 
   it('a tuple, in a header\'s return type, either side of the bar', () => {
@@ -249,17 +207,6 @@ describe('General unions — call-site assignability', () => {
         return :result
       end @test
     `)).not.toThrow();
-  });
-
-  it('Boolean literal is rejected by Integer | Text', () => {
-    expect(() => compileSource(`
-      take = (x Integer | Text) -> result: x as Integer | Text
-      @test = () -->
-        :result = take(true)
-        return :result
-      end @test
-    `))
-      .toThrow(/'Boolean' is not assignable to 'Integer \| Text'/);
   });
 });
 

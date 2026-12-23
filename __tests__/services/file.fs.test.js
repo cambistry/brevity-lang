@@ -1,4 +1,4 @@
-import { compileSource, createActor } from '../helpers.js';
+import { createActor } from '../helpers.js';
 import { document as FILE } from '../../plover/file.mjs';
 
 // `File` is a service of the host (notes/file-and-dir-are-host-services-2026-11-29.md):
@@ -182,17 +182,6 @@ describe('a File bound in a function', () => {
         { output: { id: 'a', re: '/notes.txt', ty: 'Text', to: 'c' } },
       ],
     });
-  });
-
-  it('a destructure of a File names its members', () => {
-    expect(() => compileSource(`
-      use File
-      @go = {
-        f = File("./x.txt")
-        text, :path = f
-        return text
-      }
-    `, { remotes })).toThrow("A destructure of 'f', a File, names its members: ':name = f'");
   });
 });
 

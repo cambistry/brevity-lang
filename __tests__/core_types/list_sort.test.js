@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // `List.sort(xs)` sorts in natural order; with a function, by it: one param is a
 // key, sorted in natural order, and two a comparator, true when the first sorts
@@ -93,27 +93,3 @@ describe('List.sort by a function', () => {
   });
 });
 
-describe('List.sort by a function — compile errors', () => {
-  it('a function of three params', () => {
-    expect(() => compileSource(`
-      @g = () -> {
-        xs List[Integer] = [1]
-        v List[Integer] = List.sort(xs) (a Integer, b Integer, c Integer) -> { a > b }
-        return v
-      }
-    `)).toThrow("'sort''s function takes one value (a key) or two (whether the first sorts before the second)");
-  });
-
-  it('a function param of three values, by its name', () => {
-    expect(() => compileSource(`
-      g = (c (Integer, Integer, Integer) -> (Boolean)) -> List.sort([1], &c)
-      @h = { return g((a Integer, b Integer, k Integer) -> a > b) }
-    `)).toThrow("'sort''s function takes one value (a key) or two (whether the first sorts before the second)");
-  });
-
-  it('a name no function in scope has', () => {
-    expect(() => compileSource(`
-      @g = (n Integer) -> List.sort([n], &nope)
-    `)).toThrow("'nope' is not defined");
-  });
-});

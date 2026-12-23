@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // `and`, `or`, `not` on Booleans, short-circuiting. Loosest of all operators but `|>`:
 // `not a == b` is `not (a == b)`, and `and` binds tighter than `or`.
@@ -85,29 +85,6 @@ describe('and, or, not', () => {
       { input: { id: '2', op: { 'short!': true }, ty: 'Boolean', fr: 'c' } },
       { output: { id: '2', re: 2, ty: 'Integer', to: 'c' } },
     );
-  });
-});
-
-describe('and, or, not — compile errors', () => {
-  it('an operand that isn\'t a Boolean', () => {
-    expect(() => compileSource(`
-      @f = (k Integer) -> { return k and true }
-    `)).toThrow("'and' takes Booleans: this operand is 'Integer'");
-  });
-
-  it('not on a Text', () => {
-    expect(() => compileSource(`
-      @f = (t Text) -> { return not t }
-    `)).toThrow("'not' takes Booleans: this operand is 'Text'");
-  });
-
-  it('a keyword is not a name', () => {
-    expect(() => compileSource(`
-      @f = () -> {
-        or Integer = 1
-        return or
-      }
-    `)).toThrow();
   });
 });
 

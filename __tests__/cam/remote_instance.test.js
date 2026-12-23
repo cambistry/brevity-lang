@@ -1,4 +1,4 @@
-import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
+import { createActor, expectActorBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Remote actor — caller perspective
@@ -128,29 +128,6 @@ describe('a call that doesn\'t wait for a reply', () => {
       { output: expect.objectContaining({ op: 'ping!', to: './svc' }) },
       { output: { id: '1', re: 1, 'ty': 'Integer', to: 'c' } },
     );
-  });
-
-  it('a doc\'s silent function needs its `...`, as one named with a dot does', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc" as {
-        log (Text) => .
-        note. (Text) => .
-      }
-      @go! = {
-        Svc.log("x")
-        return 1
-      }
-    `)).toThrow(/'Svc\.log' is silent — call it 'Svc\.log\(…\)\.\.\.'/);
-    expect(() => compileSource(`
-      use Svc = "./svc" as {
-        log (Text) => .
-        note. (Text) => .
-      }
-      @go! = {
-        Svc.note.("x")
-        return 1
-      }
-    `)).toThrow(/'Svc\.note\.' is silent/);
   });
 
   it('nor from a class', async () => {

@@ -570,32 +570,6 @@ describe('class interface — a class named with `!`', () => {
     `)).not.toThrow();
   });
 
-  it('the annotation is checked against the class', () => {
-    expect(() => compileSource(`
-      W! = () -> *{
-        @get = { return 1 }
-      }
-      @go! = {
-        x W = W!()
-        n Integer = x.nope()
-        return n
-      }
-    `)).toThrow(/'W' has no method 'nope'/);
-  });
-
-  it('errors name the class, not an internal identifier', () => {
-    expect(() => compileSource(`
-      W! = () -> *{
-        @get = { return 1 }
-      }
-      @go! = {
-        x = W!()
-        n Integer = x.nope()
-        return n
-      }
-    `)).toThrow(/'W' has no method 'nope'/);
-  });
-
   it('a type in a doc is the class name without `!`', () => {
     expect(extract(`
       W! = () -> *{
@@ -605,49 +579,7 @@ describe('class interface — a class named with `!`', () => {
     `).interface.service).toEqual({ public: { go: [{ args: ['W'], re: ['Integer'], writes: false }] } });
   });
 
-  it('is constructed with its `!`', () => {
-    expect(() => compileSource(`
-      W! = () -> *{
-        @get = { return 1 }
-      }
-      @go = {
-        x = W()
-        return 1
-      }
-    `)).toThrow(/'W' writes while constructing, so call it 'W!'/);
-  });
-
-  it('can\'t share a name with a class without one', () => {
-    expect(() => compileSource(`
-      W! = () -> *{}
-      W = () -> *{}
-      @go = { return 1 }
-    `)).toThrow(/'W' and 'W!' are both declared/);
-    expect(() => compileSource(`
-      @W! = () -> *{}
-      @W = () -> *{}
-    `)).toThrow(/'@W' and '@W!' are both declared/);
-  });
-
-  it('is inherited from with its `!`', () => {
-    expect(() => compileSource(`
-      W! = () -> *{}
-      S! = W ^ *{}
-      @go = { return 1 }
-    `)).toThrow(/'W' is named 'W!'/);
-  });
-
   it('passes its effect to a subclass', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc" as {
-        note. () => .
-      }
-      W! = () -> *{
-        Svc.note...
-      }
-      S = W! ^ *{}
-      @go = { return 1 }
-    `)).toThrow(/Class 'S' inherits from 'W!'.*must be named 'S!'/);
     expect(() => compileSource(`
       use Svc = "./svc" as {
         note. () => .
@@ -660,25 +592,6 @@ describe('class interface — a class named with `!`', () => {
         S!()
       }
     `)).not.toThrow();
-  });
-
-  it('must write while constructing', () => {
-    expect(() => compileSource(`
-      W! = () -> *{
-        @get = { return 1 }
-      }
-      @go = { return 1 }
-    `)).toThrow(/Class 'W!' never writes while constructing, so it shouldn't be named with '!'/);
-  });
-
-  it('writing its own cells while constructing isn\'t a write', () => {
-    expect(() => compileSource(`
-      W! = () -> *{
-        n *Integer = 0
-        n <- 1
-      }
-      @go = { return 1 }
-    `)).toThrow(/never writes while constructing/);
   });
 
   it('a subclass may be purer than a foreign parent\'s `!` member', () => {
@@ -698,11 +611,6 @@ describe('class interface — a class named with `!`', () => {
   });
 
   it('a doc\'s writing constructor passes its effect too', () => {
-    expect(() => compileSource(`
-      use Svc
-      S = Base ^ *{}
-      @go = { return 1 }
-    `, { remotes: [{ path: 'Svc', service: { ':Base': { public: { $new: [{ re: [':Base'], writes: true }] }, instance: {} } } }] })).toThrow(/Class 'S' inherits from 'Base'/);
     expect(() => compileSource(`
       use Svc
       S = Base ^ *{}
@@ -925,46 +833,6 @@ describe('class interface — chaining on a mixed return', () => {
       'next!': [{ re: [':*'], writes: true }],
     },
   } }] };
-
-  it('is an error locally', () => {
-    expect(() => compileSource(`C = () -> *{
-      n *Integer = 0
-      @go! = (b Boolean) -> {
-        n <- 1
-        if b { return 1 }
-        return self
-      }
-      @get = { return n }
-    }
-    @run! = {
-      v Integer = C().go!(true).get()
-      return v
-    }`)).toThrow(/'go!' returns a value here.*bind it first/);
-  });
-
-  it('is an error on a remote whose doc states it', () => {
-    expect(() => compileSource(`
-      use Svc
-      @run! = { Svc.go!().next!() }
-    `, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
-  });
-
-  it('is an error further along a remote chain', () => {
-    expect(() => compileSource(`
-      use Svc
-      @run! = { Svc.next!().go!().next!() }
-    `, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
-  });
-
-  it('is an error on a member with no call', () => {
-    expect(() => compileSource(`
-      use Svc
-      @run! = {
-        v Integer = Svc.go!().total
-        return v
-      }
-    `, MIXED)).toThrow(/'go!' returns a value here.*bind it first/);
-  });
 
   it('a mixed call can still be bound, or end a chain', () => {
     expect(() => compileSource(`

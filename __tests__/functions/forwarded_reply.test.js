@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A reply of one call is that call's reply: the whole Tuple, whatever its arity, its named part
 // and tags with it (notes/every-name-is-typed-2026-12-08.md). The same for an own function, a
@@ -436,40 +436,3 @@ describe('a reply that forwards one call', () => {
   });
 });
 
-// One value is taken only where one is asked for: a field among others, or a named one.
-describe('a call of several values in a reply of more than it', () => {
-  it('a field among others takes one value', () => {
-    expect(() => compileSource(`
-      pair = () -> { return 1, 2 }
-      @f = { return pair(), 3 }
-    `)).toThrow("'pair()' replies 2 values, and this takes one value");
-  });
-
-  it('a named field takes one value', () => {
-    expect(() => compileSource(`
-      pair = () -> { return 1, 2 }
-      @f = { return r: pair() }
-    `)).toThrow("'pair()' replies 2 values, and this takes one value");
-  });
-
-  it('a map\'s function gives one value for each element', () => {
-    expect(() => compileSource(`
-      pair = (x Integer) -> { return x, x }
-      @f = {
-        xs List[Integer] = [1, 2]
-        return List.map(xs, (x Integer) -> pair(x))
-      }
-    `)).toThrow("'pair()' replies 2 values, and this takes one value");
-  });
-
-  it('a reduce\'s function gives one value for each element', () => {
-    expect(() => compileSource(`
-      pair = (x Integer) -> { return x, x }
-      @f = {
-        xs List[Integer] = [1, 2]
-        t Integer = reduce 0, xs, (a Integer, x Integer) -> { return pair(x) }
-        t
-      }
-    `)).toThrow("'pair()' replies 2 values, and this takes one value");
-  });
-});

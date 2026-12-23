@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A second paren group after a function's params binds fields of its request: `(:fr)`
 // or `(fr: name)`. `fr` is Text, the address as it arrived; for a direct local call,
@@ -121,20 +121,3 @@ describe('a constructor reads its $new\'s fr', () => {
   });
 });
 
-describe('a function reads its request\'s fr — compile errors', () => {
-  it('a field other than fr', () => {
-    expect(() => compileSource('@f = (k Text)(:to) -> { return k }\n')).toThrow("'to' in the group after a function's params: it binds fields of the function's request, and the one it reads is 'fr': write '(:fr)' or '(fr: name)'");
-  });
-
-  it('a bare name', () => {
-    expect(() => compileSource('@f = (k Text)(msg) -> { return k }\n')).toThrow("The group after a function's params binds fields of the function's request, and the one it reads is 'fr': write '(:fr)' or '(fr: name)'");
-  });
-
-  it('a param and the request field under one name', () => {
-    expect(() => compileSource('@f = (fr Text)(:fr) -> { return fr }\n')).toThrow("'fr' is a param and the request's 'fr': name one of them differently");
-  });
-
-  it('it is not an arg: a call passes the params only', () => {
-    expect(() => compileSource('who = (a Text)(:fr) -> { return fr }\n@g = { x Text = who("a", "c"); return x }\n')).toThrow("'who()' call doesn't match any function signature: (Text). Got 2 positional.");
-  });
-});

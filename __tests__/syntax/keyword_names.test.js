@@ -1,6 +1,5 @@
 import { compileSource, expectBehavior, createActor } from '../helpers.js';
 import { KEYWORDS } from '../../src/lexer.js';
-import { KEYWORD_ENTRIES } from '../../src/parser.js';
 
 // A keyword (src/lexer.js KEYWORDS) reserves only its bare name, as a keyword of the source
 // grammar: nothing can be declared under it, and the error says so. Its inflected forms are
@@ -8,43 +7,6 @@ import { KEYWORD_ENTRIES } from '../../src/parser.js';
 // (a key). `new`, `update` and `set` declare a class's or a type's own entries as functions,
 // so as a function, a bare one is that entry. Every keyword is tried, so one added later is too.
 const keywords = [...KEYWORDS];
-
-describe('a keyword as a bare name', () => {
-  it.each(keywords.filter(k => !KEYWORD_ENTRIES.has(k)))("'%s' can't name a function", (k) => {
-    expect(() => compileSource(`${k} = (n Integer) -> { return n }\n@f = () -> 1\n`))
-      .toThrow(`'${k}' is a keyword and can't name a function; use '@${k}' or '#${k}' (line 1)`);
-  });
-
-  it.each(keywords)("'%s' can't name a cell", (k) => {
-    expect(() => compileSource(`${k} = 1\n@f = () -> 1\n`))
-      .toThrow(`'${k}' is a keyword and can't name a cell; use '@${k}' or '#${k}' (line 1)`);
-  });
-
-  it.each(keywords)("'%s' can't name a cell declared with its type", (k) => {
-    expect(() => compileSource(`${k} *Integer = 0\n@f = () -> 1\n`))
-      .toThrow(`'${k}' is a keyword and can't name a cell; use '@${k}' or '#${k}' (line 1)`);
-  });
-
-  it.each(keywords)("'%s' can't name a local", (k) => {
-    expect(() => compileSource(`@f = {\n  ${k} = 1\n  return 1\n}\n`))
-      .toThrow(`'${k}' is a keyword and can't name a local; use '@${k}' or '#${k}' (line 2)`);
-  });
-
-  it.each(keywords)("'%s' can't name a param", (k) => {
-    expect(() => compileSource(`@f = (${k} Integer) -> 1\n`))
-      .toThrow(`'${k}' is a keyword and can't name a param; take it under another name, '${k}: other' (line 1)`);
-  });
-
-  it.each(keywords)("'%s' can't name a type", (k) => {
-    expect(() => compileSource(`@f = () -> 1\n::${k} = (a: Integer)\n`))
-      .toThrow(`'${k}' is a keyword and can't name a type (line 2)`);
-  });
-
-  it.each(keywords)("'%s' can't be bound by a destructure's :name", (k) => {
-    expect(() => compileSource(`g = () -> (${k}: 1)\n@f = {\n  :${k} = g()\n  return 1\n}\n`))
-      .toThrow(`'${k}' is a keyword and can't name a local; take it under another name, '${k}: other' (line 3)`);
-  });
-});
 
 describe('a keyword\'s inflected names, keys and members', () => {
   it.each(keywords)("'@%s' and '@%s!' are declared and called by name", (k) => {

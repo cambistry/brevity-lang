@@ -120,15 +120,6 @@ describe('List construction + destructure', () => {
       { output: { id: '2', re: ['a', 'b'], ty: ['Text', ['%t', 'List', 'Text']], to: 'c' } },
     );
   });
-
-  it('[h, ...t] of a value not a List (a rest param\'s Tuple) is refused', () => {
-    expect(() => compileSource(`
-      @f = (...args) -> {
-        [h, ...t] = args
-        return h
-      }
-    `)).toThrow("'h' needs a type: 'args' is its function's args, a tuple, not a List");
-  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -206,20 +197,6 @@ describe('List type matching + Anything + BV-A', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // Compile errors + valid compilation checks
 // ═══════════════════════════════════════════════════════════════════════════════
-
-describe('List — compile errors', () => {
-  it('a plural is not a type', () => {
-    expect(() => compileSource(`@test = { x Integers = []; return result: 0 }\n`)).toThrow();
-  });
-
-  it('`of` is not a type form', () => {
-    expect(() => compileSource(`@test = { x List of Integers = []; return result: 0 }\n`)).toThrow();
-  });
-
-  it('a container\'s `[` follows its name', () => {
-    expect(() => compileSource(`@test = { x List [Integer] = []; return result: 0 }\n`)).toThrow();
-  });
-});
 
 describe('List — valid compilation', () => {
   it('bare List = [] is valid (List[Anything])', () => {

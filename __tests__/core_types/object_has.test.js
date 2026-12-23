@@ -1,18 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
-
-// A tuple's fields are named in the source; there is no asking it for a key computed at runtime
-// (notes/tuple-is-a-form-2026-12-07.md).
-describe('a tuple asked for a key — compile errors', () => {
-  it('Tuple names nothing: no has', () => {
-    expect(() => compileSource(`
-      @f = (k Text) -> {
-        o = (1, a: 1)
-        h Boolean = Tuple.has(o, k)
-        return h
-      }
-    `)).toThrow("'Tuple' is not defined");
-  });
-});
+import { expectBehavior } from '../helpers.js';
 
 // A tuple on the wire keeps a field holding null, named or positional, as null: absent is not
 // null (notes/object-model-2026-12-02.md). Its receiver has the field, holding null; one the

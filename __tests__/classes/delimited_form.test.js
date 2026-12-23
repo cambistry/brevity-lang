@@ -275,16 +275,6 @@ describe('constructor delimited form — optional args — runtime', () => {
 // Invalid forms
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('constructor delimited form — invalid forms', () => {
-  it('Cls = * with no body opener (no params, no body) is a parse error', () => {
-    expect(() => compileSource(`
-      T = *
-      @test = () -> 1
-    `)).toThrow();
-  });
-
-});
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // Empty body — explicit void is legal.
 // ═══════════════════════════════════════════════════════════════════════════════

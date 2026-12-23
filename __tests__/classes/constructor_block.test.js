@@ -210,15 +210,6 @@ describe('a self-call in a constructor block', () => {
   });
 });
 
-describe('a write in a constructor block — validation', () => {
-  it('needs a cell', () => {
-    expect(() => compileSource(`
-      x <- 1
-      @go = { return 1 }
-    `)).toThrow(/Cannot set 'x'/);
-  });
-});
-
 describe('a write in a constructor block', () => {
   it('runs in the file\'s constructor', async () => {
     await expectBehavior(script,

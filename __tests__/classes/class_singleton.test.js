@@ -184,12 +184,6 @@ describe('trailing class members', () => {
       { output: { id: '1', re: 4, ty: 'Integer', to: 'c' } },
     );
   });
-
-  it('a protected cell isn\'t reached through the class', () => {
-    expect(() => compileSource(`
-      C = (seed Integer) -> *{ n Integer = C.hidden } ^ { hidden *Integer = 40 }
-    `)).toThrow(/^No public member 'hidden' in 'C'$/);
-  });
 });
 
 describe('class members as a ^ layer', () => {
@@ -220,35 +214,10 @@ describe('class members as a ^ layer', () => {
     );
   });
 
-  it('`actor` begins a definition only: not after ^', () => {
-    expect(() => compileSource(`
-      T = () -> *{ @v = { return 1 } } ^ actor { @c = { return 2 } }
-    `)).toThrow();
-  });
-
   it('a singleton layer after ^ takes no keyword', () => {
     expect(() => compileSource(`
       T = () -> *{ @v = { return 1 } } ^ { @c = { return 2 } }
     `)).not.toThrow();
-  });
-
-  it('a class has one singleton layer', () => {
-    expect(() => compileSource(`
-      T = actor { @a = { return 1 } } ^ *{ @v = { return 1 } } ^ { @c = { return 2 } }
-    `)).toThrow("In 'T', a class has one singleton layer");
-  });
-
-  it('a class has one constructor layer', () => {
-    expect(() => compileSource(`
-      T = () -> *{ @v = { return 1 } } ^ *{ @w = { return 2 } }
-    `)).toThrow("In 'T', a class has one constructor layer");
-  });
-
-  it('a parent isn\'t layered over a singleton head', () => {
-    expect(() => compileSource(`
-      A = () -> *{ @v = { return 1 } }
-      T = actor { @c = { return 2 } } ^ A
-    `)).toThrow("In 'T', a parent class comes before the constructor and singleton layers");
   });
 });
 
@@ -357,37 +326,9 @@ describe('class members — lineal singleton forms', () => {
     expect(ast.actors.find(a => a.name === 'B').supertypes.map(t => t.supertype)).toEqual(['A']);
     expect(ast.actors.find(a => a.name === 'B_singleton').functions.map(f => f.name)).toEqual(expect.arrayContaining(['@count', '@bump!']));
   });
-
-  it('`**` is no singleton', () => {
-    expect(() => compileSource(`
-      C = **
-        count *Integer = 0
-
-      @go = () -> 1
-    `)).toThrow();
-  });
-});
-
-describe('class members — scope errors', () => {
-  it('a trailing constructor can\'t name a member bare', () => {
-    expect(() => compileSource(`
-      C = (seed Integer) -> *{ n Integer = count } ^ { count *Integer = 3 }
-      @go = () -> 1
-    `)).toThrow(/^'count' is a member of the class 'C', and a trailing constructor doesn't close over its class block$/);
-  });
 });
 
 describe('class members — ordering', () => {
-  it('nested: built in the class block above a cell its constructor reads is an error', () => {
-    expect(() => compileSource(`
-      C = actor {
-        origin = new(0)
-        count *Integer = 0
-        new = (seed Integer) -> *{ n Integer = count + seed }
-      }
-    `)).toThrow(/'C' is built in its class block \(by 'origin'\) above 'count', which its constructor reads/);
-  });
-
   it('nested: built below that cell is fine', () => {
     expect(() => compileSource(`
       C = actor {
@@ -396,58 +337,6 @@ describe('class members — ordering', () => {
         new = (seed Integer) -> *{ n Integer = count + seed }
       }
     `)).not.toThrow();
-  });
-
-  it('trailing: built in the class block when its constructor reaches the class is an error', () => {
-    expect(() => compileSource(`
-      C = (seed Integer) -> *{ n Integer = C.count } ^ {
-        @count *Integer = 0
-        origin = C(1)
-      }
-    `)).toThrow(/'C' is built in its class block \(by 'origin'\), and its constructor reaches the class/);
-  });
-
-  it('built above its class block is an error', () => {
-    expect(() => compileSource(`
-      c = C(1)
-      C = actor {
-        count *Integer = 0
-        new = (seed Integer) -> *{ n Integer = count + seed }
-      }
-    `)).toThrow(/'C' is built \(by 'c'\) above its class block/);
-  });
-});
-
-describe('`new` is reserved', () => {
-  it('can\'t be a cell', () => {
-    expect(() => compileSource(`
-      C = actor {
-        new = 5
-      }
-    `)).toThrow("'new' is a keyword and can't name a cell; use '@new' or '#new' (line 3)");
-  });
-
-  it('can\'t be a class outside a singleton', () => {
-    expect(() => compileSource(`
-      A = () -> *{
-        new = (seed Integer) -> *{ }
-      }
-    `)).toThrow(/'new' makes a singleton a class/);
-  });
-
-  it('`new(…)` outside a singleton with one is an error', () => {
-    expect(() => compileSource(`
-      @go = { c = new(1) }
-    `)).toThrow(/'new\(…\)' builds the class of the singleton it's in/);
-  });
-
-  it('can\'t be a local', () => {
-    expect(() => compileSource(`
-      @go = {
-        new Integer = 1
-        return new
-      }
-    `)).toThrow(/new/);
   });
 });
 

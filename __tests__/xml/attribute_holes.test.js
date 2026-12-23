@@ -1,4 +1,4 @@
-import { createActor, compileSource } from '../helpers.js';
+import { createActor } from '../helpers.js';
 
 // A quoted attribute value is XML text, as element content is. A `{{ }}` hole makes the value
 // live text: its parts, in order, as an element's children are, its text (with each `#{ }`
@@ -87,19 +87,3 @@ describe('a hole in a quoted attribute value', () => {
   });
 });
 
-describe('a quoted attribute value refuses', () => {
-  it('an unclosed hole', () => {
-    expect(() => compileSource(`
-      use :node = "Scene"
-      @make = () -> <node title="a {{ b"></node>
-    `, { remotes })).toThrow(/Unterminated '\{\{'/);
-  });
-
-  it('a hole in a handler', () => {
-    expect(() => compileSource(`
-      use :node = "Scene"
-      color *Text = "red"
-      @make = () -> <node onclick="{{ color }}"></node>
-    `, { remotes })).toThrow(/takes a handler/);
-  });
-});

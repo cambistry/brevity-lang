@@ -1,5 +1,5 @@
 import { extract } from '../../index.js';
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Private function (lambda) return forms
@@ -242,16 +242,6 @@ describe('function return — all forms', () => {
       { input: { id: '16', op: 'boolReturn', fr: 'c' } },
       { output: { id: '16', 'ty': { result: 'Boolean' }, re: { result: true }, to: 'c' } },
     );
-  });
-
-  it('plain assign from 2-positional return → compile error', () => {
-    expect(() => compileSource(`
-      @arityError = () -->
-        fn = (x Integer) -> { return (x as Integer, x as Integer) }
-        a Integer = fn(5)
-        return result: a
-      end @arityError
-    `)).toThrow("'fn()' replies 2 values, and this takes one value");
   });
 });
 

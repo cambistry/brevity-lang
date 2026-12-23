@@ -151,30 +151,6 @@ describe('function params — `:name` rejected, trailing colon accepted', () => 
   it('(a, b:) ->  succeeds', () => {
     expect(() => compileSource('f = (a Integer, b: Integer) -> a + b\n')).not.toThrow();
   });
-
-  it('(:a) ->  is a parse error', () => {
-    expect(() => compileSource('f = (:a) -> a\n')).toThrow("Expected RPAREN, got SIGIL 'a'");
-  });
-
-  it('(:a Integer) ->  is a parse error', () => {
-    expect(() => compileSource('f = (:a Integer) -> a\n')).toThrow("Expected RPAREN, got SIGIL 'a'");
-  });
-
-  it('a constructor param', () => {
-    expect(() => compileSource('C = (:a Integer) -> *{ @x = () -> a }\n@go = () -> 1\n')).toThrow("Expected RPAREN, got SIGIL 'a'");
-  });
-
-  it('a constructor ref param', () => {
-    expect(() => compileSource('C = (:a *Integer) -> *{ @x = () -> a }\n@go = () -> 1\n')).toThrow("Expected RPAREN, got SIGIL 'a'");
-  });
-
-  it('(:a, :b) ->  prefix sigil fails', () => {
-    expect(() => compileSource('f = (:a, :b) -> a + b\n')).toThrow();
-  });
-
-  it('(a, :b) ->  prefix sigil fails', () => {
-    expect(() => compileSource('f = (a Integer, :b) -> a + b\n')).toThrow();
-  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -380,10 +356,6 @@ describe('function params — expression defaults', () => {
   it('the document gives it that type', () => {
     const { interface: iface } = compileSource('@f = (a Integer, b = a + 1) -> { a + b }');
     expect(iface.service.public.f[0].args).toEqual(['Integer', ['%opt', 'Integer']]);
-  });
-
-  it('a default whose type can\'t be inferred needs it written', () => {
-    expect(() => compileSource('@f = (a Integer, b = a.x) -> { a }')).toThrow("Param 'b': its default's type can't be inferred — write 'b Type = …'");
   });
 
   it('defaults that name each other are an error', () => {

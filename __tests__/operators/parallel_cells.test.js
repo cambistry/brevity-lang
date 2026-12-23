@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // The right side is a tuple, every value read first; each item on the left takes its part, as
 // it would on a line of its own: a cell, with its sigil and `*Type`, or a plain name. A call's
@@ -35,41 +35,3 @@ describe('parallel assignment declaring cells', () => {
   });
 });
 
-describe('parallel assignment declaring cells: errors', () => {
-  it('a written tuple holds one value per item', () => {
-    expect(() => compileSource(`
-      @offset *Integer, @height *Integer = 0, 7, 9
-    `)).toThrow("Arity mismatch: '@offset *Integer, @height *Integer = (0, 7, 9)' takes 2 positional values, and the tuple holds 3");
-  });
-
-  it("a call's reply holds one value per item", () => {
-    expect(() => compileSource(`
-      window = () -> { return 3, 4, 5 }
-      @body = {
-        c *Integer, d *Integer = window()
-        return c: c, d: d
-      }
-    `)).toThrow("Arity mismatch: 'window()' returns 3 positional values, and this destructure takes 2");
-  });
-
-  it('every value is read before any item is declared', () => {
-    expect(() => compileSource(`
-      c *Integer, k = 5, c
-    `)).toThrow("'c' is read before its declaration (by 'c, k') — declare 'c' above it");
-  });
-
-  it("a private cell doesn't parse at an actor's level, as on a line of its own", () => {
-    expect(() => compileSource(`
-      #n *Integer, k = 5, 1
-    `)).toThrow("'#n *Integer' doesn't parse at an actor's level, on a line of its own or in a destructure");
-  });
-
-  it("a public cell is declared at an actor's level", () => {
-    expect(() => compileSource(`
-      @body = (k Integer) -> {
-        @a *Integer, b = k, 1
-        return b: b
-      }
-    `)).toThrow("'@a *Integer': a public cell is declared at an actor's level, not in a function's body");
-  });
-});

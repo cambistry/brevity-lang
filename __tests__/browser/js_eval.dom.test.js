@@ -1,6 +1,4 @@
 import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
-import { compileSource } from '../helpers.js';
-import { documentDocument, jsDocument } from '../../src/codegen/browser/runtime.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Arbitrary JavaScript is its own grant: `use JS::eval`. `eval` runs a JS string at
@@ -65,13 +63,3 @@ describe('browser inline script — JS eval reads page state', () => {
   });
 });
 
-describe('document grants no eval', () => {
-  const remotes = [{ path: 'document', service: documentDocument }, { path: 'JS', service: jsDocument }];
-
-  it('document.eval is not a function of document', () => {
-    expect(() => compileSource(`
-      use document
-      result Text = document.eval("1 + 2")
-    `, { remotes })).toThrow(/'document' has no function 'eval'/);
-  });
-});

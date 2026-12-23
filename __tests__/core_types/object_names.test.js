@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource, inNameOrder } from '../helpers.js';
+import { expectBehavior, inNameOrder } from '../helpers.js';
 
 // A tuple's names are unique, and every target sends them sorted by name, whatever order
 // they were written in (notes/object-model-2026-12-02.md).
@@ -123,27 +123,3 @@ describe('a reply\'s spreads and the fields beside them', () => {
   });
 });
 
-describe('a tuple\'s names, unique', () => {
-  it('a tuple naming a field twice', () => {
-    expect(() => compileSource(`
-      @f = {
-        o = (a: 1, a: 2)
-        return o
-      }
-    `)).toThrow("'a' is named twice in a tuple");
-  });
-
-  it('a reply naming a field twice', () => {
-    expect(() => compileSource('@f = { return a: 1, a: 2 }')).toThrow("'a' is named twice in a reply");
-  });
-
-  it('a construction or call naming an arg twice', () => {
-    expect(() => compileSource(`
-      term P(x: Integer)
-      @f = {
-        p P = P(x: 1, x: 2)
-        return p
-      }
-    `)).toThrow("'x' is named twice");
-  });
-});

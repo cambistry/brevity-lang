@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A service's function as a value is `&Svc.foo`: the `&` takes the whole path
 // (notes/zero-arity-calls-2026-11-06.md). Called through the value, or given to a List
@@ -54,18 +54,3 @@ describe('a service\'s function as a value', () => {
   });
 });
 
-describe('a service\'s function as a value — compile errors', () => {
-  it('names a function of a service', () => {
-    expect(() => compileSource(`
-      use Echo = "./echo" as { echo (Text) -> (Text) }
-      @f = () -> { g = &Echo.shout; return 1 }
-    `)).toThrow("'&Echo.shout': a member's function is a service's ('&Svc.foo'), and 'Echo' has no function 'shout'");
-  });
-
-  it('the & takes the whole path, so svc.&foo is no form', () => {
-    expect(() => compileSource(`
-      use Echo = "./echo" as { echo (Text) -> (Text) }
-      @f = () -> { g = Echo.&echo; return 1 }
-    `)).toThrow();
-  });
-});

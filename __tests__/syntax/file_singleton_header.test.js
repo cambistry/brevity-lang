@@ -190,37 +190,6 @@ describe('factory header — no DI', () => {
   });
 });
 
-describe('file actor — actor { } only at the head of a file', () => {
-  it('after a declaration', () => {
-    expect(() => compileSource(`
-      x = 1
-      actor {
-        @get = () -> 1
-      }
-    `)).toThrow(/a whole-file 'actor \{ … \}' must open the file/);
-  });
-
-  it('after a type', () => {
-    expect(() => compileSource(`
-      term Point(Integer)
-      actor {
-        @get = () -> 1
-      }
-    `)).toThrow(/a whole-file 'actor \{ … \}' must open the file/);
-  });
-
-  it('twice', () => {
-    expect(() => compileSource(`
-      actor {
-        @get = () -> 1
-      }
-      actor {
-        @put = () -> 1
-      }
-    `)).toThrow(/body must be the entire file|must open the file/);
-  });
-});
-
 // A singleton file that declares `new` is a class, as any singleton is. Its `new =`
 // closes over the file's members. Its lineal body is an ordinary one: it runs, blank lines
 // and all, to its closer, \`end new\`.

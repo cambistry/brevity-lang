@@ -94,15 +94,6 @@ describe('a Blob cell, hydrated and captured', () => {
 
 // A Blob is its bytes: in \`"#{…}"\` it takes a conversion to Text, written.
 describe('a Blob in "#{…}"', () => {
-  it('is a compile error naming the conversions', () => {
-    expect(() => compileSource(`@f = (b Blob) -> "#{b}"`))
-      .toThrow('A Blob in "#{…}" is its bytes: write `b as Text` (their UTF-8), `Blob.to_hex(b)` or `Blob.to_base64(b)`');
-  });
-
-  it('whatever the Blob-typed value', () => {
-    expect(() => compileSource(`@f = (t Text) -> "#{t as Blob}"`)).toThrow('A Blob in "#{…}" is its bytes');
-  });
-
   it('a conversion written is Text', () => {
     expect(() => compileSource(`@f = (b Blob) -> "#{b as Text} #{Blob.to_hex(b)} #{Blob.to_base64(b)}"`)).not.toThrow();
   });

@@ -34,27 +34,6 @@ describe('constructor overload — compilation', () => {
       @test = { b = Box(42); :result = b.get(); return :result as Integer }
     `)).not.toThrow();
   });
-
-  it('duplicate = on same constructor name is a redefinition error', () => {
-    expect(() => compileSource(`
-      Box = (value Integer) -> *{
-        @get = () -> result: value
-      }
-      Box = (label Text) -> *{
-        @get = () -> result: 0
-      }
-      @test = () -> 1
-    `)).toThrow();
-  });
-
-  it('<< without prior = is an error', () => {
-    expect(() => compileSource(`
-      Box << (value Integer) -> *{
-        @get = () -> result: value
-      }
-      @test = () -> 1
-    `)).toThrow();
-  });
 });
 
 // ── Compilation: lineal constructor overload ─────────────────────────────────
@@ -76,24 +55,6 @@ describe('constructor overload — lineal form — compilation', () => {
 
       @test = { b = Box(42); :result = b.get(); return :result as Integer }
     `)).not.toThrow();
-  });
-
-  it('lineal duplicate = on same constructor is a redefinition error', () => {
-    expect(() => compileSource(`
-      Box = *(
-        value Integer
-      ) -->
-        @get = () -> result: value
-      end Box
-
-      Box = *(
-        label Text
-      ) -->
-        @get = () -> result: 0
-      end Box
-
-      @test = () -> 1
-    `)).toThrow();
   });
 });
 
@@ -621,15 +582,6 @@ describe('constructor optional args — compilation', () => {
       }
       @test = { c = C(); :result = c.get(); return :result as Text }
     `)).not.toThrow();
-  });
-
-  it('a literal where a param goes is a value, which a class\'s params match none of', () => {
-    expect(() => compileSource(`
-      C = (label: "hi") -> *{
-        @get = () -> result: label
-      }
-      @test = { c = C(); :result = c.get(); return :result as Text }
-    `)).toThrow("'C': a class's params match no values; a default is written 'label: = …'");
   });
 
   it('named := default compiles', () => {

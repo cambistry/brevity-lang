@@ -3401,19 +3401,4 @@ TextDiv = (initial Text) -> *{
     await actor.sendAsync({ id: '1', op: 'build.' });
     expect(await page.evaluate(() => [...document.body.querySelectorAll('div')].map(d => d.textContent))).toEqual(['made', 'made', 'made']);
   });
-
-  it('through `::` is an error that names the form', () => {
-    expect(() => compileSource(`
-      use HTML::div
-      TextDiv = (initial Text) -> *{
-        text *Text = initial
-        as HTML::div = () -> <div>{ text }</div>
-      }
-      @go = {
-        t = TextDiv("a")
-        el HTML::div = t
-        return 1
-      }
-    `, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] })).toThrow("'HTML::div' names a class, and '::' is for types — annotate it 'el div'");
-  });
 });

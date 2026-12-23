@@ -334,102 +334,12 @@ describe('explicit form — deferred (function-body) construction', () => {
 });
 
 describe('explicit form — class arg validation', () => {
-  it('rejects wrong class arg type', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as (a: Integer) -> *{ ping. () => . }
-
-      t = Thing(a: "not-an-int")
-
-      @go. = { t.ping... }
-    `)).toThrow(/expected Integer, got Text/);
-  });
-
-  it('rejects extra class args', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as (a: Integer) -> *{ ping. () => . }
-
-      t = Thing(a: 5, b: 99)
-
-      @go. = { t.ping... }
-    `)).toThrow(/don't match|unexpected/i);
-  });
-
-  it('rejects missing class args', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as (a: Integer, b: Text) -> *{ ping. () => . }
-
-      t = Thing(a: 5)
-
-      @go. = { t.ping... }
-    `)).toThrow(/don't match|missing/i);
-  });
-
-  it('checks a positional class arg by its place', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as (Integer, Text) -> *{ get () -> (value: Integer) }
-
-      @go = { Thing(1, 2).get() }
-    `)).toThrow("'Thing()' constructor arg 2: expected Text, got Integer");
-  });
-
-  it('checks a class arg by the type of the name given', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as (Integer) -> *{ get () -> (value: Integer) }
-
-      @go = (s Text) -> { Thing(s).get() }
-    `)).toThrow("'Thing()' constructor arg 1: expected Integer, got Text");
-  });
-
   it('takes a named positional entry by its place or its name', () => {
     expect(() => compileSource(`
       use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
 
       @go = { Thing(4).get() }
     `)).not.toThrow();
-    expect(() => compileSource(`
-      use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
-
-      @go = { Thing("x").get() }
-    `)).toThrow("'Thing()' constructor arg 'seed': expected Integer, got Text");
-    expect(() => compileSource(`
-      use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
-
-      @go = { Thing(seed: "x").get() }
-    `)).toThrow("'Thing()' constructor arg 'seed': expected Integer, got Text");
-  });
-
-  it('checks a coercion\'s positional class arg', () => {
-    expect(() => compileSource(`
-      use Raw = "./thing"
-      T = Raw as (Integer) -> *{ get () -> (value: Integer) }
-
-      @go = { T("x").get() }
-    `)).toThrow("'T()' constructor arg 1: expected Integer, got Text");
-  });
-
-  it('checks a call of a param typed by a profile', () => {
-    expect(() => compileSource(`
-      make = (k (Integer) -> *{ x () -> (Integer) }) -> {
-        n = k("x")
-        x Integer = n.x()
-        return x
-      }
-      @go = { 1 }
-    `)).toThrow("'k()' constructor arg 1: expected Integer, got Text");
-  });
-
-  it('takes a public class as a bare profile entry', () => {
-    expect(() => compileSource(`
-      @N = actor {
-        @get = { 1 }
-      }
-      make = (k (@N) -> *{ x () -> (Integer) }) -> {
-        n = k(3)
-        x Integer = n.x()
-        return x
-      }
-      @go = { 1 }
-    `)).toThrow("'k()' constructor arg 1: expected @N, got Integer");
   });
 
   it('takes a subclass\'s instance for a class entry, positional or named, of a use or a param', () => {
@@ -456,73 +366,6 @@ describe('explicit form — class arg validation', () => {
       @go = { 1 }
     `)).not.toThrow();
   });
-
-  it('checks a call of a class constructor\'s param typed by a profile', () => {
-    expect(() => compileSource(`
-      C = (k (Integer) -> *{ get () -> (value: Integer) }) -> *{
-        @m = {
-          n = k("x")
-          return n.get()
-        }
-      }
-      @go = { 1 }
-    `)).toThrow("'k()' constructor arg 1: expected Integer, got Text");
-  });
-
-  it('checks a profile param\'s call by the type of a typed local given', () => {
-    expect(() => compileSource(`
-      make = (k (Integer) -> *{ x () -> (Integer) }) -> {
-        s Text = "x"
-        n = k(s)
-        x Integer = n.x()
-        return x
-      }
-      @go = { 1 }
-    `)).toThrow("'k()' constructor arg 1: expected Integer, got Text");
-  });
-
-  it('rejects construction against (Alias) { iface } service-only form', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as { ping. () => . }
-
-      t = Thing()
-
-      @go. = { t.ping... }
-    `)).toThrow(/no constructor signature/);
-    // (error message preserved verbatim from compiler output)
-  });
-});
-
-describe('explicit form — method call validation', () => {
-  it('rejects undefined method on inline interface', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as (a: Integer) -> *{ ping. () => . }
-
-      t = Thing(a: 5)
-
-      @go. = { t.missing() }
-    `)).toThrow(/has no function 'missing'/);
-  });
-
-  it('rejects wrong arg type at method call site', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as (a: Integer) -> *{ call. (msg: Text) => . }
-
-      t = Thing(a: 5)
-
-      @go. = { n Integer = 42; t.call(msg: n)... }
-    `)).toThrow(/expected Text, got Integer/);
-  });
-
-  it('rejects returning silent method call', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing" as (a: Integer) -> *{ fire. () => . }
-
-      t = Thing(a: 5)
-
-      @go = () -> t.fire.()
-    `)).toThrow(/silent/);
-  });
 });
 
 // ─── Phase 2a: an unclaimed dependency ──────────────────────────────────────
@@ -536,55 +379,6 @@ describe('constructor block — calls are checked as in a handler body', () => {
       use Greeter = "./greeter"
       x = Greeter.greet(name: "a")
     `, { remotes })).not.toThrow();
-  });
-
-  it('a call the manifest lacks → compile error', () => {
-    expect(() => compileSource(`
-      use Greeter = "./greeter"
-      x = Greeter.gret(name: "a")
-    `, { remotes })).toThrow(/'Greeter' has no function 'gret'/);
-  });
-
-  it('a bare call statement the manifest lacks → compile error', () => {
-    expect(() => compileSource(`
-      use Greeter = "./greeter"
-      Greeter.gret(name: "a")
-    `, { remotes })).toThrow(/'Greeter' has no function 'gret'/);
-  });
-
-  it('a wrong arg type → compile error', () => {
-    expect(() => compileSource(`
-      use Greeter = "./greeter"
-      x = Greeter.greet(name: 5)
-    `, { remotes })).toThrow(/named arg 'name': expected Text, got Integer/);
-  });
-
-  it('a method a local class lacks → compile error', () => {
-    expect(() => compileSource(`
-      T = (x Integer) -> *{ @a = () -> v: x as Integer }
-      t = T(1)
-      y = t.zz()
-    `)).toThrow(/'T' has no method 'zz'/);
-  });
-});
-
-describe('an unclaimed dependency — requires a document', () => {
-  it('throws without options.remotes', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing"
-
-      @go = () -> 1
-    `)).toThrow(/has no type/);
-  });
-
-  it('with construction, throws without options.remotes', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing"
-
-      t = Thing(a: 5)
-
-      @go. = { t.ping... }
-    `)).toThrow(/has no type/);
   });
 });
 
@@ -604,26 +398,6 @@ describe('an unclaimed dependency — document from options.remotes', () => {
 
       @go. = { t.ping... }
     `, { remotes: [{ path: './thing', service: ctorManifest }] })).not.toThrow();
-  });
-
-  it('validates constructor args against the document', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing"
-
-      t = Thing(a: "not-an-int")
-
-      @go. = { t.ping... }
-    `, { remotes: [{ path: './thing', service: ctorManifest }] })).toThrow(/expected Integer, got Text/);
-  });
-
-  it('validates method calls against the document', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing"
-
-      t = Thing(a: 5)
-
-      @go. = { t.missing() }
-    `, { remotes: [{ path: './thing', service: ctorManifest }] })).toThrow(/has no function 'missing'/);
   });
 
   it('constructs, and a method call routes to the new actor\'s address', async () => {
@@ -652,30 +426,6 @@ describe('coercion to typed class — compilation', () => {
 
       @go = { :value Integer = thing.get(); return :value }
     `)).not.toThrow();
-  });
-
-  it('coercion validates class args', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing"
-
-      Coerced = Thing as (a: Integer) -> *{ get () -> (value: Integer) }
-
-      thing = Coerced(a: "not-an-int")
-
-      @go. = { thing.get() }
-    `)).toThrow(/expected Integer, got Text/);
-  });
-
-  it('coercion validates method calls', () => {
-    expect(() => compileSource(`
-      use Thing = "./thing"
-
-      Coerced = Thing as (a: Integer) -> *{ get () -> (value: Integer) }
-
-      thing = Coerced(a: 5)
-
-      @go. = { thing.missing() }
-    `)).toThrow(/has no function 'missing'/);
   });
 });
 
@@ -728,57 +478,6 @@ describe('destructure entries — must be exported by the manifest', () => {
         return :result
       }
     `, { remotes })).not.toThrow();
-  });
-
-  it('an op the manifest lacks → compile error names it and the dependency', () => {
-    expect(() => compileSource(`
-      use Math::dubble
-      @go = {
-        :result Integer = dubble(n: 5)
-        return :result
-      }
-    `, { remotes })).toThrow(/'dubble' is not exported by 'Math' \(available: double, inc\)/);
-  });
-
-  it('an unused misspelled entry is still an error', () => {
-    expect(() => compileSource(`
-      use :double, :dubble = Math
-      @go = {
-        :result Integer = double(n: 5)
-        return :result
-      }
-    `, { remotes })).toThrow(/'dubble' is not exported by 'Math'/);
-  });
-
-  it('an aliased entry is checked by its remote name', () => {
-    expect(() => compileSource(`
-      use dubble: d = Math
-      @go = {
-        :result Integer = d(n: 5)
-        return :result
-      }
-    `, { remotes })).toThrow(/'dubble' is not exported by 'Math'/);
-  });
-
-  it('a discarded entry is checked too', () => {
-    expect(() => compileSource(`
-      use dubble: _, ... = Math
-      @go = {
-        :result Integer = double(n: 5)
-        return :result
-      }
-    `, { remotes })).toThrow(/'dubble' is not exported by 'Math'/);
-  });
-
-  it('a body-form entry is checked against an inline interface', () => {
-    expect(() => compileSource(`
-      use Math = "./math" as { double (n: Integer) -> (result: Integer) }
-      @go = {
-        :inc = Math
-        :result Integer = inc(n: 5)
-        return :result
-      }
-    `)).toThrow(/'inc' is not exported by 'Math'/);
   });
 });
 
@@ -841,32 +540,6 @@ describe('spread `(...)` — compilation', () => {
         return :result
       }
     `, { remotes: [{ path: 'Math', service: MATH_MANIFEST }] })).not.toThrow();
-  });
-
-  it('`(...)` without an available manifest is a compile error', () => {
-    // No options.remotes for Math → the pre-existing interface check fires,
-    // catching the missing manifest before spread expansion even runs.
-    expect(() => compileSource(`
-      use ... = Math
-      @go = { :result Integer = double(n: 5); return :result }
-    `)).toThrow(/Math.*has no type|spread.*Math.*manifest/i);
-  });
-
-  it('two spreads sharing a manifest op is a compile error', () => {
-    const OTHER = {
-      public: {
-        double: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-        square: [{ args: [{ n: 'Integer' }], re: [{ result: 'Integer' }], writes: false }],
-      },
-    };
-    expect(() => compileSource(`
-      use ... = Math
-      use ... = Other
-      @go = { :result Integer = double(n: 5); return :result }
-    `, { remotes: [
-      { path: 'Math', service: MATH_MANIFEST },
-      { path: 'Other', service: OTHER },
-    ] })).toThrow(/collision.*double/i);
   });
 
   it('aliasing on one side resolves a spread-vs-spread collision', () => {

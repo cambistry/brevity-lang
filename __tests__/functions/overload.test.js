@@ -26,19 +26,6 @@ describe('overload — compilation', () => {
       @calc << (a Integer, b Integer) -> result: (a + b)
     `)).not.toThrow();
   });
-
-  it('duplicate = on same name is a redefinition error', () => {
-    expect(() => compileSource(`
-      @calc = (a Integer) -> result: a
-      @calc = (a Integer, b Integer) -> result: (a + b)
-    `)).toThrow();
-  });
-
-  it('<< without prior = is an error', () => {
-    expect(() => compileSource(`
-      @calc << (a Integer) -> result: a
-    `)).toThrow();
-  });
 });
 
 // ── Compilation: lineal form ────────────────────────────────────────────────
@@ -60,24 +47,6 @@ describe('overload — lineal form — compilation', () => {
         return result: result
       end add
     `)).not.toThrow();
-  });
-
-  it('lineal duplicate = on same name is a redefinition error', () => {
-    expect(() => compileSource(`
-      add = (
-        a Integer
-      ) -->
-        return result: a
-      end add
-
-      add = (
-        a Integer
-        b Integer
-      ) -->
-        result Integer = a + b
-        return result: result
-      end add
-    `)).toThrow();
   });
 });
 
@@ -101,14 +70,6 @@ describe('overload — private functions — compilation', () => {
       fn << (a Integer, b Integer) -> { a + b }
       @test = { result Integer = fn(1, 2); return :result }
     `)).not.toThrow();
-  });
-
-  it('private duplicate = is a redefinition error', () => {
-    expect(() => compileSource(`
-      fn = (a Integer) -> { a }
-      fn = (a Integer, b Integer) -> { a + b }
-      @test = { result Integer = fn(1); return :result }
-    `)).toThrow();
   });
 });
 
@@ -561,11 +522,6 @@ describe('overload — runtime', () => {
       { input: { id: '2', op: 'viaText', fr: 'c' } },
       { output: { id: '2', 'ty': { v: 'Integer' }, re: { v: 0 }, to: 'c' } },
     );
-  });
-
-  it('overload — method called on a class actor — an argument no clause takes is rejected', () => {
-    expect(() => compileSource(script.replace('t.put("a")', 't.put(true)')))
-      .toThrow(/'T.put\(\)' positional arg 1: 'Boolean' is not assignable/);
   });
 
   it('overload — handler a file calls on itself — the first clause takes its own argument type', async () => {

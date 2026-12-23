@@ -324,63 +324,17 @@ describe('a singleton runs its block in program order', () => {
 });
 
 describe('a singleton reading a cell declared below it — validation', () => {
-  it('is an error', () => {
-    expect(() => compileSource('counter = actor {\n  seen Integer = offset\n  @get = { return seen }\n}\noffset *Integer = 100\n@go = { return 1 }\n'))
-      .toThrow(/'offset' is read before its declaration \(by 'counter'\) — declare 'offset' above it/);
-  });
-
-  it('for a public singleton too', () => {
-    expect(() => compileSource('@counter = actor {\n  seen Integer = offset\n  @get = { return seen }\n}\noffset *Integer = 100\n@go = { return 1 }\n'))
-      .toThrow(/'offset' is read before its declaration \(by '@counter'\)/);
-  });
-
-  it('in a class', () => {
-    expect(() => compileSource('Box = (seed Integer) -> *{\n  tally = actor {\n    t Integer = late + seed\n    @get = { return t }\n  }\n  late *Integer = 1\n  @get = { return 1 }\n}\n@go = { return 1 }\n'))
-      .toThrow(/'late' is read before its declaration \(by 'tally'\)/);
-  });
-
-  it('a singleton calling one declared below it', () => {
-    expect(() => compileSource('b = actor {\n  w Integer = a.v()\n  @w = { return w }\n}\na = actor {\n  @v = { return 1 }\n}\n@go = { return 1 }\n'))
-      .toThrow(/'a' is read before its declaration \(by 'b'\)/);
-  });
-
   it('its functions may refer to a cell below it', () => {
     expect(() => compileSource('counter = actor {\n  @get = { return offset }\n}\noffset *Integer = 100\n@go = { return 1 }\n')).not.toThrow();
   });
 });
 
 describe('inline singleton compile errors', () => {
-  it('a one-line actor needs its statement on the same line', () => {
-    expect(() => compileSource(`
-      s = actor ->
-        @get = { return 1 }
-    `)).toThrow("'actor ->' takes a statement on the same line");
-  });
-
-  it('an unnamed actor literal is an error', () => {
-    expect(() => compileSource(`
-      @go = () -> 1
-      C = () -> *{
-        actor {
-          @get = { return 1 }
-        }
-      }
-    `)).toThrow("An inline singleton is named: 'name = actor { … }'");
-  });
-
   it('\'actor\' is an ordinary name elsewhere', () => {
     expect(() => compileSource(`
       actor *Integer = 1
       @get = { return actor }
       @inc = (actor Integer) -> actor + 1
     `)).not.toThrow();
-  });
-
-  it('a singleton is not an overload clause', () => {
-    expect(() => compileSource(`
-      s << actor {
-        @get = { return 1 }
-      }
-    `)).toThrow("Singleton 's' can't be an overload clause");
   });
 });

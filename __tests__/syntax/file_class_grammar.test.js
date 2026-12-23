@@ -51,17 +51,6 @@ describe('file-class header — delimited', () => {
   });
 });
 
-describe('file-class header — delimited, rejected forms', () => {
-  it('( deps ) -> *{body} followed by extra content after `}` is a parse error', () => {
-    expect(() => compileSource(`
-      ( value: Integer ) -> *{
-        @get = () -> value
-      }
-      @stray = () -> 1
-    `)).toThrow();
-  });
-});
-
 describe('headerless file-class — accepted forms', () => {
   it('headerless file with handlers compiles', () => {
     expect(() => compileSource(`
@@ -83,20 +72,6 @@ describe('file-class header — no-paren delimited forms', () => {
     expect(() => compileSource(`
       () -> *{}
     `)).not.toThrow();
-  });
-
-  it('* = body . (star not alone on its line) is a parse error', () => {
-    expect(() => compileSource(`
-      * =
-        @hello = () -> greeting: "hi"
-        .
-    `)).toThrow();
-  });
-
-  it('* -> expr (no params, tail form on same line) is a parse error', () => {
-    expect(() => compileSource(`
-      * -> "hi"
-    `)).toThrow();
   });
 });
 
@@ -136,19 +111,6 @@ describe('file-class header — lineal', () => {
       *() -->
     `)).not.toThrow();
   });
-
-  it('dependency entries are refused: a factory takes no DI', () => {
-    expect(() => compileSource(`
-      *(
-        "/services/counter": Counter {
-          get () -> (count: Integer)
-        }
-        base: Integer
-      ) -->
-
-      @go = { :count Integer = Counter.get(); return :count }
-    `)).toThrow(/A '\*' file header is a factory's params and takes no DI \('"\/services\/counter"'\)/);
-  });
 });
 
 describe('file-class header — lineal params land as file params', () => {
@@ -174,21 +136,3 @@ describe('file-class header — lineal params land as file params', () => {
   });
 });
 
-describe('file-class header — rejected forms', () => {
-  it('a lone `*`, params, a lone `*` is no header', () => {
-    expect(() => compileSource(`
-      *
-        value Integer
-      *
-      @get = () -> value
-    `)).toThrow();
-  });
-
-  it('( params ) *{ body } takes an arrow', () => {
-    expect(() => compileSource(`
-      ( value Integer ) *{
-        @get = () -> value
-      }
-    `)).toThrow("Expected '->' or '-->' after the params, got STAR '*'");
-  });
-});

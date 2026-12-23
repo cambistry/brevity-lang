@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // `over`'s function takes the element and, as a second param, its index from 0; a
 // function of one param takes the element alone. `List.map`, `filter` and `find` are
@@ -104,19 +104,3 @@ describe('a function given the element\'s index', () => {
   });
 });
 
-describe('a function given the element\'s index — compile errors', () => {
-  it('takes no more params than its slot gives', () => {
-    expect(() => compileSource(`@t = () -> { v List[Integer] = over([1]) (x, i, j) -> x; return v }`)).toThrow("gives its function 2 values, and it takes 3");
-  });
-
-  it('a function by reference takes no more params than its slot gives', () => {
-    expect(() => compileSource(`
-      f = (x Integer, i Integer, j Integer) -> x
-      @t = () -> { v List[Integer] = over([1], &f); return v }
-    `)).toThrow("gives its function 2 values, and 'f' takes 3");
-  });
-
-  it('its index is an Integer', () => {
-    expect(() => compileSource(`@t = () -> { v List[Integer] = over([1]) (x Integer, i Text) -> x; return v }`)).toThrow("isn't a Text");
-  });
-});

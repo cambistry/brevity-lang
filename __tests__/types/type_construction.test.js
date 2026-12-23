@@ -66,13 +66,6 @@ describe('type declaration — parser', () => {
       .toThrow("'term T': a positional field without a default follows one with a default");
   });
 
-  it('a nullable positional field before a required one is required', () => {
-    expect(() => compileSource(`
-      term T(Text?, Integer)
-      @go = () -> { t = T("a"); return 1 }
-    `)).toThrow('expects 2 positional arguments, got 1');
-  });
-
   it('a field name without its colon is a parse error', () => {
     expect(() => extract('term Point(x Integer)\n@go = () -> 1\n')).toThrow();
   });
@@ -97,21 +90,6 @@ describe('type declaration — registry validation', () => {
 
   it('accepts a lowercase type name — capitalization is convention', () => {
     expect(() => compileSource('term point(Integer)\n@ping = () -> ok: 1\n')).not.toThrow();
-  });
-
-  it('rejects two declarations of the same type name', () => {
-    expect(() => compileSource(`
-      term Point(Integer, Integer)
-      term Point(Integer, Integer)
-      @ping = () -> ok: 1
-    `)).toThrow(/Duplicate type declaration: 'Point'/);
-  });
-
-  it('rejects duplicate field names within a type', () => {
-    expect(() => compileSource(`
-      term Point(x: Integer, x: Integer)
-      @ping = () -> ok: 1
-    `)).toThrow(/Duplicate field 'x' in 'Point'/);
   });
 });
 
@@ -150,47 +128,6 @@ describe('type construction — Name(args)', () => {
     const fn = ast.actors[0].functions.find(f => f.name === '@go');
     const assign = fn.body.find(s => s.type === 'Assign' && s.name === 'p');
     expect(assign.value.type).toBe('FunctionCallExpr');
-  });
-
-  it('rejects too few arguments', () => {
-    expect(() => compileSource(`
-      term Point(Integer, Integer)
-      @go = {
-        p = Point(1)
-        return result: 1
-      }
-    `)).toThrow(/Type construction 'Point\(\.\.\.\)' expects 2 positional arguments, got 1/);
-  });
-
-  it('rejects too many arguments', () => {
-    expect(() => compileSource(`
-      term Point(Integer, Integer)
-      @go = {
-        p = Point(1, 2, 3)
-        return result: 1
-      }
-    `)).toThrow(/Type construction 'Point\(\.\.\.\)' expects 2 positional arguments, got 3/);
-  });
-
-  // A construction takes its fields' types as a call takes its params'.
-  it('rejects a positional arg of another type', () => {
-    expect(() => compileSource(`
-      term Point(Integer, Integer)
-      @go = {
-        p = Point(1, "two")
-        return result: 1
-      }
-    `)).toThrow("Type construction 'Point(...)' positional arg 2: 'Text' is not assignable to 'Integer'");
-  });
-
-  it('rejects a named arg of another type, a function field included', () => {
-    expect(() => compileSource(`
-      term Holder(fn: () -> (Integer))
-      @go = {
-        h = Holder(fn: 3)
-        return result: 1
-      }
-    `)).toThrow("Type construction 'Holder(...)' named arg 'fn': 'Integer' is not assignable to '() -> (Integer)'");
   });
 
   it('compiles a construction without requiring a type annotation on the local', () => {
@@ -332,11 +269,3 @@ describe('type names a cell', () => {
   });
 });
 
-describe('type declares nothing', () => {
-  it("'type T(…)' is an error", () => {
-    expect(() => compileSource(`
-      type Point(Integer, Integer)
-      @go = () -> 1
-    `)).toThrow();
-  });
-});

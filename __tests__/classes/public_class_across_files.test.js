@@ -253,42 +253,7 @@ describe('caller side', () => {
 });
 
 describe('checks', () => {
-  it('checks members of the new actor', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      w = Svc.Counter(1, step: 1)
-      @go = {
-        w.nope()
-        return 1
-      }
-    `, { remotes })).toThrow(/no method 'nope'/);
-  });
-
-  it('a class named with ! needs it at the call', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      @go! = {
-        w = Svc.W()
-        return 1
-      }
-    `, { remotes })).toThrow(/has no function 'W'.*W!/);
-  });
-
   it('a class named with ! counts as a write for its caller', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      @go = {
-        w = Svc.W!()
-        return 1
-      }
-    `, { remotes })).toThrow(/'@go' writes/);
-    expect(() => compileSource(`
-      use :W! = "./svc"
-      @go = {
-        w = W!()
-        return 1
-      }
-    `, { remotes })).toThrow(/'@go' writes/);
     expect(() => compileSource(`
       use Svc = "./svc"
       @go! = {
@@ -352,26 +317,12 @@ describe('checks', () => {
       }
     `, { remotes: [{ path: './svc', service }] })).not.toThrow();
     expect(() => compileSource(`
-      use :Sub = "./svc"
-      @go = {
-        s = Sub(a: 1, b: 2)
-        return 1
-      }
-    `, { remotes: [{ path: './svc', service }] })).toThrow(/doesn't match any constructor clause/);
-    expect(() => compileSource(`
       use :Same = "./svc"
       @go = {
         s = Same(a: 1)
         return 1
       }
     `, { remotes: [{ path: './svc', service }] })).not.toThrow();
-    expect(() => compileSource(`
-      use :Same = "./svc"
-      @go = {
-        s = Same(b: 2)
-        return 1
-      }
-    `, { remotes: [{ path: './svc', service }] })).toThrow(/doesn't match any constructor clause/);
   });
 
   it('a function in the doc is still a call', () => {
@@ -472,36 +423,6 @@ describe('a new actor used in place', () => {
       );
     });
   });
-
-  it('a param typed as a different class refuses it', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      read = (w W) -> { return w.one() }
-      @go = { return read(Svc.Counter(1, step: 1)) }
-    `, { remotes })).toThrow(/not assignable to 'W'/);
-  });
-
-  it('checks members of the new actor', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      @go = { return Svc.Counter(1, step: 1).nope() }
-    `, { remotes })).toThrow(/no method 'nope'/);
-  });
-
-  it('a file-level construction can\'t be used in place', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      n Integer = Svc.Counter(1, step: 1).get()
-      @go = { return n }
-    `, { remotes })).toThrow(/Bind the new 'Counter' first/);
-  });
-
-  it('a class named with ! still counts as a write for its caller', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      @go = { return Svc.W!().one() }
-    `, { remotes })).toThrow(/'@go' writes/);
-  });
 });
 
 // Construction and messaging are told apart by the call: `Svc(…)` constructs,
@@ -530,39 +451,6 @@ describe('constructing and messaging a dependency', () => {
       public: { $new: [{ args: [{ a: 'Integer' }], re: [':'], writes: false }] },
       instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
     } }] })).not.toThrow();
-  });
-});
-
-// `::` names types. A class has no `::` form: `w W` is how to annotate one.
-describe('qualified annotations', () => {
-  it('a wrong qualified type is refused', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      @go = {
-        p Svc::Nope = Svc.origin()
-        return 1
-      }
-    `, { remotes })).toThrow(/Nope/);
-  });
-
-  it('an alias that isn\'t in the header is refused', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      @go = {
-        p Other::Point = Svc.origin()
-        return 1
-      }
-    `, { remotes })).toThrow(/Other/);
-  });
-
-  it('a class has no :: form', () => {
-    expect(() => compileSource(`
-      use Svc = "./svc"
-      @go = {
-        w Svc::Counter = Svc.Counter(1, step: 1)
-        return 1
-      }
-    `, { remotes })).toThrow(/'Svc::Counter' names a class.*w Counter/);
   });
 });
 

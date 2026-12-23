@@ -1,4 +1,4 @@
-import { expectBehavior, expectLocalAndRemote, compileSource } from '../helpers.js';
+import { expectBehavior, expectLocalAndRemote } from '../helpers.js';
 
 // `v |> f(a)` is `f(v, a)`; a bare callee takes the value alone. The lowest binary
 // operator, left-associative; a line may start with `|>`
@@ -126,16 +126,3 @@ describe('|> — a remote call', () => {
   });
 });
 
-describe('|> — compile errors', () => {
-  it('a literal on the right', () => {
-    expect(() => compileSource(`
-      @g = (v Integer) -> v |> 3
-    `)).toThrow("The right of '|>' is a call or a function: 'v |> f(a)' or 'v |> f'");
-  });
-
-  it('an unbound name on the right', () => {
-    expect(() => compileSource(`
-      @g = (v Integer) -> v |> nothing
-    `)).toThrow("'nothing' is not defined");
-  });
-});

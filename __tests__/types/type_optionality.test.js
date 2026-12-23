@@ -1,5 +1,5 @@
 import { extract } from '../../index.js';
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A field or param may be omitted when it has a default, and only then
 // (notes/optional-params-2026-12-04.md). A type field's default is a literal of its
@@ -18,40 +18,9 @@ describe('type defaults — declarations', () => {
     `);
     expect(ast.types[0].fields.map(f => !!f.optional)).toEqual([true, true, false]);
   });
-
-  it('a default is of its field\'s type', () => {
-    expect(() => compileSource(`
-      term Prefs(size: Integer = "big")
-      @go = () -> 1
-    `)).toThrow("'term Prefs': field 'size''s default isn't an Integer");
-  });
-
-  it('a default is a literal', () => {
-    expect(() => compileSource(`
-      term Prefs(size: Integer = 1 + 2)
-      @go = () -> 1
-    `)).toThrow("A field's default is a literal (line 2)");
-  });
-
-  it('no field is marked optional but by its default', () => {
-    expect(() => compileSource(`
-      term Prefs(? size: Integer)
-      @go = () -> 1
-    `)).toThrow();
-  });
 });
 
 describe('type defaults — construction', () => {
-  it('a field with no default is given', () => {
-    expect(() => compileSource(`
-      term User(Text, nickname: Text?)
-      @go = {
-        u = User()
-        return result: 1
-      }
-    `)).toThrow();
-  });
-
   const script = `
     term Prefs(Text = "plain", size: Integer = 12, note: Text?)
     @omitted = () -> {
@@ -99,7 +68,6 @@ describe('type defaults — construction', () => {
   });
 
   describe('type defaults — a nullable field\'s', () => {
-
     it('?? returns the value when given', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'valuePresent', fr: 'c' } },
@@ -186,17 +154,9 @@ describe('a nullable param defaults to null', () => {
     );
   });
 
-  it('not when a required positional follows it', () => {
-    expect(() => compileSource(`
-      f = (a Text?, b Integer) -> b
-      @go = () -> { v Integer = f(1); return v }
-    `)).toThrow();
-  });
-
   // A nullable field the construction omits holds null, its default, and a view's setter
   // reads it as null.
   describe('type defaults — a null field through a view', () => {
-
     it('reads as null', async () => {
       await expectBehavior(script,
         { input: { id: '1', op: 'write', fr: 'c' } },
@@ -224,13 +184,6 @@ describe('types show their optional fields bracketed', () => {
     expect(() => extract(`
       term Btn(on: ([Text, k: Integer]) -> ())
     `)).toThrow('An optional group holds positional inputs or named ones, not both');
-  });
-
-  it('in a message', () => {
-    expect(() => compileSource(`
-      term Btn(on: (Integer, [Text]) -> ())
-      @go = () -> { b = Btn(on: 3); return 1 }
-    `)).toThrow('(Integer, [Text]) -> ()');
   });
 });
 

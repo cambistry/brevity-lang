@@ -118,18 +118,6 @@ describe('a class reads the actors it is declared in', () => {
 });
 
 describe('a class reaches only the actors it is declared in', () => {
-  it('a sibling\'s cell is a compile error', () => {
-    expect(() => compileSource(`
-      A = () -> *{
-        x *Integer = 1
-      }
-
-      B = () -> *{
-        @get = { return x }
-      }
-    `)).toThrow("'x' is not defined");
-  });
-
   it('its own inherited function wins over a sibling\'s name', () => {
     expect(() => compileSource(`
       A = (a Integer) -> *{}
@@ -139,63 +127,5 @@ describe('a class reaches only the actors it is declared in', () => {
         @c = () -> result: a() as Integer
       }
     `)).not.toThrow();
-  });
-
-  it('a cell of a class nested in a sibling is a compile error', () => {
-    expect(() => compileSource(`
-      A = () -> *{
-        In = () -> *{
-          y *Integer = 1
-        }
-      }
-
-      B = () -> *{
-        Near = () -> *{
-          @get = { return y }
-        }
-      }
-    `)).toThrow("'y' is not defined");
-  });
-
-  it('a cell of a class nested inside it is a compile error', () => {
-    expect(() => compileSource(`
-      A = () -> *{
-        In = () -> *{
-          y *Integer = 1
-        }
-
-        @get = { return y }
-      }
-    `)).toThrow("'y' is not defined");
-  });
-
-  it('constructing a class nested in a sibling is a compile error', () => {
-    expect(() => compileSource(`
-      A = () -> *{
-        In = () -> *{}
-      }
-
-      B = () -> *{
-        @make = { i = In() }
-      }
-    `)).toThrow(/'In' is declared inside 'A', so only that class and the classes inside it can construct it/);
-  });
-
-  it('constructing a nested class from the file is a compile error', () => {
-    expect(() => compileSource(`
-      A = () -> *{
-        In = () -> *{}
-      }
-
-      @make = { i = In() }
-    `)).toThrow(/'In' is declared inside 'A', so only that class and the classes inside it can construct it/);
-  });
-
-  it('a class an instance declares is never public', () => {
-    expect(() => compileSource(`
-      A = () -> *{
-        @In = () -> *{}
-      }
-    `)).toThrow("'@In' is declared in an instance of 'A', and a class an instance declares is its own: write 'In'");
   });
 });

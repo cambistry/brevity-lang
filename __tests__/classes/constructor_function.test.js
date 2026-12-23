@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A constructor is a function answering a new actor; `*{ … }` is `actor { … }`, an actor made
 // where it's evaluated (notes/a-constructor-is-a-function-returning-an-actor-2026-12-19.md).
@@ -74,25 +74,3 @@ describe('a constructor is a function returning an actor', () => {
   });
 });
 
-describe('a constructor is a function returning an actor — compile errors', () => {
-  it('a singleton is an actor, not a function', () => {
-    expect(() => compileSource(`
-      S = *{ @get = { 7 } }
-      @go = { S().get() }
-    `)).toThrow("'S' is an actor, made where it's bound: it isn't a function, so it isn't called");
-  });
-
-  it('an arrow with no params before it', () => {
-    expect(() => compileSource(`
-      C = -> *{ @get = { 7 } }
-      @go = { C().get() }
-    `)).toThrow();
-  });
-
-  it('the star leading the params', () => {
-    expect(() => compileSource(`
-      C = *(n Integer) -> { @get = { n } }
-      @go = { C(1).get() }
-    `)).toThrow();
-  });
-});

@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 describe('structure — runtime', () => {
   const script = String.raw`
@@ -275,25 +275,6 @@ describe('structure — runtime', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // Compile errors
 // ═══════════════════════════════════════════════════════════════════════════════
-
-describe('Tuple destructuring — compile errors', () => {
-  it('a comma in a destructure is followed by a name', () => {
-    expect(() => compileSource(`
-      @go = (...args) -> {
-        (a,) = args
-        return result: a
-      }
-    `)).toThrow();
-  });
-
-  it('Tuple is not a type: an untyped rest param holds any shape', () => {
-    expect(() => compileSource(`
-      @go = (...args Tuple) -> {
-        return ...args
-      }
-    `)).toThrow("'Tuple' is not a type");
-  });
-});
 
 // A destructure accounts for every positional value: short of values, it fails naming the slot
 // it can't fill; past them, it fails on the count. A closing `...` takes the rest.

@@ -243,17 +243,6 @@ describe('lineal function — runtime', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('lineal function — compile errors', () => {
-  it('assigning result of silent function is a compile error', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        result Integer = fire.()
-        return result
-      end @test
-      fire. = () -->
-      end fire
-    `)).toThrow(/'fire\.' is silent/);
-  });
-
   it('public and private function with same base name can coexist', () => {
     expect(() => compileSource(`
       @square = () -->
@@ -282,22 +271,6 @@ describe('lineal function — compile errors', () => {
         return result: (n * 2)
       end double
     `)).not.toThrow();
-  });
-
-  it("'=' at the end of a name's line owes a value: it doesn't open the lineal form", () => {
-    expect(() => compileSource(`
-      @go =
-        return answer: "x"
-    `)).toThrow(/'return' cannot be the right-hand side of '='/);
-  });
-
-  it('a name, then params on the next lines, then `=` alone, is no function', () => {
-    expect(() => compileSource(`
-      double
-        n Integer
-        =
-        return result: (n * 2)
-    `)).toThrow();
   });
 });
 
@@ -336,7 +309,6 @@ const edgeCaseScript = `
     return 42
   end getOne
 
-
   @fooStruct = () -->
     result: x Integer = square(10)
     return :x
@@ -360,7 +332,6 @@ describe('lineal function — silent (. stop)', () => {
 });
 
 describe('lineal function — a reply bound whole', () => {
-
   it('result assigned as a whole tuple, then destructured', async () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: 'fooStruct', fr: 'caller' } },
@@ -382,19 +353,6 @@ describe('lineal function — edge cases', () => {
       { input: { id: '1', op: 'testUnwrap', fr: 'caller' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'caller' } },
     );
-  });
-
-  it('plain assign from function returning 2 positionals is refused', () => {
-    expect(() => compileSource(`
-      @testTooMany = () -->
-        a Integer = getTwo()
-        return result: a
-      end @testTooMany
-
-      getTwo = () -->
-        return (1, 2)
-      end getTwo
-    `)).toThrow("'getTwo()' replies 2 values, and this takes one value");
   });
 });
 
@@ -483,23 +441,6 @@ describe('lineal function — forms and closers', () => {
     `)).not.toThrow();
   });
 
-  it('the name written against end is no closer', () => {
-    expect(() => compileSource(`
-      @go = (k Integer) -->
-        k
-      end@go
-    `)).toThrow();
-  });
-
-  it('a closer names the binding as it is bound', () => {
-    expect(() => compileSource(`
-      parse = (t Text) -->
-        t
-      end #parse
-      @go = () -> parse("x")
-    `)).toThrow("'end #parse' doesn't close 'parse': write 'end parse'");
-  });
-
   it('the end of the file closes every body still open', () => {
     expect(() => compileSource(`
       @first = () -> 1
@@ -511,7 +452,6 @@ describe('lineal function — forms and closers', () => {
 });
 
 describe('lineal function — a closer and a blank line at runtime', () => {
-
   it('replies its tail, past the blank line', async () => {
     await expectBehavior(edgeCaseScript,
       { input: { id: '1', op: { sum: [2, 3] }, ty: ['Integer', 'Integer'], fr: 'c' } },

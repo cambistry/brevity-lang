@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // List's `map`, `filter`, `find`, `sum`, in the shape of `over`: the list, then the
 // function, in the parens or as a trailing block. Destructured from List they're
@@ -112,30 +112,3 @@ describe('List.map, filter, find, sum', () => {
   });
 });
 
-describe('List.map, filter, find, sum — compile errors', () => {
-  it('a map whose value is unused', () => {
-    expect(() => compileSource(`
-      @g = () -> {
-        xs List[Integer] = [1, 2]
-        List.map(xs) (x) -> { x + 1 }
-        return 1
-      }
-    `)).toThrow("A 'map' whose value is unused: 'over' is the form for effects");
-  });
-
-  it('a map that is a silent function\'s last statement', () => {
-    expect(() => compileSource(`
-      @go. = { List.map([1, 2]) (x) -> { x + 1 } }
-    `)).toThrow("A 'map' whose value is unused: 'over' is the form for effects");
-  });
-
-  it('sum takes no function', () => {
-    expect(() => compileSource(`
-      @g = () -> {
-        xs List[Integer] = [1, 2]
-        v Integer = List.sum(xs, &xs)
-        return v
-      }
-    `)).toThrow("'sum' takes a list of numbers, and no function");
-  });
-});

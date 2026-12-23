@@ -23,16 +23,6 @@ describe('remote send results', () => {
     `, { remotes })).not.toThrow();
   });
 
-  it('a send whose reply holds nothing can\'t be bound', () => {
-    expect(() => compileSource(`
-      use Widget
-      @go! = {
-        w = Widget.ping!()
-        w.ping!()
-      }
-    `, { remotes })).toThrow("Cannot use the result of 'Widget.ping!()' — it is declared as silent (return .).");
-  });
-
   it('a send ending a statement `if`\'s branch is a statement, in every branch and a nested `if`', () => {
     expect(() => compileSource(`
       use Widget
@@ -61,25 +51,5 @@ describe('remote send results', () => {
         if n == 1 { Widget.ping!() } else { Widget.ping!() }
       }
     `, { remotes })).not.toThrow();
-  });
-
-  it('an `if` ending a writer with a type of its own is its value', () => {
-    expect(() => compileSource(`
-      use Widget
-      start! = (n Integer) : Integer -> {
-        if n == 1 { Widget.ping!() } else { 0 }
-      }
-      @go! = (n Integer) -> { start!(n) }
-    `, { remotes })).toThrow("Cannot use the result of 'Widget.ping!()' — it is declared as silent (return .).");
-  });
-
-  it('a send ending a branch of an `if` that is bound is its value', () => {
-    expect(() => compileSource(`
-      use Widget
-      @go! = (n Integer) -> {
-        v = if n == 1 { Widget.ping!() } else { 0 }
-        m Integer = n + 1
-      }
-    `, { remotes })).toThrow("Cannot use the result of 'Widget.ping!()' — it is declared as silent (return .).");
   });
 });

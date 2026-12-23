@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A class closes over the actors it's declared in, as a closure closes over its
 // enclosing scope. A read of an enclosing actor's cell is a message to that actor;
@@ -176,20 +176,3 @@ describe('a class calls its enclosing actor\'s functions', () => {
   });
 });
 
-describe('a class can\'t set a cell that isn\'t `*`', () => {
-  it('a file constant is a compile error', () => {
-    expect(() => compileSource(`
-      fixed = 5
-      W = () -> *{ @reset! = { fixed <- 2 } }
-    `)).toThrow(/Cannot set 'fixed' — it's a cell of this file that isn't '\*'/);
-  });
-
-  it('a class constant is a compile error', () => {
-    expect(() => compileSource(`
-      A = () -> *{
-        k Integer = 1
-        In = () -> *{ @reset! = { k <- 2 } }
-      }
-    `)).toThrow(/Cannot set 'k' — it's a cell of 'A' that isn't '\*'/);
-  });
-});

@@ -1,4 +1,4 @@
-import { compileSource, createActor, expectBehavior } from '../helpers.js';
+import { createActor, expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // `use!` — `use` that also brings the actor into existence
@@ -84,13 +84,3 @@ describe('use — runtime', () => {
   });
 });
 
-describe('use! — writes', () => {
-  it('a function holding one writes, so it is named for it', () => {
-    expect(() => compileSource(`
-      @wake = {
-        use! Plugin = "./plugin" as { }
-        return 1
-      }
-    `)).toThrow("'@wake' writes (use!), so it must be named '@wake!' or '@wake.'");
-  });
-});

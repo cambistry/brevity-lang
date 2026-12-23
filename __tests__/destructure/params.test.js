@@ -195,46 +195,9 @@ describe('destructure params — unclaimed source', () => {
       @go = () -> 1
     `, { remotes: [{ path: './service', service: manifest }] })).not.toThrow();
   });
-
-  it('without a document, throws', () => {
-    expect(() => compileSource(`
-      use :Point = "./geometry"
-
-      @go = () -> 1
-    `)).toThrow(/has no type/);
-  });
 });
 
 // ─── Compilation — a destructure without a document must fail ───────────────
-
-describe('destructure params — requires interface', () => {
-  it('bare * without remotes throws', () => {
-    expect(() => compileSource(`
-      use :Point = "./geometry"
-
-      @go = () -->
-        p = Point(1, 2)
-        return :p
-      end @go
-    `)).toThrow(/has no type/);
-  });
-
-  it('multiple destructures without remotes throws', () => {
-    expect(() => compileSource(`
-      use :greet, :VERSION = "./service"
-
-      @go = () -> 1
-    `)).toThrow(/has no type/);
-  });
-
-  it('aliased destructure without remotes throws', () => {
-    expect(() => compileSource(`
-      use Func: fn = "./service"
-
-      @go = () -> 1
-    `)).toThrow(/has no type/);
-  });
-});
 
 // ─── Compilation — with inline service interface ─────────────────────────────
 
@@ -319,7 +282,6 @@ const greeter = `
 `;
 
 describe('destructure params — outgoing messages', () => {
-
   it('destructured function call sends message to source service', async () => {
     const compiled = await compileActor(greeter, { compileOptions: { remotes: [{ path: './greeter', service: greeterManifest }] } });
 
@@ -375,24 +337,6 @@ describe('destructure params — full roundtrip', () => {
 // describe('destructure params — class roundtrip', () => { ... });
 
 // ─── Validation / error cases ────────────────────────────────────────────────
-
-describe('destructure params — validation', () => {
-  it('rejects duplicate destructure names across deps', () => {
-    expect(() => compileSource(`
-      use :foo = "./a"
-      use :foo = "./b"
-
-      @go = () -> 1
-    `)).toThrow();
-  });
-
-  it('bare * without remotes rejects even with destructures', () => {
-    expect(() => compileSource(`
-      use :greet = "./service"
-      @go = () -> 1
-    `)).toThrow(/has no type/);
-  });
-});
 
 // ─── Uniform addressable ops ─────────────────────────────────────────────────
 

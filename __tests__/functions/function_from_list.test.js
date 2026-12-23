@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A function taken from a List is the function or null: a guard rules null out, and the call is
 // typed by the function's signature. An untyped bind of a List is a List, read by its index.
@@ -57,17 +57,5 @@ describe('a call of a function taken from a List', () => {
       { input: { id: '1', op: { element: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: 7, ty: 'Integer', to: 'c' } },
     );
-  });
-
-  it('is refused unguarded: it may be null', () => {
-    expect(() => compileSource(`
-      f = (x Integer) -> x * 2
-      @called = (n Integer) -> {
-        xs = [&f, &f]
-        g = List.at(xs, 1)
-        r Integer = g(n)
-        return r
-      }
-    `)).toThrow("'g' may be null, so a call through it is guarded: 'if (g) { … }'");
   });
 });

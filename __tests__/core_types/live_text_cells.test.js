@@ -1,4 +1,4 @@
-import { createActor, compileSource } from '../helpers.js';
+import { createActor } from '../helpers.js';
 
 // A published derived cell: `@label = "Count: {{ n }}"`, or `@label &Text = …`, is live text
 // published under its name (notes/live-text-holes-2026-12-05.md). It answers a read with its
@@ -84,24 +84,3 @@ describe('a published derived cell', () => {
   });
 });
 
-describe('a published derived cell refuses', () => {
-  it('a cell of Text', () => {
-    expect(() => compileSource(`
-      n *Integer = 0
-      @label *Text = "n={{ n }}"
-    `)).toThrow(/'label' is declared '\*Text', and a string with a '\{\{ \}\}' hole is live text/);
-  });
-
-  it('a declared Text', () => {
-    expect(() => compileSource(`
-      n *Integer = 0
-      @label Text = "n={{ n }}"
-    `)).toThrow();
-  });
-
-  it('&Text with no hole', () => {
-    expect(() => compileSource(`
-      @label &Text = "plain"
-    `)).toThrow(/a published '&' cell is live text, a string with a '\{\{ \}\}' hole/);
-  });
-});

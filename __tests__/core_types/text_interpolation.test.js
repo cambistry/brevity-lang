@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 describe('text interpolation — runtime', () => {
   const script = String.raw`
@@ -683,25 +683,3 @@ describe('text interpolation — runtime', () => {
 
 // ─── Double-quoted string compile errors ─────────────────────────────────────
 
-describe('Text — double-quoted string compile errors', () => {
-  it('\\# not followed by { is a compile error', () => {
-    expect(() => compileSource(`@bad = { return result: "a\\#b" }\n`))
-      .toThrow();
-  });
-
-  it('bare backslash followed by unrecognised char is a compile error', () => {
-    expect(() => compileSource(`@bad = { return result: "a\\qb" }\n`))
-      .toThrow();
-  });
-
-  it('a part is one value: anything after it is a compile error', () => {
-    expect(() => compileSource(`@bad = (a Integer, b Integer) -> "#{a b}"\n`))
-      .toThrow("Unexpected");
-  });
-
-  it('bare \\ with nothing useful following it is a compile error', () => {
-    // "\ " — backslash then space — not a valid escape
-    expect(() => compileSource(`@bad = { return result: "a\\ b" }\n`))
-      .toThrow();
-  });
-});

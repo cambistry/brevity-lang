@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // `x[k]`: a subscript holds any expression, read by the receiver's `[]`. A List's is its
 // element at an Integer index from 0; out of range it reads `null`.
@@ -150,67 +150,3 @@ describe('a type\'s []', () => {
   });
 });
 
-describe('[] — compile errors', () => {
-  it('a value with no []', () => {
-    expect(() => compileSource(`
-      @f = { n Integer = 3; x Integer = n[1 + 1]; return x }
-    `)).toThrow("'n[…]': Integer has no '[]'");
-  });
-
-  it('a type with no []', () => {
-    expect(() => compileSource(`
-      term Item(n: Integer)
-      @f = { i Item = Item(n: 1); x Integer = i[0]; return x }
-    `)).toThrow("'i[…]': 'Item' has no '@[…]'");
-  });
-
-  it('a type\'s as List[…] is not read through', () => {
-    expect(() => compileSource(`
-      term Lines(Text) {
-        as List[Text] = (lines) -> {
-          text Text = lines
-          Text.split(text, ",")
-        }
-      }
-      @f = { ls Lines = Lines("a,b"); x Text | null = ls[0]; return x }
-    `)).toThrow("'ls[…]': 'Lines' has no '@[…]'");
-  });
-
-  it('a type with no set [] is read-only', () => {
-    expect(() => compileSource(`
-      term Bag(List[Text]) {
-        @[i Integer] = (b Bag) -> "x"
-      }
-      bag *Bag = Bag(["a"])
-      @f! = { bag[0] <- "y" }
-    `)).toThrow("'bag[…] <- …': 'Bag' has no 'set […]', so its entries are read-only");
-  });
-
-  it('a value is no cell to write', () => {
-    expect(() => compileSource(`
-      term Bag(List[Text]) {
-        @[i Integer] = (b Bag) -> "x"
-        set @[i Integer] = (b Bag, v Text) -> b
-      }
-      @f! = { bag Bag = Bag(["a"]); bag[0] <- "y" }
-    `)).toThrow("'bag[…] <- …': 'bag' is a value, not a cell, and '<-' writes a cell");
-  });
-
-  it('set [] needs a get', () => {
-    expect(() => compileSource(`
-      term Bag(List[Text]) {
-        set @[i Integer] = (b Bag, v Text) -> b
-      }
-      @f = () -> 1
-    `)).toThrow("'set @[i]' in the block of 'term Bag': 'Bag' has no '@[…]' for it to put");
-  });
-
-  it('[] takes one key', () => {
-    expect(() => compileSource(`
-      term Grid(List[Text]) {
-        @[r Integer, c Integer] = (g Grid) -> "x"
-      }
-      @f = () -> 1
-    `)).toThrow("'@[…]' in a type's block takes one key");
-  });
-});

@@ -189,49 +189,6 @@ describe('use("…") — the manifest', () => {
 describe('use("…") — scope', () => {
   const remotes = [{ path: 'HTML', service: { public: { div: [{ re: ['Integer'], writes: false }] } } }];
 
-  it('a destructure binds in its function only', () => {
-    expect(() => compileSource(`
-      @a = {
-        :div = use("HTML")
-        x Integer = div()
-        return x
-      }
-      @b = {
-        x Integer = div()
-        return x
-      }
-    `, { remotes })).toThrow(`'div' is unknown here — ':div = use("HTML")' binds it only in the scope where it's written`);
-  });
-
-  it('so does a destructure of a `use` statement\'s dependency', () => {
-    expect(() => compileSource(`
-      use HTML
-      @a = {
-        :div = HTML
-        x Integer = div()
-        return x
-      }
-      @b = {
-        x Integer = div()
-        return x
-      }
-    `, { remotes })).toThrow(`'div' is unknown here — ':div = HTML' binds it only in the scope where it's written`);
-  });
-
-  it('and an alias', () => {
-    expect(() => compileSource(`
-      @a = {
-        h = use("HTML")
-        x Integer = h.div()
-        return x
-      }
-      @b = {
-        x Integer = h.div()
-        return x
-      }
-    `, { remotes })).toThrow(`'h' is unknown here — 'h = use("HTML")' binds it only in the scope where it's written`);
-  });
-
   it('the same name bound in two functions is two bindings', () => {
     expect(() => compileSource(`
       @a = {
@@ -259,26 +216,6 @@ describe('use("…") — scope', () => {
 });
 
 describe('use("…") — the claimed interface', () => {
-  it('calls are checked against it', () => {
-    expect(() => compileSource(`
-      @a = {
-        s = use("./svc") as { n () -> (Integer) }
-        x Integer = s.m()
-        return x
-      }
-    `)).toThrow(`'use("./svc")' has no function 'm'. Available: n`);
-  });
-
-  it('with no claim and no document, the source has no type', () => {
-    expect(() => compileSource(`
-      @a = {
-        s = use("./svc")
-        x Integer = s.n()
-        return x
-      }
-    `)).toThrow(`'use("./svc")' has no type — claim one with 'as { … }', or supply its document via options.remotes`);
-  });
-
   it('claimed twice, differently, is an error', () => {
     expect(() => extract(`
       use Svc = "./svc" as { n () -> (Integer) }

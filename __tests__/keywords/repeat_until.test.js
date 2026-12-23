@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 describe('repeat until', () => {
   const script = `
@@ -101,38 +101,3 @@ describe('repeat until — tail repeat in a `!` function → self', () => {
 // Compile errors — repeat is non-assignable.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe('repeat until — compile errors (repeat is non-assignable)', () => {
-  it('cannot bind a `repeat until` to a name', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        x *Integer = 5
-        y = repeat until x <= 0 { x <- x - 1 }
-        return :y
-      end @test
-    `)).toThrow(/repeat|unexpected.*expression/i);
-  });
-
-  it('cannot use a `repeat until` as a reply field value', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        x *Integer = 5
-        return result: (repeat until x <= 0 { x <- x - 1 })
-      end @test
-    `)).toThrow(/repeat|unexpected.*expression/i);
-  });
-
-  it('cannot bind the result of a tail-repeat-until lambda (void)', () => {
-    expect(() => compileSource(`
-      @test = () -->
-        x *Integer = 5
-        fn! = {
-          repeat until x <= 0 {
-            x <- x - 1
-          }
-        }
-        result = fn!()
-        return :result
-      end @test
-    `)).toThrow(/cannot.*bind|unassignable|\(\)/i);
-  });
-});

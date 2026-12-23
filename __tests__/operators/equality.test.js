@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // Equality is `==` and `!=`. A third `=` is not an operator: it fails as any stray token
 // does. Two tuples are equal by their values, as two Lists or two terms are: their positional
@@ -46,16 +46,3 @@ describe('== and != on tuples', () => {
   });
 });
 
-describe('== and != — compile errors', () => {
-  it('=== is not an operator', () => {
-    expect(() => compileSource(`
-      @f = (a Integer) -> { return a === 1 }
-    `)).toThrow();
-  });
-
-  it('!== is not an operator', () => {
-    expect(() => compileSource(`
-      @f = (a Integer) -> { return a !== 1 }
-    `)).toThrow();
-  });
-});

@@ -13,16 +13,6 @@ import { compileSource } from '../helpers.js';
 //    the call site is spurious. (This was the hole: the bang was silently
 //    stripped and the call resolved to the no-bang field.)
 describe('bang enforcement — type reference fields', () => {
-
-  it('rejects a spurious bang on a silent reference field', () => {
-    expect(() => compileSource(`
-      term Signal(dismiss.: () => ., code: Integer)
-      term Panel(onpress.: (s: Signal) => ., label: Text)
-
-            @h. = (s: Signal) -> { s.dismiss! }
-    `)).toThrow(/declared without '!'|invoke it as '\.dismiss'/);
-  });
-
   it('accepts the declared (no-bang) form', () => {
     expect(() => compileSource(`
       term Signal(dismiss.: () => ., code: Integer)
@@ -30,24 +20,6 @@ describe('bang enforcement — type reference fields', () => {
 
             @h. = (s: Signal) -> { s.dismiss... }
     `)).not.toThrow();
-  });
-
-  it('rejects a bang on a value field (a value is not a function)', () => {
-    expect(() => compileSource(`
-      term Signal(dismiss.: () => ., code: Integer)
-      term Panel(onpress.: (s: Signal) => ., label: Text)
-
-            @h. = (s: Signal) -> { s.code! }
-    `)).toThrow(/is a value, not a function|cannot be invoked with '!'/);
-  });
-
-  it('rejects a spurious bang on a callback field invoked with args', () => {
-    expect(() => compileSource(`
-      term Signal(dismiss.: () => ., code: Integer)
-      term Panel(onpress.: (s: Signal) => ., label: Text)
-
-            @h. = (sig: Signal) -> { p = Panel(onpress.: (s) -> { s.dismiss... }, label: "x"); p.onpress!(sig) }
-    `)).toThrow(/declared without '!'/);
   });
 });
 
@@ -70,27 +42,11 @@ describe('bang enforcement — interface methods (bidirectional)', () => {
     `, { remotes })).not.toThrow();
   });
 
-  it('rejects a spurious bang on a no-bang method', () => {
-    expect(() => compileSource(`
-      use Widget
-      @go. = { Widget.watch!(on: (s) -> { s.dismiss... })... }
-    `, { remotes }))
-      .toThrow(/has no function 'watch!'/);
-  });
-
   it('accepts a bang method called with its bang', () => {
     expect(() => compileSource(`
       use Widget
       @go. = { Widget.poke!() }
     `, { remotes })).not.toThrow();
-  });
-
-  it('rejects a bang method called without its bang (distinct member)', () => {
-    expect(() => compileSource(`
-      use Widget
-      @go. = { Widget.poke() }
-    `, { remotes }))
-      .toThrow(/has no function 'poke'/);
   });
 });
 
@@ -101,12 +57,5 @@ describe('bang enforcement — class methods', () => {
       Box = (v Integer) -> *{ @get = () -> r: v }
       @h. = { b = Box(1); r: Integer = b.get() }
     `)).not.toThrow();
-  });
-
-  it('rejects a spurious bang on a class method', () => {
-    expect(() => compileSource(`
-      Box = (v Integer) -> *{ @get = () -> r: v }
-      @h. = { b = Box(1); r: Integer = b.get!() }
-    `)).toThrow(/has no method 'get!'/);
   });
 });

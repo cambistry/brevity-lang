@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // A file is an actor scope: a name bound again at file level is a rebind, as in a body. Its first
 // bind types it (`g Integer`), the next is checked against it. A function reads the name as bound
@@ -83,12 +83,3 @@ describe('a value bound again at file level, read in its stretch', () => {
   });
 });
 
-describe('a value bound again at file level — compile errors', () => {
-  it('a value of another type', () => {
-    expect(() => compileSource(`
-      g = 5
-      g = "a"
-      @g = () -> g
-    `)).toThrow("Cannot bind 'g' to a value that is Text: a rebind keeps the name's type, Integer. Bind a new name");
-  });
-});

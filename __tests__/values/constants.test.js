@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Public constants: @name = expr  (auto getter, no public setter)
@@ -83,25 +83,3 @@ describe('public constants — in-script class', () => {
   });
 });
 
-describe('public constants — compile errors', () => {
-  it('attempting to `set` a public binding → compile error', () => {
-    expect(() => compileSource(`
-      @magic = "x"
-      @magic <- "new"
-    `)).toThrow();
-  });
-
-  it('duplicate public constant → compile error', () => {
-    expect(() => compileSource(`
-      @magic = "x"
-      @magic = "y"
-    `)).toThrow();
-  });
-
-  it('duplicate public binding (constant + handler) → compile error', () => {
-    expect(() => compileSource(`
-      @magic = "x"
-      @magic = { return 1 as Integer }
-    `)).toThrow();
-  });
-});

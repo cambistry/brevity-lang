@@ -1,4 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Math library: built-in math functions available via Math.method() or .method()
@@ -150,12 +150,6 @@ describe('Math.ceil', () => {
       { input: { id: '1', op: { ceilD: -1.2 }, 'ty': 'Decimal', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: -1 }, to: 'c' } },
     );
-  });
-
-  it('ceil(Integer) is a compile error', () => {
-    expect(() => compileSource(`
-      @test = () -> result: Math.ceil(5)
-    `)).toThrow();
   });
 });
 

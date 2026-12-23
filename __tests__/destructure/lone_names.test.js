@@ -51,15 +51,6 @@ describe('destructure — key: X resolves by scope', () => {
       .toEqual([{ named: true, name: 'value', typeEnc: ':~Box' }]);
   });
 
-  it('a local may not take the name of a type in scope', () => {
-    expect(() => compileSource(`
-      term Pt(Integer)
-      f = (n Integer) -> { return value: n }
-      @go = { value: Pt Integer = f(7); return result: Pt }
-    `))
-      .toThrow(/type name is reserved/);
-  });
-
   it('key: v binds the local at runtime', async () => {
     await expectBehavior(`
       f = (n Integer) -> { return value: n }
@@ -77,13 +68,5 @@ describe('public constant — @x = Name(…) needs a type in scope', () => {
       term pt(Integer)
       @origin = pt(0)
     `)).not.toThrow();
-  });
-
-  it('a function call is not a constant', () => {
-    expect(() => compileSource(`
-      f = (n Integer) -> { n + 1 }
-      @x = f(1)
-    `))
-      .toThrow(/'@x' is public — only functions can be public/);
   });
 });

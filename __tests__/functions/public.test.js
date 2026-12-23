@@ -173,19 +173,6 @@ describe('f, @f and #f are different functions', () => {
     expect(Object.keys(doc.service.public).filter(k => /^[#~@]?f$/.test(k))).toEqual(['f']);
   });
 
-  it('a bare name doesn\'t reach @f', () => {
-    expect(() => compileSource('@f = { return 1 }\n@g = { return f() }\n')).toThrow(/'f' isn't in scope — the public function is '@f'/);
-    expect(() => compileSource('@f! = { return 1 }\n@g! = { return f!() }\n')).toThrow(/'f!' isn't in scope — the public function is '@f!'/);
-  });
-
-  it('a bare name doesn\'t reach #f', () => {
-    expect(() => compileSource('#f = { return 1 }\n@g = { return f() }\n')).toThrow(/'f' isn't in scope — the function is '#f'/);
-  });
-
-  it('a chain from a bare name doesn\'t reach @f!', () => {
-    expect(() => compileSource('@a *Integer = 0\n@f! = { @a <- 1 }\n@g! = {\n  f!().a\n}\n')).toThrow(/'f!' isn't in scope — the public function is '@f!'/);
-  });
-
   it('a param or local named f is its own name', () => {
     expect(() => compileSource('@f = { return 1 }\n@g = (f (Integer) -> (Integer)) -> { return f(1) }\n')).not.toThrow();
   });

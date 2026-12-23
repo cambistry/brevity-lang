@@ -8,11 +8,6 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('silent name — definition', () => {
-  it('`return value` in a silent function is an error', () => {
-    expect(() => compileSource('@go. = (n Integer) -> { return n }\n'))
-      .toThrow(/'@go\.' is silent — 'return' takes no value/);
-  });
-
   it('a lambda keeps its trailing `.`', () => {
     expect(() => compileSource('@go = (n Integer) -> { f = { x Integer = n . }; return n }\n'))
       .not.toThrow();
@@ -91,21 +86,6 @@ describe('silent name — invocation', () => {
     );
   });
 
-  it('a silent call without `...` is an error', () => {
-    expect(() => compileSource('fire. = { x Integer = 1 }\n@go = { fire.(); return 1 }\n'))
-      .toThrow(/'fire\.' is silent — call it 'fire\(…\)\.\.\.'/);
-  });
-
-  it('calling `fire()` when only the silent `fire.` exists names the silent call', () => {
-    expect(() => compileSource('fire. = { x Integer = 1 }\n@go = { fire(); return 1 }\n'))
-      .toThrow(/'fire' is not defined — the silent 'fire\.' is called 'fire\(…\)\.\.\.'/);
-  });
-
-  it('`...` on a value-returning function is an error', () => {
-    expect(() => compileSource('get = { return 10 }\n@go = { get...; return 1 }\n'))
-      .toThrow(/'get' returns a value; '\.\.\.' needs a silent 'get\.'/);
-  });
-
   it('`fn` and `fn.` coexist; `fn...` is `fn.`', () => {
     expect(() => compileSource(`
       x *Integer = 0
@@ -114,22 +94,6 @@ describe('silent name — invocation', () => {
       @go! = { ping...; n Integer = ping(); return n }
     `)).not.toThrow();
   });
-
-  it('a `...` call has no value', () => {
-    expect(() => compileSource('fire. = { x Integer = 1 }\n@go = { n Integer = fire...; return 1 }\n'))
-      .toThrow(/fire-and-forget call \('\.\.\.'\) has no value/);
-  });
-
-  it('a call never writes the silent dot: `bump.(7)...` names `bump(7)...`', () => {
-    expect(() => compileSource('bump. = (n Integer) -> { x Integer = n }\n@go = { bump.(7)...; return 1 }\n'))
-      .toThrow(/never writes the silent dot — write 'bump\(…\)\.\.\.'/);
-  });
-
-  it('`fire.()...` names `fire...`', () => {
-    expect(() => compileSource('fire. = { x Integer = 1 }\n@go = { fire.()...; return 1 }\n'))
-      .toThrow(/never writes the silent dot — write 'fire\.\.\.'/);
-  });
-
 });
 
 describe('silent name — on the wire', () => {

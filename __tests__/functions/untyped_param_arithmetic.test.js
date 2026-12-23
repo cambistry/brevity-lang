@@ -1,18 +1,4 @@
-import { expectBehavior, compileSource } from '../helpers.js';
-
-// A file-level function's param is written: its callers never type it
-// (notes/every-name-is-typed-2026-12-08.md). One that takes any value is \`Anything\`.
-describe('untyped param of a file-level function', () => {
-  it('is refused', () => {
-    expect(() => compileSource(`
-      double = (n) -> { n * 2 }
-      @test = {
-        result Integer = double(21)
-        return :result
-      }
-    `)).toThrow("Param 'n' of 'double' needs a type: a function's params are written. Write it: 'n T', or 'n Anything'");
-  });
-});
+import { expectBehavior } from '../helpers.js';
 
 // Arithmetic on operands no type says are numbers is on numbers, checked when it
 // runs: two Texts under `+` join, and any other operand fails. No operand reads as

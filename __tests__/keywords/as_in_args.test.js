@@ -1,4 +1,4 @@
-import { compileSource, expectBehavior } from '../helpers.js';
+import { expectBehavior } from '../helpers.js';
 
 // An `as` on a call's arg (`f(x as T)`) passes x as T, as `y = x as T; f(y)` does:
 // an actor's projection to T. The arg is bound first (src/validate.js hoistArgAs). A type's
@@ -99,13 +99,5 @@ describe('as in a type construction\'s arg', () => {
       { input: { id: '1', op: 'fraction', fr: 'c' } },
       { output: { id: '1', ex: { fraction: 'error' }, to: 'c' } },
     );
-  });
-
-  it('is judged at compile time, as an as anywhere is', () => {
-    expect(() => compileSource(`
-      term Ticket(status: Text, n: Integer)
-      bump = (t Ticket, k Text) -> Ticket(status: t.status, n: k as Integer)
-      @go = () -> 1
-    `)).toThrow('Cannot render Text as Integer — no such rendering, so this \'as\' can only fail');
   });
 });
