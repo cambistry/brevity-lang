@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
-blocked: design
 ---
 # The lowered tree names each function value's arm
 
@@ -32,25 +31,36 @@ and are parked on it (Exterminate, `blocked: design`):
 - Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
   built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.
 
-## Blocked
+## Decisions
 
-**Question: the node's shape** (central design: addressing, so no default). Undecided in
-notes/codegen-decides-nothing-2026-12-22.md, Open ("proposed, the user's to decide"); no later
-note settles it. The proposal there:
+2026-12-23, with the user, on the node proposed in notes/codegen-decides-nothing-2026-12-22.md
+"Open". Item 1 is structural, the user deferring to this ticket's view; 2 and 3 the user's.
 
-- `FnAddress` (`lowerFnRefReplies`, today a named function as a value) grows to every function
-  value, lambdas included, after the typer: `{ type: 'FnAddress', at: ':g:@0', arm: 0, ty }`.
-- One table, `ast.arms: [{ at, owner, op, ty }]`: `owner` the actor or class whose arm answers,
-  `op` its selector (`@N` or a name). `@N` numbered once, in source order per actor, past the
-  lifted ones (what `reserveClosureSelectors` and each target's `nextLambdaNumber` do today).
-  `markSendScopes`' addresses written into it, not into WeakMaps (`LAMBDA_AT`, `LAMBDA_OWNER`).
-- Each target emits the table as data and routes by it: an exact `at`, or a rooted instance's
-  path (`:~Box:1:@0`) by its class's row. The instance token is the only run-time part.
-- A call through a value reads its callee's `ty` and the table, and tests no form.
+1. **The nodes and the table.**
+   - `FnAddress { at, ty }`: a function value that captures nothing (a named function, a lambda
+     with no captures). `Closure { site, fn, captures, ty }` (`a-closure-construction-is-one-node`)
+     for one that captures; its `site` is an `at`. No `arm` index on either: rows are keyed by `at`.
+   - One table, built in the front end after the typer: `ast.arms: [{ at, owner, op, fn, ty }]`,
+     `owner` the actor or class whose arm answers, `fn` the body each target emits as the arm's
+     handler. `markSendScopes`' addresses written into it, not into WeakMaps (`LAMBDA_AT`,
+     `LAMBDA_OWNER`).
+   - Each target emits the table as data and routes by it; none keeps a map of its own (js
+     `arms`/`_sel`/`_lambdaArm`, erlang `bv_lambda_arm_`, rust `bv_lambda_arm`).
+2. **An arm's op is its path,** relative to its owner: `two:@0`, `two:@0:@0`, `~adder`,
+   `~adder:@0`; a class's `get:@0`. No separate `@N` selector: `nextLambdaNumber`,
+   `ctx.lambdaCounter` and `reserveClosureSelectors` go, and a lifted `{{ }}` hole
+   (src/extract_passes.js, today an actor function `@N`) is the arm at its hole's path.
+   - **The `@` stays in the path.** It marks a function written there (`:g:@0`, counted per
+     scope in source order, as `markSendScopes` counts today) against a run-time id: an
+     instance's (`:~Box:1`) and a construction's (`#<:lamWritten:@0:1>`). Without it
+     `:lamWritten:0:1` is either lambda 0's first construction or a lambda inside it.
+   - Why: on `main` the three targets number one program's arms three ways (scratch, 2026-12-23:
+     Box's `:get:@0` is `@0` on js and erlang, `@5` on rust; the file's `:mk:inc` `@0` on js and
+     rust, `@1` on erlang), by each one's emission order, not source order.
+3. **Paths are resolved at run time; types never are.** A path's run-time parts are wildcards: an
+   instance token in front (`:~Box:1`, the held actor found by prefix, as today) and a
+   construction id last. What is left is matched to its owner's row. Every row's `ty` is set by
+   the front end; resolving a path picks a row and makes or infers no type, and no target fills a
+   type slot.
 
-To settle: the node and table as proposed, or otherwise; whether `@N` numbering moves wholly
-into the front end; how an instance-rooted path finds its class's row. It touches
-notes/addresses-are-rooted-at-the-file-2026-12-19.md and
-notes/an-actor-is-an-addressed-tuple-2026-12-21.md.
-
-Nothing done; no branch.
+Next: the branch, from `main`; nothing done yet.
