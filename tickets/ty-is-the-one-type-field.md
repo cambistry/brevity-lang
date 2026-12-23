@@ -1,6 +1,7 @@
 ---
-depends_on: codegen-decides-nothing-inventory-and-its-check, a-bind-is-one-node-its-type-always-set, codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
 created: 2026-12-22
+depends_on: codegen-decides-nothing-inventory-and-its-check, a-bind-is-one-node-its-type-always-set, codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
+assigned: Chriss-Mac-mini
 ---
 # `ty` is the one type field
 
