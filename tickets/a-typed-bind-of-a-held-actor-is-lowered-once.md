@@ -1,6 +1,7 @@
 ---
-depends_on: ty-is-the-one-type-field, a-bind-is-one-node-its-type-always-set, the-tree-contract-and-its-check
 created: 2026-12-22
+depends_on: ty-is-the-one-type-field, a-bind-is-one-node-its-type-always-set, the-tree-contract-and-its-check
+assigned: Chriss-Mac-mini
 ---
 # A typed bind of a held actor is lowered once
 
