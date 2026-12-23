@@ -22,7 +22,7 @@ wrong in `typeEnc` is a bug at whichever site reads the latter.
   old fields. The written type stays on its parse node for the typer alone. The front end's own
   reads are `validate-s-body-checks-read-ty`'s, `one-answer-to-what-a-call-replies`'s,
   `the-receiver-lookups-still-matching-one-type`'s and `the-front-end-types-once`'s.
-- The `'Anything'` codegen gives a missing type (25, a written `typeNameEnc: 'Anything'` among them) goes: a missing `ty` throws as internal.
+- The `'Anything'` codegen gives as a type (33, wherever it stands: a fallback, an argument, a written `typeNameEnc: 'Anything'`) goes: a missing `ty` throws as internal.
 - The front-end functions codegen calls read `ty` too (`rustNameTy`, `replyTy`, `outer_reads`'s, `subclass`'s through `super_calls` and `service_doc`), or codegen reads `ty` in their place.
 - The rust natives stay (the user, 2026-12-16), each chosen by `ty`.
 - Gate: generated code identical per target where behaviour is unchanged, or each difference
