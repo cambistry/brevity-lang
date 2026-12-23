@@ -74,3 +74,67 @@ term".
    - A tuple is no type, so nothing makes it "typed": its slots are. `more` in
      `a, ...more = two()` holds the slots left, each typed; a merge (`...a, z: 3`) is a tuple of
      the merged slots, each typed (the user, 2026-12-23). Its `ty` is its slots'.
+
+## Done
+
+The source rules; `'Tuple'` as the compiler's own type is split out to
+`no-tuple-in-the-typer-codegen-runtimes-or-wire` (top of Queued): the rest param typed per call
+(decision 4) needs per-call substitution in the typer, and with it ~150 `'Tuple'` reads and 175
+`held`/`heldTy` calls across the three codegens and runtimes.
+
+- **A bind takes one value** (`src/validate.js` `checkWrittenTupleBinds`, first in
+  `validateProgram`): a written tuple's named value is refused as made and abandoned, several
+  positionals as several values, a spread as a tuple spread; an overload `h = (&f, &g)` and a
+  declared bind are not its. File level, a class's function, a lambda alike.
+- **`...t = v`** (`src/parser.js` `parseDestructureAssign`, `isDestructureStart`, the top-level
+  dispatch): a tuple written out is a bind of it (`holdsTuple`); any other value the destructure of
+  its rest alone. One value is its one slot (`src/as_check.js` `lowerRest`). At file level, one
+  cell holding the value whole (`lowerBodyDestructures`), typed by its value (`src/typing.js`).
+- **A rest's slots typed** (`src/typing.js` `destructure`, `restSlots`): the slots the other items
+  leave, collapsed.
+- **`f(t)` spreads** (`src/validate.js` `spreadTupleArgs`, after the typer): a positional arg
+  holding a tuple becomes its slot reads, each typed; its names join the named args, those written
+  beside it winning. Decided once in the front end; no codegen decides it.
+- **`...t` of a tuple refused** (`checkTypeDestructure`): `a, :k = ...t` and `a, :k = ...two()`.
+  `f(...t)` errors as before.
+- Targets, for the reads this makes reachable: erlang reads a tuple's slot by `element/2` of the
+  whole (a rest param's captured parts restored beside it); rust reads one through `rustObjectOf`
+  (a cell's by its tags), holds a rest or a merge as built in a lambda and a branch (`builtTuple`,
+  one helper for the five copies of the rule), and holds a named arg's tuple whole.
+- Tests rewritten to hold a tuple by `...t = …` (26 files); `values_describe_themselves` passes a
+  tuple into an `Anything` slot as a named arg, since a positional one spreads;
+  `tuple_parens`'s term-param case expects the signature mismatch the spread gives.
+- New: `__tests__/front/core_types/tuple_held.test.js` (the refusals; `f(t)` lowered, a written
+  name winning); `__tests__/core_types/tuple_spread.test.js` second describe (held from a call,
+  written, one value; spread in a handler, a lambda, at file level).
+- The note: decisions 4–6 and the readings below.
+- Filed: `an-overload-forwards-a-named-arg-by-its-key` (Exterminate; on `main` too).
+
+**A reading taken, for review:** a tuple as a *named* arg's value is one slot, held whole
+(`f(x: (head: 1, tail: 2))`); only a positional one spreads. Decision 1 (a tuple in an `Anything`
+slot goes tagged slot by slot) reaches it so.
+
+### Probed
+
+js, erlang, rust: a runtime test of each, on the branch. `main`: compiled with its front end.
+
+| Shape | main | branch js | erlang | rust |
+|---|---|---|---|---|
+| `...t = two()`, `t[0]`, `t.k` in a handler | parse error | ✓ | ✓ | ✓ |
+| `...t = two()` at file level, read in a handler | parse error | ✓ | ✓ (hung before the cell fix) | ✓ (named lost before) |
+| `...w = (3, 4, k: "b")` at file level, `f(w)` | parse error | ✓ | ✓ | ✓ |
+| `...one = 9`, file level and handler | parse error | ✓ | ✓ | ✓ (BigInt as a tuple before) |
+| `...t` / `f(t)` in a class's function | parse error | ✓ | ✓ | ✓ |
+| `f(t)` in a lambda | parse error | ✓ | ✓ | ✓ (`Value` vs `BvObject` before) |
+| `f(t)` in a guard and the tail after it | parse error | ✓ | ✓ | ✓ |
+| `...m = (...t, k: "m")`, `f(m)` | parse error | ✓ | ✓ | ✓ |
+| `a, b, ...more = two()`, `g(a, more)` | refused (`g` gets 2) | ✓ | ✓ | ✓ |
+| `f(t, k: "z")`: the written name wins | — | front test | | |
+| `a = (1, k: "a")`, `p = (a: 1, b: "x")`, `s = 1, 2` at file level, a class's function, a lambda | compiles | refused | | |
+| `a, :k = ...t` of a held tuple; `...two()` | compiles | refused | | |
+| `f(...t)` | refused | refused | | |
+| `t = two()` (several values) | refused ("needs a type") | the same | | |
+
+Not probed: a held tuple through a `repeat`/`for` body, a deferred reply (`...`) of `f(t)`, a
+rest param `(...xs)` forwarded as `f(xs)` (its binding is `'Tuple'`, not a shape, so it doesn't
+spread: the split's).
