@@ -31,3 +31,14 @@ wrong in `typeEnc` is a bug at whichever site reads the latter.
   to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
 - Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
   built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.
+
+## Note from review of `a-bind-is-one-node-its-type-always-set` (2026-12-22)
+
+- `typeEveryBind` (src/validate.js, last of the checks) copies each bind's `binding.ty` into
+  `typeNameEnc`, so every bind carries the old field. It sets `ty` there, or nothing: the binding
+  has it.
+- `declared: true` is set for inferred types too (`typeBind`: a held actor's `b = Box()`, data
+  types from `typeUntypedBinds` and `checkTypedValues`), told apart by the hidden `typeInferred`
+  flag; `typeEveryBind` deletes `declared` from a declared bind left without a type. `declared`
+  means a type written, and the flag goes. The held-actor case is shared with
+  `a-typed-bind-of-a-held-actor-is-lowered-once`.
