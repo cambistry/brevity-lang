@@ -63,4 +63,70 @@ and are parked on it (Exterminate, `blocked: design`):
    the front end; resolving a path picks a row and makes or infers no type, and no target fills a
    type slot.
 
-Next: the branch, from `main`; nothing done yet.
+## Done
+
+Design: notes/function-value-arms-2026-12-23.md.
+
+- **The table** (decision 1): `nameFnArms` (src/fn_arms.js) runs in the front end after the typer,
+  in place of each target's `markSendScopes`. It writes each function value's `at` on its node and
+  a row of `ast.arms`, `{ at, actor, op, fn, ty }`. The row's field is `actor`, not `owner`:
+  `owner` is a type declaration's field already, and the contract keys fields by name. js `arms`,
+  erlang `bv_lambda_arm_` and rust `bv_lambda_arm` are emitted from those rows
+  (`lambdaArmRows`/`lambdaArms`, src/codegen/send_scopes.js). The `LAMBDA_AT`/`LAMBDA_OWNER`
+  WeakMaps are gone.
+- **Ops are paths** (decision 2): every target's lambda arm is `armOf(node)`, its path.
+  `nextLambdaNumber`, `ctx.lambdaCounter`, `reserveClosureSelectors` and
+  src/codegen/lambda_numbers.js are gone. A target's internal `_lambda_N` is the row's index
+  (`lambdaIdent`); an overload's capture name is `overloadIdent`. A hole's lifted function is
+  named for its path (`@template:@0`, at an actor's level `@0:@0`), and a name holding `:` is one
+  whole wire token (src/codegen/wire_labels.js).
+- **Types** (decision 3): every row has its type, and one without is a compile error. The typer
+  types each clause of a group (src/typing.js `lambda`), and a lifted function's row is typed as
+  its value (`fnValueForm`).
+- **Every lambda value is its rooted address** on js and erlang, as on rust; the local dispatch
+  key form (`wire: false`) is gone. That fixes a class's lambda given to the file's function.
+- **The parked branches' tests**, all passing on the three targets:
+  `classes/lambda_to_outer_function`, `functions/class_fn_value_to_the_file`, and
+  `cam/rooted_addresses`' describe "a function value of an actor nested in an inner actor,
+  called". What they needed beyond the table:
+  - a singleton's class at its cell's token, decided in the front end (`cellToken`,
+    `nameClassCells`; rust's `#<:~Outer_singleton:…>` fault);
+  - its root path from `class_sites.js` (`singletonPaths`) for erlang's `bv_rooted_pid_`;
+  - js `_callRooted` delivering into an actor under the one it reaches (`within`);
+  - erlang delivering to the actor under us before passing up, and its wait for a reply from
+    `outer_self_send` answering a call back into us (`bv_up_await_`).
+  Their tickets (`a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang`,
+  `a-class-s-writing-lambda-given-to-the-file-s-function-errors`,
+  `a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang`)
+  can close into this one: closing them is the user's move.
+- **Two classes' lambdas with one path** (`get:f` in two classes): erlang's check for an overload
+  compared arms, and took one class's for the other's overload. It compares names now
+  (src/codegen/erlang/program.js).
+- **Contract:** `Actor.cellToken`, `Function.at` and `Program.arms`, with
+  `__tests__/front/addresses/fn_arms.test.js`. The inventory's allowlist only lost places.
+- **Filed:** `a-private-function-s-row-joins-the-arm-table` and
+  `a-capture-free-lambda-value-is-an-fnaddress-node` (To Do, the two parts of decision 1 not
+  built); `a-local-named-function-s-type-settles-its-writes` (Inbox, found here).
+
+### Probed
+
+One script of each shape, run on `main` (7a7073a6b) and the branch: ✓ replies as expected, ✗
+errors.
+
+| shape | js main | js branch | erlang main | erlang branch | rust main | rust branch |
+|---|---|---|---|---|---|---|
+| a handler's lambda to the file's function (control) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| a class's lambdas to the file's function: capture, named arg, local fn by `&g` | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ |
+| two classes' lambdas at one path (`same:f`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| a lambda bound to a typed name | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| a lambda bound to an untyped name | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| in a guard (`if b { return called(…) }`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| a function's whole value (`return &h`), its address and type | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| that value, called by its holder | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| a lambda inside a lambda, passed to `List.map` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| an inner actor's inner actor's function value, called | ✗ | ✓ | ✗ | ✓ | ✓ | ✓ |
+| an overload (`f << …`), each clause | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| a function's `{{ }}` hole, subscribed, replaying after a write | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+Not probed: a lambda handed out of the file (`a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted`);
+holes in elements (covered by the dom and browser projects in the suite).
