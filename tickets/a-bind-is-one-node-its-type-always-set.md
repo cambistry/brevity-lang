@@ -1,6 +1,7 @@
 ---
 created: 2026-12-18
 assigned: Chriss-Mac-mini
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bind-is-one-node-its-type-always-set
 ---
 # A bind is one node, its type always set
 
