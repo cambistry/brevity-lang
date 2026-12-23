@@ -1,0 +1,24 @@
+---
+depends_on: ty-is-the-one-type-field, a-bind-is-one-node-its-type-always-set
+created: 2026-12-22
+---
+# A typed bind of a held actor is lowered once
+
+notes/codegen-decides-nothing-2026-12-22.md decision 1, its "Where" rule 3. Found by
+`codegen-decides-nothing-inventory-and-its-check`.
+
+`n T = c`, where `c` may hold an actor (a child, an instance made here, a remote) or a value:
+the actor is asked for `T` (`$as`), the value checked (`bv_as`). Which, and the check's
+descriptor, is chosen in each codegen by its own name sets: js `actorAskedAs`,
+`genTypedAssignStmt`; erl `genLocals` (its `holdsAddress` branch); rs
+`handleTypedAssign_ChildActorRef`, `_RemoteInstanceVar`, `_LocalInstanceVar` (which calls
+`asDescriptor` from src/as_check.js itself), `genRustTypedAssignBody`. An untyped bind from an
+address gets neither.
+
+## Work
+
+- `as_check` lowers the bind's value once: an `AsExpr` saying ask or check, with its descriptor,
+  read from the value's `ty`.
+- Each codegen emits it; the three sortings and rs's `asDescriptor` call go (the check's
+  allowlist row for it removed).
+- A runtime test on every target for each holder (child, instance here, remote, a value).
