@@ -1,6 +1,6 @@
 ---
 created: 2026-12-22
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/declared-marks-only-a-written-type
+commit: https://github.com/cambistry/brevity-lang/commit/d8d342fdb931cc398d4f89e394f8918e2df2e451
 ---
 # `declared` marks only a written type
 
