@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/compile-errors-are-front-tests
+commit: https://github.com/cambistry/brevity-lang/commit/0a85a7fb6a71147b023a870aa75549ecc807aef0
 ---
 # Compile errors are `front` tests
 
