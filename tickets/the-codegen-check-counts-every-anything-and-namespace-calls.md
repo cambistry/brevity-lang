@@ -1,6 +1,7 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-codegen-check-counts-every-anything-and-namespace-calls
 ---
 # The codegen check counts every `'Anything'` and namespace calls
 
