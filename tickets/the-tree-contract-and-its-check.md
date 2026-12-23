@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
-depends_on: the-front-test-project
 ---
 # The tree's contract, and its check
 

@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-depends_on: the-front-test-project
 assigned: Chriss-Mac-mini
 ---
 # Compile errors are `front` tests
