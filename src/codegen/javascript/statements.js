@@ -16,7 +16,7 @@ import {
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
   jsOne, genDestructureSource, snapshotCaptures, genOneHeld, ownAddress,
 } from './expressions.js';
-import { declaredBind, undeclaredBind } from '../../ast.js';
+import { typedBind, untypedBind } from '../../ast.js';
 
 // Escape a string for use inside a #<...> wire address.
 // Subscribe call-site codegen. `c.x.subscribe |v| { ... }` posts
@@ -290,8 +290,8 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
     // Value-carrying catch in assignment / function-tail positions — emit
     // a hoisted JS local, run the labeled block, then thread the result.
     if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
-      _lastTypedName = declaredBind(s) ? s.name : null;
-      _lastTypedTy = declaredBind(s) ? s.typeNameEnc : null;
+      _lastTypedName = typedBind(s) ? s.name : null;
+      _lastTypedTy = typedBind(s) ? s.typeNameEnc : null;
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
       code += genCatchValueIntoTemp(ctx, s.value, '  ', counters, tmp);
@@ -333,7 +333,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       _lastTypedName = null;
       _lastSetName = null;
       code += genListDestructureAssign(ctx, s, _ldIdx++, '  ');
-    } else if (undeclaredBind(s)) {
+    } else if (untypedBind(s)) {
       _lastTypedName = null;
       _lastSetName = null;
       if (s.value.type === 'ObjectLiteral') {
@@ -382,7 +382,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       } else {
         code += emitBinding(s.name, genExpr(ctx, s.value));
       }
-    } else if (declaredBind(s)) {
+    } else if (typedBind(s)) {
       _lastTypedName = s.name;
       _lastTypedTy = s.typeNameEnc;
       _lastSetName = null;
@@ -487,7 +487,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
 // A typed bind of a name holding an actor (`n Integer = c`): the actor asked for the type
 // (`$as`); null for a bind of anything else.
 function actorAskedAs(ctx, s) {
-  if (!declaredBind(s) || s.value?.type !== 'Identifier' || s.typeNameEnc === undefined) return null;
+  if (!typedBind(s) || s.value?.type !== 'Identifier' || s.typeNameEnc === undefined) return null;
   const varName = s.value.name;
   const resolved = ctx.ssaScope?.get(varName) || varName;
   const op = `[[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"]`;
@@ -518,10 +518,10 @@ function branchBindValue(ctx, s) {
   // The value is the send itself, not arithmetic on what sends gave back.
   if (/^this\.#(childSend|send)\(/.test(code)) {
     const reply = `BvObject.pack(await ${code})`;
-    return declaredBind(s) && s.typeNameEnc === 'Tuple' ? `BvObject.whole(${reply})` : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
+    return typedBind(s) && s.typeNameEnc === 'Tuple' ? `BvObject.whole(${reply})` : `BvObject.one(${reply}, ${JSON.stringify(s.name)})`;
   }
   if (!CALL_LIKE.has(s.value.type)) return code;
-  return declaredBind(s) && s.typeNameEnc === 'Tuple' ? `BvObject.whole(${code})` : `BvObject.one(${code}, ${JSON.stringify(s.name)})`;
+  return typedBind(s) && s.typeNameEnc === 'Tuple' ? `BvObject.whole(${code})` : `BvObject.one(${code}, ${JSON.stringify(s.name)})`;
 }
 
 // A block's binds are its own: reads inside it see them, and the enclosing
@@ -569,10 +569,10 @@ function genIfBlockStatements(ctx, body, tmpVar) {
     const catchCode = tryGenCatchOrLabelStmt(ctx, s, '        ', { ifIdx: 0 });
     if (catchCode !== null) { lastTypedName = null; code += catchCode; continue; }
     if (s.type === 'BareTypeDecl') continue;
-    if (declaredBind(s)) {
+    if (typedBind(s)) {
       lastTypedName = s.name;
       code += `\n        ${genBlockBind(ctx, s)}`;
-    } else if (undeclaredBind(s)) {
+    } else if (untypedBind(s)) {
       lastTypedName = null;
       code += `\n        ${genBlockBind(ctx, s)}`;
     } else if (s.type === 'DestructureAssign') {
@@ -983,10 +983,10 @@ export function genLocals(ctx, body, declared) {
     // A declared bind whose type is an actor class binds an actor
     // ref — e.g., `p Peer = peers.first()` returns the head Peer instance.
     // Mark it so `p.method()` later compiles as #childSend, not #send.
-    if (declaredBind(s) && ctx.actorNames.has(classNameOf(s.typeNameEnc)))
+    if (typedBind(s) && ctx.actorNames.has(classNameOf(s.typeNameEnc)))
       ctx.childActorVars.set(s.name, false);
   }
-  const stmts = body.filter(s => undeclaredBind(s) || s.type === 'DestructureAssign' || declaredBind(s) || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'EntryReplay' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr)));
+  const stmts = body.filter(s => untypedBind(s) || s.type === 'DestructureAssign' || typedBind(s) || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'EntryReplay' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr)));
   const result = stmts.map(s => {
     // Value-carrying catch on RHS of (Typed)Assign — emit hoisted local first.
     if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
@@ -1068,7 +1068,7 @@ export function genLocals(ctx, body, declared) {
       const tmp = `_r${_tmpIdx++}`;
       return `\n        const ${tmp} = ${source.code};` + genDestructureAssign(ctx, s, tmp, '        ', source.slots);
     }
-    if (declaredBind(s)) {
+    if (typedBind(s)) {
       return genTypedBindStmt(ctx, s, emitBinding, '        ', counters);
     }
     // Plain assign
@@ -1355,13 +1355,13 @@ function genCatchBodyStmt(ctx, s, indent, counters, opts = {}) {
     const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
     return `\n${indent}const ${jsIdent(s.name)} = {value: ${rhs}};`;
   }
-  if (undeclaredBind(s)) {
+  if (untypedBind(s)) {
     if (CALL_LIKE.has(s.value.type)) {
       return `\n${indent}const ${jsIdent(s.name)} = ${jsOne(ctx, s.value, s.name)};`;
     }
     return `\n${indent}const ${jsIdent(s.name)} = ${genExpr(ctx, s.value)};`;
   }
-  if (declaredBind(s)) {
+  if (typedBind(s)) {
     if (CALL_LIKE.has(s.value.type)) {
       return `\n${indent}const ${jsIdent(s.name)} = ${jsOne(ctx, s.value, s.name)};`;
     }

@@ -3,7 +3,7 @@
 // `Tuple`, the shape kept beside it (`shapeEnc`). The front end has typed what it destructures from
 // the shape already (src/call_types.js).
 import { isList } from './type_enc.js';
-import { declaredBind } from './ast.js';
+import { typedBind } from './ast.js';
 
 // A shape's encoding: its positional types then a map of its named ones (`['Integer', {k: 'Text'}]`),
 // or the map alone; a tagged form (`['%t', …]`, `['%or', …]`) is not one.
@@ -25,7 +25,7 @@ export function holdShapesAsTuples(ast) {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(visit); return; }
     // A bind, a local ref, or a file-level binding (an actor's \`stateVarDecls\`, which carry no type).
-    if ((declaredBind(n) || n.type === 'RefDecl' || (n.type === undefined && typeof n.name === 'string')) && n.typeNameEnc !== undefined) {
+    if ((typedBind(n) || n.type === 'RefDecl' || (n.type === undefined && typeof n.name === 'string')) && n.typeNameEnc !== undefined) {
       const h = held(n.typeNameEnc);
       if (h !== n.typeNameEnc) { n.shapeEnc = n.typeNameEnc; n.typeNameEnc = h; }
     }

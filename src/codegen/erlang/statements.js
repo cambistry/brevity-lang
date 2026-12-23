@@ -58,7 +58,7 @@ import {
   genStatementExpr,
   heldHere, holdsAddress, isLocalFn,
 } from './expressions.js';
-import { declaredBind, undeclaredBind } from '../../ast.js';
+import { typedBind, untypedBind } from '../../ast.js';
 
 // Subscribe call-site codegen. `c.field.subscribe |v| { body }` emits:
 // - A fresh correlation id (process-dict counter or unique_integer)
@@ -330,7 +330,7 @@ function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, line
 // A bind of a call on an instance this generic path reaches (one a class holds, say): its packed
 // reply's one value; a Tuple bind keeps it whole. \`code\` is generated first: it marks the reply.
 function oneOfInstance(code, s) {
-  if (packedReplies.get(s.value) !== 'instance' || (declaredBind(s) && s.typeNameEnc === 'Tuple')) return code;
+  if (packedReplies.get(s.value) !== 'instance' || (typedBind(s) && s.typeNameEnc === 'Tuple')) return code;
   return `bv_object_one(${code}, ${erlString(s.name)})`;
 }
 
@@ -429,7 +429,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       // PID/u32 and track the variable as a spawn-ref so .method() dispatch
       // routes via {bv_dispatch, ...}. The runtime value of an in-process
       // instance ref is the Erlang Pid itself.
-      if (declaredBind(s) && ctx.actorInfo?.has(classNameOf(s.typeNameEnc)) &&
+      if (typedBind(s) && ctx.actorInfo?.has(classNameOf(s.typeNameEnc)) &&
           classNeedsSpawnedInstances(ctx.actorInfo.get(classNameOf(s.typeNameEnc))?.actor) &&
           s.value && s.value.type !== 'FunctionCallExpr' &&
           s.value.type !== 'Identifier') {
@@ -446,7 +446,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
 
       // Typed dep constructor: n Integer = Service() → emit `new` then [Type, as]
-      if (declaredBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name) && !ctx.destructuredMembers?.has(s.value.callee.name)) {
+      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name) && !ctx.destructuredMembers?.has(s.value.callee.name)) {
         genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines);
         continue;
       }
@@ -457,7 +457,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         continue;
       }
 
-      if (declaredBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.callee.name)) {
+      if (typedBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.callee.name)) {
         const asClause = findErlAsClauseMatch(ctx, s.typeNameEnc, s.value.callee.name);
         if (asClause) {
           lines.push(`${I}${varName} = ${genExpr(ctx, asClause.expr, typeEnv, stmtCtx)},`);
@@ -466,7 +466,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
 
       // Typed assign from dependency service ref: n Integer = Counter → send [Type, as]
-      if (declaredBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.serviceNames.has(s.value.name)) {
+      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.serviceNames.has(s.value.name)) {
         if (ctx.destructuredMembers?.has(s.value.name)) {
           const { service, remote } = ctx.destructuredMembers.get(s.value.name);
           const to = erlString(service);
@@ -484,7 +484,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
 
       // Typed assign from in-file child actor ref: n Integer = c → child dispatch [Type, as]
-      if (declaredBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && stmtCtx.childActorRefs?.has(s.value.name)) {
+      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && stmtCtx.childActorRefs?.has(s.value.name)) {
         const actorName = stmtCtx.childActorRefs.get(s.value.name);
         const prefix = `child_${actorName.toLowerCase()}`;
         const n = ctx.ephCounter++;
@@ -493,20 +493,20 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         continue;
       }
       // ...or from an instance process.
-      if (declaredBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && heldHere(ctx, s.value)) {
+      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && heldHere(ctx, s.value)) {
         const pid = genExpr(ctx, { type: stmtCtx.refVars?.has(s.value.name) ? 'RefRead' : 'Identifier', name: s.value.name }, typeEnv, stmtCtx);
         lines.push(`${I}${varName} = bv_object_one(bv_object_pack(bv_inst_call_(${pid}, <<"$as">>, {bv_arg, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"Type">>}))),`);
         continue;
       }
 
       // Typed assign from remote actor ref (state var): n Integer = s → send [Type, as]
-      if (declaredBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.remoteInstanceVars?.has(s.value.name)) {
+      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.remoteInstanceVars?.has(s.value.name)) {
         const target = `get(${erlStateKey(ctx, s.value.name)})`;
         genErlAsSend(ctx, varName, s.typeNameEnc, target, I, lines);
         continue;
       }
       // Typed assign from local actor ref (handler-scoped): n Integer = t → send [Type, as]
-      if (declaredBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && holdsAddress(ctx, s.value)) {
+      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && holdsAddress(ctx, s.value)) {
         const resolved = resolveSSAName(s.value.name, stmtIdx, ssaEnv);
         const target = erlVarName(resolved);
         genErlMaybeAsSend(ctx, varName, s.typeNameEnc, target, I, lines);
@@ -637,7 +637,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           }
         }
         lines.push(`${I}${varName} = ${erlString(actorName.toLowerCase())},`);
-      } else if (declaredBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
+      } else if (typedBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
         if (s.typeNameEnc === 'Tuple') {
           lines.push(`${I}${varName} = ${genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx)},`);
         } else {
@@ -645,9 +645,9 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         }
       } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
         lines.push(`${I}${varName} = ${erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
-      } else if (declaredBind(s) && s.typeNameEnc === 'Tuple' && s.value?.type === 'ObjectConstructor') {
+      } else if (typedBind(s) && s.typeNameEnc === 'Tuple' && s.value?.type === 'ObjectConstructor') {
         lines.push(`${I}${varName} = ${genExpr(ctx, s.value, typeEnv, stmtCtx)},`);
-      } else if (declaredBind(s) && s.value?.type === 'ObjectConstructor') {
+      } else if (typedBind(s) && s.value?.type === 'ObjectConstructor') {
         lines.push(`${I}${varName} = bv_object_one(${genExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
       } else if (s.value?.type === 'FunctionCallExpr' && genHeldNewCall(ctx, s.value, typeEnv, stmtCtx)) {
         lines.push(`${I}${varName} = ${genHeldNewCall(ctx, s.value, typeEnv, stmtCtx)},`);
@@ -658,7 +658,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // A call through a function value: a Tuple bind keeps its reply whole (a reply that
         // forwards it); any other binds its one value.
         const reply = genErlLambdaVarCall(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${declaredBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
+        lines.push(`${I}${varName} = ${typedBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'FunctionCallExpr') {
         lines.push(`${I}${varName} = bv_object_one(${genFunctionCallExpr(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
       } else if (s.value?.type === 'Function') {
@@ -690,7 +690,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         (s.value.object.type === 'Identifier' && stmtCtx.childActorRefs?.has(s.value.object.name))
       )) {
         const reply = genChildDotCallAwait(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${declaredBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
+        lines.push(`${I}${varName} = ${typedBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier'
           && (stmtCtx.childActorRefs?.has(s.value.object.name) || heldHere(ctx, s.value.object))) {
         // Bare field read on a child actor: v = c.val — same shape as no-args DotCallExpr
@@ -700,7 +700,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         // Self-spawned PID: the dispatch awaits and packs the reply. A Tuple bind keeps it whole;
         // any other binds its sole positional.
         const reply = genExpr(ctx, s.value, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = ${declaredBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
+        lines.push(`${I}${varName} = ${typedBind(s) && s.typeNameEnc === 'Tuple' ? reply : `bv_object_one(${reply}, ${erlString(s.name)})`},`);
       } else if (s.value?.type === 'DotCallExpr') {
         // Use genDotCallAwait for remote calls that return values
         const dotObj = s.value.object;
@@ -708,7 +708,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         const needsAwait = isPloverAddressed(s.value)
           || (dotObjName && (ctx.remoteInstanceVars.has(dotObjName) || holdsAddress(ctx, dotObj)))
           || refFieldInvocationErl(ctx, dotObj, s.value.method)?.discipline === 'callback';
-        if (needsAwait && declaredBind(s) && s.typeNameEnc === 'Tuple') {
+        if (needsAwait && typedBind(s) && s.typeNameEnc === 'Tuple') {
           lines.push(`${I}${varName} = ${genDotCallAwait(ctx, s.value, typeEnv, stmtCtx)},`);
         } else if (needsAwait) {
           lines.push(`${I}${varName} = bv_object_one(${genDotCallAwait(ctx, s.value, typeEnv, stmtCtx)}, ${erlString(s.name)}),`);
@@ -724,7 +724,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
     {
       const src = s.value ?? s.source;
       const bound = s.name ?? (s.pattern?.length === 1 ? s.pattern[0].name : null);
-      if (bound && (undeclaredBind(s) || s.type === 'DestructureAssign') && src?.type === 'DotCallExpr' && src.method?.endsWith('!')
+      if (bound && (untypedBind(s) || s.type === 'DestructureAssign') && src?.type === 'DotCallExpr' && src.method?.endsWith('!')
           && src.object?.type === 'Identifier' && (ctx.remoteInstanceVars.has(src.object.name) || holdsAddress(ctx, src.object))) {
         ctx.localInstanceVars?.add(bound);
       }

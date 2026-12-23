@@ -12,7 +12,7 @@ import { inferType } from './type_infer.js';
 import { intern, members as encMembers, unionOf, fnOf } from './type_enc.js';
 import { fnSignatureForm } from './codegen/fn_signature.js';
 import { isShapeEnc } from './shape_holds.js';
-import { declaredBind, undeclaredBind } from './ast.js';
+import { typedBind, untypedBind } from './ast.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
 
@@ -25,9 +25,9 @@ function scopeTypesEnc(params, body, outer = null) {
     if (p.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
   }
   for (const s of body || []) {
-    if ((declaredBind(s) || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && s.typeNameEnc !== undefined) {
+    if ((typedBind(s) || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && s.typeNameEnc !== undefined) {
       env.set(s.name, s.typeNameEnc);
-    } else if (undeclaredBind(s)) {
+    } else if (untypedBind(s)) {
       const t = inferType(s.value, env);
       if (t !== undefined) env.set(s.name, t);
     } else if (s?.type === 'DestructureAssign') {
@@ -152,7 +152,7 @@ const tupleCalls = (body) => {
   const scan = (n) => {
     if (!n || typeof n !== 'object' || n.type === 'Function') return;
     if (Array.isArray(n)) { n.forEach(scan); return; }
-    if (declaredBind(n) && n.typeNameEnc === 'Tuple' && typeof n.name === 'string') {
+    if (typedBind(n) && n.typeNameEnc === 'Tuple' && typeof n.name === 'string') {
       const v = n.value?.type === 'AsExpr' ? n.value.expr : n.value;
       out.set(n.name, out.has(n.name) || !['FunctionCallExpr', 'DotCallExpr'].includes(v?.type) ? null : v);
     }

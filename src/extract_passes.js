@@ -15,7 +15,7 @@ import * as AST from './ast.js';
 import { capturedRefs } from './codegen/ref_captures.js';
 import { typeText } from './codegen/enc_names.js';
 import { LIVE_DECLARED, liveJoin } from './live_text.js';
-import { declaredBind, undeclaredBind } from './ast.js';
+import { typedBind, untypedBind } from './ast.js';
 
 function hasRefRead(node) {
   if (!node || typeof node !== 'object') return false;
@@ -210,7 +210,7 @@ function liveReads(actor) {
           }
           continue;
         }
-        if (undeclaredBind(node) && k === 'value' && isLive(v)) { liveLocals.add(node.name); walk(v); continue; }
+        if (untypedBind(node) && k === 'value' && isLive(v)) { liveLocals.add(node.name); walk(v); continue; }
         if (v.type === 'LiveText' && !v.liveArg) throw new Error(STRAY_LIVE);
         if (isLive(v) && !v.liveArg && node.type !== 'LiveTextJoin') node[k] = { type: 'LiveTextJoin', expr: v };
         walk(v);
@@ -331,7 +331,7 @@ export function synthesizeTemplateClosures(ast) {
         }
         return node;
       }
-      if (declaredBind(node) && !(typeof node.typeName === 'string' && node.typeName.startsWith('&'))) {
+      if (typedBind(node) && !(typeof node.typeName === 'string' && node.typeName.startsWith('&'))) {
         node.value = hoist(node.value, locals, false, inFn);
         return node;
       }
@@ -358,7 +358,7 @@ export function synthesizeTemplateClosures(ast) {
       }
       // A live string bound to a local name is the local's value, its parts.
       if (node.type === 'Function' || node.type === 'FunctionDecl') {
-        for (const st of Array.isArray(node.body) ? node.body : []) if (undeclaredBind(st)) st.value = liveJoin(st.value, isLive);
+        for (const st of Array.isArray(node.body) ? node.body : []) if (untypedBind(st)) st.value = liveJoin(st.value, isLive);
         locals = new Set([...locals, ...boundIn(node)]);
       }
       const within = inFn || node.type === 'Function' || node.type === 'FunctionDecl';

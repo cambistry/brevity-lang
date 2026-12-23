@@ -9,7 +9,7 @@ import { MATH_METHODS } from './math_methods.js';
 import { listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
 import { assignable } from './assignable.js';
 import { heldTy, isShapeEnc } from './shape_holds.js';
-import { declaredBind } from './ast.js';
+import { typedBind } from './ast.js';
 
 const NUMERIC = new Set(['Integer', 'Float', 'Decimal']);
 export const ANY_LIST = listOf('Anything');
@@ -180,7 +180,7 @@ const reduceType = (r, seed, seeded) => {
 function bodyValueType(body, env) {
   if (!Array.isArray(body) || !body.length) return undefined;
   const local = new Map(env || []);
-  const bound = (st) => (declaredBind(st) ? st.typeNameEnc ?? st.typeName : inferType(st.value, local));
+  const bound = (st) => (typedBind(st) ? st.typeNameEnc ?? st.typeName : inferType(st.value, local));
   for (const st of body.slice(0, -1)) {
     if (st.type === 'Assign') { const t = bound(st); if (known(t)) local.set(st.name, t); }
   }

@@ -35,7 +35,7 @@ import { LIST_METHODS } from './list_methods.js';
 const LIST_FUNCTIONS = new Set(['map', 'filter', 'find', 'sum']);
 import { MATH_METHODS } from './math_methods.js';
 import { settleBindValues, bindValue } from './bind_values.js';
-import { declaredBind, undeclaredBind } from './ast.js';
+import { typedBind, untypedBind } from './ast.js';
 
 // The bang form (`*x.method!(...)`) is a distinct method name from its pure
 // counterpart, not a modifier. It exists only on the receiver-ref form, and
@@ -8467,17 +8467,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       };
       // A statement list's own overloads: a name bound to a group, or to a function added to.
       const settleList = (list, scope) => {
-        const binds = (s) => undeclaredBind(s) && typeof s.name === 'string' && s.value?.type === 'Function';
+        const binds = (s) => untypedBind(s) && typeof s.name === 'string' && s.value?.type === 'Function';
         // One declared a function type (`f (Integer) -> (Text) = ()`) is that one type: its
         // clauses are checked against it where they're bound (src/validate.js).
-        const declared = new Set(list.filter(s => declaredBind(s) || (binds(s) && s.value.emptyOverload && (s.value.declaredType != null || s.value.declaredTypeEnc !== undefined))).map(s => s.name));
+        const declared = new Set(list.filter(s => typedBind(s) || (binds(s) && s.value.emptyOverload && (s.value.declaredType != null || s.value.declaredTypeEnc !== undefined))).map(s => s.name));
         const names = [...new Set(list.filter(s => binds(s) && !declared.has(s.name) && (isGroup(s.value) || s.value.overloadMode === 'append')).map(s => s.name))];
         let out = list;
         // A name bound once to a tuple of the actor's functions (`h = (&f, &g)`): called, it tries
         // their clauses in order, each forwarding to its function; read, it's the tuple
         // (notes/overloads-are-tuples-2026-12-15.md, "Tuples of functions as values").
-        for (const s of list.filter(x => undeclaredBind(x) && ofFns(x.value))) {
-          if (list.filter(x => undeclaredBind(x) && x.name === s.name).length !== 1) continue;
+        for (const s of list.filter(x => untypedBind(x) && ofFns(x.value))) {
+          if (list.filter(x => untypedBind(x) && x.name === s.name).length !== 1) continue;
           const lifted = liftTuple(s.value, scope);
           const at = out.indexOf(s);
           out = out.map((x, i) => (i > at ? callsOf(x, s.name, lifted) : x));
@@ -8504,7 +8504,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const lift = (node, scope) => {
         if (!node || typeof node !== 'object') return node;
         if (Array.isArray(node)) {
-          const list = node.some(s => undeclaredBind(s)) ? settleList(node, scope) : node;
+          const list = node.some(s => untypedBind(s)) ? settleList(node, scope) : node;
           const out = list.map(x => lift(x, scope));
           return out.some((x, i) => x !== node[i]) || list !== node ? out : node;
         }

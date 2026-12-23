@@ -7,7 +7,7 @@ import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
 import { typeTag, typeText, classNameOf } from '../enc_names.js';
-import { declaredBind, undeclaredBind } from '../../ast.js';
+import { typedBind, untypedBind } from '../../ast.js';
 
 // The Rust generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by
 // its address. A scalar's encoding is its name, so `rustType('Integer')` reads one.
@@ -1846,8 +1846,8 @@ function analyzeFunctions(body, mutableVars) {
 
     // f = () { x }  OR  f : Function = |x| { ... }
     // Skip overload <</Function() — they don't create new function definitions
-    if ((undeclaredBind(s) && s.value.type === 'Function') ||
-        (declaredBind(s) && s.value.type === 'Function')) {
+    if ((untypedBind(s) && s.value.type === 'Function') ||
+        (typedBind(s) && s.value.type === 'Function')) {
       if (s.value.overloadMode === 'append' || s.value.emptyOverload) continue;
       // Skip if this function name has subsequent overload operators (<<) in the body
       const hasOverload = body.slice(i + 1).some(ss =>
@@ -1863,7 +1863,7 @@ function analyzeFunctions(body, mutableVars) {
 
     // s = (fn: (x Integer) -> …) — a tuple of functions only, in parens or bare
     // (A bind with no type of a tuple binds it whole: notes/tuple-is-a-form-2026-12-07.md.)
-    if (((declaredBind(s) && s.typeNameEnc === 'Tuple') || undeclaredBind(s)) && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
+    if (((typedBind(s) && s.typeNameEnc === 'Tuple') || untypedBind(s)) && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
       if (isFunctionOnlyConstructor(s.value)) {
         skipSet.add(i);
         const sc = new Map();
@@ -2017,12 +2017,12 @@ function needsObject(actor) {
     if (h.params.some(p => p.rest)) return true;
     for (const s of h.body) {
       if (s.type === 'DestructureAssign') return true;
-      if (undeclaredBind(s) && s.value.type === 'IndexExpr') return true;
-      if (undeclaredBind(s) && s.value.type === 'Function') return true;
-      if (declaredBind(s) && s.typeNameEnc === 'Tuple') return true;
-      if (declaredBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
-      if (undeclaredBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
-      if (declaredBind(s) && s.value.type === 'FunctionCallExpr') return true;
+      if (untypedBind(s) && s.value.type === 'IndexExpr') return true;
+      if (untypedBind(s) && s.value.type === 'Function') return true;
+      if (typedBind(s) && s.typeNameEnc === 'Tuple') return true;
+      if (typedBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
+      if (untypedBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
+      if (typedBind(s) && s.value.type === 'FunctionCallExpr') return true;
     }
   }
   return false;
@@ -2077,7 +2077,7 @@ function classRefersToSelf(actor) {
     ...(actor.initBody || []),
   ];
   for (const d of decls) {
-    if ((d.type === 'RefDecl' || declaredBind(d)) && d.typeNameEnc !== undefined) {
+    if ((d.type === 'RefDecl' || typedBind(d)) && d.typeNameEnc !== undefined) {
       if (members(d.typeNameEnc).some(m => typeof m === 'string' && own(m))) return true;
     }
   }

@@ -31,7 +31,7 @@ import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { BLOB_FROM_TEXT } from '../../text_methods.js';
 import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
-import { declaredBind, undeclaredBind } from '../../ast.js';
+import { typedBind, untypedBind } from '../../ast.js';
 
 // Classify the source numeric type of an operand for coercion
 // Reference-field invocation (Rust). Mirrors the JS classifier: if `objExpr`
@@ -1732,27 +1732,27 @@ ${subRegLines.join('\n')}
       const savedInstances = G.ctx.localInstanceVars;
       G.ctx.localInstanceVars = new Set(savedInstances ?? []);
       for (const bs of bodyStmts) {
-        if (declaredBind(bs) && bs.value.type === 'FunctionCallExpr' && bs.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.value.callee.name)) {
+        if (typedBind(bs) && bs.value.type === 'FunctionCallExpr' && bs.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.value.callee.name)) {
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(rustOneOf(bs.value, typeEnv), bs.typeNameEnc)};`);
-        } else if (declaredBind(bs) && (bs.value.type === 'DotCallExpr' || bs.value.type === 'DotAccessExpr')) {
+        } else if (typedBind(bs) && (bs.value.type === 'DotCallExpr' || bs.value.type === 'DotAccessExpr')) {
           // A call on another actor waits for its reply, whose one value takes the bind's type;
           // a field of a value is read as it is.
           const code = genRustExpr(bs.value, typeEnv, eCtx);
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
-        } else if (declaredBind(bs) && (holdsAddress(bs.value)
+        } else if (typedBind(bs) && (holdsAddress(bs.value)
             || bs.value?.type === 'Identifier' && !!spawnedClassOf(bs.value) && spawnedClassOf(bs.value) !== '__self__')) {
           // An actor's address, or an instance of a class here (`o = mkOne()`, `t Text = o`): asked
           // for the type, as a body asks it.
           stmtLines.push(genRustBodyStatement(bs, typeEnv, ''));
-        } else if (declaredBind(bs) && bs.typeNameEnc === 'Tuple' && writtenTuple(bs.value)) {
+        } else if (typedBind(bs) && bs.typeNameEnc === 'Tuple' && writtenTuple(bs.value)) {
           // A Tuple written out is held as built (a BvObject), as a body binds it.
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
-        } else if (declaredBind(bs)) {
+        } else if (typedBind(bs)) {
           // An \`if\` gives the bind's type, each branch made one; a Value (a fold's) is taken as it.
           let val = bs.value.type === 'IfExpr' ? genRustIfExpr(bs.value, typeEnv, eCtx, undefined, rustType(bs.typeNameEnc)) : genRustExpr(bs.value, typeEnv, eCtx);
           if (isValueCode(val) && rustType(bs.typeNameEnc) !== 'Value') val = convertFromValue(val, bs.typeNameEnc);
           stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${val};`);
-        } else if (undeclaredBind(bs)) {
+        } else if (untypedBind(bs)) {
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
           if (isDepConstruction(bs.value)) G.ctx.localInstanceVars.add(bs.name);
         } else if (bs.type === 'ExprStatement') {
@@ -1970,7 +1970,7 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
     let lastTypedName = null;
     for (const s of branch.body) {
       if (s.type === 'BareTypeDecl') continue;
-      if (declaredBind(s)) {
+      if (typedBind(s)) {
         lastTypedName = s.name;
         if (s.value.type === 'IfExpr') {
           lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${genRustIfExpr(s.value, typeEnv, eCtx, indent, rustType(s.typeNameEnc))};`);
@@ -2001,7 +2001,7 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
       } else if (s.type === 'RefDecl') {
         lastTypedName = null;
         lines.push(genRustBodyStatement(s, typeEnv, indent));
-      } else if (undeclaredBind(s)) {
+      } else if (untypedBind(s)) {
         lastTypedName = s.name;
         const knownType = rustNameTy(s);
         if (writtenTuple(s.value)) {
@@ -2194,12 +2194,12 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
   // An instance made here, or a typed bind from one (its projection), is the walk's too.
   const enclosingNow = G.ctx.enclosingLocals;
   const constructsClass = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(s.value.callee.name);
-  const fromChild = declaredBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier'
+  const fromChild = typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier'
     && (enclosingNow?.childActorRefs?.has(s.value.name) || !!spawnedClassOf(s.value) || holdsAddress(s.value));
   // A call to an imported function (\`use :ping = S\`) is a request, which waits too.
   const callsImported = s.value?.type === 'FunctionCallExpr' && G.ctx.destructuredMembers?.has(s.value.callee?.name);
   // A bind typed as a class whose instances are spawned holds one: later calls on it are the instance's.
-  const holdsInstance = declaredBind(s) && G.ctx.actorInfo?.has(classNameOf(s.typeNameEnc))
+  const holdsInstance = typedBind(s) && G.ctx.actorInfo?.has(classNameOf(s.typeNameEnc))
     && classNeedsSpawnedInstances(G.ctx.actorInfo.get(classNameOf(s.typeNameEnc))?.actor);
   if (s.value?.type === 'DotCallExpr' || s.value?.type === 'DotAccessExpr' || callsLocalFunction || constructsDep || constructsClass || fromChild || callsImported || holdsInstance) {
     // A call waits for its reply, as it does outside a branch. The branch's locals are
@@ -2213,7 +2213,7 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
   const fromValue = s.value?.type === 'Identifier' && rustNameTy(s.value) === undefined && !!G.ctx.rustValueLocals?.has(s.value.name);
   let val = genRustExpr(s.value, typeEnv);
   bindLocalName(typeEnv, s);
-  if (!declaredBind(s)) {
+  if (!typedBind(s)) {
     // A read that gives a Value (a cell's), of a type it's known by: held as that type.
     const t = rustNameTy(s);
     if (['Integer', 'Float', 'Text', 'Boolean'].includes(t) && isValueCode(val)) return `${indent}let ${mintRustSsa(s.name)}: ${rustType(t)} = ${convertFromValue(val, t)};`;

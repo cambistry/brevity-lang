@@ -12,7 +12,7 @@ import { ownCallShapes } from './return_shapes.js';
 import { members, isUnion, isList, listElement, isFn, isInstance, ownPath } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
-import { declaredBind, undeclaredBind } from './ast.js';
+import { declaredBind, typedBind, untypedBind } from './ast.js';
 
 // Types here are encoded (src/type_enc.js).
 
@@ -284,8 +284,8 @@ export function lowerAs(ast) {
     if (!expr || expr.silent || expr.method?.endsWith('.')) return;
     const scope = new Map(env);
     for (const s of fn.body.slice(0, -1)) {
-      if (declaredBind(s) || s.type === 'RefDecl') scope.set(s.name, s.typeNameEnc);
-      else if (undeclaredBind(s) && typeof s.name === 'string') scope.set(s.name, inferType(s.value, scope));
+      if (typedBind(s) || s.type === 'RefDecl') scope.set(s.name, s.typeNameEnc);
+      else if (untypedBind(s) && typeof s.name === 'string') scope.set(s.name, inferType(s.value, scope));
     }
     if (!(onActor(expr) || isMemberCall(expr) || onUntyped(expr, scope) || ownForward(expr))) return;
     if (fn.body.some(s => s.type === 'SilentTerminator' || s.type === 'Reply')) return;
@@ -325,8 +325,8 @@ export function lowerAs(ast) {
   };
 
   const bindScope = (s, env) => {
-    if (declaredBind(s) || s.type === 'RefDecl') env.set(s.name, s.typeNameEnc);
-    else if (undeclaredBind(s)) env.set(s.name, inferType(s.value, env));
+    if (typedBind(s) || s.type === 'RefDecl') env.set(s.name, s.typeNameEnc);
+    else if (untypedBind(s)) env.set(s.name, inferType(s.value, env));
   };
 
   // A typed bind's value that is an \`if\`: each branch's tail value takes the bind's check, so a
@@ -371,7 +371,11 @@ export function lowerAs(ast) {
     }
     localTypes.set(name, rawType(t, desc, s.value));
     out.push({ ...s, name, typeNameEnc: rawType(t, desc, s.value) });
-    out.push(typedAssign(s.name, t, asExpr(local(name), t, desc)));
+    // The name the source bound, its type projected from the reply: declared only where the
+    // source wrote its type, as its bind was.
+    const projected = typedAssign(s.name, t, asExpr(local(name), t, desc));
+    if (!declaredBind(s)) { delete projected.declared; projected.typeInferred = true; }
+    out.push(projected);
   };
 
   const lowerDestructure = (s, out) => {
@@ -436,7 +440,7 @@ export function lowerAs(ast) {
   const lowerStatement = (s, env, out) => {
     hoistBuiltinArgs(s, env, out);
     // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
-    if (undeclaredBind(s) && typeof s.name === 'string' && spreadsTuple(s.value)) {
+    if (untypedBind(s) && typeof s.name === 'string' && spreadsTuple(s.value)) {
       visit(s.value, env);
       const t = mergedShape(s.value.parts, env) ?? 'Tuple';
       out.push({ type: 'Assign', declared: true, name: s.name, typeNameEnc: t, value: s.value, ...(s.loc && { loc: s.loc }) });
@@ -459,7 +463,7 @@ export function lowerAs(ast) {
     }
     // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
     // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
-    if (declaredBind(s) && asksActor(s.value, s.typeNameEnc, env)) {
+    if (typedBind(s) && asksActor(s.value, s.typeNameEnc, env)) {
       visit(s.value, env);
       const name = raw(s.name);
       lowerStatement(assign(name, s.value), env, out);
@@ -469,16 +473,17 @@ export function lowerAs(ast) {
     }
     // A name holding an actor bound to its own type, or to Anything, is that actor: bound as it
     // is, not asked (\`p One = o\`, o holding a One). Another type asks it (\`t Text = o\`).
-    if (declaredBind(s) && s.value?.type === 'Identifier' && isActorSource(s.value)) {
+    if (typedBind(s) && s.value?.type === 'Identifier' && isActorSource(s.value)) {
       const held = localTypes.get(s.value.name) ?? s.value.ty ?? env.get(s.value.name);
       if (s.typeNameEnc === 'Anything' || (held !== undefined && JSON.stringify(s.typeNameEnc) === JSON.stringify(held))) {
         delete s.declared;
+        delete s.typeInferred;
         out.push(s);
         bindScope(s, env);
         return;
       }
     }
-    if (declaredBind(s) || s.type === 'RefDecl') {
+    if (typedBind(s) || s.type === 'RefDecl') {
       visit(s.value, env);
       lowerTypedBind(s, env, out);
       bindScope(s, env);

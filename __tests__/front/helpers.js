@@ -38,3 +38,9 @@ export function printContract(node) {
       throw new Error(`no contract for a ${node?.type ?? typeof node}`);
   }
 }
+
+// The binds of `body` named in `names`, in order, each printed by its contract: a pass's own
+// (`asraw…`) left out by naming only the source's.
+export function printBinds(body, names) {
+  return body.filter(s => s.type === 'Assign' && names.includes(s.name)).map(printContract);
+}

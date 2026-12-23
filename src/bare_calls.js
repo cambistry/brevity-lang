@@ -10,7 +10,7 @@ import { ownCallType } from './call_types.js';
 import { isFn, fnSignature, show, intern, translate } from './type_enc.js';
 import { typed, collapse } from './typing.js';
 import { encodeTypeText } from './parser_types.js';
-import { declaredBind } from './ast.js';
+import { typedBind } from './ast.js';
 
 const DECLS = new Set(['Assign', 'RefDecl', 'StateAssign']);
 
@@ -211,7 +211,7 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
         if (Array.isArray(n)) { n.forEach(scan); return; }
         if (n.type === 'Assign' && typeof n.name === 'string') {
           if (isCtor(n.value)) actorLocals.set(n.name, n.value.callee.name);
-          else if (declaredBind(n) && classes.has(classNameOf(n.typeNameEnc))) actorLocals.set(n.name, classNameOf(n.typeNameEnc));
+          else if (typedBind(n) && classes.has(classNameOf(n.typeNameEnc))) actorLocals.set(n.name, classNameOf(n.typeNameEnc));
           else if (serviceOf(n.value)) services.set(n.name, serviceOf(n.value));
           else shadowed.add(n.name);
         }

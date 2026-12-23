@@ -1,4 +1,4 @@
-import { declaredBind } from './ast.js';
+import { typedBind } from './ast.js';
 // `...v`, a value's stored fields read as they are (notes/spread-reads-a-type-s-fields-2026-12-05.md):
 // never through the type's `as` clauses. It is the one way into a declared type's value
 // (notes/a-type-value-destructures-only-by-spread-2026-12-05.md), and what a bind or a
@@ -14,7 +14,7 @@ const shown = (e) => (e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name
 export function lowerSpreadReads(ast) {
   const seen = new WeakSet();
   const bindOf = (s) => {
-    const entry = { positional: true, name: s.name, idx: 0, ...(declaredBind(s) && s.typeNameEnc !== undefined ? { typeEnc: s.typeNameEnc } : { type: null }) };
+    const entry = { positional: true, name: s.name, idx: 0, ...(typedBind(s) && s.typeNameEnc !== undefined ? { typeEnc: s.typeNameEnc } : { type: null }) };
     return { type: 'DestructureAssign', pattern: [entry], source: s.value.expr, spreadRead: true, ...(s.loc && { loc: s.loc }) };
   };
   const walk = (n) => {

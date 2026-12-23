@@ -2,7 +2,7 @@
 // its binding's (src/shape_holds.js nameTy).
 import { heldTy } from '../shape_holds.js';
 import { isFn } from '../type_enc.js';
-import { declaredBind, undeclaredBind } from '../ast.js';
+import { typedBind, untypedBind } from '../ast.js';
 
 const typed = (d) => (d.declares?.ty ?? d.typeEnc ?? d.typeNameEnc) !== undefined;
 
@@ -13,8 +13,8 @@ export function localNames(params, body, { fns = false, rest = false } = {}) {
   const names = new Set();
   for (const p of params) if (p.name && (rest || !p.rest)) names.add(p.name);
   for (const s of body) {
-    if (declaredBind(s)) names.add(s.name);
-    else if (undeclaredBind(s) && typeof s.name === 'string') {
+    if (typedBind(s)) names.add(s.name);
+    else if (untypedBind(s) && typeof s.name === 'string') {
       if (s.value?.type === 'Function') { if (fns) names.add(s.name); continue; }
       const t = s.declares?.ty ?? heldTy(s.value);
       if (t !== undefined && (fns || (t !== 'Function' && !isFn(t)))) names.add(s.name);
@@ -31,7 +31,7 @@ export function bindLocalName(names, s) {
   const items = s.type === 'DestructureAssign' || s.type === 'ListDestructure'
     ? (s.pattern || []).filter(it => !it.discard && typeof it.name === 'string') : [s];
   for (const d of items) {
-    const t = declaredBind(d) ? d.typeNameEnc : d.declares?.ty ?? d.typeEnc;
+    const t = typedBind(d) ? d.typeNameEnc : d.declares?.ty ?? d.typeEnc;
     if (t !== undefined) names.add(d.name); else names.delete(d.name);
   }
 }

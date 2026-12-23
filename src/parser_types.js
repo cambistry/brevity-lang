@@ -10,7 +10,7 @@ import { encodeType, typeScope } from './plover_types.js';
 import { intern } from './type_enc.js';
 import { fileScope, readDocument, documentClassTypes } from './service_doc.js';
 import { parseInterface, parseParamsDocument } from './parser_interface.js';
-import { declaredBind } from './ast.js';
+import { typedBind } from './ast.js';
 
 // A node's `type` is its kind; a param's or field's `type` is a type.
 export const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement', 'ActorValue', 'AnonymousHtmlActor', 'AsClause',
@@ -147,7 +147,7 @@ export function encodeAstTypes(ast, remotes = null) {
   for (const a of ast.actors || []) {
     const owner = ownerOf(a);
     // A file-level bind's value is in the actor's `initBody`, its declaration a `stateVarDecls` entry.
-    shapedByAs = new Set((a.initBody || []).filter(st => (declaredBind(st) || st?.type === 'StateAssign') && attested(st.value)).map(st => st.name));
+    shapedByAs = new Set((a.initBody || []).filter(st => (typedBind(st) || st?.type === 'StateAssign') && attested(st.value)).map(st => st.name));
     visit(a, owner ? inside(root, owner) : root);
   }
   // A pass that makes a type after the parse (a call that is a construction, say)

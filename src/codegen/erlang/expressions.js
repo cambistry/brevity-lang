@@ -34,7 +34,7 @@ import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
 import { genErlCatchStatement, genWhileStatement, erlFnReplay, erlHoleSubscribe, erlLiveSubscribe } from './statements.js';
-import { declaredBind } from '../../ast.js';
+import { typedBind } from '../../ast.js';
 
 function erlSendVars(ctx) {
   const n = ctx.sendCounter++;
@@ -2316,7 +2316,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
     if (s.type === 'Assign') {
       const renamed = rebind(s.name);
       innerRenames.set(s.name, renamed);
-      if (declaredBind(s) && s.typeNameEnc !== undefined) blockEnv.add(s.name);
+      if (typedBind(s) && s.typeNameEnc !== undefined) blockEnv.add(s.name);
       else blockEnv.delete(s.name);
       // An instance this branch makes.
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo?.has(s.value.callee.name)) branchInstances.add(s.name);
@@ -2327,7 +2327,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
       } else if (s.value?.type === 'DotCallExpr') {
         // A message's reply, waited for, and its one value: as a body's bind takes it.
         lines.push(`${renamed} = bv_object_one(${genDotCallAwait(ctx, s.value, blockEnv, blockCtx)}, ${erlString(s.name)})`);
-      } else if (declaredBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && (branchInstances.has(s.value.name) || heldHere(ctx, s.value))) {
+      } else if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && (branchInstances.has(s.value.name) || heldHere(ctx, s.value))) {
         // A typed bind from an instance: its projection to the type, as a body's bind.
         lines.push(`${renamed} = bv_object_one(bv_object_pack(bv_inst_call_(${genInner(s.value)}, <<"$as">>, {bv_arg, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"Type">>})))`);
       } else {

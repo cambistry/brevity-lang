@@ -14,7 +14,7 @@ import { settleWriterBody, eachReturn } from './writer_body.js';
 import { warn } from './warnings.js';
 import { lambdaClaim } from './typing.js';
 import * as AST from './ast.js';
-import { declaredBind } from './ast.js';
+import { typedBind } from './ast.js';
 
 const isSuffixed = (name) => name.endsWith('!') || name.endsWith('.');
 
@@ -192,7 +192,7 @@ export function checkEffects(ast, remotesParsed = {}) {
           if (node.value?.type === 'Function') {
             // Typed `->`, the name takes only a function that doesn't write. (A `!` name's body is
             // settled as a `!` function's, src/parser.js.)
-            if (declaredBind(node) && fnArrow(node.typeNameEnc) === '->') checkSlot(node.value, node.typeNameEnc, node.name, 'type', scope);
+            if (typedBind(node) && fnArrow(node.typeNameEnc) === '->') checkSlot(node.value, node.typeNameEnc, node.name, 'type', scope);
             checkLocalFunction(node, scope);
             return;
           }

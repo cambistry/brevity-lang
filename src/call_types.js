@@ -1,7 +1,7 @@
 import { returnShapes, mergeShapes, withTailReply, lambdaLocals, bodied, docReturnShapes, ownCallShapes } from './return_shapes.js';
 import { isUnion, isInstance, ownNames, isShape, isNamedEntries, fnSignature, isSelf } from './type_enc.js';
 import { receiverClassesBy, classEncIn } from './receiver_classes.js';
-import { declaredBind } from './ast.js';
+import { typedBind } from './ast.js';
 
 // The shape of a call's reply, where its function, the actor's own, has one
 // (notes/object-model-2026-12-02.md): \`replyShape\` on the call, its positional count and its
@@ -192,7 +192,7 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
       if ((n.type === 'Assign' || n.type === 'StateAssign') && typeof n.name === 'string') {
         const ks = classesOfType(n.typeNameEnc);
         bind(n.name, ks.length ? ks : [classOfConstruction(n.value)].filter(Boolean));
-        if (declaredBind(n) && n.typeNameEnc === 'Tuple') objects.set(n.name, n.value);
+        if (typedBind(n) && n.typeNameEnc === 'Tuple') objects.set(n.name, n.value);
       }
       for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
     };

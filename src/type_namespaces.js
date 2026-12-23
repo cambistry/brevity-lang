@@ -22,7 +22,7 @@ import { isFn, isList, ownNames, unionOf } from './type_enc.js';
 import { inferType } from './type_infer.js';
 import { typeShown } from './type_shown.js';
 import { entryWrite } from './entry_grants.js';
-import { declaredBind, undeclaredBind } from './ast.js';
+import { typedBind, untypedBind } from './ast.js';
 
 // A lambda's body as a function declaration's: its top-level `return` is the reply.
 const asDeclBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));
@@ -575,10 +575,10 @@ export function lowerTypeNamespaces(program) {
       const values = new Map(params.filter(p => p?.name).map(p => [p.name, p.typeEnc]));
       walk(body, (n) => {
         if (n.type === 'RefDecl' && typeof n.name === 'string') cells.set(n.name, n.typeNameEnc);
-        if (declaredBind(n) && typeof n.name === 'string') values.set(n.name, n.typeNameEnc);
+        if (typedBind(n) && typeof n.name === 'string') values.set(n.name, n.typeNameEnc);
         // An untyped bind of a declared type's value (\`t = T(n: 1)\`) or of a List (\`xs = [n, 7]\`) is
         // of that type, from its first bind.
-        if (undeclaredBind(n) && typeof n.name === 'string' && !values.has(n.name)) {
+        if (untypedBind(n) && typeof n.name === 'string' && !values.has(n.name)) {
           const t = inferType(n.value, values);
           if (t !== undefined && (declared.has(t) || isList(t))) values.set(n.name, t);
         }
@@ -1072,7 +1072,7 @@ function lowerFileViews(body, outer, ctx) {
       for (const k of Object.keys(n)) if (k !== 'loc' && n[k] && typeof n[k] === 'object') bindKeys(n[k]);
     };
     bindKeys(s);
-    if ((declaredBind(s) || s.type === 'RefDecl') && entryOf(s.value)) {
+    if ((typedBind(s) || s.type === 'RefDecl') && entryOf(s.value)) {
       s.value = readEntry(entryOf(s.value), pre);
       return [...pre, s];
     }
@@ -1271,7 +1271,7 @@ function lowerFileViews(body, outer, ctx) {
     const cells = new Map();
     let replace = null;
     // `x T = f`: the content, bound as its type; `x Text = f`, its text.
-    if ((declaredBind(s) || s.type === 'RefDecl') && isFile(s.value)) {
+    if ((typedBind(s) || s.type === 'RefDecl') && isFile(s.value)) {
       const { c } = readInto(s.value.name, pre);
       s.value = { type: 'RefRead', name: c };
     } else if ((s.type === 'SetStatement' || s.type === 'ActorSetStatement') && s.updateOp === '<|' && isFile({ type: 'Identifier', name: s.name })

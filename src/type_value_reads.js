@@ -11,7 +11,7 @@ import { assignable } from './assignable.js';
 import { typed } from './typing.js';
 import { typeShown } from './type_shown.js';
 import { point } from './names.js';
-import { declaredBind } from './ast.js';
+import { typedBind } from './ast.js';
 
 
 // A value's type: by its parts, else the name's it reads, as the typer found it.
@@ -74,7 +74,7 @@ export function lowerTypeValueReads(ast, decls) {
           if (BODY_KEYS.includes(k) && Array.isArray(n[k])) continue;
           visit(n[k]);
         }
-        if (n === s.value && declaredBind(s)) return;
+        if (n === s.value && typedBind(s)) return;
         if (n.attestedAsEnc === undefined) return;
         const t = n.attestedAsEnc;
         const r = asRead(strip(n), t);
@@ -102,7 +102,7 @@ export function lowerTypeValueReads(ast, decls) {
         if (r) { s.expr = r.expr; if (r.exact) delete s.typeNameEnc; }
       }
       let out = [s];
-      if (declaredBind(s) && s.value && s.typeNameEnc !== undefined) {
+      if (typedBind(s) && s.value && s.typeNameEnc !== undefined) {
         const t = s.typeNameEnc;
         const inner = s.value.attestedAsEnc !== undefined && same(s.value.attestedAsEnc, t) ? strip(s.value) : s.value;
         const v = valueTy(inner);

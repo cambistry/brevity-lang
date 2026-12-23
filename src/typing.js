@@ -14,7 +14,7 @@
 import { receiverDoc } from './plover.js';
 import { readDocument } from './service_doc.js';
 import { CLASS_SELF } from './singleton_classes.js';
-import { BUILTIN_TYPE_NAMES, declaredBind, undeclaredBind } from './ast.js';
+import { BUILTIN_TYPE_NAMES, declaredBind, typedBind, untypedBind } from './ast.js';
 import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
@@ -314,9 +314,9 @@ class Typer {
     }
     // A bind held as a `Tuple` (src/as_check.js: a call's whole reply), or typed by inference
     // (src/validate.js typeBind), is its value's.
-    else if (declaredBind(d) && d.typeNameEnc !== undefined && d.typeNameEnc !== TUPLE && !d.typeInferred) { ty = d.typeNameEnc; declared = true; }
-    else if (declaredBind(d)) ty = this.valueTy(d.value);
-    else if (undeclaredBind(d) || d.type === 'StateAssign') {
+    else if (declaredBind(d) && d.typeNameEnc !== undefined && d.typeNameEnc !== TUPLE) { ty = d.typeNameEnc; declared = true; }
+    else if (typedBind(d)) ty = this.valueTy(d.value);
+    else if (untypedBind(d) || d.type === 'StateAssign') {
       if (d.value?.type === 'Function' && typeof d.name === 'string') boundNames.set(d.value, d.name);
       ty = d.value?.type === 'Function' ? this.fnType(d.value) : this.valueTy(d.value);
     }
@@ -777,7 +777,7 @@ class Typer {
   }
 
   bindingTyOfStmt(s) {
-    return declaredBind(s) ? s.typeNameEnc : s.value?.ty;
+    return typedBind(s) ? s.typeNameEnc : s.value?.ty;
   }
 
   // ── Calls and fields ───────────────────────────────────────────────────────
@@ -809,7 +809,7 @@ class Typer {
     if (d?.type === 'Dependency') { this.args(e.args, [], ctx); return d.path ?? 'Actor'; }
     if (d?.type === 'TypeDecl') { named(); return `:${d.name}`; }
     if (d?.type === 'ServiceCoercion' && d.constructorParams) { this.args(e.args, d.constructorParams, ctx); return this.bindingTy(b); }
-    const declFn = d && (d.type === 'FunctionDecl' || (undeclaredBind(d) && d.value?.type === 'Function')) ? (d.type === 'FunctionDecl' ? d : d.value) : null;
+    const declFn = d && (d.type === 'FunctionDecl' || (untypedBind(d) && d.value?.type === 'Function')) ? (d.type === 'FunctionDecl' ? d : d.value) : null;
     // An empty overload typed as a function (`f (Integer) -> (Text) = ()`), its clauses appended:
     // called as they are. Untyped (`C = Function()`), it's a class's constructor.
     const typedClauses = declFn?.emptyOverload && d.type === 'FunctionDecl' && isFn(declFn.declaredTypeEnc) ? this.overloads(d) : [];
