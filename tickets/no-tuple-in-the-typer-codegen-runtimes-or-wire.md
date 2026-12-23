@@ -15,7 +15,11 @@ leaves is `'Tuple'` as the compiler's own type, from the typer to the runtimes.
   is `'Tuple'` today (`f = (...xs) -> xs`: `xs` `'Tuple'`, and `f(1, k: "a")` replies `'Tuple'`), so
   a call of a function reading its rest needs the rest's type substituted at the call. How the
   tree holds a rest's type in the body (a marker resolved per call, or the function typed per
-  call) is this ticket's first question.
+  call) is this ticket's first question. With it, a rest forwarded spreads as any tuple does:
+  `g = (...xs) -> f(xs)` is refused today (`'f()' … Got 1 positional`), `xs` having no slots.
+- **The file's held cells:** `src/parser.js` `lowerBodyDestructures` declares a file-level
+  `...t = v`, and each destructure's held value, a cell typed `'Tuple'`; `src/typing.js` types
+  such a cell by its value.
 - **Every bind typed in the tree** (the contract, printContract): the binds `src/as_check.js`'s
   `lowerRest` writes (`...t = two()`, `a, ...more = two()`, the `asraw*_r` temps) carry
   `typeNameEnc: 'Tuple'` and no binding, so `printBinds` throws "bound with no type" for them.

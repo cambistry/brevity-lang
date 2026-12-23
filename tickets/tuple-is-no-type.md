@@ -106,7 +106,7 @@ The source rules; `'Tuple'` as the compiler's own type is split out to
   `tuple_parens`'s term-param case expects the signature mismatch the spread gives.
 - New: `__tests__/front/core_types/tuple_held.test.js` (the refusals; `f(t)` lowered, a written
   name winning); `__tests__/core_types/tuple_spread.test.js` second describe (held from a call,
-  written, one value; spread in a handler, a lambda, at file level).
+  written, one value; spread in a handler, a lambda, a guard and the tail, at file level).
 - The note: decisions 4–6 and the readings below.
 - Filed: `an-overload-forwards-a-named-arg-by-its-key` (Exterminate; on `main` too).
 
@@ -135,6 +135,6 @@ js, erlang, rust: a runtime test of each, on the branch. `main`: compiled with i
 | `f(...t)` | refused | refused | | |
 | `t = two()` (several values) | refused ("needs a type") | the same | | |
 
-Not probed: a held tuple through a `repeat`/`for` body, a deferred reply (`...`) of `f(t)`, a
-rest param `(...xs)` forwarded as `f(xs)` (its binding is `'Tuple'`, not a shape, so it doesn't
-spread: the split's).
+| a rest param forwarded, `g = (...xs) -> f(xs)` | refused (1 positional) | the same: its binding is `'Tuple'`, no slots to spread (the split's) | | |
+
+Not probed: a held tuple through a `repeat`/`for` body, a deferred reply (`...`) of `f(t)`.
