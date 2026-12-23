@@ -1,5 +1,6 @@
 ---
 created: 2026-12-23
+blocked: design
 ---
 # No `Tuple` in the typer, codegen, runtimes or wire
 
