@@ -24,9 +24,8 @@ actor, a capture set placed, a `typeEnc`-family field read.
 
 No generated code changes.
 
-## Blocked
+## Decisions
 
-2026-12-22: its note, `notes/codegen-decides-nothing-2026-12-22.md`, is on no ref: not on `main`,
-origin or any branch, and not in the main checkout. The inventory's places ("Where") and the
-proposed node shapes are the note's, and this is central design (no defaults): it waits for the
-note to be pushed to `main`. Nothing done; no branch.
+- 2026-12-22: its note is on `main` (7e0e5e4f6); unblocked. Taken ahead of
+  `a-bind-is-one-node-its-type-always-set` (the user), whose typed/untyped path split per target
+  is one of the choices this inventories.
