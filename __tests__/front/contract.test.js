@@ -20,16 +20,21 @@ describe("the tree's contract", () => {
     @go = {
       n Integer = 1
       n = 2
-      return n
+      f = (x Integer) -> x + n
+      return f(n)
     }
   `);
   const [bind, rebind] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
+  const lambda = functionIn(tree, '@go').body.find(s => s.value?.type === 'Function').value;
   const binding = bind.declares;
   const changes = {
     'Assign.declares': [bind, (n) => { n.declares = { ...binding, ty: 'Text' }; }],
     'Assign.binding': [rebind, (n) => { n.binding = { ...binding, ty: 'Text' }; }],
     'Assign.declared': [bind, (n) => { n.declared = !n.declared; }],
     'Binding.ty': [bind, (n) => { n.declares = Object.assign(Object.create(Object.getPrototypeOf(binding)), binding, { ty: 'Text' }); }],
+    'Actor.cellToken': [tree.actors[0], (n) => { n.cellToken = '~Other'; }],
+    'Function.at': [lambda, (n) => { n.at = ':other'; }],
+    'Program.arms': [tree, (n) => { n.arms = n.arms.map(r => ({ ...r, op: 'other' })); }],
   };
 
   it('has a change for each field, to show the printer shows it', () => {

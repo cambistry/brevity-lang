@@ -744,6 +744,8 @@ class Typer {
   lambda(fn, ctx) {
     this.fnReply(fn, ctx);
     set(fn, 'ty', this.fnType(fn));
+    // A group's clauses (`(0 -> "z", else -> "o")`), each a function of its own.
+    for (const c of fn.clauses || []) if (c?.type === 'Function' && c.ty === undefined) this.lambda(c, ctx);
     return fn.ty;
   }
 

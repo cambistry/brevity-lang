@@ -5,14 +5,14 @@ import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
-import { markSendScopes, lambdaValue, lambdaArmRows, lambdaClassKey, liftedArms, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArmRows, lambdaClassKey, ownFnArms } from '../send_scopes.js';
 import { inspectableFunctions, fnValueForm, fnAddress, fnKey, enclosingFnNames } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
 // ── Program-level codegen for Erlang ─────────────────────────────────────────
 
 import { dependencyAddressing } from '../dep_address.js';
-import { classSites } from '../class_sites.js';
+import { classSites, singletonPaths } from '../class_sites.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
 import * as AST from '../../ast.js';
 import { wireLabel, selfAddress } from '../wire_labels.js';
@@ -1217,7 +1217,8 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
   for (let li = lambdaStart; li < ctx.lambdaHandlers.length; li++) {
     const lh = ctx.lambdaHandlers[li];
     if (lh.fn.emptyOverload || lh.emitted) continue;
-    if (ctx.lambdaHandlers.some((o, j) => j !== li && lambdaKey(o) === lambdaKey(lh))) continue;
+    // Overloads share their lambda's name; another class's lambda may share its path.
+    if (ctx.lambdaHandlers.some((o, j) => j !== li && o.name === lh.name)) continue;
     lh.emitted = true;
     const inner = genLambdaHandlerInner(ctx, lh.name, lh.varName, lh.fn, lh.captures);
     clauses.push(`${prefix}_handle_op(<<"${lambdaKey(lh)}">>, Message, Payload, _Id, _From) ->\n${inner}`);
@@ -1444,7 +1445,7 @@ function genChildActorCode(ctx, actors) {
     // Generate child-specific self_send if the child has functions to call
     if (mergedActor.functions.some(f => f.type === 'FunctionDecl' && f.name)) {
       const prefix = `child_${name.toLowerCase()}`;
-      // A function value is its address, #<:@N>: sent to here, it's the @N arm.
+      // A function value is its address, #<:g:@0>: sent to here, it's the arm its path names.
       sections.push(`${prefix}_self_send(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send(Op_, Payload); rooted -> bv_object_pack(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    bv_tuple_vals_(Re, Ty).\n${prefix}_self_send_re(<<"#<:", _/binary>> = F, Payload) when byte_size(F) > 3 ->\n    case bv_fn_op_(${erlString(lambdaClassKey(name))}, F) of {op, Op_} -> ${prefix}_self_send_re(Op_, Payload); rooted -> bv_re_of_(bv_rooted_send_(F, Payload)) end;\n${prefix}_self_send_re(OpName, Payload) ->\n    {Msg_, Arg_} = bv_arg_in_(Payload, #{}),\n    {ok, Re, _Ty} = bv_call_as_(fun() -> bv_call_self_(fun() -> ${prefix}_handle_op(OpName, Msg_, Arg_, <<"0">>, <<"__self">>) end) end),\n    Re.`);
     }
 
@@ -1520,7 +1521,7 @@ const lambdaValueReply = (expr, code, replyTag) => (expr?.type === 'DotCallExpr'
   : `{ok, ${oneOfCall(expr, code)}, ${replyTag}}`);
 const lambdaValueSeq = nameCounter();
 
-// What a lambda's own name holds inside it: its address when it's a value (`#<:@N>`),
+// What a lambda's own name holds inside it: its address when it's a value (`#<:g:@0>`),
 // else its local dispatch key.
 // An overload (`f << …`) answers to the same selector as the lambda it extends.
 function lambdaSelector(ctx, lh) {
@@ -1529,7 +1530,7 @@ function lambdaSelector(ctx, lh) {
 
 function lambdaSelfRef(ctx, lName) {
   const lh = ctx.lambdaHandlers.find(h => h.name === lName && h.selector);
-  return lh ? erlRootedFn(ctx, lambdaValue(lh.selector, lh.fn)) : erlOp(lName);
+  return lh ? erlRootedFn(ctx, lambdaValue(lh.fn)) : erlOp(lName);
 }
 
 function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
@@ -1697,7 +1698,6 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
 
 function genProgram(ctx, actor, allActors, options = {}) {
   // Reset state for this program
-  ctx.lambdaCounter = 0;
   ctx.sendCounter = 0;
   ctx.lambdaHandlers = [];
   ctx.lambdaVarNames = new Set();
@@ -1802,9 +1802,8 @@ function genProgram(ctx, actor, allActors, options = {}) {
     const lh = ctx.lambdaHandlers[li];
     if (lh.fn.emptyOverload || lh.emitted) continue;
     const inner = genLambdaHandlerInner(ctx, lh.name, lh.varName, lh.fn, lh.captures);
-    // A wire lambda is dispatched by its `@N` selector (locally via ref-field
-    // self-dispatch, or on the wire after perspective translation); a local
-    // lambda by its bare `_lambda_N` name.
+    // A lambda is dispatched by its arm, its path (`g:@0`); one registered with no
+    // address (a `Function()` initializer) by its bare `_lambda_N` name.
     lambdaEntries.push({ name: lambdaSelector(ctx, lh) || wireLabel(lh.name), inner, params: lh.fn.params || [] });
   }
   // Phase 2: group by dispatch key for arity-based dispatch
@@ -2745,14 +2744,13 @@ bv_unwire_payload(Message, Payload0) ->
   }
   // Each lambda's address (`:g:@0`), under the class whose instance holds it (`box`;
   // the file actor's, `<<>>`), with the arm that answers it.
-  const armRows = lambdaArmRows([
-    ...ctx.lambdaHandlers.map(lh => [lambdaSelector(ctx, lh), lh.fn]),
-    ...allActors.flatMap(a => liftedArms(a.functions)),
-  ]).concat(ownFnArms(allActors)).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
+  const armRows = lambdaArmRows(ctx.program).concat(ownFnArms(allActors)).map(([cls, at, arm]) => `bv_lambda_arm_(${erlString(cls)}, ${erlString(at)}) -> ${erlString(arm)};`);
   // The actor in the file at a root path (\`~A\`, \`~Box:1\`), as the file's actor holds it: a private
-  // singleton, or an instance it published or numbered.
-  const rootedRows = allActors.filter(a => a.singletonOf && !a.membersOf && !a.enclosing && !publicLabel(a))
-    .map(a => `bv_rooted_pid_(${erlString(selfAddress(a.singletonOf).slice(1))}) -> get(state_b_${a.singletonOf});`);
+  // singleton, or an instance it published or numbered. One in a singleton (\`~Outer:~Inner\`), as
+  // the singleton holding it does: read in that one's process.
+  const rootedAt = singletonPaths({ actors: allActors });
+  const rootedRows = allActors.filter(a => rootedAt.has(a.name) && !publicLabel(a))
+    .map(a => [a, a.enclosing]).map(([a, up]) => `bv_rooted_pid_(${erlString(rootedAt.get(a.name))}) -> ${up ? `case get(state_b_${a.singletonOf}) of P_ when is_pid(P_) -> P_; _ -> get(state_${up.toLowerCase()}_b_${a.singletonOf}) end` : `get(state_b_${a.singletonOf})`};`);
   const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
 ${armRows.join('\n')}
 bv_lambda_arm_(_, _) -> nomatch.
@@ -2800,7 +2798,6 @@ function createErlContext() {
     localInstanceVars: new Set(),
     sendCounter: 0,
     ephCounter: 0,
-    lambdaCounter: 0,
     lambdaHandlers: [],             // { name, varName, fn, captures }
     lambdaVarNames: new Set(),      // variable names holding lambda label binaries
     lambdaCaptureKeys: [],          // process dictionary keys for captures
@@ -2823,7 +2820,6 @@ function createErlContext() {
 
 export function codegenErlang(ast, options = {}) {
   markSendOperands(ast);
-  markSendScopes(ast);
   lowerChains(ast);
   // Every actor is built: a class with no functions of its own still has to be
   // constructible, and a file actor may be all body, answering nothing.

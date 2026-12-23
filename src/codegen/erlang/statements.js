@@ -1,10 +1,9 @@
 import { receiverClassesBy } from '../../receiver_classes.js';
 import { constructorClause } from '../constructor_clauses.js';
-import { lambdaValue } from '../send_scopes.js';
+import { armOf, lambdaIdent, lambdaValue, overloadIdent } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // ── Statement codegen for Erlang ─────────────────────────────────────────────
 
-import { nextLambdaNumber } from '../lambda_numbers.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
@@ -390,21 +389,20 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         if (existing) {
           const lambdaName = existing.name;
           const captures = erlCollectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v))
-            .map(v => erlCapture(s.value, v, `${lambdaName}_ov${ctx.lambdaCounter}`, sCtx));
+            .map(v => erlCapture(s.value, v, overloadIdent(ctx.lambdaHandlers, lambdaName), sCtx));
           for (const c of captures) {
             const capKey = `_cap_${c.lambdaName}_${c.name}`;
             ctx.lambdaCaptureKeys.push(capKey);
             lines.push(`${I}put('${capKey}', ${erlCaptureSource(ctx, c, typeEnv, { ...sCtx, stmtIdx: i, ssaEnv })}),`);
           }
           const entry = { name: lambdaName, varName: s.name, fn: s.value, scope: body, captures };
-          ctx.lambdaCounter++;
           ctx.lambdaHandlers.push(entry);
           continue; // Skip SSA variable emission — reuse existing label
         }
       }
       if (s.value?.type === 'Function' && s.value.emptyOverload) {
         // Function() initializer — register label, skip SSA renaming
-        const lambdaName = `_lambda_${ctx.lambdaCounter++}`;
+        const lambdaName = lambdaIdent(ctx.program, s.value);
         ctx.lambdaVarNames.add(s.name);
         ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, scope: body, captures: [] });
         const varName = erlVarName(s.name);
@@ -669,10 +667,9 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           // A body generated again (each clause of a function, say) names the same arm:
           // the lambda has one address.
           const existing = ctx.lambdaHandlers.find(h => h.fn === s.value && h.selector);
-          const n = existing ? null : nextLambdaNumber(ctx);
-          const lambdaName = existing?.name ?? `_lambda_${n}`;
-          // A lambda bound to a name is a value: its address, answered by its `@N` arm.
-          const selector = existing?.selector ?? `@${n}`;
+          const lambdaName = existing?.name ?? lambdaIdent(ctx.program, s.value);
+          // A lambda bound to a name is a value: its address, answered by its arm, that path.
+          const selector = existing?.selector ?? armOf(s.value);
           ctx.lambdaVarNames.add(s.name);
           const captures = erlCollectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v))
             .map(v => erlCapture(s.value, v, lambdaName, stmtCtx));
@@ -682,7 +679,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
             lines.push(`${I}put('${capKey}', ${erlCaptureSource(ctx, c, typeEnv, stmtCtx)}),`);
           }
           if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, scope: body, captures });
-          lines.push(`${I}${varName} = ${erlRootedFn(ctx, lambdaValue(selector, s.value))},`);
+          lines.push(`${I}${varName} = ${erlRootedFn(ctx, lambdaValue(s.value))},`);
         }
       } else if (s.value?.type === 'DotCallExpr' && (
         (s.value.object.type === 'FunctionCallExpr' && s.value.object.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.object.callee.name)) ||

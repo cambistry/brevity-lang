@@ -34,6 +34,16 @@ export function printContract(node) {
       if (ty === undefined) throw new Error(`'${node.name}' is bound with no type`);
       return `${node.name} ${show(ty)}${node.declared ? ' declared' : ''}`;
     }
+    // A function value: its address.
+    case 'Function':
+      return `${node.at ?? '(no address)'}`;
+    // The program's table of function values, a line a row: its address, the actor whose arm
+    // answers it, that arm, and its type.
+    case 'Program':
+      return (node.arms || []).map(r => `${r.at} ${r.actor ?? '(file)'} ${r.op} ${show(r.ty)}`).join('\n');
+    // A class: its cell's token, for a singleton's.
+    case 'Actor':
+      return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}`;
     default:
       throw new Error(`no contract for a ${node?.type ?? typeof node}`);
   }

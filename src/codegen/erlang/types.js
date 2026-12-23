@@ -1,11 +1,9 @@
 import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
-import { lambdaValue } from '../send_scopes.js';
-import { nextLambdaNumber } from '../lambda_numbers.js';
+import { armOf, lambdaIdent, lambdaValue } from '../send_scopes.js';
 import { exitsOuterLabel } from '../label_exits.js';
 // ── Type inference, SSA, and lambda closure analysis for Erlang codegen ──────
 
 import { erlStateKey, erlString, erlJson, erlVarName } from './preambles.js';
-import { wireLabel } from '../wire_labels.js';
 import { isDynamicTy, tyMembers } from '../ty_tags.js';
 import { typeTag } from '../enc_names.js';
 
@@ -298,15 +296,11 @@ function erlLambdaUsesOuterRefs(ctx, funcNode, bodyCells = null) {
   return false;
 }
 
-// Register a Function node as a lambda dispatch handler, return its label expression
+// Register a Function node as a lambda dispatch handler, return its value's expression: its
+// address (`#<:g:@0>`, which the host's perspective translation promotes to `#<selfAddr:g:@0>` on
+// the way out), its dispatch arm keyed by its path. Its `_lambda_N` name (its row in the front
+// end's table) keys its captures.
 // NOTE: uses genExpr via late binding on ctx to avoid circular dependency
-// `wire: true` marks a lambda that flows into a type field or a cross-actor
-// call argument and may be routed through CAM. It is encoded as a relative
-// self-address `#<:@N>` (the host's perspective translation promotes it to
-// `#<selfAddr:@N>` on the way out), and its dispatch arm is keyed by the `@N`
-// selector. A non-wire lambda keeps its bare `_lambda_N` local dispatch key
-// (used directly in self_send). The internal `_lambda_N` name is kept for
-// capture keys regardless.
 // A function of the actor's own as a value (`#<:~h>`, a lambda's `#<:give:@0>`), at its root path
 // (notes/addresses-are-rooted-at-the-file-2026-12-19.md): the file's `#<:~h>`, A's `#<:~A:~h>`, an
 // instance's under the address it's made with.
@@ -317,13 +311,14 @@ export function erlRootedFn(ctx, addr) {
   return erlString(`#<${ctx.scopeAt ?? ''}${own}>`);
 }
 
-function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {}) {
+// A lambda as a value: its address at its root path, answered by its arm, that address's path
+// (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx) {
   // A body generated again (each clause of a function, say) names the same arm: the lambda has
   // one address, and its captures are put under that arm's name.
-  const existing = ctx.lambdaHandlers.find(h => h.fn === funcNode && (h.selector != null) === wire);
-  const n = existing ? null : nextLambdaNumber(ctx);
-  const lambdaName = existing?.name ?? `_lambda_${n}`;
-  const selector = existing ? existing.selector : (wire ? `@${n}` : null);
+  const existing = ctx.lambdaHandlers.find(h => h.fn === funcNode && h.selector != null);
+  const lambdaName = existing?.name ?? lambdaIdent(ctx.program, funcNode);
+  const selector = existing ? existing.selector : armOf(funcNode);
   // A cell of the body it's written in is read in its place (ref_m), not captured.
   const freeVars = erlCollectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v) && !sCtx?.refVars?.has(v));
   const captures = freeVars.map(v => erlCapture(funcNode, v, lambdaName, sCtx));
@@ -331,13 +326,13 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx, { wire = false } = {
     for (const v of freeVars) ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
     ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures, refs: [...(sCtx?.refVars ?? [])] });
   }
-  const labelValue = wire ? lambdaValue(selector, funcNode) : wireLabel(lambdaName);
+  const labelValue = lambdaValue(funcNode);
   // If there are captures, emit put() calls as side effects before returning the label
   if (freeVars.length > 0) {
     const stores = captures.map(c => `put('_cap_${lambdaName}_${c.name}', ${erlCaptureSource(ctx, c, typeEnv, sCtx)})`).join(', ');
-    return `begin ${stores}, ${wire ? erlRootedFn(ctx, labelValue) : `<<"${labelValue}">>`} end`;
+    return `begin ${stores}, ${erlRootedFn(ctx, labelValue)} end`;
   }
-  return wire ? erlRootedFn(ctx, labelValue) : `<<"${labelValue}">>`;
+  return erlRootedFn(ctx, labelValue);
 }
 
 export {

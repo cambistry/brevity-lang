@@ -1,8 +1,7 @@
 import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
 import { takesIndex } from '../../list_methods.js';
-import { sendFromOf, hasSendScope, lambdaValue, lambdaClassKey, valueAddressOf } from '../send_scopes.js';
-import { nextLambdaNumber } from '../lambda_numbers.js';
+import { armOf, lambdaIdent, sendFromOf, hasSendScope, lambdaValue, lambdaClassKey, valueAddressOf } from '../send_scopes.js';
 import { isSendOperand } from '../send_operands.js';
 // expressions.js — Expression generation for Rust codegen
 import { isDependencyValue } from '../dep_address.js';
@@ -126,11 +125,11 @@ function coerceOperand(code, isValue, srcType, target) {
 }
 
 // A lambda in a routed position (a type-field value or a cross-actor call
-// argument) is lowered to a synthesized `@N` dispatch handler and encoded as a
-// relative self-address `#<:@N>`. The host's perspective translation promotes
-// it to `#<selfAddr:@N>` as the carrying message leaves the actor, so a holder
-// on another actor can invoke it back through CAM. Mirrors the JS/erlang
-// targets. The internal `_lambda_N` name is kept for capture-field keys.
+// argument) is lowered to a dispatch handler, its arm its path, and encoded as its
+// address `#<:g:@0>`. The host's perspective translation promotes it to
+// `#<selfAddr:g:@0>` as the carrying message leaves the actor, so a holder on
+// another actor can invoke it back through CAM. Its `_lambda_N` name (its row in the
+// front end's table) keys its capture fields.
 // A #new's args as the wire carries them, and the ty that tells the receiver how to
 // read them, as for any other op: a type value goes in wire form with its tag. No
 // args, no ty.
@@ -189,16 +188,14 @@ export function rustNewOpInserts(args, typeEnv, eCtx, msg = 'send_msg') {
   return `${msg}.insert("op".to_string(), Value::Array(vec![${payload}, json!("$new")]));${rustFrom(msg)}${ty ? ` ${msg}.insert("ty".to_string(), ${ty}); bv_call_msg(&mut ${msg});` : ''}`;
 }
 
-// A lambda as a value: its address, \`#<:@N>\`, answered by its \`@N\` arm (one a body generated
-// again names again), and \`stores\`, the lines putting what it captures of the scope it's written
+// A lambda as a value: its address, \`#<:g:@0>\`, answered by its arm, that path (one a body
+// generated again names again), and \`stores\`, the lines putting what it captures of the scope it's written
 // in where its arm reads it back (genRustLambdaArms).
 // One that calls itself (\`selfName\`) holds its own value under its name, in its arm.
 export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   const existing = G.ctx.lambdaHandlers.find(h => h.fn === fnNode);
-  const n = existing ? null : nextLambdaNumber(G.ctx);
-  const lambdaName = existing?.name ?? `_lambda_${n}`;
-  // A lambda bound to a name is a value: its address, `#<:@N>`, answered by its `@N` arm.
-  const selector = existing?.selector ?? `@${n}`;
+  const lambdaName = existing?.name ?? lambdaIdent(G.ctx.outerProgram, fnNode);
+  const selector = existing?.selector ?? armOf(fnNode);
   // Find free variables (identifiers used but not defined as params or locals)
   const freeVars = [];
   const paramNames = new Set((fnNode.params || []).map(p => p.name));
@@ -254,10 +251,10 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   });
   // A captured function value is a handler's name, not a number.
   // Its own name in its body is its value, at its root path too.
-  const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: rustOwnFn(lambdaValue(selector, fnNode)) } : {};
+  const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: rustOwnFn(lambdaValue(fnNode)) } : {};
   if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...(G.ctx.refNames ?? [])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), typeEnc: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
   // At its root path, as the actor's own functions are (bv_own_fn).
-  return { value: rustOwnFn(lambdaValue(selector, fnNode)), stores };
+  return { value: rustOwnFn(lambdaValue(fnNode)), stores };
 }
 
 // A lambda written as a value (an arg, a field): its address, what it captures stored first.
@@ -524,29 +521,29 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   // read it here). Passed to a class's param it subscribes to (\`liveArg: 'sub'\`), its value now.
   if (expr.type === 'LiveText') {
     if (G.ctx.childStatePrefix && expr.parts.some(p => p.hole)) throw new Error("Live text made in a class's function: its holes aren't addressed on rust");
-    const parts = `json!([${expr.parts.map(p => (p.hole ? `{ "%hole": ${JSON.stringify(lambdaValue(p.hole.name, p.hole))}, "%op": ${JSON.stringify(wireLabel(p.hole.name))} }` : `(&(${genRustExpr(p.text, typeEnv, eCtx)})).bv_str()`)).join(', ')}])`;
+    const parts = `json!([${expr.parts.map(p => (p.hole ? `{ "%hole": ${JSON.stringify(lambdaValue(p.hole))}, "%op": ${JSON.stringify(wireLabel(p.hole.name))} }` : `(&(${genRustExpr(p.text, typeEnv, eCtx)})).bv_str()`)).join(', ')}])`;
     return expr.liveArg === 'sub' ? `{ let _lv = ${parts}; json!(self.bv_live_join(&_lv)) }` : parts;
   }
   // Read as Text: its parts joined, each hole's value now.
   if (expr.type === 'LiveTextJoin') return `{ let _lv = ${genRustExpr(expr.expr, typeEnv, eCtx)}; self.bv_live_join(&_lv) }`;
   // One replied as a value: its hole's address.
-  if (expr.type === 'closure_ref' && !G.ctx.childStatePrefix) return `json!(${JSON.stringify(lambdaValue(expr.name, expr))})`;
+  if (expr.type === 'closure_ref' && !G.ctx.childStatePrefix) return `json!(${JSON.stringify(lambdaValue(expr))})`;
   if (expr.type === 'DomConstructor') {
     // An XML element lowers to a `#new` CAM message: a structured Tuple payload
     // `{children: [...], ...attrs}` sent to the tag's host service address. Pure
     // CAM — no DOM. Text/`#{}` runs merge into one string child; a reactive hole
     // `{{expr}}` (closure_ref) and a nested element each break a run. A closure_ref
-    // travels as its relative self-address `#<:@N>` (a lambda ref the host can
+    // travels as its relative self-address `#<:g:@0>` (a lambda ref the host can
     // invoke back through CAM). Each #new waits for its reply, whose one value is the
     // element's address; a nested child's is sent, and answered, first.
     const strCoerce = (e) => `(&(${genRustExpr(e, typeEnv, eCtx)})).bv_str()`;
-    // A closure of ours, \`#<:@N>\`. A class instance's is under its address, which the
+    // A closure of ours, \`#<:g:@0>\`. A class instance's is under its address, which the
     // send's lift (bv_lift) puts it under: the instance is published as it's first
     // needed.
     const lc = G.ctx.childStatePrefix;
     const holeRef = (c) => lc
-      ? `{ let _at = self.bv_wire_own(&bv_inst_ref(${JSON.stringify(lc)}, self.current_${lc}_instance.unwrap_or(0))); assert!(_at.as_str().is_some_and(|a| a.starts_with("#<:")), "a reactive hole of an actor with no address"); json!(${JSON.stringify(lambdaValue(c.name, c))}) }`
-      : `json!(${JSON.stringify(lambdaValue(c.name, c))})`;
+      ? `{ let _at = self.bv_wire_own(&bv_inst_ref(${JSON.stringify(lc)}, self.current_${lc}_instance.unwrap_or(0))); assert!(_at.as_str().is_some_and(|a| a.starts_with("#<:")), "a reactive hole of an actor with no address"); json!(${JSON.stringify(lambdaValue(c))}) }`
+      : `json!(${JSON.stringify(lambdaValue(c))})`;
     const attrInserts = (attrs) => (attrs || []).map(a => {
       const v = a.value;
       let valExpr;
@@ -825,7 +822,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     const inserts = [];
     inserts.push(`_bv_map.insert("__type".to_string(), Value::String(${JSON.stringify(decl?.key ?? typeText(expr.typeNameEnc, G.ctx.depAliases))}.to_string()));`);
     // A lambda stored in a type field is a callback reference that travels with
-    // the value: lower it to a routable self-address (#<:@N>).
+    // the value: its address (#<:g:@0>).
     const fieldValue = (e) => {
       if (e?.type === 'Function') return rustLambdaWireRef(e, typeEnv);
       const raw = ownedLocal(e, genRustExpr(e, typeEnv, eCtx));
@@ -1120,8 +1117,8 @@ ${subRegLines.join('\n')}
         const posVals = positional.map(a => wrapArg(a.expr)).join(', ');
         const { opExpr, tyInsert } = rustCallOp(rustArgSlots(positional, [], typeEnv, eCtx), 'json!(bv_sel(&_addr))');
         // A locally-constructed lambda held in the field is a relative
-        // self-address (#<:@N>): until the carrying value leaves this actor
-        // (where perspective translation promotes it to #<selfAddr @N>), it
+        // self-address (#<:g:@0>): until the carrying value leaves this actor
+        // (where perspective translation promotes it to #<selfAddr:g:@0>), it
         // names a handler on us, so invoking it loops back to our own dispatch
         // instead of posting outward.
         // A function's value, or a value used (an arg, an operand, a reply's field), waits for a
@@ -1351,7 +1348,7 @@ ${subRegLines.join('\n')}
     // bare tag. See notes/type-authority-address-tags-2026-10-26 (arg slots).
     const genArgValWrapped = a => {
       // A lambda argument to a cross-actor call travels as a routable
-      // self-address (#<:@N>) so the callee can invoke it back through CAM.
+      // self-address (#<:g:@0>) so the callee can invoke it back through CAM.
       if (a.expr?.type === 'Function') return rustLambdaWireRef(a.expr, typeEnv);
       const t = argType(a);
       const jv = toJsonValue(genArgValRaw(a), orAny(t));

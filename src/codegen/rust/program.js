@@ -4,7 +4,7 @@ import { wireDefault } from '../../type_defaults.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { markSendScopes, lambdaValue, lambdaArmRows, liftedArms, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArmRows, ownFnArms } from '../send_scopes.js';
 import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
 // The state key of each name an actor answers `$get` for, by class ("" is the
@@ -763,7 +763,7 @@ ${sourceArms}
         // Check if this was pre-registered as a lambda
         const preInit = _preInitLambdas.find(p => p.stateVar === s.name);
         if (preInit) {
-          stateInitLines.push(`    actor.state.insert("${stateKey(s.name)}".to_string(), json!(${JSON.stringify(lambdaValue(preInit.selector, preInit.fn))}));`);
+          stateInitLines.push(`    actor.state.insert("${stateKey(s.name)}".to_string(), json!(${JSON.stringify(lambdaValue(preInit.fn))}));`);
         } else if (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral') {
           // Store Tuple as wire-format JSON (Tuple type is not serializable)
           const positional = s.value.args.filter(a => a.positional);
@@ -2618,10 +2618,7 @@ ${hasDotCallAwait ? `        // One of another actor's (\`#<x:~g>\`, notes/funct
 
   // Each lambda's address (`:g:@0`), under the class whose instance holds it ("box";
   // the file actor's, ""), with the arm that answers it.
-  const armRows = lambdaArmRows([
-    ...G.ctx.lambdaHandlers.map(lh => [lh.selector ?? G.ctx.lambdaHandlers.find(h => h.name === lh.name && h.selector)?.selector, lh.fn]),
-    ...(allActors || []).flatMap(a => liftedArms(a.functions)),
-  ]).concat(ownFnArms(allActors));
+  const armRows = lambdaArmRows(G.ctx.outerProgram ?? G.ctx.program).concat(ownFnArms(allActors));
   const lambdaArmFn = `// A request to a lambda's address, or a call through its value, runs the arm that answers it.
 // A class as the table keys it: bare, in lower case (~Box, Box__pub: box).
 #[allow(dead_code)]
@@ -4601,7 +4598,6 @@ ${hasDotCallAwait ? `    let mut buf = String::new();
 
 function codegenRust(ast, options = {}) {
   markSendOperands(ast);
-  markSendScopes(ast);
   lowerChains(ast);
   markExpectedTypes(ast);
   setCtx(createRustContext());

@@ -3,7 +3,7 @@ import { ownCellsByOp } from '../own_cells.js';
 import { bodyValue } from '../../return_shapes.js';
 import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
-import { nextLambdaNumber } from '../lambda_numbers.js';
+import { armOf } from '../send_scopes.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, orAny } from '../enc_names.js';
 import { isFn, isList, listElement, isInstance } from '../../type_enc.js';
 import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
@@ -703,9 +703,8 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     }
     lambdaLines.push('                handled = true;');
 
-    // A wire lambda is dispatched by its `@N` selector (locally via ref-field
-    // self-dispatch, or on the wire after perspective translation); a local
-    // lambda by its bare `_lambda_N` name.
+    // A lambda is dispatched by its arm, its path (`g:@0`); one registered with no
+    // address (a `Function()` initializer) by its bare `_lambda_N` name.
     // An overload (`f << …`) answers to the same selector as the lambda it extends.
     const selector = lh.selector ?? G.ctx.lambdaHandlers.find(h => h.name === name && h.selector)?.selector;
     lambdaEntries.push({ name: selector || wireLabel(name), inner: lambdaLines.join('\n'), params });
@@ -746,16 +745,15 @@ const asClauseEnv = (decls, params) => new Set([
 
 function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructorParams = [], asClauses = []) {
   // Reset lambda state for this dispatch
-  G.ctx.lambdaCounter = 0;
   G.ctx.lambdaHandlers = [];
   G.ctx.lambdaVarNames = new Set();
 
   // Pre-register init body lambdas so they get handler arms
-  // A cell's lambda is a value: its address, `#<:@N>` (pil.selector).
+  // A cell's lambda is a value: its address, answered by its arm, that path (pil.selector).
   // One inside a cell's first value is registered as any lambda written as a value is.
   for (const pil of preInitLambdas) {
     if (pil.nested) { rustLambdaValue(pil.fn, new Map()); continue; }
-    pil.selector = `@${nextLambdaNumber(G.ctx)}`;
+    pil.selector = armOf(pil.fn);
     G.ctx.lambdaHandlers.push({ name: pil.lambdaName, selector: pil.selector, fn: pil.fn });
   }
 

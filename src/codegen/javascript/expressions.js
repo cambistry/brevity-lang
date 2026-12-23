@@ -3,11 +3,10 @@ import { constructorClause } from '../constructor_clauses.js';
 import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
-import { lambdaValue, valueAddressOf } from '../send_scopes.js';
+import { armOf, lambdaIdent, lambdaValue, valueAddressOf } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { sendTail, selfScope } from './send_from.js';
 import { domNewTy } from '../dom_new_ty.js';
-import { nextLambdaNumber } from '../lambda_numbers.js';
 import { isSendOperand } from '../send_operands.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { isDependencyValue } from '../dep_address.js';
@@ -409,33 +408,16 @@ export function lambdaUsesOuterRefs(ctx, funcNode) {
   return false;
 }
 
-// Register a Function node as a lambda dispatch handler, return its label string expression
-// A lambda passed as an argument/field value is lowered to a synthesized
-// dispatch handler. There are two call positions:
-//
-//   - `wire: false` (default) -- the label is a local dispatch key used
-//     directly in a `#selfSend([..., label])` (over/reduce fn args, self-send
-//     private-fn args). The returned value is the bare internal name
-//     `_lambda_N`, and the handler arm matches that name.
-//   - `wire: true` -- the lambda is a VALUE that flows into a type field or a
-//     remote-call argument and may be routed through CAM. It is encoded as a
-//     relative self-address `#<:@N>` (matching the DOM closure-prop
-//     convention): the relayer's perspective translation promotes it to
-//     `#<selfAddr:@N>` as the carrying message leaves the actor, so a remote
-//     holds a fully-qualified reference back to this lambda and can invoke it
-//     through CAM. The handler arm then matches the `@N` selector (reachable
-//     both locally -- via #fire self-dispatch on the local form -- and on the
-//     wire via normal selector dispatch).
-//
-// The internal `_lambda_N` name is kept distinct from the `@N` wire selector
-// so capture-field identifiers (`_cap__lambda_N_v`) stay valid JS.
-export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
+// Register a Function node as a lambda's arm, and return its value's expression. The
+// internal `_lambda_N` name keeps its capture fields' identifiers (`_cap__lambda_N_v`) valid JS.
+// A lambda as a value: its address at its root path, answered by its arm, that address's path
+// (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
+export function genLambdaArgLabel(ctx, funcNode) {
   // A body generated more than once (a function's arm and its direct call) meets its lambda
   // again: it keeps the name, and the arm, it was given the first time.
   const existing = ctx.lambdaHandlers.find(h => h.fn === funcNode);
-  const n = existing ? null : nextLambdaNumber(ctx);
-  const lambdaName = existing?.name ?? `_lambda_${n}`;
-  const selector = existing ? existing.selector : wire ? `@${n}` : null;
+  const lambdaName = existing?.name ?? lambdaIdent(ctx.program, funcNode);
+  const selector = existing ? existing.selector : armOf(funcNode);
   const freeVars = collectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
   const captures = freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(funcNode, v) }));
   if (!existing) {
@@ -445,9 +427,7 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
     }
     ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, captures });
   }
-  // The value the label expression evaluates to: the wire self-address for a
-  // routed lambda, else the bare local dispatch key.
-  const labelValue = wire ? lambdaValue(selector, funcNode) : wireLabel(lambdaName);
+  const labelValue = lambdaValue(funcNode);
   // If there are captures, emit an IIFE that stores them and returns the label.
   // The free var names are resolved through ctx.ssaScope (the OUTER scope at
   // the moment of lambda creation).
@@ -456,9 +436,9 @@ export function genLambdaArgLabel(ctx, funcNode, { wire = false } = {}) {
       const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : ssaResolve(ctx, v);
       return `this.#_cap_${lambdaName}_${jsIdent(v)} = ${src}`;
     }).join(', ');
-    return `(${stores}, ${wire ? ownAddress(ctx, labelValue) : JSON.stringify(labelValue)})`;
+    return `(${stores}, ${ownAddress(ctx, labelValue)})`;
   }
-  return wire ? ownAddress(ctx, labelValue) : JSON.stringify(labelValue);
+  return ownAddress(ctx, labelValue);
 }
 
 // A lambda bound to a name keeps its captures as they were when it was made, beside the name;
@@ -601,7 +581,7 @@ export function genExpr(ctx, expr) {
   }
   // Live text made in a function (src/extract_passes.js): its parts, its Text and its holes, each
   // by its address under ours as an element's is.
-  if (expr.type === 'LiveText') return `[${expr.parts.map(p => (p.hole ? `new _BvHole(this, ${JSON.stringify(lambdaValue(p.hole.name, p.hole).slice(3, -1))})` : genExpr(ctx, p.text))).join(', ')}]`;
+  if (expr.type === 'LiveText') return `[${expr.parts.map(p => (p.hole ? `new _BvHole(this, ${JSON.stringify(lambdaValue(p.hole).slice(3, -1))})` : genExpr(ctx, p.text))).join(', ')}]`;
   // Read as Text: its parts joined, each hole's value now.
   if (expr.type === 'LiveTextJoin') return `(await this.#_liveJoin(${genExpr(ctx, expr.expr)}))`;
   if (expr.type === 'HtmlLiteral')   return JSON.stringify(expr.value);
@@ -609,13 +589,13 @@ export function genExpr(ctx, expr) {
   // arrived, or the calling scope's for a direct local call (#dispatch, _reqFrom).
   if (expr.type === 'RequestFrom') return '_reqFrom';
   // A live string (src/extract_passes.js) replied as a value: its hole's address.
-  if (expr.type === 'closure_ref') return ctx.inClass ? `new _BvHole(this, ${JSON.stringify(lambdaValue(expr.name, expr).slice(3, -1))})` : JSON.stringify(lambdaValue(expr.name, expr));
+  if (expr.type === 'closure_ref') return ctx.inClass ? `new _BvHole(this, ${JSON.stringify(lambdaValue(expr).slice(3, -1))})` : JSON.stringify(lambdaValue(expr));
   if (expr.type === 'DomConstructor') {
     // Structured-children wire shape: `new` op carries `{children: [...]}`
     // — an ordered array matching XML Infoset's [children] property. Text
     // children are bare strings; closure children (`{ expr }` interpolations
     // that synthesizeTemplateClosures replaced with `closure_ref`) are bare
-    // `#<:@N>` address strings; nested `DomConstructor` children are
+    // `#<:g:@0>` address strings; nested `DomConstructor` children are
     // pre-dispatched by `await this.#send(...)`, whose reply's one value is the
     // element's `#<HTML:tag:N>` address (handleDomNew answers `re: ['#<…>']`).
     //
@@ -623,11 +603,11 @@ export function genExpr(ctx, expr) {
     // merge with adjacent literal text into a single concatenated string
     // child, so they do not impose child-node boundaries. Reactive `{expr}`
     // (closure_ref) and nested elements DO break a run.
-    // A closure of ours: `#<:@N>` from the file actor; from a class instance, a hole its
+    // A closure of ours: `#<:g:@0>` from the file actor; from a class instance, a hole its
     // file actor names by the instance's address as the element leaves.
     // Its arg's ty: each value's own type (src/codegen/dom_new_ty.js).
     const newTy = (dc) => JSON.stringify(domNewTy(dc, ctx.program, (tag) => domHostAddr(ctx, tag)));
-    const holeRef = (c) => ctx.inClass ? `new _BvHole(this, ${JSON.stringify(lambdaValue(c.name, c).slice(3, -1))})` : JSON.stringify(lambdaValue(c.name, c));
+    const holeRef = (c) => ctx.inClass ? `new _BvHole(this, ${JSON.stringify(lambdaValue(c).slice(3, -1))})` : JSON.stringify(lambdaValue(c));
     const renderAttrs = (attrs) => {
       if (!attrs || attrs.length === 0) return null;
       const pairs = attrs.map(a => {
@@ -967,11 +947,11 @@ export function genExpr(ctx, expr) {
     const named = namedBag?.fields || {};
     const pairs = [];
     // A lambda stored in a type field is a callback reference that travels with
-    // the value: lower it to a routable self-address (#<@N>), not a bare local
-    // label, so a holder on another actor can invoke it back through CAM.
+    // the value: its address (#<:g:@0>), so a holder on another actor can invoke it
+    // back through CAM.
     // A call's field value is its reply's one value, as an operand's is.
     const fieldValue = (v) => (v?.type === 'Function'
-      ? genLambdaArgLabel(ctx, v, { wire: true })
+      ? genLambdaArgLabel(ctx, v)
       : CALL_LIKE.has(v?.type) ? jsOne(ctx, v, '_') : genExpr(ctx, v));
     fields.filter(f => !f.named).slice(0, positional.length).forEach((f, i) => {
       pairs.push(`${JSON.stringify(f.name)}: ${fieldValue(positional[i])}`);
@@ -1091,7 +1071,7 @@ export function genExpr(ctx, expr) {
             if (!subscribed?.has(p.name)) return null;
             // A live string's hole (src/extract_passes.js) is subscribed to as a cell is: the
             // handle names it by its address below ours.
-            if (argExpr?.type === 'closure_ref' && argExpr.subscribed) return `{host: this, cell: ${JSON.stringify(lambdaValue(argExpr.name, argExpr).slice(3, -1))}}`;
+            if (argExpr?.type === 'closure_ref' && argExpr.subscribed) return `{host: this, cell: ${JSON.stringify(lambdaValue(argExpr).slice(3, -1))}}`;
             if (!argExpr || (argExpr.type !== 'Identifier' && argExpr.type !== 'RefRead')) return null;
             if (!ctx.stateVarNames?.has(argExpr.name)) return null;
             // The handle names the cell by its wire label: `~n` for a private `n`, `m` for a
@@ -1236,7 +1216,7 @@ export function genExpr(ctx, expr) {
       return wrapWithCapture(ctx, `async (_s) => {${destr}\n  return ${genOneHeld(ctx, genExpr(ctx, expr.expr), heldTy(expr.expr))};\n}`, expr);
     }
     // A lambda used as a value (a cell's, a field's) is its address.
-    return genLambdaArgLabel(ctx, expr, { wire: true });
+    return genLambdaArgLabel(ctx, expr);
   }
   if (expr.type === 'DotCallExpr') {
     // Reference-field invocation: `v.ref(args)` / `v.ref!(args)` where `ref` is
@@ -1721,10 +1701,9 @@ export function argTypeOf(ctx, a) {
 
 // A call argument's value, as held: the send it goes in puts it in its wire form (_bv_out).
 export function argWireVal(ctx, a) {
-  // A lambda argument to a posted (cross-actor) call travels as a routable
-  // self-address (#<@N>) so the callee can invoke it back through CAM, rather
-  // than a bare local dispatch label that names nothing on the recipient.
-  if (a.expr?.type === 'Function') return genLambdaArgLabel(ctx, a.expr, { wire: true });
+  // A lambda argument to a posted (cross-actor) call travels as its address
+  // (#<:g:@0>), so the callee can invoke it back through CAM.
+  if (a.expr?.type === 'Function') return genLambdaArgLabel(ctx, a.expr);
   // A shorthand \`:name\` reads the name as written: a cell, or a local by its binding.
   const t = argTypeOf(ctx, a);
   // A call of the actor's own function passes its reply's one value.

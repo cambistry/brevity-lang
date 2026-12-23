@@ -73,6 +73,14 @@ function addImplicitBlock(actors, byName, a, parentBlock) {
   a.membersClass = blockName;
 }
 
+// A singleton's class (`Outer_singleton`) is at its cell's address: `cellToken`, that cell's
+// token (`~Outer`, a public one's `Outer`), as an address of the class names it.
+export function nameClassCells(ast) {
+  for (const a of ast?.actors || []) {
+    if (a.singletonOf && !a.membersOf) a.cellToken = wireLabelOf(a.singletonOf);
+  }
+}
+
 export function lowerSingletonClasses(actors, types = [], { fileKind = 'singleton' } = {}) {
   // Whether `X::name` names a type declared in actor `X` (no member shares its name).
   const isType = (owners, name) => types.some(t => t.name === name && owners.includes(t.ownerClass));

@@ -2596,7 +2596,8 @@ outer_self_send(Level, Op, Payload, Silent) ->
     end,
     case Silent of
         true -> bv_object_pack([]);
-        false -> receive {bv_reply, Ref_, V_} -> bv_object_pack(V_); {bv_error, Ref_, _} -> error(bv_call_failed) end
+        %% A call back into us meanwhile (a lambda of ours the op calls) is answered (bv_up_await_).
+        false -> bv_object_pack(bv_up_await_(Ref_))
     end.
 bv_answer_outer_op_(From, _Class, {<<"$set">>, Token} = Op, Payload, Ref) when Token =/= null ->
     case bv_forwards_(Token) of
@@ -2615,12 +2616,17 @@ bv_answer_outer_op_(From, _Class, {bv_fn_rooted, F}, Payload, Ref) ->
                         P_ when is_pid(P_), P_ =/= self() -> P_ ! {bv_outer_op, From, <<>>, {bv_fn_rooted, F}, Payload, Ref};
                         _ -> From ! {bv_error, Ref, <<"unhandled">>}
                     end;
-                %% Not ours, in an instance: passed on up, answering calls to us while it waits.
+                %% Not ours, in an inner actor: to the actor under us it names, or passed on up,
+                %% answering calls to us while it waits.
                 false ->
-                    case bv_guard_(fun() -> {bv_up, bv_rooted_send_(F, Payload)} end) of
-                        {bv_up, V_} -> From ! {bv_reply, Ref, V_};
-                        {bv_failed, Fail_} -> From ! {bv_error, Ref, Fail_};
-                        _ -> From ! {bv_error, Ref, <<"error">>}
+                    case bv_rooted_at_(F) of
+                        Q_ when is_pid(Q_), Q_ =/= self() -> Q_ ! {bv_outer_op, From, <<>>, {bv_fn_rooted, F}, Payload, Ref};
+                        _ ->
+                            case bv_guard_(fun() -> {bv_up, bv_rooted_send_(F, Payload)} end) of
+                                {bv_up, V_} -> From ! {bv_reply, Ref, V_};
+                                {bv_failed, Fail_} -> From ! {bv_error, Ref, Fail_};
+                                _ -> From ! {bv_error, Ref, <<"error">>}
+                            end
                     end
             end
     end;
@@ -2630,7 +2636,11 @@ bv_answer_outer_op_(From, Class, Op, Payload, Ref) -> bv_answer_own_op_(From, Cl
 %% another actor's, the file's included (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
 bv_fn_op_(Class, <<"#<:", Sel/binary>>) ->
     S_ = binary:part(Sel, 0, byte_size(Sel) - 1),
-    Arm_ = fun(At) -> case (bv_mod_()):bv_lambda_arm_(Class, <<":", At/binary>>) of nomatch -> {op, At}; A_ -> {op, A_} end end,
+    %% Ours by our root path; one still a path (\`~Inner:~g\`) is an actor's under us.
+    Arm_ = fun(At) -> case (bv_mod_()):bv_lambda_arm_(Class, <<":", At/binary>>) of
+        nomatch -> case binary:match(At, <<":">>) of nomatch -> {op, At}; _ -> rooted end;
+        A_ -> {op, A_}
+    end end,
     case get(bv_scope_at_) of
         <<":", At_/binary>> when byte_size(At_) > 0 ->
             N_ = byte_size(At_),
@@ -2674,7 +2684,9 @@ bv_up_await_(Ref) ->
         {bv_reply, Ref, V_} -> V_;
         {bv_error, Ref, _} -> error(bv_call_failed);
         {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, Scope_), bv_up_await_(Ref);
-        {bv_dispatch, From_, Op_, Payload_, Id_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, get(bv_req_from_)), bv_up_await_(Ref)
+        {bv_dispatch, From_, Op_, Payload_, Id_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, get(bv_req_from_)), bv_up_await_(Ref);
+        %% One of our functions by its root path (bv_rooted_send_).
+        {bv_outer_op, From_, Class_, {bv_fn_rooted, _} = Op_, Payload_, ORef_} -> bv_answer_outer_op_(From_, Class_, Op_, Payload_, ORef_), bv_up_await_(Ref)
     end.
 bv_up_dispatch_(From, Op, Payload, Id, Scope) ->
     Saved_ = {get(bv_caller_), get(bv_req_from_)},

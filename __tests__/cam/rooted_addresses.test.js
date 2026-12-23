@@ -126,3 +126,49 @@ describe("an inner actor's or an instance's function value, handed out", () => {
     await expectBehavior(script, { input: { id: '1', op: 'heldByK', fr: 'c' } }, { output: { id: '1', re: '#<:~Box:1:~f>', ty: ['%f', { re: ['Integer'], writes: false }], to: 'c' } });
   });
 });
+
+describe("a function value of an actor nested in an inner actor, called", () => {
+  const script = `
+    Outer = actor {
+      Inner = actor {
+        g = { 9 }
+        @give = { return &g }
+      }
+      Box = *() -->
+        f = { 7 }
+        @hand = { return &f }
+      end Box
+      b = Box()
+      @give = { Inner.give() }
+      @hand = { b.hand() }
+    }
+    @nested = { Outer.give() }
+    @callNested = () : Integer -> {
+      k = Outer.give()
+      return k()
+    }
+    @boxIn = { Outer.hand() }
+    @callBoxIn = () : Integer -> {
+      k = Outer.hand()
+      return k()
+    }
+  `;
+
+  it("an inner actor's inner actor's: at its root path, and a call through it reaches it", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'nested', fr: 'c' } },
+      { output: { id: '1', re: '#<:~Outer:~Inner:~g>', ty: ['%f', { re: [], writes: false }], to: 'c' } },
+      { input: { id: '2', op: 'callNested', fr: 'c' } },
+      { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("an instance's in an inner actor: the same", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'boxIn', fr: 'c' } },
+      { output: { id: '1', re: '#<:~Outer:~Box:1:~f>', ty: ['%f', { re: [], writes: false }], to: 'c' } },
+      { input: { id: '2', op: 'callBoxIn', fr: 'c' } },
+      { output: { id: '2', re: 7, ty: 'Integer', to: 'c' } },
+    );
+  });
+});

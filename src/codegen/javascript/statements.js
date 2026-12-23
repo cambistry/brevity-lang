@@ -1,6 +1,5 @@
-import { lambdaValue } from '../send_scopes.js';
+import { armOf, lambdaIdent, lambdaValue, overloadIdent } from '../send_scopes.js';
 import { sendTail, fromField, selfScope } from './send_from.js';
-import { nextLambdaNumber } from '../lambda_numbers.js';
 import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
 import { heldTy, nameTy, captureTy } from '../../shape_holds.js';
@@ -363,7 +362,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
             }
           }
         } else {
-          const lambdaName = `_lambda_${ctx.lambdaCounter++}`;
+          const lambdaName = lambdaIdent(ctx.program, s.value);
           ctx.lambdaVarNames.add(s.name);
           const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
           for (const v of freeVars) {
@@ -862,22 +861,22 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
         const existing = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).find(h => h.varName === s.name);
         if (existing) {
           const lambdaName = existing.name;
+          const ov = overloadIdent(ctx.lambdaHandlers, lambdaName);
           const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
           let captureCode = '';
           for (const v of freeVars) {
-            const fieldName = `_cap_${lambdaName}_ov${ctx.lambdaCounter}_${jsIdent(v)}`;
+            const fieldName = `_cap_${ov}_${jsIdent(v)}`;
             ctx.lambdaCaptureFields.push(fieldName);
             const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
             captureCode += `\n${indent}this.#${fieldName} = ${src};`;
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}`, typeEnc: captureTy(s.value, v) })) };
-          ctx.lambdaCounter++;
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, typeEnc: captureTy(s.value, v) })) };
           ctx.lambdaHandlers.push(entry);
           return captureCode;
         }
       }
       // Create: new lambda label
-      const lambdaName = `_lambda_${ctx.lambdaCounter++}`;
+      const lambdaName = lambdaIdent(ctx.program, s.value);
       ctx.lambdaVarNames.add(s.name);
       const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
       let captureCode = '';
@@ -1117,16 +1116,16 @@ export function genLocals(ctx, body, declared) {
         const existing = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).find(h => h.varName === s.name);
         if (existing) {
           const lambdaName = existing.name;
+          const ov = overloadIdent(ctx.lambdaHandlers, lambdaName);
           const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
           let captureCode = '';
           for (const v of freeVars) {
-            const fieldName = `_cap_${lambdaName}_ov${ctx.lambdaCounter}_${jsIdent(v)}`;
+            const fieldName = `_cap_${ov}_${jsIdent(v)}`;
             ctx.lambdaCaptureFields.push(fieldName);
             const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
             captureCode += `\n        this.#${fieldName} = ${src};`;
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: `${lambdaName}_ov${ctx.lambdaCounter}`, typeEnc: captureTy(s.value, v) })) };
-          ctx.lambdaCounter++;
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, typeEnc: captureTy(s.value, v) })) };
           ctx.lambdaHandlers.push(entry);
           return captureCode;
         }
@@ -1185,10 +1184,9 @@ function genClosureBind(ctx, s, emitBinding) {
 // A handler with a guard generates its body twice, and both must name the same arm.
 function genLiftedLambdaBind(ctx, s, emitBinding) {
   const existing = ctx.lambdaHandlers.find(h => h.fn === s.value);
-  const n = existing ? null : nextLambdaNumber(ctx);
-  const lambdaName = existing?.name ?? `_lambda_${n}`;
-  // A lambda bound to a name is a value: its address, `#<:@N>`, answered by its `@N` arm.
-  const selector = existing?.selector ?? `@${n}`;
+  const lambdaName = existing?.name ?? lambdaIdent(ctx.program, s.value);
+  // A lambda bound to a name is a value: its address, `#<:g:@0>`, answered by its arm, that path.
+  const selector = existing?.selector ?? armOf(s.value);
   ctx.lambdaVarNames.add(s.name);
   const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
   let captureCode = '';
@@ -1201,7 +1199,7 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
   if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(s.value, v) })) });
   const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
   if (snap) captureCode += `\n        ${snap}`;
-  return captureCode + emitBinding(s.name, ownAddress(ctx, lambdaValue(selector, s.value)));
+  return captureCode + emitBinding(s.name, ownAddress(ctx, lambdaValue(s.value)));
 }
 
 // ── catch / label-invoke ──────────────────────────────────────────────────────

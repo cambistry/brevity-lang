@@ -1737,7 +1737,6 @@ function createRustContext() {
     // controls whether await_new_response is emitted in the actor impl.
     needsAwaitNew: false,
     childCounter: 0,
-    lambdaCounter: 0,
     lambdaHandlers: [],
     lambdaVarNames: new Set(),
     fnTempCounter: 0,

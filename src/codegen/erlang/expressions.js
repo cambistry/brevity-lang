@@ -64,8 +64,8 @@ function erlArgHelpers(ctx, typeEnv, sCtx) {
   };
   const argVal = a => {
     // A lambda argument to a cross-actor call travels as a routable self-address
-    // (#<@N>) so the callee can invoke it back through CAM.
-    if (a.expr?.type === 'Function') return erlGenLambdaArgLabel(ctx, a.expr, typeEnv, sCtx, { wire: true });
+    // (#<:g:@0>) so the callee can invoke it back through CAM.
+    if (a.expr?.type === 'Function') return erlGenLambdaArgLabel(ctx, a.expr, typeEnv, sCtx);
     // A call of the actor's own function passes its reply's one value.
     const raw = a.expr && erlOwnCall(ctx, a.expr) ? erlOneCall(ctx, a.expr, typeEnv, sCtx)
       : a.expr ? genExpr(ctx, a.expr, typeEnv, sCtx) : erlVarName(a.name);
@@ -198,8 +198,8 @@ function genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, awaitReply) {
     ? `bv_object_reply_(await_response_(${v.id}))`
     : `null`;
   // A locally-constructed lambda held in the field is a relative self-address
-  // (#<:@N>): until the carrying value leaves this actor (where perspective
-  // translation promotes it to #<selfAddr @N>), it names a handler
+  // (#<:g:@0>): until the carrying value leaves this actor (where perspective
+  // translation promotes it to #<selfAddr:g:@0>), it names a handler
   // on us, so invoking it loops back to our own dispatch instead of posting
   // outward. A wire address (#<path sel>) is posted as before.
   const selfSendFn = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
@@ -497,14 +497,14 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   // hole as \`{bv_hole, Address, Op}\` (its address under ours, for the wire; its op, to read it
   // here). Passed to a class's param it subscribes to (\`liveArg: 'sub'\`), its value now.
   if (expr.type === 'LiveText') {
-    const parts = `[${expr.parts.map(p => (p.hole ? `{bv_hole, ${erlString(lambdaValue(p.hole.name, p.hole).slice(3, -1))}, ${erlOp(p.hole.name)}}` : `bv_str(${genExpr(ctx, p.text, typeEnv, sCtx)})`)).join(', ')}]`;
+    const parts = `[${expr.parts.map(p => (p.hole ? `{bv_hole, ${erlString(lambdaValue(p.hole).slice(3, -1))}, ${erlOp(p.hole.name)}}` : `bv_str(${genExpr(ctx, p.text, typeEnv, sCtx)})`)).join(', ')}]`;
     return expr.liveArg === 'sub' ? `bv_live_join_(fun ${ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op'}/5, ${parts})` : parts;
   }
   // Read as Text: its parts joined, each hole's value now.
   if (expr.type === 'LiveTextJoin') return `bv_live_join_(fun ${ctx.childStatePrefix ? `child_${ctx.childStatePrefix}_handle_op` : 'handle_op'}/5, ${genExpr(ctx, expr.expr, typeEnv, sCtx)})`;
   // One replied as a value: its hole's address.
   if (expr.type === 'closure_ref') {
-    const at = lambdaValue(expr.name, expr);
+    const at = lambdaValue(expr);
     return ctx.inClass ? `{bv_hole, ${erlString(at.slice(3, -1))}}` : erlString(at);
   }
   if (expr.type === 'DomConstructor') {
@@ -513,7 +513,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // address. Pure CAM — no DOM. Adjacent text/`#{}` pieces merge into one
     // binary child; a reactive hole `{expr}` (closure_ref) and a nested element
     // each break a run. A closure_ref travels as its local-form self-address
-    // `#<@N>` (a lambda ref the host can invoke back through CAM). Each #new waits
+    // `#<:g:@0>` (a lambda ref the host can invoke back through CAM). Each #new waits
     // for its reply, whose one value is the element's address; a nested child's
     // is sent, and answered, first.
     const strCoerce = (e) => `(bv_str(${genExpr(ctx, e, typeEnv, sCtx)}))/binary`;
@@ -547,10 +547,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       flush();
       return entries;
     }
-    // A closure of ours: `#<:@N>` from the file actor; from a class, a hole its file
+    // A closure of ours: `#<:g:@0>` from the file actor; from a class, a hole its file
     // actor names by the class's address as the element leaves.
     function holeRef(c) {
-      const at = lambdaValue(c.name, c);
+      const at = lambdaValue(c);
       return ctx.inClass ? `{bv_hole, ${erlString(at.slice(3, -1))}}` : erlString(at);
     }
     function domSend(dc) {
@@ -635,11 +635,11 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const named = namedBag?.fields || {};
     const fieldPairs = [];
     // A lambda stored in a type field is a callback reference that travels with
-    // the value: lower it to a routable self-address (#<@N>), not a bare local
-    // label, so a holder on another actor can invoke it back through CAM.
+    // the value: its address (#<:g:@0>), so a holder on another actor can invoke it
+    // back through CAM.
     // A call's field value is its reply's one value, as a call's arg is.
     const fieldValue = (e) => (e?.type === 'Function'
-      ? erlGenLambdaArgLabel(ctx, e, typeEnv, sCtx, { wire: true })
+      ? erlGenLambdaArgLabel(ctx, e, typeEnv, sCtx)
       : genExprScalar(ctx, e, typeEnv, sCtx));
     fields.filter(f => !f.named).slice(0, positional.length).forEach((f, i) => {
       fieldPairs.push(`${erlString(f.name)} => ${fieldValue(positional[i])}`);
@@ -838,7 +838,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       return genFunctionLiteral(ctx, expr, typeEnv, sCtx);
     }
     // A lambda used as a value (a cell's, a field's) is its address.
-    return erlGenLambdaArgLabel(ctx, expr, typeEnv, sCtx, { wire: true });
+    return erlGenLambdaArgLabel(ctx, expr, typeEnv, sCtx);
   }
 
   if (expr.type === 'ListLiteral') {

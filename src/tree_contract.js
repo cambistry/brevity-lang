@@ -9,6 +9,13 @@ export const CONTRACT = {
   // type was written.
   Assign: { declares: 'bind.test.js', binding: 'bind.test.js', declared: 'bind.test.js' },
   Binding: { ty: 'bind.test.js' },
+  // A singleton's class: its cell's token, the class's place in an address.
+  Actor: { cellToken: 'addresses/fn_arms.test.js' },
+  // A function value written in the program: its address, relative to the actor whose code holds
+  // it (src/fn_arms.js). The program's table of them, a row each: its address, that actor, the
+  // arm that answers it, the body that arm runs, and its type.
+  Function: { at: 'addresses/fn_arms.test.js' },
+  Program: { arms: 'addresses/fn_arms.test.js' },
 };
 
 // The fields front-end passes set on the tree that codegen reads, not in the contract: each read
@@ -44,7 +51,7 @@ for (const f of [
   'address', 'selector', 'blockParent', 'launched', 'hole', 'grantOf', 'remotes', 'ctxCell',
   'prefix', 'subscribed', 'names', 're', 'instance', 'liveArg', 'overrideTable', 'instanceNames',
   'entryKey', 'className', 'pointer', 'deferredConstruct', 'forwardCells', 'doc', 'pendingCells',
-  'sole', 'reason', 'extensionNames', 'crossModuleTypes', 'slots', 'n', 'instanceTables', 'whole',
+  'sole', 'reason', 'extensionNames', 'crossModuleTypes', 'slots', 'instanceTables', 'whole',
   'gets', 'spawnable', 'site', 'fns', 'liveShape', 'writes', 'entryOp', 'cls', 'importedTypes',
   'ast', 'env', 'to', 'block', 'u', 'l', 't', 'f', 'field', 'opaque', 'paramName', 'param', 'open',
   'base', 'int', 'c', 'node', 'sourceAlias',

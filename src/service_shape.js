@@ -17,7 +17,7 @@ import { _plover_quote as quote } from './codegen/plover_tokens.js';
 // A node's type under `key`, encoded: `Anything` where it says none.
 const encOrAny = (node, key) => (node?.[`${key}Enc`] !== undefined ? node[`${key}Enc`] : node?.[`${key}Unencoded`] ? undefined : 'Anything');
 
-const SYNTHESIZED = /^@(\d+$|__)/;
+const SYNTHESIZED = /^@(\d+($|:)|__)/;
 
 const untrackedCell = (actor, name) => (actor.stateVarDecls || []).some(d => d.untracked && d.name === name);
 

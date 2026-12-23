@@ -5,7 +5,7 @@ import { heldTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
-import { markSendScopes, lambdaValue, lambdaArms, liftedArms, ownFnArms } from '../send_scopes.js';
+import { lambdaValue, lambdaArms, ownFnArms } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
@@ -78,7 +78,6 @@ function createContext() {
     localInstanceVars: new Set(),
     childActorVars: new Map(),
     wrappedChildParams: new Set(),
-    lambdaCounter: 0,
     lambdaHandlers: [],
     lambdaVarNames: new Set(),
     lambdaCaptureFields: [],
@@ -709,7 +708,6 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // An instance knows its address (#_at), which its scopes are under.
   ctx.instanceAt = !!actor.name && !!ctx.readsOuter;
   ctx.currentActor = actor;
-  ctx.lambdaCounter = 0;
   ctx.lambdaHandlers = [];
   ctx.lambdaVarNames = new Set();
   ctx.lambdaCaptureFields = [];
@@ -985,7 +983,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     // Declare self-reference so recursive lambdas can call themselves
     if (lVarName) {
       const jsVarName = jsIdent(lVarName);
-      block += `\n        const ${jsVarName} = ${selector ? ownAddress(ctx, lambdaValue(selector, fnNode)) : JSON.stringify(wireLabel(lName))};`;
+      block += `\n        const ${jsVarName} = ${selector ? ownAddress(ctx, lambdaValue(fnNode)) : JSON.stringify(wireLabel(lName))};`;
     }
     // Load captures from private fields
     if (captures && captures.length > 0) {
@@ -1036,9 +1034,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       if (tag !== null) block += `\n        _ty_re = ${tag};`;
     }
     block += '\n        _handled = true;';
-    // The opName a dispatched message carries for this lambda: a wire lambda is
-    // reached by its `@N` selector (locally via #fire self-dispatch, or on the
-    // wire after perspective translation); a local lambda by its bare name.
+    // The opName a dispatched message carries for this lambda: its arm, its path
+    // (`g:@0`); one registered with no address (a `Function()` initializer) by its bare name.
     const dispatchKey = selector || wireLabel(lName);
     // For overloaded lambdas (multiple handlers with same label), add arity condition
     const hasOverloads = ctx.lambdaHandlers.filter(h => h.name === lName).length > 1;
@@ -1090,10 +1087,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // Each lambda's address (\`:g:@0\`) with the arm that answers it.
   // Its lambdas by address, and its private functions (`:~helper`, ownFnArms): one of ours passed
   // down to an instance goes as one of ours, and its call comes back up, as on erlang and rust.
-  const lambdaArmsOf = lambdaArms([
-    ...ctx.lambdaHandlers.map(h => [h.selector ?? ctx.lambdaHandlers.find(x => x.name === h.name && x.selector)?.selector, h.fn]),
-    ...liftedArms(mergedActor.functions),
-  ]);
+  const lambdaArmsOf = lambdaArms(ctx.program, new Set([...ctx.lambdaHandlers.map(h => h.fn), ...(mergedActor.functions || [])]));
   const armsJs = JSON.stringify({
     ...Object.fromEntries(ownFnArms([mergedActor]).map(([, at, arm]) => [at, arm])),
     ...lambdaArmsOf,
@@ -1384,12 +1378,17 @@ ${actor.spawnable ? `
   }
 
   // A call through a function value of an actor in the file (\`:~A:~h\`, \`:~Box:1:~f\`, the file's
-  // \`:r:@0\`), by its root path, delivered: to the actor under us it names, or up to the file's
-  // actor. False for one of our own, or an address that isn't a function's. \`below\`: sent up
-  // to the file's actor from an actor in it, so one of the file's own is delivered here.
-  _callRooted(at, msg, below = false) {
+  // \`:r:@0\`), by its root path, delivered: to the actor under us it names, however deep
+  // (\`:~Outer:~Inner:~g\`), or up to the file's actor. False for one of our own, or an address
+  // that isn't a function's. \`below\`: sent up to the file's actor from an actor in it, so one of
+  // the file's own is delivered here.
+  _callRooted(at, msg, below = false, within = false) {
     if (!at.startsWith(':')) return false;
-    if (below && !this._enclosing?.()) {
+    // \`within\`: \`at\` is under us, from the actor holding us: one of our own is answered here.
+    if (within) {
+      const arm = this._armOf(at.slice(1));
+      if (arm !== undefined) { this._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm }); return true; }
+    } else if (below && !this._enclosing?.()) {
       const arm = this._armOf(at.slice(1)) ?? (at.slice(1).includes(':') ? undefined : at.slice(1));
       if (arm !== undefined) {
         this._receive({ ...msg, fr: '__inner', op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm });
@@ -1403,11 +1402,13 @@ ${actor.spawnable ? `
       const held = this.#_heldAt(under)${publishesClasses ? ` ?? this.#_instances.get(under.slice(1)) ?? this.#_bornAt.get(under.slice(1))` : ''};
       if (!held) continue;
       const arm = held._armOf?.(toks.slice(n).join(':'));
-      if (arm === undefined) return false;
+      // Deeper: the actor it names is under that one.
+      if (arm === undefined) return held._callRooted?.(':' + toks.slice(n).join(':'), msg, false, true) ?? false;
       held._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm });
       return true;
     }
     // Not under us: the path is the file's, so the file's actor delivers it.
+    if (within) return false;
     let root = this;
     while (root._enclosing?.()) root = root._enclosing();
     return root !== this && root._callRooted(at, msg, true);
@@ -1555,8 +1556,8 @@ ${actor.spawnable ? `
     // A Text arg goes on the wire escaped (_bv_text_map), as #send's does.
     if (ty !== undefined && Array.isArray(op) && op.length > 1) op = [_bv_text_map(op[0], _bv_arg_tags(op[0], _bv_op_tys({ op, ty })[0]), _bv_text_esc), ...op.slice(1)];
     // A reference field may hold a locally-constructed lambda, encoded as a
-    // relative self-address (#<:@N>). Until the carrying value leaves this
-    // actor (where perspective translation promotes it to #<selfAddr @N>), it
+    // relative self-address (#<:g:@0>). Until the carrying value leaves this
+    // actor (where perspective translation promotes it to #<selfAddr:g:@0>), it
     // names a handler on us, so invoking it loops back to our own dispatch
     // instead of posting outward to a peer that isn't there. One we hold, or one
     // we built (an entry of it: \`#<:~C:1:[k]>\`), is delivered to, as #send does, and one of an
@@ -2497,7 +2498,6 @@ ${answeringReads(ifChain)}
 
 export function codegen(ast, options = {}) {
   markSendOperands(ast);
-  markSendScopes(ast);
   const ctx = createContext();
   // Wire late binding for genFunctionBodyCode
   ctx.genFunctionBodyCode = genFunctionBodyCode;

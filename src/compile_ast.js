@@ -9,7 +9,8 @@ import { documentClassTypes } from './service_doc.js';
 import { withInstanceTypes } from './type_enc.js';
 import { holdShapesAsTuples } from './shape_holds.js';
 import { flattenClasses } from './flatten_classes.js';
-import { reserveClosureSelectors } from './codegen/lambda_numbers.js';
+import { nameClassCells } from './singleton_classes.js';
+import { nameFnArms } from './fn_arms.js';
 
 // `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
 export function compileAst(ast, options, codegen, { flatten = false } = {}) {
@@ -20,11 +21,12 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
   return withInstanceTypes(ast.instanceTypes, () => {
     settleOverrideTables(ast);
     renamePublicClasses(ast);
+    nameClassCells(ast);
     validateWithSourceNames(validate, ast, options);
     holdShapesAsTuples(ast);
     if (flatten) flattenClasses(ast);
-    // A lambda's arm skips the `@N` a lifted closure already names.
-    reserveClosureSelectors(ast);
+    // Each function value's address and arm, and each node's sending scope.
+    nameFnArms(ast);
     return codegen(ast, options);
   });
 }

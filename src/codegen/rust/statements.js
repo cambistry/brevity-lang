@@ -1,7 +1,7 @@
 import { receiverClassesBy } from '../../receiver_classes.js';
 import { constructorClause } from '../constructor_clauses.js';
 import { takesIndex } from '../../list_methods.js';
-import { sendFromOf, hasSendScope } from '../send_scopes.js';
+import { lambdaIdent, sendFromOf, hasSendScope } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
 import { selfSlotTag } from '../../actor_values.js';
 import { isFn, isUnion, isInstance, isMixedReply, isShape } from '../../type_enc.js';
@@ -2155,14 +2155,13 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           const lambdaName = existing.name;
           // Store captures for overloaded lambda
           const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: [] };
-          G.ctx.lambdaCounter++;
           G.ctx.lambdaHandlers.push(entry);
           continue; // Skip — reuse existing label
         }
       }
       if (s.value.emptyOverload) {
         // Function() initializer — register label, no handler arm
-        const lambdaName = `_lambda_${G.ctx.lambdaCounter++}`;
+        const lambdaName = lambdaIdent(G.ctx.outerProgram, s.value);
         G.ctx.lambdaVarNames.add(s.name);
         G.ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: [] });
         lines.push(`${I}let ${mintRustSsa(s.name)} = Value::String("${wireLabel(lambdaName)}".to_string());`);
@@ -2177,7 +2176,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         ss.value.overloadMode === 'append',
       );
       if (hasOverload) {
-        const lambdaName = `_lambda_${G.ctx.lambdaCounter++}`;
+        const lambdaName = lambdaIdent(G.ctx.outerProgram, s.value);
         G.ctx.lambdaVarNames.add(s.name);
         G.ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: [] });
         lines.push(`${I}let ${mintRustSsa(s.name)} = Value::String("${wireLabel(lambdaName)}".to_string());`);

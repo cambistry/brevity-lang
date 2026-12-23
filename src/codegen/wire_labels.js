@@ -12,7 +12,8 @@ import { _plover_quote as quote } from './plover_tokens.js';
 //            $set    an intrinsic op: $get, $set, $new, $sub, $unsub, $update, $as
 //
 // A synthesized name keeps its `@`: a closure's `@0` or an event endpoint's
-// `@__evt_…` is the whole name, not a public member `0`.
+// `@__evt_…` is the whole name, not a public member `0`, and so is a hole's at an actor's level,
+// named for its path (`@0:@0`, src/fn_arms.js).
 // See notes/at-sigil-internal-and-quoted-names-2026-11-12.md.
 
 // Source handler names that are intrinsics: `set` (the whole-actor setter),
@@ -20,12 +21,14 @@ import { _plover_quote as quote } from './plover_tokens.js';
 const INTRINSIC = new Set(['set', 'update', 'new', 'as', 'get']);
 
 // A synthesized name: the whole token, `@` and all.
-const SYNTHESIZED = /^@(\d+$|__)/;
+const SYNTHESIZED = /^@(\d+($|:)|__)/;
 
 export function wireLabel(name) {
   if (typeof name !== 'string' || name === '') return name;
   if (SYNTHESIZED.test(name)) return name;
   if (name.startsWith('@')) return name.slice(1);
+  // A lambda's arm is its path (`g:@0`, `lambdaInline!:apply!`): the whole token, as it's written.
+  if (name.includes(':')) return name;
   if (/^[#~$]/.test(name)) return name;
   if (INTRINSIC.has(name)) return intrinsicOp(name);
   return '~' + name;
