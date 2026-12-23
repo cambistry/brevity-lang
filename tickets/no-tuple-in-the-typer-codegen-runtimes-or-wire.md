@@ -100,3 +100,75 @@ definitely revisit" (`revisit-a-rest-function-s-type-as-a-run-of-slots`, To Do).
 `(...ys) -> { return ys }` is `{ args: [["%many", "Anything"]], re: [["%many", "Anything"]] }`;
 `return ys, 1` is `re: [["%many", "Anything"], "Integer"]`. A call here whose callee replies its rest
 is typed by its own args (`allOf(x, k: "y")`: `(Integer, k: Text)`); a remote's, by its document.
+
+## Done
+
+On `t/no-tuple-in-the-typer-codegen-runtimes-or-wire`.
+
+- **No `Tuple` anywhere.**
+  - The typer's `TUPLE` is gone.
+  - So are `'Tuple'` in `ENC_KINDS`, `SCALARS` and `BUILTIN_TYPE_NAMES`, and every runtime's
+    `Tuple` kind and expected-`Tuple` tag clause (js `_bvAsKind`/`_bvTupleTags`, erlang
+    `bv_as_kind`/`type_member_of`, rust `bv_as_kind`/`tag_fits`).
+  - A tuple has no kind: its tag is its slots'. An `as` error still names it "a tuple".
+  - `Tuple` in source fails as `Foo` does (`'Tuple' is not a type`, from name resolution); the
+    parser's own check is gone, and its two front tests assert only that it errors.
+  - `grep -rn "'Tuple'\|\"Tuple\"" src` finds nothing.
+  - Kept: rust's `Value::Tuple`, the variant that holds a tuple's slots with their layout beside
+    them, as js's `BvObject` does. It is plumbing, not a kind or a tag.
+- **A rest param is typed per call.**
+  - Its binding is `[["%many", "Anything"]]`, a run of slots (decision 2). `byRest` types a
+    call's reply from its own args: `allOf(x, k: "y")` is `(Integer, k: Text)`.
+  - So a call replying its rest is several values, as `pair()` is. It is refused in a bind or
+    beside another value, and passed on whole (front tests in `tuple_held.test.js`;
+    `rest_param_whole.test.js` on every target).
+  - The reply-shape matrix's two rest-lambda rows now expect that refusal.
+  - Passed as an arg, a rest spreads into the callee's args (`firstOf(xs)` is `xs[0]`'s value;
+    on `main` it was the tuple).
+- **One predicate.** `isTupleTy` (`src/shape_holds.js`) is the only test of "is a tuple", read by
+  every target; `held` and `holdShapesAsTuples` are gone. The decides-nothing allowlist only
+  shrank.
+- **Every bind typed.** The checks' binds (a call's reply bound to be taken apart, a spread
+  bind's rest and merge, `__tuple_slot`, `__built_object`) carry their binding and type.
+  - `bind.test.js` "a bind the checks write" prints each one.
+  - A spread bind's rest and merge are `typeInferred`, not `declared`.
+  - A named-only shape is `[{…}]`, never a bare map.
+- **On the wire, slot by slot.** A tuple in an `Anything` slot goes out as its slots' tags
+  (`tuple_wire_tag.test.js`, every target).
+  - The DOM document's `bounding_client_rect` replies its eight `Float` fields.
+  - `data` takes named slots of any type (a run). `assignable` takes a tuple where a run is wanted.
+- **The three rust reads** (`tuple_held_reads.test.js`, every target):
+  - `1 + t[1]`: a slot read is a `Value` operand.
+  - A captured tuple is stored as `Value::Tuple`.
+  - An `if` of tuples gives each branch as `Value::Tuple`.
+- Follow-up filed: `declared-marks-only-a-written-type-on-the-checks-binds` (To Do). On `main`
+  too, `typedAssign` marks the checks' own binds and a destructure's items `declared`.
+- **Codegen writing a type:** rust's `precomputeGuardedFnCall` temp. It was `'Tuple'`; it is now
+  the run, `[["%many","Anything"]]`. It is the call's whole reply, as it was.
+- **Reply-shape report:** no row worse than `main`, 51 better. Failures on `main`, then on the branch: js 27 → 23, erlang 91 → 75, rust 217 → 184, browser 27 → 23. The matrix has 4617 rows, not 4625: the capture place doesn't fit a read of several values.
+- The decision text's `return ys, 1` is built nested, `((...Anything), Integer)`: a held tuple
+  beside another value is one value (typed-tree-2026-12-09).
+
+### Probed
+
+Compiled on js, erlang and rust, `main` beside the branch. Run on js and erlang: `re` and `ty`,
+erlang equal to js in every row. Rust runs only in the suite's tests (rest, the three reads,
+the `Anything` slot).
+
+| Shape | main (js = erlang) | branch (js = erlang) |
+|---|---|---|
+| rest replied whole, handler, `f(1, k: "a")` | `[1,{k:"a"}]` `["Integer",{k:"Text"}]` | same |
+| rest, private function / lambda / class's function, named arg | `[5,{k:…}]` typed by slot | same |
+| rest bound `...v = allOf(x, "y")` in a guard | `[5,"y"]` `["Integer","Text"]` | same |
+| rest passed as an arg, `firstOf(xs)` | `[5,"x"]` (the tuple) | `5` `Integer` (its slots are the args) |
+| `...q = two()`, `:x, ...o = q` | `[1,{y:2}]` | same |
+| merge `...m = (...p, j: 3)` | `[4,{a:1,j:3}]` | same |
+| a tuple in an `Anything` slot | `{v:[4,{b:"x"}]}` `{v:["Integer",{b:"Text"}]}` | same |
+| an actor through an `Anything` param | `:~Box` both | same |
+| `1 + t[1]` / captured `t.k` / an `if`'s `t.k` | `3` / `"a"` / `"b"` | same; rust now too |
+| `a Tuple = …` | compile error (own check) | compile error, as `a Foo = …` |
+| `a = (1, k: "a")` | compile error | same |
+| `v = allOf(1, "y")`, `return allOf(1, "y"), 1` | compiled (one tuple) | compile error: 2 values |
+| `x as Integer` of `Anything` | `3` | same |
+
+Not probed by running: rust on the probe script (its cases are in the suite).
