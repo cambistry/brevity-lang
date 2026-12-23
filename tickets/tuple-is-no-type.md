@@ -1,6 +1,5 @@
 ---
 created: 2026-12-23
-blocked: design
 ---
 # `Tuple` is no type
 
@@ -38,16 +37,20 @@ term".
 - A name bound by a spread destructure holds its tuple; every slot of it typed
   (notes/every-name-is-typed-2026-12-08.md), its `ty` the slots' (`ty: { a: 'Integer' }`, the
   collapse rule), which describes the tuple without being a type.
+- `f(...t)` and a lone `...t` structuring nothing are refused (an ordinary parse error, a `front`
+  test); `f(t)` spreads `t` into the args, on every target. No test spreads into a call today.
 - A new dated note superseding the parts of the 2026-12-16 and 2026-12-19 notes named above.
 
-## Blocked
+## Decisions (the user, 2026-12-23)
 
-Central design (the wire, what a value is): no defaults.
-
-1. **A tuple in an `Anything` slot** (`__tests__/values/values_describe_themselves.test.js` gives
-   one to a lambda's and an instance's `Anything` param): is that refused, or does it go out
-   tagged by its slots' types? Leaning: its slots' types, the same collapse as a reply's `ty`.
-2. **The term's supertype:** with `Tuple` gone, does a term have none, and is it destructured only
-   by spread (notes/a-type-value-destructures-only-by-spread-2026-12-05.md)? Leaning: yes.
-3. **A spread-bound name read whole** (`f(...t)`, `return ...t`): only by spreading it again, never
-   `t` bare? Leaning: only spread, as a tuple has no accessors (2026-12-19).
+1. **A tuple in an `Anything` slot goes out tagged slot by slot,** its `ty` its slots' (the
+   collapse rule: `ty: { a: 'Integer', b: 'Text' }`), never `Tuple`.
+2. **A term has no supertype.** It is destructured only by spread
+   (notes/a-type-value-destructures-only-by-spread-2026-12-05.md). `Term` and/or `Type` may be
+   added as supertypes later; not in this ticket.
+3. **A name bound by a spread destructure is nothing special: it is a tuple.** A tuple spreads into
+   args by standing there: `f(t)` passes `t`'s slots as `f`'s args.
+   - **Spread is valid only in structuring:** `...a, ...b`, `(x, y, ...z)`, `return ...t, z: 3`, a
+     destructure's rest (`a, :k, ...more = two()`). `f(...t)` is not valid syntax, nor is a lone
+     `...t` that structures nothing (`x, :k = ...t` is `x, :k = t`).
+   - So the 2026-12-19 note's `f(...t)` and `x, :k = ...t` are superseded too.
