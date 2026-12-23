@@ -1,6 +1,6 @@
 codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
-validate-s-body-checks-read-ty
 ty-is-the-one-type-field
+validate-s-body-checks-read-ty
 one-answer-to-what-a-call-replies
 the-receiver-lookups-still-matching-one-type
 the-front-end-types-once
