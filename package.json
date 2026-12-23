@@ -6,7 +6,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "node --max-old-space-size=4096 --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js erlang rust dom browser --no-coverage --randomize && npm run test:plover && npm run test:board",
+    "test": "node --max-old-space-size=4096 --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects front js erlang rust dom browser --no-coverage --randomize && npm run test:plover && npm run test:board",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "board:js": "node kanban/board.mjs",
@@ -14,6 +14,7 @@
     "board": "node plover/plover.mjs run --faults .scratch/faults.log --trace .scratch/trace.log kanban/bv .kanban",
     "profile:bv": "node kanban/profile-bv.mjs",
     "lint": "eslint src/ __tests__/ index.js",
+    "test:front": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects front --no-coverage --randomize",
     "test:js": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects js --no-coverage --randomize",
     "test:rust": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects rust --no-coverage --randomize",
     "test:erlang": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/.bin/jest --selectProjects erlang --no-coverage --randomize",

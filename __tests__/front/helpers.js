@@ -1,0 +1,37 @@
+// The front end's tests (notes/front-end-tests-2026-12-22.md): a source compiled to the lowered
+// tree, as every target's codegen gets it, and its nodes printed by their contract, the fields
+// codegen may read. No target is chosen and nothing is generated, so nothing here imports a
+// target's runner (__tests__/helpers.js starts one).
+
+import { extract } from '../../index.js';
+import { compileAst } from '../../src/compile_ast.js';
+import { show } from '../../src/type_enc.js';
+
+// The lowered tree of `source`: extracted, then every pass a compile runs before codegen
+// (src/compile_ast.js). Classes stay classes: flattening one into its actor is a target's choice.
+export function compileTree(source, options = {}) {
+  const { ast } = extract(source, { remotes: options.remotes });
+  return compileAst(ast, options, (tree) => tree);
+}
+
+// The function `name` of the actor `actor` (the file's, by default).
+export function functionIn(tree, name, actor = null) {
+  const a = tree.actors.find(x => (x.name ?? null) === actor);
+  if (!a) throw new Error(`no actor ${actor ?? '(file)'} in the tree`);
+  const f = (a.functions || []).find(x => x.name === name);
+  if (!f) throw new Error(`no function ${name} in ${actor ?? '(file)'}`);
+  return f;
+}
+
+// A node as its contract has it, one line: a bind `name Type`, with ` declared` when its type is
+// the declaration its value is checked against. A node kind with no contract yet is refused.
+export function printContract(node) {
+  switch (node?.type) {
+    case 'Assign': {
+      if (node.typeNameEnc === undefined) throw new Error(`'${node.name}' is bound with no type`);
+      return `${node.name} ${show(node.typeNameEnc)}${node.declared ? ' declared' : ''}`;
+    }
+    default:
+      throw new Error(`no contract for a ${node?.type ?? typeof node}`);
+  }
+}

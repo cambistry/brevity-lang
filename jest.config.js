@@ -10,8 +10,8 @@ const exclude = (names) => names.map(n => `__tests__/${n}.test.js`);
 // Ticket worktrees (`.worktrees/<slug>`) hold their own copy of the suite. Anchored to
 // <rootDir> so a run from inside a worktree still finds its own tests.
 const WORKTREES = '<rootDir>/.worktrees/';
-// plover's own suite and the board's run in projects of their own, outside the targets'.
-const OWN_SUITES = ['<rootDir>/__tests__/plover/', '<rootDir>/kanban/bv/__tests__/', '<rootDir>/kanban/__tests__/'];
+// plover's own suite, the board's and the front end's run in projects of their own, outside the targets'.
+const OWN_SUITES = ['<rootDir>/__tests__/plover/', '<rootDir>/kanban/bv/__tests__/', '<rootDir>/kanban/__tests__/', '<rootDir>/__tests__/front/'];
 
 // Discover targets by scanning src/codegen/*/index.js
 const projects = [];
@@ -80,6 +80,17 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
     });
   }
 }
+
+// The front end (notes/front-end-tests-2026-12-22.md): a source compiled to the lowered tree, no
+// target chosen and nothing generated, so it runs once, not once a target.
+projects.push({
+  displayName: 'front',
+  testEnvironment: 'node',
+  transform: {},
+  testMatch: ['<rootDir>/__tests__/front/**/*.test.js'],
+  testPathIgnorePatterns: ['/node_modules/', WORKTREES],
+  modulePathIgnorePatterns: [WORKTREES],
+});
 
 // plover (plover/host.mjs): its build, run and messaging, against fixture projects.
 // The board: its app (kanban/board.mjs) and its own actors (kanban/bv/), likewise, its print
