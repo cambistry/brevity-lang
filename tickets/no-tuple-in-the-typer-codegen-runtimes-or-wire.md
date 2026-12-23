@@ -36,7 +36,20 @@ leaves is `'Tuple'` as the compiler's own type, from the typer to the runtimes.
 
 ## Done when
 
-- **`Tuple` is retired from the language** (the user, 2026-12-23): no type, constant, builtin
-  name, tag or runtime kind called `Tuple`, in the compiler, the generated code, the runtimes or on
-  the wire. Source spelling `Tuple` is an ordinary unknown name (resolve error), with no
-  dedicated diagnostic. A grep of src/ for `'Tuple'`/`"Tuple"` finds none.
+**`Tuple` is retired from the language** (the user, 2026-12-23), shown by each of:
+
+- **Nothing stands in its place.** No type, constant, builtin name, tag or runtime kind for "a
+  tuple" in the compiler, the generated code, the runtimes or on the wire: a tuple is described
+  only by its slots' types. `Tuple` written in source is an ordinary unknown name (a resolve
+  error, no dedicated diagnostic). A grep of src/ for `'Tuple'`/`"Tuple"` finding none is a check
+  on this, not the criterion: a renamed marker fails it.
+- **A rest param is typed per call:** `f = (...xs) -> xs; f(1, k: "a")` replies
+  its args as given, `ty` their types slot by slot, never a tuple tag, on every target (the first
+  question's answer in the ticket).
+- **Every bind is typed in the tree:** `printBinds` throws for none, the `lowerRest`,
+  `tuple_slots.js` and `localObject` temps included; `front` tests for each.
+- **One predicate** for "this value is a tuple", decided in the front end and read by every
+  target; the decides-nothing check counts no per-target copy.
+- **On the wire, slot by slot:** a tuple in an `Anything` slot goes out with its slots' `ty`
+  (notes/tuple-is-no-type-2026-12-23.md), a runtime test on every target.
+- `npm run test` green; the reply-shape report no row worse.
