@@ -62,8 +62,11 @@ term".
    kept. `__tests__/functions/rest_param_whole.test.js` stands.
 5. **A List conversion is explicit:** a rest param, a tuple, is never taken as a List implicitly.
 6. **The readings stand:**
-   - `a = (1, k: "a")` binds `a` its one value, `1` (`a Integer`): `bind.test.js`'s shape case
-     changes.
+   - `a = (1, k: "a")` would bind `a` its one value, `1`, but is a compile error: the `k` value
+     is created and abandoned (the user, 2026-12-23). A bind of a written tuple takes its one
+     positional; a named value written there, which nothing receives, is refused. So
+     `p = (a: 1, b: "x")` is refused too; a tuple is held only by `...p = …`. `bind.test.js`'s
+     `p` cases change.
    - A term destructures by spread, `x, y = ...t`: a spread feeding a destructure structures.
      The lone spread refused is a tuple's, `x, :k = ...t`.
    - `...t = two()` is new syntax; `a, ...more = two()` types `more` as the rest's shape.
