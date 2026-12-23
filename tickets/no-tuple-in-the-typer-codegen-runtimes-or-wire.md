@@ -58,3 +58,26 @@ leaves is `'Tuple'` as the compiler's own type, from the typer to the runtimes.
 - **On the wire, slot by slot:** a tuple in an `Anything` slot goes out with its slots' `ty`
   (notes/tuple-is-no-type-2026-12-23.md), a runtime test on every target.
 - `npm run test` green; the reply-shape report no row worse.
+
+## From `tuple-is-no-type`'s review (2026-12-23)
+
+Three rust bugs in reading a held tuple, on `main` too (with `t = (…)` binds there); js and
+erlang reply right. Rust's tuple reads are this ticket's to rewrite, so each wants a runtime test
+with it:
+
+```brevity
+two = () -> { return 1, 2, k: "a" }
+@arith = {
+  ...t = two()
+  return 1 + t[1]          // rust build fails: `&BigInt + &Value` (the slot read not converted)
+}
+@captured = {
+  ...t = (1, k: "a")
+  run = () -> t.k
+  return run()             // rust: ex "as Text: got null"; js, erlang: "a"
+}
+@branched = (n Integer) -> {
+  ...t = if (n > 0) (1, k: "a") else (2, k: "b")
+  return t.k               // rust: re null; js, erlang: "b"
+}
+```
