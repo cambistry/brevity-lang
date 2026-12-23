@@ -55,3 +55,53 @@ and the forms `f(...t)` and `x, :k = ...t`. Stands, in
 ## Open
 
 - `Term` and/or `Type` as supertypes, later.
+
+## A tuple as a chain (the user, 2026-12-23, later the same day)
+
+Narrows, in `list-spread-and-gather-2026-12-23.md`, "More than one tuple takes `...`, in a List
+literal and in args alike": in args it no longer holds (below); in a List literal it stands.
+
+### Decided
+
+- **A slot with no type written holds a chain:** the head of a tuple, each cell a value (or a
+  chain), an optional label and a `next`. A one-cell chain with no label is its value: `(1)` is
+  `1`. The collapse rule (`plover-one-slot-tuple-2026-12-09.md`) is that normalization.
+- **A slot can hold a tuple without spreading it, positional or named:** `f(x: (head: 1, tail: 2))`,
+  `f(x: (1, 2))`, `((1, 2), (3, 4))`. `f(x: (1))` is `f(x: 1)`: the parens compose nothing.
+- **`f(t1, t2)` passes two args, each a tuple.** `f(...t1, ...t2)` splices them into one run.
+  Nesting holds a tuple in a slot; `...` splices one in.
+- **A lone tuple spreads by standing (`f(t)`) by the collapse rule:** a one-slot tuple holding `t`
+  is `t`.
+- **The bind rules stand.** The chain is what a slot holds, not how a name comes to hold it:
+  `...x = (1, 2)` holds a tuple, `x = (1, 2)` is an error, `a = two()` drops `two`'s `k`.
+- **No List of tuples.** A List's type argument is a type, and a tuple is none: `[t1, t2]` stays
+  refused.
+
+### Thoughts (not decided)
+
+- **Memory.** `((1, 2), (3, 4))` is two cells, each holding a chain of two;
+  `(...(1, 2), ...(3, 4))` is one chain of four.
+
+  ```
+  ((1, 2), (3, 4))   [·]──next──▶[·]
+                      │           │
+                     [1]─▶[2]    [3]─▶[4]
+
+  (1, 2, 3, 4)       [1]─▶[2]─▶[3]─▶[4]
+  ```
+
+- **The chain is the meaning, not the layout.** Slot counts are known at compile time (except a
+  List's run), so the front end lowers a chain to nested fixed shapes: `{{1, 2}, {3, 4}}` in
+  Erlang, nested tuples or structs in Rust, `[[1, 2], [3, 4]]` in Plover with
+  `ty: [['Integer', 'Integer'], ['Integer', 'Integer']]`. The `ty` tells an inner tuple from a
+  List value. A linked walk is needed only where length is known when it runs: a List's run, and
+  the actor and overload chain (`an-actor-is-an-addressed-tuple-2026-12-21.md`, resolved from
+  the head, `yield` down it).
+- **Destructuring a nested tuple** is open. `a, b = ((1, 2), (3, 4))` binds `a` a tuple without
+  `...`, which the bind rule refuses; `...a, ...b = …` reads as two rests. Options:
+  1. A nested pattern: `(a, b), (c, d) = …`; `(...p), q = …` holds one slot's tuple whole.
+  2. `...` marks any slot held as a tuple, not only the rest (`...more`'s reading as the rest
+     breaks).
+  3. Named fields only by a pattern: `x: (...p) = …`.
+
+  Leaning 1: patterns mirror the structure, and `...` keeps its one meaning.
