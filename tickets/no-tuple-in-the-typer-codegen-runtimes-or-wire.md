@@ -96,38 +96,8 @@ typed per call as its caller's args are … each slot tagged as it came").
   read (`xs[0]`, `xs.k`) is that call's arg, and its tag travels with it at run time. The contract's
   "every bind typed" holds for a tuple's binding by its slots, not by a `ty` of its own.
 
-## Blocked
-
-2026-12-23, claimed, its worktree made, no code. Before any: **what is a rest function's own type,
-its profile?** The decision above settles `xs` in the body; a profile is a type that goes on the
-wire, so it takes no default (central design).
-
-Today `allOf = (...ys) -> { return ys }` is typed `["%f", { args: ["Tuple"], re: "Tuple" }]`, and
-its service document (a handler `@hs = (...ys) -> { return ys }`) says
-`{ args: ["Anything"], re: ["Anything"] }`, one arg, which it isn't. With no `Tuple`, the typer
-needs something for each:
-
-- **args:** any number of args, each its own type.
-- **re:** for `return ys`, the call's args; for `return ys, 1`, those and an Integer.
-- **a call from elsewhere** (`v = Remote.hs(1, 2)`; a function value held in an `Anything` slot):
-  slots known only when it runs.
-
-Options:
-
-- **A. A run of slots, `["%many", T]`**, the tag notes/plover-tagged-forms-2026-11-24.md held for "a
-  variadic run in an entry list … when something has one". The profile is
-  `{ args: [["%many", "Anything"]], re: [["%many", "Anything"]] }` (`return ys, 1`: `re: [["%many",
-  "Anything"], "Integer"]`). It describes slots, each `Anything`, their count the value's: the same
-  shape a List's scatter has (notes/list-spread-and-gather-2026-12-23.md: "Each scattered slot is
-  typed by the List's element type … the count is the value's"), `...t = ...list` being
-  `[["%many", "Integer"]]`. A call here whose callee replies its rest is typed by its own args
-  (`allOf(x, k: "y")`: `(Integer, k: Text)`); a remote's, by the document.
-- **B. `Anything` in the document, as today,** and nothing in the typer's profile: a rest
-  function's type stays unwritten. Leaves the document's one-arg claim wrong.
-
-Leaning A: it's a description of slots, not a tuple type, and the List scatter needs it anyway.
-
-Also offered again: split the rest param (its profile and typing per call) into its own ticket,
-this one going ahead now with the rest, a rest param held as today until that lands.
-
-Next: the answer into this ticket as a decision; then the worktree from `main`.
+2026-12-23, the user, on a rest function's own type: **A, a run of slots, `["%many", T]`**, "but
+definitely revisit" (`revisit-a-rest-function-s-type-as-a-run-of-slots`, To Do). The profile of
+`(...ys) -> { return ys }` is `{ args: [["%many", "Anything"]], re: [["%many", "Anything"]] }`;
+`return ys, 1` is `re: [["%many", "Anything"], "Integer"]`. A call here whose callee replies its rest
+is typed by its own args (`allOf(x, k: "y")`: `(Integer, k: Text)`); a remote's, by its document.
