@@ -103,5 +103,6 @@ Covering that took machinery that types per call and still leaves gaps:
 | held tuple: `t["a"]` replied, bound; `t[1]` replied, bound, typed; in a private fn, a lambda, a capture, a class's fn | refused (`t["a"]` untyped); rust build error on a bind of `t[1]` | js, erlang, rust: each replies its slot, `ty` its own |
 | `else` clauses: a file's, a local's, a class's fn's, a handler's; called with 0, 1, 2 args | — | js, erlang, rust: `["zero","other","other"]`, `[5,-1,-1]`, `[6,-1]`, `"zero"`/`"other"` |
 | `a, :k, ...more = two(); return more` | js `[2]`, erlang and rust `2` | the same (filed) |
+| the reply-shape report (js, erlang, rust, browser) | 4,617 rows | 4,082 rows (the rest rows removed); against `main`, no row worse or better |
 
-Not probed: the browser target (in the full suite).
+Not probed: the browser target beyond the reply-shape report (in the full suite).
