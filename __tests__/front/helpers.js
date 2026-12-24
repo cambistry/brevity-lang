@@ -80,6 +80,9 @@ export function printContract(node) {
     // A cell set: its name, and `sole value` when the reply's one value is what it holds.
     case 'SetStatement':
       return `${node.name}${node.soleValue ? ' sole value' : ''}`;
+    // An \`if\` as a value: its type, and \`tuple\` when each branch's value is its whole reply.
+    case 'IfExpr':
+      return `if ${show(node.ty)}${node.tuple ? ' tuple' : ''}`;
     // A class: its cell's token, for a singleton's.
     case 'Actor':
       return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}`;

@@ -2239,23 +2239,26 @@ export function genStatementExpr(ctx, expr, typeEnv, sCtx) {
 
 function genIfExpr(ctx, expr, typeEnv, sCtx, unused = false) {
   const cond = erlCondValue(expr.cond, genExpr(ctx, expr.cond, typeEnv, sCtx));
-  const thenCode = genIfBranch(ctx, expr.then, typeEnv, sCtx, unused);
+  // Its value a tuple (src/call_types.js markTupleIfs): each branch's value its whole reply.
+  const tuple = !unused && !!expr.tuple;
+  const thenCode = genIfBranch(ctx, expr.then, typeEnv, sCtx, unused, tuple);
   let elseCode;
   if (!expr.else) {
     elseCode = 'null';
   } else if (expr.else.type === 'IfExpr') {
     elseCode = genIfExpr(ctx, expr.else, typeEnv, sCtx, unused);
   } else {
-    elseCode = genIfBranch(ctx, expr.else, typeEnv, sCtx, unused);
+    elseCode = genIfBranch(ctx, expr.else, typeEnv, sCtx, unused, tuple);
   }
   return `case is_truthy(${cond}) of true -> ${thenCode}; false -> ${elseCode} end`;
 }
 
-function genIfBranch(ctx, branch, typeEnv, sCtx, unused = false) {
+function genIfBranch(ctx, branch, typeEnv, sCtx, unused = false, tuple = false) {
   if (!branch) return 'null';
   // Simple expression form
   if (branch.expr) {
     if (unused) return genStatementExpr(ctx, branch.expr, typeEnv, sCtx);
+    if (tuple) return genExpr(ctx, branch.expr, typeEnv, sCtx);
     // Function calls return structures; unwrap when used as value
     // Function calls may return structures from Return nodes
     if (branch.expr.type === 'FunctionCallExpr') {
@@ -2268,14 +2271,14 @@ function genIfBranch(ctx, branch, typeEnv, sCtx, unused = false) {
   // A body of one value, `if c { v }`, is that value, as `if (c) v` is: genExpr reads it.
   const [one] = branch.body ?? [];
   if (branch.body?.length === 1 && one.type === 'ImplicitReturn' && one.expr && one.expr.type !== 'IfExpr' && !one.typeName) {
-    return genIfBranch(ctx, { type: 'IfBranch', expr: one.expr }, typeEnv, sCtx, unused);
+    return genIfBranch(ctx, { type: 'IfBranch', expr: one.expr }, typeEnv, sCtx, unused, tuple);
   }
   // Block form with body
-  if (branch.body) return genIfBlockBody(ctx, branch.body, typeEnv, sCtx, unused);
+  if (branch.body) return genIfBlockBody(ctx, branch.body, typeEnv, sCtx, unused, tuple);
   return 'null';
 }
 
-function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
+function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false, tuple = false) {
   const scopeId = ctx.ifScopeCounter++;
   const prefix = `If${scopeId}_`;
   // An enclosing block's names are read here too, as it bound them.
@@ -2342,9 +2345,10 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
       continue;
     }
     if (s.type === 'ImplicitReturn') {
-      // A call's reply is its one value, as in the expression form.
+      // A call's reply is its one value, as in the expression form; its whole, where the
+      // \`if\`'s value is a tuple.
       const v = genInner(s.expr);
-      lines.push(s.expr?.type === 'FunctionCallExpr' ? `bv_object_one(${v})` : v);
+      lines.push(s.expr?.type === 'FunctionCallExpr' && !tuple ? `bv_object_one(${v})` : v);
       lastAssignVar = null;
       continue;
     }

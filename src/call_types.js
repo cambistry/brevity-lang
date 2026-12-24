@@ -72,6 +72,30 @@ export function markReplyShapes(ast) {
   }
 }
 
+// An \`if\` whose value is a tuple (\`x, y = if (c) pair() else other()\`): its value is its branch's,
+// and a call's value is its whole tuple (notes/every-name-is-typed-2026-12-08.md), so each branch's
+// value is its whole reply, never its one value (\`tuple\`). Where the \`if\` is a value held or
+// taken apart: a destructure's source, a bind's or a cell's value, typed by the typer as a tuple.
+export function markTupleIfs(ast) {
+  // A shape of several values or of named ones; of a union (branches of different shapes), any.
+  const several = (t) => (isUnion(t) ? t.slice(1).some(several) : isShape(t) && (t.length !== 1 || isNamedEntries(t[0])));
+  const mark = (ifx) => {
+    Object.defineProperty(ifx, 'tuple', { value: true, configurable: true, enumerable: false });
+    for (const br of [ifx.then, ifx.else]) {
+      const v = br?.type === 'IfExpr' ? br : br?.expr ?? (br?.body?.at(-1)?.type === 'ImplicitReturn' ? br.body.at(-1).expr : undefined);
+      if (v?.type === 'IfExpr' && !v.boolOp) mark(v);
+    }
+  };
+  const visit = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(visit); return; }
+    const v = n.type === 'DestructureAssign' ? n.source : n.type === 'Assign' || n.type === 'StateAssign' ? n.value : null;
+    if (v?.type === 'IfExpr' && !v.boolOp && several(v.ty)) mark(v);
+    for (const [k, x] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && x && typeof x === 'object') visit(x);
+  };
+  for (const actor of ast.actors || []) visit([actor.functions, actor.initBody, actor.constructorBody]);
+}
+
 // The reply type of a call to the actor's own function \`name\`, when it has one return of one
 // value with a known type.
 export function ownCallType(actor, name) {

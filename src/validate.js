@@ -28,7 +28,7 @@ import { markOuterReads } from './outer_reads.js';
 import { resolveNames, point, boundAs } from './names.js';
 import { typeProgram, typed } from './typing.js';
 import { resolveTypeNames } from './type_names.js';
-import { markForwardedReplies, markReplyShapes } from './call_types.js';
+import { markForwardedReplies, markReplyShapes, markTupleIfs } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
 import { typedReplyShapes, returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
@@ -2113,6 +2113,7 @@ function validateProgram(ast, options = {}) {
   // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
   markForwardedReplies(ast);
   markReplyShapes(ast);
+  markTupleIfs(ast);
   markFunctionValues(ast);
   typeEveryBind(ast);
 }
@@ -2289,8 +2290,35 @@ function checkTypedValues(ast) {
     const what = typeof key === 'string' ? `'${key}'` : 'value';
     throw new Error(`A reply's ${what} has no type: nothing gives one${v?.loc?.line ? ` (line ${v.loc.line})` : ''}. Write it: 'v T = …', then reply v`);
   };
+  // A destructure of an \`if\`: each branch's reply, as the typer joined them (src/typing.js
+  // ifValue), is taken apart, so each accounts for the names, as a call's every path does
+  // (checkPositionalCount, checkNamedReturns). So is one of a name holding the \`if\` (a file's
+  // or a class's destructure holds its value in a cell first: src/parser.js lowerBodyDestructures).
+  const heldIfs = new Map();
+  for (const actor of ast.actors || []) {
+    for (const st of [...(actor.initBody || []), ...(actor.constructorBody || [])]) {
+      if (st.type === 'StateAssign' && st.value?.type === 'IfExpr' && st.binding?.decl) heldIfs.set(st.binding.decl, st.value);
+    }
+  }
+  const ifSlots = (s) => {
+    const src = s.source?.type === 'Identifier' ? heldIfs.get(s.source.binding?.decl) : s.source;
+    const shapes = s.type === 'DestructureAssign' && src?.type === 'IfExpr' && !src.boolOp ? replySlots(src) : null;
+    if (!shapes) return;
+    const pattern = s.pattern || [];
+    const rest = s.prefix || pattern.some(it => it.spread || it.rest);
+    const names = pattern.filter(it => (it.positional || it.discard) && !it.rest).length;
+    for (const sh of shapes) {
+      const n = sh.filter(sl => sl.name === null).length;
+      if (names && (rest ? n < names : n !== names)) throw new Error(`Arity mismatch: a branch of the if gives ${n} positional value${n === 1 ? '' : 's'}, and this destructure takes ${rest ? 'at least ' : ''}${names}`);
+    }
+    for (const it of pattern) {
+      const key = it.key !== undefined ? it.key : it.named ? it.name : null;
+      if (key !== null && !shapes.every(sh => sh.some(sl => sl.name === key))) throw new Error(`Cannot destructure '${key}' from the if: a branch gives no named '${key}'`);
+    }
+  };
   const items = (s) => {
     const src = s.source;
+    ifSlots(s);
     const positional = isCall(src) && !noType(src) && heldTy(src) !== 'Anything' ? (replySlots(src)?.length === 1 ? replySlots(src)[0].filter(sl => sl.name === null) : null) : null;
     const takes = (s.pattern || []).filter(q => q?.positional).length;
     // Of a value nothing types, no name has a slot.

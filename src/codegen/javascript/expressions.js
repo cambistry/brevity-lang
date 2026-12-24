@@ -131,6 +131,13 @@ export function genTailValue(ctx, expr) {
   return raw;
 }
 
+// A value as its whole tuple, where it stands as one (a branch of an \`if\` holding a tuple): a
+// call's reply, all its values.
+export function genWholeValue(ctx, expr) {
+  const raw = genExpr(ctx, expr);
+  return isSendCode(raw) ? `BvObject.pack(await ${raw})` : raw;
+}
+
 // Code that sends to an actor and gives back the reply's promise.
 export const isSendCode = code => /^this\.#(childSend|send|_sendHeld)\(/.test(code);
 const awaitSendValue = (code, name) => `BvObject.one(BvObject.pack(await ${code}), ${JSON.stringify(name)})`;

@@ -9,7 +9,7 @@ import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, memberOp } from '../wire_labels.js';
 import { _addr_join as joinAddress } from '../wire_tokens.js';
 import {
-  CALL_LIKE, genExpr, genTailValue, genDestructure, genDestructureAssign,
+  CALL_LIKE, genExpr, genTailValue, genWholeValue, genDestructure, genDestructureAssign,
   genListDestructureAssign, genPackedReturn, genTyBody, jsSlotTag, jsTyOf,
   collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
@@ -251,6 +251,8 @@ function destructureSource(ctx, s) {
   if (src.type === 'FunctionCallExpr' && src.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(src.callee.name)) return awaited();
   // An own call's reply of known shape is read as its values (genDestructureSource).
   if (CALL_LIKE.has(src.type) || src.type === 'ObjectConstructor') return genDestructureSource(ctx, s);
+  // An \`if\` whose value is a tuple, made once.
+  if (src.type === 'IfExpr' && src.tuple) return { code: genExpr(ctx, src), slots: null };
   if (src.type === 'DotCallExpr') return awaited();
   if (src.type === 'DotAccessExpr' && src.object?.type === 'Identifier' && ctx.childActorVars?.has(src.object.name)) return awaited();
   return null;
@@ -479,11 +481,12 @@ function genBranchReturn(ctx, fields, forwardFields) {
   return `Object.assign(${packed}, { pathTag: ${tag} })`;
 }
 
-export function genIfBlockBody(ctx, body, tmpVar) {
-  return inBlockScope(ctx, () => genIfBlockStatements(ctx, body, tmpVar));
+// \`tuple\`: the \`if\`'s value is a tuple (src/call_types.js markTupleIfs), its branch's value whole.
+export function genIfBlockBody(ctx, body, tmpVar, tuple = false) {
+  return inBlockScope(ctx, () => genIfBlockStatements(ctx, body, tmpVar, tuple));
 }
 
-function genIfBlockStatements(ctx, body, tmpVar) {
+function genIfBlockStatements(ctx, body, tmpVar, tuple) {
   let code = '';
   let _rIdx = 0;
   let _innerIfIdx = 0;
@@ -532,7 +535,7 @@ function genIfBlockStatements(ctx, body, tmpVar) {
       code += `\n        ${tmpVar} = ${innerVar};`;
     } else if (s.type === 'ImplicitReturn') {
       lastTypedName = null;
-      code += `\n        ${tmpVar} = ${genTailValue(ctx, s.expr)};`;
+      code += `\n        ${tmpVar} = ${tuple ? genWholeValue(ctx, s.expr) : genTailValue(ctx, s.expr)};`;
     } else if (s.type === 'Return') {
       lastTypedName = null;
       code += `\n        return ${genBranchReturn(ctx, s.fields, s.forwardFields)};`;
@@ -582,8 +585,8 @@ export function genIfChain(ctx, ifExpr, tmpVar) {
   const genBranch = (branch) => {
     if (!branch) return `\n        ${tmpVar} = null;`;
     if (branch.type === 'IfExpr') return `\n        ` + genIfChain(ctx, branch, tmpVar);
-    if (branch.body)              return genIfBlockBody(ctx, branch.body, tmpVar);
-    return `\n        ${tmpVar} = ${genTailValue(ctx, branch.expr)};`;
+    if (branch.body)              return genIfBlockBody(ctx, branch.body, tmpVar, !!ifExpr.tuple);
+    return `\n        ${tmpVar} = ${ifExpr.tuple ? genWholeValue(ctx, branch.expr) : genTailValue(ctx, branch.expr)};`;
   };
 
   let code = `if (${truthy}) {`;

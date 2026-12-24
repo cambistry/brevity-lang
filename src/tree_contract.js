@@ -41,6 +41,9 @@ export const CONTRACT = {
   // the typer's reply): its shape, its positional count and its named fields, where it has one
   // (\`replyShape\`); or that it may be the actor itself, a writer's (\`replyOrSelf\`).
   FunctionCallExpr: { replyShape: 'functions/call_replies.test.js', replyOrSelf: 'functions/call_replies.test.js' },
+  // An \`if\` whose value is a tuple, held or taken apart (src/call_types.js markTupleIfs): each
+  // branch's value is its whole reply (\`tuple\`).
+  IfExpr: { tuple: 'destructure/if_sources.test.js' },
   // A reply that forwards a call's reply whole, held in a local: its slots' types, as the call's
   // type gives them (src/call_types.js markForwardedReplies), on the reply and on its one field.
   Reply: { forwardFields: 'functions/call_replies.test.js' },

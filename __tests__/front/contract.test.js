@@ -50,6 +50,7 @@ describe("the tree's contract", () => {
   const param = lambda.params[0].declares;
   const asked = { type: 'AsExpr', desc: 'Integer', ask: 'actor' };
   const cellSet = { type: 'SetStatement', name: 'c' };
+  const ifValue = { type: 'IfExpr', ty: ['Integer', 'Integer'] };
   const passed = functionIn(tree, '@go').body.at(-1).fields[1].expr.fn;
   // A binding's own field set, or one its class reads off its declaration overridden.
   const set = (field, value) => (n) => { Object.defineProperty(n, field, { value, configurable: true }); };
@@ -88,6 +89,7 @@ describe("the tree's contract", () => {
     'AsExpr.desc': [asked, (n) => { n.desc = null; }],
     'AsExpr.ask': [asked, (n) => { n.ask = 'either'; }],
     'SetStatement.soleValue': [cellSet, (n) => { n.soleValue = true; }],
+    'IfExpr.tuple': [ifValue, set('tuple', true)],
   };
 
   it('has a change for each field, to show the printer shows it', () => {

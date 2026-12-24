@@ -926,7 +926,7 @@ ${subRegLines.join('\n')}
     return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; let _ = self.outer_send(${expr.outerLevel}, ${JSON.stringify(op)}, &bv_call_in(Value::Array(vec![_v]))); }`;
   }
   if (expr.type === 'FunctionCallExpr' && expr.outerFnCall) {
-    return `${genRustFnCallExpr(expr, typeEnv)}${rustOne()}`;
+    return `${genRustFnCallExpr(expr, typeEnv)}${eCtx?.wholeReply === expr ? '' : rustOne()}`;
   }
   if (rustOwnCall(expr)) {
     // A reply known to be one positional value (\`replyShape\`, src/call_types.js): read from
@@ -1904,19 +1904,25 @@ ${subRegLines.join('\n')}
 // A branch's value as the \`if\` holds it. A call on an actor replies its packed reply: the branch
 // takes its one value, a Value, read as the \`if\`'s type when it has one.
 const RUST_TO_BREVITY = { i64: 'Integer', f64: 'Float', String: 'Text', bool: 'Boolean' };
-function rustBranchValue(raw, expr, targetType) {
+function rustBranchValue(raw, expr, targetType, tuple = false) {
   if (!instancePackedReplies.has(expr)) return convertBranchExpr(raw, expr, targetType, heldTy(expr));
+  // An instance's whole reply, where the \`if\`'s value is a tuple.
+  if (tuple) return `{ let _r = ${raw}; bv_tuple_value(&BvObject::pack(&_r)) }`;
   const one = `{ let _r = ${raw}; BvObject::pack(&_r)${rustOne()} }`;
   const t = targetType === INT_TYPE ? 'Integer' : RUST_TO_BREVITY[targetType];
   return t ? convertFromValue(one, t) : one;
 }
 
-function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
+// A branch's value, as it stands: where the \`if\`'s value is a tuple (src/call_types.js
+// markTupleIfs), a call gives its whole reply, not its one value (\`wholeReply\`, that call alone).
+const rustBranchRaw = (e, typeEnv, eCtx, tuple) => genRustExpr(e, typeEnv, tuple ? { ...eCtx, wholeReply: e } : eCtx);
+
+function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType, tuple = false) {
   if (!branch) return `${indent}Value::Null`;
   // Simple expression form
   if (branch.expr) {
-    const raw = genRustExpr(branch.expr, typeEnv, eCtx);
-    return `${indent}${rustBranchValue(raw, branch.expr, targetType)}`;
+    const raw = rustBranchRaw(branch.expr, typeEnv, eCtx, tuple);
+    return `${indent}${rustBranchValue(raw, branch.expr, targetType, tuple)}`;
   }
   // Block form with body: its names are its own.
   if (branch.body) {
@@ -1947,8 +1953,8 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
         lines.push(`${indent}${rsStore(s.name)}.insert("${k}".to_string(), ${forceJsonWrap(toJsonValue(val, t))});`);
       } else if (s.type === 'ImplicitReturn') {
         lastTypedName = null;
-        const raw = genRustExpr(s.expr, typeEnv, eCtx);
-        lines.push(`${indent}${rustBranchValue(raw, s.expr, targetType)}`);
+        const raw = rustBranchRaw(s.expr, typeEnv, eCtx, tuple);
+        lines.push(`${indent}${rustBranchValue(raw, s.expr, targetType, tuple)}`);
       } else if (s.type === 'WhileStatement') {
         lastTypedName = null;
         lines.push(genRustWhileStatement(s, typeEnv, indent, G.ctx.makeRetExpr));
@@ -2056,14 +2062,14 @@ function genRustIfExpr(expr, typeEnv, eCtx, indent, targetType) {
 function genRustIfOf(expr, typeEnv, eCtx, indent, targetType) {
   const I = indent || '    ';
   const cond = genRustCondition(expr.cond, typeEnv, eCtx);
-  const thenCode = genRustIfBranch(expr.then, typeEnv, eCtx, I + '    ', targetType);
+  const thenCode = genRustIfBranch(expr.then, typeEnv, eCtx, I + '    ', targetType, !!expr.tuple);
   let elseCode;
   if (!expr.else) {
     elseCode = `${I}    Value::Null`;
   } else if (expr.else.type === 'IfExpr') {
     elseCode = `${I}    ` + genRustIfExpr(expr.else, typeEnv, eCtx, I + '    ', targetType);
   } else {
-    elseCode = genRustIfBranch(expr.else, typeEnv, eCtx, I + '    ', targetType);
+    elseCode = genRustIfBranch(expr.else, typeEnv, eCtx, I + '    ', targetType, !!expr.tuple);
   }
   return `if ${cond} {\n${thenCode}\n${I}} else {\n${elseCode}\n${I}}`;
 }

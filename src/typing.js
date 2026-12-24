@@ -542,7 +542,34 @@ class Typer {
     // A term's fields are taken through its spread (`(x) = ...o`, src/spread_reads.js); without
     // one, `(x) = o` is a copy.
     const copy = !s.spreadSource && !s.spreadRead && this.termEntries(t) ? [t] : null;
+    // Replies of different shapes (\`if (c) pair() else tri()\`, a function's returns): each item's
+    // slot is its slot in each, joined; a slot one of them lacks has none.
+    if (s.type !== 'ListDestructure' && !copy && isUnion(t) && members(t).some(isShape)) {
+      const alts = members(t).map(m => this.termEntries(m) ?? tupleOf(m));
+      const slots = new Map((s.pattern || []).map(it => [it, []]));
+      for (const alt of alts) {
+        const one = this.slotsOf(s, alt);
+        for (const it of s.pattern || []) slots.get(it)?.push(one.get(it));
+      }
+      for (const [it, ts] of slots) {
+        if (!it || (it.typeEnc !== undefined && !it.decoded)) continue;
+        const distinct = [...new Map(ts.flatMap(x => (x === undefined ? [x] : members(x))).map(x => [JSON.stringify(x), x])).values()];
+        this.slots.set(it, distinct.includes(undefined) ? undefined : distinct.length === 1 ? distinct[0] : intern(unionOf(distinct)));
+      }
+      return;
+    }
     const shape = s.type === 'ListDestructure' ? null : copy ?? this.termEntries(t) ?? tupleOf(t);
+    const slots = recursed ? null : this.slotsOf(s, shape, t);
+    for (const it of s.pattern || []) {
+      if (!it || (it.typeEnc !== undefined && !it.decoded)) continue;
+      this.slots.set(it, recursed ? RECURSING : slots.get(it));
+    }
+    if (recursed) throw new Recursion();
+  }
+
+  // Each item's slot in one shape (\`t\`, a List destructure's value).
+  slotsOf(s, shape, t) {
+    const out = new Map();
     const positional = Array.isArray(shape) ? shape.filter(x => !isNamedEntries(x)) : [];
     const named = Array.isArray(shape) ? shape.find(isNamedEntries) : undefined;
     // A rest holds the slots the other items leave, each typed: its \`ty\` is theirs. The tuple
@@ -559,14 +586,12 @@ class Typer {
       return collapse(Object.keys(left).length ? [...pos, left] : pos);
     };
     for (const it of s.pattern || []) {
-      if (!it || (it.typeEnc !== undefined && !it.decoded)) continue;
-      const slot = recursed ? RECURSING
-        : s.type === 'ListDestructure' ? (isList(t) ? (it.rest ? t : listElement(t)) : undefined)
+      if (!it) continue;
+      out.set(it, s.type === 'ListDestructure' ? (isList(t) ? (it.rest ? t : listElement(t)) : undefined)
         : it.rest ? restSlots()
-        : it.positional ? (Array.isArray(shape) ? slotAt(shape, it.idx) : undefined) : (Array.isArray(shape) ? slotOf(shape, it.key ?? it.name) : undefined);
-      this.slots.set(it, slot);
+        : it.positional ? (Array.isArray(shape) ? slotAt(shape, it.idx) : undefined) : (Array.isArray(shape) ? slotOf(shape, it.key ?? it.name) : undefined));
     }
-    if (recursed) throw new Recursion();
+    return out;
   }
 
   // A value replied whole: its entry list.

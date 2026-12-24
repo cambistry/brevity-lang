@@ -1545,8 +1545,14 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           } // close isConstructsProxyD else block scope
         }
       } else {
-        // A Tuple, read as it is held: a local or param as itself, a cell by its tags.
-        const srcExpr = rustObjectOf(s.source, typeEnv);
+        // A Tuple, read as it is held: a local or param as itself, a cell by its tags; an \`if\`'s
+        // (src/call_types.js markTupleIfs), made once.
+        let srcExpr = rustObjectOf(s.source, typeEnv);
+        if (s.source.type === 'IfExpr' && s.source.tuple) {
+          const held = `_dv${G.ctx.fnTempCounter++}`;
+          lines.push(`${I}let ${held} = ${srcExpr};`);
+          srcExpr = held;
+        }
         for (const item of s.pattern) {
           if (item.discard) continue;
           const itemType = rustNameTy(item);
