@@ -1,6 +1,5 @@
 ---
 created: 2026-12-09
-assigned: Chriss-Mac-mini
 depends_on: ty-is-the-one-type-field
 ---
 # The receiver lookups still matching one type
