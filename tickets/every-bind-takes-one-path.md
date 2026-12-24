@@ -94,8 +94,11 @@ its type is its slots'), or drops it.
   instance's published param bound in a guard and after it). The last two are the matrix rows the
   branch first regressed on rust, fixed.
 - Gate: generated code over the 4055-source corpus diffed per commit, each change inspected;
-  `report:shapes` against `main` (e893c01dd): js 4584, erlang 4532, browser 4584 unchanged; rust
-  4423 → 4429, 6 rows better, none worse.
+  `report:shapes` against `main` (f74163ecc, after `ty-is-the-one-type-field` landed): js 4584,
+  erlang 4532, browser 4584 unchanged; rust 4423 → 4429, 6 rows better, none worse.
+- Rebased onto `main`'s "Codegen reads ty alone": its renames ported into the merged bind paths;
+  a member read of a data value (`(… as Col).slug`) is told a field read by its node
+  (`isDataType` of its object's type), not by `isFieldRead` on its code.
 - Follow-up filed: `rust-reads-a-reply-s-form-off-its-node` (the ~20 other places Rust reads a
   value's form off its code), top of To Do.
 
