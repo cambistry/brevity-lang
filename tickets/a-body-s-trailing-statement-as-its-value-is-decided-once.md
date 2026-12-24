@@ -14,3 +14,12 @@ Whether a braced body's last `ExprStatement` is its reply is decided in each cod
 
 Want: the front end lowers it to an `ImplicitReturn`, or marks the body as replying nothing, once.
 The codegens read that, and the three copies go.
+
+## From `ty-is-the-one-type-field`'s review (2026-12-23)
+
+A function whose body ends by calling a silent function (`f...`, a `.` signature's call) is itself
+silent: typed with no reply (`writes`, no `re`), and a named one is refused unless its name ends
+in `.`. An inline lambda (`(s) -> { s.dismiss... }`) has no name and is typed silent. The tail rule
+never takes such a call as the body's value. This replaces `ty-is-the-one-type-field`'s `[]` as the
+reply of a call through a signature with no reply (src/typing.js, `sig.re ?? intern([])`). The rule
+goes in `notes/` before this ticket closes.

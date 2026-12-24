@@ -18,3 +18,9 @@ Found probing `ty-is-the-one-type-field` (2026-12-23). The same on `main` and th
 
 The front end types the tail by what falls through (src/typing.js `fallThrough`): `Integer | null`
 here. Want: every target compiles it and replies as JS does, with a runtime test on every target.
+
+## From `ty-is-the-one-type-field`'s review (2026-12-23)
+
+Falling through replies `null` (`re: null, ty: 'null'`), as JS does. A written reply type must
+admit it (`Integer?` or `Integer | null`): with `: Integer` written, a tail `if` that may fall
+through is refused.
