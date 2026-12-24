@@ -6,3 +6,4 @@ the-receiver-lookups-still-matching-one-type
 rename-plover-to-wire
 the-lowered-tree-carries-each-slot-s-wire-tag
 a-typed-bind-of-a-held-actor-is-lowered-once
+a-closure-construction-is-one-node
