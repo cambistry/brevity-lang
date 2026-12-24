@@ -1,3 +1,5 @@
+a-lambda-whose-value-is-a-tuple-replies-one-value
+a-function-returning-an-if-of-differing-counts-is-said-to-return-one-value
 js-a-closure-returned-by-a-local-function-isn-t-answered-when-called-back
 an-anything-param-given-a-private-instance-is-asked-on-the-wire
 extract-s-snapshot-pass-reads-cells-by-name
