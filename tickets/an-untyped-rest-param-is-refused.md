@@ -1,6 +1,6 @@
 ---
 created: 2026-12-23
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-untyped-rest-param-is-refused
+commit: https://github.com/cambistry/brevity-lang/commit/2ebe7c98e84bff7a47a694691288514431d0cec5
 ---
 # An untyped rest param is refused
 
