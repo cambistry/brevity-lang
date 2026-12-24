@@ -23,6 +23,7 @@ import { inferType } from './type_infer.js';
 import { typeShown } from './type_shown.js';
 import { entryWrite } from './entry_grants.js';
 import { typedBind, untypedBind } from './ast.js';
+import { receiverClassesBy } from './receiver_classes.js';
 
 // A lambda's body as a function declaration's: its top-level `return` is the reply.
 const asDeclBody = (body) => body.map(st => (st?.type === 'Return' ? { ...st, type: 'Reply' } : st));
@@ -628,14 +629,23 @@ export function lowerTypeNamespaces(program) {
       // A name holding an actor this one didn't make: a dependency, or a value or cell
       // typed as an actor's class.
       // One typed with a class of this file is called as one made here is (\`classTyped\`).
-      const classOf = (name) => [values.get(name), cells.get(name)].map(e => (typeof e === 'string' && e.startsWith(':') && ownNames(e)?.length === 1 && actorNames.has(ownNames(e)[0]) ? ownNames(e)[0] : null)).find(Boolean) ?? null;
-      const classTyped = (name) => !actorVars.has(name) && classOf(name) !== null;
-      // The class of the actor a published cell of \`name\`'s class holds, by its declared type.
-      const memberClass = (name, member) => {
-        const owner = actors.find(a => a.name === (actorVars.get(name) ?? classOf(name)));
-        const decl = (owner?.stateVarDecls || []).find(d => d.name === `@${member}`);
-        const names = typeof decl?.typeNameEnc === 'string' && decl.typeNameEnc.startsWith(':') ? ownNames(decl.typeNameEnc) : null;
-        return names?.length === 1 ? actors.find(a => a.name === names[0]) ?? null : null;
+      // The classes of ours a type is of (src/receiver_classes.js): a union's each, null dropped.
+      const classesOfEnc = (t) => receiverClassesBy(t, (m) => (typeof m === 'string' && m.startsWith(':') && ownNames(m)?.length === 1 && actorNames.has(ownNames(m)[0]) ? ownNames(m)[0] : null));
+      const classesOf = (name) => [values.get(name), cells.get(name)].map(classesOfEnc).find(cs => cs.length) ?? [];
+      const classTyped = (name) => !actorVars.has(name) && classesOf(name).length > 0;
+      // The classes of the actor a published cell of \`name\`'s classes holds, by its declared
+      // type in each; none where one has no such cell.
+      const memberClasses = (name, member) => {
+        const owners = (actorVars.has(name) ? [actorVars.get(name)] : classesOf(name)).map(c => actors.find(a => a.name === c));
+        const decls = owners.map(o => (o?.stateVarDecls || []).find(d => d.name === `@${member}`));
+        if (!decls.length || decls.some(d => !d)) return null;
+        const clss = [...new Set(decls.flatMap(d => classesOfEnc(d.typeNameEnc)))].map(c => actors.find(a => a.name === c)).filter(Boolean);
+        return clss.length ? clss : null;
+      };
+      // An entry read where each of \`clss\` answers one, by its \`@[…]\`.
+      const answering = (clss, written) => {
+        const missing = clss.find(c => !(c.functions || []).some(f => f.name === '@at__'));
+        if (missing) throw new Error(`'${written}': '${missing.name}' has no '@[…]'`);
       };
       const heldActor = (name) => !actorVars.has(name) && !classTyped(name) && (
         (dependencyNames.has(name) && !values.has(name) && !cells.has(name))
@@ -667,15 +677,14 @@ export function lowerTypeNamespaces(program) {
           return;
         }
         // A member that holds an actor (\`d.c[k]\`, \`D\`'s \`@c\` a \`C\`): that actor's \`@[…]\`.
-        const memberCls = recv?.type === 'DotAccessExpr' && recv.object?.type === 'Identifier' ? memberClass(recv.object.name, recv.property) : null;
+        const memberCls = recv?.type === 'DotAccessExpr' && recv.object?.type === 'Identifier' ? memberClasses(recv.object.name, recv.property) : null;
         if (memberCls && !(parent?.type === 'SubscribeCall' && parent.target === n)) {
-          if (!(memberCls.functions || []).some(f => f.name === '@at__')) throw new Error(`'${shownSubscript(n)}': '${memberCls.name}' has no '@[…]'`);
+          answering(memberCls, shownSubscript(n));
           replace(n, { type: 'DotCallExpr', object: recv, method: 'at__', args: [{ expr: entryKey(key, shownSubscript(n)), positional: true }] });
           return;
         }
         if (recv?.type === 'Identifier' && classTyped(recv.name) && !(parent?.type === 'SubscribeCall' && parent.target === n)) {
-          const cls = actors.find(a => a.name === classOf(recv.name));
-          if (!(cls?.functions || []).some(f => f.name === '@at__')) throw new Error(`'${shownSubscript(n)}': '${classOf(recv.name)}' has no '@[…]'`);
+          answering(classesOf(recv.name).map(c => actors.find(a => a.name === c)).filter(Boolean), shownSubscript(n));
           replace(n, { type: 'DotCallExpr', object: recv, method: 'at__', args: [{ expr: entryKey(key, shownSubscript(n)), positional: true }] });
           return;
         }

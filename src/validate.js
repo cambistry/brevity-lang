@@ -180,16 +180,17 @@ function checkValueIfReturns(ast) {
 // `c.m()` does: it lowers to that call when `m` is a function of the cell's class.
 // A cell of a value type (`p.x` of a Point) is a field read, and is left alone.
 function lowerCellMemberReads(ast) {
-  const classOf = (t) => {
-    if (!isInstance(t)) return null;
-    const names = ownNames(t);
-    return names?.length === 1 ? ast.actors.find(a => a.name === names[0]) : null;
+  // A cell's classes (src/receiver_classes.js): a union's each, null dropped.
+  const classOf = (m) => {
+    const names = isInstance(m) ? ownNames(m) : null;
+    return names?.length === 1 ? ast.actors.find(a => a.name === names[0]) ?? null : null;
   };
   const cells = new Map();
   for (const a of ast.actors || []) {
     for (const v of a.stateVarDecls || []) {
-      const cls = classOf(v.typeNameEnc);
-      cells.set(v.name, cells.has(v.name) && cells.get(v.name) !== cls ? null : cls);
+      const clss = receiverClassesBy(v.typeNameEnc, classOf);
+      const same = (x, y) => x?.length === y.length && x.every((c, i) => c === y[i]);
+      cells.set(v.name, cells.has(v.name) && !same(cells.get(v.name), clss) ? null : clss);
     }
   }
   const walk = (n) => {
@@ -203,8 +204,9 @@ function lowerCellMemberReads(ast) {
   };
   const lowered = (n) => {
     if (n?.type !== 'DotAccessExpr' || n.object?.type !== 'RefRead') return n;
-    const cls = cells.get(n.object.name);
-    if (!cls || !(cls.functions || []).some(f => f.name === '@' + n.property || f.name === n.property)) return n;
+    // A function of each of its classes.
+    const clss = cells.get(n.object.name);
+    if (!clss?.length || !clss.every(cls => (cls.functions || []).some(f => f.name === '@' + n.property || f.name === n.property))) return n;
     return { type: 'DotCallExpr', object: n.object, method: n.property, args: [], ...(n.loc && { loc: n.loc }) };
   };
   walk(ast.actors);

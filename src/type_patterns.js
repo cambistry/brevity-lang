@@ -10,6 +10,8 @@
 // actor opens by its named keys (lowerActorKeys).
 import * as AST from './ast.js';
 import { typedBind, untypedBind } from './ast.js';
+import { encodeTypeText } from './parser_types.js';
+import { receiverClassesBy } from './receiver_classes.js';
 
 export function lowerTypePatterns(actors, types) {
   const declared = new Set(types.flatMap(t => [t.name, t.bareName].filter(Boolean)));
@@ -69,7 +71,14 @@ export function lowerTypePatterns(actors, types) {
 // read again where it's named (nested-destructuring-in-params, the user, 2026-12-06).
 function lowerActorKeys(actors, types) {
   const classes = new Set(actors.map(a => a.name).filter(n => /^[A-Z]/.test(n ?? '')));
-  const classOf = (t) => (typeof t === 'string' && classes.has(t) ? t : null);
+  // A type as written that holds an actor of a class here: of one, or a union of them, null
+  // dropped (src/receiver_classes.js). Itself, as it's shown; null for any other.
+  const classOf = (t) => {
+    if (typeof t !== 'string') return null;
+    let enc;
+    try { enc = encodeTypeText(t); } catch { return null; }
+    return receiverClassesBy(enc, (m) => (typeof m === 'string' && classes.has(m) ? m : null)).length ? t : null;
+  };
   // A name's class: a param's or a typed bind's, or a bind of a class's constructor.
   const bound = (s) => (typedBind(s) ? classOf(s.typeName)
     : untypedBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' ? classOf(s.value.callee.name) : null);

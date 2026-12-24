@@ -903,3 +903,4 @@ codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
 validate-s-body-checks-read-ty
 ty-is-the-one-type-field
 every-worktree-shares-one-set-of-build-caches
+the-receiver-lookups-still-matching-one-type

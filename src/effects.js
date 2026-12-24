@@ -15,6 +15,7 @@ import { warn } from './warnings.js';
 import { lambdaClaim } from './typing.js';
 import * as AST from './ast.js';
 import { typedBind } from './ast.js';
+import { receiverClassesBy } from './receiver_classes.js';
 
 const isSuffixed = (name) => name.endsWith('!') || name.endsWith('.');
 
@@ -99,6 +100,8 @@ export function checkEffects(ast, remotesParsed = {}) {
   const dependencyNames = new Set((ast.dependencies || []).map(d => d.name));
   const claimedByActor = purportedFunctions(ast);
   const typeNameOf = typeNamer(ast);
+  // The classes or dependencies a receiver of a type is of (src/receiver_classes.js).
+  const typeNamesOf = (t) => receiverClassesBy(t, typeNameOf);
 
   // A file constructor's `!` and its doc's arrow must agree.
   for (const d of ast.dependencies || []) {
@@ -141,12 +144,15 @@ export function checkEffects(ast, remotesParsed = {}) {
     const instanceOf = new Map();
     for (const s of actor.initBody || []) {
       const callee = s.value?.callee?.name;
-      if (s.type === 'StateAssign' && callee) instanceOf.set(s.name.replace(/^@/, ''), callee);
+      if (s.type === 'StateAssign' && callee) instanceOf.set(s.name.replace(/^@/, ''), [callee]);
     }
     for (const d of actor.stateVarDecls || []) {
-      if (!instanceOf.has(d.name.replace(/^@/, '')) && typeNameOf(d.typeNameEnc)) instanceOf.set(d.name.replace(/^@/, ''), typeNameOf(d.typeNameEnc));
+      if (!instanceOf.has(d.name.replace(/^@/, '')) && typeNamesOf(d.typeNameEnc).length) instanceOf.set(d.name.replace(/^@/, ''), typeNamesOf(d.typeNameEnc));
     }
-    for (const p of actor.initParams || []) if (typeNameOf(p.typeEnc)) instanceOf.set(p.name, typeNameOf(p.typeEnc));
+    for (const p of actor.initParams || []) if (typeNamesOf(p.typeEnc).length) instanceOf.set(p.name, typeNamesOf(p.typeEnc));
+    // What a name holds an actor of: its classes or dependencies, a union's each.
+    const sourcesOf = (name, scope) => scope.instances.get(name) ?? instanceOf.get(name.replace(/^@/, '')) ?? [];
+    const ownClassesOf = (name, scope) => sourcesOf(name, scope).map(c => classes.get(c)).filter(Boolean);
     const docSignatures = (alias, method) => {
       const parsed = remotesParsed[alias];
       if (parsed?.[method]) return parsed[method];
@@ -160,7 +166,7 @@ export function checkEffects(ast, remotesParsed = {}) {
     const depAliasFor = (name, scope) => {
       if (dependencyNames.has(name)) return name;
       const ctor = scope.instances.get(name) ?? instanceOf.get(name);
-      return ctor && dependencyNames.has(ctor) ? ctor : null;
+      return ctor?.length === 1 && dependencyNames.has(ctor[0]) ? ctor[0] : null;
     };
 
     // Reports the first write reached from `node`, by walking in statement order so
@@ -199,8 +205,8 @@ export function checkEffects(ast, remotesParsed = {}) {
           walk(node.value, scope);
           const root = receiverRoot(node.value);
           if (isConstruction(root) || (root?.type === 'Identifier' && scope.fresh.has(root.name))) scope.fresh.add(node.name);
-          if (node.value?.type === 'FunctionCallExpr' && node.value.callee?.name) scope.instances.set(node.name, node.value.callee.name);
-          else if (typeNameOf(node.typeNameEnc)) scope.instances.set(node.name, typeNameOf(node.typeNameEnc));
+          if (node.value?.type === 'FunctionCallExpr' && node.value.callee?.name) scope.instances.set(node.name, [node.value.callee.name]);
+          else if (typeNamesOf(node.typeNameEnc).length) scope.instances.set(node.name, typeNamesOf(node.typeNameEnc));
           // A chain on a fresh actor binds that actor: `d = c.inc!(5)`.
           else if (root?.type === 'Identifier' && scope.fresh.has(node.name) && scope.instances.has(root.name)) scope.instances.set(node.name, scope.instances.get(root.name));
           if (node.value?.type === 'Identifier') scope.fresh.delete(node.value.name);
@@ -334,13 +340,13 @@ export function checkEffects(ast, remotesParsed = {}) {
       if (dependency) return dependency.constructorParams;
       return loneParams(functions.filter(f => f.name === name));
     };
+    // The params of \`object.method\`, in each class or dependency \`object\` is of.
     const methodParams = (object, method, scope) => {
       const rootName = object?.type === 'Identifier' || object?.type === 'RefRead' ? object.name : null;
-      const source = object?.type === 'FunctionCallExpr'
-        ? object.callee?.name
-        : rootName && (scope.instances.get(rootName) ?? instanceOf.get(rootName.replace(/^@/, '')) ?? rootName);
-      if (classes.has(source)) return loneParams(classMethods(classes.get(source), method));
-      return dependencyNames.has(source) ? loneParams(docSignatures(source, method)) : null;
+      const sources = object?.type === 'FunctionCallExpr' ? [object.callee?.name]
+        : rootName ? (sourcesOf(rootName, scope).length ? sourcesOf(rootName, scope) : [rootName]) : [];
+      return sources.map(source => (classes.has(source) ? loneParams(classMethods(classes.get(source), method))
+        : dependencyNames.has(source) ? loneParams(docSignatures(source, method)) : null));
     };
     // A class's overloads of a method, its own hiding any it inherits.
     const classMethods = (cls, method) => {
@@ -401,7 +407,7 @@ export function checkEffects(ast, remotesParsed = {}) {
     const member = (node, name, scope) => {
       checkRemoteChain(node, scope);
       walk(node.object, scope);
-      checkReadOnlySlots(methodParams(node.object, name, scope), node.args || [], name, scope);
+      for (const params of methodParams(node.object, name, scope)) checkReadOnlySlots(params, node.args || [], name, scope);
       for (const a of node.args || []) {
         escapeNames(a.expr ?? a, scope);
         walk(a.expr ?? a, scope);
@@ -412,7 +418,7 @@ export function checkEffects(ast, remotesParsed = {}) {
       // function called reaches past it. A dependency's doc can't say, so a fresh
       // one of those counts as written to.
       const freshClass = isConstruction(root) ? root.callee.name
-        : rootName && scope.fresh.has(rootName) ? scope.instances.get(rootName) : null;
+        : rootName && scope.fresh.has(rootName) && scope.instances.get(rootName)?.length === 1 ? scope.instances.get(rootName)[0] : null;
       if (freshClass && classes.has(freshClass)) {
         const fn = classMethods(classes.get(freshClass), name)[0];
         if (fn && reach.get(fn)) scope.write(`${rootName ?? freshClass + '()'}.${name}(…)`);
@@ -420,9 +426,10 @@ export function checkEffects(ast, remotesParsed = {}) {
       }
       if (freshClass && !dependencyNames.has(freshClass)) return;
       if (rootName && untrackedNames.has(rootName.replace(/^@/, ''))) return;
-      const ownClass = rootName ? classes.get(scope.instances.get(rootName) ?? instanceOf.get(rootName.replace(/^@/, ''))) : null;
-      if (ownClass?.functions?.some(f => f.untracked && f.name === '@' + name)) return;
-      if (ownClass && claimedByActor.get(ownClass)?.has('@' + name)) scope.mightWrite();
+      // Untracked in each of its classes; claimed in any.
+      const ownClasses = rootName ? ownClassesOf(rootName, scope) : [];
+      if (ownClasses.length && ownClasses.every(c => c.functions?.some(f => f.untracked && f.name === '@' + name))) return;
+      if (ownClasses.some(c => claimedByActor.get(c)?.has('@' + name))) scope.mightWrite();
       const alias = node.object === root && rootName ? depAliasFor(rootName, scope) : null;
       if (alias) {
         const sigs = docSignatures(alias, name);
@@ -519,9 +526,9 @@ export function checkEffects(ast, remotesParsed = {}) {
       if (expr?.type === 'DotCallExpr' && !isSuffixed(expr.method)) {
         const rootName = expr.object?.type === 'Identifier' || expr.object?.type === 'RefRead' ? expr.object.name : null;
         if (!rootName) return false;
-        const ownClass = classes.get(scope.instances.get(rootName) ?? instanceOf.get(rootName.replace(/^@/, '')));
-        const own = ownClass && classMethods(ownClass, expr.method)[0];
-        if (own) return !yieldsNothing(own);
+        // A function of each of its classes, a value given back by any.
+        const owns = ownClassesOf(rootName, scope).map(c => classMethods(c, expr.method)[0]);
+        if (owns.length && owns.every(Boolean)) return owns.some(own => !yieldsNothing(own));
         const alias = depAliasFor(rootName, scope);
         const sigs = alias && docSignatures(alias, expr.method);
         return !!sigs && sigs.every(sig => sig.effect === 'read' && sig.returns?.length);
@@ -555,7 +562,7 @@ export function checkEffects(ast, remotesParsed = {}) {
         };
         for (const p of fn.params || []) {
           if (!p.ref) scope.locals.add(p.name);
-          if (typeNameOf(p.typeEnc)) scope.instances.set(p.name, typeNameOf(p.typeEnc));
+          if (typeNamesOf(p.typeEnc).length) scope.instances.set(p.name, typeNamesOf(p.typeEnc));
         }
         walk(fn.body, scope);
         if (out) { reach.set(fn, true); changed = true; }
@@ -585,7 +592,7 @@ export function checkEffects(ast, remotesParsed = {}) {
       };
       for (const p of fn.params || []) {
         if (!p.ref) scope.locals.add(p.name);
-        if (typeNameOf(p.typeEnc)) scope.instances.set(p.name, typeNameOf(p.typeEnc));
+        if (typeNamesOf(p.typeEnc).length) scope.instances.set(p.name, typeNamesOf(p.typeEnc));
       }
       for (const name of writingParamsOf(fn)) scope.writingParams.add(name);
       walk(fn.body, scope);
@@ -615,9 +622,9 @@ export function checkEffects(ast, remotesParsed = {}) {
           const f = fields[0];
           const e = f.expr ?? (f.name ? { type: 'Identifier', name: f.name } : null);
           if (e?.type === 'SelfValue' || (e?.type === 'Identifier' && e.name === 'self')) return;
-          const cls = (e?.type === 'Identifier' || e?.type === 'RefRead') ? scope.instances.get(e.name)
-            : e?.type === 'FunctionCallExpr' ? e.callee?.name : null;
-          if (!own(cls)) return;
+          const clss = (e?.type === 'Identifier' || e?.type === 'RefRead') ? scope.instances.get(e.name) ?? []
+            : e?.type === 'FunctionCallExpr' ? [e.callee?.name] : [];
+          if (!clss.some(own)) return;
           const shown = actor.name.replace(/^@/, '').replace(/__pub$/, '');
           warn(`'${fn.name}' returns a ${shown} that isn't its receiver, so a chain on it acts on the one it returns: return self, or give it a name that says it returns another (as 'new_child!' would)`, r.loc?.line);
         });
@@ -687,6 +694,8 @@ export function checkEffects(ast, remotesParsed = {}) {
 export function purportedFunctions(ast, remoteDocs = {}) {
   const classes = classesByName(ast);
   const typeNameOf = typeNamer(ast);
+  // The classes or dependencies a receiver of a type is of (src/receiver_classes.js).
+  const typeNamesOf = (t) => receiverClassesBy(t, typeNameOf);
   const docClaims = new Map();
   for (const d of ast.dependencies || []) {
     const doc = d.interfaceDoc ?? remoteDocs[d.name];
@@ -699,17 +708,18 @@ export function purportedFunctions(ast, remoteDocs = {}) {
   }
 
   // What a receiver is: a class in this file or a dependency, by name.
-  const sourceOf = (node, known) => {
-    if (node?.type === 'FunctionCallExpr') return node.callee?.name ?? null;
+  // Each of them a union's receiver is of.
+  const sourcesOf = (node, known) => {
+    if (node?.type === 'FunctionCallExpr') return node.callee?.name ? [node.callee.name] : [];
     if (node?.type === 'Identifier' || node?.type === 'RefRead') {
       const bare = node.name.replace(/^@/, '');
-      return known.get(bare) ?? (classes.has(node.name) ? node.name : docClaims.has(bare) ? bare : null);
+      return known.get(bare) ?? (classes.has(node.name) ? [node.name] : docClaims.has(bare) ? [bare] : []);
     }
     // A chain on a `!` call stays on its receiver.
     if ((node?.type === 'DotCallExpr' && node.method?.endsWith('!')) || (node?.type === 'DotAccessExpr' && node.property?.endsWith('!'))) {
-      return sourceOf(node.object, known);
+      return sourcesOf(node.object, known);
     }
-    return null;
+    return [];
   };
 
   const claimed = new Map(ast.actors.map(a => [a, new Set()]));
@@ -717,28 +727,30 @@ export function purportedFunctions(ast, remoteDocs = {}) {
   for (const actor of ast.actors) {
     const fields = new Map();
     for (const d of actor.stateVarDecls || []) {
-      if (typeNameOf(d.typeNameEnc)) fields.set(d.name.replace(/^@/, ''), typeNameOf(d.typeNameEnc));
+      if (typeNamesOf(d.typeNameEnc).length) fields.set(d.name.replace(/^@/, ''), typeNamesOf(d.typeNameEnc));
     }
     for (const st of actor.initBody || []) {
-      if (st.type === 'StateAssign' && st.value?.callee?.name) fields.set(st.name.replace(/^@/, ''), st.value.callee.name);
+      if (st.type === 'StateAssign' && st.value?.callee?.name) fields.set(st.name.replace(/^@/, ''), [st.value.callee.name]);
     }
-    for (const p of actor.initParams || []) if (typeNameOf(p.typeEnc)) fields.set(p.name, typeNameOf(p.typeEnc));
+    for (const p of actor.initParams || []) if (typeNamesOf(p.typeEnc).length) fields.set(p.name, typeNamesOf(p.typeEnc));
     for (const fn of functionsOf(actor)) {
       const known = new Map(fields);
-      for (const p of fn.params || []) if (typeNameOf(p.typeEnc)) known.set(p.name, typeNameOf(p.typeEnc));
+      for (const p of fn.params || []) if (typeNamesOf(p.typeEnc).length) known.set(p.name, typeNamesOf(p.typeEnc));
       const visit = (node) => {
         if (!node || typeof node !== 'object') return;
         if (Array.isArray(node)) { node.forEach(visit); return; }
         if (node.type === 'Assign' && node.name) {
-          const source = sourceOf(node.value, known) ?? typeNameOf(node.typeNameEnc);
-          if (source) known.set(node.name, source);
+          const found = sourcesOf(node.value, known);
+          const sources = found.length ? found : typeNamesOf(node.typeNameEnc);
+          if (sources.length) known.set(node.name, sources);
         }
         if (node.type === 'FunctionCallExpr' && node.callee?.name) edges.push({ from: [actor, fn.name], to: [actor, node.callee.name] });
         if (node.type === 'DotCallExpr' || node.type === 'DotAccessExpr') {
           const member = node.method ?? node.property;
-          const source = sourceOf(node.object, known);
-          if (docClaims.get(source)?.has(member)) claimed.get(actor).add(fn.name);
-          if (classes.has(source)) edges.push({ from: [actor, fn.name], to: [classes.get(source), '@' + member] });
+          for (const source of sourcesOf(node.object, known)) {
+            if (docClaims.get(source)?.has(member)) claimed.get(actor).add(fn.name);
+            if (classes.has(source)) edges.push({ from: [actor, fn.name], to: [classes.get(source), '@' + member] });
+          }
         }
         for (const v of Object.values(node)) if (v && typeof v === 'object') visit(v);
       };

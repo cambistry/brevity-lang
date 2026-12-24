@@ -1160,7 +1160,15 @@ class Typer {
     // A dependency's sub-service, or an instance's: an actor.
     if (receiverDoc({ object: e }, this.remotes)) return 'Actor';
     if (recv !== undefined && this.docOf(e, withoutNull(recv))?.__services?.[e.property]) return 'Actor';
-    return recv === undefined ? undefined : this.fieldTy(withoutNull(recv), e.property);
+    if (recv === undefined) return undefined;
+    // A union of instances: each member's field, their join where every member has one
+    // (src/receiver_classes.js: a union's members, null dropped).
+    const t = withoutNull(recv);
+    if (isUnion(t) && members(t).every(isInstance)) {
+      const ts = members(t).map(m => this.fieldTy(m, e.property));
+      return ts.some(x => x === undefined) ? undefined : collapse(joinReplies(ts.map(x => intern([x]))));
+    }
+    return this.fieldTy(t, e.property);
   }
 
   // A field of a value of type `t`: a term's, a tuple's, an instance's published param or cell,

@@ -18,6 +18,7 @@
 //   - a bare type of a class (`X`), at the one declared nearest the scope it's
 //     written in; it is rejected outside the actor it belongs to.
 
+import { receiverClassesBy } from './receiver_classes.js';
 import { _plover_quote as quote, _plover_split as split } from './codegen/plover_tokens.js';
 import { intern, ownNames, isInstance, addressesIn } from './type_enc.js';
 
@@ -82,13 +83,17 @@ export function resolveTypePaths(ast, remotesParsed = {}, dependencyNames = new 
     }
     return null;
   };
-  // The class of an actor a type names: an instance of a class of this file.
+  // The class of an actor a type names: an instance of a class of this file, or of one class or
+  // null (src/receiver_classes.js). A union of several has no one class whose types it reaches.
   const classOfType = (t, scope) => {
-    if (!isInstance(t) || !ownNames(t)) return null;
-    const names = ownNames(t);
-    const p = names.length === 1 ? localClass(names[0], scope)
-      : (classByName.get(names[names.length - 1]) || []).find(q => samePath(q, names));
-    return p ? { local: p } : null;
+    const ps = receiverClassesBy(t, (m) => {
+      const names = isInstance(m) ? ownNames(m) : null;
+      if (!names) return null;
+      const p = names.length === 1 ? localClass(names[0], scope)
+        : (classByName.get(names[names.length - 1]) || []).find(q => samePath(q, names));
+      return p ? p.join(' ') : null;
+    });
+    return ps.length === 1 ? { local: ps[0].split(' ') } : null;
   };
 
   // Locals holding actors of a known class, per actor (plus what its
