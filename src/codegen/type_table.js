@@ -6,6 +6,7 @@
 // The key is the type's runtime identity (`__type`), its key in the wire
 // registry, and its tag. See notes/type-keyword-and-actor-scoped-types-2026-11-13.md.
 import { _addr_quote as quoteToken } from './wire_tokens.js';
+import { dependencyAliases } from '../type_shown.js';
 
 // `authority` is already written; '' is self, so a local key starts with `:`.
 // `owner` is the owning classes' tokens: each by its wire label, a private class
@@ -47,4 +48,18 @@ export function registryEntries(_ast, table) {
   const byKey = new Map();
   for (const e of table.values()) if (!byKey.has(e.key)) byKey.set(e.key, [e.key, e.key, e.fields || []]);
   return [...byKey.values()];
+}
+
+// What a type's tag is read from (src/codegen/enc_names.js typeTag): the program's types, each by
+// its address, a service's also by its bare name, for what its document says; and its
+// dependencies' aliases; the program. One for the front end (src/slot_tags.js) and each target.
+export function typeTagContext(ast) {
+  const typeTable = buildTypeTable(ast);
+  for (const info of Object.values(ast.crossModuleTypes || {})) {
+    const entry = [...typeTable.values()].find(e => e.name === info.name && e.authority === (info.path || ''));
+    if (entry && !typeTable.has(info.name)) typeTable.set(info.name, entry);
+  }
+  // The generator reads encoded types, so it finds a type by its address.
+  const typeDecls = new Map([...typeTable.values()].map(e => [e.key, e]));
+  return { typeTable, typeDecls, depAliases: dependencyAliases(ast), program: ast };
 }

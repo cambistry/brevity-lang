@@ -13,7 +13,6 @@ import { isDependencyValue } from '../dep_address.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { inferLiteralType } from './types.js';
 import { isOneValue } from '../../type_infer.js';
-import { selfSlotTag } from '../../actor_values.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance, replyHoldsSeveral } from '../../type_enc.js';
 import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, hasGeneric, knownTy } from '../enc_names.js';
 import { enclosingChain } from '../../outer_reads.js';
@@ -820,11 +819,13 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'ObjectConstructor') {
     const positional = expr.args.filter(a => a.positional);
     const named = expr.args.filter(a => a.key !== undefined);
-    const posVals = positional.map(a => genExpr(ctx, a.expr)).join(', ');
+    // An entry that is a Tuple is held as one value, as a Tuple in any value's place is (BvObject.entry).
+    const entry = (a) => (isTupleTy(a.expr?.ty ?? a.ty) ? `BvObject.entry(${genExpr(ctx, a.expr)})` : genExpr(ctx, a.expr));
+    const posVals = positional.map(entry).join(', ');
     const posTypes = positional.length > 0
       ? `[${positional.map(a => JSON.stringify(a.ty === undefined ? null : slotText(ctx, a.ty))).join(', ')}]`
       : 'null';
-    const namedVals = named.map(a => `${JSON.stringify(a.key)}: ${genExpr(ctx, a.expr)}`).join(', ');
+    const namedVals = named.map(a => `${JSON.stringify(a.key)}: ${entry(a)}`).join(', ');
     const namedTypes = named.length > 0
       ? `{${named.map(a => `${JSON.stringify(a.key)}: ${JSON.stringify(a.ty === undefined ? null : slotText(ctx, a.ty))}`).join(', ')}}`
       : 'null';
@@ -1685,59 +1686,37 @@ export function genTyBody(ctx, fields, reply = null) {
   if (fields[0]?.selfReturn) return null;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional);
-  const isFunctionType = t => t === 'Function' || isFn(t);
-  // A slot declared as a union or `Anything` is tagged from its value at runtime: read by
-  // its name, or, for an expression, from the reply when it's given.
   const mixed = pos.length > 0 && named.length > 0;
-  const slotTag = (t, varName, inReply) => {
-    // A Tuple, by its shape: read by its name, or from the reply, which keeps it (BvObject.wire).
-    if (isTupleTy(t) && (varName || (reply && inReply))) {
-      const read = varName ? (ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName)) : inReply;
-      return `BvObject.shapeTy(BvObject.pack(${read}))`;
+  const readName = (name) => (ctx.stateVarNames.has(name) ? `this.#${stateKey(name)}` : ssaResolve(ctx, name));
+  // A slot's tag, as the front end decided it (src/slot_tags.js): read by the slot's name, or,
+  // for an expression, from the reply when it's given; null where there's nothing to read.
+  const emit = (tag, varName, inReply) => {
+    const read = varName ? readName(varName) : reply ? inReply : null;
+    switch (tag.kind) {
+      case 'static': case 'self': return JSON.stringify(tag.tag);
+      case 'value': return read ? `_bvTyOf(${read}, ${JSON.stringify(tag.members)})` : null;
+      // A Tuple, by its shape (BvObject.wire keeps it).
+      case 'shape': return read ? `BvObject.slotTy(BvObject.pack(${read}))` : emit(tag.else, varName, inReply);
+      // A function's own tag, where it's read (_bvFn's), else its declared one.
+      case 'fn': return read ? `((_f) => (typeof _f === 'function' && _f[Symbol.for('bv.fn')] ? _f[Symbol.for('bv.fn')].ty : ${JSON.stringify(tag.tag)}))(${read})` : JSON.stringify(tag.tag);
+      default: throw new Error(`internal: a reply slot's tag of kind '${tag.kind}'`);
     }
-    if (!isDynamicTy(t)) return JSON.stringify(typeTag(ctx, t));
-    if (!varName) return reply && inReply ? jsTyOf(ctx, t, inReply) : null;
-    const read = ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName);
-    return jsTyOf(ctx, t, read);
   };
-  // A function's tag is its signature; one declared with a reply wider than the value's
-  // (`() -> (Anything)`) is the value's own, where it's read (_bvFn's).
-  const fnTag = (t, varName, inReply) => {
-    const declared = JSON.stringify(t === 'Function' ? 'Function' : typeTag(ctx, t));
-    if (t === 'Function' || !isDynamicTy(t)) return declared;
-    const read = varName ? (ctx.stateVarNames.has(varName) ? `this.#${stateKey(varName)}` : ssaResolve(ctx, varName)) : reply && inReply;
-    return read ? `((_f) => (typeof _f === 'function' && _f[Symbol.for('bv.fn')] ? _f[Symbol.for('bv.fn')].ty : ${declared}))(${read})` : declared;
+  const tagOf = (f) => {
+    if (!f.slotTag) throw new Error('internal: a reply slot reached js codegen with no tag');
+    return f.slotTag;
   };
   const posTypes = [];
   for (const [i, f] of pos.entries()) {
-    // A `self` slot is tagged with a bare `:`, "my class"; the parent fills it in.
-    if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(ctx.currentActor))); continue; }
-    // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
-    if (f.wireTag !== undefined) { posTypes.push(JSON.stringify(f.wireTag)); continue; }
-    const t = replySlotType(f.ty ?? (f.name ? nameTy(f) : undefined) ?? (f.expr ? heldTy(f.expr) : f.binding?.ty), f.expr);
-    // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
-    if (t === undefined) throw new Error(`internal: a reply's value reached js codegen with no type`);
-    // A function is tagged with its signature (typeTag), or `Function` when it has none.
-    if (isFunctionType(t)) { posTypes.push(fnTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), `${reply}[${i}]`)); continue; }
-    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `${reply}[${i}]`);
+    const tag = emit(tagOf(f), f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), `${reply}[${i}]`);
     if (tag === null) return null;
     posTypes.push(tag);
   }
   const namedTypes = [];
   for (const f of named) {
-    let key, t, varName;
-    if (f.value?.type === 'SelfValue') { namedTypes.push(`${JSON.stringify(f.key)}: ${JSON.stringify(selfSlotTag(ctx.currentActor))}`); continue; }
-    if (f.wireTag !== undefined) { namedTypes.push(`${JSON.stringify(f.key ?? f.sigil)}: ${JSON.stringify(f.wireTag)}`); continue; }
-    if ('sigil' in f) {
-      key = f.sigil; t = f.ty ?? f.binding?.ty; varName = f.sigil;
-    } else if (f.key !== undefined) {
-      key = f.key;
-      t = replySlotType(f.ty ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? nameTy(f.value) : undefined) ?? heldTy(f.value), f.value);
-      varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
-    }
-    if (t === undefined) throw new Error(`internal: a reply's '${key}' reached js codegen with no type`);
-    if (isFunctionType(t)) { namedTypes.push(`${JSON.stringify(key)}: ${fnTag(t, varName, mixed ? `${reply}[${reply}.length - 1][${JSON.stringify(key)}]` : `${reply}[${JSON.stringify(key)}]`)}`); continue; }
-    const tag = slotTag(t, varName, reply && (mixed ? `${reply}[${reply}.length - 1][${JSON.stringify(key)}]` : `${reply}[${JSON.stringify(key)}]`));
+    const key = 'sigil' in f ? f.sigil : f.key;
+    const varName = 'sigil' in f ? f.sigil : (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
+    const tag = emit(tagOf(f), varName, mixed ? `${reply}[${reply}.length - 1][${JSON.stringify(key)}]` : `${reply}[${JSON.stringify(key)}]`);
     if (tag === null) return null;
     namedTypes.push(`${JSON.stringify(key)}: ${tag}`);
   }

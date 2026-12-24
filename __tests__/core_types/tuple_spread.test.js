@@ -33,7 +33,7 @@ describe('spread and rest build a changed tuple', () => {
   it('a spread in a bind: added, merged, positionals concatenated, the last name winning', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { built: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: { b: { x: 5, y: 2, z: 3 }, c: { x: 5, y: 2, w: 7 }, e: { x: 9, y: 2 }, f: [5, 3, { j: 4, k: 2 }] }, ty: { b: [{ x: 'Integer', y: 'Integer', z: 'Integer' }], c: [{ x: 'Integer', y: 'Integer', w: 'Integer' }], e: [{ x: 'Integer', y: 'Integer' }], f: ['Integer', 'Integer', { j: 'Integer', k: 'Integer' }] }, to: 'c' } },
+      { output: { id: '1', re: { b: { x: 5, y: 2, z: 3 }, c: { x: 5, y: 2, w: 7 }, e: { x: 9, y: 2 }, f: [5, 3, { j: 4, k: 2 }] }, ty: { b: { x: 'Integer', y: 'Integer', z: 'Integer' }, c: { x: 'Integer', y: 'Integer', w: 'Integer' }, e: { x: 'Integer', y: 'Integer' }, f: ['Integer', 'Integer', { j: 'Integer', k: 'Integer' }] }, to: 'c' } },
     );
   });
 

@@ -46,7 +46,9 @@ describe("the tree's contract", () => {
   const binding = bind.declares;
   const call = { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: 'f' }, args: [] };
   const ref = { type: 'FnRef', name: 'f' };
-  const reply = { type: 'Reply', fields: [{ positional: true }] };
+  const reply = functionIn(tree, '@go').body.find(s => s.type === 'Reply');
+  const other = { kind: 'static', tag: 'Text' };
+  const tail = { type: 'ImplicitReturn', expr: reply.fields[0].expr, slotTag: reply.fields[0].slotTag };
   const param = lambda.params[0].declares;
   const asked = { type: 'AsExpr', desc: 'Integer', ask: 'actor' };
   const cellSet = { type: 'SetStatement', name: 'c' };
@@ -81,6 +83,10 @@ describe("the tree's contract", () => {
     'SubscribeCall.captures': [sub, (n) => { n.captures = []; }],
     'SubscribeCall.cellReads': [sub, (n) => { n.cellReads = ['total']; }],
     'FunctionDecl.cellReads': [functionIn(tree, '@go'), (n) => { n.cellReads = ['n']; }],
+    'Function.replyFields': [lambda, set('replyFields', [{ positional: true, slotTag: other }])],
+    'Reply.slotTag': [reply, (n) => { n.fields = n.fields.map(f => ({ ...f, slotTag: other })); }],
+    'Return.slotTag': [{ ...reply, type: 'Return' }, (n) => { n.fields = n.fields.map(f => ({ ...f, slotTag: other })); }],
+    'ImplicitReturn.slotTag': [tail, (n) => { n.slotTag = other; }],
     'Program.arms': [tree, (n) => { n.arms = n.arms.map(r => ({ ...r, op: 'other' })); }],
     'FunctionDecl.replyTag': [functionIn(tree, '@go'), set('replyTag', ['Text'])],
     'FunctionDecl.sigTy': [functionIn(tree, '@go'), set('sigTy', 'Text')],

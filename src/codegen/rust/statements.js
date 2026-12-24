@@ -4,7 +4,6 @@ import { constructorClause } from '../constructor_clauses.js';
 import { takesIndex } from '../../list_methods.js';
 import { lambdaIdent, sendFromOf, hasSendScope } from '../send_scopes.js';
 // statements.js — Statement generation for Rust codegen
-import { selfSlotTag } from '../../actor_values.js';
 import { isFn, isUnion, isInstance, isMixedReply } from '../../type_enc.js';
 import { typeText, classNameOf, hasType, envTypeOf, knownTy, classOfNullable, declaredReturn } from '../enc_names.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
@@ -18,7 +17,7 @@ import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, holdAsValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
-  scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTypeTag, rustTyOf, rustSlotTag, rustArgTag, rustTypeWireWrap,
+  scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTyOf, rustTyOfMembers, rustSlotTag, rustArgTag, rustTypeWireWrap,
   instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress, isDepConstruction, builtTuple, givesValue } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { valueArray } from './int_repr.js';
@@ -3304,6 +3303,8 @@ function genRustReBody(fields, typeEnv, refNames, { held = false } = {}) {
       const val = ofInstance ? `BvObject::pack(&${raw}).one_as("return")` : raw;
       const wrapped = typeWireWrap(`(${val})`, slotType);
       if (wrapped) return wrapped;
+      // A Tuple's tag is read off its value after (genRustTyBody): a local is cloned, not moved.
+      if (f.slotTag?.kind === 'shape' && /^[a-z_]\w*$/i.test(val)) return `bv_val(${val}.clone())`;
       return `bv_val(${val})`;
     }
     return 'Value::Null';
@@ -3384,52 +3385,42 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
     ? `self.state.get("${stateKey(name)}").cloned().unwrap_or(Value::Null)`
     : refNames.has(name) ? `self.refs.get("${name}").cloned().unwrap_or(Value::Null)`
       : `bv_val(${rustSsaResolve(name)}.clone())`;
-  // A slot declared as a union or \`Anything\` is tagged from its value at runtime: read by
-  // its name, or, for an expression, from the reply when it's given.
   const mixed = pos.length > 0 && named.length > 0;
-  const slotTag = (t, varName, inReply) => {
-    // A Tuple, by its shape: a cell read back with its tags, a local as the Tuple it holds
-    // (src/tuple_slots.js names one built in place).
-    if (isTupleTy(t) && varName) {
-      return G.ctx.stateVarNames.has(varName) ? `bv_cell_object(&self.state, "${stateKey(varName)}").ty()`
-        : `(${rustSsaResolve(varName)}).bv_object().ty()`;
+  // A slot's tag, as the front end decided it (src/slot_tags.js): read by the slot's name, or,
+  // for an expression, from the reply when it's given; null where there's nothing to read.
+  const emit = (tag, varName, inReply) => {
+    const read = varName ? readValue(varName) : reply ? inReply : null;
+    switch (tag.kind) {
+      case 'static': case 'self': return JSON.stringify(tag.tag);
+      case 'value': return read ? rustTyOfMembers(tag.members, read) : null;
+      // A Tuple, by its shape: a cell read back with its tags, a local as the Tuple it holds
+      // (src/tuple_slots.js names one built in place), one built in the reply from its value.
+      case 'shape':
+        if (varName) return `bv_reduce_ty(${G.ctx.stateVarNames.has(varName) ? `bv_cell_object(&self.state, "${stateKey(varName)}").ty()` : `(${rustSsaResolve(varName)}).bv_object().ty()`})`;
+        return read ? `bv_reduce_ty(bv_object_ty(&${read}))` : emit(tag.else, varName, inReply);
+      // A function value keeps no tag of its own here: its declared one's members, read off it.
+      case 'fn': return read ? rustTyOfMembers(tag.members, read) : null;
+      default: throw new Error(`internal: a reply slot's tag of kind '${tag.kind}'`);
     }
-    // One built in the reply (`if (c) () else (1, 2)`), from the reply's value.
-    if (isTupleTy(t) && reply && inReply) return `bv_object_ty(&${inReply})`;
-    if (!isDynamicTy(t)) return JSON.stringify(rustTypeTag(t));
-    if (!varName) return reply && inReply ? rustTyOf(t, inReply) : null;
-    return rustTyOf(t, readValue(varName));
+  };
+  const tagOf = (f) => {
+    if (!f.slotTag) throw new Error('internal: a reply slot reached rust codegen with no tag');
+    return f.slotTag;
   };
 
   const posTypes = [];
   for (const [i, f] of pos.entries()) {
-    // A `self` slot is tagged with a bare `@`, "my class"; the parent fills it in.
-    if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(G.ctx.childStatePrefix ? { name: G.ctx.childStatePrefix } : null))); continue; }
-    // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
-    if (f.wireTag !== undefined) { posTypes.push(JSON.stringify(f.wireTag)); continue; }
-    const t = f.ty ?? (f.name ? rustNameTy(f) : undefined) ?? heldTy(f.expr);
-    if (t === undefined) return null;
-    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && `${reply}[${i}].clone()`);
+    const tag = emit(tagOf(f), f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), `${reply}[${i}].clone()`);
     if (tag === null) return null;
     posTypes.push(tag);
   }
 
   const namedTypes = [];
   for (const f of named) {
-    let key, t, varName;
-    if (f.value?.type === 'SelfValue') { namedTypes.push(`"${f.key}": ${JSON.stringify(selfSlotTag(G.ctx.childStatePrefix ? { name: G.ctx.childStatePrefix } : null))}`); continue; }
-    if (f.wireTag !== undefined) { namedTypes.push(`${JSON.stringify(f.key ?? f.sigil)}: ${JSON.stringify(f.wireTag)}`); continue; }
-    if ('sigil' in f) {
-      key = f.sigil;
-      t = f.ty ?? rustNameTy(f);
-      varName = f.sigil;
-    } else if (f.key !== undefined) {
-      key = f.key;
-      t = f.ty ?? (f.value?.type === 'Identifier' || f.value?.type === 'RefRead' ? rustNameTy(f.value) : undefined) ?? heldTy(f.value);
-      varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
-    }
-    if (!key || t === undefined) return null;
-    const tag = slotTag(t, varName, reply && (mixed ? `${reply}[${pos.length}][${JSON.stringify(key)}].clone()` : `${reply}[${JSON.stringify(key)}].clone()`));
+    const key = 'sigil' in f ? f.sigil : f.key;
+    const varName = 'sigil' in f ? f.sigil : (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
+    if (!key) return null;
+    const tag = emit(tagOf(f), varName, mixed ? `${reply}[${pos.length}][${JSON.stringify(key)}].clone()` : `${reply}[${JSON.stringify(key)}].clone()`);
     if (tag === null) return null;
     namedTypes.push(`"${key}": ${tag}`);
   }

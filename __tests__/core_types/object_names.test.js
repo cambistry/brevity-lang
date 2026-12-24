@@ -48,7 +48,7 @@ describe('a tuple\'s names, sorted on the wire', () => {
   it('a tuple in a field', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'nested', fr: 'c' } },
-      { output: inNameOrder({ id: '1', re: { y: 'y', z: { a: 2, b: 1 } }, to: 'c', ty: { y: 'Text', z: [{ a: 'Integer', b: 'Integer' }] } }) },
+      { output: inNameOrder({ id: '1', re: { y: 'y', z: { a: 2, b: 1 } }, to: 'c', ty: { y: 'Text', z: { a: 'Integer', b: 'Integer' } } }) },
     );
   });
 

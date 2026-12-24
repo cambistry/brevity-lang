@@ -722,7 +722,7 @@ const _bvTyOf = (v, m) => {
   // Only a tuple's own value has them: a plain object, or entries keeping their shape.
   const tupleValue = k === undefined && typeof BvObject !== 'undefined' && v !== null && typeof v === 'object'
     && ((Array.isArray(v) && v._ty !== undefined) || Object.getPrototypeOf(v) === Object.prototype);
-  const shape = () => BvObject.shapeTy(Array.isArray(v) || (Array.isArray(v.positional) && 'named' in v) ? BvObject.pack(v) : BvObject.shaped(v, true));
+  const shape = () => BvObject.slotTy(Array.isArray(v) || (Array.isArray(v.positional) && 'named' in v) ? BvObject.pack(v) : BvObject.shaped(v, true));
   if (hit) return hit[1];
   // A List carries the List form, never its elements' tags alone: a plain list of tags is a
   // tuple's (notes/wire-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
@@ -1039,18 +1039,29 @@ const BvObject = {
   },
   // A Tuple as one value on the wire: its entries, a copy, its shape kept beside them (not
   // enumerable, so never sent) for the slot's tag and for unpacking it again in process.
+  // Its entries that are Tuples are held so too (BvObject.entry), at every level.
   wire(s) {
-    const w = BvObject.splat(s);
+    const entries = { ...s, positional: s.positional.map(BvObject.entry), named: Object.fromEntries(Object.entries(s.named).map(([k, x]) => [k, BvObject.entry(x)])) };
+    const w = BvObject.splat(entries);
     if (typeof w !== 'object' || w === null) return w;
     const copy = Array.isArray(w) ? [...w] : { ...w };
     Object.defineProperty(copy, '_ty', { value: BvObject.splatTy(s), enumerable: false });
     return copy;
+  },
+  // A Tuple as an entry of another, held as one value (wire); a value held so already, as it is.
+  entry(x) {
+    return x !== null && typeof x === 'object' && Array.isArray(x.positional) && 'named' in x && 'positional_types' in x ? BvObject.wire(x) : x;
   },
   // A Tuple's tag as one value, its shape: its entries' tags, always a list, the named ones' a
   // map last (so it is never taken for an arg list's named tags).
   shapeTy(s) {
     const t = BvObject.splatTy(s);
     return t === undefined ? [] : Array.isArray(t) ? t : [t];
+  },
+  // A Tuple's tag in a slot: its shape, \`[T]\` reduced to \`T\` (src/slot_tags.js).
+  slotTy(s) {
+    const t = BvObject.splatTy(s);
+    return t === undefined ? [] : t;
   },
   // A Tuple as an op's arg list: always a list, named fields trailing.
   args(s) {

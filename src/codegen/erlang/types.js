@@ -15,9 +15,13 @@ const erlTypeTag = (ctx, t) => typeTag(ctx, t);
 
 // The runtime tag of `valueExpr`, whose declared type `t` is a union or `Anything`.
 function erlTyOf(ctx, t, valueExpr) {
-  const members = tyMembers(t, u => erlTypeTag(ctx, u), ctx.typeDecls)
-    .map(([k, tag]) => `{${erlString(k)}, ${typeof tag === 'string' ? erlString(tag) : erlJson(tag)}}`).join(', ');
-  return `bv_ty_of(${valueExpr}, [${members}])`;
+  return erlTyOfMembers(tyMembers(t, u => erlTypeTag(ctx, u), ctx.typeDecls), valueExpr);
+}
+
+// The runtime tag of \`valueExpr\`, among \`members\` (src/codegen/ty_tags.js tyMembers).
+function erlTyOfMembers(members, valueExpr) {
+  const each = members.map(([k, tag]) => `{${erlString(k)}, ${typeof tag === 'string' ? erlString(tag) : erlJson(tag)}}`).join(', ');
+  return `bv_ty_of(${valueExpr}, [${each}])`;
 }
 
 // A slot's tag: the declared type's when it is one, else the value's at runtime
@@ -259,5 +263,6 @@ export {
   erlGenLambdaArgLabel,
   erlTypeTag,
   erlTyOf,
+  erlTyOfMembers,
   erlSlotTag,
 };

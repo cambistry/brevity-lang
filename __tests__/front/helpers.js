@@ -46,9 +46,10 @@ export function printContract(node) {
       if (ty === undefined) throw new Error(`'${node.name}' is bound with no type`);
       return `${node.name} ${show(ty)}${node.declared ? ' declared' : ''}`;
     }
-    // A function value: its address, what it captures, and what it replies to what calls it.
+    // A function value: its address, what it captures, what it replies to what calls it, and its
+    // reply's slots' tags where its type gives them.
     case 'Function':
-      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}`;
+      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}`;
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
       return `${node.callee?.name ?? '(call)'}()${replies(node)}`;
@@ -56,9 +57,12 @@ export function printContract(node) {
     // what it replies.
     case 'FnRef':
       return `&${node.name} ${node.reaches}${node.read ? `, read ${node.read.name}${node.read.binding === node.binding ? '' : ' (another binding)'}` : ''}${replies(node)}`;
-    // A reply: the types it forwards, its own and its field's.
+    // A reply: the types it forwards, its own and its field's, and each slot's wire tag.
     case 'Reply': case 'Return':
-      return `${node.type.toLowerCase()} forwards ${forwards(node.forwardFields)}, its field ${forwards(node.fields?.[0]?.forwardFields)}`;
+      return `${node.type.toLowerCase()} forwards ${forwards(node.forwardFields)}, its field ${forwards(node.fields?.[0]?.forwardFields)}, tagged ${node.fields.map(printSlotTag).join(', ')}`;
+    // A tail value a branch replies: its own wire tag.
+    case 'ImplicitReturn':
+      return node.slotTag ? printSlotTag(node) : '(no tag)';
     // A name a function value captures: its type, and \`cell\` for a cell read live.
     case 'Capture':
       return `${node.name} ${show(node.ty)}${node.by === 'cell' ? ' cell' : ''}`;
@@ -92,6 +96,24 @@ export function printContract(node) {
 // be the actor itself.
 const replies = (n) => `${n.replyShape ? ` replies ${n.replyShape.pos}${n.replyShape.named.map(k => ` ${k}:`).join('')}` : ''}${n.replyOrSelf ? ' or self' : ''}`;
 const forwards = (ff) => (ff ? ff.map(f => (f.positional ? show(f.ty) : `${f.key}: ${show(f.ty)}`)).join(', ') : 'nothing');
+// A reply's slot: its key, where it's named, and its wire tag (src/slot_tags.js).
+function printSlotTag(f) {
+  // A spread passes on a Tuple's values, tagged by what it forwards (\`forwardFields\`).
+  if (f.spread) return '...';
+  const key = f.positional || f.type === 'ImplicitReturn' ? '' : `${f.key ?? f.sigil}: `;
+  const t = f.slotTag;
+  const shown = (u) => {
+    switch (u?.kind) {
+      case 'static': return JSON.stringify(u.tag);
+      case 'value': return `of its value, among ${u.members.map(([k]) => k).join(' ')}`;
+      case 'shape': return `its shape, else ${shown(u.else)}`;
+      case 'fn': return `its own, else ${JSON.stringify(u.tag)}`;
+      case 'self': return `self ${JSON.stringify(u.tag)}`;
+      default: return '(no tag)';
+    }
+  };
+  return `${key}${shown(t)}`;
+}
 
 // A slot (a param, a destructured item): its type, ` declared` when written, ` decoded` when
 // its binding types it (src/shape_holds.js slotTy).

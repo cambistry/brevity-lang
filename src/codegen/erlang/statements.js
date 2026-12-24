@@ -4,7 +4,6 @@ import { armOf, lambdaIdent, overloadIdent } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // ── Statement codegen for Erlang ─────────────────────────────────────────────
 
-import { selfSlotTag } from '../../actor_values.js';
 import { erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _addr_join as joinAddress } from '../wire_tokens.js';
@@ -22,8 +21,8 @@ import {
   erlLambdaCaptures, erlConstruction,
   erlCaptureSource,
   erlLambdaUsesOuterRefs,
-  erlTypeTag,
   erlTyOf,
+  erlTyOfMembers,
   erlSlotTag,
 } from './types.js';
 import { bindLocalName } from '../local_names.js';
@@ -1594,10 +1593,6 @@ function mayHoldBuiltActor(ctx, p) {
 // \`reply\`: the reply's value as code, when it's bound before the tag (\`Re\`), to tag a union
 // slot whose value is an expression.
 function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
-  // A name's type; a cell read by name (a private function's \`return n\`), its declared type.
-  // The null type is \`null\`: \`??\` would take it for unknown.
-  const known = (t, or) => (t !== undefined ? t : or());
-  const nameType = (node) => known(nameTy(node), () => (ctx.stateVarDecls || []).find(d => d.name === node.name)?.ty);
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
@@ -1624,50 +1619,39 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   const readValue = (name) => ctx.stateVarNames.has(name) ? `get(${erlStateKey(ctx, name)})`
     : sCtx?.refVars?.has(name) ? `get(${erlRefKey(name)})`
       : erlVarName(ssaResolve(name));
-  // A slot declared as a union or \`Anything\` is tagged from its value at runtime: read by
-  // its name, or, for an expression, from the reply when it's given.
   const mixed = pos.length > 0 && named.length > 0;
-  const slotTag = (t, varName, inReply) => {
-    // A Tuple, by its shape, read from its value by name (src/tuple_slots.js names one built in place).
-    if (isTupleTy(t) && varName) return `bv_object_ty_(${readValue(varName)})`;
-    // One built in the reply (`if (c) () else (1, 2)`), from the reply's value.
-    if (isTupleTy(t) && inReply) return `bv_object_ty_(${inReply})`;
-    if (!isDynamicTy(t)) return erlJson(erlTypeTag(ctx, t));
-    if (!varName) return reply && inReply ? erlTyOf(ctx, t, inReply) : null;
-    return erlTyOf(ctx, t, readValue(varName));
+  // A slot's tag, as the front end decided it (src/slot_tags.js): read by the slot's name, or,
+  // for an expression, from the reply when it's given; null where there's nothing to read.
+  const emit = (tag, varName, inReply) => {
+    const read = varName ? readValue(varName) : reply ? inReply : null;
+    switch (tag.kind) {
+      case 'static': return erlJson(tag.tag);
+      case 'self': return erlString(tag.tag);
+      case 'value': return read ? erlTyOfMembers(tag.members, read) : null;
+      case 'shape': return read ? `bv_reduce_ty_(bv_object_ty_(${read}))` : emit(tag.else, varName, inReply);
+      // A function value keeps no tag of its own here: its declared one's members, read off it.
+      case 'fn': return read ? erlTyOfMembers(tag.members, read) : null;
+      default: throw new Error(`internal: a reply slot's tag of kind '${tag.kind}'`);
+    }
+  };
+  const tagOf = (f) => {
+    if (!f.slotTag) throw new Error('internal: a reply slot reached erlang codegen with no tag');
+    return f.slotTag;
   };
 
   const posTypes = [];
   for (const [i, f] of pos.entries()) {
-    // A `self` slot is tagged with a bare `:`, "my class"; the parent fills it in.
-    if (f.expr?.type === 'SelfValue') { posTypes.push(erlString(selfSlotTag(ctx.childStatePrefix ? { name: ctx.childStatePrefix } : null))); continue; }
-    // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
-    if (f.wireTag !== undefined) { posTypes.push(erlJson(f.wireTag)); continue; }
-    const t = f.ty ?? (f.name ? nameType(f) : undefined) ?? (f.expr || f.value ? heldTy(f.expr || f.value) : f.binding?.ty);
-    // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
-    if (t === undefined) throw new Error(`internal: a reply's value reached erlang codegen with no type`);
-    const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && (pos.length === 1 && named.length === 0 ? reply : `lists:nth(${i + 1}, ${reply})`));
+    const tag = emit(tagOf(f), f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), pos.length === 1 && named.length === 0 ? reply : `lists:nth(${i + 1}, ${reply})`);
     if (tag === null) return null;
     posTypes.push(tag);
   }
 
   const namedTypes = [];
   for (const f of named) {
-    let key, t, varName;
-    if (f.value?.type === 'SelfValue') { namedTypes.push(`${erlString(f.key)} => ${erlString(selfSlotTag(ctx.childStatePrefix ? { name: ctx.childStatePrefix } : null))}`); continue; }
-    if (f.wireTag !== undefined) { namedTypes.push(`${erlString(f.key ?? f.sigil)} => ${erlJson(f.wireTag)}`); continue; }
-    if ('sigil' in f) {
-      key = f.sigil;
-      t = known(f.ty, () => known(f.binding?.ty, () => nameType(f)));
-      varName = f.sigil;
-    } else if (f.key !== undefined) {
-      key = f.key;
-      varName = f.value?.type === 'Identifier' ? f.value.name : (f.value?.type === 'RefRead' ? f.value.name : null);
-      t = f.ty ?? (varName ? nameType(f.value) : undefined) ?? heldTy(f.value);
-    }
+    const key = 'sigil' in f ? f.sigil : f.key;
+    const varName = 'sigil' in f ? f.sigil : (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
     if (!key) return null;
-    if (t === undefined) throw new Error(`internal: a reply's '${key}' reached erlang codegen with no type`);
-    const tag = slotTag(t, varName, reply && (mixed ? `maps:get(${erlString(key)}, lists:last(${reply}))` : `maps:get(${erlString(key)}, ${reply})`));
+    const tag = emit(tagOf(f), varName, mixed ? `maps:get(${erlString(key)}, lists:last(${reply}))` : `maps:get(${erlString(key)}, ${reply})`);
     if (tag === null) return null;
     namedTypes.push(`${erlString(key)} => ${tag}`);
   }

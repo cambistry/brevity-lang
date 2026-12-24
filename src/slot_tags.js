@@ -1,0 +1,90 @@
+// Each reply slot's wire tag, decided once (notes/codegen-decides-nothing-2026-12-22.md, decision 1):
+// the front end's last step (src/compile_ast.js) writes it on the slot as `slotTag`, and each
+// codegen emits it. A slot's tag is one of:
+//   - `{ kind: 'static', tag }`: its type's tag, written out;
+//   - `{ kind: 'value', members }`: read off its value at run time, among `members` (a union's, or
+//     every type's where it admits `Anything`: src/codegen/ty_tags.js tyMembers);
+//   - `{ kind: 'shape', else }`: a Tuple's, its shape, read off its value, `[T]` reduced to `T` as
+//     `ty` is at every level (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md); `else`
+//     where there is no value to read;
+//   - `{ kind: 'fn', tag, members }`: a function value declared with a reply wider than its own
+//     (`() -> (Anything)`): the value's own tag, else `tag`, the declared one; `members` for a
+//     runtime that keeps no tag on a function value;
+//   - `{ kind: 'self', tag }`: `self`'s, "my class" (src/actor_values.js selfSlotTag).
+// A tail value (`ImplicitReturn`) a branch replies has its slot's, as a reply's field does.
+// A function value's reply (a lambda's) has its slots, each static, as `replyFields`.
+import { typeTag } from './codegen/enc_names.js';
+import { typeTagContext } from './codegen/type_table.js';
+import { isDynamicTy, tyMembers } from './codegen/ty_tags.js';
+import { selfSlotTag } from './actor_values.js';
+import { heldTy, nameTy, isTupleTy } from './shape_holds.js';
+import { replyFieldsOf } from './call_types.js';
+import { isFn } from './type_enc.js';
+
+// A slot's tag, by its type `t`.
+function tagOf(ctx, t) {
+  const tag = (u) => typeTag(ctx, u);
+  const plain = (u) => (isDynamicTy(u) ? { kind: 'value', members: tyMembers(u, tag, ctx.typeDecls) } : { kind: 'static', tag: tag(u) });
+  if (t === 'Function') return { kind: 'static', tag: 'Function' };
+  if (isFn(t)) return isDynamicTy(t) ? { kind: 'fn', tag: tag(t), members: tyMembers(t, tag, ctx.typeDecls) } : { kind: 'static', tag: tag(t) };
+  if (isTupleTy(t)) {
+    const otherwise = plain(t);
+    const reduced = otherwise.kind === 'static' && Array.isArray(otherwise.tag) && otherwise.tag.length === 1 ? { kind: 'static', tag: otherwise.tag[0] } : otherwise;
+    return { kind: 'shape', else: reduced };
+  }
+  return plain(t);
+}
+
+// A field's type: its own, else its name's, else its value's. The null type is `null`.
+const known = (...ts) => ts.find(t => t !== undefined);
+function slotType(f, cells) {
+  const cell = (name) => cells.get(name)?.ty;
+  if (f.positional) return known(f.ty, f.name ? known(nameTy(f), cell(f.name)) : undefined, heldTy(f.expr ?? f.value), f.binding?.ty);
+  if ('sigil' in f) return known(f.ty, f.binding?.ty, nameTy(f), cell(f.sigil));
+  const v = f.value;
+  return known(f.ty, (v?.type === 'Identifier' || v?.type === 'RefRead') ? nameTy(v) : undefined, heldTy(v));
+}
+
+function tagFields(ctx, fields, actor, cells) {
+  if (!Array.isArray(fields) || fields[0]?.selfReturn) return;
+  for (const f of fields) {
+    if (!f || typeof f !== 'object' || f.spread || f.slotTag) continue;
+    if (!f.positional && f.key === undefined && !('sigil' in f)) continue;
+    if ((f.positional ? f.expr : f.value)?.type === 'SelfValue') { f.slotTag = { kind: 'self', tag: selfSlotTag(actor) }; continue; }
+    // A function value's tag the front end worked out (src/validate.js lowerFnRefReplies).
+    if (f.wireTag !== undefined) { f.slotTag = { kind: 'static', tag: f.wireTag }; continue; }
+    const t = slotType(f, cells);
+    // Every reply's value is typed (notes/every-name-is-typed-2026-12-08.md).
+    if (t === undefined) throw new Error(`internal: a reply's ${f.positional ? 'value' : `'${f.key ?? f.sigil}'`} has no type to tag`);
+    f.slotTag = tagOf(ctx, t);
+  }
+}
+
+export function tagSlots(ast) {
+  const ctx = typeTagContext(ast);
+  const seen = new Set();
+  // Each actor's own slots are its own: one actor's walk doesn't go into another's.
+  const actors = new Set(ast.actors || []);
+  const walk = (n, actor, cells) => {
+    if (!n || typeof n !== 'object' || seen.has(n) || (actors.has(n) && n !== actor)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(x => walk(x, actor, cells)); return; }
+    if (n.type === 'Reply' || n.type === 'Return') tagFields(ctx, n.fields, actor, cells);
+    // A tail value, which a branch replies (\`if (c) { …; v }\`): its tag, where it has a type.
+    if (n.type === 'ImplicitReturn' && !n.slotTag) {
+      const t = known(n.ty, heldTy(n.expr));
+      if (t !== undefined) n.slotTag = n.expr?.type === 'SelfValue' ? { kind: 'self', tag: selfSlotTag(actor) } : tagOf(ctx, t);
+    }
+    if (Array.isArray(n.forwardFields)) tagFields(ctx, n.forwardFields, actor, cells);
+    if (n.type === 'Function' || n.type === 'FunctionDecl') {
+      const fields = replyFieldsOf(n);
+      if (fields) {
+        tagFields(ctx, fields, actor, cells);
+        Object.defineProperty(n, 'replyFields', { value: fields, configurable: true, enumerable: false });
+      }
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && v && typeof v === 'object') walk(v, actor, cells);
+  };
+  for (const a of ast.actors || []) walk(a, a, new Map((a.stateVarDecls || []).map(d => [d.name, d])));
+  walk(ast.types, null, new Map());
+}

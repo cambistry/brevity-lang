@@ -5,7 +5,7 @@ import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
 import { findBinding, rustNameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
-import { isFn, members, isList, listElement } from '../../type_enc.js';
+import { isFn, members, isList, listElement, replyHoldsSeveral } from '../../type_enc.js';
 import { typeTag, typeText, classNameOf } from '../enc_names.js';
 import { declaredBind } from '../../ast.js';
 
@@ -1279,6 +1279,14 @@ fn bv_untuple(v: Value) -> Value {
         x => x,
     }
 }
+// A Tuple's tag in a slot: its shape, \`[T]\` reduced to \`T\` (src/slot_tags.js).
+#[allow(dead_code)]
+fn bv_reduce_ty(t: Value) -> Value {
+    match t {
+        Value::Array(mut a) if a.len() == 1 => a.remove(0),
+        t => t,
+    }
+}
 // A Tuple's tags, its shape, from its wire form: each value's own, the named ones' last.
 #[allow(dead_code)]
 fn bv_object_ty(v: &Value) -> Value {
@@ -1302,8 +1310,8 @@ fn bv_dyn(v: Value, t: Option<&Value>) -> Value {
 fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     // A value held with what it is (bv_dyn): its tag.
     if let Some(t) = v.own_tag() { return t; }
-    // A Tuple held as a Value: its values' tags, laid out as it is (bv_tuple_value).
-    if let Value::Tuple(_, t) = v { return (**t).clone(); }
+    // A Tuple held as a Value: its values' tags, laid out as it is (bv_tuple_value), \`[T]\` reduced.
+    if let Value::Tuple(_, t) = v { return bv_reduce_ty((**t).clone()); }
     let k = bv_as_kind(v);
     let pick = |kind: &str| m.iter().find(|e| e.0 == kind);
     let hit = pick(k.as_str())
@@ -1438,9 +1446,13 @@ export function rustTypeTag(t) {
 // The runtime tag of `valueExpr` (a Value), whose declared type `t` is a union or
 // `Anything`. Parenthesized so it sits in a `json!` as one expression.
 export function rustTyOf(t, valueExpr) {
-  const members = tyMembers(t, rustTypeTag, G.ctx.typeDecls)
-    .map(([k, tag]) => `(${JSON.stringify(k)}, ${JSON.stringify(typeof tag === 'string' ? tag : JSON.stringify(tag))})`).join(', ');
-  return `(bv_ty_of(&${valueExpr}, &[${members}]))`;
+  return rustTyOfMembers(tyMembers(t, rustTypeTag, G.ctx.typeDecls), valueExpr);
+}
+
+// The runtime tag of \`valueExpr\` (a Value), among \`members\` (src/codegen/ty_tags.js tyMembers).
+export function rustTyOfMembers(members, valueExpr) {
+  const each = members.map(([k, tag]) => `(${JSON.stringify(k)}, ${JSON.stringify(typeof tag === 'string' ? tag : JSON.stringify(tag))})`).join(', ');
+  return `(bv_ty_of(&${valueExpr}, &[${each}]))`;
 }
 
 // A slot's tag for a `json!`: the declared type's when it is one, else the value's
@@ -1681,8 +1693,10 @@ function holdAsValue(expr, held) {
 
 function toJsonValue(expr, brevityType) {
   if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr) || isInstanceSend(expr)) return expr;
-  // A Tuple is held as a BvObject or a Value; either is a Value here.
-  if (isTupleTy(brevityType)) return `bv_val(&(${expr}))`;
+  // A Tuple, held as a BvObject or a Value, is a Value here. One of several values keeps its tags
+  // beside its entries (bv_tuple_value), at every level: read again, it is a Tuple, never a List.
+  // A one-slot tuple is its slot (replyHoldsSeveral).
+  if (isTupleTy(brevityType)) return replyHoldsSeveral(brevityType) ? `bv_tuple_value(&(${expr}).bv_object())` : `bv_val(&(${expr}))`;
   // Element-returning list helpers always produce a Value (Value::Null on
   // out-of-range, Value::* otherwise). Inference reports the element's type
   // (Integer/Decimal/Text/...), but the runtime call already yields Value —

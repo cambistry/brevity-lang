@@ -12,6 +12,7 @@ import { flattenClasses } from './flatten_classes.js';
 import { nameClassCells } from './singleton_classes.js';
 import { nameFnArms } from './fn_arms.js';
 import { lowerCaptures } from './captures.js';
+import { tagSlots } from './slot_tags.js';
 
 // `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
 export function compileAst(ast, options, codegen, { flatten = false } = {}) {
@@ -32,6 +33,8 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     tagFunctions(ast);
     // What each function value captures.
     lowerCaptures(ast);
+    // Each reply slot's wire tag.
+    tagSlots(ast);
     return codegen(ast, options);
   });
 }

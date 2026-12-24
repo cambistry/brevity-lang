@@ -4,7 +4,6 @@ import { ownCellNames } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { replyFieldsOf } from '../../call_types.js';
 import { lambdaValue, lambdaArmRows, lambdaClassKey, ownFnArms } from '../send_scopes.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey, enclosingFnNames } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
@@ -13,11 +12,11 @@ import { markSendOperands } from '../send_operands.js';
 
 import { dependencyAddressing } from '../dep_address.js';
 import { classSites, singletonPaths } from '../class_sites.js';
-import { buildTypeTable, registryEntries } from '../type_table.js';
+import { registryEntries, typeTagContext } from '../type_table.js';
 import * as AST from '../../ast.js';
 import { wireLabel, selfAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
-import { paramTag, typeTag, typeText, classNameOf, valueFitType, hasType, dependencyAliases, envTypeOf, knownTy } from '../enc_names.js';
+import { paramTag, typeTag, typeText, classNameOf, valueFitType, hasType, envTypeOf, knownTy } from '../enc_names.js';
 import { _addr_quote as quoteToken } from '../wire_tokens.js';
 import { isOwnCallStatement } from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
@@ -143,7 +142,7 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
     const termRet = branchBody.find(s => s.type === 'Return');
     if (termRet) return makeRet(termRet.fields, scope);
     const last = branchBody[branchBody.length - 1];
-    if (isTail && last?.type === 'ImplicitReturn') return makeRet([{ expr: last.expr, ...(last.ty !== undefined && { ty: last.ty }), positional: true }], scope);
+    if (isTail && last?.type === 'ImplicitReturn') return makeRet([{ expr: last.expr, ...(last.ty !== undefined && { ty: last.ty }), slotTag: last.slotTag, positional: true }], scope);
     return null;
   }
 
@@ -1547,8 +1546,8 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const params = fnNode.params || [];
   const I = '    ';
   const lines = [];
-  // Its reply tagged as a function's is, when its type is known (src/call_types.js).
-  const replyFields = replyFieldsOf(fnNode);
+  // Its reply tagged as a function's is, when its type is known (src/slot_tags.js).
+  const replyFields = fnNode.replyFields;
   const replyTag = (replyFields && !lVarName?.endsWith('!') && genTyBody(ctx, replyFields, new Map(), {})) || 'null';
 
   // Destructure params from Tuple
@@ -2906,14 +2905,7 @@ export function codegenErlang(ast, options = {}) {
   // Every type this program knows, by the name the source uses for it, with
   // the address that identifies it (src/codegen/type_table.js). A service's
   // type is also known by its bare name, for what its document says.
-  ctx.typeTable = buildTypeTable(ast);
-  for (const info of Object.values(ast.crossModuleTypes || {})) {
-    const entry = [...ctx.typeTable.values()].find(e => e.name === info.name && e.authority === (info.path || ''));
-    if (entry && !ctx.typeTable.has(info.name)) ctx.typeTable.set(info.name, entry);
-  }
-  // The generator reads encoded types, so it finds a type by its address.
-  ctx.typeDecls = new Map([...ctx.typeTable.values()].map(e => [e.key, e]));
-  ctx.depAliases = dependencyAliases(ast);
+  Object.assign(ctx, typeTagContext(ast));
 
   // Include actors that inherit public functions from superclasses even if they have none of their own
   const activeNames = new Set(active.map(a => a.name).filter(Boolean));

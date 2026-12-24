@@ -2027,9 +2027,9 @@ list_to_json(L) when is_list(L) -> L.
 %% The tag for a value whose slot is declared as a union or 'Anything': the member
 %% the value is, else the value's own kind (a list: each element's). M is
 %% [{Kind, Tag}]; <<"*">> is a member taken when no other matches.
-%% A Tuple, held as its pair, is tagged with its shape (bv_object_ty_), never a name.
+%% A Tuple, held as its pair, is tagged with its shape (bv_object_ty_), [T] reduced to T, never a name.
 bv_ty_of({bv_dyn, _, T}, _) -> T;
-bv_ty_of({Pos, Named} = V, _) when is_list(Pos), is_list(Named) -> bv_object_ty_(V);
+bv_ty_of({Pos, Named} = V, _) when is_list(Pos), is_list(Named) -> bv_reduce_ty_(bv_object_ty_(V));
 bv_ty_of(V, M) ->
     K = bv_as_kind(V),
     Alt = case K of <<"Integer">> -> [<<"Float">>, <<"Decimal">>]; <<"null">> -> [<<"List">>]; _ -> [] end,

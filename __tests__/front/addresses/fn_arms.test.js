@@ -30,9 +30,9 @@ describe("a function value's address and arm", () => {
 
   it('is its path under the actor whose code holds it', () => {
     const at = (fn, name, actor = null) => printContract(functionIn(tree, fn, actor).body.find(s => s.name === name).value);
-    expect(at('two', 'g')).toEqual(':~two:g captures k Integer, each its own replies 1');
-    expect(at('@get', 'f', 'Box')).toEqual(':get:f replies 1');
-    expect(at('@go', 'inner')).toEqual(':go:inner replies 1');
+    expect(at('two', 'g')).toEqual(':~two:g captures k Integer, each its own replies 1, slots tagged "Integer"');
+    expect(at('@get', 'f', 'Box')).toEqual(':get:f replies 1, slots tagged "Integer"');
+    expect(at('@go', 'inner')).toEqual(':go:inner replies 1, slots tagged ["%t","List",["Integer"]]');
   });
 
   it("names each arm by its path, under its actor, with the function's type", () => {

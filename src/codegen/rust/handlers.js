@@ -2,7 +2,6 @@ import { boundAs } from '../../names.js';
 import { nameCounter } from '../../name_counters.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { bodyValue } from '../../return_shapes.js';
-import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
 import { armOf, lambdaValue } from '../send_scopes.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, knownTy } from '../enc_names.js';
@@ -45,9 +44,9 @@ import { enclosingFnNames } from '../fn_signature.js';
 
 // The names a class reads from the actors it's declared in, with their types.
 
-// A lambda's reply tagged as a function's is, when its type is known (src/call_types.js).
+// A lambda's reply tagged as a function's is, when its type is known (src/slot_tags.js).
 function lambdaReplyTag(fnNode) {
-  const fields = replyFieldsOf(fnNode);
+  const fields = fnNode.replyFields;
   const ty = fields ? genRustTyBody(fields, new Map(), new Set()) : null;
   return ty ? [`                ty_re = Some(${ty});`] : [];
 }

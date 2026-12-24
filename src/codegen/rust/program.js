@@ -196,8 +196,8 @@ ${arms.join('\n')}
 import { dependencyAddressing } from '../dep_address.js';
 import { classSites } from '../class_sites.js';
 import { _addr_join as joinTokens } from '../wire_tokens.js';
-import { buildTypeTable, registryEntries } from '../type_table.js';
-import { typeTag, hasType, envTypeOf, dependencyAliases, knownTy } from '../enc_names.js';
+import { registryEntries, typeTagContext } from '../type_table.js';
+import { typeTag, hasType, envTypeOf, knownTy } from '../enc_names.js';
 import { isFn } from '../../type_enc.js';
 import { addressToken, wireLabel, selfAddress } from '../wire_labels.js';
 import { _addr_quote as quoteToken } from '../wire_tokens.js';
@@ -3601,6 +3601,16 @@ fn bv_tags_at(t: &Value, at: &str, own_only: bool) -> Value {
     }
 }
 
+// A reply's or a Tuple's entry, by its tag: one of a Tuple's shape (its entries' tags, a map of the
+// named ones; never a \`%\` form) is that Tuple, held with its tags laid out beside it
+// (bv_tuple_value), so it is read again as a Tuple; any other, as a slot is.
+#[allow(dead_code)]
+fn bv_unwire_entry(tag: &Value, v: &Value) -> Value {
+    let shape = tag.is_object() || tag.as_array().is_some_and(|a| a.len() > 1 && !a.first().and_then(|h| h.as_str()).is_some_and(|h| h.starts_with('%')));
+    if !shape { return bv_unwire_slot(tag, v); }
+    let laid = if tag.is_object() { json!([tag]) } else { tag.clone() };
+    Value::Tuple(Box::new(bv_unwire_reply(v, tag)), Box::new(laid))
+}
 fn bv_unwire_reply(re: &Value, ty: &Value) -> Value {
     // A List, as the program holds it: each element by its tag.
     if bv_is_list_tag(ty) {
@@ -3611,9 +3621,10 @@ fn bv_unwire_reply(re: &Value, ty: &Value) -> Value {
     }
     match (re, ty) {
         (Value::Array(vs), Value::Array(ts)) => Value::Array(vs.iter().enumerate()
-            .map(|(i, v)| ts.get(i).map_or_else(|| v.clone(), |t| bv_unwire_slot(t, v))).collect()),
+            // A trailing map is the named ones' tags, not a Tuple's.
+            .map(|(i, v)| ts.get(i).map_or_else(|| v.clone(), |t| if t.is_object() && i + 1 == ts.len() { bv_unwire_slot(t, v) } else { bv_unwire_entry(t, v) })).collect()),
         (Value::Object(vs), Value::Object(ts)) => Value::Object(vs.iter()
-            .map(|(k, v)| (k.clone(), ts.get(k).map_or_else(|| v.clone(), |t| bv_unwire_slot(t, v)))).collect()),
+            .map(|(k, v)| (k.clone(), ts.get(k).map_or_else(|| v.clone(), |t| bv_unwire_entry(t, v)))).collect()),
         _ => re.clone(),
     }
 }
@@ -4701,14 +4712,7 @@ function codegenRust(ast, options = {}) {
   // Every type this program knows, by the name the source uses for it, with
   // the address that identifies it (src/codegen/type_table.js). A service's
   // type is also known by its bare name, for what its document says.
-  G.ctx.typeTable = buildTypeTable(ast);
-  for (const info of Object.values(ast.crossModuleTypes || {})) {
-    const entry = [...G.ctx.typeTable.values()].find(e => e.name === info.name && e.authority === (info.path || ''));
-    if (entry && !G.ctx.typeTable.has(info.name)) G.ctx.typeTable.set(info.name, entry);
-  }
-  // The generator reads encoded types, so it finds a type by its address.
-  G.ctx.typeDecls = new Map([...G.ctx.typeTable.values()].map(e => [e.key, e]));
-  G.ctx.depAliases = dependencyAliases(ast);
+  Object.assign(G.ctx, typeTagContext(ast));
   G.ctx.dependencyNames = new Set((ast.dependencies || []).map(d => d.name));
   // The services among them, which a typed bind asks for the type (`$as`); a header's param holds
   // a value, read as one (src/as_check.js).

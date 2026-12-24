@@ -3,17 +3,16 @@ import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
 import { heldTy, isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
-import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
 import { lambdaValue, lambdaArms, ownFnArms } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
-import { buildTypeTable, registryEntries } from '../type_table.js';
+import { registryEntries, typeTagContext } from '../type_table.js';
 import * as AST from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import { members as unionMembers } from '../../type_enc.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { typeText, dependencyAliases, envTypeOf, knownTy } from '../enc_names.js';
+import { typeText, envTypeOf, knownTy } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, intrinsicArm } from '../wire_labels.js';
 import { _addr_quote as quoteToken } from '../wire_tokens.js';
 import { fileOuterNames, hasOuterReads, outerNamesFor, unsubscribableNames } from '../../outer_reads.js';
@@ -1029,9 +1028,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
             : `\n        re = [${code}]; _ty_re = [_bvTyOf(re[0], [])];`;
       }
     }
-    // Its reply tagged as a function's is, when its type is known (src/call_types.js).
+    // Its reply tagged as a function's is, when its type is known (src/slot_tags.js).
     if (!silentLambda && fnNode.returnType !== '()' && !lVarName?.endsWith('!')) {
-      const fields = replyFieldsOf(fnNode);
+      const fields = fnNode.replyFields;
       const tag = fields ? genTyBody(ctx, fields) : null;
       if (tag !== null) block += `\n        _ty_re = ${tag};`;
     }
@@ -2621,14 +2620,7 @@ export function codegen(ast, options = {}) {
   // Every type this program knows, by the name the source uses for it, with
   // the address that identifies it (src/codegen/type_table.js). A service's
   // type is also known by its bare name, for what its document says.
-  ctx.typeTable = buildTypeTable(ast);
-  for (const info of Object.values(ast.crossModuleTypes || {})) {
-    const entry = [...ctx.typeTable.values()].find(e => e.name === info.name && e.authority === (info.path || ''));
-    if (entry && !ctx.typeTable.has(info.name)) ctx.typeTable.set(info.name, entry);
-  }
-  // The generator reads encoded types, so it finds a type by its address.
-  ctx.typeDecls = new Map([...ctx.typeTable.values()].map(e => [e.key, e]));
-  ctx.depAliases = dependencyAliases(ast);
+  Object.assign(ctx, typeTagContext(ast));
   ctx.actorNodes = new Map(active.filter(a => a.name).map(a => [a.name, a]));
   // A class reads its file actor's cells through it, and sends everything bound
   // outside itself through it too, so every class gets it.
