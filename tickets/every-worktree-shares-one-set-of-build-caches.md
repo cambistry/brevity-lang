@@ -87,3 +87,14 @@ Before readying again:
 2. Check that `git ls-files --others --exclude-standard rust erlang` shows nothing in the main
    checkout, and nothing in a worktree made by the old `ensureWorktree`.
 3. Ready it again. Only `.gitignore` changes, so tests aren't needed: `--test true`.
+
+### Answered (2026-12-23)
+
+1. `.gitignore` keeps `rust/cache`, `rust/w*/` and `erlang/w*/` beside `.cache/`, commented as a
+   checkout's own copies that `builds:leftovers` lists for deletion.
+2. `git ls-files --others` against the branch's `.gitignore`: nothing under `rust/` or `erlang/` in
+   the main checkout, nor in `a-group-s-address-from-outside-is-unhandled`,
+   `a-nullable-value-bound-to-a-non-null-type-is-unchecked` and
+   `rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire` (made by the
+   old `ensureWorktree`). The same check against `.cache/` alone lists `rust/cache`, `rust/w1…`.
+3. Readied with `--test true`: only `.gitignore` changed.
