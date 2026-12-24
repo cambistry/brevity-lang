@@ -1,6 +1,6 @@
 ---
 created: 2026-12-23
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/every-bind-takes-one-path
+commit: https://github.com/cambistry/brevity-lang/commit/1edd4c6279362fa01417cf6931c79b8fb7d40b3e
 ---
 # Every bind takes one path
 
