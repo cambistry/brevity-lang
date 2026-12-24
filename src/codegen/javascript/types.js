@@ -11,7 +11,7 @@ export function inferLiteralType(expr) {
     case 'FloatLiteral': return 'Float';
     case 'BoolLiteral': return 'Boolean';
     case 'NullLiteral': return null;
-    case 'TypeConstruction': return expr.typeNameEnc;
+    case 'TypeConstruction': return expr.ty;
     default: return undefined;
   }
 }

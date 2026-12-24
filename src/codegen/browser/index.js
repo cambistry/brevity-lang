@@ -1,4 +1,3 @@
-import { slotTy } from '../../shape_holds.js';
 // Browser target runner.
 //
 // All actor compilation and execution happens inside a real Chromium page
@@ -9,6 +8,7 @@ import { slotTy } from '../../shape_holds.js';
 import { codegen } from '../javascript/classes.js';
 import { callHarness, getHarness } from './harness.js';
 import { isList } from '../../type_enc.js';
+import { compileAst } from '../../compile_ast.js';
 import { wireStringify, wireParse } from '../wire_json.js';
 
 // Normalize BigInt values for test output consistency with JSON-based targets.
@@ -29,15 +29,17 @@ function normalizeBigInts(val) {
 // numbers' lexemes as each target reads them (wire_json.js). A List arg is made its cells there.
 const toWire = (v, list = false) => (v === undefined ? v : { wire: wireStringify(v), list });
 
-function resolveConstructorArgs(ctx, source, constructorArgs) {
+function resolveConstructorArgs(ctx, source, constructorArgs, compileOptions = {}) {
   if (constructorArgs == null) return [];
-  const { ast } = ctx.extract(source);
-  const fileActor = (ast.actors || []).find(a => !a.name);
+  // The file's params as the front end types them (src/compile_ast.js), as codegen gets them.
+  const { ast } = ctx.extract(source, { remotes: compileOptions.remotes });
+  const tree = compileAst(ast, compileOptions, (t) => t);
+  const fileActor = (tree.actors || []).find(a => !a.name);
   const params = fileActor?.initParams || [];
   if (Array.isArray(constructorArgs)) {
-    return constructorArgs.map((v, i) => toWire(v, isList(params[i]?.typeEnc)));
+    return constructorArgs.map((v, i) => toWire(v, isList(params[i]?.ty)));
   }
-  return params.map(p => toWire(constructorArgs[p.key || p.name], isList(slotTy(p))));
+  return params.map(p => toWire(constructorArgs[p.key || p.name], isList(p.ty)));
 }
 
 // An actor in the page. Its posts reach Node only on a round-trip, so `refresh`
@@ -86,13 +88,13 @@ export default {
     },
 
     async createActor(ctx, source, { compileOptions = {}, constructorArgs = null } = {}) {
-      const args = resolveConstructorArgs(ctx, source, constructorArgs);
+      const args = resolveConstructorArgs(ctx, source, constructorArgs, compileOptions);
       const id = await callHarness('createActor', { source, compileOptions, args });
       return liveActor(id);
     },
 
     async compileActor(ctx, source, { compileOptions = {}, constructorArgs = null } = {}) {
-      const args = resolveConstructorArgs(ctx, source, constructorArgs);
+      const args = resolveConstructorArgs(ctx, source, constructorArgs, compileOptions);
       const compiledId = await callHarness('compileActor', { source, compileOptions });
       return {
         async spawn() {

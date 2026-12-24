@@ -33,7 +33,7 @@ const TYPER_MODULES = new Set(['type_infer.js', 'typing.js', 'return_shapes.js',
 const NOT_TYPERS = new Set([
   'bodyValue', 'bodied', 'withTailReply', // a body's last line; a lambda as one with a body
   'isFunctionValue', 'isOneValue', // read `functionValue`, which the front end set
-  'withoutNull', 'nullableElement', // a type's algebra
+  'withoutNull', 'nullableElement', 'collapse', // a type's algebra (`collapse`, an entry list as one value)
   'readRemote', // a remote's document, emitted as data
 ]);
 
@@ -228,10 +228,10 @@ const TYPER_FNS = new Set(['assignable.js:literalsType', 'assignable.js:assignab
 
 // The ticket each kind of place is removed by, for a place the allowlist hasn't named.
 export const TICKETS = {
-  field: 'ty-is-the-one-type-field',
-  anything: 'ty-is-the-one-type-field',
+  field: 'an-anything-tag-left-in-a-runtime-is-each-decided',
+  anything: 'an-anything-tag-left-in-a-runtime-is-each-decided',
   typer: 'the-front-end-types-once',
-  helper: 'ty-is-the-one-type-field',
+  helper: 'an-anything-tag-left-in-a-runtime-is-each-decided',
   read: (name) => UNCONTRACTED[name],
 };
 const ticketFor = (kind) => { const [k, name] = kind.split(':'); const t = TICKETS[k]; return typeof t === 'function' ? t(name) : t; };

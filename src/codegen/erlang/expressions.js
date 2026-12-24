@@ -10,11 +10,11 @@ import { erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOp } from './
 import { domNewTy } from '../dom_new_ty.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { nameCounter } from '../../name_counters.js';
-import { fnAddressOf, fnValueForm } from '../fn_signature.js';
+import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
 import { isFn, fnReply, members, isList, listElement } from '../../type_enc.js';
-import { typeText, classNameOf, leadsWithList, classOfNullable, ownClassNamed } from '../enc_names.js';
+import { typeText, classNameOf, leadsWithList, classOfNullable, ownClassNamed, knownTy } from '../enc_names.js';
 import { _plover_join as joinAddress, _plover_quote as quoteToken } from '../plover_tokens.js';
 import { argForParam } from '../../call_args.js';
 import {
@@ -28,8 +28,8 @@ import {
   erlSlotTag,
   erlTypeTag,
 } from './types.js';
-import { isFunctionValue, isOneValue, oneTy } from '../../type_infer.js';
-import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
+import { isFunctionValue, isOneValue, withoutNull } from '../../type_infer.js';
+import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy, oneValueTy } from '../../shape_holds.js';
 import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
@@ -58,7 +58,7 @@ function erlDomHostAddr(ctx, tag) {
 // JS/Rust arg paths. See notes/type-authority-address-tags-2026-10-26.
 function erlArgHelpers(ctx, typeEnv, sCtx) {
   const argType = a => {
-    if (a.typeNameEnc !== undefined) return a.typeNameEnc;
+    if (a.ty !== undefined) return a.ty;
     if (a.expr) return (typeEnv ? heldTy(a.expr) : undefined) ?? inferLiteralType(a.expr);
     return typeEnv ? nameTy(a) : undefined;
   };
@@ -156,7 +156,7 @@ function erlSetTarget(ctx, name) {
 // ('silent' | 'callback' | 'value'); null otherwise.
 export function refFieldInvocationErl(ctx, objExpr, rawName) {
   let t;
-  if (objExpr?.type === 'TypeConstruction') t = objExpr.typeNameEnc;
+  if (objExpr?.type === 'TypeConstruction') t = objExpr.ty;
   else if (objExpr?.type === 'Identifier' && nameTy(objExpr) !== undefined) t = nameTy(objExpr);
   else t = heldTy(objExpr);
   const decl = ctx.typeDecls?.get(t) ?? null;
@@ -165,8 +165,8 @@ export function refFieldInvocationErl(ctx, objExpr, rawName) {
   const field = decl.fields?.some(ff => ff.name === rawName) || !rawName.endsWith('!') ? rawName : rawName.slice(0, -1);
   const f = decl.fields?.find(ff => ff.name === field);
   if (!f) return null;
-  if (!isFn(f.paramTypeEnc)) return { field, discipline: 'value' };
-  return { field, discipline: fnReply(f.paramTypeEnc) === 'silent' ? 'silent' : 'callback' };
+  if (!isFn(f.ty)) return { field, discipline: 'value' };
+  return { field, discipline: fnReply(f.ty) === 'silent' ? 'silent' : 'callback' };
 }
 
 // Erlang expression reading the address a reference field holds (a binary).
@@ -281,7 +281,7 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
     return `begin
         Set_v_${n}_ = ${v},
         Set_seq_${n}_ = bv_next_seq_(),
-        bv_put_request_(bv_wire_out_(bv_op_msg_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}${s.waits ? '' : '.'}">>], <<"to">> => bv_to_addr_(${addr})${erlFrom(ctx)}, <<"ty">> => ${erlSlotTag(ctx, s.args[0].typeNameEnc, `Set_v_${n}_`)}}))),${s.waits ? `
+        bv_put_request_(bv_wire_out_(bv_op_msg_(#{<<"id">> => integer_to_binary(Set_seq_${n}_), <<"op">> => [[Set_v_${n}_], <<"${wireOp}${s.waits ? '' : '.'}">>], <<"to">> => bv_to_addr_(${addr})${erlFrom(ctx)}, <<"ty">> => ${erlSlotTag(ctx, s.args[0].ty, `Set_v_${n}_`)}}))),${s.waits ? `
         await_response_(integer_to_binary(Set_seq_${n}_)),` : ''}
         ok
     end`;
@@ -310,9 +310,9 @@ function erlDynArgsOf(ctx, decl, nodes, codes) {
 }
 // One arg, for its param: held as what it is where the param is Anything or a union.
 function erlDynArgOf(ctx, param, node, code) {
-  if (!param || !isDynamicTy(param.typeEnc)) return code;
+  if (!param || !isDynamicTy(param.ty)) return code;
   if (node?.type === 'FnRef' && ctx.actorFnNames.has(node.name)) {
-    return `{bv_dyn, ${erlRootedFn(ctx, fnAddressOf(node.name))}, ${erlJson(fnValueForm(ctx.actorFns, node.name))}}`;
+    return `{bv_dyn, ${erlRootedFn(ctx, fnAddressOf(node.name))}, ${erlJson(fnValueTy(ctx.actorFns, node.name))}}`;
   }
   const t = heldTy(node);
   if (t === 'Blob') return `bv_dyn_(${code}, <<"Blob">>)`;
@@ -329,11 +329,11 @@ export function erlCallArgTyped(ctx, pos, named = []) {
   if (pos.length === 0 && named.length === 0) return '#{}';
   const binds = [];
   const slot = ([node, code]) => {
-    const t = node && Object.hasOwn(node, 'ty') ? node.ty : node?.type === 'Function' ? undefined : heldTy(node) ?? inferLiteralType(node);
+    const t = node && Object.hasOwn(node, 'ty') ? node.ty : heldTy(node) ?? inferLiteralType(node);
     if (t !== undefined && !isDynamicTy(t) && !isTupleTy(t)) return [code, erlSlotTag(ctx, t, null)];
     const v = `CallArg${erlArgSeq.next()}_`;
     binds.push(`${v} = ${code}`);
-    return [v, erlSlotTag(ctx, t ?? 'Anything', v)];
+    return [v, erlSlotTag(ctx, knownTy(t), v)];
   };
   const ps = pos.map(slot);
   const ns = named.map(([k, node, code]) => [k, ...slot([node, code])]);
@@ -376,12 +376,16 @@ function packTyped(ctx, expr, code) {
   return t !== undefined && t !== null && !isTupleTy(t) && !isDynamicTy(t) ? `bv_object_typed_(${code}, ${erlSlotTag(ctx, t, null)})` : `bv_object_pack(${code})`;
 }
 
+// A list's element type, as its \`ty\` has it (a nullable list's, where it's a list).
+const elementOf = (list) => { const t = withoutNull(heldTy(list)); return isList(t) ? listElement(t) : undefined; };
+
 // A List function's call of its function on its values: the reply's one value, read from its
 // values as they come when the function's reply is known to be one positional value.
 // \`args\`: the values' code, a list, or names joined by commas.
 // \`tys\`: the values' types, one each (an element's the list's element type), which tag the call as
 // the values' own: the call is tagged by them, not by what the values look like.
 function erlEachCall(ctx, fnExpr, to, args, tys) {
+  if (!tys || tys.length !== (typeof args === 'string' ? args.split(/,\s*/) : args).length) throw new Error('internal: a List function\'s call with no type for each value');
   if (typeof args === 'string') args = args.split(/,\s*/);
   const callArg = erlCallArgTyped(ctx, args.map((code, i) => [{ ty: tys?.[i] }, code]));
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
@@ -456,7 +460,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'Fail') return `erlang:error({bv_as, ${erlString(expr.reason)}})`;
   if (expr.type === 'FnReplay') return erlFnReplay(ctx, expr.name);
   if (expr.type === 'CellNotify') {
-    const lines = erlCellNotifyLines(ctx, expr.cell, expr.cellTypeEnc, '    ', `N${ctx.ephCounter++}`, expr.label ?? '@' + expr.cell);
+    const lines = erlCellNotifyLines(ctx, expr.cell, expr.ty, '    ', `N${ctx.ephCounter++}`, expr.label ?? '@' + expr.cell);
     return `begin\n${lines.join('\n')}\n    ok\nend`;
   }
 
@@ -628,7 +632,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // field key. Positional args fill the positional fields in order; a
     // trailing `NamedArgsBag` fills the named fields by name. Fields not
     // provided are omitted, so absent optionals read as null.
-    const decl = ctx.typeDecls?.get(expr.typeNameEnc);
+    const decl = ctx.typeDecls?.get(expr.ty);
     const fields = decl?.fields ?? [];
     const positional = expr.args.filter(a => a?.type !== 'NamedArgsBag');
     const namedBag = expr.args.find(a => a?.type === 'NamedArgsBag');
@@ -650,7 +654,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
         fieldPairs.push(`${erlString(f.name)} => ${fieldValue(named[f.name])}`);
       }
     }
-    const head = `${erlString('__type')} => ${erlString(decl?.key ?? typeText(expr.typeNameEnc, ctx.depAliases))}`;
+    const head = `${erlString('__type')} => ${erlString(decl?.key ?? typeText(expr.ty, ctx.depAliases))}`;
     return `#{${head}${fieldPairs.length ? ', ' + fieldPairs.join(', ') : ''}}`;
   }
 
@@ -671,7 +675,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const w = erlString(wireLabel(expr.name));
     const owner = expr.outerClass ? erlString(expr.outerClass) : 'undefined';
     // Tagged with the cell's type, which a base in another file checks.
-    const t = expr.outerTypeEnc;
+    const t = expr.ty;
     const tag = t !== undefined && !isDynamicTy(t) ? erlJson(erlTypeTag(ctx, t)) : 'undefined';
     if (expr.ctxCell && ctx.inBlock) return `bv_ctx_set_(${w}, ${genExpr(ctx, expr.value, typeEnv, sCtx)}, ${!!expr.outerBase}, ${owner}, ${tag})`;
     // Its value as a call's arg, with the cell's tag: one value, its tag alone.
@@ -683,7 +687,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const pos = expr.args.filter(a => a.positional);
     const named = expr.args.filter(a => !a.positional);
     const items = [...pos.map(a => genExpr(ctx, a.value, typeEnv, sCtx)), ...(named.length ? [`#{${named.map(a => `${erlString(a.key)} => ${genExpr(ctx, a.value, typeEnv, sCtx)}`).join(', ')}}`] : [])];
-    const tyOf = (a) => erlString(a.typeEnc === undefined ? 'Anything' : typeText(a.typeEnc, ctx.depAliases));
+    const tyOf = (a) => erlString(typeText(knownTy(a.ty), ctx.depAliases));
     const tys = [...pos.map(tyOf), ...(named.length ? [`#{${named.map(a => `${erlString(a.key)} => ${tyOf(a)}`).join(', ')}}`] : [])];
     // One value's tag alone.
     const ty = tys.length === 1 ? tys[0] : `[${tys.join(', ')}]`;
@@ -1017,7 +1021,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // A Blob, held as one (bv_blob_): its type says what it is, which its binary can't.
     const inner = heldTy(expr.expr) === 'Blob' ? `bv_blob_(${code})` : code;
     const isCall = expr.expr.type === 'FunctionCallExpr' || expr.expr.type === 'DotCallExpr' || expr.expr.type === 'DotAccessExpr';
-    return `bv_as(${isCall ? `bv_object_one(bv_object_pack(${inner}))` : inner}, ${erlAsDesc(expr.desc)}, ${erlString(typeText(expr.typeNameEnc, ctx.depAliases))})`;
+    return `bv_as(${isCall ? `bv_object_one(bv_object_pack(${inner}))` : inner}, ${erlAsDesc(expr.desc)}, ${erlString(typeText(expr.ty, ctx.depAliases))})`;
   }
 
   if (expr.type === 'DecimalLiteral') {
@@ -1060,7 +1064,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // A cell typed with a class of this file holds one of its actors' pids: its own
     // cell, or one of an actor it's declared in (src/outer_reads.js).
     if (dotObjName && !heldHere(ctx, expr.object) && !holdsAddress(ctx, expr.object)) {
-      const t = expr.object.outer ? expr.object.outerTypeEnc
+      const t = expr.object.outer ? expr.object.ty
         : (ctx.stateVarNames?.has(dotObjName) ? ctx.stateVarTypeEnv?.get(dotObjName) : undefined);
       if (ctx.actorInfo?.has(classNameOf(t))) return genErlRefCellSelfDispatch(ctx, expr, typeEnv, sCtx);
     }
@@ -1069,7 +1073,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       (expr.object.type === 'Identifier' && sCtx?.childActorRefs?.has(expr.object.name)));
     if (isChild) return genChildDotCallAwait(ctx, expr, typeEnv, sCtx);
     // Wrapped child param: state var holding a child actor name atom
-    const isWrappedChild = !isRemote && dotObjName && ctx.stateVarNames.has(dotObjName) && ctx.stateVarTypeEnv.get(dotObjName) === 'Anything';
+    const isWrappedChild = !isRemote && dotObjName && ctx.stateVarNames.has(dotObjName) && (ctx.stateVarTypeEnv.get(dotObjName) === 'Anything' || !!ctx.coercedCells?.has(dotObjName));
     if (isWrappedChild) {
       const childRef = `get(${erlStateKey(ctx, dotObjName)})`;
       const method = erlString(memberOp(expr.method));
@@ -1164,16 +1168,14 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     // field names. Absent fields read as the atom null. Slice 10 extends
     // this to RefRead: type-valued state cells (`coords *Point`).
     const objStaticType = (() => {
-      if (expr.object?.type === 'TypeConstruction') return expr.object.typeNameEnc;
-      // A call's reply read as its type (src/as_check.js), or a field of a known type.
-      if (expr.object?.type === 'AsExpr') return expr.object.typeNameEnc;
-      // A value read as a type in place (\`(List.at(cs, 0) as Column).slug\`).
-      if (expr.object?.attestedAsEnc !== undefined) return expr.object.attestedAsEnc;
-      if (expr.object?.type === 'DotAccessExpr' && oneTy(expr.object) !== undefined) return oneTy(expr.object);
+      if (expr.object?.type === 'TypeConstruction') return expr.object.ty;
+      // A value read as its type (src/as_check.js: a call's reply, `(List.at(cs, 0) as Column).slug`).
+      if (expr.object?.type === 'AsExpr') return expr.object.ty;
+      if (expr.object?.type === 'DotAccessExpr' && oneValueTy(expr.object) !== undefined) return oneValueTy(expr.object);
       if (expr.object?.type === 'Identifier' && nameTy(expr.object) !== undefined) return nameTy(expr.object);
       if (expr.object?.type === 'RefRead') {
         const decl = (ctx.stateVarDecls || []).find(d => d.name === expr.object.name);
-        if (decl?.typeNameEnc !== undefined) return decl.typeNameEnc;
+        if (decl?.ty !== undefined) return decl.ty;
         if (nameTy(expr.object) !== undefined) return nameTy(expr.object);
       }
       return undefined;
@@ -1315,7 +1317,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     (expr.object.type === 'Identifier' && sCtx?.childActorRefs?.has(expr.object.name)));
   if (isChild) return genChildDotCallAwait(ctx, expr, typeEnv, sCtx);
   // Wrapped child param: dispatch through child_dispatch
-  const isWrappedChild = !isRemote && objName && ctx.stateVarNames.has(objName) && ctx.stateVarTypeEnv.get(objName) === 'Anything';
+  const isWrappedChild = !isRemote && objName && ctx.stateVarNames.has(objName) && (ctx.stateVarTypeEnv.get(objName) === 'Anything' || !!ctx.coercedCells?.has(objName));
   if (isWrappedChild) {
     const childRef = `get(${erlStateKey(ctx, objName)})`;
     const method = erlString(memberOp(expr.method));
@@ -1814,9 +1816,10 @@ function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames
       const label = inline ? null : erlGenLambdaArgLabel(ctx, e.fn, typeEnv, sCtx);
       const ix = takesIndex(e);
       const [item, ixed] = ix ? ['Item_, Ix_', '_ix'] : ['Item_', ''];
-      if (e.type === 'OverExpr') return `brevity_map${ixed}(${list}, ${fn ?? `fun(${item}) -> ${erlEachCall(ctx, e.fn, label, item)} end`})`;
+      const el = elementOf(e.collection);
+      if (e.type === 'OverExpr') return `brevity_map${ixed}(${list}, ${fn ?? `fun(${item}) -> ${erlEachCall(ctx, e.fn, label, item, ix ? [el, 'Integer'] : [el])} end`})`;
       const [params, args] = ix ? ['Item_, Acc_, Ix_', 'Acc_, Item_, Ix_'] : ['Item_, Acc_', 'Acc_, Item_'];
-      const step = fn ? `fun(${params}) -> (${fn})(${args}) end` : `fun(${params}) -> ${erlEachCall(ctx, e.fn, label, args)} end`;
+      const step = fn ? `fun(${params}) -> (${fn})(${args}) end` : `fun(${params}) -> ${erlEachCall(ctx, e.fn, label, args, ix ? [heldTy(e), el, 'Integer'] : [heldTy(e), el])} end`;
       return e.initial ? `brevity_foldl${ixed}(${list}, ${genInnerExpr(e.initial)}, ${step})` : `brevity_foldl1${ixed}(${step}, ${list})`;
     }
     // An exit to a `catch` around this fun: its tagged throw (genErlCatchStatement).
@@ -2040,7 +2043,7 @@ function erlCallValue(ctx, v, args) {
 function genOverExpr(ctx, expr, typeEnv, sCtx) {
   const list = erlListOf(expr.collection, genExpr(ctx, expr.collection, typeEnv, sCtx));
   // Each element's type, the list's, which tags the call on it.
-  const elementTy = (() => { const t = heldTy(expr.collection); return isList(t) ? listElement(t) : undefined; })();
+  const elementTy = elementOf(expr.collection);
   // Special-case: lambda body is a single DotCallExpr on the iteration
   // param (`|p| { p.method() }` shape). At runtime each item may be an
   // Erlang Pid (spawn-needing actor instance) — dispatch via direct
@@ -2092,7 +2095,7 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
     const item = takesIndex(expr) ? 'Item_, Ix_' : 'Item_';
-    fn = `fun(${item}) -> ${erlEachCall(ctx, expr.fn, label, item, [elementTy, 'Integer'])} end`;
+    fn = `fun(${item}) -> ${erlEachCall(ctx, expr.fn, label, item, takesIndex(expr) ? [elementTy, 'Integer'] : [elementTy])} end`;
   } else {
     fn = genExpr(ctx, expr.fn, typeEnv, sCtx);
   }
@@ -2103,7 +2106,7 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
 function genReduceExpr(ctx, expr, typeEnv, sCtx) {
   const list = erlListOf(expr.collection, genExpr(ctx, expr.collection, typeEnv, sCtx));
   // Each element's type, the list's, which tags the call on it.
-  const elementTy = (() => { const t = heldTy(expr.collection); return isList(t) ? listElement(t) : undefined; })();
+  const elementTy = elementOf(expr.collection);
   const ix = takesIndex(expr);
   let fn;
   if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) {
@@ -2137,11 +2140,12 @@ function genSortByExpr(ctx, expr, typeEnv, sCtx) {
   const list = erlListOf(expr.list, genExpr(ctx, expr.list, typeEnv, sCtx));
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
   const args = expr.byKey ? ['X_'] : ['A_', 'B_'];
+  const tys = args.map(() => elementOf(expr.list));
   let call;
-  if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args);
+  if (expr.fn.type === 'FnRef' && ctx.actorFnNames.has(expr.fn.name)) call = erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), args, tys);
   else if (expr.fn.type === 'FnRef' && ctx.lambdaVarNames.has(expr.fn.name)) call = `${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${send}(${genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx)}, ${erlCallArg(args)}))`;
   else if (expr.fn.type === 'FnRef') call = erlCallValue(ctx, erlVarName(expr.fn.name), args);
-  else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = erlEachCall(ctx, expr.fn, erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx), args);
+  else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) call = erlEachCall(ctx, expr.fn, erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx), args, tys);
   else call = `(${genExpr(ctx, expr.fn, typeEnv, sCtx)})(${args.join(', ')})`;
   if (expr.byKey) return `[V_ || {_, V_} <- lists:keysort(1, [{(fun(X_) -> ${call} end)(X_), X_} || X_ <- ${list}])]`;
   return `lists:sort(fun(A0_, B0_) -> not is_truthy((fun(A_, B_) -> ${call} end)(B0_, A0_)) end, ${list})`;
@@ -2281,7 +2285,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
     if (e.type === 'AsExpr') {
       const isCall = e.expr.type === 'FunctionCallExpr' || e.expr.type === 'DotCallExpr' || e.expr.type === 'DotAccessExpr';
       const inner = genInner(e.expr);
-      return `bv_as(${isCall ? `bv_object_one(bv_object_pack(${inner}))` : inner}, ${erlAsDesc(e.desc)}, ${erlString(typeText(e.typeNameEnc, ctx.depAliases))})`;
+      return `bv_as(${isCall ? `bv_object_one(bv_object_pack(${inner}))` : inner}, ${erlAsDesc(e.desc)}, ${erlString(typeText(e.ty, ctx.depAliases))})`;
     }
     // Fall back to outer genExpr for complex expressions
     return genExpr(ctx, e, blockEnv, blockCtx);

@@ -2,7 +2,7 @@ import { localNames } from '../local_names.js';
 // types.js — Pure helpers and type utilities for Rust codegen
 import { INT_TYPE, intFromValue, intToValue, isIntValue } from './int_repr.js';
 import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
-import { findBinding, rustNameTy, isTupleTy, holdsTuple, bindTy, slotTy } from '../../shape_holds.js';
+import { findBinding, rustNameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
@@ -1501,7 +1501,7 @@ export function holdsAddress(node) {
 }
 
 // The actor's cells, typed as declared.
-export const cellNames = () => new Set((G.ctx.stateVarDecls || []).filter(d => d.typeNameEnc !== undefined).map(d => d.name));
+export const cellNames = () => new Set((G.ctx.stateVarDecls || []).filter(d => d.ty !== undefined).map(d => d.name));
 
 // The names a body's scope holds: those it's given (\`base\`: the actor's cells, a lambda's
 // captures), its params, a rest param among them, and the names it binds, a local function too.
@@ -1518,7 +1518,7 @@ function inferLiteralType(expr) {
     case 'FloatLiteral': return 'Float';
     case 'BoolLiteral': return 'Boolean';
     case 'NullLiteral': return null;
-    case 'TypeConstruction': return expr.typeNameEnc;
+    case 'TypeConstruction': return expr.ty;
     case 'PresenceCheck': return 'Boolean';
     default: return undefined;
   }
@@ -1649,6 +1649,19 @@ const jsonOf = (expr) => `json!(${expr.startsWith('{') ? `(${expr})` : expr})`;
 // A call on an instance, sent and waited on (\`{ let _inst = …; …_dispatch_at(…) }\`): its reply, a Value.
 const isInstanceSend = (expr) => /^\{ let _inst = [\s\S]*_dispatch_at\([^;]*\) \}$/.test(expr);
 
+// What Rust holds, of a Rust type the codegen doesn't name (a Value, or a native it didn't track),
+// as a Value: bv_val takes either. A local is read, not moved: it may be read again after.
+function anyAsValue(expr) {
+  return /^[A-Za-z_]\w*$/.test(expr) ? `bv_val(${expr}.clone())` : `bv_val(${expr})`;
+}
+
+// A value as a Value, by what Rust holds it as: \`held\`, the type whose native it is where the
+// codegen knows one (rustNameTy, a literal's), else whatever it is (UNTRACKED: anyAsValue).
+const UNTRACKED = Symbol('untracked');
+function holdAsValue(expr, held) {
+  return toJsonValue(expr, held === undefined ? UNTRACKED : held);
+}
+
 function toJsonValue(expr, brevityType) {
   if (isFieldRead(expr) || isFnValueCall(expr) || isReduceFold(expr) || isInstanceSend(expr)) return expr;
   // A Tuple is held as a BvObject or a Value; either is a Value here.
@@ -1696,10 +1709,7 @@ function toJsonValue(expr, brevityType) {
     return jsonOf(expr);
   }
   if (brevityType === undefined) throw new Error('internal: a value reached rust codegen with no type');
-  if (brevityType === 'Anything') {
-    // A local is read, not moved: it may be read again after.
-    return /^[A-Za-z_]\w*$/.test(expr) ? `bv_val(${expr}.clone())` : `bv_val(${expr})`;
-  }
+  if (brevityType === 'Anything' || brevityType === UNTRACKED) return anyAsValue(expr);
   // A local of any other type (an actor's address, a function's) is read, not moved, too.
   return /^[A-Za-z_]\w*$/.test(expr) ? `${expr}.clone()` : expr;
 }
@@ -1712,7 +1722,7 @@ function resolveVarExpr(name) {
 }
 
 function isFunctionArg(arg) {
-  return arg.type === 'Function' || arg.expr?.type === 'Function' || isFn(arg.typeEnc);
+  return arg.type === 'Function' || arg.expr?.type === 'Function' || isFn(arg.ty);
 }
 
 function isFunctionOnlyConstructor(node) {
@@ -1762,7 +1772,7 @@ function outerRead(expr) {
     : `self.outer_read(${expr.outerLevel ?? 1}, ${JSON.stringify(wireLabel(expr.name))})`;
   // A ref read is a Value here, as a class's own cell is.
   if (expr.type === 'RefRead') return read;
-  return `(${convertFromValue(read, expr.outerTypeEnc ?? G.ctx.outerTypes?.get(expr.name))})`;
+  return `(${convertFromValue(read, expr.ty ?? G.ctx.outerTypes?.get(expr.name))})`;
 }
 
 // A cell's write of \`val\` (its Rust expression), of type \`t\`: a Tuple keeps its tags beside
@@ -1803,8 +1813,8 @@ function findRsAsClauseMatch(targetType, actorName) {
   if (classNameOf(targetType) === actorName) return null;
   // `targetType` and each clause's are encoded.
   for (const clause of info.asClauses) {
-    if (!clause.negated && clause.targetTypeEnc === targetType) return clause;
-    if (clause.negated && clause.targetTypeEnc !== targetType) return clause;
+    if (!clause.negated && clause.ty === targetType) return clause;
+    if (clause.negated && clause.ty !== targetType) return clause;
   }
   return null;
 }
@@ -2034,14 +2044,14 @@ function needsObject(actor) {
 function fnReturnsFunction(fn) {
   const reply = fn.body.find(s => s.type === 'Reply');
   if (!reply) return false;
-  return reply.fields.some(f => f.typeEnc === 'Function' || isFn(f.typeEnc));
+  return reply.fields.some(f => f.ty === 'Function' || isFn(f.ty));
 }
 
 // A function value given to the actor may be another actor's: a call through it waits for
 // that actor's reply (bv_call_fn).
 const isFnTy = (t) => t === 'Function' || (Array.isArray(t) && t[0] === '%f');
-const takesFnValues = (actor) => (actor.functions || []).some(f => (f.params || []).some(p => isFnTy(slotTy(p))))
-  || (actor.stateVarDecls || []).some(d => isFnTy(d.typeEnc ?? d.typeNameEnc));
+const takesFnValues = (actor) => (actor.functions || []).some(f => (f.params || []).some(p => isFnTy(p.ty)))
+  || (actor.stateVarDecls || []).some(d => isFnTy(d.ty));
 
 function needsDotCallAwait(actor) {
   if (takesFnValues(actor)) return true;
@@ -2072,7 +2082,7 @@ function classRefersToSelf(actor) {
   const own = (t) => (typeof t === 'string' ? classNameOf(t) === actor.name && t.includes(':')
     : Array.isArray(t) ? t.some(own) : t !== null && typeof t === 'object' && Object.values(t).some(own));
   for (const p of (actor.initParams || [])) {
-    if (own(slotTy(p))) return true;
+    if (own(p.ty)) return true;
   }
   const decls = [
     ...(actor.constructorBody || []),
@@ -2105,5 +2115,5 @@ function classRefersToSelf(actor) {
 
 export {
   TYPE_MEMBER_OF_FN, TAG_MATCHES_FN, MATCH_TYPES_FN, MATCH_TYPES_POSITIONAL_FN, RUST_OBJECT_PREAMBLE, RUST_WIRE_HELPERS, BV_TY_OF_FN,
-  RUST_KEYWORDS, outerRead, scopeNames, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, resolveVarExpr, isFunctionArg, isFunctionOnlyConstructor, createRustContext, rsStore, stateKey, cellInsert, findRsAsClauseMatch, findFreeVarsSimple, substituteCaptures, analyzeFunctions, findMutableVars, needsJsonWrap, convertBranchExpr, isBoolExpr, forceJsonWrap, needsObject, fnReturnsFunction, needsDotCallAwait, classNeedsSpawnedInstances, classRefersToSelf,
+  RUST_KEYWORDS, outerRead, scopeNames, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, holdAsValue, resolveVarExpr, isFunctionArg, isFunctionOnlyConstructor, createRustContext, rsStore, stateKey, cellInsert, findRsAsClauseMatch, findFreeVarsSimple, substituteCaptures, analyzeFunctions, findMutableVars, needsJsonWrap, convertBranchExpr, isBoolExpr, forceJsonWrap, needsObject, fnReturnsFunction, needsDotCallAwait, classNeedsSpawnedInstances, classRefersToSelf,
 };

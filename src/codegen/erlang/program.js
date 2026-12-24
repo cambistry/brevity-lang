@@ -6,7 +6,7 @@ import { wireDefault } from '../../type_defaults.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { lambdaValue, lambdaArmRows, lambdaClassKey, ownFnArms } from '../send_scopes.js';
-import { inspectableFunctions, fnValueForm, fnAddress, fnKey, enclosingFnNames } from '../fn_signature.js';
+import { inspectableFunctions, fnValueTy, fnAddress, fnKey, enclosingFnNames } from '../fn_signature.js';
 import { isInstance } from '../../type_enc.js';
 import { markSendOperands } from '../send_operands.js';
 // ── Program-level codegen for Erlang ─────────────────────────────────────────
@@ -16,8 +16,8 @@ import { classSites, singletonPaths } from '../class_sites.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
 import * as AST from '../../ast.js';
 import { wireLabel, selfAddress } from '../wire_labels.js';
-import { publicLabel, replyTy } from '../../singleton_classes.js';
-import { paramTag, typeTag, typeText, classNameOf, valueFitType, hasType, dependencyAliases, envTypeOf, orAny } from '../enc_names.js';
+import { publicLabel } from '../../singleton_classes.js';
+import { paramTag, typeTag, typeText, classNameOf, valueFitType, hasType, dependencyAliases, envTypeOf, knownTy } from '../enc_names.js';
 import { _plover_quote as quoteToken } from '../plover_tokens.js';
 import { isOwnCallStatement } from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
@@ -27,7 +27,7 @@ import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
 import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey } from './expressions.js';
-import { heldTy, isTupleTy, slotTy } from '../../shape_holds.js';
+import { heldTy, isTupleTy } from '../../shape_holds.js';
 import { localNames, bindLocalName } from '../local_names.js';
 import {
   buildSSAEnv,
@@ -143,7 +143,7 @@ function buildErlCaseChain(ctx, guards, typeEnv, sCtx, I, makeRet, makeFinalRet,
     const termRet = branchBody.find(s => s.type === 'Return');
     if (termRet) return makeRet(termRet.fields, scope);
     const last = branchBody[branchBody.length - 1];
-    if (isTail && last?.type === 'ImplicitReturn') return makeRet([{ expr: last.expr, ...(last.typeNameEnc !== undefined && { typeEnc: last.typeNameEnc }), positional: true }], scope);
+    if (isTail && last?.type === 'ImplicitReturn') return makeRet([{ expr: last.expr, ...(last.ty !== undefined && { ty: last.ty }), positional: true }], scope);
     return null;
   }
 
@@ -236,8 +236,8 @@ function forwardedSplat(ctx, code, fwd) {
 // The same Tuple, bound.
 function forwardedTuple(ctx, code, fwd) {
   const at = (v) => v;
-  const posVals = (fwd || []).filter(f => f.positional).map((f, i) => at(`lists:nth(${i + 1}, element(1, Fw_))`, f.typeEnc));
-  const namedVals = (fwd || []).filter(f => !f.positional).map(f => `${erlString(f.key)} => ${at(`bv_kw_get_(${erlString(f.key)}, element(2, Fw_), null)`, f.typeEnc)}`);
+  const posVals = (fwd || []).filter(f => f.positional).map((f, i) => at(`lists:nth(${i + 1}, element(1, Fw_))`, f.ty));
+  const namedVals = (fwd || []).filter(f => !f.positional).map(f => `${erlString(f.key)} => ${at(`bv_kw_get_(${erlString(f.key)}, element(2, Fw_), null)`, f.ty)}`);
   return [...posVals, ...namedVals].some(v => v.includes('bv_to_wire('))
     ? `begin Fw_ = bv_object_pack(${code}), {[${posVals.join(', ')}], bv_kw_(#{${namedVals.join(', ')}})} end`
     : `bv_object_pack(${code})`;
@@ -264,8 +264,8 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     const namedPairs = named.map(f => {
       if ('sigil' in f) return `${erlString(f.sigil)} => ${genExpr(ctx, { type: 'Identifier', name: f.sigil }, typeEnv, replyCtx)}`;
       const val = f.value !== undefined
-        ? wired(f.value, genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key), f.typeEnc)
-        : (f.expr ? wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.typeEnc) : 'null');
+        ? wired(f.value, genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key), f.ty)
+        : (f.expr ? wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.ty) : 'null');
       return `${erlString(f.key)} => ${val}`;
     });
     const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
@@ -274,7 +274,7 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     return `{ok, #{${namedPairs.join(', ')}}, ${ty}}`;
   }
   const posVals = pos.map(f => {
-    if (f.expr) return wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.typeEnc);
+    if (f.expr) return wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.ty);
     if (f.name) return genExpr(ctx, { type: 'Identifier', name: f.name }, typeEnv, replyCtx);
     return 'null';
   });
@@ -303,7 +303,7 @@ function genFn(ctx, fn) {
   const hasSilentFn = rawBody.some(s => s.type === 'SilentTerminator');
   let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilentFn)) ?? null : null;
   let body = rawBody;
-  if (!reply && !implicitReturn && !hasSilentFn && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
+  if (!reply && !implicitReturn && !hasSilentFn && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement' && !ADDED_AFTER_WRITE.has(rawBody[rawBody.length - 1].expr.type)) {
     implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
     body = rawBody.slice(0, -1);
   }
@@ -469,6 +469,10 @@ function genFn(ctx, fn) {
   return `'${fnBaseName}_fn'({S_pos, S_named}) ->\n${withOwnCells(fn.body, allLines.join('\n'))}.`;
 }
 
+// What a write is followed by (src/published_cells.js): a cell's replay and its notice, which give no
+// value, so neither is a body's tail.
+const ADDED_AFTER_WRITE = new Set(['FnReplay', 'CellNotify']);
+
 // ── Program codegen ─────────────────────────────────────────────────────────
 
 // A tail value's reply, tagged as its type, or by the value where the type isn't one.
@@ -480,7 +484,7 @@ function erlTailReply(ctx, expr, typeEnv, val) {
   const packedKind = expr ? packedReplies.get(expr) : undefined;
   if (packedKind === 'instance' || (packedKind === 'call' && typeof t === 'string')) val = `bv_object_one(${val})`;
   // As held, tagged from the value: its wire form is made where it leaves (bv_out_).
-  return `begin ${v} = ${val}, {ok, ${v}, ${erlSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, v)}} end`;
+  return `begin ${v} = ${val}, {ok, ${v}, ${erlSlotTag(ctx, knownTy(t), v)}} end`;
 }
 
 // The names an actor answers `$get` for, by wire token, with the state key each
@@ -490,7 +494,7 @@ function erlTailReply(ctx, expr, typeEnv, val) {
 function readEntries(actor) {
   const cls = actor.name ? actor.name.toLowerCase() : null;
   // Its type, for a cell or a param: an inside read replies typed as the cell's own reader does.
-  const types = new Map([...(actor.stateVarDecls || []).map(d => [d.name, d.typeNameEnc]), ...(actor.initParams || []).map(p => [p.name, orAny(envTypeOf(p))])]);
+  const types = new Map([...(actor.stateVarDecls || []).map(d => [d.name, d.ty]), ...(actor.initParams || []).map(p => [p.name, knownTy(envTypeOf(p))])]);
   return readableNames(actor).map(({ name, param, open }) => ({
     token: wireLabel(name),
     key: !cls || param ? erlStateKey({}, name) : erlStateKey({ childStatePrefix: cls }, name),
@@ -563,7 +567,7 @@ function genBlockInfo(actors, ctx = {}) {
   const bases = blocks.filter(a => a.blockParent && !a.remoteBase).map(a => `bv_block_base_class_(${erlString(a.name.toLowerCase())}) -> ${erlString(a.blockParent.toLowerCase())}`);
   bases.push('bv_block_base_class_(_) -> <<>>');
   const docNames = (d) => [...Object.keys(d).filter(k => !k.startsWith('__')), ...Object.keys(d.__protected || {}).filter(k => !k.startsWith('__'))];
-  // A reply's tags (replyTy): one value's is its tag alone.
+  // A reply's tags (its function's `replyTag`): one value's is its tag alone.
   const erlTy = (t) => (t.length === 1 && typeof t[0] === 'string' ? erlString(t[0])
     : `[${t.map(x => typeof x === 'string' ? erlString(x) : `#{${Object.entries(x).map(([k, v]) => `${erlString(k)} => ${erlString(v)}`).join(', ')}}`).join(', ')}]`);
   const tys = actors.filter(a => a.name && a.inheritedTys).flatMap(a => Object.entries(a.inheritedTys).map(([n, t]) => `bv_inherited_ty_(${erlString(a.name.toLowerCase())}, ${erlString(n)}) -> ${erlTy(t)}`));
@@ -572,12 +576,12 @@ function genBlockInfo(actors, ctx = {}) {
   const ownTys = extensible.flatMap(a => {
     const byName = new Map();
     for (const f of a.functions || []) if (typeof f.name === 'string' && !f.cellGetter && !/^(set|update|subscribe|new)[@.#]/.test(f.name)) (byName.get(f.name) ?? byName.set(f.name, []).get(f.name)).push(f);
-    return [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
+    return [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, f.replyTag]).filter(([, t]) => t)
       .map(([n, t]) => `bv_fn_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel(n))}) -> ${erlTy(t)}`);
   });
   // And what its props reply: their type.
-  ownTys.push(...extensible.flatMap(a => (a.initParams || []).filter(p => p.accessor && !isDynamicTy(orAny(envTypeOf(p))))
-    .map(p => `bv_fn_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel('@' + p.accessor))}) -> ${erlJson(typeTag(ctx, orAny(envTypeOf(p))))}`)));
+  ownTys.push(...extensible.flatMap(a => (a.initParams || []).filter(p => p.accessor && !isDynamicTy(knownTy(envTypeOf(p))))
+    .map(p => `bv_fn_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel('@' + p.accessor))}) -> ${erlJson(typeTag(ctx, knownTy(envTypeOf(p))))}`)));
   ownTys.push('bv_fn_ty_(C_, O_) -> bv_inherited_ty_(C_, O_)');
   // The parent an inherited function of a class with two layers is from.
   const owners = actors.filter(a => a.name && a.inheritedOwners).flatMap(a => Object.entries(a.inheritedOwners).map(([n, o]) => `bv_inherited_owner_(${erlString(a.name.toLowerCase())}, ${erlString(n)}) -> ${erlString(o)}`));
@@ -589,8 +593,8 @@ function genBlockInfo(actors, ctx = {}) {
   const wireIns = extensible.filter(a => (ctx.actorInfo?.has(a.name))).map(a => `bv_wire_in_(${erlString(a.name.toLowerCase())}, F_, O_, M_, P_, I_) -> bv_wire_in_${a.name.toLowerCase()}(F_, O_, M_, P_, I_)`);
   wireIns.push('bv_wire_in_(_, _, _, _, _, _) -> ok');
   // The type of a cell a block inherits, for the answer it gives for it.
-  const fwdTys = extensible.flatMap(a => (a.forwardCells || []).filter(c => c.typeNameEnc !== undefined)
-    .map(c => `bv_forward_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel(c.name))}) -> ${erlJson(typeTag(ctx, c.typeNameEnc))}`));
+  const fwdTys = extensible.flatMap(a => (a.forwardCells || []).filter(c => c.ty !== undefined)
+    .map(c => `bv_forward_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel(c.name))}) -> ${erlJson(typeTag(ctx, c.ty))}`));
   fwdTys.push('bv_forward_ty_(_, _) -> null');
   // A cell's type, for its \`$get\` run in a context (\`as\`): the cell is the class's own or
   // that of a block extending it, which redeclares it. One tag, or none for a union (tagged
@@ -599,8 +603,8 @@ function genBlockInfo(actors, ctx = {}) {
   const cellTys = extensible.flatMap(a => {
     const tags = new Map();
     for (const d of below(a).flatMap(b => b.stateVarDecls || [])) {
-      if (typeof d.name !== 'string' || d.typeNameEnc === undefined) continue;
-      const tag = isDynamicTy(d.typeNameEnc) ? null : erlJson(typeTag(ctx, d.typeNameEnc));
+      if (typeof d.name !== 'string' || d.ty === undefined) continue;
+      const tag = isDynamicTy(d.ty) ? null : erlJson(typeTag(ctx, d.ty));
       const token = wireLabel(d.name);
       tags.set(token, tags.has(token) && tags.get(token) !== tag ? null : tag);
     }
@@ -751,9 +755,9 @@ function genDispatch(ctx, publicFns, actor = null) {
   for (const clause of asClauses) {
     const val = genExpr(ctx, clause.expr, new Map(ctx.stateVarTypeEnv || []), {});
     if (clause.negated) {
-      clauses.push(`handle_op(<<"$as">>, _Message, [AsT_], _Id, _From) when is_binary(AsT_) andalso AsT_ =/= ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))} ->\n    {ok, ${val}, AsT_}`);
+      clauses.push(`handle_op(<<"$as">>, _Message, [AsT_], _Id, _From) when is_binary(AsT_) andalso AsT_ =/= ${erlString(typeText(clause.ty, ctx.depAliases))} ->\n    {ok, ${val}, AsT_}`);
     } else {
-      clauses.push(`handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}], _Id, _From) ->\n    {ok, ${val}, ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}}`);
+      clauses.push(`handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.ty, ctx.depAliases))}], _Id, _From) ->\n    {ok, ${val}, ${erlString(typeText(clause.ty, ctx.depAliases))}}`);
     }
   }
 
@@ -782,7 +786,7 @@ function erlValueFit(ctx, params) {
   // actor is a process its class's start function began. Anything else, an address
   // included, isn't judged here.
   const ofClass = (p, at) => {
-    const cls = isInstance(slotTy(p)) ? classNameOf(slotTy(p)) : undefined;
+    const cls = isInstance(p.ty) ? classNameOf(p.ty) : undefined;
     return cls ? [`bv_pid_of_class_(${at}, ${erlString(`start_internal_${cls.toLowerCase()}`)})`] : [];
   };
   const classChecks = [
@@ -812,7 +816,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
   let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilent)) ?? null : null;
   let body = rawBody;
-  if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
+  if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement' && !ADDED_AFTER_WRITE.has(rawBody[rawBody.length - 1].expr.type)) {
     implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
     body = rawBody.slice(0, -1);
   }
@@ -923,7 +927,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
   // using the stored id. Notification shape matches the getter (positional Re
   // + optional ty type tag).
   if (fn.name && fn.name.startsWith('set@')) {
-    lines.push(...erlCellNotifyLines(ctx, fn.name.slice("set@".length), params[0]?.typeEnc, I));
+    lines.push(...erlCellNotifyLines(ctx, fn.name.slice("set@".length), params[0]?.ty, I));
     // Derived fn replay for this cell is emitted by the underlying
     // SetStatement codegen (set@<cell>'s body is `<cell> <- _v`), so no
     // additional replay block here.
@@ -1235,7 +1239,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     if (!p.accessor) continue;
     const accessorName = p.accessor;
     const stateKey = erlStateKey(ctx, p.name);
-    clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlSlotTag(ctx, orAny(envTypeOf(p)), 'V_')}}`);
+    clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlSlotTag(ctx, knownTy(envTypeOf(p)), 'V_')}}`);
   }
 
   // As-clause dispatch arms for a child actor's type coercion
@@ -1246,9 +1250,9 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     const val = genExpr(ctx, clause.expr, new Map(ctx.stateVarTypeEnv || []), {});
     ctx.inClass = savedClass;
     if (clause.negated) {
-      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [AsT_], _Id, _From) when is_binary(AsT_) andalso AsT_ =/= ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))} ->\n    {ok, ${val}, AsT_}`);
+      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [AsT_], _Id, _From) when is_binary(AsT_) andalso AsT_ =/= ${erlString(typeText(clause.ty, ctx.depAliases))} ->\n    {ok, ${val}, AsT_}`);
     } else {
-      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}], _Id, _From) ->\n    {ok, ${val}, ${erlString(typeText(clause.targetTypeEnc, ctx.depAliases))}}`);
+      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.ty, ctx.depAliases))}], _Id, _From) ->\n    {ok, ${val}, ${erlString(typeText(clause.ty, ctx.depAliases))}}`);
     }
   }
 
@@ -1307,6 +1311,7 @@ function genChildActorCode(ctx, actors) {
   const sections = [];
   const savedStateVarNames = ctx.stateVarNames;
   let savedTypeEnv = ctx.stateVarTypeEnv;
+  let savedCoerced = ctx.coercedCells;
   const savedRemoteInstanceVars = ctx.remoteInstanceVars;
   const savedChildStatePrefix = ctx.childStatePrefix;
   for (const [name] of ctx.actorInfo) {
@@ -1394,12 +1399,15 @@ function genChildActorCode(ctx, actors) {
       ...childCoercions.map(s => s.name),
     ]);
     savedTypeEnv = ctx.stateVarTypeEnv;
+    savedCoerced = ctx.coercedCells;
+    // A cell a class holds coerced (\`cast = inner as { … }\`): what it wraps, called as a child.
+    ctx.coercedCells = new Set(childCoercions.map(s => s.name));
     ctx.stateVarTypeEnv = new Map([
       // The names this class reads from the actors it's declared in (src/outer_reads.js); its own win.
       ...[...outerNamesFor(ctx.program, actor)].filter(([, t]) => t !== undefined),
-      ...childStateDecls.map(v => [v.name, v.typeNameEnc]),
-      ...childParams.map(p => [p.name, orAny(envTypeOf(p))]),
-      ...childCoercions.map(s => [s.name, 'Anything']),
+      ...childStateDecls.map(v => [v.name, v.ty]),
+      ...childParams.map(p => [p.name, knownTy(envTypeOf(p))]),
+      ...childCoercions.map(s => [s.name, knownTy(s.declares?.ty)]),
     ]);
     ctx.childStatePrefix = name.toLowerCase();
     ctx.childConstructorParams = new Set(childParams.map(p => p.name));
@@ -1482,6 +1490,7 @@ function genChildActorCode(ctx, actors) {
   }
   ctx.stateVarNames = savedStateVarNames;
   ctx.stateVarTypeEnv = savedTypeEnv;
+  ctx.coercedCells = savedCoerced;
   ctx.remoteInstanceVars = savedRemoteInstanceVars;
   ctx.childStatePrefix = savedChildStatePrefix;
   ctx.childConstructorParams = null;
@@ -1568,7 +1577,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const body = (fnNode.body || []).map(s => (tailSub(s) ? { type: 'ExprStatement', expr: s.expr } : s));
   const typeEnv = localNames(params, body);
   // A capture is of its type where the lambda was made; a cell of the actor, of its own.
-  for (const c of captures || []) if (c.typeEnc !== undefined) typeEnv.add(c.name);
+  for (const c of captures || []) if (c.ty !== undefined) typeEnv.add(c.name);
   for (const [k, t] of ctx.stateVarTypeEnv || []) if (t !== undefined) typeEnv.add(k);
   const savedSelfSent = ctx.fnValuesSelfSent;
   ctx.fnValuesSelfSent = true;
@@ -1770,8 +1779,8 @@ function genProgram(ctx, actor, allActors, options = {}) {
     }
   }
   ctx.stateVarTypeEnv = new Map([
-    ...stateVarDecls.map(v => [v.name, v.typeNameEnc]),
-    ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))]),
+    ...stateVarDecls.map(v => [v.name, v.ty]),
+    ...constructorParams.map(p => [p.name, knownTy(envTypeOf(p))]),
   ]);
 
   // Generate child actor code
@@ -1852,7 +1861,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
     const accessorName = p.accessor;
     const stateKey = erlStateKey(ctx, p.name);
     allClauses.splice(allClauses.length - 1, 0,
-      `handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlSlotTag(ctx, orAny(envTypeOf(p)), 'V_')}}`,
+      `handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlSlotTag(ctx, knownTy(envTypeOf(p)), 'V_')}}`,
     );
   }
 
@@ -1888,8 +1897,8 @@ function genProgram(ctx, actor, allActors, options = {}) {
   if (pendingCells.length) blockLines.push(`    bv_pending_cells_([${pendingCells.map(n => erlString(wireLabel(n))).join(', ')}])`);
   const ownFnNames = new Set((actor.functions || []).map(f => f.name));
   const ownCallEnv = new Map([
-    ...stateVarDecls.map(v => [v.name, v.typeNameEnc]),
-    ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))]),
+    ...stateVarDecls.map(v => [v.name, v.ty]),
+    ...constructorParams.map(p => [p.name, knownTy(envTypeOf(p))]),
   ]);
   const declOf = new Map(stateVarDecls.map(v => [v.name, v]));
   // A cell set from a call is bound to the block's locals, then stored
@@ -1999,7 +2008,7 @@ ${putLines},
 
   // Capture function — serializes actor state, each cell by its wire label (`.val`, `@pub`)
   // A Blob cell's bytes as their base64 (bv_capture_): its state carries no tag.
-  const cellType = new Map(stateVarDecls.map(d => [d.name, d.typeNameEnc]));
+  const cellType = new Map(stateVarDecls.map(d => [d.name, d.ty]));
   const captured = (n) => (cellType.get(n) === 'Blob' ? `bv_capture_(get(${erlStateKey(ctx, n)}), <<"Blob">>)` : `get(${erlStateKey(ctx, n)})`);
   const captureFields = allStateNames.map(n => `${erlOp(n)} => ${captured(n)}`).join(', ');
   const captureFn = `capture() ->
@@ -2019,8 +2028,8 @@ ${putLines},
 
   // Test harness function — get/set/update/op
   const stateTypeMap = new Map([
-    ...stateVarDecls.map(v => [v.name, v.typeNameEnc]),
-    ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))]),
+    ...stateVarDecls.map(v => [v.name, v.ty]),
+    ...constructorParams.map(p => [p.name, knownTy(envTypeOf(p))]),
   ]);
   // A function reads as its address, typed with its signature (src/codegen/fn_signature.js).
   const fnsSeen = inspectableFunctions(actor);
@@ -2033,8 +2042,8 @@ ${putLines},
   ].join(';\n');
   const testTypeClauses = [
     // A cell's tag as a reply's: its type's, else what it holds (a null, an inferred type's value).
-    ...allStateNames.map(n => `        ${erlOp(n)} -> ${erlSlotTag(ctx, orAny(stateTypeMap.get(n)), `get(${erlStateKey(ctx, n)})`)}`),
-    ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlJson(fnValueForm(actor.functions, f.name))}`),
+    ...allStateNames.map(n => `        ${erlOp(n)} -> ${erlSlotTag(ctx, knownTy(stateTypeMap.get(n)), `get(${erlStateKey(ctx, n)})`)}`),
+    ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlJson(fnValueTy(actor.functions, f.name))}`),
   ].join(';\n');
   // Build target routing for child actor refs
   const childRefRoutes = [];
@@ -2072,12 +2081,12 @@ ${putLines},
       // type's, else what it holds).
       const getClauses = r.stateVars.map(v => {
         const raw = `bv_inst_get_(${pid}, ${erlStateKey(childCtx, v.name)})`;
-        return `                            ${erlOp(v.name)} -> TRaw = ${raw}, {bv_out_(TRaw), ${erlSlotTag(ctx, orAny(v.typeNameEnc), 'TRaw')}};\n`;
+        return `                            ${erlOp(v.name)} -> TRaw = ${raw}, {bv_out_(TRaw), ${erlSlotTag(ctx, knownTy(v.ty), 'TRaw')}};\n`;
       }).join('');
       // What each of its functions replies, when one clause says it.
       const byName = new Map();
       for (const f of r.fns) if (typeof f.name === 'string' && !f.cellGetter) (byName.get(f.name) ?? byName.set(f.name, []).get(f.name)).push(f);
-      const fnTyClauses = [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
+      const fnTyClauses = [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, f.replyTag]).filter(([, t]) => t)
         .map(([n, t]) => `                                            ${erlString(wireLabel(n))} -> ${erlJson(t.length === 1 && typeof t[0] === 'string' ? t[0] : t)};\n`).join('');
       return `            ${erlString(r.path)} ->
                 ${resolve},
@@ -2664,7 +2673,7 @@ bv_held_addr_(A_) -> A_.
     'bv_type_fields(_) -> undefined.',
     // Each field's type, by which its Text is escaped on the wire (bv_text_map_).
     ...registry.filter(([lookup, key]) => lookup === key)
-      .map(([, key, fields]) => `bv_type_tys(${erlString(key)}) -> [${fields.map(f => erlJson(f.paramTypeEnc === undefined ? null : typeTag(ctx, f.paramTypeEnc))).join(', ')}];`),
+      .map(([, key, fields]) => `bv_type_tys(${erlString(key)}) -> [${fields.map(f => erlJson(f.ty === undefined ? null : typeTag(ctx, f.ty))).join(', ')}];`),
     'bv_type_tys(_) -> undefined.',
     // Each field's default, which an omitted field takes as it arrives (src/type_defaults.js).
     ...registry.filter(([lookup, key]) => lookup === key)

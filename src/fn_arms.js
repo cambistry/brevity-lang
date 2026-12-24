@@ -1,5 +1,5 @@
 import { wireLabel, selfAddress } from './codegen/wire_labels.js';
-import { fnValueForm } from './codegen/fn_signature.js';
+import { fnValueForm } from './fn_forms.js';
 
 // The scope a request is sent from, as it goes in the request's `fr`.
 // See notes/from-names-the-sending-scope-2026-11-29.md.

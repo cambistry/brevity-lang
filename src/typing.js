@@ -435,7 +435,9 @@ class Typer {
         this.destructure(s, ctx);
         return;
       case 'ImplicitReturn':
-        if (s.expr?.type === 'IfExpr' && !isValueIf(s.expr)) { this.ifStatement(s.expr, ctx); return; }
+        // An \`if\` that isn't a value (a branch leaves, or gives none) as the tail: what it gives when
+        // it falls through.
+        if (s.expr?.type === 'IfExpr' && !isValueIf(s.expr)) { this.ifStatement(s.expr, ctx); set(s.expr, 'ty', this.fallThrough(s.expr)); return; }
         if (s.expr) this.expr(s.expr, ctx);
         return;
       case 'ExprStatement':
@@ -794,6 +796,26 @@ class Typer {
     return intern(unionOf([...new Map(types.flatMap(members).map(t => [JSON.stringify(t), t])).values()]));
   }
 
+  // What an \`if\` walked as a statement gives when it falls through, as an \`if\` value's branches
+  // join (ifValue): a branch's value, \`null\` for a branch missing or giving none; a branch that
+  // leaves gives nothing. One that never falls through gives \`null\`, which no one reads.
+  fallThrough(node) {
+    const types = [];
+    for (const br of [node.then, node.else]) {
+      if (!br) { types.push(null); continue; }
+      if (br.type === 'IfExpr') { types.push(this.fallThrough(br)); continue; }
+      if (Array.isArray(br.body) && exits(br.body)) continue;
+      const last = br.expr ? { expr: br.expr } : Array.isArray(br.body) ? bodyValue(br.body) ?? lastBind(br.body) : null;
+      if (!last || LEAVES.has(last.expr?.type)) { types.push(null); continue; }
+      types.push(br.typeNameEnc ?? last.typeNameEnc ?? (last.expr ? last.expr.ty : this.bindingTyOfStmt(last)));
+    }
+    if (!types.length) return null;
+    const joined = joinBranchTypes(types);
+    if (joined !== undefined || types.includes(undefined)) return joined;
+    if (types.some(isShape)) return collapse(joinReplies(types.map(tupleOf)));
+    return intern(unionOf([...new Map(types.flatMap(members).map(t => [JSON.stringify(t), t])).values()]));
+  }
+
   bindingTyOfStmt(s) {
     return typedBind(s) ? s.typeNameEnc : s.value?.ty;
   }
@@ -876,7 +898,8 @@ class Typer {
     // no signature (`Function`), or anything, replies anything.
     if (t === 'Actor') return 'Actor';
     if (t === 'Function' || t === 'Anything') return 'Anything';
-    return sig?.re ? collapse(sig.re) : undefined;
+    // A signature with no reply (`=> .`) replies nothing.
+    return sig ? collapse(sig.re ?? intern([])) : undefined;
   }
 
   // An overload's call, its args typed: the reply of the first clause they fit, joined with those

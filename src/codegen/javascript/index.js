@@ -1,7 +1,7 @@
-import { slotTy } from '../../shape_holds.js';
 export { codegen, parseInterface } from './classes.js';
 import { codegen } from './classes.js';
 import { isList } from '../../type_enc.js';
+import { compileAst } from '../../compile_ast.js';
 import { wireStringify, wireParse } from '../wire_json.js';
 import { _bv_cell } from './runtime/wire.js';
 
@@ -40,16 +40,18 @@ function _coerceArg(value, type) {
   return value;
 }
 
-function resolveConstructorArgs(ctx, source, constructorArgs) {
+function resolveConstructorArgs(ctx, source, constructorArgs, compileOptions = {}) {
   if (constructorArgs == null) return [];
-  const { ast } = ctx.extract(source);
-  const fileActor = (ast.actors || []).find(a => !a.name);
+  // The file's params as the front end types them (src/compile_ast.js), as codegen gets them.
+  const { ast } = ctx.extract(source, { remotes: compileOptions.remotes });
+  const tree = compileAst(ast, compileOptions, (t) => t);
+  const fileActor = (tree.actors || []).find(a => !a.name);
   const params = fileActor?.initParams || [];
   if (Array.isArray(constructorArgs)) {
-    return constructorArgs.map((v, i) => _coerceArg(offWire(v), params[i]?.typeEnc));
+    return constructorArgs.map((v, i) => _coerceArg(offWire(v), params[i]?.ty));
   }
   // Named object: map to positional order via the file actor's initParams.
-  return params.map(p => _coerceArg(offWire(constructorArgs[p.key || p.name]), slotTy(p)));
+  return params.map(p => _coerceArg(offWire(constructorArgs[p.key || p.name]), p.ty));
 }
 
 let _moduleSeq = 0;
@@ -96,7 +98,7 @@ export default {
 
     async createActor(ctx, source, { exportName = 'default', compileOptions = {}, constructorArgs = null } = {}) {
       const Actor = await loadModule(ctx.extract, ctx.compile, source, exportName, compileOptions);
-      const args = resolveConstructorArgs(ctx, source, constructorArgs);
+      const args = resolveConstructorArgs(ctx, source, constructorArgs, compileOptions);
       const posts = [];
       const pending = [];
       // Construction may wait on a reply from another actor (a class block's
@@ -141,7 +143,7 @@ export default {
 
     async compileActor(ctx, source, { exportName = 'default', compileOptions = {}, constructorArgs = null } = {}) {
       const Actor = await loadModule(ctx.extract, ctx.compile, source, exportName, compileOptions);
-      const args = resolveConstructorArgs(ctx, source, constructorArgs);
+      const args = resolveConstructorArgs(ctx, source, constructorArgs, compileOptions);
       return {
         async spawn() {
           const posts = [];

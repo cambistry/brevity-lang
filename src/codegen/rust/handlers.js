@@ -5,7 +5,7 @@ import { bodyValue } from '../../return_shapes.js';
 import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
 import { armOf } from '../send_scopes.js';
-import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, orAny } from '../enc_names.js';
+import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, knownTy } from '../enc_names.js';
 import { isFn, isList, listElement, isInstance, intern, REST_RUN } from '../../type_enc.js';
 import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
@@ -29,7 +29,7 @@ import {
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
-import { heldTy, rustNameTy, isTupleTy, slotTy } from '../../shape_holds.js';
+import { heldTy, rustNameTy, isTupleTy } from '../../shape_holds.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
@@ -147,7 +147,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   // Merge state var types for function-typed state var detection
   for (const n of G.ctx.stateVarNames) {
     const decl = G.ctx.stateVarDecls?.find(d => d.name === n);
-    if (decl?.typeNameEnc !== undefined) typeEnv.add(n);
+    if (decl?.ty !== undefined) typeEnv.add(n);
   }
   const mutableVars = findMutableVars(body);
   const functionAnalysis = analyzeFunctions(body, mutableVars);
@@ -157,7 +157,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   G.ctx.refNames = refNames;
 
   const isListOfAny = t => isList(t) && listElement(t) === 'Anything';
-  const typedParams = params.filter(p => hasType(p) && !p.rest && !isListOfAny(slotTy(p)));
+  const typedParams = params.filter(p => hasType(p) && !p.rest && !isListOfAny(p.ty));
   const positionalTyped = typedParams.filter(p => p.positional);
   const namedTyped = typedParams.filter(p => !p.positional);
   let guard = '';
@@ -362,7 +362,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       for (const f of reply.fields) {
         // Walk the full expression tree for each field (named fields use f.value, positional use f.expr)
         const fieldExpr = f.expr || f.value;
-        if (fieldExpr) precomputeExprCalls(fieldExpr, f.typeEnc);
+        if (fieldExpr) precomputeExprCalls(fieldExpr, f.ty);
         if (fieldExpr?.type === 'FunctionCallExpr' && fieldExpr.callee?.type === 'Identifier') {
           const calleeTy = rustNameTy(fieldExpr.callee);
           if (isFnType(calleeTy) && !fieldExpr._precomputed) {
@@ -424,7 +424,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         lines.push(`                re = Some(Value::Array(vec![${wired(val)}]));`);
       }
       // Tagged as its type, or by the value where the type isn't one.
-      lines.push(`                ty_re = Some(json!([${rustSlotTag(tagType === undefined || tagType === null ? 'Anything' : tagType, 're.as_ref().unwrap()[0].clone()')}]));`);
+      lines.push(`                ty_re = Some(json!([${rustSlotTag(knownTy(tagType), 're.as_ref().unwrap()[0].clone()')}]));`);
     }
   } else if (!hasSilent) {
     // No reply, no implicit return, no silent terminator → Void return.
@@ -460,7 +460,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   // emitted by the underlying SetStatement codegen (set@<cell>'s body is
   // `<cell> <- _v`), so no additional fn replay here.
   if (name && name.startsWith('set@')) {
-    lines.push(...rustCellNotifyLines(name.slice("set@".length), params[0]?.typeEnc));
+    lines.push(...rustCellNotifyLines(name.slice("set@".length), params[0]?.ty));
   }
   if (once) lines.push(`                ${onceRestore.trim()}`);
   lines.push('                handled = true;');
@@ -481,7 +481,7 @@ function genRustChildDispatchSub(cls) {
   const slots = G.ctx.childSubscribeSlots?.get(cls) || [];
   const arms = slots.map((s) => {
     const paramName = s.params?.[0]?.name ? rustIdent(s.params[0].name) : '_sub_arg';
-    const paramType = orAny((s.params?.[0] && envTypeOf(s.params[0])));
+    const paramType = knownTy((s.params?.[0] && envTypeOf(s.params[0])));
     const bindV = convertFromValue('re.as_array().and_then(|a| a.get(0)).cloned().unwrap_or(Value::Null)', paramType);
     const outside = (G.ctx.stateVarDecls || []).map(d => d.name);
     if (s.params?.[0]?.name) outside.push(s.params[0].name);
@@ -550,7 +550,7 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
         const raw = `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
         // Read back as its type where the lambda was made; one not known is an Integer. A Tuple is
         // held as a BvObject, as it's read.
-        const read = cap.isFn ? raw : isTupleTy(cap.typeEnc) ? `BvObject::pack(&${raw})` : cap.typeEnc !== undefined && cap.typeEnc !== 'Integer' ? convertFromValue(raw, cap.typeEnc) : intFromValue(raw);
+        const read = cap.isFn ? raw : isTupleTy(cap.ty) ? `BvObject::pack(&${raw})` : cap.ty !== undefined && cap.ty !== 'Integer' ? convertFromValue(raw, cap.ty) : intFromValue(raw);
         lambdaLines.push(`                let ${rustIdent(cap.name)} = ${read};`);
       }
     }
@@ -571,7 +571,7 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
       const at = p.positional === false ? `_s.named.get(${JSON.stringify(p.key || p.name)}).cloned()` : `_s.positional.get(${positionals.indexOf(p)}).cloned()`;
       const accessor = genRustDefaulted(p, at, paramTypes);
       if (hasType(p)) {
-        lambdaLines.push(`                let ${rustIdent(p.name)}: ${rustType(slotTy(p))} = ${convertFromValue(accessor, slotTy(p))};`);
+        lambdaLines.push(`                let ${rustIdent(p.name)}: ${rustType(p.ty)} = ${convertFromValue(accessor, p.ty)};`);
       } else {
         lambdaLines.push(`                let ${rustIdent(p.name)} = ${accessor};`);
       }
@@ -784,7 +784,7 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
     const accessorName = p.accessor;
     const sk = stateKey(p.name);
     // Typed as the param is.
-    const tag = rustSlotTag(orAny(envTypeOf(p)), `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`);
+    const tag = rustSlotTag(knownTy(envTypeOf(p)), `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`);
     arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                ty_re = Some(json!([${tag}]));\n                handled = true;\n            }`);
   }
 
@@ -795,7 +795,7 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
   for (const clause of asClauses) {
     const val = genRustExpr(clause.expr, asEnv);
     const jsonVal = toJsonValue(val, heldTy(clause.expr) ?? inferLiteralType(clause.expr));
-    const t = typeText(clause.targetTypeEnc, G.ctx.depAliases);
+    const t = typeText(clause.ty, G.ctx.depAliases);
     if (clause.negated) {
       arms.push(`            "$as" if matches!(${asTarget}, Some(t) if t != "${t}") => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!([${asTarget}.unwrap_or("")]));\n                handled = true;\n            }`);
     } else {
@@ -891,7 +891,7 @@ function untaggedOk(params, message) {
 // In-process callers pass values, not tags. Overloads fall through to the next arm.
 function childTagGuard({ params }, overloaded = false) {
   const isListOfAny = t => isList(t) && listElement(t) === 'Anything';
-  const typed = params.filter(p => hasType(p) && !p.rest && !isListOfAny(slotTy(p)));
+  const typed = params.filter(p => hasType(p) && !p.rest && !isListOfAny(p.ty));
   const pos = typed.filter(p => p.positional);
   const named = typed.filter(p => !p.positional);
   const pair = p => `("${p.key || p.name}", ${expectedLit(p)})`;
@@ -944,7 +944,7 @@ function valueFit(params, subject) {
   // A param of one of the file's classes takes an actor of that class: an in-process
   // actor is a "<class>/<id>" ref. Anything else, an address included, isn't judged here.
   const ofClass = (p, at) => {
-    const cls = isInstance(slotTy(p)) ? classNameOf(slotTy(p)) : undefined;
+    const cls = isInstance(p.ty) ? classNameOf(p.ty) : undefined;
     return cls ? [`${at}.and_then(|v| v.as_str()).and_then(|r| r.split_once('/')).map_or(true, |(c, i)| i.parse::<u32>().is_err() || c == ${JSON.stringify(cls.toLowerCase())})`] : [];
   };
   const classChecks = [
@@ -1058,7 +1058,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
       const fieldExpr = f.expr || f.value;
       if (!fieldExpr) continue;
       if (exprNeedsPrecompute(fieldExpr)) {
-        precomputeFnCalls(fieldExpr, f.typeEnc);
+        precomputeFnCalls(fieldExpr, f.ty);
       }
     }
 
@@ -1101,7 +1101,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
       lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
     }
     // Tagged as its type, or by the value where the type isn't one.
-    lines.push(`                if bv_from_wire_caller(from) { let _t = json!([${rustSlotTag(tagType === undefined || tagType === null ? 'Anything' : tagType, 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
+    lines.push(`                if bv_from_wire_caller(from) { let _t = json!([${rustSlotTag(knownTy(tagType), 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
   }
   // subscribe registration handled by prologue in the child dispatch.
   // set@<cell>: after mutation, notify each registered subscriber. In-process
@@ -1110,7 +1110,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   // replay for this cell is emitted by the underlying SetStatement codegen
   // (set@<cell>'s body is `<cell> <- _v`), so no fn replay here.
   if (name.startsWith('set@')) {
-    lines.push(...rustCellNotifyLines(name.slice("set@".length), fn.params?.[0]?.typeEnc, G.ctx.childStatePrefix || ''));
+    lines.push(...rustCellNotifyLines(name.slice("set@".length), fn.params?.[0]?.ty, G.ctx.childStatePrefix || ''));
   }
   G.ctx.ssaScope = savedSsaScope;
   G.ctx.ssaCounts = savedSsaCounts;
@@ -1161,7 +1161,7 @@ function genRustChildDispatch(actor) {
   // Class param and state types, so handler bodies see e.g. Text params as Text.
   const classTypes = new Map();
   for (const p of (actor.initParams || [])) if (envTypeOf(p) !== undefined) classTypes.set(p.name, envTypeOf(p));
-  for (const d of (actor.stateVarDecls || [])) if (d.typeNameEnc !== undefined) classTypes.set(d.name, d.typeNameEnc);
+  for (const d of (actor.stateVarDecls || [])) if (d.ty !== undefined) classTypes.set(d.name, d.ty);
   // The names this class reads from the actors it's declared in, typed as they declare them.
   for (const [n, t] of outerTypesOf(actor)) if (t !== undefined && !classTypes.has(n)) classTypes.set(n, t);
   // Lambdas its methods lift are its own: their arms are here, with its state in.
@@ -1188,7 +1188,7 @@ function genRustChildDispatch(actor) {
     const accessorName = p.accessor;
     const sk = stateKey(p.name);
     // Typed as the param is.
-    const tag = rustSlotTag(orAny(envTypeOf(p)), `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`);
+    const tag = rustSlotTag(knownTy(envTypeOf(p)), `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`);
     arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                if bv_from_wire_caller(from) { self.wire_tag = Some(json!([${tag}])); }\n            }`);
   }
   // As-clause dispatch arms for a child actor's type coercion
@@ -1198,7 +1198,7 @@ function genRustChildDispatch(actor) {
     const jsonVal = toJsonValue(val, heldTy(clause.expr) ?? inferLiteralType(clause.expr));
     // The target type: its one arg (\`op: [["Integer"], "$as"], ty: "Type"\`).
     const target = 'payload.get(0).and_then(|v| v.as_str())';
-    const t = typeText(clause.targetTypeEnc, G.ctx.depAliases);
+    const t = typeText(clause.ty, G.ctx.depAliases);
     const guard = clause.negated ? `matches!(${target}, Some(t) if t != "${t}")` : `${target} == Some("${t}")`;
     const tag = clause.negated ? `json!([${target}.unwrap_or("")])` : `json!(["${t}"])`;
     arms.push(`            "$as" if ${guard} => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                if bv_from_wire_caller(from) { self.wire_tag = Some(${tag}); }\n            }`);
@@ -1405,10 +1405,10 @@ function genRustChildInit(actor) {
       : `args.as_array().and_then(|a| a.get(${i})).cloned()`;
     // A reference (\`t &Text\`) holds what it's granted, an address or live text's parts, as it is.
     if (p.readonly) lines.push(`        let ${rustIdent(p.name)}: Value = ${genRustDefaulted(p, opt, paramTypes)};`);
-    else lines.push(`        let ${rustIdent(p.name)}: ${rustType(slotTy(p))} = ${convertFromValue(genRustDefaulted(p, opt, paramTypes), slotTy(p))};`);
+    else lines.push(`        let ${rustIdent(p.name)}: ${rustType(p.ty)} = ${convertFromValue(genRustDefaulted(p, opt, paramTypes), p.ty)};`);
     // Store it as state (unprefixed — parent code reads these too) before the
     // next param: a default reads the params before it from there.
-    const storeVal = slotTy(p) === 'Integer' && !p.readonly ? `bv_bigint_to_value(&${rustIdent(p.name)})` : `json!(${rustIdent(p.name)})`;
+    const storeVal = p.ty === 'Integer' && !p.readonly ? `bv_bigint_to_value(&${rustIdent(p.name)})` : `json!(${rustIdent(p.name)})`;
     lines.push(`        self.state.insert("${stateKey(p.name)}".to_string(), ${storeVal});`);
   }
 
@@ -1457,7 +1457,7 @@ function genRustChildInit(actor) {
         if (s.value == null) continue;
         const val = genRustExpr(s.value, initTypeEnv);
         // A cell its class inherits is a copy, bound to nothing: its declaration's type.
-        const t = rustNameTy(s) ?? (actor.stateVarDecls || []).find(d => d.name === s.name)?.typeNameEnc;
+        const t = rustNameTy(s) ?? (actor.stateVarDecls || []).find(d => d.name === s.name)?.ty;
         lines.push(`        { ${cellInsert(s.name, val, t)} }`);
       }
     }
@@ -1539,8 +1539,8 @@ function genRustChildMethods(allActors) {
     // Each child's own (the file's are saved once, before the loop, and restored after it).
     G.ctx.stateVarDecls = [
       ...childStateDecls,
-      ...childParams.map(p => ({ name: p.name, typeNameEnc: orAny(envTypeOf(p)) })),
-      ...childCoercions.map(s => ({ name: s.name, typeNameEnc: 'Anything' })),
+      ...childParams.map(p => ({ name: p.name, ty: knownTy(envTypeOf(p)) })),
+      ...childCoercions.map(s => ({ name: s.name, ty: knownTy(s.declares?.ty) })),
     ];
     G.ctx.childStatePrefix = actor.name.toLowerCase();
     G.ctx.childConstructorParams = new Set(childParams.map(p => p.name));

@@ -254,12 +254,12 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
         // A call on an actor of a class of ours: its reply typed by the function's.
         if (node.type === 'DotCallExpr' && node.resultTypeEnc === undefined && node.object?.type === 'Identifier' && viaParams.has(node.object.name) && isActor(node.object)) {
           const t = memberCellType(actorLocals.get(node.object.name), node.method);
-          if (t !== undefined) node.resultTypeEnc = t;
+          if (t !== undefined) { node.resultTypeEnc = t; typed(node, t); }
         }
         if (node.type === 'DotAccessExpr' && (isActor(node.object) || docFunction(node.object, node.property))) {
           // A public cell or published param of a class of ours: the call replies its value, of its type.
           const t = node.object?.type === 'Identifier' && viaParams.has(node.object.name) ? memberCellType(actorLocals.get(node.object.name), node.property) : undefined;
-          return typed({ ...node, type: 'DotCallExpr', method: node.property, args: [], property: undefined, ...(t !== undefined && { resultTypeEnc: t }) }, node.ty);
+          return typed({ ...node, type: 'DotCallExpr', method: node.property, args: [], property: undefined, ...(t !== undefined && { resultTypeEnc: t }) }, t ?? node.ty);
         }
         return node;
       };

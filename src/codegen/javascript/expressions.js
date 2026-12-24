@@ -1,6 +1,6 @@
-import { fnAddressOf, fnValueForm } from '../fn_signature.js';
+import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { constructorClause } from '../constructor_clauses.js';
-import { heldTy, nameTy, captureTy, isTupleTy, slotTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { armOf, lambdaIdent, lambdaValue, valueAddressOf } from '../send_scopes.js';
@@ -15,7 +15,7 @@ import { inferLiteralType } from './types.js';
 import { isOneValue } from '../../type_infer.js';
 import { selfSlotTag } from '../../actor_values.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance, replyHoldsSeveral } from '../../type_enc.js';
-import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, hasGeneric } from '../enc_names.js';
+import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, hasGeneric, knownTy } from '../enc_names.js';
 import { enclosingChain } from '../../outer_reads.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { isDynamicTy, tyMembers } from '../ty_tags.js';
@@ -126,8 +126,7 @@ const awaitSendValue = (code, name) => `BvObject.one(BvObject.pack(await ${code}
 // slot whose type is a union or \`Anything\` is tagged by its value there (jsSlotTag). A
 // trailing NamedArgsBag's are a map. \`tys\` gives the slots' types where no node does.
 export function genCallTags(ctx, args, tys) {
-  const tyOf = (a, i) => (a === undefined ? tys?.[i] ?? 'Anything'
-    : a.type === 'Function' ? 'Anything' : heldTy(a) ?? inferLiteralType(a) ?? 'Anything');
+  const tyOf = (a, i) => knownTy(a === undefined ? tys?.[i] : heldTy(a) ?? inferLiteralType(a));
   const tags = args.map((a, i) => (a?.type === 'NamedArgsBag'
     ? `{ ${Object.entries(a.fields).map(([k, v]) => `${JSON.stringify(k)}: ${jsSlotTag(ctx, tyOf(v), `_a[${i}][${JSON.stringify(k)}]`)}`).join(', ')} }`
     : jsSlotTag(ctx, tyOf(a, i), `_a[${i}]`)));
@@ -419,7 +418,7 @@ export function genLambdaArgLabel(ctx, funcNode) {
   const lambdaName = existing?.name ?? lambdaIdent(ctx.program, funcNode);
   const selector = existing ? existing.selector : armOf(funcNode);
   const freeVars = collectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v));
-  const captures = freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(funcNode, v) }));
+  const captures = freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(funcNode, v) }));
   if (!existing) {
     for (const v of freeVars) {
       const fieldName = `_cap_${lambdaName}_${jsIdent(v)}`;
@@ -525,8 +524,8 @@ export function refFieldInvocation(ctx, objExpr, rawName) {
   const field = decl.fields?.some(ff => ff.name === rawName) || !rawName.endsWith('!') ? rawName : rawName.slice(0, -1);
   const f = decl.fields?.find(ff => ff.name === field);
   if (!f) return null;
-  if (!isFn(f.paramTypeEnc)) return { field, discipline: 'value' };
-  return { field, discipline: fnReply(f.paramTypeEnc) === 'silent' ? 'silent' : 'callback' };
+  if (!isFn(f.ty)) return { field, discipline: 'value' };
+  return { field, discipline: fnReply(f.ty) === 'silent' ? 'silent' : 'callback' };
 }
 
 // The sends genExpr is wrapping as operands, so it generates each one's own code once.
@@ -559,7 +558,7 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'NoMatch') return "(() => { const e = new Error('unhandled'); e.bvEx = 'unhandled'; throw e; })()";
   // The handler fails with a reason of the compiler's (a File write's `conflict`).
   if (expr.type === 'Fail') return `(() => { const e = new Error(${JSON.stringify(expr.reason)}); e.bvEx = ${JSON.stringify(expr.reason)}; throw e; })()`;
-  if (expr.type === 'CellNotify') return `(() => ${genCellNotify(ctx, expr.cell, expr.cellTypeEnc, expr.label)})()`;
+  if (expr.type === 'CellNotify') return `(() => ${genCellNotify(ctx, expr.cell, expr.ty, expr.label)})()`;
   if (expr.type === 'FnReplay') return `(() => {${fnReplay(ctx, expr.name)}
         })()`;
   if (expr.type === 'LabelInvoke') {
@@ -668,7 +667,7 @@ export function genExpr(ctx, expr) {
     const pos = expr.args.filter(a => a.positional);
     const named = expr.args.filter(a => !a.positional);
     const list = [...pos.map(a => genExpr(ctx, a.value)), ...(named.length ? [`{ ${named.map(a => `${JSON.stringify(a.key)}: ${genExpr(ctx, a.value)}`).join(', ')} }`] : [])];
-    const tyOf = (a) => JSON.stringify(a.typeEnc === undefined ? 'Anything' : slotText(ctx, a.typeEnc));
+    const tyOf = (a) => JSON.stringify(slotText(ctx, knownTy(a.ty)));
     const tys = [...pos.map(tyOf), ...(named.length ? [`{ ${named.map(a => `${JSON.stringify(a.key)}: ${tyOf(a)}`).join(', ')} }`] : [])];
     const op = list.length ? `[[${list.join(', ')}], '$new']` : `'$new'`;
     return `this.#_layers[${JSON.stringify(expr.layer)}] = await this.#_newLayer(${JSON.stringify(expr.address)}, ${op}, ${list.length ? `[[${tys.join(', ')}]]` : 'undefined'})`;
@@ -692,7 +691,7 @@ export function genExpr(ctx, expr) {
     // signature (_bvFn), as it goes out bare (src/validate.js lowerFnRefReplies).
     if (ctx.actorFnNames.has(expr.name)) {
       const call = `(async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), "${wireLabel(expr.name)}"], undefined, Object.keys(_s.named).length > 0)))`;
-      return `_bvFn(${call}, ${ownAddress(ctx, valueAddressOf(expr, fnAddressOf(expr.name)))}, ${JSON.stringify(fnValueForm(ctx.actorFns, expr.name))})`;
+      return `_bvFn(${call}, ${ownAddress(ctx, valueAddressOf(expr, fnAddressOf(expr.name)))}, ${JSON.stringify(fnValueTy(ctx.actorFns, expr.name))})`;
     }
     // A local lambda is its address, a value like any other.
     if (ctx.lambdaVarNames.has(expr.name)) return ssaResolve(ctx, expr.name);
@@ -711,7 +710,7 @@ export function genExpr(ctx, expr) {
     const inner = genExpr(ctx, expr.expr);
     const isCall = CALL_LIKE.has(expr.expr.type) || expr.expr.type === 'DotCallExpr' || expr.expr.type === 'DotAccessExpr';
     const value = isCall ? `BvObject.one(BvObject.pack(await ${inner}), 'as')` : inner;
-    return `_bvAs(${value}, ${JSON.stringify(expr.desc)}, ${JSON.stringify(typeText(expr.typeNameEnc, ctx.depAliases))})`;
+    return `_bvAs(${value}, ${JSON.stringify(expr.desc)}, ${JSON.stringify(typeText(expr.ty, ctx.depAliases))})`;
   }
   if (expr.type === 'BlobMethodExpr') {
     const s = genExpr(ctx, expr.args[0]);
@@ -915,11 +914,11 @@ export function genExpr(ctx, expr) {
     const named = expr.args.filter(a => a.key !== undefined);
     const posVals = positional.map(a => genExpr(ctx, a.expr)).join(', ');
     const posTypes = positional.length > 0
-      ? `[${positional.map(a => JSON.stringify(a.typeEnc === undefined ? null : slotText(ctx, a.typeEnc))).join(', ')}]`
+      ? `[${positional.map(a => JSON.stringify(a.ty === undefined ? null : slotText(ctx, a.ty))).join(', ')}]`
       : 'null';
     const namedVals = named.map(a => `${JSON.stringify(a.key)}: ${genExpr(ctx, a.expr)}`).join(', ');
     const namedTypes = named.length > 0
-      ? `{${named.map(a => `${JSON.stringify(a.key)}: ${JSON.stringify(a.typeEnc === undefined ? null : slotText(ctx, a.typeEnc))}`).join(', ')}}`
+      ? `{${named.map(a => `${JSON.stringify(a.key)}: ${JSON.stringify(a.ty === undefined ? null : slotText(ctx, a.ty))}`).join(', ')}}`
       : 'null';
     return `{ positional: [${posVals}], named: {${namedVals}}, positional_types: ${posTypes}, named_types: ${namedTypes} }`;
   }
@@ -940,7 +939,7 @@ export function genExpr(ctx, expr) {
     // trailing `NamedArgsBag` for `name: expr` arguments. Slice 11: omit
     // fields whose value was not provided so absent optionals read as
     // `undefined`.
-    const decl = ctx.typeDecls?.get(expr.typeNameEnc);
+    const decl = ctx.typeDecls?.get(expr.ty);
     const fields = decl?.fields ?? [];
     const positional = expr.args.filter(a => a?.type !== 'NamedArgsBag');
     const namedBag = expr.args.find(a => a?.type === 'NamedArgsBag');
@@ -962,7 +961,7 @@ export function genExpr(ctx, expr) {
         pairs.push(`${JSON.stringify(f.name)}: ${fieldValue(named[f.name])}`);
       }
     }
-    return `{ __type: ${JSON.stringify(decl?.key ?? typeText(expr.typeNameEnc, ctx.depAliases))}${pairs.length ? ', ' + pairs.join(', ') : ''} }`;
+    return `{ __type: ${JSON.stringify(decl?.key ?? typeText(expr.ty, ctx.depAliases))}${pairs.length ? ', ' + pairs.join(', ') : ''} }`;
   }
   // A write to a cell of an actor this class is declared in (src/outer_reads.js): a
   // `$set` sent to it, as a closure's write goes to its enclosing scope.
@@ -972,12 +971,14 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'OuterSet' && (expr.outerBase || expr.outerSelf)) {
     if (expr.updateOp === '<|') throw new Error(`'${expr.name} <|' on a cell a class block inherits isn't supported yet: write '${expr.name} <- …'`);
     const w = JSON.stringify(wireLabel(expr.name));
-    // Tagged with the cell's type, which the arm it reaches checks.
-    const t = expr.outerTypeEnc;
-    const tag = JSON.stringify(t !== undefined && !isDynamicTy(t) ? typeTag(ctx, t) : 'Anything');
-    if (expr.outerSelf) return `await this.#_ctxSet(_ctx, ${w}, ${genExpr(ctx, expr.value)}, false, null, ${tag})`;
+    // Tagged with the cell's type, which the arm it reaches checks: a union's or Anything's from the
+    // value, made once (jsSlotTag).
+    const t = knownTy(expr.ty);
     const owner = JSON.stringify(expr.outerClass ?? null);
-    return expr.ctxCell && ctx.inBlock ? `await this.#_ctxSet(_ctx, ${w}, ${genExpr(ctx, expr.value)}, true, ${owner}, ${tag})` : `this.#_baseSet(${w}, ${genExpr(ctx, expr.value)}, ${owner}, ${tag})`;
+    const setOf = (v, tag) => (expr.outerSelf ? `await this.#_ctxSet(_ctx, ${w}, ${v}, false, null, ${tag})`
+      : expr.ctxCell && ctx.inBlock ? `await this.#_ctxSet(_ctx, ${w}, ${v}, true, ${owner}, ${tag})` : `this.#_baseSet(${w}, ${v}, ${owner}, ${tag})`);
+    if (!isDynamicTy(t)) return setOf(genExpr(ctx, expr.value), jsSlotTag(ctx, t));
+    return `await (async (_v) => ${setOf('_v', jsSlotTag(ctx, t, '_v'))})(${genExpr(ctx, expr.value)})`;
   }
   if (expr.type === 'OuterSet') {
     // One-way, \`$set.\`, or waited on for the address \`$set\` replies with
@@ -985,7 +986,7 @@ export function genExpr(ctx, expr) {
     const op = (expr.updateOp === '<|' ? '$update' : '$set') + (expr.waits ? '' : '.');
     // Tagged with the cell's type, as any arg is: an owner that relays it on (a class
     // block, to the base that holds the cell) sends it as from itself.
-    const t = expr.outerTypeEnc;
+    const t = expr.ty;
     const ty = t !== undefined && !isDynamicTy(t) ? `[[${JSON.stringify(typeTag(ctx, t))}]]` : 'undefined';
     const send = (route) => `this.#_up(${expr.outerLevel})._receive({ id: String(++this.#nextId), ..._bv_call_msg([[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], ${ty}), to: ${JSON.stringify(':' + wireLabel(expr.name))}, _route: ${route} })`;
     if (!expr.waits) return send('() => {}');
@@ -1117,11 +1118,11 @@ export function genExpr(ctx, expr) {
         const to = expr.viaInstance
           ? `_plover_unbracket(${genExpr(ctx, { type: 'Identifier', name: expr.viaInstance })}) + ${JSON.stringify(':' + expr.viaSelector)}`
           : JSON.stringify(ctx.constructorCoercions.get(name));
-        return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, to, expr)}`, 'Anything');
+        return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, to, expr)}`, heldTy(expr));
       }
       // A dependency that makes actors (\`File(path)\`), constructed in place.
       if (ctx.dependencyNames?.has(name) && !ctx.constructorCoercions?.has(name) && !ctx.destructuredMembers?.has(name)) {
-        return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, JSON.stringify(ctx.depAddress(name)), expr)}`, 'Anything');
+        return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, JSON.stringify(ctx.depAddress(name)), expr)}`, heldTy(expr));
       }
       // Destructured member call → route to source service. A lambda argument
       // crosses to another actor, so it travels as a routable self-address.
@@ -1143,7 +1144,7 @@ export function genExpr(ctx, expr) {
     // `$new` to it, answered with the new actor's address.
     if ((expr.callee?.type === 'Identifier' || expr.callee?.type === 'RefRead')
         && nameTy(expr.callee) === 'Actor') {
-      return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, genExpr(ctx, expr.callee), expr)}`, 'Anything');
+      return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, genExpr(ctx, expr.callee), expr)}`, heldTy(expr));
     }
     // If callee is a local variable, it may hold a string label (lambda) or closure at runtime;
     // a cell (`c *(Integer) -> (Text)`) holds one too, read as the cell is.
@@ -1383,7 +1384,7 @@ export function genExpr(ctx, expr) {
     // An instance of one of our classes is named by us (#_wireOwn); any other actor value is
     // its address already.
     const v = genExpr(ctx, { type: 'Identifier', name: expr.object });
-    const t = nameTy(expr) ?? (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.typeNameEnc
+    const t = nameTy(expr) ?? (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object)?.ty
       ?? (ctx.currentActor?.initBody || []).find(s => s?.type === 'StateAssign' && s.name === expr.object)?.value?.callee?.name;
     const ours = typeof t === 'string' && (ctx.program?.actors || []).some(a => a.name && a.name === t.replace(/^:~?/, ''));
     return `('#<' + _plover_unbracket(${ours ? `this.#_wireOwn(${v})` : v}) + ':' + _plover_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
@@ -1428,7 +1429,7 @@ export function genExpr(ctx, expr) {
       // Typed with one of this file's classes, or bound to a construction of one in the actor's block.
       const decl = (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object.name);
       const made = (ctx.currentActor?.initBody || []).find(st => st.type === 'StateAssign' && st.name === expr.object.name)?.value;
-      const cls = classOfNullable(decl?.typeNameEnc) ?? (made?.type === 'FunctionCallExpr' && made.callee?.type === 'Identifier' ? made.callee.name : undefined);
+      const cls = classOfNullable(decl?.ty) ?? (made?.type === 'FunctionCallExpr' && made.callee?.type === 'Identifier' ? made.callee.name : undefined);
       if (cls && ctx.actorNames.has(cls)) {
         // The reply's one value, read here, so the read is a value wherever it's written.
         ctx.usesChildSend = true;
@@ -1527,11 +1528,11 @@ export function genDestructureAssign(ctx, { pattern, source, sole, prefix }, ove
     if (item.discard) return '';
     const ssaName = mintSsaName(ctx, item.name);
     if (item.named)
-      return `\n${indent}const ${ssaName} = ${wrapList(named(item.name, item.name), slotTy(item))};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(named(item.name, item.name), item.ty)};`;
     if (item.key !== undefined)
-      return `\n${indent}const ${ssaName} = ${wrapList(named(item.key, item.name), slotTy(item))};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(named(item.key, item.name), item.ty)};`;
     if (item.positional)
-      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx}, ${JSON.stringify(item.name)}, ${count}${prefix ? '' : ', true'})`, slotTy(item))};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx}, ${JSON.stringify(item.name)}, ${count}${prefix ? '' : ', true'})`, item.ty)};`;
     return '';
   }).join('');
 }
@@ -1607,19 +1608,19 @@ export function genDestructure(ctx, params, indent = '        ') {
   const namedPart = p => p.key ? `${p.key}: ${p.name}` : p.name;
   const isListType = leadsWithList;
   const hasDefaults = params.some(p => p.defaultValue);
-  const hasIntParams = params.some(p => slotTy(p) === 'Integer' && !p.ref);
-  const hasDecParams = params.some(p => slotTy(p) === 'Decimal' && !p.ref);
-  const hasObjParams = params.some(p => isTupleTy(slotTy(p)) && !p.ref);
-  const hasDynParams = params.some(p => isDynamicTy(slotTy(p)) && !p.ref);
+  const hasIntParams = params.some(p => p.ty === 'Integer' && !p.ref);
+  const hasDecParams = params.some(p => p.ty === 'Decimal' && !p.ref);
+  const hasObjParams = params.some(p => isTupleTy(p.ty) && !p.ref);
+  const hasDynParams = params.some(p => isDynamicTy(p.ty) && !p.ref);
   // \`tag\`: the arg's tag on the message, where it has them (\`_types\`, a handler's).
   const wrapParam = (expr, p, tag) => {
     if (p.ref) return expr;
-    if (slotTy(p) === 'Integer') return `_bvAs(${expr}, "Integer", "Integer")`;
-    if (slotTy(p) === 'Decimal') return `BvDecimal.from(${expr})`;
+    if (p.ty === 'Integer') return `_bvAs(${expr}, "Integer", "Integer")`;
+    if (p.ty === 'Decimal') return `BvDecimal.from(${expr})`;
     // A Tuple comes as its entries, split by its tag (its shape).
-    if (isTupleTy(slotTy(p))) return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
+    if (isTupleTy(p.ty)) return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     // A slot of \`Anything\` or a union: the arg held as what its tag says it is (_bvDyn).
-    if (isDynamicTy(slotTy(p))) return `_bvDyn(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
+    if (isDynamicTy(p.ty)) return `_bvDyn(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     return expr;
   };
 
@@ -1644,8 +1645,8 @@ export function genDestructure(ctx, params, indent = '        ') {
       code += `\n${indent}const [${pos.map(p => p.name).join(', ')}] = _s.positional;`;
     }
   }
-  const listNamed = named.filter(p => isListType(slotTy(p)));
-  const plainNamed = named.filter(p => !isListType(slotTy(p)));
+  const listNamed = named.filter(p => isListType(p.ty));
+  const plainNamed = named.filter(p => !isListType(p.ty));
   if (plainNamed.length > 0) {
     if (hasDefaults || hasIntParams || hasDecParams || hasObjParams || hasDynParams) {
       // Per-field access (required for type-aware wrapping or default fallback)
@@ -1694,7 +1695,7 @@ export function genDefaultValue(node) {
 // the destructure-shorthand arg (`Sink.take(:p)` — no `expr`, type in the
 // name's binding), an explicit `expr`, and a literal.
 export function argTypeOf(ctx, a) {
-  if (a.typeNameEnc !== undefined) return a.typeNameEnc;
+  if (a.ty !== undefined) return a.ty;
   if (a.expr) return replySlotType(heldTy(a.expr) ?? inferLiteralType(a.expr), a.expr);
   return nameTy(a);
 }
@@ -1805,7 +1806,7 @@ export function genTyBody(ctx, fields, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(JSON.stringify(selfSlotTag(ctx.currentActor))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(JSON.stringify(f.wireTag)); continue; }
-    const t = replySlotType(f.typeEnc ?? (f.name ? nameTy(f) : undefined) ?? (f.expr ? heldTy(f.expr) : f.binding?.ty), f.expr);
+    const t = replySlotType(f.ty ?? (f.name ? nameTy(f) : undefined) ?? (f.expr ? heldTy(f.expr) : f.binding?.ty), f.expr);
     // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
     if (t === undefined) throw new Error(`internal: a reply's value reached js codegen with no type`);
     // A function is tagged with its signature (typeTag), or `Function` when it has none.
@@ -1820,10 +1821,10 @@ export function genTyBody(ctx, fields, reply = null) {
     if (f.value?.type === 'SelfValue') { namedTypes.push(`${JSON.stringify(f.key)}: ${JSON.stringify(selfSlotTag(ctx.currentActor))}`); continue; }
     if (f.wireTag !== undefined) { namedTypes.push(`${JSON.stringify(f.key ?? f.sigil)}: ${JSON.stringify(f.wireTag)}`); continue; }
     if ('sigil' in f) {
-      key = f.sigil; t = f.typeEnc ?? f.binding?.ty; varName = f.sigil;
+      key = f.sigil; t = f.ty ?? f.binding?.ty; varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
-      t = replySlotType(f.typeEnc ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? nameTy(f.value) : undefined) ?? heldTy(f.value), f.value);
+      t = replySlotType(f.ty ?? ((f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? nameTy(f.value) : undefined) ?? heldTy(f.value), f.value);
       varName = (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? f.value.name : null;
     }
     if (t === undefined) throw new Error(`internal: a reply's '${key}' reached js codegen with no type`);
@@ -1854,7 +1855,7 @@ const slotText = (ctx, t) => (hasGeneric(t) ? typeTag(ctx, t) : typeText(t, ctx.
 // One value as a tuple, its tag with it: its type's, or, in a slot of Anything or a union, read
 // off the value.
 export function genOneHeld(ctx, code, t) {
-  return `((_v1) => BvObject.byTy([_v1], [${jsSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, '_v1')}]))(${code})`;
+  return `((_v1) => BvObject.byTy([_v1], [${jsSlotTag(ctx, knownTy(t), '_v1')}]))(${code})`;
 }
 
 export function jsSlotTag(ctx, t, read) {
@@ -1928,7 +1929,7 @@ export function genReBody(ctx, fields) {
 // A positional reply slot's type: as declared or inferred.
 function posSlotType(f) {
   const name = f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null);
-  return replySlotType(f.typeEnc ?? (name ? nameTy(f.name ? f : f.expr) : undefined) ?? heldTy(f.expr), f.expr);
+  return replySlotType(f.ty ?? (name ? nameTy(f.name ? f : f.expr) : undefined) ?? heldTy(f.expr), f.expr);
 }
 
 
@@ -1944,7 +1945,7 @@ export function genValueCondition(ctx, params) {
   // actor (one with `receive`) is an instance of its class's JS class. Anything else,
   // an address included, isn't judged here.
   const ofClass = (p, at) => {
-    const cls = isInstance(slotTy(p)) ? classNameOf(slotTy(p)) : undefined;
+    const cls = isInstance(p.ty) ? classNameOf(p.ty) : undefined;
     return cls ? [`(typeof ${at}?.receive !== 'function' || ${at} instanceof ${cls})`] : [];
   };
   const classChecks = [
@@ -1961,9 +1962,9 @@ export function genTypeCondition(ctx, params) {
   params = params.filter(p => !p.rest);
   if (params.length === 0) return null;
   const isListOfAny = t => isListEnc(t) && listElementEnc(t) === 'Anything';
-  const namedParams = params.filter(p => !p.positional && !isListOfAny(slotTy(p)));
+  const namedParams = params.filter(p => !p.positional && !isListOfAny(p.ty));
   const named = namedParams.map(p => `[${JSON.stringify(p.key || p.name)},${JSON.stringify(paramTag(ctx, p))}]`);
-  const posParams = params.filter(p => p.positional && !isListOfAny(slotTy(p)));
+  const posParams = params.filter(p => p.positional && !isListOfAny(p.ty));
   const pos = posParams.map(p => JSON.stringify(paramTag(ctx, p)));
   if (named.length === 0 && pos.length === 0) return null;
   // Count required positional params (no default value)

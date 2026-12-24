@@ -98,7 +98,7 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
     if (!shape || shape.orSelf || shape.opaque || shape.alternatives.length !== 1) return null;
     const [only] = shape.alternatives;
     if (!only.every(x => known(x.typeEnc))) return null;
-    return only.map(x => (x.name ? { key: x.name, typeEnc: x.typeEnc } : { positional: true, typeEnc: x.typeEnc }));
+    return only.map(x => (x.name ? { key: x.name, ty: x.typeEnc } : { positional: true, ty: x.typeEnc }));
   };
   const replies = (body) => {
     const out = [];
@@ -227,5 +227,5 @@ export function replyFieldsOf(fn) {
   const only = re.flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc })) : [{ name: null, typeEnc: e }]));
   // A tuple's tag is its shape, which only its value gives (notes/tuple-2026-12-06.md); a run's too.
   if (!only.every(x => x.typeEnc !== undefined && x.typeEnc !== 'Anything' && !isShapeEnc(x.typeEnc) && !isRun(x.typeEnc) && !isUnion(x.typeEnc))) return null;
-  return only.map(x => (x.name ? { key: x.name, typeEnc: x.typeEnc } : { positional: true, typeEnc: x.typeEnc }));
+  return only.map(x => (x.name ? { key: x.name, ty: x.typeEnc } : { positional: true, ty: x.typeEnc }));
 }

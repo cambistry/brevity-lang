@@ -27,14 +27,18 @@ import { typed } from './typing.js';
 
 const SCALAR_TYPES = new Set(['Integer', 'Text', 'Boolean', 'Decimal', 'Float']);
 
-// What the file actor holds, by name, with its encoded type (src/type_enc.js):
-// cells, constants, file params.
-export function fileOuterNames(program) {
+// A name's type as the front end has it before each node carries its `ty` (src/carried_ty.js):
+// the type written for it. This module's passes read it; codegen reads `ty`.
+export const writtenTy = (n) => (n.typeEnc !== undefined ? n.typeEnc : n.typeNameEnc);
+const nodeTy = (n) => n.ty;
+
+// What the file actor holds, by name, with its type (`tyOf`): cells, constants, file params.
+export function fileOuterNames(program, tyOf = nodeTy) {
   const file = program.actors.find(a => !a.name);
   const names = new Map();
   if (!file) return names;
-  for (const p of file.initParams || []) names.set(p.name, p.typeEnc);
-  for (const d of file.stateVarDecls || []) names.set(d.name, d.typeNameEnc);
+  for (const p of file.initParams || []) names.set(p.name, tyOf(p));
+  for (const d of file.stateVarDecls || []) names.set(d.name, tyOf(d));
   return names;
 }
 
@@ -46,8 +50,7 @@ export function fileOuterNames(program) {
 export function readableNames(actor) {
   const isPublicCell = (n) => n.startsWith('@') && (actor.functions || []).some(f => f.name === n && f.cellGetter);
   const params = new Set((actor.initParams || []).map(p => p.name));
-  const names = !actor.name ? [...fileOuterNames({ actors: [actor] }).keys()]
-    : [...params, ...(actor.stateVarDecls || []).map(d => d.name)];
+  const names = [...params, ...(actor.stateVarDecls || []).map(d => d.name)];
   return [...new Set(names.filter(n => typeof n === 'string'))].map(name => ({ name, param: params.has(name), open: isPublicCell(name) }));
 }
 
@@ -99,19 +102,19 @@ export function homeOf(cls) {
 
 // The names a class declares itself, inherited ones included, with each one's type and
 // whether it's a class param.
-function classOwnNames(classes, actor) {
+function classOwnNames(classes, actor, tyOf) {
   const { inheritedParams, inheritedState } = resolveSuperclassChain(classes, actor);
   const names = new Map();
-  // Each name's encoded type (`typeEnc`).
-  const add = (name, typeEnc, param, ref = false) => { if (typeof name === 'string' && !names.has(name)) names.set(name, { typeEnc, param, ref: !!ref }); };
-  for (const p of actor.initParams || []) add(p.name, p.typeEnc, true, p.ref);
-  for (const p of inheritedParams) add(p.name, p.typeEnc, true, p.ref);
-  for (const d of actor.stateVarDecls || []) add(d.name, d.typeNameEnc, false, d.isRef);
-  for (const d of inheritedState || []) add(d.name, d.typeNameEnc, false, d.isRef);
+  // Each name's type (`tyOf`).
+  const add = (name, ty, param, ref = false) => { if (typeof name === 'string' && !names.has(name)) names.set(name, { ty, param, ref: !!ref }); };
+  for (const p of actor.initParams || []) add(p.name, tyOf(p), true, p.ref);
+  for (const p of inheritedParams) add(p.name, tyOf(p), true, p.ref);
+  for (const d of actor.stateVarDecls || []) add(d.name, tyOf(d), false, d.isRef);
+  for (const d of inheritedState || []) add(d.name, tyOf(d), false, d.isRef);
   // A class block answers the cells it inherits, by forwarding them to its base.
-  for (const c of actor.forwardCells || []) add(c.name, c.typeNameEnc, false, c.isRef);
+  for (const c of actor.forwardCells || []) add(c.name, tyOf(c), false, c.isRef);
   // A write in the constructor block (`total <- 1`) names a cell; it doesn't declare one.
-  for (const s of actor.initBody || []) if (s.type !== 'SetStatement' && s.type !== 'ActorSetStatement') add(s.name, s.typeNameEnc, false, s.isRef);
+  for (const s of actor.initBody || []) if (s.type !== 'SetStatement' && s.type !== 'ActorSetStatement') add(s.name, tyOf(s), false, s.isRef);
   return names;
 }
 
@@ -124,16 +127,16 @@ function functionNames(classes, actor, cells) {
     .filter(n => typeof n === 'string' && !/^(set|update|new|subscribe)@/.test(n) && !cells.has(n)));
 }
 
-// What one actor in a chain holds: its names (name -> { typeEnc, param }) and functions.
-function levelOf(program, classes, owner) {
+// What one actor in a chain holds: its names (name -> { ty, param }) and functions.
+function levelOf(program, classes, owner, tyOf) {
   if (owner === null) {
     const file = program.actors.find(a => !a.name);
     const refs = new Set([...(file?.stateVarDecls || []), ...(file?.initParams || [])].filter(d => d.isRef || d.ref).map(d => d.name));
-    const names = new Map([...fileOuterNames(program)].map(([n, typeEnc]) => [n, { typeEnc, param: false, ref: refs.has(n) }]));
+    const names = new Map([...fileOuterNames(program, tyOf)].map(([n, ty]) => [n, { ty, param: false, ref: refs.has(n) }]));
     return { owner, names, functions: file ? functionNames(classes, file, names) : new Set() };
   }
   const actor = classes.get(owner);
-  const names = classOwnNames(classes, actor);
+  const names = classOwnNames(classes, actor, tyOf);
   return { owner, names, functions: functionNames(classes, actor, names) };
 }
 
@@ -168,8 +171,8 @@ export function markOuterReads(program) {
   // A dependency in the file's header is the file actor's, so a class's call on it
   // is made by the file actor (`outerCall`), as a read of its cell is.
   const dependencies = new Set((program.dependencies || []).map(d => d.name));
-  const levels = new Map([[null, levelOf(program, classes, null)]]);
-  for (const name of classes.keys()) levels.set(name, levelOf(program, classes, name));
+  const levels = new Map([[null, levelOf(program, classes, null, writtenTy)]]);
+  for (const name of classes.keys()) levels.set(name, levelOf(program, classes, name, writtenTy));
 
   for (const actor of classes.values()) {
     if (!homeOf(actor) || !actor.isPublic) continue;
@@ -230,12 +233,12 @@ export function markOuterReads(program) {
       return at < 0 ? null : { level: at + 1, ...chain[at] };
     };
     const mark = (node, found) => {
-      const { typeEnc, param } = found.names.get(node.name);
+      const { ty, param } = found.names.get(node.name);
       node.outer = true;
       node.outerLevel = found.level;
       node.outerClass = found.owner;
       node.outerParam = param;
-      node.outerTypeEnc = typeEnc;
+      node.outerTypeEnc = ty;
       return node;
     };
 
@@ -275,7 +278,7 @@ export function markOuterReads(program) {
         if (members) throw notClosedOver(node.name, members);
         return;
       }
-      const { typeEnc, ref } = found.names.get(node.name);
+      const { ty, ref } = found.names.get(node.name);
       if (!ref) throw new Error(`Cannot set '${node.name}' — it's a cell of ${shown(found.owner)} that isn't '*', so it can't be set`);
       const { name, value, updateOp, waits } = node;
       for (const k of Object.keys(node)) if (k !== 'loc') delete node[k];
@@ -283,8 +286,8 @@ export function markOuterReads(program) {
       // `<|` on a scalar replaces it, as on an actor's own cell, so it's a `$set`. (An
       // owner has no `$update` for a cell yet, so a structured `<|` across actors isn't
       // supported.)
-      const scalar = SCALAR_TYPES.has(typeEnc);
-      node.expr = { type: 'OuterSet', name, value, updateOp: scalar ? null : updateOp ?? null, outerLevel: found.level, outerClass: found.owner, outerTypeEnc: typeEnc, ...(waits && { waits: true }) };
+      const scalar = SCALAR_TYPES.has(ty);
+      node.expr = { type: 'OuterSet', name, value, updateOp: scalar ? null : updateOp ?? null, outerLevel: found.level, outerClass: found.owner, outerTypeEnc: ty, ...(waits && { waits: true }) };
     };
     // A name that a class outside the chain declares is out of reach. Anything the
     // class binds anywhere (a destructure, a catch, a lambda) is its own.
@@ -375,14 +378,14 @@ export function markOuterReads(program) {
 
 // The names a class reads from the actors it's declared in, with their types. The
 // innermost declaration of a name wins, and the class's own names win over all of them.
-// Each name's type is encoded.
-export function outerNamesFor(program, actor) {
+// Each name's type, as `tyOf` reads it.
+export function outerNamesFor(program, actor, tyOf = nodeTy) {
   const classes = new Map(program.actors.filter(a => a.name).map(a => [a.name, a]));
   const names = new Map();
   // A class block's inherited cells, read at its base (src/singleton_classes.js).
-  for (const c of actor.forwardCells || []) names.set(c.name, c.typeNameEnc);
+  for (const c of actor.forwardCells || []) names.set(c.name, tyOf(c));
   for (const owner of enclosingChain(program, actor)) {
-    for (const [n, { typeEnc }] of levelOf(program, classes, owner).names) if (!names.has(n)) names.set(n, typeEnc);
+    for (const [n, { ty }] of levelOf(program, classes, owner, tyOf).names) if (!names.has(n)) names.set(n, ty);
   }
   return names;
 }

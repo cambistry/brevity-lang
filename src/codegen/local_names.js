@@ -4,7 +4,7 @@ import { heldTy, bindTy } from '../shape_holds.js';
 import { isFn } from '../type_enc.js';
 import { typedBind, untypedBind } from '../ast.js';
 
-const typed = (d) => (d.declares?.ty ?? d.typeEnc ?? d.typeNameEnc) !== undefined;
+const typed = (d) => (d.declares?.ty ?? d.ty ?? d.ty) !== undefined;
 
 // The names a scope holds from its start: its params, and the names its body binds that are typed
 // (src/typing.js). With `fns`, a local function too, and with `rest`, a rest param; else a local
@@ -31,7 +31,7 @@ export function bindLocalName(names, s) {
   const items = s.type === 'DestructureAssign' || s.type === 'ListDestructure'
     ? (s.pattern || []).filter(it => !it.discard && typeof it.name === 'string') : [s];
   for (const d of items) {
-    const t = typedBind(d) ? bindTy(d) : d.declares?.ty ?? d.typeEnc;
+    const t = typedBind(d) ? bindTy(d) : d.declares?.ty ?? d.ty;
     if (t !== undefined) names.add(d.name); else names.delete(d.name);
   }
 }

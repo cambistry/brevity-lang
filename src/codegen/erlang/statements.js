@@ -12,7 +12,7 @@ import { argForParam } from '../../call_args.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
-import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy, slotTy } from '../../shape_holds.js';
+import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import {
   inferLiteralType,
   buildSSAEnv,
@@ -173,7 +173,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   const named = args.filter(a => !a.positional);
   // The args are the statement's, read where it stands, not in the callback's body.
   const genArgVal = a => genExpr(ctx, a.expr ?? { type: 'Identifier', name: a.name }, _typeEnv, _sCtx);
-  const typeOf = a => a.typeNameEnc ?? (a.expr ? inferLiteralType(a.expr) : undefined);
+  const typeOf = a => a.ty ?? (a.expr ? inferLiteralType(a.expr) : undefined);
   // Authority-address tag for a subscribe arg; the payload stays a live value
   // because this op is shared with in-process self/child delivery.
   const tagOf = a => erlSlotTag(ctx, typeOf(a), (a.expr ? a.expr.type === 'Identifier' : true) ? genArgVal(a) : null);
@@ -1456,9 +1456,9 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const builtByClass = (p) => mayHoldBuiltActor(ctx, p);
   // A Tuple comes as its entries, split by its tag on the message (\`at\`: where its tag is).
   // A slot of Anything or a union: a positional arg held as what its tag says it is (bv_dyn_).
-  const dyn = (expr, p, at) => (message && typeof at === 'number' && isDynamicTy(slotTy(p)) && !p.ref ? `bv_dyn_(${expr}, bv_pos_tag_(${message}, S_pos, S_named, ${at}))` : expr);
-  const wrapParam = (expr, p, at) => slotTy(p) === 'Decimal' ? `bv_dec_from_number(${expr})`
-    : isTupleTy(slotTy(p)) && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
+  const dyn = (expr, p, at) => (message && typeof at === 'number' && isDynamicTy(p.ty) && !p.ref ? `bv_dyn_(${expr}, bv_pos_tag_(${message}, S_pos, S_named, ${at}))` : expr);
+  const wrapParam = (expr, p, at) => p.ty === 'Decimal' ? `bv_dec_from_number(${expr})`
+    : isTupleTy(p.ty) && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
     : builtByClass(p) ? dyn(`bv_held_pid_(${expr})`, p, at) : dyn(expr, p, at);
   const typeEnv = new Set(params.map(p => p.name));
   // An expression default runs only when the arg is missing.
@@ -1475,7 +1475,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const posAt = new Map();
   let k = 0;
   for (const p of params) if (p.positional && !p.rest) posAt.set(p, k++);
-  const soleTuple = !rest && k === 1 && !named && params.some(p => p.positional && isTupleTy(slotTy(p)) && !p.ref && !p.defaultValue);
+  const soleTuple = !rest && k === 1 && !named && params.some(p => p.positional && isTupleTy(p.ty) && !p.ref && !p.defaultValue);
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) continue;
     if (p.positional) {
@@ -1509,8 +1509,8 @@ function findErlAsClauseMatch(ctx, targetType, actorName) {
   if (classNameOf(targetType) === actorName) return null;
   // `targetType` and each clause's are encoded.
   for (const clause of info.asClauses) {
-    if (!clause.negated && clause.targetTypeEnc === targetType) return clause;
-    if (clause.negated && clause.targetTypeEnc !== targetType) return clause;
+    if (!clause.negated && clause.ty === targetType) return clause;
+    if (clause.negated && clause.ty !== targetType) return clause;
   }
   return null;
 }
@@ -1618,7 +1618,7 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
       else if (sCtx?.ssaEnv && sCtx.stmtIdx !== undefined && sCtx.ssaEnv.assignments.some(a => a.name === f.sigil)) val = erlVarName(resolveSSAName(f.sigil, sCtx.stmtIdx, sCtx.ssaEnv));
       else if (typeEnv?.has(f.sigil)) val = erlVarName(f.sigil);
       else val = erlString(f.sigil);
-      const slotType = f.typeEnc ?? (typeEnv ? nameTy(f) : undefined);
+      const slotType = f.ty ?? (typeEnv ? nameTy(f) : undefined);
       return `${erlString(f.sigil)} => ${wireWrap(val, slotType)}`;
     }
     if (f.key !== undefined) {
@@ -1627,7 +1627,7 @@ function genReplyNamedMap(ctx, named, typeEnv, sCtx) {
       ctx.bindName = f.key;
       const val = f.value ? genExprScalar(ctx, f.value, typeEnv, sCtx) : erlVarName(f.key);
       ctx.bindName = savedBindName;
-      const slotType = f.typeEnc
+      const slotType = f.ty
         ?? (typeEnv && (f.value?.type === 'Identifier' || f.value?.type === 'RefRead') ? nameTy(f.value) : undefined)
         ?? heldTy(f.value);
       return `${erlString(f.key)} => ${wireWrap(val, slotType)}`;
@@ -1644,7 +1644,7 @@ function mayHoldBuiltActor(ctx, p) {
   if (!hasType(p)) return true;
   const ours = (t) => (t === 'Actor' || t === 'Anything' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(t) && !a.singletonOf && !a.membersOf) ? t : null);
   // A union's members, null dropped (receiverClassesBy).
-  return receiverClassesBy(slotTy(p), ours).length > 0;
+  return receiverClassesBy(p.ty, ours).length > 0;
 }
 
 // \`reply\`: the reply's value as code, when it's bound before the tag (\`Re\`), to tag a union
@@ -1653,7 +1653,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   // A name's type; a cell read by name (a private function's \`return n\`), its declared type.
   // The null type is \`null\`: \`??\` would take it for unknown.
   const known = (t, or) => (t !== undefined ? t : or());
-  const nameType = (node) => known(nameTy(node), () => (ctx.stateVarDecls || []).find(d => d.name === node.name)?.typeNameEnc);
+  const nameType = (node) => known(nameTy(node), () => (ctx.stateVarDecls || []).find(d => d.name === node.name)?.ty);
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
   const spread = fields.find(f => f.spread);
@@ -1699,7 +1699,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     if (f.expr?.type === 'SelfValue') { posTypes.push(erlString(selfSlotTag(ctx.childStatePrefix ? { name: ctx.childStatePrefix } : null))); continue; }
     // A function value's tag, worked out by the front end (src/validate.js lowerFnRefReplies).
     if (f.wireTag !== undefined) { posTypes.push(erlJson(f.wireTag)); continue; }
-    const t = f.typeEnc ?? (f.name ? nameType(f) : undefined) ?? (f.expr || f.value ? heldTy(f.expr || f.value) : f.binding?.ty);
+    const t = f.ty ?? (f.name ? nameType(f) : undefined) ?? (f.expr || f.value ? heldTy(f.expr || f.value) : f.binding?.ty);
     // Every reply's value is typed by validation (notes/every-name-is-typed-2026-12-08.md).
     if (t === undefined) throw new Error(`internal: a reply's value reached erlang codegen with no type`);
     const tag = slotTag(t, f.name || (f.expr?.type === 'Identifier' ? f.expr.name : null), reply && (pos.length === 1 && named.length === 0 ? reply : `lists:nth(${i + 1}, ${reply})`));
@@ -1714,12 +1714,12 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
     if (f.wireTag !== undefined) { namedTypes.push(`${erlString(f.key ?? f.sigil)} => ${erlJson(f.wireTag)}`); continue; }
     if ('sigil' in f) {
       key = f.sigil;
-      t = known(f.typeEnc, () => known(f.binding?.ty, () => nameType(f)));
+      t = known(f.ty, () => known(f.binding?.ty, () => nameType(f)));
       varName = f.sigil;
     } else if (f.key !== undefined) {
       key = f.key;
       varName = f.value?.type === 'Identifier' ? f.value.name : (f.value?.type === 'RefRead' ? f.value.name : null);
-      t = f.typeEnc ?? (varName ? nameType(f.value) : undefined) ?? heldTy(f.value);
+      t = f.ty ?? (varName ? nameType(f.value) : undefined) ?? heldTy(f.value);
     }
     if (!key) return null;
     if (t === undefined) throw new Error(`internal: a reply's '${key}' reached erlang codegen with no type`);

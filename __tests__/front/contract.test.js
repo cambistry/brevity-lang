@@ -44,6 +44,9 @@ describe("the tree's contract", () => {
     'Actor.cellToken': [tree.actors[0], (n) => { n.cellToken = '~Other'; }],
     'Function.at': [lambda, (n) => { n.at = ':other'; }],
     'Program.arms': [tree, (n) => { n.arms = n.arms.map(r => ({ ...r, op: 'other' })); }],
+    'FunctionDecl.replyTag': [functionIn(tree, '@go'), set('replyTag', ['Text'])],
+    'FunctionDecl.sigTy': [functionIn(tree, '@go'), set('sigTy', 'Text')],
+    'FunctionDecl.valueTy': [functionIn(tree, '@go'), set('valueTy', 'Text')],
   };
 
   it('has a change for each field, to show the printer shows it', () => {

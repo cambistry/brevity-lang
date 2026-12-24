@@ -146,7 +146,7 @@ export function parentView(actorByName, P, chain) {
   const named = new Set(functions.map(f => f.name));
   for (const p of params) {
     if (!p.accessor || named.has('@' + p.accessor)) continue;
-    functions.push(AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(typed(AST.identifier(renames.get(p.name)), p.typeEnc)), ...typeFields(p, 'type', 'typeName') }]));
+    functions.push(AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(typed(AST.identifier(renames.get(p.name)), p.ty)), ...typeFields(p, 'type', 'typeName') }]));
     named.add('@' + p.accessor);
   }
   return {
@@ -158,7 +158,8 @@ export function parentView(actorByName, P, chain) {
     })),
     sourceParams: params,
     functions,
-    cells: params.map(p => ({ name: renames.get(p.name), ...typeOfParam(p), isRef: !!p.ref })),
+    // Each its param's type, once the front end has given it (src/carried_ty.js).
+    cells: params.map(p => ({ name: renames.get(p.name), ...typeOfParam(p), ...(p.ty !== undefined && { ty: p.ty }), isRef: !!p.ref })),
     init: renamedCopy(effectiveInit(actorByName, P, chain), renames),
   };
 }

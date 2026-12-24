@@ -2,6 +2,7 @@
 // the targets in Node, and src/codegen/browser/brevity.js's in a page. One list for both, so
 // the page runs every pass the targets do.
 
+import { typeCarried, tagFunctions } from './carried_ty.js';
 import { validate } from './validate.js';
 import { renamePublicClasses, validateWithSourceNames } from './subclass.js';
 import { settleOverrideTables } from './service_shape.js';
@@ -25,6 +26,9 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     if (flatten) flattenClasses(ast);
     // Each function value's address and arm, and each node's sending scope.
     nameFnArms(ast);
+    // Each node's type, as codegen reads it.
+    typeCarried(ast);
+    tagFunctions(ast);
     return codegen(ast, options);
   });
 }

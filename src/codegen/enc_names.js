@@ -1,15 +1,15 @@
-import { slotTy } from '../shape_holds.js';
 // What a code generator needs of an encoded type (src/type_enc.js) beyond asking
 // what it is: the class it names, as the program is compiled, and the text the
 // generated code carries for it.
 
 import { receiverClassesBy } from '../receiver_classes.js';
-import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignatures, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
+import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignature, fnSignatures, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
 import { PUBLIC_CLASS_SUFFIX } from '../subclass.js';
 import { _plover_quote as quote, _plover_split } from './plover_tokens.js';
 import { publicLabel } from '../singleton_classes.js';
 import { makerTag } from '../actor_values.js';
 import { renderType } from '../type_tree.js';
+import { collapse } from '../typing.js';
 
 // The actor a type names, by its name as compiled: the class an instance is of (a
 // public `@C` is `C__pub`, a private `C` is `C`), or a bare name, as an actor no
@@ -117,7 +117,7 @@ const SCALARS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Anyt
 export function paramTag(ctx, p) {
   // A ref param holding a granted address (src/entry_grants.js): its ref type, \`*Text\`.
   if (p.grant) return `${p.grant.sigil}${typeText(p.grant.of, ctx.depAliases)}`;
-  const t = slotTy(p);
+  const t = p.ty;
   // A param with no type at all (a named one, `a: b`) expects an untagged arg.
   if (t === undefined) return p.typeKind === 'ctor' ? '*' : p.typeTree ? renderType(p.typeTree) : null;
   if (t === 'Actor') return '*';
@@ -125,27 +125,32 @@ export function paramTag(ctx, p) {
   const cls = classNameOf(t);
   const node = cls && (ctx.program?.actors || []).find(a => a.name === cls && !a.singletonOf && !a.membersOf);
   if (node) return makerTag(cls);
-  if (hasGeneric(t)) return tagForm(t, (x) => paramTag(ctx, { typeEnc: x }));
+  if (hasGeneric(t)) return tagForm(t, (x) => paramTag(ctx, { ty: x }));
   return typeText(t, ctx.depAliases);
 }
 
 
 // A param's type as a target's value-fit check reads it, for an overload clause's guard
 // on an untagged call: a list by its kind, its elements unjudged; a generic one, anything.
-export const valueFitType = (p, aliases) => (slotTy(p) === undefined ? 'Anything' : isList(slotTy(p)) ? 'List'
-  : !hasGeneric(slotTy(p)) ? typeText(slotTy(p), aliases) : 'Anything');
+// A type with a type parameter is no guard: every value fits it.
+export const valueFitType = (p, aliases) => {
+  const t = knownTy(envTypeOf(p));
+  return isList(t) ? 'List' : !hasGeneric(t) ? typeText(t, aliases) : 'Anything';
+};
 
 // Whether a param is declared with a type (one with no encoding, a constructor
 // profile or an interface, included).
-export const hasType = (p) => slotTy(p) !== undefined || !!p.typeUnencoded;
+export const hasType = (p) => p.ty !== undefined || !!p.typeUnencoded;
 
 // A param's type as written: a constructor profile, which has no
 // encoding, takes any actor with a `new`, so it's `Actor`.
-export const envTypeOf = (p) => (slotTy(p) !== undefined ? slotTy(p) : p.typeKind === 'ctor' ? 'Actor' : undefined);
+export const envTypeOf = (p) => (p.ty !== undefined ? p.ty : p.typeKind === 'ctor' ? 'Actor' : undefined);
 
 // A function's declared reply when it says one, for how its value is sent: its
-// encoded type, or its `.` or `()`.
-export const declaredReturn = (fn) => (fn.returnType === '.' || fn.returnType === '()' ? fn.returnType : fn.returnTypeEnc);
+// type, as its profile has it (src/typing.js), or its `.` or `()`.
+export const declaredReturn = (fn) => (fn.returnType === '.' || fn.returnType === '()' ? fn.returnType
+  : fn.returnType != null ? collapse(fnSignature(fn.ty)?.re) : undefined);
 
-// A type that's known, or `Anything`. (`??` would take the `null` type for unknown.)
-export const orAny = (t) => (t === undefined ? 'Anything' : t);
+// A type, which every value and slot has (notes/every-name-is-typed-2026-12-08.md): one missing is
+// the front end's to give. (\`null\` is the null type.)
+export const knownTy = (t) => { if (t === undefined) throw new Error('internal: a value reached codegen with no type'); return t; };

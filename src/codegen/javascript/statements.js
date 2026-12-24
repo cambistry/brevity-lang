@@ -2,7 +2,7 @@ import { armOf, lambdaIdent, lambdaValue, overloadIdent } from '../send_scopes.j
 import { sendTail, fromField, selfScope } from './send_from.js';
 import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
-import { heldTy, nameTy, captureTy, isTupleTy, holdsTuple, bindTy, slotTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn, isList as isListEnc, isInstance } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
@@ -59,8 +59,8 @@ export function genSubscribeCall(ctx, expr) {
     isCellHandleTarget ? null : target.property;
   const fnCode = genFunctionBodyCode(ctx, expr.params, expr.body, '.');
   // A List from the wire arrives as an array: bound as a List, as a reply's is.
-  const listParams = (expr.params || []).filter(p => p?.positional !== false).map((p, i) => (leadsWithList(slotTy(p))
-    ? `\n              _s.positional[${i}] = _bvWireList(_s.positional[${i}], ${JSON.stringify(typeText(slotTy(p), ctx.depAliases))}, ${!isListEnc(slotTy(p))});`
+  const listParams = (expr.params || []).filter(p => p?.positional !== false).map((p, i) => (leadsWithList(p.ty)
+    ? `\n              _s.positional[${i}] = _bvWireList(_s.positional[${i}], ${JSON.stringify(typeText(p.ty, ctx.depAliases))}, ${!isListEnc(p.ty)});`
     : '')).join('');
   // \`to\`: the actor the subscription is to, whose own types (\`:T\`) its publishes carry
   // (_bv_tags_of), so a typed value's Text fields come in plain.
@@ -88,7 +88,7 @@ export function genSubscribeCall(ctx, expr) {
     opExpr = JSON.stringify(selector);
   } else {
     const genArgVal = a => a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
-    const typeOf = a => a.typeNameEnc ?? (a.expr ? inferLiteralType(a.expr) : undefined);
+    const typeOf = a => a.ty ?? (a.expr ? inferLiteralType(a.expr) : undefined);
     const posVals = positional.map(genArgVal).join(', ');
     const namedFields = named.map(a => `${a.name}: ${genArgVal(a)}`).join(', ');
     const readOf = a => (a.expr ? (a.expr.type === 'Identifier' ? genArgVal(a) : null) : genArgVal(a));
@@ -285,6 +285,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
   let _lastTypedName = null;
   let _lastTypedTy = null;
   let _lastSetName = null;
+  let _lastSetTy = null;
   for (const s of body) {
     // Value-carrying catch in assignment / function-tail positions — emit
     // a hoisted JS local, run the labeled block, then thread the result.
@@ -323,6 +324,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
     } else if (s.type === 'SetStatement') {
       _lastTypedName = null;
       _lastSetName = s.name;
+      _lastSetTy = s.ty;
       if (ctx.stateVarNames.has(s.name)) {
         code += `\n  this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
       } else {
@@ -373,7 +375,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
             const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
             code += `\n  this.#${fieldName} = ${src};`;
           }
-          ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(s.value, v) })) });
+          ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
           const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
           if (snap) code += `\n  ${snap}`;
           code += emitBinding(s.name, `"${wireLabel(lambdaName)}"`);
@@ -471,8 +473,8 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       const resolved = ctx.ssaScope?.get(_lastTypedName) || jsIdent(_lastTypedName);
       code += `\n  return ${genOneHeld(ctx, resolved, _lastTypedTy)};`;
     } else if (_lastSetName !== null) {
-      // The set cell's new value: a local ref or an actor cell, read as such, tagged by its value.
-      code += `\n  return ${genOneHeld(ctx, genExpr(ctx, AST.refRead(_lastSetName)), 'Anything')};`;
+      // The set cell's new value: a local ref or an actor cell, read as such, tagged as its cell's type.
+      code += `\n  return ${genOneHeld(ctx, genExpr(ctx, AST.refRead(_lastSetName)), _lastSetTy)};`;
     }
   }
   ctx.stateVarNames = savedStateNames;
@@ -757,8 +759,8 @@ export function findAsClauseMatch(ctx, targetType, actorName) {
   if (classNameOf(targetType) === actorName) return null; // identity — no cast
   // `targetType` and each clause's are encoded.
   for (const clause of info.asClauses) {
-    if (!clause.negated && clause.targetTypeEnc === targetType) return clause;
-    if (clause.negated && clause.targetTypeEnc !== targetType) return clause;
+    if (!clause.negated && clause.ty === targetType) return clause;
+    if (clause.negated && clause.ty !== targetType) return clause;
   }
   return null; // validation should have caught this
 }
@@ -870,7 +872,7 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
             const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
             captureCode += `\n${indent}this.#${fieldName} = ${src};`;
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, typeEnc: captureTy(s.value, v) })) };
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, ty: captureTy(s.value, v) })) };
           ctx.lambdaHandlers.push(entry);
           return captureCode;
         }
@@ -886,7 +888,7 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
         const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
         captureCode += `\n${indent}this.#${fieldName} = ${src};`;
       }
-      ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(s.value, v) })) });
+      ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
       const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
       if (snap) captureCode += `\n${indent}${snap}`;
       // Empty Function() initializer: body is empty, no binding needed (will be populated by << / >>)
@@ -1125,7 +1127,7 @@ export function genLocals(ctx, body, declared) {
             const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
             captureCode += `\n        this.#${fieldName} = ${src};`;
           }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, typeEnc: captureTy(s.value, v) })) };
+          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, ty: captureTy(s.value, v) })) };
           ctx.lambdaHandlers.push(entry);
           return captureCode;
         }
@@ -1196,7 +1198,7 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
     const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
     captureCode += `\n        this.#${fieldName} = ${src};`;
   }
-  if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, typeEnc: captureTy(s.value, v) })) });
+  if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
   const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
   if (snap) captureCode += `\n        ${snap}`;
   return captureCode + emitBinding(s.name, ownAddress(ctx, lambdaValue(s.value)));
@@ -1296,7 +1298,7 @@ function genActorSet(ctx, s) {
     const addr = ctx.stateVarNames?.has(s.name) ? `this.#${stateKey(s.name)}` : resolved;
     const [a] = s.args;
     const v = genExpr(ctx, a.expr);
-    return `\n        ${s.waits ? 'await this.#send' : 'this.#fire'}([[${v}], "${wireOp}"], ${addr}${sendTail(s, `[[${jsSlotTag(ctx, a.typeNameEnc, v)}]]`)});`;
+    return `\n        ${s.waits ? 'await this.#send' : 'this.#fire'}([[${v}], "${wireOp}"], ${addr}${sendTail(s, `[[${jsSlotTag(ctx, a.ty, v)}]]`)});`;
   }
   const target = ctx.stateVarNames?.has(s.name) && !ctx.childActorVars.has(s.name) ? `this.#${stateKey(s.name)}`
     : ctx.childActorVars.get(s.name) ? `${resolved}.value` : resolved;

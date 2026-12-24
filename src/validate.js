@@ -8,7 +8,8 @@ import { typeParamsFromDefaults } from './param_defaults.js';
 import { checkEffects } from './effects.js';
 import { readDocument } from './service_doc.js';
 import { readParamsDocument } from './parser_types.js';
-import { fnAddressOf, fnSignatureForm, fnValueForm } from './codegen/fn_signature.js';
+import { fnAddressOf } from './codegen/fn_signature.js';
+import { fnSignatureForm, fnValueForm } from './fn_forms.js';
 import { replyShapes } from './type_enc.js';
 import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _plover_split as splitAddress, _plover_quote as quoteToken } from './codegen/plover_tokens.js';
@@ -250,15 +251,15 @@ function checkOwnCellSubscriptions(ast) {
 function lowerFnRefReplies(ast) {
   const retyped = [];
   for (const actor of ast.actors || []) {
-    const typedLater = (node, key, name) => { retyped.push(() => { node[key] = fnValueForm(actor.functions, name); }); return node[key]; };
+    const typedLater = (node, key, name) => { retyped.push(() => { node[key] = fnValueForm(actor.functions, name, slotTy); }); return node[key]; };
     const own = new Set((actor.functions || []).map(f => f.name));
     const fnCells = new Set((actor.stateVarDecls || []).filter(v => v.isRef && v.typeNameEnc === 'Function').map(v => v.name));
     // One of ours as an arg of a type's construction is its address, typed as a function: the
     // field holds the address, so a call through it comes back here. Wherever the construction
     // is: a function's body, a cell's or a constant's value.
     const fnAddressNode = (e) => {
-      const n = { type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnValueForm(actor.functions, e.name), ...(e.loc && { loc: e.loc }) };
-      retyped.push(() => { n.typeEnc = fnValueForm(actor.functions, e.name); typed(n, n.typeEnc); });
+      const n = { type: 'FnAddress', name: e.name, address: fnAddressOf(e.name), typeEnc: fnValueForm(actor.functions, e.name, slotTy), ...(e.loc && { loc: e.loc }) };
+      retyped.push(() => { n.typeEnc = fnValueForm(actor.functions, e.name, slotTy); typed(n, n.typeEnc); });
       return n;
     };
     const ours = (e) => (e?.type === 'FnRef' && own.has(e.name) ? fnAddressNode(e) : e);
@@ -311,22 +312,22 @@ function lowerFnRefReplies(ast) {
             const held = named && binds.get(named) === 1 && !(fn.params || []).some(p => p.name === named) ? refs.get(named) : null;
             if (e?.type === 'FnRef' && own.has(e.name)) {
               f[slot] = fnAddressNode(e);
-              f.wireTag = fnValueForm(actor.functions, e.name);
+              f.wireTag = fnValueForm(actor.functions, e.name, slotTy);
               typedLater(f, 'wireTag', e.name);
             }
             else if (held) {
               // A bare name is the field's `name`: its value goes in `expr`.
               if (!e) { f.expr = fnAddressNode(held); delete f.name; } else f[slot] = fnAddressNode(held);
-              f.wireTag = fnValueForm(actor.functions, held.name);
+              f.wireTag = fnValueForm(actor.functions, held.name, slotTy);
               typedLater(f, 'wireTag', held.name);
             }
             else if (e?.type === 'FnRef' && lambdas.has(e.name)) {
               const l = lambdas.get(e.name);
-              f.wireTag = fnSignatureForm({ ...l, name: e.name, body: l.body ?? [{ type: 'Reply', fields: [{ expr: l.expr, type: null, positional: true }] }] });
+              f.wireTag = fnSignatureForm({ ...l, name: e.name, body: l.body ?? [{ type: 'Reply', fields: [{ expr: l.expr, type: null, positional: true }] }] }, slotTy);
             }
             // A function written as the value itself (\`{ … }\`, \`(x) -> …\`): tagged by its signature too.
             else if (e?.type === 'Function') {
-              f.wireTag = fnSignatureForm(withTailReply({ ...e, name: '', body: e.body ?? [{ type: 'Reply', fields: [{ expr: e.expr, type: null, positional: true }] }] }));
+              f.wireTag = fnSignatureForm(withTailReply({ ...e, name: '', body: e.body ?? [{ type: 'Reply', fields: [{ expr: e.expr, type: null, positional: true }] }] }), slotTy);
             }
             else if (fnCells.has((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.name : !e ? f.name : null)) f.wireTag = 'Function';
             // A dependency as a value is its address, tagged \`*\` as any actor is.
@@ -6344,7 +6345,7 @@ function retagFunctionReplies(ast) {
         // One of the actor's own (an overload lifted from a body, \`__clausesN\`): its clauses' profiles
         // again, each typed now.
         if (v?.type === 'FnAddress' && isFn(f.wireTag)) {
-          const now = fnValueForm(fns, v.name);
+          const now = fnValueForm(fns, v.name, slotTy);
           if (now.length === f.wireTag.length) f.wireTag = now;
           continue;
         }

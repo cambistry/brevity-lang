@@ -19,6 +19,10 @@ export const CONTRACT = {
   // arm that answers it, the body that arm runs, and its type.
   Function: { at: 'addresses/fn_arms.test.js' },
   Program: { arms: 'addresses/fn_arms.test.js' },
+  // A declared function (src/carried_ty.js tagFunctions): its reply's tags, a value's each, or null
+  // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
+  // function as a value, its clauses' together (\`valueTy\`).
+  FunctionDecl: { replyTag: 'functions/function_types.test.js', sigTy: 'functions/function_types.test.js', valueTy: 'functions/function_types.test.js' },
 };
 
 // The fields front-end passes set on the tree that codegen reads, not in the contract: each read
@@ -43,7 +47,7 @@ export const UNCONTRACTED = {
   wireTag: 'the-lowered-tree-carries-each-slot-s-wire-tag',
   // What a call replies.
   forwardFields: 'one-answer-to-what-a-call-replies', replyShape: 'one-answer-to-what-a-call-replies',
-  replyOrSelf: 'one-answer-to-what-a-call-replies', replyTy: 'one-answer-to-what-a-call-replies',
+  replyOrSelf: 'one-answer-to-what-a-call-replies',
   // A typed bind of what may hold an actor: ask it, or check the value.
   desc: 'a-typed-bind-of-a-held-actor-is-lowered-once', soleValue: 'a-typed-bind-of-a-held-actor-is-lowered-once',
 };
@@ -52,7 +56,7 @@ for (const f of [
   'prefix', 'subscribed', 'names', 're', 'instance', 'liveArg', 'overrideTable', 'instanceNames',
   'entryKey', 'className', 'pointer', 'deferredConstruct', 'forwardCells', 'doc', 'pendingCells',
   'sole', 'reason', 'extensionNames', 'crossModuleTypes', 'slots', 'instanceTables', 'whole',
-  'gets', 'spawnable', 'site', 'fns', 'liveShape', 'writes', 'entryOp', 'cls', 'importedTypes',
+  'gets', 'spawnable', 'site', 'fns', 'liveShape', 'entryOp', 'cls', 'importedTypes',
   'ast', 'env', 'to', 'block', 'u', 'l', 't', 'f', 'field', 'opaque', 'paramName', 'param', 'open',
   'base', 'int', 'c', 'node', 'sourceAlias',
   // Set on a built node, by the parser's own lowering or by a pass, the parser building no node

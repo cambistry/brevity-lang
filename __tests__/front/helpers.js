@@ -49,6 +49,9 @@ export function printContract(node) {
     // answers it, that arm, and its type.
     case 'Program':
       return (node.arms || []).map(r => `${r.at} ${r.actor ?? '(file)'} ${r.op} ${show(r.ty)}`).join('\n');
+    // A declared function: its name, its reply's tag, its clause's type and its value's.
+    case 'FunctionDecl':
+      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}`;
     // A class: its cell's token, for a singleton's.
     case 'Actor':
       return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}`;

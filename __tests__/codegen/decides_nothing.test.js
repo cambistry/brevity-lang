@@ -30,7 +30,7 @@ describe('the scan', () => {
     const source = `
       import { returnShapes, bodyValue } from '../../return_shapes.js';
       import { isFn, listElement } from '../../type_enc.js';
-      import { rustNameTy, heldTy } from '../../shape_holds.js';
+      import { slotTy, heldTy } from '../../shape_holds.js';
       export function genA(s) {
         const { typeEnc } = s;
         return s.typeNameEnc ?? s.value.resultTypeEnc ?? typeEnc;
@@ -38,7 +38,7 @@ describe('the scan', () => {
       const genB = (s, t = 'Anything') => (s.ty ?? 'Anything') + (isFn(s.ty) ? '' : t);
       const table = { genC(s) { return returnShapes(s).length + bodyValue(s.body) + s['outerTypeEnc']; } };
       export const keys = ['typeEnc'];
-      function genD(n) { return rustNameTy(n) + heldTy(n.value) + listElement(n.ty); }
+      function genD(n) { return slotTy(n) + heldTy(n.value) + listElement(n.ty); }
       const genE = (n) => ({ ...n, typeNameEnc: 'Anything', ty: 'Anything' });
     `;
     expect(placesIn(source, file)).toEqual([
@@ -49,7 +49,7 @@ describe('the scan', () => {
       { fn: 'genC', kind: 'typer:returnShapes', n: 1 },
       { fn: 'genC', kind: 'field:outerTypeEnc', n: 1 },
       { fn: '(module)', kind: 'field:typeEnc', n: 1 },
-      { fn: 'genD', kind: 'helper:rustNameTy', n: 1 },
+      { fn: 'genD', kind: 'helper:slotTy', n: 1 },
       { fn: 'genE', kind: 'anything', n: 2 },
     ]);
   });
@@ -76,22 +76,22 @@ describe('the scan', () => {
     const source = `
       import * as TI from '../../type_infer.js';
       import * as SH from '../../shape_holds.js';
-      import { rustNameTy } from '../../shape_holds.js';
-      const viaSpace = (n) => TI.oneTy(n) + SH.rustNameTy(n) + SH.heldTy(n);
+      import { slotTy } from '../../shape_holds.js';
+      const viaSpace = (n) => TI.oneTy(n) + SH.slotTy(n) + SH.heldTy(n);
       function viaAlias(n) {
-        const f = rustNameTy;
-        const { rustNameTy: g } = SH;
+        const f = slotTy;
+        const { slotTy: g } = SH;
         return f(n) + g(n);
       }
-      const handedOn = (xs) => xs.map(rustNameTy);
-      const shadowed = (rustNameTy, n) => rustNameTy(n);
+      const handedOn = (xs) => xs.map(slotTy);
+      const shadowed = (slotTy, n) => slotTy(n);
       function otherScope(n) { const f = n.go; return f(n); }
     `;
     expect(placesIn(source, file)).toEqual([
       { fn: 'viaSpace', kind: 'typer:oneTy', n: 1 },
-      { fn: 'viaSpace', kind: 'helper:rustNameTy', n: 1 },
-      { fn: 'viaAlias', kind: 'helper:rustNameTy', n: 2 },
-      { fn: 'handedOn', kind: 'helper:rustNameTy', n: 1 },
+      { fn: 'viaSpace', kind: 'helper:slotTy', n: 1 },
+      { fn: 'viaAlias', kind: 'helper:slotTy', n: 2 },
+      { fn: 'handedOn', kind: 'helper:slotTy', n: 1 },
     ]);
   });
 

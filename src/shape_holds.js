@@ -25,6 +25,11 @@ export const nameTy = (n) => bindingTy(n?.binding);
 // A bind's type: its binding's (the one it declares, or the one it rebinds: src/names.js), else
 // its value's.
 export const bindTy = (s) => bindingTy(s?.declares ?? s?.binding) ?? heldTy(s?.value);
+// A node's type, as codegen reads it: a bind's by its binding, any other's its `ty`.
+export const tyOf = (n) => (n?.type === 'Assign' ? bindTy(n) : n?.ty);
+// A value's one type, where it has one: none for a tuple's shape (its slots are its values') or
+// `Anything`.
+export const oneValueTy = (n) => (n?.ty !== undefined && !isShapeEnc(n.ty) && n.ty !== 'Anything' ? n.ty : undefined);
 // A param's or a destructured item's type: the one written, else (`decoded`, one its binding
 // types: a lambda's param, an item typed by its slot) its binding's.
 export const slotTy = (p) => (p?.typeEnc !== undefined ? p.typeEnc : p?.decoded ? bindingTy(p.declares ?? p.binding) : undefined);
@@ -49,16 +54,17 @@ export function findBinding(fn, name) {
 // A name a function captures, its type as nameTy gives it.
 export const captureTy = (fn, name) => bindingTy(findBinding(fn, name));
 
-// A name's type as rust holds it (nameTy), read where it's read or where it's bound (`declares`):
-// a local function a Function. A declaration the compiler writes after names are bound
-// (src/as_check.js) has no binding: its type written. A binding the typer left untyped: its
-// declaration's written type, else a bind's value's.
+// A name's type, read where it's read or where it's bound (`declares`): its binding's. A
+// declaration the compiler writes after names are bound (src/as_check.js) has no binding: its own.
+// Of a name or a declaration only: an expression's value is held as its kind makes it.
+const DECLARES = new Set(['Assign', 'SetStatement', 'StateAssign', 'RefDecl', 'BareTypeDecl', 'ImplicitReturn', 'AsExpr', 'TypeConstruction']);
 export function rustNameTy(n) {
   const b = n?.binding ?? n?.declares;
-  const d = b?.decl ?? n;
-  if (d?.type === 'Assign' && d.value?.type === 'Function') return 'Function';
   // The null type is `null`: `??` would take it for unknown.
-  return b?.ty !== undefined ? b.ty : d?.typeNameEnc ?? d?.typeEnc ?? (n?.binding ? undefined : n?.typeNameEnc ?? n?.typeEnc) ?? heldTy(n?.value);
+  if (b?.ty !== undefined) return b.ty;
+  const d = b?.decl ?? n;
+  // A slot's `ty` is a field of its own (src/carried_ty.js).
+  return typeof d?.type !== 'string' || DECLARES.has(d.type) || Object.prototype.propertyIsEnumerable.call(d, 'ty') ? tyOf(d) : undefined;
 }
 
 // Whether a bind holds its value as a tuple: its binding's type (src/names.js).

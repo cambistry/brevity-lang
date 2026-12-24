@@ -38,7 +38,7 @@ function inferLiteralType(expr) {
     case 'DecimalLiteral': return 'Decimal';
     case 'BoolLiteral': return 'Boolean';
     case 'NullLiteral': return null;
-    case 'TypeConstruction': return expr.typeNameEnc;
+    case 'TypeConstruction': return expr.ty;
     case 'PresenceCheck': return 'Boolean';
     default: return undefined;
   }
@@ -225,7 +225,7 @@ function erlCollectFreeVars(ctx, funcNode) {
 // What a lambda captures of a name, and what it holds it as: a cell's value; a rest param's two
 // parts, as it's held (\`{Args_pos, Args_named}\`); else the name's value.
 function erlCapture(fn, v, lambdaName, sCtx) {
-  return { name: v, lambdaName, typeEnc: captureTy(fn, v), rest: !!sCtx?.restVars?.has(v) };
+  return { name: v, lambdaName, ty: captureTy(fn, v), rest: !!sCtx?.restVars?.has(v) };
 }
 function erlCaptureSource(ctx, cap, typeEnv, sCtx) {
   if (ctx.stateVarNames.has(cap.name)) return `get(${erlStateKey(ctx, cap.name)})`;

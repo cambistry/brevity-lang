@@ -5,7 +5,7 @@ import { ownCellsByOp } from '../own_cells.js';
 import { readsCell } from '../file_news.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { lambdaValue, lambdaArmRows, ownFnArms } from '../send_scopes.js';
-import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
+import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
 import { markSendOperands } from '../send_operands.js';
 // The state key of each name an actor answers `$get` for, by class ("" is the
 // file) and wire token, and whether it's a public cell (open to anyone). The
@@ -15,7 +15,7 @@ function genGetKeyFn(actors) {
   const tyArms = [];
   for (const a of actors) {
     const cls = a.name ? a.name.toLowerCase() : '';
-    const types = new Map([...(a.stateVarDecls || []).map(d => [d.name, d.typeNameEnc]), ...(a.initParams || []).map(p => [p.name, orAny(envTypeOf(p))])]);
+    const types = new Map([...(a.stateVarDecls || []).map(d => [d.name, d.ty]), ...(a.initParams || []).map(p => [p.name, knownTy(envTypeOf(p))])]);
     for (const { name, param, open } of readableNames(a)) {
       const key = !cls || param ? stateKey(name) : `${cls}_${stateKey(name)}`;
       arms.push(`        (${JSON.stringify(cls)}, ${JSON.stringify(wireLabel(name))}) => Some((${JSON.stringify(key)}, ${open})),`);
@@ -46,8 +46,8 @@ ${tyArms.join('\n')}
 function genBlockInfoFn(actors) {
   const strs = (xs) => `&[${xs.map(x => JSON.stringify(x)).join(', ')}]`;
   const fwdTyArms = actors.filter(a => a.name && (a.membersOf || a.isPublic || a.remoteLayers?.length)).flatMap(a => (a.forwardCells || [])
-    .filter(c => c.typeNameEnc !== undefined)
-    .map(c => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(wireLabel(c.name))}) => Some(json!([${JSON.stringify(typeTag(G.ctx, c.typeNameEnc))}])),`));
+    .filter(c => c.ty !== undefined)
+    .map(c => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(wireLabel(c.name))}) => Some(json!([${JSON.stringify(typeTag(G.ctx, c.ty))}])),`));
   const extensible = (a) => a.name && (a.membersOf || a.isPublic || a.remoteLayers?.length);
   const ownerArms = actors.filter(a => a.name && a.inheritedOwners && Object.keys(a.inheritedOwners).length).flatMap(a =>
     Object.entries(a.inheritedOwners).map(([n, o]) => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(n)}) => Some(${JSON.stringify(o)}),`));
@@ -70,7 +70,7 @@ function genBlockInfoFn(actors) {
   const ownTyArms = actors.filter(a => a.name && (a.membersOf || a.isPublic || a.remoteLayers?.length)).flatMap(a => {
     const byName = new Map();
     for (const f of a.functions || []) if (typeof f.name === 'string' && !f.cellGetter && !/^(set|update|subscribe|new)[@.#]/.test(f.name)) (byName.get(f.name) ?? byName.set(f.name, []).get(f.name)).push(f);
-    return [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
+    return [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, f.replyTag]).filter(([, t]) => t)
       .map(([n, t]) => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(wireLabel(n))}) => Some(json!(${JSON.stringify(t)})),`);
   });
   // And what its props reply, and its cells' \`$get\`: the cell is the class's own or that of a
@@ -80,13 +80,13 @@ function genBlockInfoFn(actors) {
   const below = (a) => [a, ...extensibleActors.filter(b => b.blockParent === a.name).flatMap(below)];
   for (const a of extensibleActors) {
     const cls = JSON.stringify(a.name.toLowerCase());
-    for (const p of (a.initParams || []).filter(p => p.accessor && !isDynamicTy(orAny(envTypeOf(p))))) {
-      ownTyArms.push(`        (${cls}, ${JSON.stringify(wireLabel('@' + p.accessor))}) => Some(json!([${JSON.stringify(typeTag(G.ctx, orAny(envTypeOf(p))))}])),`);
+    for (const p of (a.initParams || []).filter(p => p.accessor && !isDynamicTy(knownTy(envTypeOf(p))))) {
+      ownTyArms.push(`        (${cls}, ${JSON.stringify(wireLabel('@' + p.accessor))}) => Some(json!([${JSON.stringify(typeTag(G.ctx, knownTy(envTypeOf(p))))}])),`);
     }
     const tags = new Map();
     for (const d of below(a).flatMap(b => b.stateVarDecls || [])) {
-      if (typeof d.name !== 'string' || d.typeNameEnc === undefined) continue;
-      const tag = isDynamicTy(d.typeNameEnc) ? null : JSON.stringify(typeTag(G.ctx, d.typeNameEnc));
+      if (typeof d.name !== 'string' || d.ty === undefined) continue;
+      const tag = isDynamicTy(d.ty) ? null : JSON.stringify(typeTag(G.ctx, d.ty));
       const op = `$get ${wireLabel(d.name)}`;
       tags.set(op, tags.has(op) && tags.get(op) !== tag ? null : tag);
     }
@@ -197,7 +197,7 @@ import { dependencyAddressing } from '../dep_address.js';
 import { classSites } from '../class_sites.js';
 import { _plover_join as joinTokens } from '../plover_tokens.js';
 import { buildTypeTable, registryEntries } from '../type_table.js';
-import { typeTag, hasType, envTypeOf, dependencyAliases, orAny } from '../enc_names.js';
+import { typeTag, hasType, envTypeOf, dependencyAliases, knownTy } from '../enc_names.js';
 import { isFn } from '../../type_enc.js';
 import { addressToken, wireLabel, selfAddress } from '../wire_labels.js';
 import { _plover_quote as quoteToken } from '../plover_tokens.js';
@@ -227,7 +227,7 @@ import { PUBLIC_CLASS_SUFFIX, resolveSuperclassChain, withInheritedState } from 
 import { lowerChains } from '../../chains.js';
 import { fileOuterNames, hasOuterReads, readableNames, unsubscribableNames } from '../../outer_reads.js';
 import { withDeferredRuns } from '../../init_order.js';
-import { publicLabel, FILE_CLASS, replyTy } from '../../singleton_classes.js';
+import { publicLabel, FILE_CLASS } from '../../singleton_classes.js';
 import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun, rustHoleSubscribe } from './statements.js';
 import { capturedRefs } from '../ref_captures.js';
 import { shakeFrom, rustStarts, rustIsComment } from '../shake.js';
@@ -278,7 +278,7 @@ function genRustProgram(actor, allActors) {
     .map(([, key, fields]) => `        ${JSON.stringify(key)} => Some(&[${fields.map(f => JSON.stringify(f.name)).join(', ')}]),`).join('\n');
   // Each field's type, by which its Text is escaped on the wire (bv_tag_map).
   const tyArms = registry.filter(([lookup, key]) => lookup === key)
-    .map(([, key, fields]) => `        ${JSON.stringify(key)} => Some(json!([${fields.map(f => JSON.stringify(f.paramTypeEnc === undefined ? null : typeTag(G.ctx, f.paramTypeEnc))).join(', ')}])),`).join('\n');
+    .map(([, key, fields]) => `        ${JSON.stringify(key)} => Some(json!([${fields.map(f => JSON.stringify(f.ty === undefined ? null : typeTag(G.ctx, f.ty))).join(', ')}])),`).join('\n');
   // Each field's default, which an omitted field takes as it arrives (src/type_defaults.js).
   const dfltArms = registry.filter(([lookup, key]) => lookup === key)
     .map(([, key, fields]) => [key, fields.map(f => [f.name, wireDefault(f)]).filter(([, d]) => d)])
@@ -390,8 +390,8 @@ ${sourceArms}
   ]);
   G.ctx.stateVarDecls = [
     ...(actor.stateVarDecls || []),
-    ...constructorParams.map(p => ({ name: p.name, typeNameEnc: orAny(envTypeOf(p)) })),
-    ...serviceCoercions.map(s => ({ name: s.name, typeNameEnc: 'Anything' })),
+    ...constructorParams.map(p => ({ name: p.name, ty: knownTy(envTypeOf(p)) })),
+    ...serviceCoercions.map(s => ({ name: s.name, ty: knownTy(s.declares?.ty) })),
   ];
   G.ctx.remoteInstanceVars = new Set();
   // Constructor coercions: alias name → the underlying dep's wire address. Treat the alias
@@ -514,7 +514,7 @@ ${sourceArms}
     }
   }
   const compilableFns = hasFns ? privateFns.filter(f =>
-    !f.params.some(fp => isFunctionType(fp.typeEnc) || fp.typeKind === 'ctor') && !fnReturnsFunction(f) && !overloadedPrivNames.has(f.name) && !f.emptyOverload) : [];
+    !f.params.some(fp => isFunctionType(fp.ty) || fp.typeKind === 'ctor') && !fnReturnsFunction(f) && !overloadedPrivNames.has(f.name) && !f.emptyOverload) : [];
   const fnMethods = compilableFns.length > 0 ? '\n' + compilableFns.map(f => genRustFnMethod(f)).join('\n\n') : '';
   const childMethodsCode = genRustChildMethods(allActors || []);
   // Either remote-instance method-call awaits (existing) or function-body
@@ -770,7 +770,7 @@ ${sourceArms}
           const named = s.value.args.filter(a => a.key !== undefined);
           if (positional.length === 1 && named.length === 0) {
             const val = genRustExpr(positional[0].expr, initTypeEnv);
-            const pt = positional[0].typeEnc ?? inferLiteralType(positional[0].expr);
+            const pt = positional[0].ty ?? inferLiteralType(positional[0].expr);
             stateInitLines.push(`    actor.state.insert("${stateKey(s.name)}".to_string(), json!([${toJsonValue(val, pt)}]));`);
           } else {
             // Held with its tags beside it, so it's read back as the Tuple it is (bv_cell_object).
@@ -851,7 +851,7 @@ ${sourceArms}
 ${[...G.ctx.stateVarNames].map(n => {
   // Each value as its cell's type holds it: a captured number by its lexeme, a Float's or a
   // Decimal's read into its kind; a Blob's base64 as its bytes.
-  const t = G.ctx.stateVarDecls?.find(d => d.name === n)?.typeNameEnc;
+  const t = G.ctx.stateVarDecls?.find(d => d.name === n)?.ty;
   const v = t === 'Float' ? 'if v.is_number() { bv_float_value(v.as_f64().unwrap_or(0.0)) } else { v.clone() }'
     : t === 'Decimal' ? 'if v.is_number() { BvDecimal::from_value(v).to_value() } else { v.clone() }'
     : t === 'Blob' ? 'match v { Value::String(s) => Value::Blob(bv_base64_decode(s)), v => v.clone() }' : 'v.clone()';
@@ -898,15 +898,15 @@ ${[...G.ctx.stateVarNames].map(n => {
       const savedCtx = G.ctx; G.ctx = childCtx;
       const sk = stateKey(v.name);
       G.ctx = savedCtx;
-      const tag = rustSlotTag(orAny(v.typeNameEnc), '_v');
+      const tag = rustSlotTag(knownTy(v.ty), '_v');
       // Read as a handler replying it would: its wire form.
-      const wrap = v.typeNameEnc === undefined ? null : rustTypeWireWrap('_v', v.typeNameEnc);
+      const wrap = v.ty === undefined ? null : rustTypeWireWrap('_v', v.ty);
       return `                        ${JSON.stringify(wireLabel(v.name))} => { let _v = _st.get("${sk}").cloned().unwrap_or(Value::Null); let _t = json!([${tag}]); (${wrap || '_v'}, Some(_t)) },`;
     }).join('\n');
     // What each of its functions replies, when one clause says it.
     const byName = new Map();
     for (const f of r.fns) if (typeof f.name === 'string' && !f.cellGetter) (byName.get(f.name) ?? byName.set(f.name, []).get(f.name)).push(f);
-    const fnTyArms = [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, replyTy(f)]).filter(([, t]) => t)
+    const fnTyArms = [...byName].filter(([, fs]) => fs.length === 1).map(([n, [f]]) => [n, f.replyTag]).filter(([, t]) => t)
       .map(([n, t]) => `                                ${JSON.stringify(wireLabel(n))} => Some(json!(${JSON.stringify(t)})),`).join('\n');
     return `                    "${r.path}" => {
                         ${resolve}
@@ -961,7 +961,7 @@ ${targetClauses}
 })()}
 ${inspectableFunctions(actor).length ? `        // A function reads as its address, typed with its signature (src/codegen/fn_signature.js).
         if let Some((addr, sig)) = match test.get("get").and_then(|v| v.as_str()).unwrap_or("") {
-${inspectableFunctions(actor).map(f => `            ${JSON.stringify(fnKey(f))} => Some((${JSON.stringify(fnAddress(f))}, json!(${JSON.stringify(fnValueForm(actor.functions, f.name))}))),`).join('\n')}
+${inspectableFunctions(actor).map(f => `            ${JSON.stringify(fnKey(f))} => Some((${JSON.stringify(fnAddress(f))}, json!(${JSON.stringify(fnValueTy(actor.functions, f.name))}))),`).join('\n')}
             _ => None,
         } {
             let mut resp = Map::new();
@@ -979,7 +979,7 @@ ${[...G.ctx.stateVarNames].map(n => `                ${JSON.stringify(wireLabel(
             // A cell reads as a handler replying it would: its wire form.
             let val = match name {
 ${[...G.ctx.stateVarNames].map(n => {
-  const t = G.ctx.stateVarDecls.find(d => d.name === n)?.typeNameEnc;
+  const t = G.ctx.stateVarDecls.find(d => d.name === n)?.ty;
   const wrap = t === undefined ? null : rustTypeWireWrap('val', t);
   return wrap ? `                ${JSON.stringify(wireLabel(n))} => ${wrap},` : '';
 }).filter(Boolean).join('\n')}
@@ -989,7 +989,7 @@ ${[...G.ctx.stateVarNames].map(n => {
             let ty0: Option<Value> = match name {
 ${[...G.ctx.stateVarNames].map(n => {
   const decl = G.ctx.stateVarDecls.find(d => d.name === n);
-  return `                ${JSON.stringify(wireLabel(n))} => Some(json!([${rustSlotTag(orAny(decl?.typeNameEnc), 'val')}])),`;
+  return `                ${JSON.stringify(wireLabel(n))} => Some(json!([${rustSlotTag(knownTy(decl?.ty), 'val')}])),`;
 }).join('\n')}
                 // No cell of that label: its value is null, tagged so.
                 _ => Some(json!(["null"])),
@@ -1097,7 +1097,7 @@ ${subSlots.map(s => {
   const subTypeEnv = new Set();
   let at = 0;
   const binds = (s.params || []).filter(p => p?.name).map(p => {
-    const t = orAny(envTypeOf(p));
+    const t = knownTy(envTypeOf(p));
     subTypeEnv.add(p.name);
     const read = p.positional === false
       ? `_p.named.get(${JSON.stringify(p.key ?? p.name)}).cloned().unwrap_or(Value::Null)`

@@ -7,7 +7,7 @@
 // knows which functions read which cells.
 
 import { resolveSuperclassChain } from './subclass.js';
-import { outerNamesFor, enclosingChain } from './outer_reads.js';
+import { outerNamesFor, enclosingChain, writtenTy } from './outer_reads.js';
 
 // The cells of each actor (by name, null for the file) that an actor declared
 // inside it subscribes to by name (`c.subscribe`): the innermost enclosing actor
@@ -58,7 +58,7 @@ export function lowerOwnCellWrites(ast) {
     const state = new Map([...inherited, ...(actor.stateVarDecls || [])].map(v => [v.name, v]));
     // A cell of an actor this class is declared in is set by a message to it
     // (src/outer_reads.js), and that actor notifies its own subscribers.
-    const outer = actor.name ? outerNamesFor(ast, actor) : new Map();
+    const outer = actor.name ? outerNamesFor(ast, actor, writtenTy) : new Map();
     // A protected or private cell some code here subscribes to (`c.subscribe`):
     // writing it tells those subscribers too.
     const subscribed = new Set();

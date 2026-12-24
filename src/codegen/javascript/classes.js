@@ -1,10 +1,10 @@
 import { bodyValue } from '../../return_shapes.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
-import { heldTy, isTupleTy, bindTy, slotTy } from '../../shape_holds.js';
+import { heldTy, isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
-import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
+import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
 import { lambdaValue, lambdaArms, ownFnArms } from '../send_scopes.js';
 import { markSendOperands } from '../send_operands.js';
 import { dependencyAddressing } from '../dep_address.js';
@@ -13,7 +13,7 @@ import * as AST from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import { members as unionMembers } from '../../type_enc.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { typeText, dependencyAliases, envTypeOf, orAny } from '../enc_names.js';
+import { typeText, dependencyAliases, envTypeOf, knownTy } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, intrinsicArm } from '../wire_labels.js';
 import { _plover_quote as quoteToken } from '../plover_tokens.js';
 import { fileOuterNames, hasOuterReads, outerNamesFor, unsubscribableNames } from '../../outer_reads.js';
@@ -97,8 +97,6 @@ function createContext() {
 // (notes/reactive-reads-2026-12-04.md).
 const ONCE_ANS = '\n        const _bv_ans = null;';
 
-// A tail value's type: a tuple taken as one value is read by its value (\`Anything\`).
-const tailTy = (e) => { const t = heldTy(e); return isTupleTy(t) ? 'Anything' : t; };
 
 function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateNames = []) {
   // Skip actorDef constructor clauses — dispatched via actor construction, not message dispatch
@@ -158,8 +156,8 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   let tyLine = '';
   // A tail value's reply is tagged as its type, or by the value where the type isn't one.
   if (!reply && implicitReturn) {
-    const t = tailTy(implicitReturn.expr);
-    tyLine = `\n        if (Array.isArray(re) && re.length === 1) _ty_re = [${jsSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, 're[0]')}];`;
+    const t = heldTy(implicitReturn.expr);
+    tyLine = `\n        if (Array.isArray(re) && re.length === 1) _ty_re = [${jsSlotTag(ctx, knownTy(t), 're[0]')}];`;
   }
   if (reply) {
     const spread = reply.fields.find(f => f.spread);
@@ -236,7 +234,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   let notifyBlock = '';
   if (name.startsWith('set@')) {
     const cellName = name.slice('set@'.length);
-    const cellType = params[0]?.typeEnc;
+    const cellType = params[0]?.ty;
     notifyBlock = `
         ${genCellNotify(ctx, cellName, cellType)}`;
     // Derived fn replay for this cell is emitted by the underlying
@@ -324,8 +322,8 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
   if (reply && !reply.fields.some(f => f.spread)) fnTy = genTyBody(ctx, reply.fields, 're');
   else if (reply?.forwardFields) fnTy = genTyBody(ctx, reply.forwardFields);
   else if (!reply && implicitReturn) {
-    const t = tailTy(implicitReturn.expr);
-    fnTy = `(re.length === 1 ? [${jsSlotTag(ctx, t === undefined || t === null ? 'Anything' : t, 're[0]')}] : undefined)`;
+    const t = heldTy(implicitReturn.expr);
+    fnTy = `(re.length === 1 ? [${jsSlotTag(ctx, knownTy(t), 're[0]')}] : undefined)`;
   }
   const forwarded = reply?.fields?.some(f => f.localObject) ? forwardedHeld(ctx, reply.fields) : null;
   ctx.ssaScope = savedSsaScope;
@@ -815,7 +813,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
           // Op-form: iface[method][0].returns. Type-form: methods live
           // inside iface.__types[objName].functions.
           const retSig = iface?.[method]?.[0] || iface?.__types?.[objName]?.functions?.find(f => f.name === method);
-          const retType = retSig?.returnAlternatives ? undefined : retSig?.returns?.[0]?.typeEnc;
+          const retType = retSig?.returnAlternatives ? undefined : oneValueTy(s.value);
           if (retType !== undefined && !unionMembers(retType).some(t => VALUE_TYPES.has(t))) {
             ctx.remoteInstanceVars.add(s.name);
           }
@@ -828,7 +826,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   for (const p of constructorParams) {
     if (p.ref) {
       ctx.wrappedChildParams.add(p.name);
-    } else if (slotTy(p) === 'Anything') {
+    } else if (p.ty === 'Anything') {
       ctx.wrappedChildParams.add(p.name);
     }
   }
@@ -1064,7 +1062,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       return {
         condition: `opName === ${JSON.stringify(wireLabel('@' + accessorName))}`,
         // Typed as the param is.
-        block: `\n        re = [this.#${stateKey(internalName)}];\n        _ty_re = [${jsSlotTag(ctx, orAny(envTypeOf(p)), `this.#${stateKey(internalName)}`)}];\n        _handled = true;`,
+        block: `\n        re = [this.#${stateKey(internalName)}];\n        _ty_re = [${jsSlotTag(ctx, knownTy(envTypeOf(p)), `this.#${stateKey(internalName)}`)}];\n        _handled = true;`,
       };
     })
     .filter(Boolean);
@@ -1073,10 +1071,10 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const asClauseParts = (mergedActor.asClauses || []).map(clause => {
     const val = genExpr(ctx, clause.expr);
     const typeCond = clause.negated
-      ? `_rawPayload[0] !== ${JSON.stringify(typeText(clause.targetTypeEnc, ctx.depAliases))}`
-      : `_rawPayload[0] === ${JSON.stringify(typeText(clause.targetTypeEnc, ctx.depAliases))}`;
+      ? `_rawPayload[0] !== ${JSON.stringify(typeText(clause.ty, ctx.depAliases))}`
+      : `_rawPayload[0] === ${JSON.stringify(typeText(clause.ty, ctx.depAliases))}`;
     // A union target is tagged from the value; the request names the union.
-    const tag = isDynamicTy(clause.targetTypeEnc) && !clause.negated ? jsTyOf(ctx, clause.targetTypeEnc, 're[0]') : '_rawPayload[0]';
+    const tag = isDynamicTy(clause.ty) && !clause.negated ? jsTyOf(ctx, clause.ty, 're[0]') : '_rawPayload[0]';
     return {
       condition: `opName === "$as" && Array.isArray(_rawPayload) && typeof _rawPayload[0] === "string" && ${typeCond}`,
       block: `\n        re = [${val}];\n        _ty_re = [${tag}];\n        _handled = true;`,
@@ -1238,7 +1236,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     : [...allFieldNames];
   const isPublicCell = (n) => n.startsWith('@') && mergedActor.functions.some(f => f.name === n && f.cellGetter);
   // Its tag, for a cell or a param: an inside read replies typed as the cell's own reader does.
-  const typeOfName = new Map([...stateVarDecls.map(v => [v.name, v.typeNameEnc]), ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))])]);
+  const typeOfName = new Map([...stateVarDecls.map(v => [v.name, v.ty]), ...constructorParams.map(p => [p.name, knownTy(envTypeOf(p))])]);
   const tagOf = (n) => (typeOfName.get(n) === undefined ? 'null' : jsSlotTag(ctx, typeOfName.get(n), `this.#${stateKey(n)}`));
   const readable = ownNames.filter(n => typeof n === 'string')
     .map(n => `${JSON.stringify(wireLabel(n))}: { read: () => this.#${stateKey(n)}, tag: () => ${tagOf(n)}, open: ${isPublicCell(n)} }`).join(', ');
@@ -1765,8 +1763,8 @@ ${[...allFieldNames].map(n => {
     if ('get' in t) {
       // A cell reads as a handler replying it would: held, and in its wire form as it leaves (_bv_out).
       const _vals = {${[...[...allFieldNames].map(n => ` ${JSON.stringify(wireLabel(n))}: this.#${stateKey(n)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: ${JSON.stringify(fnAddress(f))}`)].join(',')} };
-      const _types = {${[...stateVarDecls.map(v => ` ${JSON.stringify(wireLabel(v.name))}: ${JSON.stringify(v.typeNameEnc === undefined ? undefined : typeText(v.typeNameEnc, ctx.depAliases))}`), ...constructorParams.map(p => ` ${JSON.stringify(wireLabel(p.name))}: ${JSON.stringify(typeText(orAny(envTypeOf(p)), ctx.depAliases))}`)].join(',')} };
-      const _tyOf = {${[...[...stateVarDecls.map(v => [v.name, v.typeNameEnc]), ...constructorParams.map(p => [p.name, orAny(envTypeOf(p))])].map(([n, ty]) => ` ${JSON.stringify(wireLabel(n))}: () => ${jsSlotTag(ctx, ty, `this.#${stateKey(n)}`)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: () => (${JSON.stringify(fnValueForm(actor.functions, f.name))})`)].join(',')} };
+      const _types = {${[...stateVarDecls.map(v => ` ${JSON.stringify(wireLabel(v.name))}: ${JSON.stringify(v.ty === undefined ? undefined : typeText(v.ty, ctx.depAliases))}`), ...constructorParams.map(p => ` ${JSON.stringify(wireLabel(p.name))}: ${JSON.stringify(typeText(knownTy(envTypeOf(p)), ctx.depAliases))}`)].join(',')} };
+      const _tyOf = {${[...[...stateVarDecls.map(v => [v.name, v.ty]), ...constructorParams.map(p => [p.name, knownTy(envTypeOf(p))])].map(([n, ty]) => ` ${JSON.stringify(wireLabel(n))}: () => ${jsSlotTag(ctx, ty, `this.#${stateKey(n)}`)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: () => (${JSON.stringify(fnValueTy(actor.functions, f.name))})`)].join(',')} };
       const _v = t.get in _vals ? _vals[t.get] : null;
       // An actor of ours it holds is named by us, with its type, as in a reply.
       // No cell of that label: its value is null, tagged so.
@@ -2653,7 +2651,7 @@ export function codegen(ast, options = {}) {
     // \`tys\`: each field's type, by which its Text is escaped on the wire.
     // \`dflt\`: each field's default, which an omitted field takes as it arrives (src/type_defaults.js).
     const dflt = fields.map(f => [f.name, wireDefault(f)]).filter(([, d]) => d).map(([n, d]) => `${JSON.stringify(n)}: ${d.int !== undefined ? `${d.int}n` : JSON.stringify(d.value)}`);
-    return `${JSON.stringify(lookup)}: { key: ${JSON.stringify(key)}, fields: [${fields.map(f => JSON.stringify(f.name)).join(', ')}], pos: ${pos}, tys: ${JSON.stringify(fields.map(f => f.paramTypeEnc ?? null))}${dflt.length ? `, dflt: { ${dflt.join(', ')} }` : ''} }`;
+    return `${JSON.stringify(lookup)}: { key: ${JSON.stringify(key)}, fields: [${fields.map(f => JSON.stringify(f.name)).join(', ')}], pos: ${pos}, tys: ${JSON.stringify(fields.map(f => f.ty ?? null))}${dflt.length ? `, dflt: { ${dflt.join(', ')} }` : ''} }`;
   }).join(', ');
   const typeKeyEntries = [...ctx.typeTable.entries()].map(([name, e]) => `${JSON.stringify(name)}: ${JSON.stringify(e.key)}`).join(', ');
   const wireBlock = `const _bv_types = { ${wireRegistryEntries} };\nconst _bv_type_keys = { ${typeKeyEntries} };\n${WIRE_PREAMBLE}\n\n`;

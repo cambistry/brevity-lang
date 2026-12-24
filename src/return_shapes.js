@@ -10,7 +10,7 @@
 
 import { inferType } from './type_infer.js';
 import { intern, members as encMembers, unionOf, fnOf, hasRun } from './type_enc.js';
-import { fnSignatureForm } from './codegen/fn_signature.js';
+import { fnSignatureForm } from './fn_forms.js';
 import { isShapeEnc, holdsTuple, typedTy, slotTy } from './shape_holds.js';
 import { typedBind, untypedBind } from './ast.js';
 
@@ -86,7 +86,7 @@ function fieldTypeEnc(field, env) {
   // A sigil field (\`:x\`), or a positional one naming a local (\`-> retries\`).
   if (!expr) return nameTy(field, field.sigil ?? field.name, env);
   // A function written as the value: a function of its signature.
-  if (expr.type === 'Function') return fnOf([fnSignatureForm(withTailReply({ ...expr, name: '', body: expr.body ?? [{ type: 'Reply', fields: [{ expr: expr.expr, type: null, positional: true }] }] }))[1]]);
+  if (expr.type === 'Function') return fnOf([fnSignatureForm(withTailReply({ ...expr, name: '', body: expr.body ?? [{ type: 'Reply', fields: [{ expr: expr.expr, type: null, positional: true }] }] }), slotTy)[1]]);
   return valueTy(expr, env);
 }
 

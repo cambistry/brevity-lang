@@ -371,6 +371,9 @@ export function lowerAs(ast) {
       return;
     }
     const name = raw(s.name);
+    // The raw value is checked as it's projected, below: it claims nothing itself.
+    delete s.value.attestedAsEnc;
+    delete s.value.attestedAs;
     if (s.type === 'RefDecl') {
       out.push(typedAssign(name, rawType(t, desc, s.value), s.value));
       s.value = asExpr(local(name), t, desc);
@@ -684,6 +687,15 @@ export function lowerAs(ast) {
     const desc = descFor(t, holder[key], env);
     if (desc !== null) holder[key] = asExpr(holder[key], t, desc);
   };
+  // A value claimed a type in place (\`attestedAsEnc\`) is that type's \`as\`, as one written to a bind is.
+  const attestedInPlace = (holder, key, env) => {
+    const v = holder[key];
+    if (!v || typeof v !== 'object' || v.attestedAsEnc === undefined) return;
+    const t = v.attestedAsEnc;
+    delete v.attestedAsEnc;
+    delete v.attestedAs;
+    wrapInPlace(holder, key, t, env);
+  };
 
   // A public handler's typed params come from another actor, whose tags are only
   // claims, so each is checked on arrival.
@@ -925,7 +937,28 @@ export function lowerAs(ast) {
   visit(ast.actors, new Map());
   for (const actor of ast.actors || []) lowerConstructorBlock(actor);
   for (const actor of ast.actors || []) markCellCalls(actor);
+  // What claims a type in place is left: a bind's value claiming the bind's type has it, and any
+  // other (\`(List.at(cs, 0) as Column).slug\`, \`List.at(ts, k as Integer)\`) is read as that type in
+  // place, so no value carries a claim past here.
+  const seen = new Set();
+  const settle = (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    const keys = Array.isArray(node) ? node.keys() : Object.keys(node).filter(k => k !== 'loc');
+    for (const k of keys) {
+      const v = node[k];
+      if (!v || typeof v !== 'object') continue;
+      settle(v);
+      if (v.attestedAsEnc === undefined) continue;
+      // An \`as\` holds its value's claim; a bind, its value's claiming its own type.
+      if ((node.type === 'AsExpr' && k === 'expr') || (k === 'value' && node.typeNameEnc !== undefined && sameTy(node.typeNameEnc, v.attestedAsEnc))) { delete v.attestedAsEnc; delete v.attestedAs; }
+      else attestedInPlace(node, k, new Map());
+    }
+  };
+  settle(ast.actors);
 }
+
+const sameTy = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 const BLOCKS = new Set(['body', 'then', 'else', 'thenBranch', 'elseBranch']);
 const STATEMENTS = new Set([

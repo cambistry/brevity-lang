@@ -1,4 +1,3 @@
-import { slotTy } from '../shape_holds.js';
 // The clause of an overloaded constructor a call takes (`C = (n Integer) -> *{ … }`,
 // `C << (t Text) -> *{ … }`): of those whose positional params are as many as the call's args, the
 // first whose params are its args' types exactly, else the first each of whose params takes its
@@ -13,6 +12,6 @@ export function constructorClause(candidates, args) {
   // A one-slot tuple is its slot (`[T]` is `T`).
   const one = (t) => (Array.isArray(t) && t.length === 1 ? one(t[0]) : t);
   const same = (a, b) => a !== undefined && JSON.stringify(one(a)) === JSON.stringify(one(b));
-  return sized.find(c => c.params.every((p, i) => slotTy(p) === undefined || same(types[i], slotTy(p))))
-    ?? sized.find(c => c.params.every((p, i) => slotTy(p) === undefined || assignable(types[i], slotTy(p), { literal: args[i] }) !== false));
+  return sized.find(c => c.params.every((p, i) => p.ty === undefined || same(types[i], p.ty)))
+    ?? sized.find(c => c.params.every((p, i) => p.ty === undefined || assignable(types[i], p.ty, { literal: args[i] }) !== false));
 }

@@ -1,13 +1,7 @@
-import { slotTy } from '../shape_holds.js';
 // A function as `test.get` reads it: its address, what it is as a value (as
 // replying `&f` gives), and its type, the service document's signature form
 // (notes/plover-tagged-forms-2026-11-24.md): `["%f", { args, re, writes }]`.
-import { returnShapes } from '../return_shapes.js';
-import { entryList } from '../service_doc.js';
-import { replyUnionOf } from '../type_enc.js';
 import { wireLabel, selfAddress } from './wire_labels.js';
-
-const enc = (t) => (t === undefined ? 'Anything' : t);
 
 // The actor's own protected and private functions, by the name `test.get` takes.
 // An overload's clauses are one function: its first clause stands for it.
@@ -18,31 +12,13 @@ export function inspectableFunctions(actor) {
     && !seen.has(f.name) && seen.add(f.name));
 }
 
-export function fnSignatureForm(fn) {
-  const sig = {};
-  if (fn.params?.length) {
-    sig.args = entryList(fn.params.map(p => ({ name: p.positional === false ? (p.key || p.name) : null, enc: enc(slotTy(p)), optional: !!p.defaultValue })));
-  }
-  const silent = fn.name.endsWith('.');
-  if (!silent) {
-    // Its reply, as the typer found it (src/typing.js); one that is itself on a path (a write's)
-    // is left out, as its values alone are its reply.
-    const found = returnShapes(fn);
-    if (fn.replyTy !== undefined && !found.orSelf) sig.re = fn.replyTy;
-    else {
-      const shapes = found.alternatives.map(alt => entryList(alt.map(e => ({ name: e.name, enc: enc(e.typeEnc) }))));
-      sig.re = shapes.length === 0 ? [] : shapes.length === 1 ? shapes[0] : replyUnionOf(shapes);
-    }
-  }
-  sig.writes = silent || fn.name.endsWith('!');
-  return ['%f', sig];
-}
-
-// A function of `fns` named `name` as a value's type: each of its clauses' profiles, in order
-// (notes/overloads-are-tuples-2026-12-15.md, item 4).
-export function fnValueForm(fns, name) {
-  const family = (fns || []).filter(f => f.name === name && !f.actorDef && !f.emptyOverload);
-  return ['%f', ...family.map(f => fnSignatureForm(f)[1])];
+// A function's type as a value (\`['%f', …]\`, src/fn_forms.js), decided in the front end: of the
+// one named \`name\` in \`fns\`, its family's (\`valueTy\`); an empty overload's (\`Function()\`) has no
+// clauses.
+export function fnValueTy(fns, name) {
+  const f = (fns || []).find(x => x.name === name && !x.actorDef);
+  if (f?.valueTy === undefined) throw new Error(`internal: no type for the function '${name}'`);
+  return f.valueTy;
 }
 
 // A function as a value: its address, relative to its actor (`#<:~f>`), as `#<:C>`
