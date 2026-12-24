@@ -31,3 +31,11 @@ binding); the bare read takes its own path.
   is a read.
 - `front` tests: the shape above (`[1]`), a param shadowing a function of no params (read, not
   called), and the bare call of a function (`bump!`) still lowered.
+
+## The lambda's param's type (the user, 2026-12-24)
+
+In the shape above, the lambda's `q` "should be typed Anything, since inferred from the untyped
+List": `[1]` has no element type written, so what `List.map` hands its function is `Anything`.
+Today's typer gives `Integer` (the literal's element). That is a rule about a List literal's element
+type, wider than this ticket; this ticket's fix (a param is read, never called) holds either way.
+To settle with it: a `front` test of the param's type, by the rule decided.
