@@ -93,7 +93,8 @@ E0382 below: main's rust doesn't build a script holding a Tuple written out besi
 | an arg built by an expression | `['Integer', ['Integer', { b }]]` | same |
 | every other reply slot: static, union, `self`, function, lambda reply, tail value | — | generated code identical to main (corpus, three targets) |
 
-Not probed: a Tuple nested in a Tuple (`((a: 1), 2)`) as a slot's value.
+| `return v: ((a: 1), 2)` | js `re: {v: [{positional: [], named: {a: 1}, …}, 2]}`, `ty` bracketed / erlang `re` right, `ty` bracketed / doesn't build | `re: {v: [{a: 1}, 2]}`, `ty: {v: [{a: 'Integer'}, 'Integer']}` (all, run) |
+| `return ((a: 1), 2), 3` | as above | `re: [[{a: 1}, 2], 3]`, `ty: [[{a: 'Integer'}, 'Integer'], 'Integer']` (all, run) |
 
 ## Sent back from review (2026-12-24)
 
@@ -120,3 +121,13 @@ Before readying again:
 Seen beside it, on `main` too, not this ticket's: `x Anything = ((a: 1), 2)` binds two values to a
 bind of one. js drops the `2` (`re: {v: {a: 1}}`); erlang and rust fail at run time
 (`'x': the destructure got 2 values for 1`). It's refused nowhere.
+
+### Answered (2026-12-24)
+
+1. js builds a Tuple that is an entry of another as one value (`BvObject.entry`, its wire form with
+   its shape beside it, as `BvObject.held` holds a Tuple), read off the entry's `ty`: its `re` is
+   `{a: 1}` and its tag reduced at each level. erlang and rust were right already.
+2. `__tests__/core_types/tuple_wire_tag.test.js`: a Tuple in a Tuple, named slot and positional,
+   every target. js project green (8561).
+3. The bind of one taking a Tuple of two: filed
+   `a-tuple-written-out-of-several-values-bound-to-a-bind-of-one-is-refused` (Exterminate).
