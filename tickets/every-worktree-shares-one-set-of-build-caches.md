@@ -63,3 +63,27 @@ Done when: a rust test run in a fresh worktree made by plain `git worktree add` 
 
 Not probed: `report:shapes` end to end (it uses the runners' setup, probed above), and the other
 station.
+
+## Sent back from review (2026-12-23)
+
+The branch's `.gitignore` replaces `rust/w*/`, `rust/cache` and `erlang/w*/` with `.cache/`,
+but nothing deletes the copies those patterns covered, so they stop being ignored:
+
+| `git ls-files --others` in the main checkout | `main` | branch's `.gitignore` |
+|---|---|---|
+| `rust/cache/` (2.5 GB), `rust/w1/`…`rust/w7/` | ignored | untracked |
+
+Three ticket worktrees hold 15 such entries each (the `rust/cache` link, `rust/w*` clones,
+`erlang/w*`): `a-group-s-address-from-outside-is-unhandled`,
+`a-nullable-value-bound-to-a-non-null-type-is-unchecked` and
+`rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire`. `land.mjs`
+runs `git add -A -- .` in the ticket's worktree after rebasing onto `main`. Once this is on `main`,
+landing any of those three commits the link and the cloned cargo workspaces. In the main checkout,
+a `git add -A` would stage 2.5 GB.
+
+Before readying again:
+1. Keep `rust/cache`, `rust/w*/` and `erlang/w*/` in `.gitignore`, beside `.cache/`, commented as
+   leftovers that `builds:leftovers` lists.
+2. Check that `git ls-files --others --exclude-standard rust erlang` shows nothing in the main
+   checkout, and nothing in a worktree made by the old `ensureWorktree`.
+3. Ready it again. Only `.gitignore` changes, so tests aren't needed: `--test true`.
