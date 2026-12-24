@@ -945,3 +945,4 @@ a-destructured-name-in-an-if-value-is-checked
 a-call-on-a-nullable-actor-name-has-no-type-where-null-is-ruled-out
 a-list-held-as-anything-replies-as-its-cells
 a-split-declaration-rebinds-as-the-one-line-form-does
+a-hold-of-an-if-of-calls-of-several-values-fails-at-run-time
