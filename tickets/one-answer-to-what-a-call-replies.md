@@ -116,3 +116,37 @@ run = (f Function) -> { return f() }
   to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
 - Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
   built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.
+
+## Blocked (2026-12-23)
+
+Waits on `ty-is-the-one-type-field` (in Review). That branch rewrites the code this one changes:
+it moves `fnSignatureForm`/`fnValueForm` to the front end (src/fn_forms.js), adds `replyTag`,
+`sigTy` and `valueTy` on each declared function (src/carried_ty.js), and changes every codegen
+type read in the files holding this ticket's allowlist places. Started from `main`, the two would
+rewrite the same code apart.
+
+Survey done (2026-12-23, `main` e893c01dd, js/erlang/rust compiled and run):
+- Every shape in the tables above replies right on every target: a method's, a handler lambda's
+  and a recursive function's forward destructured, each returned `if` of several-value calls, the
+  lambda-local cases, `run(&w)`. Two remain:
+  - `v Integer = if (n == 0) pair() else other()` compiles. JS and Erlang refuse it at run time
+    (`'v': the destructure got 2 values for 1`); Rust fails to build (E0308). Want: refused at
+    compile time with the one-value message.
+  - `l = (m Integer) -> { return if (m == 0) pair() else other() }`, `x Integer, y Integer = l(n)`:
+    Rust doesn't compile it ("An if block can't hold a Return statement"); JS and Erlang reply 3.
+- Scope taken (notes/typed-tree-one-typer-2026-12-12.md decision 1; notes/codegen-decides-nothing-2026-12-22.md §8):
+  the one answer is the typer's (src/typing.js). A call's reply is its node's `ty`, a forwarded
+  reply's the forwarded call's, a lambda's its `ty`. This ticket's askers read it:
+  - validate's: `oneReplyShape`, both `several`s (`lowerReturnedIfs` and the bind's),
+    `forwardFrom`, `callReturns`;
+  - call_types.js `markReplyShapes` (`replyShape`, `replyOrSelf`) and `markForwardedFields`
+    (`forwardFields`), and `ownCallShapes` (return_shapes.js) through as_check and call_types.
+  - Codegen's 30 allowlist places under this ticket: `replyShape`, `replyOrSelf` and
+    `forwardFields` reads (js classes/expressions/statements, erlang expressions/program/statements,
+    rust expressions/statements), `returnShapes` in `genLambdaAwareFnArg` and `erlEachCall`, and
+    `fnSignatureForm`'s `replyTy`.
+  - The front end's other typers stay `the-front-end-types-once`'s.
+
+Next, once it lands: branch from `main`, read the typer's call `ty` for a call of several values
+(a tuple of slots) and a writer's (`self` in its `re`), and move each asker above onto it, one
+at a time, gating generated code per target as `ty-is-the-one-type-field` did.
