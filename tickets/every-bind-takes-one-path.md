@@ -78,3 +78,47 @@ its type is its slots'), or drops it.
    body, the inlined body and the branch-bind sites. The body's dispatcher (`genRustTypedBind`)
    keeps its statement-emitting arms (sends awaited, constructions, destructured replies), which
    push lines a value can't hold; its generic arm reads `givesValue` too.
+
+## Done
+
+- The mark (`decoded`, before it `typeInferred`) is gone from the front end and the contract,
+  tuple binds' included. `typedBind` was `declaredBind` by another name and is folded into it.
+- JS and Erlang take one bind path each (`genBindStmt`; Erlang's bind arms keyed on
+  `declaredBind` only for the `$as` asks).
+- Rust: `isValueCode` is gone, replaced by `givesValue`; one renderer of a bind's value,
+  `rustBindValue`, used by every bind site but the body dispatcher's statement-emitting arms.
+- Tests: `__tests__/front/bind.test.js` (a remote reply bound untyped is checked as its data type;
+  one of an actor's address isn't); `__tests__/functions/rest_param_whole.test.js` (a rest param
+  bound in a guard and after it); `__tests__/classes/instance_replies.test.js` (an if of an
+  instance's published param bound in a guard and after it). The last two are the matrix rows the
+  branch first regressed on rust, fixed.
+- Gate: generated code over the 4055-source corpus diffed per commit, each change inspected;
+  `report:shapes` against `main` (e893c01dd): js 4584, erlang 4532, browser 4584 unchanged; rust
+  4423 → 4429, 6 rows better, none worse.
+- Follow-up filed: `rust-reads-a-reply-s-form-off-its-node` (the ~20 other places Rust reads a
+  value's form off its code), top of To Do.
+
+### Probed
+
+One script, each shape an untyped and a typed bind side by side, replies compared on `main`
+(e893c01dd) and the branch.
+
+| Shape | js main / branch | erlang main / branch | rust main / branch |
+|---|---|---|---|
+| own function's reply, handler | 13 / 13 | 13 / 13 | 13 / 13 |
+| element read (`List.at`, `List.first` with `??`) | 7 / 7 | 7 / 7 | 7 / 7 |
+| fallback `k ?? 5` (Integer arg) | 4 / 4 | 4 / 4 | 4 / 4 |
+| `reduce`, untyped and typed | 19 / 19 | 19 / 19 | 19 / 19 |
+| a call on an instance | 8 / 8 | 8 / 8 | 8 / 8 |
+| an `if` of one value per branch | 4 / 4 | 4 / 4 | 4 / 4 |
+| a guard's binds (`if c { … return }`) | 7 / 7 | 7 / 7 | 7 / 7 |
+| a lambda's binds | 7 / 7 | 7 / 7 | 7 / 7 |
+| a lambda's binds of an instance's call | 10 / 10 | 10 / 10 | 10 / 10 |
+| `over` with a braced body's binds | `[10, 17]` / same | same | same |
+| a tail bind as the reply | 25 / 25 | 25 / 25 | 25 / 25 |
+| a class's function | 5 / 5 | 5 / 5 | 5 / 5 |
+| remote reply, untyped `Text` then typed `Text` given an Integer | `as Text: got Integer` / same | same | same |
+| a null arg sent without `ty` | `schema_required` / same | same | same |
+
+Not probed separately: the deferred path and positional vs named args (the matrix's places and
+forms cover them, with the row tallies above).
