@@ -84,10 +84,10 @@ no type` (`knownTy`, src/codegen/enc_names.js), never `'Anything'`.
   passing `'Anything'` as its type.
 - The JS and browser test runners read the file's params off the lowered tree, where `ty` is.
 
-Gate, over the 4,055 sources the suite compiles (12,165 outputs): the same 4,335 refuse on `main`
-and the branch, with the same messages. 212 outputs differ (js 97, erlang 31, rust 84), each of
-these kinds:
-- Cells and params typed by their binding (the decisions above), lambda params written `Actor`
+Gate, over the 4,055 sources the suite compiles (12,165 outputs): the same sources refuse on `main`
+(e893c01dd) and the branch, with the same messages. 242 outputs differ (js 117, erlang 36, rust
+89), each of these kinds:
+- Cells and params typed by their binding (the decisions above; a cell `validate-s-body-checks-read-ty` types is tagged statically, `Actor`'s `*`), lambda params written `Actor`
   narrowed to their class (decision 2), Rust fn args tagged by their signature, Rust's BigInt
   descriptor copied, Erlang's outer writes tagged statically, a Rust outer read untyped, and
   `b.who() == "public"` compared natively.
