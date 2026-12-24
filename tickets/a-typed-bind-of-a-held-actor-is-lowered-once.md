@@ -1,5 +1,6 @@
 ---
 created: 2026-12-22
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-typed-bind-of-a-held-actor-is-lowered-once
 ---
 # A typed bind of a held actor is lowered once
 
