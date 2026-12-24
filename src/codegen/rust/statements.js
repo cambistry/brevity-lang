@@ -1379,8 +1379,23 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
               throw new Error(`rust: a '${bs.type}' statement in a function inlined into a destructure has no code`);
             }
           }
+          // A value that's an \`if\` returning from each branch (src/validate.js lowerReturnedIfs):
+          // each branch's reply.
+          const returnedIf = (ifx) => {
+            const branch = (br) => {
+              if (br.type === 'IfExpr') return returnedIf(br);
+              const body = br.body || [];
+              const last = body.at(-1);
+              if (last?.type !== 'Return') throw new Error('rust: a branch of a returned if, in a function inlined into a destructure, ends in no return');
+              // Its binds (a call's reply held whole: src/as_check.js), then its reply.
+              return [...body.slice(0, -1).map(st => genRustBodyStatement(st, typeEnv, '')), genRustFnReturn(last.fields, typeEnv)].join(' ');
+            };
+            return `if ${genRustCondition(ifx.cond, typeEnv)} { ${branch(ifx.then)} } else { ${branch(ifx.else)} }`;
+          };
           if (fnReturnNode) {
             blockLines.push(`${I}    ${genRustFnReturn(fnReturnNode.fields, typeEnv)}`);
+          } else if (fnImplRet?.expr?.type === 'IfExpr' && isRustGuardIf(fnImplRet.expr)) {
+            blockLines.push(`${I}    ${returnedIf(fnImplRet.expr)}`);
           } else if (fnImplRet) {
             const valExpr = genRustExpr(fnImplRet.expr, typeEnv);
             blockLines.push(`${I}    BvObject { positional: vec![json!(${valExpr})], named: BvNamed::new() }`);

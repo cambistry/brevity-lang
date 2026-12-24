@@ -17,11 +17,21 @@ export const CONTRACT = {
   // A function value written in the program: its address, relative to the actor whose code holds
   // it (src/fn_arms.js). The program's table of them, a row each: its address, that actor, the
   // arm that answers it, the body that arm runs, and its type.
-  Function: { at: 'addresses/fn_arms.test.js' },
+  Function: { at: 'addresses/fn_arms.test.js', replyShape: 'functions/call_replies.test.js', replyOrSelf: 'functions/call_replies.test.js' },
   Program: { arms: 'addresses/fn_arms.test.js' },
   // A declared function (src/carried_ty.js tagFunctions): its reply's tags, a value's each, or null
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`).
+  // What a call of the actor's own function, a lambda local or a function given by reference
+  // (\`&f\`), or a lambda given to what calls it, replies (src/call_types.js markReplyShapes, from
+  // the typer's reply): its shape, its positional count and its named fields, where it has one
+  // (\`replyShape\`); or that it may be the actor itself, a writer's (\`replyOrSelf\`).
+  FunctionCallExpr: { replyShape: 'functions/call_replies.test.js', replyOrSelf: 'functions/call_replies.test.js' },
+  FnRef: { replyShape: 'functions/call_replies.test.js', replyOrSelf: 'functions/call_replies.test.js' },
+  // A reply that forwards a call's reply whole, held in a local: its slots' types, as the call's
+  // type gives them (src/call_types.js markForwardedReplies), on the reply and on its one field.
+  Reply: { forwardFields: 'functions/call_replies.test.js' },
+  Return: { forwardFields: 'functions/call_replies.test.js' },
   FunctionDecl: { replyTag: 'functions/function_types.test.js', sigTy: 'functions/function_types.test.js', valueTy: 'functions/function_types.test.js' },
   // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
   // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
@@ -50,9 +60,6 @@ export const UNCONTRACTED = {
   relative: CALL_KIND, wire: CALL_KIND,
   // A slot's tag on the wire.
   wireTag: 'the-lowered-tree-carries-each-slot-s-wire-tag',
-  // What a call replies.
-  forwardFields: 'one-answer-to-what-a-call-replies', replyShape: 'one-answer-to-what-a-call-replies',
-  replyOrSelf: 'one-answer-to-what-a-call-replies',
 };
 for (const f of [
   'address', 'selector', 'blockParent', 'launched', 'hole', 'grantOf', 'remotes', 'ctxCell',
@@ -60,7 +67,7 @@ for (const f of [
   'entryKey', 'className', 'pointer', 'deferredConstruct', 'forwardCells', 'doc', 'pendingCells',
   'sole', 'reason', 'extensionNames', 'crossModuleTypes', 'slots', 'instanceTables', 'whole',
   'gets', 'spawnable', 'site', 'fns', 'liveShape', 'entryOp', 'cls', 'importedTypes',
-  'ast', 'env', 'to', 'block', 'u', 'l', 't', 'f', 'field', 'opaque', 'paramName', 'param', 'open',
+  'ast', 'env', 'to', 'block', 'u', 'l', 't', 'f', 'field', 'paramName', 'param', 'open',
   'base', 'int', 'c', 'node', 'sourceAlias',
   // Set on a built node, by the parser's own lowering or by a pass, the parser building no node
   // with them: a class block's layers (`singletonOf`, `membersOf`, `membersClass`, `enclosing`),

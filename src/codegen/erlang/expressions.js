@@ -1,5 +1,4 @@
 import { takesIndex } from '../../list_methods.js';
-import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { lambdaValue, valueAddressOf } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 import { isSendOperand } from '../send_operands.js';
@@ -393,10 +392,8 @@ function erlEachCall(ctx, fnExpr, to, args, tys) {
   if (fnExpr.type === 'Function') {
     // Ending in a call of a function that can reply self (a writer: src/call_types.js), its value
     // is that reply, which may hold nothing.
-    const tail = bodied(fnExpr).body?.findLast?.(st => st.type === 'ImplicitReturn' || st.type === 'ExprStatement')?.expr;
-    if (tail?.type === 'FunctionCallExpr' && tail.replyOrSelf) return `bv_re_held_(${send}(${to}, ${callArg}))`;
-    const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fnExpr)));
-    if (alternatives.length === 1 && !orSelf && !opaque && alternatives[0].length === 1 && alternatives[0][0].name == null) shape = { pos: 1, named: [] };
+    if (fnExpr.replyOrSelf) return `bv_re_held_(${send}(${to}, ${callArg}))`;
+    shape = fnExpr.replyShape ?? null;
   }
   return shape?.pos === 1 && shape.named.length === 0 ? `${send}_re(${to}, ${callArg})` : `bv_object_one(${send}(${to}, ${callArg}))`;
 }

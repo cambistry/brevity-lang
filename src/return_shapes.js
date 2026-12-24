@@ -9,9 +9,9 @@
 // written one, absorbs the rest of its union.
 
 import { inferType } from './type_infer.js';
-import { intern, members as encMembers, unionOf, fnOf, hasRun } from './type_enc.js';
+import { intern, members as encMembers, unionOf, fnOf, hasRun, replyShapes } from './type_enc.js';
 import { fnSignatureForm } from './fn_forms.js';
-import { isShapeEnc, holdsTuple, typedTy, slotTy } from './shape_holds.js';
+import { isShapeEnc, typedTy, slotTy } from './shape_holds.js';
 import { typedBind, untypedBind } from './ast.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
@@ -140,45 +140,13 @@ export function withTailReply(fn) {
   return { ...fn, body: [...body.slice(0, -1), { type: 'Reply', fields: [{ expr: last.expr, type: null, positional: true, ...typed }], tailValue: true }] };
 }
 
-// A reply of one call forwards the call's whole reply (notes/every-name-is-typed-2026-12-08.md):
-// \`forward(call)\`, given, is the call's shapes, and they are this path's.
-const forwardedCall = (fields) => (fields.length === 1 && fields[0].positional !== false && fields[0].typeEnc === undefined
-  && ['FunctionCallExpr', 'DotCallExpr'].includes(fields[0].expr?.type) ? fields[0].expr : null);
-
-// A reply of a local bound whole to one call's reply (\`r Tuple = b.pair()\`, as a forward is
-// lowered: src/as_check.js): that call, by the local's name. Not a nested function's.
-const tupleCalls = (body) => {
-  const out = new Map();
-  const scan = (n) => {
-    if (!n || typeof n !== 'object' || n.type === 'Function') return;
-    if (Array.isArray(n)) { n.forEach(scan); return; }
-    if (typedBind(n) && holdsTuple(n) && typeof n.name === 'string') {
-      const v = n.value?.type === 'AsExpr' ? n.value.expr : n.value;
-      out.set(n.name, out.has(n.name) || !['FunctionCallExpr', 'DotCallExpr'].includes(v?.type) ? null : v);
-    }
-    for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
-  };
-  scan(body);
-  return out;
-};
-
-export function returnShapes(fn, forward = null) {
+export function returnShapes(fn) {
   const alternatives = [];
   let orSelf = false;
   let opaque = false;
-  const bound = forward ? tupleCalls(fn.body) : null;
   for (const { node, env } of returnPaths(fn)) {
     const fields = node.fields ?? [];
     if (fields[0]?.selfReturn) { orSelf = true; continue; }
-    const local = fields.length === 1 && fields[0].localObject ? bound?.get(fields[0].name) : null;
-    const call = forward && (forwardedCall(fields) ?? local);
-    const theirs = call ? forward(call) : null;
-    if (theirs) {
-      for (const alt of theirs.alternatives) addAlternative(alternatives, alt);
-      orSelf ||= theirs.orSelf;
-      opaque ||= theirs.opaque;
-      continue;
-    }
     // A spread of a value of a known shape gives that shape's slots; of any other, none known.
     const spreadSlots = (f) => {
       const t = f.expr ? f.expr.ty ?? inferType(f.expr, env) : nameTy(f, f.name, env);
@@ -199,20 +167,6 @@ export function returnShapes(fn, forward = null) {
     }));
   }
   return { alternatives, orSelf, opaque };
-}
-
-// What a call on a function of its own replies (a lambda local of \`within\`, else a function
-// \`named(name)\` gives), its own forwards followed: null when there's no such function, or the
-// call comes back into one being resolved. \`other(call)\`: what any other call it forwards
-// replies (a call on an instance), or null.
-export function ownCallShapes(named, within, call, seen = new Set(), other = null) {
-  const name = call.callee.name;
-  const local = within && Array.isArray(within.body) ? lambdaLocals(within.body).get(name) : undefined;
-  const fns = local ? [local] : named(name);
-  if (!fns.length || fns.some(f => seen.has(f))) return null;
-  return mergeShapes(fns.map(f => returnShapes(withTailReply(bodied(f)), (c) => (
-    c.type === 'FunctionCallExpr' && c.callee?.type === 'Identifier' ? ownCallShapes(named, f, c, new Set([...seen, f]), other)
-      : other ? other(c) : null))));
 }
 
 // What several clauses can return between them, as one shape.
@@ -236,4 +190,25 @@ export function fieldAcrossReturns(sig, name) {
   const found = alternatives.map(alt => alt.find(r => r.name === name));
   if (found.some(r => !r)) return null;
   return { name, typeEnc: found.map(r => (r.typeEnc === undefined ? 'Anything' : r.typeEnc)).reduce(mergeTypesEnc) };
+}
+
+// What functions reply, as the typer found it (src/typing.js): each fn's \`replyTy\`, its values,
+// and \`repliesSelf\`, whether it may reply the actor itself; in the shape \`returnShapes\` gives. A
+// run of no known count is opaque. A function the typer gives no reply (one made after it runs)
+// is read from its returns.
+export function typedReplyShapes(fns) {
+  return mergeShapes(fns.map(fn => {
+    if (fn.replyTy === undefined) return returnShapes(withTailReply(bodied(fn)));
+    const re = fn.replyTy;
+    const alternatives = [];
+    // A writer's reply of the actor alone is no values.
+    if (!(fn.repliesSelf && Array.isArray(re) && re.length === 0)) {
+      for (const sh of replyShapes(re)) {
+        addAlternative(alternatives, sh.flatMap(e => (e !== null && typeof e === 'object' && !Array.isArray(e)
+          ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc }))
+          : [{ name: null, typeEnc: e }])));
+      }
+    }
+    return { alternatives, orSelf: !!fn.repliesSelf, opaque: hasRun(re) || replyShapes(re).some(hasRun) };
+  }));
 }

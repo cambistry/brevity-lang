@@ -2,7 +2,6 @@ import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { constructorClause } from '../constructor_clauses.js';
 import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
-import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { armOf, lambdaIdent, lambdaValue, valueAddressOf } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { sendTail, selfScope } from './send_from.js';
@@ -476,9 +475,7 @@ export function genLambdaAwareFnArg(ctx, fnExpr) {
   if (fnExpr.type === 'FnRef' && ctx.lambdaVarNames.has(fnExpr.name)) return send(`(${restoreCaptures(ctx, fnExpr.name)}${ssaResolve(ctx, fnExpr.name)})`, null);
   if (fnExpr.type === 'Function' && !lambdaUsesOuterRefs(ctx, fnExpr)) {
     // Registered as a lambda handler, and sent to.
-    const { alternatives, orSelf, opaque } = returnShapes(withTailReply(bodied(fnExpr)));
-    const one = alternatives.length === 1 && !orSelf && !opaque && alternatives[0].length === 1 && alternatives[0][0].name == null;
-    return send(genLambdaArgLabel(ctx, fnExpr), one ? { pos: 1, named: [] } : null);
+    return send(genLambdaArgLabel(ctx, fnExpr), fnExpr.replyShape);
   }
   // Its values tagged by what they are, as a slot of Anything's are. A function value held as its
   // address (a lambda given for a param) is sent to there, as a call through the value is.

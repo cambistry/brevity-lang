@@ -2,8 +2,8 @@
 // \`["%f", { args, re, writes }]\`; as a value, each of its clauses' (\`fnValueForm\`). Decided once
 // for each function, in the front end's last step (src/carried_ty.js tagFunctions).
 import { returnShapes } from './return_shapes.js';
-import { entryList } from './service_doc.js';
 import { replyUnionOf } from './type_enc.js';
+import { entryList } from './service_doc.js';
 
 const enc = (t) => (t === undefined ? 'Anything' : t);
 
@@ -16,12 +16,13 @@ export function fnSignatureForm(fn, tyOf = (p) => p.ty) {
   }
   const silent = fn.name.endsWith('.');
   if (!silent) {
-    // Its reply, as the typer found it (src/typing.js); one that is itself on a path (a write's)
-    // is left out, as its values alone are its reply.
-    const found = returnShapes(fn);
-    if (fn.replyTy !== undefined && !found.orSelf) sig.re = fn.replyTy;
+    // Its reply, as the typer found it (src/typing.js): its values, the actor itself (a writer's
+    // self) left out.
+    // A function the typer gives no reply (one made after it runs)
+    // is read from its returns.
+    if (fn.replyTy !== undefined) sig.re = fn.replyTy;
     else {
-      const shapes = found.alternatives.map(alt => entryList(alt.map(e => ({ name: e.name, enc: enc(e.typeEnc) }))));
+      const shapes = returnShapes(fn).alternatives.map(alt => entryList(alt.map(e => ({ name: e.name, enc: enc(e.typeEnc) }))));
       sig.re = shapes.length === 0 ? [] : shapes.length === 1 ? shapes[0] : replyUnionOf(shapes);
     }
   }

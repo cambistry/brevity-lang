@@ -28,6 +28,9 @@ describe("the tree's contract", () => {
   const [bind, rebind, decoded] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
   const lambda = functionIn(tree, '@go').body.find(s => s.value?.type === 'Function').value;
   const binding = bind.declares;
+  const call = { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: 'f' }, args: [] };
+  const ref = { type: 'FnRef', name: 'f' };
+  const reply = { type: 'Reply', fields: [{ positional: true }] };
   const param = lambda.params[0].declares;
   const asked = { type: 'AsExpr', desc: 'Integer', ask: 'actor' };
   const cellSet = { type: 'SetStatement', name: 'c' };
@@ -45,6 +48,14 @@ describe("the tree's contract", () => {
     'Binding.lambdaParam': [param, set('lambdaParam', false)],
     'Actor.cellToken': [tree.actors[0], (n) => { n.cellToken = '~Other'; }],
     'Function.at': [lambda, (n) => { n.at = ':other'; }],
+    'Function.replyShape': [lambda, set('replyShape', { pos: 3, named: [] })],
+    'Function.replyOrSelf': [lambda, set('replyOrSelf', true)],
+    'FunctionCallExpr.replyShape': [call, set('replyShape', { pos: 3, named: [] })],
+    'FunctionCallExpr.replyOrSelf': [call, set('replyOrSelf', true)],
+    'FnRef.replyShape': [ref, set('replyShape', { pos: 3, named: [] })],
+    'FnRef.replyOrSelf': [ref, set('replyOrSelf', true)],
+    'Reply.forwardFields': [reply, set('forwardFields', [{ positional: true, ty: 'Text' }])],
+    'Return.forwardFields': [{ ...reply, type: 'Return' }, set('forwardFields', [{ positional: true, ty: 'Text' }])],
     'Program.arms': [tree, (n) => { n.arms = n.arms.map(r => ({ ...r, op: 'other' })); }],
     'FunctionDecl.replyTag': [functionIn(tree, '@go'), set('replyTag', ['Text'])],
     'FunctionDecl.sigTy': [functionIn(tree, '@go'), set('sigTy', 'Text')],

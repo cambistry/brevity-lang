@@ -30,7 +30,7 @@ import { typeProgram, typed } from './typing.js';
 import { resolveTypeNames } from './type_names.js';
 import { markForwardedReplies, markReplyShapes } from './call_types.js';
 import { checkInitOrder } from './init_order.js';
-import { returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue } from './return_shapes.js';
+import { typedReplyShapes, returnShapes, returnPaths, docReturnShapes, fieldAcrossReturns, mergeShapes, mergeTypesEnc, withTailReply, lambdaLocals, bodied, bodyValue } from './return_shapes.js';
 import { parseDecimalLiteral, isTerminatingDivision } from './codegen/decimal_utils.js';
 import { MATH_METHODS } from './math_methods.js';
 import { BLOB_FROM_TEXT } from './text_methods.js';
@@ -2008,6 +2008,8 @@ function validateProgram(ast, options = {}) {
     for (const v of Object.values(n)) if (v && typeof v === 'object') tagConstructions(v);
   };
   tagConstructions(ast.actors);
+  // Before a body's checks, which read what a reply spreading a type's value gives.
+  checkTypeValueSpreads(ast);
 
   for (const actor of ast.actors) {
     validateActor(actor, actorInfo, dependencyNames, remotesParsed, factoryDecls, actorMethods, actorMethodSigs, actorRefRequirements, constructorNames, actorByName, destructuredMembers, actorMethodsFlat, actorConstructorSigs, actorMethodSigsFlat, localFunctionSigs, actorNameSet, actorSettersFlat);
@@ -2069,7 +2071,6 @@ function validateProgram(ast, options = {}) {
   checkTypeFieldAccess(ast);
   // ── Destructure on typed values: arity + declared-field checks ─────────
   checkTypeDestructure(ast);
-  checkTypeValueSpreads(ast);
   lowerPrefixDestructures(ast);
   // ── Silent reference calls must precede the first reply-awaiting send ──
   checkSilentRefOrdering(ast);
@@ -2115,7 +2116,7 @@ function validateProgram(ast, options = {}) {
   lowerAs(ast);
   lowerBranchOrder(ast);
   // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
-  markForwardedReplies(ast, remotesParsed);
+  markForwardedReplies(ast);
   markReplyShapes(ast);
   markFunctionValues(ast);
   typeEveryBind(ast);
@@ -2243,7 +2244,15 @@ function checkTypedValues(ast) {
   const madeTuple = (v) => { const fn = calleeFn(v); const vs = fn ? givenValues(fn) : []; return vs.length > 0 && vs.every(made); };
   const several = (v) => isCall(v) && v.attestedAsEnc === undefined && !madeTuple(v)
     && !!replySlots(v)?.some(sh => (own(v) ? notOne(sh) : sh.filter(sl => sl.name === null).length > 1));
+  // The values a value is, where it stands: an \`if\`'s each branch's, as a call's reply is one
+  // of them.
+  const leaves = (v) => (v?.type === 'ParenExpr' ? leaves(v.expr)
+    : v?.type === 'IfExpr' && !v.boolOp ? [v.then, v.else].flatMap(br => (br?.type === 'IfExpr' ? leaves(br)
+      : [br?.expr ?? (br?.body?.at(-1)?.type === 'ImplicitReturn' ? br.body.at(-1).expr : undefined)]))
+      : [v]);
   const oneValue = (v) => {
+    const leaf = leaves(v);
+    if (leaf.length > 1 || leaf[0] !== v) { leaf.forEach(oneValue); return; }
     if (!several(v)) return;
     const shapes = replySlots(v);
     // Positional values are counted: it's their number, not their types, that one place can't take.
@@ -2325,16 +2334,18 @@ function checkTypedValues(ast) {
     if (Array.isArray(n)) { n.forEach(walk); return; }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
     // A bind of no type written (one inference typed included, `typeBind`).
-    if ((untypedBind(n) || (typedBind(n) && n.decoded)) && typeof n.name === 'string' && n.declares && n.value && (noType(n.value) || (isCall(n.value) && !madeTuple(n.value) && !!replySlots(n.value).some(notOne)))) {
+    // Of a bind's values (an \`if\`'s branches each), a call's that isn't one value.
+    const notOneCall = untypedBind(n) || (typedBind(n) && n.decoded) ? leaves(n.value).find(x => isCall(x) && !noType(x) && !madeTuple(x) && !!replySlots(x)?.some(notOne)) : undefined;
+    if ((untypedBind(n) || (typedBind(n) && n.decoded)) && typeof n.name === 'string' && n.declares && n.value && (noType(n.value) || notOneCall)) {
       // A call of several positional values: refused by its count. A bind takes one value; the
       // values are taken apart (notes/a-tuple-shape-types-only-a-function-2026-12-16.md).
-      const counts = !noType(n.value) && isCall(n.value) ? replySlots(n.value).map(sh => (sh.every(sl => sl.name === null) ? sh.length : null)) : [];
+      const counts = !noType(n.value) && notOneCall ? replySlots(notOneCall).map(sh => (sh.every(sl => sl.name === null) ? sh.length : null)) : [];
       if (counts.length && counts.every(c => c !== null) && counts.some(c => c > 1)) {
         // Of a count that varies, the first is taken and the rest discarded (\`a, ... = f(1)\`).
         const kinds = [...new Set(counts)];
         const take = kinds.length > 1 ? "Take the first: 'a, ... = …'"
           : `Take them apart: '${Array.from({ length: kinds[0] }, (_, i) => String.fromCharCode(97 + i)).join(', ')} = …'`;
-        throw new Error(`'${label(n.value)}' replies ${kinds.join(' or ')} values, and a bind takes one. ${take}`);
+        throw new Error(`'${label(notOneCall)}' replies ${kinds.join(' or ')} values, and a bind takes one. ${take}`);
       }
       throw new Error(`'${n.name}' needs a type: nothing gives its value one. Write it: '${n.name} T = …'`);
     }
@@ -2367,12 +2378,15 @@ function lowerReturnedIfs(ast) {
     if (v?.type !== 'FunctionCallExpr' || v.callee?.type !== 'Identifier') return false;
     const fns = (actor.functions || []).filter(f => f.name === v.callee.name && !f.emptyOverload);
     if (!fns.length) return false;
-    const { alternatives, orSelf, opaque } = mergeShapes(fns.map(f => returnShapes(withTailReply(bodied(f)))));
+    const { alternatives, orSelf, opaque } = typedReplyShapes(fns);
     return !orSelf && !opaque && alternatives.some(alt => alt.length !== 1 || alt[0].name !== null);
   };
   const values = (ifx) => [ifx.then, ifx.else].flatMap(br => (br?.type === 'IfExpr' ? values(br)
     : [br?.expr ?? (br?.body?.at(-1)?.type === 'ImplicitReturn' ? br.body.at(-1).expr : undefined)]));
   const complete = (ifx) => !ifx.boolOp && ifx.then && ifx.else && (ifx.else.type !== 'IfExpr' || complete(ifx.else));
+  const forwards = (ifx, actor) => complete(ifx) && values(ifx).every(v => v !== undefined) && values(ifx).some(v => several(v, actor));
+  // Branches already lowered to return.
+  const branchesReturn = (ifx) => [ifx.then, ifx.else].some(br => (br?.type === 'IfExpr' ? branchesReturn(br) : br?.body?.at(-1)?.type === 'Return'));
   // Each branch's value a \`return\` of it.
   const returning = (ifx) => {
     for (const key of ['then', 'else']) {
@@ -2390,10 +2404,19 @@ function lowerReturnedIfs(ast) {
       n.forEach((st, i) => {
         const f = (st?.type === 'Return' || st?.type === 'Reply') && st.fields?.length === 1 ? st.fields[0] : null;
         const ifx = f && f.positional !== false && !f.typeEnc && f.expr?.type === 'IfExpr' ? f.expr : null;
-        if (ifx && complete(ifx) && values(ifx).every(v => v !== undefined) && values(ifx).some(v => several(v, actor))) {
-          n[i] = { type: 'ImplicitReturn', expr: returning(ifx), loc: st.loc };
-        }
+        if (ifx && forwards(ifx, actor)) n[i] = { type: 'ImplicitReturn', expr: returning(ifx), loc: st.loc };
       });
+    }
+    // A lambda's last value an \`if\` of such calls (\`(m Integer) -> if (m == 0) f() else g()\`):
+    // each branch returns, as a function's last line does.
+    if (n.type === 'Function') {
+      const last = n.body?.at(-1);
+      if (n.expr?.type === 'IfExpr' && forwards(n.expr, actor)) {
+        n.body = [{ type: 'ImplicitReturn', expr: returning(n.expr), loc: n.expr.loc }];
+        delete n.expr;
+      } else if (last?.type === 'ImplicitReturn' && last.expr?.type === 'IfExpr' && !branchesReturn(last.expr) && forwards(last.expr, actor)) {
+        returning(last.expr);
+      }
     }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v, actor);
   };
@@ -2431,7 +2454,7 @@ function argsToParams(args, params) {
 // What functions reply, where it's one shape for all of them: its slots.
 function oneReplyShape(fns) {
   if (!fns.length) return null;
-  const { alternatives, orSelf, opaque } = mergeShapes(fns.map(fn => returnShapes(withTailReply(bodied(fn)))));
+  const { alternatives, orSelf, opaque } = typedReplyShapes(fns);
   return alternatives.length === 1 && !orSelf && !opaque ? alternatives[0] : null;
 }
 // What a function a name holds replies, slot by slot: a function type's reply, or the actor's own
@@ -4786,6 +4809,9 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       Object.defineProperty(argExpr, 'paramWanted', { value: { typeEnc: sp.typeEnc, label }, configurable: true, enumerable: false });
     }
   };
+  // A '&Text' param takes live text: a grant of it (src/extract_passes.js grantedLiveArgs), or a
+  // class's read-only one.
+  const takesLive = (sp, argType) => argType === '&Text' && ((sp.grant?.sigil === '&' && sp.grant.of === 'Text') || (sp.readonly && sp.typeEnc === 'Text'));
   const checkClauseTypes = (clause, call, label) => {
     const { sigPos, sigNamed } = clauseArity(clause);
     for (let i = 0; i < call.positional.length && i < sigPos.length; i++) {
@@ -4794,7 +4820,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const argExpr = call.positional[i];
       wantsValue(argExpr, sp, `${label} positional arg ${i + 1}`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
-      if (argType === undefined) continue;
+      if (argType === undefined || takesLive(sp, argType)) continue;
       if (!acceptsParam(argType, sp.typeEnc, argExpr)) {
         throw new Error(`${label} positional arg ${i + 1}: '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
@@ -4806,7 +4832,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (!argExpr || sp.typeEnc === undefined) continue;
       wantsValue(argExpr, sp, `${label} named arg '${key}'`);
       const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
-      if (argType === undefined) continue;
+      if (argType === undefined || takesLive(sp, argType)) continue;
       if (!acceptsParam(argType, sp.typeEnc, argExpr)) {
         throw new Error(`${label} named arg '${key}': '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
       }
@@ -5132,22 +5158,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // What a call gives back, across every clause it could select: `{ label, shapes }`,
   // or null when that can't be known.
   const lambdas = lambdaLocals(body);
-  // A reply that forwards one call has that call's shapes, resolved from where the call is
-  // written (a function of this actor, resolved as a call here is); one that forwards back into
-  // a function being resolved is the shapes found so far.
-  const resolving = new Set();
-  const forwardFrom = (fn) => (call) => {
-    if (resolving.has(fn)) return null;
-    const inner = call.type === 'FunctionCallExpr' && call.callee?.type === 'Identifier' ? lambdaLocals(fn.body).get(call.callee.name) : undefined;
-    if (inner) return returnShapes(withTailReply(bodied(inner)));
-    // A call on a receiver is resolved by the receiver's type where the call is written.
-    resolving.add(fn);
-    try { return callReturns(call, call.type === 'DotCallExpr' ? resolveCall(call, (e) => receiverClasses(e?.binding?.ty ?? e?.ty, actorByName)) : resolveCall(call))?.shapes ?? null; } finally { resolving.delete(fn); }
-  };
   const callReturns = (callSrc, resolved = resolveCall(callSrc)) => {
     // A lambda local replies what its body does, with this body's names in scope.
     const lambda = callSrc?.type === 'FunctionCallExpr' && callSrc.callee?.type === 'Identifier' ? lambdas.get(callSrc.callee.name) : null;
-    if (lambda) return { label: callSrc.callee.name, shapes: returnShapes(withTailReply(bodied(lambda)), forwardFrom(lambda)) };
+    // What a call replies is its function's, as the typer found it, its forwards followed.
+    if (lambda) return { label: callSrc.callee.name, shapes: typedReplyShapes([lambda]) };
     const fns = resolved?.fns;
     if (fns?.length) {
       // Each owner's clauses the call could select: one owner's, or each of a union's classes',
@@ -5156,7 +5171,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const chosen = owners.map(o => selectClauses(fns.filter(fn => functionOwners.get(fn) === o), callSrc, fn => fn.params));
       if (chosen.some(c => c.length === 0)) return null;
       // A braced body's last line is a reply too.
-      return { label: resolved.label, shapes: mergeShapes(chosen.flat().map(fn => returnShapes(withTailReply(bodied(fn)), forwardFrom(fn)))) };
+      return { label: resolved.label, shapes: typedReplyShapes(chosen.flat()) };
     }
     return remoteReturnShapes(callSrc, remotesParsed, dependencyNames,
       (sigs) => selectClauses(sigs, callSrc, sig => sig.params));

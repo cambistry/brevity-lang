@@ -42,9 +42,17 @@ export function printContract(node) {
       if (ty === undefined) throw new Error(`'${node.name}' is bound with no type`);
       return `${node.name} ${show(ty)}${node.declared ? ' declared' : node.decoded ? ' decoded' : ''}`;
     }
-    // A function value: its address.
+    // A function value: its address, and what it replies to what calls it.
     case 'Function':
-      return `${node.at ?? '(no address)'}`;
+      return `${node.at ?? '(no address)'}${replies(node)}`;
+    // A call of a function, or a reference to one: what it replies.
+    case 'FunctionCallExpr':
+      return `${node.callee?.name ?? '(call)'}()${replies(node)}`;
+    case 'FnRef':
+      return `&${node.name}${replies(node)}`;
+    // A reply: the types it forwards, its own and its field's.
+    case 'Reply': case 'Return':
+      return `${node.type.toLowerCase()} forwards ${forwards(node.forwardFields)}, its field ${forwards(node.fields?.[0]?.forwardFields)}`;
     // The program's table of function values, a line a row: its address, the actor whose arm
     // answers it, that arm, and its type.
     case 'Program':
@@ -66,6 +74,11 @@ export function printContract(node) {
       throw new Error(`no contract for a ${node?.type ?? typeof node}`);
   }
 }
+
+// What a call replies: its shape (its positional count, then its named fields), or that it may
+// be the actor itself.
+const replies = (n) => `${n.replyShape ? ` replies ${n.replyShape.pos}${n.replyShape.named.map(k => ` ${k}:`).join('')}` : ''}${n.replyOrSelf ? ' or self' : ''}`;
+const forwards = (ff) => (ff ? ff.map(f => (f.positional ? show(f.ty) : `${f.key}: ${show(f.ty)}`)).join(', ') : 'nothing');
 
 // A slot (a param, a destructured item): its type, ` declared` when written, ` decoded` when
 // its binding types it (src/shape_holds.js slotTy).

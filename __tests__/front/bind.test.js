@@ -119,7 +119,7 @@ describe('a bind', () => {
   });
 
   it('is refused by the printer where a node kind has no contract', () => {
-    expect(() => printContract({ type: 'Reply' })).toThrow('no contract for a Reply');
+    expect(() => printContract({ type: 'WhileStatement' })).toThrow('no contract for a WhileStatement');
   });
 });
 

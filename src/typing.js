@@ -134,6 +134,7 @@ class Typer {
     // call, the reply the last round found.
     this.fns = new Map();
     this.approx = new Map();
+    this.besideSelf = new WeakMap();
     // How many recursive calls the walk has met: a branch that met one and gives no type is one
     // the reply leaves out.
     this.recursions = 0;
@@ -193,9 +194,13 @@ class Typer {
     this.fns.set(fn, 'walking');
     let replyTy;
     let recursed = false;
+    let self = false;
+    let besideSelf;
     for (let round = 0; round < 4; round++) {
       const walk = this.walkFunction(fn, outer);
       recursed = walk.recursed;
+      self = walk.self;
+      besideSelf = walk.besideSelf;
       const settled = !walk.recursed || JSON.stringify(walk.replyTy) === JSON.stringify(replyTy);
       replyTy = walk.replyTy;
       if (settled || replyTy === undefined) break;
@@ -210,15 +215,20 @@ class Typer {
       throw new Recursion();
     }
     this.fns.set(fn, { replyTy });
-    set(fn, 'replyTy', replyTy);
+    // A path that replies the actor itself (a writer's `return self`, or a call of its own that
+    // does, forwarded): a call's value there is the actor, which a call's type gives as an Actor.
+    // The function's own reply (\`replyTy\`) is its other paths', its values (notes/return-shapes);
+    // \`repliesSelf\` says it may be the actor besides.
+    set(fn, 'replyTy', self ? besideSelf : replyTy);
+    set(fn, 'repliesSelf', self);
     return replyTy;
   }
 
   walkFunction(fn, outer) {
-    const ctx = { narrow: new Map(), fn: { shapes: [], recursed: false }, parent: outer, round: ++this.round };
+    const ctx = { narrow: new Map(), fn: { shapes: [], values: [], recursed: false, self: false }, parent: outer, round: ++this.round };
     for (const p of fn.params || []) if (p?.defaultValue) this.expr(p.defaultValue, ctx);
     if (fn.expr) {
-      try { ctx.fn.shapes.push(this.valueShape(fn.expr, ctx)); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
+      try { this.gives(ctx, this.valueShape(fn.expr, ctx), fn.expr); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
     }
     if (Array.isArray(fn.body)) {
       this.block(fn.body, ctx);
@@ -227,18 +237,43 @@ class Typer {
       // A statement written last (a `sub`) gives none.
       if (tail?.expr && !STATEMENTS.has(tail.expr.type) && !(tail.expr.type === 'IfExpr' && !isValueIf(tail.expr))) {
         // A last line's `v as T` gives a T.
-        try { ctx.fn.shapes.push(tail.typeNameEnc !== undefined ? (this.expr(tail.expr, ctx), intern([tail.typeNameEnc])) : this.valueShape(tail.expr, ctx)); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
+        try { this.gives(ctx, tail.typeNameEnc !== undefined ? (this.expr(tail.expr, ctx), intern([tail.typeNameEnc])) : this.valueShape(tail.expr, ctx), tail.typeNameEnc !== undefined ? null : tail.expr); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
       }
     }
     const declared = fn.declaredReturnEnc ?? fn.returnTypeEnc;
-    const found = ctx.fn.shapes.some(s => s === undefined) ? undefined
-      : ctx.fn.shapes.length ? (ctx.fn.shapes.length === 1 ? ctx.fn.shapes[0] : intern(replyUnionOf(ctx.fn.shapes)))
+    const joined = (shapes) => (shapes.some(s => s === undefined) ? undefined
+      : shapes.length ? (shapes.length === 1 ? shapes[0] : intern(replyUnionOf(shapes)))
       // A body that gives no value (a silent function's, statements only) replies nothing.
-        : ctx.fn.recursed ? undefined : intern([]);
+        : ctx.fn.recursed ? undefined : intern([]));
+    const found = joined(ctx.fn.shapes);
     // A remote parent's function, stubbed here (src/singleton_classes.js): its document's reply.
     const replyTy = declared !== undefined ? intern(isShape(declared) ? declared : [declared])
       : fn.remoteReturns ? docReply([{ returns: fn.remoteReturns }]) : found;
-    return { replyTy, recursed: ctx.fn.recursed };
+    const besideSelf = declared !== undefined || fn.remoteReturns ? replyTy : joined(ctx.fn.values);
+    return { replyTy, recursed: ctx.fn.recursed, self: ctx.fn.self, besideSelf };
+  }
+
+  // A shape a function's path gives (\`expr\`, its value, where it has one): the actor itself, on a
+  // self-return or a call forwarded that may reply it, or its values.
+  gives(ctx, shape, expr, selfReturn = false) {
+    ctx.fn.shapes.push(shape);
+    if (selfReturn) { ctx.fn.self = true; return; }
+    if (expr?.repliesSelf) {
+      ctx.fn.self = true;
+      const beside = this.besideSelf.get(expr);
+      if (beside === undefined || beside.length) ctx.fn.values.push(beside);
+      return;
+    }
+    ctx.fn.values.push(shape);
+  }
+
+  // A call of clauses one of which may reply the actor: \`repliesSelf\`, and its values besides,
+  // for a function forwarding it.
+  markSelf(call, clauses) {
+    if (!clauses.some(f => f.repliesSelf)) return;
+    set(call, 'repliesSelf', true);
+    const besides = clauses.filter(f => !(f.repliesSelf && Array.isArray(f.replyTy) && f.replyTy.length === 0)).map(f => f.replyTy);
+    this.besideSelf.set(call, besides.some(b => b === undefined) ? undefined : besides.length ? joinReplies(besides) : intern([]));
   }
 
   // A list of params' entries, each its type.
@@ -488,7 +523,10 @@ class Typer {
       if (ctx.fn) ctx.fn.recursed = true;
       return;
     }
-    if (ctx.fn) ctx.fn.shapes.push(shape);
+    // A call forwarded whole, or the actor itself.
+    const fields = s.fields || [];
+    const forwarded = fields.length === 1 && (fields[0].positional || fields[0].spread) && !fields[0].key ? fields[0].expr ?? fields[0].value : null;
+    if (ctx.fn) this.gives(ctx, shape, forwarded, fields.some(f => f.selfReturn));
   }
 
   // A destructure: each name of no written type takes its slot of the value's reply, a List's
@@ -872,9 +910,16 @@ class Typer {
         // clause calling its own overload (`g << (s Text) -> g(Text.size(s))`) reaches another.
         // A clause with a rest param takes the args past its others, any number.
         const sigs = clauses.map(f => ({ args: this.paramsShape((f.params || []).filter(p => !p.rest)), rest: (f.params || []).some(p => p.rest), partial: (f.params || []).some(p => p.matchValues), clause: f }));
-        if (!sigs.some(sg => sg.args === undefined)) return collapse(joinReplies(this.reachedSigs(sigs, e.args).map(sg => this.fnReply(sg.clause))));
+        if (!sigs.some(sg => sg.args === undefined)) {
+          const reached = this.reachedSigs(sigs, e.args).map(sg => sg.clause);
+          const t = collapse(joinReplies(reached.map(f => this.fnReply(f))));
+          this.markSelf(e, reached);
+          return t;
+        }
       }
-      return collapse(joinReplies(clauses.map(f => this.fnReply(f))));
+      const t = collapse(joinReplies(clauses.map(f => this.fnReply(f))));
+      this.markSelf(e, clauses);
+      return t;
     }
     const t = callee ? this.expr(callee, ctx) : undefined;
     // A function that may be null has nothing to call until a guard rules null out, as for a

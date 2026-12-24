@@ -256,6 +256,35 @@ describe('a reply that forwards one call', () => {
       r Integer, s Integer = retIf.run(n)
       return r, s
     }
+    KBoth = () -> *{ @both = { return pair() } }
+    kBoth = KBoth()
+    @methodDestructured = {
+      x, y = kBoth.both()
+      return x + y
+    }
+    @handlerLambdaDestructured = {
+      g = () -> { return pair() }
+      x, y = g()
+      return x + y
+    }
+    recur = (n Integer) -> {
+      if n == 0 { return pair() }
+      return recur(n - 1)
+    }
+    @recursiveDestructured = {
+      x, y = recur(2)
+      return x + y
+    }
+    @ifLambdaDestructured = (n Integer) -> {
+      l = (m Integer) -> { return if (m == 0) pair() else other() }
+      x Integer, y Integer = l(n)
+      return x + y
+    }
+    @tailIfLambdaDestructured = (n Integer) -> {
+      l = (m Integer) -> if (m == 0) pair() else other()
+      x Integer, y Integer = l(n)
+      return x + y
+    }
   `;
 
   it('two values, by return, as the value, on an instance, public, chained, a lambda local', async () => {
@@ -334,6 +363,25 @@ describe('a reply that forwards one call', () => {
       { output: { id: '5', re: [1, 2], ty: ['Integer', 'Integer'], to: 'c' } },
       { input: { id: '6', op: { ifInClass: 1 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '6', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a forwarded reply destructured: a method\'s, a handler lambda\'s, a recursive function\'s, a lambda local\'s returned if and tail if', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'methodDestructured', fr: 'c' } },
+      { output: { id: '1', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'handlerLambdaDestructured', fr: 'c' } },
+      { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '3', op: 'recursiveDestructured', fr: 'c' } },
+      { output: { id: '3', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '4', op: { ifLambdaDestructured: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '5', op: { ifLambdaDestructured: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '5', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: { tailIfLambdaDestructured: 0 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '6', re: 3, ty: 'Integer', to: 'c' } },
+      { input: { id: '7', op: { tailIfLambdaDestructured: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '7', re: 7, ty: 'Integer', to: 'c' } },
     );
   });
 

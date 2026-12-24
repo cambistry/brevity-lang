@@ -8,7 +8,7 @@ import { wireDefault } from './type_defaults.js';
 import { inferType, oneTy } from './type_infer.js';
 import { typed } from './typing.js';
 import { Binding, declare, point, copyBind } from './names.js';
-import { ownCallShapes } from './return_shapes.js';
+import { typedReplyShapes, lambdaLocals } from './return_shapes.js';
 import { members, isUnion, isList, listElement, isFn, isInstance, ownPath, intern, REST_RUN } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -268,13 +268,13 @@ export function lowerAs(ast) {
   const fnsNamed = (name) => (ast.actors || []).flatMap(a => (a.functions || []).filter(f => f.name === name));
   const oneValued = (shapes) => !shapes.orSelf && !shapes.opaque && shapes.alternatives.length > 0
     && shapes.alternatives.every(alt => alt.length === 1 && alt[0].name === null);
-  // A call it forwards that isn't one of its own (on an instance): a reply of any shape.
-  const anyReply = () => ({ alternatives: [], orSelf: false, opaque: true });
   const ownForward = (e) => {
     if (e?.type !== 'FunctionCallExpr' || e.callee?.type !== 'Identifier' || isCtorCall(e)
       || /^[A-Z]/.test(e.callee.name) || /[!.]$/.test(e.callee.name) || e.silent || e.launched) return false;
-    const shapes = ownCallShapes(fnsNamed, currentFn, e, new Set(), anyReply);
-    return shapes !== null && !oneValued(shapes);
+    // Its function: a lambda local, else the actor's own; what it replies, as the typer found it.
+    const local = currentFn && Array.isArray(currentFn.body) ? lambdaLocals(currentFn.body).get(e.callee.name) : undefined;
+    const fns = local ? [local] : fnsNamed(e.callee.name);
+    return fns.length > 0 && !oneValued(typedReplyShapes(fns));
   };
   let currentFn = null;
 
