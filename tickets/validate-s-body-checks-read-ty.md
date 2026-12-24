@@ -67,7 +67,7 @@ The reply-shape report, `main` against the branch: no row worse or better on any
 
 ### Probed
 
-24 shapes compiled on `main` and the branch (js), every one alike:
+24 shapes compiled on `main` and the branch, on js, erlang and rust: every one alike on all three. No shape went from an error to compiling, so none needed a run beyond the suite:
 
 | Check | Where | Both |
 |---|---|---|
