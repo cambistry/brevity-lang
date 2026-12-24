@@ -21,7 +21,8 @@ Done when: a rust test run in a fresh worktree made by plain `git worktree add` 
   `.cache/`). `RUST_CACHE` is `.cache/rust/cache`; `workspaceOf(target, id)` is
   `.cache/<target>/w<id>`.
 - Read from there: the rust tests' cache (`__tests__/rust-cache.js`), plover's kept builds
-  (`plover/kept_builds.mjs`, its entries' provenance mapped into the main checkout), both runners'
+  (`plover/kept_builds.mjs`, an entry's provenance in the checkout its cache is in, three levels
+  above `.cache/rust/cache`; its test's stand-in cache moved to that layout), both runners'
   workspaces (`src/codegen/rust/index.js`, `src/codegen/erlang/index.js`) and `report:shapes`.
 - **Decision (a default, the ticket's second option):** a jest worker's workspace (a numeric id)
   is every checkout's, guarded by the test lock. A runner outside jest takes no lock (a review's
@@ -44,6 +45,8 @@ Done when: a rust test run in a fresh worktree made by plain `git worktree add` 
 - Test: `__tests__/infra/build_root.test.js` builds a repo of its own: the root from its main
   checkout and from a plain `git worktree add` worktree, a worker's workspace shared and a probe's
   per checkout, and a copy outside git with its own root.
+- Readying: the full suite passed every target project (1,816 suites, 36,517 tests); plover's
+  `build.test.js` failed on provenance (fixed above), so plover and the board ran again.
 - Seeded once on this station (not by code): the main checkout's `rust/cache` and `rust/w*`,
   `erlang/w*` cloned into its `.cache/`, so the first run isn't cold. `main`'s own copies stay
   until this lands; then `builds:leftovers` lists them. The other station has no `.cache/` until
