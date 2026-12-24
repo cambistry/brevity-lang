@@ -1,7 +1,6 @@
 ---
 created: 2026-12-14
-assigned: christohersmbp3
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/validate-s-body-checks-read-ty
+commit: https://github.com/cambistry/brevity-lang/commit/84f771d8caefdc4627c94521cdfdb99ad56fa83c
 ---
 # Validate's body checks read `ty`
 

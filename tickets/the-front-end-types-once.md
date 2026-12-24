@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
 assigned: Chriss-Mac-mini
-depends_on: validate-s-body-checks-read-ty
 ---
 # The front end types once
 
