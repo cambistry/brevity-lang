@@ -10,8 +10,8 @@ import { appOf, start } from '../../../plover/host.mjs';
 // On every target: the board is the largest Brevity program, and building it (each target's
 // compiler, `erlc` and `cargo`, after codegen) and running its print is how the suite sees a
 // compiler change break it. Its builds are kept beside this file (`.plover-build`, ignored), and
-// cargo's dependencies stay built there. Its binaries are kept in `rust/cache` too, shared by every
-// worktree (plover/kept_builds.mjs): one is built again only when its code or its toolchain has
+// cargo's dependencies stay built there. Its binaries are kept in the rust cache too, every
+// worktree's (plover/kept_builds.mjs, src/build_root.js): one is built again only when its code or its toolchain has
 // changed, and a new worktree builds none whose code it hasn't changed.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-print-'));

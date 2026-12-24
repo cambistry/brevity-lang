@@ -8,7 +8,7 @@ name: testing description: How to run tests (scoping, full suite, one at a time,
 - **Before reporting done,** run the full js project (`--selectProjects=js`) as a smoke test, then `npm run test` (front, js, erlang, rust, dom, browser, then plover and the board, each in a run of its own, unshuffled since their tests build on one another; the board's builds and runs it on every target). The browser project is the js target run in a page, through the same front end (`src/compile_ast.js`): it runs every shared test, so it's in the suite. Scoped js runs miss cross-target failures.
 - **The full suite is for compiler and target changes only.** Board work (`kanban/board.mjs`, its tests) runs `npm run test:board`. A test-config change is checked with `--listTests` per project, never a full run.
 - **A test-only branch runs only its tests** (2026-12-06): one changing nothing but test files and their fixtures (and what no test reads). Each changed test runs on every project that runs it: a shared `__tests__/` file on js, erlang, rust and browser; `__tests__/front/` under front; `__tests__/plover/` under plover; the board's under board. E.g. `jest --no-coverage --selectProjects js erlang rust browser --testPathPattern=__tests__/syntax/use_bang && jest --no-coverage --selectProjects plover --testPathPattern=__tests__/plover/use_bang`. It applies to readying, refreshing and landing alike: the scripts don't choose it yet, so pass it as their `--test`.
-- **Run one test process at a time,** background runs included. Parallel runs hang, and two rust runs share `rust/w{N}` workspaces and poison the cache. Every jest run takes a machine-wide lock (`~/.cache/brevity/test.lock`, `__tests__/test_lock.js`): a second waits, saying who holds it. A wait message means another session is testing; don't kill it.
+- **Run one test process at a time,** background runs included. Parallel runs hang, and every checkout's runs share the `w{N}` workspaces (src/build_root.js), so two at once poison the cache. Every jest run takes a machine-wide lock (`~/.cache/brevity/test.lock`, `__tests__/test_lock.js`): a second waits, saying who holds it. A wait message means another session is testing; don't kill it.
 - If the user says they're running the suite, don't start one.
 - Never run tests to answer a status or "where did I leave off?" question. Use git log and notes.
 - **Report faithfully.** Fix every failure.
@@ -19,9 +19,9 @@ name: testing description: How to run tests (scoping, full suite, one at a time,
 - Never drop or withhold a test because it exposes a bug, even an unrelated one. Keep it, and fix the bug or report the failure.
 
 ## Rust
-- `rust/cache/` self-invalidates (keyed by code hash, swept by mtime), so don't clear it as a routine step. Suspect it only when results are inexplicable, and ask before deleting.
-- **Watch its size** (2026-12-18): it reached 8.3 GB (8,300 files) with 5 GB free, and the machine hung (Chrome quit to free space). Its expiry is known to leak (no age-out; entries without a test file are kept for ever). Keep an eye on it, don't fix it unasked: check `du -sh rust/cache` and `df -h /` before every full-suite or `report:shapes` run, and with under 5 GB free, tell the user before running (2026-12-18). Above that, run.
-- Scratch builds use a scratchpad `CARGO_TARGET_DIR`, never `rust/w*/target`. That once cached wrong binaries.
+- The rust cache (`.cache/rust/cache/` in the main checkout, every worktree's) self-invalidates (keyed by code hash, swept by mtime), so don't clear it as a routine step. Suspect it only when results are inexplicable, and ask before deleting.
+- **Watch its size** (2026-12-18): it reached 8.3 GB (8,300 files) with 5 GB free, and the machine hung (Chrome quit to free space). Its expiry is known to leak (no age-out; entries without a test file are kept for ever). Keep an eye on it, don't fix it unasked: check `du -sh .cache` (in the main checkout) and `df -h /` before every full-suite or `report:shapes` run, and with under 5 GB free, tell the user before running (2026-12-18). Above that, run.
+- Scratch builds use a scratchpad `CARGO_TARGET_DIR`, never a runner's workspace's `target`. That once cached wrong binaries.
 - Replies from other programs, or `unhandled` from code that works by hand, mean a polluted workspace or cache.
 
 ## Writing tests

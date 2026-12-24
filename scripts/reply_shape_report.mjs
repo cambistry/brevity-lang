@@ -12,14 +12,14 @@
 // passing rows too.
 //
 // Like a review's probe, it builds and sends messages through each target's runner, without jest
-// or the test lock, in workspaces of its own (`erlang/wshapes`, `rust/wshapes`).
+// or the test lock, in workspaces of its checkout's own (src/build_root.js).
 
 import { readdirSync, existsSync, writeFileSync, readFileSync, rmSync } from 'fs';
 import { createHash } from 'crypto';
-import { execFileSync } from 'child_process';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { extract, compile } from '../index.js';
+import { RUST_CACHE } from '../src/build_root.js';
 import { READS, HARVESTED, PROGRAMS, ANY, shapes, source, actorSource, runner, wanted, wireMessage } from '../__tests__/types/reply_shapes.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,13 +49,6 @@ async function descriptor(name) {
     if (mod?.name === name) return mod;
   }
   throw new Error(`No codegen target '${name}'`);
-}
-
-// A rust workspace starts as a clone of a test worker's, which holds the compiled dependencies.
-function rustWorkspace() {
-  const dir = join(ROOT, 'rust', `w${WORKER}`);
-  const from = join(ROOT, 'rust', 'w1');
-  if (!existsSync(dir) && existsSync(from)) execFileSync('cp', ['-cR', from, dir]);
 }
 
 // A reply's match: exact, but `ANY` matches whatever stands in its place.
@@ -110,7 +103,6 @@ function judge(post, want) {
 
 async function runTarget(name) {
   const { runner: run } = await descriptor(name);
-  if (name === 'rust') rustWorkspace();
   const target = await live(run, name);
   const results = new Map();
   const fail = (row, why) => results.set(row.key, { ok: false, why });
@@ -192,7 +184,6 @@ async function live(run, name) {
 }
 
 // The rust binary a source builds, as the runner's cache names it (__tests__/rust-cache.js).
-const RUST_CACHE = join(ROOT, 'rust', 'cache');
 const rustCode = (src) => compile(extract(src).ast, { target: 'rust' });
 const rustBinary = (src) => join(RUST_CACHE, createHash('sha256').update(rustCode(src)).digest('hex').slice(0, 16));
 // A binary this report built, deleted: one a test built (its meta names its test file) is kept.

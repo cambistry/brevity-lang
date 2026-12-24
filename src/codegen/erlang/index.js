@@ -7,6 +7,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { createInterface } from 'readline';
 import { wireStringify, wireParse } from '../wire_json.js';
+import { workspaceOf } from '../../build_root.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROUTER_ERL = join(__dirname, 'brevity_router.erl');
@@ -48,8 +49,9 @@ export default {
   name: 'erlang',
   codegen: codegenErlang,
   runner: {
-    async setup({ workerId, baseDir, extract, compile }) {
-      const erlDir = join(baseDir, 'erlang', `w${workerId}`);
+    async setup({ workerId, extract, compile }) {
+      // Its workspace, every checkout's (src/build_root.js).
+      const erlDir = workspaceOf('erlang', workerId);
       mkdirSync(erlDir, { recursive: true });
 
       // Each test file numbers its modules from 1, so a previous file's fixture
@@ -59,10 +61,14 @@ export default {
         if (/^(comp|inst)\d+$/.test(entry)) rmSync(join(erlDir, entry), { recursive: true, force: true });
       }
 
-      // Compile the router if it isn't compiled, or its source has changed since
+      // The router, as the runtime is: its source copied in when it differs, so another
+      // checkout's (the workspace is every checkout's) is compiled over, never taken as this one's.
+      const routerErl = join(erlDir, 'brevity_router.erl');
       const routerBeam = join(erlDir, 'brevity_router.beam');
-      if (!existsSync(routerBeam) || statSync(routerBeam).mtimeMs < statSync(ROUTER_ERL).mtimeMs) {
-        execSync(`erlc -o ${erlDir} ${ROUTER_ERL}`, { stdio: 'pipe' });
+      const router = readFileSync(ROUTER_ERL, 'utf8');
+      if (!existsSync(routerErl) || readFileSync(routerErl, 'utf8') !== router) writeFileSync(routerErl, router);
+      if (!existsSync(routerBeam) || statSync(routerBeam).mtimeMs < statSync(routerErl).mtimeMs) {
+        execSync(`erlc -o ${erlDir} ${routerErl}`, { stdio: 'pipe' });
       }
 
       // The shared runtime every fixture module imports. Its source is written only

@@ -1,10 +1,11 @@
 export { codegenRust } from './program.js';
 import { codegenRust } from './program.js';
-import { mkdirSync, copyFileSync } from 'fs';
+import { mkdirSync, copyFileSync, existsSync } from 'fs';
 import { spawnSync, spawn as spawnChild } from 'child_process';
 import { createInterface } from 'readline';
 import { join } from 'path';
 import { wireStringify, wireParse } from '../wire_json.js';
+import { workspaceOf } from '../../build_root.js';
 
 function resolveConstructorArgs(ctx, source, constructorArgs) {
   if (constructorArgs == null) return [];
@@ -89,7 +90,12 @@ export default {
     async setup({ workerId, baseDir, extract, compile, spawnTimeoutMs }) {
       const cacheModule = await import(new URL('../../../__tests__/rust-cache.js', import.meta.url));
       const rustBase = join(baseDir, 'rust');
-      const rustDir = join(rustBase, `w${workerId}`);
+      // Its workspace, every checkout's (src/build_root.js); its manifest, this checkout's. A new
+      // one starts as a clone of the first worker's, which holds the compiled dependencies (APFS
+      // copy-on-write: nothing shared after).
+      const rustDir = workspaceOf('rust', workerId);
+      const first = workspaceOf('rust', 1);
+      if (!existsSync(rustDir) && existsSync(first)) spawnSync('cp', ['-cR', first, rustDir]);
       const rustSrc = join(rustDir, 'src');
       mkdirSync(rustSrc, { recursive: true });
       copyFileSync(join(rustBase, 'Cargo.toml'), join(rustDir, 'Cargo.toml'));

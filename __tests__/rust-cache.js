@@ -16,6 +16,7 @@
 //
 // CACHE LAYOUT
 // ------------
+// In the main checkout's `.cache/` (src/build_root.js), every worktree's:
 //   rust/cache/<hash>       — compiled binary (statically linked, runs from anywhere)
 //   rust/cache/<hash>.meta  — JSON provenance: { testFile, createdAt }
 //
@@ -53,8 +54,8 @@
 // CONCURRENCY
 // -----------
 // Jest runs test files in parallel across workers. Each worker has its own
-// `cargo build` workspace (rust/w1/, rust/w2/, ...) but shares the cache
-// directory. This is safe because:
+// `cargo build` workspace (`.cache/rust/w1/`, `w2/`, ..., src/build_root.js) but shares
+// the cache directory. This is safe because:
 //
 //   - Different test sources produce different hashes → no write contention
 //   - Same hash from two workers is idempotent → both produce the same binary
@@ -85,14 +86,11 @@ import { availableParallelism } from 'os';
 // run (js, erlang, rust, dom) that saturates the machine and times out live tests. A
 // build gets a share of the cores. BREVITY_CARGO_JOBS overrides it.
 const CARGO_JOBS = Number(process.env.BREVITY_CARGO_JOBS) || Math.max(1, Math.floor(availableParallelism() / 4));
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { join } from 'path';
+import { RUST_CACHE } from '../src/build_root.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const RUST_BASE = join(__dirname, '..', 'rust');
-
-/** Directory where cached binaries and their .meta files live. */
-export const RUST_CACHE = join(RUST_BASE, 'cache');
+/** Directory where cached binaries and their .meta files live: every checkout's (src/build_root.js). */
+export { RUST_CACHE };
 mkdirSync(RUST_CACHE, { recursive: true });
 
 // ── Sweep ───────────────────────────────────────────────────────────────────

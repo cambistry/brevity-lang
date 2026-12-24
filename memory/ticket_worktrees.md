@@ -9,10 +9,8 @@ Every ticket I start is worked on its own branch, in a worktree under `.worktree
 ## Starting a ticket
 - Claim it first ([workflow](workflow.md)): `node kanban/claim.mjs next` or `claim <slug>`, unless the user moved it to WIP on this station's board, which claimed it already.
 - From the main checkout: `git worktree add .worktrees/<slug> -b t/<slug> main`.
-- Link the shared caches into it: `ln -s ../../node_modules .worktrees/<slug>/node_modules` and `ln -s ../../../rust/cache .worktrees/<slug>/rust/cache`. The cache is keyed by a hash of the generated Rust, so sharing it is safe.
-- Clone the cargo workspaces, don't link them: `cp -cR rust/w* .worktrees/<slug>/rust/` (APFS copy-on-write: instant, no disk until written). They hold the compiled dependencies, so the worktree skips a dependency build per worker. A clone shares no mutable state, so even an accidental parallel run can't poison another tree.
+- Link `node_modules` into it: `ln -s ../../node_modules .worktrees/<slug>/node_modules`. Its builds (the rust cache, the runners' workspaces) are every checkout's, in the main checkout's `.cache/` (src/build_root.js).
 - Entries built in a worktree record its test paths, so removing the worktree makes the sweep drop them, and `main` rebuilds those tests after landing. Expected; not a fault. If Rust results are inexplicable, suspect the shared cache and ask.
-- Copy the main checkout's `rust/src/main.rs` into the worktree's `rust/src/` (it's gitignored). Without it, cargo in `rust/w*` fails to parse the parent `rust/Cargo.toml` ("no targets specified").
 - Work, test and commit inside `.worktrees/<slug>`. Name it in every command (`cd .worktrees/<slug> && …`) rather than trusting a carried `cd`.
 - Board moves and ticket text happen in `.kanban` ([workflow](workflow.md)): from a worktree, the ticket is `../../.kanban/tickets/<slug>.md`.
 

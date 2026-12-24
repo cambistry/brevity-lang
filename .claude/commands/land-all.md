@@ -21,7 +21,7 @@ A ticket with no branch, already on `main`: `node kanban/claim.mjs accepted` mov
 ## The combined tree
 
 1. A scratch worktree of `origin/main` under `$CLAUDE_JOB_DIR/tmp`, detached, `node_modules`
-   linked, `rust/src/main.rs` copied in.
+   linked (its builds are every checkout's, src/build_root.js).
 2. Each branch in order, `git merge --squash origin/t/<slug>`, committed `bulk: <slug>`.
 3. A conflict is resolved there, keeping both sides' intent. Note each resolution: it's made
    again on the ticket's own branch when it lands.

@@ -66,8 +66,9 @@ export function catchUp(repo) {
   if (!tryGit(repo, 'merge', '-q', '--ff-only', 'origin/main')) throw new Error('main cannot catch up with origin/main: uncommitted edits in the main checkout overlap');
 }
 
-// The ticket's worktree: as it is, or made from its pushed branch (another station's), with the
-// shared caches linked and the cargo workspaces cloned, as .claude/commands/work.md sets one up.
+// The ticket's worktree: as it is, or made from its pushed branch (another station's), its
+// `node_modules` linked, as .claude/commands/work.md sets one up. Its builds are every checkout's
+// (src/build_root.js).
 export function ensureWorktree(repo, slug) {
   const wt = worktreeOf(repo, slug);
   if (fs.existsSync(wt)) return wt;
@@ -76,10 +77,6 @@ export function ensureWorktree(repo, slug) {
   if (tryGit(repo, 'rev-parse', '--verify', '-q', `refs/heads/${branch}`)) git(repo, 'worktree', 'add', '-q', wt, branch);
   else git(repo, 'worktree', 'add', '-q', '-b', branch, wt, `origin/${branch}`);
   if (fs.existsSync(path.join(repo, 'node_modules'))) fs.symlinkSync('../../node_modules', path.join(wt, 'node_modules'));
-  if (fs.existsSync(path.join(repo, 'rust', 'cache'))) fs.symlinkSync('../../../rust/cache', path.join(wt, 'rust', 'cache'));
-  const rust = path.join(repo, 'rust');
-  for (const w of fs.existsSync(rust) ? fs.readdirSync(rust).filter(n => /^w\d+$/.test(n)) : []) spawnSync('cp', ['-cR', path.join(rust, w), path.join(wt, 'rust')]);
-  if (fs.existsSync(path.join(rust, 'src', 'main.rs'))) fs.copyFileSync(path.join(rust, 'src', 'main.rs'), path.join(wt, 'rust', 'src', 'main.rs'));
   return wt;
 }
 

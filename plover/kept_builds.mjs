@@ -1,18 +1,17 @@
-// The binaries plover builds (erlang's `.beam`, rust's executable), kept in `rust/cache` beside the
-// rust tests' and swept with them (`sweepRustCache`, __tests__/rust-cache.js): shared by every
-// worktree, each entry named by what it's built from. That is its key: its generated code, its
-// target and the target's toolchain (rust: `rustc -vV`, the crate's manifest and lockfile;
+// The binaries plover builds (erlang's `.beam`, rust's executable), kept in the rust tests' cache
+// and swept with them (`sweepRustCache`, __tests__/rust-cache.js): every checkout's
+// (src/build_root.js), each entry named by what it's built from. That is its key: its generated
+// code, its target and the target's toolchain (rust: `rustc -vV`, the crate's manifest and lockfile;
 // erlang: the OTP release and its compiler). A binary beside its build records the key it was
 // built from, `<binary>.from`, written once it's built or fetched: it's current while that key
 // is its code's.
 import { createHash } from 'crypto';
 import { spawnSync } from 'child_process';
 import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'fs';
-import { dirname, join, relative, sep } from 'path';
-import { fileURLToPath } from 'url';
+import { join, relative, resolve, sep } from 'path';
+import { CHECKOUT, RUST_CACHE } from '../src/build_root.js';
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const KEPT = join(REPO, 'rust', 'cache');
+export const KEPT = RUST_CACHE;
 
 const hash = (...parts) => {
   const h = createHash('sha256');
@@ -28,7 +27,7 @@ const run = (cmd, args) => {
   return r.stdout;
 };
 // `crate`: the folder of rust's manifest and lockfile (the repo's, or a test's stand-in).
-export function toolchainOf(target, crate = join(REPO, 'rust')) {
+export function toolchainOf(target, crate = join(CHECKOUT, 'rust')) {
   if (target === 'rust') {
     return (toolchains[crate] ??= hash('release', run('rustc', ['-vV']),
       readFileSync(join(crate, 'Cargo.toml')), readFileSync(join(crate, 'Cargo.lock'))));
@@ -65,8 +64,8 @@ export function fetchKept(kept, key, binary) {
 
 // A binary just built: recorded beside it, and kept. Its provenance, for the sweep, is the test
 // that built it, as a rust test's entry has, or outside a test the file it's built from
-// (`file`), in the checkout the cache is: a worktree's entry outlives the worktree, and goes
-// once that file changes there or is gone.
+// (`file`), in the checkout the cache is in (its `.cache/rust/cache`, src/build_root.js): a
+// worktree's entry outlives the worktree, and goes once that file changes there or is gone.
 export function keep(kept, key, binary, file) {
   writeFileSync(recordOf(binary), key);
   const entry = join(kept, key);
@@ -79,7 +78,7 @@ export function keep(kept, key, binary, file) {
 function provenanceIn(kept, file) {
   let from = file;
   try { from = globalThis.expect.getState().testPath ?? file; } catch { /* not in a test */ }
-  const rel = relative(REPO, from);
+  const rel = relative(CHECKOUT, from);
   if (rel.startsWith('..') || rel.startsWith(sep)) return from;
-  return join(dirname(dirname(realpathSync(kept))), rel);
+  return join(resolve(realpathSync(kept), '..', '..', '..'), rel);
 }

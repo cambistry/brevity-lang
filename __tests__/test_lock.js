@@ -1,7 +1,7 @@
-// One test run per machine (memory/testing.md): two at once hang, and two rust runs share
-// `rust/w{N}` workspaces. A run takes this lock before any test starts (jest.global_setup.js)
-// and gives it back when it ends (jest.global_teardown.js, or its process's exit). A run that
-// finds it held waits, saying who holds it; a lock whose process is gone is taken over.
+// One test run per machine (memory/testing.md): two at once hang, and every checkout's runs share
+// the `w{N}` workspaces (src/build_root.js). A run takes this lock before any test starts
+// (jest.global_setup.js) and gives it back when it ends (jest.global_teardown.js, or its process's
+// exit). A run that finds it held waits, saying who holds it; a lock whose process is gone is taken over.
 import { openSync, writeSync, closeSync, readFileSync, unlinkSync, mkdirSync } from 'fs';
 import { homedir } from 'os';
 import { dirname, join } from 'path';

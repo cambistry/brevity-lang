@@ -52,9 +52,8 @@ lambda; bare, named and as a function's whole value; a typed name and an untyped
   imports the worktree's `index.js` and the target's runner (`src/codegen/<target>/index.js`,
   `runner.setup({ workerId: 'probe', baseDir, extract, compile })`, `createActor(ctx, source)`,
   `sendAsync(msg)`, replies in `posts`), with a `.bv` file of the shapes and one op per shape.
-  No test file, no lock, no wait behind another session's suite; `workerId: 'probe'` keeps it out
-  of the test workers' `erlang/w{N}` and `rust/w{N}`. A rust build in a fresh worktree needs
-  `rust/src/main.rs` copied in (untracked; the parent manifest wants it). A shape that hangs
+  No test file, no lock, no wait behind another session's suite; `workerId: 'probe'` gives it a
+  workspace of its checkout's own, apart from the test workers' (src/build_root.js). A shape that hangs
   takes the rest of that run with it: rerun the rest without it.
 - A failure is checked before it's reported: a probe's own mistake (syntax, a writer with no `!`)
   is fixed and rerun, never reported as a finding.

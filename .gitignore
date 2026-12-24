@@ -45,17 +45,21 @@ pids
 tmp/
 temp/
 
+# Builds every checkout shares: the rust binaries kept, the runners' workspaces (src/build_root.js)
+.cache/
+# A checkout's own copies of them, which no code reads: listed for deletion by
+# `npm run builds:leftovers`. No trailing slash on rust/cache: a worktree's may be a link.
+rust/cache
+rust/w*/
+erlang/w*/
+
 # Rust build artifacts
 rust/target/
 rust/src/main.rs
-rust/w*/
-# No trailing slash: a ticket's worktree links it, and a symlink is a file.
-rust/cache
 
 # Erlang build artifacts
 erlang/*.erl
 erlang/*.beam
-erlang/w*/
 
 # AI session notes
 erl_crash.dump

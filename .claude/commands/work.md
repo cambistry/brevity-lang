@@ -81,16 +81,10 @@ move on, and a separate worktree keeps ticket work out of the tree other session
    ```
    git worktree add .worktrees/<slug> -b t/<slug> main
    ln -s ../../node_modules .worktrees/<slug>/node_modules
-   ln -s ../../../rust/cache .worktrees/<slug>/rust/cache
-   cp -cR rust/w* .worktrees/<slug>/rust/
-   cp rust/src/main.rs .worktrees/<slug>/rust/src/
    ```
-   - The cache is keyed by a hash of the generated Rust, so sharing it is safe.
-   - The cargo workspaces are cloned, never linked (APFS copy-on-write: instant). They hold the
-     compiled dependencies; a clone shares no mutable state, so even an accidental parallel run
-     can't poison another tree.
-   - `rust/src/main.rs` is gitignored; without it, cargo in `rust/w*` fails to parse the parent
-     `rust/Cargo.toml` ("no targets specified").
+   - Its builds are every checkout's, in the main checkout's `.cache/` (src/build_root.js), found
+     from any worktree: the rust cache, keyed by a hash of the generated Rust, and the test
+     workers' cargo and erlang workspaces, which the machine's test lock keeps to one run.
    - Entries built in a worktree record its test paths: removing the worktree makes the sweep
      drop them, and `main` rebuilds those tests after landing. Expected. If Rust results are
      inexplicable, suspect the shared cache and ask.

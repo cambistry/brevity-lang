@@ -130,7 +130,7 @@ describe('plover build — reuse of a binary', () => {
     dir = mkdtempSync(join(tmpdir(), 'plover-reuse-'));
     cpSync(join(root, 'reuse'), join(dir, 'app'), { recursive: true });
     rmSync(join(dir, 'app', '.plover-build'), { recursive: true, force: true });
-    kept = join(dir, 'checkout', 'rust', 'cache');
+    kept = join(dir, 'checkout', '.cache', 'rust', 'cache');
     return appOf('.', { root: join(dir, 'app') });
   };
   // Another root of the same app, as another worktree's: its own builds, the same kept binaries.
