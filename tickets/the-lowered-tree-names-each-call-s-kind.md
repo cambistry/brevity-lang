@@ -39,3 +39,33 @@ The front end settles part: `outerFnCall`/`outerLevel`, `inheritedCall`, `call.p
   to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
 - Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
   built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.
+
+## Blocked
+
+Central design (addressing, what an actor is): no default taken. Nothing is done; no branch.
+notes/codegen-decides-nothing-2026-12-22.md names the carrier ("each call node names its kind and
+target") but not its kinds or its shape, and its Open section has no proposal for it.
+
+**The question.** What kinds does a call node name, and what is its target?
+
+Leaning, for the user to accept or change:
+
+- `f(args)` (`FunctionCallExpr.call`): `own` (this actor's function, or an enclosing one's:
+  `outerLevel`), `construct` (a class here, its overload's clause), `dependency` (`$new` to its
+  address), `member` (a destructured member: its service and op), `value` (a function value or an
+  address, its arm read at run time). A callee typed `Actor` is a `construct` sent `$new` on every
+  target (js and rust do; erlang doesn't).
+- `x.m()` (`DotCallExpr.call`): `plover`, `chain`, `member` (a class member, `inheritedCall`),
+  `remote` (an address: a dependency's instance, a remote cell), `instance` (one made here, held
+  in any name or cell).
+- **The open point:** whether `child` stays a kind of its own. Today js and rust reach an
+  in-process child by its handle (`#childSend`, `child_x_dispatch`), and erlang by a pid or inlined
+  handler. Leaning: no. An instance is one kind, and how a target reaches one it holds in process
+  is that target's representation, read off the value, not a rule (as `#askAs` does for `$as`,
+  `a-typed-bind-of-a-held-actor-is-lowered-once`).
+- Target: the callee's binding (`own`, `member`, `value`), the class (`construct`), the
+  dependency's address (`dependency`), the receiver's binding and its class from
+  `receiverClassesBy` (`instance`, `member`).
+
+Next once answered: write the kinds into a note, then lower them in a pass after `as_check`,
+contract `call`, and remove the name sets listed above, one target at a time.
