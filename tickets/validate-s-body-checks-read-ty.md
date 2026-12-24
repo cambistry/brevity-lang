@@ -1,6 +1,6 @@
 ---
 created: 2026-12-14
-assigned: Christophers-MacBook-Pro-3
+assigned: christohersmbp3
 ---
 # Validate's body checks read `ty`
 
