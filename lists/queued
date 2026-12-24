@@ -1,3 +1,4 @@
+an-untyped-rest-param-is-refused
 one-answer-to-what-a-call-replies
 the-receiver-lookups-still-matching-one-type
 the-front-end-types-once
@@ -7,4 +8,3 @@ a-typed-bind-of-a-held-actor-is-lowered-once
 the-lowered-tree-names-each-call-s-kind
 retire-the-reply-shape-matrix-for-targeted-tests
 every-bind-takes-one-path
-an-untyped-rest-param-is-refused
