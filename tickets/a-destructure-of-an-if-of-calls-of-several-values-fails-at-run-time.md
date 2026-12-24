@@ -1,6 +1,6 @@
 ---
 created: 2026-12-24
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-destructure-of-an-if-of-calls-of-several-values-fails-at-run-time
+commit: https://github.com/cambistry/brevity-lang/commit/07a4d90380750a81af44c1e7b8dd04d7d5f020de
 ---
 # A destructure of an `if` of calls of several values fails at run time
 
