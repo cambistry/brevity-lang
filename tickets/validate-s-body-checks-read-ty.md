@@ -63,6 +63,8 @@ the branch has and `main` dropped:
 | `k \|> ((k > 5) -> 0, y -> y + 1)`, `k Integer` | js, erlang, rust | `y` checked `Integer` on entry, and again where it's read | checked once, on entry |
 | `List.map(["a", "b"], &Echo.echo)` | erlang | `__arg0 = bv_held_pid_(…)` | `__arg0 = lists:nth(…)`: a `Text`, no pid |
 
+The reply-shape report, `main` against the branch: no row worse or better on any target (js 4,584, erlang 4,532, rust 4,423, browser 4,584 of 4,617).
+
 ### Probed
 
 24 shapes compiled on `main` and the branch (js), every one alike:
