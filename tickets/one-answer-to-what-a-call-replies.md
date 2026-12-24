@@ -1,6 +1,5 @@
 ---
 created: 2026-12-09
-assigned: Chriss-Mac-mini
 ---
 # One answer to "what does this call reply?"
 
