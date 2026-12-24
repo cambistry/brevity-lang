@@ -45,11 +45,22 @@ neither: each branch's reply should be destructured as a call's is.
   hold's own gap (`...t = if (c) pair() else …` fails on js and erlang, as on `main`).
 - The refusals name it as `the 'if'` (`called`/`written` in src/validate.js), never the minted
   function: `Arity mismatch: the 'if' returns 2 positional values, and this destructure takes 3`.
+- After review (2026-12-24, the send-back's three points): a branch's writes and `return` stay its
+  function's. The `can't return` check (checkValueIfReturns) runs before the lowering, so a `return`
+  in a branch, of one value or two, is refused as on `main`. The minted function takes the writer's
+  mark of the function it's lowered in (`__ifof0!` in `@go!`), and is marked `ifOf`: src/effects.js
+  checks no name for it and says its branches' writes as the enclosing function's (`'@go' writes
+  (k <- …)`, never `__ifof`), in a function, a lambda, and an actor's body (its reach carrying the
+  first write's reason).
+- A writer's call of several values forwards whole from a function (src/as_check.js `ownForward`):
+  `f! = () -> { return step!() }` then `x, y = f!()` replied one value on js and rust (`main` too);
+  a writer replying no values, or the actor, still forwards nothing.
 - Tests: `__tests__/front/destructure/if_sources.test.js` (the lowered form, in a function and a
   file's body; the count and name refusals), `__tests__/destructure/if_sources.test.js` (each
   target: both branches, typed and untyped slots, braced and else-if branches, named slots, a
   file's body and a class's).
-- Filed: `a-hold-of-an-if-of-calls-of-several-values-fails-at-run-time`,
+- Filed: `a-class-calling-a-writer-in-its-body-is-not-said-to-write-while-constructing` (on `main`),
+  `a-hold-of-an-if-of-calls-of-several-values-fails-at-run-time`,
   `a-lambda-whose-value-is-a-tuple-replies-one-value`,
   `a-function-returning-an-if-of-differing-counts-is-said-to-return-one-value` (both on `main`).
 
@@ -75,65 +86,19 @@ Each shape `x, y = if (…) … else …` run (js, erlang, rust), `main` | branc
 | `f = () -> (5, 6)`, `x, y = f()` (no `if`) | ✕ \| ✕ | ✓ \| ✓ | ✕ \| ✕ (filed) |
 | hold `...t = if (c) pair() else pair()` (not lowered) | ✕ \| ✕ | ✕ \| ✕ | ✓ \| ✓ (filed) |
 | hold `...t = if (c) (1, k: "a") else (2, k: "b")` | ✓ \| ✓ | ✓ \| ✓ | ✓ \| ✓ |
+| `@go!`: a branch calling a writer, `x, y = if (c) step!() else pair()` | ✕ \| ✓ | ✕ \| ✓ | ✕ (`re: 5`) \| ✓ |
+| `@w!`: a branch setting a cell | not run \| ✓ | not run \| ✓ | not run \| ✓ |
+| a writer lambda's body, a branch calling a writer | not run \| ✓ | not run \| ✓ | not run \| ✓ |
+| `f! = () -> { return step!() }`, `x, y = f!()` (no `if`) | ✕ \| ✓ | ✓ \| ✓ | ✕ \| ✓ |
+| file's body, a branch calling a writer; `Box!`'s; `Own`'s, setting its cell (one script) | ✕ \| ✓ | ✕ (timeout) \| ✓ | ✕ \| ✓ |
+| non-`!` `Box`'s body calling the file's writer, `if` or not | refused wrongly, both (filed) | | |
 
 Compile, front end (no target decides it): more names than the `if` replies, a branch of one
 value, a name no path replies (each in a function and a file's body), branches of 2 and 3 values:
 refused on the branch, naming the `if`; on `main` each said `'y' needs a type`. No `else`: refused
-on both. Not probed: a destructure of an `if` in a guard's condition or as an arg (not a
+on both. A `return` in a branch (`return 0`, `return 5, 6`): `can't return`, on `main` and the
+branch. A writing branch in a handler that isn't a writer: `'@go' writes (step!(…))` / `(k <- …)`,
+on both. `main`'s "not run": its script failed at an earlier step. Not probed: a destructure of an `if` in a guard's condition or as an arg (not a
 destructure); the deferred path (a branch calling a service), as `main` has no destructure of an
 `if` of service calls either; a branch's side effect run once (a function that writes replies
 nothing), shown by the lowered form instead: one call, destructured.
-
-## Sent back from review (2026-12-24)
-
-The ticket's case is right on every target, and so is a file's body (`a, b = if (true) pair() else
-other()`, `re: 3`; the minted `__ifof0` is `unhandled` from outside). Moving a branch's body into a
-function changes what its writes and its `return` belong to:
-
-```brevity
-k *Integer = 0
-pair = () -> { return 1, 2 }
-other = () -> { return 3, 4 }
-step! = () -> {
-  k <- k + 1
-  return 1, 2
-}
-@go! = (c Boolean) -> {
-  x, y = if (c) step!() else pair()
-  return x + y + k
-}
-@w! = (c Boolean) -> {
-  x, y = if (c) {
-    k <- 5
-    pair()
-  } else other()
-  return x + y + k
-}
-@early2 = (c Boolean, d Boolean) -> {
-  x, y = if (c) {
-    if (d) { return 5, 6 }
-    pair()
-  } else other()
-  return x + y + 100
-}
-```
-
-| Shape | `main` | branch |
-|---|---|---|
-| `@go!` (a branch calling a writer) | compiles; js, erlang fail at run time, rust `re: 5` | refused, all: `'__ifof0' writes (step!(…)), so it must be named '__ifof0!' or '__ifof0.'` |
-| `@w!` (a branch setting a cell) | compiles | refused, all: `'__ifof0' writes (k <- …)` |
-| `@early2`'s `return 0` (one value) | refused: `A branch of an 'if' used as a value can't return` | refused as `Arity mismatch: the 'if' returns 1 positional value` |
-| `@early2` as written (`return 5, 6`) | refused, the same rule | compiles on js and erlang, `early2(true, true)` replies `111` (the `return` the lambda's); rust: `rust: a branch of a returned if, in a function inlined into a destructure, ends in no return` |
-
-The second is a form accepted silently (memory/compiler.md). Either check before lowering (the
-"can't return" rule; a minted function named a writer where a branch writes), or lower without a
-function: each branch destructures its own call in place, `if (c) { x, y = pair() } else { x, y =
-other() }`, the branches staying in the handler.
-
-Before readying again:
-1. A branch that writes (a writer's call, a cell's set) compiles and replies right on every target,
-   in a writer handler; no error names `__ifof`.
-2. A `return` in a branch of a destructured `if` is refused as on `main` (`can't return`), of one
-   value or two; rust doesn't fail internally.
-3. Runtime steps for the writing branches (every target) and a `front` refusal test for the
-   `return`, in the ticket's two test files.
