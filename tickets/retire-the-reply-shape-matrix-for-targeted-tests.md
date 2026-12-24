@@ -1,6 +1,5 @@
 ---
 created: 2026-12-19
-assigned: Chriss-Mac-mini
 depends_on: one-answer-to-what-a-call-replies, the-receiver-lookups-still-matching-one-type, the-front-end-types-once, the-lowered-tree-carries-each-slot-s-wire-tag, a-closure-construction-is-one-node
 ---
 # Retire the reply-shape matrix for targeted tests
