@@ -252,7 +252,7 @@ describe('destructure params — extraction', () => {
   });
 });
 
-// ─── Outgoing Plover messages ───────────────────────────────────────────────────
+// ─── Outgoing Wire messages ───────────────────────────────────────────────────
 
 // One script for the outgoing-message and roundtrip describes.
 const greeterManifest = {

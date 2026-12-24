@@ -15,7 +15,7 @@ import { members as unionMembers } from '../../type_enc.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { typeText, dependencyAliases, envTypeOf, knownTy } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, intrinsicArm } from '../wire_labels.js';
-import { _plover_quote as quoteToken } from '../plover_tokens.js';
+import { _addr_quote as quoteToken } from '../wire_tokens.js';
 import { fileOuterNames, hasOuterReads, outerNamesFor, unsubscribableNames } from '../../outer_reads.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { classSites } from '../class_sites.js';
@@ -350,7 +350,7 @@ const answeringReads = (code) => code
 const declaredActor = (actor) => !actor.name || !!actor.singletonOf;
 
 // A class block, as an actor others extend and that may extend another
-// (notes/plover-extend-and-as-2026-11-20.md):
+// (notes/wire-extend-and-as-2026-11-20.md):
 //
 // - `$extend` from an extender: its override table, checked against what the block
 //   declares (an `ex` if it names anything else), recorded by `(from, as)`. A block
@@ -366,7 +366,7 @@ function blockExtension(ctx, actor) {
   const node = (ctx.program?.actors || []).find(a => a.name === actor.name);
   // A class block; a published class, whose instances may be built as a layer for a
   // class in another file; a class whose parent is in another file, which builds a
-  // layer there and delegates to it (notes/plover-extend-and-as-2026-11-20.md).
+  // layer there and delegates to it (notes/wire-extend-and-as-2026-11-20.md).
   const isBlock = !!node?.membersOf;
   const layers = node && !isBlock ? (node.remoteLayers || []) : [];
   const layerable = !!node && !isBlock && !!node.isPublic;
@@ -589,7 +589,7 @@ ${!isBlock && layers.length ? `
     if (_bv_is_addr(address)) address = address.address;
     const re = await this.#_await(Object.assign((m) => this.#_wireSend(m), { wire: true }), { ..._bv_call_msg(op, ty), to: address, fr: ${SELF}, as: ${SELF} });
     const v = Array.isArray(re) ? re[0] : re;
-    return _plover_unbracket(v);
+    return _addr_unbracket(v);
   }
 ` : ''}${hasBase ? `
   // A cell we inherit, read at our base.
@@ -614,7 +614,7 @@ ${!isBlock && layers.length ? `
   return { fields, methods, base: !!base, remote: !!remote, isBlock, layerable, layers };
 }
 
-// The file actor's side of instance layers (notes/plover-extend-and-as-2026-11-20.md,
+// The file actor's side of instance layers (notes/wire-extend-and-as-2026-11-20.md,
 // "Instance layers"):
 // - a class of ours whose parent is in another file: the class's \`$extend\` there, as
 //   the file starts (its \`instance\` section); its actors are published as they're
@@ -651,7 +651,7 @@ function homeExtension(ctx) {
     const id = String(++this.#nextId);
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve, reject });
-      this.#binding.post({ id, ..._bv_call_msg([[{ block: [], instance }], '$extend'], [[_BV_EXTEND_TAGS]]), to: address, fr: ':' + _plover_quote(selector) });
+      this.#binding.post({ id, ..._bv_call_msg([[{ block: [], instance }], '$extend'], [[_BV_EXTEND_TAGS]]), to: address, fr: ':' + _addr_quote(selector) });
     });
   }
 
@@ -1498,7 +1498,7 @@ ${actor.spawnable ? `
     const name = Array.isArray(op) ? op[op.length - 1] : op;
     if (!ans || ans.sub.ended || typeof name !== 'string' || typeof to !== 'string' || /^#<(?:[.][.])?:/.test(to)
         || name.endsWith('!') || name.endsWith('.') || (name.startsWith('$') && name !== '$get')) return this.#send(op, to, ty, from);
-    const subTo = name === '$get' ? to : _plover_join([..._plover_split(to), name]);
+    const subTo = name === '$get' ? to : _addr_join([..._addr_split(to), name]);
     const args = Array.isArray(op) && op.length > 1 ? op[0] : null;
     const key = subTo + '|' + JSON.stringify(args, (k, v) => (typeof v === 'bigint' ? v.toString() + 'n' : v));
     ans.seen.add(key);
@@ -1552,10 +1552,10 @@ ${actor.spawnable ? `
     // than posting outward. (See #fire.)
     if (typeof to === 'string' && to.startsWith('#<:')) {
       const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
-      const held = this.#_heldAt(_plover_unbracket(to));
+      const held = this.#_heldAt(_addr_unbracket(to));
       const loc = held ? null : this._localFn(to);
-      const msg = { id, op: Array.isArray(op) ? [...op.slice(0, -1), _plover_unbracket(to).split(':').pop()] : _plover_unbracket(to).split(':').pop(), fr: '__parent', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }) };
-      if (held) held._receive({ ...msg, op }); else if (loc !== null || !this._callRooted(_plover_unbracket(to), msg)) this._receive({ ...msg, op, to: _plover_unbracket(loc ?? to) });
+      const msg = { id, op: Array.isArray(op) ? [...op.slice(0, -1), _addr_unbracket(to).split(':').pop()] : _addr_unbracket(to).split(':').pop(), fr: '__parent', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }) };
+      if (held) held._receive({ ...msg, op }); else if (loc !== null || !this._callRooted(_addr_unbracket(to), msg)) this._receive({ ...msg, op, to: _addr_unbracket(loc ?? to) });
       return p;
     }
     return new Promise((resolve, reject) => {
@@ -1588,7 +1588,7 @@ ${actor.spawnable ? `
     // we built (an entry of it: \`#<:~C:1:[k]>\`), is delivered to, as #send does, and one of an
     // actor holding us goes up.
     if (typeof to === 'string' && /^#<(?:[.][.])?:/.test(to)) {
-      const held = this.#_heldAt(_plover_unbracket(to));
+      const held = this.#_heldAt(_addr_unbracket(to));
       if (held) { held._receive({ id, op, fr: '__parent', _route: () => {}, ...(ty !== undefined ? { ty } : {}) }); return; }
       this._receive({ id, op, to: to.slice(2, -1), fr: '__self', _route: () => {}, ...(ty !== undefined ? { ty } : {}) });
       return;
@@ -1605,7 +1605,7 @@ ${actor.spawnable ? `
   #out(msg, silent = false) {
     // \`to\` is bare: an address value (a reference field, a callback, an instance
     // held in a cell) loses the \`#<…>\` that marks it in a payload.
-    if (typeof msg.to === 'string' && msg.to.startsWith('#<') && msg.to.endsWith('>')) msg = { ...msg, to: _plover_unbracket(msg.to) };${readsOuter ? `
+    if (typeof msg.to === 'string' && msg.to.startsWith('#<') && msg.to.endsWith('>')) msg = { ...msg, to: _addr_unbracket(msg.to) };${readsOuter ? `
     // The file actor sends it as its own, so it gets our addresses translated
     // as our parents would translate them (\`lift\`).
     // It's sent from our scope, under our address: unknown for an instance (until it has one).
@@ -1646,7 +1646,7 @@ ${actor.spawnable ? `
       const done = (addr) => addr === undefined ? reject(new Error('$new: the reply names no actor (re: ["#<…>"])'))
         : resolve(addr !== null ? '#<' + addr + '>' : addr);
       this.#_newPending.set(id, done);
-      if (held && /^#<:/.test(to)) { this._receive({ id, op, to: _plover_unbracket(to), fr: '__parent', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }) }); return; }
+      if (held && /^#<:/.test(to)) { this._receive({ id, op, to: _addr_unbracket(to), fr: '__parent', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }) }); return; }
       const _msg = { id, op, to };
       if (ty !== undefined) _msg['ty'] = ty;
       if (from !== undefined) _msg['fr'] = from;
@@ -1976,11 +1976,11 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     if (this.#_addrOf.has(inst)) return this.#_addrOf.get(inst);
     const born = this.#_bornAddr.get(inst);
     if (born) return this.#_publishAt(born.addr, born.tag, inst);
-    const key = cls === null ? null : _plover_join([cls]);
+    const key = cls === null ? null : _addr_join([cls]);
     const n = (this.#_instanceSeq.get(key) || 0) + 1;
     this.#_instanceSeq.set(key, n);
     if (cls === null) return this.#_publishAt(String(n), ':', inst);
-    return this.#_publishAt(_plover_join([cls, String(n)]), _plover_join([null, cls]), inst);
+    return this.#_publishAt(_addr_join([cls, String(n)]), _addr_join([null, cls]), inst);
   }
 
   // \`$new\` is answered by the class, relative to itself: \`#<:N>\`, tagged \`:\`.
@@ -1988,10 +1988,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   // (\`#<:C:N>\`, \`:C\`), as we translate what an actor of ours sends.
   #_newReply(cls, inst) {
     const at = this.#_publishInstance(cls, inst);
-    const reply = { re: '#<:' + _plover_split(at).at(-1) + '>', ty: ':' };
+    const reply = { re: '#<:' + _addr_split(at).at(-1) + '>', ty: ':' };
     if (cls === null) return reply;
-    const label = _plover_quote(cls);
-    return { re: _plover_map_bracketed(reply.re, (a) => _plover_under(a, label)), ty: _plover_under(reply.ty, label) };
+    const label = _addr_quote(cls);
+    return { re: _addr_map_bracketed(reply.re, (a) => _addr_under(a, label)), ty: _addr_under(reply.ty, label) };
   }
 
   // Publish an actor of ours under the tokens \`addr\`, its class tagged \`tag\`:
@@ -2004,7 +2004,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // What it sends relative to itself, \`:x\`, is \`:addr:x\` to us; a function value of its own
     // is at its root path already (_own). Any other address is global and passes through.
     const local = (v) => {
-      if (typeof v === 'string') return _plover_map_bracketed(v, (a) => (a.startsWith(':' + addr + ':') ? a : _plover_under(a, addr)));
+      if (typeof v === 'string') return _addr_map_bracketed(v, (a) => (a.startsWith(':' + addr + ':') ? a : _addr_under(a, addr)));
       if (Array.isArray(v)) return v.map(local);
       if (_bv_is_cell(v)) return _bv_cell(local(v.head), local(v.tail));
       // An actor (not a plain object) is named by us as it leaves (#_wireOwn).
@@ -2017,7 +2017,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // instance found it: it stays as it is. Any other relative tag goes under it.
     const localTy = (v) => {
       if (v === ':*') return tag;
-      if (typeof v === 'string') return _bv_type_name(v) ? v : _plover_under(v, addr);
+      if (typeof v === 'string') return _bv_type_name(v) ? v : _addr_under(v, addr);
       if (Array.isArray(v)) return v.map(localTy);
       if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, localTy(x)]));
       return v;
@@ -2029,7 +2029,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       fault: (f) => this.#binding.fault?.(f),
       post: (msg) => {
         const { ty, ...rest } = msg;
-        const out = { ...local(rest), to: msg.to, fr: msg.fr ? _plover_under(msg.fr, addr) : ':' + addr };
+        const out = { ...local(rest), to: msg.to, fr: msg.fr ? _addr_under(msg.fr, addr) : ':' + addr };
         if ('ty' in msg) out['ty'] = localTy(ty);
         // A reply carrying an actor of ours names it, and gives its type.
         if ('re' in out) {
@@ -2071,12 +2071,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
         encl = encl._enclosing?.();
       }
       if (typeof at !== 'string' || !at.startsWith('#<:')) return undefined;
-      tokens = [..._plover_split(_plover_unbracket(at).slice(1)), ...site.tokens];
+      tokens = [..._addr_split(_addr_unbracket(at).slice(1)), ...site.tokens];
     }
-    const key = _plover_join(tokens);
+    const key = _addr_join(tokens);
     const n = (this.#_instanceSeq.get(key) || 0) + 1;
     this.#_instanceSeq.set(key, n);
-    return this.#_publishAt(_plover_join([...tokens, String(n)]), _plover_join([null, ...tokens]), v);
+    return this.#_publishAt(_addr_join([...tokens, String(n)]), _addr_join([null, ...tokens]), v);
   }
 
   // A message we send, ours or one a class of ours makes through us: an actor of
@@ -2127,12 +2127,12 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
       let at;
       while (encl && !at) { at = this.#_bornAs(encl)?.addr; encl = encl._enclosing?.(); }
       if (!at) return undefined;
-      tokens = [..._plover_split(at), ...site.tokens];
+      tokens = [..._addr_split(at), ...site.tokens];
     }
-    const key = _plover_join(tokens);
+    const key = _addr_join(tokens);
     const n = (this.#_instanceSeq.get(key) || 0) + 1;
     this.#_instanceSeq.set(key, n);
-    const b = { addr: _plover_join([...tokens, String(n)]), tag: _plover_join([null, ...tokens]) };
+    const b = { addr: _addr_join([...tokens, String(n)]), tag: _addr_join([null, ...tokens]) };
     this.#_bornAddr.set(v, b);
     this.#_bornAt.set(b.addr, v);
     return b;
@@ -2164,7 +2164,7 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
   receive(message) {
     const m = _bv_op_in(message);
     if (m.refused) {
-      if (message.id !== undefined) this.#binding.post({ id: message.id, ex: { [m.refused.key]: m.refused.code }, to: _plover_unbracket(message.fr), ...(typeof message.to === 'string' && message.to !== '' && { fr: message.to }) });
+      if (message.id !== undefined) this.#binding.post({ id: message.id, ex: { [m.refused.key]: m.refused.code }, to: _addr_unbracket(message.fr), ...(typeof message.to === 'string' && message.to !== '' && { fr: message.to }) });
       return;
     }
     this._receive(m);
@@ -2174,10 +2174,10 @@ ${homeExt ? homeExt.methods : ''}${publishesClasses ? `  // An actor made by \`#
     // Each scalar by its tag (_bvByTag): an Integer a BigInt, a Decimal a BvDecimal, a Blob its bytes.
     message = _bv_message_map(message, (v, t) => _bvByTag(v, t, message.fr));
     // A bracketed \`to\`, \`fr\` or \`ty\` is malformed: rejected, never routed.
-    if (_plover_bad_address(message)) {
+    if (_addr_bad_address(message)) {
       const _op = Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op;
       if (message.id !== undefined && typeof _op === 'string') {
-        (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'bad_address' }, to: _plover_unbracket(message.fr) });
+        (message._route || ((msg) => this.#binding.post(msg)))({ id: message.id, ex: { [_op]: 'bad_address' }, to: _addr_unbracket(message.fr) });
       }
       return;
     }
@@ -2225,14 +2225,14 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
       const _isNew = (Array.isArray(message.op) ? message.op[message.op.length - 1] : message.op) === '$new';
       for (let _n = _toks.length; _n > 0; _n--) {
         if (_isNew && _n === _toks.length) continue;
-        const _at = _plover_join(_toks.slice(0, _n));
+        const _at = _addr_join(_toks.slice(0, _n));
         const _inst = this.#_instances.get(_at);
         // A layer, to anyone but the actor that built it, isn't there.
         if (_inst && 'op' in message && this.#_layerOwner.has(_at) && message.fr !== this.#_layerOwner.get(_at)) break;
-        if (_inst) { _inst._receive({ ...message, to: _toks.length > _n ? _plover_join([null, ..._toks.slice(_n)]) : undefined }); return; }
+        if (_inst) { _inst._receive({ ...message, to: _toks.length > _n ? _addr_join([null, ..._toks.slice(_n)]) : undefined }); return; }
         // One not yet published takes the replies to its scopes.
         const _born = 'op' in message ? undefined : this.#_bornAt.get(_at);
-        if (_born) { _born._receive({ ...message, to: _toks.length > _n ? _plover_join([null, ..._toks.slice(_n)]) : undefined }); return; }
+        if (_born) { _born._receive({ ...message, to: _toks.length > _n ? _addr_join([null, ..._toks.slice(_n)]) : undefined }); return; }
       }
     }` : ''}
     if (!('op' in message) && this.#_testFwd.has(message.id)) {
@@ -2250,7 +2250,7 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
       if (_toks.length && Object.hasOwn(_dep, _toks[0])) {
         const { id: _cid, fr: _cfr } = message;
         const { _route, _scope, ...out } = message;
-        const _at = _plover_join([_dep[_toks[0]], ..._toks.slice(1)]);
+        const _at = _addr_join([_dep[_toks[0]], ..._toks.slice(1)]);
         // A subscription stays open, each reply relayed, until an ex ends it; the caller's \`$unsub\`
         // of it (its id, its \`to\`) goes out as the relay's, and it hears no more.
         const _key = JSON.stringify([_cfr, _cid, message.to]);
@@ -2282,8 +2282,8 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
     // A reply to a scope of a private singleton of ours (\`:~q:ask\`) is its to take.
     if (!('op' in message) && typeof message.to === 'string') {
       const _toks = _bv_local_tokens(message.to);
-      const _held = _toks.length ? this.#_heldAt(_plover_join([null, _toks[0]])) : null;
-      if (_held) { _held._receive({ ...message, to: _toks.length > 1 ? _plover_join([null, ..._toks.slice(1)]) : undefined }); return; }
+      const _held = _toks.length ? this.#_heldAt(_addr_join([null, _toks[0]])) : null;
+      if (_held) { _held._receive({ ...message, to: _toks.length > 1 ? _addr_join([null, ..._toks.slice(1)]) : undefined }); return; }
     }` : ''}
     if ('re' in message) {
       const newResolve = this.#_newPending.get(message.id);
@@ -2398,7 +2398,7 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
     let opName = typeof message.op === 'string' ? message.op : message.op[message.op.length - 1];${armsJs !== '{}' ? `
     // A lambda's address (\`:g:@0\`) names the arm that answers it: a request to it
     // runs the arm, and an intrinsic (\`$sub\`) targets it.
-    const _toPath = typeof message.to === 'string' ? _plover_join([null, ..._bv_local_tokens(message.to)]) : null;
+    const _toPath = typeof message.to === 'string' ? _addr_join([null, ..._bv_local_tokens(message.to)]) : null;
     const _lambdaArm = _toPath !== null ? _bv_arm(${armsJs}, _toPath, this.#_caps, ${capSitesJs}) : undefined;
     // One construction of a closure (\`:g:@0:7\`): the captures it was made with.
     const _capAt = message._cap ?? _bv_cap_key(${armsJs}, _toPath, this.#_caps, ${capSitesJs});

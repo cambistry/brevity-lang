@@ -135,7 +135,7 @@ term Pair(x: Integer, y: Integer)
 @x = () -> result: Pair(x: 3, y: 4).x
 ```
 
-A positional field is a bare type, read only by positional destructuring. A named field (`x: Integer`) is filled by name only (`Pair(x: 3, y: 4)`) and read by name. `Point(1, 2)` is a value. Type field access on a value is local — not a Plover round trip. `*Point(1, 2)` would produce an actor with the same shape; field access on the actor would be a message send.
+A positional field is a bare type, read only by positional destructuring. A named field (`x: Integer`) is filled by name only (`Pair(x: 3, y: 4)`) and read by name. `Point(1, 2)` is a value. Type field access on a value is local — not a Wire round trip. `*Point(1, 2)` would produce an actor with the same shape; field access on the actor would be a message send.
 
 ## Core Data Work
 

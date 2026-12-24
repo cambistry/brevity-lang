@@ -11,7 +11,7 @@
 // The rules that type a node from its parts' types are src/type_infer.js's `typeByRules`, shared
 // with `inferType`; this pass gives them its parts' types by bindings, where `inferType` has a scope.
 
-import { receiverDoc } from './plover.js';
+import { receiverDoc } from './wire.js';
 import { readDocument } from './service_doc.js';
 import { CLASS_SELF } from './singleton_classes.js';
 import { BUILTIN_TYPE_NAMES, declaredBind, undeclaredBind } from './ast.js';
@@ -57,7 +57,7 @@ const boundNames = new WeakMap();
 export const typed = (node, ty) => { if (ty !== undefined) set(node, 'ty', ty); return node; };
 
 // A reply's entry list as one value: a one-entry positional list is its type
-// (notes/plover-one-slot-tuple-2026-12-09.md). A run of slots is no one value: a list of it stays.
+// (notes/wire-one-slot-tuple-2026-12-09.md). A run of slots is no one value: a list of it stays.
 export const collapse = (shape) => (shape === undefined ? shape
   : shape.length === 1 && !isNamedEntries(shape[0]) && !isRun(shape[0]) ? shape[0] : intern(shape));
 // A value's entry list: a tuple's own, any other value's one entry.
@@ -413,7 +413,7 @@ class Typer {
 
   // The class an instance's type names.
   classOf(t) {
-    // `class` at the file's level: the file's own class (src/plover_types.js).
+    // `class` at the file's level: the file's own class (src/wire_types.js).
     if (t === CLASS_SELF) return (this.ast.actors || []).find(a => !a.name);
     if (!isInstance(t)) return undefined;
     const path = ownPath(t);

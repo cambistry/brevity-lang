@@ -11,7 +11,7 @@ enum Value {
     #[default]
     Null,
     Bool(bool),
-    // A number is its kind (notes/plover-untagged-scalars-2026-12-09.md): on the wire, its lexeme.
+    // A number is its kind (notes/wire-untagged-scalars-2026-12-09.md): on the wire, its lexeme.
     Int(BigInt),
     Dec(BvDecimal),
     Float(f64),

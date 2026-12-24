@@ -41,7 +41,7 @@ const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
     if tag.get(0).and_then(|h| h.as_str()) == Some("%f") {
         return expected == "Function" || bv_from_str(expected).map(|e| &e == tag).unwrap_or(false);
     }
-    // A tagged form or a shape, as its JSON text (notes/plover-tagged-forms-2026-11-24.md).
+    // A tagged form or a shape, as its JSON text (notes/wire-tagged-forms-2026-11-24.md).
     if expected.starts_with('[') {
         return bv_from_str(expected).map(|e| tag_fits(tag, &e)).unwrap_or(false);
     }
@@ -425,8 +425,8 @@ fn bv_values_fit(s: &BvObject, pos_types: &[&str], named_types: &[(&str, &str)])
         && named_types.iter().all(|(k, t)| bv_value_fits(s.named.get(*k), t))
 }`;
 
-// Plover addresses as tokens (src/codegen/plover_tokens.js; see
-// notes/plover-colon-separator-2026-11-14.md). Colon-separated, a token quoted
+// Wire addresses as tokens (src/codegen/wire_tokens.js; see
+// notes/wire-colon-separator-2026-11-14.md). Colon-separated, a token quoted
 // with '…' only when it must be ('' is one '); a leading `:` is self, making the
 // address relative to its sender. In a token list, self is None.
 //
@@ -434,7 +434,7 @@ fn bv_values_fit(s: &BvObject, pos_types: &[&str], named_types: &[(&str, &str)])
 // target by the last token of `to`, and the key is the pair: "$set val". The
 // token is the wire name (`val`, `~val`, `#val`). Any other op is its own key.
 const RUST_WIRE_HELPERS = `// Text is plain in a program. On the wire a literal #< is \\#< and a literal \\ is \\\\
-// (notes/plover-text-and-addresses-2026-11-27.md): a value tagged Text is escaped going
+// (notes/wire-text-and-addresses-2026-11-27.md): a value tagged Text is escaped going
 // out and unescaped coming in, walked alongside its tag.
 #[allow(dead_code)]
 fn bv_text_esc(s: &str) -> String { s.replace('\\\\', "\\\\\\\\").replace("#<", "\\\\#<") }
@@ -552,7 +552,7 @@ fn bv_tag_map(v: &Value, tag: &Value, f: &dyn Fn(&str, &Value) -> Option<Value>)
 // An op's arg tuple is always a list, so each \`op\` element's JSON type says what it is; a call of
 // no args is its bare name. A \`ty\` reduces \`[T]\` to \`T\` at every level, an op's included: one
 // arg's tag is that value's alone. A reply collapses: one value is that value, named values only
-// their object (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md). Inside a program as on
+// their object (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md). Inside a program as on
 // the wire. A tag says what an array is, so a List of one is never taken for a tuple.
 //
 // A value's own tag, never a tuple's: a type, or a % form. A plain list of tags is a tuple's.
@@ -565,7 +565,7 @@ fn bv_lone_tag(t: &Value) -> bool {
     }
 }
 // A List's tag is ["%t", "List", T], T its elements' tags by position, a tuple: one element's tag
-// alone, none for an empty List (notes/plover-list-tags-2026-12-10.md). A List's type, as the
+// alone, none for an empty List (notes/wire-list-tags-2026-12-10.md). A List's type, as the
 // compiler writes a declared one, is ["%t", "List", [el]]: each element an el.
 #[allow(dead_code)]
 fn bv_is_list_tag(t: &Value) -> bool { t.as_array().is_some_and(|a| a.len() >= 2 && a[0] == "%t" && a[1] == "List") }
@@ -922,7 +922,7 @@ fn bv_reply_values(re: &Value, ty: Option<&Value>) -> (Value, Option<Value>) {
         None => (re.clone(), None),
     }
 }
-// A call as it crosses the wire (notes/plover-op-call-object-2026-12-15.md): the bare name, or a
+// A call as it crosses the wire (notes/wire-op-call-object-2026-12-15.md): the bare name, or a
 // one-key object, its key the name, its value the arg tuple collapsed as a reply is. Inside, a
 // message holds \`[args, name]\`. In: the message with its call (and its test's) as held, or what's
 // malformed, its key and code. The args are read by \`ty\`, a lone tag one value; one value in
@@ -995,7 +995,7 @@ fn bv_in_msg(m: Value) -> Value { bv_msg_map(m, &bv_in_leaf) }
 #[allow(dead_code)]
 fn bv_out_msg(m: Value) -> Value { bv_msg_map(m, &bv_esc_leaf) }
 #[allow(dead_code)]
-fn bv_plover_split(address: &str) -> Vec<Option<String>> {
+fn bv_addr_split(address: &str) -> Vec<Option<String>> {
     let mut out = Vec::new();
     let chars: Vec<char> = address.chars().collect();
     let mut i = 0;
@@ -1027,7 +1027,7 @@ fn bv_plover_split(address: &str) -> Vec<Option<String>> {
 }
 
 #[allow(dead_code)]
-fn bv_plover_quote(token: &str) -> String {
+fn bv_addr_quote(token: &str) -> String {
     if token.is_empty() || token.contains(':') || token.starts_with('\\'') {
         format!("'{}'", token.replace('\\'', "''"))
     } else {
@@ -1036,13 +1036,13 @@ fn bv_plover_quote(token: &str) -> String {
 }
 
 #[allow(dead_code)]
-fn bv_plover_is_relative(address: &str) -> bool { address.starts_with(':') }
+fn bv_addr_is_relative(address: &str) -> bool { address.starts_with(':') }
 
 // A relative address as its sender's parent sees it, from child "name":
 // ":x" → ":name:x", ":" → ":name". Any other address is unchanged.
 #[allow(dead_code)]
-fn bv_plover_under(address: &str, name: &str) -> String {
-    if !bv_plover_is_relative(address) { address.to_string() }
+fn bv_addr_under(address: &str, name: &str) -> String {
+    if !bv_addr_is_relative(address) { address.to_string() }
     else if address == ":" { format!(":{}", name) }
     else { format!(":{}{}", name, address) }
 }
@@ -1071,7 +1071,7 @@ fn bv_under_payload(v: &Value, name: &str) -> Value {
                     // One the child wrote at its root path (\`#<:Box:1:~x>\`, a function of its own) is
                     // under it already.
                     let rooted = inner.starts_with(&format!(":{}:", name));
-                    if closed { out.push_str(&if rooted { inner.clone() } else { bv_plover_under(&inner, name) }); out.push('>'); } else { out.push_str(&inner); }
+                    if closed { out.push_str(&if rooted { inner.clone() } else { bv_addr_under(&inner, name) }); out.push('>'); } else { out.push_str(&inner); }
                     continue;
                 }
                 out.push(c);
@@ -1103,7 +1103,7 @@ fn bv_under_held(v: &Value, tag: Option<&Value>, name: &str) -> Value {
 #[allow(dead_code)]
 fn bv_local_tokens(to: &str) -> Vec<String> {
     let inner = if to.starts_with("#<") && to.ends_with('>') { &to[2..to.len() - 1] } else { to };
-    bv_plover_split(inner).into_iter().flatten().collect()
+    bv_addr_split(inner).into_iter().flatten().collect()
 }
 
 
@@ -1236,7 +1236,7 @@ fn bv_entry_msg(m: &Value) -> Option<Value> {
 // The tag for a value whose slot is declared as a union or `Anything`: the member
 // the value is, else the value's own kind (a list: each element's). `m` is
 // (kind, tag) pairs; "*" is a member taken when no other matches.
-const BV_TY_OF_FN = `// A tag carried as text: a tagged form's is its JSON text (notes/plover-tagged-forms-2026-11-24.md).
+const BV_TY_OF_FN = `// A tag carried as text: a tagged form's is its JSON text (notes/wire-tagged-forms-2026-11-24.md).
 #[allow(dead_code)]
 fn bv_tag_value(t: &str) -> Value { if t.starts_with('[') { bv_from_str(t).unwrap_or(Value::Null) } else { json!(t) } }
 // A reply's tags, from its values as made, by its known shape: \`named\`, whether its last value
@@ -1324,8 +1324,8 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
     if let Some(e) = hit { return bv_tag_value(e.1); }
     match v {
         // A List carries the List form, never its elements' tags alone: a plain list of tags is a
-        // tuple's (notes/plover-one-slot-tuple-2026-12-09.md). Its elements' tags are by position,
-        // each its own (notes/plover-list-tags-2026-12-10.md).
+        // tuple's (notes/wire-one-slot-tuple-2026-12-09.md). Its elements' tags are by position,
+        // each its own (notes/wire-list-tags-2026-12-10.md).
         Value::Array(a) => {
             let el: Vec<(&str, &str)> = m.iter().filter(|e| e.0 != "List").cloned().collect();
             bv_list_tag(a.iter().map(|x| bv_ty_of(x, &el)).collect())

@@ -4,7 +4,7 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 // Service-agnostic XML templating (js / rust / erlang).
 //
 // An XML element `<tag …>…</tag>` is a LANGUAGE form, not a DOM form. It lowers
-// to a single Plover message: the generic `$new` construction op, a structured
+// to a single Wire message: the generic `$new` construction op, a structured
 // tuple payload `{children: [...], ...attrs}`, sent to the element factory
 // address of *whatever service the tag was imported from*. There is no DOM, no
 // browser, and — crucially — no hard-coded `HTML` anywhere in the language: the
@@ -18,7 +18,7 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 //
 // A reactive hole in the template becomes a local-form lambda reference
 // `#<:fn:@N>` (a lambda of the function that makes the element) carried in the payload — a lambda passed BY REFERENCE to the
-// host service. The service invokes it back through Plover (the same mechanism as
+// host service. The service invokes it back through Wire (the same mechanism as
 // lambda_ref_invocation.test.js, here via the template carrier), and the actor
 // replies with the live value.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -83,9 +83,9 @@ describe('service-agnostic templating — `$new` routes to the imported service'
   });
 });
 
-// ── Lambda by reference, through the template, invoked back over Plover ───────────
+// ── Lambda by reference, through the template, invoked back over Wire ───────────
 
-describe('service-agnostic templating — reactive hole is a lambda ref invoked over Plover', () => {
+describe('service-agnostic templating — reactive hole is a lambda ref invoked over Wire', () => {
   it('carries the reactive hole to the host service as a local-form lambda ref', async () => {
     const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await actor.sendAsync({ id: '1', op: 'hole.', fr: 'caller' });
@@ -95,7 +95,7 @@ describe('service-agnostic templating — reactive hole is a lambda ref invoked 
     expect(post.op.$new.label).toBe('#<:hole.:@0>');
   });
 
-  it('runs the reactive lambda when the host invokes the reference through Plover', async () => {
+  it('runs the reactive lambda when the host invokes the reference through Wire', async () => {
     const actor = await (await compileActor(scene, { compileOptions: { remotes } })).spawn();
     await actor.sendAsync({ id: '1', op: 'hole.', fr: 'caller' });
     const post = actor.posts.find(p => p.op !== null && typeof p.op === 'object' && '$new' in p.op);
@@ -103,7 +103,7 @@ describe('service-agnostic templating — reactive hole is a lambda ref invoked 
 
     const before = actor.posts.length;
     // Host promoted our #<:hole.:@0> to a full address and now invokes the callback
-    // through Plover (no args — a reactive read), delivered to us relative to us.
+    // through Wire (no args — a reactive read), delivered to us relative to us.
     // The actor replies with the value.
     await actor.sendAsync({ id: '9', op: '@0', to: ':hole.:@0', fr: 'Scene' });
     const fired = actor.posts.slice(before);

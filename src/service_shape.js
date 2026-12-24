@@ -1,6 +1,6 @@
 // A file's interface, as the compiler reads one (the shape parseInterface gives,
-// src/parser_interface.js), built from the AST, each type encoded (`typeEnc`). src/service_doc.js encodes it as the file's Plover service document
-// (notes/plover-type-encoding-2026-11-21.md). Its pieces are also what an extender
+// src/parser_interface.js), built from the AST, each type encoded (`typeEnc`). src/service_doc.js encodes it as the file's Wire service document
+// (notes/wire-type-encoding-2026-11-21.md). Its pieces are also what an extender
 // is checked against: the override tables (`settleOverrideTables`).
 //
 // A synthesized name (a closure's `@0`) is reached through a function value, typed
@@ -12,7 +12,7 @@ import { buildsBase } from './super_calls.js';
 import { returnShapes, withTailReply } from './return_shapes.js';
 import { fnReply } from './type_enc.js';
 import { typeShown } from './type_shown.js';
-import { _plover_quote as quote } from './codegen/plover_tokens.js';
+import { _addr_quote as quote } from './codegen/wire_tokens.js';
 
 // A node's type under `key`, encoded: `Anything` where it says none.
 const encOrAny = (node, key) => (node?.[`${key}Enc`] !== undefined ? node[`${key}Enc`] : node?.[`${key}Unencoded`] ? undefined : 'Anything');
@@ -144,7 +144,7 @@ function singletonShape(ast, cls, purportedByActor) {
 
 // A class block's extension doc: its public members and its protected ones (what
 // an extender may use and override), composite over the blocks it extends. With
-// `own`, its own only. See notes/plover-extend-and-as-2026-11-20.md ("The extension doc").
+// `own`, its own only. See notes/wire-extend-and-as-2026-11-20.md ("The extension doc").
 function blockShape(ast, block, purportedByActor, doc = {}, { own: ownOnly = false } = {}) {
   // A clause added to an inherited name (`f << …`) overrides nothing.
   const view = ownOnly ? { ...block, functions: (block.functions || []).filter(f => !f.inheritedFrom && !f.addedClause), blockParent: null, remoteBase: null } : block;
@@ -298,7 +298,7 @@ function classShape(ast, actor, privateClasses, purportedByActor) {
   const setters = Object.entries(inst.__fields || {}).filter(([, f]) => f.cell && !f.readOnly).map(([n, f]) => ({ name: n, typeEnc: f.typeEnc }));
   const typeDecls = Object.fromEntries(ownTypes(ast, actor).map(d => [d.bareName ?? d.name, typeDeclShape(d)]));
   // Every actor is extensible for now: its instances' protected members are
-  // published too, composite (notes/plover-extend-and-as-2026-11-20.md).
+  // published too, composite (notes/wire-extend-and-as-2026-11-20.md).
   const instanceProtected = instanceProtectedShape(ast, actor, purportedByActor);
   const members = actor.membersClass ? ast.actors.find(a => a.name === actor.membersClass) : null;
   return [name, {

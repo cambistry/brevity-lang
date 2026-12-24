@@ -24,9 +24,9 @@ The feature notes are developed alongside the test suite in `__tests__/`. That k
 - [`reduce`](__tests__/keywords/reduce.md)
 - [`as` clauses](__tests__/keywords/self_as.md)
 
-## Plover / Interop
+## Wire / Interop
 
-- [Plover / Interop Overview](__tests__/cam/index.md)
+- [Wire / Interop Overview](__tests__/cam/index.md)
 - [Remote Interop](__tests__/cam/interop.md)
 - [Remote Actors](__tests__/cam/remote_instance.md)
 
@@ -76,7 +76,7 @@ The feature notes are developed alongside the test suite in `__tests__/`. That k
 ## Marshal / Lifecycle
 
 - [Marshal / Lifecycle](__tests__/marshal/index.md)
-- [Plover Test Messages](__tests__/cam_test/index.md)
+- [Wire Test Messages](__tests__/cam_test/index.md)
 
 ## Runtime / Errors / Syntax
 

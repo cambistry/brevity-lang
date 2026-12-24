@@ -12,7 +12,7 @@ import { fnAddressOf } from './codegen/fn_signature.js';
 import { fnSignatureForm, fnValueForm } from './fn_forms.js';
 import { replyShapes } from './type_enc.js';
 import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
-import { _plover_split as splitAddress, _plover_quote as quoteToken } from './codegen/plover_tokens.js';
+import { _addr_split as splitAddress, _addr_quote as quoteToken } from './codegen/wire_tokens.js';
 import { inferType, markFunctionValues, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, isDataType } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads, shownExpr } from './type_value_reads.js';
@@ -41,7 +41,7 @@ import { buildsBase } from './super_calls.js';
 import { lowerBareCalls, lowerBareMemberCalls } from './bare_calls.js';
 import { classEncIn, receiverClassesBy } from './receiver_classes.js';
 import { rejectUnusedValues } from './unused_values.js';
-import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './plover.js';
+import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './wire.js';
 
 
 // The name a subscription's target starts from: \`a\` in \`sub a\`, \`sub a.val\`, \`sub a[k]\`.
@@ -3732,7 +3732,7 @@ function checkTextArgsAndOperands(ast) {
 // like a constructor manifest (so the caller can fall back to a plain service).
 
 // A remote's document as `options.remotes` gives it, a JSON document
-// (notes/plover-type-encoding-2026-11-21.md), from the service at `path`: its
+// (notes/wire-type-encoding-2026-11-21.md), from the service at `path`: its
 // interface, as the compiler reads one, and the params of its `new` when it is a
 // constructor document, a service whose own `$new` replies `:`, an instance of itself.
 export function readRemote(service, { path = null, params = null } = {}) {
@@ -4336,7 +4336,7 @@ function checkSilentFunctionUsage(actor, constructorNames = new Set()) {
 }
 
 // A List's elements are values, and a tuple is a form, not a value of a type
-// (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md): no List is typed to a shape, and none
+// (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md): no List is typed to a shape, and none
 // is built of tuples, written in place or held in a name.
 // An actor literal bound to a name (`S = *{ … }`, `S = actor { … }`) is an actor, made once: it
 // isn't a function, so `S()` is refused
@@ -5523,7 +5523,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       // Direct dependency call: Remote.call()
       if (isRemoteSend(dotCall)) {
         validateRemoteCall(dotCall, remotesParsed, actorByName);
-      } else if (dotCall.plover?.address.kind === 'static' || dotCall.plover?.address.path?.length) {
+      } else if (dotCall.wireCall?.address.kind === 'static' || dotCall.wireCall?.address.path?.length) {
         // Through a sub-service, or a local bound to one.
         validateLoweredCall(dotCall, actorByName);
       }
@@ -6697,7 +6697,7 @@ function validateRemoteCall(expr, remotesParsed, actorByName) {
 }
 
 // A call through a sub-service (`Svc.s.get()`), checked against the document its
-// lowered address leads to (src/plover.js).
+// lowered address leads to (src/wire.js).
 function validateLoweredCall(expr, actorByName) {
   const resolved = resolveLoweredCall(expr);
   if (!resolved) return;
@@ -6708,7 +6708,7 @@ function validateLoweredCall(expr, actorByName) {
     const subs = Object.keys(doc.__services || {});
     throw new Error(`'${label}' has no function '${expr.method}'. Available: ${[...opNames, ...subs].join(', ') || 'none'}`);
   }
-  matchRemoteSigs(expr, sigs, label, expr.plover.address.dep ?? null, actorByName);
+  matchRemoteSigs(expr, sigs, label, expr.wireCall.address.dep ?? null, actorByName);
 }
 
 // Whether a call's args fit one of a document's signatures. `label` names the

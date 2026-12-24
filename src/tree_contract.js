@@ -64,11 +64,11 @@ export const CONTRACT = {
 const CALL_KIND = 'the-lowered-tree-names-each-call-s-kind';
 const DECIDE = 'the-tree-fields-codegen-reads-are-each-decided';
 export const UNCONTRACTED = {
-  // What a call is: a message to an enclosing actor, an inherited member, a plover op, a remote's.
+  // What a call is: a message to an enclosing actor, an inherited member, a wire op, a remote's.
   outer: CALL_KIND, outerFnCall: CALL_KIND, outerLevel: CALL_KIND, outerClass: CALL_KIND,
   outerBase: CALL_KIND, outerSelf: CALL_KIND, outerCall: CALL_KIND,
   inheritedCall: CALL_KIND, inheritedFrom: CALL_KIND, inheritedOwners: CALL_KIND, inheritedTys: CALL_KIND,
-  plover: CALL_KIND, ploverAddress: CALL_KIND, wireTarget: CALL_KIND,
+  wireCall: CALL_KIND, wireAddress: CALL_KIND, wireTarget: CALL_KIND,
   viaInstance: CALL_KIND, viaBlock: CALL_KIND, passesRequestFrom: CALL_KIND,
   remoteLayers: CALL_KIND, remoteBase: CALL_KIND, remoteClass: CALL_KIND, remoteClassNames: CALL_KIND,
   heldRemote: CALL_KIND, dependencyTypes: CALL_KIND, dependencyNames: CALL_KIND, forwardFns: CALL_KIND,

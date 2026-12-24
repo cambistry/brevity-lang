@@ -13,7 +13,7 @@ yet `==`, `contains` and `index_of` still disagree.
 
 Text is put in NFC (composed) wherever it enters a program:
 - a literal, at compile time;
-- a message off the wire (the runtime's unescape, notes/plover-text-and-addresses-2026-11-27.md);
+- a message off the wire (the runtime's unescape, notes/wire-text-and-addresses-2026-11-27.md);
 - a file read as Text, and a folder's names (File and Dir);
 - the process's args and environment.
 

@@ -7,7 +7,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { isList as isListEnc } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, memberOp } from '../wire_labels.js';
-import { _plover_join as joinAddress } from '../plover_tokens.js';
+import { _addr_join as joinAddress } from '../wire_tokens.js';
 import {
   CALL_LIKE, genExpr, genTailValue, genDestructure, genDestructureAssign,
   genListDestructureAssign, genPackedReturn, genTyBody, jsSlotTag, jsTyOf,
@@ -160,7 +160,7 @@ export function genSubscribeCall(ctx, expr) {
     const tokens = [...(target.entryKey ? [`'[' + ${genExpr(ctx, target.entryKey)} + ']'`] : []), ...(!target.whole ? [JSON.stringify(toSelector)] : [])];
     return `
         {${pendingSetup}
-          this.#binding.post({ id: _sub_id, ${opField}, to: _plover_join([..._plover_split(_plover_unbracket(${addr})), ${tokens.join(', ')}])${fromField(expr)} });
+          this.#binding.post({ id: _sub_id, ${opField}, to: _addr_join([..._addr_split(_addr_unbracket(${addr})), ${tokens.join(', ')}])${fromField(expr)} });
         }`;
   }
   // Local or state-held child actor instance: route via child.receive. `to`
@@ -703,7 +703,7 @@ function genDepConstructorAssign(ctx, s, emitBinding) {
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   ctx.localInstanceVars.add(s.name);
   const toExpr = s.value.viaInstance
-    ? `_plover_unbracket(${genExpr(ctx, AST.identifier(s.value.viaInstance))}) + ${JSON.stringify(':' + s.value.viaSelector)}`
+    ? `_addr_unbracket(${genExpr(ctx, AST.identifier(s.value.viaInstance))}) + ${JSON.stringify(':' + s.value.viaSelector)}`
     : JSON.stringify(targetName);
   return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, toExpr, s.value)}`);
 }
@@ -758,7 +758,7 @@ export function genBindStmt(ctx, s, emitBinding, indent, counters) {
   }
   if (s.value.type === 'Function') return genFunctionBind(ctx, s, emitBinding, indent);
   // A sub-service's address (\`x = Svc.s\`).
-  if (s.value.ploverAddress) return emitBinding(s.name, genExpr(ctx, s.value));
+  if (s.value.wireAddress) return emitBinding(s.name, genExpr(ctx, s.value));
   if (s.value.type === 'DotCallExpr') {
     const tmpVar = `_tmp_${s.name}`;
     const inner = `BvObject.pack(await ${genExpr(ctx, s.value)})`;

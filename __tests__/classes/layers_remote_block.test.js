@@ -6,7 +6,7 @@ import { extract } from '../../index.js';
 // parent's block: its `$extend` there speaks for the class, carrying the `instance`
 // section, and the parent class builds a layer only for an actor under a block it
 // recorded. Each file is tested alone, the other's side played by the test, then the
-// two together. See notes/plover-extend-and-as-2026-11-20.md ("Instance layers", "A
+// two together. See notes/wire-extend-and-as-2026-11-20.md ("Instance layers", "A
 // subclass's class block always has a base").
 
 const DOC = {

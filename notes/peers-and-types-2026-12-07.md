@@ -1,7 +1,7 @@
 # Peers and the types they share — 2026-12-07
 
 Decided with the user, 2026-12-07, except where marked leaning or open. How peers sync state
-through Plover alone, and what a type is when its values cross nodes. Its first use is the board
+through Wire alone, and what a type is when its values cross nodes. Its first use is the board
 (`board-sync-2026-12-07.md`). Supersedes, for a type whose values cross nodes, "the authority is
 the defining path" in `type-authority-address-tags-2026-10-26.md`; within one host that note
 stands. Not implemented.
@@ -44,7 +44,7 @@ type-identity question (Types across nodes, below) waits for declared types.
 
 ## The model, run
 
-Run under plover (js) on 2026-12-07, as one app with a `Peer` class, highest stamp wins (before
+Run under wire (js) on 2026-12-07, as one app with a `Peer` class, highest stamp wins (before
 the hub sequenced). Answering its own `sub @heard`, a peer's reads of the peers it has met are
 subscriptions (`reactive-reads-2026-12-04.md`), so meeting a peer subscribes to it:
 
@@ -97,10 +97,10 @@ converged every peer once. The model also met
 
 For the model's tests to confirm.
 
-**Plover:**
+**Wire:**
 
 - **An address leaving a host is a file path** (`from: /Users/…/door.bv`, in
-  `__tests__/plover/outside`): local, unroutable, and it leaks the filesystem. It needs to be
+  `__tests__/wire/outside`): local, unroutable, and it leaks the filesystem. It needs to be
   app-relative, under the station's handle.
 - **From outside, only the root can be reached.** A peer's subscription to another's state needs
   inbound routing to any actor, and a rule for what a node exports
@@ -152,7 +152,7 @@ foreign, and a typed bind refuses it.
 - **An app asserts an application "global" namespace.** It's "global" only by the convention of
   the app and the peers it admits, and it must not collide with the host's real globals (`File`,
   `Dir`, `HTML`).
-- **The namespace is registered with the plover host.** The type's singleton stays local and is
+- **The namespace is registered with the wire host.** The type's singleton stays local and is
   addressed locally through that name: the host resolves the conventional name to this node's
   singleton. A value tagged with it on the wire means the same name on every node, and each node
   reads it through its own singleton.

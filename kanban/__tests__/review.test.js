@@ -108,7 +108,7 @@ describe('the tests a branch needs', () => {
 
   it('one changing the board and anything a test reads beside it takes the full suite', () => {
     expect(testsFor(['kanban/claim.mjs', 'lib/x.js'], 'npm run test')).toBe('npm run test');
-    expect(testsFor(['kanban/claim.mjs', 'plover/file.mjs'], 'npm run test')).toBe('npm run test');
+    expect(testsFor(['kanban/claim.mjs', 'wire/file.mjs'], 'npm run test')).toBe('npm run test');
   });
 
   it('one changing nothing a test reads takes none', () => {
@@ -143,8 +143,8 @@ describe('the tests a refresh runs', () => {
     expect(refreshTestsFor(['src/compile_ast.js'])).toBe('npm run -s test:js && npm run -s test:browser');
   });
 
-  it('plover\'s when it changes plover/ or its tests, and the board\'s when it changes kanban/', () => {
-    expect(refreshTestsFor(['plover/host.mjs', 'kanban/claim.mjs'])).toBe('npm run -s test:js && npm run -s test:plover && npm run -s test:board');
+  it('wire\'s when it changes wire/ or its tests, and the board\'s when it changes kanban/', () => {
+    expect(refreshTestsFor(['wire/host.mjs', 'kanban/claim.mjs'])).toBe('npm run -s test:js && npm run -s test:wire && npm run -s test:board');
     expect(refreshTestsFor(['kanban/claim.mjs', 'notes/n.md'])).toBe('npm run -s test:board');
     expect(refreshTestsFor(['notes/n.md'])).toBe(null);
   });

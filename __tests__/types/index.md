@@ -223,5 +223,5 @@ n, :k = p                              \ taken apart by a destructure
 - Use `term Name(...)` for value type declarations.
 - Use `Name(args)` for value construction.
 - Do not confuse values with cells. A `Point(1, 2)` is a value; `*Point(1, 2)` is a cell holding one.
-- Field access on type values is local, not a Plover message hop.
+- Field access on type values is local, not a Wire message hop.
 - Use `*Name(args)` when declaring a cell of the type rather than a value.

@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, build, start } from '../../../plover/host.mjs';
+import { appOf, build, start } from '../../../wire/host.mjs';
 
 // How the board starts (kanban/bv/__main__.bv): over the board named first on its command line,
 // a relative one read from the folder it was run from, and on a terminal; or it says why not and
@@ -21,8 +21,8 @@ const rootWith = ({ link, repo }) => {
   const app = join(root, 'kanban', 'bv');
   for (const d of [app, join(root, '.kanban', 'lists'), join(root, '.kanban', 'tickets')]) mkdirSync(d, { recursive: true });
   cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-  cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.plover-build|\.scratch/.test(src) });
-  if (built) cpSync(join(built, 'kanban', 'bv', '.plover-build'), join(app, '.plover-build'), { recursive: true });
+  cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
+  if (built) cpSync(join(built, 'kanban', 'bv', '.wire-build'), join(app, '.wire-build'), { recursive: true });
   writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\n');
   writeFileSync(join(root, '.kanban', 'lists', 'inbox'), 'alpha\n');
   writeFileSync(join(root, '.kanban', 'tickets', 'alpha.md'), '# Alpha\n');
@@ -71,14 +71,14 @@ describe('the board starting', () => {
     const { seen, host } = run(rootWith({ link: true }), { args: [] });
     hosts.push(host);
     await until(() => seen.exits.length > 0);
-    expect(seen).toEqual({ out: '', err: 'usage: plover run kanban/bv <board> [--print [status...] | --watch [status...]]\n', exits: [2] });
+    expect(seen).toEqual({ out: '', err: 'usage: wire run kanban/bv <board> [--print [status...] | --watch [status...]]\n', exits: [2] });
   }, SLOW);
 
   it('ends 2 with how to run it when a flag comes where the board goes', async () => {
     const { seen, host } = run(rootWith({ link: true }), { args: ['--print'] });
     hosts.push(host);
     await until(() => seen.exits.length > 0);
-    expect(seen).toEqual({ out: '', err: 'usage: plover run kanban/bv <board> [--print [status...] | --watch [status...]]\n', exits: [2] });
+    expect(seen).toEqual({ out: '', err: 'usage: wire run kanban/bv <board> [--print [status...] | --watch [status...]]\n', exits: [2] });
   }, SLOW);
 
   it('ends 1 when the board\'s folder holds nothing', async () => {

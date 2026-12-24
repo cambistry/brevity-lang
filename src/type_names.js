@@ -10,7 +10,7 @@
 
 import { declaredTypeNames } from './names.js';
 import { operands } from './type_enc.js';
-import { _plover_quote as quote, _plover_split as split } from './codegen/plover_tokens.js';
+import { _addr_quote as quote, _addr_split as split } from './codegen/wire_tokens.js';
 
 // Keys whose encoding (`<key>Enc`) is a type.
 const TYPE_KEYS = ['typeName', 'paramType', 'targetType', 'attestedAs', 'valueType', 'returnType'];

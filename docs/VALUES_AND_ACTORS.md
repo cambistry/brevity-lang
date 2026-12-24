@@ -110,7 +110,7 @@ The same line is what lets Brevity use one model locally and remotely. A call to
 
 ## Related reading
 
-- [Plover](./PLOVER.md): the messages actors exchange.
+- [Wire](./Wire.md): the messages actors exchange.
 - [Brevity in one sitting](../LANGUAGE_OVERVIEW.md): the language walkthrough.
 - [Syntax crib](./SYNTAX_CRIB.md): current forms at a glance.
 - [Values](../__tests__/values/index.md), [Types](../__tests__/types/index.md), [Actors with a `new`](../__tests__/classes/index.md): the fine print.

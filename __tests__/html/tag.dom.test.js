@@ -371,7 +371,7 @@ describe('HTML tag union overloads — happy variants', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // (6) DOM render — every tag actually lands in the document
 //
-// Sends a raw Plover `$new` to `HTML:<tag>`, gets the element address back,
+// Sends a raw Wire `$new` to `HTML:<tag>`, gets the element address back,
 // appends to <body>, then queries the DOM via Playwright. Per-tag counters
 // reset on each fresh page so the just-built node is reliably `HTML:<tag>:1`.
 //

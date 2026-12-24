@@ -2,7 +2,7 @@
 
 **A language for programs that talk.**
 
-Brevity is a general-purpose programming language with one firm opinion: a program is a society of **actors**. Each actor keeps its own state, and actors work together only by sending one another messages. Every message is plain JSON, in a protocol called **Plover**.
+Brevity is a general-purpose programming language with one firm opinion: a program is a society of **actors**. Each actor keeps its own state, and actors work together only by sending one another messages. Every message is plain JSON, in a protocol called **Wire**.
 
 That opinion isn't a framework you adopt or a library you import. It is the grammar.
 
@@ -90,7 +90,7 @@ Brevity is young and moving quickly. The compiler, the runtimes and the tests mo
 
 ## Learn more
 
-- [Plover](./docs/PLOVER.md): the actor model and the protocol.
+- [Wire](./docs/Wire.md): the actor model and the protocol.
 - [Language overview](./LANGUAGE_OVERVIEW.md): the language in one sitting.
 - [Values and actors](./docs/VALUES_AND_ACTORS.md): the two kinds of thing.
 - [Syntax crib](./docs/SYNTAX_CRIB.md): current forms at a glance.

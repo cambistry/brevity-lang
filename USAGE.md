@@ -19,7 +19,7 @@ const output = compile(ast, { target: 'js' });
 
 - `ast`: parsed Brevity AST
 - `interface.params`: the file actor's manifest
-- `interface.service`: the Plover service document for the public surface, as JSON (`notes/plover-type-encoding-2026-11-21.md`)
+- `interface.service`: the Wire service document for the public surface, as JSON (`notes/wire-type-encoding-2026-11-21.md`)
 
 `compile()` takes that AST and emits source for `js`, `browser`, `rust`, or `erlang`.
 
@@ -30,7 +30,7 @@ const warnings = [];
 const output = compile(ast, { target: 'js', warnings });
 ```
 
-`plover build` prints them to stderr as `warning: <message> (<file>:<line>)`, and the browser compiler logs them to the console.
+`wire build` prints them to stderr as `warning: <message> (<file>:<line>)`, and the browser compiler logs them to the console.
 
 ## File actor params
 
@@ -229,7 +229,7 @@ Some internal senders bypass normal external validation rules:
 
 ## Capture and hydrate
 
-Actors support state capture and restore through Plover messages.
+Actors support state capture and restore through Wire messages.
 
 Capture:
 

@@ -13,12 +13,12 @@ import { domDocument as HTML_MANIFEST, documentDocument as DOC_MANIFEST } from '
 //      attribute types against Element + Aria via the manifest, no browser
 //      involved. Drives via compileSource.
 //
-//   2. Service-side runtime — sending raw Plover `$new` messages directly to
+//   2. Service-side runtime — sending raw Wire `$new` messages directly to
 //      `HTML:div` and asserting the runtime mints addresses, increments
 //      per-tag counters, and surfaces innerHTML.
 //
 //   3. Actor-side runtime — a Brevity actor file using `<div>...</div>`
-//      XML syntax should emit the right Plover `$new` and forward the
+//      XML syntax should emit the right Wire `$new` and forward the
 //      element address back to its caller.
 //
 // The compile-time tests run against the real manifest (domDocument; see
@@ -1103,7 +1103,7 @@ describe('HTML element compile — ClassList + Dataset sub-reps', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 2. Service-side runtime — raw Plover `$new` to `HTML:tag`
+// 2. Service-side runtime — raw Wire `$new` to `HTML:tag`
 //
 // connectActor establishes a com channel to an existing address (like
 // "HTML:div") so we can send messages and assert replies.
@@ -1714,7 +1714,7 @@ describe('HTML element runtime — service side', () => {
     it('text node accepts bare set; nodeValue updates and reply self', async () => {
       const page = await loadPage(html);
       // Mint a div with a text child via insertAdjacentHTML so the text
-      // node enters the tree without a Plover addr — addrForNode mints one
+      // node enters the tree without a Wire addr — addrForNode mints one
       // on first traversal lookup.
       const dom = await page.connectActor('HTML:div');
       await dom.sendAsync({ id: 'n', op: '$new' });
@@ -1840,7 +1840,7 @@ describe('HTML element runtime — service side', () => {
     async function makeQueryFixture(page) {
       const dom = await page.connectActor('HTML:div');
       // Use insertAdjacentHTML to plant the whole subtree at once — none of
-      // these nodes have Plover addresses yet, exercising on-demand minting.
+      // these nodes have Wire addresses yet, exercising on-demand minting.
       await dom.sendAsync({ id: 'n', op: { $new: { children: 'x' } }, ty: { children: ['%t', 'List', 'Text'] } });
       const parentAddr = dom.posts[0].re;
       const docActor = await page.connectActor('document');
@@ -2273,7 +2273,7 @@ describe('HTML element runtime — service side', () => {
   describe('ClassList + Dataset sub-reps', () => {
     // Mint a div, attach to body, fetch the ClassList sub-rep address.
     // Returns both the parent element actor handle and a connected handle
-    // to the ClassList sub-rep, ready for direct Plover messaging.
+    // to the ClassList sub-rep, ready for direct Wire messaging.
     async function makeWithClassList(page) {
       const dom = await page.connectActor('HTML:div');
       await dom.sendAsync({ id: 'n', op: '$new' });
@@ -2495,7 +2495,7 @@ describe('HTML element runtime — service side', () => {
 // 3. Actor-side runtime — Brevity actor file using <div> XML syntax
 //
 // A .bv file uses HTML's div and issues <div>Hello</div>.
-// The actor should emit the correct Plover `$new` message and forward the
+// The actor should emit the correct Wire `$new` message and forward the
 // address from the HTML service response.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -2509,7 +2509,7 @@ describe('HTML element runtime — actor side', () => {
 @createDiv = () -> <div>Hello</div>
 `;
 
-  it('actor sends Plover $new to HTML:div and returns element address', async () => {
+  it('actor sends Wire $new to HTML:div and returns element address', async () => {
     const page = await loadPage(html, { sources: { '/tester.bv': testerSource } });
     const actor = await page.connectActor('/tester');
 
@@ -2539,7 +2539,7 @@ describe('HTML element runtime — actor side', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // 4. DOM render — element actually lands on the page with the right attrs
 //
-// Sends a raw Plover `$new` to `HTML:div` with the attribute payload, then sends
+// Sends a raw Wire `$new` to `HTML:div` with the attribute payload, then sends
 // `append!` to the document's body so the constructed element joins the live
 // document tree. Asserts the resulting DOM via Playwright's page.evaluate
 // (Jest sees a plain object back). Each test starts with a fresh page so the

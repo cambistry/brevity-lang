@@ -16,7 +16,7 @@ notes:
   `eval`: any file that can inject global CSS can restyle, hide or overlay the whole page. Scoped
   should be the default; styling the whole document should take an explicit grant.
 - **The services know nothing of Brevity.** The HTML actor (and any styling service beside it)
-  speaks in Plover addresses. Brevity is one client, which lowers its syntax to messages.
+  speaks in Wire addresses. Brevity is one client, which lowers its syntax to messages.
 
 ## Options first surveyed
 

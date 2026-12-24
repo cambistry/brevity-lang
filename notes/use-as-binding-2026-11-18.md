@@ -106,7 +106,7 @@ Leaving out quotes a name doesn't need is a matter of style, for a lint, not the
 
 Bare paths (`use :fn = /path/to/actor`) aren't proposed. They would need a lexer mode of their
 own: `//host/x` lexes as a comment, `svc.bv` as member access, `my-actor` as subtraction, and
-`.`, `-`, `@`, `:` (the Plover separator) and spaces inside one would each need a rule. With quotes,
+`.`, `-`, `@`, `:` (the Wire separator) and spaces inside one would each need a rule. With quotes,
 bare sources are only tokens the lexer already reads, and anything else is a string.
 
 If the host's namespace is hierarchical, `path::to::actor` is the unquoted spelling of
@@ -202,7 +202,7 @@ may be written in any scope: a function body, a branch, a loop body, a class bod
 
 - **Backticks and local names.** `backticks-as-dynamic-names-2026-04-16.md` also has backticks
   resolve local names (`` `val_{index}` ``). Merging the two lookups would make every reference
-  look for a local target in scope first and only then message the parent. Brevity and Plover rest
+  look for a local target in scope first and only then message the parent. Brevity and Wire rest
   on knowing whether a call is internal or external, so that isn't smoothed over: a plain
   backtick is external, the common case. A dynamic local name, if supported, is qualified as a
   reach into self: `` self::`#{ns}_count` ``, or `` ::`#{ns}_count` ``.

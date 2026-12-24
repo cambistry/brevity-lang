@@ -1,7 +1,7 @@
 # Op arg lists are always bracketed — 2026-11-15
 
-Status: **proposal.** Prerequisite for [op chains](plover-op-chains-2026-11-15.md) and
-[subops](plover-subops-2026-11-15.md).
+Status: **proposal.** Prerequisite for [op chains](wire-op-chains-2026-11-15.md) and
+[subops](wire-subops-2026-11-15.md).
 
 ## The rule
 
@@ -28,7 +28,7 @@ structure `{k: v}`. Positional args already require brackets (`[[100], "$set"]`,
   |---|---|
   | string | op name |
   | array | arg list for the op name that follows |
-  | object | subop ([subops](plover-subops-2026-11-15.md)) |
+  | object | subop ([subops](wire-subops-2026-11-15.md)) |
 
   The bare `{k: v}` payload is the one thing in the way: it makes an object mean "arg list".
   With it gone, an object in `op` is always a subop.

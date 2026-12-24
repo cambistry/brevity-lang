@@ -1,9 +1,9 @@
-// Messages as JSON lines, between a host's js side and an actor in another process (plover's
+// Messages as JSON lines, between a host's js side and an actor in another process (wire's
 // erlang and rust actors, and each target's test runner). As a message is held in js: an Integer
 // is a BigInt, so every integer literal reads as one, and a List may be its cells
 // (`{ head, tail }`), which go as an array.
 //
-// A number's lexeme is its kind (notes/plover-untagged-scalars-2026-12-09.md): an Integer's has no
+// A number's lexeme is its kind (notes/wire-untagged-scalars-2026-12-09.md): an Integer's has no
 // fraction or exponent (`4`), a Decimal's a fraction (`4.0`), a Float's an exponent (`4e0`). A
 // number is written by its slot's tag, and read by its lexeme.
 import { _bv_message_map, _bv_is_cell } from './javascript/runtime/wire.js';

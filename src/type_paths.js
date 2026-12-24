@@ -19,7 +19,7 @@
 //     written in; it is rejected outside the actor it belongs to.
 
 import { receiverClassesBy } from './receiver_classes.js';
-import { _plover_quote as quote, _plover_split as split } from './codegen/plover_tokens.js';
+import { _addr_quote as quote, _addr_split as split } from './codegen/wire_tokens.js';
 import { intern, ownNames, isInstance, addressesIn } from './type_enc.js';
 
 // A type's address: its authority ('' for this file), then the classes that own

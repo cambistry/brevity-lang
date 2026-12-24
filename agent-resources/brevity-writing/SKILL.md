@@ -37,4 +37,4 @@ Write Brevity that matches the current tested subset and is safe for app work. D
 - Stay within the forms shown in this pack.
 - Keep dependency interfaces explicit in `use` entries.
 - Treat transport, discovery, and cluster infrastructure as surrounding services unless the app explicitly implements them.
-- Use documented wire examples only when the task is about the Plover protocol.
+- Use documented wire examples only when the task is about the Wire protocol.

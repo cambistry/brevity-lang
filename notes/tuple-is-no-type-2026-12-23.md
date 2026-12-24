@@ -65,7 +65,7 @@ literal and in args alike": in args it no longer holds (below); in a List litera
 
 - **A slot with no type written holds a chain:** the head of a tuple, each cell a value (or a
   chain), an optional label and a `next`. A one-cell chain with no label is its value: `(1)` is
-  `1`. The collapse rule (`plover-one-slot-tuple-2026-12-09.md`) is that normalization.
+  `1`. The collapse rule (`wire-one-slot-tuple-2026-12-09.md`) is that normalization.
 - **A slot can hold a tuple without spreading it, positional or named:** `f(x: (head: 1, tail: 2))`,
   `f(x: (1, 2))`, `((1, 2), (3, 4))`. `f(x: (1))` is `f(x: 1)`: the parens compose nothing.
 - **`f(t1, t2)` passes two args, each a tuple.** `f(...t1, ...t2)` splices them into one run.
@@ -92,7 +92,7 @@ literal and in args alike": in args it no longer holds (below); in a List litera
 
 - **The chain is the meaning, not the layout.** Slot counts are known at compile time (except a
   List's run), so the front end lowers a chain to nested fixed shapes: `{{1, 2}, {3, 4}}` in
-  Erlang, nested tuples or structs in Rust, `[[1, 2], [3, 4]]` in Plover with
+  Erlang, nested tuples or structs in Rust, `[[1, 2], [3, 4]]` in Wire with
   `ty: [['Integer', 'Integer'], ['Integer', 'Integer']]`. The `ty` tells an inner tuple from a
   List value. A linked walk is needed only where length is known when it runs: a List's run, and
   the actor and overload chain (`an-actor-is-an-addressed-tuple-2026-12-21.md`, resolved from

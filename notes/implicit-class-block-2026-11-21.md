@@ -2,7 +2,7 @@
 
 Decided in discussion. Supersedes the delegated rule of
 `class-scope-and-inheritance-2026-11-16.md` for a subclass with no class block of its own
-("uses its nearest parent's"), and makes concrete `plover-extend-and-as-2026-11-20.md`'s "A
+("uses its nearest parent's"), and makes concrete `wire-extend-and-as-2026-11-20.md`'s "A
 subclass's class block always has a base".
 
 ## The rule

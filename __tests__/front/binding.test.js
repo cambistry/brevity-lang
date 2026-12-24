@@ -1,5 +1,5 @@
 import { compileTree, functionIn, printContract, printSlot } from './helpers.js';
-import { document as FILE } from '../../plover/file.mjs';
+import { document as FILE } from '../../wire/file.mjs';
 
 const remotes = [{ path: 'File', service: FILE }];
 

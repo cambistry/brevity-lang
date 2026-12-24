@@ -1,5 +1,5 @@
 import { createActor } from '../helpers.js';
-import { document as FILE } from '../../plover/file.mjs';
+import { document as FILE } from '../../wire/file.mjs';
 
 // A File's read at a typed use, as the bv board writes them (kanban/bv/view/faults.bv,
 // model/tickets.bv): a size bound untyped in a sub, compared with a cell and written to it; and a

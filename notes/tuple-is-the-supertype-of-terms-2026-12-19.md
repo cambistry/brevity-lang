@@ -5,7 +5,7 @@ Supersedes, in `tuple-is-a-form-2026-12-07.md`: "There is no type called `Tuple`
 `Tuple(…)` constructor" and "A bind of one binds it". Narrows, in
 `a-tuple-shape-types-only-a-function-2026-12-16.md`, "A bind takes one value" (it holds for
 positionals; named fields are below). Bears on "A List's elements are values, never tuples" in
-`plover-op-args-bracketed-re-collapsed-2026-12-11.md` (Open, 1).
+`wire-op-args-bracketed-re-collapsed-2026-12-11.md` (Open, 1).
 
 ## Decision (the user)
 

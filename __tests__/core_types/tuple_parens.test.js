@@ -4,7 +4,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // or a leading name inside them makes one; `(x)` is `x`. A name holding one is bound untyped, or
 // typed by a `term`: a shape types only a function's args and reply
 // (notes/a-tuple-shape-types-only-a-function-2026-12-16.md). A List's elements are values, never
-// tuples (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md).
+// tuples (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md).
 describe('parens build a tuple', () => {
   const script = `
     term Pair(Integer, Integer)

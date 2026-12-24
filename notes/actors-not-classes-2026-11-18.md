@@ -45,7 +45,7 @@ An actor reference is its address, array-wrapped like every reply value
   now: `{ re: ['#<:Box:1>'], ty: [':Box'] }`, `ty: ['svc.bv:Counter']`. Its own address doesn't
   say what it answers; its maker does, and a typed param (`x Box`) checks it.
 - **An actor no `new` built** (a declared actor: `Box` itself, a singleton, the file actor) is
-  tagged `*`, the Plover universal for "an actor": `{ re: ['#<:Box>'], ty: ['*'] }`. Its
+  tagged `*`, the Wire universal for "an actor": `{ re: ['#<:Box>'], ty: ['*'] }`. Its
   interface is where its address is: the service document represents it there. So `Box` is
   never mistaken for one of its own (`x Box` takes `:Box`-tagged actors, not `*`).
 

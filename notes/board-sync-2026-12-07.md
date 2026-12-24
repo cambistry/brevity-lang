@@ -2,13 +2,13 @@
 
 Decided with the user, 2026-12-07, except where marked leaning or open. A step on the path of
 `decentralized-board-2026-12-06.md` (its step 3) without its signatures: stations sync the board
-through an Plover peer on Cloudflare Durable Objects in place of the `kanban` branch. That note's
+through an Wire peer on Cloudflare Durable Objects in place of the `kanban` branch. That note's
 decisions stand. Not implemented. How peers sync, and what crosses between them, is
 `peers-and-types-2026-12-07.md`.
 
 ## Starting points
 
-- The hub runs on Durable Objects and is an Plover message queue. Workstations have accounts on it,
+- The hub runs on Durable Objects and is an Wire message queue. Workstations have accounts on it,
   checked at connect. There's no per-message authentication yet.
 - A workstation registers its address and handle with the hub, so that workstations can message
   each other through it.
@@ -38,7 +38,7 @@ decisions stand. Not implemented. How peers sync, and what crosses between them,
 One Durable Object per project. Its hibernatable WebSockets are the station connections; its
 SQLite holds the directory (handle → account, connected, last seen) and the hub's state. It writes
 a connection's station token itself, from its account, so a station can't send as another. Its
-logic is a Brevity actor, run under plover for local tests and on the Worker through the js target.
+logic is a Brevity actor, run under wire for local tests and on the Worker through the js target.
 
 ## Open
 

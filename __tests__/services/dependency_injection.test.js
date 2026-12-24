@@ -13,7 +13,7 @@ import { extract, compile } from '../../index.js';
 //   use B = "/b" as { ... }
 //
 // The alias is used to call methods: Alias.method(args).
-// Under the hood this produces outgoing Plover messages to the path.
+// Under the hood this produces outgoing Wire messages to the path.
 //
 // A bare `use Alias = "/path"` has no interface of its own; compile needs one
 // from the host (options.remotes).
@@ -79,9 +79,9 @@ describe('file-level DI — basic compilation', () => {
   });
 });
 
-// ─── Outgoing Plover messages ───────────────────────────────────────────────────
+// ─── Outgoing Wire messages ───────────────────────────────────────────────────
 
-describe('file-level DI — outgoing Plover messages', () => {
+describe('file-level DI — outgoing Wire messages', () => {
   const source = `
     use Remote = "/services/remote" as {
       ping. () => .

@@ -559,7 +559,7 @@ describe('text interpolation — runtime', () => {
   });
 
   it('Text — escape sequences in double-quoted strings — \\\\ produces a single literal backslash', async () => {
-    // On the wire a literal backslash is escaped, `\\` (notes/plover-text-and-addresses-2026-11-27.md).
+    // On the wire a literal backslash is escaped, `\\` (notes/wire-text-and-addresses-2026-11-27.md).
     await expectBehavior(script,
       { input: { id: '2', op: 'escBackslash', fr: 'c' } },
       { output: { id: '2', 'ty': { result: 'Text' }, re: { result: 'back\\\\slash' }, to: 'c' } },

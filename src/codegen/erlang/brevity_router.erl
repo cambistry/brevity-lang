@@ -79,7 +79,7 @@ handle_cmd(#{<<"cmd">> := <<"load">>, <<"mod">> := ModBin, <<"dir">> := DirBin},
     io:put_chars(standard_io, ["{\"ev\":\"loaded\",\"mod\":\"", ModBin, "\"}\n"]),
     Instances;
 
-%% Load a module from its .beam, whatever the file's name (plover's `build.beam`).
+%% Load a module from its .beam, whatever the file's name (wire's `build.beam`).
 handle_cmd(#{<<"cmd">> := <<"load_beam">>, <<"mod">> := ModBin, <<"file">> := FileBin}, Instances) ->
     Mod = binary_to_atom(ModBin, utf8),
     File = binary_to_list(FileBin),

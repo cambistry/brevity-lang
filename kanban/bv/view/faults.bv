@@ -1,6 +1,6 @@
 ========================================================================
 The board's faults: each one the host logs after the board started
-(`plover run --faults .scratch/faults.log`, `npm run board:bv`;
+(`wire run --faults .scratch/faults.log`, `npm run board:bv`;
 notes/board-faults-2026-12-02.md) is filed as a ticket in Exterminate,
 once, and shown on the view's message line.
 ========================================================================

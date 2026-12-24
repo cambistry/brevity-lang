@@ -1,10 +1,10 @@
-# Plover wire names: `@` leaves the wire, `.` is self, `~` protected, `$` intrinsic — 2026-11-12
+# Wire wire names: `@` leaves the wire, `.` is self, `~` protected, `$` intrinsic — 2026-11-12
 
-Design decision, not implemented. Builds on `plover-addresses-as-tokens-2026-11-11.md` (tokens,
+Design decision, not implemented. Builds on `wire-addresses-as-tokens-2026-11-11.md` (tokens,
 space-delimited) and supersedes the wire spellings in `protected-names-dot-prefix-2026-11-11.md`
 (`.a` / `@a` / `#a`).
 
-**Superseded in part by `plover-colon-separator-2026-11-14.md`:** tokens are separated by `:`, and
+**Superseded in part by `wire-colon-separator-2026-11-14.md`:** tokens are separated by `:`, and
 the relative head is a leading `:`, not the whole token `.`: `#<:>` for `#<.>`, `#<:Box:123>` for
 `#<. Box 123>`, `to: ':~val'` for `to: '. ~val'`, `ty: ':'` for `ty: '.'`. A token is quoted when it
 holds a colon, not a space. Sigils and wire names are unchanged. The examples below are in the old
@@ -17,8 +17,8 @@ form.
 | `name` (bare) | public | — |
 | `~name` | protected | Brevity convention |
 | `#name` | private | Brevity convention |
-| `$name` | intrinsic op | Plover |
-| `.` (whole token, address head) | self | Plover |
+| `$name` | intrinsic op | Wire |
+| `.` (whole token, address head) | self | Wire |
 
 ```
 #<.>                                    self
@@ -30,7 +30,7 @@ ty: '.'                                 my class
 
 ## `@` leaves the wire
 
-`@` is no longer a universal Plover prefix on public names. It is a Brevity sigil only. Public names
+`@` is no longer a universal Wire prefix on public names. It is a Brevity sigil only. Public names
 travel bare:
 
 ```
@@ -58,7 +58,7 @@ stays part of the local name of a public member:
 - **`@` only touches the head of an address.** Later segments are local to child contexts, not to
   the immediate one. Each child spells its own public names with `@` internally; the address that
   reaches it doesn't. So `@singleton method`, not `@singleton @method`.
-- **Plover knows only space delimitation,** plus two glyphs of its own: the self token `.` and the
+- **Wire knows only space delimitation,** plus two glyphs of its own: the self token `.` and the
   intrinsic-op prefix `$`. As prefixes, `~` and `#` mean nothing to it; they're Brevity's
   convention.
 
@@ -93,7 +93,7 @@ A token containing spaces is written in single quotes:
   "quotes only when required": unquoted, the leading `'` would open a quote.
 - **Reserved whole tokens are quoted when meant literally:** `'.'` (not self), `'$set'` (not an
   intrinsic).
-- Replaces the `\ ` space escape in `plover-addresses-as-tokens-2026-11-11.md`.
+- Replaces the `\ ` space escape in `wire-addresses-as-tokens-2026-11-11.md`.
 
 ### External names that start with a sigil
 
@@ -117,7 +117,7 @@ Writing such a name in Brevity source is a separate question. The source lexer r
 
 ## `.` is self: the relative-address marker
 
-An Plover-level convention. The token `.`, exactly, is a specific actor: self. An address whose head
+An Wire-level convention. The token `.`, exactly, is a specific actor: self. An address whose head
 token is `.` is relative to the sender:
 
 ```
@@ -128,7 +128,7 @@ file/path Svc 1          // global
 
 - **Why `.`, not `@`:** it is computing's most widely understood "here" (`.`, `./x`), so
   `#<. Box 123>` reads as `./Box/123` with no Brevity knowledge. It also keeps `@` free for the
-  Plover ecology (`@something` may name libraries or system resources) and avoids a one-space
+  Wire ecology (`@something` may name libraries or system resources) and avoids a one-space
   near-miss with Brevity's source `@x`. The cost is resonance with Brevity syntax.
 - **The test is mechanical:** head token `.` means relative; anything else is global. A host needs
   no knowledge of Brevity's sigils.
@@ -139,7 +139,7 @@ file/path Svc 1          // global
 - **Payload addresses still need `#<…>`.** `.` marks locality; the brackets mark that a string is
   an address: `#<. Box 123>`. `to`, `from`, `re` and `ty` are known address fields.
 - **What follows the head is the sender's business.** How an actor or subactor formats the rest of
-  its address isn't Plover's concern.
+  its address isn't Wire's concern.
 - **`ty` uses the same token.** "My class" is `ty: '.'` (was a bare `@`): self and my class are
   both the sender's own frame. A local type tag is `. Point`: its authority, `.`, then its bare
   name (see `type-keyword-and-actor-scoped-types-2026-11-13.md`).
@@ -154,7 +154,7 @@ Space-delimited, no slash: `. Box 123`, globally `path/to/service Box 123`. Repl
 - **Every intrinsic op takes `$` on the wire:** `$get`, `$set`, `$new`, `$subscribe`, `$update`,
   `$as`. This replaces `#new` / `#set` and the bare `get`, `set`, `update`, `subscribe`, `as`;
   nothing intrinsic is bare or `#`.
-- **`$` is an Plover-level glyph,** like the self `.`: an op that starts with `$` is a protocol
+- **`$` is an Wire-level glyph,** like the self `.`: an op that starts with `$` is a protocol
   intrinsic. A foreign op that really starts with `$` is quoted (`'$set'`). Precedent: MongoDB's
   `$set` / `$inc` update operators, JSON Schema's `$ref` / `$id`.
 - **No Brevity name can produce it.** `$` is not a source sigil (the lexer rejects it as the
@@ -257,7 +257,7 @@ read. It replaces three in-process mechanisms (JS's `$get`-shaped message interc
 before dispatch, Erlang's private `bv_outer_get` key read, Rust's direct read of the
 owner's state).
 
-- **The bus is internal.** Actors inside a process exchange Plover-shaped messages. Most never
+- **The bus is internal.** Actors inside a process exchange Wire-shaped messages. Most never
   leave through a node. An outer read is one of those, not a wire message.
 - **`to` is relative to the owner.** The class hands the message to the owner it was
   constructed under (its chain, a capture), and the owner reads `. ~total` as its own name.

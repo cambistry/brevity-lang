@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../plover/host.mjs';
+import { appOf, start } from '../../../wire/host.mjs';
 
 // Inbox on the board's view: named `*` in the columns file, its tickets by date. A card carried
 // in it doesn't move up or down, and one carried into it takes the row its date gives it. The
@@ -17,7 +17,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.plover-build|\.scratch/.test(src) });
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
 writeFileSync(join(root, '.kanban', 'columns'), 'todo    To Do\n*       Inbox\n');
 writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
 writeFileSync(join(lists, 'todo'), 'task\n');

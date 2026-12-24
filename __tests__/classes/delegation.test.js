@@ -6,7 +6,7 @@ import { expectBehavior } from '../helpers.js';
 // resolves through the context's override table, an override or a redeclared cell
 // being a callback to the block that sent it. A middle block resolves a callback for
 // its extender or passes it on. `T.f()` named explicitly runs as the parent.
-// See notes/plover-extend-and-as-2026-11-20.md ("as: a delegated call", "Grandparents").
+// See notes/wire-extend-and-as-2026-11-20.md ("as: a delegated call", "Grandparents").
 
 const levels = `
   @T = () -> *{} ^ {

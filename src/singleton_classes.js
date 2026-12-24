@@ -2,7 +2,7 @@ import { returnShapes } from './return_shapes.js';
 import { isUnion } from './type_enc.js';
 import { typeText } from './codegen/enc_names.js';
 import { readDocument } from './service_doc.js';
-import { _plover_quote as quoteToken } from './codegen/plover_tokens.js';
+import { _addr_quote as quoteToken } from './codegen/wire_tokens.js';
 import { wireLabel as wireLabelOf } from './codegen/wire_labels.js';
 import { lowerActorValues } from './actor_values.js';
 // Class singletons: a class whose class block holds members of its own.
@@ -257,7 +257,7 @@ export function lowerSingletonClasses(actors, types = [], { fileKind = 'singleto
 // (and `A::x` in the block) is the same read: the parent's cell, whatever the block
 // redeclares. The cells a block inherits are its `forwardCells`: it answers them for
 // its own family and its extenders, by forwarding them to its base.
-// See notes/plover-extend-and-as-2026-11-20.md ("$extend", "In Brevity").
+// See notes/wire-extend-and-as-2026-11-20.md ("$extend", "In Brevity").
 export function lowerInheritedBlockCells(actors) {
   const byName = new Map(actors.filter(a => a.name).map(a => [a.name, a]));
   const shownName = (a) => (a.sourceName ?? a.name ?? '').replace(/^@/, '').replace(/__pub$/, '').replace(/[!.]$/, '');
@@ -364,7 +364,7 @@ export function lowerInheritedBlockCells(actors) {
 // the doc's `^ { … }` section (public and `~` protected members), so a block extending
 // it is lowered as for a local parent; then the placeholders go, and what the child
 // needs of its parent is kept on its block (`remoteBase`). Nothing is generated for
-// them. See notes/plover-extend-and-as-2026-11-20.md.
+// them. See notes/wire-extend-and-as-2026-11-20.md.
 export function addRemoteParents(actors, dependencies, remotes) {
   const stubs = [];
   if (!remotes?.length) return stubs;
@@ -490,7 +490,7 @@ export function replyTy(fn) {
   return named.length ? [...pos, Object.fromEntries(named.map(x => [x.name, text(x)]))] : pos;
 }
 
-// Delegation (notes/plover-extend-and-as-2026-11-20.md, "as: a delegated call"): a class
+// Delegation (notes/wire-extend-and-as-2026-11-20.md, "as: a delegated call"): a class
 // block's functions aren't copied into the blocks that extend it. A block's call of a
 // function it inherits is a delegated call to its base (`inheritedCall`: 'late', or
 // 'direct' for `super` / `base::h()`, which skips the block's own overrides); a call

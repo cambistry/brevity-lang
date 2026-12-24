@@ -20,7 +20,7 @@ Meaning:
 - `"/services/db"` is the dependency path.
 - `DB` is the local alias used in source.
 - `/services/db`'s service document, supplied by the host, is the interface: here, `lookup (key: Text) -> (value: Text)`.
-- `DB.lookup(:key)` sends a Plover message to `"/services/db"` with op `lookup`.
+- `DB.lookup(:key)` sends a Wire message to `"/services/db"` with op `lookup`.
 
 ## Tested Behavior
 

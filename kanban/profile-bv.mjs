@@ -10,7 +10,7 @@
 //   node kanban/profile-bv.mjs [--target <t>] [--load <n>] [--keys <n>] [--top <n>] [<.kanban>]
 //
 //   --target <t> the language the board's actors are built in: js (default), erlang or rust
-//                (plover/README.md). Built first, timed apart from the first paint. On erlang
+//                (wire/README.md). Built first, timed apart from the first paint. On erlang
 //                and rust the CPU and its profile are the host's alone: the actors run in
 //                processes of their own.
 //   --load <n>   n busy processes beside the board, as a test run's workers are (default 0)
@@ -26,7 +26,7 @@ import { cpus, tmpdir } from 'os';
 import { dirname, join, relative } from 'path';
 import { fileURLToPath } from 'url';
 import { Session } from 'inspector/promises';
-import { appOf, build, start, TARGETS } from '../plover/host.mjs';
+import { appOf, build, start, TARGETS } from '../wire/host.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -63,7 +63,7 @@ if (!existsSync(join(kanban, 'tickets'))) {
 const root = mkdtempSync(join(tmpdir(), 'profile-bv-'));
 const app = join(root, 'kanban', 'bv');
 mkdirSync(app, { recursive: true });
-cpSync(join(repo, 'kanban', 'bv'), app, { recursive: true, filter: (s) => !/__tests__|\.plover-build|\.scratch/.test(s) });
+cpSync(join(repo, 'kanban', 'bv'), app, { recursive: true, filter: (s) => !/__tests__|\.wire-build|\.scratch/.test(s) });
 cpSync(join(repo, 'kanban', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 for (const d of ['lists', 'tickets', 'claims', 'columns']) {
   if (existsSync(join(kanban, d))) cpSync(join(kanban, d), join(root, '.kanban', d), { recursive: true });
@@ -194,7 +194,7 @@ const kindOf = ({ functionName: f, url }) => {
   if (/^_bv_list_|^_List|^_L_/.test(f)) return 'List operations';
   if (/^_bv_eq$/.test(f)) return 'equality';
   if (/build\.mjs/.test(url)) return 'the board\'s own code';
-  if (/\/plover\/|\/system\//.test(url)) return 'plover host';
+  if (/\/wire\/|\/system\//.test(url)) return 'wire host';
   return 'node';
 };
 const byKind = new Map();
@@ -207,7 +207,7 @@ for (const [id, us] of own) {
   const k = kindOf(cf);
   byKind.set(k, (byKind.get(k) ?? 0) + us);
   // A built actor by its source file; its line is the generated code's.
-  const file = cf.url.replace(/\?.*$/, '').replace(/^.*\/kanban\/bv\//, '').replace(/^\.plover-build\/(.*)\.build\/build\.mjs$/, '$1 (built)');
+  const file = cf.url.replace(/\?.*$/, '').replace(/^.*\/kanban\/bv\//, '').replace(/^\.wire-build\/(.*)\.build\/build\.mjs$/, '$1 (built)');
   const where = `${cf.functionName || '(anonymous)'}  ${file}:${cf.lineNumber + 1}`;
   byFunction.set(where, (byFunction.get(where) ?? 0) + us);
 }

@@ -121,16 +121,16 @@ describe('the scan', () => {
     const source = `
       function genCall(c) {
         const { outerLevel } = c;
-        return c.outerFnCall ? c.plover.address + outerLevel : c.ty;
+        return c.outerFnCall ? c.wireCall.address + outerLevel : c.ty;
       }
-      const genBind = (s) => s.declares.ty + (s.declared ? 1 : 0) + s.plover.get(s.name);
+      const genBind = (s) => s.declares.ty + (s.declared ? 1 : 0) + s.wireCall.get(s.name);
     `;
     expect(placesIn(source, file)).toEqual([
       { fn: 'genCall', kind: 'read:outerLevel', n: 1 },
       { fn: 'genCall', kind: 'read:outerFnCall', n: 1 },
       { fn: 'genCall', kind: 'read:address', n: 1 },
-      { fn: 'genCall', kind: 'read:plover', n: 1 },
-      { fn: 'genBind', kind: 'read:plover', n: 1 },
+      { fn: 'genCall', kind: 'read:wireCall', n: 1 },
+      { fn: 'genBind', kind: 'read:wireCall', n: 1 },
     ]);
   });
 

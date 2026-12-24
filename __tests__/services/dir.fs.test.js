@@ -1,11 +1,11 @@
 import { createActor } from '../helpers.js';
-import { document as DIR } from '../../plover/dir.mjs';
+import { document as DIR } from '../../wire/dir.mjs';
 
 // `Dir` is a service of the host beside `File` (notes/dir-names-entries-and-path-2026-12-01.md):
 // `Dir[C](glob)` asks the host for the collection of files the glob names. Its entry
 // `ds[k]` is the File at `Dir:N:[k]`, read and written as C; `names` and `path` are the
-// Dir's own. The host is played here by the test, with Dir's own document; plover's is
-// tested in __tests__/plover/files. Each target only sends the messages.
+// Dir's own. The host is played here by the test, with Dir's own document; wire's is
+// tested in __tests__/wire/files. Each target only sends the messages.
 
 const script = `
   use Dir

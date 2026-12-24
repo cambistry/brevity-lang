@@ -15,7 +15,7 @@ This split lets a host inspect dependencies, resolve remote service documents, a
 - [`interface.test.js`](interface.test.js): public handler signatures, silent functions, overloads, optional args, private helper exclusion.
 - [`actor_interface.test.js`](actor_interface.test.js): public class signatures and the actor method surfaces they produce.
 - [`subclass_interface.test.js`](subclass_interface.test.js): subclass class surfaces, parent spreads, multi-parent rendering (`C A ^ B ^ (c: Integer) -> *{ … }`).
-- [`dependency_injection.test.js`](dependency_injection.test.js): file-level dependency declarations and outgoing Plover messages.
+- [`dependency_injection.test.js`](dependency_injection.test.js): file-level dependency declarations and outgoing Wire messages.
 - [`interface_notation.test.js`](interface_notation.test.js): service-document entry forms, invalid forms, props and cells, constructor profiles in source.
 
 ## Service Document Notation

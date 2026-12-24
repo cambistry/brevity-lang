@@ -43,7 +43,7 @@ Box = *(value Integer)(:from) { … }       // a constructor reads its $new's fr
 
 ## Why this form
 
-- **Brevity is bound to Plover on purpose.** A change to the envelope is a language change, and
+- **Brevity is bound to Wire on purpose.** A change to the envelope is a language change, and
   that's intended. The group can open further fields, up to the whole message, without a new form.
 - **Rejected: a reserved `%m` param.** `%` is modulo and the prefix of wire wrapper keys (`%t`).
   A param the caller never passes would also leak into the published signature.

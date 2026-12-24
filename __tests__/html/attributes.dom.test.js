@@ -10,10 +10,10 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 //   Q1: Does a real DOM element get the right literal attribute in the browser?
 //       → loadPage + page.evaluate() via Playwright.
 //
-//   Q2: Does the Plover message encode non-reactive attrs as bare values in the
+//   Q2: Does the Wire message encode non-reactive attrs as bare values in the
 //       wire `attrs` field? → compileActor / expectEmission.
 //
-//   Q3: Does the Plover message encode reactive attrs as closure addresses?
+//   Q3: Does the Wire message encode reactive attrs as closure addresses?
 //       → compileActor / expectEmission.
 //
 //   Q4: Does subscribing to a reactive attr closure return the current value,

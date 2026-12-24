@@ -16,7 +16,7 @@ import { tokenize } from '../../lexer.js';
 import { parse } from '../../parser.js';
 import { codegen as jsCodegen } from '../javascript/classes.js';
 import { start } from './runtime.js';
-import { _plover_quote as quote, _plover_resolve as resolve, _plover_map_bracketed as mapBracketed } from '../plover_tokens.js';
+import { _addr_quote as quote, _addr_resolve as resolve, _addr_map_bracketed as mapBracketed } from '../wire_tokens.js';
 import { runExtractPasses } from '../../extract_passes.js';
 import { withInstanceTypes } from '../../type_enc.js';
 import { collectWarnings } from '../../warnings.js';
@@ -73,7 +73,7 @@ async function compileAndLoad(source, compileOptions = {}) {
 //
 // The harness is the global boundary for each spawned actor: the node that
 // replaces the leading `:` (self) with the actor's own address, `selfAddr` (see
-// notes/plover-colon-separator-2026-11-14.md):
+// notes/wire-colon-separator-2026-11-14.md):
 //
 //   - Payload `#<:x>` → `#<selfAddr:x>`; self `#<:>` → `#<selfAddr>`.
 //   - `ty` has no brackets: a relative tag (`:`, `:Box`, `:Point`) is

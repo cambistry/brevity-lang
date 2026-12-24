@@ -506,7 +506,7 @@ export function lowerSuperCalls(actors, chain) {
       lowered.set(s.expr, binds);
       // A parent in another file: its layer is an actor there, built by \`$new\` with
       // \`as\`, which runs its constructor; this line waits for it
-      // (notes/plover-extend-and-as-2026-11-20.md, "Instance layers").
+      // (notes/wire-extend-and-as-2026-11-20.md, "Instance layers").
       if (P.remoteStub) {
         const byParam = new Map(view.params.map(p => [p.name, p]));
         const passed = binds.map(b => {

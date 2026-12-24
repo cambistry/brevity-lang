@@ -19,7 +19,7 @@ n Integer = One()
 t Text = One()
 ```
 
-## Plover Message Form
+## Wire Message Form
 
 File-level actors can respond to type projection messages:
 

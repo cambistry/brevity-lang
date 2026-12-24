@@ -4,7 +4,7 @@ import { expectLocalAndRemote, compileLocalAndRemote } from '../helpers.js';
 // the child's code the same in both. Class blocks (`V = K ^ { … }`) and instance
 // layers (`U = T ^ (…) -> *{ super(…) … }`): overrides, a redeclared cell, `super`,
 // `base::`, a parent named explicitly, two parents, a parent class with a block. See
-// notes/plover-extend-and-as-2026-11-20.md ("The semantics are layers, local parents
+// notes/wire-extend-and-as-2026-11-20.md ("The semantics are layers, local parents
 // included").
 
 const parents = `

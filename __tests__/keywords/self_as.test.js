@@ -299,7 +299,7 @@ describe('as clauses', () => {
   });
 });
 
-// ── Plover message protocol: { $as: Type }, tagged Type ─────────────────────
+// ── Wire message protocol: { $as: Type }, tagged Type ─────────────────────
 
 // One script for both file-level describes with typed clauses.
 const fileLevel = `

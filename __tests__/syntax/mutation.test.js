@@ -192,6 +192,7 @@ function accepted(m, outcome, src) {
     if (m.kind === 'insert' && m.stray === '->' && ['LBRACE', 'STAR'].includes(m.type)) return '`->` before a body is optional';
     if (m.kind === 'delete' && m.type === '->' && (n === 'LBRACE' || n === 'LPAREN' || n === 'STAR')) return '`->` before a body or a signature\'s returns is optional';
     if (m.kind === 'delete' && m.type === 'KEYWORD' && m.text === 'return') return n === 'SIGIL' ? 'a sigil tail is its reply: `:x` is `return :x`' : '`return` is optional before a tail value';
+    if (m.kind === 'delete' && m.type === 'KEYWORD' && m.text === 'catch' && n === 'HASH_IDENT') return 'a block label is its catch: `#x { … }` is `catch #x { … }` (notes/catch-2026-03-30.md, 5)';
     if (m.kind === 'delete' && m.type === 'KEYWORD' && m.text === 'self') return 'in a `!` function, a bare `return` is `return self`';
     if (m.kind === 'delete' && m.type === 'IDENT' && n === 'RBRACE' && LINE.has(p)
       && new RegExp(`(^|[\\s{;])${m.text}(\\s+[^\\n=]*)?\\s*=[^=][^\\n]*[\\n;]\\s*$`).test(src.slice(0, m.start))) return 'a bind is its left-hand side: a body ending `x = v` then `x` ends on `x = v`';

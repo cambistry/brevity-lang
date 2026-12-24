@@ -7,9 +7,9 @@ import { expectBehavior } from '../helpers.js';
 // whose head starts with a dot or `@` (`.hidden.file`, `@foreign`): only a
 // leading `:` is self. The global boundary (the node that replaces the leading
 // `:` with its own address) is the host's: see browser/address_boundary.dom.test.js.
-// See notes/plover-colon-separator-2026-11-14.md.
+// See notes/wire-colon-separator-2026-11-14.md.
 //
-// Every address here is a typed value (notes/plover-text-and-addresses-2026-11-27.md):
+// Every address here is a typed value (notes/wire-text-and-addresses-2026-11-27.md):
 // one the actor makes (`self`, `&x`), or a global one the harness sends in as an
 // arg typed as a function, which comes back out. A Text is text: a `#<` in it goes
 // out escaped (`\#<`), and no hop rewrites it.

@@ -1,8 +1,8 @@
 # The class of an address, and self-return — 2026-11-23
 
-Decided in discussion, not implemented. Supersedes, in `plover-type-encoding-2026-11-21.md`,
+Decided in discussion, not implemented. Supersedes, in `wire-type-encoding-2026-11-21.md`,
 `{ "%self": true }` and `":T:*"`; in `actors-not-classes-2026-11-18.md`, the self-return reply
-(`ty: [':']` / `['*']`); in `plover-op-chains-2026-11-15.md`, "Compiler use".
+(`ty: [':']` / `['*']`); in `wire-op-chains-2026-11-15.md`, "Compiler use".
 
 ## `*` is "the class of"
 
@@ -70,5 +70,5 @@ on the last one's result, which needs only each result's class; `a.x!(); a.y!()`
 That's how they read. `actor = Class(); actor.tweak!(123)` is two calls too, and two
 transactions.
 
-Possible future option: an Plover clause carrying several ops against one address in one
+Possible future option: an Wire clause carrying several ops against one address in one
 message.

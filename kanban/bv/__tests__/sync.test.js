@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../plover/host.mjs';
+import { appOf, start } from '../../../wire/host.mjs';
 
 // The board's sync with GitHub (kanban/bv/model/sync.bv), against repositories of its own: an
 // origin, the board's .kanban cloned from it on `kanban`, and another station's clone. What it
@@ -36,7 +36,7 @@ git(kanban, 'config', 'user.email', 't@t');
 const app = join(root, 'kanban', 'bv');
 mkdirSync(app, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.plover-build|\.scratch/.test(src) });
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
 
 const intervals = [];
 const timers = { setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {}, setTimeout, clearTimeout, now: () => Date.now() };

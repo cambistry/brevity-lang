@@ -1,5 +1,5 @@
 import { compileTree } from '../helpers.js';
-import { document as DIR } from '../../../plover/dir.mjs';
+import { document as DIR } from '../../../wire/dir.mjs';
 
 const remotes = [{ path: 'Dir', service: DIR }];
 

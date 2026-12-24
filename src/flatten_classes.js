@@ -187,7 +187,7 @@ function refusal(ast, cls, parent, plan) {
       if (!fn) { stray = `calls ${cell}.${node.method} outside a function's own statements`; return; }
       if (node.method.endsWith('!') && !writers.get(fn)) { stray = `calls ${cell}.${node.method} from a reader`; return; }
       if (node.args.some(a => !a?.positional || a.typeName || a.name !== undefined)) { stray = `calls ${cell}.${node.method} with named args`; return; }
-      if (Object.keys(node).some(k => !['type', 'object', 'method', 'args', 'plover', 'resultTypeEnc', 'loc'].includes(k))) { stray = `calls ${cell}.${node.method} in a form it doesn't know`; return; }
+      if (Object.keys(node).some(k => !['type', 'object', 'method', 'args', 'wireCall', 'resultTypeEnc', 'loc'].includes(k))) { stray = `calls ${cell}.${node.method} in a form it doesn't know`; return; }
       calls.push(node);
       for (const a of node.args) scan(a.expr, fn, seen);
       return;
@@ -273,7 +273,7 @@ function flatten(ast, cls, parent, { cell, decl, init, ctor, members, fnNames, f
   for (const call of calls) {
     const { method, args, resultTypeEnc } = call;
     for (const k of Object.keys(call)) delete call[k];
-    delete call.plover;
+    delete call.wireCall;
     Object.assign(call, { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: fnNames.get(method) }, args: args.map(a => a.expr), ...(resultTypeEnc !== undefined && { resultTypeEnc }) });
   }
   ast.actors.splice(ast.actors.indexOf(cls), 1);

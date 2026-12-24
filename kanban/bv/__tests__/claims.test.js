@@ -3,10 +3,10 @@ import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../plover/host.mjs';
+import { appOf, start } from '../../../wire/host.mjs';
 
 // The board's claims (kanban/bv/model/claims.bv, kanban/bv/system/station.mjs), as its view shows them, run by
-// plover over a .kanban of its own on a stand-in terminal, this station named by BREVITY_STATION and
+// wire over a .kanban of its own on a stand-in terminal, this station named by BREVITY_STATION and
 // the time fixed. A reversed run (the cursor) shows as «…», a carried card as […]; the rest of the
 // styling is dropped.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,7 +17,7 @@ const tickets = join(root, '.kanban', 'tickets');
 const claims = join(root, '.kanban', 'claims');
 for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.plover-build|\.scratch/.test(src) });
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
 writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\ndone    Done\n');
 // .kanban as a worktree has it: the board starts only over one.
 writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');

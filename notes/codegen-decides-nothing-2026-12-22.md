@@ -144,10 +144,10 @@ The front end settles part: `FnAddress` (`lowerFnRefReplies`), `assignClosureAdd
 | A callee holding an address or a closure, tested at run time | `genExpr` (`typeof … === 'string'`) | `genFunctionCallExpr`, `erlCallValue` (`is_binary`) | `bv_call_fn` |
 | A callee typed `Actor` is a `$new` | `genExpr` (`nameTy`) | none | `genRustExprBody` (`rustNameTy`) |
 | An overloaded constructor's clause | shared `constructor_clauses.js` `constructorClause`, called by each: an arg's type `a.ty ?? literalsType(a)`, a clause taken by `assignable` against its params' `typeEnc` | | |
-| `x.m()`: plover, chain, class member, remote, child, local instance, held | `genExpr` (`isChainReceiver`, `destructuredClasses`, `childActorVars`, `localInstanceVars`, `remoteInstanceVars`); the entry's owner (`#_wireOwn`) | `genDotCallAwait` (`isPloverAddressed`, `heldInstance`, `holdsAddress`, `refCellTypeIsSelfBearing`) | `heldInstance`, `holdsAddress`, `genRustExprBody` |
+| `x.m()`: wire, chain, class member, remote, child, local instance, held | `genExpr` (`isChainReceiver`, `destructuredClasses`, `childActorVars`, `localInstanceVars`, `remoteInstanceVars`); the entry's owner (`#_wireOwn`) | `genDotCallAwait` (`isWireAddressed`, `heldInstance`, `holdsAddress`, `refCellTypeIsSelfBearing`) | `heldInstance`, `holdsAddress`, `genRustExprBody` |
 
 The front end settles part: `outerFnCall`/`outerLevel` (outer_reads), `inheritedCall`
-(singleton_classes), `call.plover` (plover.js `lowerRemoteCalls`), `wireTarget`
+(singleton_classes), `call.wire` (wire.js `lowerRemoteCalls`), `wireTarget`
 (public_classes), `ActorValue`. A receiver's class is `the-receiver-lookups-still-matching-one-type`'s;
 what the call is, the lowered tree's. Carrier: each call node names its kind and target. Ticket:
 `the-lowered-tree-names-each-call-s-kind`.

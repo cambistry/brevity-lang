@@ -1,5 +1,5 @@
 import { createActor } from '../helpers.js';
-import { document as FILE } from '../../plover/file.mjs';
+import { document as FILE } from '../../wire/file.mjs';
 
 // `File[C](path)`: the File's address, typed with what it holds
 // (notes/file-views-and-codecs-2026-11-27.md, notes/type-view-chains-2026-11-29.md). Each use

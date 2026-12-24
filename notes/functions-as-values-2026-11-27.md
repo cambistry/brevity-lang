@@ -1,6 +1,6 @@
 # Functions as values — 2026-11-27
 
-Decided with the user on 2026-11-27. Builds on `plover-tagged-forms-2026-11-24.md` (the `['%f', sig]`
+Decided with the user on 2026-11-27. Builds on `wire-tagged-forms-2026-11-24.md` (the `['%f', sig]`
 form) and `actors-not-classes-2026-11-18.md` (an actor as a value is its address).
 
 ## A function as a value is its address

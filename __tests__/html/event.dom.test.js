@@ -2,11 +2,11 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 
 // HTML::Event exists under the HTML actor, with the full field set, and the
 // HTML actor emits it on a real native DOM event. Everything here is driven
-// directly against the HTML / document Plover actors — no brevity source, no
+// directly against the HTML / document Wire actors — no brevity source, no
 // inline on* handler syntax:
 //
 //   1. construct an element via `$new`, wiring its on<event> to the test's own
-//      Plover address (so the emitted event routes back to us);
+//      Wire address (so the emitted event routes back to us);
 //   2. append it to the document body;
 //   3. fire a real event through the JS test framework (dispatchEvent);
 //   4. inspect the HTML::Event value the HTML actor delivered.
@@ -26,7 +26,7 @@ const GENERIC_FIELDS = [
   'default_prevented', 'is_trusted', 'time_stamp',
 ];
 
-// Synthesize an element + on<event> wiring over Plover, fire a real DOM event, and
+// Synthesize an element + on<event> wiring over Wire, fire a real DOM event, and
 // return the HTML::Event message(s) the HTML actor routed to our address.
 //   on      — the attribute that wires the handler (e.g. 'onclick', 'onkeydown')
 //   tag     — the element to construct (default 'button')

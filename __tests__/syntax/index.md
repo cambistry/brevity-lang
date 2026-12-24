@@ -83,7 +83,7 @@ use Remote = "Remote"
 end @fetch
 ```
 
-The call to `Remote.get(:url)` is source-level syntax for a typed Plover message to the declared dependency.
+The call to `Remote.get(:url)` is source-level syntax for a typed Wire message to the declared dependency.
 
 In value position, `use("source")` is the same dependency, bound by an ordinary `=` and scoped where it's written, so it works in inner scopes too:
 

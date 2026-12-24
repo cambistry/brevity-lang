@@ -5,7 +5,7 @@ import { expectBehavior, createActor, expectActorBehavior } from '../helpers.js'
 //
 //   use Svc = "./svc"      Svc.n()   →  to: './svc'
 //
-// The local name only binds. A source is one Plover token, so a source holding a
+// The local name only binds. A source is one Wire token, so a source holding a
 // `:` goes on the wire quoted: 'a:./b'. `to` is always a bare address; only an
 // address inside a payload is bracketed, `#<./svc>`.
 // ═══════════════════════════════════════════════════════════════════════════════

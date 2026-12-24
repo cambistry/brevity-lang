@@ -1,5 +1,5 @@
 import { createActor } from '../helpers.js';
-import { document as FILE } from '../../plover/file.mjs';
+import { document as FILE } from '../../wire/file.mjs';
 
 // A File read as Text in a lambda's body reads it, as in a handler: one the lambda makes, called
 // in place or bound to a name, and one it captures. The host is played by the test.

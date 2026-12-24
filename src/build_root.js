@@ -1,7 +1,7 @@
 // Where builds are kept, for every checkout of the repo: `.cache/` in the main checkout (untracked,
 // gitignored), found from any worktree through git's common directory, so a worktree made any way
-// shares it. It holds the rust binaries the tests and plover build (`rust/cache`,
-// __tests__/rust-cache.js, plover/kept_builds.mjs) and the workspaces the targets' runners build in
+// shares it. It holds the rust binaries the tests and wire build (`rust/cache`,
+// __tests__/rust-cache.js, wire/kept_builds.mjs) and the workspaces the targets' runners build in
 // (`rust/w<id>`, `erlang/w<id>`). A jest worker's workspace (a numeric id) is one for every
 // checkout: every jest run holds the machine's test lock (__tests__/test_lock.js), so no two use it
 // at once. A runner's outside jest (a review's probe, `report:shapes`) takes no lock, so its

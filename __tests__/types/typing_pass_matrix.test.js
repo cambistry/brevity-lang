@@ -6,7 +6,7 @@ import { READS, shapes, source, wanted } from './reply_shapes.js';
 // The typing pass's reply (src/typing.js, notes/typed-tree-2026-12-09.md) of each shape of the
 // reply-shape matrix (./reply_shapes.js), in every place: its function's `replyTy`, one entry
 // collapsed, admits the `ty` the read is written to reply. A static type admits a value's tag
-// (notes/plover-list-tags-2026-12-10.md): the same, `Anything`, `Actor` an instance's (one of the
+// (notes/wire-list-tags-2026-12-10.md): the same, `Anything`, `Actor` an instance's (one of the
 // file's `instances`), a union one of whose members does, `Tuple` any tuple, a List type each element's tag by position, a tuple or names entry by entry.
 const admits = (s, w, instances) => {
   if (JSON.stringify(s) === JSON.stringify(w) || s === 'Anything' || (s === 'Actor' && instances.has(w))) return true;

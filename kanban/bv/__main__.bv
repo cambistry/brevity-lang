@@ -2216,11 +2216,11 @@ print! = (only List[Text]) -> {
 }
 
 ------------------------------------------------------------------------
-`plover run kanban/bv <board> [--print [status…] | --watch [status…]]`:
+`wire run kanban/bv <board> [--print [status…] | --watch [status…]]`:
 without a board, how to run it, and the end.
 ------------------------------------------------------------------------
 usage! = {
-  Process.error(text: "usage: plover run kanban/bv <board> [--print [status...] | --watch [status...]]\n")...
+  Process.error(text: "usage: wire run kanban/bv <board> [--print [status...] | --watch [status...]]\n")...
   Process.exit(code: 2)...
 }
 

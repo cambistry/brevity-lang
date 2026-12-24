@@ -2,7 +2,7 @@ import { extract } from '../../index.js';
 
 // A file's types are its service document's `types`, each an entry list: positional
 // fields as items, named ones in an object after them
-// (notes/plover-type-encoding-2026-11-21.md, notes/positional-type-fields-2026-11-26.md).
+// (notes/wire-type-encoding-2026-11-21.md, notes/positional-type-fields-2026-11-26.md).
 // Named fields' names are part of the contract.
 
 describe('type interface — the document\'s types', () => {

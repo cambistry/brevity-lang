@@ -1,7 +1,7 @@
 # Cells as actors: the ordering rule — 2026-11-11
 
 **Proposal.** Decided so far: **T3** (2026-11-11), **deferred**. T3's token is in effect a
-transaction context, and cross-actor transactions are an Plover feature: the token, its
+transaction context, and cross-actor transactions are an Wire feature: the token, its
 propagation, deadlock handling and atomicity are to be decided there first, as one
 mechanism or two (a call chain, `tx`). Until then turns stay T2 and nothing here is
 implemented. This answers the open questions in `refs-via-self-send-2026-04-09.md`
@@ -134,7 +134,7 @@ is at the edges:
 
 ## Open
 
-- **One mechanism or two:** the call chain and transactions (`tx`), decided with Plover.
+- **One mechanism or two:** the call chain and transactions (`tx`), decided with Wire.
 - **The wire field's name**, and whether tokens are nonces or something derived.
 - **Subscriptions under rule 3.** Is a notification from a cell to a subscriber outside
   traffic for the subscriber, held until its turn ends? Probably yes; it's a message

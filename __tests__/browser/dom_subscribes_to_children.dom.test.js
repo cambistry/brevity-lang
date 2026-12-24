@@ -12,7 +12,7 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 //     `$sub` to the address; subsequent `re` replies update the text
 //     node.
 //
-// The discriminator is the `#<…>` delimiter itself (per the Plover address
+// The discriminator is the `#<…>` delimiter itself (per the Wire address
 // convention), not ty or any out-of-band hint.
 // ═══════════════════════════════════════════════════════════════════════════════
 

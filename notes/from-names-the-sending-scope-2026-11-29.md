@@ -30,7 +30,7 @@ construction), `:Class:ID:Sub:ID:fn`.
 - **`#` names go on the wire in `from`.** Replying to a private function isn't calling it.
 - **An instance's ID is made when `new` is called,** before its constructor runs, so its
   construction sends from the bare instance address, `:Class:ID`. A layer its `super()` builds
-  reaches it there, by `as`, while it's built (`plover-extend-and-as-2026-11-20.md`).
+  reaches it there, by `as`, while it's built (`wire-extend-and-as-2026-11-20.md`).
 - **Forwarding doesn't re-scope:** in `@a = -> #b()`, the calls `#b` makes come from `:#b`.
 
 ## Replies

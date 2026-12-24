@@ -2,12 +2,12 @@
 
 Decided in discussion. Builds on `file-views-and-codecs-2026-11-27.md` ("What runs where": File
 and Dir are host actors; views are the program's), `board-host-2026-11-27.md` as revised by the
-plover decisions in `a-thin-node-host-for-compiled-programs`, and `a-use-path-names-an-actor-not-its-file`.
+wire decisions in `a-thin-node-host-for-compiled-programs`, and `a-use-path-names-an-actor-not-its-file`.
 Settles where File and Dir come from, which those left open.
 
 ## Built into the host, as HTML is into the browser
 
-`File` and `Dir` are services the host itself provides: plover on Node, and whatever host a program
+`File` and `Dir` are services the host itself provides: wire on Node, and whatever host a program
 runs under elsewhere. They are not in the language, not a package, and not a module an app ships
 beside its root.
 
@@ -25,7 +25,7 @@ them (the browser: `the-browser-refuses-file-and-dir`).
 
 ## Every actor uses them, not only Brevity
 
-An actor beside an app (a `.mjs` module, `plover/host.mjs`) reads and writes files through the
+An actor beside an app (a `.mjs` module, `wire/host.mjs`) reads and writes files through the
 host's `File` and `Dir`, by messages to them, never through Node's `fs` directly. So each path has
 one representative (`every-file-on-one-path-reaches-one-representative`), which serialises the
 writes that pass through it and checks versions, whoever the writer is.
@@ -50,7 +50,7 @@ yet.
 
 ## The build folder holds no state
 
-`.plover-build/` is disposable: it can be deleted whole. A cache may live there; state an app keeps
+`.wire-build/` is disposable: it can be deleted whole. A cache may live there; state an app keeps
 does not.
 
 ## A config file is read as Text

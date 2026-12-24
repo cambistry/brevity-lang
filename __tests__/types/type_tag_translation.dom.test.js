@@ -6,12 +6,12 @@ import { compileActor } from '../helpers.js';
 // `#<…>`. A tag that starts with `:` is relative (`:Point`, `:Box`, `:`
 // alone for "my class"); a parent puts its child in after the `:`, and the
 // global boundary replaces the leading `:` with its own address. Any other tag
-// is global (`Integer`, `main:Point`) and is left alone. This is the Plover
+// is global (`Integer`, `main:Point`) and is left alone. This is the Wire
 // convention for addresses too.
 //
 // This exercises the browser harness's parent-layer translation
 // (rewriteLocalAddresses in src/codegen/browser/brevity.js). rust/erlang emit
-// the same local form but defer translation to their external Plover host.
+// the same local form but defer translation to their external Wire host.
 // See notes/at-sigil-internal-and-quoted-names-2026-11-12.md.
 
 async function forwardingActor(selfAddr) {

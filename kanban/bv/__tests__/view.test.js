@@ -3,9 +3,9 @@ import { appendFileSync, cpSync, existsSync, mkdtempSync, mkdirSync, readFileSyn
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../plover/host.mjs';
+import { appOf, start } from '../../../wire/host.mjs';
 
-// The board's view, its root (kanban/bv/__main__.bv), run by plover over a .kanban of
+// The board's view, its root (kanban/bv/__main__.bv), run by wire over a .kanban of
 // its own, on a stand-in terminal: what it paints, as the screen's lines. A reversed run (the
 // cursor) shows as «…», a carried card as […] and the card under the pointer (grey) as {…}, to
 // their full width; bold and dim are dropped.
@@ -18,7 +18,7 @@ mkdirSync(app, { recursive: true });
 mkdirSync(lists, { recursive: true });
 mkdirSync(tickets, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.plover-build|\.scratch/.test(src) });
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
 writeFileSync(join(root, '.kanban', 'columns'), 'ideas   Ideas\ntodo    To Do\ndone    Done\n');
 // .kanban as a worktree has it: the board starts only over one.
 writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');

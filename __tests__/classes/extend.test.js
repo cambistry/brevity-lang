@@ -5,7 +5,7 @@ import { expectBehavior } from '../helpers.js';
 // A cell it redeclares is its own. An actor of the extending class reaches an
 // inherited cell through its own class's block, which forwards it. The parent block
 // accepts a `~` op only from a recorded extender, and records only a table of names
-// it declares. See notes/plover-extend-and-as-2026-11-20.md ("$extend", "In Brevity").
+// it declares. See notes/wire-extend-and-as-2026-11-20.md ("$extend", "In Brevity").
 
 const blocks = `
   @A = () -> *{} ^ {

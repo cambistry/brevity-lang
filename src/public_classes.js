@@ -15,7 +15,7 @@ import { FILE_CLASS } from './singleton_classes.js';
 import { typed } from './typing.js';
 import { lowerConstructionChains } from './chains.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX as PUBLIC_SUFFIX } from './subclass.js';
-import { _plover_join as joinAddress, _plover_quote as quoteToken, _plover_split as splitAddress } from './codegen/plover_tokens.js';
+import { _addr_join as joinAddress, _addr_quote as quoteToken, _addr_split as splitAddress } from './codegen/wire_tokens.js';
 import { declaredBind, undeclaredBind } from './ast.js';
 
 // A constructor entry as the document of what it constructs.

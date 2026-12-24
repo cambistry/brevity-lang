@@ -1,5 +1,5 @@
 import { createActor } from '../helpers.js';
-import { document as DIR } from '../../plover/dir.mjs';
+import { document as DIR } from '../../wire/dir.mjs';
 
 // A Dir's entry, `ds[k]`, is a File of the Dir's type, so a chain through its views reads
 // and writes as on a File of that type (notes/type-view-chains-2026-11-29.md): a read reads

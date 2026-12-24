@@ -1,10 +1,10 @@
 # Marshal / Lifecycle
 
-LLM orientation: this directory tests Plover lifecycle messages for actor state. Use it when describing capture, hydrate, snapshots, and clone behavior.
+LLM orientation: this directory tests Wire lifecycle messages for actor state. Use it when describing capture, hydrate, snapshots, and clone behavior.
 
 ## Capture
 
-Capture is a Plover lifecycle message:
+Capture is a Wire lifecycle message:
 
 ```json
 { "id": "1", "cam": "capture", "fr": "parent" }
@@ -30,7 +30,7 @@ Capture reflects current state after mutation.
 
 ## Hydrate
 
-Hydrate restores state through Plover:
+Hydrate restores state through Wire:
 
 ```json
 { "id": "2", "cam": [{ "~count": 5 }, "hydrate"], "fr": "parent" }
@@ -57,7 +57,7 @@ Function cells also round-trip: a captured `*Function` address restores the curr
 
 ## LLM Rules
 
-- Describe capture/hydrate as Plover lifecycle traffic.
+- Describe capture/hydrate as Wire lifecycle traffic.
 - Use `cam: "capture"` and `cam: [snapshot, "hydrate"]` in wire examples.
 - Show hydrate ack as `re: "hydrate"`.
 - Treat snapshots as actor state, not as source code.

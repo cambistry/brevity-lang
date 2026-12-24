@@ -1,7 +1,7 @@
 # Open turns in practice — 2026-12-05
 
 An observation, not a decision. Builds on `cells-as-actors-ordering-2026-11-11.md`: turns are
-open (T2) until T3 is taken up with Plover's transaction context. That note weighs T2 in the
+open (T2) until T3 is taken up with Wire's transaction context. That note weighs T2 in the
 abstract ("`n <- n + 1` around one [await] isn't atomic"). The bv board, the first program of
 any size, shows what T2 costs in practice.
 

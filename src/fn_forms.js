@@ -1,4 +1,4 @@
-// A function's type, the service document's signature form (notes/plover-tagged-forms-2026-11-24.md):
+// A function's type, the service document's signature form (notes/wire-tagged-forms-2026-11-24.md):
 // \`["%f", { args, re, writes }]\`; as a value, each of its clauses' (\`fnValueForm\`). Decided once
 // for each function, in the front end's last step (src/carried_ty.js tagFunctions).
 import { returnShapes } from './return_shapes.js';

@@ -185,7 +185,7 @@ An actor's state can be asked for and put back. `capture` replies with a snapsho
 ```
 
 Capture one actor and hydrate two new ones, and you have two independent copies that go their own
-ways from the same moment.
+ways from the same moment. See [Marshal / Lifecycle](../__tests__/marshal/index.md).
 
 ## Testing is an envelope
 
@@ -196,7 +196,8 @@ anything else would send. A few test-only envelopes read and set state directly:
 { "id": "1", "test": { "get": "~count" }, "fr": "t" }
 ```
 
-They pass the same checks as any other: arguments still need their `ty`.
+They pass the same checks as any other: arguments still need their `ty`. See
+[Wire test messages](../__tests__/cam_test/index.md).
 
 ## Every runtime boundary is an actor boundary
 
@@ -209,7 +210,7 @@ each speaks Wire.
 - Foreign code joins by behaving like an actor.
 
 So Wire is also a foreign-function interface. Calling into another language isn't an escape from
-the model; it's one more actor boundary.
+the model; it's one more actor boundary. See [Wire / Interop](../__tests__/cam/index.md).
 
 ## What Wire doesn't claim
 
@@ -227,3 +228,5 @@ tuple.
 
 - [Values and actors](./VALUES_AND_ACTORS.md): what travels by copy, and what by address.
 - [Brevity in one sitting](../LANGUAGE_OVERVIEW.md): a language that speaks Wire.
+- [Wire / Interop](../__tests__/cam/index.md), [Remote actors](../__tests__/cam/remote_instance.md),
+  [Function subscriptions](../__tests__/functions/subscribe.md).

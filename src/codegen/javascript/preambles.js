@@ -1,6 +1,6 @@
 import { _bv_eq } from './runtime/equality.js';
 import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_arm, _bv_cap_key, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_scalar_map, _bv_message_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_own_tags, _bv_out_args, _bv_op_tys, _bv_named_list, _bv_cell, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple, _bv_out, _bv_op_in, _bv_op_out, _bv_blob_b64, _bv_blob_unb64, _bv_b64_ok, _bv_bad_blob } from './runtime/wire.js';
-import { PLOVER_TOKENS_PREAMBLE } from '../plover_tokens.js';
+import { WIRE_TOKENS_PREAMBLE } from '../wire_tokens.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
 // JS module is unit-testable; the preamble emission below is just the same
@@ -67,7 +67,7 @@ export const WIRE_PREAMBLE = [
   _bv_cap_key.toString(),
   _bv_new_reply_addr.toString(),
   _bv_write_of.toString(),
-  PLOVER_TOKENS_PREAMBLE,
+  WIRE_TOKENS_PREAMBLE,
 ].join('\n');
 
 export const LIST_PREAMBLE = `const _List = {
@@ -603,7 +603,7 @@ const _bvFirst = (re) => {
 };
 // A number off a message, by its tag: an Integer a BigInt, a Decimal a BvDecimal, a Float a
 // Number. Its tag says its kind, as its lexeme does on the wire
-// (notes/plover-untagged-scalars-2026-12-09.md).
+// (notes/wire-untagged-scalars-2026-12-09.md).
 // An actor held by its address, a remote one's (notes/typed-tree-target-values-2026-12-15.md): its
 // bracketed address and its tag, apart from a Text. Told by \`Symbol.for\`'s mark, the same in every
 // module; on the wire, its address (_bv_sorted).
@@ -725,8 +725,8 @@ const _bvTyOf = (v, m) => {
   const shape = () => BvObject.shapeTy(Array.isArray(v) || (Array.isArray(v.positional) && 'named' in v) ? BvObject.pack(v) : BvObject.shaped(v, true));
   if (hit) return hit[1];
   // A List carries the List form, never its elements' tags alone: a plain list of tags is a
-  // tuple's (notes/plover-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
-  // its own (notes/plover-list-tags-2026-12-10.md).
+  // tuple's (notes/wire-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
+  // its own (notes/wire-list-tags-2026-12-10.md).
   if (k === 'List') {
     const el = m.filter(e => e[0] !== 'List');
     return _bv_list_tag(_bv_items(v).map(x => _bvTyOf(x, el)));
@@ -796,7 +796,7 @@ function _bvAsTry(v, d) {
     return _BV_AS_NO;
   }
   if ('l' in d) {
-    // null is no List: the empty List is \`[]\` (notes/plover-list-tags-2026-12-10.md).
+    // null is no List: the empty List is \`[]\` (notes/wire-list-tags-2026-12-10.md).
     if (v === null || v === undefined) return _BV_AS_NO;
     let items;
     if (Array.isArray(v)) items = v;
@@ -886,7 +886,7 @@ function _bvLocalId() { return '.' + (++_BV_LOCAL_IDS.n); }
 // An arg list's named ones, marked where the program builds them: what says a message's last
 // value is them, so its tags say so (notes/untyped-messages-are-suspect-2026-11-27.md).
 const _BV_NAMED_ARGS = Symbol.for('bv.namedArgs');
-// \`$extend\`'s record: the names it overrides, its block's and its instances' (notes/plover-extend-and-as-2026-11-20.md).
+// \`$extend\`'s record: the names it overrides, its block's and its instances' (notes/wire-extend-and-as-2026-11-20.md).
 const _BV_EXTEND_TAGS = { block: ['%t', 'List', ['Text']], instance: ['%t', 'List', ['Text']] };
 function _bvNamedArgs(o) { Object.defineProperty(o, _BV_NAMED_ARGS, { value: true }); return o; }
 const BvObject = {
@@ -1077,9 +1077,9 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
   });
   const memberOf = (actual, expected) => {
     if (actual === expected || expected === 'Anything') return true;
-    // A tagged form (notes/plover-tagged-forms-2026-11-24.md): a union, any of its members; a generic,
+    // A tagged form (notes/wire-tagged-forms-2026-11-24.md): a union, any of its members; a generic,
     // by its name and parameters; a shape, by its entries. A value's tag is never a union
-    // (notes/plover-list-tags-2026-12-10.md).
+    // (notes/wire-list-tags-2026-12-10.md).
     if (Array.isArray(expected) && expected[0] === '%or') return expected.slice(1).some(m => memberOf(actual, m));
     if (Array.isArray(expected) && expected[0] === '%t') {
       if (!Array.isArray(actual) || actual[0] !== '%t' || !memberOf(actual[1], expected[1])) return false;

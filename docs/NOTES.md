@@ -5,7 +5,7 @@ The `notes/` directory is a design journal for Brevity. It records decisions, op
 Use these notes as context, not as final specification. For current public orientation, start with:
 
 - [README](../README.md)
-- [Plover](./PLOVER.md)
+- [Wire](./Wire.md)
 - [Language Overview](../LANGUAGE_OVERVIEW.md)
 - [Writing Brevity Quickly](./LLM_WRITING_BREVITY.md)
 - [Syntax Crib](./SYNTAX_CRIB.md)

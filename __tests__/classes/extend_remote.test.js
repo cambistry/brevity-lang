@@ -6,7 +6,7 @@ import { extract } from '../../index.js';
 // compiles against the parent's published extension doc, registers with `$extend`,
 // delegates with `as`, and answers the parent's callbacks; the parent records its
 // extenders and runs its code for them, calling back for their overrides. One test runs
-// the two together. See notes/plover-extend-and-as-2026-11-20.md and
+// the two together. See notes/wire-extend-and-as-2026-11-20.md and
 // notes/remote-superclass-2026-11-16.md.
 
 const DOC = {

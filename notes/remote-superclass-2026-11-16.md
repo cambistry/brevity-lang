@@ -27,7 +27,7 @@ one, perhaps on another node, behind a trust boundary. By visibility:
 - **Public members:** a message. Nothing new.
 - **Private members:** never reachable from a subclass, local or not. Nothing new.
 - **Protected (bare) members:** the subclass reads, writes and overrides them, and the parent's
-  code sees the overrides. Across actors this needs an Plover standard, and an answer to the
+  code sees the overrides. Across actors this needs an Wire standard, and an answer to the
   authority question below.
 
 ## What this builds on
@@ -159,11 +159,11 @@ one, except for timing and the parent's availability.
 
 ## Open questions
 
-> **Partly answered (2026-11-20):** `plover-extend-and-as-2026-11-20.md` decides the protocol for
+> **Partly answered (2026-11-20):** `wire-extend-and-as-2026-11-20.md` decides the protocol for
 > one parent layer: `$extend` carrying the child's override table, `from` as identity (no facet
 > address), and `as` marking a delegated call. Grandparents, policy and instance layers stay open.
 
-- **Plover:** how a message says "run this as X" (a self or acting-as header beside `to` and
+- **Wire:** how a message says "run this as X" (a self or acting-as header beside `to` and
   `from`). `from-names-calling-scope-2026-11-14.md` is nearby but different: `from` says where a
   reply goes, this says whose definitions win.
 - **Default policy:** extensible by default, like Java's non-final classes, or sealed by default

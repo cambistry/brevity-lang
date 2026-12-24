@@ -3,15 +3,15 @@ import { cpSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } fr
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../plover/host.mjs';
+import { appOf, start } from '../../../wire/host.mjs';
 
-// The board's print (kanban/bv/view/print.bv), `plover run kanban/bv --print [status…]`: the board as
+// The board's print (kanban/bv/view/print.bv), `wire run kanban/bv --print [status…]`: the board as
 // text on stdout, then the end. Over a .kanban of its own, this station named by BREVITY_STATION.
 // On every target: the board is the largest Brevity program, and building it (each target's
 // compiler, `erlc` and `cargo`, after codegen) and running its print is how the suite sees a
-// compiler change break it. Its builds are kept beside this file (`.plover-build`, ignored), and
+// compiler change break it. Its builds are kept beside this file (`.wire-build`, ignored), and
 // cargo's dependencies stay built there. Its binaries are kept in the rust cache too, every
-// worktree's (plover/kept_builds.mjs, src/build_root.js): one is built again only when its code or its toolchain has
+// worktree's (wire/kept_builds.mjs, src/build_root.js): one is built again only when its code or its toolchain has
 // changed, and a new worktree builds none whose code it hasn't changed.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-print-'));
@@ -21,10 +21,10 @@ const tickets = join(root, '.kanban', 'tickets');
 const claims = join(root, '.kanban', 'claims');
 for (const d of [app, lists, tickets, claims]) mkdirSync(d, { recursive: true });
 cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
-cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.plover-build|\.scratch/.test(src) });
-const builds = join(bv, '__tests__', '.plover-build');
+cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
+const builds = join(bv, '__tests__', '.wire-build');
 mkdirSync(builds, { recursive: true });
-symlinkSync(builds, join(app, '.plover-build'));
+symlinkSync(builds, join(app, '.wire-build'));
 writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\nreview  Review\n');
 writeFileSync(join(lists, 'inbox'), 'alpha\ngone\n');
 writeFileSync(join(lists, 'active'), 'beta\n');

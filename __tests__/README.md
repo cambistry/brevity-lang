@@ -5,7 +5,7 @@ LLM orientation: this directory contains executable behavior tests plus compact 
 ## Current Maps
 
 - Fast generation path: [Writing Brevity Quickly](../docs/LLM_WRITING_BREVITY.md) and [Syntax Crib](../docs/SYNTAX_CRIB.md).
-- [Plover / Interop](cam/index.md)
+- [Wire / Interop](cam/index.md)
 - [Classes](classes/index.md)
 - [Destructuring](destructure/index.md)
 - [Functions](functions/index.md)
@@ -15,7 +15,7 @@ LLM orientation: this directory contains executable behavior tests plus compact 
 - [Types](types/index.md)
 - [Core Types](core_types/index.md)
 - [Browser Target](browser/index.md)
-- [Plover Test Messages](cam_test/index.md)
+- [Wire Test Messages](cam_test/index.md)
 - [Compile API Smoke Tests](compile/index.md)
 - [HTML / XML Surface](html/index.md)
 - [Exceptions and Errors](exceptions/index.md)
@@ -37,10 +37,10 @@ LLM orientation: this directory contains executable behavior tests plus compact 
 
 ## Task Routing
 
-- Writing actor files: [Plover / Interop](cam/index.md), [Functions](functions/index.md), [Values](values/index.md).
+- Writing actor files: [Wire / Interop](cam/index.md), [Functions](functions/index.md), [Values](values/index.md).
 - Mutable state: [Operators](operators/index.md), [Ref Cells](operators/ref.md).
 - Dependencies and remotes: [Services](services/index.md), [Remote Actors](cam/remote_instance.md).
 - Types and typed values: [Types](types/index.md), [Core Types](core_types/index.md).
 - Text, list, and blob operations: [Core Type Methods](core_types/methods.md).
 - Browser or markup output: [Browser Target](browser/index.md), [HTML / XML Surface](html/index.md), [XML Surface](xml/index.md).
-- Runtime messages and lifecycle: [Plover Test Messages](cam_test/index.md), [Marshal / Lifecycle](marshal/index.md).
+- Runtime messages and lifecycle: [Wire Test Messages](cam_test/index.md), [Marshal / Lifecycle](marshal/index.md).

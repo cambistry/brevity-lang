@@ -1,4 +1,4 @@
-// Git, as an plover actor (plover/host.mjs): commands run one at a time, in the order they
+// Git, as an wire actor (wire/host.mjs): commands run one at a time, in the order they
 // arrive, so two never overlap on one repository.
 //
 //   use Git = "/system/git"
@@ -10,7 +10,7 @@
 import { execFile } from 'child_process';
 import { dirname, resolve } from 'path';
 
-// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/plover-text-and-addresses-2026-11-27.md):
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/wire-text-and-addresses-2026-11-27.md):
 // what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its
 // cells (head, tail), which are walked as any object is.
 const walk = (f) => function go(v) {
@@ -37,7 +37,7 @@ const itemsOf = (l) => {
   return out;
 };
 // A List as its message holds it, read by its tag (\`t\`): its items. Its tag is its elements' types
-// by position, so a List of one is that element (notes/plover-list-tags-2026-12-10.md).
+// by position, so a List of one is that element (notes/wire-list-tags-2026-12-10.md).
 const listOf = (v, t) => (Array.isArray(t) && t.length === 3 && (typeof t[2] === 'string' || (Array.isArray(t[2]) && typeof t[2][0] === 'string' && t[2][0].startsWith('%'))) ? [v] : itemsOf(v));
 
 const run = (dir, args) => new Promise((done) => {
@@ -48,7 +48,7 @@ const run = (dir, args) => new Promise((done) => {
   });
 });
 
-// A call on the wire (notes/plover-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// A call on the wire (notes/wire-op-call-object-2026-12-15.md): the bare name, or a one-key object,
 // its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
 const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
 const call = (msg) => {

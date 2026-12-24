@@ -27,7 +27,7 @@ representation with. A value's tag in such a slot is read off the value, never o
 - **Where it's unwrapped:** wherever a type says what the value is (`as`, a send's address,
   equality), and on the wire, where it is its value.
 - A wrapper is never taken for the named part of an in-process call's args.
-- `null` is no List on any target: the empty List is `[]` (`plover-list-tags-2026-12-10.md`).
+- `null` is no List on any target: the empty List is `[]` (`wire-list-tags-2026-12-10.md`).
 - **A reply's tags:** a reply's value is held, its tags are read off it, and only then is it put in
   its wire form.
 - **What a value is, by its tag:** a value whose tag names no type (`*`, a class's tag) and isn't
@@ -45,7 +45,7 @@ representation with. A value's tag in such a slot is read off the value, never o
   each by their declared types. A test message's args come in the same way. A reply tagged with a
   type the program doesn't know comes in as the type its call expects.
 - **Nothing inside reads a wire form.** `as` takes a term as its map (object), never a list; the
-  term readers that follow the decided wire form (`plover-one-slot-tuple-2026-12-09.md`: a type of
+  term readers that follow the decided wire form (`wire-one-slot-tuple-2026-12-09.md`: a type of
   one positional field travels as that field's value, `[]` stays `[[]]`, the named part last) run
   only in the conversion in.
 

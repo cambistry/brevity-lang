@@ -7,7 +7,7 @@ import { documentShape } from '../../src/service_doc.js';
 // protected cells (`~count *Integer`; `&` for one that isn't `*`), in its class block's
 // `^ { … }` and in its instances' `*{ … }`, composite. A child block's override table
 // is computed from its parent's doc, and is what its `$extend` carries.
-// See notes/plover-extend-and-as-2026-11-20.md ("The extension doc", "$extend").
+// See notes/wire-extend-and-as-2026-11-20.md ("The extension doc", "$extend").
 
 describe('the extension section', () => {
   it("lists a block's protected functions and cells, never its private ones", () => {

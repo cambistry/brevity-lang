@@ -5,7 +5,7 @@
 //   - a type of a service:      `./svc:Point`, `./svc:W:X` (the dependency's path)
 // The key is the type's runtime identity (`__type`), its key in the wire
 // registry, and its tag. See notes/type-keyword-and-actor-scoped-types-2026-11-13.md.
-import { _plover_quote as quoteToken } from './plover_tokens.js';
+import { _addr_quote as quoteToken } from './wire_tokens.js';
 
 // `authority` is already written; '' is self, so a local key starts with `:`.
 // `owner` is the owning classes' tokens: each by its wire label, a private class

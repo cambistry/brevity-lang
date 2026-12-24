@@ -2,7 +2,7 @@ import { expectBehavior } from '../helpers.js';
 
 // Text is plain in a program. On the wire a literal `#<` is `\#<` and a literal `\` is
 // `\\`: a value tagged `Text` is unescaped coming in and escaped going out
-// (notes/plover-text-and-addresses-2026-11-27.md). `Text.size` shows what the program
+// (notes/wire-text-and-addresses-2026-11-27.md). `Text.size` shows what the program
 // sees.
 
 describe('Text on the wire', () => {

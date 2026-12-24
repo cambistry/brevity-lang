@@ -4,7 +4,7 @@ import { expectBehavior, compileSource } from '../helpers.js';
 // TypeConstruction or a typed identifier), `.field` must reference one of the
 // type's declared named fields; positional fields are read by destructuring
 // (notes/positional-type-fields-2026-11-26.md). Field access on the typed
-// object is local — no Plover round-trip.
+// object is local — no Wire round-trip.
 
 describe('type field access — value.field', () => {
   const script = `

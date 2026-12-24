@@ -12,7 +12,7 @@ const UNREAD = /^(kanban\/landed|notes\/.*|memory\/.*|[^/]+\.md)$/;
 export const touchesOnlyUnread = (files) => files.every(f => UNREAD.test(f));
 
 // Components whose tests stand apart from the full suite's: a branch touching only one of them
-// (and what no test reads) needs only its tests. The compiler's tests read plover/ (the file and
+// (and what no test reads) needs only its tests. The compiler's tests read wire/ (the file and
 // dir services), so it is no component of its own.
 const COMPONENTS = [{ name: 'the board', paths: /^kanban\//, test: 'npm run test:board' }];
 
@@ -29,8 +29,8 @@ export function testsFor(files, command) {
 // changing `files`; null when it changes nothing a test reads. The board's alone for a branch in
 // kanban/ only. Otherwise the js project as a smoke test; the erlang, rust and browser projects
 // whole when the branch changes their own code (the browser's: the page's, and the front end it
-// shares with the rest, src/compile_ast.js), or else the test files it changes; plover's when it
-// changes plover/ or its tests; and the board's as well when it changes kanban/. Landing runs the
+// shares with the rest, src/compile_ast.js), or else the test files it changes; wire's when it
+// changes wire/ or its tests; and the board's as well when it changes kanban/. Landing runs the
 // full suite, which runs the board's (`npm run test`).
 export function refreshTestsFor(files) {
   const read = files.filter(f => !UNREAD.test(f));
@@ -39,7 +39,7 @@ export function refreshTestsFor(files) {
   const runs = [];
   if (rest.length) {
     runs.push('npm run -s test:js');
-    const tests = rest.filter(f => /^__tests__\/.*\.test\.js$/.test(f) && !f.startsWith('__tests__/plover/'));
+    const tests = rest.filter(f => /^__tests__\/.*\.test\.js$/.test(f) && !f.startsWith('__tests__/wire/'));
     const only = tests.length ? ` -- --passWithNoTests '--testPathPattern=(${tests.map(f => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$'` : null;
     const own = { erlang: f => f.startsWith('src/codegen/erlang/'), rust: f => f.startsWith('src/codegen/rust/'),
       browser: f => f.startsWith('src/codegen/browser/') || f === 'src/compile_ast.js' };
@@ -47,7 +47,7 @@ export function refreshTestsFor(files) {
       if (rest.some(own[target])) runs.push(`npm run -s test:${target}`);
       else if (only) runs.push(`npm run -s test:${target}${only}`);
     }
-    if (rest.some(f => f.startsWith('plover/') || f.startsWith('__tests__/plover/'))) runs.push('npm run -s test:plover');
+    if (rest.some(f => f.startsWith('wire/') || f.startsWith('__tests__/wire/'))) runs.push('npm run -s test:wire');
   }
   if (rest.length < read.length) runs.push('npm run -s test:board');
   return runs.join(' && ');

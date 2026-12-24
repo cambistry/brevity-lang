@@ -1,4 +1,4 @@
-// This station and the others a board shows, as an plover actor (plover/host.mjs): the names,
+// This station and the others a board shows, as an wire actor (wire/host.mjs): the names,
 // handles and colours of kanban/station.mjs, and the time, through the binding's timers so a
 // test sets it.
 //
@@ -15,7 +15,7 @@ import { stationName, handles, numbered, colourOf, ago } from '../../station.mjs
 
 const TEXTS = ['%t', 'List', ['Text']];
 
-// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/plover-text-and-addresses-2026-11-27.md):
+// A Text on the wire is escaped, `\` as `\\` and `#<` as `\#<` (notes/wire-text-and-addresses-2026-11-27.md):
 // what this actor is sent is read plain, and what it replies goes out escaped. A List arrives as its
 // cells (head, tail), which are walked as any object is.
 const walk = (f) => function go(v) {
@@ -47,7 +47,7 @@ const itemsOf = (l) => {
   return out;
 };
 // A List as its message holds it, read by its tag (\`t\`): its items. Its tag is its elements' types
-// by position, so a List of one is that element (notes/plover-list-tags-2026-12-10.md).
+// by position, so a List of one is that element (notes/wire-list-tags-2026-12-10.md).
 const listOf = (v, t) => (Array.isArray(t) && t.length === 3 && (typeof t[2] === 'string' || (Array.isArray(t[2]) && typeof t[2][0] === 'string' && t[2][0].startsWith('%'))) ? [v] : itemsOf(v));
 // A List of Text as its message holds it: its value, and its tag, its elements' types by position.
 // A List of one is that element.
@@ -56,7 +56,7 @@ const textsOf = (xs) => (xs.length === 1 ? [xs[0], ['%t', 'List', 'Text']] : [xs
 // Read from this file's folder: in a checkout, its `git config kanban.station`.
 const here = dirname(fileURLToPath(import.meta.url));
 
-// A call on the wire (notes/plover-op-call-object-2026-12-15.md): the bare name, or a one-key object,
+// A call on the wire (notes/wire-op-call-object-2026-12-15.md): the bare name, or a one-key object,
 // its value the args collapsed as a reply is; its args here a list, one value when its tag is lone.
 const lone = (t) => typeof t === 'string' || t === null || (Array.isArray(t) && typeof t[0] === 'string' && t[0].startsWith('%'));
 const call = (msg) => {
@@ -91,7 +91,7 @@ function create(binding) {
     receive(msg) {
       const [raw, op] = call(msg);
       // An arg tuple is a list, and its \`ty\` reduced: one value's tag is that tag alone
-      // (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md).
+      // (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md).
       const t = typeof msg.op === 'object' && msg.op !== null ? msg.ty : undefined;
       const args = plain(raw);
       const tags = t === undefined ? [] : raw.length === 1 ? [t] : t;

@@ -5,7 +5,7 @@
 import { receiverClassesBy } from '../receiver_classes.js';
 import { ownPath, ownNames, isInstance, show, members, isList, isFn, fnSignature, fnSignatures, isUnion, isOptional, optionalType, isGeneric, genericName, genericParams, isShape, isNamedEntries } from '../type_enc.js';
 import { PUBLIC_CLASS_SUFFIX } from '../subclass.js';
-import { _plover_quote as quote, _plover_split } from './plover_tokens.js';
+import { _addr_quote as quote, _addr_split } from './wire_tokens.js';
 import { publicLabel } from '../singleton_classes.js';
 import { makerTag } from '../actor_values.js';
 import { renderType } from '../type_tree.js';
@@ -36,7 +36,7 @@ export function typeText(t, aliases = null) {
     const alias = aliases?.get(a) ?? aliases?.get(bare);
     if (alias) return alias;
     // A type of a dependency, by the dependency's alias: `Svc::Point`.
-    const [head, ...rest] = _plover_split(bare);
+    const [head, ...rest] = _addr_split(bare);
     const dep = rest.length ? aliases?.get(quote(head)) : null;
     return dep ? [dep, ...rest].join('::') : a;
   });
@@ -64,7 +64,7 @@ export const hasGeneric = (t) => isGeneric(t) || isShape(t)
   || (isUnion(t) && members(t).some(hasGeneric)) || (isOptional(t) && hasGeneric(optionalType(t)));
 
 // The tag of a type holding a generic or a shape: its encoding, each address in it by
-// `leaf` (notes/plover-tagged-forms-2026-11-24.md): `['%t', 'List', ['Text']]`.
+// `leaf` (notes/wire-tagged-forms-2026-11-24.md): `['%t', 'List', ['Text']]`.
 export function tagForm(t, leaf) {
   const entry = (e) => (isNamedEntries(e) ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, tagForm(v, leaf)])) : tagForm(e, leaf));
   if (isFn(t)) return fnTypeTag(t);

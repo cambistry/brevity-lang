@@ -5,8 +5,8 @@ import { expectBehavior } from '../helpers.js';
 // is its call object's value, its `ty` reduced: `{ inc: 5 }` with `ty: 'Integer'`. An array `op`
 // (`[5, 'inc']`), or one tag in brackets, is refused. A List always carries its List tag, so `5` with
 // one is a List of one, and `[]` with one an empty List; with no tag alone, `[]` is the tuple of
-// nothing. See notes/plover-one-slot-tuple-2026-12-09.md, notes/plover-one-slot-inside-2026-12-10.md,
-// notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md.
+// nothing. See notes/wire-one-slot-tuple-2026-12-09.md, notes/wire-one-slot-inside-2026-12-10.md,
+// notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md.
 
 describe('a one-slot tuple travels as its value', () => {
   const script = `

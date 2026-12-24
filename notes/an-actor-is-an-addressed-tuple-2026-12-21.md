@@ -81,7 +81,7 @@ Bears on, and supersedes where it says so:
   `C` makes an `E`: a subclass may exist only to add a param profile, and a call it doesn't fit
   goes on to its parent's.
 - **The empty op is `$`, and public.** On the wire, `op: { $: x }` (`"$"` with no args), as
-  `plover-op-call-object-2026-12-15.md` has every op; `$new` goes. A tier on it would mean nothing
+  `wire-op-call-object-2026-12-15.md` has every op; `$new` goes. A tier on it would mean nothing
   for a class's constructor: open to whom? Construction only by subclasses is an abstract class,
   a different concern.
 - **`yield` continues a function chain:** overload guards, delegation, and constructors (an
@@ -109,10 +109,10 @@ Bears on, and supersedes where it says so:
   current one, with the args given (bare `yield`, the args as received). `return unhandled`
   declines to the same place.
 - **A parent class is in the tuple by address.** Class blocks inherit by delegation
-  (`super-2026-11-19.md`, "In a class block"; `plover-extend-and-as-2026-11-20.md`: the parent's
+  (`super-2026-11-19.md`, "In a class block"; `wire-extend-and-as-2026-11-20.md`: the parent's
   block is one actor): a class-level cell written through `D` is `C`'s, and `self` stays the
   instance. Only instance layers are built per instance, by `yield`.
-- **Several parents** stand as `plover-extend-and-as-2026-11-20.md` has them (`super[A]`, the later
+- **Several parents** stand as `wire-extend-and-as-2026-11-20.md` has them (`super[A]`, the later
   parent winning, a diamond of class blocks fine, of instance layers an error for now). `C = A ^ B`
   is the tuple `(B, A)`: "later wins" in `^` is "head first" in the tuple.
 - **`^` is sugar:** `D = C ^ *{ … }` is `D`'s tuple with `C` among its positionals, after `D`'s own.
@@ -167,7 +167,7 @@ e = (
   exhausted and its container tries its own next entry, `C`. The effect is the flattened order,
   but no actor ever holds the flattened list, and it must not need to: a parent class or
   instance may live in another process, so every step is a message between neighbours, as
-  `plover-extend-and-as-2026-11-20.md` has it ("nobody talks past their direct parent").
+  `wire-extend-and-as-2026-11-20.md` has it ("nobody talks past their direct parent").
 - **In a constructor, `yield` replies the lower instance, and the layer being built is put before
   it:** the reply is the tail of `self`.
 - **An empty layer drops from the shape,** not from the identity: `e` is an `E`, by its address
@@ -194,10 +194,10 @@ d, c = e                   \ an instance's layers
 - **Reaching a layer isn't messaging it.** `d, c = e` hands out addresses. A superinstance admits
   no incoming call its subinstance doesn't mediate: that constraint is the superinstance's own,
   wired up by `yield`. It is new. Today a layer refuses only an `as` no record backs
-  (`unknown_context`, `plover-extend-and-as-2026-11-20.md`) and, by tier, a protected name from
+  (`unknown_context`, `wire-extend-and-as-2026-11-20.md`) and, by tier, a protected name from
   outside; a public call with no `as` is answered, run as the layer's own (11-20: "Without `as`, a
   call runs as the parent, as a stranger's call does"). Outside that, a layer is reached through the
-  Plover `test` key, or by a function of the subinstance's that takes the layer as an argument and
+  Wire `test` key, or by a function of the subinstance's that takes the layer as an argument and
   holds the credentials.
 
 ### Follows
@@ -285,7 +285,7 @@ d, c = e                   \ an instance's layers
 
 - **Passing control to a layer is explicit delegation, tagged with the instance's identity.**
   `e` receiving `cm` matches in C's layer; the dispatch into it carries `e` as the run context
-  (`as` in `plover-extend-and-as-2026-11-20.md`). `super` passes control the same way.
+  (`as` in `wire-extend-and-as-2026-11-20.md`). `super` passes control the same way.
 - **`self` is the whole instance tuple,** never the layer whose code runs: binding `this`, as in
   JS, but working when the bound `self` is in another process.
 - **Names that go through `self`:** public and protected, functions and cells, so C's code reaches
@@ -295,7 +295,7 @@ d, c = e                   \ an instance's layers
 - **Follows:** private (`#`) names don't go through `self`; they are the layer's own. That is
   what private means against protected here.
 - **Delivery is relayed, not sent to the root** (on the wire today, per
-  `plover-extend-and-as-2026-11-20.md`, "Grandparents"; `__tests__/classes/extend_remote.test.js`).
+  `wire-extend-and-as-2026-11-20.md`, "Grandparents"; `__tests__/classes/extend_remote.test.js`).
   A layer's call back to `self` goes to `fr`, its direct extender, with `as` naming whom to
   resolve for. That extender answers what its subtree overrides and passes the rest on. A parent
   trusts only its direct extender, and `as` is a claim only that extender vouches for; sending

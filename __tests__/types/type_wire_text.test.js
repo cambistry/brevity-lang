@@ -37,7 +37,7 @@ describe('Text on the wire, in a message and an own call', () => {
     }
   `;
 
-  // On the wire a Text's `\` is `\\` and its `#<` is `\#<` (notes/plover-text-and-addresses-2026-11-27.md),
+  // On the wire a Text's `\` is `\\` and its `#<` is `\#<` (notes/wire-text-and-addresses-2026-11-27.md),
   // in a typed value's fields as in a Text alone: escaped going out, plain once in.
   describe('a typed value\'s Text fields on the wire', () => {
 

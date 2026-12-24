@@ -5,9 +5,9 @@
 // whether it rests on a `~>`, are computed to a fixed point across the file first.
 // Design: notes/mutation-suffix-2026-10-31.md.
 
-import { receiverDoc, receiverLabel } from './plover.js';
+import { receiverDoc, receiverLabel } from './wire.js';
 import { fnArrow, fnReply, fnSignature, showReply, ownNames } from './type_enc.js';
-import { _plover_quote as quote } from './codegen/plover_tokens.js';
+import { _addr_quote as quote } from './codegen/wire_tokens.js';
 import { resolveSuperclassChain } from './subclass.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { settleWriterBody, eachReturn } from './writer_body.js';

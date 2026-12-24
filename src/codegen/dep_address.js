@@ -1,11 +1,11 @@
 // A dependency's wire address is its source, never its local name: `use Svc =
 // "./svc"` is addressed as `./svc`, `use HTML` as `HTML`. The local name only
-// binds. A source is one Plover token, quoted on the wire when it needs it
-// (`'a:./b'`); see plover_tokens.js.
+// binds. A source is one Wire token, quoted on the wire when it needs it
+// (`'a:./b'`); see wire_tokens.js.
 //
 // A class reached through a dependency (src/public_classes.js) already carries
 // its full wire address as `wireTarget` (`./svc:Counter`).
-import { _plover_quote } from './plover_tokens.js';
+import { _addr_quote } from './wire_tokens.js';
 
 export function dependencyAddressing(ast) {
   const byName = new Map((ast.dependencies || []).filter(d => d.type === 'Dependency').map(d => [d.name, d]));
@@ -20,7 +20,7 @@ export function dependencyAddressing(ast) {
     const d = byName.get(name);
     if (!d) return name;
     if (d.wireTarget) return d.wireTarget;
-    return _plover_quote(d.path ?? d.name);
+    return _addr_quote(d.path ?? d.name);
   };
   // Each name a request to the file can address it by (`:Svc`), with its source (unquoted): a class
   // reached through one, and a `use` that only destructures (`use :inc = "./math"`), names none.

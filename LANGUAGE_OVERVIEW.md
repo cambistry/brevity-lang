@@ -2,7 +2,7 @@
 
 This is a walk through the language, from a single file to a program of many actors. It covers the ideas and the everyday forms. The exact rules live beside the tests that pin them down, and each section ends with a pointer to them.
 
-If you haven't yet, read the [README](./README.md) first. For the model underneath, see [Plover](./docs/PLOVER.md) and [Values and actors](./docs/VALUES_AND_ACTORS.md).
+If you haven't yet, read the [README](./README.md) first. For the model underneath, see [Wire](./docs/Wire.md) and [Values and actors](./docs/VALUES_AND_ACTORS.md).
 
 ## A file is an actor
 
@@ -255,6 +255,6 @@ end @addLong
 
 - [Syntax crib](./docs/SYNTAX_CRIB.md): every current form, compactly.
 - [Feature notes](./LANGUAGE_FEATURES.md): one page per area, each beside its tests.
-- [Plover](./docs/PLOVER.md): the messages underneath all of this.
+- [Wire](./docs/Wire.md): the messages underneath all of this.
 - [Usage](./USAGE.md): compiling and running, from JavaScript.
 - [Writing Brevity with an LLM](./docs/LLM_WRITING_BREVITY.md).

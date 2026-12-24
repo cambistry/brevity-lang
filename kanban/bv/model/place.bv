@@ -1,6 +1,6 @@
 ========================================================================
 The board's folder, named first on its command line
-(`plover run kanban/bv <board> [--print …|--watch …]`): a relative one is
+(`wire run kanban/bv <board> [--print …|--watch …]`): a relative one is
 read from the folder it was run from (Command's `cwd`). And what follows
 it: the board's mode and its statuses. One process is one board. Each is
 read from Command as it's asked for.

@@ -10,8 +10,8 @@ const exclude = (names) => names.map(n => `__tests__/${n}.test.js`);
 // Ticket worktrees (`.worktrees/<slug>`) hold their own copy of the suite. Anchored to
 // <rootDir> so a run from inside a worktree still finds its own tests.
 const WORKTREES = '<rootDir>/.worktrees/';
-// plover's own suite, the board's and the front end's run in projects of their own, outside the targets'.
-const OWN_SUITES = ['<rootDir>/__tests__/plover/', '<rootDir>/kanban/bv/__tests__/', '<rootDir>/kanban/__tests__/', '<rootDir>/__tests__/front/'];
+// wire's own suite, the board's and the front end's run in projects of their own, outside the targets'.
+const OWN_SUITES = ['<rootDir>/__tests__/wire/', '<rootDir>/kanban/bv/__tests__/', '<rootDir>/kanban/__tests__/', '<rootDir>/__tests__/front/'];
 
 // Discover targets by scanning src/codegen/*/index.js
 const projects = [];
@@ -92,10 +92,10 @@ projects.push({
   modulePathIgnorePatterns: [WORKTREES],
 });
 
-// plover (plover/host.mjs): its build, run and messaging, against fixture projects.
+// wire (wire/host.mjs): its build, run and messaging, against fixture projects.
 // The board: its app (kanban/board.mjs) and its own actors (kanban/bv/), likewise, its print
 // built and run on every target. `npm run test` runs each as a run of its own, after the targets'.
-for (const [displayName, dirs] of [['plover', ['__tests__/plover']], ['board', ['kanban/__tests__', 'kanban/bv/__tests__']]]) {
+for (const [displayName, dirs] of [['wire', ['__tests__/wire']], ['board', ['kanban/__tests__', 'kanban/bv/__tests__']]]) {
   projects.push({
     displayName,
     testEnvironment: 'node',

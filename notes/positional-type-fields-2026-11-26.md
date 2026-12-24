@@ -1,7 +1,7 @@
 # Positional type fields have no names — 2026-11-26
 
 Supersedes, for a declared type's fields: the "positional fields keep their names" rule
-(`%names`) in `plover-type-encoding-2026-11-21.md`, the named-filling of positional fields in
+(`%names`) in `wire-type-encoding-2026-11-21.md`, the named-filling of positional fields in
 `type-named-construction-2026-10-26.md`, and the field-access and wire sections of
 `types-implementation-plan-2026-04-27.md` where they assume named positional fields.
 

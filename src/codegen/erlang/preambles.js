@@ -95,7 +95,7 @@ bv_sel_(Addr) when is_binary(Addr) ->
         <<"#<", _/binary>> when L >= 3 ->
             case binary:at(Addr, L - 1) of
                 $> ->
-                    case catch lists:last(bv_plover_split_(binary:part(Addr, 2, L - 3))) of
+                    case catch lists:last(bv_addr_split_(binary:part(Addr, 2, L - 3))) of
                         B_ when is_binary(B_) -> B_;
                         _ -> Addr
                     end;
@@ -216,7 +216,7 @@ bv_entry_ex_(R, _) -> R.
 bv_lambda_op_(Class, At, Op) -> case (bv_mod_()):bv_lambda_arm_(Class, At) of nomatch -> Op; A_ -> A_ end.
 %% A to's tokens inside us, as a relative address: :g:@0.
 bv_local_addr_(To) when is_binary(To) ->
-    case catch bv_plover_split_(To) of
+    case catch bv_addr_split_(To) of
         [self | T_] -> bv_rel_addr_(T_);
         T_ when is_list(T_) -> bv_rel_addr_(T_);
         _ -> <<>>
@@ -226,8 +226,8 @@ bv_rel_addr_(Toks) -> iolist_to_binary([[<<":">>, T] || T <- Toks, is_binary(T)]
 %% The same, for a to that reached an actor we published at Addr: the target
 %% is what follows Addr.
 bv_op_key_under_(<<"$", _/binary>> = Op, To, Addr) ->
-    Toks_ = case catch bv_plover_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
-    ATs_ = bv_plover_split_(Addr),
+    Toks_ = case catch bv_addr_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
+    ATs_ = bv_addr_split_(Addr),
     N_ = length(ATs_),
     case lists:nthtail(min(N_, length(Toks_)), Toks_) of
         [] -> Op;
@@ -237,8 +237,8 @@ bv_op_key_under_(<<"$", _/binary>> = Op, To, Addr) ->
     end;
 %% A lambda of the instance at Addr: its class's arm for what follows Addr.
 bv_op_key_under_(Op, To, Addr) ->
-    Toks_ = case catch bv_plover_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
-    ATs_ = bv_plover_split_(Addr),
+    Toks_ = case catch bv_addr_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
+    ATs_ = bv_addr_split_(Addr),
     N_ = length(ATs_),
     case N_ >= 2 andalso length(Toks_) > N_ of
         true -> bv_lambda_op_(bv_class_key_(lists:nth(N_ - 1, ATs_)), bv_rel_addr_(lists:nthtail(N_, Toks_)), Op);
@@ -252,44 +252,44 @@ bv_class_key_(_) -> <<>>.
 bv_ex_key_({Op, _}) -> Op;
 bv_ex_key_(Op) -> Op.
 
-%% ── Plover address tokens (mirrors src/codegen/plover_tokens.js) ───────────────
+%% ── Wire address tokens (mirrors src/codegen/wire_tokens.js) ───────────────
 %% Tokens separated by colons; '…' quotes a token with a colon or a leading ',
 %% '' is one ' inside quotes. A leading : is self (the atom self), and a bare :
-%% is self alone. See notes/plover-colon-separator-2026-11-14.md.
-bv_plover_split_(<<>>) -> [];
-bv_plover_split_(<<":">>) -> [self];
-bv_plover_split_(<<":", R/binary>>) -> [self | bv_plover_split_(R, [])];
-bv_plover_split_(A) -> bv_plover_split_(A, []).
-bv_plover_split_(<<$', R/binary>>, Acc) ->
-    {T, R2} = bv_plover_unquote_(R, <<>>),
-    bv_plover_split_next_(R2, [T | Acc]);
-bv_plover_split_(A, Acc) ->
+%% is self alone. See notes/wire-colon-separator-2026-11-14.md.
+bv_addr_split_(<<>>) -> [];
+bv_addr_split_(<<":">>) -> [self];
+bv_addr_split_(<<":", R/binary>>) -> [self | bv_addr_split_(R, [])];
+bv_addr_split_(A) -> bv_addr_split_(A, []).
+bv_addr_split_(<<$', R/binary>>, Acc) ->
+    {T, R2} = bv_addr_unquote_(R, <<>>),
+    bv_addr_split_next_(R2, [T | Acc]);
+bv_addr_split_(A, Acc) ->
     {T, R2} = case binary:match(A, <<":">>) of
         nomatch -> {A, <<>>};
         {P, _} -> {binary:part(A, 0, P), binary:part(A, P, byte_size(A) - P)}
     end,
-    bv_plover_split_next_(R2, [T | Acc]).
-bv_plover_split_next_(<<>>, Acc) -> lists:reverse(Acc);
-bv_plover_split_next_(<<":", R/binary>>, Acc) when R =/= <<>> -> bv_plover_split_(R, Acc).
-bv_plover_unquote_(<<$', $', R/binary>>, Acc) -> bv_plover_unquote_(R, <<Acc/binary, $'>>);
-bv_plover_unquote_(<<$', R/binary>>, Acc) -> {Acc, R};
-bv_plover_unquote_(<<C, R/binary>>, Acc) -> bv_plover_unquote_(R, <<Acc/binary, C>>).
-bv_plover_quote_(self) -> <<>>;
-bv_plover_quote_(T) ->
+    bv_addr_split_next_(R2, [T | Acc]).
+bv_addr_split_next_(<<>>, Acc) -> lists:reverse(Acc);
+bv_addr_split_next_(<<":", R/binary>>, Acc) when R =/= <<>> -> bv_addr_split_(R, Acc).
+bv_addr_unquote_(<<$', $', R/binary>>, Acc) -> bv_addr_unquote_(R, <<Acc/binary, $'>>);
+bv_addr_unquote_(<<$', R/binary>>, Acc) -> {Acc, R};
+bv_addr_unquote_(<<C, R/binary>>, Acc) -> bv_addr_unquote_(R, <<Acc/binary, C>>).
+bv_addr_quote_(self) -> <<>>;
+bv_addr_quote_(T) ->
     case T =:= <<>> orelse binary:match(T, <<":">>) =/= nomatch orelse binary:first(T) =:= $' of
         true -> <<$', (binary:replace(T, <<"'">>, <<"''">>, [global]))/binary, $'>>;
         false -> T
     end.
-bv_plover_join_([self | Ts]) -> iolist_to_binary([<<":">>, lists:join(<<":">>, [bv_plover_quote_(T) || T <- Ts])]);
-bv_plover_join_(Ts) -> iolist_to_binary(lists:join(<<":">>, [bv_plover_quote_(T) || T <- Ts])).
+bv_addr_join_([self | Ts]) -> iolist_to_binary([<<":">>, lists:join(<<":">>, [bv_addr_quote_(T) || T <- Ts])]);
+bv_addr_join_(Ts) -> iolist_to_binary(lists:join(<<":">>, [bv_addr_quote_(T) || T <- Ts])).
 %% A relative address one hop up, under the child Name: :x → :Name:x, : → :Name.
-bv_plover_under_(<<":">>, Name) -> <<":", Name/binary>>;
-bv_plover_under_(<<":", _/binary>> = A, Name) -> <<":", Name/binary, A/binary>>;
-bv_plover_under_(A, _) -> A.
+bv_addr_under_(<<":">>, Name) -> <<":", Name/binary>>;
+bv_addr_under_(<<":", _/binary>> = A, Name) -> <<":", Name/binary, A/binary>>;
+bv_addr_under_(A, _) -> A.
 bv_under_once_(Inner, Name) ->
     P_ = <<":", Name/binary, ":">>,
     N_ = byte_size(P_),
-    case Inner of <<P_:N_/binary, _/binary>> -> Inner; _ -> bv_plover_under_(Inner, Name) end.
+    case Inner of <<P_:N_/binary, _/binary>> -> Inner; _ -> bv_addr_under_(Inner, Name) end.
 %% Every #<…> in a value, its relative addresses under the child Name.
 bv_under_payload_(B, Name) when is_binary(B) -> case binary:match(B, <<"#<">>) of nomatch -> B; _ -> bv_under_bracketed_(B, Name, <<>>) end;
 bv_under_payload_(L, Name) when is_list(L) -> [bv_under_payload_(X, Name) || X <- L];
@@ -861,7 +861,7 @@ json_parse_string_body(<<$\\\\, $u, A, B, C, D, Rest/binary>>, Acc) ->
     json_parse_string_body(Rest, [<<Cp/utf8>>|Acc]);
 json_parse_string_body(<<C, Rest/binary>>, Acc) -> json_parse_string_body(Rest, [C|Acc]).
 
-%% A number's lexeme is its kind (notes/plover-untagged-scalars-2026-12-09.md): with no fraction
+%% A number's lexeme is its kind (notes/wire-untagged-scalars-2026-12-09.md): with no fraction
 %% or exponent an Integer, with a fraction a Decimal, with an exponent a Float.
 json_parse_number(Bin) -> json_parse_number(Bin, [], integer).
 json_parse_number(<<$-, R/binary>>, Acc, K) -> json_parse_number(R, [$-|Acc], K);
@@ -911,7 +911,7 @@ json_parse_object(Bin, Acc) ->
 %% ── JSON encoder ────────────────────────────────────────────────────────────
 %% A tuple of one positional value and no named part is that value in a reply, and one of named
 %% values only their map, everywhere this program holds one
-%% (notes/plover-one-slot-inside-2026-12-10.md, notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md).
+%% (notes/wire-one-slot-inside-2026-12-10.md, notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md).
 %% An op's arg tuple is always a list, so each op element's JSON type says what it is: a name,
 %% args, a subop. A ty reduces [T] to T at every level, an op's included: a one-value arg tuple's
 %% tag is that value's alone. A message goes on the wire as it is held.
@@ -975,7 +975,7 @@ bv_reduce_ty_([T]) -> T;
 bv_reduce_ty_(Ts) -> Ts.
 
 %% A List's tag: [%t, List, T], T its elements' tags by position, a tuple: one element's tag
-%% alone, none for an empty List (notes/plover-one-slot-inside-2026-12-10.md). A List's type, as
+%% alone, none for an empty List (notes/wire-one-slot-inside-2026-12-10.md). A List's type, as
 %% the compiler writes a declared one, is [%t, List, [El]]: each element is an El.
 bv_is_list_tag_([<<"%t">>, <<"List">>]) -> true;
 bv_is_list_tag_([<<"%t">>, <<"List">>, _]) -> true;
@@ -1017,7 +1017,7 @@ bv_msg_tagged_(V, T) ->
                     {case Out_ of [{X_, _}] -> X_; _ -> [X_ || {X_, _} <- Out_] end, Tag_}
             end;
         true -> {V, T};
-        %% A value in a union slot is tagged with its own type (notes/plover-list-tags-2026-12-10.md).
+        %% A value in a union slot is tagged with its own type (notes/wire-list-tags-2026-12-10.md).
         false when is_list(T), T =/= [], hd(T) =:= <<"%or">> ->
             K_ = bv_as_kind(V),
             %% A function's address (#<:~f>), where Text isn't a member, is the union's one function.
@@ -1195,7 +1195,7 @@ bv_object_typed_(V, Ty) when Ty =/= null, Ty =/= undefined -> bv_tuple_vals_(V, 
 bv_object_typed_(V, _) -> bv_object_pack(V).
 
 %% ── Calls in a program ──────────────────────────────────────────────────
-%% A call's arg tuple as a message holds it (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md):
+%% A call's arg tuple as a message holds it (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md):
 %% always a list, its values then any named ones in a map at its end, and its ty entry, reduced:
 %% one value's tag alone. No args is #{}.
 %% {bv_arg, Arg, Tag} carries the tags it was given; {bv_varg, Arg, Tag} a call's in this program,
@@ -1251,7 +1251,7 @@ bv_arg_vals_(P, T) when is_list(P), is_list(T), T =/= [] -> bv_object_tagged(P, 
 bv_arg_vals_(P, _) when is_list(P) -> {P, []}.
 
 %% A reply's values, {Positionals, Named}, from it as held and its tag: one value when the tag
-%% is a value's own (notes/plover-one-slot-inside-2026-12-10.md); split by a tuple's tags; with
+%% is a value's own (notes/wire-one-slot-inside-2026-12-10.md); split by a tuple's tags; with
 %% none, a list is positionals, a map without a type the named part, and anything else one
 %% value. A Tuple already bound is as it is.
 bv_tuple_vals_({Pos, Named} = O, _) when is_list(Pos), is_list(Named) -> O;
@@ -1363,7 +1363,7 @@ bv_inst_get_(Pid, Key) when is_pid(Pid) ->
     receive {bv_reply, Ref_, V_} -> V_ after 5000 -> null end;
 bv_inst_get_(_, _) -> null.
 %% A handler's exception, which its caller gets as \`ex\`: told on stderr too, one line of JSON
-%% after \`bv-fault \`, for a host to keep (plover's fault log): the module, the op, the message
+%% after \`bv-fault \`, for a host to keep (wire's fault log): the module, the op, the message
 %% and why, with the stack.
 bv_fault_(Op, Message, Class, Reason, Stack) ->
     Why_ = unicode:characters_to_binary(io_lib:format("~p:~p", [Class, Reason])),
@@ -1455,7 +1455,7 @@ bv_take_line_(Ref, Data) ->
             end;
         _ -> taken
     end.
-%% A call as it crosses the wire (notes/plover-op-call-object-2026-12-15.md): the bare name, or a
+%% A call as it crosses the wire (notes/wire-op-call-object-2026-12-15.md): the bare name, or a
 %% one-key map, its key the name, its value the arg tuple collapsed as a reply is. Inside, a
 %% message holds [Args, Name]. A message off the wire with its call (and its test's) as held, or
 %% refused: an error naming what's malformed.
@@ -1567,7 +1567,7 @@ bv_line_aside_(Ref, Data) ->
         taken -> ok;
         handed -> ok;
         %% A delegated call or a callback (\`as\`) is answered now: the class block it's
-        %% for may be what this wait is waiting on (notes/plover-extend-and-as-2026-11-20.md).
+        %% for may be what this wait is waiting on (notes/wire-extend-and-as-2026-11-20.md).
         {line, #{<<"op">> := _, <<"as">> := _} = M_} ->
             put(bv_answering_, bv_answering_() + 1),
             try (bv_mod_()):dispatch(M_) after put(bv_answering_, bv_answering_() - 1) end;
@@ -1636,17 +1636,17 @@ bv_born_(Class, Chain, Pid) ->
         {in_instance, Path_} ->
             case bv_chain_addr_(Chain) of
                 none -> none;
-                At_ -> [self | Toks_] = bv_plover_split_(<<":", At_/binary>>), Toks_ ++ Path_
+                At_ -> [self | Toks_] = bv_addr_split_(<<":", At_/binary>>), Toks_ ++ Path_
             end;
         _ -> none
     end,
     case Tokens_ of
         none -> none;
         _ ->
-            Key_ = bv_plover_join_(Tokens_),
+            Key_ = bv_addr_join_(Tokens_),
             N_ = case get({bv_inst_seq, Key_}) of undefined -> 1; C_ -> C_ + 1 end,
             put({bv_inst_seq, Key_}, N_),
-            Addr_ = bv_plover_join_(Tokens_ ++ [integer_to_binary(N_)]),
+            Addr_ = bv_addr_join_(Tokens_ ++ [integer_to_binary(N_)]),
             put({bv_born_of, Pid}, Addr_),
             put({bv_born, Addr_}, Pid),
             Addr_
@@ -1676,7 +1676,7 @@ bv_publish_new_seq_(Class, Pid) ->
 %% as we translate what an actor of ours sends.
 bv_new_reply_(Class, Pid) ->
     N_ = lists:last(binary:split(bv_to_addr_(bv_publish_(Class, Pid)), <<":">>, [global])),
-    {bv_under_payload_(<<"#<:", N_/binary, ">">>, Class), bv_plover_under_(<<":">>, Class)}.
+    {bv_under_payload_(<<"#<:", N_/binary, ">">>, Class), bv_addr_under_(<<":">>, Class)}.
 %% The same for an actor of our own class (a file with a \`*\` section): N, #<:N>.
 bv_publish_own_(Pid) -> bv_publish_born_(Pid, fun() -> bv_publish_own_seq_(Pid) end).
 bv_publish_own_seq_(Pid) ->
@@ -1705,18 +1705,18 @@ bv_published_() -> case get(bv_published_) of undefined -> []; L_ -> L_ end.
 %% Box:1:x, bracketed or not), so the longest published address its tokens
 %% start with.
 bv_instance_at_(To) when is_binary(To) ->
-    Toks_ = case catch bv_plover_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
+    Toks_ = case catch bv_addr_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
     Found_ = [{A_, get({bv_instance, A_})} || N_ <- lists:seq(length(Toks_), 1, -1),
-              A_ <- [bv_plover_join_(lists:sublist(Toks_, N_))],
+              A_ <- [bv_addr_join_(lists:sublist(Toks_, N_))],
               get({bv_instance, A_}) =/= undefined],
     case Found_ of [F_ | _] -> F_; [] -> none end;
 bv_instance_at_(_) -> none.
 %% The same for a message: \`$new\` to a class's own label (\`:C\`) builds one here,
 %% though its members are published there.
 bv_route_at_(<<"$new">>, To) when is_binary(To) ->
-    Toks_ = case catch bv_plover_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
+    Toks_ = case catch bv_addr_split_(To) of [self | T_] -> T_; T_ when is_list(T_) -> T_; _ -> [] end,
     case bv_instance_at_(To) of
-        {A_, _} = F_ -> case bv_plover_join_(Toks_) =:= A_ of true -> none; false -> F_ end;
+        {A_, _} = F_ -> case bv_addr_join_(Toks_) =:= A_ of true -> none; false -> F_ end;
         none -> none
     end;
 bv_route_at_(_, To) -> bv_instance_at_(To).
@@ -1759,7 +1759,7 @@ bv_wire_built_site_(P) ->
             case bv_first_addr_(bv_ask_(P, bv_chain_)) of
                 none -> P;
                 At_ ->
-                    [self | Toks_] = bv_plover_split_(bv_to_addr_(At_)),
+                    [self | Toks_] = bv_addr_split_(bv_to_addr_(At_)),
                     bv_publish_built_(Toks_ ++ Path_, P)
             end;
         _ -> P
@@ -1776,10 +1776,10 @@ bv_ask_(P, Key) ->
     P ! {bv_get, self(), Key, Ref_},
     receive {bv_reply, Ref_, V_} -> V_ end.
 bv_publish_built_(Tokens, P) ->
-    Key_ = bv_plover_join_(Tokens),
+    Key_ = bv_addr_join_(Tokens),
     N_ = case get({bv_inst_seq, Key_}) of undefined -> 1; C_ -> C_ + 1 end,
     put({bv_inst_seq, Key_}, N_),
-    Addr_ = bv_plover_join_(Tokens ++ [integer_to_binary(N_)]),
+    Addr_ = bv_addr_join_(Tokens ++ [integer_to_binary(N_)]),
     bv_publish_at_(Addr_, P),
     <<"#<:", Addr_/binary, ">">>.
 %% A message we send: an actor of ours in its args is named by us, with its type,
@@ -2047,7 +2047,7 @@ bv_ty_of(V, M) ->
         none -> bv_kind_ty_(K, V)
     end.
 %% A List carries the List form, never its elements' tags alone: a plain list of tags is a
-%% tuple's (notes/plover-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
+%% tuple's (notes/wire-one-slot-tuple-2026-12-09.md). Its elements' tags are by position, each
 %% its own (bv_list_tag_).
 bv_list_ty_(V, El) -> bv_list_tag_([bv_ty_of(X, El) || X <- V]).
 bv_ty_pick_([], _) -> none;
@@ -2245,7 +2245,7 @@ brevity_re_after(Bin, Re) ->
 %% ~val, #x, @N). The to is bare and relative to us (:x, x, alias:x). Returns
 %% the name or nomatch.
 extract_to_selector_(Bin) when is_binary(Bin) ->
-    case catch bv_plover_split_(Bin) of
+    case catch bv_addr_split_(Bin) of
         Toks when is_list(Toks), Toks =/= [] ->
             case lists:last(Toks) of
                 self -> nomatch;
@@ -2734,7 +2734,7 @@ bv_answer_own_(From, Token, Ref) ->
         undefined -> From ! {bv_reply, Ref, (bv_mod_()):bv_read_(bv_my_class_(), Token)};
         Waiting_ -> put({bv_pending_, Token}, [{From, Ref} | Waiting_])
     end.
-%% ── Class blocks (notes/plover-extend-and-as-2026-11-20.md) ─────────────────
+%% ── Class blocks (notes/wire-extend-and-as-2026-11-20.md) ─────────────────
 %% A class block that extends another holds it as its base (bv_base_), reads and
 %% writes the cells it inherits there, and forwards them there for its family and
 %% its extenders. \`$extend\` records an extender (bv_extenders_), which may then
@@ -2977,7 +2977,7 @@ bv_public_token_(<<"#", _/binary>>) -> false;
 bv_public_token_(_) -> true.
 bv_admit_(<<"~", _/binary>>, From) -> case bv_is_extender_(From) of true -> inside; false -> pass end;
 bv_admit_(_, _) -> pass.
-%% ── Delegation (notes/plover-extend-and-as-2026-11-20.md, "as: a delegated call") ──
+%% ── Delegation (notes/wire-extend-and-as-2026-11-20.md, "as: a delegated call") ──
 %% A delegated call runs the block's own definition in a context: an extender's
 %% record {From, As, Table, Pid}, kept (bv_ctx_) for the call. A name in the
 %% context's table resolves at the extender, by a callback to it (from us, with the
@@ -3340,14 +3340,14 @@ bv_next_line_() ->
 %% stays as it is. A global tag passes.
 bv_local_tag_(<<":*">>, Addr) -> bv_addr_class_(Addr);
 bv_local_tag_(<<":", _/binary>> = T, Addr) ->
-    case (bv_mod_()):bv_type_name(T) of undefined -> bv_plover_under_(T, Addr); _ -> T end;
+    case (bv_mod_()):bv_type_name(T) of undefined -> bv_addr_under_(T, Addr); _ -> T end;
 bv_local_tag_(L, Addr) when is_list(L) -> [bv_local_tag_(X, Addr) || X <- L];
 bv_local_tag_(M, Addr) when is_map(M) -> maps:map(fun(_, X) -> bv_local_tag_(X, Addr) end, M);
 bv_local_tag_(T, _) -> T.
 %% An address is a reply's one value, as any other is: re: <<"#<…>">>, ty: T. A
 %% self-return with no tag is the file's, which no \`new\` built: \`*\`.
 %% Text is plain in a program. On the wire a literal #< is \\#< and a literal \\ is \\\\
-%% (notes/plover-text-and-addresses-2026-11-27.md): a value tagged Text is escaped going
+%% (notes/wire-text-and-addresses-2026-11-27.md): a value tagged Text is escaped going
 %% out and unescaped coming in, walked alongside its tag.
 %% A Blob is its bytes; on the wire, their base64 (notes/blob-wire-form-2026-12-15.md), made by
 %% the same walk: a leaf tagged Blob reaches F as {bv_blob, Bytes}, and nothing in it is escaped.
@@ -3598,7 +3598,7 @@ bv_await_wire_(Id) ->
 %% come to the type's key.
 type_member_of(Actual, Expected) when Actual =:= Expected -> true;
 type_member_of(_, <<"Anything">>) -> true;
-%% A tagged form (notes/plover-tagged-forms-2026-11-24.md): a union expects any of its
+%% A tagged form (notes/wire-tagged-forms-2026-11-24.md): a union expects any of its
 %% members (an actual one, each of its own); a generic, its name and parameters; a shape,
 %% its entries.
 type_member_of([<<"%or">> | As], Expected) -> lists:all(fun(A) -> type_member_of(A, Expected) end, As);
@@ -4058,7 +4058,7 @@ function erlStateKey(ctx, name) {
 // trailing map: \`[[p…, #{k => v}], Sel]\`, named only \`[[#{k => v}], Sel]\`.
 function erlOpExpr(vals, fields, method) {
   if (vals.length === 0 && !fields) return method;
-  // The arg tuple is always a list (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md).
+  // The arg tuple is always a list (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md).
   return `[[${[...vals, ...(fields ? [`#{${fields}}`] : [])].join(', ')}], ${method}]`;
 }
 

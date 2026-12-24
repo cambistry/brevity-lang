@@ -1,6 +1,6 @@
-# Plover Test Messages
+# Wire Test Messages
 
-LLM orientation: this directory covers test-only Plover messages used by the test harness. These messages are for inspection and controlled mutation.
+LLM orientation: this directory covers test-only Wire messages used by the test harness. These messages are for inspection and controlled mutation.
 
 ## `test.get`
 

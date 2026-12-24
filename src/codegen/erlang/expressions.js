@@ -14,7 +14,7 @@ import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
 import { isFn, fnReply, members, isList, listElement } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList, classOfNullable, ownClassNamed, knownTy } from '../enc_names.js';
-import { _plover_join as joinAddress, _plover_quote as quoteToken } from '../plover_tokens.js';
+import { _addr_join as joinAddress, _addr_quote as quoteToken } from '../wire_tokens.js';
 import { argForParam } from '../../call_args.js';
 import {
   resolveSSAName,
@@ -118,7 +118,7 @@ function erlArgSlots(positional, named, method, { argVal, argTag, argIsTuple }) 
     return { opExpr: `[[#{${namedFields}}], ${method}]`, tyExpr: `#{${namedTy}}` };
   }
   // One value: the arg tuple holds it, its tag alone in ty
-  // (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md). A Tuple alone is the args.
+  // (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md). A Tuple alone is the args.
   if (positional.length === 1 && argIsTuple(positional[0])) return { opExpr: `[bv_tuple_args_(${argVal(positional[0])}, ${argTag(positional[0])}), ${method}]`, tyExpr: argTag(positional[0]) };
   if (positional.length === 1) return { opExpr: `[[${argVal(positional[0])}], ${method}]`, tyExpr: argTag(positional[0]) };
   const posVals = positional.map(argVal).join(', ');
@@ -293,7 +293,7 @@ function erlActorSet(ctx, s, sCtx, typeEnv, val) {
   return `bv_inst_call_(${pid}, <<"${wireOp}">>, ${payload})`;
 }
 
-// A call's arg tuple as a message holds it (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md),
+// A call's arg tuple as a message holds it (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md),
 // for a call in the program: always a list, any named values in a map at its end, with its tags
 // reduced (bv_arg_); no args, \`#{}\`. \`named\`: \`<<"k">> => v\` pairs.
 // An own call's positional args (\`codes\`, of \`nodes\`), each given to a param of Anything or a union
@@ -1046,7 +1046,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       if (ref && ref.discipline !== 'value') return genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, ref.discipline === 'callback' && isFunctionValue(expr));
     }
     // A value used (an operand, an arg) is the reply unpacked, as a bind's is.
-    if (isPloverAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, isFunctionValue(expr), erlArgHelpers(ctx, typeEnv, sCtx));
+    if (isWireAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, isFunctionValue(expr), erlArgHelpers(ctx, typeEnv, sCtx));
     const dotObjName = expr.object.type === 'RefRead' ? expr.object.name : (expr.object.type === 'Identifier' ? expr.object.name : null);
     const isRemote = dotObjName && ctx.remoteInstanceVars.has(dotObjName);
     // A local holding a remote actor's address: a call in order, awaiting its reply.
@@ -1138,8 +1138,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   }
 
   if (expr.type === 'DotAccessExpr') {
-    // A sub-service (`Svc.s`) is its address (src/plover.js).
-    if (expr.ploverAddress) return erlString(expr.ploverAddress.wire);
+    // A sub-service (`Svc.s`) is its address (src/wire.js).
+    if (expr.wireAddress) return erlString(expr.wireAddress.wire);
     // Silent reference-field invocation with no args: `v.endpoint!` (bang rode
     // into the property name). Fire-and-forget to the held address.
     if (expr.property.endsWith('!')) {
@@ -1214,19 +1214,19 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   throw new Error(`Unsupported Erlang expression: ${expr.type}`);
 }
 
-// A message to an address the front end worked out (src/plover.js): a dependency, a
+// A message to an address the front end worked out (src/wire.js): a dependency, a
 // member path through it (`Svc.s.get()` is `@get` to `Svc @s`), or a local bound
 // to one. `awaited` packs the reply for a bind; otherwise a silent (`note.`) or
 // launched call doesn't wait. In a class, the file actor makes it.
 //
 // A path through an actor of a dependency's class (`b.tally.get()`) goes to its
 // runtime address with the member tokens after it.
-export function isPloverAddressed(expr) {
-  return expr?.plover?.address.kind === 'static' || !!expr?.plover?.address.path?.length || !!expr?.plover?.address.entry || !!expr?.plover?.address.held;
+export function isWireAddressed(expr) {
+  return expr?.wireCall?.address.kind === 'static' || !!expr?.wireCall?.address.path?.length || !!expr?.wireCall?.address.entry || !!expr?.wireCall?.address.held;
 }
 
 function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
-  const { address, op } = expr.plover;
+  const { address, op } = expr.wireCall;
   const positional = expr.args.filter(a => a.positional);
   const named = expr.args.filter(a => !a.positional);
   let root = expr.object;
@@ -1300,7 +1300,7 @@ function genDotCallAwait(ctx, expr, typeEnv, sCtx) {
     const ref = refFieldInvocationErl(ctx, expr.object, expr.method);
     if (ref && ref.discipline === 'callback') return genRefFieldSend(ctx, expr, typeEnv, sCtx, ref, true);
   }
-  if (isPloverAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, true, erlArgHelpers(ctx, typeEnv, sCtx));
+  if (isWireAddressed(expr)) return genErlStaticSend(ctx, expr, typeEnv, sCtx, true, erlArgHelpers(ctx, typeEnv, sCtx));
   const objName = expr.object.type === 'RefRead' ? expr.object.name : (expr.object.type === 'Identifier' ? expr.object.name : null);
   // Self-spawned PID: dispatch via direct {bv_dispatch,...} Erlang message.
   if (heldInstance(ctx, expr.object)) {
@@ -1695,7 +1695,7 @@ const erlOwnCall = (ctx, expr) => expr?.type === 'FunctionCallExpr' && expr.call
 // bound to, as a short or long reply fails).
 export function erlOneCall(ctx, expr, typeEnv, sCtx, name = null) {
   const shape = erlReplySlots(ctx, expr);
-  // Its reply is that value (notes/plover-one-slot-inside-2026-12-10.md).
+  // Its reply is that value (notes/wire-one-slot-inside-2026-12-10.md).
   if (shape?.pos === 1 && shape.named.length === 0) return genActorFnCallExpr(ctx, expr, typeEnv, sCtx, true);
   const code = genActorFnCallExpr(ctx, expr, typeEnv, sCtx);
   return name != null ? `bv_object_one(${code}, ${erlString(name)})` : erlOneOf(ctx, code);

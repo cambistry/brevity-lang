@@ -7,7 +7,7 @@ in `file-and-dir-are-host-services-2026-11-29.md` that reads `/` from the app's 
 ## Why
 
 A program is handed paths from outside: the board's folder on its command line
-(`plover run kanban/bv <board>`, read from `Command.cwd`), and it hands paths on, to Git and a shell
+(`wire run kanban/bv <board>`, read from `Command.cwd`), and it hands paths on, to Git and a shell
 (`Git.run!(dir: …)`). Those are file-system paths. With `/` the app's root, an absolute path from
 the command line would open a folder under the app, silently, and a program would hold each folder
 in two spellings: one for File, one for everything else. With `/` the file system's root, a path

@@ -1,6 +1,6 @@
 import { BUILTIN_TYPE_NAMES } from './ast.js';
-// Encoded types (notes/plover-type-encoding-2026-11-21.md): built and read here, and
-// nowhere else names their forms. src/plover_types.js encodes a type's source through these.
+// Encoded types (notes/wire-type-encoding-2026-11-21.md): built and read here, and
+// nowhere else names their forms. src/wire_types.js encodes a type's source through these.
 // A pass asks what a type is through these, and never takes a type's text apart.
 //
 //   "Integer"                           a type the service's parent defines
@@ -18,7 +18,7 @@ import { BUILTIN_TYPE_NAMES } from './ast.js';
 //                                       `writes`, each as an op's
 //   ":*"                                self's class: a reply that is the receiver itself
 //
-// A tagged form is an array headed by a `%` string (notes/plover-tagged-forms-2026-11-24.md):
+// A tagged form is an array headed by a `%` string (notes/wire-tagged-forms-2026-11-24.md):
 // no address starts with an unquoted `%`, so the head is never a type.
 // An entry list (params, a reply, a type's fields) is written as `ty` writes it:
 // positional entries are items, named entries sit in one object, after them.
@@ -121,7 +121,7 @@ export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isAr
 // A generic: its name (an address), then its parameters, one entry list.
 // A run of slots, any number, each a T (`['%many', 'Anything']`), standing among a tuple's
 // entries, positional and named, their count the value's: a value whose slots nothing here
-// types, held whole (notes/plover-tagged-forms-2026-11-24.md).
+// types, held whole (notes/wire-tagged-forms-2026-11-24.md).
 export const runOf = (t) => ['%many', t];
 export const isRun = (t) => Array.isArray(t) && t[0] === '%many';
 export const runType = (t) => (isRun(t) ? t[1] : undefined);
@@ -260,7 +260,7 @@ export function show(t, nameOf = showName, opts = {}) {
 
 // `t` as written by the service at `path`, in the reader's terms: each of the
 // service's own addresses (`:Point`, `:T:*`) is under `path` (`./svc:Point`), as
-// any Plover value's addresses are when it passes between perspectives. An address
+// any Wire value's addresses are when it passes between perspectives. An address
 // the service reaches through its parent (`Integer`) is the reader's too.
 export function translate(t, path) {
   const under = (a) => (a === ':' ? path : a.startsWith(':') ? `${path}${a}` : a);

@@ -1,6 +1,6 @@
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { appOf, start } from '../../../plover/host.mjs';
+import { appOf, start } from '../../../wire/host.mjs';
 
 // kanban/bv/system/clock.mjs: ticks, answered as a subscription. Its timers are stand-ins here,
 // ticked by hand, and its time is fixed.

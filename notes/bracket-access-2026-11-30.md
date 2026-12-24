@@ -73,5 +73,5 @@ view, are later work.
   with the value. The bracket-name form puts each where the call writes it.
 - **A bare key token, `Dir:1:slug`:** collides with the actor's member names and instance IDs,
   since public names carry no sigil on the wire.
-- **A double-quoted key, `Dir:N:"slug"`:** not an Plover token: quotes are single, and only when
+- **A double-quoted key, `Dir:N:"slug"`:** not an Wire token: quotes are single, and only when
   required.

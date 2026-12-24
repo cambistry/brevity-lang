@@ -1,6 +1,6 @@
 // A function as `test.get` reads it: its address, what it is as a value (as
 // replying `&f` gives), and its type, the service document's signature form
-// (notes/plover-tagged-forms-2026-11-24.md): `["%f", { args, re, writes }]`.
+// (notes/wire-tagged-forms-2026-11-24.md): `["%f", { args, re, writes }]`.
 import { wireLabel, selfAddress } from './wire_labels.js';
 
 // The actor's own protected and private functions, by the name `test.get` takes.

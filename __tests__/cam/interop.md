@@ -1,6 +1,6 @@
 # Remote Interop
 
-LLM orientation: use this as the current guide for ordinary cross-actor calls. The core point is that the source can read like a function call while still lowering to explicit Plover message traffic.
+LLM orientation: use this as the current guide for ordinary cross-actor calls. The core point is that the source can read like a function call while still lowering to explicit Wire message traffic.
 
 ## Canonical Dependency Form
 

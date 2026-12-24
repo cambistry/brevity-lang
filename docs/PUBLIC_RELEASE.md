@@ -4,8 +4,8 @@ Use this before making the repository public.
 
 ## Front Door
 
-- README leads with the actor model and Plover, and links to the documentation map.
-- Plover has its own introductory document.
+- README leads with the actor model and Wire, and links to the documentation map.
+- Wire has its own introductory document.
 - Syntax details are linked out of the README instead of crowding the front page.
 - The feature index links only to existing local docs.
 - The design notes are indexed as a journal, not presented as final specification.
@@ -28,6 +28,6 @@ Use this before making the repository public.
 ## Positioning
 
 - Say clearly that Brevity is early and experimental.
-- Present actors and Plover as the central model.
+- Present actors and Wire as the central model.
 - Avoid implying that the repository already contains a full distributed cluster runtime.
 - Keep examples conservative and close to implemented behavior.

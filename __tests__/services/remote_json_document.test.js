@@ -2,7 +2,7 @@ import { compileSource } from '../helpers.js';
 import { extract } from '../../index.js';
 import { readDocument } from '../../src/service_doc.js';
 
-// Compiling against another service's JSON document (notes/plover-type-encoding-2026-11-21.md):
+// Compiling against another service's JSON document (notes/wire-type-encoding-2026-11-21.md):
 // validation and the effects check read it as they read doc text. An op with no `writes`
 // claim is a purported read, today's `~>`: a function not named with a bang may call it,
 // and then makes no claim itself.
@@ -43,7 +43,7 @@ describe('a JSON document in remotes', () => {
 });
 
 // A document's addresses are in its service's terms: `:Point` is the service's own.
-// Read here, each is in this file's terms, as any Plover value's addresses are when it
+// Read here, each is in this file's terms, as any Wire value's addresses are when it
 // passes between perspectives.
 describe('a document read from another service', () => {
   const doc = {

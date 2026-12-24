@@ -17,7 +17,7 @@ export function rustOpKey(name) {
   const arm = intrinsicArm(name);
   return arm ? `${arm.op} ${arm.target}` : wireLabel(name);
 }
-import { _plover_quote as quoteToken } from '../plover_tokens.js';
+import { _addr_quote as quoteToken } from '../wire_tokens.js';
 import { outerNamesFor, unsubscribableNames } from '../../outer_reads.js';
 import { withDeferredRuns } from '../../init_order.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
@@ -443,7 +443,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     const label = JSON.stringify(quoteToken(selector));
     lines.push(`                let _class_re = Value::String(format!("#<:{}>", bv_inst_id(&${rustSsaResolve('_inst')})));`);
     lines.push(`                re = Some(bv_under_payload(&_class_re, ${label}));`);
-    lines.push(`                ty_re = Some(json!(bv_plover_under(":", ${label})));`);
+    lines.push(`                ty_re = Some(json!(bv_addr_under(":", ${label})));`);
   }
   // new: the file's own class (it declares `new`): its actor is `N` under us, of class `:`.
   if (name === 'new') {
@@ -1251,7 +1251,7 @@ ${childOwnCells(actor, name)}    fn child_${name}_dispatch${ownCellOps(actor).si
         // The request's fr, as a function's \`(:fr)\` reads it: as it arrived, or for
         // a call within us (\`__self\`, \`__parent\`) the calling scope.
         self.req_from = if from.starts_with("__") { self.call_scope.clone() } else { from.to_string() };${actor.membersOf || actor.isPublic || actor.remoteLayers?.length ? `${actor.membersOf ? `
-        // A class block (notes/plover-extend-and-as-2026-11-20.md): \`$extend\` records an
+        // A class block (notes/wire-extend-and-as-2026-11-20.md): \`$extend\` records an
         // extender, which may then reach our protected cells; a cell we inherit is
         // answered at our base.
         if op == "$extend" || op.starts_with("$extend ") {

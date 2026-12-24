@@ -26,7 +26,7 @@ Not now: Tensile reading the log; the bv `--print` diffed against board.mjs's in
 
 ## Who writes the log: the host
 
-The app names a log when it starts, `plover run --faults <log>`, read from the app's folder (the
+The app names a log when it starts, `wire run --faults <log>`, read from the app's folder (the
 board: `--faults .scratch/faults.log`), and the host writes it: a fault log that can itself fault
 is the wrong failure, and the host writes only a path it was given. (The other way, a `system/`
 actor telling the app of each fault and the app writing through `File`, loses a fault in the
