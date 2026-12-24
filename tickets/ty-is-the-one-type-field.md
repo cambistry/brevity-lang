@@ -64,3 +64,77 @@ node kind's type fields against its `ty`).
    becomes the value's `AsExpr`, whose `ty` is the attested type, as an `as` written in place is.
 4. **A function's written reply type (`returnTypeEnc`)** is read off its `ty`, the function's
    profile.
+
+## Done
+
+Codegen reads `ty` alone: the allowlist holds no entry under this ticket (61 `field`/`helper`/
+`anything` places when it started). A missing type throws `internal: a value reached codegen with
+no type` (`knownTy`, src/codegen/enc_names.js), never `'Anything'`.
+
+- The front end decides once what codegen used to work out per target (src/carried_ty.js
+  `tagFunctions`): a declared function's reply tag (`replyTag`), its clause's type (`sigTy`) and
+  its type as a value (`valueTy`, every clause's). They are contract fields
+  (src/tree_contract.js `FunctionDecl`; `__tests__/front/functions/function_types.test.js`).
+  `fnSignatureForm`/`fnValueForm` moved to src/fn_forms.js, the front end's.
+- An attested `as` (`attestedAsEnc`) becomes the value's `AsExpr` (src/as_check.js, the sweep
+  at the end of `lowerAs`), or goes when the value already is that type.
+- A statement `if` as a body's tail is typed by what falls through (src/typing.js `fallThrough`).
+  A silent signature's call replies nothing.
+- Rust holds a value of no native type as `Value` by its representation (`holdAsValue`), not by
+  passing `'Anything'` as its type.
+- The JS and browser test runners read the file's params off the lowered tree, where `ty` is.
+
+Gate, over the 4,055 sources the suite compiles (12,165 outputs): the same 4,335 refuse on `main`
+and the branch, with the same messages. 212 outputs differ (js 97, erlang 31, rust 84), each of
+these kinds:
+- Cells and params typed by their binding (the decisions above), lambda params written `Actor`
+  narrowed to their class (decision 2), Rust fn args tagged by their signature, Rust's BigInt
+  descriptor copied, Erlang's outer writes tagged statically, a Rust outer read untyped, and
+  `b.who() == "public"` compared natively.
+- An `as` claimed on a value checked where it stands (decision 3: 5 sources, every target). On
+  `main` JS and Erlang refused a wrong value with a bare `error` and Rust replied the type's
+  default (`0`). Now every target replies `as Text: got Integer`
+  (`__tests__/keywords/as_on_arg_values.test.js`).
+- Rust converts a typed branch bind of a field read off an `as` (`(… as Col).slug`).
+- Erlang tags a List callback's element by its List's element type, and sorts tagged statically.
+- Erlang's body tail skips the statements a pass adds after a write (`FnReplay`, `CellNotify`): a
+  callback ending in a cell write replies nothing, as on JS and Rust.
+- Static tags where the value was read at run time: a new instance by its class (`File`, `*`,
+  `./svc:Counter`), a lambda's args by its type, an `as` function's args, an own call's args on
+  Rust (`Pub__pub`, as Erlang already tagged them), a statement `if`'s tail (`"null"`, which is the
+  value when it falls through), a tuple tail by its shape, a coerced cell by its declared type.
+- Erlang knows a class's coerced cells by name (`coercedCells`), not by an `'Anything'` type.
+
+Named per-target decisions this branch adds or touches:
+- Erlang `coercedCells`: a call's kind, under `the-lowered-tree-names-each-call-s-kind`.
+- Erlang `ADDED_AFTER_WRITE` in the tail rule, which JS, Erlang and Rust each decide:
+  `a-body-s-trailing-statement-as-its-value-is-decided-once` (top of To Do).
+
+Left, filed:
+- `an-anything-tag-left-in-a-runtime-is-each-decided` (top of To Do): the three `'Anything'` tags
+  no tree type settles: a write's reply to a structured cell (`*Anything`, every runtime: wire
+  design), a browser host value, and a generic param's in-process guard. The allowlist entries
+  name it.
+- `a-tail-if-that-may-fall-through-replies-alike-on-every-target` (Exterminate): `if c { return 1 }`
+  as a tail. Erlang doesn't compile it and Rust replies `re: []`. The same on `main`.
+
+### Probed
+
+Run on js, erlang and rust, on `main` (e893c01dd) and the branch.
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| `Text.size(x as Text)`, `x Integer \| Text` given `5` | ex `error` | ex `error` | `re: 0` | ex `as Text: got Integer` | same | same |
+| the same given `"abc"` | 3 | 3 | 3 | 3 | 3 | 3 |
+| `List.first(xs) as Text` in an arg, an Integer first | ex `error` | ex `error` | `re: 0` | ex `as Text: got Integer` | same | same |
+| a class's function, `x as Text` on its Integer param | ex `error` | ex `error` | `re: 0` | ex `error` | ex `error` | ex `error` |
+| tail `if c { return 1 } else { return "two" }` | 1 / `"two"`, typed | same | same | same | same | same |
+| tail `if c { @v <- 1 } else { @v <- 2 }` in a write | `#<:>`, `*` | same | same | same | same | same |
+| a private fn's tail if, through a public one | 2 | 2 | 2 | 2 | 2 | 2 |
+| own call passing a new `@Pub` (`ask(@Pub())`) | `"public!"` | same | same | same | same | same |
+| a lambda in `List.map` calling a local lambda | `[6, 8]`, List of Integer | same | same | same | same | same |
+| a lambda writing a cell, then the cell read | 7 | 7 | 7 | 7 | 7 | 7 |
+| tail `if c { return 1 }`, falling through | `null` | doesn't compile | `re: []` | `null` | doesn't compile | `re: []` (filed) |
+| a coerced cell's call (`cast = inner as { … }`, `classes/wrapped`) | passes | passes | passes | passes | passes | passes |
+
+Not probed: the browser target (the suite runs it), a deferred (`-->`) path beyond the suite's.
