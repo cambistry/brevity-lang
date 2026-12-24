@@ -1,7 +1,6 @@
 ---
 created: 2026-12-14
 assigned: Chriss-Mac-mini
-depends_on: codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
 ---
 # Validate's body checks read `ty`
 

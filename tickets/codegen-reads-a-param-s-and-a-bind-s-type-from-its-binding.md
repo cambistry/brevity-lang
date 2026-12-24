@@ -1,7 +1,6 @@
 ---
 created: 2026-12-15
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
+commit: https://github.com/cambistry/brevity-lang/commit/1567994eca220657dbd308e654ffb5d707eeeb81
 ---
 # Codegen reads a param's and a bind's type from its binding
 

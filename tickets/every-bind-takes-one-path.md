@@ -1,6 +1,5 @@
 ---
 created: 2026-12-23
-depends_on: codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding
 ---
 # Every bind takes one path
 
