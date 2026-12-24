@@ -44,3 +44,23 @@ wrong in `typeEnc` is a bug at whichever site reads the latter.
   flag; `typeEveryBind` deletes `declared` from a declared bind left without a type. `declared`
   means a type written, and the flag goes. The held-actor case is shared with
   `a-typed-bind-of-a-held-actor-is-lowered-once`.
+
+## Decisions
+
+2026-12-23, defaults taken in starting it (a census of the corpus the js project compiles: each
+node kind's type fields against its `ty`).
+
+1. **Every node codegen reads a type of carries `ty`**, set once the checks have run (validate's
+   last pass, where `typeEveryBind` stands): a bind by its binding (`bindTy`, as now); a slot (a
+   param, a destructured item, a class's param, a type's field) its binding's where it has one,
+   else the type written for it; a cell's declaration (`RefDecl`, `StateVarDecl`, `BareTypeDecl`)
+   its binding's; a reply, a cell's notify, an outer write, an `as` clause the type they carry.
+   Codegen reads `ty` alone.
+2. **A lambda's param written `Actor`, given an instance of a class where the lambda is passed,
+   is typed as that class** (the typer's `paramTy`, as its binding is): codegen follows it. A
+   lambda is passed in one place, so the narrowing is exact. Each generated difference is named
+   in Done.
+3. **An `as` attested on a value (`attestedAsEnc`)** is a type other than the value's own: it
+   becomes the value's `AsExpr`, whose `ty` is the attested type, as an `as` written in place is.
+4. **A function's written reply type (`returnTypeEnc`)** is read off its `ty`, the function's
+   profile.
