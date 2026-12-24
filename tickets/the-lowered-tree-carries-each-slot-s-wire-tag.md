@@ -170,10 +170,12 @@ Before readying again:
 
 1. js: a Tuple held as a value (`BvObject.wire`) holds its entries that are Tuples so too
    (`BvObject.entry`), at every level; `fromCall`'s `re` is `{v: [{a: 1}, 2]}`, its tag reduced.
-2. rust: a Tuple made a Value keeps its tags beside its entries (`toJsonValue`, `bv_tuple_value`,
-   as `convertBranchExpr` did already), and a reply read again by its tag rebuilds a slot of a
-   Tuple's shape as that Tuple (`bv_unwire_slot`): `lam`, `deep`, and a nested Tuple from an
-   instance's reply are tagged by their shape, never `['%t', 'List', …]`.
+2. rust: a Tuple of several values made a Value keeps its tags beside its entries (`toJsonValue`,
+   `bv_tuple_value`, as `convertBranchExpr` did already; a one-slot tuple is its slot,
+   `replyHoldsSeveral`), and a reply read again by its tag rebuilds an entry of a Tuple's shape as
+   that Tuple (`bv_unwire_entry`; the reply itself and a trailing named-ones map stay as they are):
+   `lam`, `deep`, and a nested Tuple from an instance's reply are tagged by their shape, never
+   `['%t', 'List', …]`.
 3. Steps in `__tests__/core_types/tuple_wire_tag.test.js`: `fromCall`, `inLambda`, `deep`, and Box's
    `@nest` through an instance, after a guard and at its tail. Every target.
 
