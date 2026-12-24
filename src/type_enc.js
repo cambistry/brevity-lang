@@ -1,3 +1,4 @@
+import { BUILTIN_TYPE_NAMES } from './ast.js';
 // Encoded types (notes/plover-type-encoding-2026-11-21.md): built and read here, and
 // nowhere else names their forms. src/plover_types.js encodes a type's source through these.
 // A pass asks what a type is through these, and never takes a type's text apart.
@@ -272,3 +273,12 @@ export function translate(t, path) {
   };
   return intern(walk(t));
 }
+
+// A value's type, not an actor's: a built-in, a declared type (\`:Column\`, \`./svc:Point\`), a
+// List, a shape, a union of them. A service's address (\`./svc\`) or a class is an actor's;
+// Anything, a List of anything, a function say nothing to decode by.
+export const isDataType = (t) => {
+  if (t === undefined || t === null || t === 'Anything' || t === 'Actor' || t === '&Text' || (isList(t) && listElement(t) === 'Anything') || isFn(t) || isInstance(t)) return false;
+  if (typeof t === 'string') return BUILTIN_TYPE_NAMES.has(t) || t.includes(':');
+  return true;
+};

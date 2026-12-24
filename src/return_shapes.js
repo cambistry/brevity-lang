@@ -12,7 +12,7 @@ import { inferType } from './type_infer.js';
 import { intern, members as encMembers, unionOf, fnOf, hasRun, replyShapes } from './type_enc.js';
 import { fnSignatureForm } from './fn_forms.js';
 import { isShapeEnc, typedTy, slotTy } from './shape_holds.js';
-import { typedBind, untypedBind } from './ast.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
 
@@ -25,9 +25,9 @@ function scopeTypesEnc(params, body, outer = null) {
     if (p.name && slotTy(p) !== undefined) env.set(p.name, slotTy(p));
   }
   for (const s of body || []) {
-    if ((typedBind(s) || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && typedTy(s) !== undefined) {
+    if ((declaredBind(s) || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && typedTy(s) !== undefined) {
       env.set(s.name, typedTy(s));
-    } else if (untypedBind(s)) {
+    } else if (undeclaredBind(s)) {
       const t = inferType(s.value, env);
       if (t !== undefined) env.set(s.name, t);
     } else if (s?.type === 'DestructureAssign') {

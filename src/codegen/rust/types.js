@@ -7,7 +7,7 @@ import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
 import { typeTag, typeText, classNameOf } from '../enc_names.js';
-import { typedBind, untypedBind } from '../../ast.js';
+import { declaredBind } from '../../ast.js';
 
 // The Rust generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by
 // its address. A scalar's encoding is its name, so `rustType('Integer')` reads one.
@@ -1627,20 +1627,37 @@ const isFnValueCall = (expr) => /^\{ (?:.* )?let _cfr = .*\.one_or_null(\(\)|_as
 // named (\`_acc\`) or written there (\`.fold(\`).
 const isReduceFold = (expr) => /^\{ let (mut _acc: Value|_cv) = /.test(expr) || (expr.includes('.fold(') && expr.endsWith('.unwrap_or(Value::Null)'));
 
-// Code that gives a Value whatever its Brevity type: a cell's or a ref's read, a field's or an
-// element's, a fold's, a fallback's (\`a ?? b\`), a call through a function value or sent and
-// waited on, or its reply's one value.
-export const isValueCode = (expr) => /^(self|actor)\.(state|refs)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/.test(expr)
-  || isFieldRead(expr) || isElementRead(expr) || isReduceFold(expr) || isFnValueCall(expr) || isAwaitedReply(expr) || (RUST_ONE_END.test(expr) && !expr.startsWith('(&'))
-  || /^\(\{ let _l = [^]* \}\)$/.test(expr) || isPackedOne(expr);
-
-// A reply taken to its one value in a block (\`{ let _r = …; BvObject::pack(&_r).one() }\`, an
-// instance's field read): a Value.
-const PACKED_ONE_END = new RegExp(`^\\{ let _r = [^]*; BvObject::pack\\(&_r\\)${RUST_ONE.source} \\}$`);
-const isPackedOne = (expr) => PACKED_ONE_END.test(expr);
-
-// A call sent and waited on: its reply's Value (\`self.await_response\`, its block's last line).
-const isAwaitedReply = (expr) => /^\{[^]*self\.await_response\(&send_id\)\s*\}$/.test(expr);
+// A call whose reply's one value was converted to its type where it was made (a send's, a call
+// through a function value's): no Value.
+export const CONVERTED = new WeakSet();
+// The dot calls whose code replies an instance's packed reply (its reply's list), as generated:
+// a function whose value is one unwraps it to its one value (src/codegen/rust/handlers.js).
+export const instancePackedReplies = new WeakSet();
+// A call's or a member read's reply taken to its one value where its code is made (a send operand
+// of no known type, a member of an instance a cell holds).
+export const ONE_TAKEN = new WeakSet();
+// Arithmetic on a value of anything, dispatched as it runs (\`bv_dyn_arith\`): a Value.
+export const DYNAMIC_ARITH = new WeakSet();
+// Whether an expression's Rust code gives a Value (a cell's or a field's read, an element's, a
+// fold's, a fallback's, a call's reply's one value), by its node.
+export function givesValue(e) {
+  if (!e || typeof e !== 'object') return false;
+  switch (e.type) {
+    case 'ParenExpr': return givesValue(e.expr);
+    case 'StateVar': case 'RefRead': return true;
+    // A cell of an enclosing actor is read as its type (outerRead).
+    case 'Identifier': return !e.outer && !!G.ctx.stateVarNames?.has(e.name);
+    case 'BinaryExpr': return e.op === '??' || DYNAMIC_ARITH.has(e);
+    case 'IndexExpr': case 'ReduceExpr': case 'DotAccessExpr': return true;
+    case 'ListMethodExpr': return ['at', 'first', 'last'].includes(e.method);
+    // A construction is its instance; a call on one, its whole reply (taken to its one value where
+    // it's read).
+    case 'FunctionCallExpr': return !e._precomputed && !CONVERTED.has(e)
+      && !(e.callee?.type === 'Identifier' && (e.callee.name === 'class' || G.ctx.actorInfo?.has(e.callee.name))) && !isDepConstruction(e);
+    case 'DotCallExpr': return !e._precomputed && !CONVERTED.has(e) && (!instancePackedReplies.has(e) || ONE_TAKEN.has(e));
+    default: return false;
+  }
+}
 
 // \`json!\` of a value's code; a block (\`{ let _r = …; … }\`) is put in parens, or the macro reads it
 // as an object literal.
@@ -1841,8 +1858,7 @@ function analyzeFunctions(body, mutableVars) {
 
     // f = () { x }  OR  f : Function = |x| { ... }
     // Skip overload <</Function() — they don't create new function definitions
-    if ((untypedBind(s) && s.value.type === 'Function') ||
-        (typedBind(s) && s.value.type === 'Function')) {
+    if (s.type === 'Assign' && s.value.type === 'Function') {
       if (s.value.overloadMode === 'append' || s.value.emptyOverload) continue;
       // Skip if this function name has subsequent overload operators (<<) in the body
       const hasOverload = body.slice(i + 1).some(ss =>
@@ -1858,7 +1874,7 @@ function analyzeFunctions(body, mutableVars) {
 
     // s = (fn: (x Integer) -> …) — a tuple of functions only, in parens or bare
     // (A bind with no type of a tuple binds it whole: notes/tuple-is-a-form-2026-12-07.md.)
-    if (((holdsTuple(s)) || untypedBind(s)) && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
+    if ((holdsTuple(s) || (s.type === 'Assign' && !declaredBind(s))) && (s.value?.type === 'ObjectConstructor' || s.value?.type === 'ObjectLiteral')) {
       if (isFunctionOnlyConstructor(s.value)) {
         skipSet.add(i);
         const sc = new Map();
@@ -1976,7 +1992,7 @@ function convertBranchExpr(raw, expr, targetType, brevityType) {
   if (targetType === 'String' && expr.type === 'StringLiteral') return `${raw}.to_string()`;
   // StateVar/RefRead return Value, as \`a ?? b\` does, and so does a branch read as one (a
   // cell's): convert to target type.
-  if ((raw.startsWith('bv_val(') || isValueCode(raw) || expr.type === 'StateVar' || expr.type === 'RefRead' || (expr.type === 'BinaryExpr' && expr.op === '??') || (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(expr.callee.name))) && targetType && targetType !== 'Value') {
+  if ((raw.startsWith('bv_val(') || givesValue(expr) || (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(expr.callee.name))) && targetType && targetType !== 'Value') {
     const brevityType = (targetType === 'i64' || targetType === INT_TYPE) ? 'Integer' : targetType === 'f64' ? 'Float' : targetType === 'String' ? 'Text' : targetType === 'bool' ? 'Boolean' : null;
     if (brevityType) return convertFromValue(raw, brevityType);
   }
@@ -2015,12 +2031,8 @@ function needsObject(actor) {
     if (h.params.some(p => p.rest)) return true;
     for (const s of h.body) {
       if (s.type === 'DestructureAssign') return true;
-      if (untypedBind(s) && s.value.type === 'IndexExpr') return true;
-      if (untypedBind(s) && s.value.type === 'Function') return true;
+      if (s.type === 'Assign' && ['IndexExpr', 'Function', 'ObjectConstructor', 'ObjectLiteral', 'FunctionCallExpr'].includes(s.value.type)) return true;
       if (holdsTuple(s)) return true;
-      if (typedBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
-      if (untypedBind(s) && (s.value.type === 'ObjectConstructor' || s.value.type === 'ObjectLiteral')) return true;
-      if (typedBind(s) && s.value.type === 'FunctionCallExpr') return true;
     }
   }
   return false;
@@ -2075,7 +2087,7 @@ function classRefersToSelf(actor) {
     ...(actor.initBody || []),
   ];
   for (const d of decls) {
-    if ((d.type === 'RefDecl' || typedBind(d)) && bindTy(d) !== undefined) {
+    if ((d.type === 'RefDecl' || d.type === 'Assign') && bindTy(d) !== undefined) {
       if (members(bindTy(d)).some(m => typeof m === 'string' && own(m))) return true;
     }
   }

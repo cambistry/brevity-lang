@@ -33,7 +33,7 @@ import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
 import { genErlCatchStatement, genWhileStatement, erlFnReplay, erlHoleSubscribe, erlLiveSubscribe } from './statements.js';
-import { typedBind } from '../../ast.js';
+import { declaredBind } from '../../ast.js';
 
 function erlSendVars(ctx) {
   const n = ctx.sendCounter++;
@@ -2351,7 +2351,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
     if (s.type === 'Assign') {
       const renamed = rebind(s.name);
       innerRenames.set(s.name, renamed);
-      if (typedBind(s) && bindTy(s) !== undefined) blockEnv.add(s.name);
+      if (bindTy(s) !== undefined) blockEnv.add(s.name);
       else blockEnv.delete(s.name);
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
         const args = s.value.args.map(a => genInner(a));

@@ -1,7 +1,7 @@
 import { returnShapes, withTailReply, lambdaLocals, bodied } from './return_shapes.js';
 import { isUnion, isShape, isNamedEntries, fnSignature, isSelf, isRun, hasRun, replyShapes } from './type_enc.js';
 import { isShapeEnc, holdsTuple } from './shape_holds.js';
-import { typedBind } from './ast.js';
+import { declaredBind } from './ast.js';
 
 // The shape of a call's reply, where its function, the actor's own, has one
 // (notes/object-model-2026-12-02.md): \`replyShape\` on the call, its positional count and its
@@ -121,7 +121,7 @@ export function markForwardedReplies(ast) {
       const scan = (n) => {
         if (!n || typeof n !== 'object' || n.type === 'Function') return;
         if (Array.isArray(n)) { n.forEach(scan); return; }
-        if (n.type === 'Assign' && typeof n.name === 'string' && typedBind(n) && holdsTuple(n)) objects.set(n.name, n.value);
+        if (n.type === 'Assign' && typeof n.name === 'string' && declaredBind(n) && holdsTuple(n)) objects.set(n.name, n.value);
         for (const v of Object.values(n)) if (v && typeof v === 'object') scan(v);
       };
       for (const st of actor.initBody || []) scan(st);

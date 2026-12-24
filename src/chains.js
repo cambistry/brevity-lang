@@ -4,7 +4,7 @@
 
 import { resolveSuperclassChain } from './subclass.js';
 import { Binding, declare, point } from './names.js';
-import { untypedBind } from './ast.js';
+import { undeclaredBind } from './ast.js';
 
 const isCtorCall = (node, actorNames) =>
   node?.type === 'FunctionCallExpr' && node.callee?.type === 'Identifier' && actorNames.has(node.callee.name);
@@ -42,7 +42,7 @@ export function checkChainReceivers(program) {
   const check = (node, locals) => {
     if (!node || typeof node !== 'object' || node.type === 'Function') return;
     if (Array.isArray(node)) { node.forEach(n => check(n, locals)); return; }
-    if (untypedBind(node) && classes.has(node.value?.callee?.name)) locals.set(node.name, classes.get(node.value.callee.name));
+    if (undeclaredBind(node) && classes.has(node.value?.callee?.name)) locals.set(node.name, classes.get(node.value.callee.name));
     if ((node.type === 'DotCallExpr' || node.type === 'DotAccessExpr') && node.object?.type === 'DotCallExpr' && node.object.method?.endsWith('!')) {
       const fn = classOf(node.object.object, locals)?.functions?.find(f => f.name === '@' + node.object.method);
       if (fn && !returnsOnlySelf(fn)) {

@@ -11,7 +11,7 @@ import { isFn, fnSignature, show, intern, translate, unionOf } from './type_enc.
 import { receiverClassesBy } from './receiver_classes.js';
 import { typed, collapse } from './typing.js';
 import { encodeTypeText } from './parser_types.js';
-import { typedBind } from './ast.js';
+import { declaredBind } from './ast.js';
 
 const DECLS = new Set(['Assign', 'RefDecl', 'StateAssign']);
 
@@ -220,7 +220,7 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
         if (Array.isArray(n)) { n.forEach(scan); return; }
         if (n.type === 'Assign' && typeof n.name === 'string') {
           if (isCtor(n.value)) actorLocals.set(n.name, [n.value.callee.name]);
-          else if (typedBind(n) && classesOf(n.typeNameEnc).length) actorLocals.set(n.name, classesOf(n.typeNameEnc));
+          else if (declaredBind(n) && classesOf(n.typeNameEnc).length) actorLocals.set(n.name, classesOf(n.typeNameEnc));
           else if (serviceOf(n.value)) services.set(n.name, serviceOf(n.value));
           else shadowed.add(n.name);
         }

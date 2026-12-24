@@ -63,18 +63,12 @@ export const bareTypeDecl = (name, typeName) =>
 
 // A bind. Its type is always set once the checks have run (src/validate.js typeEveryBind);
 // `declared` when it's the declaration the value is checked against: a type written in the source
-// (`n T = …`), or by a pass that makes the bind. One the checks type from its value is
-// `decoded`, not `declared`.
+// (`n T = …`), or by a pass that makes the bind. One the checks type from its value isn't.
 export const assign = (name, value, typeName = null) =>
   (typeName != null ? { type: 'Assign', name, typeName, declared: true, value } : { type: 'Assign', name, value });
 
 export const declaredBind = (n) => n?.type === 'Assign' && n.declared === true;
 export const undeclaredBind = (n) => n?.type === 'Assign' && n.declared !== true;
-// A bind its type is taken from as written: one written (`declared`), or one a check typed from
-// its value (`decoded`, src/validate.js typeBind). The paths that read a bind's type by this
-// read it from its binding once codegen does (codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding).
-export const typedBind = (n) => n?.type === 'Assign' && (n.declared === true || n.decoded === true);
-export const untypedBind = (n) => n?.type === 'Assign' && !typedBind(n);
 
 export const stateAssign = (name, value, { isRef = false } = {}) =>
   ({ type: 'StateAssign', name, value, ...(isRef && { isRef }) });

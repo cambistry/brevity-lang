@@ -9,7 +9,7 @@
 // A declared type's value opens by spread, its stored fields; a Tuple destructures as it is; an
 // actor opens by its named keys (lowerActorKeys).
 import * as AST from './ast.js';
-import { typedBind, untypedBind } from './ast.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 import { encodeTypeText } from './parser_types.js';
 import { receiverClassesBy } from './receiver_classes.js';
 
@@ -80,8 +80,8 @@ function lowerActorKeys(actors, types) {
     return receiverClassesBy(enc, (m) => (typeof m === 'string' && classes.has(m) ? m : null)).length ? t : null;
   };
   // A name's class: a param's or a typed bind's, or a bind of a class's constructor.
-  const bound = (s) => (typedBind(s) ? classOf(s.typeName)
-    : untypedBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' ? classOf(s.value.callee.name) : null);
+  const bound = (s) => (declaredBind(s) ? classOf(s.typeName)
+    : undeclaredBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' ? classOf(s.value.callee.name) : null);
   // Each use of a key's local in \`node\`: a call sends, a read reads. Stops at a function whose
   // params take the name.
   const rewrite = (node, subst) => {

@@ -77,8 +77,8 @@ describe("a destructure's rest", () => {
 
   it('is typed by its source', () => {
     expect(functionIn(tree, '@go').body.filter(s => s.type === 'Assign' && /^(t|more)$/.test(s.name)).map(printContract)).toEqual([
-      't (Integer, k: Text) decoded',
-      'more (Integer) decoded',
+      't (Integer, k: Text)',
+      'more (Integer)',
     ]);
   });
 });

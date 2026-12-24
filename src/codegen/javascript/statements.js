@@ -4,7 +4,7 @@ import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
 import { heldTy, nameTy, captureTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { isFn, isList as isListEnc } from '../../type_enc.js';
+import { isList as isListEnc } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, memberOp } from '../wire_labels.js';
 import { _plover_join as joinAddress } from '../plover_tokens.js';
@@ -15,7 +15,7 @@ import {
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
   jsOne, genDestructureSource, snapshotCaptures, genOneHeld, ownConstruction,
 } from './expressions.js';
-import { typedBind, untypedBind } from '../../ast.js';
+import { declaredBind } from '../../ast.js';
 
 // Escape a string for use inside a #<...> wire address.
 // Subscribe call-site codegen. `c.x.subscribe |v| { ... }` posts
@@ -290,8 +290,8 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
     // Value-carrying catch in assignment / function-tail positions — emit
     // a hoisted JS local, run the labeled block, then thread the result.
     if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
-      _lastTypedName = typedBind(s) ? s.name : null;
-      _lastTypedTy = typedBind(s) ? bindTy(s) : null;
+      _lastTypedName = s.name;
+      _lastTypedTy = bindTy(s);
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
       code += genCatchValueIntoTemp(ctx, s.value, '  ', counters, tmp);
@@ -334,60 +334,11 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       _lastTypedName = null;
       _lastSetName = null;
       code += genListDestructureAssign(ctx, s, _ldIdx++, '  ');
-    } else if (untypedBind(s)) {
-      _lastTypedName = null;
-      _lastSetName = null;
-      if (s.value.type === 'ObjectLiteral') {
-        code += emitBinding(s.name, genExpr(ctx, s.value));
-      } else if (s.value.type === 'ListLiteral') {
-        code += emitBinding(s.name, genExpr(ctx, s.value));
-      } else if (s.value.type === 'ObjectConstructor') {
-        code += emitBinding(s.name, `(${genExpr(ctx, s.value)}).positional[0]`);
-      } else if (isDepConstructorCall(ctx, s)) {
-        code += genDepConstructorAssign(ctx, s, emitBinding);
-      } else if (s.value.type === 'DotCallExpr') {
-        // A call on another actor waits for its reply's one value, as a body's bind does.
-        code += emitBinding(s.name, `BvObject.one(BvObject.pack(await ${genExpr(ctx, s.value)}), ${JSON.stringify(s.name)})`);
-      } else if (CALL_LIKE.has(s.value.type)) {
-        code += emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
-      } else if (s.value.type === 'Function') {
-        if (lambdaUsesOuterRefs(ctx, s.value)) {
-          if (s.value.body) {
-            const fnCode = genFunctionBodyCode(ctx, s.value.params, s.value.body, s.value.returnType);
-            code += emitBinding(s.name, wrapWithCapture(ctx, fnCode, s.value, s.name));
-          } else {
-            const destr2 = genDestructure(ctx, s.value.params, '  ');
-            if (s.value.returnType === '.') {
-              code += emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr2}\n  ${genExpr(ctx, s.value.expr)};\n}`, s.value, s.name));
-            } else {
-              code += emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr2}\n  return ${genOneHeld(ctx, genExpr(ctx, s.value.expr), heldTy(s.value.expr))};\n}`, s.value, s.name));
-            }
-          }
-        } else {
-          const lambdaName = lambdaIdent(ctx.program, s.value);
-          ctx.lambdaVarNames.add(s.name);
-          const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
-          for (const v of freeVars) {
-            const fieldName = `_cap_${lambdaName}_${jsIdent(v)}`;
-            ctx.lambdaCaptureFields.push(fieldName);
-            // Resolve the captured name through the OUTER scope (current
-            // ctx.ssaScope) — we haven't descended into the lambda body yet.
-            const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
-            code += `\n  this.#${fieldName} = ${src};`;
-          }
-          ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
-          const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
-          if (snap) code += `\n  ${snap}`;
-          code += emitBinding(s.name, `"${wireLabel(lambdaName)}"`);
-        }
-      } else {
-        code += emitBinding(s.name, genExpr(ctx, s.value));
-      }
-    } else if (typedBind(s)) {
+    } else if (s.type === 'Assign') {
       _lastTypedName = s.name;
       _lastTypedTy = bindTy(s);
       _lastSetName = null;
-      code += genTypedBindStmt(ctx, s, emitBinding, '  ', counters);
+      code += genBindStmt(ctx, s, emitBinding, '  ', counters);
     } else if (s.type === 'DestructureAssign') {
       _lastTypedName = null;
       _lastSetName = null;
@@ -541,11 +492,8 @@ function genIfBlockStatements(ctx, body, tmpVar) {
     const catchCode = tryGenCatchOrLabelStmt(ctx, s, '        ', { ifIdx: 0 });
     if (catchCode !== null) { lastTypedName = null; code += catchCode; continue; }
     if (s.type === 'BareTypeDecl') continue;
-    if (typedBind(s)) {
+    if (s.type === 'Assign') {
       lastTypedName = s.name;
-      code += `\n        ${genBlockBind(ctx, s)}`;
-    } else if (untypedBind(s)) {
-      lastTypedName = null;
       code += `\n        ${genBlockBind(ctx, s)}`;
     } else if (s.type === 'DestructureAssign') {
       lastTypedName = null;
@@ -769,15 +717,14 @@ function genDepConstructorAsAssign(ctx, s, emitBinding) {
   return `\n        ${newLine}${asLine}`;
 }
 
-export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
-  // Typed dep constructor: n Integer = Service() → sendNew then send [Type, as]
-  if (isDepConstructorCall(ctx, s) && bindTy(s) !== undefined) {
-    return genDepConstructorAsAssign(ctx, s, emitBinding);
-  }
-  // Untyped dep constructor: t = Service() → just sendNew
-  if (isDepConstructorCall(ctx, s)) return genDepConstructorAssign(ctx, s, emitBinding);
+// A bind: its value rendered as its binding's type. A type written (\`declared\`) asks an actor
+// for it (\`$as\`, an \`as\` clause); otherwise the value is its own.
+export function genBindStmt(ctx, s, emitBinding, indent, counters) {
+  const declared = declaredBind(s);
+  // A dependency's construction (\`t = Service()\`): made; with a type written, asked for it too.
+  if (isDepConstructorCall(ctx, s)) return declared ? genDepConstructorAsAssign(ctx, s, emitBinding) : genDepConstructorAssign(ctx, s, emitBinding);
   // as-clause interception: a declared bind of a FunctionCallExpr naming an actor with as clauses
-  if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorNames.has(s.value.callee.name)) {
+  if (declared && s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorNames.has(s.value.callee.name)) {
     const clause = findAsClauseMatch(ctx, bindTy(s), s.value.callee.name);
     if (clause) {
       return emitBinding(s.name, genExpr(ctx, clause.expr));
@@ -809,51 +756,9 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
     if (CALL_LIKE.has(s.value.type)) return emitBinding(s.name, `BvObject.whole(${genExpr(ctx, s.value)})`);
     return emitBinding(s.name, genExpr(ctx, s.value));
   }
-  // Function-typed variable assignment → lambda dispatch handler
-  if (s.value.type === 'Function') {
-    const overloadMode = s.value.overloadMode;
-    const isFnType = bindTy(s) === 'Function' || isFn(bindTy(s));
-    if ((isFnType || overloadMode) && !lambdaUsesOuterRefs(ctx, s.value)) {
-      // Overload append: reuse existing label for this variable (scoped to current body)
-      if (overloadMode === 'append') {
-        const existing = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).find(h => h.varName === s.name);
-        if (existing) {
-          const lambdaName = existing.name;
-          const ov = overloadIdent(ctx.lambdaHandlers, lambdaName);
-          const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
-          let captureCode = '';
-          for (const v of freeVars) {
-            const fieldName = `_cap_${ov}_${jsIdent(v)}`;
-            ctx.lambdaCaptureFields.push(fieldName);
-            const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
-            captureCode += `\n${indent}this.#${fieldName} = ${src};`;
-          }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, ty: captureTy(s.value, v) })) };
-          ctx.lambdaHandlers.push(entry);
-          return captureCode;
-        }
-      }
-      // Create: new lambda label
-      const lambdaName = lambdaIdent(ctx.program, s.value);
-      ctx.lambdaVarNames.add(s.name);
-      const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
-      let captureCode = '';
-      for (const v of freeVars) {
-        const fieldName = `_cap_${lambdaName}_${jsIdent(v)}`;
-        ctx.lambdaCaptureFields.push(fieldName);
-        const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
-        captureCode += `\n${indent}this.#${fieldName} = ${src};`;
-      }
-      ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
-      const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
-      if (snap) captureCode += `\n${indent}${snap}`;
-      // Empty Function() initializer: body is empty, no binding needed (will be populated by << / >>)
-      if (s.value.params.length === 0 && (!s.value.body || s.value.body.length === 0) && !s.value.expr) {
-        return captureCode + emitBinding(s.name, `"${wireLabel(lambdaName)}"`);
-      }
-      return captureCode + emitBinding(s.name, `"${wireLabel(lambdaName)}"`);
-    }
-  }
+  if (s.value.type === 'Function') return genFunctionBind(ctx, s, emitBinding, indent);
+  // A sub-service's address (\`x = Svc.s\`).
+  if (s.value.ploverAddress) return emitBinding(s.name, genExpr(ctx, s.value));
   if (s.value.type === 'DotCallExpr') {
     const tmpVar = `_tmp_${s.name}`;
     const inner = `BvObject.pack(await ${genExpr(ctx, s.value)})`;
@@ -940,10 +845,10 @@ export function genLocals(ctx, body, declared) {
     // A declared bind whose type is an actor class binds an actor
     // ref — e.g., `p Peer = peers.first()` returns the head Peer instance.
     // Mark it so `p.method()` later compiles as #childSend, not #send.
-    if (typedBind(s) && ctx.actorNames.has(classNameOf(bindTy(s))))
+    if (s.type === 'Assign' && ctx.actorNames.has(classNameOf(bindTy(s))))
       ctx.childActorVars.set(s.name, false);
   }
-  const stmts = body.filter(s => untypedBind(s) || s.type === 'DestructureAssign' || typedBind(s) || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'EntryReplay' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr)));
+  const stmts = body.filter(s => s.type === 'Assign' || s.type === 'DestructureAssign' || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'EntryReplay' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr)));
   const result = stmts.map(s => {
     // Value-carrying catch on RHS of (Typed)Assign — emit hoisted local first.
     if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
@@ -1025,103 +930,36 @@ export function genLocals(ctx, body, declared) {
       const tmp = `_r${_tmpIdx++}`;
       return `\n        const ${tmp} = ${source.code};` + genDestructureAssign(ctx, s, tmp, '        ', source.slots);
     }
-    if (typedBind(s)) {
-      return genTypedBindStmt(ctx, s, emitBinding, '        ', counters);
-    }
-    // Plain assign
-    // Dependency constructor: t = Thing(args) → `new` + local actor binding
-    if (isDepConstructorCall(ctx, s)) return genDepConstructorAssign(ctx, s, emitBinding);
-    if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && (ctx.actorNames.has(s.value.callee.name) || s.value.callee.name === 'class')) {
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    // A template constructs an element actor, like `div()`: the bind holds its address.
-    if (s.value.type === 'DomConstructor') {
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    // Lambda overload << / >> — must be checked before the seen() shortcut.
-    // After the first emission of `name`, treat further plain Assigns as
-    // value rebindings (no new lambda handler created). Under SSA every
-    // emission is a fresh binding anyway; this gate just routes Function
-    // literals on rebinds through the value path rather than registering
-    // them as new dispatch handlers.
-    if (s.value.type === 'Function' && s.value.overloadMode) {
-      // Falls through to the Function handler below
-    } else if (seen(s.name)) {
-      if (s.value.type === 'ObjectConstructor') {
-        return emitBinding(s.name, `(${genExpr(ctx, s.value)}).positional[0]`);
-      }
-      if (CALL_LIKE.has(s.value.type)) {
-        return emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
-      }
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    if (s.value.type === 'ObjectLiteral') {
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    if (s.value.type === 'ListLiteral') {
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    if (s.value.type === 'ObjectConstructor') {
-      throw new Error(`Variable '${s.name}' requires a type annotation — use '${s.name} Type = ...'`);
-    }
-    // A sub-service's address (`x = Svc.s`).
-    if (s.value.ploverAddress) return emitBinding(s.name, genExpr(ctx, s.value));
-    if (s.value.type === 'Function') {
-      const overloadMode = s.value.overloadMode;
-      if (!overloadMode && lambdaUsesOuterRefs(ctx, s.value)) return genClosureBind(ctx, s, emitBinding);
-      // Overload append: reuse existing label for this variable (scoped to current body)
-      if (overloadMode === 'append') {
-        const existing = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).find(h => h.varName === s.name);
-        if (existing) {
-          const lambdaName = existing.name;
-          const ov = overloadIdent(ctx.lambdaHandlers, lambdaName);
-          const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
-          let captureCode = '';
-          for (const v of freeVars) {
-            const fieldName = `_cap_${ov}_${jsIdent(v)}`;
-            ctx.lambdaCaptureFields.push(fieldName);
-            const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
-            captureCode += `\n        this.#${fieldName} = ${src};`;
-          }
-          const entry = { name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, ty: captureTy(s.value, v) })) };
-          ctx.lambdaHandlers.push(entry);
-          return captureCode;
-        }
-      }
-      return genLiftedLambdaBind(ctx, s, emitBinding);
-    }
-    if (s.value.type === 'IndexExpr') {
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    if (s.value.type === 'DotCallExpr') {
-      return emitBinding(s.name, `BvObject.one(BvObject.pack(await ${genExpr(ctx, s.value)}), ${JSON.stringify(s.name)})`);
-    }
-    // Bare field read on a child actor: v = c.val — same shape as no-args DotCallExpr
-    if (s.value.type === 'DotAccessExpr' && s.value.object?.type === 'Identifier' && ctx.childActorVars?.has(s.value.object.name)) {
-      return emitBinding(s.name, `BvObject.one(BvObject.pack(await ${genExpr(ctx, s.value)}), ${JSON.stringify(s.name)})`);
-    }
-    if (CALL_LIKE.has(s.value.type)) {
-      return emitBinding(s.name, `${jsOne(ctx, s.value, s.name)}`);
-    }
-    if (inferLiteralType(s.value) !== undefined) {
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    if (s.value.type === 'TypeConstruction') {
-      // RHS carries its own type tag — bind directly without re-annotation.
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    if (s.value.type === 'FnRef') {
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    // Another name for a function held in a local.
-    if (s.value.type === 'Identifier' && ctx.lambdaVarNames.has(s.value.name)) {
-      return emitBinding(s.name, genExpr(ctx, s.value));
-    }
-    // Any other value (\`a + d\` of names whose types aren't known): bound as it is, untyped,
-    // as on every target.
-    return emitBinding(s.name, genExpr(ctx, s.value));
+    // A lambda rebinding its name is a value (no handler of its own): its address.
+    if (s.value.type === 'Function' && !s.value.overloadMode && seen(s.name)) return emitBinding(s.name, genExpr(ctx, s.value));
+    return genBindStmt(ctx, s, emitBinding, '        ', counters);
   }).join('');
   return result;
+}
+
+// A lambda bound to a name: a closure when it sets outer refs, else a handler of its own; a
+// \`<<\` overload of one this body bound, another arm of its handler.
+function genFunctionBind(ctx, s, emitBinding, indent) {
+  const overloadMode = s.value.overloadMode;
+  if (!overloadMode && lambdaUsesOuterRefs(ctx, s.value)) return genClosureBind(ctx, s, emitBinding);
+  if (overloadMode === 'append') {
+    const existing = ctx.lambdaHandlers.slice(ctx._lambdaStartIdx || 0).find(h => h.varName === s.name);
+    if (existing) {
+      const lambdaName = existing.name;
+      const ov = overloadIdent(ctx.lambdaHandlers, lambdaName);
+      const freeVars = collectFreeVars(ctx, s.value).filter(v => v !== s.name && !ctx.actorFnNames.has(v));
+      let captureCode = '';
+      for (const v of freeVars) {
+        const fieldName = `_cap_${ov}_${jsIdent(v)}`;
+        ctx.lambdaCaptureFields.push(fieldName);
+        const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
+        captureCode += `\n${indent}this.#${fieldName} = ${src};`;
+      }
+      ctx.lambdaHandlers.push({ name: lambdaName, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName: ov, ty: captureTy(s.value, v) })) });
+      return captureCode;
+    }
+  }
+  return genLiftedLambdaBind(ctx, s, emitBinding, indent);
 }
 
 // A function that sets outer refs stays a closure, since it can't be lifted.
@@ -1140,7 +978,7 @@ function genClosureBind(ctx, s, emitBinding) {
 // Any other function becomes a handler. Captures go in actor private fields, read
 // through the current scope: the snapshot at creation, before entering the body.
 // A handler with a guard generates its body twice, and both must name the same arm.
-function genLiftedLambdaBind(ctx, s, emitBinding) {
+function genLiftedLambdaBind(ctx, s, emitBinding, indent = '        ') {
   const existing = ctx.lambdaHandlers.find(h => h.fn === s.value);
   const lambdaName = existing?.name ?? lambdaIdent(ctx.program, s.value);
   // A lambda bound to a name is a value: its address, `#<:g:@0>`, answered by its arm, that path.
@@ -1152,11 +990,11 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
     const fieldName = `_cap_${lambdaName}_${jsIdent(v)}`;
     if (!existing) ctx.lambdaCaptureFields.push(fieldName);
     const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : (ctx.ssaScope?.get(v) || jsIdent(v));
-    captureCode += `\n        this.#${fieldName} = ${src};`;
+    captureCode += `\n${indent}this.#${fieldName} = ${src};`;
   }
   if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
   const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
-  if (snap) captureCode += `\n        ${snap}`;
+  if (snap) captureCode += `\n${indent}${snap}`;
   // Each construction its own (src/captures.js perConstruction): its site's path and an id, the
   // values it captures kept under it (#_capNew).
   return captureCode + emitBinding(s.name, ownConstruction(ctx, s.value, lambdaName));
@@ -1313,13 +1151,7 @@ function genCatchBodyStmt(ctx, s, indent, counters, opts = {}) {
     const rhs = s.value ? genExpr(ctx, s.value) : 'undefined';
     return `\n${indent}const ${jsIdent(s.name)} = {value: ${rhs}};`;
   }
-  if (untypedBind(s)) {
-    if (CALL_LIKE.has(s.value.type)) {
-      return `\n${indent}const ${jsIdent(s.name)} = ${jsOne(ctx, s.value, s.name)};`;
-    }
-    return `\n${indent}const ${jsIdent(s.name)} = ${genExpr(ctx, s.value)};`;
-  }
-  if (typedBind(s)) {
+  if (s.type === 'Assign') {
     if (CALL_LIKE.has(s.value.type)) {
       return `\n${indent}const ${jsIdent(s.name)} = ${jsOne(ctx, s.value, s.name)};`;
     }

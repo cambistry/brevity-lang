@@ -1,18 +1,18 @@
 import { receiverClassesBy } from './receiver_classes.js';
-import { isShapeEnc, typedTy, slotTy, nameTy, valueTy } from './shape_holds.js';
+import { isShapeEnc, typedTy, slotTy, nameTy, valueTy, bindTy } from './shape_holds.js';
 import { wireDefault } from './type_defaults.js';
 // `as T` renders a value as T or fails. This pass runs last in validate and turns
 // every `as` that the compiler can't settle into an `AsExpr`, which each backend
 // emits as a call to its `as` runtime. It also adds that check to typed binds of
 // remote replies, whose docs are only claims. See notes/session-2026-11-01-as-renders-or-fails.md.
-import { oneTy } from './type_infer.js';
+import { oneTy, isDataType } from './type_infer.js';
 import { typed } from './typing.js';
 import { Binding, declare, point, copyBind } from './names.js';
 import { typedReplyShapes, lambdaLocals } from './return_shapes.js';
 import { members, isUnion, isList, listElement, isFn, isInstance, ownPath, intern, REST_RUN } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
-import { declaredBind, typedBind, untypedBind } from './ast.js';
+import { declaredBind, undeclaredBind } from './ast.js';
 
 // A name's: its binding's, or for a name the lowering binds itself (no binding), its scope's.
 const nameIn = (e, env) => (e.binding ? nameTy(e) : env.get(e.name));
@@ -175,7 +175,7 @@ export function lowerAs(ast) {
   // A bind the source wrote, lowered here and typed from its value: its own binding, the one its
   // reads point to, typed \`t\`.
   const inferredAssign = (src, b, t, value) => {
-    const node = { type: 'Assign', decoded: true, name: src.name, typeNameEnc: t, value, ...(src.loc && { loc: src.loc }) };
+    const node = { type: 'Assign', name: src.name, typeNameEnc: t, value, ...(src.loc && { loc: src.loc }) };
     const own = b ?? new Binding('value', src.name, node);
     own.ty = t;
     declare(node, own);
@@ -321,8 +321,8 @@ export function lowerAs(ast) {
     if (!expr || expr.silent || expr.method?.endsWith('.')) return;
     const scope = new Map(env);
     for (const s of fn.body.slice(0, -1)) {
-      if (typedBind(s) || s.type === 'RefDecl') scope.set(s.name, typedTy(s));
-      else if (untypedBind(s) && typeof s.name === 'string') scope.set(s.name, valueTy(s.value));
+      if (declaredBind(s) || s.type === 'RefDecl') scope.set(s.name, typedTy(s));
+      else if (undeclaredBind(s) && typeof s.name === 'string') scope.set(s.name, bindTy(s) ?? valueTy(s.value));
     }
     if (!(onActor(expr) || isMemberCall(expr) || onUntyped(expr, scope) || ownForward(expr))) return;
     if (fn.body.some(s => s.type === 'SilentTerminator' || s.type === 'Reply')) return;
@@ -361,8 +361,8 @@ export function lowerAs(ast) {
   };
 
   const bindScope = (s, env) => {
-    if (typedBind(s) || s.type === 'RefDecl') env.set(s.name, typedTy(s));
-    else if (untypedBind(s)) env.set(s.name, valueTy(s.value));
+    if (declaredBind(s) || s.type === 'RefDecl') env.set(s.name, typedTy(s));
+    else if (undeclaredBind(s)) env.set(s.name, bindTy(s) ?? valueTy(s.value));
   };
 
   // A typed bind's value that is an \`if\`: each branch's tail value takes the bind's check, so a
@@ -382,8 +382,9 @@ export function lowerAs(ast) {
     }
   };
 
+  // A bind of a data type, written or its binding's: a reply from outside is checked as it.
   const lowerTypedBind = (s, env, out) => {
-    const t = typedTy(s);
+    const t = typedTy(s) ?? bindTy(s);
     if (s.value?.type === 'IfExpr' && t !== undefined) typedBranches(s.value, t, env);
     const ask = holderOf(s.value, t, env);
     if (ask !== null) {
@@ -422,7 +423,7 @@ export function lowerAs(ast) {
     // The name the source bound, its type projected from the reply: declared only where the
     // source wrote its type, as its bind was.
     const projected = typedAssign(s.name, t, asExpr(local(name), t, desc));
-    if (!declaredBind(s)) { delete projected.declared; projected.decoded = true; }
+    if (!declaredBind(s)) delete projected.declared;
     out.push(projected);
   };
 
@@ -488,7 +489,7 @@ export function lowerAs(ast) {
   const lowerStatement = (s, env, out) => {
     hoistBuiltinArgs(s, env, out);
     // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
-    if (untypedBind(s) && typeof s.name === 'string' && spreadsTuple(s.value)) {
+    if (undeclaredBind(s) && typeof s.name === 'string' && spreadsTuple(s.value)) {
       visit(s.value, env);
       const t = mergedShape(s.value.parts, env) ?? s.value.ty;
       out.push(inferredAssign(s, s.declares, t, s.value));
@@ -511,7 +512,7 @@ export function lowerAs(ast) {
     }
     // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
     // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
-    if (typedBind(s) && asksActor(s.value, typedTy(s))) {
+    if (declaredBind(s) && asksActor(s.value, typedTy(s))) {
       visit(s.value, env);
       const name = raw(s.name);
       lowerStatement(assign(name, s.value), env, out);
@@ -521,17 +522,16 @@ export function lowerAs(ast) {
     }
     // A name holding an actor bound to its own type, or to Anything, is that actor: bound as it
     // is, not asked (\`p One = o\`, o holding a One). Another type asks it (\`t Text = o\`).
-    if (typedBind(s) && s.value?.type === 'Identifier' && isActorSource(s.value)) {
+    if (declaredBind(s) && s.value?.type === 'Identifier' && isActorSource(s.value)) {
       const held = localTypes.get(s.value.name) ?? s.value.ty ?? env.get(s.value.name);
       if (s.typeNameEnc === 'Anything' || (held !== undefined && JSON.stringify(s.typeNameEnc) === JSON.stringify(held))) {
         delete s.declared;
-        delete s.decoded;
         out.push(s);
         bindScope(s, env);
         return;
       }
     }
-    if (typedBind(s) || s.type === 'RefDecl') {
+    if (declaredBind(s) || s.type === 'RefDecl' || (s.type === 'Assign' && isDataType(bindTy(s)))) {
       visit(s.value, env);
       lowerTypedBind(s, env, out);
       bindScope(s, env);

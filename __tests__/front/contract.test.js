@@ -25,7 +25,7 @@ describe("the tree's contract", () => {
       return f(n), List.sort([n], &f)
     }
   `);
-  const [bind, rebind, decoded] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
+  const [bind, rebind] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
   // A subscription's callback, capturing \`n\`.
   const subTree = compileTree(`
     total *Integer = 0
@@ -57,7 +57,6 @@ describe("the tree's contract", () => {
     'Assign.declares': [bind, (n) => { n.declares = { ...binding, ty: 'Text' }; }],
     'Assign.binding': [rebind, (n) => { n.binding = { ...binding, ty: 'Text' }; }],
     'Assign.declared': [bind, (n) => { n.declared = !n.declared; }],
-    'Assign.decoded': [decoded, (n) => { n.decoded = !n.decoded; }],
     'Binding.ty': [bind, (n) => { n.declares = Object.assign(Object.create(Object.getPrototypeOf(binding)), binding, { ty: 'Text' }); }],
     'Binding.value': [binding, set('value', { type: 'Other' })],
     'Binding.dependency': [binding, set('dependency', true)],

@@ -5,10 +5,9 @@
 // A field enters with the ticket that settles its rule, never as it stands.
 export const CONTRACT = {
   // A bind: the binding it declares (`declares`), or for a rebind the one it rebinds (`binding`,
-  // as a read points to its own: src/names.js); that binding's `ty` is its type. `declared`: that
-  // type was written. `decoded`: its value is decoded as that type where it's bound (rust converts
-  // a `Value` to the native type), though none was written. Neither: its value is held as it comes.
-  Assign: { declares: 'bind.test.js', binding: 'bind.test.js', declared: 'bind.test.js', decoded: 'bind.test.js' },
+  // as a read points to its own: src/names.js); that binding's `ty` is its type, its value
+  // rendered as it. `declared`: that type was written, so an actor is asked for it (`$as`).
+  Assign: { declares: 'bind.test.js', binding: 'bind.test.js', declared: 'bind.test.js' },
   // A binding: its type; what declares it (src/names.js Binding): a bind's value, a header's
   // dependency, a param (`byParam`), a lambda's param.
   Binding: { ty: 'bind.test.js', value: 'binding.test.js', dependency: 'binding.test.js', byParam: 'binding.test.js', lambdaParam: 'binding.test.js' },

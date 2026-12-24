@@ -909,3 +909,4 @@ a-typed-bind-of-a-held-actor-is-lowered-once
 one-answer-to-what-a-call-replies
 the-front-end-types-once
 a-closure-construction-is-one-node
+every-bind-takes-one-path

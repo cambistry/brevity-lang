@@ -6,13 +6,15 @@
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
-import { listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
+import { isDataType, listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
 import { assignable } from './assignable.js';
 import { heldTy, isShapeEnc, typedTy, slotTy } from './shape_holds.js';
-import { typedBind } from './ast.js';
+import { declaredBind } from './ast.js';
 
 const NUMERIC = new Set(['Integer', 'Float', 'Decimal']);
 export const ANY_LIST = listOf('Anything');
+export { isDataType };
+
 // A List holding nothing (\`[]\`, src/typing.js).
 const EMPTY_LIST = intern(genericOf('List', []));
 
@@ -180,7 +182,7 @@ const reduceType = (r, seed, seeded) => {
 function bodyValueType(body, env) {
   if (!Array.isArray(body) || !body.length) return undefined;
   const local = new Map(env || []);
-  const bound = (st) => (typedBind(st) ? typedTy(st) ?? st.typeName : inferType(st.value, local));
+  const bound = (st) => (declaredBind(st) ? typedTy(st) ?? st.typeName : inferType(st.value, local));
   for (const st of body.slice(0, -1)) {
     if (st.type === 'Assign') { const t = bound(st); if (known(t)) local.set(st.name, t); }
   }

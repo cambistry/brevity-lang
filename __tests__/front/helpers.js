@@ -26,8 +26,7 @@ export function functionIn(tree, name, actor = null) {
 }
 
 // A node as its contract has it, one line: a bind `name Type`, its binding's type, with
-// ` declared` when that type was written, ` decoded` when its value is decoded as it though none
-// was. A node kind with no contract yet is refused.
+// ` declared` when that type was written. A node kind with no contract yet is refused.
 // The cells a function replays on (src/captures.js), as printContract shows them.
 const readsOf = (node) => node.cellReads?.length ? `, replays on ${node.cellReads.join(', ')}` : '';
 // What a function value captures (src/captures.js), as printContract shows it.
@@ -41,11 +40,11 @@ export function printContract(node) {
   }
   switch (node?.type) {
     // Its contract (src/tree_contract.js): its binding (the one it declares, or rebinds), by that
-    // binding's `ty`, `declared` and `decoded`.
+    // binding's `ty` and `declared`.
     case 'Assign': {
       const ty = (node.declares ?? node.binding)?.ty;
       if (ty === undefined) throw new Error(`'${node.name}' is bound with no type`);
-      return `${node.name} ${show(ty)}${node.declared ? ' declared' : node.decoded ? ' decoded' : ''}`;
+      return `${node.name} ${show(ty)}${node.declared ? ' declared' : ''}`;
     }
     // A function value: its address, what it captures, and what it replies to what calls it.
     case 'Function':
