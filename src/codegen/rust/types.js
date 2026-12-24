@@ -2,7 +2,7 @@ import { localNames } from '../local_names.js';
 // types.js — Pure helpers and type utilities for Rust codegen
 import { INT_TYPE, intFromValue, intToValue, isIntValue } from './int_repr.js';
 import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
-import { findBinding, rustNameTy, isTupleTy, holdsTuple } from '../../shape_holds.js';
+import { findBinding, rustNameTy, isTupleTy, holdsTuple, bindTy, slotTy } from '../../shape_holds.js';
 import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
@@ -2040,7 +2040,7 @@ function fnReturnsFunction(fn) {
 // A function value given to the actor may be another actor's: a call through it waits for
 // that actor's reply (bv_call_fn).
 const isFnTy = (t) => t === 'Function' || (Array.isArray(t) && t[0] === '%f');
-const takesFnValues = (actor) => (actor.functions || []).some(f => (f.params || []).some(p => isFnTy(p.typeEnc)))
+const takesFnValues = (actor) => (actor.functions || []).some(f => (f.params || []).some(p => isFnTy(slotTy(p))))
   || (actor.stateVarDecls || []).some(d => isFnTy(d.typeEnc ?? d.typeNameEnc));
 
 function needsDotCallAwait(actor) {
@@ -2072,7 +2072,7 @@ function classRefersToSelf(actor) {
   const own = (t) => (typeof t === 'string' ? classNameOf(t) === actor.name && t.includes(':')
     : Array.isArray(t) ? t.some(own) : t !== null && typeof t === 'object' && Object.values(t).some(own));
   for (const p of (actor.initParams || [])) {
-    if (own(p.typeEnc)) return true;
+    if (own(slotTy(p))) return true;
   }
   const decls = [
     ...(actor.constructorBody || []),
@@ -2080,8 +2080,8 @@ function classRefersToSelf(actor) {
     ...(actor.initBody || []),
   ];
   for (const d of decls) {
-    if ((d.type === 'RefDecl' || typedBind(d)) && d.typeNameEnc !== undefined) {
-      if (members(d.typeNameEnc).some(m => typeof m === 'string' && own(m))) return true;
+    if ((d.type === 'RefDecl' || typedBind(d)) && bindTy(d) !== undefined) {
+      if (members(bindTy(d)).some(m => typeof m === 'string' && own(m))) return true;
     }
   }
   function bodyHasSelfCall(body) {

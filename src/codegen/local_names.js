@@ -1,6 +1,6 @@
 // The names a body's scope holds (erlang and rust): a name read in it is a local there, its type
 // its binding's (src/shape_holds.js nameTy).
-import { heldTy } from '../shape_holds.js';
+import { heldTy, bindTy } from '../shape_holds.js';
 import { isFn } from '../type_enc.js';
 import { typedBind, untypedBind } from '../ast.js';
 
@@ -31,7 +31,7 @@ export function bindLocalName(names, s) {
   const items = s.type === 'DestructureAssign' || s.type === 'ListDestructure'
     ? (s.pattern || []).filter(it => !it.discard && typeof it.name === 'string') : [s];
   for (const d of items) {
-    const t = typedBind(d) ? d.typeNameEnc : d.declares?.ty ?? d.typeEnc;
+    const t = typedBind(d) ? bindTy(d) : d.declares?.ty ?? d.typeEnc;
     if (t !== undefined) names.add(d.name); else names.delete(d.name);
   }
 }

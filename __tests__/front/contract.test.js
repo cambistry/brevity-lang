@@ -20,18 +20,27 @@ describe("the tree's contract", () => {
     @go = {
       n Integer = 1
       n = 2
-      f = (x Integer) -> x + n
+      k = n + 1
+      f = (x Integer) -> x + k
       return f(n)
     }
   `);
-  const [bind, rebind] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
+  const [bind, rebind, decoded] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
   const lambda = functionIn(tree, '@go').body.find(s => s.value?.type === 'Function').value;
   const binding = bind.declares;
+  const param = lambda.params[0].declares;
+  // A binding's own field set, or one its class reads off its declaration overridden.
+  const set = (field, value) => (n) => { Object.defineProperty(n, field, { value, configurable: true }); };
   const changes = {
     'Assign.declares': [bind, (n) => { n.declares = { ...binding, ty: 'Text' }; }],
     'Assign.binding': [rebind, (n) => { n.binding = { ...binding, ty: 'Text' }; }],
     'Assign.declared': [bind, (n) => { n.declared = !n.declared; }],
+    'Assign.decoded': [decoded, (n) => { n.decoded = !n.decoded; }],
     'Binding.ty': [bind, (n) => { n.declares = Object.assign(Object.create(Object.getPrototypeOf(binding)), binding, { ty: 'Text' }); }],
+    'Binding.value': [binding, set('value', { type: 'Other' })],
+    'Binding.dependency': [binding, set('dependency', true)],
+    'Binding.byParam': [param, set('byParam', false)],
+    'Binding.lambdaParam': [param, set('lambdaParam', false)],
     'Actor.cellToken': [tree.actors[0], (n) => { n.cellToken = '~Other'; }],
     'Function.at': [lambda, (n) => { n.at = ':other'; }],
     'Program.arms': [tree, (n) => { n.arms = n.arms.map(r => ({ ...r, op: 'other' })); }],

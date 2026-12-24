@@ -1,3 +1,4 @@
+import { boundAs } from '../../names.js';
 import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
 import { takesIndex } from '../../list_methods.js';
@@ -9,7 +10,7 @@ import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.
 import { _plover_join as joinAddress, _plover_quote as quoteToken } from '../plover_tokens.js';
 import { withoutNull, isFunctionValue, isOneValue, oneTy } from '../../type_infer.js';
 import { bindLocalName } from '../local_names.js';
-import { heldTy, rustNameTy, findBinding, isTupleTy } from '../../shape_holds.js';
+import { heldTy, rustNameTy, findBinding, isTupleTy, bindTy, slotTy } from '../../shape_holds.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
 import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, isInstance, replyHoldsSeveral, intern, REST_RUN } from '../../type_enc.js';
 import { typeText, classNameOf, envTypeOf, leadsWithList, declaredReturn, orAny, classOfNullable, ownClassNamed } from '../enc_names.js';
@@ -1605,7 +1606,7 @@ ${subRegLines.join('\n')}
       const field = (last?.type === 'Return' || last?.type === 'Reply') && last.fields?.length === 1 ? last.fields[0] : null;
       // A bare name returned (\`return k\`) reads its local, typed as it's bound.
       const bound = field && !field.expr && typeof field.name === 'string' ? body.find(st => st.name === field.name) : null;
-      const named = bound ? { type: 'Identifier', name: field.name, ty: bound.typeNameEnc, binding: bound.binding ?? field.binding } : null;
+      const named = bound ? { type: 'Identifier', name: field.name, ty: bindTy(bound), binding: bound.binding ?? field.binding } : null;
       const ret = field?.expr ?? named;
       const tail = fn.expr ?? ret ?? bodyValue(body)?.expr;
       const lets = fn.expr ? [] : body.slice(0, -1);
@@ -1736,25 +1737,25 @@ ${subRegLines.join('\n')}
       G.ctx.localInstanceVars = new Set(savedInstances ?? []);
       for (const bs of bodyStmts) {
         if (typedBind(bs) && bs.value.type === 'FunctionCallExpr' && bs.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(bs.value.callee.name)) {
-          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(rustOneOf(bs.value, typeEnv), bs.typeNameEnc)};`);
+          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bindTy(bs))} = ${convertFromValue(rustOneOf(bs.value, typeEnv), bindTy(bs))};`);
         } else if (typedBind(bs) && (bs.value.type === 'DotCallExpr' || bs.value.type === 'DotAccessExpr')) {
           // A call on another actor waits for its reply, whose one value takes the bind's type;
           // a field of a value is read as it is.
           const code = genRustExpr(bs.value, typeEnv, eCtx);
-          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bs.typeNameEnc)};`);
+          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bindTy(bs))} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bindTy(bs))};`);
         } else if (typedBind(bs) && (holdsAddress(bs.value)
             || bs.value?.type === 'Identifier' && !!spawnedClassOf(bs.value) && spawnedClassOf(bs.value) !== '__self__')) {
           // An actor's address, or an instance of a class here (`o = mkOne()`, `t Text = o`): asked
           // for the type, as a body asks it.
           stmtLines.push(genRustBodyStatement(bs, typeEnv, ''));
-        } else if (typedBind(bs) && isTupleTy(bs.typeNameEnc) && builtTuple(bs.value)) {
+        } else if (typedBind(bs) && isTupleTy(bindTy(bs)) && builtTuple(bs.value)) {
           // A Tuple written out, or taken from one, is held as built (a BvObject), as a body binds it.
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
         } else if (typedBind(bs)) {
           // An \`if\` gives the bind's type, each branch made one; a Value (a fold's) is taken as it.
-          let val = bs.value.type === 'IfExpr' ? genRustIfExpr(bs.value, typeEnv, eCtx, undefined, rustType(bs.typeNameEnc)) : genRustExpr(bs.value, typeEnv, eCtx);
-          if (isValueCode(val) && rustType(bs.typeNameEnc) !== 'Value') val = convertFromValue(val, bs.typeNameEnc);
-          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bs.typeNameEnc)} = ${val};`);
+          let val = bs.value.type === 'IfExpr' ? genRustIfExpr(bs.value, typeEnv, eCtx, undefined, rustType(bindTy(bs))) : genRustExpr(bs.value, typeEnv, eCtx);
+          if (isValueCode(val) && rustType(bindTy(bs)) !== 'Value') val = convertFromValue(val, bindTy(bs));
+          stmtLines.push(`let ${rustIdent(bs.name)}: ${rustType(bindTy(bs))} = ${val};`);
         } else if (untypedBind(bs)) {
           stmtLines.push(`let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv, eCtx)};`);
           if (isDepConstruction(bs.value)) G.ctx.localInstanceVars.add(bs.name);
@@ -1976,25 +1977,25 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType) {
       if (typedBind(s)) {
         lastTypedName = s.name;
         if (s.value.type === 'IfExpr') {
-          lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${genRustIfExpr(s.value, typeEnv, eCtx, indent, rustType(s.typeNameEnc))};`);
-        } else if (isTupleTy(s.typeNameEnc) && builtTuple(s.value)) {
+          lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(bindTy(s))} = ${genRustIfExpr(s.value, typeEnv, eCtx, indent, rustType(bindTy(s)))};`);
+        } else if (isTupleTy(bindTy(s)) && builtTuple(s.value)) {
           // A Tuple written out, or taken from one, is held as built (a BvObject), as a body binds it.
           lines.push(`${indent}let ${rustIdent(s.name)} = ${genRustExpr(s.value, typeEnv, eCtx)};`);
         } else if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
           // A Tuple bind keeps the reply whole (a reply that forwards it); any other its one value.
-          const converted = isTupleTy(s.typeNameEnc) ? genRustFnCallExpr(s.value, typeEnv) : convertFromValue(rustOneOf(s.value, typeEnv), s.typeNameEnc);
-          lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${converted};`);
+          const converted = isTupleTy(bindTy(s)) ? genRustFnCallExpr(s.value, typeEnv) : convertFromValue(rustOneOf(s.value, typeEnv), bindTy(s));
+          lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(bindTy(s))} = ${converted};`);
         } else {
           let val = genRustExpr(s.value, typeEnv, eCtx);
-          if (s.typeNameEnc === 'Text' && s.value.type === 'StringLiteral') val += '.to_string()';
+          if (bindTy(s) === 'Text' && s.value.type === 'StringLiteral') val += '.to_string()';
           // A read of another actor sent and waited on here: its reply's one value, as a body's bind
           // of it is.
           if (WAITED_REPLY.test(val)) val = `BvObject::pack(&${val})${rustOne()}`;
           // A call on an actor's reply: its one value, read as the bind's type.
-          if (instancePackedReplies.has(s.value)) val = convertFromValue(`{ let _r = ${val}; BvObject::pack(&_r)${rustOne()} }`, s.typeNameEnc);
+          if (instancePackedReplies.has(s.value)) val = convertFromValue(`{ let _r = ${val}; BvObject::pack(&_r)${rustOne()} }`, bindTy(s));
           // A Value (a fold's, an element's) taken as the bind's type.
-          else if (isValueCode(val) && rustType(s.typeNameEnc) !== 'Value') val = convertFromValue(val, s.typeNameEnc);
-          lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`);
+          else if (isValueCode(val) && rustType(bindTy(s)) !== 'Value') val = convertFromValue(val, bindTy(s));
+          lines.push(`${indent}let ${rustIdent(s.name)}: ${rustType(bindTy(s))} = ${val};`);
         }
       } else if (s.type === 'DestructureAssign') {
         // As in a body; its last name is the branch's value when it ends the branch.
@@ -2053,14 +2054,14 @@ function genRustBodyStatement(s, typeEnv, indent) {
   if (s.type === 'DestructureAssign') {
     for (const k of scopeNames([], [s])) typeEnv.add(k);
     // A typed name (`t Text = ...v`), whatever its source.
-    for (const it of s.pattern) if (!it.discard && typeof it.name === 'string' && it.typeEnc !== undefined) typeEnv.add(it.name);
+    for (const it of s.pattern) if (!it.discard && typeof it.name === 'string' && slotTy(it) !== undefined) typeEnv.add(it.name);
   }
   // A list's items take its element's type, or their own.
   if (s.type === 'ListDestructure') {
     const list = heldTy(s.source);
     for (const item of s.pattern) {
       if (item.discard || !item.name) continue;
-      const t = item.typeEnc ?? (isList(list) && listElement(list) !== 'Anything' ? (item.rest ? list : listElement(list)) : undefined);
+      const t = slotTy(item) ?? (isList(list) && listElement(list) !== 'Anything' ? (item.rest ? list : listElement(list)) : undefined);
       // Its own type, as a body's typed bind of it would have: the item is bound as one.
       if (t !== undefined) { item.typeEnc = t; typeEnv.add(item.name); }
     }
@@ -2197,13 +2198,13 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
   // An instance made here, or a typed bind from one (its projection), is the walk's too.
   const enclosingNow = G.ctx.enclosingLocals;
   const constructsClass = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(s.value.callee.name);
-  const fromChild = typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier'
+  const fromChild = typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier'
     && (enclosingNow?.childActorRefs?.has(s.value.name) || !!spawnedClassOf(s.value) || holdsAddress(s.value));
   // A call to an imported function (\`use :ping = S\`) is a request, which waits too.
   const callsImported = s.value?.type === 'FunctionCallExpr' && G.ctx.destructuredMembers?.has(s.value.callee?.name);
   // A bind typed as a class whose instances are spawned holds one: later calls on it are the instance's.
-  const holdsInstance = typedBind(s) && G.ctx.actorInfo?.has(classNameOf(s.typeNameEnc))
-    && classNeedsSpawnedInstances(G.ctx.actorInfo.get(classNameOf(s.typeNameEnc))?.actor);
+  const holdsInstance = typedBind(s) && G.ctx.actorInfo?.has(classNameOf(bindTy(s)))
+    && classNeedsSpawnedInstances(G.ctx.actorInfo.get(classNameOf(bindTy(s)))?.actor);
   if (s.value?.type === 'DotCallExpr' || s.value?.type === 'DotAccessExpr' || callsLocalFunction || constructsDep || constructsClass || fromChild || callsImported || holdsInstance) {
     // A call waits for its reply, as it does outside a branch. The branch's locals are
     // its statements' together: an instance bound in one is called in the next.
@@ -2223,20 +2224,20 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
     return `${indent}let ${mintRustSsa(s.name)} = ${val};`;
   }
   // A Tuple written out, or taken from one, is bound as it is built, as outside a branch.
-  if (isTupleTy(s.typeNameEnc) && builtTuple(s.value)) {
+  if (isTupleTy(bindTy(s)) && builtTuple(s.value)) {
     return `${indent}let ${mintRustSsa(s.name)} = ${val};`;
   }
-  if (fromValue) return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
+  if (fromValue) return `${indent}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${convertFromValue(val, bindTy(s))};`;
   // A call to the actor's own function gives a Value, which takes the bind's type; a Tuple bind
   // keeps its whole reply (a reply that forwards it).
   if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
-    if (isTupleTy(s.typeNameEnc)) return `${indent}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`;
-    return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${convertFromValue(val, s.typeNameEnc)};`;
+    if (isTupleTy(bindTy(s))) return `${indent}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`;
+    return `${indent}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${convertFromValue(val, bindTy(s))};`;
   }
-  if ((s.typeNameEnc === 'Text' || s.typeNameEnc === 'Blob') && s.value.type === 'StringLiteral') val += s.typeNameEnc === 'Blob' ? '.bv_bytes()' : '.to_string()';
+  if ((bindTy(s) === 'Text' || bindTy(s) === 'Blob') && s.value.type === 'StringLiteral') val += bindTy(s) === 'Blob' ? '.bv_bytes()' : '.to_string()';
   // A Value (a fold's, an element's) taken as the bind's type.
-  if (isValueCode(val) && rustType(s.typeNameEnc) !== 'Value') val = convertFromValue(val, s.typeNameEnc);
-  return `${indent}let ${mintRustSsa(s.name)}: ${rustType(s.typeNameEnc)} = ${val};`;
+  if (isValueCode(val) && rustType(bindTy(s)) !== 'Value') val = convertFromValue(val, bindTy(s));
+  return `${indent}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${val};`;
 }
 
 // A local function with a branch returns from inside it, so its call is a block
@@ -2245,7 +2246,7 @@ function precomputeGuardedFnCall(expr, fnBody, typeEnv, functionAnalysis, tmpVar
   if (!fnBody.some(s => s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr))) return false;
   // The call's whole reply, its slots tagged as they come.
   const whole = intern([REST_RUN]);
-  const bind = { type: 'Assign', declared: true, name: tmpVar, typeNameEnc: whole, declares: { ty: whole }, value: expr };
+  const bind = boundAs({ type: 'Assign', declared: true, name: tmpVar, typeNameEnc: whole, value: expr }, whole);
   const enclosing = G.ctx.enclosingLocals || { childActorRefs: new Map() };
   const analysis = { fnDefs: functionAnalysis.fnDefs, skipSet: new Set(), capturePoints: new Map() };
   lines.push(genRustLocals([bind], typeEnv, analysis, findMutableVars([bind]), indent, undefined, null, enclosing));
@@ -2778,7 +2779,7 @@ export function spawnedClassOf(node) {
   if (G.ctx.constructedClass?.has(b)) return G.ctx.constructedClass.get(b);
   // A bind codegen made no record of (a chain's receiver): an overloaded constructor's clause, read
   // off the construction it declares.
-  const v = b.decl?.value;
+  const v = b.value;
   if (v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier' && G.ctx.constructorOverloads?.has(v.callee.name)) {
     const cls = rustConstructorClass(v.callee.name, v.args);
     if (classNeedsSpawnedInstances(G.ctx.actorInfo.get(cls)?.actor)) return cls;

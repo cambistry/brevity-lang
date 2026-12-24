@@ -27,7 +27,7 @@ import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
 import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey } from './expressions.js';
-import { heldTy, isTupleTy } from '../../shape_holds.js';
+import { heldTy, isTupleTy, slotTy } from '../../shape_holds.js';
 import { localNames, bindLocalName } from '../local_names.js';
 import {
   buildSSAEnv,
@@ -782,7 +782,7 @@ function erlValueFit(ctx, params) {
   // actor is a process its class's start function began. Anything else, an address
   // included, isn't judged here.
   const ofClass = (p, at) => {
-    const cls = isInstance(p.typeEnc) ? classNameOf(p.typeEnc) : undefined;
+    const cls = isInstance(slotTy(p)) ? classNameOf(slotTy(p)) : undefined;
     return cls ? [`bv_pid_of_class_(${at}, ${erlString(`start_internal_${cls.toLowerCase()}`)})`] : [];
   };
   const classChecks = [
@@ -1676,7 +1676,7 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
     // A value written in place: its params are reached as their values, as an inline lambda's are
     // (holdsAddress).
     const savedInline = ctx.inlineParams;
-    ctx.inlineParams = new Set([...(savedInline || []), ...params]);
+    ctx.inlineParams = new Set([...(savedInline || []), ...params.map(p => p?.declares)]);
     let retExpr;
     try { retExpr = genExpr(ctx, fnNode.expr, typeEnv, { stmtIdx: 0 }); } finally { ctx.inlineParams = savedInline; }
     if (fnNode.returnType === '.') {

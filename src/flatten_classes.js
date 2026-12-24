@@ -1,3 +1,4 @@
+import { boundAs } from './names.js';
 // Flattening: a class that provably has one live instance, private to the actor that
 // builds it, becomes cells and functions of that actor. An optimisation for the
 // targets that give every instance its own state (rust: an instance pool; erlang: a
@@ -265,7 +266,7 @@ function flatten(ast, cls, parent, { cell, decl, init, ctor, members, fnNames, f
     ...(cls.initBody || []),
   ]);
   if (ctor) splice(parent.constructorBody, ctor, [
-    ...params.map((p, i) => ({ type: 'Assign', declared: true, name: name(p.name), value: ctor.value.args[i], typeNameEnc: p.typeEnc })),
+    ...params.map((p, i) => boundAs({ type: 'Assign', declared: true, name: name(p.name), value: ctor.value.args[i], typeNameEnc: p.typeEnc }, p.typeEnc)),
     ...(cls.constructorBody || []),
   ]);
   for (const f of fns) parent.functions.push({ ...f, name: fnNames.get(bare(f.name)) });

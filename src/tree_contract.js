@@ -6,9 +6,12 @@
 export const CONTRACT = {
   // A bind: the binding it declares (`declares`), or for a rebind the one it rebinds (`binding`,
   // as a read points to its own: src/names.js); that binding's `ty` is its type. `declared`: that
-  // type was written.
-  Assign: { declares: 'bind.test.js', binding: 'bind.test.js', declared: 'bind.test.js' },
-  Binding: { ty: 'bind.test.js' },
+  // type was written. `decoded`: its value is decoded as that type where it's bound (rust converts
+  // a `Value` to the native type), though none was written. Neither: its value is held as it comes.
+  Assign: { declares: 'bind.test.js', binding: 'bind.test.js', declared: 'bind.test.js', decoded: 'bind.test.js' },
+  // A binding: its type; what declares it (src/names.js Binding): a bind's value, a header's
+  // dependency, a param (`byParam`), a lambda's param.
+  Binding: { ty: 'bind.test.js', value: 'binding.test.js', dependency: 'binding.test.js', byParam: 'binding.test.js', lambdaParam: 'binding.test.js' },
   // A singleton's class: its cell's token, the class's place in an address.
   Actor: { cellToken: 'addresses/fn_arms.test.js' },
   // A function value written in the program: its address, relative to the actor whose code holds
@@ -43,9 +46,6 @@ export const UNCONTRACTED = {
   replyOrSelf: 'one-answer-to-what-a-call-replies', replyTy: 'one-answer-to-what-a-call-replies',
   // A typed bind of what may hold an actor: ask it, or check the value.
   desc: 'a-typed-bind-of-a-held-actor-is-lowered-once', soleValue: 'a-typed-bind-of-a-held-actor-is-lowered-once',
-  // Where codegen takes a name's type other than its binding's `ty`.
-  decl: 'codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding',
-  lambdaParam: 'codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding',
 };
 for (const f of [
   'address', 'selector', 'blockParent', 'launched', 'hole', 'grantOf', 'remotes', 'ctxCell',
@@ -60,6 +60,8 @@ for (const f of [
   // a function's or a type's names, a document's parts; `message` a collision (an error's).
   'singletonOf', 'membersOf', 'membersClass', 'enclosing', 'cellGetter', 'bareName', 'owner',
   'ownerTokens', 'sourceName', 'interfaceDoc', 'instanceTypes', '__types', '__protected', 'message',
+  // An imported type's declaration (`importedTypes`).
+  'decl',
 ]) UNCONTRACTED[f] = DECIDE;
 
 // Whether codegen may read `field` without a ticket: a contract field of some kind.

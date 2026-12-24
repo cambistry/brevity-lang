@@ -1,6 +1,6 @@
 import { returnShapes, mergeShapes, withTailReply, lambdaLocals, bodied, docReturnShapes, ownCallShapes } from './return_shapes.js';
 import { isUnion, isInstance, ownNames, isShape, isNamedEntries, fnSignature, isSelf, isRun, hasRun } from './type_enc.js';
-import { isShapeEnc, holdsTuple } from './shape_holds.js';
+import { isShapeEnc, holdsTuple, typedTy } from './shape_holds.js';
 import { receiverClassesBy, classEncIn } from './receiver_classes.js';
 import { typedBind } from './ast.js';
 
@@ -191,7 +191,7 @@ export function markForwardedReplies(ast, remotesParsed = {}) {
       if (!n || typeof n !== 'object' || n.type === 'Function') return;
       if (Array.isArray(n)) { n.forEach(scan); return; }
       if ((n.type === 'Assign' || n.type === 'StateAssign') && typeof n.name === 'string') {
-        const ks = classesOfType(n.typeNameEnc);
+        const ks = classesOfType(typedTy(n));
         bind(n.name, ks.length ? ks : [classOfConstruction(n.value)].filter(Boolean));
         if (typedBind(n) && holdsTuple(n)) objects.set(n.name, n.value);
       }

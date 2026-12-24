@@ -1,3 +1,4 @@
+import { slotTy } from '../shape_holds.js';
 // A function as `test.get` reads it: its address, what it is as a value (as
 // replying `&f` gives), and its type, the service document's signature form
 // (notes/plover-tagged-forms-2026-11-24.md): `["%f", { args, re, writes }]`.
@@ -20,7 +21,7 @@ export function inspectableFunctions(actor) {
 export function fnSignatureForm(fn) {
   const sig = {};
   if (fn.params?.length) {
-    sig.args = entryList(fn.params.map(p => ({ name: p.positional === false ? (p.key || p.name) : null, enc: enc(p.typeEnc), optional: !!p.defaultValue })));
+    sig.args = entryList(fn.params.map(p => ({ name: p.positional === false ? (p.key || p.name) : null, enc: enc(slotTy(p)), optional: !!p.defaultValue })));
   }
   const silent = fn.name.endsWith('.');
   if (!silent) {

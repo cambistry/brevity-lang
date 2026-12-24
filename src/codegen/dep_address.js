@@ -33,5 +33,5 @@ export function isDependencyValue(ctx, node) {
   if (!ctx.depIsDependency?.(node.name) || ctx.stateVarNames?.has(node.name)) return false;
   if (ctx.destructuredMembers?.has(node.name)) return false;
   // A local of the name hides it.
-  return !node.binding || node.binding.decl?.type === 'Dependency';
+  return !node.binding || node.binding.dependency;
 }

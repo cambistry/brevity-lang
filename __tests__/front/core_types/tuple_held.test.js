@@ -95,7 +95,7 @@ describe('a tuple held, and spread into args', () => {
 
   it('a written tuple held by its spread, its slots typed; an overload, a tuple of functions, compiles', () => {
     expect(printBinds(body, ['w'])).toEqual([
-      'w (Integer, Integer, k: Text)',
+      'w (Integer, Integer, k: Text) decoded',
     ]);
   });
 

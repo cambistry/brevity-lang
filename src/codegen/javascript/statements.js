@@ -2,7 +2,7 @@ import { armOf, lambdaIdent, lambdaValue, overloadIdent } from '../send_scopes.j
 import { sendTail, fromField, selfScope } from './send_from.js';
 import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
-import { heldTy, nameTy, captureTy, isTupleTy, holdsTuple } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy, isTupleTy, holdsTuple, bindTy, slotTy } from '../../shape_holds.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn, isList as isListEnc, isInstance } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
@@ -59,8 +59,8 @@ export function genSubscribeCall(ctx, expr) {
     isCellHandleTarget ? null : target.property;
   const fnCode = genFunctionBodyCode(ctx, expr.params, expr.body, '.');
   // A List from the wire arrives as an array: bound as a List, as a reply's is.
-  const listParams = (expr.params || []).filter(p => p?.positional !== false).map((p, i) => (leadsWithList(p?.typeEnc)
-    ? `\n              _s.positional[${i}] = _bvWireList(_s.positional[${i}], ${JSON.stringify(typeText(p.typeEnc, ctx.depAliases))}, ${!isListEnc(p.typeEnc)});`
+  const listParams = (expr.params || []).filter(p => p?.positional !== false).map((p, i) => (leadsWithList(slotTy(p))
+    ? `\n              _s.positional[${i}] = _bvWireList(_s.positional[${i}], ${JSON.stringify(typeText(slotTy(p), ctx.depAliases))}, ${!isListEnc(slotTy(p))});`
     : '')).join('');
   // \`to\`: the actor the subscription is to, whose own types (\`:T\`) its publishes carry
   // (_bv_tags_of), so a typed value's Text fields come in plain.
@@ -290,7 +290,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
     // a hoisted JS local, run the labeled block, then thread the result.
     if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
       _lastTypedName = typedBind(s) ? s.name : null;
-      _lastTypedTy = typedBind(s) ? s.typeNameEnc : null;
+      _lastTypedTy = typedBind(s) ? bindTy(s) : null;
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
       code += genCatchValueIntoTemp(ctx, s.value, '  ', counters, tmp);
@@ -383,7 +383,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       }
     } else if (typedBind(s)) {
       _lastTypedName = s.name;
-      _lastTypedTy = s.typeNameEnc;
+      _lastTypedTy = bindTy(s);
       _lastSetName = null;
       code += genTypedBindStmt(ctx, s, emitBinding, '  ', counters);
     } else if (s.type === 'DestructureAssign') {
@@ -486,10 +486,10 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
 // A typed bind of a name holding an actor (`n Integer = c`): the actor asked for the type
 // (`$as`); null for a bind of anything else.
 function actorAskedAs(ctx, s) {
-  if (!typedBind(s) || s.value?.type !== 'Identifier' || s.typeNameEnc === undefined) return null;
+  if (!typedBind(s) || s.value?.type !== 'Identifier' || bindTy(s) === undefined) return null;
   const varName = s.value.name;
   const resolved = ctx.ssaScope?.get(varName) || varName;
-  const op = `[[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"]`;
+  const op = `[[${JSON.stringify(typeText(bindTy(s), ctx.depAliases))}], "$as"]`;
   // A child: its projection to the type.
   if (ctx.childActorVars?.has(varName)) {
     const target = ctx.childActorVars.get(varName) ? `${resolved}.value` : resolved;
@@ -800,20 +800,20 @@ function genDepConstructorAsAssign(ctx, s, emitBinding) {
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   const tmpRef = `_ref_${s.name}`;
   const newLine = `const ${tmpRef} = await ${genSendNew(ctx, s.value.args, JSON.stringify(targetName), s.value)};`;
-  const asLine = emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], ${tmpRef}${sendTail(s, "[['Type']]")}))[0]`);
+  const asLine = emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(bindTy(s), ctx.depAliases))}], "$as"], ${tmpRef}${sendTail(s, "[['Type']]")}))[0]`);
   return `\n        ${newLine}${asLine}`;
 }
 
 export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
   // Typed dep constructor: n Integer = Service() → sendNew then send [Type, as]
-  if (isDepConstructorCall(ctx, s) && s.typeNameEnc !== undefined) {
+  if (isDepConstructorCall(ctx, s) && bindTy(s) !== undefined) {
     return genDepConstructorAsAssign(ctx, s, emitBinding);
   }
   // Untyped dep constructor: t = Service() → just sendNew
   if (isDepConstructorCall(ctx, s)) return genDepConstructorAssign(ctx, s, emitBinding);
   // as-clause interception: a declared bind of a FunctionCallExpr naming an actor with as clauses
   if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorNames.has(s.value.callee.name)) {
-    const clause = findAsClauseMatch(ctx, s.typeNameEnc, s.value.callee.name);
+    const clause = findAsClauseMatch(ctx, bindTy(s), s.value.callee.name);
     if (clause) {
       return emitBinding(s.name, genExpr(ctx, clause.expr));
     }
@@ -827,13 +827,13 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
   }
   // Typed assign from service dependency: n Integer = Counter → send [Type, as]
   // For destructured members, route to the source service with the remote op name
-  if (s.value.type === 'Identifier' && ctx.serviceNames.has(s.value.name) && s.typeNameEnc !== undefined) {
+  if (s.value.type === 'Identifier' && ctx.serviceNames.has(s.value.name) && bindTy(s) !== undefined) {
     if (ctx.destructuredMembers?.has(s.value.name)) {
       const { service, remote } = ctx.destructuredMembers.get(s.value.name);
       return emitBinding(s.name, `BvObject.one(BvObject.pack(await this.#send(${JSON.stringify(memberOp(remote))}, ${JSON.stringify(service)}${sendTail(s)})), ${JSON.stringify(s.name)})`);
     }
     const target = ctx.stateVarNames.has(s.value.name) ? `this.#${stateKey(s.value.name)}` : JSON.stringify(ctx.depAddress(s.value.name));
-    return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}], "$as"], ${target}${sendTail(s, "[['Type']]")}))[0]`);
+    return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(bindTy(s), ctx.depAliases))}], "$as"], ${target}${sendTail(s, "[['Type']]")}))[0]`);
   }
   const asked = actorAskedAs(ctx, s);
   if (asked !== null) return emitBinding(s.name, asked);
@@ -845,7 +845,7 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
       emitBinding(s.name, tmpVar)
     );
   }
-  if (isTupleTy(s.typeNameEnc)) {
+  if (isTupleTy(bindTy(s))) {
     // A call's reply, bound whole (BvObject.whole).
     if (s.value.type === 'DotCallExpr') return emitBinding(s.name, `BvObject.whole(BvObject.pack(await ${genExpr(ctx, s.value)}))`);
     if (CALL_LIKE.has(s.value.type)) return emitBinding(s.name, `BvObject.whole(${genExpr(ctx, s.value)})`);
@@ -854,7 +854,7 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
   // Function-typed variable assignment → lambda dispatch handler
   if (s.value.type === 'Function') {
     const overloadMode = s.value.overloadMode;
-    const isFnType = s.typeNameEnc === 'Function' || isFn(s.typeNameEnc);
+    const isFnType = bindTy(s) === 'Function' || isFn(bindTy(s));
     if ((isFnType || overloadMode) && !lambdaUsesOuterRefs(ctx, s.value)) {
       // Overload append: reuse existing label for this variable (scoped to current body)
       if (overloadMode === 'append') {
@@ -904,11 +904,11 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
     // List-typed reply from a child actor arrives as a JS array (the sender
     // ran _List.toArray on its outbound). Convert back to a cons cell here so
     // the bound local can be passed straight into _bv_list_* helpers.
-    if (leadsWithList(s.typeNameEnc)) {
+    if (leadsWithList(bindTy(s))) {
       // Checked on its wire form, where null and [] differ: a List that can't be
       // null fails a null.
-      const nullable = !isListEnc(s.typeNameEnc);
-      valExpr = `_bvWireList(${valExpr}, ${JSON.stringify(typeText(s.typeNameEnc, ctx.depAliases))}, ${nullable})`;
+      const nullable = !isListEnc(bindTy(s));
+      valExpr = `_bvWireList(${valExpr}, ${JSON.stringify(typeText(bindTy(s), ctx.depAliases))}, ${nullable})`;
     }
     return prefix + emitBinding(s.name, valExpr);
   }
@@ -982,7 +982,7 @@ export function genLocals(ctx, body, declared) {
     // A declared bind whose type is an actor class binds an actor
     // ref — e.g., `p Peer = peers.first()` returns the head Peer instance.
     // Mark it so `p.method()` later compiles as #childSend, not #send.
-    if (typedBind(s) && ctx.actorNames.has(classNameOf(s.typeNameEnc)))
+    if (typedBind(s) && ctx.actorNames.has(classNameOf(bindTy(s))))
       ctx.childActorVars.set(s.name, false);
   }
   const stmts = body.filter(s => untypedBind(s) || s.type === 'DestructureAssign' || typedBind(s) || s.type === 'ListDestructure' || s.type === 'StateAssign' || s.type === 'WhileStatement' || s.type === 'RefDecl' || s.type === 'SetStatement' || s.type === 'ActorSetStatement' || s.type === 'ActorFieldSet' || s.type === 'ExprStatement' || s.type === 'EntryReplay' || s.type === 'LaunchStatement' || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasBlockBodies(s.expr)) || (s.type === 'ImplicitReturn' && (s.expr?.type === 'CatchExpr' || s.expr?.type === 'LabelInvoke')) || (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && ifContainsLabelExit(s.expr)));

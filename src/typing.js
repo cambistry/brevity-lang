@@ -323,7 +323,7 @@ class Typer {
     // One the file binds with no type written (\`p = (1, k: "a")\`) is its value's, as a body's is.
     else if (d.typeUnknown && d.typeNameEnc === 'Anything' && !d.isRef && this.cellValue(d) !== undefined) ty = this.valueTy(this.cellValue(d));
     else if (d.type === 'RefDecl' || d.type === 'StateVarDecl' || d.type === 'BareTypeDecl' || ((d.isRef !== undefined || b.kind === 'cell') && 'typeNameEnc' in d)) { ty = d.typeNameEnc; declared = true; }
-    else if (d.typeEnc !== undefined) { ty = this.paramTy(d); declared = !d.typeInferred; }
+    else if (d.typeEnc !== undefined) { ty = this.paramTy(d); declared = !d.decoded; }
     else ty = this.paramTy(d);
     b.ty = ty;
     b.declared = declared;
@@ -516,7 +516,7 @@ class Typer {
       return collapse(Object.keys(left).length ? [...pos, left] : pos);
     };
     for (const it of s.pattern || []) {
-      if (!it || (it.typeEnc !== undefined && !it.typeInferred)) continue;
+      if (!it || (it.typeEnc !== undefined && !it.decoded)) continue;
       const slot = recursed ? RECURSING
         : s.type === 'ListDestructure' ? (isList(t) ? (it.rest ? t : listElement(t)) : undefined)
         : it.rest ? restSlots()

@@ -1,3 +1,4 @@
+import { slotTy } from '../../shape_holds.js';
 // Browser target runner.
 //
 // All actor compilation and execution happens inside a real Chromium page
@@ -36,7 +37,7 @@ function resolveConstructorArgs(ctx, source, constructorArgs) {
   if (Array.isArray(constructorArgs)) {
     return constructorArgs.map((v, i) => toWire(v, isList(params[i]?.typeEnc)));
   }
-  return params.map(p => toWire(constructorArgs[p.key || p.name], isList(p.typeEnc)));
+  return params.map(p => toWire(constructorArgs[p.key || p.name], isList(slotTy(p))));
 }
 
 // An actor in the page. Its posts reach Node only on a round-trip, so `refresh`

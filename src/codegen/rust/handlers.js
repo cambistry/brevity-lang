@@ -1,3 +1,4 @@
+import { boundAs } from '../../names.js';
 import { nameCounter } from '../../name_counters.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { bodyValue } from '../../return_shapes.js';
@@ -28,7 +29,7 @@ import {
 } from './types.js';
 import { intFromValue } from './int_repr.js';
 import { isOwnCallStatement as isOwnCall } from '../../ast.js';
-import { heldTy, rustNameTy, isTupleTy } from '../../shape_holds.js';
+import { heldTy, rustNameTy, isTupleTy, slotTy } from '../../shape_holds.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import {
   genRustExpr, genRustDestructure, genRustDefaulted,
@@ -110,7 +111,7 @@ function inlineLocalCall(expr, expectedType, typeEnv, functionAnalysis, lines) {
   const t = expectedType ?? heldTy(expr) ?? own();
   if (t === undefined || t === null) return false;
   const tmp = `_lfcall_${inlineSeq.next() - 1}`;
-  handleTypedBind_FunctionCallExpr({ type: 'Assign', declared: true, name: tmp, typeNameEnc: t, value: expr }, typeEnv, functionAnalysis.fnDefs, '                ', lines);
+  handleTypedBind_FunctionCallExpr(boundAs({ type: 'Assign', declared: true, name: tmp, typeNameEnc: t, value: expr }, t), typeEnv, functionAnalysis.fnDefs, '                ', lines);
   markPrecomputed(expr, rustSsaResolve(tmp));
   return true;
 }
@@ -156,7 +157,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   G.ctx.refNames = refNames;
 
   const isListOfAny = t => isList(t) && listElement(t) === 'Anything';
-  const typedParams = params.filter(p => hasType(p) && !p.rest && !isListOfAny(p.typeEnc));
+  const typedParams = params.filter(p => hasType(p) && !p.rest && !isListOfAny(slotTy(p)));
   const positionalTyped = typedParams.filter(p => p.positional);
   const namedTyped = typedParams.filter(p => !p.positional);
   let guard = '';
@@ -570,7 +571,7 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
       const at = p.positional === false ? `_s.named.get(${JSON.stringify(p.key || p.name)}).cloned()` : `_s.positional.get(${positionals.indexOf(p)}).cloned()`;
       const accessor = genRustDefaulted(p, at, paramTypes);
       if (hasType(p)) {
-        lambdaLines.push(`                let ${rustIdent(p.name)}: ${rustType(p.typeEnc)} = ${convertFromValue(accessor, p.typeEnc)};`);
+        lambdaLines.push(`                let ${rustIdent(p.name)}: ${rustType(slotTy(p))} = ${convertFromValue(accessor, slotTy(p))};`);
       } else {
         lambdaLines.push(`                let ${rustIdent(p.name)} = ${accessor};`);
       }
@@ -890,7 +891,7 @@ function untaggedOk(params, message) {
 // In-process callers pass values, not tags. Overloads fall through to the next arm.
 function childTagGuard({ params }, overloaded = false) {
   const isListOfAny = t => isList(t) && listElement(t) === 'Anything';
-  const typed = params.filter(p => hasType(p) && !p.rest && !isListOfAny(p.typeEnc));
+  const typed = params.filter(p => hasType(p) && !p.rest && !isListOfAny(slotTy(p)));
   const pos = typed.filter(p => p.positional);
   const named = typed.filter(p => !p.positional);
   const pair = p => `("${p.key || p.name}", ${expectedLit(p)})`;
@@ -943,7 +944,7 @@ function valueFit(params, subject) {
   // A param of one of the file's classes takes an actor of that class: an in-process
   // actor is a "<class>/<id>" ref. Anything else, an address included, isn't judged here.
   const ofClass = (p, at) => {
-    const cls = isInstance(p.typeEnc) ? classNameOf(p.typeEnc) : undefined;
+    const cls = isInstance(slotTy(p)) ? classNameOf(slotTy(p)) : undefined;
     return cls ? [`${at}.and_then(|v| v.as_str()).and_then(|r| r.split_once('/')).map_or(true, |(c, i)| i.parse::<u32>().is_err() || c == ${JSON.stringify(cls.toLowerCase())})`] : [];
   };
   const classChecks = [
@@ -1404,10 +1405,10 @@ function genRustChildInit(actor) {
       : `args.as_array().and_then(|a| a.get(${i})).cloned()`;
     // A reference (\`t &Text\`) holds what it's granted, an address or live text's parts, as it is.
     if (p.readonly) lines.push(`        let ${rustIdent(p.name)}: Value = ${genRustDefaulted(p, opt, paramTypes)};`);
-    else lines.push(`        let ${rustIdent(p.name)}: ${rustType(p.typeEnc)} = ${convertFromValue(genRustDefaulted(p, opt, paramTypes), p.typeEnc)};`);
+    else lines.push(`        let ${rustIdent(p.name)}: ${rustType(slotTy(p))} = ${convertFromValue(genRustDefaulted(p, opt, paramTypes), slotTy(p))};`);
     // Store it as state (unprefixed — parent code reads these too) before the
     // next param: a default reads the params before it from there.
-    const storeVal = p.typeEnc === 'Integer' && !p.readonly ? `bv_bigint_to_value(&${rustIdent(p.name)})` : `json!(${rustIdent(p.name)})`;
+    const storeVal = slotTy(p) === 'Integer' && !p.readonly ? `bv_bigint_to_value(&${rustIdent(p.name)})` : `json!(${rustIdent(p.name)})`;
     lines.push(`        self.state.insert("${stateKey(p.name)}".to_string(), ${storeVal});`);
   }
 

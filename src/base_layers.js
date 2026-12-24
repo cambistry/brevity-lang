@@ -216,6 +216,8 @@ export function renameHidden(node, renames) {
     if (Array.isArray(n)) return n.map(copy);
     const out = {};
     for (const [k, v] of Object.entries(n)) out[k] = copy(v);
+    // What the tree holds off its fields (a node's binding, its type: src/names.js) comes along.
+    for (const k of Object.getOwnPropertyNames(n)) if (!(k in out)) Object.defineProperty(out, k, Object.getOwnPropertyDescriptor(n, k));
     return out;
   };
   return copy(node);

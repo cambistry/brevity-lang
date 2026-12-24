@@ -151,7 +151,7 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
         }
         if (typedBind(node) && namesClass(node.typeNameEnc, method, null)) {
           delete node.declared;
-          delete node.typeInferred;
+          delete node.decoded;
           delete node.typeNameEnc;
         }
         node.value = lower(node.value, call);
@@ -161,7 +161,7 @@ export function lowerPublicClassCalls(ast, remotesParsed, factoryDecls, dependen
         const dep = ast.dependencies.find(d => d.name === node.value.callee.name);
         if (dep?.wireTarget && typedBind(node) && namesClass(node.typeNameEnc, dep.wireClass, dep)) {
           delete node.declared;
-          delete node.typeInferred;
+          delete node.decoded;
           delete node.typeNameEnc;
         } else if (typesOf(dep?.name) && !dep.wireTarget) {
           scope.set(node.name, dep.name);

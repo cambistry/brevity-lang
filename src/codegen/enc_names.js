@@ -1,3 +1,4 @@
+import { slotTy } from '../shape_holds.js';
 // What a code generator needs of an encoded type (src/type_enc.js) beyond asking
 // what it is: the class it names, as the program is compiled, and the text the
 // generated code carries for it.
@@ -116,7 +117,7 @@ const SCALARS = new Set(['Integer', 'Float', 'Decimal', 'Text', 'Boolean', 'Anyt
 export function paramTag(ctx, p) {
   // A ref param holding a granted address (src/entry_grants.js): its ref type, \`*Text\`.
   if (p.grant) return `${p.grant.sigil}${typeText(p.grant.of, ctx.depAliases)}`;
-  const t = p.typeEnc;
+  const t = slotTy(p);
   // A param with no type at all (a named one, `a: b`) expects an untagged arg.
   if (t === undefined) return p.typeKind === 'ctor' ? '*' : p.typeTree ? renderType(p.typeTree) : null;
   if (t === 'Actor') return '*';
@@ -131,16 +132,16 @@ export function paramTag(ctx, p) {
 
 // A param's type as a target's value-fit check reads it, for an overload clause's guard
 // on an untagged call: a list by its kind, its elements unjudged; a generic one, anything.
-export const valueFitType = (p, aliases) => (p.typeEnc === undefined ? 'Anything' : isList(p.typeEnc) ? 'List'
-  : !hasGeneric(p.typeEnc) ? typeText(p.typeEnc, aliases) : 'Anything');
+export const valueFitType = (p, aliases) => (slotTy(p) === undefined ? 'Anything' : isList(slotTy(p)) ? 'List'
+  : !hasGeneric(slotTy(p)) ? typeText(slotTy(p), aliases) : 'Anything');
 
 // Whether a param is declared with a type (one with no encoding, a constructor
 // profile or an interface, included).
-export const hasType = (p) => p.typeEnc !== undefined || !!p.typeUnencoded;
+export const hasType = (p) => slotTy(p) !== undefined || !!p.typeUnencoded;
 
 // A param's type as written: a constructor profile, which has no
 // encoding, takes any actor with a `new`, so it's `Actor`.
-export const envTypeOf = (p) => (p.typeEnc !== undefined ? p.typeEnc : p.typeKind === 'ctor' ? 'Actor' : undefined);
+export const envTypeOf = (p) => (slotTy(p) !== undefined ? slotTy(p) : p.typeKind === 'ctor' ? 'Actor' : undefined);
 
 // A function's declared reply when it says one, for how its value is sent: its
 // encoded type, or its `.` or `()`.

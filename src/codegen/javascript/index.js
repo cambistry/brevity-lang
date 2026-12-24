@@ -1,3 +1,4 @@
+import { slotTy } from '../../shape_holds.js';
 export { codegen, parseInterface } from './classes.js';
 import { codegen } from './classes.js';
 import { isList } from '../../type_enc.js';
@@ -48,7 +49,7 @@ function resolveConstructorArgs(ctx, source, constructorArgs) {
     return constructorArgs.map((v, i) => _coerceArg(offWire(v), params[i]?.typeEnc));
   }
   // Named object: map to positional order via the file actor's initParams.
-  return params.map(p => _coerceArg(offWire(constructorArgs[p.key || p.name]), p.typeEnc));
+  return params.map(p => _coerceArg(offWire(constructorArgs[p.key || p.name]), slotTy(p)));
 }
 
 let _moduleSeq = 0;

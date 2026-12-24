@@ -8,7 +8,7 @@ import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
 import { listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
 import { assignable } from './assignable.js';
-import { heldTy, isShapeEnc } from './shape_holds.js';
+import { heldTy, isShapeEnc, typedTy, slotTy } from './shape_holds.js';
 import { typedBind } from './ast.js';
 
 const NUMERIC = new Set(['Integer', 'Float', 'Decimal']);
@@ -180,7 +180,7 @@ const reduceType = (r, seed, seeded) => {
 function bodyValueType(body, env) {
   if (!Array.isArray(body) || !body.length) return undefined;
   const local = new Map(env || []);
-  const bound = (st) => (typedBind(st) ? st.typeNameEnc ?? st.typeName : inferType(st.value, local));
+  const bound = (st) => (typedBind(st) ? typedTy(st) ?? st.typeName : inferType(st.value, local));
   for (const st of body.slice(0, -1)) {
     if (st.type === 'Assign') { const t = bound(st); if (known(t)) local.set(st.name, t); }
   }
@@ -235,7 +235,7 @@ function byRules(expr, env) {
     lambdaReply: (fn, given) => {
       const local = new Map(env || []);
       (fn.params || []).forEach((p, i) => {
-        const pt = p.typeEnc ?? p.type ?? given[i];
+        const pt = slotTy(p) ?? p.type ?? given[i];
         if (known(pt)) local.set(p.name, pt);
       });
       const tail = fn.expr ?? bodyValue(fn.body)?.expr;

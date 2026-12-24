@@ -6,6 +6,8 @@
 import { extract } from '../../index.js';
 import { compileAst } from '../../src/compile_ast.js';
 import { show } from '../../src/type_enc.js';
+import { Binding } from '../../src/names.js';
+import { slotTy } from '../../src/shape_holds.js';
 
 // The lowered tree of `source`: extracted, then every pass a compile runs before codegen
 // (src/compile_ast.js). Classes stay classes: flattening one into its actor is a target's choice.
@@ -24,15 +26,21 @@ export function functionIn(tree, name, actor = null) {
 }
 
 // A node as its contract has it, one line: a bind `name Type`, its binding's type, with
-// ` declared` when that type was written. A node kind with no contract yet is refused.
+// ` declared` when that type was written, ` decoded` when its value is decoded as it though none
+// was. A node kind with no contract yet is refused.
 export function printContract(node) {
+  // A name's binding: its type, and what declares it.
+  if (node instanceof Binding) {
+    const of = [node.dependency && 'dependency', node.byParam && 'byParam', node.lambdaParam && 'lambdaParam', node.value && `value ${node.value.type}`];
+    return [`${node.name} ${show(node.ty)}`, ...of.filter(Boolean)].join(', ');
+  }
   switch (node?.type) {
     // Its contract (src/tree_contract.js): its binding (the one it declares, or rebinds), by that
-    // binding's `ty`, and `declared`.
+    // binding's `ty`, `declared` and `decoded`.
     case 'Assign': {
       const ty = (node.declares ?? node.binding)?.ty;
       if (ty === undefined) throw new Error(`'${node.name}' is bound with no type`);
-      return `${node.name} ${show(ty)}${node.declared ? ' declared' : ''}`;
+      return `${node.name} ${show(ty)}${node.declared ? ' declared' : node.decoded ? ' decoded' : ''}`;
     }
     // A function value: its address.
     case 'Function':
@@ -47,6 +55,12 @@ export function printContract(node) {
     default:
       throw new Error(`no contract for a ${node?.type ?? typeof node}`);
   }
+}
+
+// A slot (a param, a destructured item): its type, ` declared` when written, ` decoded` when
+// its binding types it (src/shape_holds.js slotTy).
+export function printSlot(p) {
+  return `${p.name} ${show(slotTy(p))}${p.typeEnc !== undefined ? ' declared' : p.decoded ? ' decoded' : ''}`;
 }
 
 // The binds of `body` named in `names`, in order, each printed by its contract: a pass's own

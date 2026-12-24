@@ -22,6 +22,16 @@ export const heldTy = (e) => (e && typeof e === 'object' && e.ty !== undefined ?
 const bindingTy = (b) => b?.ty;
 export const nameTy = (n) => bindingTy(n?.binding);
 
+// A bind's type: its binding's (the one it declares, or the one it rebinds: src/names.js), else
+// its value's.
+export const bindTy = (s) => bindingTy(s?.declares ?? s?.binding) ?? heldTy(s?.value);
+// A param's or a destructured item's type: the one written, else (`decoded`, one its binding
+// types: a lambda's param, an item typed by its slot) its binding's.
+export const slotTy = (p) => (p?.typeEnc !== undefined ? p.typeEnc : p?.decoded ? bindingTy(p.declares ?? p.binding) : undefined);
+// A typed bind's type, where the front end reads it before the typer has run: the type written,
+// else (`decoded`, one inference typed) its binding's.
+export const typedTy = (s) => (s?.typeNameEnc !== undefined ? s.typeNameEnc : s?.decoded ? bindTy(s) : undefined);
+
 // The binding of a name a function reads (src/names.js), where it reads it.
 export function findBinding(fn, name) {
   const seen = new Set();

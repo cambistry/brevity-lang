@@ -62,11 +62,11 @@ describe('a bind', () => {
     expect(printBinds(tree.actors.find(a => a.name === null).constructorBody, ['n0', 'j0', 'k0', 'r0', 'w0', 'c0', 'p0'])).toEqual([
       'n0 Integer declared',
       'j0 Integer',
-      'k0 Integer',
-      'r0 Integer',
+      'k0 Integer decoded',
+      'r0 Integer decoded',
       'w0 Integer declared',
-      'c0 Integer',
-      'p0 (a: Integer, b: Text)',
+      'c0 Integer decoded',
+      'p0 (a: Integer, b: Text) decoded',
     ]);
   });
 
@@ -74,11 +74,11 @@ describe('a bind', () => {
     expect(printBinds(functionIn(tree, '@get', 'Box').body, ['n1', 'j1', 'k1', 'r1', 'w1', 'c1', 'p1'])).toEqual([
       'n1 Integer declared',
       'j1 Integer',
-      'k1 Integer',
-      'r1 Integer',
+      'k1 Integer decoded',
+      'r1 Integer decoded',
       'w1 Integer declared',
-      'c1 Integer',
-      'p1 (a: Integer, b: Text)',
+      'c1 Integer decoded',
+      'p1 (a: Integer, b: Text) decoded',
     ]);
   });
 
@@ -86,11 +86,11 @@ describe('a bind', () => {
     expect(printBinds(functionIn(tree, 'helper').body, ['n2', 'j2', 'k2', 'r2', 'w2', 'c2', 'p2'])).toEqual([
       'n2 Integer declared',
       'j2 Integer',
-      'k2 Integer',
-      'r2 Integer',
+      'k2 Integer decoded',
+      'r2 Integer decoded',
       'w2 Integer declared',
-      'c2 Integer',
-      'p2 (a: Integer, b: Text)',
+      'c2 Integer decoded',
+      'p2 (a: Integer, b: Text) decoded',
     ]);
   });
 
@@ -98,11 +98,11 @@ describe('a bind', () => {
     expect(printBinds(functionIn(tree, '@go').body, ['n3', 'j3', 'k3', 'r3', 'w3', 'c3', 'p3'])).toEqual([
       'n3 Integer declared',
       'j3 Integer',
-      'k3 Integer',
-      'r3 Integer',
+      'k3 Integer decoded',
+      'r3 Integer decoded',
       'w3 Integer declared',
-      'c3 Integer',
-      'p3 (a: Integer, b: Text)',
+      'c3 Integer decoded',
+      'p3 (a: Integer, b: Text) decoded',
     ]);
   });
 
@@ -110,11 +110,11 @@ describe('a bind', () => {
     expect(printBinds(functionIn(tree, '@go').body.find(s => s.name === 'lam').value.body, ['n4', 'j4', 'k4', 'r4', 'w4', 'c4', 'p4'])).toEqual([
       'n4 Integer declared',
       'j4 Integer',
-      'k4 Integer',
-      'r4 Integer',
+      'k4 Integer decoded',
+      'r4 Integer decoded',
       'w4 Integer declared',
-      'c4 Integer',
-      'p4 (a: Integer, b: Text)',
+      'c4 Integer decoded',
+      'p4 (a: Integer, b: Text) decoded',
     ]);
   });
 
@@ -148,15 +148,15 @@ describe('a bind the checks write', () => {
   it('is typed, as each the source wrote', () => {
     expect(binds('@go')).toEqual([
       'asraw1_r (Integer, Integer) declared',
-      'r (Integer, Integer)',
-      'm (Integer, Integer, j: Integer)',
+      'r (Integer, Integer) decoded',
+      'm (Integer, Integer, j: Integer) decoded',
       'asraw2_r (x: Integer, y: Integer) declared',
-      'q (x: Integer, y: Integer)',
-      'o (y: Integer)',
-      '__tuple_slot1 (Integer, k: Text)',
-      'asraw3_n Integer',
-      'n Integer',
+      'q (x: Integer, y: Integer) decoded',
+      'o (y: Integer) decoded',
+      '__tuple_slot1 (Integer, k: Text) decoded',
+      'asraw3_n Integer decoded',
+      'n Integer decoded',
     ]);
-    expect(binds('pair')).toEqual(['x Integer', '__built_object1 (Integer, k: Text)']);
+    expect(binds('pair')).toEqual(['x Integer', '__built_object1 (Integer, k: Text) decoded']);
   });
 });

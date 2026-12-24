@@ -11,7 +11,7 @@
 import { inferType } from './type_infer.js';
 import { intern, members as encMembers, unionOf, fnOf, hasRun } from './type_enc.js';
 import { fnSignatureForm } from './codegen/fn_signature.js';
-import { isShapeEnc, holdsTuple } from './shape_holds.js';
+import { isShapeEnc, holdsTuple, typedTy, slotTy } from './shape_holds.js';
 import { typedBind, untypedBind } from './ast.js';
 
 // Each slot's type is encoded (`typeEnc`, src/type_enc.js).
@@ -22,17 +22,17 @@ function scopeTypesEnc(params, body, outer = null) {
   const env = new Map(outer ?? []);
   for (const p of params || []) {
     if (p.rest) continue;
-    if (p.name && p.typeEnc !== undefined) env.set(p.name, p.typeEnc);
+    if (p.name && slotTy(p) !== undefined) env.set(p.name, slotTy(p));
   }
   for (const s of body || []) {
-    if ((typedBind(s) || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && s.typeNameEnc !== undefined) {
-      env.set(s.name, s.typeNameEnc);
+    if ((typedBind(s) || s?.type === 'BareTypeDecl' || s?.type === 'RefDecl') && typedTy(s) !== undefined) {
+      env.set(s.name, typedTy(s));
     } else if (untypedBind(s)) {
       const t = inferType(s.value, env);
       if (t !== undefined) env.set(s.name, t);
     } else if (s?.type === 'DestructureAssign') {
       // A destructure's typed names: written, or a type's field's (\`t = ...d\`).
-      for (const it of s.pattern || []) if (!it.discard && typeof it.name === 'string' && it.typeEnc !== undefined) env.set(it.name, it.typeEnc);
+      for (const it of s.pattern || []) if (!it.discard && typeof it.name === 'string' && slotTy(it) !== undefined) env.set(it.name, slotTy(it));
     }
   }
   return env;

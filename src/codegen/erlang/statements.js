@@ -12,7 +12,7 @@ import { argForParam } from '../../call_args.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
-import { heldTy, nameTy, isTupleTy, holdsTuple } from '../../shape_holds.js';
+import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy, slotTy } from '../../shape_holds.js';
 import {
   inferLiteralType,
   buildSSAEnv,
@@ -323,7 +323,7 @@ function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, line
   lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${erlString(targetName)}${erlFrom(ctx)}}),`);
   lines.push(`${I}io:put_chars([json_line_(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}New_addr_${seq} = await_new_response_(New_id_${seq}),`);
-  genErlAsSend(ctx, varName, s.typeNameEnc, `New_addr_${seq}`, I, lines);
+  genErlAsSend(ctx, varName, bindTy(s), `New_addr_${seq}`, I, lines);
 }
 
 // A bind of a call on an instance this generic path reaches (one a class holds, say): its packed
@@ -427,8 +427,8 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       // PID/u32 and track the variable as a spawn-ref so .method() dispatch
       // routes via {bv_dispatch, ...}. The runtime value of an in-process
       // instance ref is the Erlang Pid itself.
-      if (typedBind(s) && ctx.actorInfo?.has(classNameOf(s.typeNameEnc)) &&
-          classNeedsSpawnedInstances(ctx.actorInfo.get(classNameOf(s.typeNameEnc))?.actor) &&
+      if (typedBind(s) && ctx.actorInfo?.has(classNameOf(bindTy(s))) &&
+          classNeedsSpawnedInstances(ctx.actorInfo.get(classNameOf(bindTy(s)))?.actor) &&
           s.value && s.value.type !== 'FunctionCallExpr' &&
           s.value.type !== 'Identifier') {
         const raw = genExpr(ctx, s.value, typeEnv, stmtCtx);
@@ -444,7 +444,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
 
       // Typed dep constructor: n Integer = Service() → emit `new` then [Type, as]
-      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name) && !ctx.destructuredMembers?.has(s.value.callee.name)) {
+      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name) && !ctx.destructuredMembers?.has(s.value.callee.name)) {
         genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines);
         continue;
       }
@@ -456,7 +456,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
 
       if (typedBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.callee.name)) {
-        const asClause = findErlAsClauseMatch(ctx, s.typeNameEnc, s.value.callee.name);
+        const asClause = findErlAsClauseMatch(ctx, bindTy(s), s.value.callee.name);
         if (asClause) {
           lines.push(`${I}${varName} = ${genExpr(ctx, asClause.expr, typeEnv, stmtCtx)},`);
           continue;
@@ -464,7 +464,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
 
       // Typed assign from dependency service ref: n Integer = Counter → send [Type, as]
-      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.serviceNames.has(s.value.name)) {
+      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && ctx.serviceNames.has(s.value.name)) {
         if (ctx.destructuredMembers?.has(s.value.name)) {
           const { service, remote } = ctx.destructuredMembers.get(s.value.name);
           const to = erlString(service);
@@ -477,37 +477,37 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           lines.push(`${I}${varName} = bv_object_one(bv_object_reply_(await_response_(${v.id})), ${erlString(s.name)}),`);
           continue;
         }
-        genErlAsSend(ctx, varName, s.typeNameEnc, erlString(ctx.depAddress(s.value.name)), I, lines);
+        genErlAsSend(ctx, varName, bindTy(s), erlString(ctx.depAddress(s.value.name)), I, lines);
         continue;
       }
 
       // Typed assign from in-file child actor ref: n Integer = c → child dispatch [Type, as]
-      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && stmtCtx.childActorRefs?.has(s.value.name)) {
+      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && stmtCtx.childActorRefs?.has(s.value.name)) {
         const actorName = stmtCtx.childActorRefs.get(s.value.name);
         const prefix = `child_${actorName.toLowerCase()}`;
         const n = ctx.ephCounter++;
-        lines.push(`${I}{ok, Eph_as_re_${n}_, _} = ${prefix}_handle_op(<<"$as">>, #{<<"ty">> => <<"Type">>}, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"0">>, <<"__parent">>),`);
+        lines.push(`${I}{ok, Eph_as_re_${n}_, _} = ${prefix}_handle_op(<<"$as">>, #{<<"ty">> => <<"Type">>}, [${erlString(typeText(bindTy(s), ctx.depAliases))}], <<"0">>, <<"__parent">>),`);
         lines.push(`${I}${varName} = hd(Eph_as_re_${n}_),`);
         continue;
       }
       // ...or from an instance process.
-      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && heldHere(ctx, s.value)) {
+      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && heldHere(ctx, s.value)) {
         const pid = genExpr(ctx, { type: stmtCtx.refVars?.has(s.value.name) ? 'RefRead' : 'Identifier', name: s.value.name }, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = bv_object_one(bv_object_pack(bv_inst_call_(${pid}, <<"$as">>, {bv_arg, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"Type">>}))),`);
+        lines.push(`${I}${varName} = bv_object_one(bv_object_pack(bv_inst_call_(${pid}, <<"$as">>, {bv_arg, [${erlString(typeText(bindTy(s), ctx.depAliases))}], <<"Type">>}))),`);
         continue;
       }
 
       // Typed assign from remote actor ref (state var): n Integer = s → send [Type, as]
-      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && ctx.remoteInstanceVars?.has(s.value.name)) {
+      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && ctx.remoteInstanceVars?.has(s.value.name)) {
         const target = `get(${erlStateKey(ctx, s.value.name)})`;
-        genErlAsSend(ctx, varName, s.typeNameEnc, target, I, lines);
+        genErlAsSend(ctx, varName, bindTy(s), target, I, lines);
         continue;
       }
       // Typed assign from local actor ref (handler-scoped): n Integer = t → send [Type, as]
-      if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && holdsAddress(ctx, s.value)) {
+      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && holdsAddress(ctx, s.value)) {
         const resolved = resolveSSAName(s.value.name, stmtIdx, ssaEnv);
         const target = erlVarName(resolved);
-        genErlMaybeAsSend(ctx, varName, s.typeNameEnc, target, I, lines);
+        genErlMaybeAsSend(ctx, varName, bindTy(s), target, I, lines);
         continue;
       }
 
@@ -636,7 +636,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         }
         lines.push(`${I}${varName} = ${erlString(actorName.toLowerCase())},`);
       } else if (typedBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
-        if (isTupleTy(s.typeNameEnc)) {
+        if (isTupleTy(bindTy(s))) {
           lines.push(`${I}${varName} = ${genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx)},`);
         } else {
           lines.push(`${I}${varName} = ${erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
@@ -1456,9 +1456,9 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const builtByClass = (p) => mayHoldBuiltActor(ctx, p);
   // A Tuple comes as its entries, split by its tag on the message (\`at\`: where its tag is).
   // A slot of Anything or a union: a positional arg held as what its tag says it is (bv_dyn_).
-  const dyn = (expr, p, at) => (message && typeof at === 'number' && isDynamicTy(p.typeEnc) && !p.ref ? `bv_dyn_(${expr}, bv_pos_tag_(${message}, S_pos, S_named, ${at}))` : expr);
-  const wrapParam = (expr, p, at) => p.typeEnc === 'Decimal' ? `bv_dec_from_number(${expr})`
-    : isTupleTy(p.typeEnc) && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
+  const dyn = (expr, p, at) => (message && typeof at === 'number' && isDynamicTy(slotTy(p)) && !p.ref ? `bv_dyn_(${expr}, bv_pos_tag_(${message}, S_pos, S_named, ${at}))` : expr);
+  const wrapParam = (expr, p, at) => slotTy(p) === 'Decimal' ? `bv_dec_from_number(${expr})`
+    : isTupleTy(slotTy(p)) && !p.ref ? `bv_object_param_(${expr}, ${message ?? 'null'}, ${at}, Payload)`
     : builtByClass(p) ? dyn(`bv_held_pid_(${expr})`, p, at) : dyn(expr, p, at);
   const typeEnv = new Set(params.map(p => p.name));
   // An expression default runs only when the arg is missing.
@@ -1475,7 +1475,7 @@ function genParamDestructure(params, indent, { ctx = null, afterBind = null, mes
   const posAt = new Map();
   let k = 0;
   for (const p of params) if (p.positional && !p.rest) posAt.set(p, k++);
-  const soleTuple = !rest && k === 1 && !named && params.some(p => p.positional && isTupleTy(p.typeEnc) && !p.ref && !p.defaultValue);
+  const soleTuple = !rest && k === 1 && !named && params.some(p => p.positional && isTupleTy(slotTy(p)) && !p.ref && !p.defaultValue);
   for (const p of orderParamsForDefaults(params)) {
     if (p.rest) continue;
     if (p.positional) {
@@ -1644,7 +1644,7 @@ function mayHoldBuiltActor(ctx, p) {
   if (!hasType(p)) return true;
   const ours = (t) => (t === 'Actor' || t === 'Anything' || (ctx?.program?.actors || []).some(a => a.name === classNameOf(t) && !a.singletonOf && !a.membersOf) ? t : null);
   // A union's members, null dropped (receiverClassesBy).
-  return receiverClassesBy(p.typeEnc, ours).length > 0;
+  return receiverClassesBy(slotTy(p), ours).length > 0;
 }
 
 // \`reply\`: the reply's value as code, when it's bound before the tag (\`Re\`), to tag a union

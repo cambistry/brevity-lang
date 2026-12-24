@@ -1,7 +1,7 @@
 import { bodyValue } from '../../return_shapes.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
-import { heldTy, isTupleTy } from '../../shape_holds.js';
+import { heldTy, isTupleTy, bindTy, slotTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { replyFieldsOf } from '../../call_types.js';
 import { inspectableFunctions, fnValueForm, fnAddress, fnKey } from '../fn_signature.js';
@@ -828,7 +828,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   for (const p of constructorParams) {
     if (p.ref) {
       ctx.wrappedChildParams.add(p.name);
-    } else if (p.typeEnc === 'Anything') {
+    } else if (slotTy(p) === 'Anything') {
       ctx.wrappedChildParams.add(p.name);
     }
   }
@@ -946,7 +946,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       const send = s.value.type === 'DotCallExpr' && (local.startsWith('this.#childSend(') || local.startsWith('this.#send('));
       if (send) local = `BvObject.pack(await ${local})`;
       const call = send || s.value.type === 'FunctionCallExpr';
-      if (call && !isTupleTy(s.typeNameEnc)) local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
+      if (call && !isTupleTy(bindTy(s))) local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
       return `    const ${jsIdent(s.name)} = ${local};`;
     }
     // A cell set from a call is bound to a local first (src/as_check.js).

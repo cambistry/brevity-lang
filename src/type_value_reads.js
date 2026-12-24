@@ -1,3 +1,4 @@
+import { typedTy } from './shape_holds.js';
 // A typed read of a declared type's value: `x T = v` and `v as T`, where v's type V is
 // a type this file knows (notes/a-type-s-value-under-destructure-and-as-2026-11-28.md).
 // In order:
@@ -102,8 +103,8 @@ export function lowerTypeValueReads(ast, decls) {
         if (r) { s.expr = r.expr; if (r.exact) delete s.typeNameEnc; }
       }
       let out = [s];
-      if (typedBind(s) && s.value && s.typeNameEnc !== undefined) {
-        const t = s.typeNameEnc;
+      if (typedBind(s) && s.value && typedTy(s) !== undefined) {
+        const t = typedTy(s);
         const inner = s.value.attestedAsEnc !== undefined && same(s.value.attestedAsEnc, t) ? strip(s.value) : s.value;
         const v = valueTy(inner);
         const read = v !== undefined ? readOf(v, t, s.value.attestedAsEnc !== undefined || s.name.startsWith('__asarg')

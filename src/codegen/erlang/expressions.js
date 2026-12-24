@@ -29,7 +29,7 @@ import {
   erlTypeTag,
 } from './types.js';
 import { isFunctionValue, isOneValue, oneTy } from '../../type_infer.js';
-import { heldTy, nameTy, isTupleTy, holdsTuple } from '../../shape_holds.js';
+import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
@@ -1502,10 +1502,10 @@ export function holdsAddress(ctx, node) {
   if (ctx.localInstanceVars?.has(node.name)) return true;
   const b = node.binding;
   // A dependency is reached as itself, by its own address.
-  if (!b || b.kind !== 'value' || ctx.stateVarNames?.has(node.name) || ctx.inlineParams?.has(b.decl) || ctx.dependencyNames?.has(node.name)) return false;
+  if (!b || b.kind !== 'value' || ctx.stateVarNames?.has(node.name) || ctx.inlineParams?.has(b) || ctx.dependencyNames?.has(node.name)) return false;
   // A name bound to a dependency's construction (\`f = File(…)\`) holds its address, read in the
   // body that made it or in a lambda that captured it.
-  const made = b.decl?.value;
+  const made = b.value;
   if (made?.type === 'FunctionCallExpr' && made.callee?.type === 'Identifier' && ctx.dependencyNames?.has(made.callee.name) && !ctx.destructuredMembers?.has(made.callee.name)) return true;
   const t = b.ty;
   // One typed as a dependency's instance (\`f = mk()\`, mk replying a \`File\`) holds its address.
@@ -1513,7 +1513,7 @@ export function holdsAddress(ctx, node) {
 }
 
 // A name bound to a lambda written in place (\`f = (x) -> …\`): a local function, called as one.
-export const isLocalFn = (node) => node?.binding?.decl?.value?.type === 'Function';
+export const isLocalFn = (node) => node?.binding?.value?.type === 'Function';
 
 export function heldInstance(ctx, obj) {
   if (!obj || obj.type === 'DotAccessExpr' || obj.type === 'DotCallExpr') return false;
@@ -1602,8 +1602,7 @@ function genErlLambdaVarCall(ctx, expr, typeEnv, sCtx) {
 // A name bound to a lambda of this actor's (`ctx.lambdaVarNames`, every function's): not a param of
 // that name, a function value it's given, which a call reaches through its value.
 function isLambdaVar(ctx, id) {
-  const d = id?.binding?.decl;
-  return ctx.lambdaVarNames.has(id?.name) && !(d && typeof d === 'object' && d.type === undefined);
+  return ctx.lambdaVarNames.has(id?.name) && !(id?.binding?.byParam && !id.binding.lambdaParam);
 }
 
 function erlRestoreCaptures(ctx, name, typeEnv, sCtx) {
@@ -1713,7 +1712,7 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
 // \`bv_held_send_\` (which takes a pid or an address), not as a held address.
 function genFunctionLiteral(ctx, expr, typeEnv, sCtx, selfName, outerRenames) {
   const saved = ctx.inlineParams;
-  ctx.inlineParams = new Set([...(saved || []), ...(expr.params || [])]);
+  ctx.inlineParams = new Set([...(saved || []), ...(expr.params || []).map(p => p?.declares)]);
   try { return genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames); } finally { ctx.inlineParams = saved; }
 }
 
@@ -2317,7 +2316,7 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
     if (s.type === 'Assign') {
       const renamed = rebind(s.name);
       innerRenames.set(s.name, renamed);
-      if (typedBind(s) && s.typeNameEnc !== undefined) blockEnv.add(s.name);
+      if (typedBind(s) && bindTy(s) !== undefined) blockEnv.add(s.name);
       else blockEnv.delete(s.name);
       // An instance this branch makes.
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo?.has(s.value.callee.name)) branchInstances.add(s.name);
@@ -2328,9 +2327,9 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
       } else if (s.value?.type === 'DotCallExpr') {
         // A message's reply, waited for, and its one value: as a body's bind takes it.
         lines.push(`${renamed} = bv_object_one(${genDotCallAwait(ctx, s.value, blockEnv, blockCtx)}, ${erlString(s.name)})`);
-      } else if (typedBind(s) && s.typeNameEnc !== undefined && s.value?.type === 'Identifier' && (branchInstances.has(s.value.name) || heldHere(ctx, s.value))) {
+      } else if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && (branchInstances.has(s.value.name) || heldHere(ctx, s.value))) {
         // A typed bind from an instance: its projection to the type, as a body's bind.
-        lines.push(`${renamed} = bv_object_one(bv_object_pack(bv_inst_call_(${genInner(s.value)}, <<"$as">>, {bv_arg, [${erlString(typeText(s.typeNameEnc, ctx.depAliases))}], <<"Type">>})))`);
+        lines.push(`${renamed} = bv_object_one(bv_object_pack(bv_inst_call_(${genInner(s.value)}, <<"$as">>, {bv_arg, [${erlString(typeText(bindTy(s), ctx.depAliases))}], <<"Type">>})))`);
       } else {
         lines.push(`${renamed} = ${genInner(s.value)}`);
       }

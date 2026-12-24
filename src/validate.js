@@ -1,5 +1,5 @@
 import { assignable, widenLiteral, literalsType } from './assignable.js';
-import { isShapeEnc, heldTy } from './shape_holds.js';
+import { isShapeEnc, heldTy, bindTy, typedTy, slotTy } from './shape_holds.js';
 import { bindTupleSlots } from './tuple_slots.js';
 import { typeParamsFromDefaults } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
@@ -24,7 +24,7 @@ import { lowerPublicClassCalls, addConstructHandlers } from './public_classes.js
 import { resolveTypePaths, checkTypeClassConflicts } from './type_paths.js';
 import { lowerOwnCellWrites } from './published_cells.js';
 import { markOuterReads } from './outer_reads.js';
-import { resolveNames, point } from './names.js';
+import { resolveNames, point, boundAs } from './names.js';
 import { typeProgram, typed } from './typing.js';
 import { resolveTypeNames } from './type_names.js';
 import { markForwardedReplies, markReplyShapes } from './call_types.js';
@@ -383,7 +383,7 @@ function walkGuarded(ast, visit) {
       const collect = (n) => {
         if (!n || typeof n !== 'object') return;
         if (Array.isArray(n)) { n.forEach(collect); return; }
-        if ((typedBind(n) || n.type === 'RefDecl') && n.name && n.typeNameEnc !== undefined) types.set(n.name, n.typeNameEnc);
+        if ((typedBind(n) || n.type === 'RefDecl') && n.name && typedTy(n) !== undefined) types.set(n.name, typedTy(n));
         if (n.type === 'Function') for (const p of n.params || []) if (p.name) types.set(p.name, p.typeEnc);
         for (const k in n) if (k !== 'loc' && n[k] && typeof n[k] === 'object') collect(n[k]);
       };
@@ -501,10 +501,10 @@ function checkNullableUses(ast) {
         if (t !== undefined) throw new Error(`'${n.op}' takes a value, and this one may be null (${shown(t)}): ${fix(t)}`);
       }
     }
-    if (typedBind(n) && n.typeNameEnc !== undefined && n.typeNameEnc !== 'Anything'
-        && !encMembers(n.typeNameEnc).includes(null)) {
+    if (typedBind(n) && typedTy(n) !== undefined && typedTy(n) !== 'Anything'
+        && !encMembers(typedTy(n)).includes(null)) {
       const t = maybeNull(n.value);
-      if (t !== undefined) throw new Error(`Cannot bind '${n.name} ${shown(n.typeNameEnc)}' to a value that may be null (${shown(t)}): ${fix(t)}`);
+      if (t !== undefined) throw new Error(`Cannot bind '${n.name} ${shown(typedTy(n))}' to a value that may be null (${shown(t)}): ${fix(t)}`);
     }
     const writes = (n.type === 'SetStatement' && !n.updateOp && !n.setter) || n.type === 'StateAssign';
     if (writes && typeof n.name === 'string' && types.get(n.name) !== undefined
@@ -706,7 +706,7 @@ function lowerRemotePointerWrites(ast, remotesParsed, factoryDecls) {
             const asks = items.map(it => {
               const value = { type: 'DotCallExpr', object: { ...s.source }, method: it.key ?? it.name, args: [] };
               return it.typeEnc !== undefined
-                ? { type: 'Assign', declared: true, name: it.name, typeNameEnc: it.typeEnc, value }
+                ? boundAs({ type: 'Assign', declared: true, name: it.name, typeNameEnc: it.typeEnc, value }, it.typeEnc)
                 : { type: 'Assign', name: it.name, value };
             });
             n.splice(i, 1, ...asks);
@@ -759,7 +759,7 @@ function hoistArgAs(ast) {
   let seq = 0;
   const bind = (pre, value, t) => {
     const name = `__asarg${seq++}`;
-    pre.push({ type: 'Assign', declared: true, name, typeNameEnc: t, value: { ...value, attestedAsEnc: t } });
+    pre.push(boundAs({ type: 'Assign', declared: true, name, typeNameEnc: t, value: { ...value, attestedAsEnc: t } }, t));
     return { type: 'Identifier', name };
   };
   const ownsBody = (n) => Array.isArray(n.body) || n.type === 'Function';
@@ -903,15 +903,19 @@ function lowerTailIfValues(ast) {
 }
 
 // An untyped bind given the type inferred for it: typed from here on (`typedBind`), marked
-// `typeInferred`, and not `declared`, which is a type written. A copy of the node keeps the mark.
+// `decoded`, and not `declared`, which is a type written. A copy of the node keeps the mark.
 function typeBind(s, t) {
-  s.typeNameEnc = t;
-  s.typeInferred = true;
+  if (bindTy(s) !== t) throw new Error(`internal: '${s.name}' is typed ${JSON.stringify(t)} and bound ${JSON.stringify(bindTy(s))}`);
+  s.decoded = true;
 }
 // A destructured name typed by inference, its slot's type: marked so, as typeBind marks a bind.
 function typeSlot(item, t) {
-  item.typeEnc = t;
-  Object.defineProperty(item, 'typeInferred', { value: true, configurable: true, enumerable: false });
+  if (slotTy(decode(item)) !== t) throw new Error(`internal: '${item.name}' is typed ${JSON.stringify(t)} and bound ${JSON.stringify(slotTy(item))}`);
+}
+// A param or an item of no type written, typed by its binding: read so (src/shape_holds.js slotTy).
+function decode(p) {
+  Object.defineProperty(p, 'decoded', { value: true, configurable: true, enumerable: false, writable: true });
+  return p;
 }
 
 // A bind takes one value: one of a tuple written for it is its one positional
@@ -2114,9 +2118,9 @@ function validateProgram(ast, options = {}) {
   typeEveryBind(ast);
 }
 
-// Every bind typed, once the checks have run (notes/every-name-is-typed-2026-12-08.md): one
-// whose type wasn't written takes its binding's, as the typer found it (src/typing.js); one a
-// pass made after the typer, its value's. One with neither is refused here, the one place.
+// Every bind typed, once the checks have run (notes/every-name-is-typed-2026-12-08.md): by its
+// binding, as the typer found it (src/typing.js), or one a pass made after the typer by its value
+// (src/shape_holds.js bindTy, what codegen reads). One with neither is refused here, the one place.
 function typeEveryBind(ast) {
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
@@ -2124,9 +2128,7 @@ function typeEveryBind(ast) {
     if (n.type === 'Assign' && typeof n.name === 'string' && n.typeNameEnc === undefined) {
       // One a pass made declared, of a type it didn't have, declares none.
       delete n.declared;
-      const t = (n.declares ?? n.binding)?.ty ?? n.value?.ty;
-      if (t === undefined) throw new Error(`internal: '${n.name}' is bound with no type`);
-      n.typeNameEnc = t;
+      if (bindTy(n) === undefined) throw new Error(`internal: '${n.name}' is bound with no type`);
     }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
   };
@@ -2229,7 +2231,7 @@ function checkTypedValues(ast) {
   // A function of this file's, a lambda or a name of a function type: what it replies is its own.
   // A send's or a dependency's is only as its document says, so only two values or more there
   // are several.
-  const own = (v) => v.type === 'FunctionCallExpr' && (!!calleeFn(v) || isFn(v.callee?.binding?.decl?.typeEnc));
+  const own = (v) => v.type === 'FunctionCallExpr' && (!!calleeFn(v) || isFn(slotTy(v.callee?.binding?.decl)));
   const notOne = (sh) => sh.length !== 1 || sh[0].name !== null;
   // One whose every value is a tuple made (\`(x, y)\`), a name bound to one, or its rest read whole
   // (\`(...ys) -> ys\`), gives one value, that tuple.
@@ -2279,7 +2281,7 @@ function checkTypedValues(ast) {
     const fn = calleeFn(v);
     // A param or a cell of a `Function` of no signature.
     const d = v.callee?.binding?.decl;
-    if (!fn && (d?.typeEnc === 'Function' || d?.typeNameEnc === 'Function')) return true;
+    if (!fn && (slotTy(d) === 'Function' || d?.typeNameEnc === 'Function')) return true;
     if (!fn || fn.returnType || fn.returnTypeEnc !== undefined || fn.declaredReturnEnc !== undefined || seen.has(fn)) return false;
     seen.add(fn);
     try { return givenValues(fn).some(unknowable); } finally { seen.delete(fn); }
@@ -2322,7 +2324,7 @@ function checkTypedValues(ast) {
     if (Array.isArray(n)) { n.forEach(walk); return; }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
     // A bind of no type written (one inference typed included, `typeBind`).
-    if ((untypedBind(n) || (typedBind(n) && n.typeInferred)) && typeof n.name === 'string' && n.declares && n.value && (noType(n.value) || (isCall(n.value) && !madeTuple(n.value) && !!replySlots(n.value).some(notOne)))) {
+    if ((untypedBind(n) || (typedBind(n) && n.decoded)) && typeof n.name === 'string' && n.declares && n.value && (noType(n.value) || (isCall(n.value) && !madeTuple(n.value) && !!replySlots(n.value).some(notOne)))) {
       // A call of several positional values: refused by its count. A bind takes one value; the
       // values are taken apart (notes/a-tuple-shape-types-only-a-function-2026-12-16.md).
       const counts = !noType(n.value) && isCall(n.value) ? replySlots(n.value).map(sh => (sh.every(sl => sl.name === null) ? sh.length : null)) : [];
@@ -2341,7 +2343,7 @@ function checkTypedValues(ast) {
       const t = heldTy(n.value);
       if (t === 'Anything' || (INFERRED_BINDS.has(n.value.type) && isDataType(t))) typeBind(n, t);
     }
-    if (typedBind(n) && !isShape(n.typeNameEnc) && n.typeNameEnc !== 'Anything') oneValue(n.value);
+    if (typedBind(n) && !isShape(typedTy(n)) && typedTy(n) !== 'Anything') oneValue(n.value);
     if (n.type === 'DestructureAssign' || n.type === 'ListDestructure') items(n);
     const forwards = (n.type === 'Reply' || n.type === 'Return') && (n.fields || []).length === 1 && n.fields[0]?.positional !== false && isCall(n.fields[0]?.expr);
     if ((n.type === 'Reply' || n.type === 'Return') && !forwards) (n.fields || []).forEach(field);
@@ -2453,7 +2455,7 @@ function typeLambdaParams(ast) {
     if (n.type === 'Function' || n.type === 'SubscribeCall') {
       for (const p of n.params || []) {
         const t = p?.declares?.ty;
-        if (p && !p.rest && p.typeEnc === undefined && p.type == null && t !== undefined && t !== null) p.typeEnc = t;
+        if (p && !p.rest && p.typeEnc === undefined && p.type == null && t !== undefined && t !== null) decode(p);
       }
     }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') give(v);
@@ -2461,7 +2463,7 @@ function typeLambdaParams(ast) {
   give(ast.actors);
   // What nothing typed is refused. A lambda bound to a name is a local function, whose params
   // are written (src/validate.js refuseUntypedParams).
-  const untyped = (p) => !!p && !p.rest && p.defaultValue === undefined && p.type == null && p.typeEnc === undefined && p.typeTree === undefined;
+  const untyped = (p) => !!p && !p.rest && p.defaultValue === undefined && p.type == null && slotTy(p) === undefined && p.typeTree === undefined;
   const refuse = (p, what) => {
     throw new Error(`Param '${p.name}' of ${what}${where ? ` in '${where}'` : ''} needs a type: where it's passed gives none. Write it: '${p.name} T', or '${p.name} Anything'`);
   };
@@ -2778,7 +2780,7 @@ function registerServiceTypes(ast, remotesParsed) {
     if (!n || typeof n !== 'object' || seen.has(n)) return;
     seen.add(n);
     if (Array.isArray(n)) { n.forEach(visit); return; }
-    for (const t of [n.typeNameEnc, n.typeEnc, n.resultTypeEnc]) if (t !== undefined && t !== null) for (const r of register) r(t);
+    for (const t of [typedTy(n), slotTy(n), n.resultTypeEnc]) if (t !== undefined && t !== null) for (const r of register) r(t);
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
   };
   visit(ast.actors);
@@ -3243,7 +3245,7 @@ function checkTypeDestructure(ast) {
     // A tuple, typed by its shape (a call's reply of several values): taken apart.
     if (t === undefined || t === null || t === 'Anything' || isShape(t) || isNamedEntries(t)) return null;
     const item = s.pattern[0];
-    return { type: 'Assign', declared: true, name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(s.loc && { loc: s.loc }) };
+    return boundAs({ type: 'Assign', declared: true, name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(s.loc && { loc: s.loc }) }, item.typeEnc ?? t);
   }
 
   function checkOne(s) {
@@ -4412,12 +4414,12 @@ function checkListElements(ast) {
   // The names a body holds a tuple in: bound to one, or typed to a shape.
   const tuplesIn = (fn) => {
     const names = new Map();
-    for (const p of fn.params || []) if (isShapeEnc(p?.typeEnc)) names.set(p.name, count(p.typeEnc));
+    for (const p of fn.params || []) if (isShapeEnc(slotTy(p))) names.set(p.name, count(slotTy(p)));
     const visit = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(visit); return; }
       if (n.type === 'Assign' && typeof n.name === 'string'
-        && (isTuple(n.value) || isShapeEnc(n.typeNameEnc))) names.set(n.name, isTuple(n.value) ? fieldCount(n.value) : count(n.typeNameEnc));
+        && (isTuple(n.value) || isShapeEnc(typedTy(n)))) names.set(n.name, isTuple(n.value) ? fieldCount(n.value) : count(typedTy(n)));
       for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') visit(v);
     };
     visit(fn.body);
@@ -4428,7 +4430,7 @@ function checkListElements(ast) {
     if (Array.isArray(node)) { node.forEach(n => walk(n, held)); return; }
     // A type written (one inferred is its value's, refused where that's made).
     for (const k of ['typeEnc', 'typeNameEnc', 'returnTypeEnc']) {
-      const sh = node.typeInferred && k === 'typeNameEnc' ? null : shapeOf(node[k]);
+      const sh = node.decoded && k === 'typeNameEnc' ? null : shapeOf(node[k]);
       if (sh) refuse(`'List[${show(sh)}]' takes elements of`, count(sh));
     }
     // A List function's List, of tuples by its type: its function gives several values.
@@ -5309,7 +5311,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
     if (mentionsAnythingEnc(kept)) return;
     if (typedBind(s) && s.typeNameEnc === kept) return;
-    const as = { ...s, type: 'Assign', declared: true, typeNameEnc: kept, rebind: true };
+    const as = boundAs({ ...s, type: 'Assign', declared: true, typeNameEnc: kept, rebind: true }, kept);
     const value = isCall(s.value) ? null : literalValue(s.value);
     // A tuple's shape against the name's: the same shape (shapes are interned).
     if (isShapeEnc(kept) && isShapeEnc(value?.type)) {
@@ -5341,7 +5343,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
         const arg = item.positional ? positional[item.idx] : args.find(a => !a.positional && (a.key ?? a.name) === (item.key ?? item.name));
         const value = arg?.expr ?? arg?.value;
         if (!value) continue;
-        bindName(written !== undefined ? { type: 'Assign', declared: true, name: item.name, typeNameEnc: written, value } : { type: 'Assign', name: item.name, value });
+        bindName(written !== undefined ? boundAs({ type: 'Assign', declared: true, name: item.name, typeNameEnc: written, value }, written) : { type: 'Assign', name: item.name, value });
         continue;
       }
       const slots = slotTypes(called, item);
@@ -6299,7 +6301,7 @@ function checkFunctionTypeClauses(ast, actorByName) {
         else if (s.value.overloadMode === 'append' && declared.has(s.name)) check(s.name, declared.get(s.name), s.value);
       }
       // A typed name's or cell's value.
-      if (typedBind(s) || s.type === 'RefDecl') checkValue(s.name, s.typeNameEnc, s.value);
+      if (typedBind(s) || s.type === 'RefDecl') checkValue(s.name, typedTy(s), s.value);
     }
   };
   // A function, or an overload in parens lifted to the actor (src/parser.js settleClauseCalls):
@@ -6373,7 +6375,7 @@ function lowerListDestructureCalls(ast) {
         const t = call ? listOfItems(s) : undefined;
         if (t !== undefined) {
           const name = `__ld${seq++}`;
-          n.splice(i, 0, { type: 'Assign', declared: true, name, typeNameEnc: t, value: s.source, ...(s.loc && { loc: s.loc }) });
+          n.splice(i, 0, boundAs({ type: 'Assign', declared: true, name, typeNameEnc: t, value: s.source, ...(s.loc && { loc: s.loc }) }, t));
           s.source = typed({ type: 'Identifier', name }, t);
           i++;
         }

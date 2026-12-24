@@ -1,5 +1,5 @@
 import { receiverClassesBy } from './receiver_classes.js';
-import { isShapeEnc } from './shape_holds.js';
+import { isShapeEnc, typedTy, slotTy } from './shape_holds.js';
 import { wireDefault } from './type_defaults.js';
 // `as T` renders a value as T or fails. This pass runs last in validate and turns
 // every `as` that the compiler can't settle into an `AsExpr`, which each backend
@@ -7,7 +7,7 @@ import { wireDefault } from './type_defaults.js';
 // remote replies, whose docs are only claims. See notes/session-2026-11-01-as-renders-or-fails.md.
 import { inferType, oneTy } from './type_infer.js';
 import { typed } from './typing.js';
-import { Binding, declare, point } from './names.js';
+import { Binding, declare, point, copyBind } from './names.js';
 import { ownCallShapes } from './return_shapes.js';
 import { members, isUnion, isList, listElement, isFn, isInstance, ownPath, intern, REST_RUN } from './type_enc.js';
 import { typeShown } from './type_shown.js';
@@ -132,7 +132,7 @@ export function lowerAs(ast) {
     if (ctor) actorish.add(node.name);
     // An instance of a class here, by the bind's type written, or by its value's: a call replying one
     // (\`fb = mk()\`, src/call_types.js).
-    const instance = bind && heldActor(node.typeNameEnc ?? inferType(node.value, new Map()));
+    const instance = bind && heldActor(typedTy(node) ?? inferType(node.value, new Map()));
     if (instance) actorish.add(node.name);
     const child = node.name && node.value?.type === 'FunctionCallExpr' && (classes.has(node.value.callee?.name) || node.value.callee?.name === 'class');
     if (child) localChildren.add(node.name);
@@ -168,7 +168,7 @@ export function lowerAs(ast) {
   // A bind the source wrote, lowered here and typed from its value: its own binding, the one its
   // reads point to, typed \`t\`.
   const inferredAssign = (src, b, t, value) => {
-    const node = { type: 'Assign', typeInferred: true, name: src.name, typeNameEnc: t, value, ...(src.loc && { loc: src.loc }) };
+    const node = { type: 'Assign', decoded: true, name: src.name, typeNameEnc: t, value, ...(src.loc && { loc: src.loc }) };
     const own = b ?? new Binding('value', src.name, node);
     own.ty = t;
     declare(node, own);
@@ -296,7 +296,7 @@ export function lowerAs(ast) {
     if (!expr || expr.silent || expr.method?.endsWith('.')) return;
     const scope = new Map(env);
     for (const s of fn.body.slice(0, -1)) {
-      if (typedBind(s) || s.type === 'RefDecl') scope.set(s.name, s.typeNameEnc);
+      if (typedBind(s) || s.type === 'RefDecl') scope.set(s.name, typedTy(s));
       else if (untypedBind(s) && typeof s.name === 'string') scope.set(s.name, inferType(s.value, scope));
     }
     if (!(onActor(expr) || isMemberCall(expr) || onUntyped(expr, scope) || ownForward(expr))) return;
@@ -336,7 +336,7 @@ export function lowerAs(ast) {
   };
 
   const bindScope = (s, env) => {
-    if (typedBind(s) || s.type === 'RefDecl') env.set(s.name, s.typeNameEnc);
+    if (typedBind(s) || s.type === 'RefDecl') env.set(s.name, typedTy(s));
     else if (untypedBind(s)) env.set(s.name, inferType(s.value, env));
   };
 
@@ -358,7 +358,7 @@ export function lowerAs(ast) {
   };
 
   const lowerTypedBind = (s, env, out) => {
-    const t = s.typeNameEnc;
+    const t = typedTy(s);
     if (s.value?.type === 'IfExpr' && t !== undefined) typedBranches(s.value, t, env);
     const claimed = s.value?.attestedAsEnc !== undefined;
     const remote = isRemoteCall(s.value) || isActorSource(s.value);
@@ -383,7 +383,7 @@ export function lowerAs(ast) {
     // The name the source bound, its type projected from the reply: declared only where the
     // source wrote its type, as its bind was.
     const projected = typedAssign(s.name, t, asExpr(local(name), t, desc));
-    if (!declaredBind(s)) { delete projected.declared; projected.typeInferred = true; }
+    if (!declaredBind(s)) { delete projected.declared; projected.decoded = true; }
     out.push(projected);
   };
 
@@ -391,11 +391,11 @@ export function lowerAs(ast) {
     out.push(s);
     if (!isRemoteCall(s.source)) return;
     for (const item of s.pattern || []) {
-      const desc = item.typeEnc !== undefined && !item.discard && !isShapeEnc(item.typeEnc) ? asDescriptor(item.typeEnc, typeDecls) : null;
+      const desc = slotTy(item) !== undefined && !item.discard && !isShapeEnc(slotTy(item)) ? asDescriptor(slotTy(item), typeDecls) : null;
       if (desc === null) continue;
       const name = raw(item.name);
       localTypes.set(name, item.declares?.ty);
-      out.push(typedAssign(item.name, item.typeEnc, asExpr(local(name), item.typeEnc, desc)));
+      out.push(typedAssign(item.name, slotTy(item), asExpr(local(name), slotTy(item), desc)));
       if (item.named) { item.key = item.name; delete item.named; }
       item.name = name;
     }
@@ -467,17 +467,17 @@ export function lowerAs(ast) {
       const t = env.get(s.name) ?? actorCells.get(s.name);
       const name = raw(s.name);
       lowerStatement(t === undefined || isShapeEnc(t) ? assign(name, s.value) : typedAssign(name, t, s.value), env, out);
-      out.push({ ...s, value: local(name) });
+      out.push(copyBind(s, { value: local(name) }));
       return;
     }
     // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
     // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
-    if (typedBind(s) && asksActor(s.value, s.typeNameEnc, env)) {
+    if (typedBind(s) && asksActor(s.value, typedTy(s), env)) {
       visit(s.value, env);
       const name = raw(s.name);
       lowerStatement(assign(name, s.value), env, out);
       actorish.add(name);
-      lowerStatement({ ...s, value: local(name) }, env, out);
+      lowerStatement(copyBind(s, { value: local(name) }), env, out);
       return;
     }
     // A name holding an actor bound to its own type, or to Anything, is that actor: bound as it
@@ -486,7 +486,7 @@ export function lowerAs(ast) {
       const held = localTypes.get(s.value.name) ?? s.value.ty ?? env.get(s.value.name);
       if (s.typeNameEnc === 'Anything' || (held !== undefined && JSON.stringify(s.typeNameEnc) === JSON.stringify(held))) {
         delete s.declared;
-        delete s.typeInferred;
+        delete s.decoded;
         out.push(s);
         bindScope(s, env);
         return;
@@ -501,7 +501,7 @@ export function lowerAs(ast) {
     if (s.type === 'DestructureAssign') {
       visit(s.source, env);
       lowerDestructure(s, out);
-      for (const item of s.pattern || []) if (item.name) env.set(item.name, item.typeEnc);
+      for (const item of s.pattern || []) if (item.name) env.set(item.name, slotTy(item));
       return;
     }
     if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length > 1 && s.fields.some(f => f.spread)) s = mergeSpreads(s, env, out);
@@ -635,7 +635,7 @@ export function lowerAs(ast) {
     const name = raw('m');
     parts.forEach(part => visit(part, env));
     const mt = mergedShape(parts, env) ?? intern([REST_RUN]);
-    out.push({ type: 'Assign', declared: true, name, typeNameEnc: mt, value: typed({ type: 'ObjectMerge', parts }, mt) });
+    out.push(bindLocal({ type: 'Assign', declared: true, name, typeNameEnc: mt, value: typed({ type: 'ObjectMerge', parts }, mt) }, mt));
     env.set(name, mt);
     return { ...s, fields: [{ spread: true, name, type: null }] };
   };
@@ -737,7 +737,7 @@ export function lowerAs(ast) {
     // (`(n Text) : Text -> open(n)`): one that returns it, so its reply's field asks the actor.
     if (node.type === 'Function' && !Array.isArray(node.body) && node.expr && Array.isArray(node.params)) {
       const inner = new Map(env);
-      for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
+      for (const p of node.params) if (p?.name) inner.set(p.key || p.name, slotTy(p));
       if (asksActor(node.expr, node.declaredReturnEnc, inner)) {
         node.body = [{ type: 'Return', fields: [{ positional: true, expr: node.expr, typeEnc: node.declaredReturnEnc }] }];
         node.expr = null;
@@ -751,7 +751,7 @@ export function lowerAs(ast) {
     }
     if (Array.isArray(node.params) && Array.isArray(node.body)) {
       const inner = new Map(env);
-      for (const p of node.params) if (p?.name) inner.set(p.key || p.name, p.typeEnc);
+      for (const p of node.params) if (p?.name) inner.set(p.key || p.name, slotTy(p));
       if (node.type === 'Function') { lambdaDepth++; boundAt.push(boundLambdas.has(node)); }
       const lower = () => { returnTailCall(node, inner); lowerList(node.body, inner); };
       if (node.type === 'Function') lower();
@@ -878,7 +878,7 @@ export function lowerAs(ast) {
       const name = raw(s.name);
       const bound = [];
       lowerStatement(t === undefined ? assign(name, s.value) : typedAssign(name, t, s.value), env, bound);
-      out.push(...bound, { ...s, value: local(name) });
+      out.push(...bound, copyBind(s, { value: local(name) }));
       env.set(s.name, t);
     }
     if (actor.initBody) actor.initBody.splice(0, actor.initBody.length, ...out);

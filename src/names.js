@@ -42,6 +42,11 @@ export class Binding {
     this.name = name;
     this.decl = decl;
   }
+  // What declares it, as codegen asks (src/tree_contract.js), read off its declaration as that
+  // stands: the value a bind gives it; whether a header's dependency binds it. (A param's:
+  // `byParam`, and a lambda's `lambdaParam` too, where params are bound.)
+  get value() { return this.decl?.type === 'Assign' ? this.decl.value : undefined; }
+  get dependency() { return this.decl?.type === 'Dependency'; }
 }
 
 class Scope {
@@ -90,6 +95,23 @@ export const point = (node, binding) => {
 // The node that binds a name points to its binding too (`declares`).
 export const declare = (node, binding) => {
   Object.defineProperty(node, 'declares', { value: binding, writable: true, configurable: true, enumerable: false });
+};
+
+// A bind a pass writes once names are bound, of type `ty`: its own binding, as one the source
+// wrote has (src/shape_holds.js bindTy reads it).
+export const boundAs = (node, ty) => {
+  const b = new Binding('value', node.name, node);
+  b.ty = ty;
+  declare(node, b);
+  return node;
+};
+// A bind remade with `changes` (its value rewritten): the binding it declares or rebinds kept,
+// which a spread doesn't copy.
+export const copyBind = (s, changes = {}) => {
+  const c = { ...s, ...changes };
+  if (s.declares) declare(c, s.declares);
+  if (s.binding) point(c, s.binding);
+  return c;
 };
 
 // The items a destructure pattern binds, each with its name.
@@ -249,8 +271,10 @@ export function resolveNames(program) {
     // A default may read any param, a later one too.
     for (const p of fn.params || []) {
       scope.bind('value', p?.name, p);
-      // A lambda's param: a target reaches its value as given (src/codegen/rust/types.js holdsAddress).
-      if (fn.type === 'Function' && scope.kinds.get(p?.name)) scope.kinds.get(p.name).lambdaParam = true;
+      // A param; a lambda's, whose value a target reaches as given (src/codegen/rust/types.js holdsAddress).
+      const b = scope.kinds.get(p?.name);
+      if (b?.decl === p) b.byParam = true;
+      if (fn.type === 'Function' && b) b.lambdaParam = true;
       for (const item of p?.pattern ? patternItems(p.pattern) : []) scope.bind('value', item.name, item);
     }
     for (const p of fn.params || []) if (p?.defaultValue) visit(p.defaultValue, scope);

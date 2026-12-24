@@ -1,6 +1,6 @@
 import { fnAddressOf, fnValueForm } from '../fn_signature.js';
 import { constructorClause } from '../constructor_clauses.js';
-import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy, isTupleTy, slotTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { armOf, lambdaIdent, lambdaValue, valueAddressOf } from '../send_scopes.js';
@@ -1527,11 +1527,11 @@ export function genDestructureAssign(ctx, { pattern, source, sole, prefix }, ove
     if (item.discard) return '';
     const ssaName = mintSsaName(ctx, item.name);
     if (item.named)
-      return `\n${indent}const ${ssaName} = ${wrapList(named(item.name, item.name), item.typeEnc)};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(named(item.name, item.name), slotTy(item))};`;
     if (item.key !== undefined)
-      return `\n${indent}const ${ssaName} = ${wrapList(named(item.key, item.name), item.typeEnc)};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(named(item.key, item.name), slotTy(item))};`;
     if (item.positional)
-      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx}, ${JSON.stringify(item.name)}, ${count}${prefix ? '' : ', true'})`, item.typeEnc)};`;
+      return `\n${indent}const ${ssaName} = ${wrapList(sole ? `_bvSole(${src}, ${JSON.stringify(item.name)})` : `_bvPositional(${src}, ${item.idx}, ${JSON.stringify(item.name)}, ${count}${prefix ? '' : ', true'})`, slotTy(item))};`;
     return '';
   }).join('');
 }
@@ -1607,19 +1607,19 @@ export function genDestructure(ctx, params, indent = '        ') {
   const namedPart = p => p.key ? `${p.key}: ${p.name}` : p.name;
   const isListType = leadsWithList;
   const hasDefaults = params.some(p => p.defaultValue);
-  const hasIntParams = params.some(p => p.typeEnc === 'Integer' && !p.ref);
-  const hasDecParams = params.some(p => p.typeEnc === 'Decimal' && !p.ref);
-  const hasObjParams = params.some(p => isTupleTy(p.typeEnc) && !p.ref);
-  const hasDynParams = params.some(p => isDynamicTy(p.typeEnc) && !p.ref);
+  const hasIntParams = params.some(p => slotTy(p) === 'Integer' && !p.ref);
+  const hasDecParams = params.some(p => slotTy(p) === 'Decimal' && !p.ref);
+  const hasObjParams = params.some(p => isTupleTy(slotTy(p)) && !p.ref);
+  const hasDynParams = params.some(p => isDynamicTy(slotTy(p)) && !p.ref);
   // \`tag\`: the arg's tag on the message, where it has them (\`_types\`, a handler's).
   const wrapParam = (expr, p, tag) => {
     if (p.ref) return expr;
-    if (p.typeEnc === 'Integer') return `_bvAs(${expr}, "Integer", "Integer")`;
-    if (p.typeEnc === 'Decimal') return `BvDecimal.from(${expr})`;
+    if (slotTy(p) === 'Integer') return `_bvAs(${expr}, "Integer", "Integer")`;
+    if (slotTy(p) === 'Decimal') return `BvDecimal.from(${expr})`;
     // A Tuple comes as its entries, split by its tag (its shape).
-    if (isTupleTy(p.typeEnc)) return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
+    if (isTupleTy(slotTy(p))) return `BvObject.byTy(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     // A slot of \`Anything\` or a union: the arg held as what its tag says it is (_bvDyn).
-    if (isDynamicTy(p.typeEnc)) return `_bvDyn(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
+    if (isDynamicTy(slotTy(p))) return `_bvDyn(${expr}, typeof _types === 'undefined' || !_types ? undefined : _types.${tag})`;
     return expr;
   };
 
@@ -1644,8 +1644,8 @@ export function genDestructure(ctx, params, indent = '        ') {
       code += `\n${indent}const [${pos.map(p => p.name).join(', ')}] = _s.positional;`;
     }
   }
-  const listNamed = named.filter(p => isListType(p.typeEnc));
-  const plainNamed = named.filter(p => !isListType(p.typeEnc));
+  const listNamed = named.filter(p => isListType(slotTy(p)));
+  const plainNamed = named.filter(p => !isListType(slotTy(p)));
   if (plainNamed.length > 0) {
     if (hasDefaults || hasIntParams || hasDecParams || hasObjParams || hasDynParams) {
       // Per-field access (required for type-aware wrapping or default fallback)
@@ -1944,7 +1944,7 @@ export function genValueCondition(ctx, params) {
   // actor (one with `receive`) is an instance of its class's JS class. Anything else,
   // an address included, isn't judged here.
   const ofClass = (p, at) => {
-    const cls = isInstance(p.typeEnc) ? classNameOf(p.typeEnc) : undefined;
+    const cls = isInstance(slotTy(p)) ? classNameOf(slotTy(p)) : undefined;
     return cls ? [`(typeof ${at}?.receive !== 'function' || ${at} instanceof ${cls})`] : [];
   };
   const classChecks = [
@@ -1961,9 +1961,9 @@ export function genTypeCondition(ctx, params) {
   params = params.filter(p => !p.rest);
   if (params.length === 0) return null;
   const isListOfAny = t => isListEnc(t) && listElementEnc(t) === 'Anything';
-  const namedParams = params.filter(p => !p.positional && !isListOfAny(p.typeEnc));
+  const namedParams = params.filter(p => !p.positional && !isListOfAny(slotTy(p)));
   const named = namedParams.map(p => `[${JSON.stringify(p.key || p.name)},${JSON.stringify(paramTag(ctx, p))}]`);
-  const posParams = params.filter(p => p.positional && !isListOfAny(p.typeEnc));
+  const posParams = params.filter(p => p.positional && !isListOfAny(slotTy(p)));
   const pos = posParams.map(p => JSON.stringify(paramTag(ctx, p)));
   if (named.length === 0 && pos.length === 0) return null;
   // Count required positional params (no default value)
