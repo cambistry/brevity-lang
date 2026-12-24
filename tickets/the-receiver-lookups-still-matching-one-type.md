@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-receiver-lookups-still-matching-one-type
 ---
 # The receiver lookups still matching one type
 
