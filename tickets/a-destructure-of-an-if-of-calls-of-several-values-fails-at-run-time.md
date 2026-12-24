@@ -102,3 +102,40 @@ on both. `main`'s "not run": its script failed at an earlier step. Not probed: a
 destructure); the deferred path (a branch calling a service), as `main` has no destructure of an
 `if` of service calls either; a branch's side effect run once (a function that writes replies
 nothing), shown by the lowered form instead: one call, destructured.
+
+## Sent back from review (2026-12-24, second)
+
+Withdrawn from the first send-back: "lower without a function, `if (c) { x, y = pair() } else
+{ x, y = other() }`". A branch's binds don't outlive it: that form is `'x' is not defined` on every
+target. The rework (9dd5ca1e5: the minted function given its handler's writer mark, `ifOf` in
+src/effects.js) answers the first send-back's symptoms on the lowered path; the path itself goes.
+
+**No lowering is needed.** An `if`'s value is its branch's value, and a call's value is its whole
+tuple (notes/every-name-is-typed-2026-12-08.md: a call passes its tuple on wherever it stands). So
+`if (c) pair() else other()` is a tuple of two, and its destructure is a destructure of a tuple:
+
+```brevity
+pair = () -> { return 1, 2 }
+other = () -> { return 3, 4 }
+@nested = (m Integer) -> {
+  x, y = if (m == 0) pair() else other()
+  return x + y
+}
+```
+
+rust takes it apart so on `main` (`re: 7`); js and erlang emit a branch's call as one value and
+drop the second.
+
+Before readying again, from `main`:
+1. The typer types the `if`'s value by its branches' reply shapes; the destructure's count and
+   names are checked against them there, as for a call.
+2. The lowered tree marks the `if` as holding a tuple; each codegen emits a branch's call as its
+   whole reply where the tree says so (notes/codegen-decides-nothing-2026-12-22.md). No codegen
+   decides it.
+3. No minted function: `lowerDestructuredIfs`, the `__ifof`/`ifOf` handling (src/validate.js,
+   src/effects.js) and the `the 'if'` labels go. The branches stay in their function, so a
+   writing branch and a `return` in a branch keep `main`'s rules unchanged.
+4. Check `a-hold-of-an-if-of-calls-of-several-values-fails-at-run-time` (`...t = if …`) against
+   the same rule; if it's covered, say so and close it with this one.
+5. The tests stay as the ticket's: the `front` test now of the `if`'s type and its refusals, the
+   runtime steps (writing branches included) on every target.
