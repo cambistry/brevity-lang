@@ -2,5 +2,4 @@ every-bind-takes-one-path
 the-front-end-types-once
 one-answer-to-what-a-call-replies
 rename-plover-to-wire
-a-typed-bind-of-a-held-actor-is-lowered-once
 a-closure-construction-is-one-node
