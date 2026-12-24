@@ -1,6 +1,6 @@
 ---
 created: 2026-12-22
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-closure-construction-is-one-node
+commit: https://github.com/cambistry/brevity-lang/commit/136dd06a49e5a5e39217dbe81a18555fba98eb19
 ---
 # A closure construction is one node
 
