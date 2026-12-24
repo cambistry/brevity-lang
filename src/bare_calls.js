@@ -244,7 +244,7 @@ export function lowerBareMemberCalls(ast, remotesParsed = {}) {
           // Each param of the service's type, its own types under its path.
           const path = (ast.dependencies || []).find(d => d.name === (services.get(node.object) ?? node.object))?.path;
           const typeOf = (t) => { try { return path ? translate(intern(encodeTypeText(t)), path) : intern(encodeTypeText(t)); } catch { return undefined; } };
-          const params = sigs[0].params.map((p, i) => ({ name: p.positional ? `__arg${i}` : p.name, type: p.type ?? null, ...(p.type && typeOf(p.type) !== undefined && { typeEnc: typeOf(p.type) }), positional: !!p.positional }));
+          const params = sigs[0].params.map((p, i) => { const t = p.typeEnc ?? (p.type ? typeOf(p.type) : undefined); return { name: p.positional ? `__arg${i}` : p.name, type: p.type ?? null, ...(t !== undefined && { typeEnc: t }), positional: !!p.positional }; });
           // Each node of its type: the lambda the ref's, its args their params', its call the reply.
           const given = isFn(node.ty) ? fnSignature(node.ty).args ?? [] : [];
           const args = params.map((p, i) => ({ ...(!p.positional && { name: p.name }), expr: typed({ type: 'Identifier', name: p.name }, p.typeEnc ?? (p.positional ? given[i] : undefined)), typeName: null, positional: p.positional }));

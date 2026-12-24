@@ -41,3 +41,41 @@ describe("a name's binding", () => {
     expect(items.map(printSlot)).toEqual(['x Integer decoded', 'y Text decoded']);
   });
 });
+
+// Every name is typed where it stands, its binding's type, whether it's read or only written; a
+// slot's type comes from where it's passed: an overload piped into gives its heads its args, a
+// service's function as a value gives its params their document's types.
+describe("a name's binding, written or passed", () => {
+  const tree = compileTree(`
+    use Echo = "./echo" as {
+      echo (Text) -> (Text)
+    }
+    n *Integer = 1
+    @go! = { n <- 2 }
+    @piped = (k Integer) -> {
+      r Integer = k |> (
+        (k > 5) -> 0
+        y -> y + 1
+      )
+      return r
+    }
+    @all = () -> {
+      r List[Text] = List.map(["a", "b"], &Echo.echo)
+      return r
+    }
+  `);
+  const clauses = tree.actors.find(a => a.name == null).functions.filter(f => /^__clauses/.test(f.name));
+  const echo = functionIn(tree, '@all').body.find(s => s.name === 'r').value;
+
+  it("of a cell only written, its type", () => {
+    expect(printContract(functionIn(tree, '@go!').body[0].binding)).toBe('n Integer');
+  });
+
+  it("of an overload's head of no type, its arg's: decoded", () => {
+    expect(clauses.flatMap(f => f.params).filter(p => p.name === 'y').map(printSlot)).toEqual(['y Integer decoded']);
+  });
+
+  it("of a service's function as a value, its document's", () => {
+    expect(echo.fn.params.map(printSlot)).toEqual(['__arg0 Text declared']);
+  });
+});

@@ -174,8 +174,8 @@ class Typer {
       if (ty !== undefined) { set(node, 'ty', ty); this.typedAt.set(node, 0); }
       else this.untyped.set(node, { type: node.type, line: node.loc?.line, unreached: true, at });
     }
-    // A declaration's name, read or not: its binding's type.
-    if (node.declares && node.declares.ty === undefined) { try { this.bindingTy(node.declares); } catch (e) { if (!(e instanceof Recursion)) throw e; } }
+    // A declaration's name, read or not, and a write's (\`n <- v\`, \`x.f = v\`): its binding's type.
+    for (const b of [node.declares, node.binding]) if (b && b.ty === undefined) { try { this.bindingTy(b); } catch (e) { if (!(e instanceof Recursion)) throw e; } }
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') this.sweep(v, seen, `${node.type ?? ''}.${k}`);
   }
 
