@@ -1,7 +1,6 @@
 ---
 created: 2026-12-22
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/ty-is-the-one-type-field
+commit: https://github.com/cambistry/brevity-lang/commit/b719a332c4f4a14d1575aa6252217b6e092fa44f
 ---
 # `ty` is the one type field
 

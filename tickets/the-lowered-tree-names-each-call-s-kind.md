@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-depends_on: ty-is-the-one-type-field
 ---
 # The lowered tree names each call's kind
 

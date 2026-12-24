@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-depends_on: ty-is-the-one-type-field
 ---
 # A closure construction is one node
 
