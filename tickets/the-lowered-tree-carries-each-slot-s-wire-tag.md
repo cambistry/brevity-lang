@@ -186,3 +186,8 @@ Before readying again:
 
 Not probed, refused by the language on `main` and the branch alike: a name typed by a tuple shape,
 a tuple written as a List's element, a held tuple as one arg (it is the call's args).
+
+Rebased onto `main` e4d6b7934 (captures, call replies, Wire). The printer shows a node's whole
+contract on one line, so a Reply's reads `reply forwards …, its field …, tagged <slots>` (a spread
+`...`) and a Function's ends `, slots tagged <slots>`: `captures` and `call_replies` expectations
+take the suffix.
