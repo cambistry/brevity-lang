@@ -1,5 +1,6 @@
 ---
 created: 2026-12-23
+assigned: christohersmbp3
 ---
 # Every worktree should share one set of build caches
 
