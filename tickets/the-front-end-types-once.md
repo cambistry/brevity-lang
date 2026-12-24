@@ -1,6 +1,6 @@
 ---
 created: 2026-12-22
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-front-end-types-once
+commit: https://github.com/cambistry/brevity-lang/commit/7b548601c2df069724b7a22277884b7939518c37
 ---
 # The front end types once
 
