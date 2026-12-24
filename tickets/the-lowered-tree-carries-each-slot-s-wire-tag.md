@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-assigned: Chriss-Mac-mini
 depends_on: ty-is-the-one-type-field
 ---
 # The lowered tree carries each slot's wire tag
