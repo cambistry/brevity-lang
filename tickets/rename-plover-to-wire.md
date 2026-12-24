@@ -70,24 +70,17 @@ The last rename is the model: `rename-opre-host-and-other-opre-references-and-fi
   `test:wire` and `test:board`, and the board run through the host
   (`wire run kanban/bv .kanban --print`).
 
-## Blocked (2026-12-23)
+## Decision (the user, 2026-12-23)
 
-**The question:** `docs/Wire.md` is on `main` (e893c01dd, the user's draft, "decides whether it
-replaces PLOVER.md"). `docs/PLOVER.md` is the one file the branch leaves untouched, path and text.
-Every cite of `docs/PLOVER.md` elsewhere already reads `docs/Wire.md`, so either answer leaves the
-cites right. Which is it?
-1. **The draft replaces it:** `docs/PLOVER.md` deleted. (Leaning: the draft is the newer account,
-   around the envelope, in the decided `&` address form.)
-2. **The draft goes, `PLOVER.md` renamed over it:** its text renamed (Plover → Wire), as
-   `docs/Wire.md`.
-3. **Merged:** `PLOVER.md`'s sections the draft lacks moved into it, then (1).
+`docs/Wire.md` replaces `docs/PLOVER.md`, merged and reworked as needed.
 
-**Done on `t/rename-plover-to-wire`** (pushed):
+## Done
+
 - 141 paths moved (`plover/` → `wire/`, `__tests__/plover/` → `__tests__/wire/`, `src/plover*.js`,
   `src/codegen/plover_tokens.js`, the 20 `notes/plover-*.md`, fixtures' `plover.json`), and the
   text of 274 files rewritten, case-sensitively: `plover` → `wire`, `Plover` → `Wire`, `PLOVER` →
   `Wire`, a constant's `PLOVER_` → `WIRE_`. Kept: `kanban/landed`,
-  `notes/naming-opre-2026-12-16.md`, `docs/PLOVER.md`, and every ticket slug (one is cited, in
+  `notes/naming-opre-2026-12-16.md`, and every ticket slug (one is cited, in
   `notes/messaging-a-host-is-joining-2026-12-18.md`).
 - **Collisions, each renamed by what it does:** the address helpers on every target are `addr`
   (`_addr_split`, `bv_addr_split_`, `bv_addr_split`; 27 names), since `bv_wire_split_` and
@@ -101,7 +94,16 @@ cites right. Which is it?
 - Tests: front and js green (590 suites); wire 243 of 245 on the first run, the two (`callback`,
   `lambda_to_reading_param`) setup timeouts while every rust build was cold (the rename changes
   every program), both green alone (27). The board runs through the host:
-  `node wire/wire.mjs run kanban/bv .kanban --print`. The full suite is still to run, at readying.
+  `node wire/wire.mjs run kanban/bv .kanban --print`.
+- `docs/PLOVER.md` deleted. `docs/Wire.md` (the user's draft) was already the fuller account (the
+  envelope's outside and inside, tuples, the `&` address); it gains `PLOVER.md`'s links to the
+  tested docs: Marshal / Lifecycle, Wire test messages, Wire / Interop, Remote actors, Function
+  subscriptions. Every cite of `docs/PLOVER.md` already read `docs/Wire.md`.
+- Rebased onto `main` (f74163ecc). Nine files conflicted, every one a line `main` changed beside a
+  renamed word: each is `main`'s side with the rename's substitution applied, the substitution
+  checked by reproducing the branch's side exactly from the common base in all nine. `main`'s new
+  `plover` text in files that merged cleanly (src/build_root.js, src/fn_forms.js) renamed too.
+- Follow-up filed: `tickets-cite-plover-paths-renamed-to-wire` (the top of To Do).
 
 ### Probed
 
@@ -110,13 +112,9 @@ cites right. Which is it?
 | every source the front and js tests compile (6,734), on js, erlang and rust: `main`'s output with the rename's substitution applied, against the branch's | 20,328 of 20,328 identical |
 | `wire` with no args | `usage: wire build … \| wire run …` |
 | the board through `wire run` | prints the board |
+| `git grep -i plover`, after the rebase | only `kanban/landed`, `notes/naming-opre-2026-12-16.md`, `notes/naming-wire-2026-12-23.md` and a ticket slug cited in `notes/messaging-a-host-is-joining-2026-12-18.md` |
+| lint, the whole tree | no error or warning but `main`'s |
 
-**Next, once answered:** do the answer to `docs/PLOVER.md`; ready with `npm run test`
-(`test:wire` and `test:board` are in it). At review: file the follow-up for tickets in
-`.kanban/tickets/` that cite `plover` paths. Outside the repo after landing: `~/code/kulakanban`
-(not on this station) needs `wire/`; a stale ignored `.plover-build/` may be left in a checkout;
-no `.claude/settings.local.json` rule names `plover` here.
-
-Answer:
-
-Yes, docs/Wire.md is meant to replace docs/PLOVER.md. Feel free to creatively merge and rework (correctly).
+Outside the repo after landing: `~/code/kulakanban` (not on this station) needs `wire/`; a stale
+ignored `.plover-build/` may be left in a checkout; no `.claude/settings.local.json` rule names
+`plover` here.
