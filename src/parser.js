@@ -30,7 +30,7 @@ const USE_INNER_MSG = "'use' is a statement on a line of its own — in an expre
 const WHOLE_FILE_ACTOR_MSG = "a whole-file 'actor { … }' must open the file — an inline singleton is named: 'name = actor { … }'";
 const NEW_RESERVED_MSG = "'new' is reserved: in a singleton, 'new = (params) -> *{ … }' makes it a class";
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
-import { LIST_METHODS } from './list_methods.js';
+import { LIST_METHODS, sortsByKey } from './list_methods.js';
 // List's functions that take a function, or none: built from `over` and `reduce`.
 const LIST_FUNCTIONS = new Set(['map', 'filter', 'find', 'sum']);
 import { MATH_METHODS } from './math_methods.js';
@@ -3594,8 +3594,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (args.length !== 2) throw new Error("'sort' takes a list, and a function to sort it by");
           requireFunctionRef(args[1], 'sort');
           const fn = args[1];
-          // A reference's params are counted once the file is read (settleSortFunctions).
-          result = { type: 'SortByExpr', list: args[0], fn, byKey: fn.type === 'Function' ? sortsByKey(fn.params) : null };
+          // A reference's params are counted by its type (src/typing.js).
+          result = { type: 'SortByExpr', list: args[0], fn, byKey: fn.type === 'Function' ? sortsByKey((fn.params || []).length) : null };
         }
       } else if (result.type === 'Identifier' && result.name === 'List' && !isBang && LIST_FUNCTIONS.has(cleanMethod) && peek().type === 'LPAREN') {
         result = parseListFunction(cleanMethod);
@@ -7914,8 +7914,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   settleBangDecls(result);
   settleWrites(result);
   settleUnusedMaps(result);
-  settleSortFunctions(result);
-  settleIndexedRefs(result);
   settleValueClauses(result);
   settleStatementIfs(result);
   captureReturnedCells(result);
@@ -8231,85 +8229,6 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
     };
     visit(program.actors);
-  }
-
-  // A sort's function takes one value (a key) or two (a comparator).
-  function sortsByKey(params) {
-    const n = (params || []).length;
-    if (n !== 1 && n !== 2) throw new Error("'sort''s function takes one value (a key) or two (whether the first sorts before the second)");
-    return n === 1;
-  }
-  // A reference's function is the nearest of its name: a param of a function type, a local
-  // function of an enclosing body, else the file's. Each is counted by the values it takes.
-  function settleSortFunctions(program) {
-    const fileFns = new Map();
-    for (const a of program.actors || []) for (const f of a.functions || []) if (f.name && !fileFns.has(f.name)) fileFns.set(f.name, f.params || []);
-    // A function type's values: its positional slots, and each name of its named ones.
-    const typeSlots = (t) => (t[1]?.args || []).flatMap(x => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x) : [x]));
-    const visit = (node, scope) => {
-      if (!node || typeof node !== 'object') return;
-      if (Array.isArray(node)) {
-        // A body's local functions are in scope for all of it.
-        const local = new Map(scope);
-        for (const st of node) {
-          if (st?.type === 'Assign' && typeof st.name === 'string') {
-            if (st.value?.type === 'Function') local.set(st.name, st.value.params || []);
-            else if (Array.isArray(st.typeNameEnc) && st.typeNameEnc[0] === '%f') local.set(st.name, typeSlots(st.typeNameEnc));
-          }
-        }
-        node.forEach(n => visit(n, local));
-        return;
-      }
-      if (Array.isArray(node.params)) {
-        scope = new Map(scope);
-        for (const p of node.params) {
-          if (typeof p?.name !== 'string') continue;
-          if (Array.isArray(p.typeEnc) && p.typeEnc[0] === '%f') scope.set(p.name, typeSlots(p.typeEnc));
-          else scope.delete(p.name);
-        }
-      }
-      if (node.type === 'SortByExpr' && node.byKey === null) {
-        const params = scope.get(node.fn.name) ?? fileFns.get(node.fn.name);
-        if (!params) throw new Error(`'${node.fn.name}' is not defined`);
-        node.byKey = sortsByKey(params);
-      }
-      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v, scope);
-    };
-    visit(program.actors, new Map());
-  }
-
-  // `over(xs, &f)` and `reduce(a, xs, &f)` of a function that takes the element's index
-  // too (`(x, i)`, `(acc, x, i)`): a lambda that passes it on, as one written in place
-  // is given it. The function is the body's local lambda of that name, else the actor's.
-  function settleIndexedRefs(program) {
-    const byName = new Map();
-    for (const a of program.actors || []) for (const f of a.functions || []) if (f.name && !byName.has(f.name)) byName.set(f.name, f);
-    const visit = (node, locals) => {
-      if (!node || typeof node !== 'object') return;
-      if (Array.isArray(node)) {
-        // A local lambda is known from its bind on.
-        const here = new Map(locals);
-        for (const n of node) {
-          if (n?.type === 'Assign' && n.value?.type === 'Function') here.set(n.name, n.value);
-          visit(n, here);
-        }
-        return;
-      }
-      if ((node.type === 'OverExpr' || node.type === 'ReduceExpr') && node.fn?.type === 'FnRef') {
-        const f = locals.get(node.fn.name) ?? byName.get(node.fn.name);
-        const slot = node.type === 'OverExpr' ? 2 : 3;
-        const n = (f?.params || []).length;
-        const what = node.type === 'OverExpr' ? 'over' : 'reduce';
-        if (n > slot) throw new Error(`'${what}' gives its function ${slot} values, and '${node.fn.name}' takes ${n}`);
-        if (n === slot) {
-          const names = node.type === 'OverExpr' ? ['__x', '__i'] : ['__acc', '__x', '__i'];
-          node.fn = AST.functionNode(names.map(name => ({ name, type: null, positional: true })), null,
-            { expr: AST.functionCallExpr(AST.identifier(node.fn.name), names.map(x => AST.identifier(x))) });
-        }
-      }
-      for (const [k, v] of Object.entries(node)) if (k !== 'loc' && v && typeof v === 'object') visit(v, locals);
-    };
-    visit(program.actors, new Map());
   }
 
   // A `map` is for its value: one whose value goes unused is an `over`, the form

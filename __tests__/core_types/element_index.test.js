@@ -44,6 +44,25 @@ describe('a function given the element\'s index', () => {
       w Integer = reduce(0, xs, &step)
       return v: v, w: w
     }
+    viaParam = (f (Integer, Integer) -> (Integer), g (Integer, Integer, Integer) -> (Integer)) -> {
+      xs List[Integer] = [10, 20]
+      v List[Integer] = over(xs, &f)
+      w Integer = reduce(0, xs, &g)
+      return v: v, w: w
+    }
+    @byParam = () -> {
+      step = (acc Integer, x Integer, i Integer) -> acc + x * i
+      return viaParam(&plus, &step)
+    }
+    weigh = (acc Integer, x Integer, i Integer) -> acc + x * i
+    fp (Integer, Integer) -> (Integer) = &plus
+    fw (Integer, Integer, Integer) -> (Integer) = &weigh
+    @byCell = () -> {
+      xs List[Integer] = [10, 20]
+      v List[Integer] = over(xs, &fp)
+      w Integer = reduce(0, xs, &fw)
+      return v: v, w: w
+    }
     total *Integer = 0
     @tally! = () -> {
       over([5, 6, 7]) (x, i) -> { total <- total + x * i }
@@ -90,6 +109,22 @@ describe('a function given the element\'s index', () => {
   it('a function by reference: the actor\'s, or a local one', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'byRef', fr: 'c' } },
+      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['%t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
+    );
+  });
+
+  // A function param is given the index as its type says, as the actor's and a local are.
+  it('a function param, by reference', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'byParam', fr: 'c' } },
+      { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['%t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
+    );
+  });
+
+  // A file's cell holding a function, as a param does.
+  it("a file's cell, by reference", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'byCell', fr: 'c' } },
       { output: { id: '1', re: { v: [10, 21], w: 20 }, ty: { v: ['%t', 'List', ['Integer', 'Integer']], w: 'Integer' }, to: 'c' } },
     );
   });

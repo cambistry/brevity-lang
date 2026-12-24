@@ -44,6 +44,23 @@ describe('List.sort by a function', () => {
       }
       return f()
     }
+    mk = () -> &larger
+    @byBound = (c Boolean) -> {
+      h = &larger
+      k = mk()
+      e = if (c) &larger else mk()
+      return List.sort([2, 9], &h), List.sort([3, 8], &k), List.sort([1, 7], &e)
+    }
+    @inMap = {
+      fs = [&larger]
+      return List.map(fs, (f) -> List.sort([2, 6], &f))
+    }
+    fc (Integer, Integer) -> (Boolean) = &larger
+    @byCell = { return List.sort([2, 8], &fc) }
+    @shadowed = {
+      f = (t Text) -> Text.size(t)
+      return List.map([&larger], (f) -> List.sort([1, 3], &f))
+    }
     @stable = () -> {
       xs List[Text] = ["b2", "a1", "b1", "a2"]
       v List[Text] = sort(xs) (s Text, t Text) -> { Text.take(s, 1) < Text.take(t, 1) }
@@ -82,6 +99,27 @@ describe('List.sort by a function', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'inLambda', fr: 'c' } },
       { output: { id: '1', re: ['a', 'ccc'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
+    );
+  });
+
+  // A name bound to a function, whatever gives it, sorts by what its type takes.
+  it("by a name a bind, a call or an if gives, and a lambda's untyped param", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { byBound: true }, ty: 'Boolean', fr: 'c' } },
+      { output: { id: '1', re: [[9, 2], [8, 3], [7, 1]], ty: [['%t', 'List', ['Integer', 'Integer']], ['%t', 'List', ['Integer', 'Integer']], ['%t', 'List', ['Integer', 'Integer']]], to: 'c' } },
+      { input: { id: '2', op: 'inMap', fr: 'c' } },
+      { output: { id: '2', re: [6, 2], ty: ['%t', 'List', ['%t', 'List', ['Integer', 'Integer']]], to: 'c' } },
+    );
+  });
+
+  // A file's cell holding a function sorts by it; a lambda's param shadowing a local function is
+  // the value it's given.
+  it("by a file's cell, and by a param of a local function's name", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'byCell', fr: 'c' } },
+      { output: { id: '1', re: [8, 2], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
+      { input: { id: '2', op: 'shadowed', fr: 'c' } },
+      { output: { id: '2', re: [3, 1], ty: ['%t', 'List', ['%t', 'List', ['Integer', 'Integer']]], to: 'c' } },
     );
   });
 

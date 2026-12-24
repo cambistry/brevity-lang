@@ -1,4 +1,4 @@
-import { typedTy } from './shape_holds.js';
+import { typedTy, valueTy } from './shape_holds.js';
 // A typed read of a declared type's value: `x T = v` and `v as T`, where v's type V is
 // a type this file knows (notes/a-type-s-value-under-destructure-and-as-2026-11-28.md).
 // In order:
@@ -7,7 +7,6 @@ import { typedTy } from './shape_holds.js';
 //   3. Otherwise a compile error: a type's fields are read from its spread, `x, y = ...v`
 //      (src/spread_reads.js; notes/a-type-value-destructures-only-by-spread-2026-12-05.md).
 // Only Tuple unwraps to its one value; a declared type keeps itself.
-import { inferType } from './type_infer.js';
 import { assignable } from './assignable.js';
 import { typed } from './typing.js';
 import { typeShown } from './type_shown.js';
@@ -15,8 +14,6 @@ import { point } from './names.js';
 import { typedBind } from './ast.js';
 
 
-// A value's type: by its parts, else the name's it reads, as the typer found it.
-const valueTy = (e) => inferType(e) ?? ((e?.type === 'Identifier' || e?.type === 'RefRead') ? e.binding?.ty : undefined);
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 

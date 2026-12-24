@@ -22,7 +22,7 @@ describe("the tree's contract", () => {
       n = 2
       k = n + 1
       f = (x Integer) -> x + k
-      return f(n)
+      return f(n), List.sort([n], &f)
     }
   `);
   const [bind, rebind, decoded] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
@@ -34,6 +34,7 @@ describe("the tree's contract", () => {
   const param = lambda.params[0].declares;
   const asked = { type: 'AsExpr', desc: 'Integer', ask: 'actor' };
   const cellSet = { type: 'SetStatement', name: 'c' };
+  const passed = functionIn(tree, '@go').body.at(-1).fields[1].expr.fn;
   // A binding's own field set, or one its class reads off its declaration overridden.
   const set = (field, value) => (n) => { Object.defineProperty(n, field, { value, configurable: true }); };
   const changes = {
@@ -56,6 +57,8 @@ describe("the tree's contract", () => {
     'FnRef.replyOrSelf': [ref, set('replyOrSelf', true)],
     'Reply.forwardFields': [reply, set('forwardFields', [{ positional: true, ty: 'Text' }])],
     'Return.forwardFields': [{ ...reply, type: 'Return' }, set('forwardFields', [{ positional: true, ty: 'Text' }])],
+    'FnRef.reaches': [passed, (n) => { n.reaches = 'value'; }],
+    'FnRef.read': [passed, (n) => { n.read = { ...n.read, name: 'other' }; }],
     'Program.arms': [tree, (n) => { n.arms = n.arms.map(r => ({ ...r, op: 'other' })); }],
     'FunctionDecl.replyTag': [functionIn(tree, '@go'), set('replyTag', ['Text'])],
     'FunctionDecl.sigTy': [functionIn(tree, '@go'), set('sigTy', 'Text')],

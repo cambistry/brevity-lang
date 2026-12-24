@@ -1,11 +1,11 @@
 import { receiverClassesBy } from './receiver_classes.js';
-import { isShapeEnc, typedTy, slotTy } from './shape_holds.js';
+import { isShapeEnc, typedTy, slotTy, nameTy, valueTy } from './shape_holds.js';
 import { wireDefault } from './type_defaults.js';
 // `as T` renders a value as T or fails. This pass runs last in validate and turns
 // every `as` that the compiler can't settle into an `AsExpr`, which each backend
 // emits as a call to its `as` runtime. It also adds that check to typed binds of
 // remote replies, whose docs are only claims. See notes/session-2026-11-01-as-renders-or-fails.md.
-import { inferType, oneTy } from './type_infer.js';
+import { oneTy } from './type_infer.js';
 import { typed } from './typing.js';
 import { Binding, declare, point, copyBind } from './names.js';
 import { typedReplyShapes, lambdaLocals } from './return_shapes.js';
@@ -13,6 +13,9 @@ import { members, isUnion, isList, listElement, isFn, isInstance, ownPath, inter
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { declaredBind, typedBind, untypedBind } from './ast.js';
+
+// A name's: its binding's, or for a name the lowering binds itself (no binding), its scope's.
+const nameIn = (e, env) => (e.binding ? nameTy(e) : env.get(e.name));
 
 // Types here are encoded (src/type_enc.js).
 
@@ -88,7 +91,7 @@ function checkRenderable(t, s, expr, typeDecls) {
 // `x as { iface }` and `x as (params) -> *{ iface }` render x as an actor: a
 // value (a scalar, a list, a Type) has no such rendering.
 function checkActorRenderable(s, typeDecls) {
-  const t = inferType(s.ref, new Map());
+  const t = valueTy(s.ref);
   if (!known(t)) return;
   const value = (m) => SCALARS.has(m) || m === null || isList(m) || typeDecls.has(m);
   if (members(t).every(value)) {
@@ -132,7 +135,7 @@ export function lowerAs(ast) {
     if (ctor) actorish.add(node.name);
     // An instance of a class here, by the bind's type written, or by its value's: a call replying one
     // (\`fb = mk()\`, src/call_types.js).
-    const instance = bind && heldActor(typedTy(node) ?? inferType(node.value, new Map()));
+    const instance = bind && heldActor(typedTy(node) ?? valueTy(node.value));
     if (instance) actorish.add(node.name);
     const child = node.name && node.value?.type === 'FunctionCallExpr' && (classes.has(node.value.callee?.name) || node.value.callee?.name === 'class');
     if (child) localChildren.add(node.name);
@@ -201,12 +204,12 @@ export function lowerAs(ast) {
   };
 
   // The check a value needs against t: null when it's settled at compile time.
-  const descFor = (t, expr, env) => {
+  const descFor = (t, expr) => {
     if (t === undefined || isShapeEnc(t) || t === 'Anything') return null;
     const desc = asDescriptor(t, typeDecls);
     if (desc === null) return null;
     if (isActorSource(expr)) return desc;
-    const s = inferType(expr, env);
+    const s = valueTy(expr);
     if (!isRemoteCall(expr)) checkRenderable(t, s, expr, typeDecls);
     return covers(t, s) && !isRemoteCall(expr) ? null : desc;
   };
@@ -246,9 +249,9 @@ export function lowerAs(ast) {
   const onUntyped = (e, env) => {
     if (e?.type !== 'DotCallExpr') return false;
     const o = e.object;
-    if (o?.type === 'FunctionCallExpr') return isInstance(inferType(o, env));
-    if (o?.type !== 'Identifier' || !env.has(o.name)) return false;
-    const t = env.get(o.name);
+    if (o?.type === 'FunctionCallExpr') return isInstance(valueTy(o));
+    if (o?.type !== 'Identifier' || (!o.binding && !env.has(o.name))) return false;
+    const t = nameIn(o, env);
     // Of a union, a member that may be an actor (\`c Counter | null\`: null dropped, receiverClassesBy).
     const actorMember = (m) => (m === 'Anything' || m === 'Actor' || isInstance(m) || ast.remoteClassNames?.has(m) ? m : null);
     return t === undefined || receiverClassesBy(t, actorMember).length > 0;
@@ -319,7 +322,7 @@ export function lowerAs(ast) {
     const scope = new Map(env);
     for (const s of fn.body.slice(0, -1)) {
       if (typedBind(s) || s.type === 'RefDecl') scope.set(s.name, typedTy(s));
-      else if (untypedBind(s) && typeof s.name === 'string') scope.set(s.name, inferType(s.value, scope));
+      else if (untypedBind(s) && typeof s.name === 'string') scope.set(s.name, valueTy(s.value));
     }
     if (!(onActor(expr) || isMemberCall(expr) || onUntyped(expr, scope) || ownForward(expr))) return;
     if (fn.body.some(s => s.type === 'SilentTerminator' || s.type === 'Reply')) return;
@@ -328,8 +331,8 @@ export function lowerAs(ast) {
 
   // A call replying an actor, its value taken as a type of another kind (`t Text = open(…)`):
   // the actor is asked for it.
-  const asksActor = (e, t, env) => e?.type === 'FunctionCallExpr' && !isCtorCall(e) && t !== undefined && t !== 'Anything' && !isShapeEnc(t)
-    && ((held) => heldActor(held) && t !== held)(e.ty ?? inferType(e, env));
+  const asksActor = (e, t) => e?.type === 'FunctionCallExpr' && !isCtorCall(e) && t !== undefined && t !== 'Anything' && !isShapeEnc(t)
+    && ((held) => heldActor(held) && t !== held)(e.ty ?? valueTy(e));
 
   const lowerField = (f, env, pre) => {
     if (f.selfReturn || f.spread || f.typeEnc === undefined) return;
@@ -343,7 +346,7 @@ export function lowerAs(ast) {
     };
     // A call replying an actor, its value typed as another kind (`(n Text) : Text -> open(n)`):
     // the actor bound first, then asked, as a typed bind of the call is.
-    if (asksActor(source, f.typeEnc, env)) {
+    if (asksActor(source, f.typeEnc)) {
       const actor = raw('v');
       pre.push(assign(actor, source));
       actorish.add(actor);
@@ -352,14 +355,14 @@ export function lowerAs(ast) {
       put(local(name));
       return;
     }
-    const desc = descFor(f.typeEnc, source, env);
+    const desc = descFor(f.typeEnc, source);
     if (desc === null) return;
     put(checked(source, f.typeEnc, desc, pre, env));
   };
 
   const bindScope = (s, env) => {
     if (typedBind(s) || s.type === 'RefDecl') env.set(s.name, typedTy(s));
-    else if (untypedBind(s)) env.set(s.name, inferType(s.value, env));
+    else if (untypedBind(s)) env.set(s.name, valueTy(s.value));
   };
 
   // A typed bind's value that is an \`if\`: each branch's tail value takes the bind's check, so a
@@ -371,7 +374,7 @@ export function lowerAs(ast) {
       const last = body?.[body.length - 1];
       if (last?.type !== 'ImplicitReturn' || !last.expr) continue;
       if (last.expr.type === 'IfExpr') { typedBranches(last.expr, t, env); continue; }
-      const desc = descFor(t, last.expr, env);
+      const desc = descFor(t, last.expr);
       if (desc === null) continue;
       const pre = [];
       last.expr = checked(last.expr, t, desc, pre, env);
@@ -396,7 +399,7 @@ export function lowerAs(ast) {
     const claimed = s.value?.attestedAsEnc !== undefined;
     const remote = isRemoteCall(s.value) || isActorSource(s.value);
     if (!s.value || !(claimed || remote)) { out.push(s); return; }
-    const desc = descFor(t, s.value, env);
+    const desc = descFor(t, s.value);
     if (desc === null) { out.push(s); return; }
     if (!CALLS.has(s.value.type) && !isActorSource(s.value)) {
       s.value = asExpr(s.value, t, desc);
@@ -508,7 +511,7 @@ export function lowerAs(ast) {
     }
     // \`t Text = open(…)\`: a call replying an actor, bound as a type of another kind: the actor
     // bound first, then asked, as a name holding one is (\`f = open(…)\`, \`t Text = f\`).
-    if (typedBind(s) && asksActor(s.value, typedTy(s), env)) {
+    if (typedBind(s) && asksActor(s.value, typedTy(s))) {
       visit(s.value, env);
       const name = raw(s.name);
       lowerStatement(assign(name, s.value), env, out);
@@ -552,7 +555,7 @@ export function lowerAs(ast) {
     }
     if (s.type === 'ImplicitReturn' && s.typeNameEnc !== undefined && s.expr) {
       visit(s.expr, env);
-      const desc = descFor(s.typeNameEnc, s.expr, env);
+      const desc = descFor(s.typeNameEnc, s.expr);
       if (desc !== null) s.expr = checked(s.expr, s.typeNameEnc, desc, out, env);
       out.push(s);
       return;
@@ -581,11 +584,11 @@ export function lowerAs(ast) {
       if (p.type === 'ObjectLiteral' || p.type === 'ObjectConstructor') {
         s = { pos: [], named: {} };
         for (const a of p.args) {
-          const t = a.typeEnc ?? (typeof a.type === 'string' ? a.type : undefined) ?? inferType(a.expr, env);
+          const t = a.typeEnc ?? (typeof a.type === 'string' ? a.type : undefined) ?? valueTy(a.expr);
           if (t === undefined || t === null) return null;
           if (a.positional) s.pos.push(t); else s.named[a.key ?? a.name] = t;
         }
-      } else s = shapeParts(p.type === 'Identifier' || p.type === 'RefRead' ? env.get(p.name) : inferType(p, env));
+      } else s = shapeParts(p.type === 'Identifier' || p.type === 'RefRead' ? nameIn(p, env) : valueTy(p));
       if (!s) return null;
       out.pos.push(...s.pos);
       Object.assign(out.named, s.named);
@@ -597,7 +600,7 @@ export function lowerAs(ast) {
   // type that isn't a collection has no parts, and a List's would be a shape known only as it
   // runs. \`(...n, z: 3)\` with \`n Integer\`, or \`xs List[Integer]\`, is an error.
   const checkSpreadable = (e, env) => {
-    const t = e?.type === 'Identifier' || e?.type === 'RefRead' ? env.get(e.name) : inferType(e, env);
+    const t = e?.type === 'Identifier' || e?.type === 'RefRead' ? nameIn(e, env) : valueTy(e);
     const ms = members(t).filter(m => m !== null && m !== 'null');
     if (!ms.length) return;
     const shown = e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name : '…';
@@ -628,13 +631,13 @@ export function lowerAs(ast) {
     let source = s.source;
     // \`...t = v\` of one value: a tuple of one slot is its value (the collapse rule), bound as it is.
     if (s.holdsTuple) {
-      const t = inferType(source, env);
+      const t = valueTy(source);
       if (t !== undefined && t !== 'Anything' && !isShapeEnc(t)) { lowerStatement(typedAssign(rest.name, t, source), env, out); return; }
     }
     if (source?.type !== 'Identifier' && source?.type !== 'RefRead') {
       // Bound whole: as its shape where that's known, else as a tuple.
       const name = raw('r');
-      const t = inferType(source, env);
+      const t = valueTy(source);
       lowerStatement(typedAssign(name, wholeTy(isShapeEnc(t) ? t : source.ty), source), env, out);
       source = local(name);
     } else visit(source, env);
@@ -643,7 +646,7 @@ export function lowerAs(ast) {
     const skip = others.filter(i => i.positional || (i.discard && i.key === undefined)).length;
     const names = others.filter(i => i.named || i.key !== undefined).map(i => i.key ?? i.name);
     // Its shape, where the source's is known: the source's but those.
-    const from = shapeParts(env.get(source.name));
+    const from = shapeParts(nameIn(source, env));
     const t = from ? shapeOf({ pos: from.pos.slice(skip), named: Object.fromEntries(Object.entries(from.named).filter(([k]) => !names.includes(k))) }) : wholeTy(rest.declares?.ty);
     out.push(inferredAssign({ name: rest.name, loc: s.loc }, rest.declares, t, typed({ type: 'TupleRest', source, skip, names }, t)));
     env.set(rest.name, t);
@@ -715,9 +718,9 @@ export function lowerAs(ast) {
   };
 
   // An `as` inside an expression has nowhere to hoist to, so it wraps in place.
-  const wrapInPlace = (holder, key, t, env) => {
+  const wrapInPlace = (holder, key, t) => {
     if (isShapeEnc(t) || !holder[key]) return;
-    const desc = descFor(t, holder[key], env);
+    const desc = descFor(t, holder[key]);
     if (desc !== null) holder[key] = asExpr(holder[key], t, desc);
   };
   // A value claimed a type in place (\`attestedAsEnc\`) is that type's \`as\`, as one written to a bind is.
@@ -783,7 +786,7 @@ export function lowerAs(ast) {
     if (node.type === 'Function' && !Array.isArray(node.body) && node.expr && Array.isArray(node.params)) {
       const inner = new Map(env);
       for (const p of node.params) if (p?.name) inner.set(p.key || p.name, slotTy(p));
-      if (asksActor(node.expr, node.declaredReturnEnc, inner)) {
+      if (asksActor(node.expr, node.declaredReturnEnc)) {
         node.body = [{ type: 'Return', fields: [{ positional: true, expr: node.expr, typeEnc: node.declaredReturnEnc }] }];
         node.expr = null;
       }
@@ -829,7 +832,7 @@ export function lowerAs(ast) {
     if (node.type === 'ObjectLiteral' || node.type === 'ObjectConstructor') {
       for (const a of node.args || []) {
         visit(a.expr, env);
-        if (a.typeEnc !== undefined && a.expr) wrapInPlace(a, 'expr', a.typeEnc, env);
+        if (a.typeEnc !== undefined && a.expr) wrapInPlace(a, 'expr', a.typeEnc);
       }
       return;
     }
@@ -838,7 +841,7 @@ export function lowerAs(ast) {
       for (const a of node.args || []) {
         if (a.expr) {
           visit(a.expr, env);
-          if (a.typeNameEnc !== undefined) wrapInPlace(a, 'expr', a.typeNameEnc, env);
+          if (a.typeNameEnc !== undefined) wrapInPlace(a, 'expr', a.typeNameEnc);
         } else visit(a, env);
       }
       return;
@@ -870,7 +873,7 @@ export function lowerAs(ast) {
         if (node[k].attestedAsEnc === undefined) continue;
         const { attestedAsEnc: t, attestedAs: _, ...value } = node[k];
         node[k] = value;
-        wrapInPlace(node, k, t, env);
+        wrapInPlace(node, k, t);
       }
       return;
     }
@@ -884,14 +887,14 @@ export function lowerAs(ast) {
         // In place: a value's type (\`ty\`) isn't a key a copy takes.
         delete p.expr.attestedAsEnc;
         delete p.expr.attestedAs;
-        wrapInPlace(p, 'expr', t, env);
+        wrapInPlace(p, 'expr', t);
       }
       return;
     }
     if (node.type === 'IfBranch' || (node.expr && node.typeNameEnc !== undefined && !STATEMENTS.has(node.type))) {
       visit(node.expr, env);
       if (node.body) visit(node.body, new Map(env));
-      if (node.expr && node.typeNameEnc !== undefined) wrapInPlace(node, 'expr', node.typeNameEnc, env);
+      if (node.expr && node.typeNameEnc !== undefined) wrapInPlace(node, 'expr', node.typeNameEnc);
       return;
     }
     for (const [k, v] of Object.entries(node)) {

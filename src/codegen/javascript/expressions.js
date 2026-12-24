@@ -471,15 +471,17 @@ export function genLambdaAwareFnArg(ctx, fnExpr) {
     const reply = `await this.#selfSend([a, ${to}], undefined, false)`;
     return `(async (...a) => ${shape?.pos === 1 && shape.named.length === 0 ? `(${reply})[0]` : `BvObject.one(BvObject.pack(${reply}), '_')`})`;
   };
-  if (fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name)) return send(`"${wireLabel(fnExpr.name)}"`, fnExpr.replyShape);
-  if (fnExpr.type === 'FnRef' && ctx.lambdaVarNames.has(fnExpr.name)) return send(`(${restoreCaptures(ctx, fnExpr.name)}${ssaResolve(ctx, fnExpr.name)})`, null);
+  // A reference by what it reaches (src/names.js reachOf).
+  if (fnExpr.type === 'FnRef' && fnExpr.reaches === 'function' && ctx.actorFnNames.has(fnExpr.name)) return send(`"${wireLabel(fnExpr.name)}"`, fnExpr.replyShape);
+  if (fnExpr.type === 'FnRef' && fnExpr.reaches === 'lambda') return send(`(${restoreCaptures(ctx, fnExpr.name)}${ssaResolve(ctx, fnExpr.name)})`, null);
   if (fnExpr.type === 'Function' && !lambdaUsesOuterRefs(ctx, fnExpr)) {
     // Registered as a lambda handler, and sent to.
     return send(genLambdaArgLabel(ctx, fnExpr), fnExpr.replyShape);
   }
   // Its values tagged by what they are, as a slot of Anything's are. A function value held as its
   // address (a lambda given for a param) is sent to there, as a call through the value is.
-  return `((f) => async (...a) => BvObject.one(typeof f === 'string' ? BvObject.pack(await this.#selfSend([a, f], undefined, false)) : await f(BvObject.byTy(a, BvObject.argsTy(a))), '_'))(${genExpr(ctx, fnExpr)})`;
+  const value = fnExpr.type === 'FnRef' && fnExpr.reaches === 'value' ? fnExpr.read : fnExpr;
+  return `((f) => async (...a) => BvObject.one(typeof f === 'string' ? BvObject.pack(await this.#selfSend([a, f], undefined, false)) : await f(BvObject.byTy(a, BvObject.argsTy(a))), '_'))(${genExpr(ctx, value)})`;
 }
 
 // Resolve a source-level identifier to its current SSA-suffixed name via

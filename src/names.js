@@ -88,6 +88,20 @@ class Scope {
   }
 }
 
+// What a reference to a function (`&f`) reaches, by its binding (src/tree_contract.js `reaches`):
+// a declared function, by its op ('function'); a local bound to a lambda (`f = (x) -> …`), at that
+// lambda's arm ('lambda'); else a function value held in a name, a param's, a local's or a cell's,
+// called through that value ('value'). A lambda's param, or another function's local of its name,
+// is a value.
+export const reachOf = (b) => b?.kind === 'function' ? (b.value?.type === 'Function' ? 'lambda' : 'function') : 'value';
+// A reference to a lambda or a value, read as that value is (`read`): a read of the name, with its binding,
+// which the passes after lower as any read (an enclosing actor's cell's, src/outer_reads.js).
+const readOf = (ref) => {
+  const read = { type: 'Identifier', name: ref.name, ...(ref.loc && { loc: ref.loc }) };
+  point(read, ref.binding);
+  return read;
+};
+
 // A name node points to its binding: not enumerable, so no copy of the tree carries it stale.
 export const point = (node, binding) => {
   if (binding) Object.defineProperty(node, 'binding', { value: binding, writable: true, configurable: true, enumerable: false });
@@ -362,6 +376,10 @@ export function resolveNames(program) {
         if (!node.outerBase) {
           check(node.name, scope, node);
           point(node, node.type === 'RefRead' ? scope.cell(node.name) ?? scope.binding(node.name) : scope.binding(node.name));
+          if (node.type === 'FnRef') {
+            node.reaches = reachOf(node.binding);
+            if (node.reaches !== 'function') node.read = readOf(node);
+          }
         }
         return;
       // A cell's entry's address (`m[k]`'s): its object's binding.

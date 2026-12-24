@@ -21,6 +21,8 @@ export const heldTy = (e) => (e && typeof e === 'object' && e.ty !== undefined ?
 // narrows it where it's read.
 const bindingTy = (b) => b?.ty;
 export const nameTy = (n) => bindingTy(n?.binding);
+// A value's type as the typer found it (src/typing.js): a name's, its binding's; any other value's, its own.
+export const valueTy = (e) => ((e?.type === 'Identifier' || e?.type === 'RefRead') && e.binding ? nameTy(e) : heldTy(e));
 
 // A bind's type: its binding's (the one it declares, or the one it rebinds: src/names.js), else
 // its value's.

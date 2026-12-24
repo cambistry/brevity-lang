@@ -19,6 +19,10 @@ export const CONTRACT = {
   // arm that answers it, the body that arm runs, and its type.
   Function: { at: 'addresses/fn_arms.test.js', replyShape: 'functions/call_replies.test.js', replyOrSelf: 'functions/call_replies.test.js' },
   Program: { arms: 'addresses/fn_arms.test.js' },
+  // A reference to a function (`&f`): what it reaches, by its name's binding (src/names.js
+  // reachOf): a declared function's op, a local lambda's arm, or a function value held in a name,
+  // and then the read of that name (`read`) that gives it.
+  FnRef: { reaches: 'functions/fn_ref.test.js', read: 'functions/fn_ref.test.js' },
   // A declared function (src/carried_ty.js tagFunctions): its reply's tags, a value's each, or null
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`).

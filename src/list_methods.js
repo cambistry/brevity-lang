@@ -52,3 +52,10 @@ export function takesIndex(expr) {
   const n = expr.fn?.type === 'Function' ? (expr.fn.params || []).length : 0;
   return n === (expr.type === 'ReduceExpr' ? 3 : 2);
 }
+
+// A sort's function takes one value (a key) or two (a comparator): whether it sorts by key, by
+// the count of its values.
+export function sortsByKey(n) {
+  if (n !== 1 && n !== 2) throw new Error("'sort''s function takes one value (a key) or two (whether the first sorts before the second)");
+  return n === 1;
+}

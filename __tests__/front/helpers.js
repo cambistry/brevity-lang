@@ -45,11 +45,13 @@ export function printContract(node) {
     // A function value: its address, and what it replies to what calls it.
     case 'Function':
       return `${node.at ?? '(no address)'}${replies(node)}`;
-    // A call of a function, or a reference to one: what it replies.
+    // A call of a function: what it replies.
     case 'FunctionCallExpr':
       return `${node.callee?.name ?? '(call)'}()${replies(node)}`;
+    // A reference to a function: its name, what it reaches, the read that gives it a value, and
+    // what it replies.
     case 'FnRef':
-      return `&${node.name}${replies(node)}`;
+      return `&${node.name} ${node.reaches}${node.read ? `, read ${node.read.name}${node.read.binding === node.binding ? '' : ' (another binding)'}` : ''}${replies(node)}`;
     // A reply: the types it forwards, its own and its field's.
     case 'Reply': case 'Return':
       return `${node.type.toLowerCase()} forwards ${forwards(node.forwardFields)}, its field ${forwards(node.fields?.[0]?.forwardFields)}`;

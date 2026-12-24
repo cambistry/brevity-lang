@@ -15,9 +15,12 @@ import { receiverDoc } from './plover.js';
 import { readDocument } from './service_doc.js';
 import { CLASS_SELF } from './singleton_classes.js';
 import { BUILTIN_TYPE_NAMES, declaredBind, typedBind, untypedBind } from './ast.js';
+import * as AST from './ast.js';
+import { Binding, declare, point } from './names.js';
 import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
+import { sortsByKey } from './list_methods.js';
 import { typeByRules, joinBranchTypes, withoutNull, nullableElement, bodyValue, bodyTail } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
@@ -457,6 +460,7 @@ class Typer {
 
   stmt(s, ctx) {
     if (!s || typeof s !== 'object') return;
+    this.indexedRef(s, ctx);
     switch (s.type) {
       case 'Assign': case 'StateAssign':
         if (s.value?.type === 'Function') this.lambda(s.value, ctx);
@@ -591,6 +595,7 @@ class Typer {
     if (this.typedAt.get(e) === roundOf(ctx)) return e.ty;
     this.typedAt.set(e, roundOf(ctx));
     if (LEAVES.has(e.type)) { this.children(e, ctx); return undefined; }
+    this.indexedRef(e, ctx);
     // A statement where a value may stand (a `sub` written last): walked as one.
     if (STATEMENTS.has(e.type)) { this.stmt(e, ctx); return undefined; }
     const ty = this.exprTy(e, ctx);
@@ -598,6 +603,33 @@ class Typer {
     if (ty === undefined && !statement) this.untyped.set(e, { type: e.type, line: e.loc?.line });
     else this.untyped.delete(e);
     return ty;
+  }
+
+  // \`over(xs, &f)\` and \`reduce(a, xs, &f)\` of a function whose type takes the element's index
+  // too (\`(x, i)\`, \`(acc, x, i)\`): a lambda that passes it on, as one written in place is given
+  // it, its names bound as the source's are (src/names.js). One that takes more is refused.
+  indexedRef(e, ctx) {
+    if ((e.type !== 'OverExpr' && e.type !== 'ReduceExpr') || e.fn?.type !== 'FnRef') return;
+    const sig = fnSignature(this.expr(e.fn, ctx));
+    if (!sig) return;
+    const n = (sig.args || []).flatMap(x => (isNamedEntries(x) ? Object.keys(x) : [x])).length;
+    const slot = e.type === 'OverExpr' ? 2 : 3;
+    const what = e.type === 'OverExpr' ? 'over' : 'reduce';
+    if (n > slot) throw new Error(`'${what}' gives its function ${slot} values, and '${e.fn.name}' takes ${n}`);
+    if (n < slot) return;
+    const names = e.type === 'OverExpr' ? ['__x', '__i'] : ['__acc', '__x', '__i'];
+    const params = names.map(name => ({ name, type: null, positional: true }));
+    const args = names.map(name => AST.identifier(name));
+    params.forEach((p, i) => {
+      const b = new Binding('value', p.name, p);
+      b.byParam = true;
+      b.lambdaParam = true;
+      declare(p, b);
+      point(args[i], b);
+    });
+    const callee = AST.identifier(e.fn.name);
+    point(callee, e.fn.binding);
+    e.fn = AST.functionNode(params, null, { expr: AST.functionCallExpr(callee, args) });
   }
 
   exprTy(e, ctx) {
@@ -702,6 +734,16 @@ class Typer {
         const elem = isList(t) ? listElement(t) : undefined;
         if (e.fn?.type === 'Function') (e.fn.params || []).forEach(p => { if (p.typeEnc === undefined && elem !== undefined) this.hints.set(p, elem); });
         if (e.fn) this.expr(e.fn, ctx);
+        // A function given by name sorts by key or compares by the values its type takes.
+        if (e.byKey === null) {
+          // A function of no known params (\`Anything\`, \`Function\`) can't say which.
+          if (e.fn.ty === 'Anything' || e.fn.ty === 'Function') {
+            throw new Error(`'${e.fn.name}' is ${e.fn.ty}, so 'List.sort' can't tell a key from a comparator: type it '(T) -> (K)' or '(T, T) -> (Boolean)'`);
+          }
+          const sig = fnSignature(e.fn.ty);
+          if (!sig) throw new Error(`'${e.fn.name}' is not defined`);
+          e.byKey = sortsByKey((sig.args || []).flatMap(x => (isNamedEntries(x) ? Object.keys(x) : [x])).length);
+        }
         return isList(t) ? t : undefined;
       }
       // A term's construction: its args by its fields (a lambda given for a function field takes

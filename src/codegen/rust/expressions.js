@@ -1606,8 +1606,8 @@ ${subRegLines.join('\n')}
     const binds = [];
     // A local function by its name is its node, inlined as a written one is.
     let fn = expr.fn;
-    if (fn.type === 'FnRef' && eCtx?.fnDefs?.get(fn.name)) fn = eCtx.fnDefs.get(fn.name).node;
-    if (fn.type === 'Function') {
+    if (fn.type === 'FnRef' && fn.reaches === 'lambda' && eCtx?.fnDefs?.get(fn.name)) fn = eCtx.fnDefs.get(fn.name).node;
+    if (fn.type === 'Function') inRustLambdaScope(fn, () => {
       // Its binds, then its value: its last line, or a \`return\` of one value.
       const body = fn.body || [];
       const last = body.at(-1);
@@ -1627,9 +1627,10 @@ ${subRegLines.join('\n')}
       });
       for (const st of lets) binds.push(genRustBranchBind(st, env, '').trim());
       value = expr.byKey ? toJsonValue(genRustExpr(tail, env, eCtx), heldTy(tail)) : genRustCondition(tail, env);
-    } else if (!G.ctx.actorFnNames.has(fn.name) && (G.ctx.lambdaVarNames.has(fn.name) || isFn(heldTy(fn)))) {
-      // A local function held as a value, or a function param's: called through its value.
-      binds.push(`let _fv = ${rustSsaResolve(fn.name)}.clone();`);
+    });
+    else if (fn.reaches !== 'function') {
+      // A local function held as a value, or a function value a name holds: called through it.
+      binds.push(`let _fv = ${genRustExpr(fn.read, typeEnv, eCtx)}.clone();`);
       const call = `BvObject::pack(&${callFnCode('_fv', `&Value::Array(vec![${names.map(n => `${n}.clone()`).join(', ')}])`)})${rustOneOrNull()}`;
       value = expr.byKey ? call : `{ let _r = ${call}; _r != Value::Null && _r != json!(false) }`;
     } else {
@@ -1705,15 +1706,15 @@ ${subRegLines.join('\n')}
       return `{ let mut _result = Vec::new(); if let Some(_arr) = ${coll}.as_array() { for _el in _arr { let _s = BvObject { positional: vec![_el.clone()], named: BvNamed::new() }; _result.push(self.${fnName}_fn(&_s)${rustOne()}); } } Value::Array(_result) }`;
     }
     // Resolve FnRef to actual function node via eCtx.fnDefs
-    if (fn.type === 'FnRef' && eCtx?.fnDefs) {
+    if (fn.type === 'FnRef' && fn.reaches === 'lambda' && eCtx?.fnDefs) {
       const tracked = eCtx.fnDefs.get(fn.name);
       if (tracked) fn = tracked.node;
     }
     // A local function held as a value (\`&w\` where \`w\` is lifted: named in a branch, say), or a
     // function param's: called through its value for each element.
-    if (fn.type === 'FnRef' && (G.ctx.lambdaVarNames.has(fn.name) || isFn(heldTy(fn)))) {
+    if (fn.type === 'FnRef' && fn.reaches !== 'function') {
       const call = callFnCode('_fv', '&Value::Array(vec![_el.clone()])');
-      return `{ let _fv = ${rustSsaResolve(fn.name)}.clone(); let mut _out: Vec<Value> = Vec::new(); if let Some(_arr) = (${coll}).as_array().cloned() { for _el in _arr { let _cfr = ${call}; _out.push(BvObject::pack(&_cfr)${rustOneOrNull()}); } } Value::Array(_out) }`;
+      return `{ let _fv = ${genRustExpr(fn.read, typeEnv, eCtx)}.clone(); let mut _out: Vec<Value> = Vec::new(); if let Some(_arr) = (${coll}).as_array().cloned() { for _el in _arr { let _cfr = ${call}; _out.push(BvObject::pack(&_cfr)${rustOneOrNull()}); } } Value::Array(_out) }`;
     }
     const params = fn.params || [];
     const param = params[0];
@@ -1722,7 +1723,7 @@ ${subRegLines.join('\n')}
     const elemType = (() => { const t = heldTy(expr.collection); return isList(t) ? listElement(t) : undefined; })();
     const paramType = (param && envTypeOf(param)) ?? (elemType !== 'Anything' ? elemType : undefined);
     const { tail: bodyExpr, rest: bodyStmts } = fn.type === 'Function' ? lambdaTail(fn) : { tail: undefined, rest: [] };
-    if (bodyExpr) {
+    if (bodyExpr) return inRustLambdaScope(fn, () => {
       const retType = declaredReturn(fn) ?? heldTy(bodyExpr) ?? lambdaValueTy(fn);
       // Build body statements for multi-statement fn bodies
       const stmtLines = [];
@@ -1789,7 +1790,7 @@ ${subRegLines.join('\n')}
       const wrapped = toJsonValue(innerExpr, retType);
       stmtLines.push(wrapped);
       return `${coll}.as_array().map(|_arr| Value::Array(_arr.iter().enumerate().map(|(_ix, _el)| { ${stmtLines.join(' ')} }).collect())).unwrap_or(Value::Null)`;
-    }
+    });
     throw new Error("rust: a map's function has no value to map to");
   }
   if (expr.type === 'ReduceExpr') {
@@ -1807,14 +1808,14 @@ ${subRegLines.join('\n')}
       }
     }
     // Resolve FnRef to actual function node via eCtx.fnDefs
-    if (fn.type === 'FnRef' && eCtx?.fnDefs) {
+    if (fn.type === 'FnRef' && fn.reaches === 'lambda' && eCtx?.fnDefs) {
       const tracked = eCtx.fnDefs.get(fn.name);
       if (tracked) fn = tracked.node;
     }
     // A local function held as a value, as for a map: called through its value with (acc, item).
-    if (fn.type === 'FnRef' && (G.ctx.lambdaVarNames.has(fn.name) || isFn(heldTy(fn)))) {
+    if (fn.type === 'FnRef' && fn.reaches !== 'function') {
       const step = `{ let _cfr = ${callFnCode('_fv', '&Value::Array(vec![_acc.clone(), _el.clone()])')}; BvObject::pack(&_cfr)${rustOneOrNull()} }`;
-      const fv = `let _cv = (${coll}).clone(); let _fv = ${rustSsaResolve(fn.name)}.clone();`;
+      const fv = `let _cv = (${coll}).clone(); let _fv = ${genRustExpr(fn.read, typeEnv, eCtx)}.clone();`;
       return expr.initial
         ? `{ ${fv} let mut _acc: Value = ${forceJsonWrap(init)}; if let Some(_arr) = _cv.as_array().cloned() { for _el in _arr { _acc = ${step}; } } _acc }`
         : `{ ${fv} match _cv.as_array().cloned() { Some(_arr) if !_arr.is_empty() => { let mut _acc = _arr[0].clone(); for _el in _arr[1..].iter().cloned() { _acc = ${step}; } _acc } _ => Value::Null } }`;
@@ -1833,7 +1834,7 @@ ${subRegLines.join('\n')}
     const { tail: bodyExpr, rest } = fn.type === 'Function' ? lambdaTail(fn) : { tail: undefined, rest: [] };
     // Statements before its value: a loop, which runs them.
     if (bodyExpr !== undefined && rest.length) return genRustLabelExitLoop({ ...expr, fn }, typeEnv, eCtx);
-    if (bodyExpr) {
+    if (bodyExpr) return inRustLambdaScope(fn, () => {
       const innerExpr = genRustExpr(bodyExpr, typeEnv, eCtx);
       const retType = declaredReturn(fn) ?? heldTy(bodyExpr) ?? lambdaValueTy(fn);
       const wrapped = toJsonValue(innerExpr, retType);
@@ -1854,7 +1855,7 @@ ${subRegLines.join('\n')}
       } else {
         return `{ let _cv = ${coll}; if let Some(_arr) = _cv.as_array() { if _arr.is_empty() { Value::Null } else { _arr[1..].iter().enumerate().fold(_arr[0].clone(), |_a: Value, (_ix, _el)| { let ${rustIdent(accName)}: ${accRustType} = ${accAccess}; let ${rustIdent(itemName)}: ${itemRustType} = ${itemAccess}; ${ixBind(1)} ${wrapped} }) } } else { Value::Null } }`;
       }
-    }
+    });
     throw new Error("rust: a reduce's function has no value to fold");
   }
   if (expr.type === 'DotAccessExpr' && expr.ploverAddress) {
@@ -2177,6 +2178,17 @@ function branchReturns(body) {
 // (block-body guards), `terminal` is the fallthrough Return node (or null).
 // A branch's binds are its own: reads inside it see them, and the enclosing
 // names are back when it ends.
+// A lambda's code made inline (a map's, a fold's, a sort's): its params are bound under their own
+// names, and hide an enclosing local's of the name while it's made.
+function inRustLambdaScope(fn, gen) {
+  const saved = G.ctx.ssaScope;
+  if (saved && fn?.type === 'Function') {
+    G.ctx.ssaScope = new Map(saved);
+    for (const p of fn.params || []) G.ctx.ssaScope.delete(p.name);
+  }
+  try { return gen(); } finally { G.ctx.ssaScope = saved; }
+}
+
 function inRustBranchScope(gen) {
   const savedScope = G.ctx.ssaScope;
   const savedCounts = G.ctx.ssaCounts;
