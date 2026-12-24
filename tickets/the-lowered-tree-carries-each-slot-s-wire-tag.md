@@ -131,3 +131,37 @@ bind of one. js drops the `2` (`re: {v: {a: 1}}`); erlang and rust fail at run t
    every target. js project green (8561).
 3. The bind of one taking a Tuple of two: filed
    `a-tuple-written-out-of-several-values-bound-to-a-bind-of-one-is-refused` (Exterminate).
+
+## Sent back from review (2026-12-24, second)
+
+The written-out case is right on every target. Three shapes beside it aren't:
+
+```brevity
+two = () -> { return (a: 1), 2 }
+@fromCall = {
+  ...t = two()
+  return v: t
+}
+@lam = {
+  f = () -> { return v: ((a: 1), 2) }
+  return f()
+}
+@deep = { return v: (((a: 1), 2), 3) }
+```
+
+| Shape | `main` | branch |
+|---|---|---|
+| `fromCall`, js | `re`: the runtime's Tuple object (`{named: {a: 1}, named_types: …, positional: [], …}`) for `{a: 1}`; `ty: {v: [[{a: 'Integer'}], 'Integer']}` | the same `re`; `ty: {v: [{}, 'Integer']}` (a regression) |
+| `lam`, rust | `ty: {v: ['%t', 'List', [{a: 'Integer'}, 'Integer']]}` | the same |
+| `deep`, rust | `ty: {v: [['%t', 'List', [{a: 'Integer'}, 'Integer']], 'Integer']}` | the same |
+
+erlang right on all three; js right on `lam` and `deep`; rust right on `fromCall`. `fromCall` is the
+send-back's rule in a Tuple held from a reply, not written out; `lam` is a lambda's reply
+(`replyFields`, decision 1); `deep` is "`[T]` to `T` at every level".
+
+Before readying again:
+1. `fromCall` replies `re: {v: [{a: 1}, 2]}, ty: {v: [{a: 'Integer'}, 'Integer']}` on js: the value
+   read off its own `ty`, wherever it came from.
+2. Rust tags a Tuple in a Tuple by its shape, never `['%t', 'List', …]`: `lam` replies
+   `ty: {v: [{a: 'Integer'}, 'Integer']}`, `deep` `ty: {v: [[{a: 'Integer'}, 'Integer'], 'Integer']}`.
+3. Each as a step in `__tests__/core_types/tuple_wire_tag.test.js`, every target.
