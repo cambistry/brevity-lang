@@ -1,0 +1,24 @@
+---
+created: 2026-12-24
+---
+# A tuple written out of several values, bound to a bind of one, is refused
+
+Seen in the review of `the-lowered-tree-carries-each-slot-s-wire-tag`, on `main` too:
+
+```brevity
+@v = {
+  x Anything = ((a: 1), 2)
+  return v: x
+}
+```
+
+A bind of one value takes a Tuple of two. js drops the `2` (`re: {v: {a: 1}}`); erlang and rust
+fail at run time (`'x': the destructure got 2 values for 1`). The front end refuses the same of a
+call (`'twoValues()' replies 2 values, and a bind takes one. Take them apart: 'a, b = …'`), not of a
+tuple written out.
+
+## Work
+
+- Refused where the call's form is, by the value's count: one message for a call and a tuple
+  written out, in `front`.
+- A bind typed as a Tuple's shape takes it whole, as it does a call's (unchanged), with a test.

@@ -1,3 +1,4 @@
+a-tuple-written-out-of-several-values-bound-to-a-bind-of-one-is-refused
 rust-a-writer-forwarding-a-writer-s-self-errors
 erlang-a-local-lambda-calling-itself-hangs
 a-bare-name-is-read-as-a-function-by-its-spelling-not-its-binding
