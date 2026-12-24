@@ -45,3 +45,44 @@ sent back for growing it).
    asks for once sent back (key or comparator from the typed tree; the parser's scope deleted;
    `h = mk()`, an `if` and a lambda's untyped param sort), with its refusals for a non-function,
    `Anything` and `Function`.
+
+## Done
+
+- `as_check.js` and `type_value_reads.js` read the typer's types: no `inferType`; a name's type
+  from its binding (`valueTy`, src/shape_holds.js, one helper for both).
+- The parser's `settleSortFunctions` and `settleIndexedRefs` are deleted. The typer settles a
+  `List.sort` by name (key or comparator, `sortsByKey`, src/list_methods.js) and an `over`/`reduce`
+  by name (`indexedRef`: a lambda passing the index on, its names bound), from the name's `ty`.
+- A lambda-local's arm in JS and Erlang sort/map codegen is chosen by the name's binding
+  (`boundToLambda`, src/names.js), not its spelling: a lambda's param named as another
+  function's local was sent as one. Erlang's sort of a held function value reads it as any name.
+- Covers `list-sort-given-a-name-that-isn-t-a-function-compiles` (its send-back's ask: the typed
+  tree settles it, the parser's scope deleted). Moving that ticket is the user's call.
+- Left: a file's header typed in extract (decision 2), filed
+  `a-file-s-header-is-typed-before-the-typer-runs`. Found on `main` too, filed in Exterminate:
+  `a-list-of-functions-typed-by-its-bind-is-refused`.
+- Gate: every corpus source on js/erlang/rust, branch vs `main`. Changed: 3 sources drop a
+  run-time `as` check the typer proves (`Text|null`, `Integer|Decimal`); 6 forward a tail
+  `return b.get()` on an actor in a cell whole. The sort and index moves change no output.
+
+### Probed
+
+| Shape | main js/erl/rust | branch js/erl/rust |
+|---|---|---|
+| `List.sort(xs, &h)`, `h = &larger` | 'h' is not defined (all) | sorts (all) |
+| `&k`, `k = mk()` returning `&larger` | not defined (all) | sorts (all) |
+| `&e`, `e = if (c) &larger else mk()` | not defined (all) | sorts (all) |
+| `List.map(fs, (f) -> List.sort(xs, &f))`, untyped lambda param | not defined (all) | sorts (all) |
+| sort by an Integer / union / term name | not defined (all) | "isn't a function" refusal |
+| sort by a param of `Anything` / `Function` | not defined (all) | can't-tell-key-from-comparator refusal |
+| sort by a file function, a local lambda, a typed param | sorts (all) | sorts (all) |
+| `over(xs, &at)`, `(x, i)` file function | indexed (all) | indexed (all) |
+| `over` of a local `(x, i)` lambda | indexed (all) | indexed (all) |
+| `over(xs, &f)`, `f (Integer, Integer) -> (Integer)` param | `ex: error` (all) | indexed (all) |
+| `reduce(0, xs, &add)` and of a 3-arg param | folds / `ex: error` (all) | folds (all) |
+| `over` by a function taking 3 | not probed at runtime | refused at compile |
+| `as` on a `Text\|null` / `Integer\|Decimal` value | run-time check | no check, same replies |
+| tail `return b.get()`, actor in a cell | reply rebuilt | forwarded whole, same reply |
+
+Not probed: a class's function giving `over` a function param (the index wrap is per node, not
+per place); Rust `over` statement of a param (the expression path is).
