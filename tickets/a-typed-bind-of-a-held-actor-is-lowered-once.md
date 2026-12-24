@@ -89,5 +89,6 @@ address gets neither.
 | in a class's function: a cell's child asked, `n Integer = v` | not reached | `5`; `"x"` fails (all) |
 | a dependency (`n Integer = Counter`), an `as` on an actor (`c as Integer`) | `type_coercion`, `self_as` green | same (all) |
 
-Not probed: a cell (`c *Anything`) holding an actor, asked; a union holding an instance (`One | null`),
-which stays a value, as on main.
+Not probed: a cell (`c *Anything`) holding an actor, and a union holding an instance (`One | null`):
+both stay values, as on main. Filed `a-name-that-may-hold-an-actor-by-a-union-or-a-cell-is-asked`
+(top of To Do).
