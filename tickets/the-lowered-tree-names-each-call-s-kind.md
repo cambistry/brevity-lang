@@ -1,5 +1,7 @@
 ---
 created: 2026-12-22
+blocked: design
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-names-each-call-s-kind
 ---
 # The lowered tree names each call's kind
 
