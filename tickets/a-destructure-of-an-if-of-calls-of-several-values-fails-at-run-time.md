@@ -39,13 +39,17 @@ neither: each branch's reply should be destructured as a call's is.
   (src/parser.js lowerBodyDestructures) and the destructure. Each branch's call runs once, its
   slots typed as a call's are, its count and names checked as a call's are. No codegen changed.
 - An `if` with a path that gives no value (no `else`) isn't lowered: refused as on `main`.
+- A hold, `...t = if …`, isn't lowered: it takes nothing apart. Lowered, rust's inlined lambda
+  replies an `if` of tuples as one value (`core_types/tuple_held_reads` broke); filed with the
+  hold's own gap (`...t = if (c) pair() else …` fails on js and erlang, as on `main`).
 - The refusals name it as `the 'if'` (`called`/`written` in src/validate.js), never the minted
   function: `Arity mismatch: the 'if' returns 2 positional values, and this destructure takes 3`.
 - Tests: `__tests__/front/destructure/if_sources.test.js` (the lowered form, in a function and a
   file's body; the count and name refusals), `__tests__/destructure/if_sources.test.js` (each
   target: both branches, typed and untyped slots, braced and else-if branches, named slots, a
   file's body and a class's).
-- Filed: `a-lambda-whose-value-is-a-tuple-replies-one-value`,
+- Filed: `a-hold-of-an-if-of-calls-of-several-values-fails-at-run-time`,
+  `a-lambda-whose-value-is-a-tuple-replies-one-value`,
   `a-function-returning-an-if-of-differing-counts-is-said-to-return-one-value` (both on `main`).
 
 ### Probed
@@ -68,6 +72,8 @@ Each shape `x, y = if (…) … else …` run (js, erlang, rust), `main` | branc
 | typed slots, else-if chain | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
 | a branch a tuple `(5, 6)` | ✓ \| ✓ | ✓ \| ✓ | ✓ \| ✓ |
 | `f = () -> (5, 6)`, `x, y = f()` (no `if`) | ✕ \| ✕ | ✓ \| ✓ | ✕ \| ✕ (filed) |
+| hold `...t = if (c) pair() else pair()` (not lowered) | ✕ \| ✕ | ✕ \| ✕ | ✓ \| ✓ (filed) |
+| hold `...t = if (c) (1, k: "a") else (2, k: "b")` | ✓ \| ✓ | ✓ \| ✓ | ✓ \| ✓ |
 
 Compile, front end (no target decides it): more names than the `if` replies, a branch of one
 value, a name no path replies (each in a function and a file's body), branches of 2 and 3 values:
