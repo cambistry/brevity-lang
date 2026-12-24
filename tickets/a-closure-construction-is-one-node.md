@@ -45,3 +45,76 @@ closures branch added a mechanism to each and missed a js entry point (`classFn`
   to the contract (`the-tree-contract-and-its-check`) each with a `front` test, its refusals there.
 - Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
   built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.
+
+### Defaults taken (2026-12-24)
+
+- **The node is fields on `Function`,** not a `Closure` wrapper: `at` (its site), `captures`
+  (`[{ type: 'Capture', name, ty, by }]`, each with its `binding`), `readsItself`, and
+  `perConstruction`, set by `lowerCaptures` (src/captures.js) after names are bound. A wrapper
+  would move every place that reads a `Function` value for no field it doesn't already carry.
+- **`perConstruction` only where a value is kept:** a closure with a string `at` and a
+  `by: 'value'` capture. One capturing only cells (read live, decision 4) or nothing keeps its
+  site's address.
+- **The overload's case is left to its ticket.** An overload written in a body and read as a
+  value isn't a `Function` in the lowered tree: src/parser.js `settleClauseCalls` lifts it to a
+  private function (`~__clauses0`) and what it reads to actor cells, set where it's bound. Making
+  each value a construction means deciding what an overload value's construction is (addressing),
+  so `an-overload-s-clauses-from-one-site-share-their-captures` keeps it, now to build on this
+  ticket's node rather than on `closures-from-one-site-share-their-captures`. Its case replies
+  `21`, `21` here, as on `main`.
+
+## Done
+
+1. **Each construction is addressed under its site** (decision 1), driven by `fn.perConstruction`,
+   one primitive per target: js `#_capNew`/`#_caps` and `_bv_arm`/`_bv_cap_key` (runtime/wire.js),
+   the construction carried through `_callRooted`'s relays (`_capOf`, up and down) and kept out
+   of `#_fnOut`; erlang `erlConstruction` (`bv_cap_new_`), `bv_cap_site_`, `bv_cap_arm_`,
+   `bv_cap_note_`, `bv_cap_`, `bv_cap_self_`; rust `bv_cap_new`, `bv_cap_site`, `bv_cap_note`,
+   `bv_cap`, `bv_made_arm`. Which sites, which captures and the self value come from the node;
+   no codegen walks a body for them. The parked branch's js gap (an instance's closure handed to
+   another actor and called by its root path read the last construction's) is fixed and tested.
+2. **Own cells read `captures`** (decision 2): `ownCellNames` excludes the `by: 'cell'` captures
+   of nested `Function`s and `SubscribeCall`s; its walk of function literals is gone.
+3. **Replays keep a list of their own** (decision 3): `cellReads` on every `FunctionDecl` of an
+   actor and every `SubscribeCall`, following calls; `replaysOn(fn)` reads it on js, erlang and
+   rust, and throws where it's missing. It finds what the name walk missed (reply shorthand), and
+   loses nothing it found (compared function by function over the corpus).
+4. **A captured cell is read live** on every target (decision 4); erlang's bound case reads the
+   cell (`erlLambdaCaptures`), which also fixed a negated captured cell erroring on `main`.
+5. Free-variable walks deleted: js `collectFreeVars` reads `captures`, erlang `erlCollectFreeVars`
+   and rust `findFreeVarsSimple` are gone.
+
+Tests: `front` `functions/captures.test.js` and `functions/cell_reads.test.js`, the contract's
+changes for each field (`Function.captures`/`readsItself`/`perConstruction`, `Capture.by`,
+`SubscribeCall.captures`/`cellReads`, `FunctionDecl.cellReads`); runtime
+`functions/closures_per_construction.test.js` (from the parked branch, plus the instance-handed
+step), a captured cell's describe in `functions/closure_captures.test.js`, the named and bare
+sub replays in `functions/subscribe.test.js`, `lambda_value.test.js`'s constructions' addresses.
+
+Filed: `extract-s-snapshot-pass-reads-cells-by-name` (To Do), the last name-based reader
+(`capturedRefs`, before names are bound); `rust-an-inlined-local-function-s-fallback-reply-is-bound-as-a-value`
+(Exterminate), met writing a test, on `main` too.
+
+### Probed (2026-12-24)
+
+`main` f74163ecc and the branch, js / erlang / rust, run.
+
+| shape | main | branch |
+|---|---|---|
+| a named closure kept by one instance then another (`make!(1,0)`, `make!(2,1)`, `callA`) | 2, all | 1, all |
+| an inline lambda given to an instance bound by an `if`, one then the other | 106, all | 105, all |
+| an inline lambda in a private function, each instance in turn | 40, all | 30, all |
+| an instance's closure handed to another actor, called by its root path | js 7 (the parked branch's gap) | 6 / 7, all |
+| two constructions replied out and called back at their addresses | last made | each its own, all |
+| a construction's call to itself (`:recur:g:1` after `recur(8)`) | n/a (no ids) | 7, all |
+| a never-made id, an id after a site capturing nothing, a capturing site's bare path | answered / last made | unhandled, all |
+| a closure capturing nothing replied (`#<:plain:g>`) | as is | the same, all |
+| a closure capturing only a cell replied (`#<:cellOnly:g>`), kept by two, cell then set | 12, 12 | the same, all |
+| inline lambdas in two branches given to two instances | 3, 5 | the same, all |
+| an overload in a body read as a value, kept by two (the overload ticket's) | 21, 21 | 21, 21 (left to its ticket) |
+| a captured cell negated, in a call, held and called later | erlang errors on the negation | -8, 9, 5, all |
+| a sub replaying when a cell a named or bare local function reads is set | no replay | replays, all |
+| the corpus (6,734 sources, 20,328 outputs) | | no new errors; outputs change by the construction runtime each actor carries |
+
+Not probed: a `$sub` to a capturing closure that reads a cell (filed before:
+`a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes`).
