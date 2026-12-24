@@ -94,3 +94,29 @@ E0382 below: main's rust doesn't build a script holding a Tuple written out besi
 | every other reply slot: static, union, `self`, function, lambda reply, tail value | — | generated code identical to main (corpus, three targets) |
 
 Not probed: a Tuple nested in a Tuple (`((a: 1), 2)`) as a slot's value.
+
+## Sent back from review (2026-12-24)
+
+A Tuple nested in a Tuple, as a slot's value (the shape Probed left out), on js:
+
+```brevity
+@nested = { return v: ((a: 1), 2) }
+```
+
+| | `main` | branch |
+|---|---|---|
+| js | `re: {v: [{named: {a: 1}, named_types: {a: null}, positional: [], positional_types: null}, 2]}`, `ty: {v: [[{a: 'Integer'}], 'Integer']}` | the same `re`; `ty: {v: [{}, 'Integer']}` |
+| erlang | `re: {v: [{a: 1}, 2]}`, `ty` bracketed | `re: {v: [{a: 1}, 2]}`, `ty: {v: [{a: 'Integer'}, 'Integer']}` |
+| rust | doesn't build | as erlang |
+
+js's inner tag is now `{}` (on `main` bracketed but whole), and its `re` carries its runtime's
+Tuple object where `{a: 1}` belongs (on `main` too), which `BvObject.slotTy` reads.
+
+Before readying again:
+1. `return v: ((a: 1), 2)` replies `re: {v: [{a: 1}, 2]}, ty: {v: [{a: 'Integer'}, 'Integer']}` on
+   every target: js's `re` without the runtime's Tuple object, its tag reduced at each level.
+2. A nested Tuple, in a named slot and a positional one, in `__tests__/core_types/tuple_wire_tag.test.js`.
+
+Seen beside it, on `main` too, not this ticket's: `x Anything = ((a: 1), 2)` binds two values to a
+bind of one. js drops the `2` (`re: {v: {a: 1}}`); erlang and rust fail at run time
+(`'x': the destructure got 2 values for 1`). It's refused nowhere.
