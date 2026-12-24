@@ -78,9 +78,11 @@ a union's member) is chosen in each codegen: `ty_tags.js` (`isDynamicTy`, `wireT
 
 ### Probed
 
+E0382 below: main's rust doesn't build a script holding a Tuple written out beside a value.
+
 | Shape | main js / erlang / rust | branch js / erlang / rust |
 |---|---|---|
-| `return v: (a: 1)` | `ty: { v: [{ a }] }` / same / script doesn't build (E0382) | `ty: { v: { a: 'Integer' } }` (all, run) |
+| `return v: (a: 1)` | `ty: { v: [{ a }] }` / same / same (the file's own step, green on main) | `ty: { v: { a: 'Integer' } }` (all, run) |
 | `return (a: 1, b: "x"), 2` | `[[{ a, b }], 'Integer']` / same / E0382 | `[{ a, b }, 'Integer']` (all, run) |
 | `return (p: (a: 1, b: "x"), k: 5)` | `{ p: [{ a, b }], k }` / same / E0382 | `{ p: { a, b }, k }` (all, run) |
 | `v, k = b.two((a: 1, b: "x"), 4)`, `return v, k` | bracketed / bracketed / E0382 | reduced (all, run) |
