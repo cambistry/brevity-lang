@@ -117,3 +117,7 @@ cites right. Which is it?
 `.kanban/tickets/` that cite `plover` paths. Outside the repo after landing: `~/code/kulakanban`
 (not on this station) needs `wire/`; a stale ignored `.plover-build/` may be left in a checkout;
 no `.claude/settings.local.json` rule names `plover` here.
+
+Answer:
+
+Yes, docs/Wire.md is meant to replace docs/PLOVER.md. Feel free to creatively merge and rework (correctly).
