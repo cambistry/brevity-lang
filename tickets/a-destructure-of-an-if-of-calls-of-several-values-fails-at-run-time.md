@@ -83,3 +83,57 @@ on both. Not probed: a destructure of an `if` in a guard's condition or as an ar
 destructure); the deferred path (a branch calling a service), as `main` has no destructure of an
 `if` of service calls either; a branch's side effect run once (a function that writes replies
 nothing), shown by the lowered form instead: one call, destructured.
+
+## Sent back from review (2026-12-24)
+
+The ticket's case is right on every target, and so is a file's body (`a, b = if (true) pair() else
+other()`, `re: 3`; the minted `__ifof0` is `unhandled` from outside). Moving a branch's body into a
+function changes what its writes and its `return` belong to:
+
+```brevity
+k *Integer = 0
+pair = () -> { return 1, 2 }
+other = () -> { return 3, 4 }
+step! = () -> {
+  k <- k + 1
+  return 1, 2
+}
+@go! = (c Boolean) -> {
+  x, y = if (c) step!() else pair()
+  return x + y + k
+}
+@w! = (c Boolean) -> {
+  x, y = if (c) {
+    k <- 5
+    pair()
+  } else other()
+  return x + y + k
+}
+@early2 = (c Boolean, d Boolean) -> {
+  x, y = if (c) {
+    if (d) { return 5, 6 }
+    pair()
+  } else other()
+  return x + y + 100
+}
+```
+
+| Shape | `main` | branch |
+|---|---|---|
+| `@go!` (a branch calling a writer) | compiles; js, erlang fail at run time, rust `re: 5` | refused, all: `'__ifof0' writes (step!(…)), so it must be named '__ifof0!' or '__ifof0.'` |
+| `@w!` (a branch setting a cell) | compiles | refused, all: `'__ifof0' writes (k <- …)` |
+| `@early2`'s `return 0` (one value) | refused: `A branch of an 'if' used as a value can't return` | refused as `Arity mismatch: the 'if' returns 1 positional value` |
+| `@early2` as written (`return 5, 6`) | refused, the same rule | compiles on js and erlang, `early2(true, true)` replies `111` (the `return` the lambda's); rust: `rust: a branch of a returned if, in a function inlined into a destructure, ends in no return` |
+
+The second is a form accepted silently (memory/compiler.md). Either check before lowering (the
+"can't return" rule; a minted function named a writer where a branch writes), or lower without a
+function: each branch destructures its own call in place, `if (c) { x, y = pair() } else { x, y =
+other() }`, the branches staying in the handler.
+
+Before readying again:
+1. A branch that writes (a writer's call, a cell's set) compiles and replies right on every target,
+   in a writer handler; no error names `__ifof`.
+2. A `return` in a branch of a destructured `if` is refused as on `main` (`can't return`), of one
+   value or two; rust doesn't fail internally.
+3. Runtime steps for the writing branches (every target) and a `front` refusal test for the
+   `return`, in the ticket's two test files.
