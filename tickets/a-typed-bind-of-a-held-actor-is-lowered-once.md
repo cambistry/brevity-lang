@@ -93,3 +93,14 @@ address gets neither.
 Not probed: a cell (`c *Anything`) holding an actor, and a union holding an instance (`One | null`):
 both stay values, as on main. Filed `a-name-that-may-hold-an-actor-by-a-union-or-a-cell-is-asked`
 (top of To Do).
+
+## Landing order (review, 2026-12-24)
+
+`every-bind-takes-one-path` (Accepted) conflicts with this branch in six files (the allowlist,
+erlang expressions.js and statements.js, js statements.js, rust expressions.js and statements.js),
+and overlaps it in meaning: its decision 2 keeps the `$as` asks in each codegen's merged bind path
+(erlang's bind arms keyed on `declaredBind`), which this branch replaces with `AsExpr.ask`. Whichever
+lands second takes the asks out of the merged bind paths, keeping `AsExpr.ask` the one decision,
+and reruns `held_actor_as` and `front/bind` on every target. Lighter conflicts: `the-front-end-types-once`
+(src/as_check.js, the contract test), `one-answer-to-what-a-call-replies` (src/tree_contract.js),
+`rename-plover-to-wire` (src/codegen/rust/statements.js; it lands last).
