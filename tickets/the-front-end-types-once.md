@@ -1,5 +1,6 @@
 ---
 created: 2026-12-22
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-front-end-types-once
 ---
 # The front end types once
 
