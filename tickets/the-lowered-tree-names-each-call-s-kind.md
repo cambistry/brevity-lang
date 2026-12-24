@@ -41,32 +41,31 @@ The front end settles part: `outerFnCall`/`outerLevel`, `inheritedCall`, `call.p
 - Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
   built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.
 
-## Blocked
+## Decisions
 
-Central design (addressing, what an actor is): no default taken. Nothing is done; no branch.
-notes/codegen-decides-nothing-2026-12-22.md names the carrier ("each call node names its kind and
-target") but not its kinds or its shape, and its Open section has no proposal for it.
+2026-12-24, with the user:
 
-**The question.** What kinds does a call node name, and what is its target?
+1. **Every call is a message to an address:** `to`, an op, its args. No kinds sorted by the
+   call's written form. An own function, an enclosing actor's, an instance, a dependency, the
+   host, a function value and a `use` member (`use :get = svc`) are each a message to an address.
+   Anything local is an address as well as anything remote (notes/function-value-arms-2026-12-23.md
+   decision 5: every function value is its rooted address).
+2. **The address is static or a value.** A static one is written out whole in the front end,
+   as `call.plover` (src/plover.js `lowerRemoteCalls`) does for remote calls today: that lowering
+   is carried to every call. A value's address is read at run time, from a binding whose `ty` the
+   tree carries.
+3. **A construction is an op, `$new`,** sent to a class in this program, a dependency's
+   address, or a value typed `Actor`; not a kind.
+4. **Inside or outside is the lowered tree's,** universal across targets: inside, under this
+   actor, run in its turn; outside, a message whose reply is awaited. An enclosing actor's
+   function (`outerFnCall`/`outerLevel`) is outside, at the enclosing actor's address. A value's
+   address is settled at run time by the same rule.
+5. **An inside call's reply is the same data as an outside one's:** the same tuple, the same
+   `ty`. Calling or replying to the host is no different, from a data-flow view, from any other.
+6. **A direct call to an inside address is the local-call optimization** (a later epic): it may
+   change how a call is delivered, never its reply. Until then every target sends inside calls
+   as messages too.
 
-Leaning, for the user to accept or change:
-
-- `f(args)` (`FunctionCallExpr.call`): `own` (this actor's function, or an enclosing one's:
-  `outerLevel`), `construct` (a class here, its overload's clause), `dependency` (`$new` to its
-  address), `member` (a destructured member: its service and op), `value` (a function value or an
-  address, its arm read at run time). A callee typed `Actor` is a `construct` sent `$new` on every
-  target (js and rust do; erlang doesn't).
-- `x.m()` (`DotCallExpr.call`): `plover`, `chain`, `member` (a class member, `inheritedCall`),
-  `remote` (an address: a dependency's instance, a remote cell), `instance` (one made here, held
-  in any name or cell).
-- **The open point:** whether `child` stays a kind of its own. Today js and rust reach an
-  in-process child by its handle (`#childSend`, `child_x_dispatch`), and erlang by a pid or inlined
-  handler. Leaning: no. An instance is one kind, and how a target reaches one it holds in process
-  is that target's representation, read off the value, not a rule (as `#askAs` does for `$as`,
-  `a-typed-bind-of-a-held-actor-is-lowered-once`).
-- Target: the callee's binding (`own`, `member`, `value`), the class (`construct`), the
-  dependency's address (`dependency`), the receiver's binding and its class from
-  `receiverClassesBy` (`instance`, `member`).
-
-Next once answered: write the kinds into a note, then lower them in a pass after `as_check`,
-contract `call`, and remove the name sets listed above, one target at a time.
+Next: write the decisions into a note (codegen-decides-nothing's call rule), then lower `to` in a
+pass after `as_check`, contract its fields, and remove the name sets listed above, one target at
+a time.
