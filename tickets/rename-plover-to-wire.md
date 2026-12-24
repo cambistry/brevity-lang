@@ -14,8 +14,11 @@ The last rename is the model: `rename-opre-host-and-other-opre-references-and-fi
 
 ## Want
 
-- Every `plover` / `Plover` / `PLOVER` becomes `wire` / `Wire` / `WIRE`, case-sensitively, in
-  every path and text: today 1,295 occurrences in 277 files, and 141 paths.
+- Every `plover` / `Plover` / `PLOVER` becomes `wire` / `Wire` / `Wire`, case-sensitively, in
+  every path and text: today 1,295 occurrences in 277 files, and 141 paths. The name is never in all caps
+  (the user, 2026-12-23): `docs/PLOVER.md` becomes `docs/Wire.md`. The exception is a code
+  constant, whose case is the code's convention, not the name's: `PLOVER_TRACE_MAX` and
+  `PLOVER_TOKENS_PREAMBLE` become `WIRE_TRACE_MAX` and `WIRE_TOKENS_PREAMBLE`.
   - **The host:** `plover/` → `wire/`, `plover.mjs` → `wire.mjs`, `plover.json` → `wire.json`,
     its README.
   - **The host's CLI and bin are `wire`:** `wire build kanban/bv`, `wire run kanban/bv`. This is a
@@ -27,7 +30,7 @@ The last rename is the model: `rename-opre-host-and-other-opre-references-and-fi
     address helpers (`_plover_quote`, `_plover_split`, `bv_plover_split_`, `ploverAddress`,
     `PLOVER_TRACE_MAX`, … 39 identifiers).
   - **The build dir:** `.plover-build/` → `.wire-build/`, and `.gitignore`.
-  - **Docs, memory and commands:** `docs/PLOVER.md` → `docs/WIRE.md` (see below), `README.md`,
+  - **Docs, memory and commands:** `docs/PLOVER.md` → `docs/Wire.md` (see below), `README.md`,
     `USAGE.md`, `LANGUAGE_*.md`, `memory/` (`testing.md`, `workflow.md`, `checking_claims.md`,
     `ticket_worktrees.md`) and `.claude/commands/review.md`.
   - **Notes:** the 20 `notes/plover-*.md` → `notes/wire-*.md`, and every cite of them.
@@ -54,10 +57,10 @@ The last rename is the model: `rename-opre-host-and-other-opre-references-and-fi
 
 ## Notes
 
-- **`docs/WIRE.md`:** an uncommitted draft in the main checkout (2026-12-23). It reframes
+- **`docs/Wire.md`:** an uncommitted draft in the main checkout (2026-12-23). It reframes
   `docs/PLOVER.md` around the envelope (an outside of `id`/`fr`/`to`/`ty`, an inside of one
   `op`/`re`/`ex` tuple) and uses the decided `&` address form. Whether it replaces the renamed
-  `PLOVER.md` is the user's call: ask before writing `docs/WIRE.md` over it.
+  `PLOVER.md` is the user's call: ask before writing `docs/Wire.md` over it.
 - **Outside the repo, after landing:** `~/code/kulakanban` reaches `plover/` by a relative path and
   needs `wire/`. A stale, ignored `.plover-build/` may be left in a checkout.
 - **Follow-up, at review:** tickets in `.kanban/tickets/` that cite `plover` paths, as
