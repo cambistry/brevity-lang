@@ -207,15 +207,9 @@ describe('a bind of arithmetic on destructured names', () => {
 
 // Arithmetic on an \`Anything\` has no type to know, so a bind of it with no type written is
 // refused: of the arithmetic, or of a call replying it.
-// An element of a rest param's values is anything, replied with its own type.
-describe('a reply of a rest param\'s element', () => {
+// A destructure's first value of a call of either arity, typed where it's written.
+describe('a reply of a call\'s first value', () => {
   const script = `
-    @bare = (...args) -> { return args[0] }
-    @pos = (...args) -> { return v: args[0] }
-    @named = (...args) -> { return v: args["k"] }
-    @other = (...xs) -> { return xs[1] }
-    firstOf = (...xs) -> { return xs[0] }
-    @viaFn = (x Integer) -> { return firstOf("y", x) }
     f = (x Integer) -> {
       if x > 0 { return x }
       return x, x
@@ -225,41 +219,6 @@ describe('a reply of a rest param\'s element', () => {
       return a
     }
   `;
-
-  it('read by place, positional', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: { bare: [5, 'x'] }, ty: ['Integer', 'Text'], fr: 'c' } },
-      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
-    );
-  });
-
-  it('read by place, named', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: { pos: ['x', 5] }, ty: ['Text', 'Integer'], fr: 'c' } },
-      { output: { id: '1', re: { v: 'x' }, ty: { v: 'Text' }, to: 'c' } },
-    );
-  });
-
-  it('read by key', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: { named: { k: true } }, ty: { k: 'Boolean' }, fr: 'c' } },
-      { output: { id: '1', re: { v: true }, ty: { v: 'Boolean' }, to: 'c' } },
-    );
-  });
-
-  it('a rest param of any name', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: { other: [5, 'x'] }, ty: ['Integer', 'Text'], fr: 'c' } },
-      { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
-    );
-  });
-
-  it('a private function\'s rest param', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: { viaFn: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: 'y', ty: 'Text', to: 'c' } },
-    );
-  });
 
   it('a call of either arity, its first value taken', async () => {
     await expectBehavior(script,

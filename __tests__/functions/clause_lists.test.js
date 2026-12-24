@@ -260,10 +260,6 @@ describe('an overload\'s clauses differ in profile', () => {
       () -> "none"
       else -> "other"
     )
-    tail = (a Integer, ...r) -> {
-      x, y = r
-      return a, x, y
-    }
     total *Integer = 0
     C = (k Integer) -> *{
       @pick = (v Integer) -> {
@@ -304,10 +300,6 @@ describe('an overload\'s clauses differ in profile', () => {
     @asValue = (n Integer) -> {
       h = &f
       return h(n), h()
-    }
-    @rest = (n Integer, s Text) -> {
-      p, q, z = tail(n, s, n)
-      return p, q, z
     }
     @nested = (n Integer) -> n |> (0 -> "z", (m Integer) -> m |> (1 -> "one", else -> "many"))
     count = (1 -> "one", else -> "many")
@@ -368,13 +360,6 @@ describe('an overload\'s clauses differ in profile', () => {
       { output: { id: '3', re: ['z', 'o'], ty: ['%t', 'List', ['Text', 'Text']], to: 'c' } },
       { input: { id: '4', op: { asValue: 5 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '4', re: ['n', 'none'], ty: ['Text', 'Text'], to: 'c' } },
-    );
-  });
-
-  it('a rest param takes the args past the params before it', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: { rest: [5, 'a'] }, ty: ['Integer', 'Text'], fr: 'c' } },
-      { output: { id: '1', re: [5, 'a', 5], ty: ['Integer', 'Text', 'Integer'], to: 'c' } },
     );
   });
 

@@ -76,6 +76,6 @@ label = "Count: {{ n }}"
 
 - Use `List[Integer]`, `List[Text]`, etc. for typed lists.
 - Empty lists are tested as `[]` at source level.
-- A rest payload is untyped, `(...args) -> `. A shape such as `(Integer, k: Text)` types only a function's args and reply; a name holding a tuple is bound untyped, or typed by a `term`.
+- A rest param takes its type, and none compiles: gathering into a List is not built. A tuple is held by a destructure's rest, `...t = a, k: b`, typed by its source.
 - Prefer explicit casts such as `as Integer` when the example needs a stable reply type.
 - Check specific method tests before inventing method names.

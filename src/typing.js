@@ -23,7 +23,7 @@ import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import {
   intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
-  genericOf, unionOf, members, replyUnionOf, isUnion, show, isRun, runType, REST_RUN, hasRun, slotAt, slotOf,
+  genericOf, unionOf, members, replyUnionOf, isUnion, show, isRun, runType, hasRun, slotAt, slotOf,
 } from './type_enc.js';
 
 
@@ -246,9 +246,10 @@ class Typer {
     const pos = [];
     const named = {};
     for (const p of params || []) {
+      // An else clause's param (src/clause_lists.js) takes whatever comes, and types no slot.
+      if (p.rest) continue;
       const t = this.paramTy(p);
-      if (p.rest) pos.push(REST_RUN);
-      else if (p.positional === false) named[p.key || p.name] = t; else pos.push(t);
+      if (p.positional === false) named[p.key || p.name] = t; else pos.push(t);
     }
     return entries(pos, named);
   }
@@ -273,8 +274,6 @@ class Typer {
     // Typed with a constructor profile or an interface, which have no encoding
     // (a-constructor-profile-or-interface-as-a-param-s-type): an actor.
     if (p.typeKind === 'ctor' || p.typeKind === 'iface') return 'Actor';
-    // A rest: its caller's args, a run of slots each tagged as it came.
-    if (p.rest) return intern([REST_RUN]);
     return this.hints.get(p);
   }
 
@@ -702,6 +701,8 @@ class Typer {
         if (typeof e.index === 'object') this.expr(e.index, ctx);
         if (isList(recv)) return nullableElement(recv);
         if (isShape(recv) && /^\d+$/.test(String(e.index))) return slotAt(recv, Number(e.index));
+        // A tuple's named slot by its key (\`t["k"]\`).
+        if (isShape(recv) && typeof e.key === 'string') return slotOf(recv, e.key);
         // A run's slot by a key or an index known when it runs: the run's type.
         if (hasRun(recv)) return runType(recv.find(isRun));
         return undefined;
@@ -873,7 +874,7 @@ class Typer {
         const sigs = clauses.map(f => ({ args: this.paramsShape((f.params || []).filter(p => !p.rest)), rest: (f.params || []).some(p => p.rest), partial: (f.params || []).some(p => p.matchValues), clause: f }));
         if (!sigs.some(sg => sg.args === undefined)) return collapse(joinReplies(this.reachedSigs(sigs, e.args).map(sg => this.fnReply(sg.clause))));
       }
-      return collapse(this.byRest(joinReplies(clauses.map(f => this.fnReply(f))), fn, e.args));
+      return collapse(joinReplies(clauses.map(f => this.fnReply(f))));
     }
     const t = callee ? this.expr(callee, ctx) : undefined;
     // A function that may be null has nothing to call until a guard rules null out, as for a
@@ -931,49 +932,9 @@ class Typer {
       const value = a?.expr && !a.type ? a.expr : a;
       // A named arg (`on: …`): the param of its key.
       if (!a?.type && typeof a?.name === 'string' && !a.positional) { this.arg(value, params.find(p => p.positional === false && (p.key || p.name) === a.name), ctx); continue; }
-      this.arg(value, params.filter(p => p.positional !== false)[i] ?? params.find(p => p.rest), ctx);
+      this.arg(value, params.filter(p => p.positional !== false && !p.rest)[i], ctx);
       i++;
     }
-  }
-
-  // A reply holding its function's rest, at a call: the rest's run is the call's args past the
-  // fixed params, each typed as it's given (\`allOf(x, k: "y")\`, \`(Integer, k: Text)\`). A run of
-  // \`Anything\` is a rest's (src/type_enc.js REST_RUN).
-  byRest(reply, fn, args) {
-    if (reply === undefined || !(fn?.params || []).some(p => p.rest)) return reply;
-    const list = Array.isArray(args) ? args : args ? [args] : [];
-    const fixed = (fn.params || []).filter(p => !p.rest && p.positional !== false).length;
-    const keys = new Set((fn.params || []).filter(p => p.positional === false).map(p => p.key || p.name));
-    const pos = [];
-    const named = {};
-    let i = 0;
-    for (const a of list) {
-      if (a?.type === 'NamedArgsBag') {
-        for (const [k, v] of Object.entries(a.fields || {})) if (!keys.has(k)) named[k] = v?.ty;
-        continue;
-      }
-      const value = a?.expr && !a.type ? a.expr : a;
-      if (!a?.type && typeof a?.name === 'string' && !a.positional) { if (!keys.has(a.name)) named[a.name] = value?.ty; continue; }
-      if (i++ < fixed) continue;
-      if (a?.spread) spreadInto(pos, named, value?.ty); else pos.push(value?.ty);
-    }
-    const given = entries(pos, named);
-    if (given === undefined) return reply;
-    // The rest replied whole is the call's args; held in a slot, they're one value there, a
-    // tuple of one slot that slot's (\`withOne(5)\`, \`(Integer, Integer)\`).
-    const sub = (t, top = false) => {
-      if (!isShape(t)) return isUnion(t) ? intern(unionOf(members(t).map(m => sub(m, top)))) : t;
-      if (t.length === 1 && t[0] === REST_RUN) return top ? given : collapse(given);
-      const p = [];
-      const n = {};
-      for (const x of t) {
-        if (x === REST_RUN) spreadInto(p, n, given);
-        else if (isNamedEntries(x)) for (const [k, v] of Object.entries(x)) n[k] = sub(v);
-        else p.push(sub(x));
-      }
-      return entries(p, n);
-    };
-    return sub(reply, true);
   }
 
   arg(value, param, ctx) {
@@ -1027,7 +988,7 @@ class Typer {
       this.args(args, fns[0].params || [], ctx);
       // A function every path of which returns the actor (`inc!`) replies the receiver.
       if (typeof t === 'string' && method.endsWith('!') && fns.every(returnsOnlySelf)) return [t];
-      return joinReplies(fns.map(f => this.byRest(this.fnReply(f), f, args)));
+      return joinReplies(fns.map(f => this.fnReply(f)));
     }
     // A silent field's call (`s.dismiss.`) is of the field stored without its `.`, and replies nothing.
     const held = t === undefined ? undefined : this.fieldTy(t, method) ?? this.fieldTy(t, method.replace(/\.$/, ''));

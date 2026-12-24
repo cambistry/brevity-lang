@@ -3,7 +3,8 @@ import { compileTree } from '../helpers.js';
 describe('Tuple destructuring — compile errors', () => {
   it('a comma in a destructure is followed by a name', () => {
     expect(() => compileTree(`
-      @go = (...args) -> {
+      @go = (p Integer, q Integer) -> {
+        ...args = p, q
         (a,) = args
         return result: a
       }
@@ -11,11 +12,9 @@ describe('Tuple destructuring — compile errors', () => {
   });
 
   // \`Tuple\` names nothing: a tuple is described by its slots' types.
-  it('Tuple is no type: a rest param written with it is refused', () => {
+  it('Tuple is no type: a param written with it is refused', () => {
     expect(() => compileTree(`
-      @go = (...args Tuple) -> {
-        return ...args
-      }
+      @go = (args Tuple) -> { return args }
     `)).toThrow();
   });
 });

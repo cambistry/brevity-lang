@@ -13,7 +13,7 @@ export const ANY = Object.freeze({ any: 'value' });
 // (`local`), and the function's params; then, run, the args it's called with (`arg`) and its reply
 // (`re`, `ty`) as it goes on the wire: one value is itself, named values alone their object, other
 // tuples a list (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md); `ty` reduces `[T]` to `T`.
-// A read whose value is one tuple (a rest param, a tuple literal) says so (`tuple`): it's one value,
+// A read whose value is one tuple (a tuple literal) says so (`tuple`): it's one value,
 // though its reply is a list. A read whose args are values also gives them as they go on the wire
 // (`wire`: the op's args and their `ty`, notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md),
 // sent to the shape where it's a handler; `args: []` sends its bare name. A row's `note` says what
@@ -100,10 +100,6 @@ export const READS = [
     arg: '1', re: 1, ty: 'Integer', wire: { args: [1], ty: 'Integer' } },
   { name: 'a param of an actor', params: '(ac Actor)', expr: 'ac', type: 'Actor',
     arg: 'Box(1, label: "y")', re: ANY, ty: ':~Box', note: 'its address varies; ty the private class' },
-  { name: 'an element of a rest param', params: '(...args)', expr: 'args[0]', type: 'Anything',
-    arg: '5, "x"', re: 5, ty: 'Integer', wire: { args: [5, 'x'], ty: ['Integer', 'Text'] } },
-  { name: 'an element of a rest param of any name', params: '(...xs)', expr: 'xs[1]', type: 'Anything',
-    arg: '5, "x"', re: 'x', ty: 'Text', wire: { args: [5, 'x'], ty: ['Integer', 'Text'] } },
 ];
 
 // The ways a value is replied: `type` is the read's, for a typed bind; one of several values has
@@ -153,9 +149,7 @@ export const REFUSED = [
   { read: /^a call of two values( on an instance)?$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "'w()' replies 2 values, and this takes one value" },
   { read: /^a call of two values$/, form: /^named$/, place: /./, error: "'pair()' replies 2 values, and this takes one value" },
   { read: /^a call of two values on an instance$/, form: /^named$/, place: /./, error: "'bx.pair()' replies 2 values, and this takes one value" },
-  { read: /replying its rest param$/, form: /^named$/, place: /^(braced lambda|lambda)$/, error: "'w()' replies 2 values, and this takes one value" },
-  { read: /replying its rest param$/, form: /^named$/, place: /./, error: "'wa()' replies 2 values, and this takes one value" },
-  { read: /^a call of two values|replying its rest param$/, form: /^bound$/, place: /./, error: "replies 2 values, and a bind takes one. Take them apart: 'a, b = …'" },
+  { read: /^a call of two values/, form: /^bound$/, place: /./, error: "replies 2 values, and a bind takes one. Take them apart: 'a, b = …'" },
 ];
 // Any other read of several values is refused where one value is asked for: a named field takes
 // one value, an untyped bind needs a type.
@@ -219,31 +213,6 @@ export const HARVESTED = [
   { name: 'an if of a call on a nullable actor, given null',
     decls: `@Who = () -> *{ @who = { return "public" } }`, params: '(b @Who | null)', expr: 'if (b == null) "none" else b.who()', type: 'Text',
     arg: 'null', re: 'none', ty: 'Text', wire: { args: [null], ty: 'null' }, note: 'ty Text, from the literal' },
-
-  { name: "an element of a lambda's rest param",
-    local: 'wr = (...a) -> a[1]', expr: 'wr(1, "b")', type: 'Anything',
-    re: 'b', ty: 'Text', note: "ty the element's own (notes/every-name-is-typed-2026-12-08.md)" },
-  { name: "a term as a lambda's last rest arg",
-    decls: 'term Q(x: Integer)', local: `wr = (...a) -> a[1]
-      p Q = wr(1, Q(x: 2))`, expr: 'p.x', type: 'Integer',
-    re: 2, ty: 'Integer', note: 'ty from the field' },
-  { name: "a term as a rest param's last arg",
-    decls: 'term Q(x: Integer)', params: '(...xs)', local: 'p Q = xs[1]', expr: 'p.x', type: 'Integer',
-    arg: '1, Q(x: 3)', re: 3, ty: 'Integer', wire: { args: [1, { x: 3 }], ty: ['Integer', ':Q'] }, note: 'ty from the field' },
-
-  { name: 'a rest param', tuple: true,
-    params: '(...xs)', expr: 'xs', type: null,
-    arg: '5, "x"', re: [5, 'x'], ty: ['Integer', 'Text'], wire: { args: [5, 'x'], ty: ['Integer', 'Text'] }, note: "a rest param's value is its args' tuple, tagged as they came; its named form holds it, { k: [5, 'x'] }" },
-  { name: 'a rest param in parens', tuple: true,
-    params: '(...xs)', expr: '(xs)', type: null,
-    arg: '5, "x"', re: [5, 'x'], ty: ['Integer', 'Text'], wire: { args: [5, 'x'], ty: ['Integer', 'Text'] }, note: 'as a rest param' },
-  // Its reply is its args' slots, typed by them: several values, as a call of two is.
-  { name: "a call of a lambda replying its rest param",
-    local: 'wa = (...a) -> a', expr: 'wa(3, "q")', type: null,
-    re: [3, 'q'], ty: ['Integer', 'Text'], note: 'as its braced form; ty from the args' },
-  { name: "a call of a braced lambda replying its rest param",
-    local: 'wa = (...a) -> { return a }', expr: 'wa(4, "r")', type: null,
-    re: [4, 'r'], ty: ['Integer', 'Text'], note: 'ty from the args' },
 
   { name: 'a term held by an anything param',
     decls: 'term Entry(key: Text)', params: '(an Anything)', expr: 'an', type: 'Anything',
@@ -434,14 +403,6 @@ export const PROGRAMS = [
   }
   @probe = { return @guarded(null) }
 `, re: 'none', ty: 'Text', note: 'ty Text, from the literal' },
-
-  { name: 'a rest param bound, then replied', source: `
-  @bound = (...xs) -> {
-    v = xs
-    return v
-  }
-  @probe = { return @bound(5, "x") }
-`, re: [5, 'x'], ty: ['Integer', 'Text'], note: "a rest param's value is its args' tuple; the probe forwards @bound's reply" },
 
   { name: 'a map of a named lambda inside an if', source: `
   @f = (n Integer) -> {

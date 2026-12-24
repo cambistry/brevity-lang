@@ -6,7 +6,7 @@ import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
 import { armOf } from '../send_scopes.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, knownTy } from '../enc_names.js';
-import { isFn, isList, listElement, isInstance, intern, REST_RUN } from '../../type_enc.js';
+import { isFn, isList, listElement, isInstance } from '../../type_enc.js';
 import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
 import { publicLabel } from '../../singleton_classes.js';
 
@@ -558,8 +558,8 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     // A function that calls itself: its own value, under its name.
     if (lh.selfName) lambdaLines.push(`                let ${rustIdent(lh.selfName)} = ${lh.selfValue};`);
 
-    // Destructure params from _s. A rest param is the args whole, a tuple, as a handler's is.
-    const paramTypes = new Map(params.map(p => [p.name, p.rest ? intern([REST_RUN]) : envTypeOf(p)]));
+    // Destructure params from _s.
+    const paramTypes = new Map(params.map(p => [p.name, envTypeOf(p)]));
     // A positional one by its place among the positional ones, a named one by its key: its args
     // split by their tags, as a handler's are, the named ones last.
     const positionals = params.filter(p => p.positional !== false);

@@ -119,13 +119,12 @@ export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isAr
 // ── Generics ──────────────────────────────────────────────────────────────────
 // A generic: its name (an address), then its parameters, one entry list.
 // A run of slots, any number, each a T (`['%many', 'Anything']`), standing among a tuple's
-// entries: a rest param's args, positional and named, their count the value's
-// (notes/plover-tagged-forms-2026-11-24.md; a rest function's type,
-// revisit-a-rest-function-s-type-as-a-run-of-slots).
+// entries, positional and named, their count the value's: a value whose slots nothing here
+// types, held whole (notes/plover-tagged-forms-2026-11-24.md).
 export const runOf = (t) => ['%many', t];
 export const isRun = (t) => Array.isArray(t) && t[0] === '%many';
 export const runType = (t) => (isRun(t) ? t[1] : undefined);
-// A rest param's slots: one run of Anything, each slot tagged as it came.
+// Slots of no type known here: one run of Anything, each slot tagged as it came.
 export const REST_RUN = intern(runOf('Anything'));
 // Whether an entry list holds a run.
 export const hasRun = (t) => isShape(t) && t.some(isRun);

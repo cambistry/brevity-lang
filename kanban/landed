@@ -904,3 +904,4 @@ validate-s-body-checks-read-ty
 ty-is-the-one-type-field
 every-worktree-shares-one-set-of-build-caches
 the-receiver-lookups-still-matching-one-type
+an-untyped-rest-param-is-refused

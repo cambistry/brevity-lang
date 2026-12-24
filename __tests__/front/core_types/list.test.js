@@ -1,13 +1,14 @@
 import { compileTree } from '../helpers.js';
 
 describe('List construction + destructure', () => {
-  it('[h, ...t] of a value not a List (a rest param\'s Tuple) is refused', () => {
+  it('[h, ...t] of a value not a List (a tuple) is refused', () => {
     expect(() => compileTree(`
-      @f = (...args) -> {
+      @f = (a Integer, b Integer) -> {
+        ...args = a, b
         [h, ...t] = args
         return h
       }
-    `)).toThrow("'h' needs a type: 'args' is its function's args, a tuple, not a List");
+    `)).toThrow("'h' needs a type: nothing gives the List's elements one");
   });
 });
 

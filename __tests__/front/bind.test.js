@@ -127,7 +127,7 @@ describe('a bind', () => {
 // spread bind's rest and merge, a tuple built in an arg or replied whole (notes/every-name-is-typed-2026-12-08.md).
 describe('a bind the checks write', () => {
   const tree = compileTree(`
-    f = (a Integer, ...rest) -> rest
+    f = (a Integer) -> { return a, a }
     two = () -> { return x: 1, y: 2 }
     g = (x Integer, k: Text) -> x
     pair = () -> {
@@ -135,7 +135,7 @@ describe('a bind the checks write', () => {
       return ((x, k: "a"))
     }
     @go = {
-      ...r = f(1, 2, 3)
+      ...r = f(1)
       ...m = (...r, j: 3)
       ...q = two()
       :x, ...o = q

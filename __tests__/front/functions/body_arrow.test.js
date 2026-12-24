@@ -46,7 +46,7 @@ describe('a body after params takes its arrow — compile errors', () => {
 
   it('a public handler, its body on the same line', () => {
     expect(() => compileTree(`
-      @g = (...args) a, b = args; return result: a
+      @g = (a Integer) a + 1
     `)).toThrow("Expected '->' or '-->' after the params, got IDENT 'a' (line 2)");
   });
 

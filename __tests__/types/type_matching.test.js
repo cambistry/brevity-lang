@@ -81,9 +81,8 @@ describe('type matching — positional params', () => {
 
 describe('type matching — runtime', () => {
   const script = String.raw`
-    \ type matching — mixed params + ...args
+    \ type matching — mixed params
     @mash = (a Integer, b Integer, label: Text) -> result: a + b
-    @import = (...args) ->(...args)
 
     \ type matching — overloading
     @greet = (name: Integer) -> msg: "number"
@@ -96,41 +95,34 @@ describe('type matching — runtime', () => {
   `;
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // Mixed params + ...args
+  // Mixed params
   // ═══════════════════════════════════════════════════════════════════════════════
 
-  it('type matching — mixed params + ...args — mixed positional + named match dispatches', async () => {
+  it('type matching — mixed params — mixed positional + named match dispatches', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { mash: [3, 4, { label: 'hi' }] }, 'ty': ['Integer', 'Integer', { label: 'Text' }], fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 7 }, to: 'c' } },
     );
   });
 
-  it('type matching — mixed params + ...args — mixed — positional type mismatch → unhandled', async () => {
+  it('type matching — mixed params — mixed — positional type mismatch → unhandled', async () => {
     await expectBehavior(script,
       { input: { id: '2', op: { mash: ['x', 'y', { label: 'hi' }] }, 'ty': ['Text', 'Text', { label: 'Text' }], fr: 'c' } },
       { output: { id: '2', ex: { 'mash': 'unhandled' }, to: 'c' } },
     );
   });
 
-  it('type matching — mixed params + ...args — mixed — named type mismatch → unhandled', async () => {
+  it('type matching — mixed params — mixed — named type mismatch → unhandled', async () => {
     await expectBehavior(script,
       { input: { id: '3', op: { mash: [3, 4, { label: 42 }] }, 'ty': ['Integer', 'Integer', { label: 'Integer' }], fr: 'c' } },
       { output: { id: '3', ex: { 'mash': 'unhandled' }, to: 'c' } },
     );
   });
 
-  it('type matching — mixed params + ...args — ...args matches named payload with ty', async () => {
+  it('type matching — mixed params — args without ty → schema_required', async () => {
     await expectBehavior(script,
-      { input: { id: '4', op: { import: { x: 1 } }, 'ty': { x: 'Integer' }, fr: 'c' } },
-      { output: { id: '4', 'ty': { x: 'Integer' }, re: { x: 1 }, to: 'c' } },
-    );
-  });
-
-  it('type matching — mixed params + ...args — ...args without ty → schema_required', async () => {
-    await expectBehavior(script,
-      { input: { id: '5', op: { import: { x: 1 } }, fr: 'c' } },
-      { output: { id: '5', ex: { 'import': 'schema_required' }, to: 'c' } },
+      { input: { id: '5', op: { mash: [3, 4, { label: 'hi' }] }, fr: 'c' } },
+      { output: { id: '5', ex: { 'mash': 'schema_required' }, to: 'c' } },
     );
   });
 

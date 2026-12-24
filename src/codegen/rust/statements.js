@@ -1027,7 +1027,8 @@ function handleTypedBind_Generic(s, typeEnv, fnDefs, I, lines) {
   const isIterExpr2 = s.value.type === 'OverExpr' || s.value.type === 'ReduceExpr';
   if (isIterExpr2 && rustType(bindTy(s)) !== 'Value') {
     val = convertFromValue(val, bindTy(s));
-  } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr') && rustType(bindTy(s)) !== 'Value') {
+  } else if ((s.value.type === 'StateVar' || s.value.type === 'RefRead' || s.value.type === 'DotAccessExpr' || s.value.type === 'IndexExpr') && rustType(bindTy(s)) !== 'Value') {
+    // A read of a cell, a field or a tuple's slot (\`t.k\`, \`t[0]\`, \`t["k"]\`) is a Value.
     val = convertFromValue(val, bindTy(s));
   } else if (s.value.type === 'BinaryExpr' && s.value.op === '??' && /^\(\{ let _l = /.test(val) && rustType(bindTy(s)) !== 'Value') {
     // \`a ?? b\`: its value or its default, a Value either way.
@@ -2304,11 +2305,11 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const knownType = rustNameTy(s);
         const cellRead = (s.value.type === 'Identifier' || s.value.type === 'RefRead') && G.ctx.stateVarNames?.has(s.value.name);
         if (isTupleTy(knownType) && s.value.type === 'Identifier') {
-          // A name holding a Tuple (a rest param's) copies it, held as a Tuple is.
+          // A name holding a Tuple copies it, held as a Tuple is.
           lines.push(`${I}let ${mintRustSsa(s.name)} = ${genRustExpr(s.value, typeEnv)}.clone();`);
-        } else if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead || cellRead || s.value.type === 'DotCallExpr')) {
-          // An \`if\`, a read made once, a read of the actor's cell (a Value), or a call on another
-          // actor (its reply, a Value), of a known type:
+        } else if (knownType && (s.value.type === 'IfExpr' || s.value.onceRead || cellRead || s.value.type === 'DotCallExpr' || s.value.type === 'IndexExpr')) {
+          // An \`if\`, a read made once, a read of the actor's cell (a Value), a call on another
+          // actor (its reply, a Value), or a tuple's slot (a Value), of a known type:
           // generated as a bind with the type written is, each branch or the read converted to it.
           genRustTypedBind(boundAs({ ...s, type: 'Assign', declared: true, typeNameEnc: knownType }, knownType), typeEnv, fnDefs, sCtx, I, lines, i, body, mutableVars, fns, functionAnalysis);
         } else if (knownType) {

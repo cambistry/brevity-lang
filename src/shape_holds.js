@@ -1,5 +1,5 @@
 // A tuple is described by its slots' types (notes/tuple-is-no-type-2026-12-23.md): its \`ty\` is
-// its entry list (\`['Integer', { k: 'Text' }]\`), a run of slots among them a rest's
+// its entry list (\`['Integer', { k: 'Text' }]\`), a run of slots among them where nothing types them
 // (\`[['%many', 'Anything']]\`, src/type_enc.js). Every target reads whether a value is one by
 // \`isTupleTy\`, its one test.
 import { isUnion, members } from './type_enc.js';

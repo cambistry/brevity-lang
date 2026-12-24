@@ -2303,7 +2303,6 @@ function checkTypedValues(ast) {
   };
   const items = (s) => {
     const src = s.source;
-    const restOf = (src?.type === 'Identifier' || src?.type === 'RefRead') && src.binding?.decl?.rest;
     const positional = isCall(src) && !noType(src) && heldTy(src) !== 'Anything' ? (replySlots(src)?.length === 1 ? replySlots(src)[0].filter(sl => sl.name === null) : null) : null;
     const takes = (s.pattern || []).filter(q => q?.positional).length;
     // Of a value nothing types, no name has a slot.
@@ -2315,7 +2314,6 @@ function checkTypedValues(ast) {
       // Typed by its slot: so marked, as one written is read. A rebind keeps its name's type.
       const t = it.declares ? it.declares.ty : it.binding?.ty;
       if (!none && t !== undefined) { typeSlot(it, t); continue; }
-      if (s.type === 'ListDestructure' && restOf) throw new Error(`'${name}' needs a type: '${src.name}' is its function's args, a tuple, not a List. Write it: '${name} T'`);
       if (s.type === 'ListDestructure') throw new Error(`'${name}' needs a type: nothing gives the List's elements one. Write it: '${name} T'`);
       if (positional && it.positional && it.idx >= positional.length) throw new Error(`Arity mismatch: '${label(src)}' returns ${positional.length} positional values, and this destructure takes ${takes}`);
       if (it.rest) continue;

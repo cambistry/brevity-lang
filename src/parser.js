@@ -5023,11 +5023,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peekIsParamType()) { type = parseType(); }
       return withDefault({ name, type, positional: true }, tryParseDefault());
     } else if (peek().type === 'ELLIPSIS') {
-      take();
+      // A rest param is typed by what it gathers into, as a destructure's rest is by its source
+      // (notes/rest-param-takes-its-type-2026-12-23.md). Gathering into a List is not built
+      // (\`lists-spread-into-and-gather-from-tuples\`), so no rest param compiles.
+      const line = take().line;
       const name = expect('IDENT').value;
-      let typeName = null;
-      if (peekIsParamType()) { typeName = parseType(); }
-      return { rest: true, name, type: typeName };
+      if (!peekIsParamType()) throw new Error(`A rest param takes its type: '...${name} List' (line ${line})`);
+      throw new Error(`A rest param's gathering is not built: '...${name}' (line ${line})`);
     }
     return null;
   }

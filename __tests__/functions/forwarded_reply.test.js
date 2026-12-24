@@ -121,7 +121,8 @@ describe('a reply that forwards one call', () => {
     }
     kc = Cap(3)
     @capturedInClass = { return kc.get() }
-    @capturedRest = (...xs) -> {
+    @capturedTuple = (a Integer, b Text) -> {
+      ...xs = a, b
       p = () -> xs[1]
       return p()
     }
@@ -370,9 +371,9 @@ describe('a reply that forwards one call', () => {
     );
   });
 
-  it('a lambda local capturing a rest param, and a param holding an instance', async () => {
+  it('a lambda local capturing a held tuple, and a param holding an instance', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { capturedRest: [5, 'x'] }, ty: ['Integer', 'Text'], fr: 'c' } },
+      { input: { id: '1', op: { capturedTuple: [5, 'x'] }, ty: ['Integer', 'Text'], fr: 'c' } },
       { output: { id: '1', re: 'x', ty: 'Text', to: 'c' } },
       { input: { id: '2', op: 'capturedInstance', fr: 'c' } },
       { output: { id: '2', re: 3, ty: 'Integer', to: 'c' } },

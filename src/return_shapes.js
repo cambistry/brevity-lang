@@ -188,9 +188,7 @@ export function returnShapes(fn, forward = null) {
         ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc }))
         : [{ name: null, typeEnc: e }]));
     };
-    // A reply of one tuple holding a run (a rest param's) is its values, of no shape known here.
-    const soleTuple = fields.length === 1 && fields[0].positional && !fields[0].spread && hasRun(fieldTypeEnc(fields[0], env));
-    if (soleTuple || fields.some(f => f.rest || (f.spread && !spreadSlots(f)))) opaque = true;
+    if (fields.some(f => f.rest || (f.spread && !spreadSlots(f)))) opaque = true;
     // A reply of one value typed by a shape (a call's reply, an \`if\` of calls) is its values: a
     // call passes its tuple on (notes/every-name-is-typed-2026-12-08.md).
     const sole = fields.length === 1 && fields[0].positional !== false && fields[0].expr && isShapeEnc(fields[0].expr.ty) ? spreadSlots(fields[0]) : null;
