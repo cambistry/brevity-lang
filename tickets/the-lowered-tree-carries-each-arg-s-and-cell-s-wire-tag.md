@@ -1,5 +1,6 @@
 ---
 created: 2026-12-24
+depends_on: the-lowered-tree-carries-each-slot-s-wire-tag
 ---
 # The lowered tree carries each arg's and cell's wire tag
 
