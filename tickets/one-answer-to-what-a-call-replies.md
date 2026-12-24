@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/one-answer-to-what-a-call-replies
 ---
 # One answer to "what does this call reply?"
 
