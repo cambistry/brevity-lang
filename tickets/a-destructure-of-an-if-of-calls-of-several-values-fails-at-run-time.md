@@ -137,3 +137,8 @@ Before readying again, from `main`:
    the same rule; if it's covered, say so and close it with this one.
 5. The tests stay as the ticket's: the `front` test now of the `if`'s type and its refusals, the
    runtime steps (writing branches included) on every target.
+
+## Review (2026-12-24)
+
+Accepted with follow-up: `a-destructure-of-an-if-checks-its-typed-slots-and-takes-apart-a-branch-of-one-value` (To Do), a rest over a branch of one value (`else one()` on
+rust, `else 5` everywhere) and a typed slot no branch holds, both on `main` too.
