@@ -1,5 +1,6 @@
 ---
 created: 2026-12-24
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-destructure-of-an-if-of-calls-of-several-values-fails-at-run-time
 ---
 # A destructure of an `if` of calls of several values fails at run time
 
