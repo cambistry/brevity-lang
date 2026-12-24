@@ -165,3 +165,22 @@ Before readying again:
 2. Rust tags a Tuple in a Tuple by its shape, never `['%t', 'List', …]`: `lam` replies
    `ty: {v: [{a: 'Integer'}, 'Integer']}`, `deep` `ty: {v: [[{a: 'Integer'}, 'Integer'], 'Integer']}`.
 3. Each as a step in `__tests__/core_types/tuple_wire_tag.test.js`, every target.
+
+### Answered (2026-12-24, second)
+
+1. js: a Tuple held as a value (`BvObject.wire`) holds its entries that are Tuples so too
+   (`BvObject.entry`), at every level; `fromCall`'s `re` is `{v: [{a: 1}, 2]}`, its tag reduced.
+2. rust: a Tuple made a Value keeps its tags beside its entries (`toJsonValue`, `bv_tuple_value`,
+   as `convertBranchExpr` did already), and a reply read again by its tag rebuilds a slot of a
+   Tuple's shape as that Tuple (`bv_unwire_slot`): `lam`, `deep`, and a nested Tuple from an
+   instance's reply are tagged by their shape, never `['%t', 'List', …]`.
+3. Steps in `__tests__/core_types/tuple_wire_tag.test.js`: `fromCall`, `inLambda`, `deep`, and Box's
+   `@nest` through an instance, after a guard and at its tail. Every target.
+
+| Shape | `main` (js / erlang / rust) | branch |
+|---|---|---|
+| `fromCall`, `inLambda`, `deep` | js `re` the runtime's Tuple object, `ty` bracketed / erlang `ty` bracketed / doesn't build | `re` as written, `ty` reduced at each level (all, run) |
+| a class's `@nest` through an instance, guard and tail | as above | the same (all, run) |
+
+Not probed, refused by the language on `main` and the branch alike: a name typed by a tuple shape,
+a tuple written as a List's element, a held tuple as one arg (it is the call's args).
