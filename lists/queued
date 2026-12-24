@@ -1,3 +1,5 @@
+a-tuple-is-refused-as-a-slot-s-value
+the-lowered-tree-carries-each-slot-s-wire-tag
 the-lowered-tree-names-each-call-s-kind
 the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag
 retire-the-reply-shape-matrix-for-targeted-tests

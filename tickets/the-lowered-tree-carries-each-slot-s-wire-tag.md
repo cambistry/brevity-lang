@@ -1,5 +1,6 @@
 ---
 created: 2026-12-22
+depends_on: a-tuple-is-refused-as-a-slot-s-value
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-carries-each-slot-s-wire-tag
 ---
 # The lowered tree carries each slot's wire tag
@@ -191,3 +192,45 @@ Rebased onto `main` e4d6b7934 (captures, call replies, Wire). The printer shows 
 contract on one line, so a Reply's reads `reply forwards …, its field …, tagged <slots>` (a spread
 `...`) and a Function's ends `, slots tagged <slots>`: `captures` and `call_replies` expectations
 take the suffix.
+
+## Sent back from review (2026-12-24, third)
+
+The nested-Tuple work is right on the wire, and the rule it serves is gone: tuples don't nest
+(notes/tuples-don-t-nest-2026-12-24.md, the user). A tuple of named slots standing last reads as the
+reply's named part, so `return 1, (a: 3)` and `return 1, a: 3` are the same message, and the
+branch's runtimes, holding the first as two values, disagree with the wire when they read it back:
+
+```brevity
+mixed = () -> { return [1, 2], (a: 3) }
+Box = () -> *{
+  @lst = { return [1, 2], (a: 3) }
+  @num = { return 1, (a: 3) }
+}
+@localMixed = {
+  ...t = mixed()
+  return w: t
+}
+@instWhole = {
+  b = Box()
+  return b.lst()
+}
+```
+
+| Shape | `main` | branch |
+|---|---|---|
+| `localMixed`, and `...t = b.num()` / `b.lst()` then `return w: t` | js `re` the runtime's Tuple object; erlang right, `ty` bracketed | js the Tuple object in `re` and `ty`; erlang `ex: error`; rust right |
+| `instWhole` | js and erlang right, bracketed | js `ty: [[…List…], {}]`; erlang `ex: error` |
+
+Every one of these is refused under the rule (`a-tuple-is-refused-as-a-slot-s-value`, Queued
+just ahead, which this depends on).
+
+Before readying again, on `main` with that ticket landed:
+1. `slotTag`'s `shape` kind goes: no slot holds a Tuple. `static`, `value`, `fn`, `self` stay, and
+   `replyFields`.
+2. The nested-Tuple runtime work goes: js `BvObject.slotTy`/`entry`, erlang `bv_reduce_ty_`, rust
+   `bv_reduce_ty`/`bv_unwire_entry` and the Tuple-local clone, and their tests' runtime steps
+   (`tuple_wire_tag`'s nesting steps are the refusal ticket's).
+3. What remains is the ticket's rule: each reply slot's tag decided once in the front end, each
+   codegen emitting `slotTag` alone; its `front` tests and one rendering case per kind per target.
+4. Nit: `src/slot_tags.js` and `tuple_wire_tag.test.js` cite `notes/plover-op-args-…`, now
+   `wire-op-args-…`.
