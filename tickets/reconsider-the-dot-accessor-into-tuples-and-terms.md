@@ -50,3 +50,16 @@ without revoking it.
 4. A chain on a call's reply (`Git.run!(…).code`), if the dot stays.
 
 Settle in a dated note; a build ticket follows.
+
+## The user, 2026-12-24 (review of `an-untyped-rest-param-is-refused`)
+
+The plan: no accessors on tuples, square brackets included (`t.k`, `t[0]`, `t["k"]`). Destructure
+only.
+
+What the removal takes with it:
+- typing of `t["k"]` (src/typing.js, IndexExpr; that branch);
+- rust's bind of `t[0]` / `t["k"]` as a Value (src/codegen/rust/statements.js);
+- `structure`'s `x Text = args[1]`.
+
+An index read escapes the typed-bind check: `x Text = t[0]` compiles, and js and erlang reply
+`re: 1, ty: 'Text'`. Removing the read closes it.
