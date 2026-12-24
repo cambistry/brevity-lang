@@ -159,6 +159,10 @@ export function lowerAs(ast) {
   // Each node made here holds its type (src/typing.js, \`typed\`): an \`as\` the type it reads
   // into, a local it binds the type it's bound as.
   const asExpr = (expr, t, desc) => typed({ type: 'AsExpr', expr, typeNameEnc: t, desc }, t);
+  // An actor asked for t (\`$as\`), its reply then checked against \`desc\` (null: taken as it
+  // comes). \`ask\`: 'actor' where the value is one; 'either' where it may be (an \`Anything\`),
+  // asked when it is, checked when it isn't. Only a bind's whole value.
+  const askedAs = (expr, t, desc, ask) => typed({ type: 'AsExpr', expr, typeNameEnc: t, desc, ask }, t);
   const localTypes = new Map();
   // Each local it binds is bound as any name is (src/names.js): the bind declares it, a read of it
   // points to it, its type the bind's.
@@ -184,6 +188,18 @@ export function lowerAs(ast) {
   // A local, so a cell's sigil (\`@o *Integer = f()\`) is no part of its name.
   const raw = (name) => `asraw${++seq}_${name.replace(/^[@#]/, '')}`;
 
+  // What a name read holds, for a typed bind of it (\`n T = c\`): an actor ('actor'), maybe one
+  // ('either', a name typed \`Anything\`), or a value (null). Bound to a type it has already, or to
+  // \`Anything\`, it's bound as it is (null).
+  const holderOf = (e, t, env) => {
+    if ((e?.type !== 'Identifier' && e?.type !== 'RefRead') || members_.has(e.name)) return null;
+    if (t === undefined || t === 'Anything' || isShapeEnc(t)) return null;
+    const held = localTypes.get(e.name) ?? e.ty ?? env.get(e.name) ?? actorCells.get(e.name);
+    if (held !== undefined && held !== 'Anything' && covers(t, held)) return null;
+    if (isActorSource(e) || localChildren.has(e.name) || heldActor(held) || held === 'Actor' || !!ast.remoteClassNames?.has(held)) return 'actor';
+    return held === 'Anything' && e.type === 'Identifier' ? 'either' : null;
+  };
+
   // The check a value needs against t: null when it's settled at compile time.
   const descFor = (t, expr, env) => {
     if (t === undefined || isShapeEnc(t) || t === 'Anything') return null;
@@ -204,7 +220,13 @@ export function lowerAs(ast) {
 
   // An `as` on a value in statement position: anything that needs a typed bind's
   // machinery (a call, an actor) binds first, then the check reads the local.
-  const checked = (expr, t, desc, pre) => {
+  const checked = (expr, t, desc, pre, env) => {
+    const ask = holderOf(expr, t, env);
+    if (ask !== null) {
+      const name = raw('v');
+      pre.push(typedAssign(name, t, askedAs(expr, t, desc, ask)));
+      return local(name);
+    }
     if (!CALLS.has(expr.type) && !isActorSource(expr)) return asExpr(expr, t, desc);
     const name = raw('v');
     pre.push(typedAssign(name, rawType(t, desc, expr), expr));
@@ -332,7 +354,7 @@ export function lowerAs(ast) {
     }
     const desc = descFor(f.typeEnc, source, env);
     if (desc === null) return;
-    put(checked(source, f.typeEnc, desc, pre));
+    put(checked(source, f.typeEnc, desc, pre, env));
   };
 
   const bindScope = (s, env) => {
@@ -352,7 +374,7 @@ export function lowerAs(ast) {
       const desc = descFor(t, last.expr, env);
       if (desc === null) continue;
       const pre = [];
-      last.expr = checked(last.expr, t, desc, pre);
+      last.expr = checked(last.expr, t, desc, pre, env);
       body.splice(body.length - 1, 0, ...pre);
     }
   };
@@ -360,6 +382,17 @@ export function lowerAs(ast) {
   const lowerTypedBind = (s, env, out) => {
     const t = typedTy(s);
     if (s.value?.type === 'IfExpr' && t !== undefined) typedBranches(s.value, t, env);
+    const ask = holderOf(s.value, t, env);
+    if (ask !== null) {
+      const asked = askedAs(s.value, t, asDescriptor(t, typeDecls), ask);
+      if (s.type === 'RefDecl') {
+        const name = raw(s.name);
+        out.push(typedAssign(name, t, asked));
+        s.value = local(name);
+      } else s.value = asked;
+      out.push(s);
+      return;
+    }
     const claimed = s.value?.attestedAsEnc !== undefined;
     const remote = isRemoteCall(s.value) || isActorSource(s.value);
     if (!s.value || !(claimed || remote)) { out.push(s); return; }
@@ -520,7 +553,7 @@ export function lowerAs(ast) {
     if (s.type === 'ImplicitReturn' && s.typeNameEnc !== undefined && s.expr) {
       visit(s.expr, env);
       const desc = descFor(s.typeNameEnc, s.expr, env);
-      if (desc !== null) s.expr = checked(s.expr, s.typeNameEnc, desc, out);
+      if (desc !== null) s.expr = checked(s.expr, s.typeNameEnc, desc, out, env);
       out.push(s);
       return;
     }

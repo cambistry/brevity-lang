@@ -611,6 +611,10 @@ class BvAddr {
   toString() { return this.address; }
 }
 const _bv_is_addr = (v) => v != null && v[Symbol.for('bv.addr')] === true;
+// Whether a value held as \`Anything\` is an actor: one held by its address, or by its bracketed
+// address, or a child's handle (src/as_check.js askedAs, 'either').
+const _bvHoldsActor = (v) => _bv_is_addr(v) || (typeof v === 'string' && v.startsWith('#<') && v.endsWith('>'))
+  || (v != null && typeof v === 'object' && typeof v._receive === 'function');
 // A function value: the function, its address and its signature's tag beside it, under
 // \`Symbol.for\`'s mark; on the wire, its address (_bv_sorted).
 const _bvFn = (f, address, ty) => Object.defineProperty(f, Symbol.for('bv.fn'), { value: { address, ty } });

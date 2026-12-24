@@ -1016,6 +1016,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return `bv_object_rest(${genExpr(ctx, expr.source, typeEnv, sCtx)}, ${expr.skip}, [${expr.names.map(erlString).join(', ')}])`;
   }
 
+  if (expr.type === 'AsExpr' && expr.ask) {
+    const asked = erlAskAs(ctx, expr, typeEnv, sCtx);
+    return expr.desc === null ? asked : `bv_as(${asked}, ${erlAsDesc(expr.desc)}, ${erlString(typeText(expr.ty, ctx.depAliases))})`;
+  }
   if (expr.type === 'AsExpr') {
     const code = genExpr(ctx, expr.expr, typeEnv, sCtx);
     // A Blob, held as one (bv_blob_): its type says what it is, which its binary can't.
@@ -1522,6 +1526,28 @@ export function heldInstance(ctx, obj) {
   // An instance of the file's own class (\`class(…)\`): its process.
   if (heldTy(obj) === CLASS_SELF) return true;
   return !!ownClassNamed(ctx.actorInfo, classOfNullable(heldTy(obj)));
+}
+
+// An actor asked for a type (\`$as\`, src/as_check.js askedAs), its reply's one value, as an
+// expression: a child inlined here by its handler, an instance process by its pid, any other by
+// its address. 'either': asked when the value is an actor, else the value as it is. \`code\`: the
+// held value's code, where a branch names it itself.
+function erlAskAs(ctx, expr, typeEnv, sCtx, code = undefined) {
+  const h = expr.expr;
+  const t = erlString(typeText(expr.ty, ctx.depAliases));
+  const child = sCtx?.childActorRefs?.get(h.name);
+  if (child) {
+    const n = ctx.ephCounter++;
+    return `begin {ok, Eph_as_re_${n}_, _} = child_${child.toLowerCase()}_handle_op(<<"$as">>, #{<<"ty">> => <<"Type">>}, [${t}], <<"0">>, <<"__parent">>), hd(Eph_as_re_${n}_) end`;
+  }
+  const held = code ?? genExpr(ctx, h, typeEnv, sCtx);
+  if (expr.ask === 'actor' && heldHere(ctx, h)) return `bv_object_one(bv_object_pack(bv_inst_call_(${held}, <<"$as">>, {bv_arg, [${t}], <<"Type">>})))`;
+  const v = erlSendVars(ctx);
+  const send = (to) => `begin ${v.seq} = bv_next_seq_(), ${v.id} = integer_to_binary(${v.seq}), `
+    + `bv_put_request_(#{<<"id">> => ${v.id}, <<"op">> => [[${t}], <<"$as">>], <<"ty">> => <<"Type">>, <<"to">> => bv_to_addr_(${to})${erlFrom(ctx)}}), `
+    + `bv_object_one(bv_object_reply_(await_response_(${v.id}))) end`;
+  if (expr.ask === 'actor') return send(held);
+  return `begin ${v.addr} = ${held}, case bv_holds_actor_(${v.addr}) of true -> ${send(v.addr)}; false -> ${v.addr} end end`;
 }
 
 // A receiver holding an instance this body made or was given (heldInstance), called as one: a
@@ -2282,6 +2308,10 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
       return `self_send(${erlOp(e.callee.name)}, ${erlCallArgTyped(ctx, (e.args).map((a, i) => [a, args[i]]))})`;
     }
     // An `as` check reads the branch's own names.
+    if (e.type === 'AsExpr' && e.ask) {
+      const asked = erlAskAs(ctx, e, blockEnv, blockCtx, genInner(e.expr));
+      return e.desc === null ? asked : `bv_as(${asked}, ${erlAsDesc(e.desc)}, ${erlString(typeText(e.ty, ctx.depAliases))})`;
+    }
     if (e.type === 'AsExpr') {
       const isCall = e.expr.type === 'FunctionCallExpr' || e.expr.type === 'DotCallExpr' || e.expr.type === 'DotAccessExpr';
       const inner = genInner(e.expr);
@@ -2300,7 +2330,6 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
 
   const lines = [];
   let lastAssignVar = null;
-  const branchInstances = new Set();
 
   for (let si = 0; si < body.length; si++) {
     const s = body[si];
@@ -2322,18 +2351,12 @@ function genIfBlockBody(ctx, body, typeEnv, sCtx, unused = false) {
       innerRenames.set(s.name, renamed);
       if (typedBind(s) && bindTy(s) !== undefined) blockEnv.add(s.name);
       else blockEnv.delete(s.name);
-      // An instance this branch makes.
-      if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo?.has(s.value.callee.name)) branchInstances.add(s.name);
-      else branchInstances.delete(s.name);
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
         const args = s.value.args.map(a => genInner(a));
         lines.push(`${renamed} = bv_object_one(self_send(${erlOp(s.value.callee.name)}, ${erlCallArgTyped(ctx, (s.value.args).map((a, i) => [a, args[i]]))}), ${erlString(s.name)})`);
       } else if (s.value?.type === 'DotCallExpr') {
         // A message's reply, waited for, and its one value: as a body's bind takes it.
         lines.push(`${renamed} = bv_object_one(${genDotCallAwait(ctx, s.value, blockEnv, blockCtx)}, ${erlString(s.name)})`);
-      } else if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && (branchInstances.has(s.value.name) || heldHere(ctx, s.value))) {
-        // A typed bind from an instance: its projection to the type, as a body's bind.
-        lines.push(`${renamed} = bv_object_one(bv_object_pack(bv_inst_call_(${genInner(s.value)}, <<"$as">>, {bv_arg, [${erlString(typeText(bindTy(s), ctx.depAliases))}], <<"Type">>})))`);
       } else {
         lines.push(`${renamed} = ${genInner(s.value)}`);
       }

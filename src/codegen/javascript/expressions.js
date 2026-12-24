@@ -6,6 +6,7 @@ import { returnShapes, withTailReply, bodied } from '../../return_shapes.js';
 import { armOf, lambdaIdent, lambdaValue, valueAddressOf } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { sendTail, selfScope } from './send_from.js';
+import { sendFromOf } from '../send_scopes.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { isSendOperand } from '../send_operands.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -706,6 +707,15 @@ export function genExpr(ctx, expr) {
     return `/${expr.pattern}/${expr.flags}`;
   }
 
+  if (expr.type === 'AsExpr' && expr.ask) {
+    // An actor asked for the type, then its reply checked (src/as_check.js askedAs).
+    ctx.usesChildSend = true;
+    const held = genExpr(ctx, expr.expr);
+    const from = sendFromOf(expr);
+    const asked = (v) => `await this.#askAs(${v}, ${JSON.stringify(typeText(expr.ty, ctx.depAliases))}${from === undefined ? '' : `, ${JSON.stringify(from)}`})`;
+    const value = expr.ask === 'either' ? `await (async (_h) => (_bvHoldsActor(_h) ? ${asked('_h')} : _h))(${held})` : asked(held);
+    return expr.desc === null ? `(${value})` : `_bvAs(${value}, ${JSON.stringify(expr.desc)}, ${JSON.stringify(typeText(expr.ty, ctx.depAliases))})`;
+  }
   if (expr.type === 'AsExpr') {
     const inner = genExpr(ctx, expr.expr);
     const isCall = CALL_LIKE.has(expr.expr.type) || expr.expr.type === 'DotCallExpr' || expr.expr.type === 'DotAccessExpr';

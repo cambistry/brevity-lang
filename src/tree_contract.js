@@ -23,6 +23,11 @@ export const CONTRACT = {
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`).
   FunctionDecl: { replyTag: 'functions/function_types.test.js', sigTy: 'functions/function_types.test.js', valueTy: 'functions/function_types.test.js' },
+  // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
+  // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
+  AsExpr: { desc: 'types/held_actor_as.test.js', ask: 'types/held_actor_as.test.js' },
+  // A cell set from an own call: `soleValue`, the reply's one value is what the cell holds.
+  SetStatement: { soleValue: 'types/held_actor_as.test.js' },
 };
 
 // The fields front-end passes set on the tree that codegen reads, not in the contract: each read
@@ -48,8 +53,6 @@ export const UNCONTRACTED = {
   // What a call replies.
   forwardFields: 'one-answer-to-what-a-call-replies', replyShape: 'one-answer-to-what-a-call-replies',
   replyOrSelf: 'one-answer-to-what-a-call-replies',
-  // A typed bind of what may hold an actor: ask it, or check the value.
-  desc: 'a-typed-bind-of-a-held-actor-is-lowered-once', soleValue: 'a-typed-bind-of-a-held-actor-is-lowered-once',
 };
 for (const f of [
   'address', 'selector', 'blockParent', 'launched', 'hole', 'grantOf', 'remotes', 'ctxCell',

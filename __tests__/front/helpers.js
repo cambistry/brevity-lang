@@ -52,6 +52,13 @@ export function printContract(node) {
     // A declared function: its name, its reply's tag, its clause's type and its value's.
     case 'FunctionDecl':
       return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}`;
+    // An `as`: its type, the check's descriptor (null: none), and whether an actor is asked first
+    // (`asks actor`, or `asks either`: only if the value is one).
+    case 'AsExpr':
+      return `as ${show(node.ty)} ${JSON.stringify(node.desc)}${node.ask ? ` asks ${node.ask}` : ''}`;
+    // A cell set: its name, and `sole value` when the reply's one value is what it holds.
+    case 'SetStatement':
+      return `${node.name}${node.soleValue ? ' sole value' : ''}`;
     // A class: its cell's token, for a singleton's.
     case 'Actor':
       return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}`;

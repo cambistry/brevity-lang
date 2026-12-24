@@ -11,7 +11,6 @@ import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _plover_join as joinAddress } from '../plover_tokens.js';
 import { returnsOnlySelf } from '../../chains.js';
 import { argForParam } from '../../call_args.js';
-import { asDescriptor } from '../../as_check.js';
 import { bodyValue } from '../../type_infer.js';
 import { heldTy, rustNameTy, isTupleTy, bindTy } from '../../shape_holds.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
@@ -31,7 +30,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isPloverAddressed, rustPloverTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed } from './expressions.js';
+  isPloverAddressed, rustPloverTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed, rustAskAs } from './expressions.js';
 import { typedBind, untypedBind } from '../../ast.js';
 
 function genRustDefaultExpr(param, typeEnv) {
@@ -39,24 +38,6 @@ function genRustDefaultExpr(param, typeEnv) {
   const pt = envTypeOf(param) ?? inferLiteralType(param.defaultValue);
   if (pt === 'Text' && param.defaultValue?.type === 'StringLiteral') expr += '.to_string()';
   return expr;
-}
-
-// `typeName` is encoded.
-function genRustAsSend(varName, typeName, targetExpr, I, lines) {
-  lines.push(`${I}let ${varName}: ${rustType(typeName)} = {`);
-  lines.push(`${I}    let seq = self.send_seq.get();`);
-  lines.push(`${I}    self.send_seq.set(seq + 1);`);
-  lines.push(`${I}    let send_id = seq.to_string();`);
-  lines.push(`${I}    let mut send_msg = Map::new();`);
-  lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-  // \`$as\` takes the type as its arg, tagged \`Type\`.
-  lines.push(`${I}    send_msg.insert("op".to_string(), json!([["${typeText(typeName, G.ctx.depAliases)}"], "$as"])); send_msg.insert("ty".to_string(), json!("Type"));${rustFrom('send_msg')}`);
-  lines.push(`${I}    send_msg.insert("to".to_string(), json!(${targetExpr}));`);
-  lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
-  lines.push(`${I}    let _re = self.await_response(&send_id);`);
-  lines.push(`${I}    let _as_val: Value = if let Some(arr) = _re.as_array() { arr.first().cloned().unwrap_or(Value::Null) } else { Value::Null };`);
-  lines.push(`${I}    ${convertFromValue('_as_val', typeName)}`);
-  lines.push(`${I}};`);
 }
 
 // --- Extracted handlers for genRustTypedBind ---
@@ -71,73 +52,38 @@ function handleTypedBind_AsClause(s, typeEnv, I, lines) {
   return true;
 }
 
-// Branch 3: Dep service ref assign
-function handleTypedBind_DepServiceRef(s, I, lines) {
-  if (G.ctx.destructuredMembers?.has(s.value.name)) {
-    const { service, remote } = G.ctx.destructuredMembers.get(s.value.name);
-    const method = JSON.stringify(memberOp(remote));
-    const to = JSON.stringify(service);
-    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = {`);
-    lines.push(`${I}    let seq = self.send_seq.get();`);
-    lines.push(`${I}    self.send_seq.set(seq + 1);`);
-    lines.push(`${I}    let send_id = seq.to_string();`);
-    lines.push(`${I}    let mut send_msg = Map::new();`);
-    lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
-    lines.push(`${I}    send_msg.insert("op".to_string(), json!(${method}));${rustFrom('send_msg')}`);
-    lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
-    lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
-    lines.push(`${I}    let _re = self.await_response(&send_id);`);
-    lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take())${rustOne()}`, bindTy(s))}`);
-    lines.push(`${I}};`);
-    G.ctx.needsAwaitNew = true;
-    return true;
-  }
-  genRustAsSend(mintRustSsa(s.name), bindTy(s), `self.state.get("${stateKey(s.value.name)}").and_then(|v| v.as_str()).unwrap_or(${JSON.stringify(G.ctx.depAddress(s.value.name))})`, I, lines);
+// Branch 3: a destructured member's value, asked of its service by the remote op's name
+function handleTypedBind_MemberValue(s, I, lines) {
+  const { service, remote } = G.ctx.destructuredMembers.get(s.value.name);
+  const method = JSON.stringify(memberOp(remote));
+  const to = JSON.stringify(service);
+  lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = {`);
+  lines.push(`${I}    let seq = self.send_seq.get();`);
+  lines.push(`${I}    self.send_seq.set(seq + 1);`);
+  lines.push(`${I}    let send_id = seq.to_string();`);
+  lines.push(`${I}    let mut send_msg = Map::new();`);
+  lines.push(`${I}    send_msg.insert("id".to_string(), json!(send_id.clone()));`);
+  lines.push(`${I}    send_msg.insert("op".to_string(), json!(${method}));${rustFrom('send_msg')}`);
+  lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
+  lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
+  lines.push(`${I}    let _re = self.await_response(&send_id);`);
+  lines.push(`${I}    ${convertFromValue(`BvObject::tagged(&_re, self.last_self_ty.take())${rustOne()}`, bindTy(s))}`);
+  lines.push(`${I}};`);
   G.ctx.needsAwaitNew = true;
   return true;
 }
 
-// Branch 4: Child actor ref assign
-function handleTypedBind_ChildActorRef(s, sCtx, I, lines) {
-  const flat = sCtx.childActorRefs?.get(s.value.name);
-  const childCall = flat
-    ? `self.child_${flat.toLowerCase()}_dispatch("$as", &Value::Arg(Box::new(json!(["${typeText(bindTy(s), G.ctx.depAliases)}"])), Box::new(json!("Type"))), "", "__parent")`
-    : `self.${instDispatchAt(spawnedClassOf(s.value).toLowerCase(), rustSsaResolve(s.value.name))}"$as", &Value::Arg(Box::new(json!(["${typeText(bindTy(s), G.ctx.depAliases)}"])), Box::new(json!("Type"))), "", "__parent")`;
-  lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${convertFromValue(`bv_as_reply(${childCall}.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null))`, bindTy(s))};`);
-  return true;
-}
-
-// Branch 5: Remote actor var assign
-function handleTypedBind_RemoteInstanceVar(s, I, lines) {
-  genRustAsSend(mintRustSsa(s.name), bindTy(s), `self.state.get("${stateKey(s.value.name)}").and_then(|v| v.as_str()).unwrap_or("")`, I, lines);
-  G.ctx.needsAwaitNew = true;
-  return true;
-}
-
-// Branch 6: Local actor var assign. Nothing says what an untyped local holds: an
-// address is asked for the type, and a value (a slot of a reply) is checked here. To
-// \`Anything\` it's the value whatever it is.
-function handleTypedBind_LocalInstanceVar(s, I, lines) {
-  const src = rustSsaResolve(s.value.name);
-  if (bindTy(s) === 'Anything') {
-    lines.push(`${I}let ${mintRustSsa(s.name)}: Value = ${src}.clone();`);
-    return true;
-  }
-  const desc = asDescriptor(bindTy(s), G.ctx.typeDecls || new Map());
-  if (desc === null) {
-    genRustAsSend(mintRustSsa(s.name), bindTy(s), `${src}.as_str().unwrap_or("")`, I, lines);
-  } else {
-    const sent = [];
-    genRustAsSend('_as_sent', bindTy(s), `${src}.as_str().unwrap_or("")`, '', sent);
-    // An actor is asked for the type; any other value is checked here.
-    lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = if matches!(${src}, Value::Actor(..)) {`);
-    for (const l of sent) lines.push(`${I}    ${l}`);
-    lines.push(`${I}    _as_sent`);
-    lines.push(`${I}} else {`);
-    lines.push(`${I}    ${convertFromValue(`bv_as(&${src}, &json!(${JSON.stringify(desc)}), ${JSON.stringify(typeText(bindTy(s), G.ctx.depAliases))})`, bindTy(s))}`);
-    lines.push(`${I}};`);
-  }
-  G.ctx.needsAwaitNew = true;
+// A typed bind asking an actor for its type (rustAskAs), its reply, or the value, then checked.
+// \`bindName\`: the local it binds, where it isn't the body's next for the name (a block's).
+function handleTypedBind_AskAs(s, sCtx, I, lines, bindName = undefined) {
+  const a = s.value;
+  const t = bindTy(s);
+  const asked = rustAskAs(a, sCtx);
+  const checked = a.desc === null ? asked : `bv_as(&${asked}, &json!(${JSON.stringify(a.desc)}), ${JSON.stringify(typeText(t, G.ctx.depAliases))})`;
+  // Checked here, so not again as it's converted.
+  const strict = G.strictConvert;
+  G.strictConvert = false;
+  try { lines.push(`${I}let ${bindName ?? mintRustSsa(s.name)}: ${rustType(t)} = ${convertFromValue(checked, t)};`); } finally { G.strictConvert = strict; }
   return true;
 }
 
@@ -735,17 +681,13 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
             continue;
           }
         }
-        // An instance of a class here, bound typed (\`o = mkOne()\`, \`t Text = o\`): asked, as a body
-        // asks it (handleTypedBind_ChildActorRef).
-        const asked = typedBind(bs) && bs.value?.type === 'Identifier' && bindTy(bs) !== undefined && spawnedClassOf(bs.value);
-        if (asked && classNameOf(bindTy(bs)) !== asked) {
-          const call = `self.${instDispatchAt(asked.toLowerCase(), rustSsaResolve(bs.value.name))}"$as", &Value::Arg(Box::new(json!(["${typeText(bindTy(bs), G.ctx.depAliases)}"])), Box::new(json!("Type"))), "", "__parent")`;
-          blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bindTy(bs))} = ${convertFromValue(`bv_as_reply(${call}.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null))`, bindTy(bs))};`);
-        } else         if (typedBind(bs) && holdsAddress(substituteCaptures(bs.value, tracked.captures))) {
-          // The actor is asked from the function's scope, as the body's sends are.
+        if (typedBind(bs) && bs.value?.type === 'AsExpr' && bs.value.ask) {
+          // An actor asked, from the function's scope, as the body's sends are (handleTypedBind_AskAs).
           const saved = G.ctx.sendFrom;
           if (hasSendScope(bs)) G.ctx.sendFrom = sendFromOf(bs);
-          try { handleTypedBind_LocalInstanceVar(copyBind(bs, { value: substituteCaptures(bs.value, tracked.captures) }), `${I}    `, blockLines); } finally { G.ctx.sendFrom = saved; }
+          const value = Object.create(Object.getPrototypeOf(bs.value), Object.getOwnPropertyDescriptors(bs.value));
+          value.expr = substituteCaptures(bs.value.expr, tracked.captures);
+          try { handleTypedBind_AskAs(copyBind(bs, { value }), null, `${I}    `, blockLines, rustIdent(bs.name)); } finally { G.ctx.sendFrom = saved; }
         } else if (typedBind(bs)) {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
           if (isTupleTy(bindTy(bs)) && bsVal.type === 'FunctionCallExpr') {
@@ -1181,26 +1123,13 @@ function genRustTypedBindBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutab
         if (handleTypedBind_AsClause(s, typeEnv, I, lines)) return true;
       }
 
-      // Branch 3: dep service ref assign
-      if (bindTy(s) !== undefined && s.value?.type === 'Identifier' && G.ctx.serviceNames.has(s.value.name)) {
-        return handleTypedBind_DepServiceRef(s, I, lines);
+      // Branch 3: a destructured member's value, asked for
+      if (bindTy(s) !== undefined && s.value?.type === 'Identifier' && G.ctx.destructuredMembers?.has(s.value.name)) {
+        return handleTypedBind_MemberValue(s, I, lines);
       }
 
-      // Branch 4: child actor ref assign
-      if (bindTy(s) !== undefined && s.value?.type === 'Identifier' && (sCtx?.childActorRefs?.has(s.value.name)
-          || (!!spawnedClassOf(s.value) && spawnedClassOf(s.value) !== '__self__'))) {
-        return handleTypedBind_ChildActorRef(s, sCtx, I, lines);
-      }
-
-      // Branch 5: remote actor var assign
-      if (bindTy(s) !== undefined && s.value?.type === 'Identifier' && G.ctx.remoteInstanceVars?.has(s.value.name)) {
-        return handleTypedBind_RemoteInstanceVar(s, I, lines);
-      }
-
-      // Branch 6: local actor var assign
-      if (bindTy(s) !== undefined && s.value?.type === 'Identifier' && holdsAddress(s.value)) {
-        return handleTypedBind_LocalInstanceVar(s, I, lines);
-      }
+      // Branch 4: an actor asked for the type
+      if (s.value?.type === 'AsExpr' && s.value.ask) return handleTypedBind_AskAs(s, sCtx, I, lines);
 
       // Branch 6.5: Self() recursive spawn — allocate an instance in the
       // file class's self_instances pool, init at that id, bind the var to

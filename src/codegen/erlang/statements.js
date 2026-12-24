@@ -299,21 +299,6 @@ function genErlAsSend(ctx, varName, type, target, I, lines) {
   lines.push(`${I}${varName} = bv_object_one(bv_object_reply_(await_response_(${v.id}))),`);
 }
 
-// An \`as\` of a name that may hold an actor or a value (a param of \`Anything\`, an untyped one): an
-// actor (its process, or its address) is asked, as genErlAsSend does; any other value is bound
-// as it is. To \`Anything\` it's the value whatever it is.
-function genErlMaybeAsSend(ctx, varName, type, target, I, lines) {
-  if (type === 'Anything') { lines.push(`${I}${varName} = ${target},`); return; }
-  const asked = [];
-  genErlAsSend(ctx, 'AsRe_', type, target, `${I}        `, asked);
-  lines.push(`${I}${varName} = case bv_holds_actor_(${target}) of`);
-  lines.push(`${I}    true ->`);
-  lines.push(...asked.slice(0, -1));
-  lines.push(asked.at(-1).replace(/AsRe_ = (.*),$/, '$1;'));
-  lines.push(`${I}    false -> ${target}`);
-  lines.push(`${I}end,`);
-}
-
 function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines) {
   const calleeName = s.value.callee.name;
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
@@ -477,38 +462,6 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           lines.push(`${I}${varName} = bv_object_one(bv_object_reply_(await_response_(${v.id})), ${erlString(s.name)}),`);
           continue;
         }
-        genErlAsSend(ctx, varName, bindTy(s), erlString(ctx.depAddress(s.value.name)), I, lines);
-        continue;
-      }
-
-      // Typed assign from in-file child actor ref: n Integer = c → child dispatch [Type, as]
-      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && stmtCtx.childActorRefs?.has(s.value.name)) {
-        const actorName = stmtCtx.childActorRefs.get(s.value.name);
-        const prefix = `child_${actorName.toLowerCase()}`;
-        const n = ctx.ephCounter++;
-        lines.push(`${I}{ok, Eph_as_re_${n}_, _} = ${prefix}_handle_op(<<"$as">>, #{<<"ty">> => <<"Type">>}, [${erlString(typeText(bindTy(s), ctx.depAliases))}], <<"0">>, <<"__parent">>),`);
-        lines.push(`${I}${varName} = hd(Eph_as_re_${n}_),`);
-        continue;
-      }
-      // ...or from an instance process.
-      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && heldHere(ctx, s.value)) {
-        const pid = genExpr(ctx, { type: stmtCtx.refVars?.has(s.value.name) ? 'RefRead' : 'Identifier', name: s.value.name }, typeEnv, stmtCtx);
-        lines.push(`${I}${varName} = bv_object_one(bv_object_pack(bv_inst_call_(${pid}, <<"$as">>, {bv_arg, [${erlString(typeText(bindTy(s), ctx.depAliases))}], <<"Type">>}))),`);
-        continue;
-      }
-
-      // Typed assign from remote actor ref (state var): n Integer = s → send [Type, as]
-      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && ctx.remoteInstanceVars?.has(s.value.name)) {
-        const target = `get(${erlStateKey(ctx, s.value.name)})`;
-        genErlAsSend(ctx, varName, bindTy(s), target, I, lines);
-        continue;
-      }
-      // Typed assign from local actor ref (handler-scoped): n Integer = t → send [Type, as]
-      if (typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier' && holdsAddress(ctx, s.value)) {
-        const resolved = resolveSSAName(s.value.name, stmtIdx, ssaEnv);
-        const target = erlVarName(resolved);
-        genErlMaybeAsSend(ctx, varName, bindTy(s), target, I, lines);
-        continue;
       }
 
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.callee.name)) {

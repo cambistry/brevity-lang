@@ -4,7 +4,7 @@ import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
 import { heldTy, nameTy, captureTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { isFn, isList as isListEnc, isInstance } from '../../type_enc.js';
+import { isFn, isList as isListEnc } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, memberOp } from '../wire_labels.js';
 import { _plover_join as joinAddress } from '../plover_tokens.js';
@@ -485,36 +485,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
 }
 
 // A bind inside a branch or loop. A send waits for its reply, and a Tuple keeps it whole.
-// A typed bind of a name holding an actor (`n Integer = c`): the actor asked for the type
-// (`$as`); null for a bind of anything else.
-function actorAskedAs(ctx, s) {
-  if (!typedBind(s) || s.value?.type !== 'Identifier' || bindTy(s) === undefined) return null;
-  const varName = s.value.name;
-  const resolved = ctx.ssaScope?.get(varName) || varName;
-  const op = `[[${JSON.stringify(typeText(bindTy(s), ctx.depAliases))}], "$as"]`;
-  // A child: its projection to the type.
-  if (ctx.childActorVars?.has(varName)) {
-    const target = ctx.childActorVars.get(varName) ? `${resolved}.value` : resolved;
-    return `(await this.#childSend(${target}, ${op}, undefined, false, [['Type']]))[0]`;
-  }
-  // An instance of a class here, held in this process (`o = mkOne()`): asked as one made in place.
-  if (heldActorTyped(ctx, s.value) && ctx.actorNames?.has(classNameOf(nameTy(s.value)))) {
-    return `(await this.#childSend(${resolved}, ${op}, undefined, false, [['Type']]))[0]`;
-  }
-  // One the body made, or one whose type is an actor's (`f = mk()`, mk replying a `File`).
-  if (ctx.localInstanceVars?.has(varName) || heldActorTyped(ctx, s.value)) {
-    return `(await this.#send(${op}, ${resolved}${sendTail(s, "[['Type']]")}))[0]`;
-  }
-  if (ctx.remoteInstanceVars?.has(varName)) {
-    return `(await this.#send(${op}, this.#${stateKey(varName)}${sendTail(s, "[['Type']]")}))[0]`;
-  }
-  return null;
-}
-
 function branchBindValue(ctx, s) {
-  // A typed bind of a name holding an actor: asked, as a body's bind is.
-  const asked = actorAskedAs(ctx, s);
-  if (asked !== null) return asked;
   const code = genExpr(ctx, s.value);
   // The value is the send itself, not arithmetic on what sends gave back.
   if (/^this\.#(childSend|send)\(/.test(code)) {
@@ -789,14 +760,6 @@ function genDepConstructorAssign(ctx, s, emitBinding) {
   return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, toExpr, s.value)}`);
 }
 
-// A local whose type is an instance's, a class's here or a dependency's: it holds the actor's
-// address. Not a cell (read through its own field) or a child (sent to as one).
-function heldActorTyped(ctx, node) {
-  if (node?.type !== 'Identifier' || ctx.stateVarNames.has(node.name)) return false;
-  const t = nameTy(node);
-  return isInstance(t) || !!ctx.dependencyTypes?.has(t);
-}
-
 function genDepConstructorAsAssign(ctx, s, emitBinding) {
   const calleeName = s.value.callee.name;
   const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
@@ -827,18 +790,11 @@ export function genTypedBindStmt(ctx, s, emitBinding, indent, counters) {
       (s.value.callee.name === 'class' || ctx.actorNames.has(s.value.callee.name))) {
     return emitBinding(s.name, genExpr(ctx, s.value));
   }
-  // Typed assign from service dependency: n Integer = Counter → send [Type, as]
-  // For destructured members, route to the source service with the remote op name
-  if (s.value.type === 'Identifier' && ctx.serviceNames.has(s.value.name) && bindTy(s) !== undefined) {
-    if (ctx.destructuredMembers?.has(s.value.name)) {
-      const { service, remote } = ctx.destructuredMembers.get(s.value.name);
-      return emitBinding(s.name, `BvObject.one(BvObject.pack(await this.#send(${JSON.stringify(memberOp(remote))}, ${JSON.stringify(service)}${sendTail(s)})), ${JSON.stringify(s.name)})`);
-    }
-    const target = ctx.stateVarNames.has(s.value.name) ? `this.#${stateKey(s.value.name)}` : JSON.stringify(ctx.depAddress(s.value.name));
-    return emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(bindTy(s), ctx.depAliases))}], "$as"], ${target}${sendTail(s, "[['Type']]")}))[0]`);
+  // A destructured member's value: asked of its service, by the remote op's name.
+  if (s.value.type === 'Identifier' && ctx.destructuredMembers?.has(s.value.name) && bindTy(s) !== undefined) {
+    const { service, remote } = ctx.destructuredMembers.get(s.value.name);
+    return emitBinding(s.name, `BvObject.one(BvObject.pack(await this.#send(${JSON.stringify(memberOp(remote))}, ${JSON.stringify(service)}${sendTail(s)})), ${JSON.stringify(s.name)})`);
   }
-  const asked = actorAskedAs(ctx, s);
-  if (asked !== null) return emitBinding(s.name, asked);
   if (s.value.type === 'IfExpr') {
     const tmpVar = `_if${counters.ifIdx++}`;
     return (

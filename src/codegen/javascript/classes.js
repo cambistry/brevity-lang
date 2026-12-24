@@ -1627,6 +1627,14 @@ ${actor.spawnable ? `
     });
   }${(!mergedActor.name && ctx.actorNames.size > 0) || ctx.wrappedChildParams.size > 0 || ctx.usesChildSend ? `
 
+  // An actor asked for the type \`t\` (\`$as\`, src/as_check.js askedAs), its reply's one value: a
+  // child by its handle, any other by its address. \`from\`: the asking scope, as a send's.
+  async #askAs(held, t, from) {
+    const op = [[t], '$as'];
+    const r = _bv_is_addr(held) || typeof held === 'string' ? await this.#send(op, held, [['Type']], from) : await this.#childSend(held, op, undefined, false, [['Type']]);
+    return r[0];
+  }
+
   // \`scope\`: the calling scope, which the child's \`(:fr)\` reads.
   // \`named\`: whether the args' last value is the named ones; the message carries their tags.
   // \`tags\`: the args' tags, where their values don't say them (\`$as\`'s type).

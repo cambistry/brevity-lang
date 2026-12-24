@@ -1530,6 +1530,14 @@ ${subRegLines.join('\n')}
       default: throw new Error(`Unknown Math method: ${m}`);
     }
   }
+  if (expr.type === 'AsExpr' && expr.ask) {
+    const asked = rustAskAs(expr, eCtx);
+    const strict = G.strictConvert;
+    G.strictConvert = false;
+    try {
+      return convertFromValue(expr.desc === null ? asked : `bv_as(&${asked}, &json!(${JSON.stringify(expr.desc)}), ${JSON.stringify(typeText(expr.ty, G.ctx.depAliases))})`, expr.ty);
+    } finally { G.strictConvert = strict; }
+  }
   if (expr.type === 'AsExpr') {
     const strict = G.strictConvert;
     G.strictConvert = false;
@@ -2192,10 +2200,8 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
   const constructsDep = s.value?.type === 'FunctionCallExpr' && G.ctx.dependencyNames.has(s.value.callee?.name)
     && !G.ctx.destructuredMembers?.has(s.value.callee?.name);
   // An instance made here, or a typed bind from one (its projection), is the walk's too.
-  const enclosingNow = G.ctx.enclosingLocals;
   const constructsClass = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(s.value.callee.name);
-  const fromChild = typedBind(s) && bindTy(s) !== undefined && s.value?.type === 'Identifier'
-    && (enclosingNow?.childActorRefs?.has(s.value.name) || !!spawnedClassOf(s.value) || holdsAddress(s.value));
+  const fromChild = typedBind(s) && s.value?.type === 'AsExpr' && !!s.value.ask;
   // A call to an imported function (\`use :ping = S\`) is a request, which waits too.
   const callsImported = s.value?.type === 'FunctionCallExpr' && G.ctx.destructuredMembers?.has(s.value.callee?.name);
   // A bind typed as a class whose instances are spawned holds one: later calls on it are the instance's.
@@ -2767,6 +2773,38 @@ export function constructed(s, cls) {
 // The class of the pooled instance a local holds, by its binding's type (a construction, a call
 // replying one, a param of a class): '__self__' for one of the file's own (\`class(…)\`); null when
 // it holds none. A cell holding one is read through the actor (heldInstance).
+// An ask for a type (\`$as\`) sent to \`targetExpr\`, an address: its reply's one value, a Value.
+function rustAsSendValue(typeName, targetExpr) {
+  return `{ let seq = self.send_seq.get(); self.send_seq.set(seq + 1); let send_id = seq.to_string(); let mut send_msg = Map::new(); `
+    + `send_msg.insert("id".to_string(), json!(send_id.clone())); `
+    + `send_msg.insert("op".to_string(), json!([["${typeText(typeName, G.ctx.depAliases)}"], "$as"])); send_msg.insert("ty".to_string(), json!("Type"));${rustFrom('send_msg')} `
+    + `send_msg.insert("to".to_string(), json!(${targetExpr})); self.bv_send(Value::Object(send_msg)); `
+    + `let _re = self.await_response(&send_id); _re.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null) }`;
+}
+
+// An actor asked for a type (src/as_check.js askedAs), its reply's one value, a Value: a child by
+// its dispatch (a flat one, in \`sCtx\`'s locals), a cell holding an instance through the cell, a
+// dependency or a remote cell by its address, any other by the address it holds. 'either' asks
+// only an actor, and gives any other value as it is.
+export function rustAskAs(a, sCtx) {
+  const h = a.expr;
+  const t = a.ty;
+  const arg = `&Value::Arg(Box::new(json!(["${typeText(t, G.ctx.depAliases)}"])), Box::new(json!("Type")))`;
+  const first = (r) => `${r}.as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null)`;
+  const flat = sCtx?.childActorRefs?.get(h.name);
+  const cell = h.type === 'RefRead' ? heldInstance(h, h.name) : null;
+  const spawned = spawnedClassOf(h);
+  const src = rustSsaResolve(h.name);
+  G.ctx.needsAwaitNew = true;
+  if (flat) return `bv_as_reply(${first(`self.child_${flat.toLowerCase()}_dispatch("$as", ${arg}, "", "__parent")`)})`;
+  if (cell) return `bv_as_reply(${first(`self.${instDispatchAt(cell.t.toLowerCase(), cell.cell)}"$as", ${arg}, "", "__parent")`)})`;
+  if (spawned && spawned !== '__self__') return `bv_as_reply(${first(`self.${instDispatchAt(spawned.toLowerCase(), src)}"$as", ${arg}, "", "__parent")`)})`;
+  if (G.ctx.serviceNames.has(h.name)) return rustAsSendValue(t, `self.state.get("${stateKey(h.name)}").and_then(|v| v.as_str()).unwrap_or(${JSON.stringify(G.ctx.depAddress(h.name))})`);
+  if (G.ctx.remoteInstanceVars?.has(h.name)) return rustAsSendValue(t, `self.state.get("${stateKey(h.name)}").and_then(|v| v.as_str()).unwrap_or("")`);
+  const send = rustAsSendValue(t, `${src}.as_str().unwrap_or("")`);
+  return a.ask === 'either' ? `if matches!(${src}, Value::Actor(..)) { ${send} } else { ${src}.clone() }` : send;
+}
+
 export function spawnedClassOf(node) {
   if (node?.type !== 'Identifier' && node?.type !== 'RefRead') return null;
   const b = node.binding;
