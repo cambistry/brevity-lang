@@ -54,3 +54,27 @@ That ticket's decision 2 expected that after the tuple work a bind never holds a
 
 Merging the paths, this ticket says what a tuple bind's mark means ("decoded as its type", where
 its type is its slots'), or drops it.
+
+## Decisions (2026-12-23, in building it)
+
+1. **The mark goes, a tuple bind's included** (the default the ticket offered: dropped). A bind's
+   type is its binding's `ty`; `Assign.declared` says only that it was written. No front-end
+   pass guesses a target's representation (`typeUntypedBinds`, `INFERRED_BINDS` and
+   `checkTypedValues`' mark are gone from src/validate.js).
+2. **What `declared` decides, and nothing else:** a written type asks an actor's or an
+   instance's address for it (`$as`), on every target. An untyped bind of an address holds it.
+3. **A remote reply bound to a data type is checked as it** in the front end (src/as_check.js),
+   typed or not: `n = Svc.note()` with `note () -> (Text)` is lowered as `n Text = Svc.note()` is.
+   `isDataType` (src/type_enc.js) names a data type: a builtin or a term, not `Anything`, an
+   actor, a function or an instance.
+4. **Rust: a call whose reply's type isn't data, its type not written, binds the reply as it
+   came** (an instance, a forwarded tuple). That is rust's rendering of the bind's type, not a
+   second path.
+5. **Rust: whether code gives a `Value` is read off its node** (`givesValue`,
+   src/codegen/rust/types.js), never its text. What can't be read off the node's kind is recorded
+   on it where its code is made: a call converted at the site (`CONVERTED`), an instance's reply
+   taken to its one value (`ONE_TAKEN`), arithmetic on anything (`DYNAMIC_ARITH`).
+6. **Rust: one renderer of a bind's value** (`rustBindValue`), used by the branch, the lambda
+   body, the inlined body and the branch-bind sites. The body's dispatcher (`genRustTypedBind`)
+   keeps its statement-emitting arms (sends awaited, constructions, destructured replies), which
+   push lines a value can't hold; its generic arm reads `givesValue` too.
