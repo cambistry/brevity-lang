@@ -107,7 +107,8 @@ Filed: `extract-s-snapshot-pass-reads-cells-by-name` (To Do), the last name-base
 | an instance's closure handed to another actor, called by its root path | js 7 (the parked branch's gap) | 6 / 7, all |
 | two constructions replied out and called back at their addresses | last made | each its own, all |
 | a construction's call to itself (`:recur:g:1` after `recur(8)`) | n/a (no ids) | 7, all |
-| a never-made id, an id after a site capturing nothing, a capturing site's bare path | answered / last made | unhandled, all |
+| a never-made id, an id after a site capturing nothing | unhandled (no ids) | unhandled, all |
+| a capturing site's bare path | the last made | unhandled, all |
 | a closure capturing nothing replied (`#<:plain:g>`) | as is | the same, all |
 | a closure capturing only a cell replied (`#<:cellOnly:g>`), kept by two, cell then set | 12, 12 | the same, all |
 | inline lambdas in two branches given to two instances | 3, 5 | the same, all |
