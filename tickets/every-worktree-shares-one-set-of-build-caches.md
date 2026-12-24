@@ -13,3 +13,49 @@ Want: one place resolves the shared root, from code rather than by link: an untr
 Safety: the `w{N}` workspaces can be shared because every jest run holds the machine-wide test lock (`__tests__/test_lock.js`), which exists to guard them. `report:shapes` runs outside the lock in `wshapes` (`scripts/reply_shape_report.mjs:15`): it takes the lock, or keeps a workspace per checkout.
 
 Done when: a rust test run in a fresh worktree made by plain `git worktree add` uses the main checkout's `.cache/`, no worktree holds its own `rust/cache` or `rust/w*`, and existing worktrees' leftover copies are reported for deletion (not deleted unasked).
+
+## Done (2026-12-23)
+
+- `src/build_root.js`, the one place: `BUILD_ROOT` is the main checkout's `.cache/`, the main
+  checkout found from `git rev-parse --git-common-dir` (outside a git checkout, a copy's own
+  `.cache/`). `RUST_CACHE` is `.cache/rust/cache`; `workspaceOf(target, id)` is
+  `.cache/<target>/w<id>`.
+- Read from there: the rust tests' cache (`__tests__/rust-cache.js`), plover's kept builds
+  (`plover/kept_builds.mjs`, its entries' provenance mapped into the main checkout), both runners'
+  workspaces (`src/codegen/rust/index.js`, `src/codegen/erlang/index.js`) and `report:shapes`.
+- **Decision (a default, the ticket's second option):** a jest worker's workspace (a numeric id)
+  is every checkout's, guarded by the test lock. A runner outside jest takes no lock (a review's
+  probe, `report:shapes`), so its workspace is its checkout's own, in the shared root, named for
+  it (`wprobe-<8 hex of the checkout's path>`). The report doesn't take the lock.
+- A new rust workspace starts as a clone of `w1` (APFS copy-on-write), in the runner, for every
+  id. The report's own copy step is gone.
+- Erlang's router is copied into its workspace and compiled when its source differs, as the
+  runtime is. Before, the check was by mtime, so another checkout's router could have been taken
+  for this one's.
+- Gone: the `rust/cache` link, the `rust/w*` clones and the `rust/src/main.rs` copy, from
+  `kanban/branch.mjs` and `.claude/commands/work.md`; the same steps in `land-all.md`,
+  `review.md` and `memory/ticket_worktrees.md`. In `.gitignore`, `rust/w*/`, `rust/cache` (and
+  its comment) and `erlang/w*/` give way to `.cache/`. `memory/testing.md` names `.cache`.
+- `npm run builds:leftovers` (`scripts/build_leftovers.mjs`) lists for deletion, and deletes
+  nothing: each checkout's own `rust/cache`, `rust/w*` and `erlang/w*`, and any `.cache/`
+  workspace named for a checkout that's gone. Run here, it lists the main checkout's copies
+  (2.5 GB cache, 7 × ~100 MB workspaces; apparent sizes, clones share blocks), six worktrees'
+  and three other sessions' scratch trees.
+- Test: `__tests__/infra/build_root.test.js` builds a repo of its own: the root from its main
+  checkout and from a plain `git worktree add` worktree, a worker's workspace shared and a probe's
+  per checkout, and a copy outside git with its own root.
+- Seeded once on this station (not by code): the main checkout's `rust/cache` and `rust/w*`,
+  `erlang/w*` cloned into its `.cache/`, so the first run isn't cold. `main`'s own copies stay
+  until this lands; then `builds:leftovers` lists them. The other station has no `.cache/` until
+  its first run (cold dependency builds), or the same clone.
+
+### Probed
+
+| Shape | Result |
+|---|---|
+| a worktree made by plain `git worktree add --detach`, only `node_modules` linked: `self_as` on rust and erlang | 46 pass; built in the main checkout's `.cache/rust/w*`, `.cache/erlang/w*`; no `rust/cache`, `rust/w*` or `erlang/` in the worktree |
+| a probe runner (`workerId: 'probe'`) from the ticket's worktree, rust and erlang | `.cache/{rust,erlang}/wprobe-63eb3dcd`, rust seeded from `w1`; `{ op: { f: 4 }, ty: 'Integer' }` replies `re: 5, ty: 'Integer'` on both; the same probe on `main`'s code replies alike |
+| `npm run builds:leftovers` | lists the copies above, deletes nothing |
+
+Not probed: `report:shapes` end to end (it uses the runners' setup, probed above), and the other
+station.
