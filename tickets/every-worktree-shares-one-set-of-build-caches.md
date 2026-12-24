@@ -1,7 +1,6 @@
 ---
 created: 2026-12-23
-assigned: christohersmbp3
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/every-worktree-shares-one-set-of-build-caches
+commit: https://github.com/cambistry/brevity-lang/commit/f74163ecc7cf6d7be5c78360bb565db21d540254
 ---
 # Every worktree should share one set of build caches
 
