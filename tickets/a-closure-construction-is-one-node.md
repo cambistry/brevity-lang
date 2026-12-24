@@ -120,3 +120,12 @@ Filed: `extract-s-snapshot-pass-reads-cells-by-name` (To Do), the last name-base
 
 Not probed: a `$sub` to a capturing closure that reads a cell (filed before:
 `a-subscription-to-a-local-closure-is-not-replayed-when-a-cell-it-reads-changes`).
+
+## Accepted (review, 2026-12-24)
+
+The two departures confirmed: fields on `Function` (not a `Closure` wrapper), the overload's case
+left to its ticket. Follow-up: `js-a-closure-returned-by-a-local-function-isn-t-answered-when-called-back`
+(top of To Do). Lands before `rename-plover-to-wire`; conflicts with `every-bind-takes-one-path`,
+`the-front-end-types-once`, `one-answer-to-what-a-call-replies`,
+`a-typed-bind-of-a-held-actor-is-lowered-once` (mostly front helpers and contract lists: both
+sides' entries kept) and `rename-plover-to-wire`.
