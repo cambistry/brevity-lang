@@ -68,3 +68,50 @@ The last rename is the model: `rename-opre-host-and-other-opre-references-and-fi
 - **Test runs:** the full suite (the rename reaches every target's preamble), plus
   `test:wire` and `test:board`, and the board run through the host
   (`wire run kanban/bv .kanban --print`).
+
+## Blocked (2026-12-23)
+
+**The question:** `docs/Wire.md` is on `main` (e893c01dd, the user's draft, "decides whether it
+replaces PLOVER.md"). `docs/PLOVER.md` is the one file the branch leaves untouched, path and text.
+Every cite of `docs/PLOVER.md` elsewhere already reads `docs/Wire.md`, so either answer leaves the
+cites right. Which is it?
+1. **The draft replaces it:** `docs/PLOVER.md` deleted. (Leaning: the draft is the newer account,
+   around the envelope, in the decided `&` address form.)
+2. **The draft goes, `PLOVER.md` renamed over it:** its text renamed (Plover → Wire), as
+   `docs/Wire.md`.
+3. **Merged:** `PLOVER.md`'s sections the draft lacks moved into it, then (1).
+
+**Done on `t/rename-plover-to-wire`** (pushed):
+- 141 paths moved (`plover/` → `wire/`, `__tests__/plover/` → `__tests__/wire/`, `src/plover*.js`,
+  `src/codegen/plover_tokens.js`, the 20 `notes/plover-*.md`, fixtures' `plover.json`), and the
+  text of 274 files rewritten, case-sensitively: `plover` → `wire`, `Plover` → `Wire`, `PLOVER` →
+  `Wire`, a constant's `PLOVER_` → `WIRE_`. Kept: `kanban/landed`,
+  `notes/naming-opre-2026-12-16.md`, `docs/PLOVER.md`, and every ticket slug (one is cited, in
+  `notes/messaging-a-host-is-joining-2026-12-18.md`).
+- **Collisions, each renamed by what it does:** the address helpers on every target are `addr`
+  (`_addr_split`, `bv_addr_split_`, `bv_addr_split`; 27 names), since `bv_wire_split_` and
+  `bv_wire_split` are the payload splitters. A call node's `plover` field (its address and op)
+  is `wireCall`, since `wire` is already an address's field; the codegen allowlist's
+  `read:plover` is `read:wireCall`. Checked: no new name equals one in the tree but the plain
+  words, and lint shows nothing new.
+- `notes/naming-wire-2026-12-23.md`: the name and expansion, capitalisation, the CLI, Brevity's
+  relation to Wire, the outside names, the dormant packages, and the collision names. It
+  supersedes the name in the 2026-12-16 note.
+- Tests: front and js green (590 suites); wire 243 of 245 on the first run, the two (`callback`,
+  `lambda_to_reading_param`) setup timeouts while every rust build was cold (the rename changes
+  every program), both green alone (27). The board runs through the host:
+  `node wire/wire.mjs run kanban/bv .kanban --print`. The full suite is still to run, at readying.
+
+### Probed
+
+| Check | Result |
+|---|---|
+| every source the front and js tests compile (6,734), on js, erlang and rust: `main`'s output with the rename's substitution applied, against the branch's | 20,328 of 20,328 identical |
+| `wire` with no args | `usage: wire build … \| wire run …` |
+| the board through `wire run` | prints the board |
+
+**Next, once answered:** do the answer to `docs/PLOVER.md`; ready with `npm run test`
+(`test:wire` and `test:board` are in it). At review: file the follow-up for tickets in
+`.kanban/tickets/` that cite `plover` paths. Outside the repo after landing: `~/code/kulakanban`
+(not on this station) needs `wire/`; a stale ignored `.plover-build/` may be left in a checkout;
+no `.claude/settings.local.json` rule names `plover` here.
