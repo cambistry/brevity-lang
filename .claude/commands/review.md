@@ -61,9 +61,11 @@ lambda; bare, named and as a function's whole value; a typed name and an untyped
 
 ## The report
 
-Written for someone reading it cold, in this order:
+Written for someone reading it cold. It opens with the ticket's title and slug on a line of
+their own, as in: **The lowered tree carries each slot's wire tag**
+(`the-lowered-tree-carries-each-slot-s-wire-tag`). Then, in this order:
 
-1. **First line: the verdict's weight.** "Uncontroversial." when it is: the ticket's ask, done,
+1. **Next line: the verdict's weight.** "Uncontroversial." when it is: the ticket's ask, done,
    tested, nothing found. Otherwise what makes it not: "A regression.", "A rule to confirm.",
    "Half the ticket."
 2. **The ticket:** what was wrong or wanted, in two or three sentences, with the Brevity (and
