@@ -1,5 +1,7 @@
 ---
 created: 2026-12-23
+blocked: design
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rename-plover-to-wire
 ---
 # Rename Plover to Wire
 
