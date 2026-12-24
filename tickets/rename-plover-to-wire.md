@@ -118,3 +118,20 @@ The last rename is the model: `rename-opre-host-and-other-opre-references-and-fi
 Outside the repo after landing: `~/code/kulakanban` (not on this station) needs `wire/`; a stale
 ignored `.plover-build/` may be left in a checkout; no `.claude/settings.local.json` rule names
 `plover` here.
+
+## Landing order (review, 2026-12-24)
+
+Land it last of the Accepted tickets: it respells what each touches. Against each (merged with
+`origin/main` 2026-12-24):
+
+| Accepted | Conflicts with this branch | `plover` lines it adds |
+|---|---|---|
+| `an-untyped-rest-param-is-refused` | 2 | 1 |
+| `every-bind-takes-one-path` | 6 | 2 |
+| `the-front-end-types-once` | 0 | 0 |
+| `one-answer-to-what-a-call-replies` | 1 | 0 |
+| `the-receiver-lookups-still-matching-one-type` | 1 | 0 |
+
+Once they're on `main`: rebase onto it, resolve each conflict as `main`'s side with the rename's
+substitution applied, and rename the `plover` text they added (`git grep -i plover` finds only
+what Done lists). Any ticket accepted after this one lands before it too.
