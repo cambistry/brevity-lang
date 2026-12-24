@@ -39,3 +39,11 @@ else branch's named slot reads `null`:
 - `...t = if (c) pair() else other()` holds the branch's whole reply on every target.
 - The rust gap fixed in the front end's lowering where it can be, not by a rust patch of a shared rule.
 - A `front` test of the lowered form; one runtime test per target.
+
+## Covered
+
+By `a-destructure-of-an-if-of-calls-of-several-values-fails-at-run-time` (2026-12-24): an `if`
+held whole (`...t = if …`) is marked `tuple` as a destructure's source is (src/call_types.js
+markTupleIfs), and `@held` in its runtime test replies on every target. It closes with that one.
+The lambda case (`t.k`) is no form: a tuple has no accessors
+(notes/a-tuple-is-destructured-only-2026-12-24.md).

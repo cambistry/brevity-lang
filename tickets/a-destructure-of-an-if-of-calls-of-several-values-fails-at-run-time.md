@@ -28,80 +28,78 @@ neither: each branch's reply should be destructured as a call's is.
 - `x, y = if (c) pair() else other()` replies `7` on every target; typed slots too.
 - A branch replying another count than the destructure's slots is refused at compile, as a
   destructure of a call is.
-- A `front` test of the lowered form; one runtime test per target.
+- A `front` test of the `if`'s type and its refusals; one runtime test per target.
 
 ## Done
 
-- `lowerDestructuredIfs` (src/validate.js), first among validateProgram's lowerings: a destructure
-  whose source is an `if` every path of which gives a value destructures a call of a function whose
-  value is that `if`, each branch returning its value. In a function's body (a handler's, a
-  lambda's, a class's function's) the function is a local lambda, `__ifofN = () -> …`; in an
-  actor's body (a file's, a class's) it's the actor's own function, called from the held cell
-  (src/parser.js lowerBodyDestructures) and the destructure. Each branch's call runs once, its
-  slots typed as a call's are, its count and names checked as a call's are. No codegen changed.
-- An `if` with a path that gives no value (no `else`) isn't lowered: refused as on `main`.
-- A hold, `...t = if …`, isn't lowered: it takes nothing apart. Lowered, rust's inlined lambda
-  replies an `if` of tuples as one value (`core_types/tuple_held_reads` broke); filed with the
-  hold's own gap (`...t = if (c) pair() else …` fails on js and erlang, as on `main`).
-- The refusals name it as `the 'if'` (`called`/`written` in src/validate.js), never the minted
-  function: `Arity mismatch: the 'if' returns 2 positional values, and this destructure takes 3`.
-- After review (2026-12-24, the send-back's three points): a branch's writes and `return` stay its
-  function's. The `can't return` check (checkValueIfReturns) runs before the lowering, so a `return`
-  in a branch, of one value or two, is refused as on `main`. The minted function takes the writer's
-  mark of the function it's lowered in (`__ifof0!` in `@go!`), and is marked `ifOf`: src/effects.js
-  checks no name for it and says its branches' writes as the enclosing function's (`'@go' writes
-  (k <- …)`, never `__ifof`), in a function, a lambda, and an actor's body (its reach carrying the
-  first write's reason).
-- A writer's call of several values forwards whole from a function (src/as_check.js `ownForward`):
-  `f! = () -> { return step!() }` then `x, y = f!()` replied one value on js and rust (`main` too);
-  a writer replying no values, or the actor, still forwards nothing.
-- Tests: `__tests__/front/destructure/if_sources.test.js` (the lowered form, in a function and a
-  file's body; the count and name refusals), `__tests__/destructure/if_sources.test.js` (each
-  target: both branches, typed and untyped slots, braced and else-if branches, named slots, a
-  file's body and a class's).
-- Filed: `a-class-calling-a-writer-in-its-body-is-not-said-to-write-while-constructing` (on `main`),
-  `a-hold-of-an-if-of-calls-of-several-values-fails-at-run-time`,
-  `a-lambda-whose-value-is-a-tuple-replies-one-value`,
-  `a-function-returning-an-if-of-differing-counts-is-said-to-return-one-value` (both on `main`).
+No lowering: the `if` stays in its function, its branches as written.
+
+- **Type** (src/typing.js, already on `main`): `ifValue` joins branches of whole replies, so
+  `if (c) pair() else other()` is `(Integer, Integer)`, and branches of different shapes a union
+  of them. New: a destructure of a union of shapes (`destructure`, `slotsOf`) types each name by
+  its slot in each shape, joined; a name some shape lacks has none. That also types `:a, :b = f()`
+  of a function whose returns differ in shape (`(a, b)` and `(a, b, c)`), `'a' needs a type` on
+  `main`.
+- **Checks** (src/validate.js `checkTypedValues`, `ifSlots`): the destructure's count and names
+  against each branch's reply, as `checkPositionalCount` and `checkNamedReturns` check a call's
+  paths, and for a file's or a class's destructure through the cell holding the `if`
+  (src/parser.js lowerBodyDestructures). `Arity mismatch: a branch of the if gives 2 positional
+  values, and this destructure takes 3`; `Cannot destructure 'q' from the if: a branch gives no
+  named 'q'`. A branch that returns and a writing branch keep `main`'s refusals.
+- **Tree** (src/call_types.js `markTupleIfs`, src/tree_contract.js `IfExpr.tuple`): an `if` held
+  or taken apart (a destructure's source, a bind's or a cell's value) whose type is a shape of
+  several or named values, or a union with one, is marked `tuple`, its nested `if`s too. Printed
+  by `printContract` (`if (Integer, Integer) tuple`).
+- **Codegen reads `tuple`** and decides nothing: js `genIfChain`/`genIfBlockStatements` emit a
+  branch's value whole (`genWholeValue`), and a destructure makes the `if` once
+  (`destructureSource`); erlang `genIfExpr`/`genIfBranch`/`genIfBlockBody` leave off
+  `bv_object_one`; rust takes an enclosing actor's call (`wholeReply`, in the existing
+  `outerFnCall` arm) and an instance's reply (`rustBranchValue`) whole, and holds the `if` once
+  (`genRustDestructureAssignBody`).
+- **The hold** (`a-hold-of-an-if-of-calls-of-several-values-fails-at-run-time`, `...t = if …`):
+  covered. The bind's value is marked as a destructure's source is; `@held` in the runtime test
+  replies on every target. It closes with this one. Its second case, a lambda's returned `if` of
+  tuples read by an accessor (`t.k`), is no form: a tuple has no accessors
+  (notes/a-tuple-is-destructured-only-2026-12-24.md).
+- Tests: `__tests__/destructure/if_sources.test.js` (every target: handler, typed, braced and
+  else-if branches, named, the hold, an instance's call, a rest over different counts, names over
+  different shapes, a call's too, file and class bodies, writing branches in a writer, a lambda,
+  a file and a class); `__tests__/front/destructure/if_sources.test.js` (the `if`'s type and
+  mark, slots across shapes, each refusal); `__tests__/front/contract.test.js` (`IfExpr.tuple`).
 
 ### Probed
 
-Each shape `x, y = if (…) … else …` run (js, erlang, rust), `main` | branch. ✓ the right reply.
+Each shape as `@go`'s reply; `main` from a scratch worktree of e747bed7f. ✓ right reply, ✕ wrong
+reply or `ex`.
 
-| Shape | js | erlang | rust |
-|---|---|---|---|
-| handler, untyped slots | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| file's body (cells) | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| file's body, named slots | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| class's body (cells) | ✕ \| ✓ | ✕ \| ✓ | ✕ \| ✓ |
-| class's function | ✕ \| ✓ | ✕ \| ✓ | ✕ \| ✓ |
-| in a lambda's body | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| in a guard (`if … { …; return x + y }`) | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| branches calling with args | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| a branch calling on an instance (`b.two()`) | ✕ \| ✓ | ✕ \| ✓ | ✕ \| ✓ |
-| named slots `:a, :b` | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| typed named slots | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| typed slots, else-if chain | ✕ \| ✓ | ✕ \| ✓ | ✓ \| ✓ |
-| a branch a tuple `(5, 6)` | ✓ \| ✓ | ✓ \| ✓ | ✓ \| ✓ |
-| `f = () -> (5, 6)`, `x, y = f()` (no `if`) | ✕ \| ✕ | ✓ \| ✓ | ✕ \| ✕ (filed) |
-| hold `...t = if (c) pair() else pair()` (not lowered) | ✕ \| ✕ | ✕ \| ✕ | ✓ \| ✓ (filed) |
-| hold `...t = if (c) (1, k: "a") else (2, k: "b")` | ✓ \| ✓ | ✓ \| ✓ | ✓ \| ✓ |
-| `@go!`: a branch calling a writer, `x, y = if (c) step!() else pair()` | ✕ \| ✓ | ✕ \| ✓ | ✕ (`re: 5`) \| ✓ |
-| `@w!`: a branch setting a cell | not run \| ✓ | not run \| ✓ | not run \| ✓ |
-| a writer lambda's body, a branch calling a writer | not run \| ✓ | not run \| ✓ | not run \| ✓ |
-| `f! = () -> { return step!() }`, `x, y = f!()` (no `if`) | ✕ \| ✓ | ✓ \| ✓ | ✕ \| ✓ |
-| file's body, a branch calling a writer; `Box!`'s; `Own`'s, setting its cell (one script) | ✕ \| ✓ | ✕ (timeout) \| ✓ | ✕ \| ✓ |
-| non-`!` `Box`'s body calling the file's writer, `if` or not | refused wrongly, both (filed) | | |
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| handler `x, y = if … pair() else other()` | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| file body, typed names | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| class's function | ✕ | ✕ | ✕ | ✓ | ✓ | ✓ |
+| class body | ✕ | ✕ | ✕ | ✓ | ✓ | ✓ |
+| lambda | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| guard (`if m > 0 { x, y = if … ; return … }`) | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| branches with args (`twice(m)`) | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| an instance's call, else branch (`b.two()`) | ✕ | ✕ | ✕ | ✓ | ✓ | ✓ |
+| an instance's call, then branch | not run | not run | not run | ✓ | ✓ | ✓ |
+| named (`:a, :b`), untyped and typed | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| file body, named | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| else-if, typed | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| a branch that's a tuple (`(5, 6)`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| the hold (`...t = if …; x, y = t`) | ✕ | ✕ | ✓ | ✓ | ✓ | ✓ |
+| rest over 2 and 3 values (`x, ... = if …`) | not run | not run | not run | ✓ | ✓ | ✓ |
+| names over `(a, b)` and `(a, b, c)` | compile error | compile error | compile error | ✓ | ✓ | ✓ |
+| a call whose returns differ so | compile error | compile error | compile error | ✓ | ✓ | ✓ |
+| writing branches (writer, cell set, lambda, file, class) | runtime test | | | ✓ | ✓ | ✓ |
+| `f = () -> (5, 6); x, y = f()` (no `if`) | ✕ | ✓ | ✕ | ✕ | ✓ | ✕ |
 
-Compile, front end (no target decides it): more names than the `if` replies, a branch of one
-value, a name no path replies (each in a function and a file's body), branches of 2 and 3 values:
-refused on the branch, naming the `if`; on `main` each said `'y' needs a type`. No `else`: refused
-on both. A `return` in a branch (`return 0`, `return 5, 6`): `can't return`, on `main` and the
-branch. A writing branch in a handler that isn't a writer: `'@go' writes (step!(…))` / `(k <- …)`,
-on both. `main`'s "not run": its script failed at an earlier step. Not probed: a destructure of an `if` in a guard's condition or as an arg (not a
-destructure); the deferred path (a branch calling a service), as `main` has no destructure of an
-`if` of service calls either; a branch's side effect run once (a function that writes replies
-nothing), shown by the lowered form instead: one call, destructured.
+The last is `a-lambda-whose-value-is-a-tuple-replies-one-value` (To Do), the same on both. Each
+refusal (more names, fewer, a branch of one value, no `else`, a name a branch lacks, a branch that
+returns, a writing branch in a non-writer) compiled on the branch: refused, as the front test
+holds. Not probed: the deferred path (a branch calling a service): no destructure of a service's
+reply in an `if` exists on `main` to compare; an `if` as a function's whole value
+(`a-function-returning-an-if-of-differing-counts-is-said-to-return-one-value`, To Do).
 
 ## Sent back from review (2026-12-24, second)
 
