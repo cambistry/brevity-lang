@@ -40,3 +40,18 @@ broke 340 rust tests in 16 files, mostly `E0308`; js and erlang one each.
 - The rule this ticket lowers is tested in `front`, against the tree's contract.
 - Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
   built from source.
+
+## From `codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding`'s review (2026-12-23)
+
+That ticket's decision 2 expected that after the tuple work a bind never holds a tuple, so the
+"tuple written out" case would leave the mark and the bind paths' tuple branches would go. But
+`...t = v` stays a bind holding a tuple (notes/tuple-is-no-type-2026-12-23.md), so:
+
+- Tuple binds carry `Assign.decoded`: `...p0 = (a: 1, b: "x")` prints
+  `p0 (a: Integer, b: Text) decoded` (`__tests__/front/bind.test.js`), as do `__tuple_slot1` and
+  `__built_object1`. On `main` before it, the same binds carried `typeInferred`.
+- The whole-or-one branches remain, 28 in codegen, as `isTupleTy(bindTy(s))` /
+  `holdsTuple(s)`.
+
+Merging the paths, this ticket says what a tuple bind's mark means ("decoded as its type", where
+its type is its slots'), or drops it.
