@@ -68,3 +68,20 @@ The front end settles part: `outerFnCall`/`outerLevel`, `inheritedCall`, `call.p
 Next: write the decisions into a note (codegen-decides-nothing's call rule), then lower `to` in a
 pass after `as_check`, contract its fields, and remove the name sets listed above, one target at
 a time.
+
+## From `the-receiver-lookups-still-matching-one-type`'s review (2026-12-24)
+
+That ticket (its decision 1) left the codegen copies of a receiver's class to this one: each
+matches one type exactly, so a union (`b Box | Bin`) or a nullable (`b Box | null`) receiver gets
+no class there. Most aren't on the allowlist under their own names:
+
+- js: `childActorVars` (src/codegen/javascript/statements.js), `ofClass` (expressions.js).
+- rust: `classParams`/`classParamsOf` (a param of a union is held as an actor, sent to by
+  `bv_held_send`, not called on its class), `selfSpawnedRefs` binds, `isStateChildCall` (a copy of
+  `heldInstance`'s cell part).
+- erlang: `classParams`, the cell check at expressions.js (`genErlRefCellSelfDispatch`'s caller:
+  `classNameOf`, no null), `selfSpawnedRefs` (a Set, no class), and `selfSpawnedClassMap`, written
+  and never made (dead).
+
+Each reads the receiver's class from the lowered tree, as the front end now finds it through
+`receiverClassesBy` (src/receiver_classes.js): a union's each class, null dropped.
