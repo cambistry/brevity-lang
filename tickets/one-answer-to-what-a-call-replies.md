@@ -117,36 +117,68 @@ run = (f Function) -> { return f() }
 - Its end-to-end tests narrowed to rendering cases: one per node kind and field value, per target,
   built from source. A shape that only re-checks the rule in a target is dropped once `front` holds it.
 
-## Blocked (2026-12-23)
+## Decisions (2026-12-24)
 
-Waits on `ty-is-the-one-type-field` (in Review). That branch rewrites the code this one changes:
-it moves `fnSignatureForm`/`fnValueForm` to the front end (src/fn_forms.js), adds `replyTag`,
-`sigTy` and `valueTy` on each declared function (src/carried_ty.js), and changes every codegen
-type read in the files holding this ticket's allowlist places. Started from `main`, the two would
-rewrite the same code apart.
+- The one answer is the typer's (notes/typed-tree-one-typer-2026-12-12.md decision 1): each
+  function's `replyTy`, its values, and `repliesSelf`, whether a path replies the actor itself (a
+  writer's `return self`, or a call of its own that may, forwarded). A writer's self is kept out
+  of `replyTy` so a function's reply and its signature's `re` are the same; a call's `ty` still
+  joins `Actor` in, as before. A call of such a function is marked `repliesSelf` too.
+- `replyShape`, `replyOrSelf` and `forwardFields` are read from that answer in the front end and
+  enter the tree's contract (src/tree_contract.js), each with a `front` test.
 
-Survey done (2026-12-23, `main` e893c01dd, js/erlang/rust compiled and run):
-- Every shape in the tables above replies right on every target: a method's, a handler lambda's
-  and a recursive function's forward destructured, each returned `if` of several-value calls, the
-  lambda-local cases, `run(&w)`. Two remain:
-  - `v Integer = if (n == 0) pair() else other()` compiles. JS and Erlang refuse it at run time
-    (`'v': the destructure got 2 values for 1`); Rust fails to build (E0308). Want: refused at
-    compile time with the one-value message.
-  - `l = (m Integer) -> { return if (m == 0) pair() else other() }`, `x Integer, y Integer = l(n)`:
-    Rust doesn't compile it ("An if block can't hold a Return statement"); JS and Erlang reply 3.
-- Scope taken (notes/typed-tree-one-typer-2026-12-12.md decision 1; notes/codegen-decides-nothing-2026-12-22.md §8):
-  the one answer is the typer's (src/typing.js). A call's reply is its node's `ty`, a forwarded
-  reply's the forwarded call's, a lambda's its `ty`. This ticket's askers read it:
-  - validate's: `oneReplyShape`, both `several`s (`lowerReturnedIfs` and the bind's),
-    `forwardFrom`, `callReturns`;
-  - call_types.js `markReplyShapes` (`replyShape`, `replyOrSelf`) and `markForwardedFields`
-    (`forwardFields`), and `ownCallShapes` (return_shapes.js) through as_check and call_types.
-  - Codegen's 30 allowlist places under this ticket: `replyShape`, `replyOrSelf` and
-    `forwardFields` reads (js classes/expressions/statements, erlang expressions/program/statements,
-    rust expressions/statements), `returnShapes` in `genLambdaAwareFnArg` and `erlEachCall`, and
-    `fnSignatureForm`'s `replyTy`.
-  - The front end's other typers stay `the-front-end-types-once`'s.
+## Done
 
-Next, once it lands: branch from `main`, read the typer's call `ty` for a call of several values
-(a tuple of slots) and a writer's (`self` in its `re`), and move each asker above onto it, one
-at a time, gating generated code per target as `ty-is-the-one-type-field` did.
+- src/typing.js: `replyTy` (self-free) and `repliesSelf` on each function walked; a call of one
+  that may reply the actor is `repliesSelf`, its values besides kept for a function forwarding it.
+- src/return_shapes.js `typedReplyShapes(fns)`: the typer's answer in `returnShapes`' shape. Every
+  asker reads it: validate's `oneReplyShape`, `lowerReturnedIfs`' `several`, `callReturns` (its
+  `forwardFrom` gone); as_check's `ownForward` (`ownCallShapes` gone). `returnShapes` keeps no
+  `forward` param.
+- src/call_types.js: `markReplyShapes` from `replyTy`/`repliesSelf`, on own calls, a lambda local's
+  call, a `FnRef`, and a lambda given to what calls it (`Function`); `markForwardedReplies` from
+  the forwarded call's `ty` alone (its class lookups gone).
+- src/fn_forms.js: a signature's `re` is the function's `replyTy`.
+- Codegen: `genLambdaAwareFnArg` (js) and `erlEachCall` (erlang) read the lambda's `replyShape` /
+  `replyOrSelf`, not `returnShapes`. No allowlist place is left under this ticket.
+- The two remaining shapes:
+  - `v Integer = if (n == 0) pair() else other()` (and untyped, and in a class's function, a
+    lambda, at file level, from a guard): refused, "'pair()' replies 2 values, and this takes one
+    value" (validate `checkTypedValues`: an `if`'s branches each asked).
+  - Rust, a lambda local's `return if (m == 0) pair() else other()`, destructured: the inliner gives
+    each branch's reply (src/codegen/rust/statements.js).
+- Found on the way, on `main` too: a lambda local whose last value is `if (m == 0) pair() else
+  other()` (no `return`), destructured, failed on every target (js and Erlang took one value, Rust
+  E0308). `lowerReturnedIfs` lowers it as it lowers `return if`.
+- On the way: a `&Text` reply passed to a `&Text` param, or a class's read-only one, is taken
+  (validate `takesLive`); `checkTypeValueSpreads` runs before the bodies' checks, so `...a` of a
+  type's value in a reply keeps its own message.
+- Tests: `__tests__/front/functions/call_replies.test.js` (each field, each kind of call);
+  `front/functions/forwarded_reply.test.js` (the refusals); `functions/forwarded_reply.test.js` (the
+  ticket's three cases and both lambda-local `if`s, every target); `front/contract.test.js`.
+- Gate: generated code of 4055 corpus sources (js, erlang, rust) identical to `main` f74163ecc,
+  but for lambdas given to a List function: those now read one value as it comes where the typer
+  says one, and a writer lambda reads its reply as Erlang did.
+- Follow-up: `every-function-the-typer-gives-a-reply` (top of To Do): functions made after the
+  typer (`new@Pub`, `__clauses0`) and a few it leaves unwalked have no `replyTy`, so
+  `fnSignatureForm` and `typedReplyShapes` keep a `returnShapes` fallback for them.
+
+### Probed
+
+`main` f74163ecc beside the branch; js, erlang, rust run unless marked.
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| `x, y = kBoth.both()` (method forwarding `pair()`) | 3 | 3 | 3 | 3 | 3 | 3 |
+| `g = () -> { return pair() }`, `x, y = g()` | 3 | 3 | 3 | 3 | 3 | 3 |
+| recursive `recur(2)` forwarding `pair()`, destructured | 3 | 3 | 3 | 3 | 3 | 3 |
+| lambda local `return if (m == 0) pair() else other()`, destructured | 3 / 7 | 3 / 7 | build fails ("An if block can't hold a Return statement") | 3 / 7 | 3 / 7 | 3 / 7 |
+| lambda local `-> if (m == 0) pair() else other()`, destructured | error | error | E0308 | 3 / 7 | 3 / 7 | 3 / 7 |
+| `v Integer = if (n == 0) pair() else other()` (compiled) | compiles | compiles | compiles | refused | refused | refused |
+| the same untyped; in a class's function; in a lambda; at file level; from a guard (compiled) | compiles | compiles | compiles | refused | refused | refused |
+| `v Integer = if (n == 0) one() else 2`; `a, b = if (n == 0) pair() else other()` (compiled) | compiles | compiles | compiles | compiles | compiles | compiles |
+| every other shape in this ticket's tables (`forwarded_reply.test.js`, 13 steps of shapes) | — | — | — | pass | pass | pass |
+
+Not probed: a call on an instance (`DotCallExpr`) gets no `replyShape` (codegen reads none there);
+the matrix (`report:shapes`) was not rerun: generated code is unchanged but for the lambdas the
+Gate names, and the full suite runs.
