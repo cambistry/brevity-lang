@@ -943,6 +943,68 @@ function checkWrittenTupleBinds(ast) {
   for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
 }
 
+// A tuple's slot holds one value, never a tuple (notes/tuples-don-t-nest-2026-12-24.md): a tuple
+// written, or a name holding one, as a slot's value, positional or named, is refused wherever a
+// tuple is structured: a reply, a tuple written out, a call's args, a type's construction. A
+// tuple standing alone as the whole of one (\`return t\`, \`f(t)\`) is that tuple, and stays.
+function refuseTupleSlots(ast) {
+  const MADE = new Set(['ObjectConstructor', 'ObjectLiteral']);
+  // An overload's tuple of functions (\`(&f, &g)\`, the empty \`()\`) is a function's value
+  // (notes/overloads-are-tuples-2026-12-15.md), not a tuple a slot can't hold.
+  const overload = (t) => Array.isArray(t) && entrySlots(t).every(sl => isFn(sl.typeEnc));
+  // A name bound, untyped, to a call is refused where it's bound, by what the call replies.
+  const boundToCall = (b) => undeclaredBind(b?.decl) && ['FunctionCallExpr', 'DotCallExpr'].includes(b.decl.value?.type);
+  // A value that's a tuple: one written (\`(1, a: 3)\`), or a name of a tuple's type.
+  const tupleOf = (e) => {
+    if (e?.type === 'ParenExpr') return tupleOf(e.expr);
+    if (MADE.has(e?.type)) { const t = literalShape(e); return t !== undefined && overload(t) ? null : t ?? '…'; }
+    if ((e?.type !== 'Identifier' && e?.type !== 'RefRead') || boundToCall(e.binding)) return null;
+    const t = e.ty ?? e.binding?.ty;
+    return isShapeEnc(t) && !overload(t) ? t : null;
+  };
+  const refuse = (slot, e) => {
+    const t = tupleOf(e);
+    if (t === null) return;
+    const what = t === '…' ? 'a tuple' : `a tuple, ${show(t)}`;
+    const line = (e.loc ?? slot.loc)?.line;
+    throw new Error(`${slot.label} holds ${what}: a tuple's slot holds one value, never a tuple${line ? ` (line ${line})` : ''}`);
+  };
+  // Each slot of a structuring: its value, and how it's named. A sole positional one is the
+  // whole, not a slot.
+  const slots = (entries) => {
+    const live = entries.filter(x => !x.spread);
+    if (live.length === 1 && live[0].positional && entries.length === 1) return;
+    let at = 0;
+    for (const x of live) {
+      const label = x.positional ? `Slot ${++at}` : `Slot '${x.key}'`;
+      refuse({ label, loc: x.loc }, x.expr);
+    }
+  };
+  // A field or an arg written \`k: v\` (a \`key\`, its \`value\` or \`expr\`), \`:k\` (a name read), or
+  // positional.
+  const entry = (f) => ({
+    positional: f.positional === true || (f.positional === undefined && f.key === undefined && f.sigil === undefined),
+    key: f.key ?? f.name ?? f.sigil,
+    expr: f.expr ?? f.value ?? (f.binding ? { type: 'Identifier', name: f.name, binding: f.binding, loc: f.loc } : undefined),
+    spread: !!f.spread,
+    loc: f.loc,
+  });
+  const ofFields = (fields) => (fields || []).map(entry);
+  const ofArgs = (args) => (args || []).flatMap(a => (a?.type === 'NamedArgsBag'
+    ? Object.entries(a.fields || {}).map(([key, expr]) => ({ positional: false, key, expr, loc: expr?.loc }))
+    : a && typeof a === 'object' && !a.type ? [entry(a)]
+      : [{ positional: true, expr: a, spread: a?.type === 'SpreadExpr', loc: a?.loc }]));
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'Reply' || n.type === 'Return') slots(ofFields(n.fields));
+    if (MADE.has(n.type)) slots(ofArgs(n.args));
+    if (n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr' || n.type === 'TypeConstruction') slots(ofArgs(n.args));
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && v && typeof v === 'object') walk(v);
+  };
+  for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
+}
+
 // A tuple given as an arg spreads into the call's args by standing there (notes/tuple-is-no-type-2026-12-23.md):
 // `f(t)`, `t` holding `(1, k: "a")`, is `f(t[0], k: t["k"])`, each slot read typed as it is.
 function spreadTupleArgs(ast) {
@@ -1454,6 +1516,7 @@ function validateProgram(ast, options = {}) {
   typeFileActorBindings(ast);
   const untyped = typeProgram(ast, remotesParsed, options.remotes);
   retypeFnValues();
+  refuseTupleSlots(ast);
   spreadTupleArgs(ast);
   checkConditions(ast);
 
