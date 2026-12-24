@@ -87,3 +87,40 @@ sent back for growing it).
 
 Not probed: a class's function giving `over` a function param (the index wrap is per node, not
 per place); Rust `over` statement of a param (the expression path is).
+
+## Sent back from review (2026-12-23)
+
+1. **A `&f`'s arm is decided per target, and Rust is left wrong.** `boundToLambda` (src/names.js)
+   chooses between a local lambda and a function value in the JS and Erlang codegens, each on its
+   own (memory/compiler.md: an address's arm is a shared rule). Rust has no such check:
+   ```brevity
+   @shadow = {
+     g = (t Text) -> Text.size(t)
+     return List.map([&larger], (g) -> List.sort([1, 3], &g))
+   }
+   ```
+   | | `main` | branch js | branch erlang | branch rust |
+   |---|---|---|---|---|
+   | `shadow` | `'g' is not defined` | `[3, 1]` | `[3, 1]` | `ex: as Text: got Integer` |
+2. **Sorting by a file constant now compiles, then fails on every target.**
+   ```brevity
+   larger = (a Integer, b Integer) -> a > b
+   fc (Integer, Integer) -> (Boolean) = &larger
+   @cell = { return List.sort([2, 8], &fc) }
+   ```
+   `main`: `'fc' is not defined` (wrong too). Branch: JS `ex: error`, Erlang doesn't compile
+   (`syntax error before: '('`), Rust doesn't build (``cannot find value `fc` in this scope``).
+3. **Conflicts with `ty-is-the-one-type-field`** (accepted, to land first) in
+   src/codegen/javascript/expressions.js and src/codegen/erlang/expressions.js.
+
+The same on `main`, not this branch's: `List.sort([n, n + 5], &larger)` in a private class's
+handler, and a class's function `(f (Integer, Integer) -> (Integer)) -> over([n, n], &f)`, both
+`ex: error` on JS and Erlang.
+
+Before readying again:
+1. The front end decides whether a `&f` names a local lambda, by its binding, and writes it on the
+   `FnRef` as a field in the tree's contract, with a `front` test. JS, Erlang and Rust codegen read
+   that field; `boundToLambda` leaves codegen. `shadow` replies `[3, 1]` on every target.
+2. Sorting and `over` by a file constant holding a function run on every target, with a runtime
+   test.
+3. Rebase onto `main` once `ty-is-the-one-type-field` has landed, its conflicts resolved.
