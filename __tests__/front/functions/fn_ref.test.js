@@ -30,12 +30,12 @@ describe('what a reference to a function reaches', () => {
 
   it('is by the binding of its name, wherever it stands', () => {
     expect(refs(functionIn(tree, '@all')).map(printContract)).toEqual([
-      '&larger function',
-      '&larger function',
+      '&larger function replies 1',
+      '&larger function replies 1',
       '&g value, read g',
-      '&larger function',
+      '&larger function replies 1',
       '&larger_param value, read larger_param',
-      '&larger function',
+      '&larger function replies 1',
       '&g lambda, read g',
       '&h value, read h',
       '&fc value, read fc',

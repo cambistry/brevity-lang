@@ -64,6 +64,16 @@ describe('subscribe — runtime', () => {
       sub @viaChain, (v) -> { lastChain <- v }
     }
 
+    \ a cell replied by its name is read, in a reply or as a function's whole value
+    @named = { return body }
+    @bare = () -> body
+    lastNamed *Integer = 0
+    lastBare *Integer = 0
+    @doNamedSubs. = {
+      sub @named, (v) -> { lastNamed <- v } ;
+      sub @bare, (v) -> { lastBare <- v }
+    }
+
     \ subscribe — in-script fns (local child actor)
     C = () -> *{
       @body *Integer = 0
@@ -168,6 +178,17 @@ describe('subscribe — runtime', () => {
       { output: { id: '4', ty: 'Integer', re: 8, to: 't' } },
       { input: { id: '5', test: { get: '~lastChain' }, fr: 't' } },
       { output: { id: '5', ty: 'Integer', re: 13, to: 't' } },
+    );
+  });
+
+  it('subscribe — in-file fns — a fn replying a cell by its name replays when it is set', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'doNamedSubs.', fr: 'c' } },
+      { input: { id: '2', op: { 'bump.': { n: 4 } }, 'ty': { n: 'Integer' }, fr: 'c' } },
+      { input: { id: '3', test: { get: '~lastNamed' }, fr: 't' } },
+      { output: { id: '3', ty: 'Integer', re: 4, to: 't' } },
+      { input: { id: '4', test: { get: '~lastBare' }, fr: 't' } },
+      { output: { id: '4', ty: 'Integer', re: 4, to: 't' } },
     );
   });
 

@@ -3,7 +3,7 @@ import { armOf, lambdaIdent, lambdaValue } from '../send_scopes.js';
 import { exitsOuterLabel } from '../label_exits.js';
 // ── Type inference, SSA, and lambda closure analysis for Erlang codegen ──────
 
-import { erlStateKey, erlString, erlJson, erlVarName } from './preambles.js';
+import { erlString, erlJson, erlVarName } from './preambles.js';
 import { isDynamicTy, tyMembers } from '../ty_tags.js';
 import { typeTag } from '../enc_names.js';
 
@@ -115,124 +115,25 @@ function exprType(expr) {
   return heldTy(expr);
 }
 
-// Collect free variables from a Function AST node (same logic as JS codegen)
-function erlCollectFreeVars(ctx, funcNode) {
-  const paramNames = new Set((funcNode.params || []).map(p => p.name).filter(Boolean));
-  const ids = new Set();
-  const localDefs = new Set();
-
-  function walkExpr(expr) {
-    if (!expr) return;
-    // A name of an enclosing actor (src/outer_reads.js) is a message to that actor,
-    // not a binding the function captures.
-    if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outer) return;
-    if (expr.type === 'Identifier' || expr.type === 'FnRef' || expr.type === 'RefRead' || expr.type === 'RefArg') { ids.add(expr.name); return; }
-    if (expr.type === 'BinaryExpr') { walkExpr(expr.left); walkExpr(expr.right); return; }
-    if (expr.type === 'FunctionCallExpr') { if (!expr.outerFnCall) walkExpr(expr.callee); expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'IndexExpr') { walkExpr(expr.object); walkExpr(expr.expr); return; }
-    if (expr.type === 'ObjectConstructor' || expr.type === 'ObjectLiteral') {
-      expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); });
-      return;
-    }
-    if (expr.type === 'ListLiteral') { expr.elements.forEach(walkExpr); return; }
-    if (expr.type === 'OverExpr') { walkExpr(expr.collection); walkExpr(expr.fn); return; }
-    if (expr.type === 'ReduceExpr') { if (expr.initial) walkExpr(expr.initial); walkExpr(expr.collection); walkExpr(expr.fn); return; }
-    if (expr.type === 'DotCallExpr') {
-      // It reads what it's called on, but a dependency or a path in one (\`S.f()\`, \`S.s.f()\`),
-      // reached as it is. A named arg written \`by: e\` reads \`e\`; one written bare, \`by\`, reads
-      // the name.
-      let root = expr.object;
-      while (root?.type === 'DotAccessExpr') root = root.object;
-      if (!(root?.type === 'Identifier' && ctx.dependencyNames?.has(root.name))) walkExpr(expr.object);
-      expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); else if (a.name) ids.add(a.name); });
-      return;
-    }
-    if (expr.type === 'NamedArgsBag') { Object.values(expr.fields).forEach(walkExpr); return; }
-    if (expr.type === 'IfExpr') {
-      walkExpr(expr.cond);
-      if (expr.then) { if (expr.then.expr) walkExpr(expr.then.expr); if (expr.then.body) walkBody(expr.then.body); }
-      if (expr.else) {
-        if (expr.else.type === 'IfExpr') walkExpr(expr.else);
-        else { if (expr.else.expr) walkExpr(expr.else.expr); if (expr.else.body) walkBody(expr.else.body); }
-      }
-      return;
-    }
-    if (expr.type === 'Function') {
-      erlCollectFreeVars(ctx, expr).forEach(v => ids.add(v));
-      return;
-    }
-    // A node that carries its own function (\`sub x, (v) -> { … }\`): what that reads, its params aside.
-    const ownFn = Array.isArray(expr.params) && (Array.isArray(expr.body) || expr.expr);
-    if (ownFn) erlCollectFreeVars(ctx, expr).forEach(v => ids.add(v));
-    // Any other expression: the names its parts read (\`"#{v}"\`, \`-v\`, \`x.a\`). A body's
-    // statements bind names of their own, so a body is a function's, read as one.
-    for (const [k, v] of Object.entries(expr)) {
-      if (k === 'loc' || !v || typeof v !== 'object' || (ownFn && (k === 'params' || k === 'body' || k === 'expr')) || k === 'body') continue;
-      for (const part of Array.isArray(v) ? v : [v]) {
-        if (part?.type) walkExpr(part);
-        else if (part?.expr) walkExpr(part.expr);
-      }
-    }
-  }
-
-  function walkBody(body) {
-    for (const s of body) {
-      if (s.type === 'Assign') {
-        walkExpr(s.value);
-        localDefs.add(s.name);
-      } else if (s.type === 'ImplicitReturn') {
-        walkExpr(s.expr);
-      } else if (s.type === 'Reply' || s.type === 'Return') {
-        for (const f of s.fields) {
-          if (f.value ?? f.expr) walkExpr(f.value ?? f.expr);
-          // A name replied as it is (\`return n\`) reads it.
-          else if (typeof f.name === 'string') ids.add(f.name);
-          if ('sigil' in f) ids.add(f.sigil);
-        }
-      } else if (s.type === 'DestructureAssign') {
-        walkExpr(s.source);
-        s.pattern.forEach(item => { if (!item.discard && item.name) localDefs.add(item.name); });
-      } else if (s.type === 'ListDestructure') {
-        walkExpr(s.source);
-        s.pattern.forEach(item => { if (!item.discard && item.name) localDefs.add(item.name); });
-      } else if (s.type === 'StateAssign') {
-        walkExpr(s.value);
-      } else if (s.type === 'SetStatement') {
-        ids.add(s.name);
-        walkExpr(s.value);
-      } else if (s.type === 'WhileStatement') {
-        walkExpr(s.cond);
-        if (s.body) walkBody(s.body);
-      } else if (s.type === 'RefDecl') {
-        if (s.value) walkExpr(s.value);
-        localDefs.add(s.name);
-      } else {
-        // Any other statement (a call for its effect, a loop): what its parts read, and its
-        // body's statements as a body.
-        walkExpr(s);
-        if (Array.isArray(s.body)) walkBody(s.body);
-      }
-    }
-  }
-
-  if (funcNode.expr) walkExpr(funcNode.expr);
-  if (funcNode.body) walkBody(funcNode.body);
-  // An imported function (\`use :ping = S\`) is reached as from the function around it, and a
-  // class constructed (\`K(…)\`) is the program's.
-  return [...ids].filter(v => !paramNames.has(v) && !localDefs.has(v) && !ctx.actorFnNames.has(v) && !ctx.stateVarNames.has(v) && !ctx.destructuredMembers?.has(v) && !ctx.actorInfo?.has(v));
+// What a lifted lambda keeps of what it captures (src/captures.js): a value is put where it's
+// made and read back in its arm; a cell is read in its place (ref_c) where the lambda runs, as it
+// is then (a-closure-construction-is-one-node decision 4).
+function erlLambdaCaptures(funcNode, lambdaName, sCtx) {
+  if (!funcNode.captures) throw new Error(`erlang: a function value with no captures settled (line ${funcNode.loc?.line ?? '?'})`);
+  return {
+    captures: funcNode.captures.filter(c => c.by === 'value').map(c => erlCapture(funcNode, c.name, lambdaName, sCtx)),
+    refs: funcNode.captures.filter(c => c.by === 'cell').map(c => c.name),
+  };
 }
 
-// What a lambda captures of a name, and what it holds it as: a cell's value; a rest param's two
-// parts, as it's held (\`{Args_pos, Args_named}\`); else the name's value.
+// What a lambda captures of a value, and what it holds it as: a rest param's two parts, as it's
+// held (\`{Args_pos, Args_named}\`); else the name's value.
 function erlCapture(fn, v, lambdaName, sCtx) {
   return { name: v, lambdaName, ty: captureTy(fn, v), rest: !!sCtx?.restVars?.has(v) };
 }
 function erlCaptureSource(ctx, cap, typeEnv, sCtx) {
-  if (ctx.stateVarNames.has(cap.name)) return `get(${erlStateKey(ctx, cap.name)})`;
   if (cap.rest) return `{${erlVarName(cap.name)}_pos, ${erlVarName(cap.name)}_named}`;
-  // A cell (\`seen *List\`) is captured as it holds when the lambda is made.
-  const cell = sCtx?.refVars?.has(cap.name) || ctx.refNames?.has(cap.name);
-  return ctx.genExpr(ctx, { type: cell ? 'RefRead' : 'Identifier', name: cap.name }, typeEnv, sCtx);
+  return ctx.genExpr(ctx, { type: 'Identifier', name: cap.name }, typeEnv, sCtx);
 }
 
 // Check if a lambda references outer refs — these can't be lifted to dispatch handlers
@@ -311,6 +212,16 @@ export function erlRootedFn(ctx, addr) {
   return erlString(`#<${ctx.scopeAt ?? ''}${own}>`);
 }
 
+// A function value as it's made: its address at its root path. One that's each construction its own
+// (src/captures.js perConstruction) is made a construction (bv_cap_new_): its id in its address,
+// the values it captures kept under it.
+export function erlConstruction(ctx, fn, captures, typeEnv, sCtx) {
+  const value = lambdaValue(fn);
+  if (!fn.perConstruction || !value.startsWith('#<:')) return erlRootedFn(ctx, value);
+  const caps = `#{${captures.map(c => `${erlString(c.name)} => ${erlCaptureSource(ctx, c, typeEnv, sCtx)}`).join(', ')}}`;
+  return `bv_cap_new_(${erlString(value.slice(2, -1))}, ${erlRootedFn(ctx, value)}, ${caps})`;
+}
+
 // A lambda as a value: its address at its root path, answered by its arm, that address's path
 // (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
 function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx) {
@@ -319,18 +230,17 @@ function erlGenLambdaArgLabel(ctx, funcNode, typeEnv, sCtx) {
   const existing = ctx.lambdaHandlers.find(h => h.fn === funcNode && h.selector != null);
   const lambdaName = existing?.name ?? lambdaIdent(ctx.program, funcNode);
   const selector = existing ? existing.selector : armOf(funcNode);
-  // A cell of the body it's written in is read in its place (ref_m), not captured.
-  const freeVars = erlCollectFreeVars(ctx, funcNode).filter(v => !ctx.actorFnNames.has(v) && !sCtx?.refVars?.has(v));
-  const captures = freeVars.map(v => erlCapture(funcNode, v, lambdaName, sCtx));
+  const { captures, refs } = erlLambdaCaptures(funcNode, lambdaName, sCtx);
   if (!existing) {
-    for (const v of freeVars) ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${v}`);
-    ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures, refs: [...(sCtx?.refVars ?? [])] });
+    for (const c of captures) ctx.lambdaCaptureKeys.push(`_cap_${lambdaName}_${c.name}`);
+    // The cells of the body it's written in are read in their places (ref_m) too.
+    ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: funcNode, scope: ctx._lambdaBody, captures, refs: [...new Set([...(sCtx?.refVars ?? []), ...refs])] });
   }
   const labelValue = lambdaValue(funcNode);
   // If there are captures, emit put() calls as side effects before returning the label
-  if (freeVars.length > 0) {
+  if (captures.length > 0) {
     const stores = captures.map(c => `put('_cap_${lambdaName}_${c.name}', ${erlCaptureSource(ctx, c, typeEnv, sCtx)})`).join(', ');
-    return `begin ${stores}, ${erlRootedFn(ctx, labelValue)} end`;
+    return `begin ${stores}, ${erlConstruction(ctx, funcNode, captures, typeEnv, sCtx)} end`;
   }
   return erlRootedFn(ctx, labelValue);
 }
@@ -342,7 +252,7 @@ export {
   resolveSSAName,
   getSSANameForAssignment,
   exprType,
-  erlCollectFreeVars,
+  erlLambdaCaptures,
   erlCapture,
   erlCaptureSource,
   erlLambdaUsesOuterRefs,

@@ -1,4 +1,4 @@
-import { armOf, lambdaIdent, lambdaValue, overloadIdent } from '../send_scopes.js';
+import { armOf, lambdaIdent, overloadIdent } from '../send_scopes.js';
 import { sendTail, fromField, selfScope } from './send_from.js';
 import * as AST from '../../ast.js';
 import { inferLiteralType } from './types.js';
@@ -13,7 +13,7 @@ import {
   genListDestructureAssign, genPackedReturn, genTyBody, jsSlotTag, jsTyOf,
   collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
-  jsOne, genDestructureSource, snapshotCaptures, genOneHeld, ownAddress,
+  jsOne, genDestructureSource, snapshotCaptures, genOneHeld, ownConstruction,
 } from './expressions.js';
 import { typedBind, untypedBind } from '../../ast.js';
 
@@ -1157,7 +1157,9 @@ function genLiftedLambdaBind(ctx, s, emitBinding) {
   if (!existing) ctx.lambdaHandlers.push({ name: lambdaName, selector, varName: s.name, fn: s.value, captures: freeVars.map(v => ({ name: v, lambdaName, ty: captureTy(s.value, v) })) });
   const snap = snapshotCaptures(ctx, s.name, lambdaName, freeVars);
   if (snap) captureCode += `\n        ${snap}`;
-  return captureCode + emitBinding(s.name, ownAddress(ctx, lambdaValue(s.value)));
+  // Each construction its own (src/captures.js perConstruction): its site's path and an id, the
+  // values it captures kept under it (#_capNew).
+  return captureCode + emitBinding(s.name, ownConstruction(ctx, s.value, lambdaName));
 }
 
 // ── catch / label-invoke ──────────────────────────────────────────────────────

@@ -73,7 +73,7 @@ describe('what a call replies', () => {
   });
 
   it('a function given by reference, or a lambda given to what calls it: its own', () => {
-    expect(found(functionIn(tree, '@calls!'), n => n.type === 'FnRef')).toEqual(['&one replies 1']);
+    expect(found(functionIn(tree, '@calls!'), n => n.type === 'FnRef')).toEqual(['&one function replies 1']);
     expect(found(functionIn(tree, '@calls!'), n => n.type === 'Function' && !n.name).filter(s => !s.startsWith(':calls!:l'))).toEqual([
       ':calls!:@0 replies 1',
       ':calls!:@1 or self',

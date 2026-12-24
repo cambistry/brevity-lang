@@ -28,6 +28,11 @@ export function functionIn(tree, name, actor = null) {
 // A node as its contract has it, one line: a bind `name Type`, its binding's type, with
 // ` declared` when that type was written, ` decoded` when its value is decoded as it though none
 // was. A node kind with no contract yet is refused.
+// The cells a function replays on (src/captures.js), as printContract shows them.
+const readsOf = (node) => node.cellReads?.length ? `, replays on ${node.cellReads.join(', ')}` : '';
+// What a function value captures (src/captures.js), as printContract shows it.
+const capturesOf = (node) => node.captures?.length ? ` captures ${node.captures.map(printContract).join(', ')}` : '';
+
 export function printContract(node) {
   // A name's binding: its type, and what declares it.
   if (node instanceof Binding) {
@@ -42,9 +47,9 @@ export function printContract(node) {
       if (ty === undefined) throw new Error(`'${node.name}' is bound with no type`);
       return `${node.name} ${show(ty)}${node.declared ? ' declared' : node.decoded ? ' decoded' : ''}`;
     }
-    // A function value: its address, and what it replies to what calls it.
+    // A function value: its address, what it captures, and what it replies to what calls it.
     case 'Function':
-      return `${node.at ?? '(no address)'}${replies(node)}`;
+      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}`;
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
       return `${node.callee?.name ?? '(call)'}()${replies(node)}`;
@@ -55,13 +60,20 @@ export function printContract(node) {
     // A reply: the types it forwards, its own and its field's.
     case 'Reply': case 'Return':
       return `${node.type.toLowerCase()} forwards ${forwards(node.forwardFields)}, its field ${forwards(node.fields?.[0]?.forwardFields)}`;
+    // A name a function value captures: its type, and \`cell\` for a cell read live.
+    case 'Capture':
+      return `${node.name} ${show(node.ty)}${node.by === 'cell' ? ' cell' : ''}`;
+    // A subscription's callback (\`sub x, (v) -> …\`): what it captures, and replays on.
+    case 'SubscribeCall':
+      return `sub${capturesOf(node)}${readsOf(node)}`;
     // The program's table of function values, a line a row: its address, the actor whose arm
     // answers it, that arm, and its type.
     case 'Program':
       return (node.arms || []).map(r => `${r.at} ${r.actor ?? '(file)'} ${r.op} ${show(r.ty)}`).join('\n');
-    // A declared function: its name, its reply's tag, its clause's type and its value's.
+    // A declared function: its name, its reply's tag, its clause's type and its value's, and the
+    // cells it replays on.
     case 'FunctionDecl':
-      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}`;
+      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}`;
     // An `as`: its type, the check's descriptor (null: none), and whether an actor is asked first
     // (`asks actor`, or `asks either`: only if the value is one).
     case 'AsExpr':

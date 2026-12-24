@@ -28,7 +28,7 @@ import {
   erlTypeTag,
 } from './types.js';
 import { isFunctionValue, isOneValue, withoutNull } from '../../type_infer.js';
-import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy, oneValueTy } from '../../shape_holds.js';
+import { heldTy, nameTy, isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
 import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
@@ -1626,7 +1626,11 @@ function genErlLambdaVarCall(ctx, expr, typeEnv, sCtx) {
 // generated after every function, and another function's of the same name holds other captures.
 // A name bound to a lambda of this actor's (`ctx.lambdaVarNames`, every function's): not a param of
 // that name, a function value it's given, which a call reaches through its value.
+// A name bound here to a function value is one only when that value is lifted, an arm of its own
+// (its handler); one made inline is a fun, called as it is.
 function isLambdaVar(ctx, id) {
+  const fn = id?.binding?.value;
+  if (fn?.type === 'Function') return ctx.lambdaHandlers.some(h => h.fn === fn);
   return ctx.lambdaVarNames.has(id?.name) && !(id?.binding?.byParam && !id.binding.lambdaParam);
 }
 

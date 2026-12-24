@@ -44,3 +44,50 @@ describe('a local function\'s captures', () => {
     );
   });
 });
+
+// A cell a function value captures is read as it is when the function runs: set after the
+// function is made, held past the call that made it (a-closure-construction-is-one-node decision
+// 4). Each handler's \`g\` is its own, made inline or as a value of its own.
+describe('a captured cell', () => {
+  const script = `
+    @negated = {
+      c *Integer = 1
+      g = () -> -c
+      c <- 8
+      r Integer = g()
+      return r
+    }
+    @inCall = {
+      c *Integer = 1
+      g = () -> List.size([c]) + c
+      c <- 8
+      r Integer = g()
+      return r
+    }
+    held *() -> (Integer) = () -> 0
+    @hold! = {
+      c *Integer = 1
+      held <- () -> List.size([c]) + c
+      c <- 4
+    }
+    @callHeld = { return held() }
+  `;
+
+  it('set after the function is made: a unary operand, a call', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'negated', fr: 'c' } },
+      { output: { id: '1', re: -8, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'inCall', fr: 'c' } },
+      { output: { id: '2', re: 9, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('held past the call that made it', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'hold!', fr: 'c' } },
+      { output: expect.objectContaining({ id: '1', to: 'c' }) },
+      { input: { id: '2', op: 'callHeld', fr: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
+    );
+  });
+});

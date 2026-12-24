@@ -11,6 +11,7 @@ import { withInstanceTypes } from './type_enc.js';
 import { flattenClasses } from './flatten_classes.js';
 import { nameClassCells } from './singleton_classes.js';
 import { nameFnArms } from './fn_arms.js';
+import { lowerCaptures } from './captures.js';
 
 // `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
 export function compileAst(ast, options, codegen, { flatten = false } = {}) {
@@ -29,6 +30,8 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     // Each node's type, as codegen reads it.
     typeCarried(ast);
     tagFunctions(ast);
+    // What each function value captures.
+    lowerCaptures(ast);
     return codegen(ast, options);
   });
 }

@@ -35,7 +35,7 @@ import {
 } from './statements.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { subscribedParams } from '../../call_args.js';
-import { capturedRefs } from '../ref_captures.js';
+import { replaysOn } from '../ref_captures.js';
 
 // A silent name's trailing `.` (`log.`, `@go.`) becomes `$` and a writing name's
 // trailing `!` becomes `$w` — `$` is a JS identifier character no Brevity name
@@ -854,7 +854,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
     if (/^[@#]?at__$/.test(fn.name)) continue;
     if (silentFnNames.has(fn.name)) continue;
-    for (const refName of capturedRefs(fn, [...publicFns, ...privateFns])) {
+    for (const refName of replaysOn(fn)) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
       // Store the full name (with @ or # sigil) so replay emits the right
       // dispatch op and storage key can be derived as name.slice(1).
@@ -978,15 +978,19 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     if (fnNode.emptyOverload) continue;
     const destr = genDestructure(ctx, params);
     let block = destr;
-    // Declare self-reference so recursive lambdas can call themselves
+    // Declare self-reference so recursive lambdas can call themselves: one that's each construction
+    // its own, as the construction running (`_capAt`), so its call to itself reads its own values.
     if (lVarName) {
       const jsVarName = jsIdent(lVarName);
-      block += `\n        const ${jsVarName} = ${selector ? ownAddress(ctx, lambdaValue(fnNode)) : JSON.stringify(wireLabel(lName))};`;
+      const site = selector ? ownAddress(ctx, lambdaValue(fnNode)) : JSON.stringify(wireLabel(lName));
+      const running = ctx.inClass ? "this._own('#<' + _capAt + '>')" : "'#<' + _capAt + '>'";
+      block += `\n        const ${jsVarName} = ${fnNode.perConstruction ? `_capSet !== undefined ? ${running} : ${site}` : site};`;
     }
     // Load captures from private fields
     if (captures && captures.length > 0) {
       for (const cap of captures) {
-        block += `\n        const ${jsIdent(cap.name)} = this.#_cap_${cap.lambdaName}_${jsIdent(cap.name)};`;
+        // The construction's own, called by its address (\`#<:g:@0:7>\`); else as last made.
+        block += `\n        const ${jsIdent(cap.name)} = _capSet !== undefined && ${JSON.stringify(`_cap_${cap.lambdaName}_${jsIdent(cap.name)}`)} in _capSet ? _capSet[${JSON.stringify(`_cap_${cap.lambdaName}_${jsIdent(cap.name)}`)}] : this.#_cap_${cap.lambdaName}_${jsIdent(cap.name)};`;
       }
     }
     // Generate body using genFunctionBodyCode-style to support all assignment forms
@@ -1092,6 +1096,9 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   });
   // The addresses its lambdas and local functions answer at, by their arms.
   const lambdaAtJs = JSON.stringify(Object.keys(lambdaArmsOf));
+  // The sites of its closures that are each construction their own (src/captures.js
+  // perConstruction): each answers only at a construction's own path.
+  const capSitesJs = JSON.stringify(Object.keys(lambdaArms(ctx.program, new Set(ctx.lambdaHandlers.map(h => h.fn).filter(f => f?.perConstruction)))));
   // Every function of ours a value can name: its lambdas and its private functions.
   const ownArmsJs = armsJs;
   // The file's \`use\` names, each with the source its parent knows it by (\`Svc\`: \`svc.bv\`).
@@ -1250,6 +1257,17 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   return `${exportKw}class${name} {
   #binding
   #pending = new Map()
+  // Each construction of a closure's values, by its site's path and its id there, counted per
+  // site (\`:make!:g:7\`; src/captures.js perConstruction).
+  #_caps = new Map()
+  #_capSeq = new Map()
+  #_capNew(path, caps) {
+    const n = (this.#_capSeq.get(path) ?? 0) + 1;
+    this.#_capSeq.set(path, n);
+    const at = path + ':' + n;
+    this.#_caps.set(at, caps);
+    return '#<' + at + '>';
+  }
   #_newPending = new Map()
   #_testFwd = new Map()
   // Each subscription relayed by a \`use\` name, by its caller, id and \`to\`: the relay's id.
@@ -1280,7 +1298,7 @@ ${fieldSection ? fieldSection + '\n' : ''}
       // (_receive), as an instance is once it's published. A lambda's (\`#<:one:@0>\`) or a local
       // function's (\`#<:h:g>\`) is answered at its address already, by its arm.
       _bv_message_map(m, (v, t) => {
-        if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@') && !${lambdaAtJs}.includes(v.slice(2, -1))) this.#_fnOut.add(v.slice(3, -1));
+        if (Array.isArray(t) && t[0] === '%f' && typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') && !v.slice(3, -1).split(':').pop().startsWith('@') && !${lambdaAtJs}.includes(v.slice(2, -1)) && _bv_cap_key(${armsJs}, v.slice(2, -1), this.#_caps, ${capSitesJs}) === null) this.#_fnOut.add(v.slice(3, -1));
         return v;
       });`}
       b.post(m);
@@ -1385,11 +1403,13 @@ ${actor.spawnable ? `
     // \`within\`: \`at\` is under us, from the actor holding us: one of our own is answered here.
     if (within) {
       const arm = this._armOf(at.slice(1));
-      if (arm !== undefined) { this._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm }); return true; }
+      const cap = this._capOf(at.slice(1));
+      if (arm !== undefined) { this._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm, ...(cap !== null && { _cap: cap }) }); return true; }
     } else if (below && !this._enclosing?.()) {
       const arm = this._armOf(at.slice(1)) ?? (at.slice(1).includes(':') ? undefined : at.slice(1));
+      const cap = this._capOf(at.slice(1));
       if (arm !== undefined) {
-        this._receive({ ...msg, fr: '__inner', op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm });
+        this._receive({ ...msg, fr: '__inner', op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm, ...(cap !== null && { _cap: cap }) });
         return true;
       }
     } else if (this._localFn('#<' + at + '>') !== null) return false;
@@ -1402,7 +1422,8 @@ ${actor.spawnable ? `
       const arm = held._armOf?.(toks.slice(n).join(':'));
       // Deeper: the actor it names is under that one.
       if (arm === undefined) return held._callRooted?.(':' + toks.slice(n).join(':'), msg, false, true) ?? false;
-      held._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm });
+      const cap = held._capOf?.(toks.slice(n).join(':')) ?? null;
+      held._receive({ ...msg, op: Array.isArray(msg.op) ? [...msg.op.slice(0, -1), arm] : arm, ...(cap !== null && { _cap: cap }) });
       return true;
     }
     // Not under us: the path is the file's, so the file's actor delivers it.
@@ -1415,7 +1436,13 @@ ${actor.spawnable ? `
   // The op of ours that answers a function value's path under us (\`~f\`, \`give:@0\`), or undefined.
   _armOf(at) {
     const arms = ${ownArmsJs};
-    return Object.hasOwn(arms, ':' + at) ? arms[':' + at] : undefined;
+    return _bv_arm(arms, ':' + at, this.#_caps, ${capSitesJs});
+  }
+
+  // The construction of a closure of ours a path names (\`make!:g:1\`), the key its values are kept
+  // under, or null: a call relayed to its arm takes it along (\`_cap\`).
+  _capOf(at) {
+    return _bv_cap_key(${ownArmsJs}, ':' + at, this.#_caps, ${capSitesJs});
   }
 
   // An evaluation of a subscription (\`_sub\`): one at a time. One asked for while
@@ -1916,7 +1943,13 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
       return this.#send(farOp, at, Array.isArray(farOp) && farOp.length > 1 && Array.isArray(farOp[0]) ? [tags ? tags(farOp[0]) : BvObject.argsTy(farOp[0], named)] : undefined);
     }
     // A function value is its address, \`#<:g:@0>\`: sent to here, it's the arm that answers it.
-    const _sel = (v) => (typeof v === 'string' && v.startsWith('#<:') && v.endsWith('>') ? (${armsJs}[v.slice(2, -1)] ?? v.slice(3, -1)) : v);
+    // One construction of a closure (\`#<:g:@0:7>\`): its captures go with the call (\`_cap\`).
+    let _cap = null;
+    const _sel = (v) => {
+      if (typeof v !== 'string' || !v.startsWith('#<:') || !v.endsWith('>')) return v;
+      _cap = _bv_cap_key(${armsJs}, v.slice(2, -1), this.#_caps, ${capSitesJs});
+      return _bv_arm(${armsJs}, v.slice(2, -1), this.#_caps, ${capSitesJs}) ?? v.slice(3, -1);
+    };
     op = Array.isArray(op) ? [...op.slice(0, -1), _sel(op[op.length - 1])] : _sel(op);
     const _opName = Array.isArray(op) ? op[op.length - 1] : op;
     let ty = Array.isArray(op) && op.length > 1 && Array.isArray(op[0]) ? [tags ? tags(op[0]) : BvObject.argsTy(op[0], named)] : undefined;
@@ -1926,12 +1959,12 @@ ${readsOuter ? `  // A read of a cell of an actor this class is declared in, \`l
     // A call to ourself never leaves us: a local id (_bvLocalId).
     const id = _bvLocalId();${[...silentFnNames].some(n => !intrinsicArm(n)) ? `
     if (${JSON.stringify([...silentFnNames].filter(n => !intrinsicArm(n)).map(wireLabel))}.includes(_opName)) {
-      this.#dispatch({ id, op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }) });
+      this.#dispatch({ id, op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(_cap !== null && { _cap }) });
       return;
     }` : ''}
     const p = new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
     // The calling scope, which a callee's \`(:fr)\` reads.
-    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }) });
+    await this.#dispatch({ id, op, ...(ty !== undefined && { ty }), fr: '__self', ...(scope !== undefined && { _scope: scope }), ...(ans !== null && { _ans: ans }), ...(_cap !== null && { _cap }) });
     return p;
   }
 
@@ -2365,12 +2398,18 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
     let opName = typeof message.op === 'string' ? message.op : message.op[message.op.length - 1];${armsJs !== '{}' ? `
     // A lambda's address (\`:g:@0\`) names the arm that answers it: a request to it
     // runs the arm, and an intrinsic (\`$sub\`) targets it.
-    const _lambdaArm = typeof message.to === 'string' ? ${armsJs}[_plover_join([null, ..._bv_local_tokens(message.to)])] : undefined;
+    const _toPath = typeof message.to === 'string' ? _plover_join([null, ..._bv_local_tokens(message.to)]) : null;
+    const _lambdaArm = _toPath !== null ? _bv_arm(${armsJs}, _toPath, this.#_caps, ${capSitesJs}) : undefined;
+    // One construction of a closure (\`:g:@0:7\`): the captures it was made with.
+    const _capAt = message._cap ?? _bv_cap_key(${armsJs}, _toPath, this.#_caps, ${capSitesJs});
+    const _capSet = this.#_caps.get(_capAt);
     if (_lambdaArm !== undefined && !(typeof opName === 'string' && opName.startsWith('$'))) opName = _lambdaArm;
     // A function value's address (\`:rep:@0\`). A private function's own (\`:~helper\`) isn't one: it's
     // ours to pass down (ownFnArms).
     const _toFnValue = _lambdaArm !== undefined && !String(_bv_local_tokens(message.to)[0] ?? '').startsWith('~');` : `
     const _lambdaArm = undefined;
+    const _capAt = null;
+    const _capSet = undefined;
     const _toFnValue = false;`}
     // An intrinsic (\`$set\`, \`$new\`, \`$sub\`, …) names its cell, class or
     // function as the last token of \`to\` (\`:val\`, \`:Box\`), relative to us.

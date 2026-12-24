@@ -24,6 +24,10 @@
 
 import { resolveSuperclassChain } from './subclass.js';
 import { typed } from './typing.js';
+import { point } from './names.js';
+
+// A field written as a name (\`return c\`), as a read of it: the field's binding its own.
+const readOf = (f, name) => { const read = { type: 'Identifier', name }; point(read, f.binding); return read; };
 
 const SCALAR_TYPES = new Set(['Integer', 'Text', 'Boolean', 'Decimal', 'Float']);
 
@@ -342,7 +346,7 @@ export function markOuterReads(program) {
             const found = ownerOf(f.name, bound);
             if (found) {
               const { name, ...rest } = f;
-              return { ...rest, positional: true, expr: typed(mark({ type: 'Identifier', name }, found), f.binding?.ty) };
+              return { ...rest, positional: true, expr: typed(mark(readOf(f, name), found), f.binding?.ty) };
             }
             checkReach({ name: f.name }, bound);
           }
@@ -351,7 +355,7 @@ export function markOuterReads(program) {
             if (found) {
               const { sigil, ...rest } = f;
               delete rest.ref;
-              return { ...rest, key: sigil.replace(/^[@#]/, ''), value: typed(mark({ type: 'Identifier', name: sigil }, found), f.binding?.ty) };
+              return { ...rest, key: sigil.replace(/^[@#]/, ''), value: typed(mark(readOf(f, sigil), found), f.binding?.ty) };
             }
             checkReach({ name: f.sigil }, bound);
           }

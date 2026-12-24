@@ -49,10 +49,16 @@ export class Binding {
   get dependency() { return this.decl?.type === 'Dependency'; }
 }
 
+// The nodes whose code binds names of its own, as a function's does: a declared function, a
+// function value, a subscription's callback (`sub x, (v) -> …`).
+export const FUNCTION_SCOPES = new Set(['FunctionDecl', 'Function', 'SubscribeCall']);
+
 class Scope {
   constructor(parent) {
     this.parent = parent;
     this.kinds = new Map();
+    // The function whose code this scope is (none for an actor's or the file's).
+    this.fn = parent?.fn ?? null;
   }
   // What `name` is bound to here; undefined if unbound.
   binding(name) {
@@ -81,6 +87,8 @@ class Scope {
       return;
     }
     const binding = new Binding(kind, name, decl);
+    // The function whose code binds it (src/captures.js), not enumerable.
+    Object.defineProperty(binding, 'fn', { value: this.fn, writable: true, configurable: true, enumerable: false });
     this.kinds.set(name, binding);
     // The node that binds it points to it too (`declares`), as a read of it does: a target reads
     // a local's type there.
@@ -282,6 +290,7 @@ export function resolveNames(program) {
 
   const visitFunction = (fn, parent) => {
     const scope = new Scope(parent);
+    scope.fn = fn;
     // A default may read any param, a later one too.
     for (const p of fn.params || []) {
       scope.bind('value', p?.name, p);
@@ -325,6 +334,7 @@ export function resolveNames(program) {
     }
     switch (node.type) {
       case 'FunctionDecl': case 'Function': case 'SubscribeCall':
+        // A node whose code is a function's (FUNCTION_SCOPES).
         visitFunction(node, scope);
         // A constructor clause (`C << *(…)`): an actor, its names in the scope it's written in.
         if (node.actorDef) {

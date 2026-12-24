@@ -177,6 +177,7 @@ function accepted(m, outcome, src) {
       if (m.prev === 'KEYWORD:return') return 'a return\'s value may be on the next line';
       if (m.next.startsWith('KEYWORD:else')) return 'a line break before `else` is whitespace';
       if (n === 'DOT' || p === 'DOT') return 'a lineal body\'s `.` may end its last line';
+      if (m.kind === 'delete' && (LINE.has(p) || LINE.has(n))) return 'a line break beside another (`;` is one) is one break';
     }
     if (m.type === 'EQUALS' && m.kind === 'duplicate') return '`= =` is the explicit empty params';
     // The same AST: the `=` after a lineal `=`, its line break between, can only be the empty params.

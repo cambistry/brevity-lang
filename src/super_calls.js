@@ -146,7 +146,8 @@ export function parentView(actorByName, P, chain) {
   const named = new Set(functions.map(f => f.name));
   for (const p of params) {
     if (!p.accessor || named.has('@' + p.accessor)) continue;
-    functions.push(AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(typed(AST.identifier(renames.get(p.name)), p.ty)), ...typeFields(p, 'type', 'typeName') }]));
+    // It reads its param, and no cell (src/captures.js cellReads).
+    functions.push({ ...AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(typed(AST.identifier(renames.get(p.name)), p.ty)), ...typeFields(p, 'type', 'typeName') }]), cellReads: [] });
     named.add('@' + p.accessor);
   }
   return {

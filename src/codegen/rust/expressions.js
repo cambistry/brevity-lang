@@ -21,7 +21,7 @@ import {
   resolveVarExpr, forceJsonWrap, convertBranchExpr, isBoolExpr,
   scopeNames, findMutableVars, analyzeFunctions, rsStore, stateKey,
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustSlotTag, rustArgTag,
-  instDispatchAt, rustTypeTag, isFieldRead, isValueCode, cellInsert, cellNames, holdsAddress, isDepConstruction, writtenTuple, builtTuple } from './types.js';
+  instDispatchAt, rustTypeTag, isFieldRead, isValueCode, cellInsert, cellNames, holdsAddress, isDepConstruction, builtTuple } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
@@ -197,66 +197,29 @@ export function rustLambdaValue(fnNode, typeEnv, selfName = null) {
   const existing = G.ctx.lambdaHandlers.find(h => h.fn === fnNode);
   const lambdaName = existing?.name ?? lambdaIdent(G.ctx.outerProgram, fnNode);
   const selector = existing?.selector ?? armOf(fnNode);
-  // Find free variables (identifiers used but not defined as params or locals)
-  const freeVars = [];
-  const paramNames = new Set((fnNode.params || []).map(p => p.name));
-  // The names a body binds, at any depth but not inside a lambda in it: locals, not captures.
-  const bindsIn = (node, out = new Set()) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { for (const n of node) bindsIn(n, out); return out; }
-    if (node.type === 'Function') return out;
-    if (['Assign', 'RefDecl'].includes(node.type) && typeof node.name === 'string') out.add(node.name);
-    if (node.type === 'DestructureAssign' || node.type === 'ListDestructure') for (const it of node.pattern || node.names || []) if (typeof it?.name === 'string') out.add(it.name);
-    for (const [k, v] of Object.entries(node)) if (k !== 'loc') bindsIn(v, out);
-    return out;
-  };
-  const localScope = new Set([...paramNames, ...bindsIn(fnNode.body)]);
-  // Every name read that the body doesn't bind, in any expression or statement of it; a lambda
-  // inside it binds its own params and locals, and what it reads beyond them the outer captures.
-  function walkForIdents(node, innerScope = localScope) {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { for (const n of node) walkForIdents(n, innerScope); return; }
-    // A name of an actor this one is declared in is read there (outer_read), never captured.
-    // A reference (`&h`) reads its name, as the name does.
-    if (node.type === 'Identifier' || node.type === 'FnRef') { if (!innerScope.has(node.name) && !node.outer) freeVars.push(node.name); return; }
-    // A name replied as it is (\`return n\`) reads it.
-    if (node.type === 'Return' || node.type === 'Reply') {
-      for (const f of node.fields || []) if (!(f.expr ?? f.value) && typeof f.name === 'string' && !innerScope.has(f.name)) freeVars.push(f.name);
-    }
-    if (node.type === 'Function') {
-      const nestedScope = new Set([...innerScope, ...(node.params || []).map(p => p.name), ...bindsIn(node.body)]);
-      walkForIdents(node.body, nestedScope);
-      walkForIdents(node.expr, nestedScope);
-      return;
-    }
-    for (const [k, v] of Object.entries(node)) if (k !== 'loc') walkForIdents(v, innerScope);
-  }
-  walkForIdents(fnNode.body);
-  walkForIdents(fnNode.expr);
-  // Deduplicate and filter out actor function names (those are self-sends, not captures)
-  // An actor's own cells and constants are read where they are, not captured.
-  // An imported function (\`use :ping = S\`) is reached as from the function around it.
-  // Only a name the enclosing body binds is captured: a dependency, a class or a type is reached
-  // as it is.
-  const boundOutside = (v) => !!G.ctx.ssaScope?.has(v) || typeEnv.has(v);
+  // What it captures, as the front end settled it (src/captures.js).
+  if (!fnNode.captures) throw new Error(`rust: a function value with no captures settled (line ${fnNode.loc?.line ?? '?'})`);
   // A cell of the body it's written in (`m *Integer = 0`) is read and written in its place, as the
   // body's own are (refs): not captured.
-  const uniqueFreeVars = [...new Set(freeVars)].filter(v => v !== selfName && boundOutside(v) && !G.ctx.actorFnNames.has(v) && !G.ctx.stateVarNames.has(v) && !G.ctx.destructuredMembers?.has(v) && !G.ctx.refNames?.has(v));
-  // Store captures in actor state — resolve through OUTER scope
-  // before descending into the lambda body.
-  const stores = uniqueFreeVars.map(v => {
+  const uniqueFreeVars = fnNode.captures.map(c => c.name).filter(v => !G.ctx.refNames?.has(v));
+  const capJsonOf = (v) => {
     const capType = rustNameTy({ binding: findBinding(fnNode, v) });
     const capVal = rustSsaResolve(v);
     // A tuple as a Value, its layout beside it (bv_tuple_value), split again where it's read.
-    const capJson = capType === 'Integer' ? intToValue(capVal) : isTupleTy(capType) ? `bv_tuple_value(&${capVal})` : `json!(${capVal})`;
-    return `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJson});`;
-  });
+    return capType === 'Integer' ? intToValue(capVal) : isTupleTy(capType) ? `bv_tuple_value(&${capVal})` : `json!(${capVal})`;
+  };
+  const stores = uniqueFreeVars.map(v => `self.state.insert("_cap_${lambdaName}_${v}".to_string(), ${capJsonOf(v)});`);
   // A captured function value is a handler's name, not a number.
   // Its own name in its body is its value, at its root path too.
-  const self = selfName && freeVars.includes(selfName) ? { selfName, selfValue: rustOwnFn(lambdaValue(fnNode)) } : {};
+  const self = selfName && fnNode.readsItself ? { selfName, selfValue: rustOwnFn(lambdaValue(fnNode)) } : {};
   if (!existing) G.ctx.lambdaHandlers.push({ name: lambdaName, selector, fn: fnNode, ...self, refs: [...(G.ctx.refNames ?? [])], captures: uniqueFreeVars.map(v => ({ name: v, lambdaName, isFn: G.ctx.lambdaVarNames.has(v), ty: rustNameTy({ binding: findBinding(fnNode, v) }) })) });
-  // At its root path, as the actor's own functions are (bv_own_fn).
-  return { value: rustOwnFn(lambdaValue(fnNode)), stores };
+  // At its root path, as the actor's own functions are (bv_own_fn); one that's each construction its
+  // own (src/captures.js perConstruction), a construction (bv_cap_new), the values it captures
+  // kept under its id.
+  const addr = lambdaValue(fnNode);
+  if (!fnNode.perConstruction || !addr.startsWith('#<:')) return { value: rustOwnFn(addr), stores };
+  const caps = fnNode.captures.filter(c => c.by === 'value').map(c => `(${JSON.stringify(c.name)}, ${capJsonOf(c.name)})`).join(', ');
+  return { value: `{ let _a = ${rustOwnFn(addr)}; self.bv_cap_new(${JSON.stringify(addr.slice(2, -1))}, _a, vec![${caps}]) }`, stores };
 }
 
 // A lambda written as a value (an arg, a field): its address, what it captures stored first.

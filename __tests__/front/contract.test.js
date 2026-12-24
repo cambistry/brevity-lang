@@ -26,6 +26,22 @@ describe("the tree's contract", () => {
     }
   `);
   const [bind, rebind, decoded] = functionIn(tree, '@go').body.filter(s => s.type === 'Assign');
+  // A subscription's callback, capturing \`n\`.
+  const subTree = compileTree(`
+    total *Integer = 0
+    @watch. = (n Integer) -> {
+      h. = () -> { sub total, (v Integer) -> { total <- v + n } }
+      h.()
+    }
+  `);
+  const nodeOf = (node, type, seen = new Set()) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return undefined;
+    seen.add(node);
+    if (node.type === type) return node;
+    for (const v of Object.values(node)) { const found = nodeOf(v, type, seen); if (found) return found; }
+    return undefined;
+  };
+  const sub = nodeOf(subTree, 'SubscribeCall');
   const lambda = functionIn(tree, '@go').body.find(s => s.value?.type === 'Function').value;
   const binding = bind.declares;
   const call = { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: 'f' }, args: [] };
@@ -59,6 +75,13 @@ describe("the tree's contract", () => {
     'Return.forwardFields': [{ ...reply, type: 'Return' }, set('forwardFields', [{ positional: true, ty: 'Text' }])],
     'FnRef.reaches': [passed, (n) => { n.reaches = 'value'; }],
     'FnRef.read': [passed, (n) => { n.read = { ...n.read, name: 'other' }; }],
+    'Function.captures': [lambda, (n) => { n.captures = []; }],
+    'Capture.by': [lambda.captures[0], (n) => { n.by = 'cell'; }],
+    'Function.readsItself': [lambda, (n) => { n.readsItself = true; }],
+    'Function.perConstruction': [lambda, (n) => { n.perConstruction = !n.perConstruction; }],
+    'SubscribeCall.captures': [sub, (n) => { n.captures = []; }],
+    'SubscribeCall.cellReads': [sub, (n) => { n.cellReads = ['total']; }],
+    'FunctionDecl.cellReads': [functionIn(tree, '@go'), (n) => { n.cellReads = ['n']; }],
     'Program.arms': [tree, (n) => { n.arms = n.arms.map(r => ({ ...r, op: 'other' })); }],
     'FunctionDecl.replyTag': [functionIn(tree, '@go'), set('replyTag', ['Text'])],
     'FunctionDecl.sigTy': [functionIn(tree, '@go'), set('sigTy', 'Text')],

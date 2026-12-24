@@ -4,7 +4,7 @@ import { ownCellsByOp } from '../own_cells.js';
 import { bodyValue } from '../../return_shapes.js';
 import { replyFieldsOf } from '../../call_types.js';
 // handlers.js — Handler and child actor generation for Rust codegen
-import { armOf } from '../send_scopes.js';
+import { armOf, lambdaValue } from '../send_scopes.js';
 import { paramTag, typeText, classNameOf, hasType, envTypeOf, valueFitType, declaredReturn, knownTy } from '../enc_names.js';
 import { isFn, isList, listElement, isInstance } from '../../type_enc.js';
 import { intrinsicArm, wireLabel, selfAddress } from '../wire_labels.js';
@@ -40,7 +40,7 @@ import {
   genRustLocals, genRustReBody, genRustReWireOne, genRustTyBody, genRustBlockBind, blockBindRun, genRustWhileStatementLine, genRustWhileStatement,
   handleTypedBind_FunctionCallExpr,
 } from './statements.js';
-import { capturedRefs } from '../ref_captures.js';
+import { replaysOn } from '../ref_captures.js';
 import { enclosingFnNames } from '../fn_signature.js';
 
 // The names a class reads from the actors it's declared in, with their types.
@@ -544,10 +544,16 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     const lambdaLines = [];
 
     // Load captured variables from actor state
+    const siteAddr = fnNode.perConstruction ? lambdaValue(fnNode) : null;
+    const sitePath = typeof siteAddr === 'string' && siteAddr.startsWith('#<:') ? siteAddr.slice(2, -1) : null;
+    // A construction called by its address (bv_cap_arm): its captures, and its value of itself, its
+    // own (bv_cap_note).
+    if (sitePath) lambdaLines.push('                let _cap_note = bv_cap_note();');
     if (captures && captures.length > 0) {
       for (const cap of captures) {
         const capKey = `_cap_${cap.lambdaName}_${cap.name}`;
-        const raw = `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
+        // A construction's own, called by its address (bv_cap); else as last made.
+        const raw = sitePath ? `self.bv_cap(&_cap_note, ${JSON.stringify(sitePath)}, ${JSON.stringify(cap.name)}, "${capKey}")` : `self.state.get("${capKey}").cloned().unwrap_or(Value::Null)`;
         // Read back as its type where the lambda was made; one not known is an Integer. A Tuple is
         // held as a BvObject, as it's read.
         const read = cap.isFn ? raw : isTupleTy(cap.ty) ? `BvObject::pack(&${raw})` : cap.ty !== undefined && cap.ty !== 'Integer' ? convertFromValue(raw, cap.ty) : intFromValue(raw);
@@ -556,7 +562,11 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
     }
 
     // A function that calls itself: its own value, under its name.
-    if (lh.selfName) lambdaLines.push(`                let ${rustIdent(lh.selfName)} = ${lh.selfValue};`);
+    // One that's a construction its own, as the construction running (bv_cap_note).
+    if (lh.selfName) {
+      const own = sitePath ? `match &_cap_note { Some((p, k)) if p == ${JSON.stringify(sitePath)} => self.bv_own_fn(k), _ => ${lh.selfValue} }` : lh.selfValue;
+      lambdaLines.push(`                let ${rustIdent(lh.selfName)} = ${own};`);
+    }
 
     // Destructure params from _s.
     const paramTypes = new Map(params.map(p => [p.name, envTypeOf(p)]));
@@ -630,7 +640,9 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
         function makeReturnFromFields(fields, env = capTypeEnv) {
           const refNames = lambdaCells;
           const reBody = genRustReBody(fields, env, refNames);
-          return `re = Some(${reBody}); handled = true; return (re, ty_re, handled);`;
+          // Tagged as a plain return's is.
+          const ty = genRustTyBody(fields, env, refNames);
+          return `re = Some(${reBody}); ${ty ? `ty_re = Some(${ty}); ` : ''}handled = true; return (re, ty_re, handled);`;
         }
 
         const genBranchLines = (branchBody, branchIndent) => inRustBranchScope(() => {
@@ -674,6 +686,8 @@ function genRustLambdaArms(start, privateFns, earlier = []) {
         if (termReturn) {
           const refNames = lambdaCells;
           lambdaLines.push(`${I}re = Some(${genRustReBody(termReturn.fields, capTypeEnv, refNames)});`);
+          const ty = genRustTyBody(termReturn.fields, capTypeEnv, refNames);
+          if (ty) lambdaLines.push(`${I}ty_re = Some(${ty});`);
         }
       } else if (fnNode.body.some(s => s.type === 'Return')) {
         const refNames = lambdaCells;
@@ -1566,7 +1580,7 @@ function genRustChildMethods(allActors) {
       // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
       if (/^[@#]?at__$/.test(fn.name)) continue;
       if (_childSilent.has(fn.name)) continue;
-      for (const refName of capturedRefs(fn, mergedActor.functions || [])) {
+      for (const refName of replaysOn(fn)) {
         if (!_childRefCapturedBy.has(refName)) _childRefCapturedBy.set(refName, new Set());
         _childRefCapturedBy.get(refName).add(fn.name);
       }

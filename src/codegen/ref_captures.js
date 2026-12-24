@@ -9,6 +9,10 @@
 //
 // What's written in `once(…)` (onceRead), and the whole of a function declared `-> once { … }`, is
 // read as it is, not followed (notes/reactive-reads-2026-12-04.md).
+//
+// Extract uses it, before names are bound (src/extract_passes.js captureLiveSnapshots); the front
+// end lowers the same rule onto each function, by bindings, as `cellReads` (src/captures.js),
+// and codegen reads that (replaysOn).
 export function capturedRefs(fn, fns = []) {
   const byName = new Map(fns.filter(f => f.name).map(f => [f.name, f]));
   const out = new Set();
@@ -54,4 +58,10 @@ function ownReads(fn) {
     reads: [...reads].filter(name => !own.has(name)),
     names: [...names].filter(name => !own.has(name)),
   };
+}
+
+// The cells a function replays on, as the front end settled them (src/captures.js).
+export function replaysOn(fn) {
+  if (!fn.cellReads) throw new Error(`a function with no cell reads settled: '${fn.name}'`);
+  return fn.cellReads;
 }

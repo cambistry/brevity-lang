@@ -1819,22 +1819,6 @@ function findRsAsClauseMatch(targetType, actorName) {
   return null;
 }
 
-function findFreeVarsSimple(funcNode) {
-  const vars = new Set();
-  function walk(expr) {
-    if (!expr) return;
-    if (expr.type === 'Identifier') { vars.add(expr.name); return; }
-    if (expr.type === 'BinaryExpr') { walk(expr.left); walk(expr.right); }
-  }
-  if (funcNode.expr) walk(funcNode.expr);
-  if (funcNode.body) {
-    for (const s of funcNode.body) {
-      if (s.type === 'ImplicitReturn' && s.expr) walk(s.expr);
-    }
-  }
-  return [...vars];
-}
-
 function substituteCaptures(expr, captures) {
   if (!captures || captures.size === 0) return expr;
   if (expr.type === 'Identifier' && captures.has(expr.name)) {
@@ -1938,7 +1922,8 @@ function analyzeFunctions(body, mutableVars) {
 
   // Compute capture points for mutable free variables
   for (const [name, info] of fnDefs) {
-    const freeVars = findFreeVarsSimple(info.node);
+    // What it captures, as the front end settled it (src/captures.js).
+    const freeVars = info.node.captures.map(c => c.name);
     const captures = new Map();
     for (const v of freeVars) {
       if (mutableVars.has(v)) {
@@ -2115,5 +2100,5 @@ function classRefersToSelf(actor) {
 
 export {
   TYPE_MEMBER_OF_FN, TAG_MATCHES_FN, MATCH_TYPES_FN, MATCH_TYPES_POSITIONAL_FN, RUST_OBJECT_PREAMBLE, RUST_WIRE_HELPERS, BV_TY_OF_FN,
-  RUST_KEYWORDS, outerRead, scopeNames, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, holdAsValue, resolveVarExpr, isFunctionArg, isFunctionOnlyConstructor, createRustContext, rsStore, stateKey, cellInsert, findRsAsClauseMatch, findFreeVarsSimple, substituteCaptures, analyzeFunctions, findMutableVars, needsJsonWrap, convertBranchExpr, isBoolExpr, forceJsonWrap, needsObject, fnReturnsFunction, needsDotCallAwait, classNeedsSpawnedInstances, classRefersToSelf,
+  RUST_KEYWORDS, outerRead, scopeNames, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, holdAsValue, resolveVarExpr, isFunctionArg, isFunctionOnlyConstructor, createRustContext, rsStore, stateKey, cellInsert, findRsAsClauseMatch, substituteCaptures, analyzeFunctions, findMutableVars, needsJsonWrap, convertBranchExpr, isBoolExpr, forceJsonWrap, needsObject, fnReturnsFunction, needsDotCallAwait, classNeedsSpawnedInstances, classRefersToSelf,
 };

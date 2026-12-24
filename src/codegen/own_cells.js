@@ -2,8 +2,9 @@
 // call of another function, or of itself, that declares a cell of the same name leaves the
 // caller's as it was. Erlang and rust keep a body's cells under their names, one place per
 // actor, so a function saves what its cells' places held as it starts and puts it back as it
-// ends. A cell a function literal in the body reads (a lambda's, a `sub`'s handler) is left
-// out: it may run after the function has ended, and read the cell then.
+// ends. A cell a function value in the body captures (a lambda's, a `sub`'s handler: its `cell`
+// captures, src/captures.js) is left out: it may run after the function has ended, and read the
+// cell then.
 
 const NESTED = new Set(['Function', 'SubscribeCall']);
 
@@ -11,21 +12,18 @@ const NESTED = new Set(['Function', 'SubscribeCall']);
 export function ownCellNames(body) {
   const declared = [];
   const captured = new Set();
-  const names = (node, into) => {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) { for (const n of node) names(n, into); return; }
-    if (typeof node.name === 'string') into.add(node.name);
-    for (const k of Object.keys(node)) if (k !== 'loc') names(node[k], into);
-  };
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { for (const n of node) walk(n); return; }
-    if (NESTED.has(node.type)) { names(node, captured); return; }
-    if (node.type === 'RefDecl' && !node.pointer && typeof node.name === 'string' && !declared.includes(node.name)) declared.push(node.name);
+    if (NESTED.has(node.type)) {
+      for (const c of node.captures) if (c.by === 'cell') captured.add(c.binding);
+      return;
+    }
+    if (node.type === 'RefDecl' && !node.pointer && typeof node.name === 'string' && !declared.some(d => d.name === node.name)) declared.push(node);
     for (const k of Object.keys(node)) if (k !== 'loc') walk(node[k]);
   };
   walk(body);
-  return declared.filter(n => !captured.has(n));
+  return declared.filter(d => !captured.has(d.declares)).map(d => d.name);
 }
 
 // The own cells of each of an actor's functions, by the op that runs it (\`keyOf\` its name).

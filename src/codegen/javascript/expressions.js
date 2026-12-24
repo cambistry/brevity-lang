@@ -59,6 +59,19 @@ export function blockHeads(actorNodes, node) {
 // A function value as a class writes it: at its instance's root path (`#<:~Box:1:r:@0>`), the one
 // spelling it has in the whole file (notes/addresses-are-rooted-at-the-file-2026-12-19.md).
 export const ownAddress = (ctx, address) => (ctx.inClass ? `this._own(${JSON.stringify(address)})` : JSON.stringify(address));
+// A function value as it's made: its address, in our namespace. One that's each construction its
+// own (src/captures.js perConstruction) is made a construction (#_capNew): its site's path and its
+// id there, the values it captures kept under it.
+export function ownConstruction(ctx, fn, lambdaName) {
+  const address = lambdaValue(fn);
+  if (!fn.perConstruction) return ownAddress(ctx, address);
+  const caps = fn.captures.filter(c => c.by === 'value').map(c => {
+    const src = ctx.stateVarNames.has(c.name) ? `this.#${stateKey(c.name)}` : ssaResolve(ctx, c.name);
+    return `${JSON.stringify(`_cap_${lambdaName}_${jsIdent(c.name)}`)}: ${src}`;
+  }).join(', ');
+  const made = `this.#_capNew(${JSON.stringify(address.slice(2, -1))}, { ${caps} })`;
+  return ctx.inClass ? `this._own(${made})` : made;
+}
 
 // \`call\`: the construction, whose calling scope its class's \`(:fr)\` reads.
 export function childBinding(ctx, cls, call = null) {
@@ -203,124 +216,10 @@ export function genCellNotify(ctx, cell, cellType, label = '@' + cell) {
   return `{ const _subs = this.#_cellSubs.get(${JSON.stringify(wireLabel(label))}); if (_subs) for (const _sub of _subs) (_sub.route || Object.assign((m) => this.#binding.post(m), { wire: true }))({ id: _sub.id, re: _bv_out(${value})${tyPart}, to: _sub.fr }); }`;
 }
 
+// The names a function value captures, as the front end settled them (src/captures.js).
 export function collectFreeVars(ctx, funcNode) {
-  const paramNames = new Set(funcNode.params.map(p => p.name).filter(Boolean));
-  const ids = new Set();
-  const localDefs = new Set();
-
-  function walkExpr(expr) {
-    if (!expr) return;
-    // A name of an enclosing actor (src/outer_reads.js) is a message to that actor,
-    // not a binding the function captures.
-    if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outer) return;
-    if (expr.type === 'Identifier' || expr.type === 'FnRef' || expr.type === 'RefRead' || expr.type === 'RefArg') { ids.add(expr.name); return; }
-    if (expr.type === 'BinaryExpr') { walkExpr(expr.left); walkExpr(expr.right); return; }
-    if (expr.type === 'FunctionCallExpr') { if (!expr.outerFnCall) walkExpr(expr.callee); expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'IndexExpr') { walkExpr(expr.object); walkExpr(expr.expr); return; }
-    if (expr.type === 'ObjectConstructor' || expr.type === 'ObjectLiteral') {
-      expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); });
-      return;
-    }
-    if (expr.type === 'ObjectMerge') { expr.parts.forEach(walkExpr); return; }
-    if (expr.type === 'TupleRest') { walkExpr(expr.source); return; }
-    if (expr.type === 'TypeConstruction') {
-      expr.args.forEach(walkExpr);
-      return;
-    }
-    if (expr.type === 'ListLiteral') { expr.elements.forEach(walkExpr); return; }
-    if (expr.type === 'SizeExpr') { walkExpr(expr.arg); return; }
-    if (expr.type === 'TextMethodExpr') { expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'BlobMethodExpr') { expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'AsExpr') { walkExpr(expr.expr); return; }
-    if (expr.type === 'GraphemeTextMethodExpr') { expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'ListMethodExpr') { expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'MathMethodExpr') { expr.args.forEach(walkExpr); return; }
-    if (expr.type === 'RegexLiteral') return;
-    if (expr.type === 'OverExpr') { walkExpr(expr.collection); walkExpr(expr.fn); return; }
-    if (expr.type === 'ReduceExpr') { if (expr.initial) walkExpr(expr.initial); walkExpr(expr.collection); walkExpr(expr.fn); return; }
-    if (expr.type === 'DotCallExpr') {
-      // It reads what it's called on, but a dependency or a path in one (\`S.f()\`, \`S.s.f()\`),
-      // reached as it is. A named arg written \`by: e\` reads \`e\`; one written bare, \`by\`, reads
-      // the name.
-      let root = expr.object;
-      while (root?.type === 'DotAccessExpr') root = root.object;
-      if (!(root?.type === 'Identifier' && ctx.dependencyNames?.has(root.name))) walkExpr(expr.object);
-      expr.args.forEach(a => { if (a.expr) walkExpr(a.expr); else if (a.name) ids.add(a.name); });
-      return;
-    }
-    if (expr.type === 'NamedArgsBag') { Object.values(expr.fields).forEach(walkExpr); return; }
-    if (expr.type === 'IfExpr') {
-      walkExpr(expr.cond);
-      if (expr.then) { if (expr.then.expr) walkExpr(expr.then.expr); if (expr.then.body) walkBody(expr.then.body); }
-      if (expr.else) {
-        if (expr.else.type === 'IfExpr') walkExpr(expr.else);
-        else { if (expr.else.expr) walkExpr(expr.else.expr); if (expr.else.body) walkBody(expr.else.body); }
-      }
-      return;
-    }
-    if (expr.type === 'Function') {
-      collectFreeVars(ctx, expr).forEach(v => ids.add(v));
-      return;
-    }
-    // A node that carries its own function (\`sub x, (v) -> { … }\`): what that reads, its params aside.
-    const ownFn = Array.isArray(expr.params) && (Array.isArray(expr.body) || expr.expr);
-    if (ownFn) collectFreeVars(ctx, expr).forEach(v => ids.add(v));
-    // Any other expression: the names its parts read (\`"#{v}"\`, \`-v\`, \`x.a\`). A body's
-    // statements bind names of their own, so a body is a function's, read as one.
-    for (const [k, v] of Object.entries(expr)) {
-      if (k === 'loc' || !v || typeof v !== 'object' || (ownFn && (k === 'params' || k === 'body' || k === 'expr')) || k === 'body') continue;
-      for (const part of Array.isArray(v) ? v : [v]) {
-        if (part?.type) walkExpr(part);
-        else if (part?.expr) walkExpr(part.expr);
-      }
-    }
-  }
-
-  function walkBody(body) {
-    for (const s of body) {
-      if (s.type === 'Assign') {
-        walkExpr(s.value);
-        localDefs.add(s.name);
-      } else if (s.type === 'ImplicitReturn') {
-        walkExpr(s.expr);
-      } else if (s.type === 'Reply' || s.type === 'Return') {
-        for (const f of s.fields) {
-          if (f.value ?? f.expr) walkExpr(f.value ?? f.expr);
-          // A name replied as it is (\`return n\`) reads it.
-          else if (typeof f.name === 'string') ids.add(f.name);
-          if ('sigil' in f) ids.add(f.sigil);
-        }
-      } else if (s.type === 'DestructureAssign') {
-        walkExpr(s.source);
-        s.pattern.forEach(item => { if (!item.discard && item.name) localDefs.add(item.name); });
-      } else if (s.type === 'ListDestructure') {
-        walkExpr(s.source);
-        s.pattern.forEach(item => { if (!item.discard && item.name) localDefs.add(item.name); });
-      } else if (s.type === 'StateAssign') {
-        walkExpr(s.value);
-      } else if (s.type === 'SetStatement') {
-        ids.add(s.name);
-        walkExpr(s.value);
-      } else if (s.type === 'ActorSetStatement') {
-        ids.add(s.name);
-        for (const a of s.args) walkExpr(a.expr);
-      } else if (s.type === 'RefDecl') {
-        if (s.value) walkExpr(s.value);
-        localDefs.add(s.name);
-      } else {
-        // Any other statement (a call for its effect, a loop): what its parts read, and its
-        // body's statements as a body.
-        walkExpr(s);
-        if (Array.isArray(s.body)) walkBody(s.body);
-      }
-    }
-  }
-
-  if (funcNode.expr) walkExpr(funcNode.expr);
-  if (funcNode.body) walkBody(funcNode.body);
-  // An imported function (\`use :ping = S\`) is reached as from the function around it, and a
-  // dependency (\`Store(name: n)\`, a remote class) as it is.
-  return [...ids].filter(v => !paramNames.has(v) && !localDefs.has(v) && !ctx.actorFnNames.has(v) && !ctx.stateVarNames.has(v) && !ctx.destructuredMembers?.has(v) && !ctx.dependencyNames?.has(v));
+  if (!funcNode.captures) throw new Error(`js: a function value with no captures settled (line ${funcNode.loc?.line ?? '?'})`);
+  return funcNode.captures.map(c => c.name);
 }
 
 export function wrapWithCapture(ctx, code, funcNode, selfName) {
@@ -435,7 +334,7 @@ export function genLambdaArgLabel(ctx, funcNode) {
       const src = ctx.stateVarNames.has(v) ? `this.#${stateKey(v)}` : ssaResolve(ctx, v);
       return `this.#_cap_${lambdaName}_${jsIdent(v)} = ${src}`;
     }).join(', ');
-    return `(${stores}, ${ownAddress(ctx, labelValue)})`;
+    return `(${stores}, ${ownConstruction(ctx, funcNode, lambdaName)})`;
   }
   return ownAddress(ctx, labelValue);
 }

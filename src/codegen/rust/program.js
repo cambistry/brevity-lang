@@ -229,7 +229,7 @@ import { fileOuterNames, hasOuterReads, readableNames, unsubscribableNames } fro
 import { withDeferredRuns } from '../../init_order.js';
 import { publicLabel, FILE_CLASS } from '../../singleton_classes.js';
 import { genRustLocals, markExpectedTypes, genRustBlockBind, blockBindRun, rustHoleSubscribe } from './statements.js';
-import { capturedRefs } from '../ref_captures.js';
+import { replaysOn } from '../ref_captures.js';
 import { shakeFrom, rustStarts, rustIsComment } from '../shake.js';
 
 // An actor's holes of live text, by wire name (src/extract_passes.js).
@@ -377,7 +377,7 @@ ${sourceArms}
     // An entry's subscribers are told only after its `set @[…]` runs (EntryReplay).
     if (/^[@#]?at__$/.test(fn.name)) continue;
     if (_silentFns.has(fn.name)) continue;
-    for (const refName of capturedRefs(fn, actor.functions || [])) {
+    for (const refName of replaysOn(fn)) {
       if (!refCapturedBy.has(refName)) refCapturedBy.set(refName, new Set());
       refCapturedBy.get(refName).add(fn.name);
     }
@@ -484,6 +484,7 @@ ${sourceArms}
               params: sub.params || [],
               // A callback replies nothing: its last statement is no value of it.
               body: [...(sub.body || []), { type: 'SilentTerminator' }],
+              cellReads: sub.cellReads,
             });
             paramSubInfo.push({ paramName, callbackName });
           }
@@ -2521,6 +2522,42 @@ ${G.ctx.readsOuter ? `        let at = f.strip_prefix("#<:").and_then(|s| s.stri
 
     // One of our own functions as a value (\`:~h\`), at its root path: the file's \`#<:~h>\`, A's
     // \`#<:~A:~h>\`, an instance's under the address it was made with.
+    // A closure made: its site's next id, its captures kept under it, and its address with the id
+    // last.
+    #[allow(dead_code)]
+    fn bv_cap_new(&mut self, path: &str, addr: Value, caps: Vec<(&str, Value)>) -> Value {
+        let seq_key = format!("__capseq{}", path);
+        let n = self.state.get(&seq_key).and_then(|v| v.as_u64()).unwrap_or(0) + 1;
+        self.state.insert(seq_key, json!(n));
+        let set: Map<String, Value> = caps.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        self.state.insert(format!("__caps{}:{}", path, n), Value::Object(set));
+        match addr.as_str().and_then(|a| a.strip_suffix('>')) {
+            Some(a) => Value::String(format!("{}:{}>", a, n)),
+            None => addr,
+        }
+    }
+
+    // A capture as an arm reads it: its construction's (\`note\`, bv_cap_note), when it is one of
+    // this site's; else as last made.
+    #[allow(dead_code)]
+    fn bv_cap(&self, note: &Option<(String, String)>, path: &str, name: &str, field: &str) -> Value {
+        if let Some((p, at)) = note {
+            if p == path {
+                if let Some(v) = self.state.get(&format!("__caps{}", at)).and_then(|m| m.get(name)) { return v.clone(); }
+            }
+        }
+        self.state.get(field).cloned().unwrap_or(Value::Null)
+    }
+
+    // The arm answering a lambda's address (bv_lambda_arm), when it is no construction (bv_cap_arm)
+    // or one this actor made.
+    #[allow(dead_code)]
+    fn bv_made_arm(&self, class: &str, at: &str) -> Option<&'static str> {
+        let arm = bv_lambda_arm(class, at)?;
+        let made = BV_CAP_AT.with(|c| c.borrow().as_ref().map(|(_, k)| k != at || self.state.contains_key(&format!("__caps{}", at)))).unwrap_or(true);
+        if made { Some(arm) } else { BV_CAP_AT.with(|c| *c.borrow_mut() = None); None }
+    }
+
     #[allow(dead_code)]
     fn bv_own_fn(&self, own: &str) -> Value {
         let at = self.state.get("__scope_at").and_then(|v| v.as_str()).unwrap_or("");
@@ -2619,7 +2656,11 @@ ${hasDotCallAwait ? `        // One of another actor's (\`#<x:~g>\`, notes/funct
 
   // Each lambda's address (`:g:@0`), under the class whose instance holds it ("box";
   // the file actor's, ""), with the arm that answers it.
-  const armRows = lambdaArmRows(G.ctx.outerProgram ?? G.ctx.program).concat(ownFnArms(allActors));
+  // A site whose closures are each construction their own (src/captures.js perConstruction)
+  // answers only at a construction's own path (bv_cap_site).
+  const capSites = lambdaArmRows(G.ctx.outerProgram ?? G.ctx.program, new Set(G.ctx.lambdaHandlers.map(lh => lh.fn).filter(f => f?.perConstruction)));
+  const capKeys = new Set(capSites.map(([c, at]) => c + ' ' + at));
+  const armRows = lambdaArmRows(G.ctx.outerProgram ?? G.ctx.program).concat(ownFnArms(allActors)).filter(([c, at]) => !capKeys.has(c + ' ' + at));
   const lambdaArmFn = `// A request to a lambda's address, or a call through its value, runs the arm that answers it.
 // A class as the table keys it: bare, in lower case (~Box, Box__pub: box).
 #[allow(dead_code)]
@@ -2631,9 +2672,32 @@ fn bv_class_key(name: &str) -> String {
 fn bv_lambda_arm(class: &str, at: &str) -> Option<&'static str> {
     match (class, at) {
 ${armRows.map(([c, at, arm]) => `        (${JSON.stringify(c)}, ${JSON.stringify(at)}) => Some(${JSON.stringify(arm)}),`).join('\n')}
+        _ => bv_cap_arm(class, at),
+    }
+}
+// One construction of a closure is its site's path and its id (\`:make!:g:7\`), at a site whose
+// closures capture: its site's arm answers, the construction noted for the arm to take
+// (bv_cap_note). Nothing else answers: no id, no site's own path. Whether it was made is the
+// actor's to say (bv_made_arm).
+thread_local! { static BV_CAP_AT: std::cell::RefCell<Option<(String, String)>> = const { std::cell::RefCell::new(None) }; }
+#[allow(dead_code)]
+fn bv_cap_arm(class: &str, at: &str) -> Option<&'static str> {
+    let (path, id) = at.rsplit_once(':')?;
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) { return None; }
+    let arm = bv_cap_site(class, path)?;
+    BV_CAP_AT.with(|c| *c.borrow_mut() = Some((path.to_string(), at.to_string())));
+    Some(arm)
+}
+#[allow(dead_code)]
+fn bv_cap_site(class: &str, at: &str) -> Option<&'static str> {
+    match (class, at) {
+${capSites.map(([c, at, arm]) => `        (${JSON.stringify(c)}, ${JSON.stringify(at)}) => Some(${JSON.stringify(arm)}),`).join('\n')}
         _ => None,
     }
 }
+// The construction noted for the arm that runs, taken: a note lasts only until its arm starts.
+#[allow(dead_code)]
+fn bv_cap_note() -> Option<(String, String)> { BV_CAP_AT.with(|c| c.borrow_mut().take()) }
 `;
   return `use serde_json::Number;
 use std::io::{self, BufRead, Write};
@@ -4155,7 +4219,7 @@ ${(G.ctx.armMethods || []).join('\n\n')}
         let op_name = bv_op_key(&op_name, message.get("to").and_then(|v| v.as_str()));
         // A request to a lambda's address (\`:g:@0\`) runs the arm that answers it.
         let op_name = match message.get("to").and_then(|v| v.as_str()).map(bv_local_tokens) {
-            Some(t) if !t.is_empty() => match bv_lambda_arm("", &format!(":{}", t.join(":"))) {
+            Some(t) if !t.is_empty() => match self.bv_made_arm("", &format!(":{}", t.join(":"))) {
                 // An intrinsic (\`$sub\`) to it targets the arm.
                 Some(arm) if wire_op.starts_with('$') => format!("{} {}", wire_op, arm),
                 Some(arm) => arm.to_string(),
