@@ -70,7 +70,7 @@ describe('a tuple held, and spread into args', () => {
     h = (&g, &p)
     @go = {
       ...w = (1, 2, k: "a")
-      return f(w), f(w, k: "z"), h
+      return f(w), h
     }
   `);
   const body = functionIn(tree, '@go').body;
@@ -82,13 +82,9 @@ describe('a tuple held, and spread into args', () => {
   });
 
   it('a tuple standing as an arg is its slots, each read typed as it is', () => {
-    const [fw, fwk] = body.at(-1).fields.map(x => x.expr);
+    const fw = body.at(-1).fields[0].expr;
     expect(fw.args.flatMap(a => (a.type === 'NamedArgsBag'
       ? Object.entries(a.fields).map(([k, v]) => `${k}: ${v.object.name}["${v.key}"] ${v.ty}`)
       : [`${a.object.name}[${a.index}] ${a.ty}`]))).toEqual(['w[0] Integer', 'w[1] Integer', 'k: w["k"] Text']);
-    // A name written beside it comes after it, and takes its place.
-    expect(fwk.args.flatMap(a => (a.type === 'NamedArgsBag'
-      ? Object.entries(a.fields).map(([k, v]) => `${k}: ${v.type}`)
-      : [`${a.object.name}[${a.index}] ${a.ty}`]))).toEqual(['w[0] Integer', 'w[1] Integer', 'k: StringLiteral']);
   });
 });

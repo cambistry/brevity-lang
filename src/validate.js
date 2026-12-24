@@ -960,7 +960,9 @@ function refuseTupleSlots(ast) {
     if (MADE.has(e?.type)) { const t = literalShape(e); return t !== undefined && overload(t) ? null : t ?? '…'; }
     if ((e?.type !== 'Identifier' && e?.type !== 'RefRead') || boundToCall(e.binding)) return null;
     const t = e.ty ?? e.binding?.ty;
-    return isShapeEnc(t) && !overload(t) ? t : null;
+    // A tuple or another value (\`(k, b: "x") | null\`) is a tuple where it's one.
+    const tuple = (x) => isShapeEnc(x) && !overload(x);
+    return tuple(t) || (isUnion(t) && encMembers(t).some(tuple)) ? t : null;
   };
   const refuse = (slot, e) => {
     const t = tupleOf(e);

@@ -9,38 +9,80 @@ describe('spread and rest build a changed tuple', () => {
     pair = (n Integer) -> {
       return n, k: 1, j: 2
     }
-    @built = (n Integer) -> {
+    @added = (n Integer) -> {
+      ...a = (x: n, y: 2)
+      ...b = (...a, z: 3)
+      return b
+    }
+    @merged = (n Integer) -> {
       ...a = (x: n, y: 2)
       ...d = (w: 7)
-      ...b = (...a, z: 3)
       ...c = (...a, ...d)
+      return c
+    }
+    @replaced = (n Integer) -> {
+      ...a = (x: n, y: 2)
       ...e = (...a, x: 9)
+      return e
+    }
+    @concatenated = (n Integer) -> {
       ...p = (n, k: 2)
       ...q = (3, j: 4)
       ...f = (...p, ...q)
-      return b: b, c: c, e: e, f: f
+      return f
     }
-    @rest = (n Integer) -> {
+    @named = (n Integer) -> {
+      ...a = (n, 2, k: 3, j: 4)
+      :k, ...named = a
+      return named
+    }
+    @after = (n Integer) -> {
+      ...a = (n, 2, k: 3, j: 4)
+      p, ...after = a
+      return after
+    }
+    @replied = (n Integer) -> {
+      :j, ...replied = pair(n)
+      return replied
+    }
+    @copy = (n Integer) -> {
+      ...a = (n, 2, k: 3, j: 4)
+      ...copy = (...a)
+      return copy
+    }
+    @taken = (n Integer) -> {
       ...a = (n, 2, k: 3, j: 4)
       :k, ...named = a
       p, ...after = a
-      :j, ...replied = pair(n)
-      ...copy = (...a)
-      return k: k, named: named, p: p, after: after, replied: replied, copy: copy
+      return k, p: p
     }
   `;
 
-  it('a spread in a bind: added, merged, positionals concatenated, the last name winning', async () => {
+  it('a spread in a bind: added, merged, the last name winning, positionals concatenated', async () => {
     await expectBehavior(script,
-      { input: { id: '1', op: { built: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '1', re: { b: { x: 5, y: 2, z: 3 }, c: { x: 5, y: 2, w: 7 }, e: { x: 9, y: 2 }, f: [5, 3, { j: 4, k: 2 }] }, ty: { b: [{ x: 'Integer', y: 'Integer', z: 'Integer' }], c: [{ x: 'Integer', y: 'Integer', w: 'Integer' }], e: [{ x: 'Integer', y: 'Integer' }], f: ['Integer', 'Integer', { j: 'Integer', k: 'Integer' }] }, to: 'c' } },
+      { input: { id: '1', op: { added: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: { x: 5, y: 2, z: 3 }, ty: { x: 'Integer', y: 'Integer', z: 'Integer' }, to: 'c' } },
+      { input: { id: '2', op: { merged: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: { x: 5, y: 2, w: 7 }, ty: { x: 'Integer', y: 'Integer', w: 'Integer' }, to: 'c' } },
+      { input: { id: '3', op: { replaced: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: { x: 9, y: 2 }, ty: { x: 'Integer', y: 'Integer' }, to: 'c' } },
+      { input: { id: '4', op: { concatenated: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: [5, 3, { j: 4, k: 2 }], ty: ['Integer', 'Integer', { j: 'Integer', k: 'Integer' }], to: 'c' } },
     );
   });
 
   it('a named rest, of a value or a call\'s reply, and a copy', async () => {
     await expectBehavior(script,
-      { input: { id: '3', op: { rest: 5 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '3', re: { k: 3, named: [5, 2, { j: 4 }], p: 5, after: [2, { k: 3, j: 4 }], replied: [5, { k: 1 }], copy: [5, 2, { k: 3, j: 4 }] }, ty: { k: 'Integer', named: ['Integer', 'Integer', { j: 'Integer' }], p: 'Integer', after: ['Integer', { k: 'Integer', j: 'Integer' }], replied: ['Integer', { k: 'Integer' }], copy: ['Integer', 'Integer', { k: 'Integer', j: 'Integer' }] }, to: 'c' } },
+      { input: { id: '1', op: { named: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [5, 2, { j: 4 }], ty: ['Integer', 'Integer', { j: 'Integer' }], to: 'c' } },
+      { input: { id: '2', op: { after: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: [2, { k: 3, j: 4 }], ty: ['Integer', { k: 'Integer', j: 'Integer' }], to: 'c' } },
+      { input: { id: '3', op: { replied: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: [5, { k: 1 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '4', op: { copy: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: [5, 2, { k: 3, j: 4 }], ty: ['Integer', 'Integer', { k: 'Integer', j: 'Integer' }], to: 'c' } },
+      { input: { id: '5', op: { taken: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '5', re: [3, { p: 5 }], ty: ['Integer', { p: 'Integer' }], to: 'c' } },
     );
   });
 });

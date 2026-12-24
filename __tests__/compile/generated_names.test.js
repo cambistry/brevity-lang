@@ -6,10 +6,10 @@ import { compileSource } from '../helpers.js';
 const pair = `
   f = (x: Integer, y: Integer) -> x
   @g = (n Integer) -> f(x: n, y: 2)
-  @h = (n Integer) -> { return pair: (x: n, y: 1) }
+  @h = (n Integer) -> (x: n, y: 1)
 `;
 const other = `
-  @k = (n Integer) -> { return pair: (x: n, y: 3) }
+  @k = (n Integer) -> (x: n, y: 3)
 `;
 
 describe('generated names', () => {

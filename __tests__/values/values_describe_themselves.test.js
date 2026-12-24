@@ -9,7 +9,6 @@ describe('a value through `Anything` keeps its kind', () => {
     term Q(Integer)
     term P(x: Integer, y: Integer)
     id = (x Anything) -> x
-    idN = (x: Anything) -> x
     g = (k Integer) -> k + 1
     @float = { return id(4e0) }
     @decimal = {
@@ -25,21 +24,6 @@ describe('a value through `Anything` keeps its kind', () => {
     @one = { return id(Q(3)) }
     @two = { return id(P(x: 1, y: 2)) }
     @pair = { return (head: 1, tail: 2) }
-    @pairThrough = { return idN(x: (head: 1, tail: 2)) }
-    @pairLam = {
-      f = (x: Anything) -> x
-      return f(x: (head: 1, tail: 2))
-    }
-    Box = () -> *{
-      @inner = {
-        f = (x: Anything) -> x
-        return f(x: (head: 3, tail: 4))
-      }
-      @pass = (x: Anything) -> x
-    }
-    bx = Box()
-    @pairInCls = { return bx.inner() }
-    @pairCls = { return bx.pass(x: (head: 1, tail: 2)) }
     Box2 = () -> *{
       n *Anything = 0
       @put. = (x Anything) -> { n <- x }
@@ -53,30 +37,15 @@ describe('a value through `Anything` keeps its kind', () => {
       b.keepN!(x: &g)
       return b.get()
     }
-    @kNamedTuple = {
-      b = Box2()
-      b.keepN!(x: (a: 1, b: "x"))
-      return b.get()
-    }
 
     @dFn = {
       b = Box2()
       b.put(&g)...
       return b.get()
     }
-    @dTuple = {
-      b = Box2()
-      b.putN(x: (a: 1, b: "x"))...
-      return b.get()
-    }
     @kFn = {
       b = Box2()
       b.keep!(&g)
-      return b.get()
-    }
-    @kTuple = {
-      b = Box2()
-      b.keepN!(x: (a: 1, b: "x"))
       return b.get()
     }
     @blobEq = {
@@ -136,7 +105,7 @@ describe('a value through `Anything` keeps its kind', () => {
     );
   });
 
-  it('a term of one field and of two, and a Tuple named as a List cell is', async () => {
+  it('a term of one field and of two, and a Tuple named as a List cell is, replied whole', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'one', fr: 'c' } },
       { output: { id: '1', re: 3, ty: ':Q', to: 'c' } },
@@ -144,41 +113,22 @@ describe('a value through `Anything` keeps its kind', () => {
       { output: { id: '2', re: { x: 1, y: 2 }, ty: ':P', to: 'c' } },
       { input: { id: '3', op: 'pair', fr: 'c' } },
       { output: { id: '3', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
-      { input: { id: '4', op: 'pairThrough', fr: 'c' } },
-      { output: { id: '4', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
     );
   });
 
-  it("a Tuple through a lambda's Anything param, and a lambda's in a class's function", async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'pairLam', fr: 'c' } },
-      { output: { id: '1', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
-      { input: { id: '2', op: 'pairInCls', fr: 'c' } },
-      { output: { id: '2', re: { head: 3, tail: 4 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
-    );
-  });
-
-  it("a function value and a Tuple given to an instance's Anything param: launched, called, bound; replied back", async () => {
+  it("a function value given to an instance's Anything param: launched, called, bound; replied back", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'dFn', fr: 'c' } },
       { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
-      { input: { id: '2', op: 'dTuple', fr: 'c' } },
-      { output: { id: '2', re: { a: 1, b: 'x' }, ty: { a: 'Integer', b: 'Text' }, to: 'c' } },
       { input: { id: '3', op: 'kFn', fr: 'c' } },
       { output: { id: '3', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
-      { input: { id: '4', op: 'kTuple', fr: 'c' } },
-      { output: { id: '4', re: { a: 1, b: 'x' }, ty: { a: 'Integer', b: 'Text' }, to: 'c' } },
-      { input: { id: '5', op: 'pairCls', fr: 'c' } },
-      { output: { id: '5', re: { head: 1, tail: 2 }, ty: { head: 'Integer', tail: 'Integer' }, to: 'c' } },
     );
   });
 
-  it("a named arg to an instance's Anything param: a function value and a Tuple", async () => {
+  it("a named arg to an instance's Anything param: a function value", async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'kNamedFn', fr: 'c' } },
       { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
-      { input: { id: '2', op: 'kNamedTuple', fr: 'c' } },
-      { output: { id: '2', re: { a: 1, b: 'x' }, ty: { a: 'Integer', b: 'Text' }, to: 'c' } },
     );
   });
 

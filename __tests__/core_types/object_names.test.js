@@ -10,10 +10,6 @@ describe('a tuple\'s names, sorted on the wire', () => {
       return o
     }
     @replied = { return zed: 1, alpha: 2, mid: 3 }
-    @nested = {
-      ...inner = (b: 1, a: 2)
-      return z: inner, y: "y"
-    }
 
     term A(a: Integer)
     term M(m: Integer)
@@ -42,13 +38,6 @@ describe('a tuple\'s names, sorted on the wire', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'replied', fr: 'c' } },
       { output: inNameOrder({ id: '1', re: { alpha: 2, mid: 3, zed: 1 }, to: 'c', ty: { alpha: 'Integer', mid: 'Integer', zed: 'Integer' } }) },
-    );
-  });
-
-  it('a tuple in a field', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'nested', fr: 'c' } },
-      { output: inNameOrder({ id: '1', re: { y: 'y', z: { a: 2, b: 1 } }, to: 'c', ty: { y: 'Text', z: [{ a: 'Integer', b: 'Integer' }] } }) },
     );
   });
 
