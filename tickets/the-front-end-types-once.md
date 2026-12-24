@@ -54,9 +54,13 @@ sent back for growing it).
 - The parser's `settleSortFunctions` and `settleIndexedRefs` are deleted. The typer settles a
   `List.sort` by name (key or comparator, `sortsByKey`, src/list_methods.js) and an `over`/`reduce`
   by name (`indexedRef`: a lambda passing the index on, its names bound), from the name's `ty`.
-- A lambda-local's arm in JS and Erlang sort/map codegen is chosen by the name's binding
-  (`boundToLambda`, src/names.js), not its spelling: a lambda's param named as another
-  function's local was sent as one. Erlang's sort of a held function value reads it as any name.
+- What a `&f` reaches is settled once, in the front end, by its name's binding: `FnRef.reaches`
+  (src/names.js `reachOf`) is `function` (a declared function's op), `lambda` (a local bound to a
+  lambda, at its arm) or `value` (a function value a param, a local or a cell holds), and
+  `FnRef.read` is the read of that name, lowered by the passes after as any read is (src/tree_contract.js;
+  `__tests__/front/functions/fn_ref.test.js`). JS, Erlang and Rust sort, `over` and `reduce` read
+  them: a lambda's param named as another function's local is the value it's given, and a file's
+  cell holding a function is read as a cell.
 - Covers `list-sort-given-a-name-that-isn-t-a-function-compiles` (its send-back's ask: the typed
   tree settles it, the parser's scope deleted). Moving that ticket is the user's call.
 - Left: a file's header typed in extract (decision 2), filed
@@ -85,8 +89,15 @@ sent back for growing it).
 | `as` on a `Text\|null` / `Integer\|Decimal` value | run-time check | no check, same replies |
 | tail `return b.get()`, actor in a cell | reply rebuilt | forwarded whole, same reply |
 
-Not probed: a class's function giving `over` a function param (the index wrap is per node, not
-per place); Rust `over` statement of a param (the expression path is).
+| `List.map([&larger], (g) -> List.sort([1, 3], &g))` beside a local `g` (send-back 1) | `'g' is not defined` (all) | `[3, 1]` (all) |
+| `List.sort([2, 8], &fc)`, `over(xs, &fp)`, `reduce(0, xs, &fw)`, a file cell holding a function (send-back 2) | `'fc' is not defined` (all) | `[8, 2]`; `[10, 21]`; `20` (all) |
+| the same in a class's handler: `&g` a local lambda, `&fc`, `over([1], &fd)` | not probed | `[[3, 1], [3, 1], 2]` (all) |
+| `&h`, `h = &smaller`; `&g` in a nested lambda; a lambda's param named as a file function | not probed | sorts by it (all) |
+| a class's function `(f …) -> over([n, n], &f)` given a local lambda | `ex: error` (all) | `[3, 4]` (all) |
+| a class's handler naming a file function, `List.sort(…, &larger)`, `ov(&plus)` | js, erlang `ex: error`; rust sorts, `ov` `ex: error` | the same (filed: `a-class-naming-a-file-function-by-reference-errors`) |
+| gate, the send-back's commit alone (every corpus source, 20,328 outputs) | — | 3 changed: 2 erlang `(H)(Item_)` (parens on a fun called); 1 rust, a lambda's param `a` shadowing a destructured `a` read as the param, where it read the outer `a__1` (`checks_meet_types`, compile-only: it didn't build) |
+
+Not probed: Rust `over` statement of a param (the expression path is).
 
 ## Sent back from review (2026-12-23)
 
@@ -124,3 +135,21 @@ Before readying again:
 2. Sorting and `over` by a file constant holding a function run on every target, with a runtime
    test.
 3. Rebase onto `main` once `ty-is-the-one-type-field` has landed, its conflicts resolved.
+
+### Answered (2026-12-24)
+
+1. **What a `&f` reaches is decided in the front end** (`FnRef.reaches`, `FnRef.read`, in the tree's
+   contract, `__tests__/front/functions/fn_ref.test.js`); `boundToLambda` is gone, and JS, Erlang
+   and Rust read the fields. Rust's inlined lambda (a map's, a fold's, a sort's) binds its params
+   over an enclosing local's of the name (`inRustLambdaScope`). `shadow` replies `[3, 1]` on every
+   target (`core_types/list_sort`, `shadowed`).
+2. **Sorting, `over` and `reduce` by a file's cell holding a function** run on every target
+   (`core_types/list_sort` `byCell`, `core_types/element_index` `byCell`): the cell is read as a
+   cell (`FnRef.read`), and Erlang's call of a fun value is parenthesised.
+3. **Rebased onto `main`** (f74163ecc), after `ty-is-the-one-type-field` landed. Conflicts in
+   src/codegen/javascript/expressions.js (main's `fnValueTy` import beside this branch's) and
+   src/codegen/erlang/expressions.js (main's element tags `tys` on `erlEachCall` beside this
+   branch's lambda and value arms): both kept.
+
+The gap `main` has too, a class naming a file function by reference: filed in Exterminate,
+`a-class-naming-a-file-function-by-reference-errors`.
