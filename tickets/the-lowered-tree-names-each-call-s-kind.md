@@ -134,3 +134,52 @@ readers (validate, outer_reads, flatten_classes, and each codegen's `isWireAddre
 it. Then its contract fields and `front` tests. Each target then emits by `to`, its name sets
 removed, as a ticket of its own (filed in Queued, `depends_on` this one): about 90 reads on js, 100
 on erlang and 130 on rust (scripts/codegen_reads.mjs).
+
+## Done
+
+- `src/call_to.js` `lowerCallAddresses`, run in `compileAst` after flattening (so a call a
+  flattened class's member became is placed as an own one), writes `to` and `op` on every
+  FunctionCallExpr and DotCallExpr: `self` (an own or inherited function; `class(args)` as
+  `{ kind: 'self', name: 'class' }`, `$new`); `static` by an actor's declaration (a class
+  constructed, a class or singleton called on), by an enclosing actor's bare name and `owner`, or
+  another program's address (`wire`, `dep`: a dependency or a class reached through one
+  constructed, a destructured member); `value` (a param, local, cell, function value, an
+  instance; `$new` when typed `Actor`). A builtin's call (`__tick__`, a builtin type's
+  constructor, `*List([])`'s `List[Anything]`) carries none. A call no rule places throws.
+- `wireCall` is folded into `to`/`op` (src/wire.js): its address, `label`, `missing` and `doc`
+  (not enumerable) on `to`; its op on `op`. Its readers moved onto them: validate, outer_reads,
+  flatten_classes, and the codegens' wire-addressed tests, now one shared `isWireAddressed`
+  (src/wire.js) in place of the copies in js, erlang and rust.
+- `class(args)`: the parser's lowering, which renames it to the class's name, marks the callee
+  `written: 'class'` so the pass knows it.
+- Contract: `FunctionCallExpr.to/op`, `DotCallExpr.to/op` (src/tree_contract.js), shown by
+  `printContract`; `__tests__/front/functions/call_to.test.js` (5 cases), `call_replies`'
+  expectations showing `to`.
+- The codegen places under this ticket moved to the per-target tickets (allowlist: js 94, erlang
+  96, rust 121), as did `UNCONTRACTED`'s call-kind fields (to the js one). No codegen emits by
+  `to` yet: that's those three tickets' work.
+
+### Probed
+
+Each shape compiled on js, erlang and rust, `main` (073bcb69b) beside the branch: generated code
+byte-identical on all three, for each. The `to` the branch writes, unflattened and flattened alike:
+
+| Shape | main | branch (each target) | `to` |
+|---|---|---|---|
+| own function `two(1)` | ok | ok, same output | self, op `~two` |
+| inherited `@f()` in `Sub = Base ^ …` | ok | ok, same output | self, op `f` |
+| `class(n + 1)` in `Box` | ok | ok, same output | self `class`, op `$new` |
+| `Box(2)` | ok | ok, same output | static `Box`, op `$new` |
+| `Counter.inc()`, a singleton | ok | ok, same output | static `Counter_singleton`, op `inc` |
+| `@f()`, `helper(1)` in `In` inside `@W`'s instance body | ok | ok, same output | static `@f` in `W__pub`; static `helper` in the file |
+| local lambda `g(2)` | ok | ok, same output | value `g` |
+| `@get()` in a lambda in a class | ok | ok, same output | self, op `get` |
+| `k(4)`, `k Actor` | ok | ok, same output | value `k`, op `$new` |
+| `Svc.get()`, `Counter(1)` (`use :Counter`), `c.get()` | ok | ok, same output | static `./svc`; static `./svc:Counter` `$new`; value `c` |
+| `get()`, `use :get = "./svc"` | ok | ok, same output | static `./svc`, op `get` |
+| `c(2)`, `c *(Integer) -> (Integer)` | ok | ok, same output | value `c` |
+| `Integer(3)`; `a = *List([])` | ok | ok, same output | none (builtins) |
+
+Not probed: run-time replies (the generated code is unchanged, so they can't differ); a
+`viaInstance` remote construction (`s.W()`), placed as value `s`, path `W`, `$new`, read off
+the fields js already reads.
