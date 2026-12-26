@@ -26,3 +26,16 @@ Want:
 - `x = if (c) [] else [1]` decided: typed by the other branch, or refused as `[[], [1]]` is.
 - Under a typed slot, a declared reply or `as`, the same `if` compiles.
 - `front` tests of each.
+
+## Blocked
+
+Waits on `braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused` landing (in
+Review): the check this extends, `src/empty_lists.js`, is on its branch only, not on `main`.
+
+Nothing done yet. Next, once it lands:
+- Extend `untypedEmpty` to an `IfExpr`'s branches (each branch's value, `if`s nested in them
+  included), at the places `refuseUntypedEmptyLists` checks: a bind with no written type, a
+  reply no header declares. By then `the-empty-list-check-walks-the-values-at-rest-by-one-walk`
+  may have moved that walk to `src/at_rest.js` `eachAtRest`.
+- `x = if (c) [] else [1]`: the default to confirm is refused, as `[[], [1]]` is (an empty
+  literal is typed only by its slot, param, declared reply or `as`, never by a neighbour).
