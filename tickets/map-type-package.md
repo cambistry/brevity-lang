@@ -128,3 +128,35 @@ statement, got -> '=>'`; `Map[Text, Integer]`: `Expected RBRACKET, got COMMA`), 
 | `$set` to it | parse error | `unhandled`: no setter, as a `List[Integer]` cell has none (src/parser.js `publicCellAccessors`) | same | same |
 
 Not probed: a Map through a test write (`__test`).
+
+## Sent back from review (2026-12-26)
+
+A regression. A block whose first statement binds a cell of a writing function type is taken for
+a Map literal: `mapLiteralAhead` (src/parser.js) stops at a name then a type (`g! () =>`,
+`n Integer`), but not at a name then a sigil, so it reaches the type's `=>`.
+
+```brevity
+c *Integer = 0
+@go! = {
+  g *() => (Integer) = () -> { c <- 1; return c }
+  return g()
+}
+```
+
+| | `main` | branch |
+|---|---|---|
+| the above, in a handler's block | compiles | `Expected ',' between Map entries, got EQUALS` |
+| the same in a class's handler, and in `(n Integer) -> { … }` | compiles | the same error |
+| `g! () => (Integer) = …` as a block's first line | compiles | compiles |
+
+The suite has the shape only at file level (`functions/writing_function_slots.test.js`). An `&`
+cell is likely hit alike (not checked).
+
+1. In `mapLiteralAhead`, stop at a name followed by a type, whatever its sigil (`*`, `&`).
+2. A runtime test beside `writing_function_slots`: a block whose first line binds a `*() => (T)`
+   cell, and an `&` one.
+3. Ready again with the full suite.
+
+The user's to confirm, at readying or acceptance: dot forms on a cell only (`m.put(…)` on a
+value refused, as a List's and a Text's are), and the key order (an Integer before a Text, Texts
+by code point).
