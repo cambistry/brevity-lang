@@ -104,3 +104,30 @@ Each reads the receiver's class from the lowered tree, as the front end now find
 Next: the pass after `as_check` writing `to` on every call (FunctionCallExpr, DotCallExpr, FnRef
 calls), `call.wire`'s readers moved onto it, its contract fields and `front` tests; then each
 target emits by it, one at a time, its name sets removed (the lists above).
+
+## Blocked (2026-12-26)
+
+Decisions 7 to 9 are in `notes/every-call-is-a-message-2026-12-24.md` (on the branch). Mapping
+every call form to `to` (js `genExpr`'s `FunctionCallExpr` branch, read in full) left three that
+none of `static`, `value`, `self` settles yet (central: addressing):
+
+1. **An actor of this program, addressed statically:** a class constructed (`Box(1)`, `$new`),
+   an own singleton (`Counter.inc()`; wire.js today makes it a `value`). Options: `static`
+   naming its declaration (`{ kind: 'static', actor: 'Box' }`), its wire spelling left to
+   bare-is-outside-self's open item; or a `value` read off the name's binding. Leaning: `static`
+   naming the declaration.
+2. **An enclosing actor's function** (`outerFnCall`, `outerLevel` n; js `#_up(n)`): `self` n
+   levels out (`{ kind: 'self', up: n }`), or `static` naming the enclosing declaration. An
+   instance's enclosing actor is a run-time value that no binding names. Leaning:
+   `{ kind: 'self', up: n }`.
+3. **`class(args)`:** `$new` to self's class, which a subclass's instance replaces at run time
+   (js `this.constructor`). Options: `{ kind: 'self', class: true }`; or `static` naming the
+   class declaration (wrong for a subclass's instance). Leaning: `self`, `class: true`.
+
+Scope: once these are settled, this ticket is the front end. A pass after `as_check` writes
+`to` (and the wire op) on every FunctionCallExpr, DotCallExpr and FnRef call. `wireCall`'s
+address is folded into it, and its readers (validate, outer_reads, flatten_classes, and each
+codegen's `isWireAddressed`) move onto it. Then its contract fields and `front` tests. Each
+target then emits by `to`, its name sets removed, as a ticket of its own: about 90 reads on js,
+100 on erlang and 130 on rust (scripts/codegen_reads.mjs), each split filed in Queued behind
+this one.
