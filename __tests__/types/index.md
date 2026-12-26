@@ -193,12 +193,17 @@ A field with a default may be omitted, and only one with a default: `term User(i
 
 ## Tuples
 
-A tuple is positionals, then named fields, in parens: the bundle an argument list or a reply carries. Parens build one wherever a value stands, and its type is its shape, written in the same form. A shape types a function's args and reply, never a bound name: a name holds a tuple built and bound untyped, or a value of a named type (`term Pair(Integer, Integer)`, then `o Pair`). A bind takes one value: a call's several are taken apart (`a, :k = f(n)`). `Tuple` names nothing: there is no tuple type or constructor beyond the shape.
+A tuple is positionals, then named fields, in parens: the bundle an argument list or a reply carries. Its type is its shape, written in the same form, and a shape types a function's args and reply, never a name: a name holds a value of a named type (`term Pair(Integer, Integer)`, then `o Pair`). `Tuple` names nothing. A bind takes one value, so a name holds a tuple only by its spread, `...p = …`, and a destructure takes it apart ([Destructuring](../destructure/index.md#holding-a-tuple), [`tuple_held.test.js`](../front/core_types/tuple_held.test.js)):
 
 ```brevity
-p = (1, k: "a")                        \ a tuple, of the shape (Integer, k: Text)
-n, :k = p                              \ taken apart by a destructure
+@go = {
+  ...p = (1, k: "a")    \ held: of the shape (Integer, k: Text)
+  n, :k = p             \ taken apart
+  return n
+}
 ```
+
+`q = (1, k: "a")` is a compile error: `'q' takes one value, and the named 'k' written for it is made and abandoned`.
 
 `(5)` is `5`; `(k: 1)` is a tuple. A tuple travels by value and has no address: state that groups values takes a named type (`term Pos(x: Integer, y: Integer)`, `pos *Pos`). Keys computed at run time are Map's.
 
@@ -217,6 +222,59 @@ n, :k = p                              \ taken apart by a destructure
 
 - Tagged type values carry an address tag in `ty`: `:Point` for the file's own type, `:~W:X` for one declared in a protected class `W`, `./svc:Point` for another service's.
 - A typed value travels as a list: its positional values, then its named values in one trailing object (a lone value is itself, named values alone their object). A value is whole: every field is sent, a null one as null.
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`bang_name_enforcement.test.js`](bang_name_enforcement.test.js): bang enforcement — type reference fields
+- [`block_binds.test.js`](block_binds.test.js): binds in a block
+- [`checks_meet_types.test.js`](checks_meet_types.test.js): a bind checked against its value's type
+- [`cross_module_ref_fields.test.js`](cross_module_ref_fields.test.js): cross-module type with reference fields
+- [`empty_body_param_check.test.js`](empty_body_param_check.test.js): a typed param of a public handler with an empty body
+- [`held_actor_as.test.js`](held_actor_as.test.js): a typed bind of a name that may hold an actor
+- [`if_values_of_cells_and_elements.test.js`](if_values_of_cells_and_elements.test.js): an if of cells, elements and literals
+- [`interface_nested_fn_param.test.js`](interface_nested_fn_param.test.js): interface parser — nested function-type parameter
+- [`lambda_param_inference.test.js`](lambda_param_inference.test.js): lambda param inference — C1 local type callback field
+- [`lambda_ref_invocation.test.js`](lambda_ref_invocation.test.js): lambda ref invocation — service-hosted type callback field
+- [`literal_into_type.test.js`](literal_into_type.test.js): a literal written where a wider type is declared
+- [`null_guards.test.js`](null_guards.test.js): null guards — at run time
+- [`nullable_reads.test.js`](nullable_reads.test.js): a nullable read — at run time
+- [`reference_fields.test.js`](reference_fields.test.js): reference fields — grammar
+- [`remote_send_results.test.js`](remote_send_results.test.js): remote send results
+- [`reply_shape_matrix.test.js`](reply_shape_matrix.test.js): a reply of each read, holder, form and place
+- [`reply_shape_runs.test.js`](reply_shape_runs.test.js): a harvested read refused where it is
+- [`scalar_actorization.test.js`](scalar_actorization.test.js): scalar actorization — *Integer state cell
+- [`term_value_replies.test.js`](term_value_replies.test.js): a term value as a function's value
+- [`type_actorization.test.js`](type_actorization.test.js): type actorization — *Point state cell
+- [`type_coercion.test.js`](type_coercion.test.js): type coercion — runtime
+- [`type_construction.test.js`](type_construction.test.js): type declaration — parser
+- [`type_cross_module.test.js`](type_cross_module.test.js): type cross-module reference — Foo::Bar
+- [`type_declaration.test.js`](type_declaration.test.js): type declarations + typed RHS
+- [`type_dependency.test.js`](type_dependency.test.js): type dependency — interface extraction
+- [`type_equality.test.js`](type_equality.test.js): type equality — Name(args) ==
+- [`type_field_access.test.js`](type_field_access.test.js): type field access — value.field
+- [`type_imports.test.js`](type_imports.test.js): type imports — interface parser captures `term Name(...)`
+- [`type_in_actor.test.js`](type_in_actor.test.js): a type declared in a class
+- [`type_interface.test.js`](type_interface.test.js): type interface — the document's types
+- [`type_list_fields.test.js`](type_list_fields.test.js): a typed value's List fields on the wire
+- [`type_matching.test.js`](type_matching.test.js): type matching — named params
+- [`type_named_construction.test.js`](type_named_construction.test.js): named construction — parser
+- [`type_reply_decode.test.js`](type_reply_decode.test.js): a typed reply from a class in the same file
+- [`type_tag_translation.dom.test.js`](type_tag_translation.dom.test.js): type authority tag — perspective translation (browser)
+- [`type_tuple_coercion.test.js`](type_tuple_coercion.test.js): a term is constructed
+- [`type_union.test.js`](type_union.test.js): Type | null — valid syntax
+- [`type_wire.test.js`](type_wire.test.js): type wire — outbound payload + ty
+- [`type_wire_text.test.js`](type_wire_text.test.js): Text on the wire, in a message and an own call
+- [`typed_uses_of_cells_elements_and_folds.test.js`](typed_uses_of_cells_elements_and_folds.test.js): typed uses of cells, elements and folds
+- [`typed_uses_of_replies.test.js`](typed_uses_of_replies.test.js): typed uses of another actor's reply
+- [`typing_pass.test.js`](typing_pass.test.js): a name refers to its binding
+- [`typing_pass_matrix.test.js`](typing_pass_matrix.test.js): the typing pass's reply of each read, form and place
+- [`union_param_guard.test.js`](union_param_guard.test.js): a guard in a handler of a union param
+- [`untyped_if_bind.test.js`](untyped_if_bind.test.js): an untyped bind of an if
+- [`value_types.test.js`](value_types.test.js): a bind's value typed for every target
+- [`values_built_of_a_local_named_m.test.js`](values_built_of_a_local_named_m.test.js): a term built of a local named m
+- [`wire_type_encoding.test.js`](wire_type_encoding.test.js): a type is an address
 
 ## LLM Rules
 

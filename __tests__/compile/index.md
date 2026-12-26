@@ -21,3 +21,9 @@ Tested behavior:
 - generated names are numbered per program, so recompiling a file after another gives the same output ([`generated_names.test.js`](generated_names.test.js))
 
 For detailed host API behavior, use [Services / Host API](../services/index.md).
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`output.test.js`](output.test.js): extract

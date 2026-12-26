@@ -24,9 +24,11 @@ LLM orientation: this directory contains executable behavior tests plus compact 
 - [Marshal / Lifecycle](marshal/index.md)
 - [Run Smoke Tests](run/index.md)
 - [Runtime](runtime/index.md)
+- [Self and `class`](self/index.md)
 - [Syntax](syntax/index.md)
 - [Values](values/index.md)
 - [XML Surface](xml/index.md)
+- `front/`: front-end tests, mirroring the directories above. Each compiles a source to the checked tree and stops, with no target ([notes/front-end-tests-2026-12-22.md](../notes/front-end-tests-2026-12-22.md)).
 
 ## LLM Rules
 

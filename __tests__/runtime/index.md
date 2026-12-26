@@ -34,6 +34,13 @@ Text.upper!(t)
 
 Bang methods that return non-self types are rejected, such as size or contains forms.
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`bang_validation.test.js`](bang_validation.test.js): bang form on receiver ref: same-type-return rule (Text)
+- [`equality.test.js`](equality.test.js): _bv_eq — Integer (BigInt + cross-type Number)
+
 ## LLM Rules
 
 - Use bang methods only on `*Type` receiver cells.

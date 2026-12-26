@@ -24,7 +24,7 @@ Tested captured cells include:
 - `*Decimal`
 - `*Float`
 - zero, empty text, and false values
-- `*Function` cells, represented as function addresses (`#<:@1>` for the initial lambda, `#<:useDouble.:transform>` after `useDouble.` writes the cell)
+- `*Function` cells, represented as function addresses (`:@1` for the initial lambda, `:useDouble.:transform` after `useDouble.` writes the cell)
 
 Capture reflects current state after mutation.
 
@@ -54,6 +54,14 @@ Clone behavior is independent after hydrate:
 - clone B can remain at the snapshot
 
 Function cells also round-trip: a captured `*Function` address restores the current call behavior in the hydrated actor.
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`capture.test.js`](capture.test.js): capture — single state var
+- [`capture_hydrate.test.js`](capture_hydrate.test.js): capture/hydrate round-trip — integer counter
+- [`hydrate.test.js`](hydrate.test.js): hydrate — integer state
 
 ## LLM Rules
 

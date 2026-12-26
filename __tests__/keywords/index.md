@@ -36,7 +36,28 @@ f = List.at(flags, i)            \ f Boolean?
 if (f == true) { … }             \ or 'f ?? false', or 'f != null'
 ```
 
+A call through a value that may be null is a compile error until a condition has ruled null out: `'b' may be null, so a call through it is guarded: 'if (b) { … }'`. An `if` that doesn't exit narrows nothing after it ([`null_guards.test.js`](../front/types/null_guards.test.js)).
+
 See [notes/boolean-conditions-2026-12-15.md](../../notes/boolean-conditions-2026-12-15.md).
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`as_on_arg_values.test.js`](as_on_arg_values.test.js): as on a value in an argument
+- [`boolean_conditions.test.js`](boolean_conditions.test.js): a Boolean? resolved, and a presence test
+- [`catch.test.js`](catch.test.js): catch — runtime
+- [`if.test.js`](if.test.js): if — runtime
+- [`if_statement_runs_in_place.test.js`](if_statement_runs_in_place.test.js): a statement if runs in place
+- [`over.test.js`](over.test.js): over — all forms
+- [`reduce.test.js`](reduce.test.js): reduce
+- [`repeat_in_if.test.js`](repeat_in_if.test.js): repeat while — in an if block
+- [`repeat_until.test.js`](repeat_until.test.js): repeat until
+- [`repeat_while.test.js`](repeat_while.test.js): repeat while — state mutation loop
+- [`size.test.js`](size.test.js): size — runtime
+- [`subscribe.test.js`](subscribe.test.js): subscribe — initial value
+- [`subscribe_params.test.js`](subscribe_params.test.js): subscribe — the handler's params
+- [`unsubscribe.test.js`](unsubscribe.test.js): $unsub ends a subscription
 
 ## LLM Rules
 

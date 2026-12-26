@@ -41,6 +41,12 @@ x *Float = 4.0
 result Float = x.sqrt
 ```
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`math.test.js`](math.test.js): Math.ceil
+
 ## LLM Rules
 
 - Use `Math.name(...)` for clarity.

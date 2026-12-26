@@ -43,7 +43,7 @@ Use this when you want to show application logic layered over a dependency call.
 ## 4. Remote Instance at File Init
 
 ```brevity
-use WebView = "WebView"            \ its document: *(path: Text), open., getTitle, close.
+use WebView = "WebView"            \ its document: (path: Text) -> *{ open., getTitle, close. }
 
 view = *WebView(path: "/my_view")
 

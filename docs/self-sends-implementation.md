@@ -49,7 +49,7 @@ The `fr: "__self"` marker tells dispatch to:
 
 JS actors are classes with `#dispatch(message)` as the central routing method. Self-sends add a `#selfSend(op, scope, named = false, tags = undefined, ans = null)` method (`src/codegen/javascript/classes.js`) that:
 
-1. Resolves a function value given as its address (`#<:g:@0>`) to the arm that answers it, and tags the args (`ty`) from `tags`, or from the args' values
+1. Resolves a function value given as its address (`:g:@0`) to the arm that answers it, and tags the args (`ty`) from `tags`, or from the args' values
 2. Creates a pending promise keyed by a local ID (`_bvLocalId()`); a call of a silent function (`f.`) creates none and doesn't wait
 3. Calls `#dispatch` directly (awaited) with `fr: "__self"` and the calling scope (`_scope`, which a callee's `(:fr)` reads)
 4. Dispatch executes the handler, builds the reply, and routes it back through `_receive()`
@@ -165,7 +165,7 @@ For the remaining closure-form lambdas (outer-ref access), the JS codegen wraps 
 
 ### Architecture
 
-Erlang actors are single-process modules where `handle_op/5` is the dispatch function. Self-sends add a `self_send/2` helper that calls `handle_op` directly and wraps the result (a function value given as its address, `#<:g:@0>`, is first resolved to the arm that answers it; `self_send_re/2` is the same but returns the reply's values as they come):
+Erlang actors are single-process modules where `handle_op/5` is the dispatch function. Self-sends add a `self_send/2` helper that calls `handle_op` directly and wraps the result (a function value given as its address, `:g:@0`, is first resolved to the arm that answers it; `self_send_re/2` is the same but returns the reply's values as they come):
 
 ```erlang
 self_send(OpName, Payload) ->
@@ -268,7 +268,7 @@ fn handle_op(&mut self, op_name: &str, message: &Value, payload: &Value, from: &
 
 fn self_send(&mut self, op_name: &str, payload: &Value) -> Value { self.self_send_msg(op_name, &json!({}), &bv_call_in(payload.clone())) }
 fn self_send_msg(&mut self, op_name: &str, msg: &Value, payload: &Value) -> Value {
-    // ... a function value's address (#<:g:@0>) resolved to its arm
+    // ... a function value's address (:g:@0) resolved to its arm
     let (re, ty, _handled) = self.handle_op(op_name, msg, payload, "__self", "");
     let re = match (re, ty.as_ref()) { (Some(r), Some(t)) => bv_unwire_reply(&r, t), (r, _) => r.unwrap_or(Value::Null) };
     self.last_self_ty = ty;

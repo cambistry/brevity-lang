@@ -106,6 +106,31 @@ use! Audit = "./audit"
 
 It doesn't wait for the actor's body, and on an actor that exists it does nothing. A function holding one writes, so it's named `!` or `.`.
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`comments.test.js`](comments.test.js): \\ line comments
+- [`file_class_grammar.test.js`](file_class_grammar.test.js): file-class header — delimited
+- [`file_singleton_header.test.js`](file_singleton_header.test.js): file actor — forms
+- [`keyword_names.test.js`](keyword_names.test.js): a keyword's inflected names, keys and members
+- [`math.test.js`](math.test.js): math
+- [`multi_line_brackets.test.js`](multi_line_brackets.test.js): line breaks in brackets
+- [`mutation.test.js`](mutation.test.js): mutants of valid programs
+- [`names.test.js`](names.test.js): a name is bound by
+- [`reachable.test.js`](reachable.test.js): a file actor that answers nothing
+- [`star.test.js`](star.test.js): class (params) -> *{...} — delimited with-params
+- [`tokens_accounted.test.js`](tokens_accounted.test.js): every token is used
+- [`trailing_block.test.js`](trailing_block.test.js): trailing block
+- [`type_names.test.js`](type_names.test.js): a type is
+- [`unexpected.test.js`](unexpected.test.js): unexpected input
+- [`use.test.js`](use.test.js): use
+- [`use_bang.test.js`](use_bang.test.js): use! — runtime
+- [`use_expr.test.js`](use_expr.test.js): use("…") — calls reach the dependency
+- [`use_factory.test.js`](use_factory.test.js): use in a factory file — instances call the dependency
+- [`use_inner.test.js`](use_inner.test.js): use in inner scopes — calls reach the dependency
+- [`use_name_value.test.js`](use_name_value.test.js): a use name as a value
+
 ## LLM Rules
 
 - Use `\` for ordinary prose comments in generated examples.

@@ -59,7 +59,7 @@ Then call through the alias:
 Construct a remote-declared class with `*Alias(...)`.
 
 ```brevity
-use WebView = "WebView"            \ its document declares *(path: Text)
+use WebView = "WebView"            \ its document declares (path: Text) -> *{ … }
 
 view = *WebView(path: "/demo")
 

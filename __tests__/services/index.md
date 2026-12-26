@@ -51,6 +51,26 @@ use Thing = "./thing" as (a: Integer) -> *{ get () -> (value: Integer) }
 Coerced = Other as (a: Integer) -> *{ get () -> (value: Integer) }
 ```
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`dir.fs.test.js`](dir.fs.test.js): a Dir, through the host
+- [`dir_in_a_class.fs.test.js`](dir_in_a_class.fs.test.js): a class reads its actor's Dir
+- [`dir_views.fs.test.js`](dir_views.fs.test.js): a chain through a Dir entry's views
+- [`file.fs.test.js`](file.fs.test.js): a File, through the host
+- [`file_from_a_function.fs.test.js`](file_from_a_function.fs.test.js): an actor a function returns, bound to Text
+- [`file_level_sub.fs.test.js`](file_level_sub.fs.test.js): a sub at file level on a File made there
+- [`file_read_in_lambda.fs.test.js`](file_read_in_lambda.fs.test.js): a File read as Text in a lambda
+- [`file_typed_uses.fs.test.js`](file_typed_uses.fs.test.js): typed uses of a File's read
+- [`file_update.fs.test.js`](file_update.fs.test.js): <| on a File of a type
+- [`file_views.fs.test.js`](file_views.fs.test.js): a File of a type
+- [`header_bindings.test.js`](header_bindings.test.js): use bindings — forms
+- [`remote_json_document.test.js`](remote_json_document.test.js): a JSON document in remotes
+- [`service_document.test.js`](service_document.test.js): the service document
+- [`sub_service_calls.test.js`](sub_service_calls.test.js): a call through a sub-service
+- [`waits_inside_waits.test.js`](waits_inside_waits.test.js): a wait inside a wait
+
 ## LLM Rules
 
 - Public service documents omit `@` from handler names.

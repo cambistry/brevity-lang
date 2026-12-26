@@ -14,46 +14,74 @@ The incoming op payload carries `{ text: "abc" }`, and the handler binds `text`.
 
 ## Positional Destructure
 
-```brevity
-@sum = (
-  ...args
-) -->
-  a, b = args
-  return result: (a + b) as Integer
-end @sum
-```
-
-Paren form is also tested:
+A call that replies several values is taken apart where it's bound. Names take its positional values in order, and `:name` a named value by its name; named values no one asks for are left ([`positional_count.test.js`](positional_count.test.js), [`destructure.test.js`](destructure.test.js)):
 
 ```brevity
-(a, b) = args
+two = () -> { return 1, 2, extra: 3 }
+
+@go = {
+  a, b = two()                 \ 1 and 2; extra is left
+  c, d, :extra = two()         \ a named value by its name
+  (e, f) = two()               \ parens are the same
+  g Integer, h Integer = 4, 5  \ values written out, typed
+  return a + b + c + d + extra + e + f + g + h
+}
 ```
 
-## Discard
+A bind takes one value. `a = two()`, or `s = 1, 2`, is a compile error that says to take them apart (`a, b = …`), and so is a destructure with more names than positional values.
 
-Use `_` to ignore a positional slot:
+## Discard and Prefix
+
+`_` skips a positional value and binds nothing. `...` ends a destructure and leaves the rest, positional and named ([`discard.test.js`](discard.test.js)):
 
 ```brevity
-_, b = args
-a, _, b = args
-(a, _, b) = args
+three = () -> { return 1, 2, 3 }
+
+@go = {
+  _, b, _ = three()       \ 2
+  first, ... = three()    \ 1, at any arity
+  return b + first
+}
 ```
 
-Multiple `_` entries create no bindings.
+## One Name
 
-## Prefix and One Name
-
-`...` ends a destructure and leaves the rest, positional and named:
-
-```brevity
-a, ... = args            \ the first positional, at any arity
-```
-
-One name takes a value's one positional value; named values beside it are left. A declared type's value is taken apart from its spread (`...p`); `(a) = p` is `a = p`, the whole value. Of a spread with more positional fields it is a compile error; of a tuple whose shape isn't known here (a rest param's), it fails where it runs:
+One name in parens takes a value's one positional value, and named values beside it are left: `(n) = own()`, for `own` replying `7, label: "own"`. A declared type's value is taken apart from its spread (`...p`); without the spread, `(a) = p` is `a = p`, the whole value. Of a spread with more positional fields it is a compile error:
 
 ```brevity
 (a) = ...One(7)          \ 7
 (a) = ...Point(1, 2)     \ compile error: write `a, ... = ...p` or `a, _ = ...p` for the first
+```
+
+## Holding a Tuple
+
+To keep several values together, hold them with a spread on the left: `...t = …`. That is the only way a name holds a tuple. Take it apart later as a reply is taken apart (`a, :k = t`, never `...t` on the right); standing as a call's arg, it spreads into the args ([`tuple_held.test.js`](../front/core_types/tuple_held.test.js)):
+
+```brevity
+two = () -> { return 1, 2, k: "a" }
+sum = (a Integer, b Integer, k: Text) -> a + b
+
+@go = {
+  ...t = two()             \ the whole tuple, held
+  a, b, :k = t             \ taken apart later
+  return sum(t)            \ standing as an arg, it spreads: sum(1, 2, k: "a")
+}
+```
+
+A held tuple's slots can also be read as `t[0]` and `t.k` ([`tuple_held_reads.test.js`](../core_types/tuple_held_reads.test.js)). Those reads are to be retired in favour of the destructure (notes/a-tuple-is-destructured-only-2026-12-24.md).
+
+## From an `if`
+
+A destructure of an `if` whose branches are calls takes apart the branch's whole reply, each call made once ([`if_sources.test.js`](if_sources.test.js)):
+
+```brevity
+pair = () -> { return 1, 2 }
+other = () -> { return 3, 4 }
+
+@go = (m Integer) -> {
+  x, y = if (m == 0) pair() else other()
+  return x * 10 + y
+}
 ```
 
 ## File-Level Dependency Destructure
@@ -116,6 +144,23 @@ sum = (Point(x, y)) -> x + y
 ## Interface Requirement
 
 Destructured dependencies need a remote service document at compile time unless the interface is claimed inline (`use :greet = "./greeter" as { … }`); without either it is a compile error (`has no type`). Tests pass service documents through `compileSource(..., { remotes: [{ path, service }] })`.
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`core_functions.test.js`](core_functions.test.js): a core type's functions, destructured
+- [`file_level.test.js`](file_level.test.js): a destructure at file level
+- [`held_instance_calls.test.js`](held_instance_calls.test.js): a destructure of a call on an instance a cell holds
+- [`in_a_list_function_s_lambda.test.js`](in_a_list_function_s_lambda.test.js): a destructure in a List function's lambda
+- [`list_sources.test.js`](list_sources.test.js): a List's destructure, of each source
+- [`lone_names.test.js`](lone_names.test.js): destructure — key: X resolves by scope
+- [`named_returns.test.js`](named_returns.test.js): named destructure — accepted
+- [`object_values.test.js`](object_values.test.js): a tuple held at file level, destructured
+- [`params.test.js`](params.test.js): destructure params — single function
+- [`remote_call_binds.test.js`](remote_call_binds.test.js): remote actor (constructor-block construction)
+- [`slot_types.test.js`](slot_types.test.js): a destructure's names take their slots' types
+- [`typed_items.test.js`](typed_items.test.js): typed items whose values fit
 
 ## LLM Rules
 

@@ -6,6 +6,7 @@ LLM orientation: this directory covers actor construction — constructor header
 
 - An actor with a `new` defines the shape of the actors it builds.
 - `T = () -> *{ ... }` declares one whose `new` takes no args.
+- `S = *{ ... }` (or `actor { ... }`) is a singleton: one actor, made where it's bound. It isn't a function, so `S()` is a compile error ([`constructor_function.test.js`](../front/classes/constructor_function.test.js)).
 - `T = (x Integer, label: Text) -> *{ ... }` accepts positional and named params.
 - Params can have defaults: `x Integer = 0`, `label: Text = "hi"`.
 - Constructor params are private unless published with `@name`, which adds an accessor.
@@ -97,6 +98,69 @@ B = A ^ { count *Integer = 20; @f = { x Integer = super + 1; return x } }   \ B.
 - Constructor blocks run in text order: reading or writing a cell above its declaration, directly or through a call or a constructed class, is a compile error.
 - A nested class whose construction reads a later cell of the class around it isn't waited for: its read is answered at that cell's line, and using the child above that line is a compile error.
 - Class interface rendering for `extract()`.
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`accessors.test.js`](accessors.test.js): published params — compilation
+- [`actor.test.js`](actor.test.js): actors
+- [`actor_leaves.test.js`](actor_leaves.test.js): an actor of a file class leaves the file
+- [`at_names.test.js`](at_names.test.js): a, @a and #a are different names — at runtime
+- [`cell_params.test.js`](cell_params.test.js): a class subscribes to a cell passed to it
+- [`cell_with_no_first_value.test.js`](cell_with_no_first_value.test.js): a class's cell with no first value
+- [`class_function_in_field.test.js`](class_function_in_field.test.js): a class's function held in a field and called
+- [`class_function_locals_beside_file_bindings.test.js`](class_function_locals_beside_file_bindings.test.js): a class function's locals beside a file binding of the name
+- [`class_qualified.test.js`](class_qualified.test.js): class and :: — nested and trailing
+- [`class_scope.test.js`](class_scope.test.js): class scope — a public member through the class, nested
+- [`class_singleton.test.js`](class_singleton.test.js): nested class members
+- [`construction_order.test.js`](construction_order.test.js): construction order across layers — the cell above the line
+- [`constructor_block.test.js`](constructor_block.test.js): a self-call in a constructor block — validation
+- [`constructor_return.test.js`](constructor_return.test.js): return in a class constructor block
+- [`delimited_form.test.js`](delimited_form.test.js): constructor delimited form — compilation
+- [`enclosing_reads.test.js`](enclosing_reads.test.js): a class reads the actors it is declared in
+- [`ephemeral_process.test.js`](ephemeral_process.test.js): ephemeral process actors
+- [`extend_remote.test.js`](extend_remote.test.js): the child of a parent block in another file
+- [`extension_doc.test.js`](extension_doc.test.js): the extension section
+- [`file_params.test.js`](file_params.test.js): file scalar params — compilation
+- [`flattened.test.js`](flattened.test.js): a flattened class behaves as its instance
+- [`function_names_apart.test.js`](function_names_apart.test.js): a class's function names are its own
+- [`init_order.test.js`](init_order.test.js): a read before its declaration — validation
+- [`instance_cell_reads.test.js`](instance_cell_reads.test.js): an instance's public cell, read through a reference
+- [`instance_lists.test.js`](instance_lists.test.js): a List mapped from instance calls in a class
+- [`instance_reactive_reads.test.js`](instance_reactive_reads.test.js): a subscribed function's reads through held instances
+- [`instance_remote_reactive_reads.test.js`](instance_remote_reactive_reads.test.js): a subscription through an instance's read of another actor
+- [`instance_replies.test.js`](instance_replies.test.js): an instance's List reply, put in a reply's field
+- [`instance_subscriptions.test.js`](instance_subscriptions.test.js): reactive reads through several instances of one class
+- [`instance_waits.test.js`](instance_waits.test.js): an instance waiting on another actor
+- [`instances.test.js`](instances.test.js): class instances — independent state
+- [`lambda_to_outer_function.test.js`](lambda_to_outer_function.test.js): a class's lambda given to its file's function
+- [`layers_remote.test.js`](layers_remote.test.js): the child of a parent class in another file
+- [`layers_remote_block.test.js`](layers_remote_block.test.js): the child of a parent class with a block, in another file
+- [`lexical_scope.test.js`](lexical_scope.test.js): the file actor contains it — a function-local function
+- [`lineal_form.test.js`](lineal_form.test.js): lineal class grammar — accepted forms
+- [`local_and_remote.test.js`](local_and_remote.test.js): a parent here, and in another file
+- [`member_actor_calls.test.js`](member_actor_calls.test.js): a call through an actor's member
+- [`outer_reads.test.js`](outer_reads.test.js): a class reads its file's cells
+- [`outer_writes.test.js`](outer_writes.test.js): a class writes its enclosing actor's cells
+- [`overload.test.js`](overload.test.js): constructor overload — compilation
+- [`packed_replies.test.js`](packed_replies.test.js): a function whose value is a call on an actor
+- [`param_capabilities.test.js`](param_capabilities.test.js): class params — file-level *Integer write-cap
+- [`param_value_bind.test.js`](param_value_bind.test.js): class params — a typed bind of a *Geo::Point header param
+- [`pointer_cells.test.js`](pointer_cells.test.js): a pointer — repointed, called, set and granted
+- [`public_class.test.js`](public_class.test.js): public class in its own file
+- [`public_class_across_files.test.js`](public_class_across_files.test.js): caller side
+- [`receiver_class.test.js`](receiver_class.test.js): a call on a receiver, by its class
+- [`receiver_union_members.test.js`](receiver_union_members.test.js): a member of a receiver of a union of classes, or of a class or null
+- [`remote_class_in_lambda.test.js`](remote_class_in_lambda.test.js): a remote class made in a lambda
+- [`return_actor_call.test.js`](return_actor_call.test.js): returning an actor call — runtime
+- [`singleton.test.js`](singleton.test.js): inline singletons
+- [`subclass_consumption.test.js`](subclass_consumption.test.js): subclass consumption — happy path
+- [`subclass_in_a_typed_local.test.js`](subclass_in_a_typed_local.test.js): a subclass instance in a typed local
+- [`subclass_runtime.test.js`](subclass_runtime.test.js): subclass runtime — inherited method on subclass value
+- [`subclasses.test.js`](subclasses.test.js): subclasses — positional args through super — compilation
+- [`void_return.test.js`](void_return.test.js): class — trailing () in constructor block is ignored
+- [`wrapped.test.js`](wrapped.test.js): wrapped child — positional * syntax — compilation
 
 ## LLM Rules
 

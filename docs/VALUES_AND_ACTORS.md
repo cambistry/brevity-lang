@@ -17,7 +17,7 @@ Most of what other languages decide case by case — what is copied and what is 
 | Passed | by copy | by address |
 | Changes | never | through its cells |
 | Address and mailbox | no | yes |
-| On the wire | inline, as JSON | as an address, `#<…>` |
+| On the wire | inline, as JSON | as an address, `main:Box:1` |
 | Examples | `5`, `"hello"`, `Point(1, 2)`, `[1, 2, 3]` | `Counter(0)`, `*Point(1, 2)`, `*Integer(0)` |
 
 ## Two ways to construct
@@ -88,7 +88,7 @@ Inside one actor, values and addresses are both just names. Between actors the d
 - A value is **copied**. The receiver gets its own, and nothing it does can affect the sender's.
 - An actor is **passed by address**. The receiver can now send messages to the same actor the sender holds.
 
-The wire shows it directly. Values appear inline in `op`, `re` and `ty`; actors appear as addresses, like `#<./thing:9>` or `#<:Box:1>`. That's why `Point` and `*Point` aren't two spellings of one thing: they share differently and travel differently.
+The wire shows it directly. Values appear inline in `op`, `re` and `ty`; actors appear as addresses, like `./thing:9` or `:Box:1`. That's why `Point` and `*Point` aren't two spellings of one thing: they share differently and travel differently.
 
 ## Questions the line answers
 
@@ -106,7 +106,7 @@ The same line is what lets Brevity use one model locally and remotely. A call to
 - **Actor**, not "instance" or "object". Everything a `new` builds is an actor.
 - **Class** names only the relationship between an actor and the `new` that built it. There's no `Class` type.
 - **Construct**, not "instantiate". A type constructs a value; an actor's `new` constructs an actor.
-- **Tuple** names a form, not a type: positionals then named fields in parens, typed by its shape. It's a value.
+- **Tuple** names a form, not a type: positionals then named fields in parens, typed by its shape. It's a value, and a name holds one only by its spread, `...t = …`.
 
 ## Related reading
 

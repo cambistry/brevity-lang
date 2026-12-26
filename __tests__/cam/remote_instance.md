@@ -5,7 +5,7 @@ LLM orientation: this file describes the caller-side wire protocol when a remote
 ## Canonical Form
 
 ```brevity
-use WebView = "WebView"            \ its document declares *(path: Text), open. and getTitle
+use WebView = "WebView"            \ its document declares (path: Text) -> *{ open., getTitle }
 
 view = *WebView(path: "/my_view")
 
@@ -23,7 +23,7 @@ Construction sends a `$new` message:
 The reply supplies the actor address:
 
 ```json
-{ "re": "#<WebView:1>", "ty": "WebView", "fr": "WebView" }
+{ "re": "WebView:1", "ty": "WebView", "fr": "WebView" }
 ```
 
 After that, `view.open...` routes to the returned address:
@@ -43,5 +43,5 @@ After that, `view.open...` routes to the returned address:
 
 - Use `*Name(...)` for remote actor construction.
 - Use `$new` for the wire-level construction op.
-- Use `#<Source:n>` (`#<WebView:1>`, `#<./thing:9>`) as the returned actor address token in protocol examples.
+- Write a returned actor address bare, its source then its number (`WebView:1`, `./thing:9`), in protocol examples.
 - Do not describe the returned actor as a local value; it remains an actor address reached through messages.

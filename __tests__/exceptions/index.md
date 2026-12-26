@@ -34,6 +34,14 @@ The message goes on the handler the `as` failed in, including a handler on an ac
 
 A failed `as` in a class's constructor block fails the construction: the calling handler reports `error`, and so does `$new`, under `$new`. No actor is made, though its ID is spent: the failed address answers nothing, and the next `$new` takes the ID after it (`:Good:2`).
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`instance_failure.test.js`](instance_failure.test.js): a failed as on a class instance
+- [`runtime_error.test.js`](runtime_error.test.js): Runtime errors
+- [`unhandled.test.js`](unhandled.test.js): unhandled op
+
 ## LLM Rules
 
 - Use `unhandled` for dispatch miss examples.

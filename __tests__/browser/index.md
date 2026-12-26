@@ -13,6 +13,21 @@ LLM orientation: these tests cover the browser host/runtime behavior. They are n
 - `use JS::eval` as the grant for running JavaScript (`document` has no eval).
 - The global address boundary and the page router's bare `to`/`fr`/`ty` fields.
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`address_boundary.dom.test.js`](address_boundary.dom.test.js): global boundary
+- [`bare_address_fields.dom.test.js`](bare_address_fields.dom.test.js): the page router rejects bracketed address fields
+- [`closure_child.dom.test.js`](closure_child.dom.test.js): template emission — structured children wire shape
+- [`dom_subscribes_to_children.dom.test.js`](dom_subscribes_to_children.dom.test.js): HTML element — subscribes to address tokens in :children
+- [`factory_end_to_end.dom.test.js`](factory_end_to_end.dom.test.js): factory end-to-end
+- [`js_eval.dom.test.js`](js_eval.dom.test.js): browser inline script — JS eval
+- [`nested_template.dom.test.js`](nested_template.dom.test.js): nested template — recursive HTML.X dispatch
+- [`script.dom.test.js`](script.dom.test.js): browser inline script — test.get
+- [`script_file.dom.test.js`](script_file.dom.test.js): browser external script — src attribute
+- [`xml_text_interpolation.dom.test.js`](xml_text_interpolation.dom.test.js): XML text interpolation `#{expr}`
+
 ## LLM Rules
 
 - Treat the browser target as host/runtime integration around compiled actors.

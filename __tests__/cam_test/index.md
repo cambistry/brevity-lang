@@ -31,6 +31,15 @@ Dispatches public or private ops directly for tests. It does not bypass schema v
 
 A protected op is spelled with a leading `~` (`~double`), as on the wire. A `to` is forwarded, so a protected cell is set from inside by `{ "test": { "op": { "$set": 5 }, "ty": "Integer", "to": ":~val" } }`.
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`get.test.js`](get.test.js): test.get — read state vars
+- [`op.test.js`](op.test.js): test.op — runtime
+- [`set.test.js`](set.test.js): test.set — single positional via set handler
+- [`update.test.js`](update.test.js): test.update — single named param via update handler
+
 ## LLM Rules
 
 - Treat these as test harness messages, not ordinary application protocol.

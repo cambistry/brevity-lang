@@ -18,13 +18,15 @@ LLM orientation: this directory tests scalar and aggregate runtime behavior. Use
 A fence where a value is expected is a text literal: a line of three or more `-` or `=`.
 
 ```brevity
+name = "Ada"
 raw = ---
   \ and #{this} are literal
   ---
 
-live = ===
+live = ====
   Hello #{name}.\n
-  ==========
+  ===
+  ====
 
 joined Text = "a" +
   ---
@@ -71,6 +73,46 @@ label = "Count: {{ n }}"
 - [Text Methods](text_methods.md)
 - [List Methods](list_methods.md)
 - [Blob Methods](blob_methods.md)
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`blob.test.js`](blob.test.js): Blob — declaration and return
+- [`blob_reply.test.js`](blob_reply.test.js): A reply `as Blob` is a Blob where it is called
+- [`blob_wire.test.js`](blob_wire.test.js): a Blob on the wire
+- [`blob_wire_malformed.test.js`](blob_wire_malformed.test.js): a Blob that isn't base64, in a request
+- [`decimal.test.js`](decimal.test.js): Decimal addition
+- [`element_index.test.js`](element_index.test.js): a function given the element's index
+- [`empty_list_and_null.test.js`](empty_list_and_null.test.js): the empty List and null
+- [`float.test.js`](float.test.js): Float addition
+- [`grapheme_text.test.js`](grapheme_text.test.js): GraphemeText via DI — a constructor document
+- [`integer.test.js`](integer.test.js): Integer addition
+- [`list.test.js`](list.test.js): List construction + destructure
+- [`list_args.test.js`](list_args.test.js): a list arg from the wire
+- [`list_functions.test.js`](list_functions.test.js): List.map, filter, find, sum
+- [`list_sort.test.js`](list_sort.test.js): List.sort by a function
+- [`list_tags.test.js`](list_tags.test.js): a List replied, in a file that declares a type
+- [`list_validation.test.js`](list_validation.test.js): element-position arg checks (contains / index_of / before / after)
+- [`null.test.js`](null.test.js): null literal
+- [`number_lexeme.test.js`](number_lexeme.test.js): a number replied and received by its lexeme
+- [`object_arg_wire.test.js`](object_arg_wire.test.js): a term's value in an arg
+- [`object_has.test.js`](object_has.test.js): a tuple holding null, sent and received
+- [`object_names.test.js`](object_names.test.js): a tuple's names, sorted on the wire
+- [`object_put_get.test.js`](object_put_get.test.js): a tuple's fields by name, and keyed state
+- [`object_reply_built.test.js`](object_reply_built.test.js): a tuple built in a reply
+- [`object_reply_named.test.js`](object_reply_named.test.js): a tuple a reply holds, its named values
+- [`structure.test.js`](structure.test.js): structure — runtime
+- [`structure_literal.test.js`](structure_literal.test.js): RHS object literal
+- [`take_from_prepend.test.js`](take_from_prepend.test.js): take / from / prepend — runtime
+- [`text_interpolation.test.js`](text_interpolation.test.js): text interpolation — runtime
+- [`text_normalization.test.js`](text_normalization.test.js): Text is NFC where it enters a program
+- [`text_of_a_call.test.js`](text_of_a_call.test.js): a Text function of a value a call gives
+- [`tuple_held_reads.test.js`](tuple_held_reads.test.js): a held tuple read by its slots
+- [`tuple_parens.test.js`](tuple_parens.test.js): parens build a tuple
+- [`tuple_spread.test.js`](tuple_spread.test.js): spread and rest build a changed tuple
+- [`tuple_wire_tag.test.js`](tuple_wire_tag.test.js): a tuple's tag
+- [`type_indexing.test.js`](type_indexing.test.js): type indexing — runtime
 
 ## LLM Rules
 

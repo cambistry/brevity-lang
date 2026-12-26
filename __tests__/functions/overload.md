@@ -106,15 +106,9 @@ f = (
 
 ### As a value
 
-`&f` is the overload as a value: its type is its clauses' profiles in order,
-`((Integer) -> (Text), (Text) -> (Integer))`, and so is its tag. A call through it takes
-the first clause its args fit, typed as that clause replies; given a union or `Anything`,
-the replies of each clause one of its values may reach. It's passed for a function type
-where one of its clauses takes that type's args and gives what it gives
-(`overload_values.test.js`).
+`&f` is the overload as a value: its type is its clauses' profiles in order, `((Integer) -> (Text), (Text) -> (Integer))`, and so is its tag. A call through it takes the first clause its args fit, typed as that clause replies; given a union or `Anything`, the replies of each clause one of its values may reach. It's passed for a function type where one of its clauses takes that type's args and gives what it gives (`overload_values.test.js`). Bound to a name with a declared function type, a group must have a clause that takes and gives that type: `f (Integer) -> (Text) = ((n Integer) -> n, (s Text) -> s)` is a compile error, since no clause takes an Integer and gives a Text.
 
-A tuple of functions, called, tries its slots in order, each slot's clauses in theirs;
-taken apart, it's its slots:
+A tuple of functions, called, tries its slots in order, each slot's clauses in theirs; taken apart, it's its slots:
 
 ```brevity
 h = (&f, &g, (b Boolean) -> n)

@@ -37,6 +37,16 @@ A hole's expression is lexed as an expression: a string in it is a string, so `{
 
 Escapes are limited. Tested valid escapes include literal backslash, literal `{`, and literal `#{`. Invalid escapes such as `\n`, `\t`, and trailing lone backslash are rejected.
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`attribute_holes.test.js`](attribute_holes.test.js): a hole in a quoted attribute value
+- [`class_reactive_hole.test.js`](class_reactive_hole.test.js): a reactive hole in an element a class instance's function makes
+- [`service_agnostic_template.test.js`](service_agnostic_template.test.js): service-agnostic templating — `$new` routes to the imported service
+- [`tags.test.js`](tags.test.js): XML tags — compilation
+- [`text_interpolation.test.js`](text_interpolation.test.js): XML text interpolation — lex + parse + AST shape
+
 ## LLM Rules
 
 - Use XML tags only for class-like elements with named attributes.

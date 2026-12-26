@@ -25,6 +25,12 @@ x Integer = 5
 msg Text = "hi"
 ```
 
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`type_inference.test.js`](type_inference.test.js): literal type inference — runtime
+
 ## LLM Rules
 
 - Use explicit annotations when the example's type should be obvious to a reader.

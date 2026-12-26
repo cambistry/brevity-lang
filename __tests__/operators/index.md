@@ -47,7 +47,7 @@ Writing a cell sends a message to the actor that owns it. By default the write i
 | You write | Sends | Waits for the write to land? |
 |---|---|---|
 | `c <- v` | `$set.` | no |
-| `c <-- v` | `$set` | yes; its value is the cell's address (`#<:c>`, typed `*Integer`) |
+| `c <-- v` | `$set` | yes; its value is the cell's address (`:c`, typed `*Integer`) |
 | `a <| args` | `$update.` | no |
 | `a <|| args` | `$update` | yes |
 
@@ -128,6 +128,26 @@ Person = () -> *{
 ## Boolean
 
 `and`, `or` and `not` short-circuit and bind loosest of all but `|>`: `not a == b` is `not (a == b)`, and `and` binds tighter than `or`. A prefix `!` negates as `not` does, binding to its operand alone: `!a == b` is `(!a) == b`; `if (!t) { return … }` guards a null as `if (not t)` does. A `!` ending a name (`bump!`) is the name's ([`boolean.test.js`](boolean.test.js)).
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`assignment.test.js`](assignment.test.js): assignment
+- [`call_arithmetic.test.js`](call_arithmetic.test.js): arithmetic on untyped call results
+- [`equality.test.js`](equality.test.js): == and != on tuples
+- [`file_level_rebind.test.js`](file_level_rebind.test.js): a value bound again at file level
+- [`own_published_cell.test.js`](own_published_cell.test.js): @a <- v
+- [`parallel_assignment.test.js`](parallel_assignment.test.js): parallel assignment
+- [`parallel_cells.test.js`](parallel_cells.test.js): parallel assignment declaring cells
+- [`pipe.test.js`](pipe.test.js): |> — runtime
+- [`prepend.test.js`](prepend.test.js): >> single-value prepend
+- [`ref.test.js`](ref.test.js): ref — compiles
+- [`semicolon.test.js`](semicolon.test.js): semicolon — statement separator
+- [`set.test.js`](set.test.js): set operation
+- [`subscripts_inline.test.js`](subscripts_inline.test.js): a subscript on each kind of receiver
+- [`unary_minus.test.js`](unary_minus.test.js): unary minus
+- [`update.test.js`](update.test.js): update operator (<|)
 
 ## LLM Rules
 

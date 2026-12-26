@@ -111,7 +111,7 @@ Silent methods are named with a glued `.` and typed `=> .`; call them with a tra
 `*Name(...)` constructs a remote actor, where `Name` is the local alias for a remote actor with a `new`:
 
 ```brevity
-use WebView = "WebView"            \ its document declares *(path: Text)
+use WebView = "WebView"            \ its document declares (path: Text) -> *{ … }
 
 view = *WebView(path: "/main")
 

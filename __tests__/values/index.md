@@ -37,6 +37,14 @@ Type-constructor form (produces a value):
 x = Integer(123)
 ```
 
+A name bound again keeps its type, at file level and in a body alike. Binding it to a value of another type is a compile error: bind a new name instead ([`file_level_rebind.test.js`](../front/operators/file_level_rebind.test.js), [`assignment.test.js`](../front/operators/assignment.test.js)).
+
+```brevity
+g = 5
+g = 6          \ bound again, still an Integer
+g = "six"      \ compile error: a rebind keeps the name's type, Integer. Bind a new name
+```
+
 Locals can be read from child scopes:
 
 ```brevity
@@ -66,6 +74,16 @@ A public constant behaves like a getter. It is not a public setter.
 - Setting a public constant is rejected.
 - Defining the same public constant twice is rejected.
 - Defining a public constant and public handler with the same name is rejected.
+
+## Test Files
+
+Also tested here, each file by its first `describe`:
+
+- [`cell_or_local.test.js`](cell_or_local.test.js): a name in one block — compiles
+- [`constants.test.js`](constants.test.js): public constants — literal initializers
+- [`inferred_locals.test.js`](inferred_locals.test.js): a local bound with no type, as its value is typed
+- [`locals.test.js`](locals.test.js): top-scope locals — compilation
+- [`values_describe_themselves.test.js`](values_describe_themselves.test.js): a value through `Anything` keeps its kind
 
 ## LLM Rules
 
