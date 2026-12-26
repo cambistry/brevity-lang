@@ -1,6 +1,6 @@
 ---
 created: 2026-12-26
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type
+commit: https://github.com/cambistry/brevity-lang/commit/e283406948a918d4f60b00c887c594040fcda80c
 ---
 # A collection literal of mixed elements should need a declared type at rest
 

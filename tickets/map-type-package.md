@@ -1,6 +1,6 @@
 ---
 created: 2026-05-19
-depends_on: anything-excludes-null-and-anything-admits-it, a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type
+depends_on: anything-excludes-null-and-anything-admits-it
 ---
 # Map should be a built-in type, keyed by Text and Integer
 
