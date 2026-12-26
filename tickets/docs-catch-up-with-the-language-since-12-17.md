@@ -21,3 +21,15 @@ The docs were last synced with the tests at `be74a0b6e` (2026-12-17). Since then
 - The `cam` test dirs and the `"cam"` message key (the user: skip).
 - Decisions in notes not yet in tests: ternary, empty bodies `() -> ()` / `-> ...`, Map literals, `port`, actor as addressed tuple, bare-is-outside-self, Wire types.
 - `__tests__/front/` gets no page of its own here.
+
+## Done
+
+- Wire.md: addresses written bare; a protocol of values, written as JSON. Claims checked against the tests.
+- Addresses written bare throughout the docs (the user, 2026-12-26); test-file comments keep the runtimes' `#<…>`, matching their assertions.
+- Destructuring rebuilt on replies: positional and named, `_` and `...`, one name, holding a tuple (`...t = …`), from an `if`.
+- Tuples held only by their spread (types, Values and Actors). Held-tuple reads `t[0]`, `t.k` documented as tested, pending notes/a-tuple-is-destructured-only-2026-12-24.md.
+- Fence example closes on its own length.
+- New rules on their pages: rebinds keep their type, guarded calls on maybe-null values, only functions are called or taken by `&`, read-only (`->`) vs writing (`=>`) function slots, an overload's declared type, singletons aren't called, a function passed out in a body reads names above the passing line.
+- Service-doc constructor profiles as `(params) -> *{ … }`.
+- Each test page lists its unnamed test files by first `describe`; a page for `__tests__/self/`; the tests README maps it and `front/`.
+- Every new example compiles (js); behavior examples run. No jest run (docs only).
