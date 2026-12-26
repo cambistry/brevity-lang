@@ -53,7 +53,7 @@ describe('reactive reads through several instances of one class', () => {
       up *Boolean = true
       @name = { peer.label() }
       @set! = (u Boolean) -> { up <- u }
-      @read = { if up { return peer.get() } else { return [] } }
+      @read = { if up { return peer.get() } else { return [] as List[Entry] } }
     }
 
     hub = Peer(name: "hub")

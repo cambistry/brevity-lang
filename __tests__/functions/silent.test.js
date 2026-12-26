@@ -5,7 +5,7 @@ describe('silent functions — runtime', () => {
     \ silent public functions + type matching
     \ silent public functions: inline and lineal forms
 
-    @notify. = (msg: Text) -> {}
+    @notify. = (msg: Text) -> ...
 
     @log. = (
       info: Text
@@ -14,7 +14,7 @@ describe('silent functions — runtime', () => {
 
     \ silence is per name: the silent and replying ops are distinct
 
-    @overloaded. = (msg: Integer) -> {}
+    @overloaded. = (msg: Integer) -> ...
     @overloaded = (msg: Text) -> ack: "noted"
 
     \ replying function alongside silent ones
@@ -34,7 +34,7 @@ describe('silent functions — runtime', () => {
       return :x
     end @continuity!
 
-    fire. = {}
+    fire. = () -> ...
 
     get = () -->
       return 10
@@ -100,6 +100,22 @@ describe('silent functions — runtime', () => {
 
     fireEmpty. = () -->
     end fireEmpty
+
+    \ an empty silent body, '...': a local function's and a class's
+    @localEmpty = () -->
+      tick. = () -> ...
+      tick...
+      return answer: "ok"
+    end @localEmpty
+
+    Quiet = () -> *{
+      @hush. = () -> ...
+    }
+    quiet = Quiet()
+    @classEmpty! = () -->
+      quiet.hush()...
+      return answer: "ok"
+    end @classEmpty!
 
     @after = () -> 1
   `;
@@ -206,6 +222,15 @@ describe('silent functions — runtime', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'spaciousEmpty!', fr: 'c' } },
       { output: { id: '1', 'ty': { answer: 'Text' }, re: { answer: 'ok' }, to: 'c' } },
+    );
+  });
+
+  it("an empty silent body, '...' — a local function's and a class's run, replying nothing", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'localEmpty', fr: 'c' } },
+      { output: { id: '1', ty: { answer: 'Text' }, re: { answer: 'ok' }, to: 'c' } },
+      { input: { id: '2', op: 'classEmpty!', fr: 'c' } },
+      { output: { id: '2', ty: { answer: 'Text' }, re: { answer: 'ok' }, to: 'c' } },
     );
   });
 });

@@ -56,7 +56,7 @@ const script = `
     n Integer = q.ask()
     return n
   }
-  @watch. = { sub Svc.val, (v) -> { } }
+  @watch. = { sub Svc.val, (v) -> () }
   @put. = { Svc.val <- 3 }
 `;
 

@@ -8,7 +8,7 @@ describe('silent function — compile errors', () => {
         return answer: "done"
       end @test
 
-      fire. = {}
+      fire. = () -> ...
     `)).toThrow(/'fire\.' is silent — call it 'fire\(…\)\.\.\.'/);
   });
 
@@ -18,7 +18,7 @@ describe('silent function — compile errors', () => {
         result Integer = fire.()
         return result
       end @test
-      fire. = {}
+      fire. = () -> ...
     `)).toThrow(/'fire\.' is silent/);
   });
 
@@ -41,7 +41,7 @@ describe('silent function — compile errors', () => {
         return :x
       end @test
 
-      fire. = {}
+      fire. = () -> ...
     `)).toThrow(/Silent function 'fire\.' cannot be used in an expression/);
   });
 
@@ -53,7 +53,7 @@ describe('silent function — compile errors', () => {
         return :result
       end @test
 
-      fire. = {}
+      fire. = () -> ...
     `)).toThrow(/Silent function 'fire\.' cannot be used as an argument/);
   });
 
@@ -63,7 +63,7 @@ describe('silent function — compile errors', () => {
         return fire.()
       end @test
 
-      fire. = {}
+      fire. = () -> ...
     `)).toThrow(/Silent function 'fire\.' cannot be used as a return value/);
   });
 });

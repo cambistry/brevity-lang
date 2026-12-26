@@ -7,7 +7,7 @@ LLM orientation: silent functions are effect-only. They do not produce a value t
 Silent public handler:
 
 ```brevity
-@notify. = (msg: Text) -> {}
+@notify. = (msg: Text) -> ...
 ```
 
 Lineal silent handler:
@@ -50,7 +50,7 @@ A silent call ends in `...` (fire-and-forget). Right after the name the ellipsis
   return answer: "ok"
 end @go!
 
-fire. = {}
+fire. = () -> ...
 ```
 
 `fn` and `fn.` may both exist; `...` is illegal on a value-returning call, so `fn...` always means `fn.`. The dot is part of the name on the wire too: the op is `notify.`.

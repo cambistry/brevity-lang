@@ -1778,7 +1778,7 @@ key! = (k Text) -> {
   pointerX <- 0 - 1  \ No card is grey until the pointer moves again.
   ending = linking != ""
   linking <- ""
-  if (ending) {} else if (prompting) promptKey!(k) else if (assigning != "") assignKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k)
+  if (not ending) { if (prompting) promptKey!(k) else if (assigning != "") assignKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k) }
   here = selected
   cursorCard <- here
   inKey <- false

@@ -164,6 +164,7 @@ export function parse(tokensIn, options = {}) {
   // middle of a compile, leaves the count where it is.
   if (!options.typeOnly) restartNameCounters();
   checkBareKeywordNames(tokensIn);
+  checkEmptyBraces(tokensIn);
   return parseProgram(tokensIn, options);
 }
 
@@ -222,6 +223,25 @@ function checkBareKeywordNames(tokens) {
     if (k === i && KEYWORD_ENTRIES.has(kw.value) && (fn || lineal || (kw.value === 'new' && tokens[j + 1]?.type === 'STAR'))) continue;
     const kind = k > i ? 'a type' : fn ? 'a function' : (braces.length === 0 || braces[braces.length - 1]) ? 'a cell' : 'a local';
     throw keywordNameError(kw.value, kind, kw.line, kind === 'a type' ? '' : undefined);
+  }
+}
+
+// Braces holding nothing but blank lines and comments are never a body, wherever they stand
+// (notes/map-and-collection-literals-2026-12-26.md): an empty reply is \`()\` and an empty silent
+// body \`...\`. An actor's members (\`*{}\`, \`actor {}\`, \`^ {}\`) and a claimed shape's (\`as { }\`) are
+// no body.
+const BLANK_TOKENS = new Set(['NEWLINE', 'BLOCK_SEP']);
+function checkEmptyBraces(tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type !== 'LBRACE') continue;
+    let j = i + 1;
+    while (BLANK_TOKENS.has(tokens[j]?.type)) j++;
+    if (tokens[j]?.type !== 'RBRACE') continue;
+    const p = tokens[i - 1];
+    if (p?.type === 'STAR' || p?.type === 'POWER' || (p?.type === 'IDENT' && p.value === 'actor')) continue;
+    // A claimed shape with no members (\`as { }\`) is a type.
+    if (p?.type === 'KEYWORD' && p.value === 'as') continue;
+    throw new Error(`Empty braces are not a body: an empty reply is '()', and an empty silent body is '...' (line ${tokens[i].line})`);
   }
 }
 
@@ -2521,6 +2541,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // ->
       // Silent body: `-> .`
       if (peek().type === 'DOT') {
+        take();
+        returnType = '.';
+        readonlyParamScopes.pop();
+        refVarScopes.pop();
+        localScopes.pop();
+        return AST.functionNode(params, [], { returnType });
+      }
+      // An empty silent body: `-> ...`.
+      if (peek().type === 'ELLIPSIS' && STATEMENT_ENDS.has(tokens[pos + 1]?.type)) {
         take();
         returnType = '.';
         readonlyParamScopes.pop();
@@ -5102,6 +5131,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // params before it, `->` opens nothing.
       if (peek().type === '->' && !braced && body.length === 0 && ['RPAREN', 'IDENT'].includes(tokens[pos - 1]?.type)) {
         take();
+        // `-> ...` is a silent function's empty body; `-> ()` an empty reply, which a silent
+        // function never gives.
+        if (peek().type === 'ELLIPSIS' && STATEMENT_ENDS.has(tokens[pos + 1]?.type)) {
+          if (declCtx && !declCtx.silent) throw new Error(`'${declCtx.name}' replies, so its body can't be '...': an empty reply is '()'`);
+          take();
+          break;
+        }
+        if (declCtx?.silent && peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN' && STATEMENT_ENDS.has(tokens[pos + 2]?.type)) {
+          throw new Error(`'${declCtx.name}' is silent, so it gives no reply, not even '()': its empty body is '...'`);
+        }
         if (peek().type === 'DOT') {
           if (declCtx) throw trailingDotError();
           take(); // `-> .` — silent one-liner

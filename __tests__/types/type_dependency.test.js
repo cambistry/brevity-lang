@@ -23,7 +23,7 @@ describe('type dependency — interface extraction', () => {
         return value: "v" as Text
       end @read
 
-      @write. = (key: Text, value: Text) -> {}
+      @write. = (key: Text, value: Text) -> ...
     `);
     expect(iface.service).toEqual(
       {
@@ -36,7 +36,7 @@ describe('type dependency — interface extraction', () => {
   });
 
   it('interface for silent public function shows -> .', () => {
-    const { interface: iface } = extract('@notify. = (msg: Text) -> {}\n');
+    const { interface: iface } = extract('@notify. = (msg: Text) -> ...\n');
     expect(iface.service).toEqual({ public: { 'notify.': [{ args: [{ msg: 'Text' }], writes: true }] } });
   });
 });
