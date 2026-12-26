@@ -141,3 +141,14 @@ under a new describe).
 | `types/typing_pass.test.js` | 13 | 0 | 13 |
 | `types/wire_type_encoding.test.js` | 23 | 0 | 23 |
 | `xml/text_interpolation.test.js` | 33 | 3 | 30 |
+
+## Accepted (2026-12-26)
+
+Accepted with follow-up `the-refusals-a-codegen-throws-are-lowered-into-the-front-end` (top of To Do). Before landing, on the branch:
+
+1. `__tests__/front/helpers.js`: drop the unused `compileSource`, and its comment with it; the comment kept on
+   `compile` loses its backslashes before backticks.
+2. notes/front-tests-beside-their-sources-2026-12-26.md, decision 2: a refusal a codegen throws stays with the
+   targets until lowered (`the-refusals-a-codegen-throws-are-lowered-into-the-front-end`).
+
+Landing's test, the user's word: a js-only smoke test, `--test "npm run -s test:js"`.
