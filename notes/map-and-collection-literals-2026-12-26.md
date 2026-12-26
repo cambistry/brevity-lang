@@ -22,6 +22,12 @@ Supersedes:
   - `@go! = () -> ()` is refused because it writes nothing (`'@go!' never writes`), not as a
     discarded value.
 - **`{}` with no type is neither a body nor a Map:** refused, as an untyped `[]` is (below).
+- **An empty block, as a placeholder,** compiles with a warning (`An empty block '{}' does
+  nothing`) where braces are a block of statements whose value nothing uses: an `if`'s branch, a
+  `repeat`'s block, a `catch`'s and a label's (`#a {}`). `if (cond) {} else { … }`. A block is a
+  statement, never a value: `x = if (cond) {}` is refused. A function's body is no block (an
+  `over`'s or a `sub`'s trailing block included), nor is a value (`x = {}`).
+- **Braces that hold members are no body:** `*{}`, `actor {}`, `^ { }`, `as { }` stay.
 - **A silent body needs no trailing `...`.** Its name's `.` says it is silent, and every
   statement in it is already refused as a value (`'n + 1' is a value, and nothing uses it`).
 
@@ -72,7 +78,12 @@ m Map[Text, Anything?] = {}
   A declared `List[Integer]` is a statement of intent: appending a Text is more often a mistake,
   and the fix is to declare the receiver.
 - **A reply with no declared type is at rest, as a bind is:** `f = () -> List.append([1], "a")`
-  needs `: List[Integer | Text]`.
+  needs `: List[Integer | Text]`. A lambda given as an arg is at rest too, its reply flowing on
+  to the call or not: `List.map(xs, (x) -> [x, "a"])` is refused, and `(x) : List[Integer |
+  Text] -> [x, "a"]` passes (the user, 2026-12-26).
+- **Numbers of different types are mixed elements:** `[1, 2.5]` is a composed `List[Integer |
+  Decimal]`, refused unwritten (the user, 2026-12-26). Whether Integer literals widen into a
+  written `List[Decimal]` is open.
 - **A union written anywhere passes:** `r = g()`, where `g` declares `List[Integer | Text]`, is
   typed by it. Only a union the compiler composed is refused at rest.
 - **An empty literal is typed by its slot, param, declared reply or `as`** (`{} as Map[Text,
