@@ -1,7 +1,9 @@
 import { compileTree, functionIn, printContract } from '../helpers.js';
+import { collectWarnings } from '../../../src/warnings.js';
 
-// Braces group statements; an empty body is never braces (notes/map-and-collection-literals-2026-12-26.md,
-// "Braces"). An empty reply is `()`, an empty silent body `...`.
+// Braces group statements; a function's empty body is never braces (notes/map-and-collection-literals-2026-12-26.md,
+// "Braces"). An empty reply is `()`, an empty silent body `...`. Empty braces as a block of
+// statements are an empty block, which does nothing: a placeholder, warned of.
 
 describe('an empty body', () => {
   const tree = compileTree(String.raw`
@@ -10,12 +12,12 @@ describe('an empty body', () => {
     @empty = () -> ()
     @lineal = () -->
     end @lineal
-    @go = () -->
+    @go! = () -->
       tick. = () -> ...
       tick...
       fire...
       return v: 1
-    end @go
+    end @go!
   `);
 
   it("a silent function's is '...', and it gives no reply", () => {
@@ -29,8 +31,8 @@ describe('an empty body', () => {
   });
 });
 
-describe('empty braces are never a body — compile errors', () => {
-  const refusal = "Empty braces are not a body: an empty reply is '()', and an empty silent body is '...'";
+describe("empty braces are no function's body and no value — compile errors", () => {
+  const refusal = "Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...'";
 
   it("a replying function's", () => {
     expect(() => compileTree('@f = () -> { }')).toThrow(refusal);
@@ -48,15 +50,6 @@ describe('empty braces are never a body — compile errors', () => {
     expect(() => compileTree(String.raw`
       @go = () -->
         fn = () -> {}
-        return v: 1
-      end @go
-    `)).toThrow(refusal);
-  });
-
-  it("an if's branch", () => {
-    expect(() => compileTree(String.raw`
-      @go = (c Boolean) -->
-        if (c) {}
         return v: 1
       end @go
     `)).toThrow(refusal);
@@ -81,6 +74,56 @@ describe('empty braces are never a body — compile errors', () => {
   });
 });
 
+describe('an empty block does nothing, and is warned of', () => {
+  it("an if's branches, a repeat's block and a catch's", () => {
+    const warnings = [];
+    collectWarnings(warnings, () => compileTree(String.raw`
+      @go = (c Boolean) -->
+        if (c) {} else if (not c) { } else {
+
+        }
+        repeat while c {}
+        catch #a {}
+        return v: 1
+      end @go
+      @quiet. = (c Boolean) -->
+        if (c) {}
+      end @quiet
+    `));
+    const nothing = "An empty block '{}' does nothing";
+    expect(warnings).toEqual([
+      { message: nothing, line: 3 }, { message: nothing, line: 3 }, { message: nothing, line: 3 },
+      { message: nothing, line: 6 }, { message: nothing, line: 7 }, { message: nothing, line: 11 },
+    ]);
+  });
+});
+
+describe('an empty block gives no value — compile errors', () => {
+  const refusal = "An empty block '{}' gives no value, and this 'if' is used as one";
+
+  it("an if bound", () => {
+    expect(() => compileTree(String.raw`
+      @go = (c Boolean) -->
+        x = if (c) {}
+        return v: 1
+      end @go
+    `)).toThrow(refusal);
+  });
+
+  it("an if bound to a typed name, its other branch a value", () => {
+    expect(() => compileTree(String.raw`
+      @go = (c Boolean) -->
+        x Integer = if (c) {} else { 1 }
+        return v: x
+      end @go
+    `)).toThrow(refusal);
+  });
+
+  it("an if as a replying function's value", () => {
+    expect(() => compileTree('@go = (c Boolean) -> if (c) {} else { 2 }')).toThrow(refusal);
+  });
+});
+
 // An actor's members are no body: a class with none of its own is `*{}`, and a singleton layer `^ { }`.
 describe('empty members stay', () => {
   it('a constructor, a subclass and a singleton layer with no members', () => {
@@ -93,8 +136,22 @@ describe('empty members stay', () => {
 });
 
 describe("'...' and '()' as the body of the other kind — compile errors", () => {
+  const silentEmpty = "'@notify.' is silent, so it gives no reply, not even '()': its empty body is '...'";
+
   it("a silent function's '-> ()': it gives no reply", () => {
-    expect(() => compileTree('@notify. = (msg: Text) -> ()')).toThrow("'@notify.' is silent, so it gives no reply, not even '()': its empty body is '...'");
+    expect(() => compileTree('@notify. = (msg: Text) -> ()')).toThrow(silentEmpty);
+  });
+
+  it("a silent function's braced '()'", () => {
+    expect(() => compileTree('@notify. = (msg: Text) -> { () }')).toThrow(silentEmpty);
+  });
+
+  it("a silent function's lineal '()'", () => {
+    expect(() => compileTree(String.raw`
+      @notify. = (msg: Text) -->
+        ()
+      end @notify
+    `)).toThrow(silentEmpty);
   });
 
   it("a replying function's '-> ...'", () => {

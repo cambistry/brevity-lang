@@ -5,7 +5,7 @@ describe('catch — compile errors', () => {
     const src = `
       @t. = () -->
         catch #a {
-          catch #a { return }
+          catch #a { }
         }
         return
       end @t

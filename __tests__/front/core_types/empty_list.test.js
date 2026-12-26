@@ -28,9 +28,9 @@ describe('an empty [] typed by where it stands', () => {
 
   it('a param, a declared reply and an as', () => {
     expect(printContract(functionIn(tree, '@passed'))).toBe('@passed replies ["Integer"], () -> (Integer), as a value () -> (Integer)');
-    expect(printContract(functionIn(tree, '@declared'))).toBe('@declared replies {"v":["%t","List",["Text"]]}, () -> (v: List[Text]), as a value () -> (v: List[Text])');
-    expect(printContract(functionIn(tree, '@claimed'))).toBe('@claimed replies ["%t","List",["Integer"]], () -> (List[Integer]), as a value () -> (List[Integer])');
-    expect(printContract(functionIn(tree, '@boundAs').body[0])).toBe('ys List[Text]');
+    expect(printContract(functionIn(tree, '@declared'))).toBe('@declared replies [{"v":"List[Text]"}], () -> (v: List[Text]), as a value () -> (v: List[Text])');
+    expect(printContract(functionIn(tree, '@claimed'))).toBe('@claimed replies ["List[Integer]"], () -> (List[Integer]), as a value () -> (List[Integer])');
+    expect(printContract(functionIn(tree, '@boundAs').body[0])).toBe('ys List[Text] declared');
   });
 });
 
@@ -67,6 +67,14 @@ describe('an empty [] with nothing to type it — compile errors', () => {
     expect(() => compileTree(String.raw`
       @go = () -->
         return v: []
+      end @go
+    `)).toThrow(replied);
+  });
+
+  it('one held in a tuple replied', () => {
+    expect(() => compileTree(String.raw`
+      @go = () -->
+        return v: (a: [])
       end @go
     `)).toThrow(replied);
   });

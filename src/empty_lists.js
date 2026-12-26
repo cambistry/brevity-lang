@@ -6,9 +6,10 @@
 import { undeclaredBind } from './ast.js';
 
 const elementOf = (x) => x?.expr ?? x;
-// An empty list literal, or one held in a list literal.
-const untypedEmpty = (e) => e?.type === 'ListLiteral'
-  && (!e.elements?.length || e.elements.some(x => untypedEmpty(elementOf(x))));
+// An empty list literal, or one held in a list literal or a tuple literal.
+const untypedEmpty = (e) => (e?.type === 'ListLiteral'
+  && (!e.elements?.length || e.elements.some(x => untypedEmpty(elementOf(x)))))
+  || ((e?.type === 'ObjectLiteral' || e?.type === 'ObjectConstructor') && (e.args || []).some(a => a.typeEnc === undefined && untypedEmpty(a.expr ?? a.value)));
 
 const refusal = (bound) => new Error(bound
   ? "An empty '[]' bound with no written type has no element type: write it, 'xs List[T] = []'"
