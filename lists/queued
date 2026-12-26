@@ -1,3 +1,4 @@
+split-pre-codegen-tests-into-front-test-files
 the-js-codegen-sends-every-call-by-its-to
 the-erlang-codegen-sends-every-call-by-its-to
 the-rust-codegen-sends-every-call-by-its-to
@@ -6,4 +7,3 @@ a-tuple-is-refused-as-a-slot-s-value
 the-lowered-tree-carries-each-slot-s-wire-tag
 the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag
 retire-the-reply-shape-matrix-for-targeted-tests
-split-pre-codegen-tests-into-front-test-files
