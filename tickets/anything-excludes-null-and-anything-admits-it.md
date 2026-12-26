@@ -88,29 +88,62 @@ value; an `Anything?` param takes null and a value, a List's tag included; an `A
 is tagged `null` or by its value. Not probed: the browser target beyond the suite, since it
 runs the js runtime.
 
-## Sent back from review (2026-12-26)
+### After the send-back (2026-12-26)
 
-Null still reaches an `Anything` at run time, on js and erlang (compiled alike on all three
-targets):
+The review found null still reaching an `Anything` at run time, and asked for five things:
+
+1. `as Anything` checks as it runs: `descFor` (`src/as_check.js`) gives the descriptor
+   `'Anything'` where the value may be null (settled, no check, where its type holds none), and
+   each runtime's `as` refuses null for it (js `_bvAsTry`, erlang `bv_as_try`, rust `bv_as_try`),
+   a held value (a function, an actor) kept as it is. The fix text's "assert it with 'as
+   Anything'" is right now.
+2. A named reply (`(v: Anything)`, `(v: Integer)`) given a value that may be null, or null, is
+   refused (`checkNullableUses`). Found along the way: a reply through `as` (`-> a as T`) was
+   judged by `a`'s type, not T, so `(a Integer?) : Integer -> a as Integer` was refused on `main`
+   too. The parser marks such a field `asserted`, and `checkDeclaredReturns` judges it by T.
+3. A `null` default for a param whose type holds no null is refused, for every type
+   (`checkParamDefaults`; `Integer`, named, a lambda's). `type T(x: Integer = null)` doesn't
+   parse on `main` or here (a type's fields take `type T(x: Integer)` only as a declaration
+   form the probe didn't reach), so it isn't probed.
+4. The bare `List` settled by the note (notes/map-and-collection-literals-2026-12-26.md, "A
+   cell's type is its declaration's"): a bare `List` is `List[Anything?]`, everywhere it's
+   written (`src/parser.js`). `ofAnything` (`src/type_enc.js`) names a List of any element, of
+   either, at the sites that compared its element to `Anything` (the `as` descriptor, decoding,
+   `List.join`'s receiver, rust's handlers, and `show`, which writes `List[Anything?]` as
+   `List`). One test bound a bare List's `List.first` to `Anything`: it's `Anything?` now
+   (`self.test.js`). A bare `Map` waits on `map-type-package`.
+5. Tests: `front` cases for each (`__tests__/front/types/anything_null.test.js`, 23); runtime
+   ones for `as Anything` (bound, replied, by name) and a bare List holding null
+   (`__tests__/types/anything_null.test.js`, js, erlang, rust).
+
+#### Probed
+
+Compiled on js, erlang and rust, `main` beside the branch; each row agreed on all three.
 
 | Shape | main | branch |
 |---|---|---|
-| `x Anything = a as Anything`, `a Anything?` | ok | ok; `viaAs(null)` replies `re: { v: null }, ty: { v: 'null' }` |
-| `(a Anything?) : (v: Anything) -> v: a` | ok | ok; replies `re: { v: null }` |
-| `(a Anything = null) -> a` | ok | ok; called bare, replies `re: null` |
-| `c *List = []`, `c <- c \|> List.append(null)` | ok | refused |
+| `x Anything = a as Anything`, `a Anything?` (handler) | ok | ok; null fails as it runs |
+| `(a Anything?) : Anything -> a as Anything` (tail) | ok | ok; null fails as it runs |
+| `return a as Anything` (block) | ok | ok |
+| lambda `(b Anything?) -> b as Anything` | ok | ok |
+| `(a Integer?) : Integer -> a as Integer` | refused | ok |
+| `(a Integer?) : Integer -> a as Text` | refused | refused (Text) |
+| `(a Integer?) : Integer -> a` | refused | refused |
+| `(a Anything?) : (v: Anything) -> v: a` | ok | refused |
+| `… -> v: a as Anything` | ok | ok; null fails as it runs |
+| `(v: Anything)`, a guard's `return v: a` | ok | refused |
+| `(a Integer?) : (v: Integer) -> v: a` (handler, file fn) | ok | refused |
+| `(a Integer?) : (v: Integer?) -> v: a` | ok | ok |
+| `() : (v: Integer) -> v: null` | refused (render) | refused (no null) |
+| `(a Anything = null)` | ok | refused |
+| `(a Integer = null)`, positional, named, a lambda's | ok | refused |
+| `(a Integer? = null)`, `(a Anything? = null)` | ok | ok |
+| `c *List`, `c <- c \|> List.append(null)` | ok | ok (run: `[null, 1]`) |
+| `c *List[Anything]`, `List.append(null)` | ok | refused |
+| `(xs List)`, `y Anything = List.first(xs)` | ok | refused (may be null) |
+| `(xs List)`, `List.join(xs, ",")` | ok | ok |
 
-`as Anything` lowers to no check (`descFor` in `src/as_check.js` returns null for `Anything`),
-yet every maybe-null refusal suggests "assert it with 'as Anything'". The plain `: Anything`
-reply from an `Anything?` is refused; the named one isn't. The bare `*List` cell:
-notes/map-and-collection-literals-2026-12-26.md says it holds `List[Anything?]`; the branch
-reads it as `List[Anything]`. Which way it goes is the user's to confirm.
-
-Before readying again:
-1. `as Anything` fails on a null at run time on every target, or the fix text stops suggesting
-   it; a runtime test either way.
-2. A named reply `(v: Anything)` given a value that may be null is refused, as the plain reply is.
-3. A param default of `null` is refused for `Anything`, and for any type holding no null
-   (`Integer` not probed).
-4. The bare `*List` settled against the note, with the user.
-5. A `front` test for each; a runtime test for 1.
+Run on js, erlang and rust: `as Anything` of null fails (`as Anything: got null`) bound,
+replied and replied by name, and gives a value through; a bare List cell takes null, replied
+`re: [null, 1]`, tagged by element. Not probed: a class function's `as` (a class function
+taking args doesn't compile bare in the probe's shape on either side).
