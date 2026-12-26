@@ -1,3 +1,4 @@
+fix-a-list-literal-arg-s-null-element-isn-t-checked
 a-list-bind-doesn-t-check-its-element-s-nullability
 a-function-in-a-list-of-anything-goes-out-tagged-as-text
 a-destructure-of-an-if-checks-its-typed-slots-and-takes-apart-a-branch-of-one-value
