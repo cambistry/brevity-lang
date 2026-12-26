@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/split-pre-codegen-tests-into-front-test-files
 ---
 # Split pre-codegen tests into `.front.test.js` files
 
