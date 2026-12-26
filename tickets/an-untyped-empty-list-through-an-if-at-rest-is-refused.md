@@ -74,6 +74,14 @@ Compiled on js, erlang and rust, `main` beside the branch; each row agreed on al
 | lambda `f = () -> if (c) [] else [1]` | ok | refused |
 | file function `g = (c) -> if (c) [] else [1]` | ok | refused |
 
-`(c Boolean) : List[Integer] -> if (c) [] else [1]` doesn't parse on `main` or here (a header
-reply before a lineal body); `a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type`
-fixes it, so the block form stands in for it above.
+| `(c Boolean) : List[Integer] -> if (c) [] else [1]` | ok (`origin/main`) | ok |
+
+## Blocked
+
+Done and green, rebased onto `origin/main` 9c44387bc (front, js and board run there; the full
+suite ran green on 5362ab18a but for the board's two `.bv` lines, since typed). Readying is
+stopped: `review.mjs` can't bring `main` up to `origin/main`, because the main checkout holds an
+uncommitted edit to `notes/map-and-collection-literals-2026-12-26.md` that overlaps 9c44387bc
+(the user's). The edit looks like an earlier draft of what 9c44387bc pushed. It's the user's to
+drop or keep; then `node kanban/review.mjs an-untyped-empty-list-through-an-if-at-rest-is-refused
+--test "npm run test"` from the main checkout.
