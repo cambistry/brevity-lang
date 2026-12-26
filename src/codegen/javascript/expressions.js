@@ -1690,6 +1690,8 @@ export function genSendNew(ctx, args, to, node) {
 export function genTyBody(ctx, fields, reply = null) {
   // A self-return carries no tag: the parent that made this actor adds its class.
   if (fields[0]?.selfReturn) return null;
+  // The empty reply (`re: []`) carries none either.
+  if (!fields.length) return null;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional);
   const isFunctionType = t => t === 'Function' || isFn(t);

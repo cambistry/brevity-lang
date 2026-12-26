@@ -19,7 +19,7 @@ describe('a Dir — compile errors', () => {
     expect(() => compileTree(`
       use Dir
       ds = Dir("./t/*.md")
-      @watch. = { sub ds, (k Text) -> {} }
+      @watch. = { sub ds, (k Text) -> () }
     `, { remotes })).toThrow("'sub ds': a Dir's changes have no value now; 'sub... ds' hears each one");
   });
 });

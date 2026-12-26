@@ -4,7 +4,7 @@ describe('void return — compile errors', () => {
   it('cannot bind result of empty-body lambda to a typed name', () => {
     expect(() => compileTree(`
       @test = () -->
-        fn = () -> { }
+        fn = () -> ()
         x Integer = fn()
         return :x
       end @test

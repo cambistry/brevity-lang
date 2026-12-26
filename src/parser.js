@@ -164,7 +164,19 @@ export function parse(tokensIn, options = {}) {
   // middle of a compile, leaves the count where it is.
   if (!options.typeOnly) restartNameCounters();
   checkBareKeywordNames(tokensIn);
-  return parseProgram(tokensIn, options);
+  // Empty braces a statement block took are an empty block (src/empty_blocks.js); any others stand
+  // as a function's body or a value. Sources lexed apart (an element's attrs and children) are
+  // scanned as they're lexed.
+  const outer = emptiesSeen;
+  emptiesSeen = emptyBracesIn(tokensIn);
+  try {
+    const program = parseProgram(tokensIn, options);
+    const bad = emptiesSeen.find(t => !t.emptyBlock);
+    if (bad) throw new Error(`Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...' (line ${bad.line})`);
+    return program;
+  } finally {
+    emptiesSeen = outer;
+  }
 }
 
 // A keyword reserves only its bare name (the inflected \`@over\`, \`#over\` are names), so a
@@ -223,6 +235,36 @@ function checkBareKeywordNames(tokens) {
     const kind = k > i ? 'a type' : fn ? 'a function' : (braces.length === 0 || braces[braces.length - 1]) ? 'a cell' : 'a local';
     throw keywordNameError(kw.value, kind, kw.line, kind === 'a type' ? '' : undefined);
   }
+}
+
+// Braces holding nothing but blank lines and comments (notes/map-and-collection-literals-2026-12-26.md,
+// "Braces"): an empty block where they're a block of statements whose value nothing uses (an
+// \`if\`'s branch, a \`repeat\`'s or a \`catch\`'s block), and no function's body and no value
+// anywhere: an empty reply is \`()\` and an empty silent body \`...\`. An actor's members (\`*{}\`,
+// \`actor {}\`, \`^ {}\`) and a claimed shape's (\`as { }\`) are neither.
+const BLANK_TOKENS = new Set(['NEWLINE', 'BLOCK_SEP']);
+// The empty braces of the parse under way, its own sources' and those lexed apart.
+let emptiesSeen = null;
+// A source lexed apart within a parse, its empty braces added to the parse's.
+function tokenizeApart(source) {
+  const tokens = tokenize(source);
+  emptiesSeen?.push(...emptyBracesIn(tokens));
+  return tokens;
+}
+function emptyBracesIn(tokens) {
+  const found = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type !== 'LBRACE') continue;
+    let j = i + 1;
+    while (BLANK_TOKENS.has(tokens[j]?.type)) j++;
+    if (tokens[j]?.type !== 'RBRACE') continue;
+    const p = tokens[i - 1];
+    if (p?.type === 'STAR' || p?.type === 'POWER' || (p?.type === 'IDENT' && p.value === 'actor')) continue;
+    if (p?.type === 'KEYWORD' && p.value === 'as') continue;
+    tokens[i].emptyBraces = true;
+    found.push(tokens[i]);
+  }
+  return found;
 }
 
 function parseProgram(tokensIn, options) {
@@ -412,12 +454,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenize(a.value.source);
+      tokens = tokenizeApart(a.value.source);
       pos = 0;
       try {
         // Event handler attrs (on*) contain statement bodies, not expressions.
         if (a.name.startsWith('on')) {
           const body = parseEventHandlerBody();
+          // A handler is a function's body, which empty braces never are.
+          if (!body.length) throw new Error(`Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...' (line ${a.line ?? savedTokens[savedPos]?.line})`);
           return { name: a.name, value: { type: 'handler', body } };
         }
         const expr = parseExpr();
@@ -437,7 +481,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenize(c.source);
+      tokens = tokenizeApart(c.source);
       pos = 0;
       try {
         const expr = parseExpr();
@@ -453,7 +497,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseSource(source) {
     const savedTokens = tokens;
     const savedPos = pos;
-    tokens = tokenize(source);
+    tokens = tokenizeApart(source);
     pos = 0;
     try {
       const expr = parseExpr();
@@ -480,7 +524,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (p.kind === 'text') return p;
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenize(p.source);
+      tokens = tokenizeApart(p.source);
       pos = 0;
       try {
         // One value, with the \`as T\` it may carry (\`"#{b as Text}"\`), as an arg's.
@@ -1919,6 +1963,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (hasParen) take();
     const cond = parseExpr();
     if (hasParen) expect('RPAREN');
+    const empty = takeEmptyBlock();
+    if (empty !== undefined) return { ...AST.whileStatement(cond, [], negated), emptyBlock: empty };
     if (peek().type === 'LBRACE') {
       // Block form
       take();
@@ -2528,6 +2574,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         localScopes.pop();
         return AST.functionNode(params, [], { returnType });
       }
+      // An empty silent body: `-> ...`.
+      if (peek().type === 'ELLIPSIS' && STATEMENT_ENDS.has(tokens[pos + 1]?.type)) {
+        take();
+        returnType = '.';
+        readonlyParamScopes.pop();
+        refVarScopes.pop();
+        localScopes.pop();
+        return AST.functionNode(params, [], { returnType });
+      }
       // Void body: `-> ()` (empty reply, distinct from silent)
       if (peek().type === 'LPAREN' && tokens[pos + 1]?.type === 'RPAREN' && STATEMENT_ENDS.has(tokens[pos + 2]?.type)) {
         take(); take();
@@ -2610,7 +2665,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
   }
 
+  // Empty braces opening here, taken whole as an empty block: their line, or undefined.
+  function takeEmptyBlock() {
+    if (!peek().emptyBraces) return undefined;
+    const open = take();
+    open.emptyBlock = true;
+    while (BLANK_TOKENS.has(peek().type)) take();
+    expect('RBRACE');
+    return open.line;
+  }
+
   function parseIfBranch() {
+    const empty = takeEmptyBlock();
+    if (empty !== undefined) return { ...AST.ifBranch({ body: [] }), emptyBlock: empty };
     if (peek().type === 'LBRACE') {
       consume(); // {
       skipNewlines();
@@ -2939,8 +3006,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     take(); // HASH_IDENT
     labelStack.push(labelName);
     let body;
+    let empty;
     try {
-      if (isBlockBrace) {
+      if (isBlockBrace && (empty = takeEmptyBlock()) !== undefined) {
+        body = [];
+      } else if (isBlockBrace) {
         // `#label { body }` — body is parsed exactly like a catch body.
         consume(); // LBRACE
         body = parseFunctionBody('RBRACE');
@@ -2968,7 +3038,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (hasValue && hasVoid) {
       throw new Error(`Inconsistent ${labelName}: cannot mix void and value invocations`);
     }
-    return AST.catchExpr(labelName, body, { isVoid: !hasValue });
+    return { ...AST.catchExpr(labelName, body, { isVoid: !hasValue }), ...(empty !== undefined && { emptyBlock: empty }) };
   }
 
   // Parse a single statement for use as the body of a labeled construct.
@@ -2995,16 +3065,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (labelStack.includes(labelName)) {
       throw new Error(`${labelName} shadows outer ${labelName}`);
     }
-    expect('LBRACE');
+    const empty = takeEmptyBlock();
     labelStack.push(labelName);
-    let body;
-    try {
-      body = parseFunctionBody('RBRACE');
-    } finally {
-      labelStack.pop();
-    }
-    skipNewlines();
-    expect('RBRACE');
+    let body = [];
+    if (empty === undefined) {
+      expect('LBRACE');
+      try {
+        body = parseFunctionBody('RBRACE');
+      } finally {
+        labelStack.pop();
+      }
+      skipNewlines();
+      expect('RBRACE');
+    } else labelStack.pop();
     // Determine void vs value mode by scanning LabelInvoke nodes that target
     // this catch. Mode consistency (§3.3): if any invocation carries a value,
     // all invocations and the fall-through must.
@@ -3014,7 +3087,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (hasValue && hasVoid) {
       throw new Error(`Inconsistent ${labelName}: cannot mix void and value invocations`);
     }
-    return AST.catchExpr(labelName, body, { isVoid: !hasValue });
+    return { ...AST.catchExpr(labelName, body, { isVoid: !hasValue }), ...(empty !== undefined && { emptyBlock: empty }) };
   }
 
   // Walk a body subtree and return every LabelInvoke targeting `labelName`,
@@ -3203,7 +3276,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseAttrBlock(source) {
     const savedTokens = tokens;
     const savedPos = pos;
-    tokens = tokenize(source).map((t, i, ts) => t.type === 'KEYWORD' && (t.value === 'class' || t.value === 'base')
+    tokens = tokenizeApart(source).map((t, i, ts) => t.type === 'KEYWORD' && (t.value === 'class' || t.value === 'base')
       && ts[i + 1]?.type === 'EQUALS' && ts[i - 1]?.type !== 'AT' ? { ...t, type: 'IDENT' } : t);
     pos = 0;
     const savedInAttrBlock = inAttrBlock;
@@ -5102,6 +5175,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // params before it, `->` opens nothing.
       if (peek().type === '->' && !braced && body.length === 0 && ['RPAREN', 'IDENT'].includes(tokens[pos - 1]?.type)) {
         take();
+        // `-> ...` is a silent function's empty body.
+        if (peek().type === 'ELLIPSIS' && STATEMENT_ENDS.has(tokens[pos + 1]?.type)) {
+          if (declCtx && !declCtx.silent) throw new Error(`'${declCtx.name}' replies, so its body can't be '...': an empty reply is '()'`);
+          take();
+          break;
+        }
         if (peek().type === 'DOT') {
           if (declCtx) throw trailingDotError();
           take(); // `-> .` — silent one-liner
@@ -7983,6 +8062,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           body[body.length - 1] = restate(f[0].expr);
         } else if (f.length > 0) {
           throw new Error(`'${fn.name}' is silent — it can't reply with a value`);
+        } else if (last.tailValue || last.lineValue) {
+          // \`()\` is the empty reply, and a silent function gives none.
+          throw new Error(`'${fn.name}' is silent, so it gives no reply, not even '()': its empty body is '...'`);
         } else {
           body.pop();
         }

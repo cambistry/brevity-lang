@@ -57,6 +57,12 @@ function settleTail(fn, stmts) {
     if (set?.waitsForValue) { delete set.waitsForValue; delete set.waits; }
     return 'falls';
   }
+  // A whole body of \`()\` (\`@go! = () -> ()\`) is an empty one: it writes nothing, which the
+  // effects pass says.
+  if (stmts.length === 1 && isReturn(last) && last.tailValue && !last.fields?.length) {
+    stmts.pop();
+    return 'falls';
+  }
   // \`(c <- n)\` last: a value, which a writer's tail isn't.
   if (last.type === 'Reply' && last.lineValue && last.fields?.some(f => writes(f.expr))) throw tailValueError(fn);
   if (isReturn(last)) {

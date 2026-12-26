@@ -17,3 +17,12 @@ describe('binding an element projection', () => {
     `, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] })).toThrow("'HTML::div' names a class, and '::' is for types — annotate it 'el div'");
   });
 });
+
+describe('an event handler — compile errors', () => {
+  it("one of empty braces: a handler is a function's body", () => {
+    expect(() => compileTree(`
+      use HTML::div
+      @create = () -> <div onclick={ }></div>
+    `, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] })).toThrow("Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...'");
+  });
+});

@@ -55,7 +55,7 @@ describe('a lambda as a value', () => {
 
     @one = () -> { { 1 } }
     @noop = () -->
-      { }
+      () -> ()
     end @noop
   `;
 
@@ -142,7 +142,7 @@ describe('a lambda as a value', () => {
     );
   });
 
-  // A function written as a reply, a braced body's or a lineal body's tail (`{ 1 }`, `{ }`), is a
+  // A function written as a reply, a braced body's or a lineal body's tail (`{ 1 }`, `() -> ()`), is a
   // lambda as a value too: its address, tagged with its signature, and a function of that
   // signature in the document.
   describe('a function written as a reply', () => {

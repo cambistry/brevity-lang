@@ -41,6 +41,8 @@ import { buildsBase } from './super_calls.js';
 import { lowerBareCalls, lowerBareMemberCalls } from './bare_calls.js';
 import { classEncIn, receiverClassesBy } from './receiver_classes.js';
 import { rejectUnusedValues } from './unused_values.js';
+import { refuseUntypedEmptyLists } from './empty_lists.js';
+import { checkEmptyBlocks } from './empty_blocks.js';
 import { lowerRemoteCalls, resolveLoweredCall, receiverDoc, receiverLabel, remoteMember } from './wire.js';
 
 
@@ -91,6 +93,8 @@ export function validate(ast, options = {}) {
     // without it has its params typed here (src/param_defaults.js).
     typeParamsFromDefaults(ast);
     refuseUntypedParams(ast);
+    refuseUntypedEmptyLists(ast);
+    checkEmptyBlocks(ast);
     return validateProgram(ast, options);
   } catch (e) {
     const hidden = (ast.dependencies || []).filter(d => d.hidden);

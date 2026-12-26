@@ -95,7 +95,7 @@ describe('class interface — actor methods', () => {
   it('silent method', () => {
     const { interface: iface } = extract(`
       @Logger = () -> *{
-        @log. = (msg: Text) -> {}
+        @log. = (msg: Text) -> ...
       }
     `);
     expect(iface.service).toEqual(
@@ -180,7 +180,7 @@ describe('class interface — mixed with public functions', () => {
         @body = () -> content as Text
         @index_of = (match: Text) -> pos: 0 as Integer
       }
-      @publish. = (doc: @Document) -> {}
+      @publish. = (doc: @Document) -> ...
     `);
     expect(iface.service).toEqual(
       {
@@ -435,7 +435,7 @@ describe('class interface — imported type address resolution', () => {
       use Item = "/models/item"
 
       @Processor = () -> *{
-        @handle. = (item: Item) -> {}
+        @handle. = (item: Item) -> ...
       }
     `);
     expect(iface.service).toEqual(

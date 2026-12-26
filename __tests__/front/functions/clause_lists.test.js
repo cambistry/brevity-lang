@@ -205,10 +205,10 @@ describe('the empty overload', () => {
     `)).toThrow("'f' is the empty overload, and no clause is added to it, so a call of it never matches: add one, 'f << (…) -> …'");
   });
 
-  it('an untyped [] is a List, which is not called', () => {
+  it('a [] is a List, which is not called', () => {
     expect(() => compileTree(`
       @g = (k Integer) -> {
-        xs = []
+        xs List[Integer] = []
         v Integer = xs(k)
         return v
       }

@@ -109,7 +109,7 @@ const { interface: iface } = extract(`
   use root Text = root
   use DB = "/services/db"
   use cache_size Integer = cache_size
-  @noop. = {}
+  @noop. = () -> ...
 `);
 
 // iface.params:

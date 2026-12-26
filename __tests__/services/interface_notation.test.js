@@ -219,7 +219,7 @@ describe('service document — emitted form', () => {
 
   it('overloads emit one line each', () => {
     const { interface: iface } = extract(`
-      @notify. = (msg: Integer) -> {}
+      @notify. = (msg: Integer) -> ...
       @notify = (msg: Text) -> ack: "ok"
     `);
     expect(iface.service).toEqual({
