@@ -1,3 +1,4 @@
+the-board-s-tests-hang-when-the-board-fails-to-build
 a-return-of-a-call-replying-the-empty-tuple-is-refused
 a-tuple-written-out-of-several-values-bound-to-a-bind-of-one-is-refused
 rust-a-writer-forwarding-a-writer-s-self-errors
