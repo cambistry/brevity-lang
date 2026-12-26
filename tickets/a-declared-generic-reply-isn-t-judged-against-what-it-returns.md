@@ -1,0 +1,14 @@
+---
+created: 2026-12-26
+---
+# A declared generic reply isn't judged against what it returns
+
+Found working `map-type-package`; on main too.
+
+`@go = (xs List[Integer]) : List[Text] -> xs` compiles. A scalar is judged:
+`@go = (n Integer) : Text -> n` is refused with `'@go' declares 'Text', and a path returns
+Integer`. The check (`checkDeclaredReturns`, src/validate.js) judges only what `canJudgeEnc`
+takes, and a generic (`List[…]`, `Map[…]`) isn't among them.
+
+Want: a declared `List[T]` or `Map[K, V]` reply judged as a bind of that type is
+(src/assignable.js), with a front test of each.

@@ -1,3 +1,6 @@
+list-is-not-defined-at-run-time
+a-declared-generic-reply-isn-t-judged-against-what-it-returns
+an-element-constructed-in-an-append-s-arg-fails-the-page-s-boot
 parking-a-resumed-ticket-can-t-push-its-rebased-branch
 fix-a-list-literal-arg-s-null-element-isn-t-checked
 a-list-bind-doesn-t-check-its-element-s-nullability
