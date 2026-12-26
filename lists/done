@@ -1,3 +1,4 @@
+front-tests-are-named-front-test-js
 anything-excludes-null-and-anything-admits-it
 an-untyped-empty-list-through-an-if-at-rest-is-refused
 a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type
