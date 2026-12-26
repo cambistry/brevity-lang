@@ -27,15 +27,49 @@ Want:
 - Under a typed slot, a declared reply or `as`, the same `if` compiles.
 - `front` tests of each.
 
-## Blocked
+## Decisions
 
-Waits on `braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused` landing (in
-Review): the check this extends, `src/empty_lists.js`, is on its branch only, not on `main`.
+- `x = if (c) [] else [1]` is refused, as `[[], [1]]` is: an empty literal is typed only by its
+  slot, param, declared reply or `as`, never by a neighbouring branch (the default the ticket
+  named; to confirm).
 
-Nothing done yet. Next, once it lands:
-- Extend `untypedEmpty` to an `IfExpr`'s branches (each branch's value, `if`s nested in them
-  included), at the places `refuseUntypedEmptyLists` checks: a bind with no written type, a
-  reply no header declares. By then `the-empty-list-check-walks-the-values-at-rest-by-one-walk`
-  may have moved that walk to `src/at_rest.js` `eachAtRest`.
-- `x = if (c) [] else [1]`: the default to confirm is refused, as `[[], [1]]` is (an empty
-  literal is typed only by its slot, param, declared reply or `as`, never by a neighbour).
+## Done
+
+- `untypedEmpty` (`src/empty_lists.js`) reads an `IfExpr` through each branch's value: an
+  unbraced branch's, a braced one's last statement, a nested `if`'s; one typed by `as`
+  (`[] as List[T]`) is typed. A `ParenExpr` is read through too. It runs where
+  `refuseUntypedEmptyLists` checked already: a bind with no written type, a reply no header
+  declares (a field or the whole value; a handler's, a file function's, a lambda's).
+- An `if` with no `else` holding an empty `[]` is refused at rest, as its one branch is.
+- Tests: `__tests__/front/core_types/empty_list.test.js`, two describes (7 cases).
+- No runtime test: the branch only refuses; every shape it compiles, `main` compiles alike.
+
+### Probed
+
+Compiled on js, erlang and rust, `main` beside the branch; each row agreed on all three.
+
+| Shape | main | branch |
+|---|---|---|
+| `-> v: if (c) [] else []` | ok | refused |
+| `-> v: if (c) [] else [1]` | ok | refused |
+| `-> if (c) [] else [1]` (whole value) | ok | refused |
+| `x = if (c) [] else []` | ok | refused |
+| `x = if (c) [1] else []` | ok | refused |
+| `x = if (c) [1] else if (c) [2] else []` | ok | refused |
+| `x = if (c) [1] else { y = 1; [] }` | ok | refused |
+| `x = if (c) [1] else { y = 1; [y] }` | ok | ok |
+| `x = if (c) []` (no else) | ok | refused |
+| `x = if (c) [[]] else [[1]]` | ok | refused |
+| `x = if (c) [1] else [2]` | ok | ok |
+| `x List[Integer] = if (c) [] else []` | ok | ok |
+| `: (v: List[Integer]) -> v: if (c) [] else [1]` | ok | ok |
+| `: List[Integer] -->` `return if (c) [] else [1]` | ok | ok |
+| `(if (c) [] else [1]) as List[Integer]` | ok | ok |
+| `if (c) [] as List[Integer] else [1]` | ok | ok |
+| `g(if (c) [] else [1])`, `g` takes `List[Integer]` | ok | ok |
+| lambda `f = () -> if (c) [] else [1]` | ok | refused |
+| file function `g = (c) -> if (c) [] else [1]` | ok | refused |
+
+`(c Boolean) : List[Integer] -> if (c) [] else [1]` doesn't parse on `main` or here (a header
+reply before a lineal body); `a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type`
+fixes it, so the block form stands in for it above.
