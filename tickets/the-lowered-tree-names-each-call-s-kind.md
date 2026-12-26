@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-blocked: design
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-names-each-call-s-kind
 ---
 # The lowered tree names each call's kind
@@ -88,23 +87,20 @@ no class there. Most aren't on the allowlist under their own names:
 Each reads the receiver's class from the lowered tree, as the front end now finds it through
 `receiverClassesBy` (src/receiver_classes.js): a union's each class, null dropped.
 
-## Blocked (2026-12-24)
+## Decisions on the address (2026-12-26, with the user)
 
-The decisions above are in `notes/every-call-is-a-message-2026-12-24.md` (on the branch). Before
-lowering `to`, three questions on the address each call is lowered to (central: addressing):
+`notes/every-call-is-a-message-2026-12-24.md` (on the branch) holds decisions 1 to 6;
+`notes/bare-is-outside-self-2026-12-24.md` settles its open items 1 and 3.
 
-1. **An own function's call** (`two(k)` in `@go`): `to` the actor's own address, op the function's
-   path (`~two`), as every target sends it today (`self_send_re(<<"~two">>, …)`,
-   `self_send_at(…, "~two", …)`, `#_selfRead(…, "~two", …)`); or `to` the function's rooted
-   address (`:~two`, a function value's, decision 5 of function-value-arms), called. Leaning: the
-   actor's address, op its path; a function value `#<:~two>` resolves to the same message.
-2. **`to` and `call.wire`:** `call.wire` (src/wire.js, `{ kind: 'static' | 'value', … }`, remote
-   calls) carried to every call as one field, named `to`; or `to` beside it. Leaning: one field,
-   `to`, `call.wire` folded into it.
-3. **A class's own function, called in its code:** its address is the instance's own, known only
-   at run time. A third form, `self` (the actor that runs the call), or a `value` read off a
-   binding of itself. Leaning: `self`, since no binding names it.
+7. **An own function's call is to self,** its op the function's path (`~two`), in a file, a
+   singleton, a class or an instance alike. A function value `#<:two>` called is that message.
+8. **A class's own function, called in its code, is to self** too: self is the actor whose code it
+   is, an instance included. No binding of itself.
+9. **One field, `to`, on every call:** `{ kind: 'static' | 'value' | 'self', … }`. `call.wire`
+   (src/wire.js) is folded into it, not kept beside it. How self is spelled on the wire (`to: ":"`
+   or none) is the note's open item and doesn't hold this up: each runtime sends a self call as it
+   does today.
 
-Done: the note. Next: the pass after `as_check` writing `to` on every call (FunctionCallExpr,
-DotCallExpr, FnRef calls), its contract fields and `front` tests; then each target emits by it,
-one at a time, its name sets removed (the lists above).
+Next: the pass after `as_check` writing `to` on every call (FunctionCallExpr, DotCallExpr, FnRef
+calls), `call.wire`'s readers moved onto it, its contract fields and `front` tests; then each
+target emits by it, one at a time, its name sets removed (the lists above).
