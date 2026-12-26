@@ -7,12 +7,12 @@ export const CONTRACT = {
   // A bind: the binding it declares (`declares`), or for a rebind the one it rebinds (`binding`,
   // as a read points to its own: src/names.js); that binding's `ty` is its type, its value
   // rendered as it. `declared`: that type was written, so an actor is asked for it (`$as`).
-  Assign: { declares: 'bind.test.js', binding: 'bind.test.js', declared: 'bind.test.js' },
+  Assign: { declares: 'bind.front.test.js', binding: 'bind.front.test.js', declared: 'bind.front.test.js' },
   // A binding: its type; what declares it (src/names.js Binding): a bind's value, a header's
   // dependency, a param (`byParam`), a lambda's param.
-  Binding: { ty: 'bind.test.js', value: 'binding.test.js', dependency: 'binding.test.js', byParam: 'binding.test.js', lambdaParam: 'binding.test.js' },
+  Binding: { ty: 'bind.front.test.js', value: 'binding.front.test.js', dependency: 'binding.front.test.js', byParam: 'binding.front.test.js', lambdaParam: 'binding.front.test.js' },
   // A singleton's class: its cell's token, the class's place in an address.
-  Actor: { cellToken: 'addresses/fn_arms.test.js' },
+  Actor: { cellToken: 'addresses/fn_arms.front.test.js' },
   // A function value written in the program: its address, relative to the actor whose code holds
   // it (src/fn_arms.js). The program's table of them, a row each: its address, that actor, the
   // arm that answers it, the body that arm runs, and its type.
@@ -22,47 +22,47 @@ export const CONTRACT = {
   // reads its own name, its value of itself; and whether each construction is its own, under its
   // site with an id.
   Function: {
-    at: 'addresses/fn_arms.test.js', replyShape: 'functions/call_replies.test.js', replyOrSelf: 'functions/call_replies.test.js',
-    captures: 'functions/captures.test.js', readsItself: 'functions/captures.test.js', perConstruction: 'functions/captures.test.js',
+    at: 'addresses/fn_arms.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js',
+    captures: 'functions/captures.front.test.js', readsItself: 'functions/captures.front.test.js', perConstruction: 'functions/captures.front.test.js',
   },
   // A name a function value captures (src/captures.js): copied where the closure is made, or a
   // cell read live where it's run.
-  Capture: { by: 'functions/captures.test.js' },
+  Capture: { by: 'functions/captures.front.test.js' },
   // What a subscription's callback captures (src/captures.js), as a function value's, and the
   // cells it replays on, as a declared function's.
-  SubscribeCall: { captures: 'functions/captures.test.js', cellReads: 'functions/cell_reads.test.js' },
-  Program: { arms: 'addresses/fn_arms.test.js' },
+  SubscribeCall: { captures: 'functions/captures.front.test.js', cellReads: 'functions/cell_reads.front.test.js' },
+  Program: { arms: 'addresses/fn_arms.front.test.js' },
   // A reference to a function (`&f`): what it reaches, by its name's binding (src/names.js
   // reachOf): a declared function's op, a local lambda's arm, or a function value held in a name,
   // and then the read of that name (`read`) that gives it; and what it replies (as a call's).
-  FnRef: { reaches: 'functions/fn_ref.test.js', read: 'functions/fn_ref.test.js', replyShape: 'functions/call_replies.test.js', replyOrSelf: 'functions/call_replies.test.js' },
+  FnRef: { reaches: 'functions/fn_ref.front.test.js', read: 'functions/fn_ref.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js' },
   // What a call of the actor's own function, a lambda local or a function given by reference
   // (\`&f\`), or a lambda given to what calls it, replies (src/call_types.js markReplyShapes, from
   // the typer's reply): its shape, its positional count and its named fields, where it has one
   // (\`replyShape\`); or that it may be the actor itself, a writer's (\`replyOrSelf\`).
-  FunctionCallExpr: { replyShape: 'functions/call_replies.test.js', replyOrSelf: 'functions/call_replies.test.js' },
+  FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js' },
   // An \`if\` whose value is a tuple, held or taken apart (src/call_types.js markTupleIfs): each
   // branch's value is its whole reply (\`tuple\`).
-  IfExpr: { tuple: 'destructure/if_sources.test.js' },
+  IfExpr: { tuple: 'destructure/if_sources.front.test.js' },
   // A reply that forwards a call's reply whole, held in a local: its slots' types, as the call's
   // type gives them (src/call_types.js markForwardedReplies), on the reply and on its one field.
-  Reply: { forwardFields: 'functions/call_replies.test.js' },
-  Return: { forwardFields: 'functions/call_replies.test.js' },
+  Reply: { forwardFields: 'functions/call_replies.front.test.js' },
+  Return: { forwardFields: 'functions/call_replies.front.test.js' },
   // A declared function (src/carried_ty.js tagFunctions): its reply's tags, a value's each, or null
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`); the cells it replays on
   // (\`cellReads\`, src/captures.js).
-  FunctionDecl: { replyTag: 'functions/function_types.test.js', sigTy: 'functions/function_types.test.js', valueTy: 'functions/function_types.test.js', cellReads: 'functions/cell_reads.test.js' },
+  FunctionDecl: { replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js' },
   // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
   // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
-  AsExpr: { desc: 'types/held_actor_as.test.js', ask: 'types/held_actor_as.test.js' },
+  AsExpr: { desc: 'types/held_actor_as.front.test.js', ask: 'types/held_actor_as.front.test.js' },
   // A cell set from an own call: `soleValue`, the reply's one value is what the cell holds.
-  SetStatement: { soleValue: 'types/held_actor_as.test.js' },
+  SetStatement: { soleValue: 'types/held_actor_as.front.test.js' },
 };
 
 // The fields front-end passes set on the tree that codegen reads, not in the contract: each read
 // of one is a place on the inventory's allowlist (scripts/codegen_reads.mjs), under the ticket
-// that replaces the field or decides it. `__tests__/front/contract.test.js` fails on a field
+// that replaces the field or decides it. `__tests__/front/contract.front.test.js` fails on a field
 // codegen reads that is in neither list.
 const CALL_KIND = 'the-lowered-tree-names-each-call-s-kind';
 const DECIDE = 'the-tree-fields-codegen-reads-are-each-decided';

@@ -6,7 +6,7 @@ LLM orientation: this directory covers actor construction — constructor header
 
 - An actor with a `new` defines the shape of the actors it builds.
 - `T = () -> *{ ... }` declares one whose `new` takes no args.
-- `S = *{ ... }` (or `actor { ... }`) is a singleton: one actor, made where it's bound. It isn't a function, so `S()` is a compile error ([`constructor_function.test.js`](../front/classes/constructor_function.test.js)).
+- `S = *{ ... }` (or `actor { ... }`) is a singleton: one actor, made where it's bound. It isn't a function, so `S()` is a compile error ([`constructor_function.front.test.js`](../front/classes/constructor_function.front.test.js)).
 - `T = (x Integer, label: Text) -> *{ ... }` accepts positional and named params.
 - Params can have defaults: `x Integer = 0`, `label: Text = "hi"`.
 - Constructor params are private unless published with `@name`, which adds an accessor.

@@ -118,7 +118,7 @@ Also tested here, each file by its first `describe`:
 ## LLM Rules
 
 - Use `List[Integer]`, `List[Text]`, etc. for typed lists.
-- A List's element is composed where a literal's elements are of more than one type (`[1, "a"]`), or a put (`append`, `prepend`, `replace`'s new element, `concat`) adds what the element doesn't hold. A composed value passes in transit and where a type is written (`xs List[Integer | Text] = [1] |> List.append("a")`); at rest with no written type, a bind or a reply no header declares, it is refused. Null composes into `?`: `[1, null]` is a `List[Integer?]`. A union written anywhere is no composition (`composed_lists.test.js`; front: `__tests__/front/core_types/composed_lists.test.js`).
+- A List's element is composed where a literal's elements are of more than one type (`[1, "a"]`), or a put (`append`, `prepend`, `replace`'s new element, `concat`) adds what the element doesn't hold. A composed value passes in transit and where a type is written (`xs List[Integer | Text] = [1] |> List.append("a")`); at rest with no written type, a bind or a reply no header declares, it is refused. Null composes into `?`: `[1, null]` is a `List[Integer?]`. A union written anywhere is no composition (`composed_lists.test.js`; front: `__tests__/front/core_types/composed_lists.front.test.js`).
 - Empty lists are tested as `[]` at source level.
 - A rest param takes its type, and none compiles: gathering into a List is not built. A tuple is held by a destructure's rest, `...t = a, k: b`, typed by its source.
 - Prefer explicit casts such as `as Integer` when the example needs a stable reply type.

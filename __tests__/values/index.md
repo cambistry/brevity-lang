@@ -37,7 +37,7 @@ Type-constructor form (produces a value):
 x = Integer(123)
 ```
 
-A name bound again keeps its type, at file level and in a body alike. Binding it to a value of another type is a compile error: bind a new name instead ([`file_level_rebind.test.js`](../front/operators/file_level_rebind.test.js), [`assignment.test.js`](../front/operators/assignment.test.js)).
+A name bound again keeps its type, at file level and in a body alike. Binding it to a value of another type is a compile error: bind a new name instead ([`file_level_rebind.front.test.js`](../front/operators/file_level_rebind.front.test.js), [`assignment.front.test.js`](../front/operators/assignment.front.test.js)).
 
 ```brevity
 g = 5

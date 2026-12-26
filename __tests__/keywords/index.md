@@ -36,7 +36,7 @@ f = List.at(flags, i)            \ f Boolean?
 if (f == true) { … }             \ or 'f ?? false', or 'f != null'
 ```
 
-A call through a value that may be null is a compile error until a condition has ruled null out: `'b' may be null, so a call through it is guarded: 'if (b) { … }'`. An `if` that doesn't exit narrows nothing after it ([`null_guards.test.js`](../front/types/null_guards.test.js)).
+A call through a value that may be null is a compile error until a condition has ruled null out: `'b' may be null, so a call through it is guarded: 'if (b) { … }'`. An `if` that doesn't exit narrows nothing after it ([`null_guards.front.test.js`](../front/types/null_guards.front.test.js)).
 
 See [notes/boolean-conditions-2026-12-15.md](../../notes/boolean-conditions-2026-12-15.md).
 

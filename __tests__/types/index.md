@@ -195,7 +195,7 @@ A field with a default may be omitted, and only one with a default: `term User(i
 
 ## Tuples
 
-A tuple is positionals, then named fields, in parens: the bundle an argument list or a reply carries. Its type is its shape, written in the same form, and a shape types a function's args and reply, never a name: a name holds a value of a named type (`term Pair(Integer, Integer)`, then `o Pair`). `Tuple` names nothing. A bind takes one value, so a name holds a tuple only by its spread, `...p = …`, and a destructure takes it apart ([Destructuring](../destructure/index.md#holding-a-tuple), [`tuple_held.test.js`](../front/core_types/tuple_held.test.js)):
+A tuple is positionals, then named fields, in parens: the bundle an argument list or a reply carries. Its type is its shape, written in the same form, and a shape types a function's args and reply, never a name: a name holds a value of a named type (`term Pair(Integer, Integer)`, then `o Pair`). `Tuple` names nothing. A bind takes one value, so a name holds a tuple only by its spread, `...p = …`, and a destructure takes it apart ([Destructuring](../destructure/index.md#holding-a-tuple), [`tuple_held.front.test.js`](../front/core_types/tuple_held.front.test.js)):
 
 ```brevity
 @go = {

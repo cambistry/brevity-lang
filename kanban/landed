@@ -917,3 +917,4 @@ braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused
 a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type
 an-untyped-empty-list-through-an-if-at-rest-is-refused
 anything-excludes-null-and-anything-admits-it
+front-tests-are-named-front-test-js

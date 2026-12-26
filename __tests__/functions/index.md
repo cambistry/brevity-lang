@@ -106,7 +106,7 @@ log (Text) => .              \ writes, silent
 
 The compiler checks this. A function that writes must be named `!` or `.`, so a missing suffix is a guarantee. Local cells don't count, nor do writes to an actor created in the same function before it's passed on.
 
-The arrow in a function type is a promise about what fits there. A param, cell or name typed `(Integer) -> (Integer)` takes only a function that doesn't write; one that writes needs `=>`, and calling through it then makes the caller a writer ([`writing_function_slots.test.js`](../front/functions/writing_function_slots.test.js)):
+The arrow in a function type is a promise about what fits there. A param, cell or name typed `(Integer) -> (Integer)` takes only a function that doesn't write; one that writes needs `=>`, and calling through it then makes the caller a writer ([`writing_function_slots.front.test.js`](../front/functions/writing_function_slots.front.test.js)):
 
 ```brevity
 c *Integer = 0

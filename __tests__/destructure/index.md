@@ -55,7 +55,7 @@ One name in parens takes a value's one positional value, and named values beside
 
 ## Holding a Tuple
 
-To keep several values together, hold them with a spread on the left: `...t = …`. That is the only way a name holds a tuple. Take it apart later as a reply is taken apart (`a, :k = t`, never `...t` on the right); standing as a call's arg, it spreads into the args ([`tuple_held.test.js`](../front/core_types/tuple_held.test.js)):
+To keep several values together, hold them with a spread on the left: `...t = …`. That is the only way a name holds a tuple. Take it apart later as a reply is taken apart (`a, :k = t`, never `...t` on the right); standing as a call's arg, it spreads into the args ([`tuple_held.front.test.js`](../front/core_types/tuple_held.front.test.js)):
 
 ```brevity
 two = () -> { return 1, 2, k: "a" }

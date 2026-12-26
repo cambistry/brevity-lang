@@ -10,8 +10,10 @@ const exclude = (names) => names.map(n => `__tests__/${n}.test.js`);
 // Ticket worktrees (`.worktrees/<slug>`) hold their own copy of the suite. Anchored to
 // <rootDir> so a run from inside a worktree still finds its own tests.
 const WORKTREES = '<rootDir>/.worktrees/';
-// wire's own suite, the board's and the front end's run in projects of their own, outside the targets'.
-const OWN_SUITES = ['<rootDir>/__tests__/wire/', '<rootDir>/kanban/bv/__tests__/', '<rootDir>/kanban/__tests__/', '<rootDir>/__tests__/front/'];
+// wire's own suite and the board's run in projects of their own, outside the targets'.
+const OWN_SUITES = ['<rootDir>/__tests__/wire/', '<rootDir>/kanban/bv/__tests__/', '<rootDir>/kanban/__tests__/'];
+// The front end's tests, `*.front.test.js`, run in a project of their own, once, not once a target.
+const FRONT = '\\.front\\.test\\.js$';
 
 // Discover targets by scanning src/codegen/*/index.js
 const projects = [];
@@ -36,7 +38,7 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
   // A test of a capability a target lacks by design (`lacks` in its jest.json:
   // `fs`, a file system) is named for it, `*.fs.test.js`, and that target
   // doesn't run it. A port a target hasn't done stays red: memory/testing.md.
-  const ignorePatterns = ['/node_modules/', WORKTREES, ...OWN_SUITES, ...exclude(excludeTests), '\\.dom\\.test\\.js$',
+  const ignorePatterns = ['/node_modules/', WORKTREES, ...OWN_SUITES, ...exclude(excludeTests), '\\.dom\\.test\\.js$', FRONT,
     ...lacks.map(cap => `\\.${cap}\\.test\\.js$`)];
 
   // Optional per-target setup file (e.g. raise test/hook timeouts).
@@ -72,7 +74,7 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
       testEnvironment: 'node',
       transform: {},
       testMatch: ['**/__tests__/**/*.dom.test.js'],
-      testPathIgnorePatterns: ['/node_modules/', WORKTREES, ...OWN_SUITES, ...exclude(excludeTests)],
+      testPathIgnorePatterns: ['/node_modules/', WORKTREES, ...OWN_SUITES, ...exclude(excludeTests), FRONT],
       modulePathIgnorePatterns: [WORKTREES],
       globals: { BREVITY_TARGET: targetName },
       ...(setupFilesAfterEnv.length ? { setupFilesAfterEnv } : {}),
@@ -81,13 +83,14 @@ for (const entry of readdirSync(codegenDir, { withFileTypes: true })) {
   }
 }
 
-// The front end (notes/front-end-tests-2026-12-22.md): a source compiled to the lowered tree, no
-// target chosen and nothing generated, so it runs once, not once a target.
+// The front end (notes/front-end-tests-2026-12-22.md), its tests named `*.front.test.js`: a source
+// compiled to the lowered tree, no target chosen and nothing generated, so it runs once, not once
+// a target.
 projects.push({
   displayName: 'front',
   testEnvironment: 'node',
   transform: {},
-  testMatch: ['<rootDir>/__tests__/front/**/*.test.js'],
+  testMatch: ['**/__tests__/**/*.front.test.js'],
   testPathIgnorePatterns: ['/node_modules/', WORKTREES],
   modulePathIgnorePatterns: [WORKTREES],
 });
