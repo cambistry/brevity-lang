@@ -1,5 +1,7 @@
 ---
 created: 2026-12-26
+blocked: design
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-untyped-empty-list-through-an-if-at-rest-is-refused
 ---
 # An untyped empty `[]` through an `if` at rest should be refused
 
