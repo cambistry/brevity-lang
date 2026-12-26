@@ -1,6 +1,5 @@
 ---
 created: 2026-05-19
-depends_on: anything-excludes-null-and-anything-admits-it
 ---
 # Map should be a built-in type, keyed by Text and Integer
 

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-26
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/anything-excludes-null-and-anything-admits-it
+commit: https://github.com/cambistry/brevity-lang/commit/91a566d18f34c0e45c06f4b7a2b642dde1156e39
 ---
 # `Anything` should exclude null, and `Anything?` admit it
 
