@@ -41,6 +41,10 @@ Want:
   `refuseUntypedEmptyLists` checked already: a bind with no written type, a reply no header
   declares (a field or the whole value; a handler's, a file function's, a lambda's).
 - An `if` with no `else` holding an empty `[]` is refused at rest, as its one branch is.
+- The board held two such `if`s, now typed: `kanban/bv/view/carry.bv` (`keyedAt`'s lambda,
+  `else [] as List[Integer]`) and `kanban/bv/__main__.bv` (`statuses List[Text] = if …`).
+  `~/code/kulakanban`'s copy of `kanban/` needs the same two lines once this lands, or it
+  won't build on this checkout's compiler.
 - Tests: `__tests__/front/core_types/empty_list.test.js`, two describes (7 cases).
 - No runtime test: the branch only refuses; every shape it compiles, `main` compiles alike.
 
