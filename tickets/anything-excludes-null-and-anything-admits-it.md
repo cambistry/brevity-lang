@@ -87,3 +87,30 @@ Run on js, erlang and rust: an `Anything` param refuses a null arg (`unhandled`)
 value; an `Anything?` param takes null and a value, a List's tag included; an `Anything?` reply
 is tagged `null` or by its value. Not probed: the browser target beyond the suite, since it
 runs the js runtime.
+
+## Sent back from review (2026-12-26)
+
+Null still reaches an `Anything` at run time, on js and erlang (compiled alike on all three
+targets):
+
+| Shape | main | branch |
+|---|---|---|
+| `x Anything = a as Anything`, `a Anything?` | ok | ok; `viaAs(null)` replies `re: { v: null }, ty: { v: 'null' }` |
+| `(a Anything?) : (v: Anything) -> v: a` | ok | ok; replies `re: { v: null }` |
+| `(a Anything = null) -> a` | ok | ok; called bare, replies `re: null` |
+| `c *List = []`, `c <- c \|> List.append(null)` | ok | refused |
+
+`as Anything` lowers to no check (`descFor` in `src/as_check.js` returns null for `Anything`),
+yet every maybe-null refusal suggests "assert it with 'as Anything'". The plain `: Anything`
+reply from an `Anything?` is refused; the named one isn't. The bare `*List` cell:
+notes/map-and-collection-literals-2026-12-26.md says it holds `List[Anything?]`; the branch
+reads it as `List[Anything]`. Which way it goes is the user's to confirm.
+
+Before readying again:
+1. `as Anything` fails on a null at run time on every target, or the fix text stops suggesting
+   it; a runtime test either way.
+2. A named reply `(v: Anything)` given a value that may be null is refused, as the plain reply is.
+3. A param default of `null` is refused for `Anything`, and for any type holding no null
+   (`Integer` not probed).
+4. The bare `*List` settled against the note, with the user.
+5. A `front` test for each; a runtime test for 1.
