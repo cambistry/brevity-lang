@@ -102,9 +102,8 @@ The review found null still reaching an `Anything` at run time, and asked for fi
    judged by `a`'s type, not T, so `(a Integer?) : Integer -> a as Integer` was refused on `main`
    too. The parser marks such a field `asserted`, and `checkDeclaredReturns` judges it by T.
 3. A `null` default for a param whose type holds no null is refused, for every type
-   (`checkParamDefaults`; `Integer`, named, a lambda's). `type T(x: Integer = null)` doesn't
-   parse on `main` or here (a type's fields take `type T(x: Integer)` only as a declaration
-   form the probe didn't reach), so it isn't probed.
+   (`checkParamDefaults`; `Integer`, named, a lambda's). A term field's was refused already for
+   `Integer` (`term T(x: Integer = null)`), and is now for `Anything` by `assignable`.
 4. The bare `List` settled by the note (notes/map-and-collection-literals-2026-12-26.md, "A
    cell's type is its declaration's"): a bare `List` is `List[Anything?]`, everywhere it's
    written (`src/parser.js`). `ofAnything` (`src/type_enc.js`) names a List of any element, of
@@ -138,6 +137,9 @@ Compiled on js, erlang and rust, `main` beside the branch; each row agreed on al
 | `(a Anything = null)` | ok | refused |
 | `(a Integer = null)`, positional, named, a lambda's | ok | refused |
 | `(a Integer? = null)`, `(a Anything? = null)` | ok | ok |
+| `term T(x: Integer = null)` | refused | refused |
+| `term T(x: Anything = null)` | ok | refused |
+| `term T(x: Integer? = null)` | ok | ok |
 | `c *List`, `c <- c \|> List.append(null)` | ok | ok (run: `[null, 1]`) |
 | `c *List[Anything]`, `List.append(null)` | ok | refused |
 | `(xs List)`, `y Anything = List.first(xs)` | ok | refused (may be null) |
