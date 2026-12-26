@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused
 ---
 # Braces should never be an empty body, and an untyped empty literal should be refused
 
