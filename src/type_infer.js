@@ -6,7 +6,7 @@
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
 import { MATH_METHODS } from './math_methods.js';
-import { isDataType, listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
+import { isDataType, isUnion, listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
 import { assignable } from './assignable.js';
 import { heldTy, isShapeEnc, typedTy, slotTy } from './shape_holds.js';
 import { declaredBind } from './ast.js';
@@ -146,6 +146,35 @@ export function typesCompatible(a, b) {
   return assignable(a, b) === true || assignable(b, a) === true;
 }
 
+// What a List function puts in its receiver's List: \`append\`'s and \`prepend\`'s element,
+// \`replace\`'s new one, \`concat\`'s Lists' elements. One that may be null is its value: the
+// null is judged where a guard can be seen (src/validate.js checkNullableUses).
+export const PUT_METHODS = new Set(['append', 'prepend', 'replace', 'replace_first', 'concat']);
+function putTypes(expr, typeOf) {
+  const value = (t) => (isUnion(t) ? withoutNull(t) : t);
+  if (expr.method === 'append' || expr.method === 'prepend') return [value(typeOf(expr.args[1]))];
+  if (expr.method === 'replace' || expr.method === 'replace_first') return [value(typeOf(expr.args[2]))];
+  if (expr.method === 'concat') return expr.args.slice(1).map(a => { const t = typeOf(a); return isList(t) ? listElement(t) : undefined; });
+  return [];
+}
+
+// The types given, joined: each member once, in order; one alone is itself (\`[u, 1]\` with \`u\` an
+// \`Integer | Text\` holds \`Integer | Text\`).
+export function joinedType(ts) {
+  const ms = [...new Map(ts.flatMap(members).map(m => [JSON.stringify(m), m])).values()];
+  return ms.length === 1 ? ms[0] : intern(unionOf(ms));
+}
+
+// A List with these put in it: the List as it is when each fits its element, or one whose
+// element is composed of both, in transit (notes/map-and-collection-literals-2026-12-26.md).
+export function composedList(list, puts) {
+  const el = listElement(list);
+  if (!known(el) || el === 'Anything') return list;
+  const misfits = puts.filter(t => known(t) && !typesCompatible(t, el));
+  if (!misfits.length) return list;
+  return listOf(joinedType([el, ...misfits]));
+}
+
 function promoteNumeric(a, b) {
   if (a === b) return a;
   if (a === 'Float' || b === 'Float') return 'Float';
@@ -219,11 +248,14 @@ function byRules(expr, env) {
       break;
   }
 
-  // A list literal holds what its first element is; mixed or empty, anything.
+  // A list literal holds the types its elements are, distinct, as the typer types it
+  // (src/typing.js); empty, anything.
   if (expr.type === 'ListLiteral') {
+    if (known(expr.ty)) return expr.ty;
     if (!expr.elements?.length) return ANY_LIST;
-    const first = inferType(expr.elements[0], env);
-    return known(first) ? listOf(first) : ANY_LIST;
+    const ts = expr.elements.map(x => inferType(x?.expr ?? x, env));
+    if (!ts.every(known)) return ANY_LIST;
+    return listOf(joinedType(ts));
   }
 
   if ((expr.type === 'Identifier' || expr.type === 'RefRead') && env?.has(expr.name)) return env.get(expr.name);
@@ -367,7 +399,8 @@ export function typeByRules(expr, how) {
           const innermost = listElement(inner);
           return innermost === 'Anything' ? ANY_LIST : listOf(innermost);
         }
-        return isList(recv) ? recv : ANY_LIST;
+        if (!isList(recv)) return ANY_LIST;
+        return composedList(recv, putTypes(expr, typeOf));
       }
     }
     return registryType(meta.returns);

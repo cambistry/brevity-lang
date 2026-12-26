@@ -21,12 +21,12 @@ import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
 import { sortsByKey } from './list_methods.js';
-import { typeByRules, joinBranchTypes, withoutNull, nullableElement, bodyValue, bodyTail } from './type_infer.js';
+import { typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, bodyValue, bodyTail } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import {
   intern, fnOf, isFn, fnSignature, fnSignatures, isShape, isNamedEntries, ownNames, ownPath, isInstance, isList, listElement,
-  genericOf, unionOf, members, replyUnionOf, isUnion, show, isRun, runType, hasRun, slotAt, slotOf,
+  genericOf, members, replyUnionOf, isUnion, show, isRun, runType, hasRun, slotAt, slotOf,
 } from './type_enc.js';
 
 
@@ -553,8 +553,7 @@ class Typer {
       }
       for (const [it, ts] of slots) {
         if (!it || (it.typeEnc !== undefined && !it.decoded)) continue;
-        const distinct = [...new Map(ts.flatMap(x => (x === undefined ? [x] : members(x))).map(x => [JSON.stringify(x), x])).values()];
-        this.slots.set(it, distinct.includes(undefined) ? undefined : distinct.length === 1 ? distinct[0] : intern(unionOf(distinct)));
+        this.slots.set(it, ts.includes(undefined) ? undefined : joinedType(ts));
       }
       return;
     }
@@ -696,8 +695,7 @@ class Typer {
         // The types it holds, distinct (notes/typed-tree-2026-12-09.md, "Rules settled").
         const ts = (e.elements || []).map(x => this.expr(x, ctx));
         if (ts.some(t => t === undefined)) return undefined;
-        const distinct = [...new Map(ts.map(t => [JSON.stringify(t), t])).values()];
-        return intern(genericOf('List', distinct.length ? [distinct.length === 1 ? distinct[0] : unionOf(distinct)] : []));
+        return intern(genericOf('List', ts.length ? [joinedType(ts)] : []));
       }
       case 'ObjectLiteral': case 'ObjectConstructor': {
         const pos = [];
@@ -899,7 +897,7 @@ class Typer {
     // Branches of whole replies (`if (c) pair() else mixed()`): their union. Of values that
     // differ (`if (c) 1 else "a"`): theirs.
     if (types.some(isShape)) return collapse(joinReplies(types.map(tupleOf)));
-    return intern(unionOf([...new Map(types.flatMap(members).map(t => [JSON.stringify(t), t])).values()]));
+    return joinedType(types);
   }
 
   // What an \`if\` walked as a statement gives when it falls through, as an \`if\` value's branches
@@ -919,7 +917,7 @@ class Typer {
     const joined = joinBranchTypes(types);
     if (joined !== undefined || types.includes(undefined)) return joined;
     if (types.some(isShape)) return collapse(joinReplies(types.map(tupleOf)));
-    return intern(unionOf([...new Map(types.flatMap(members).map(t => [JSON.stringify(t), t])).values()]));
+    return joinedType(types);
   }
 
   bindingTyOfStmt(s) {

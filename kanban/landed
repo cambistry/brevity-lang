@@ -914,3 +914,4 @@ rename-plover-to-wire
 a-destructure-of-an-if-of-calls-of-several-values-fails-at-run-time
 docs-catch-up-with-the-language-since-12-17
 braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused
+a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type

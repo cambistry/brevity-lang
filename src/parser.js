@@ -399,7 +399,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // The names bound to live strings at an actor's level (src/live_text.js).
   const liveTextNames = new Set();
 
-  const isFunctionType = t => t === 'Function' || (typeof t === 'string' && /[-=~]>/.test(t));
+  // A function's type has its arrow at its top level: one inside a List's or a tuple's
+  // (\`List[(Integer) -> (Integer)]\`) is its element's.
+  const isFunctionType = t => t === 'Function' || (typeof t === 'string' && topLevelArrow(t));
+  function topLevelArrow(t) {
+    let depth = 0;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c)) depth--;
+      else if (depth === 0 && '-=~'.includes(c) && t[i + 1] === '>') return true;
+    }
+    return false;
+  }
 
   // Parse the children array of a HTML_CONSTRUCTOR token. The lexer produces
   // { type: 'text', value }, { type: 'interp', source } (reactive closure),
@@ -1062,7 +1074,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (!q && atTypeArg(pos)) {
       take(); // [
       typeNamesRead?.push(typeName);
-      const arg = parseTypeNode();
+      // Inside the brackets is the argument's own type: an arrow there is its own, not a
+      // header's (parseHeaderReturn).
+      const headerReturn = inHeaderReturn;
+      inHeaderReturn = false;
+      let arg;
+      try { arg = parseTypeNode(); } finally { inHeaderReturn = headerReturn; }
       expect('RBRACKET');
       const of = TT.of(typeName, arg);
       if (peek().type === 'QUESTION' && !peek().spaced) { take(); return orNull(of); }
@@ -4771,7 +4788,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (isRefDecl) addRef(name, typeName);
     // `f (Integer) -> (Text) = ()` (or `= Function()`): the empty overload, typed
     // by its declaration, which `f << …` appends to.
-    if (!isRefDecl && typeof typeName === 'string' && /[-=~]>/.test(typeName) && emptyOverloadAhead()) {
+    if (!isRefDecl && typeof typeName === 'string' && topLevelArrow(typeName) && emptyOverloadAhead()) {
       takeEmptyOverload();
       functionNames.add(name);
       if (onEmptyClauses) onEmptyClauses(name, typeName);
@@ -4781,7 +4798,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     let value = parseExpr();
     // At file level, an overload in parens bound to a typed name is its clauses, as one bound
     // untyped is, checked as one against the type (src/validate.js).
-    if (!isRefDecl && onGroup && value.clauseList && typeof typeName === 'string' && /[-=~]>/.test(typeName)) {
+    if (!isRefDecl && onGroup && value.clauseList && typeof typeName === 'string' && topLevelArrow(typeName)) {
       functionNames.add(name);
       onGroup(name, value, typeName);
       return;
@@ -4824,7 +4841,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // Allow: lhs 'T | null' with rhs 'T' (non-null value assigned to nullable var)
         // Allow: function types — RHS as-type may be the return type portion
         const baseType = typeName.endsWith(' | null') ? typeName.slice(0, -7) : null;
-        const isFnType = typeof typeName === 'string' && /[-=~]>/.test(typeName);
+        const isFnType = typeof typeName === 'string' && topLevelArrow(typeName);
         if (!isFnType && rhsType !== typeName && rhsType !== baseType) {
           throw new Error(`Conflicting type declarations for '${name}': '${typeName}' vs '${rhsType}'`);
         }
@@ -4842,7 +4859,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         );
       }
     }
-    if (typeof typeName === 'string' && /[-=~]>/.test(typeName)) {
+    if (typeof typeName === 'string' && topLevelArrow(typeName)) {
       // If the LHS declares the function type, the return-type is already
       // named there — let it flow into the literal so the signature check
       // doesn't demand a redundant in-body annotation.
@@ -5173,7 +5190,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // A function's arrow right after its params (`@get = () -> x`, `x -> x + 1`)
       // opens a one-line body: the single tail is the implicit return. With no
       // params before it, `->` opens nothing.
-      if (peek().type === '->' && !braced && body.length === 0 && ['RPAREN', 'IDENT'].includes(tokens[pos - 1]?.type)) {
+      if (peek().type === '->' && !braced && body.length === 0 && (['RPAREN', 'IDENT'].includes(tokens[pos - 1]?.type) || pos === headerReturnEnd)) {
         take();
         // `-> ...` is a silent function's empty body.
         if (peek().type === 'ELLIPSIS' && STATEMENT_ENDS.has(tokens[pos + 1]?.type)) {
@@ -5907,14 +5924,16 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // \`() : self\` for the receiver (notes/return-types-in-the-header-2026-11-25.md). After a
   // param list's \`)\` a \`:\` has no other meaning.
   let inHeaderReturn = false;
+  // Where the last header return ended: a lineal body's \`->\` may follow it (parseBody).
+  let headerReturnEnd = -1;
   function parseHeaderReturn() {
     if (peek().type !== 'COLON') return null;
     take(); // :
-    if (peek().type === 'KEYWORD' && peek().value === 'self') { take(); return { self: true }; }
+    if (peek().type === 'KEYWORD' && peek().value === 'self') { take(); headerReturnEnd = pos; return { self: true }; }
     const outer = inHeaderReturn;
     inHeaderReturn = true;
     // Only the type's own top level: a paren group inside it parses as anywhere.
-    try { return { type: parseType() }; } finally { inHeaderReturn = outer; }
+    try { const type = parseType(); headerReturnEnd = pos; return { type }; } finally { inHeaderReturn = outer; }
   }
   // The declared return on a function node: \`declaredReturn\` (encoded with the file's types)
   // or \`returnsSelf\`.

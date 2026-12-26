@@ -7,11 +7,11 @@ describe('functions in a List', () => {
   const script = `
     f = (x Integer) -> x * 2
     @mixed = (n Integer) -> {
-      xs = [&f, n]
+      xs List[(Integer) -> (Integer) | Integer] = [&f, n]
       return xs
     }
     @lambda = (n Integer) -> {
-      xs = [(x Integer) -> x * 2, n]
+      xs List[(Integer) -> (Integer) | Integer] = [(x Integer) -> x * 2, n]
       return xs
     }
     @two = () -> {
@@ -26,7 +26,7 @@ describe('functions in a List', () => {
       { input: { id: '1', op: { mixed: 3 }, ty: 'Integer', fr: 'c' } },
       { output: { id: '1', re: ['#<:~f>', 3], ty: ['%t', 'List', [fTag, 'Integer']], to: 'c' } },
       { input: { id: '2', op: { lambda: 3 }, ty: 'Integer', fr: 'c' } },
-      { output: { id: '2', re: ['#<:lambda:@0>', 3], ty: ['%t', 'List', [['%f', { args: ['Integer'], re: ['Integer'] }], 'Integer']], to: 'c' } },
+      { output: { id: '2', re: ['#<:lambda:@0>', 3], ty: ['%t', 'List', [fTag, 'Integer']], to: 'c' } },
     );
   });
 

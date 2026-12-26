@@ -13,7 +13,8 @@ import { fnSignatureForm, fnValueForm } from './fn_forms.js';
 import { replyShapes } from './type_enc.js';
 import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _addr_split as splitAddress, _addr_quote as quoteToken } from './codegen/wire_tokens.js';
-import { inferType, markFunctionValues, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, isDataType } from './type_infer.js';
+import { refuseComposedAtRest } from './composed_types.js';
+import { inferType, markFunctionValues, PUT_METHODS, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, isDataType } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads, shownExpr } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -2060,6 +2061,7 @@ function validateProgram(ast, options = {}) {
   checkDecimalTermination(ast);
   // ── List method element-type compat ────────────────────────────────────
   checkListMethodArgs(ast);
+  refuseComposedAtRest(ast);
   checkTextArgsAndOperands(ast);
   // ── Type declarations: canonical declaration site per file ─────────────
   checkTypeDecls(ast);
@@ -3586,7 +3588,9 @@ function checkListMethodArgs(ast) {
 
     // An element that may be null is judged where a guard can be seen (checkNullableUses): here, its value.
     const valueOf = (e) => { const t = e?.ty; return isUnion(t) ? withoutNull(t) : t; };
-    if (ELEMENT_ARG_METHODS.has(expr.method)) {
+    // A put that doesn't fit composes the List's element in transit (src/type_infer.js
+    // composedList); one that seeks an element (\`contains\`, \`index_of\`…) must fit.
+    if (ELEMENT_ARG_METHODS.has(expr.method) && !PUT_METHODS.has(expr.method)) {
       const argType = valueOf(expr.args[1]);
       if (!typesCompatibleEnc(argType, elemType)) {
         throw new Error(`List.${expr.method} on ${show(recvType)}: argument type ${show(argType)} is not compatible with element type ${show(elemType)}`);
@@ -3594,12 +3598,8 @@ function checkListMethodArgs(ast) {
     } else if (expr.method === 'replace' || expr.method === 'replace_first') {
       // (list, old, new): both old and new must match element type.
       const oldType = valueOf(expr.args[1]);
-      const newType = valueOf(expr.args[2]);
       if (!typesCompatibleEnc(oldType, elemType)) {
         throw new Error(`List.${expr.method} on ${show(recvType)}: needle type ${show(oldType)} is not compatible with element type ${show(elemType)}`);
-      }
-      if (!typesCompatibleEnc(newType, elemType)) {
-        throw new Error(`List.${expr.method} on ${show(recvType)}: replacement type ${show(newType)} is not compatible with element type ${show(elemType)}`);
       }
     } else if (LIST_ARG_METHODS.has(expr.method)) {
       // concat is variadic — every arg after the receiver must be a
@@ -3609,7 +3609,7 @@ function checkListMethodArgs(ast) {
         const argElem = listElement(argType);
         if (!isList(argType)) {
           if (known(argType) && argType !== null) throw new Error(`List.${expr.method} on ${show(recvType)}: argument must be a List, got ${show(argType)}`);
-        } else if (!typesCompatibleEnc(argElem, elemType)) {
+        } else if (expr.method !== 'concat' && !typesCompatibleEnc(argElem, elemType)) {
           throw new Error(`List.${expr.method} on ${show(recvType)}: argument's element type ${show(argElem)} is not compatible with ${show(elemType)}`);
         }
       }
@@ -4576,12 +4576,8 @@ function inferExpressionTypeEnc(expr, actorNameSet) {
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && actorNameSet?.has(expr.callee.name)) return classEnc(expr.callee.name);
   if (expr.type === 'TypedValue') return expr.typeNameEnc;
   if (expr.type === 'AsClause') return expr.targetTypeEnc;
-  // A list literal whose elements all have one known type: a List of it. Empty or mixed, unknown.
-  if (expr.type === 'ListLiteral') {
-    const ts = (expr.elements || []).map(e => inferType(e?.expr ?? e));
-    const [t] = ts;
-    return ts.length && t !== undefined && t !== null && t !== 'Anything' && ts.every(x => x === t) ? listOf(t) : undefined;
-  }
+  // A list literal: the types its elements are, as the typer types it. Empty, unknown.
+  if (expr.type === 'ListLiteral') return expr.elements?.length ? inferType(expr) : undefined;
   return undefined;
 }
 
@@ -4848,10 +4844,13 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // declared type or a class isn't judged here: a presentation or an under-destructure may read
   // it as another type, and instances are checkInstanceFits'.
   const declaredTypes = new Map((run.ast?.types || []).map(t => [`:${t.name}`, t]));
-  const isPlain = (m) => m === 'Anything' || comparable(m) || (isList(m) && isPlain(listElement(m)));
+  const isPlain = (m) => m === 'Anything' || comparable(m) || (isUnion(m) && encMembers(m).every(isPlain)) || (isList(m) && isPlain(listElement(m)));
   // `literal`: the value's node, when it's a literal (src/assignable.js).
   const fits = (m, d, literal) => {
     if (d === undefined || d === 'Anything' || m === 'Anything' || m === d) return true;
+    // A union (a List's element): each of its members. A null is judged where a guard can be
+    // seen (checkNullableUses).
+    if (isUnion(m)) return encMembers(m).every(x => x === null || fits(x, d, literal));
     if (isUnion(d)) return encMembers(d).some(x => fits(m, x, literal));
     if (comparable(d)) return assignable(m, d, { literal }) === true;
     if (isList(d)) return isList(m) && fits(listElement(m), listElement(d), null);

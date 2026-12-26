@@ -11,6 +11,10 @@ import { compileSource, expectBehavior } from '../helpers.js';
 // Wildcards: `List[Anything]` accepts any element; `Anything` matches anything.
 // Anything that can't be inferred at the validate stage is allowed through —
 // the rule is "reject confidently-known mismatches", not "require explicit types".
+//
+// A function that puts an element (append, prepend, replace's new one, concat's) composes the
+// List's element in transit: the value is refused only at rest, unless its type is written
+// (notes/map-and-collection-literals-2026-12-26.md).
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('element-position arg checks (contains / index_of / before / after)', () => {
@@ -75,10 +79,10 @@ describe('replace / replace_first arg checks', () => {
     `).ast)).toThrow(/replace.*needle type Text is not compatible with element type Integer/);
   });
 
-  it('mismatched new — rejected', () => {
+  it('mismatched new composes, refused at rest', () => {
     expect(() => compile(extract(`
       @bad = () -> result: List.replace([1, 2, 1], 1, "x")
-    `).ast)).toThrow(/replace.*replacement type Text is not compatible with element type Integer/);
+    `).ast)).toThrow("'@bad' replies a type the compiler composed, List[Integer | Text], with no declared reply");
   });
 
   it('replace_first mismatch — rejected', () => {
@@ -105,14 +109,14 @@ describe('list-position arg checks (starts_with / ends_with / concat)', () => {
     `).ast)).toThrow(/starts_with.*element type Text is not compatible with Integer/);
   });
 
-  it('concat mismatched — rejected', () => {
+  it('concat mismatched composes, refused at rest', () => {
     expect(() => compile(extract(`
       @bad = () -->
         a List[Integer] = [1, 2]
         b List[Text] = ["x", "y"]
         return result: List.concat(a, b)
       end @bad
-    `).ast)).toThrow(/concat.*element type Text is not compatible with Integer/);
+    `).ast)).toThrow("'@bad' replies a type the compiler composed, List[Integer | Text], with no declared reply");
   });
 
   it('concat non-List arg — rejected', () => {
@@ -135,16 +139,16 @@ describe('element-position arg checks (append / prepend single element)', () => 
     `).ast)).not.toThrow();
   });
 
-  it('append with mismatched element type — rejected', () => {
+  it('append with mismatched element type composes, refused at rest', () => {
     expect(() => compile(extract(`
       @bad = () -> result: List.append([1, 2, 3], "x")
-    `).ast)).toThrow(/append.*not compatible with element type Integer/);
+    `).ast)).toThrow("'@bad' replies a type the compiler composed, List[Integer | Text], with no declared reply");
   });
 
-  it('prepend with mismatched element type — rejected', () => {
+  it('prepend with mismatched element type composes, refused at rest', () => {
     expect(() => compile(extract(`
       @bad = () -> result: List.prepend([1, 2, 3], "x")
-    `).ast)).toThrow(/prepend.*not compatible with element type Integer/);
+    `).ast)).toThrow("'@bad' replies a type the compiler composed, List[Integer | Text], with no declared reply");
   });
 });
 

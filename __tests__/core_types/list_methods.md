@@ -84,7 +84,7 @@ A counted loop is `over` a range: `over(List.range(n)) (i) -> …`.
 - `List.prepend(list, element)` -> `List`
 - `list + list` -> `List`
 
-`concat` accepts two or more lists and folds left-to-right. `append` and `prepend` add a single element.
+`concat` accepts two or more lists and folds left-to-right. `append` and `prepend` add a single element. A put of what the List's element doesn't hold composes the element (`List.append(ints, "a")` is a `List[Integer | Text]`), which needs a written type at rest.
 
 ## Text Join
 

@@ -50,7 +50,7 @@ describe('a name refers to its binding', () => {
 describe('an inferred bind is not a written one', () => {
   const ast = typed(`
     @f = {
-      v = [1, "a"]
+      v = [1, null]
       t List[Integer] = [1]
       return v, t
     }
@@ -59,8 +59,8 @@ describe('an inferred bind is not a written one', () => {
 
   it('a List holds the types of what it holds, and its bind is inferred', () => {
     const v = f.body.find(s => s.name === 'v');
-    expect(v.value.ty).toEqual(['%t', 'List', [['%or', 'Integer', 'Text']]]);
-    expect(f.replyTy).toEqual([['%t', 'List', [['%or', 'Integer', 'Text']]], ['%t', 'List', ['Integer']]]);
+    expect(v.value.ty).toEqual(['%t', 'List', [['%or', 'Integer', null]]]);
+    expect(f.replyTy).toEqual([['%t', 'List', [['%or', 'Integer', null]]], ['%t', 'List', ['Integer']]]);
   });
 
   it('a written type is declared', () => {

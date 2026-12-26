@@ -82,6 +82,7 @@ Also tested here, each file by its first `describe`:
 - [`blob_reply.test.js`](blob_reply.test.js): A reply `as Blob` is a Blob where it is called
 - [`blob_wire.test.js`](blob_wire.test.js): a Blob on the wire
 - [`blob_wire_malformed.test.js`](blob_wire_malformed.test.js): a Blob that isn't base64, in a request
+- [`composed_lists.test.js`](composed_lists.test.js): a composed List, its type written
 - [`decimal.test.js`](decimal.test.js): Decimal addition
 - [`element_index.test.js`](element_index.test.js): a function given the element's index
 - [`empty_list_and_null.test.js`](empty_list_and_null.test.js): the empty List and null
@@ -117,6 +118,7 @@ Also tested here, each file by its first `describe`:
 ## LLM Rules
 
 - Use `List[Integer]`, `List[Text]`, etc. for typed lists.
+- A List's element is composed where a literal's elements are of more than one type (`[1, "a"]`), or a put (`append`, `prepend`, `replace`'s new element, `concat`) adds what the element doesn't hold. A composed value passes in transit and where a type is written (`xs List[Integer | Text] = [1] |> List.append("a")`); at rest with no written type, a bind or a reply no header declares, it is refused. Null composes into `?`: `[1, null]` is a `List[Integer?]`. A union written anywhere is no composition (`composed_lists.test.js`; front: `__tests__/front/core_types/composed_lists.test.js`).
 - Empty lists are tested as `[]` at source level.
 - A rest param takes its type, and none compiles: gathering into a List is not built. A tuple is held by a destructure's rest, `...t = a, k: b`, typed by its source.
 - Prefer explicit casts such as `as Integer` when the example needs a stable reply type.

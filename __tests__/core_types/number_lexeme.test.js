@@ -21,12 +21,12 @@ describe('a number replied and received by its lexeme', () => {
       return xs
     }
     @mixedIn = (xs List[Integer | Float]) -> "#{List.first(xs)} #{List.last(xs)}"
-    @decimalsAndFloats = { return [1.5, 2.5e0] }
+    @decimalsAndFloats = () : List[Decimal | Float] -> [1.5, 2.5e0]
     @declaredDecimalsAndFloats = {
       xs List[Decimal | Float] = [1.5, 2.5e0]
       return xs
     }
-    @decimalArg = (d Decimal) -> [d, 2.5e0]
+    @decimalArg = (d Decimal) : List[Decimal | Float] -> [d, 2.5e0]
     @decimalOrFloat = (x Decimal | Float) -> [x]
     @negativeZero = {
       z Float = 0.0e0 * -1.0e0
