@@ -183,3 +183,26 @@ byte-identical on all three, for each. The `to` the branch writes, unflattened a
 Not probed: run-time replies (the generated code is unchanged, so they can't differ); a
 `viaInstance` remote construction (`s.W()`), placed as value `s`, path `W`, `$new`, read off
 the fields js already reads.
+
+## Sent back from review (2026-12-26)
+
+Generated code is byte-identical to its base (073bcb69b) on js, erlang and rust for every shape probed,
+the ticket's 13 and 9 more (dependency members bound, replied, spread-held and destructured; a
+construction; a member as an arg). Sent back for the rebase onto `main`, which has landed
+`front-tests-are-named-front-test-js` (2cae53744) since:
+
+| | `main` | branch rebased as it is |
+|---|---|---|
+| `src/tree_contract.js` | names `functions/call_replies.front.test.js` | conflicts: names `call_replies.test.js`, `call_to.test.js` |
+| `__tests__/front/functions/call_to.test.js` | an unsuffixed test in `front/` runs on js, erlang, rust and browser, not in `front` | comes across unsuffixed: run four times, never by `front` |
+
+1. Rebase onto `main`. Rename `__tests__/front/functions/call_to.test.js` to `call_to.front.test.js`; in
+   `src/tree_contract.js`, keep `main`'s suffixed names and give the branch's new entries the suffix
+   (`functions/call_to.front.test.js`).
+2. Regenerate `__tests__/codegen/decides_nothing_allowlist.json` if the rebase moved its places
+   (`anything-excludes-null-and-anything-admits-it`, 91a566d18, changed js, erlang and rust codegen).
+3. Drop the backslashes before backticks in the branch's comments: `src/call_to.js`, `src/wire.js`,
+   `src/singleton_classes.js`, `src/tree_contract.js`, `__tests__/front/helpers.js` (`` \`Integer(3)\` `` → `` `Integer(3)` ``).
+4. Scope says the pass writes `to` on "every FunctionCallExpr, DotCallExpr and FnRef call"; Done covers
+   the first two. Either a `FnRef` call takes a `to` (and a `front` case), or the Scope line says why none does.
+5. Ready again with the full suite.
