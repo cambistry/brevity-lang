@@ -164,13 +164,19 @@ export function parse(tokensIn, options = {}) {
   // middle of a compile, leaves the count where it is.
   if (!options.typeOnly) restartNameCounters();
   checkBareKeywordNames(tokensIn);
-  const empties = emptyBracesIn(tokensIn);
-  const program = parseProgram(tokensIn, options);
   // Empty braces a statement block took are an empty block (src/empty_blocks.js); any others stand
-  // as a function's body or a value.
-  const bad = empties.find(t => !t.emptyBlock);
-  if (bad) throw new Error(`Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...' (line ${bad.line})`);
-  return program;
+  // as a function's body or a value. Sources lexed apart (an element's attrs and children) are
+  // scanned as they're lexed.
+  const outer = emptiesSeen;
+  emptiesSeen = emptyBracesIn(tokensIn);
+  try {
+    const program = parseProgram(tokensIn, options);
+    const bad = emptiesSeen.find(t => !t.emptyBlock);
+    if (bad) throw new Error(`Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...' (line ${bad.line})`);
+    return program;
+  } finally {
+    emptiesSeen = outer;
+  }
 }
 
 // A keyword reserves only its bare name (the inflected \`@over\`, \`#over\` are names), so a
@@ -237,6 +243,14 @@ function checkBareKeywordNames(tokens) {
 // anywhere: an empty reply is \`()\` and an empty silent body \`...\`. An actor's members (\`*{}\`,
 // \`actor {}\`, \`^ {}\`) and a claimed shape's (\`as { }\`) are neither.
 const BLANK_TOKENS = new Set(['NEWLINE', 'BLOCK_SEP']);
+// The empty braces of the parse under way, its own sources' and those lexed apart.
+let emptiesSeen = null;
+// A source lexed apart within a parse, its empty braces added to the parse's.
+function tokenizeApart(source) {
+  const tokens = tokenize(source);
+  emptiesSeen?.push(...emptyBracesIn(tokens));
+  return tokens;
+}
 function emptyBracesIn(tokens) {
   const found = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -440,12 +454,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenize(a.value.source);
+      tokens = tokenizeApart(a.value.source);
       pos = 0;
       try {
         // Event handler attrs (on*) contain statement bodies, not expressions.
         if (a.name.startsWith('on')) {
           const body = parseEventHandlerBody();
+          // A handler is a function's body, which empty braces never are.
+          if (!body.length) throw new Error(`Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...' (line ${a.line ?? savedTokens[savedPos]?.line})`);
           return { name: a.name, value: { type: 'handler', body } };
         }
         const expr = parseExpr();
@@ -465,7 +481,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenize(c.source);
+      tokens = tokenizeApart(c.source);
       pos = 0;
       try {
         const expr = parseExpr();
@@ -481,7 +497,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseSource(source) {
     const savedTokens = tokens;
     const savedPos = pos;
-    tokens = tokenize(source);
+    tokens = tokenizeApart(source);
     pos = 0;
     try {
       const expr = parseExpr();
@@ -508,7 +524,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (p.kind === 'text') return p;
       const savedTokens = tokens;
       const savedPos = pos;
-      tokens = tokenize(p.source);
+      tokens = tokenizeApart(p.source);
       pos = 0;
       try {
         // One value, with the \`as T\` it may carry (\`"#{b as Text}"\`), as an arg's.
@@ -3260,7 +3276,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseAttrBlock(source) {
     const savedTokens = tokens;
     const savedPos = pos;
-    tokens = tokenize(source).map((t, i, ts) => t.type === 'KEYWORD' && (t.value === 'class' || t.value === 'base')
+    tokens = tokenizeApart(source).map((t, i, ts) => t.type === 'KEYWORD' && (t.value === 'class' || t.value === 'base')
       && ts[i + 1]?.type === 'EQUALS' && ts[i - 1]?.type !== 'AT' ? { ...t, type: 'IDENT' } : t);
     pos = 0;
     const savedInAttrBlock = inAttrBlock;
