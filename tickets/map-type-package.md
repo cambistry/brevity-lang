@@ -35,3 +35,87 @@ Want:
 - **Tests:** `front` tests of the literal, its typing and each refusal; runtime tests on every
   target (`core_types`, beside `list_methods`) of each function, a Map replied and sent, and its
   `ty`; a `core_types/map_methods.md` as `list_methods.md` is; the dom test of `data:`.
+
+## Done
+
+On `t/map-type-package`.
+
+- **Front end:** `Map[K, V]` parsed and encoded (two params, a key of Text or Integer, a bare
+  `Map` as `Map[Anything, Anything?]`); `{ k => v, … }`, `{}` and `Map()` (src/parser.js
+  `mapLiteralAhead`, `parseMapLiteral`); its functions in src/map_methods.js, lowered to a
+  `MapMethodExpr` (`m[k]` in src/type_namespaces.js); typed in src/type_infer.js and
+  src/typing.js; checked in src/map_checks.js (a duplicate constant key, a literal's key, a
+  function given no Map, a key of another type, a put's key), src/empty_lists.js (an untyped
+  empty Map), src/composed_types.js (a literal or a put composed at rest), src/assignable.js and
+  validate's `fits` (a Map slot), and validate's arg check (a Map literal arg against its param).
+  `{}` is the empty Map, never a function's body.
+- **js:** a native `Map` (src/codegen/javascript/runtime/map.js); the wire's walks, tags and
+  reading in by `ty` (runtime/wire.js), arg fit (`_matchTypes`), `_bvTyOf`, `_bv_eq`.
+- **Erlang:** `{bv_map, #{}}`, as a bare Erlang map is an object there; its functions, `bv_out_`,
+  `bv_msg_tagged_`, `bv_text_map_`, `bv_unwire_reply`, `type_member_of`, `bv_ty_of`,
+  `brevity_eq` (and `==` on Maps compiles to it).
+- **Rust:** `Value::Map(BTreeMap<BvKey, Value>)`, `BvKey` an Integer or a Text; `to_wire`,
+  `bv_tagged`, `bv_untagged`, `bv_tag_map`, `tag_fits`, `bv_ty_of`, `bv_eq`.
+- **The browser:** `data:` is `Map[Text, Text]` (dom_documents.js), set by the runtime from the
+  Map's pairs; a tuple there is refused.
+- **Tests:** `__tests__/front/core_types/map.front.test.js` (25), the empty-bodies front test
+  rewritten, `__tests__/core_types/map_methods.test.js` (9, every target),
+  `__tests__/html/attributes.dom.test.js` (a page's `data:`) and `element.dom.test.js` (`data:`
+  compiled, refused, and rendered off the wire); `__tests__/core_types/map_methods.md`.
+- **The note** (notes/map-and-collection-literals-2026-12-26.md) records the one-entry wire
+  form and the key order.
+
+Decisions taken in building it:
+- **One entry is its pair alone,** `re: ["a", 1], ty: ["%t", "Map", ["Text", "Integer"]]`: the
+  note spells entries "as a List's elements are", and a List of one is its element. Bracketed,
+  a Map of one as an op's arg is refused (`op_one_bracketed`).
+- **Key order, for the user to confirm:** an Integer before a Text, Integers by value, Texts by
+  their code points. Each target's native order gives it.
+- **A Map's dot forms are a cell's,** as a List's and a Text's are: `c.size`, `c.put!(k, v)`; a
+  value takes `Map.put(m, k, v)`. The ticket writes `m.put(k, v)` on a value; no built-in takes
+  a dot call on a value here (`'xs.take(…)': a List[Integer] has no method 'take'`), and a Map's
+  is refused alike (`isBuiltInValue`, src/validate.js).
+- **`over` a Map is refused:** `'over' goes through a List, got Map[Text, Integer]`;
+  `over(Map.keys(m))` goes through its keys.
+
+Per-target copies: each runtime holds a Map's tag walk (one entry's tag, each entry's tags), its
+reading off the wire and its equality, as each holds a List's; the key order is each target's
+native order. No codegen decides a type: the scripts' allowlist is unchanged
+(`scripts/codegen_reads.mjs`).
+
+Filed: `list-is-not-defined-at-run-time`,
+`a-declared-generic-reply-isn-t-judged-against-what-it-returns`,
+`an-element-constructed-in-an-append-s-arg-fails-the-page-s-boot` (Exterminate, main's too).
+
+### Probed
+
+One script on each target, its replies compared (js, Erlang and Rust alike, every shape). On
+`main` every shape is a parse error (`{ k => v }`: `Expected a line break or ';' after a
+statement, got -> '=>'`; `Map[Text, Integer]`: `Expected RBRACKET, got COMMA`), so each was run.
+
+| Shape | main (js/erl/rust) | branch js | branch erlang | branch rust |
+|---|---|---|---|---|
+| handler, bare literal `{ "x" => 1, "y" => 2 }` | parse error | `[["x",1],["y",2]]`, each entry's tags | same | same |
+| named slot `(m: { "x" => 1 }, n: 2)` | parse error | `{m: ["x",1], n: 2}`, `m` one entry's tag | same | same |
+| a function's whole value `make()` | parse error | `["made",1]` | same | same |
+| file-level bind `fileMap = { … }` | parse error | `["f",6]` | same | same |
+| typed name `m Map[Text, Integer] = …` | parse error | `["t",1]` | same | same |
+| untyped bind `m = { "u" => 1 }`, `Map.size(m)` | parse error | `1` | same | same |
+| guard `if (k == "a") { return {…} }` and tail | parse error | `["a",1]`, `["b",2]` | same | same |
+| positional arg, two entries, read by `ty` | parse error | `Map.keys`: `["a","b"]` | same | same |
+| named arg, one entry `{m: ["a",1]}` | parse error | `Map.values`: `1`, a List of one | same | same |
+| lambda `(n Integer) -> { "k" => n }` in `List.map` | parse error | `[["k",1],["k",2]]`, a List of two Maps | same | same |
+| a List of Maps literal | parse error | as above | same | same |
+| nested `Map[Text, Map[Text, Integer]]` | parse error | `["o",["i",1]]` | same | same |
+| a class's cell, `put!` then asked (the deferred path) | parse error | `[["q",9],["z",26]]` | same | same |
+| a class's literal reply, asked | parse error | `["x",1]` | same | same |
+| a Map of a List `{ "l" => [1, 2] }` | parse error | `["l",[1,2]]` | same | same |
+| Integer keys, `Map.keys` sorted | parse error | `[1,2]` | same | same |
+| `c["nope"]`, `c[k]` | parse error | `null` (`ty: "null"`), `1` | same | same |
+| `div(data: { "role" => "main", "x" => "1 #<a>" })`, and one entry (browser) | `data: (role: "main")` set `data-role` | `data-role="main"`, `data-x="1 #<a>"`; one entry's `data-only` | n/a | n/a |
+| `div(data: (role: "main"))` | compiles | refused | n/a | n/a |
+| a value's dot call `m.put("a", 1)` | parse error | refused, as a List value's | refused | refused |
+| `over(m)` | parse error | refused; `over(Map.keys(m))` compiles | same | same |
+
+Not probed: a Map through a subscription (`$sub`) and through a test write (`__test`); a Map
+in a typed value's field.
