@@ -205,6 +205,10 @@ export function lowerAs(ast) {
 
   // The check a value needs against t: null when it's settled at compile time.
   const descFor = (t, expr) => {
+    // Null is no \`Anything\`: \`Anything?\` holds it.
+    if (t === 'Anything' && !isRemoteCall(expr) && valueTy(expr) === null) {
+      throw new Error("Cannot render null as Anything — no such rendering, so this 'as' can only fail");
+    }
     if (t === undefined || isShapeEnc(t) || t === 'Anything') return null;
     const desc = asDescriptor(t, typeDecls);
     if (desc === null) return null;

@@ -60,7 +60,10 @@ const widens = (literal, from, to) => {
 export function assignable(from, to, opts = {}) {
   if (from === undefined || to === undefined) return null;
   if (from === to) return true;
-  if (from === 'Anything' || to === 'Anything') return true;
+  // `Anything` holds any value but null; `Anything?` holds null too
+  // (notes/map-and-collection-literals-2026-12-26.md).
+  if (to === 'Anything') return !members(from).includes(null);
+  if (from === 'Anything') return true;
   // A value of literals alone, an `if` of them typed as a union included: each literal judged.
   if (widens(opts.literal, from, to)) return true;
   // An instance of a class is an actor.

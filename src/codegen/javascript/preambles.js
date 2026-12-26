@@ -1076,7 +1076,9 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
     return memberOf(a, e);
   });
   const memberOf = (actual, expected) => {
-    if (actual === expected || expected === 'Anything') return true;
+    if (actual === expected) return true;
+    // \`Anything\` holds any value but null; \`Anything?\` is its union with null.
+    if (expected === 'Anything') return actual !== 'null' && actual !== null;
     // A tagged form (notes/wire-tagged-forms-2026-11-24.md): a union, any of its members; a generic,
     // by its name and parameters; a shape, by its entries. A value's tag is never a union
     // (notes/wire-list-tags-2026-12-10.md).
@@ -1098,7 +1100,7 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
     if (expected === '*') return typeof actual === 'string' && !key && (actual === '*' || /[:.]/.test(actual));
     if (key && key === keyOf(expected)) return true;
     if (typeof expected === 'string' && expected.indexOf('|') !== -1) {
-      return expected.split('|').some(m => m.trim() === actual || (key && key === keyOf(m.trim())));
+      return expected.split('|').some(m => memberOf(actual, m.trim()));
     }
     return false;
   };

@@ -494,10 +494,12 @@ function checkNullableUses(ast) {
       const name = guardName(e);
       if (name !== null && narrowed.has(name)) return undefined;
       const t = inferType(e, types);
-      return t !== undefined && t !== null && isUnion(t) && encMembers(t).includes(null) ? t : undefined;
+      // A value typed null (a name bound to null) may be null too.
+      return t === null || (t !== undefined && isUnion(t) && encMembers(t).includes(null)) ? t : undefined;
     };
     const fix = (t) => {
       const present = encMembers(t).filter(m => m !== null);
+      if (!present.length) return "give it a value, or a default with '??'";
       return `assert it with 'as ${present.map(shown).join(' | ')}', or give a default with '??'`;
     };
     if (n.type === 'BinaryExpr' && (ARITHMETIC.has(n.op) || ORDERING.has(n.op))) {
@@ -506,14 +508,14 @@ function checkNullableUses(ast) {
         if (t !== undefined) throw new Error(`'${n.op}' takes a value, and this one may be null (${shown(t)}): ${fix(t)}`);
       }
     }
-    if (declaredBind(n) && typedTy(n) !== undefined && typedTy(n) !== 'Anything'
-        && !encMembers(typedTy(n)).includes(null)) {
+    if (declaredBind(n) && typedTy(n) !== undefined && !encMembers(typedTy(n)).includes(null)) {
       const t = maybeNull(n.value);
       if (t !== undefined) throw new Error(`Cannot bind '${n.name} ${shown(typedTy(n))}' to a value that may be null (${shown(t)}): ${fix(t)}`);
     }
     const writes = (n.type === 'SetStatement' && !n.updateOp && !n.setter) || n.type === 'StateAssign';
     if (writes && typeof n.name === 'string' && types.get(n.name) !== undefined
-        && types.get(n.name) !== 'Anything' && !encMembers(types.get(n.name)).includes(null)) {
+        && !encMembers(types.get(n.name)).includes(null)) {
+      if (n.value?.type === 'NullLiteral') throw new Error(`Cannot write '${n.name} *${shown(types.get(n.name))}' null: it holds no null, so make it '*${shown(types.get(n.name))}?'`);
       const t = maybeNull(n.value);
       if (t !== undefined) throw new Error(`Cannot write '${n.name} *${shown(types.get(n.name))}' a value that may be null (${shown(t)}): ${fix(t)}`);
     }
@@ -527,6 +529,7 @@ function checkNullableUses(ast) {
     }
     // An arg for a param that takes no null, as the call's check marked it (checkClauseTypes).
     if (n.paramWanted) {
+      if (n.type === 'NullLiteral') throw new Error(`${n.paramWanted.label} takes ${shown(n.paramWanted.typeEnc)}, which holds no null`);
       const t = maybeNull(n);
       if (t !== undefined) throw new Error(`${n.paramWanted.label} takes ${shown(n.paramWanted.typeEnc)}, and this value may be null (${shown(t)}): ${fix(t)}`);
     }
@@ -545,7 +548,7 @@ function checkNullableUses(ast) {
     // one, and what `append`, `prepend` and `replace` put.
     const putsIn = (list, items) => {
       const e = isList(list) ? listElement(list) : undefined;
-      if (e === undefined || e === 'Anything' || encMembers(e).includes(null)) return;
+      if (e === undefined || encMembers(e).includes(null)) return;
       for (const item of items) {
         const t = item?.type === 'NullLiteral' ? null : maybeNull(item);
         if (t === null) throw new Error(`A ${shown(list)} holds no null: give a value, or make it a List[${shown(e)}?]`);
@@ -4789,7 +4792,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // value. Its param's type, when it holds no null, is kept on it for that.
   const acceptsParam = (argType, expected, literal) => acceptsArg(withoutNull(argType), expected, literal);
   const wantsValue = (argExpr, sp, label) => {
-    if (argExpr && typeof argExpr === 'object' && sp.typeEnc !== 'Anything' && !encMembers(sp.typeEnc).includes(null)) {
+    if (argExpr && typeof argExpr === 'object' && !encMembers(sp.typeEnc).includes(null)) {
       Object.defineProperty(argExpr, 'paramWanted', { value: { typeEnc: sp.typeEnc, label }, configurable: true, enumerable: false });
     }
   };
@@ -4859,6 +4862,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   const checkValueFits = (name, declared, value, verb, sigil) => {
     if (declared === undefined || !value || value.type === 'FunctionCallExpr' || value.type === 'DotCallExpr' || value.attestedAsEnc !== undefined) return;
     const held = argTypeOf(value) ?? inferType(value);
+    if (held === null && declared === 'Anything') throw new Error(`Cannot ${verb} '${name} ${sigil}Anything' to a value that is null: 'Anything' holds no null, 'Anything?' does`);
     if (held === undefined || held === null && !comparable(declared)) return;
     // A value that may be null is judged where a guard can be seen (checkNullableUses): here, its value.
     const t = isUnion(held) ? withoutNull(held) : held;
@@ -6440,7 +6444,9 @@ function checkLateNameBinds(ast, actorByName) {
 
 function checkAnnotationValue(s, value, actorByName) {
   const declaredEnc = s.typeNameEnc;
-  if (!value || declaredEnc === undefined || declaredEnc === 'Anything') return;
+  if (!value || declaredEnc === undefined) return;
+  // \`Anything\` takes any value but one that may be null.
+  if (declaredEnc === 'Anything' && !encMembers(value.type).includes(null)) return;
   const declared = shown(declaredEnc);
   const { type, narrowable, literal } = value;
   if (type === undefined) throw new Error(`internal: the value bound to '${s.name}' has no type`);

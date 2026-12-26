@@ -3597,6 +3597,9 @@ bv_await_wire_(Id) ->
 %% the parameter spells the type as the source does (Point, Svc::Point). Both
 %% come to the type's key.
 type_member_of(Actual, Expected) when Actual =:= Expected -> true;
+%% Anything holds any value but null; Anything? is its union with null.
+type_member_of(<<"null">>, <<"Anything">>) -> false;
+type_member_of(null, <<"Anything">>) -> false;
 type_member_of(_, <<"Anything">>) -> true;
 %% A tagged form (notes/wire-tagged-forms-2026-11-24.md): a union expects any of its
 %% members (an actual one, each of its own); a generic, its name and parameters; a shape,
@@ -3629,11 +3632,7 @@ type_member_of(Actual, Expected) when is_binary(Expected) ->
                 nomatch -> false;
                 _ ->
                     Parts = binary:split(Expected, <<"|">>, [global]),
-                    lists:any(fun(P) ->
-                        T = string:trim(P),
-                        T =:= Actual orelse
-                            ((An =/= undefined) andalso (An =:= (bv_mod_()):bv_source_key(T)))
-                    end, Parts)
+                    lists:any(fun(P) -> type_member_of(Actual, iolist_to_binary(string:trim(P))) end, Parts)
             end
     end;
 type_member_of(_, _) -> false.

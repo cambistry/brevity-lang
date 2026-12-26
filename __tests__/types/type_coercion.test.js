@@ -189,11 +189,11 @@ describe('type coercion — runtime', () => {
 
     \ as, then ??
 
-    @thenDefault = (a Anything, d Text) -> {
+    @thenDefault = (a Anything?, d Text) -> {
       x Text = a as Text? ?? d
       return x
     }
-    @grouped = (a Anything, d Text) -> {
+    @grouped = (a Anything?, d Text) -> {
       x Text = (a as Text?) ?? d
       return x
     }

@@ -88,7 +88,7 @@ describe('a value through `Anything` keeps its kind', () => {
     @union = (v Text | Blob) -> v
     @held = (a Actor) -> { return [a, a] }
     @sameActor = (a Actor, b Actor) -> { return a == b }
-    @asList = (x Anything) -> {
+    @asList = (x Anything?) -> {
       xs = x as List[Integer]
       return List.size(xs)
     }

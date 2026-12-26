@@ -187,6 +187,8 @@ maybe Text | null = null
 also Text? = null          \ the same type: `T?` is `T | null`
 ```
 
+`Anything` holds any value but null; `Anything?` holds null too. `x Anything = null` is refused as `x Integer = null` is, and an `Anything` param refuses a null as it arrives ([`anything_null.test.js`](anything_null.test.js)).
+
 `?` binds to the type, tighter than `*` (`*Text?` is a cell of a nullable Text), and after a type argument only when it follows the bracket (`List[Text]?`). `List[Text?]` is a list of nullable Texts.
 
 A field with a default may be omitted, and only one with a default: `term User(id: Text, nickname: Text = "")`. A default is a literal of the field's type, and a named field may take its type from it (`size: = 12`); a nullable field defaults to null unwritten (`nick: Text?`). An omitted field takes its default where the value is built and where it is decoded, so a value is whole; a null field is sent as null. Params work the same way: a nullable param defaults to null, unless a required positional follows it. Types show optional fields and params bracketed, required positional, `[optional positional]`, required named, `[optional named]`: `(Text, [Text], x: Integer, [y: Boolean]) -> ()` ([`type_optionality.test.js`](type_optionality.test.js)).
@@ -238,6 +240,7 @@ Also tested here, each file by its first `describe`:
 - [`lambda_param_inference.test.js`](lambda_param_inference.test.js): lambda param inference — C1 local type callback field
 - [`lambda_ref_invocation.test.js`](lambda_ref_invocation.test.js): lambda ref invocation — service-hosted type callback field
 - [`literal_into_type.test.js`](literal_into_type.test.js): a literal written where a wider type is declared
+- [`anything_null.test.js`](anything_null.test.js): `Anything` and null — at run time
 - [`null_guards.test.js`](null_guards.test.js): null guards — at run time
 - [`nullable_reads.test.js`](nullable_reads.test.js): a nullable read — at run time
 - [`reference_fields.test.js`](reference_fields.test.js): reference fields — grammar
