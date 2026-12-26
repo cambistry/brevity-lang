@@ -1,4 +1,3 @@
-a-map-keyed-by-any-value-by-its-canonical-encoding
 a-map-keyed-by-addresses-is-rebuilt-and-warned-of-where-it-leaves-its-actor
 a-destructure-of-an-if-checks-its-typed-slots-and-takes-apart-a-branch-of-one-value
 addresses-are-relative-to-self
