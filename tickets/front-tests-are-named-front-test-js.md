@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/front-tests-are-named-front-test-js
 ---
 # Front tests are named `*.front.test.js`
 
