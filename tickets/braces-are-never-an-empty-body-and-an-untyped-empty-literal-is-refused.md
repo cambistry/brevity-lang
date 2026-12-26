@@ -1,6 +1,6 @@
 ---
 created: 2026-12-26
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused
+commit: https://github.com/cambistry/brevity-lang/commit/5362ab18a2e94453303e9ffdae629a3d72455914
 ---
 # Braces should never be an empty body, and an untyped empty literal should be refused
 

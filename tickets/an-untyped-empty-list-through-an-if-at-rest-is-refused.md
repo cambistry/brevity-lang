@@ -1,6 +1,5 @@
 ---
 created: 2026-12-26
-depends_on: braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused
 ---
 # An untyped empty `[]` through an `if` at rest should be refused
 
