@@ -75,3 +75,10 @@ Compiled on js, erlang and rust, `main` beside the branch; each row agreed on al
 | file function `g = (c) -> if (c) [] else [1]` | ok | refused |
 | `(c Boolean) : List[Integer] -> if (c) [] else [1]` | ok (`origin/main`) | ok |
 
+
+## Review note (2026-12-26)
+
+Accepted with a note: fix these before landing.
+1. `src/empty_lists.js` lines 9, 16 and 17: the comments escape their backticks (`` \`if\` ``); drop the backslashes.
+2. `__tests__/front/core_types/empty_list.test.js`: test the Done section's no-`else` case (`x = if (c) []` refused at rest), and
+   check `zs` in `@claimed` (`if (c) [] as List[Integer] else [1]`) as `ys` is checked.
