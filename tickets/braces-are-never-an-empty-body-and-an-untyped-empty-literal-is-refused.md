@@ -52,6 +52,9 @@ Want:
 
 - `src/parser.js`: empty braces found by token (`emptyBracesIn`); a block parser takes them as an
   empty block (`takeEmptyBlock`, marked `emptyBlock`); any left are refused after the parse.
+  Sources lexed apart within a parse (an element's attrs and children, a string's parts) are
+  scanned too (`tokenizeApart`); an event handler of empty braces (`onclick={ }`, its source
+  blank) is refused as a function's body.
   `-> ...` the empty silent body, on a declared function (refused on a replying one) and a lambda
   (the same node `-> .` makes). A silent function's `()` refused in `settleSilentDecls`.
 - `src/empty_blocks.js`: warns of each empty block; refuses one in an `if` whose value is used.
@@ -62,12 +65,16 @@ Want:
   and rust. JS sent `ty: {}` for `-> ()` on `main` (hidden by `objectContaining` in
   `void_return`); the front end already types it `()`, so this is JS encoding it, not deciding it.
 - Every `{}` body in `__tests__` (js and `.md`), `USAGE.md` rewritten to `()` or `...`; the board's
-  `if (ending) {} else if …` as `if (not ending) { … }`; untyped `[]` typed (`self`,
+  `if (ending) {} else if …` as `if (not ending) { … }`, and its `allAt` given its reply,
+  `: List[Text]` (an early `return []`); untyped `[]` typed (`self`,
   `instance_subscriptions`, `clause_lists`). Duplicates that `{ }` → `()` made removed
   (`void_return`'s `inlineEmpty`, `callEmptyLambda`; `interface`'s `{ }` case).
-- Tests: `front/functions/empty_bodies`, `front/core_types/empty_list`; runtime: `void_return`
+- Tests: `front/functions/empty_bodies`, `front/core_types/empty_list`, `front/html/element`'s handler; runtime: `void_return`
   exact (no `objectContaining`), with an early `return ()`; `silent` with a local and a class
   `-> ...`.
+
+- Filed `the-board-s-tests-hang-when-the-board-fails-to-build` (Exterminate): the board failing to
+  build left `test:board` idle, holding the test lock.
 
 ### Probed
 
@@ -87,6 +94,7 @@ agreed on every shape. "refused (parse)" is `main`'s `Expected IDENT` / `Unexpec
 | `@go! = () -> ()` | refused: discarded value | refused: never writes |
 | `x = {}` | ok | refused: empty braces |
 | `*{}`, `A ^ *{}`, `^ { }` | ok | ok |
+| `<div onclick={ }>` (front test, with the HTML document) | not probed | refused: empty braces |
 | statement `if (c) {} else {}`, `else if … { }`, silent tail `if (c) {}` | ok | ok, warned |
 | `repeat while c {}`, `catch #a {}` | ok | ok, warned |
 | `x = if (c) {}`, `x Integer = if (c) {} else { 1 }`, tail `if (c) {} else { 2 }`, `return v: if …` | refused: no type | refused: empty block gives no value |
