@@ -1,6 +1,6 @@
 ---
 created: 2026-12-26
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/docs-catch-up-with-the-language-since-12-17
+commit: https://github.com/cambistry/brevity-lang/commit/e157ce69718768bd2db5f369350fcd796fe008b1
 ---
 # Docs catch up with the language since 12-17
 
