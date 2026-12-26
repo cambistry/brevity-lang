@@ -1,3 +1,4 @@
+an-untyped-empty-list-through-an-if-at-rest-is-refused
 a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type
 braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused
 docs-catch-up-with-the-language-since-12-17
