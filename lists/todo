@@ -1,4 +1,3 @@
-a-destructure-of-an-if-checks-its-typed-slots-and-takes-apart-a-branch-of-one-value
 addresses-are-relative-to-self
 a-class-calling-a-writer-in-its-body-is-not-said-to-write-while-constructing
 a-lambda-whose-value-is-a-tuple-replies-one-value
