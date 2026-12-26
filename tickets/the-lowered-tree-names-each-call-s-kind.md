@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-blocked: design
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-names-each-call-s-kind
 ---
 # The lowered tree names each call's kind
@@ -102,38 +101,10 @@ Each reads the receiver's class from the lowered tree, as the front end now find
    or none) is the note's open item and doesn't hold this up: each runtime sends a self call as it
    does today.
 
-Next: the pass after `as_check` writing `to` on every call (FunctionCallExpr, DotCallExpr, FnRef
-calls), `call.wire`'s readers moved onto it, its contract fields and `front` tests; then each
-target emits by it, one at a time, its name sets removed (the lists above).
+## Decisions on what isn't self (2026-12-26, with the user)
 
-## Blocked (2026-12-26)
-
-Decisions 7 to 9 are in `notes/every-call-is-a-message-2026-12-24.md` (on the branch). Mapping
-every call form to `to` (js `genExpr`'s `FunctionCallExpr` branch, read in full) left three that
-none of `static`, `value`, `self` settles yet (central: addressing):
-
-1. **An actor of this program, addressed statically:** a class constructed (`Box(1)`, `$new`),
-   an own singleton (`Counter.inc()`; wire.js today makes it a `value`). Options: `static`
-   naming its declaration (`{ kind: 'static', actor: 'Box' }`), its wire spelling left to
-   bare-is-outside-self's open item; or a `value` read off the name's binding. Leaning: `static`
-   naming the declaration.
-2. **An enclosing actor's function** (`outerFnCall`, `outerLevel` n; js `#_up(n)`): `self` n
-   levels out (`{ kind: 'self', up: n }`), or `static` naming the enclosing declaration. An
-   instance's enclosing actor is a run-time value that no binding names. Leaning:
-   `{ kind: 'self', up: n }`.
-3. **`class(args)`:** `$new` to self's class, which a subclass's instance replaces at run time
-   (js `this.constructor`). Options: `{ kind: 'self', class: true }`; or `static` naming the
-   class declaration (wrong for a subclass's instance). Leaning: `self`, `class: true`.
-
-Scope: once these are settled, this ticket is the front end. A pass after `as_check` writes
-`to` (and the wire op) on every FunctionCallExpr, DotCallExpr and FnRef call. `wireCall`'s
-address is folded into it, and its readers (validate, outer_reads, flatten_classes, and each
-codegen's `isWireAddressed`) move onto it. Then its contract fields and `front` tests. Each
-target then emits by `to`, its name sets removed, as a ticket of its own: about 90 reads on js,
-100 on erlang and 130 on rust (scripts/codegen_reads.mjs), each split filed in Queued behind
-this one.
-
-### Response to blocker (2026-12-26, with the user)
+Decisions 7 to 9 are in `notes/every-call-is-a-message-2026-12-24.md` (on the branch); these
+three settle the forms none of `static`, `value`, `self` settled.
 
 1. **An actor of this program is a `static` address, naming its declaration.** `Box(1)` goes to the
    class `Box`, a declared actor that exists before any instance (an-actor-is-an-addressed-tuple
@@ -148,3 +119,18 @@ this one.
    bare-is-outside-self's open item 1 to "the name as written, resolved outward at each self".
    A runtime's walk up the creation chain (js `#_up(n)`) is delivery, worked out from `owner`,
    not part of the address.
+3. **`class(args)` is `$new` to `{ kind: 'self', name: 'class' }`:** the source's own name for
+   self's class, which is whatever class self is, settled at run time (a `Lap` instance running
+   `Counter`'s code builds a `Lap`). It isn't resolved lexically to a declaration, as decision 2's
+   names are. Its wire spelling (`:*` in class-of-and-self-return 11-23, or `class`) goes with
+   bare-is-outside-self's open items; each target reaches the class as it does today (js
+   `this.constructor`) until then.
+
+## Scope (2026-12-26)
+
+This ticket is the front end. A pass after `as_check` writes `to` (and the wire op) on every
+FunctionCallExpr, DotCallExpr and FnRef call. `wireCall`'s address is folded into it, and its
+readers (validate, outer_reads, flatten_classes, and each codegen's `isWireAddressed`) move onto
+it. Then its contract fields and `front` tests. Each target then emits by `to`, its name sets
+removed, as a ticket of its own (filed in Queued, `depends_on` this one): about 90 reads on js, 100
+on erlang and 130 on rust (scripts/codegen_reads.mjs).
