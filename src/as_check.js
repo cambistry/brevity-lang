@@ -9,7 +9,7 @@ import { oneTy, isDataType } from './type_infer.js';
 import { typed } from './typing.js';
 import { Binding, declare, point, copyBind } from './names.js';
 import { typedReplyShapes, lambdaLocals } from './return_shapes.js';
-import { members, isUnion, isList, listElement, isFn, isInstance, ownPath, intern, REST_RUN } from './type_enc.js';
+import { members, isUnion, isList, listElement, ofAnything, isFn, isInstance, ownPath, intern, REST_RUN } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { declaredBind, undeclaredBind } from './ast.js';
@@ -43,7 +43,7 @@ export function asDescriptor(t, typeDecls, seen = new Set()) {
   if (SCALARS.has(t)) return t;
   if (isList(t)) {
     const element = listElement(t);
-    return { l: element === 'Anything' ? null : asDescriptor(element, typeDecls, seen) };
+    return { l: ofAnything(t) ? null : asDescriptor(element, typeDecls, seen) };
   }
   const decl = typeDecls.get(t);
   if (!decl || seen.has(t)) return null;
@@ -205,7 +205,16 @@ export function lowerAs(ast) {
 
   // The check a value needs against t: null when it's settled at compile time.
   const descFor = (t, expr) => {
-    if (t === undefined || isShapeEnc(t) || t === 'Anything') return null;
+    // Null is no \`Anything\`: \`Anything?\` holds it.
+    if (t === 'Anything' && !isRemoteCall(expr) && valueTy(expr) === null) {
+      throw new Error("Cannot render null as Anything — no such rendering, so this 'as' can only fail");
+    }
+    // \`Anything\` holds any value but null: checked where the value may be null.
+    if (t === 'Anything') {
+      const s = isRemoteCall(expr) ? undefined : valueTy(expr);
+      return s !== undefined && s !== 'Anything' && !members(s).includes(null) ? null : 'Anything';
+    }
+    if (t === undefined || isShapeEnc(t)) return null;
     const desc = asDescriptor(t, typeDecls);
     if (desc === null) return null;
     if (isActorSource(expr)) return desc;

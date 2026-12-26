@@ -13,6 +13,8 @@ import { declaredBind } from '../../ast.js';
 // its address. A scalar's encoding is its name, so `rustType('Integer')` reads one.
 const TYPE_MEMBER_OF_FN = `fn type_member_of(actual: &str, expected: &str) -> bool {
     if actual == expected { return true; }
+    // Anything holds any value but null; Anything? is its union with null.
+    if expected == "Anything" { return actual != "null"; }
     // \`*\` expects an actor, any actor: one no \`new\` built (\`*\`), or one tagged
     // with its maker's address (\`:C\`, \`./svc:C\`), which isn't a type's.
     if expected == "*" { return bv_type_name(actual).is_none() && (actual == "*" || actual.contains(':') || actual.contains('.')); }
@@ -24,17 +26,17 @@ const TYPE_MEMBER_OF_FN = `fn type_member_of(actual: &str, expected: &str) -> bo
         if bv_source_key(expected) == Some(a) { return true; }
     }
     if expected.contains('|') {
-        return expected.split('|').any(|m| {
-            let m = m.trim();
-            m == actual || an.map(|a| bv_source_key(m) == Some(a)).unwrap_or(false)
-        });
+        return expected.split('|').any(|m| type_member_of(actual, m.trim()));
     }
     false
 }`;
 
-// A tag against a param's type. Anything takes any tag, including a List's.
+// A tag against a param's type. Anything takes any tag but null's, a List's included; Anything?
+// is its union with null.
 const TAG_MATCHES_FN = `fn tag_matches(tag: &Value, expected: &str) -> bool {
-    if expected == "Anything" { return true; }
+    if expected == "Anything" { return !tag.is_null() && tag.as_str() != Some("null"); }
+    // A union spelled out (\`Anything | null\`): any of its members, each as a param's type.
+    if expected.contains('|') && !expected.starts_with('[') && !tag.is_string() { return expected.split('|').any(|m| tag_matches(tag, m.trim())); }
     // A \`&Text\` param takes live text's parts: a List, each a Text or a hole.
     if expected == "&Text" && bv_is_list_tag(tag) && bv_list_el(tag).is_none() { return bv_list_tags(tag).iter().all(|x| x == "Text" || x == "&Text"); }
     // A function is tagged with its signature (["%f", sig]): the same one, or any for Function.

@@ -152,6 +152,12 @@ export const genericParams = (t) => (isGeneric(t) ? t[2] : null);
 export const isList = (t) => genericName(t) === 'List';
 // A List's element; `Anything` when it holds anything.
 export const listElement = (t) => (isList(t) ? genericParams(t)[0] ?? 'Anything' : 'Anything');
+// A List of any element: \`List[Anything]\`, or \`List[Anything?]\` (a bare \`List\`).
+export const ofAnything = (t) => {
+  if (!isList(t)) return false;
+  const ms = members(listElement(t));
+  return ms.includes('Anything') && ms.every(m => m === 'Anything' || m === null);
+};
 export const listOf = (element) => intern(genericOf('List', [element ?? 'Anything']));
 
 // ── Functions ─────────────────────────────────────────────────────────────────
@@ -248,7 +254,7 @@ export function show(t, nameOf = showName, opts = {}) {
   }
   if (isGeneric(t)) {
     const name = genericName(t);
-    if (opts.bareList && name === 'List' && listElement(t) === 'Anything') return nameOf(name);
+    if (opts.bareList && name === 'List' && ofAnything(t) && listElement(t) !== 'Anything') return nameOf(name);
     return `${nameOf(name)}[${showEntries(genericParams(t), nameOf, opts)}]`;
   }
   if (isRun(t)) return `...${show(runType(t), nameOf, opts)}`;
@@ -278,7 +284,7 @@ export function translate(t, path) {
 // List, a shape, a union of them. A service's address (\`./svc\`) or a class is an actor's;
 // Anything, a List of anything, a function say nothing to decode by.
 export const isDataType = (t) => {
-  if (t === undefined || t === null || t === 'Anything' || t === 'Actor' || t === '&Text' || (isList(t) && listElement(t) === 'Anything') || isFn(t) || isInstance(t)) return false;
+  if (t === undefined || t === null || t === 'Anything' || t === 'Actor' || t === '&Text' || ofAnything(t) || isFn(t) || isInstance(t)) return false;
   if (typeof t === 'string') return BUILTIN_TYPE_NAMES.has(t) || t.includes(':');
   return true;
 };

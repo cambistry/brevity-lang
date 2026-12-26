@@ -1087,9 +1087,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
     if (q) {
       typeNamesRead?.push(typeName);
-      return orNull(typeName === 'List' ? TT.of('List', TT.name(['Anything'])) : TT.name([typeName]));
+      return orNull(typeName === 'List' ? TT.of('List', orNull(TT.name(['Anything']))) : TT.name([typeName]));
     }
-    if (typeName === 'List') return TT.of('List', TT.name(['Anything'])); // bare `List` is `List[Anything]`
+    // A bare `List` holds any element: `List[Anything?]`.
+    if (typeName === 'List') return TT.of('List', orNull(TT.name(['Anything'])));
     if (peek().type === 'DOT' && tokens[pos+1]?.type === 'IDENT') {
       throw new Error(`Unexpected '.' in type '${typeName}.${tokens[pos+1].value}'`);
     }
@@ -4193,7 +4194,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const value = atSelfValue() ? (take(), AST.selfValue()) : parseExpr();
         let fieldType = null;
         if (isTypeAttestation()) fieldType = consumeTypeAttestation();
-        fields.push({ key, value, type: fieldType });
+        fields.push({ key, value, type: fieldType, ...(fieldType && { asserted: true }) });
       } else if (peek().type === 'ELLIPSIS') {
         take();
         const name = expect('IDENT').value;
@@ -4209,9 +4210,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const expr = parseExpr();
         let typeName = null;
         if (isTypeAttestation()) typeName = consumeTypeAttestation();
-        if (bare && (expr.type === 'Identifier' || expr.type === 'RefRead')) fields.push({ name: expr.name, ...(typeName && { type: typeName }), positional: true });
-        else if (expr.type === 'StateVar') fields.push({ expr, type: typeName, positional: true, name: '$' + expr.name });
-        else fields.push({ expr, type: typeName, positional: true });
+        // \`a as T\`: the field is asserted T, checked as it runs.
+        const asserted = typeName ? { asserted: true } : {};
+        if (bare && (expr.type === 'Identifier' || expr.type === 'RefRead')) fields.push({ name: expr.name, ...(typeName && { type: typeName }), positional: true, ...asserted });
+        else if (expr.type === 'StateVar') fields.push({ expr, type: typeName, positional: true, name: '$' + expr.name, ...asserted });
+        else fields.push({ expr, type: typeName, positional: true, ...asserted });
       }
     }
     if (hasParen && !closed) expect('RPAREN');
@@ -4732,7 +4735,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1]?.value === 'as') {
       const name = take().value;
       const typeName = consumeTypeAttestation();
-      return { positional: true, expr: AST.identifier(name), type: typeName };
+      return { positional: true, expr: AST.identifier(name), type: typeName, asserted: true };
     }
     // IDENT COLON → key-value (k: expr [as Type])
     if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {

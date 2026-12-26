@@ -3093,6 +3093,8 @@ fn bv_as_try(v: &Value, d: &Value) -> Option<Value> {
             },
             "Boolean" => if v.is_boolean() { Some(v.clone()) } else { None },
             "null" => if v.is_null() { Some(Value::Null) } else { None },
+            // Any value but null.
+            "Anything" => if v.is_null() { None } else { Some(v.clone()) },
             _ => Some(v.clone()),
         };
     }
@@ -3153,6 +3155,7 @@ fn bv_as(v0: &Value, d: &Value, name: &str) -> Value {
     // type says what it is; in a union naming its tag, it stays held so, as the union says nothing
     // of what it is. A Blob is its bytes, read as itself.
     if let Some(t) = v0.own_tag().filter(|_| !matches!(v0, Value::Blob(_))) {
+        if d.as_str() == Some("Anything") { return v0.clone(); }
         if d.get("u").and_then(|u| u.as_array()).is_some_and(|ms| ms.contains(&t)) { return v0.clone(); }
         return bv_as(&v0.unheld(), d, name);
     }

@@ -45,7 +45,7 @@ describe('a generic is its name, then its parameters', () => {
   it('a List\'s parameter is its element', () => {
     expect(encodeTypeText('List[Integer]', scope)).toEqual(['%t', 'List', ['Integer']]);
     expect(encodeTypeText('List[Text]', scope)).toEqual(['%t', 'List', ['Text']]);
-    expect(encodeTypeText('List', scope)).toEqual(['%t', 'List', ['Anything']]);
+    expect(encodeTypeText('List', scope)).toEqual(['%t', 'List', [['%or', 'Anything', null]]]);
     expect(encodeTypeText('List[List[Integer]]', scope)).toEqual(['%t', 'List', [['%t', 'List', ['Integer']]]]);
     expect(encodeTypeText('List[Integer | null]', scope)).toEqual(['%t', 'List', [['%or', 'Integer', null]]]);
     expect(encodeTypeText('List[Integer] | null', scope)).toEqual(['%or', ['%t', 'List', ['Integer']], null]);

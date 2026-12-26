@@ -2,7 +2,7 @@ import { expectBehavior } from '../helpers.js';
 
 // Arithmetic on operands no type says are numbers is on numbers, checked when it
 // runs: two Texts under `+` join, and any other operand fails. No operand reads as
-// 0, and a Float isn't truncated.
+// 0, and a Float isn't truncated. A null is no \`Anything\`: refused as it arrives.
 describe('arithmetic on Anything operands', () => {
   const script = `
     @add = (a Anything, b Anything) -> {
@@ -35,14 +35,14 @@ describe('arithmetic on Anything operands', () => {
     );
   });
 
-  it('with a Text, a Boolean or a null operand fails', async () => {
+  it('with a Text or a Boolean operand fails, and a null one is refused', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { add: ['t', 1] }, ty: ['Text', 'Integer'], fr: 'c' } },
       { output: { id: '1', ex: { add: 'error' }, to: 'c' } },
       { input: { id: '2', op: { add: [true, 1] }, ty: ['Boolean', 'Integer'], fr: 'c' } },
       { output: { id: '2', ex: { add: 'error' }, to: 'c' } },
       { input: { id: '3', op: { add: [null, 1] }, ty: ['null', 'Integer'], fr: 'c' } },
-      { output: { id: '3', ex: { add: 'error' }, to: 'c' } },
+      { output: { id: '3', ex: { add: 'unhandled' }, to: 'c' } },
     );
   });
 });

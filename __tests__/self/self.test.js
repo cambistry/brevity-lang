@@ -29,7 +29,7 @@ const REVERSE_SCRIPT = `
 
 @reverse = {
   if (List.empty?(list)) { return reversed: [] as List }
-  first Anything = List.first(list)
+  first Anything? = List.first(list)
   rest List = List.from(list, 1)
   child class = class(rest)
   :reversed List = child.reverse()
