@@ -1,5 +1,6 @@
 ---
 created: 2026-05-19
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/map-type-package
 ---
 # Map should be a built-in type, keyed by Text and Integer
 
