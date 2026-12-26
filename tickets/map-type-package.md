@@ -58,8 +58,11 @@ On `t/map-type-package`.
   `bv_tagged`, `bv_untagged`, `bv_tag_map`, `tag_fits`, `bv_ty_of`, `bv_eq`.
 - **The browser:** `data:` is `Map[Text, Text]` (dom_documents.js), set by the runtime from the
   Map's pairs; a tuple there is refused.
+- **A term's Map field** is written whole, its pairs as its field's type writes them (a List
+  field of one is `[1]`, so a Map field of one is `[["x", 1]]`), Text escaped, and read back as a
+  Map: js's `_bv_to_wire`, Erlang's `bv_wire_field_`, Rust's `bv_from_wire` (`bv_holds_map`).
 - **Tests:** `__tests__/front/core_types/map.front.test.js` (25), the empty-bodies front test
-  rewritten, `__tests__/core_types/map_methods.test.js` (9, every target),
+  rewritten, `__tests__/core_types/map_methods.test.js` (10, every target),
   `__tests__/html/attributes.dom.test.js` (a page's `data:`) and `element.dom.test.js` (`data:`
   compiled, refused, and rendered off the wire); `__tests__/core_types/map_methods.md`.
 - **The note** (notes/map-and-collection-literals-2026-12-26.md) records the one-entry wire
@@ -116,6 +119,11 @@ statement, got -> '=>'`; `Map[Text, Integer]`: `Expected RBRACKET, got COMMA`), 
 | `div(data: (role: "main"))` | compiles | refused | n/a | n/a |
 | a value's dot call `m.put("a", 1)` | parse error | refused, as a List value's | refused | refused |
 | `over(m)` | parse error | refused; `over(Map.keys(m))` compiles | same | same |
+| a term's Map field, two entries, replied | parse error | `tags: {}` at first; fixed: `[["x",1],["y",2]]` | `[["x",1],["y",2]]` | same |
+| a term arg's Map field read, `Map.keys(b.tags)` | parse error | `["p","q"]` | same | `error` at first; fixed: `["p","q"]` |
+| a term arg echoed, one-entry field | parse error | `tags: {}` at first; fixed: `[["p",1]]` | `[["p",1]]` | `["p",1]` at first; fixed: `[["p",1]]` |
+| a term's Map field with a `#<` Text key | parse error | `\\#<x`, escaped | unescaped at first; fixed | escaped |
+| `$sub` to a public `@val *Map[…]` cell | parse error | its value, one entry's tag | same | same |
+| `$set` to it | parse error | `unhandled`: no setter, as a `List[Integer]` cell has none (src/parser.js `publicCellAccessors`) | same | same |
 
-Not probed: a Map through a subscription (`$sub`) and through a test write (`__test`); a Map
-in a typed value's field.
+Not probed: a Map through a test write (`__test`).
