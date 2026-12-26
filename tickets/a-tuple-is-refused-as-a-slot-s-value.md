@@ -1,6 +1,6 @@
 ---
 created: 2026-12-24
-blocked: design
+depends_on: map-type-package
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-tuple-is-refused-as-a-slot-s-value
 ---
 # A tuple is refused as a slot's value
@@ -81,24 +81,11 @@ Compile, front end only (a refusal; no shape goes from an error to compiling), `
 
 Not probed: a tuple through `Anything` (open, above); runtime, as nothing newly compiles.
 
-## Blocked
+## Decision (the user, 2026-12-26)
 
-The full suite's one failure (dom, `__tests__/html/element.dom.test.js`, `div(data: (…)) compiles`):
-`div(data: (role: "main"))` is refused, `Slot 'data' holds a tuple, (role: Text)`. The HTML
-document declares the Element's `data:` as a tuple of any named slots, `data: optionalOf(intern([REST_RUN]))`
-(src/codegen/browser/dom_documents.js:71, "`data-*`: any named slots"): a tuple in a slot, which the
-note refuses everywhere, and the API is built on it.
-
-Options:
-1. **Refused; `data:` leaves the Element's args.** `data-*` is set by `d.dataset()` or
-   `d.set_attribute!("data-role", "main")`, both there and tested. The test becomes the refusal.
-2. **`data-*` as the element's own named args**, each one value: `div(data_role: "main")` or a
-   spelling for `data-role`, the document's `data` rest run flattened into the Element's args.
-3. **`data:` takes one value that isn't a tuple**: a term of open fields, or a `Map[Text, Text]` if
-   there's one.
-4. **A slot whose param declares a tuple's type takes one**: against the note's "a tuple as any slot's
-   value is a compile error".
-
-Leaning 1: it loses no capability, and needs no new form. Done so far: everything above, all on
-`t/a-tuple-is-refused-as-a-slot-s-value`; the rest of the suite green. Next: the answer, then the
-dom test (and the document's `data` entry for 1–3), then readying again.
+The HTML document's `data:` (`div(data: (role: "main"))`, refused here as a tuple in a slot) takes
+a `Map[Text, Text]`: `div(data: { "role" => "main" })` (notes/map-and-collection-literals-2026-12-26.md).
+The Map is built first (`map-type-package`, which this depends on). Then, on this branch: the dom
+test (`__tests__/html/element.dom.test.js`) written with the Map, the document's `data` entry
+(src/codegen/browser/dom_documents.js:71) a `Map[Text, Text]` if the Map ticket hasn't made it
+one, and readying again. Everything else here is done, the rest of the suite green.

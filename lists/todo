@@ -1,3 +1,5 @@
+a-map-keyed-by-any-value-by-its-canonical-encoding
+a-map-keyed-by-addresses-is-rebuilt-and-warned-of-where-it-leaves-its-actor
 a-destructure-of-an-if-checks-its-typed-slots-and-takes-apart-a-branch-of-one-value
 addresses-are-relative-to-self
 a-class-calling-a-writer-in-its-body-is-not-said-to-write-while-constructing
@@ -74,7 +76,6 @@ mouseover-color
 a-formal-map-of-workflow-rather-than-prose
 merge-trouble-isn-t-blocked
 lower-scalar-type-to-json-opre-on-the-wire
-map-type-package
 a-subscribed-function-publishes-only-a-changed-value
 model-client-hub-sync-in-a-test-suite
 a-merge-of-known-shapes-compiles-to-slots

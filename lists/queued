@@ -1,3 +1,7 @@
+braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused
+anything-excludes-null-and-anything-admits-it
+a-collection-literal-of-mixed-elements-at-rest-needs-a-declared-type
+map-type-package
 a-tuple-is-refused-as-a-slot-s-value
 the-lowered-tree-carries-each-slot-s-wire-tag
 the-lowered-tree-names-each-call-s-kind
