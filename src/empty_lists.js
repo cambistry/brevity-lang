@@ -6,10 +6,20 @@
 import { undeclaredBind } from './ast.js';
 
 const elementOf = (x) => x?.expr ?? x;
-// An empty list literal, or one held in a list literal or a tuple literal.
+// An `if`'s branch's value: its last statement's, unless an `as` types it.
+const branchValue = (b) => {
+  if (b?.type !== 'IfBranch') return b;
+  const last = b.body?.[b.body.length - 1];
+  if (last?.type === 'ImplicitReturn') return last.typeNameEnc === undefined && !last.typeName ? last.expr : undefined;
+  return last?.type === 'ExprStatement' ? last.expr : undefined;
+};
+// An empty list literal, or one held in a list literal, a tuple literal or an `if`'s branch:
+// a neighbouring branch types none of it (`if (c) [] else [1]` as `[[], [1]]`).
 const untypedEmpty = (e) => (e?.type === 'ListLiteral'
   && (!e.elements?.length || e.elements.some(x => untypedEmpty(elementOf(x)))))
-  || ((e?.type === 'ObjectLiteral' || e?.type === 'ObjectConstructor') && (e.args || []).some(a => a.typeEnc === undefined && untypedEmpty(a.expr ?? a.value)));
+  || ((e?.type === 'ObjectLiteral' || e?.type === 'ObjectConstructor') && (e.args || []).some(a => a.typeEnc === undefined && untypedEmpty(a.expr ?? a.value)))
+  || (e?.type === 'IfExpr' && [e.then, e.else].some(b => untypedEmpty(branchValue(b))))
+  || (e?.type === 'ParenExpr' && untypedEmpty(e.expr));
 
 const refusal = (bound) => new Error(bound
   ? "An empty '[]' bound with no written type has no element type: write it, 'xs List[T] = []'"

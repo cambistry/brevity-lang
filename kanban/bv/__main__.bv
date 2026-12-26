@@ -2241,5 +2241,5 @@ args = Place.rest
 mode = if (List.size(args) > 0) List.first(args) as Text else ""
 printing = mode == "--print"
 watching = mode == "--watch"
-statuses = if (printing or watching) List.from(args, 1) else []
+statuses List[Text] = if (printing or watching) List.from(args, 1) else []
 if (folder == "") usage! else if (not aBoard()) missing! else if (printing) print!(statuses) else if (watching) watch!(statuses) else start!

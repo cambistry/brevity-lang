@@ -80,7 +80,7 @@ How many columns a key names.
 }
 keyedAt = (cols List[Board::Column], q Text) -> {
   places List[Integer] = List.flatten(over(cols) (c Board::Column, i Integer) -> {
-    if (keyOf(c.name) == q) [i] else []
+    if (keyOf(c.name) == q) [i] else [] as List[Integer]
   })
   return places
 }
