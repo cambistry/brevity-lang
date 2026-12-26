@@ -1,5 +1,4 @@
 import { expectBehavior, compileSource, createActor, expectActorBehavior } from '../helpers.js';
-import { parseInterface } from '../../src/parser_interface.js';
 
 // An op's signatures in a service document, at whichever address has it.
 const opIn = (node, name) => node?.public?.[name]
@@ -903,17 +902,6 @@ describe('effect arrows in signatures', () => {
     `)).not.toThrow();
   });
 
-  it('`untracked` prefixes a doc entry', () => {
-    const p = parseInterface(`{
-      untracked log *Text
-      untracked write. (Text) => .
-      untracked set label (Text)
-      total () -> (Integer)
-    }`);
-    expect(p.__untracked).toEqual(['log', 'write.', 'label']);
-    expect(p['write.'][0].effect).toBe('write');
-  });
-
   it('a function may be named `@untracked` or `#untracked`', () => {
     expect(() => compileSource(`
       @untracked = { return 1 }
@@ -922,12 +910,6 @@ describe('effect arrows in signatures', () => {
       #untracked = { return 1 }
       @go = { return 1 }
     `)).not.toThrow();
-  });
-
-  it('a doc entry `untracked (…)` is a function with that name', () => {
-    const p = parseInterface('{ untracked () -> (Integer) }');
-    expect(p.untracked[0].effect).toBe('read');
-    expect(p.__untracked).toBeUndefined();
   });
 
   it('a member named `untracked` can be called', () => {

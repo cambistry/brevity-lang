@@ -1,7 +1,4 @@
 import { expectBehavior } from '../helpers.js';
-import { extract } from '../../index.js';
-import { validate } from '../../src/validate.js';
-import { flattenClasses } from '../../src/flatten_classes.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // A class built once, at the top of its actor, whose instance never escapes, is
@@ -10,12 +7,6 @@ import { flattenClasses } from '../../src/flatten_classes.js';
 // pass can't prove leaves the class an instance. See
 // notes/flatten-classes-2026-12-04.md.
 // ═══════════════════════════════════════════════════════════════════════════════
-
-const flattened = (source) => {
-  const { ast } = extract(source);
-  validate(ast, {});
-  return Object.fromEntries(flattenClasses(ast).map(d => [d.name, d.flattened]));
-};
 
 describe('a flattened class behaves as its instance', () => {
   const script = `
@@ -49,10 +40,6 @@ describe('a flattened class behaves as its instance', () => {
     }
   `;
 
-  it('is flattened', () => {
-    expect(flattened(script)).toEqual({ Tally: true });
-  });
-
   it('keeps its state across calls', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: { 'go!': 3 }, ty: 'Integer', fr: 'c' } },
@@ -63,50 +50,3 @@ describe('a flattened class behaves as its instance', () => {
   });
 });
 
-describe('a class whose instance may be seen stays an instance', () => {
-  const C = `C = (seed Integer) -> *{ v *Integer = seed; @get = () -> v; @inc! = () -> { v <- v + 1 } }`;
-
-  it('built twice', () => {
-    expect(flattened(`${C}\nc = C(1)\nd = C(2)\n@x = () -> c.get()`)).toEqual({ C: false });
-  });
-
-  it('built in a handler', () => {
-    expect(flattened(`${C}\n@x = () -> { c = C(1); return c.get() }`)).toEqual({ C: false });
-  });
-
-  it('its instance replied', () => {
-    expect(flattened(`${C}\nc = C(1)\n@x = () -> c`)).toEqual({ C: false });
-  });
-
-  it('its instance held in another cell', () => {
-    expect(flattened(`${C}\nc = C(1)\nd = c\n@x = () -> d.get()`)).toEqual({ C: false });
-  });
-
-  it('its instance passed on', () => {
-    expect(flattened(`${C}\nc = C(1)\nf = (k C) -> k.get()\n@x = () -> f(c)`)).toEqual({ C: false });
-  });
-
-  it('called in a lambda', () => {
-    expect(flattened(`${C}\nc = C(1)\n@x = () -> { f = () -> c.get(); return f() }`)).toEqual({ C: false });
-  });
-
-  it('a public cell', () => {
-    expect(flattened(`${C}\n@c = C(1)\n@x = () -> @c.get()`)).toEqual({ C: false });
-  });
-
-  it('a public class', () => {
-    expect(flattened(`@C = (seed Integer) -> *{ v *Integer = seed; @get = () -> v }\nc = @C(1)\n@x = () -> c.get()`)).toEqual({ '@C': false });
-  });
-
-  it('it reads its actor', () => {
-    expect(flattened(`k Integer = 3\nC = () -> *{ @get = () -> k }\nc = C()\n@x = () -> c.get()`)).toEqual({ C: false });
-  });
-
-  it('it replies itself', () => {
-    expect(flattened(`C = () -> *{ v *Integer = 0; @inc! = () -> { v <- v + 1; return self } }\nc = C()\n@x! = () -> { c.inc!() }`)).toEqual({ C: false });
-  });
-
-  it('it holds a function', () => {
-    expect(flattened(`C = () -> *{ @get = () -> { f = (i Integer) -> i + 1; return f(1) } }\nc = C()\n@x = () -> c.get()`)).toEqual({ C: false });
-  });
-});

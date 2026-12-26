@@ -1,4 +1,3 @@
-import { extract } from '../../index.js';
 import { expectBehavior, compileSource } from '../helpers.js';
 
 // A public class is named `@Pub` in its own file, and is part of the file's doc.
@@ -515,9 +514,6 @@ describe('#new beside @Box()', () => {
 });
 
 describe('passing an actor to a function', () => {
-  it('the doc names the param\'s type without its @', () => {
-    expect(extract(script).interface.service.public.takes).toEqual([{ args: [':Box'], re: ['Text'], writes: false }]);
-  });
 
   it('a public function can call it', async () => {
     await expectBehavior(script,

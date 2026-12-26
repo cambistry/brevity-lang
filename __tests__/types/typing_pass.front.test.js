@@ -6,7 +6,9 @@ import { typeProgram } from '../../src/typing.js';
 // expression and binding has a `ty`, a name points to its binding, a function's reply is its
 // `replyTy`. Read off the tree codegen is given.
 const typed = (source) => compileAst(extract(source).ast, { target: 'js' }, (ast) => ast);
+
 const fnOf = (ast, name) => ast.actors.flatMap(a => a.functions).find(f => f.name === name || f.sourceName === name);
+
 // Each node of a body, in order.
 const nodes = (n, out = []) => {
   if (!n || typeof n !== 'object') return out;
@@ -15,6 +17,7 @@ const nodes = (n, out = []) => {
   for (const [k, v] of Object.entries(n)) if (k !== 'loc') nodes(v, out);
   return out;
 };
+
 const reads = (fn, name) => nodes(fn.body ?? fn.expr).filter(n => (n.type === 'Identifier' || n.type === 'RefRead') && n.name === name);
 
 describe('a name refers to its binding', () => {
@@ -25,7 +28,9 @@ describe('a name refers to its binding', () => {
       return n, v
     }
   `);
+
   const f = fnOf(ast, '@f');
+
   const lambda = f.body.find(s => s.name === 'w').value;
 
   it('a capture is the outer binding itself', () => {
@@ -55,6 +60,7 @@ describe('an inferred bind is not a written one', () => {
       return v, t
     }
   `);
+
   const f = fnOf(ast, '@f');
 
   it('a List holds the types of what it holds, and its bind is inferred', () => {
@@ -106,6 +112,7 @@ describe('a call\'s reply', () => {
       return b.get(), fact(3), apply((x) -> x + 1)
     }
   `);
+
   const f = fnOf(ast, '@f');
 
   it('a recursive function\'s, its recursive path left out until it holds', () => {
@@ -136,7 +143,9 @@ describe('a destructured name', () => {
       return x, y
     }
   `);
+
   const f = fnOf(ast, '@f');
+
   const span = f.body.find(s => s.name === 'span').value;
 
   it('takes its slot of the value\'s reply, inferred', () => {

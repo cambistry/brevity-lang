@@ -1,0 +1,384 @@
+import { extract } from '../../index.js';
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// `use` — DI as its own declaration
+//
+//   use target = source [as Shape]   — one binding or destructure
+//   use source, source               — shorthands, each binding its last segment
+//
+// A file that doesn't open with a constructor form is an actor, with no header.
+// Every `use` in the file actor's own scope is hoisted into its manifest, which
+// the host binds at load. The `**` header and `( DI ) actor { }` are retired.
+// See notes/use-di-2026-11-17.md and notes/use-as-binding-2026-11-18.md.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const script = `
+  @early = {
+    n Integer = Svc.n()
+    return n
+  }
+
+  use Svc = "./svc" as { n () -> (Integer) }
+  use Log = "./log" as { note. (Text) => . }
+  use Svc = "./svc" as { n () -> (Integer) }
+
+  count *Integer = 0
+
+  @logged. = { Log.note("hi")... }
+
+  term Note(text: Text)
+  @each. = {
+    sent List[Note] = List.map([Note(text: "x")]) (n Note) -> {
+      Log.note(n.text)...
+      n
+    }
+  }
+  #shout = (t Text) -> "#{t}!"
+  quiet = (t Text) -> "#{t}."
+  @called. = {
+    Log.note(#shout("up"))...
+    Log.note(quiet("down"))...
+  }
+
+  @make = {
+    a = new(1)
+    b = new(2)
+    x Integer = a.ask()
+    y Integer = b.ask()
+    return x + y
+  }
+
+  new = *(
+    seed Integer
+  ) -->
+  @ask = {
+    n Integer = Svc.n()
+    return n + seed
+  }
+`;
+
+describe('use — the manifest', () => {
+  it('the same binding twice is one entry', () => {
+    expect(extract(script).ast.dependencies.map(d => d.name)).toEqual(['Svc', 'Log']);
+  });
+
+  it('a file with no header is an actor', () => {
+    expect(extract(script).ast.fileKind).toBe('class');
+    expect(extract(`
+      @get = () -> 1
+    `).ast.fileKind).toBe('singleton');
+    expect(extract(`
+      use document
+      @get = () -> 1
+    `).ast.fileKind).toBe('singleton');
+  });
+
+  it('a file with no header and no `use` has no dependencies', () => {
+    expect(extract(`
+      @get = () -> 1
+    `).ast.dependencies).toEqual([]);
+  });
+
+  it('use HTML is use HTML = HTML', () => {
+    expect(extract(`
+      use HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML' }]);
+    expect(extract(`
+      use HTML = HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML' }]);
+  });
+
+  it('use HTML::div is use div = HTML::div', () => {
+    expect(extract(`
+      use HTML::div
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'div', remote: 'div' }] }]);
+    expect(extract(`
+      use div = HTML::div
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'div', remote: 'div' }] }]);
+  });
+
+  it('use :div = HTML is use HTML::div', () => {
+    expect(extract(`
+      use :div = HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'div', remote: 'div' }] }]);
+    expect(extract(`
+      use HTML::div
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'div', remote: 'div' }] }]);
+  });
+
+  it('use "/service"::Widget is use Widget = "/service"::Widget', () => {
+    expect(extract(`
+      use "/service"::Widget
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: '/service', interface: null, constructorParams: null, path: '/service', destructures: [{ local: 'Widget', remote: 'Widget' }] }]);
+    expect(extract(`
+      use Widget = "/service"::Widget
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: '/service', interface: null, constructorParams: null, path: '/service', destructures: [{ local: 'Widget', remote: 'Widget' }] }]);
+  });
+
+  it('use d = HTML::div is use div: d = HTML', () => {
+    expect(extract(`
+      use d = HTML::div
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'd', remote: 'div' }] }]);
+    expect(extract(`
+      use div: d = HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'd', remote: 'div' }] }]);
+  });
+
+  it('use d Div = HTML::div is use div: d Div = HTML', () => {
+    expect(extract(`
+      use d Div = HTML::div
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'd', remote: 'div', typeEnc: 'Div' }] }]);
+    expect(extract(`
+      use div: d Div = HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'd', remote: 'div', typeEnc: 'Div' }] }]);
+  });
+
+  it('use :div, :span, p: para = HTML is use (:div, :span, p: para) = HTML', () => {
+    expect(extract(`
+      use :div, :span, p: para = HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'div', remote: 'div' }, { local: 'span', remote: 'span' }, { local: 'para', remote: 'p' }] }]);
+    expect(extract(`
+      use (:div, :span, p: para) = HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'div', remote: 'div' }, { local: 'span', remote: 'span' }, { local: 'para', remote: 'p' }] }]);
+  });
+
+  it(`use Svc = "./svc" is use Svc = './svc'`, () => {
+    expect(extract(`
+      use Svc = "./svc"
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'Svc', interface: null, constructorParams: null, path: './svc' }]);
+    expect(extract(`
+      use Svc = './svc'
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'Svc', interface: null, constructorParams: null, path: './svc' }]);
+  });
+
+  it('use limit Integer = limit is use limit = limit as Integer', () => {
+    expect(extract(`
+      use limit Integer = limit
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'FileParam', name: 'limit', paramTypeEnc: 'Integer', positional: false }]);
+    expect(extract(`
+      use limit = limit as Integer
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'FileParam', name: 'limit', paramTypeEnc: 'Integer', positional: false }]);
+  });
+
+  it('use n Integer = size is use n = size as Integer', () => {
+    expect(extract(`
+      use n Integer = size
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'FileParam', name: 'n', key: 'size', paramTypeEnc: 'Integer', positional: false }]);
+    expect(extract(`
+      use n = size as Integer
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'FileParam', name: 'n', key: 'size', paramTypeEnc: 'Integer', positional: false }]);
+  });
+
+  it('use slot *Integer = slot is use slot Integer = slot', () => {
+    expect(extract(`
+      use slot *Integer = slot
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'FileParam', name: 'slot', paramTypeEnc: 'Integer', positional: false }]);
+    expect(extract(`
+      use slot Integer = slot
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'FileParam', name: 'slot', paramTypeEnc: 'Integer', positional: false }]);
+  });
+
+  it('a lone name with no interface is a dependency on that name', () => {
+    expect(extract(`
+      use limit
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'limit', interface: null, constructorParams: null, path: 'limit' }]);
+  });
+
+  it('several shorthands, and several statements, accumulate', () => {
+    const one = extract(`
+      use HTML, document
+      @get = () -> 1
+    `).ast.dependencies;
+    expect(one).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML' }, { type: 'Dependency', name: 'document', interface: null, constructorParams: null, path: 'document' }]);
+    expect(extract(`
+      use HTML
+      use document
+      @get = () -> 1
+    `).ast.dependencies).toEqual(one);
+  });
+
+  it('a trailing comma carries the shorthands to the next line', () => {
+    expect(extract(`
+      use document,
+        HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'document', interface: null, constructorParams: null, path: 'document' }, { type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML' }]);
+  });
+
+  it('a destructure may break its line after a comma', () => {
+    expect(extract(`
+      use :div,
+        :span = HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual(extract(`
+      use :div, :span = HTML
+      @get = () -> 1
+    `).ast.dependencies);
+  });
+
+  it('destructures of one source gather into one entry', () => {
+    expect(extract(`
+      use :div = HTML
+      use HTML::span
+      use p: para = HTML
+      use HTML::div
+      @get = () -> 1
+    `).ast.dependencies)
+      .toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'div', remote: 'div' }, { local: 'span', remote: 'span' }, { local: 'para', remote: 'p' }] }]);
+  });
+
+  it('the same source under two names is two bindings', () => {
+    expect(extract(`
+      use A = "./svc"
+      use B = "./svc"
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'A', interface: null, constructorParams: null, path: './svc' }, { type: 'Dependency', name: 'B', interface: null, constructorParams: null, path: './svc' }]);
+    expect(extract(`
+      use a = HTML::div
+      use b = HTML::div
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'a', remote: 'div' }, { local: 'b', remote: 'div' }] }]);
+  });
+
+  it('quoted segments: a path, a quoted last segment renamed, a chain', () => {
+    expect(extract(`
+      use Svc = "//host/x"
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'Svc', interface: null, constructorParams: null, path: '//host/x' }]);
+    expect(extract(`
+      use myEl = HTML::"my-el"
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ local: 'myEl', remote: 'my-el' }] }]);
+    expect(extract(`
+      use el = 'my-actor'::"my-el"
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'my-actor', interface: null, constructorParams: null, path: 'my-actor', destructures: [{ local: 'el', remote: 'my-el' }] }]);
+  });
+
+  it('`as` claims the shape: an interface, a constructor profile', () => {
+    expect(extract(`
+      use Svc = "./svc" as { n () -> (Integer) }
+      @get = () -> 1
+    `).ast.dependencies).toEqual([
+      { type: 'Dependency', name: 'Svc', interface: '{\n  n () -> (Integer)\n}', constructorParams: null, path: './svc', interfaceDoc: expect.any(Object) },
+    ]);
+    expect(extract(`
+      use Svc = "./svc" as {
+        n () -> (Integer)
+      }
+      @get = () -> 1
+    `).ast.dependencies).toEqual(extract(`
+      use Svc = "./svc" as { n () -> (Integer) }
+      @get = () -> 1
+    `).ast.dependencies);
+    expect(extract(`
+      use Thing = "./thing" as (a: Integer) -> *{ get () -> (Integer) }
+      @get = () -> 1
+    `).ast.dependencies).toEqual([
+      { type: 'Dependency', name: 'Thing', interface: '{\n  get () -> (Integer)\n}', constructorParams: [{ name: 'a', typeEnc: 'Integer', positional: false }], path: './thing', interfaceDoc: expect.any(Object), constructorArrow: '->' },
+    ]);
+  });
+
+  it('an unclaimed destructure of a source', () => {
+    expect(extract(`
+      use :em, ... = "./html"
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: './html', interface: null, constructorParams: null, path: './html', destructures: [{ local: 'em', remote: 'em' }, { spread: true }] }]);
+  });
+
+  it('a discard in a destructure', () => {
+    expect(extract(`
+      use div: _, ... = HTML
+      @get = () -> 1
+    `).ast.dependencies).toEqual([{ type: 'Dependency', name: 'HTML', interface: null, constructorParams: null, path: 'HTML', destructures: [{ remote: 'div', discard: true }, { spread: true }] }]);
+  });
+
+  it('`use` in a whole-file actor { … }', () => {
+    const wrapped = extract(`
+      actor {
+        use document
+        use Svc = "./svc"
+        @get = () -> 1
+      }
+    `);
+    expect(wrapped.ast.fileKind).toBe('singleton');
+    expect(wrapped.ast.dependencies).toEqual(extract(`
+      use document
+      use Svc = "./svc"
+      @get = () -> 1
+    `).ast.dependencies);
+  });
+});
+
+describe('use — in inner scopes, the entry is the file\'s', () => {
+  it('in a nested actor', () => {
+    expect(extract(`
+      inner = actor {
+        use document
+        @get = () -> 1
+      }
+    `).ast.dependencies.map(d => d.path)).toEqual(['document']);
+  });
+
+  it('in a class body', () => {
+    expect(extract(`
+      C = (n Integer) -> *{
+        use document
+        @get = () -> n
+      }
+    `).ast.dependencies.map(d => d.path)).toEqual(['document']);
+  });
+
+  it('in a function body', () => {
+    expect(extract(`
+      @get = {
+        use document
+        return 1
+      }
+    `).ast.dependencies.map(d => d.path)).toEqual(['document']);
+  });
+
+  it('in a conditional', () => {
+    expect(extract(`
+      @get = (n Integer) -> {
+        if n > 0 {
+          use document
+        }
+        return 1
+      }
+    `).ast.dependencies.map(d => d.path)).toEqual(['document']);
+  });
+
+  it('in a `new =` constructor body', () => {
+    expect(extract(`
+      new = *(
+        seed Integer
+      ) -->
+      use document
+      @n = () -> seed
+    `).ast.dependencies.map(d => d.path)).toEqual(['document']);
+  });
+});

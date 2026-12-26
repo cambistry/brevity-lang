@@ -1,4 +1,3 @@
-import { extract } from '../../index.js';
 import { compileSource, expectBehavior } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -11,104 +10,6 @@ import { compileSource, expectBehavior } from '../helpers.js';
 
 // Find the first `Function` AST node whose body references `marker` (so we pick
 // the lambda under test, not the enclosing handler).
-function findFunction(ast, marker) {
-  let found = null;
-  const walk = (n) => {
-    if (found || !n || typeof n !== 'object') return;
-    if (Array.isArray(n)) return n.forEach(walk);
-    if (n.type === 'Function' && JSON.stringify(n.body ?? '').includes(marker)) {
-      found = n;
-      return;
-    }
-    for (const k of Object.keys(n)) if (k !== 'type') walk(n[k]);
-  };
-  walk(ast);
-  return found;
-}
-
-describe('arrow + block lambda — parses and shapes a braced Function body', () => {
-  it('`(e) -> { body }` parses as a block-bodied Function', () => {
-    const { ast } = extract(`
-      @go = () -->
-        run = (e) -> { marka: e }
-        return ok: 1
-      end @go
-    `);
-    const fn = findFunction(ast, 'marka');
-    expect(fn).toBeTruthy();
-    expect(Array.isArray(fn.body)).toBe(true);
-    expect(fn.expr == null).toBe(true);
-    expect(fn.params).toEqual([{ name: 'e', type: null, positional: true }]);
-  });
-
-  it('`e -> { body }` (bare param) parses as a block-bodied Function', () => {
-    const { ast } = extract(`
-      @go = () -->
-        run = e -> { markb: e }
-        return ok: 1
-      end @go
-    `);
-    const fn = findFunction(ast, 'markb');
-    expect(fn).toBeTruthy();
-    expect(Array.isArray(fn.body)).toBe(true);
-    expect(fn.params).toEqual([{ name: 'e', type: null, positional: true }]);
-  });
-
-  it('`(e) -> { body }` yields the same node shape as `(e) { body }`', () => {
-    const arrowFn = findFunction(extract(`
-      @go = () -->
-        run = (e) -> { markd: e }
-        return ok: 1
-      end @go
-    `).ast, 'markd');
-    const plainFn = findFunction(extract(`
-      @go = () -->
-        run = (e) -> { markd: e }
-        return ok: 1
-      end @go
-    `).ast, 'markd');
-    expect(arrowFn).toEqual(plainFn);
-  });
-});
-
-describe('arrow + block lambda — existing forms still parse', () => {
-  it('`(e) -> expr` (arrow, expression body) still parses', () => {
-    expect(() => extract(`
-      @go = () -->
-        run = (e) -> e
-        return ok: 1
-      end @go
-    `)).not.toThrow();
-  });
-
-  it('`e -> expr` (bare param, expression body) still parses', () => {
-    expect(() => extract(`
-      @go = () -->
-        run = e -> e
-        return ok: 1
-      end @go
-    `)).not.toThrow();
-  });
-
-  it('`(e) { body }` (no-arrow block) still parses', () => {
-    expect(() => extract(`
-      @go = () -->
-        run = (e) -> { marke: e }
-        return ok: 1
-      end @go
-    `)).not.toThrow();
-  });
-
-  it('`(e) -> .` silent and `() -> ()` void arrow bodies still parse', () => {
-    expect(() => extract(`
-      @go = () -->
-        a = (e) -> .
-        b = () -> ()
-        return ok: 1
-      end @go
-    `)).not.toThrow();
-  });
-});
 
 describe('arrow + block lambda — compiles end to end', () => {
   it('a block-bodied arrow lambda used as a local function compiles', () => {

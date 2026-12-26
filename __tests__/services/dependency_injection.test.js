@@ -69,14 +69,6 @@ describe('file-level DI — basic compilation', () => {
     `)).not.toThrow();
   });
 
-  it('bare * parses but fails compilation without interface', () => {
-    // Parsing succeeds — compile rejects because no interface is available
-    const { ast } = extract(`
-      use Remote = "/services/remote"
-      @go. = { Remote.ping... }
-    `);
-    expect(() => compile(ast)).toThrow(/has no type/);
-  });
 });
 
 // ─── Outgoing Wire messages ───────────────────────────────────────────────────
@@ -230,51 +222,6 @@ describe('file-level DI — inline constraint checks', () => {
   });
 });
 
-// ─── Dependency extraction ───────────────────────────────────────────────────
-
-describe('file-level DI — dependency extraction', () => {
-  it('extract surfaces inline-constraint dep in iface.params', () => {
-    const { interface: iface } = extract(`
-      use DB = "/services/db" as { lookup (key: Text) -> (value: Text) }
-      @test = () -> 1
-    `);
-    expect(iface.params).toBe('(\n  "/services/db": {\n    lookup (key: Text) -> (value: Text)\n  }\n)');
-  });
-
-  it('extract surfaces bare dep in iface.params', () => {
-    const { interface: iface } = extract(`
-      use DB = "/services/db"
-      @test = () -> 1
-    `);
-    expect(iface.params).toBe('(\n  "/services/db":\n)');
-  });
-
-  it('extract surfaces multiple dependency paths in iface.params', () => {
-    const { interface: iface } = extract(`
-      use DB = "/services/db" as { lookup (key: Text) -> (value: Text) }
-      use Cache = "/services/cache"
-      @test = () -> 1
-    `);
-    expect(iface.params).toBe('(\n  "/services/db": {\n    lookup (key: Text) -> (value: Text)\n  }\n  "/services/cache":\n)');
-  });
-
-  it('a class profile\'s optional params are bracketed, a group of each kind', () => {
-    const { interface: iface } = extract(`
-      use Thing = "./thing" as (n Integer, m Integer = 2, k Integer = 3, a: Integer, b: Text = "x") -> *{ get () -> (value: Integer) }
-      @test = () -> 1
-    `);
-    expect(iface.params).toBe('(\n  "./thing": (Integer, [Integer, Integer], a: Integer, [b: Text]) -> *{\n    get () -> (value: Integer)\n  }\n)');
-  });
-
-  it('a class profile\'s positional entry of a type alone is a param of that type', () => {
-    const { interface: iface } = extract(`
-      use Thing = "./thing" as (Integer, a: Integer) -> *{ get () -> (value: Integer) }
-      @test = () -> 1
-    `);
-    expect(iface.params).toBe('(\n  "./thing": (Integer, a: Integer) -> *{\n    get () -> (value: Integer)\n  }\n)');
-  });
-});
-
 // ─── options.remotes injection ───────────────────────────────────────────────
 
 describe('file-level DI — options.remotes injection', () => {
@@ -290,41 +237,4 @@ describe('file-level DI — options.remotes injection', () => {
     })).not.toThrow();
   });
 
-  it('bare * fails compilation when no interface supplied', () => {
-    const { ast } = extract(`
-      use DB = "/services/db"
-      @go. = { DB.lookup("test") }
-    `);
-    expect(() => compile(ast)).toThrow(/has no type/);
-  });
-
-  it('options.remotes catches undefined method', () => {
-    const { ast } = extract(`
-      use DB = "/services/db"
-      @go. = { DB.missing() }
-    `);
-    expect(() => compile(ast, {
-      remotes: [{ path: '/services/db', service: dbManifest }],
-    })).toThrow(/has no function 'missing'/);
-  });
-
-  it('options.remotes catches wrong arg type', () => {
-    const { ast } = extract(`
-      use DB = "/services/db"
-      @go. = { n Integer = 42; DB.lookup(n) }
-    `);
-    expect(() => compile(ast, {
-      remotes: [{ path: '/services/db', service: dbManifest }],
-    })).toThrow(/don't match|type/i);
-  });
-
-  it('options.remotes catches returning silent call', () => {
-    const { ast } = extract(`
-      use DB = "/services/db" as { ping. () => . }
-      @go = () -> DB.ping.()
-    `);
-    expect(() => compile(ast, {
-      remotes: [{ path: '/services/db', service: { public: { 'ping.': [{ writes: true }] } } }],
-    })).toThrow(/silent/);
-  });
 });

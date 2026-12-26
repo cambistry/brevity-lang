@@ -8,12 +8,20 @@ import { compileAst } from '../../src/compile_ast.js';
 import { show } from '../../src/type_enc.js';
 import { Binding } from '../../src/names.js';
 import { slotTy } from '../../src/shape_holds.js';
+import { collectWarnings } from '../../src/warnings.js';
 
 // The lowered tree of `source`: extracted, then every pass a compile runs before codegen
 // (src/compile_ast.js). Classes stay classes: flattening one into its actor is a target's choice.
 export function compileTree(source, options = {}) {
   const { ast } = extract(source, { remotes: options.remotes });
   return compileAst(ast, options, (tree) => tree);
+}
+
+// An extracted AST compiled as index.js's `compile` compiles it, every pass before codegen run and
+// its warnings collected, but for no target: a test of the front end moved beside its codegen
+// neighbours (`*.front.test.js`) keeps its source and its assertion. It gives the lowered tree.
+export function compile(ast, options = {}) {
+  return collectWarnings(options.warnings, () => compileAst(ast, options, (tree) => tree));
 }
 
 // The function `name` of the actor `actor` (the file's, by default).

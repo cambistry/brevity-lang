@@ -1,5 +1,4 @@
 import { expectBehavior, expectActorBehavior, createActor } from '../helpers.js';
-import { extract } from '../../index.js';
 
 // A type belongs to the actor whose constructor block declares it. Inside that
 // actor it is bare; elsewhere it is reached through `::` on the actor or its
@@ -109,30 +108,6 @@ describe('a type declared in a class', () => {
     );
   });
 
-  it('goes in the class\'s entry in the service document', () => {
-    const { interface: iface } = extract(`
-      term P(Integer)
-      @W = () -> *{
-        term X(Integer)
-        @get = () -> X(1)
-      }
-      @S = actor {
-        term Widget(Text, Text)
-      }
-      Q = () -> *{
-        term Hidden(Integer)
-      }
-    `);
-    expect(iface.service).toEqual({
-      types: { ':P': ['Integer'] },
-      ':S': { types: { ':Widget': ['Text', 'Text'] } },
-      ':W': {
-        public: { $new: [{ re: [':W'], writes: false }] },
-        types: { ':X': ['Integer'] },
-        instance: { public: { get: [{ re: [':W:X'], writes: false }] } },
-      },
-    });
-  });
 });
 
 // Each type is known by its address, so two of one bare name are two types.
