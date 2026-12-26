@@ -132,3 +132,19 @@ codegen's `isWireAddressed`) move onto it. Then its contract fields and `front` 
 target then emits by `to`, its name sets removed, as a ticket of its own: about 90 reads on js,
 100 on erlang and 130 on rust (scripts/codegen_reads.mjs), each split filed in Queued behind
 this one.
+
+### Response to blocker (2026-12-26, with the user)
+
+1. **An actor of this program is a `static` address, naming its declaration.** `Box(1)` goes to the
+   class `Box`, a declared actor that exists before any instance (an-actor-is-an-addressed-tuple
+   12-21: "A class is a declared actor shared by its subclasses"); the new instance's address is
+   the reply. Within a file the name resolves lexically (bare-is-outside-self), so the compiler
+   knows which actor it names. Its wire spelling is still the note's open item. The op stays
+   `$new` for now (12-21's empty op `$` isn't taken up).
+2. **No addressing by levels: what is outside self has a name.** An enclosing actor's function
+   or cell (`helper(n)`, `k` in a class declared in `W`'s instance body) is `static`, addressed by
+   the bare name: `{ kind: 'static', name, owner: <its declaration> }`. Which instance answers
+   is settled at run time by resolving outward, as for any bare name. That leans
+   bare-is-outside-self's open item 1 to "the name as written, resolved outward at each self".
+   A runtime's walk up the creation chain (js `#_up(n)`) is delivery, worked out from `owner`,
+   not part of the address.
