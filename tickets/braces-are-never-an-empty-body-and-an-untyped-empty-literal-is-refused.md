@@ -1,7 +1,7 @@
 ---
 created: 2026-12-26
 ---
-# Braces are never an empty body, and an untyped empty literal is refused
+# Braces should never be an empty body, and an untyped empty literal should be refused
 
 notes/map-and-collection-literals-2026-12-26.md, "Braces" and "How a collection literal is
 typed". Frees `{}` for the Map (`map-type-package`, which depends on this).
