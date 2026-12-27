@@ -86,6 +86,11 @@ Built as the decisions above say (notes/element-content-by-type-2026-12-27.md, o
 - **Page run time** (src/codegen/browser/runtime.js): children read by their tags (they were never
   read: a per-position tag list fell through), a List's items each a node, a List of one by its
   tag; a hole's nodes replaced whole. The page's boot now parses with the services' documents.
+- **Found on the way, fixed:** a handler (`onclick={ … }`) beside a slot whose List a lambda
+  makes: the lambda and the handler's function had one number, so each item came out as the
+  handler's address. A handler's function is now named by its place as a hole's is, and a hole's
+  renaming leaves a lambda's arm alone (src/fn_arms.js). It also fixes `'@0' names both a hole
+  and a function` for `<div onscroll={ … }><p>{{ n }}</p></div>`, on `main`.
 - **Found on the way, fixed:** rust doubled every literal brace of a template's text run with no
   `#{ }` (`a { b }` went out `a {{ b }}`): its `format!` escaping was used without `format!`.
 
@@ -125,6 +130,8 @@ shapes run in WebKit.
 
 | `<ul @n *Integer = 0>{ over(xs) … }</ul>`, an attribute-block element | text | a `<li>` each (WebKit) |
 | `{ if (t == "a") s else t }`, a Text or an element | text | the `<span>`, then `z` (WebKit) |
+| `<ul onclick={ … }>{ over(…) -> <li>…</li> }</ul>` | text | the `<li>`s; a click counted |
+| `<div onscroll={ n <- n + 1 }><p>{{ n }}</p></div>` | `'@0' names both a hole and a function` | compiles |
 
 Not probed: a slot whose string holds its own element's close tag (`<p>{ "</p>" }</p>`), which
 ends at that tag by the decision, as HTML's raw text does.
