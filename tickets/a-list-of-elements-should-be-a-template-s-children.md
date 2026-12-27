@@ -134,6 +134,8 @@ shapes run in WebKit.
 | `{ if (t == "a") s else t }`, a Text or an element | text | the `<span>`, then `z` (WebKit) |
 | `<ul onclick={ … }>{ over(…) -> <li>…</li> }</ul>` | text | the `<li>`s; a click counted |
 | `<div onscroll={ n <- n + 1 }><p>{{ n }}</p></div>` | `'@0' names both a hole and a function` | compiles |
+| `<div>\{{ x }}</div>` (js, erlang, rust) | the text `{{ x }}` | `{`, `x`, `}` |
+| `<div>\{\{ x }}</div>` (js, erlang, rust) | the text `{{ x }}` | the same |
 
 Not probed: a slot whose string holds its own element's close tag (`<p>{ "</p>" }</p>`), which
 ends at that tag by the decision, as HTML's raw text does.
