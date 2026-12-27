@@ -21,11 +21,15 @@ body.append!(list)
 renders `<ul id="list">{ items }</ul>`. With the items made by `li(class:, children: [t])` the
 `ul` is empty.
 
-Want: a List of elements in a child slot gives each as a child, in order; a reactive one
-(`{{ items }}`, a cell holding a List) puts the new list's elements in place of the old.
+Want: a List of DOM nodes in a child slot gives each as a child, in order (Decisions).
 
-Decide (the user's): the form. `{ items }` and `{{ items }}` as for one element (the viewer's
-"Fixed" note: an element-valued `{ expr }` child takes the slot), or another.
+## Decisions (2026-12-27, with the user)
+
+- **The form is `{ items }`,** the element child slot (`{ expr }`, a closure followed live,
+  notes/reactive-reads-2026-12-04.md). A child slot holds children: a List of DOM nodes, each an
+  element or a Text, in order; or one node, an element or a Text. When the closure's reads change,
+  the new children replace the old; one that reads no cell is made once.
+- A slot of any other type is refused at compile time.
 
 Done when: dom tests (`__tests__/html/`) for a List as children, empty and of one; a cell's List
 replaced; and a child slot of a type it can't hold refused at compile time, not rendered as its
