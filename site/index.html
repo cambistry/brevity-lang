@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Brevity board</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <nav id="tabs" aria-label="Columns"></nav>
+  <div id="tools">
+    <input id="filter" type="search" placeholder="Filter" autocomplete="off" aria-label="Filter tickets">
+    <button id="reload" type="button" aria-label="Reload">↻</button>
+  </div>
+</header>
+<main id="columns" aria-live="polite"><p class="status">Loading…</p></main>
+<section id="ticket" hidden>
+  <header>
+    <button id="back" type="button" aria-label="Back">‹</button>
+    <span id="ticket-column"></span>
+    <a id="ticket-source" target="_blank" rel="noopener">source</a>
+  </header>
+  <article id="ticket-body"></article>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>
