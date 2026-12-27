@@ -70,7 +70,8 @@ Built as the decisions above say (notes/element-content-by-type-2026-12-27.md, o
 
 - **Lexer** (src/lexer.js): each element's content is read both ways, as text (`children`) and as
   nodes (`nodes`, `{ expr }` a `slot`), over the same span: the close tag as text finds it.
-  `\{{` writes `{{`.
+  `\{` writes `{`, so a literal `{{` is `\{\{`; `\{{` is a `{` and then a slot (the user,
+  2026-12-27: one may want a literal `{` before a slot).
 - **Parser** (src/parser.js `takesTextOnly`, `domContent`): the element's type from the
   services' documents it's given picks one; text-only elements are marked `textOnly`.
 - **Lifting** (src/extract_passes.js): a slot that reads no cell is a `value` child, made in place
