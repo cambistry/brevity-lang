@@ -36,20 +36,19 @@ Done when: dom tests (`__tests__/html/`) for a List as children, empty and of on
 replaced; and a child slot of a type it can't hold refused at compile time, not rendered as its
 text.
 
-## Blocked
+## Decisions on the form (2026-12-27, with the user)
 
-The form, the user's (asked 2026-12-27). The decision above, `{ items }`, meets
-notes/scoped-styles-2026-11-09.md "Decided (2026-11-10), element content only": in content a lone
-`{`/`}` is literal text (CSS and prose braces need no escape), `{{ expr }}` is the closure child,
-and single-brace `{ }` is a whole field only (`class={ … }`). So `<ul>{ items }</ul>` is the text
-`{ items }` by that rule. Options:
+Supersedes, for element content, notes/scoped-styles-2026-11-09.md "Decided (2026-11-10)": its
+"a lone `{` or `}` in content is literal text".
 
-1. `<ul children={ items }></ul>`: `children` is the constructor's field (`li(children: [t])`),
-   a whole field takes `{ }`. Leaning this way. Content beside it refused.
-2. `<ul>{{ items }}</ul>`: the existing child hole, a List as well as one node; it's the
-   reactive form, which the user called pointless for a value that doesn't change.
-3. Revisit the 2026-11-10 rule: `{ expr }` a child in content again, CSS braces `\{`.
-
-Nothing built yet. Next: the parser's element attribute `children={ … }` (or the chosen form),
-the runtime's child slot taking a List of nodes (src/codegen/browser/runtime.js, the element
-subscription reply), its compile-time type check, and dom tests.
+- **`{ expr }` is a child slot in element content and in the `children` field** alike:
+  `<ul>{ items }</ul>` and `<ul children={ items }></ul>`. Its value: one DOM node (an element or a
+  Text) or a List of them. A closure, followed live as any `{ }` is; one that reads no cell is
+  made once.
+- **`{{ expr }}` stays text interpolation** (reactive, notes/live-text-holes-2026-12-05.md); `#{ }`
+  the snapshot splice.
+- **A literal `{` in content is written `\{`** (the escape already there, `xmlTextPiece`); a lone
+  `}` stays literal.
+- **Default taken, the user to confirm:** `<style>` and `<script>` are raw-text elements, as in
+  HTML: a lone brace in them stays literal (CSS reads as CSS), `{{ }}` still live there.
+- `children={ … }` beside content is refused.
