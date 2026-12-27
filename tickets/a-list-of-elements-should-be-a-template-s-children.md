@@ -123,6 +123,8 @@ shapes run in WebKit.
 | `div(children: [1])` | compiles | refused, `List[Text \| HTML::Element]` |
 | `textarea(children: ["x"])` / `textarea(children: "x")` | ok / refused | refused / ok |
 
-Not probed: a slot in an attribute-block element (`<div @x …>`), whose content goes through
-`liftReactiveElements`; a slot's value of a union of Text and element (the run time takes an
-element by its address).
+| `<ul @n *Integer = 0>{ over(xs) … }</ul>`, an attribute-block element | text | a `<li>` each (WebKit) |
+| `{ if (t == "a") s else t }`, a Text or an element | text | the `<span>`, then `z` (WebKit) |
+
+Not probed: a slot whose string holds its own element's close tag (`<p>{ "</p>" }</p>`), which
+ends at that tag by the decision, as HTML's raw text does.
