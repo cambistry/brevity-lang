@@ -34,3 +34,21 @@ Want: a List of DOM nodes in a child slot gives each as a child, in order (Decis
 Done when: dom tests (`__tests__/html/`) for a List as children, empty and of one; a cell's List
 replaced; and a child slot of a type it can't hold refused at compile time, not rendered as its
 text.
+
+## Blocked
+
+The form, the user's (asked 2026-12-27). The decision above, `{ items }`, meets
+notes/scoped-styles-2026-11-09.md "Decided (2026-11-10), element content only": in content a lone
+`{`/`}` is literal text (CSS and prose braces need no escape), `{{ expr }}` is the closure child,
+and single-brace `{ }` is a whole field only (`class={ … }`). So `<ul>{ items }</ul>` is the text
+`{ items }` by that rule. Options:
+
+1. `<ul children={ items }></ul>`: `children` is the constructor's field (`li(children: [t])`),
+   a whole field takes `{ }`. Leaning this way. Content beside it refused.
+2. `<ul>{{ items }}</ul>`: the existing child hole, a List as well as one node; it's the
+   reactive form, which the user called pointless for a value that doesn't change.
+3. Revisit the 2026-11-10 rule: `{ expr }` a child in content again, CSS braces `\{`.
+
+Nothing built yet. Next: the parser's element attribute `children={ … }` (or the chosen form),
+the runtime's child slot taking a List of nodes (src/codegen/browser/runtime.js, the element
+subscription reply), its compile-time type check, and dom tests.
