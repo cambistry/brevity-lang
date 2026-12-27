@@ -37,17 +37,28 @@ text.
 
 ## Decisions on the form (2026-12-27, with the user)
 
-Supersedes, for element content, notes/scoped-styles-2026-11-09.md "Decided (2026-11-10)": its
-"a lone `{` or `}` in content is literal text".
+Supersedes, for element content, notes/scoped-styles-2026-11-09.md "Decided (2026-11-10)" (a
+lone `{` in content is literal text) and the earlier drafts of this section.
 
-- **`{ expr }` is a child slot in element content and in the `children` field** alike:
-  `<ul>{ items }</ul>` and `<ul children={ items }></ul>`. Its value: one DOM node (an element or a
-  Text) or a List of them. A closure, followed live as any `{ }` is; one that reads no cell is
-  made once.
-- **`{{ expr }}` stays text interpolation** (reactive, notes/live-text-holes-2026-12-05.md); `#{ }`
-  the snapshot splice.
-- **A literal `{` in content is written `\{`** (the escape already there, `xmlTextPiece`); a lone
-  `}` stays literal.
-- **Default taken, the user to confirm:** `<style>` and `<script>` are raw-text elements, as in
-  HTML: a lone brace in them stays literal (CSS reads as CSS), `{{ }}` still live there.
-- `children={ … }` beside content is refused.
+- **An element's content takes its form from its children slot's type** (the service's manifest),
+  a language rule, not a list of tags.
+- **Text-only elements** (HTML's raw and escapable raw text: `style`, `script`, `textarea`,
+  `title`) take their content as **one Text**, not a List: a Text, or a live Text's address. A
+  list can't be passed there, so the service subscribes to the field whole and replaces it whole.
+  The articulation into runs and holes is the calling actor's: to it the content is a piece of
+  text, by text's rules: `{{ }}` a live hole, `#{ }` a snapshot, a lone brace literal. CSS reads
+  as CSS.
+- **Mixed elements** (`div`, `p`, `pre`, `code`, …) take a **List of nodes**. In their content
+  `{ expr }` is a node slot: a Text, an element, or a List of them, made once where the element
+  is built unless it reads a cell (then followed live). A literal `{` is `\{`. A run with `{{ }}`
+  in it is one live Text child; an element in `{{ }}` is refused (not a Text).
+- So `<ul>{ over @lines, line -> <li>{ line }</li> }</ul>` builds a list in a template: the slot
+  reads `line`, a param, in place.
+
+Consequences, to build or file:
+- The manifest's mixed `children: List[Anything]` is tightened to a List of nodes (Text or an
+  element); a child of another type is refused at compile time.
+- A quoted attribute with `{{ }}` is one Text too: its parts are joined by the HTML run time today
+  (`applyDomAttributes`), which should be the caller's. Filed as a follow-up, not this ticket.
+- Open, the user's: the text-only field's name (`children` holding one Text, or `text`). Default
+  taken: `children`.
