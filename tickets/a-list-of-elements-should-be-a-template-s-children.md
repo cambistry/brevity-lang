@@ -62,3 +62,67 @@ Consequences, to build or file:
   (`applyDomAttributes`), which should be the caller's. Filed as a follow-up, not this ticket.
 - Open, the user's: the text-only field's name (`children` holding one Text, or `text`). Default
   taken: `children`.
+
+## Done
+
+Built as the decisions above say (notes/element-content-by-type-2026-12-27.md, on the branch).
+
+- **Lexer** (src/lexer.js): each element's content is read both ways, as text (`children`) and as
+  nodes (`nodes`, `{ expr }` a `slot`), over the same span: the close tag as text finds it.
+  `\{{` writes `{{`.
+- **Parser** (src/parser.js `takesTextOnly`, `domContent`): the element's type from the
+  services' documents it's given picks one; text-only elements are marked `textOnly`.
+- **Lifting** (src/extract_passes.js): a slot that reads no cell is a `value` child, made in place
+  (an element thunk named in one is its element, as `{{ }}` had it); one that reads a cell is a
+  hole (`slotHole`). A text-only element's content with a hole that reads a cell is one hole
+  replying the whole text; with none, its holes are made once (`strinterp`).
+- **Checks** (src/validate.js): a slot's value against its element's children type
+  (`checkNodeSlots`); a hole from `{{ }}` holding an element or a List refused (`checkTextHoles`);
+  a text-only element read without its document refused. The manifest
+  (src/codegen/browser/dom_documents.js): a TextElement's children are `Text`, a mixed element's
+  `List[Text | Element]`.
+- **Codegen**, all three: a `value` child; a text-only element's `children` one value. Its tag per
+  position is the value's type (src/codegen/dom_new_ty.js `tagOf`, typeTag), decided once.
+- **Page run time** (src/codegen/browser/runtime.js): children read by their tags (they were never
+  read: a per-position tag list fell through), a List's items each a node, a List of one by its
+  tag; a hole's nodes replaced whole. The page's boot now parses with the services' documents.
+- **Found on the way, fixed:** rust doubled every literal brace of a template's text run with no
+  `#{ }` (`a { b }` went out `a {{ b }}`): its `format!` escaping was used without `format!`.
+
+Tests: `__tests__/xml/node_slots.test.js` (every target: a Text from a param, a List, a call, an
+escape), `__tests__/html/node_slots.dom.test.js` (a page: a List made in a function, element and
+Text slots, a live List replaced whole, a live `<style>`; refusals),
+`__tests__/xml/text_interpolation.front.test.js` (the content rule), and the existing tests moved
+to the rule (`<style>` one Text, `textarea(children: "x")`, `div(children: [1])` refused,
+`{ #badge() }`, `{ para }`).
+
+Filed: `a-live-attribute-s-text-is-joined-by-its-maker` (top of To Do), the attribute half.
+
+**For the user to confirm (a rule this model makes):** a text-only element whose live text reads
+a name local to where it's made, or splices a cell with `#{ }`, is refused: rebuilt whole in one
+hole, it reads only its actor's state, as a live string does. `main` compiles
+`@f = (t Text) -> <style>a { color: {{ c }}; x: #{t} }</style>` (each piece its own Text node).
+
+### Probed
+
+Compiled on js, erlang and rust, `main` beside the branch (the same on all three); the page
+shapes run in WebKit.
+
+| Shape | `main` | branch |
+|---|---|---|
+| `<ul>{ over(xs) (x Text) -> <li>{ x }</li> }</ul>` in a function | compiles, renders `{ over… }` as text | a `<li>` each |
+| the same reading a cell, at file level | `'x' is not defined` | live; three items, then one |
+| in a class's function | text | a `<li>` each (WebKit) |
+| `ps = over(…) -> <p>{ x }</p>`, then `<div>{ ps }</div>` (a lambda's List) | text | the `<p>`s (WebKit) |
+| `<style>a { color: {{ c }}; }</style>`, `c` a cell, file level | live | live, replaced whole |
+| `(t Text) -> <style>… {{ t }} …</style>` | `'t' is not defined` | made once (WebKit: `teal`) |
+| `(t Text) -> <style>{{ c }} … #{t}</style>` | compiles | refused (above: the user's) |
+| `<p>a { b } c</p>`, prose braces | text | `'b' is not defined` (the rule: `\{`) |
+| `<div>{{ #badge() }}</div>`, an element | the `<span>` | refused: `{ #badge() }` |
+| `(k Integer) -> <div>{ k }</div>` | text `{ k }` | refused: `{{ k }}` |
+| `div(children: [1])` | compiles | refused, `List[Text \| HTML::Element]` |
+| `textarea(children: ["x"])` / `textarea(children: "x")` | ok / refused | refused / ok |
+
+Not probed: a slot in an attribute-block element (`<div @x …>`), whose content goes through
+`liftReactiveElements`; a slot's value of a union of Text and element (the run time takes an
+element by its address).
