@@ -1,5 +1,5 @@
-# The board's read-only page (site/), on GitHub Pages. It reads the `kanban` branch live, so
-# only a change to the page itself deploys.
+# The site/ folder on GitHub Pages: the board's read-only page is site/board-js/, served at
+# /brevity-lang/board-js/. It reads the `kanban` branch live, so only a change to a page deploys.
 name: Board page
 on:
   push:

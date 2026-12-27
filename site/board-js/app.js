@@ -40,8 +40,9 @@ async function load() {
   statusOf = new Map(columns.flatMap(c => c.cards.map(s => [s, c.status])));
   render();
   const { status, slug } = parseHash();
-  show(Math.max(0, columns.findIndex(c => c.status === status)), false);
+  // The ticket opens first, so placing the board under it leaves its address as it is.
   if (slug) openTicket(slug);
+  show(Math.max(0, columns.findIndex(c => c.status === status)), false);
 }
 
 // ---- The board ----
@@ -240,8 +241,21 @@ addEventListener('hashchange', () => {
 });
 
 $('#back').onclick = () => {
-  if (fromBoard) history.back();
-  else location.hash = columns[current]?.status ?? DEFAULT;
+  const column = `#${columns[current]?.status ?? DEFAULT}`;
+  if (!fromBoard) {
+    history.replaceState(null, '', column);
+    closeTicket();
+    return;
+  }
+  const at = location.hash;
+  history.back();
+  // Should going back move nowhere, the ticket closes here.
+  setTimeout(() => {
+    if (sheet.hidden || location.hash !== at) return;
+    fromBoard = false;
+    history.replaceState(null, '', column);
+    closeTicket();
+  }, 400);
 };
 
 filter.addEventListener('input', applyFilter);
