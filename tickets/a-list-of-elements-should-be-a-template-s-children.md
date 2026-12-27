@@ -1,5 +1,6 @@
 ---
 created: 2026-12-27
+blocked: design
 ---
 # A List of elements should be a template's children
 
