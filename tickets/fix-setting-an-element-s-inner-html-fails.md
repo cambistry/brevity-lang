@@ -1,5 +1,6 @@
 ---
 created: 2026-12-27
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-setting-an-element-s-inner-html-fails
 ---
 # Fix: setting an element's `inner_html` fails, in a function and at file level
 
