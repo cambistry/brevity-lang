@@ -164,11 +164,8 @@ Before readying again:
 
 Not checked in this review: overloaded functions, `sub` callbacks at run time.
 
-## Blocked
+## Decided (the user, 2026-12-28)
 
-On item 3 of the send-back, a language rule, asked in chat (2026-12-28): what a body ending on a
-launch (`b.b!()...`, a writer launched last) gives, and what a lone `if` whose branch ends on a
-silent call gives. Leaning: both reply nothing, so each is a silent tail, refused as one
-(`name it '@go.'`).
-
-Done: nothing since the send-back. Next: items 1–4 of the send-back, item 3 as answered.
+Item 3 of the send-back: a body ending on a launch (`b.b!()...`, a writer launched last) and a
+lone `if` whose branch ends on a silent call both reply nothing, so each is a silent tail, refused
+as one (`name it '@go.'`). Written into notes/a-silent-tail-2026-12-28.md with the work.
