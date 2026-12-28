@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-list-of-elements-should-be-a-template-s-children
+commit: https://github.com/cambistry/brevity-lang/commit/4b4647869809195f50c0dbad2937fd9db9bc9b4e
 ---
 # A List of elements should be a template's children
 
