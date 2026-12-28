@@ -7,8 +7,9 @@
 //       { kind: 'self', name: 'class' }      `class(args)`: self's class, whatever it is at run time
 //       { kind: 'static', actor }            an actor of this program, by its declaration: a class
 //                                            constructed (`Box(1)`), a singleton called on
-//       { kind: 'static', name, owner }      a function of an actor this one is declared in, by its
-//                                            bare name; `owner` the actor declaring it (null: the file)
+//       { kind: 'static', name, owner }      a function or cell of an actor this one is declared in,
+//                                            by its bare name; `owner` the actor declaring it (null:
+//                                            the file). Its cell's read and write carry it too.
 //       { kind: 'static', wire, dep }        an address of another program, written out whole: a
 //                                            dependency constructed or a member it destructures
 //       { kind: 'value', name?, path }       an address held in a value: a param, a local, a cell, a
@@ -41,6 +42,13 @@ export function lowerCallAddresses(ast) {
   const entryOf = new Map();
   for (const d of deps) for (const e of d.destructures || []) entryOf.set(e, d);
   const actors = new Map((ast.actors || []).filter(a => a.name).map(a => [a.name, a]));
+  // A class made of constructor clauses (`Box << (t Text) -> *{ … }`, `Box = Function()` and its
+  // clauses), by its name: the file's functions that define an actor.
+  const clauses = new Set((ast.actors || []).filter(a => !a.name).flatMap(a => (a.functions || []).filter(f => f.actorDef).map(f => f.name)));
+  // A constructor coercion (`Coerced = Raw as (a: Integer) -> *{ … }`), by its name: the
+  // dependency it constructs.
+  const coerced = new Map((ast.actors || []).flatMap(a => (a.constructorBody || [])
+    .filter(s => s.type === 'ServiceCoercion' && s.constructorParams).map(s => [s.name, s.ref?.name ?? s.ref])));
   // A singleton's class, by the cell that holds it.
   const singletons = new Map((ast.actors || []).filter(a => a.singletonOf).map(a => [a.singletonOf, a.name]));
 
@@ -69,6 +77,12 @@ export function lowerCallAddresses(ast) {
     if (call.inheritedCall) return { to: { kind: 'self' }, op: label };
     if (call.callee.written === CLASS_SELF || (name === CLASS_SELF && (!b?.decl || isActorDecl(b.decl)))) return { to: { kind: 'self', name: CLASS_SELF }, op: '$new' };
     if (b?.kind === 'namespace' || (isBuiltin(name) && !b?.decl)) return null;
+    if (coerced.has(name) && (!b || b.decl?.type === 'ServiceCoercion')) {
+      const dep = coerced.get(name);
+      return { to: { kind: 'static', wire: depAddress(dep), dep }, op: '$new' };
+    }
+    // A class of constructor clauses binds as its constructor: `$new` to the class.
+    if (b?.kind === 'function' && b.decl?.type === 'FunctionDecl' && clauses.has(name)) return { to: { kind: 'static', actor: name }, op: '$new' };
     if (b?.kind === 'function') return b.decl?.type === 'FunctionDecl' ? { to: { kind: 'self' }, op: label } : { to: { kind: 'value', name, path: [] } };
     if (b?.kind === 'class') return isActorDecl(b.decl) ? { to: { kind: 'static', actor: b.decl.name }, op: '$new' } : null;
     if (b?.decl?.type === 'Dependency' || (b && entryOf.has(b.decl)) || (!b && depNamed.has(name))) return remote(call, name, b?.decl);
@@ -108,6 +122,10 @@ export function lowerCallAddresses(ast) {
     for (const [k, v] of Object.entries(node)) if (k !== 'to' && k !== 'loc' && v && typeof v === 'object') walk(v, actor, seen);
     if (node.type === 'FunctionCallExpr') lower(node, actor);
     if (node.type === 'DotCallExpr') lowerMember(node);
+    // A read or a write of an enclosing actor's cell, by its bare name and its owner, as its
+    // function's call is (src/outer_reads.js marks them); one a class block's base holds is its base's.
+    const read = (node.type === 'Identifier' || node.type === 'RefRead') && node.outer === true;
+    if ((read || node.type === 'OuterSet') && !node.outerBase && !node.outerSelf) node.to = { kind: 'static', name: node.name, owner: node.outerClass ?? null };
   };
   for (const actor of ast.actors || []) walk(actor, actor, new Set());
 }

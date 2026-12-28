@@ -14,6 +14,7 @@ import {
   collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
   jsOne, genDestructureSource, snapshotCaptures, genOneHeld, ownConstruction,
+  outsideOrBase, levelOf, isRemoteNew, remoteNewTo,
 } from './expressions.js';
 import { declaredBind } from '../../ast.js';
 
@@ -34,16 +35,16 @@ export function genSubscribeCall(ctx, expr) {
   // A protected cell of our own, by its bare name, is a self-subscribe too.
   const ownCell = (name) => (ctx.currentActor?.stateVarDecls || []).some(d => d.name === name)
     && !(ctx.currentActor?.initParams || []).some(p => p.name === name);
-  const isSelfTarget = !target?.outer && (target?.type === 'Identifier' &&
+  const isSelfTarget = !outsideOrBase(target) && (target?.type === 'Identifier' &&
     (target.name.startsWith('@') || target.name.startsWith('#') || ownCell(target.name)))
     || (target?.type === 'RefRead' && ownCell(target.name));
   // Cell-handle subscribe: target is a bare identifier naming a state var
   // that holds a `{host, cell}` handle (passed in from a constructor whose
   // arg was a public @-cell of the host). Selector and routing target are
   // both read from the handle at runtime.
-  const isCellHandleTarget = !isSelfTarget && !target?.outer && target?.type === 'Identifier' &&
+  const isCellHandleTarget = !isSelfTarget && !outsideOrBase(target) && target?.type === 'Identifier' &&
     ctx.stateVarNames?.has(target.name);
-  const isOuterTarget = (target?.type === 'Identifier' || target?.type === 'RefRead') && !!target.outer;
+  const isOuterTarget = (target?.type === 'Identifier' || target?.type === 'RefRead') && outsideOrBase(target);
   if (!isSelfTarget && !isCellHandleTarget && !isOuterTarget &&
       (target?.type !== 'DotAccessExpr' || target.object?.type !== 'Identifier')) {
     throw new Error('subscribe: target must be self (@name / #name), a cell-handle param, or <remoteOrChild>.<field>');
@@ -105,9 +106,9 @@ export function genSubscribeCall(ctx, expr) {
   // A cell of an actor this one is declared in (src/outer_reads.js): `$sub` to
   // it there, from inside, as a write or a call to it goes. That actor replies with
   // its value now and on each write, to our pending entry.
-  if ((target?.type === 'Identifier' || target?.type === 'RefRead') && target.outer) {
+  if ((target?.type === 'Identifier' || target?.type === 'RefRead') && outsideOrBase(target)) {
     return `{${pendingSetup}
-          const _owner = this.#chain[${target.outerLevel ?? 1} - 1];
+          const _owner = this.#chain[${levelOf(ctx, target)} - 1];
           queueMicrotask(() => _owner._receive({ id: _sub_id, ${opField}, to: ${JSON.stringify(':' + wireLabel(target.name))}, fr: '__inner', _route: (msg) => this._receive(msg) }));
         }`;
   }
@@ -248,7 +249,7 @@ export function hasBlockBodies(ifExpr) {
 function destructureSource(ctx, s) {
   const src = s.source;
   const awaited = () => ({ code: `BvObject.pack(await ${genExpr(ctx, src)})`, slots: null });
-  if (src.type === 'FunctionCallExpr' && src.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(src.callee.name)) return awaited();
+  if (src.type === 'FunctionCallExpr' && src.to?.dep !== undefined && src.op !== '$new') return awaited();
   // An own call's reply of known shape is read as its values (genDestructureSource).
   if (CALL_LIKE.has(src.type) || src.type === 'ObjectConstructor') return genDestructureSource(ctx, s);
   // An \`if\` whose value is a tuple, made once.
@@ -690,11 +691,7 @@ export function findAsClauseMatch(ctx, targetType, actorName) {
 // Detect: name = Dep(args) where Dep is a declared dependency. The construction
 // must emit `new` and bind the result address to a function-local var.
 function isDepConstructorCall(ctx, s) {
-  if (s.value?.type !== 'FunctionCallExpr' || s.value.callee?.type !== 'Identifier') return false;
-  const name = s.value.callee.name;
-  if (!ctx.dependencyNames.has(name)) return false;
-  if (ctx.destructuredMembers?.has(name)) return false;
-  return true;
+  return s.value?.callee?.type === 'Identifier' && isRemoteNew(s.value);
 }
 
 // Emit a function-local dep construction:
@@ -702,20 +699,13 @@ function isDepConstructorCall(ctx, s) {
 // Tracks t in ctx.localInstanceVars so subsequent t.method() calls in this
 // body route via `this.#send(op, t)` instead of `this.#send(op, this.#t)`.
 function genDepConstructorAssign(ctx, s, emitBinding) {
-  const calleeName = s.value.callee.name;
-  const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   ctx.localInstanceVars.add(s.name);
-  const toExpr = s.value.viaInstance
-    ? `_addr_unbracket(${genExpr(ctx, AST.identifier(s.value.viaInstance))}) + ${JSON.stringify(':' + s.value.viaSelector)}`
-    : JSON.stringify(targetName);
-  return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, toExpr, s.value)}`);
+  return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, remoteNewTo(ctx, s.value), s.value)}`);
 }
 
 function genDepConstructorAsAssign(ctx, s, emitBinding) {
-  const calleeName = s.value.callee.name;
-  const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   const tmpRef = `_ref_${s.name}`;
-  const newLine = `const ${tmpRef} = await ${genSendNew(ctx, s.value.args, JSON.stringify(targetName), s.value)};`;
+  const newLine = `const ${tmpRef} = await ${genSendNew(ctx, s.value.args, remoteNewTo(ctx, s.value), s.value)};`;
   const asLine = emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(bindTy(s), ctx.depAliases))}], "$as"], ${tmpRef}${sendTail(s, "[['Type']]")}))[0]`);
   return `\n        ${newLine}${asLine}`;
 }

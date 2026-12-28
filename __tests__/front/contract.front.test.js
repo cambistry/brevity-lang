@@ -95,6 +95,11 @@ describe("the tree's contract", () => {
     'FunctionCallExpr.op': [call, set('op', 'other')],
     'DotCallExpr.to': [member, set('to', { kind: 'static', actor: 'Other' })],
     'DotCallExpr.op': [member, set('op', 'other')],
+    'Address.wire': [{ type: 'DotCallExpr', method: 'm', to: { kind: 'static', wire: 'Svc s' } }, (n) => { n.to = { ...n.to, wire: 'Svc t' }; }],
+    'Address.held': [{ type: 'DotCallExpr', method: 'm', to: { kind: 'value', name: 'p', path: [] } }, (n) => { n.to = { ...n.to, held: true }; }],
+    'Identifier.to': [{ type: 'Identifier', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
+    'RefRead.to': [{ type: 'RefRead', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
+    'OuterSet.to': [{ type: 'OuterSet', name: 'k' }, set('to', { kind: 'static', name: 'k', owner: 'Other' })],
   };
 
   it('has a change for each field, to show the printer shows it', () => {

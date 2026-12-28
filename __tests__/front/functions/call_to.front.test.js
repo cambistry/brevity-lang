@@ -5,6 +5,20 @@ import { compileTree, functionIn, printContract } from '../helpers.js';
 // What is outside self has a name: an actor of this program by its declaration, an enclosing
 // actor's function by its bare name; an own function's call, and `class`, are self's.
 
+// The reads and writes of an enclosing actor's cells in `body`, in source order, by their contract.
+const outsideIn = (body) => {
+  const out = [];
+  const walk = (n, seen = new Set()) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(x => walk(x, seen)); return; }
+    if (['Identifier', 'RefRead', 'OuterSet'].includes(n.type) && n.to) out.push(n);
+    for (const [k, v] of Object.entries(n)) if (!['to', 'loc', 'binding'].includes(k)) walk(v, seen);
+  };
+  walk(body);
+  return out.map(printContract);
+};
+
 // The calls in `body`, in source order, each printed by its contract.
 const callsIn = (body) => {
   const out = [];
@@ -31,15 +45,31 @@ describe("a call of this program's own", () => {
       @twice = { return @get() * 2 }
       @copy = { return class(n) }
     }
+    Pair = (n Integer) -> *{
+      @get = { return n }
+    }
+    Pair << (t Text) -> *{
+      @get = { return 0 }
+    }
+    Shape = Function()
+    Shape << (side Integer) -> *{
+      @area = { return side * side }
+    }
     @W = () -> *{
       k Integer = 100
       @f = { return k }
       In = () -> *{
         @r = { return @f() + helper(1) }
+        @s! = {
+          total <- total + k
+          return k
+        }
       }
     }
     @go = (k Actor) -> {
       b Box = Box(1)
+      p = Pair("a")
+      s = Shape(3)
       g = (x Integer) -> x + 1
       h = &helper
       return b.get(), Counter.inc(), g(2), helper(3), k(4), h(5)
@@ -51,9 +81,11 @@ describe("a call of this program's own", () => {
     expect(callsIn(functionIn(tree, '@copy', 'Box').body)).toEqual(['Box() to self class op $new']);
   });
 
-  it('is static to an actor of this program, by its declaration: a class constructed, a singleton called on; a value held, a function reference too', () => {
+  it('is static to an actor of this program, by its declaration: a class constructed (one with constructor clauses too), a singleton called on; a value held, a function reference too', () => {
     expect(callsIn(functionIn(tree, '@go').body)).toEqual([
       'Box() to static Box op $new',
+      'Pair() to static Pair op $new',
+      'Shape() to static Shape op $new',
       '.get() to value b op get',
       '.inc() to static Counter_singleton op inc',
       'g() to value g replies 1',
@@ -66,6 +98,15 @@ describe("a call of this program's own", () => {
   it("is static to an enclosing actor's function, by its bare name and the actor declaring it", () => {
     expect(callsIn(functionIn(tree, '@r', 'In').body)).toEqual(['@f() to static @f in W__pub op f', 'helper() to static helper in (file) op ~helper']);
   });
+
+  it("is static to an enclosing actor's cell, read or written, by its bare name and the actor declaring it", () => {
+    expect(outsideIn(functionIn(tree, '@s!', 'In').body)).toEqual([
+      'total <- to static total in (file)',
+      'total to static total in (file)',
+      'k to static k in W__pub',
+      'k to static k in W__pub',
+    ]);
+  });
 });
 
 describe("a call of another program's", () => {
@@ -76,19 +117,24 @@ describe("a call of another program's", () => {
       instance: { public: { get: [{ re: ['Integer'], writes: false }] } },
     },
   };
-  const remotes = [{ path: './svc', service: DOC }];
+  const RAW = { public: { get: [{ re: ['Integer'], writes: false }] } };
+  const remotes = [{ path: './svc', service: DOC }, { path: './raw', service: RAW }];
   const tree = compileTree(`
     use Svc = "./svc"
     use :Counter = "./svc"
+    use Raw = "./raw"
+    Coerced = Raw as (a: Integer) -> *{ get () -> (value: Integer) }
     @go = {
       c Counter = Counter(1)
+      r = Coerced(a: 5)
       return Svc.get(), c.get()
     }
   `, { remotes });
 
-  it('is static to its address, written out whole; an instance of its class is a value', () => {
+  it('is static to its address, written out whole: a coercion of a dependency, to the dependency; an instance of its class is a value', () => {
     expect(callsIn(functionIn(tree, '@go').body)).toEqual([
       'Counter() to static ./svc:Counter op $new',
+      'Coerced() to static ./raw op $new',
       '.get() to static ./svc op get',
       '.get() to value c op get',
     ]);

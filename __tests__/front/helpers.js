@@ -63,6 +63,11 @@ export function printContract(node) {
     // A member call: the address it is sent to, and its op.
     case 'DotCallExpr':
       return `.${node.method}()${sentTo(node)}`;
+    // A read or write of an enclosing actor's cell: the address it is sent to.
+    case 'Identifier': case 'RefRead':
+      return `${node.name}${sentTo(node)}`;
+    case 'OuterSet':
+      return `${node.name} <-${sentTo(node)}`;
     // A reference to a function: its name, what it reaches, the read that gives it a value, and
     // what it replies.
     case 'FnRef':

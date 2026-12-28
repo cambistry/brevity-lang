@@ -403,6 +403,12 @@ function erlEachCall(ctx, fnExpr, to, args, tys) {
 // any subscription the function answers (bv_outside_ans_), which is put back after.
 const ONCE_WRAPPING = new Set();
 
+// The actor a construction builds: its callee's, but for `class(…)` (its `to` is self's class),
+// the actor being generated, since an inherited function is generated into each subclass.
+function builtClass(ctx, call) {
+  return call.to?.kind === 'self' && call.to.name === 'class' && ctx.childActorName ? ctx.childActorName : call.callee.name;
+}
+
 function genExpr(ctx, expr, typeEnv, sCtx) {
   if (expr?.onceRead && !ONCE_WRAPPING.has(expr)) {
     ONCE_WRAPPING.add(expr);
@@ -762,7 +768,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
       }
       // Spawn-needing actor used in expression position (e.g. inside a list
       // literal): emit spawn + init_at and return the new actor id.
-      const cName = expr.callee.name;
+      const cName = builtClass(ctx, expr);
       if (ctx.actorInfo?.has(cName)) {
         const childActor = ctx.actorInfo.get(cName)?.actor;
         const needsSpawnHere = !!childActor;
@@ -2537,6 +2543,7 @@ function genFnWhileStatement(ctx, node, genInner, prefix) {
 }
 
 export {
+  builtClass,
   erlActorSet,
   erlSendVars,
   erlSetTarget,

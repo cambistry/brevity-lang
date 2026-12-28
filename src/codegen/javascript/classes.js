@@ -29,6 +29,7 @@ import {
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
   genPackedReturn, genCellNotify, jsSlotTag, jsTyOf,
   genSendNew, jsIdent, ssaResolve, ownAddress,
+  isRemoteNew, remoteNewTo,
 } from './expressions.js';
 import {
   genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genStatementIf, genActorFieldSet,
@@ -768,7 +769,6 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   // they're partitioned out and tracked separately.
   const allCoercions = (mergedActor.constructorBody || []).filter(s => s.type === 'ServiceCoercion');
   const serviceCoercions = allCoercions.filter(s => !s.constructorParams);
-  const constructorCoercions = allCoercions.filter(s => s.constructorParams);
   // Constructor params are also state — accessible from handlers
   const allStateNames = [
     ...stateVarDecls.map(v => v.name),
@@ -777,16 +777,6 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   ];
   ctx.stateVarNames = new Set(allStateNames);
   ctx.remoteInstanceVars = new Set();
-  // Constructor coercions: alias name → the underlying dep's wire address. The alias is
-  // treated as a dep at codegen time so `t = Coerced(args)` enters the same
-  // construction path as `t = Thing(args)`, but `new` is addressed to the
-  // underlying dep.
-  ctx.constructorCoercions = new Map(ctx.depWireTargets || []);
-  for (const c of constructorCoercions) {
-    const underlying = c.ref?.name || c.ref;
-    ctx.constructorCoercions.set(c.name, ctx.depAddress(underlying));
-    ctx.dependencyNames.add(c.name);
-  }
   const VALUE_TYPES = new Set(['Text', 'Integer', 'Decimal', 'Float', 'Boolean', 'Anything']);
   // A cell set from a call is stored from the block's local the call was bound to
   // (src/as_check.js): the cell is what it holds.
@@ -799,9 +789,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   for (const s0 of initBody) {
     if (s0.type !== 'StateAssign') continue;
     const s = { ...s0, value: valueOf(s0) };
-    if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name)) {
-      ctx.remoteInstanceVars.add(s.name);
-    }
+    if (isRemoteNew(s.value)) ctx.remoteInstanceVars.add(s.name);
     if (s.value?.type === 'DotCallExpr') {
       if (s.isRef) {
         ctx.remoteInstanceVars.add(s.name);
@@ -914,13 +902,12 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   }
   function genOneInitLineCore(s) {
     if (s.value?.deferredConstruct) return `    this.#${stateKey(s.name)} = ${spawned(genExpr(ctx, s.value))};`;
-    if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name)) {
-      const calleeName = s.value.callee.name;
-      const targetName = ctx.constructorCoercions.get(calleeName) || ctx.depAddress(calleeName);
+    // A cell set from a construction sent to another program (src/call_to.js).
+    if (isRemoteNew(s.value)) {
       ctx.remoteInstanceVars.add(s.name);
       const local = `_new_${awaitingNew.size}_${stateKey(s.name).replace(/\W/g, '_')}`;
       awaitingNew.set(s.name, local);
-      return `    const ${local} = ${genSendNew(ctx, s.value.args, JSON.stringify(targetName), s.value)}.then(addr => { this.#${stateKey(s.name)} = addr; });`;
+      return `    const ${local} = ${genSendNew(ctx, s.value.args, remoteNewTo(ctx, s.value), s.value)}.then(addr => { this.#${stateKey(s.name)} = addr; });`;
     }
     if (s.type === 'ExprStatement') {
       if (s.expr?.type === 'SubscribeCall') {
@@ -2653,7 +2640,6 @@ export function codegen(ast, options = {}) {
   // a value, read as one (src/as_check.js).
   ctx.serviceNames = new Set((ast.dependencies || []).filter(d => d.type !== 'FileParam').map(d => d.name));
   ctx.dependencyTypes = ast.dependencyTypes;
-  ctx.depWireTargets = (ast.dependencies || []).filter(d => d.wireTarget).map(d => [d.name, d.wireTarget]);
   // A dependency's wire address is its source (src/codegen/dep_address.js).
   {
     const addressing = dependencyAddressing(ast);

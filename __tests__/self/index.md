@@ -34,4 +34,5 @@ Chatter = () -> *{
 - [`peer_list.test.js`](peer_list.test.js): *List[class] — peers iterate a shared list-actor of their own kind
 - [`self.test.js`](self.test.js): `class` — recursive list reverse
 - [`self_class.test.js`](self_class.test.js): class as a value — compilation
+- [`class_inherited.test.js`](class_inherited.test.js): `class(…)` in an inherited function builds self's class
 - [`self_return.test.js`](self_return.test.js): a self-return, seen from outside

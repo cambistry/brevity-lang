@@ -54,6 +54,7 @@ import {
   erlOneOf, erlOneCall, erlReplySlots,
   genStatementExpr,
   heldHere, holdsAddress, isLocalFn,
+  builtClass,
 } from './expressions.js';
 import { declaredBind } from '../../ast.js';
 
@@ -463,7 +464,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
 
       if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo.has(s.value.callee.name)) {
         // Non-ref actor construction — assign actor name atom to variable
-        let actorName = s.value.callee.name;
+        let actorName = builtClass(ctx, s.value);
         // Constructor overload dispatch: select variant by arity/types
         if (ctx.constructorOverloads?.has(actorName)) {
           const overloads = ctx.constructorOverloads.get(actorName);

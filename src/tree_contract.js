@@ -45,6 +45,14 @@ export const CONTRACT = {
   // actor's bare name or another program's address; or a value holding one), and its op.
   FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js' },
   DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js' },
+  // An address (a call's `to`, src/call_to.js and src/wire.js; a sub-service's value, `wireAddress`):
+  // another program's, written out whole (`wire`), and whether it is a granted address a param
+  // holds (`held`), as sent.
+  Address: { wire: 'functions/call_to.front.test.js', held: 'functions/call_to.front.test.js' },
+  // A read or write of an enclosing actor's cell: its address (src/call_to.js).
+  Identifier: { to: 'functions/call_to.front.test.js' },
+  RefRead: { to: 'functions/call_to.front.test.js' },
+  OuterSet: { to: 'functions/call_to.front.test.js' },
   // An \`if\` whose value is a tuple, held or taken apart (src/call_types.js markTupleIfs): each
   // branch's value is its whole reply (\`tuple\`).
   IfExpr: { tuple: 'destructure/if_sources.front.test.js' },
@@ -68,22 +76,26 @@ export const CONTRACT = {
 // of one is a place on the inventory's allowlist (scripts/codegen_reads.mjs), under the ticket
 // that replaces the field or decides it. `__tests__/front/contract.front.test.js` fails on a field
 // codegen reads that is in neither list.
-// What a call is, by fields its call's `to` replaces: removed by each target's emitting by `to`, the
-// js ticket first (its erlang and rust neighbours remove theirs).
-const CALL_KIND = 'the-js-codegen-sends-every-call-by-its-to';
+// What a call is, by fields its call's `to` replaces: removed by each target's emitting by `to`
+// (the js target's are; its erlang and rust neighbours remove theirs).
+const CALL_KIND = 'the-erlang-codegen-sends-every-call-by-its-to';
+// A call or a cell of a class block's base layer (`base.f()`, an inherited function, a base's cell).
+const BASE = 'a-base-layer-s-call-carries-its-to';
+// A message that isn't a call: a subscription or a set on another actor, a sub-service's address
+// as a value.
+const MESSAGE = 'every-message-carries-its-to';
 const DECIDE = 'the-tree-fields-codegen-reads-are-each-decided';
 export const UNCONTRACTED = {
-  // What a call is: a message to an enclosing actor, an inherited member, a wire op, a remote's.
-  outer: CALL_KIND, outerFnCall: CALL_KIND, outerLevel: CALL_KIND, outerClass: CALL_KIND,
-  outerBase: CALL_KIND, outerSelf: CALL_KIND, outerCall: CALL_KIND,
-  inheritedCall: CALL_KIND, inheritedFrom: CALL_KIND, inheritedOwners: CALL_KIND, inheritedTys: CALL_KIND,
-  wireAddress: CALL_KIND, wireTarget: CALL_KIND,
-  viaInstance: CALL_KIND, viaBlock: CALL_KIND, passesRequestFrom: CALL_KIND,
-  remoteLayers: CALL_KIND, remoteBase: CALL_KIND, remoteClass: CALL_KIND, remoteClassNames: CALL_KIND,
-  heldRemote: CALL_KIND, dependencyTypes: CALL_KIND, dependencyNames: CALL_KIND, forwardFns: CALL_KIND,
-  isClass: CALL_KIND, home: CALL_KIND, viaSelector: CALL_KIND, held: CALL_KIND, localObject: CALL_KIND,
-  inheritedParams: CALL_KIND, inheritedFunctions: CALL_KIND, inheritedState: CALL_KIND, inheritedInit: CALL_KIND,
-  relative: CALL_KIND, wire: CALL_KIND,
+  // What a call is: a message to an enclosing actor, a wire op, a remote's.
+  outer: CALL_KIND, outerFnCall: CALL_KIND, outerLevel: CALL_KIND, outerClass: CALL_KIND, outerCall: CALL_KIND,
+  viaInstance: CALL_KIND, viaSelector: CALL_KIND,
+  outerBase: BASE, outerSelf: BASE, inheritedCall: BASE, inheritedFrom: BASE, inheritedOwners: BASE,
+  inheritedTys: BASE, forwardFns: BASE,
+  heldRemote: MESSAGE, remoteClass: MESSAGE, wireAddress: MESSAGE, relative: MESSAGE, dependencyNames: MESSAGE,
+  // A class's composition: its inherited members, its layers and births, a dependency's class.
+  remoteLayers: DECIDE, remoteBase: DECIDE, remoteClassNames: DECIDE, viaBlock: DECIDE, passesRequestFrom: DECIDE,
+  dependencyTypes: DECIDE, isClass: DECIDE, home: DECIDE, localObject: DECIDE, wireTarget: DECIDE,
+  inheritedParams: DECIDE, inheritedFunctions: DECIDE, inheritedState: DECIDE, inheritedInit: DECIDE,
   // A slot's tag on the wire.
   wireTag: 'the-lowered-tree-carries-each-slot-s-wire-tag',
 };

@@ -1314,6 +1314,7 @@ function genChildActorCode(ctx, actors) {
   let savedCoerced = ctx.coercedCells;
   const savedRemoteInstanceVars = ctx.remoteInstanceVars;
   const savedChildStatePrefix = ctx.childStatePrefix;
+  const savedChildActorName = ctx.childActorName;
   for (const [name] of ctx.actorInfo) {
     const actor = actors.find(a => a.name === name);
     if (!actor) continue;
@@ -1411,6 +1412,7 @@ function genChildActorCode(ctx, actors) {
       ...childCoercions.map(s => [s.name, knownTy(s.declares?.ty)]),
     ]);
     ctx.childStatePrefix = name.toLowerCase();
+    ctx.childActorName = name;
     ctx.childConstructorParams = new Set(childParams.map(p => p.name));
     ctx.remoteInstanceVars = new Set();
 
@@ -1494,6 +1496,7 @@ function genChildActorCode(ctx, actors) {
   ctx.coercedCells = savedCoerced;
   ctx.remoteInstanceVars = savedRemoteInstanceVars;
   ctx.childStatePrefix = savedChildStatePrefix;
+  ctx.childActorName = savedChildActorName;
   ctx.childConstructorParams = null;
 
   // Generate child_dispatch routing function

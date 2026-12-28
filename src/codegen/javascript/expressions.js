@@ -179,11 +179,29 @@ export function jsOne(ctx, expr, name, tuple = false) {
   if (isOwnCall(ctx, expr) && expr.replyShape?.pos === 1 && expr.replyShape.named.length === 0) return tuple ? `_bvFirst(${genOwnCallReply(ctx, expr)})` : `(${genOwnCallReply(ctx, expr)})[0]`;
   return `BvObject.one(${genExpr(ctx, expr)}, ${JSON.stringify(name)})`;
 }
-// A call genExpr sends to the actor itself: a function of its own, by name.
-const OWN_CALL_EXCLUDED = new Set(['__tick__', 'class', 'Integer', 'Float', 'Text', 'Boolean']);
-export const isOwnCall = (ctx, expr) => expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && !expr.outerFnCall
-  && !OWN_CALL_EXCLUDED.has(expr.callee.name) && !ctx.actorNames.has(expr.callee.name)
-  && (ctx.actorFnNames.has(expr.callee.name) || expr.inheritedCall);
+// A call to self, by its function's name (src/call_to.js): an own function's, an inherited one's.
+export const isOwnCall = (ctx, expr) => expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
+  && expr.to?.kind === 'self' && expr.to.name === undefined;
+// A construction sent to another program (src/call_to.js): to a dependency's address, a class's
+// of one, a coercion's dependency's (`to.dep`), or a class of one through an instance of it
+// (`to.path`, the class's token under the instance).
+export const isRemoteNew = (call) => call?.type === 'FunctionCallExpr' && call.op === '$new'
+  && (call.to?.dep !== undefined || (call.to?.kind === 'value' && call.to.path?.length > 0));
+export const remoteNewTo = (ctx, call) => (call.to.dep !== undefined ? JSON.stringify(call.to.wire)
+  : `_addr_unbracket(${genExpr(ctx, { type: 'Identifier', name: call.to.name })}) + ${JSON.stringify(':' + call.to.path.join(':'))}`);
+// A function or cell of an actor this one is declared in, called, read or written, by its bare
+// name and its owner (src/call_to.js); delivered up the creation chain, at its owner's place in it
+// (enclosingChain). A class block's base's cell (`outerBase`) is outside too, at the base.
+export const isOutside = (n) => n?.to?.kind === 'static' && 'owner' in n.to;
+export const outsideOrBase = (n) => isOutside(n) || !!n?.outerBase;
+// How many actors up an enclosing owner is: 1 for the actor this one is declared in. An owner off
+// the chain is a front-end fault, never a send to self.
+const upTo = (ctx, owner) => {
+  const at = enclosingChain(ctx.program, ctx.currentActor).indexOf(owner);
+  if (at < 0) throw new Error(`'${owner}' doesn't enclose '${ctx.currentActor?.name}'`);
+  return at + 1;
+};
+export const levelOf = (ctx, n) => (isOutside(n) ? upTo(ctx, n.to.owner) : n.outerLevel ?? 1);
 
 // Resolve the CAM address an XML `<tag>` constructs against: the element-factory
 // selector of whichever service the tag was imported from (`<Scene: (:node)>` →
@@ -584,7 +602,7 @@ export function genExpr(ctx, expr) {
     const op = list.length ? `[[${list.join(', ')}], '$new']` : `'$new'`;
     return `this.#_layers[${JSON.stringify(expr.layer)}] = await this.#_newLayer(${JSON.stringify(expr.address)}, ${op}, ${list.length ? `[[${tys.join(', ')}]]` : 'undefined'})`;
   }
-  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outer) return `(await this.#outerRead(${JSON.stringify(wireLabel(expr.name))}, ${expr.outerLevel ?? 1}))`;
+  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && isOutside(expr)) return `(await this.#outerRead(${JSON.stringify(wireLabel(expr.name))}, ${upTo(ctx, expr.to.owner)}))`;
   // A dependency as a value is its address (src/codegen/dep_address.js), as `Self` is.
   if (expr.type === 'Identifier' && isDependencyValue(ctx, expr)) return JSON.stringify('#<' + ctx.depAddress(expr.name) + '>');
   if (expr.type === 'Identifier')     return ctx.stateVarNames.has(expr.name) ? `this.#${stateKey(expr.name)}` : ssaResolve(ctx, expr.name);
@@ -915,17 +933,17 @@ export function genExpr(ctx, expr) {
     // block, to the base that holds the cell) sends it as from itself.
     const t = expr.ty;
     const ty = t !== undefined && !isDynamicTy(t) ? `[[${JSON.stringify(typeTag(ctx, t))}]]` : 'undefined';
-    const send = (route) => `this.#_up(${expr.outerLevel})._receive({ id: String(++this.#nextId), ..._bv_call_msg([[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], ${ty}), to: ${JSON.stringify(':' + wireLabel(expr.name))}, _route: ${route} })`;
+    const send = (route) => `this.#_up(${upTo(ctx, expr.to.owner)})._receive({ id: String(++this.#nextId), ..._bv_call_msg([[${genExpr(ctx, expr.value)}], ${JSON.stringify(op)}], ${ty}), to: ${JSON.stringify(':' + wireLabel(expr.name))}, _route: ${route} })`;
     if (!expr.waits) return send('() => {}');
     return `(await new Promise((_ok, _no) => ${send("(m) => ('ex' in m ? _no(m.ex) : _ok(m.re))")}))`;
   }
-  // A call to a function of an actor this class is declared in: a message to it.
-  // A param default the file evaluates for a class (`$new` with a default left out)
-  // runs in the file: its owner is us, so the call is our own.
-  if (expr.type === 'FunctionCallExpr' && expr.outerFnCall && (ctx.currentActor?.name ?? null) === expr.outerClass) {
-    return genExpr(ctx, { ...expr, outerFnCall: false });
+  // A call to a function of an actor this class is declared in: a message to it. A param default
+  // the file evaluates for a class (`$new` with a default left out) runs in the file, its owner:
+  // there the call is to self.
+  if (expr.type === 'FunctionCallExpr' && isOutside(expr) && expr.to.owner === (ctx.currentActor?.name ?? null)) {
+    return genExpr(ctx, { ...expr, to: { kind: 'self' } });
   }
-  if (expr.type === 'FunctionCallExpr' && expr.outerFnCall) {
+  if (expr.type === 'FunctionCallExpr' && isOutside(expr)) {
     ctx.usesChildSend = true;
     const name = expr.callee.name;
     const genArg = arg => {
@@ -936,8 +954,9 @@ export function genExpr(ctx, expr) {
       ? JSON.stringify(wireLabel(name))
       : `[[${expr.args.map(genArg).join(', ')}], ${JSON.stringify(wireLabel(name))}]`;
     const namedLast = expr.args.at(-1)?.type === 'NamedArgsBag';
-    if (name.endsWith('.') || expr.launched) return `this.#childFire(this.#_up(${expr.outerLevel}), ${op}, ${selfScope(ctx, expr)}, ${namedLast})`;
-    return `BvObject.pack(await this.#childSend(this.#_up(${expr.outerLevel}), ${op}, ${selfScope(ctx, expr)}, ${namedLast}))`;
+    const up = `this.#_up(${upTo(ctx, expr.to.owner)})`;
+    if (name.endsWith('.') || expr.launched) return `this.#childFire(${up}, ${op}, ${selfScope(ctx, expr)}, ${namedLast})`;
+    return `BvObject.pack(await this.#childSend(${up}, ${op}, ${selfScope(ctx, expr)}, ${namedLast}))`;
   }
   if (expr.type === 'FunctionCallExpr') {
     if (expr.callee?.type === 'Identifier') {
@@ -952,7 +971,7 @@ export function genExpr(ctx, expr) {
       // Self() — construct a new actor of the enclosing class.
       // `this.constructor` resolves to the runtime class (dynamic Self),
       // so a subclass that calls Self() builds a subclass instance.
-      if (name === 'class') {
+      if (expr.to?.kind === 'self' && expr.to.name === 'class') {
         ctx.usesChildSend = true;
         const binding = childBinding(ctx, ctx.currentActor?.name, expr);
         const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
@@ -960,7 +979,7 @@ export function genExpr(ctx, expr) {
         return vals ? `await this.constructor.create(${binding}, ${vals})` : `await this.constructor.create(${binding})`;
       }
       // Actor construction — constructor args passed directly
-      if (ctx.actorNames.has(name)) {
+      if (expr.to?.kind === 'static' && expr.to.actor === name) {
         const binding = childBinding(ctx, name, expr);
         const genArg = arg => CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
         // Overloaded constructor: dispatch based on arity + types
@@ -1039,24 +1058,15 @@ export function genExpr(ctx, expr) {
         return `await ${name}.create(${binding})`;
       }
       // Self-send: a call to this actor's function goes through dispatch
-      if (ctx.actorFnNames.has(name) || expr.inheritedCall) return `BvObject.pack(${genOwnCallReply(ctx, expr)})`;
-      // A class in another file, constructed in place.
-      if (ctx.constructorCoercions?.has(name) && ctx.depWireTargets?.some(([n]) => n === name)) {
-        const to = expr.viaInstance
-          ? `_addr_unbracket(${genExpr(ctx, { type: 'Identifier', name: expr.viaInstance })}) + ${JSON.stringify(':' + expr.viaSelector)}`
-          : JSON.stringify(ctx.constructorCoercions.get(name));
-        return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, to, expr)}`, heldTy(expr));
-      }
-      // A dependency that makes actors (\`File(path)\`), constructed in place.
-      if (ctx.dependencyNames?.has(name) && !ctx.constructorCoercions?.has(name) && !ctx.destructuredMembers?.has(name)) {
-        return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, JSON.stringify(ctx.depAddress(name)), expr)}`, heldTy(expr));
-      }
-      // Destructured member call → route to source service. A lambda argument
+      if (isOwnCall(ctx, expr)) return `BvObject.pack(${genOwnCallReply(ctx, expr)})`;
+      // A construction sent to another program (a dependency, a class of one, a coercion of
+      // one), made in place.
+      if (isRemoteNew(expr)) return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, remoteNewTo(ctx, expr), expr)}`, heldTy(expr));
+      // A member a dependency destructures, called: sent to the dependency. A lambda argument
       // crosses to another actor, so it travels as a routable self-address.
-      if (ctx.destructuredMembers?.has(name)) {
-        const { service, remote } = ctx.destructuredMembers.get(name);
-        const to = JSON.stringify(service);
-        const method = JSON.stringify(memberOp(remote));
+      if (expr.to?.dep !== undefined) {
+        const to = JSON.stringify(expr.to.wire);
+        const method = JSON.stringify(expr.op);
         // Its args and their ty, as a \`$new\`'s are built.
         const { payload, ty } = genNewArgs(ctx, expr.args);
         if (payload === null) return `this.#send(${method}, ${to}${sendTail(expr)})`;
@@ -1070,7 +1080,7 @@ export function genExpr(ctx, expr) {
     // An actor held as a value (`k Actor`, `k (…) -> *{ … }`, a cell): `k(args)` is
     // `$new` to it, answered with the new actor's address.
     if ((expr.callee?.type === 'Identifier' || expr.callee?.type === 'RefRead')
-        && nameTy(expr.callee) === 'Actor') {
+        && expr.to?.kind === 'value' && expr.op === '$new') {
       return genOneHeld(ctx, `await ${genSendNew(ctx, expr.args, genExpr(ctx, expr.callee), expr)}`, heldTy(expr));
     }
     // If callee is a local variable, it may hold a string label (lambda) or closure at runtime;
@@ -1234,7 +1244,7 @@ export function genExpr(ctx, expr) {
       (expr.object.type === 'Identifier' && (ctx.childActorVars.has(expr.object.name) || ctx.wrappedChildParams.has(expr.object.name))));
     if (isChild) {
       // An enclosing actor's cell holding an actor is read from that actor first.
-      const target = expr.object.type === 'RefRead' && !expr.object.outer
+      const target = expr.object.type === 'RefRead' && !outsideOrBase(expr.object)
         ? (ctx.stateVarNames.has(expr.object.name) ? `this.#${stateKey(expr.object.name)}` : `${jsIdent(expr.object.name)}.value`)
         : genExpr(ctx, expr.object);
       const positional = expr.args.filter(a => a.positional);
@@ -1280,7 +1290,7 @@ export function genExpr(ctx, expr) {
       // take precedence, as for any identifier).
       // A call replying the actor (\`mk().get()\`): its reply's one value.
       const resolved = expr.object.type === 'FunctionCallExpr' ? `BvObject.one(${genExpr(ctx, expr.object)})`
-        : !objName || expr.object.outer ? genExpr(ctx, expr.object)
+        : !objName || outsideOrBase(expr.object) ? genExpr(ctx, expr.object)
         : ctx.stateVarNames.has(objName)
         ? `this.#${stateKey(objName)}`
         : (ctx.ssaScope?.get(objName) || jsIdent(objName));
@@ -1351,7 +1361,7 @@ export function genExpr(ctx, expr) {
     }
     // ...and on an instance a cell of ours holds (`c = C()` at file level), as a call on it is.
     // (The receiver reads as the cell itself: no local of that name shadows it.)
-    if ((expr.object.type === 'RefRead' || expr.object.type === 'Identifier') && !expr.object.outer
+    if ((expr.object.type === 'RefRead' || expr.object.type === 'Identifier') && !outsideOrBase(expr.object)
       && ctx.stateVarNames.has(expr.object.name) && genExpr(ctx, expr.object) === `this.#${stateKey(expr.object.name)}`) {
       // Typed with one of this file's classes, or bound to a construction of one in the actor's block.
       const decl = (ctx.currentActor?.stateVarDecls || []).find(d => d.name === expr.object.name);
@@ -1365,7 +1375,7 @@ export function genExpr(ctx, expr) {
     }
     // ...and on an instance an actor this class is declared in holds (\`b = Box(1)\` at file level, read
     // in a class), as a call on it from here is.
-    if ((expr.object.type === 'RefRead' || expr.object.type === 'Identifier') && expr.object.outer && isInstance(heldTy(expr.object))) {
+    if ((expr.object.type === 'RefRead' || expr.object.type === 'Identifier') && outsideOrBase(expr.object) && isInstance(heldTy(expr.object))) {
       ctx.usesChildSend = true;
       return `BvObject.one(BvObject.pack(await this.#childSend(${genExpr(ctx, expr.object)}, ${JSON.stringify(memberOp(expr.property))}, ${selfScope(ctx, expr)})), ${JSON.stringify(expr.property)})`;
     }

@@ -27,7 +27,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
-import { rustConstructorClass, genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
+import { builtClass, rustConstructorClass, genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { BLOB_FROM_TEXT } from '../../text_methods.js';
@@ -873,7 +873,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   // returns the new instance ref ("<class>/<id>").
   if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(expr.callee.name)) {
     // An overloaded constructor's clause, as a bind's (rustConstructorClass).
-    const cName = rustConstructorClass(expr.callee.name, expr.args);
+    const cName = rustConstructorClass(builtClass(expr), expr.args);
     const childActor = G.ctx.actorInfo.get(cName)?.actor;
     if (childActor && classNeedsSpawnedInstances(childActor)) {
       const lc = cName.toLowerCase();

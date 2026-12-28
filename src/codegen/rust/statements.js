@@ -89,6 +89,13 @@ function handleTypedBind_AskAs(s, sCtx, I, lines, bindName = undefined) {
   return true;
 }
 
+// The actor a construction builds: its callee's, but for `class(…)` (its `to` is self's class),
+// the actor being generated, since an inherited function is generated into each subclass.
+export function builtClass(call) {
+  const here = G.ctx.currentActorName;
+  return call.to?.kind === 'self' && call.to.name === 'class' && G.ctx.actorInfo?.has(here) ? here : call.callee.name;
+}
+
 // The class of an overloaded constructor's clause a call takes (constructorClause): `name` itself
 // when it has no overloads, or none matches.
 export function rustConstructorClass(name, args) {
@@ -106,7 +113,7 @@ export function rustConstructorClass(name, args) {
 
 // Branch 7: Actor construction with constructor overloads
 function handleTypedBind_ActorInstantiation(s, typeEnv, sCtx, I, lines) {
-  const actorName = rustConstructorClass(s.value.callee.name, s.value.args);
+  const actorName = rustConstructorClass(builtClass(s.value), s.value.args);
   const childActor = G.ctx.actorInfo.get(actorName)?.actor;
   const needsSpawn = classNeedsSpawnedInstances(childActor);
 
