@@ -1,6 +1,6 @@
 ---
 created: 2026-12-28
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-board-keeps-front-matter-fields-it-doesn-t-know
+commit: https://github.com/cambistry/brevity-lang/commit/bd31365eaf4c74698e3632ca357ebdc54da1ed20
 ---
 # The board keeps front matter fields it doesn't know
 
