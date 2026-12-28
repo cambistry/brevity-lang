@@ -23,3 +23,8 @@ The fields read for it gone from each codegen: `outerBase`, `outerSelf`, `inheri
 `inheritedFrom`, `inheritedOwners`, `inheritedTys`, `forwardFns`, and the js target's `outerLevel`
 and `outerClass` where they serve a base's cell (`levelOf`, `setOf`): the places under this ticket
 in `__tests__/codegen/decides_nothing_allowlist.json` (`node scripts/codegen_reads.mjs`).
+
+## Merged
+
+Into `the-call-predicates-over-to-are-shared-by-every-target` (the user, 2026-12-28), with its
+`to` decided there: `{ kind: 'static', name, owner: L }`.
