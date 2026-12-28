@@ -1,6 +1,7 @@
 ---
 created: 2026-12-24
 after: the-lowered-tree-carries-each-slot-s-wire-tag
+assigned: Chriss-Mac-mini
 ---
 # The lowered tree carries each arg's and cell's wire tag
 
