@@ -1,4 +1,3 @@
-fake-parent
 a-write-to-a-cell-with-no-setter-is-dropped-silently
 a-local-lambda-s-call-passed-as-an-arg-is-not-its-value
 a-class-holding-an-overload-fails-every-call-on-js
