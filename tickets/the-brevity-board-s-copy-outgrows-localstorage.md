@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-brevity-board-s-copy-outgrows-localstorage
+commit: https://github.com/cambistry/brevity-lang/commit/a1389ae80ff648bb423b7b650010cc6b579bf35b
 ---
 # The Brevity board's copy outgrows localStorage
 

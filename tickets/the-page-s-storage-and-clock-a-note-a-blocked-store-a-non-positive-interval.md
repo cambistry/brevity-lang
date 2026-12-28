@@ -1,6 +1,5 @@
 ---
 created: 2026-12-28
-depends_on: the-brevity-board-s-copy-outgrows-localstorage
 ---
 # The page's Storage and Clock: a note, a blocked store, a non-positive interval
 
