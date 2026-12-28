@@ -63,6 +63,8 @@ Consequences, to build or file:
   (`applyDomAttributes`), which should be the caller's. Filed as a follow-up, not this ticket.
 - Open, the user's: the text-only field's name (`children` holding one Text, or `text`). Default
   taken: `children`.
+- Follow-ups from review: `a-live-text-s-fixed-parts-are-read-where-it-s-made` (top of To Do),
+  `add-title-and-script-to-the-html-document-as-text-elements` (Inbox).
 
 ## Done
 
@@ -105,7 +107,8 @@ to the rule (`<style>` one Text, `textarea(children: "x")`, `div(children: [1])`
 
 Filed: `a-live-attribute-s-text-is-joined-by-its-maker` (top of To Do), the attribute half.
 
-**For the user to confirm (a rule this model makes):** a text-only element whose live text reads
+**Accepted with the refusal (the user, 2026-12-27);** it is a regression from `main` until
+`a-live-text-s-fixed-parts-are-read-where-it-s-made` lands. Was: **for the user to confirm:** a text-only element whose live text reads
 a name local to where it's made, or splices a cell with `#{ }`, is refused: rebuilt whole in one
 hole, it reads only its actor's state, as a live string does. `main` compiles
 `@f = (t Text) -> <style>a { color: {{ c }}; x: #{t} }</style>` (each piece its own Text node).
