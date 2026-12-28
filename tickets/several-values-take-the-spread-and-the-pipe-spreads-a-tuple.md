@@ -54,35 +54,21 @@ Point(x: 1, y: 2) |> describe          \ describe(Point(x: 1, y: 2)): a term pip
 - Runtime, every target: `return ...t`, `return ...two()`, `f(...t)`, `f(...two())`, the pipe with
   a tuple, with a term and with one value, and the named override.
 
-## Open (the note's, the user's)
+## Decisions (the user, 2026-12-28)
 
-1. A tail value and a lambda's body replying several values: `{ ...two() }`, `() -> ...two()`.
-2. An `if`/`??` as the reply whose branches reply several: the spread outside or in each branch.
-3. A destructure's source: `x, :k = t`, or `x, :k = ...t`.
-4. A lone `[...t]` in a List literal.
-5. A term spread in a reply or a call's args (`return ...p`, `f(...p)`).
+notes/several-values-take-the-spread-2026-12-28.md, "Where the spread goes": `...` goes where a
+tuple's values are placed into another (a reply, a call's args, a List literal), nowhere else.
 
-These go to the user before code (central design: the wire's reply and args).
+1. A tail value and a lambda's body take it: `{ ...two() }`, `() -> ...two()`; `{ two() }` and
+   `() -> two()` refused, with the slot and its line.
+2. An `if`/`??` as the reply: the spread outside, `return ...if (c) a() else b()`,
+   `return ...(t ?? two())`; `if (c) ...a() else ...b()` refused.
+3. A destructure's source takes none: `x, :k = t`, `y, :k = two()`; `x, :k = ...t` refused.
+4. A List literal: `[...t]` the form, of any count (`[...t]` of one value is `[t]`, of `()` is
+   `[]`); `[t]` a compile error when `t` holds several values or none. The List note's "`[...t1]`
+   is ceremony, and refused" goes.
+5. A term spread in a reply or a call's args is its fields: `return ...p`, `show(...p)`.
 
-## Blocked (2026-12-28)
-
-Waits on the user: the note's open items (notes/several-values-take-the-spread-2026-12-28.md,
-Open 1–4 and 6; 5 is the Work above). Central design, the wire's reply and args, so no defaults.
-Nothing built; no branch.
-
-1. **A tail value, a lambda's body, replying several values.** `{ ...two() }` and `() -> ...two()`,
-   as `return` takes it; or `{ two() }` stays. Leaning: `...` there too: a tail value is the
-   reply, and one rule for every reply.
-2. **An `if`/`??` reply whose branches each reply several.** `return ...if (c) a() else b()` (the
-   spread outside, the `if`'s value several values), or `if (c) ...a() else ...b()` (in each
-   branch). Leaning: outside: the `if` is one expression whose value is several, spread where it
-   lands, as `...two()` is.
-3. **A destructure's source.** `x, :k = t`, as today, or `x, :k = ...t`. Leaning: `x, :k = t`:
-   a destructure takes the values apart by name and place; it places nothing in a reply or args.
-4. **A lone `[...t]` in a List literal.** Leaning: the form, a List of `t`'s values; `[t]`, `t`
-   holding several values, refused as a reply or args are.
-5. **A term spread in a reply or a call's args** (`return ...p`, `f(...p)`, `p` a `Point`): its
-   fields, as in a bind, or refused. Leaning: its fields: `...v` is `v`'s values by its type, the
-   note's one rule, with the term the case where it isn't identity.
-
-Next: the answers written into the note (its Open), then the Work as written, from `main`.
+These add to the Work and Tests above: each form a `front` test (the refusals with their line),
+and `{ ...two() }`, `() -> ...two()`, `return ...if …`, `[...t]` and `show(...p)` a runtime step
+on every target.
