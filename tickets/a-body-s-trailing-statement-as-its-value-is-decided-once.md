@@ -66,6 +66,10 @@ The rule is notes/a-silent-tail-2026-12-28.md.
   - A silent lambda's tag drops `re: []`.
 - Filed: `js-a-lambda-s-launch-of-an-own-silent-function-never-runs` (Exterminate). The same on
   main.
+- `__tests__/syntax/mutation.test.js` names an equivalence it lacked: an untyped head in a clause
+  list takes the type the other heads share (src/clause_lists.js). The new test's sources shift the
+  seeded sample onto one (`(a Integer, b Integer)` to `(a , b Integer)` beside a `0` head), the same
+  tree on main and on the branch.
 
 ### Probed
 
