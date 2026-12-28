@@ -33,3 +33,10 @@ No field contracted without a reason (the user, 2026-12-22).
   a pass's `CellNotify`, `defaultValue` set by type_defaults.js, `supertype` renamed by
   singleton_classes.js, `optional`) passes as structure. Each decided as the rest, or the scan
   taught to tell a pass's write from structure.
+
+## Added (2026-12-27)
+
+From `the-js-codegen-sends-every-call-by-its-to`'s split: a class's composition, which no call's
+`to` replaces: `remoteLayers`, `remoteBase`, `remoteClassNames`, `viaBlock`, `passesRequestFrom`,
+`dependencyTypes`, `isClass`, `home`, `localObject`, `wireTarget`, and the inherited members
+(`inheritedParams`, `inheritedFunctions`, `inheritedState`, `inheritedInit`), on every target.

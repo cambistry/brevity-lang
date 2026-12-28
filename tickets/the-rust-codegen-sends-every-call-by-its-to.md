@@ -19,3 +19,12 @@ and by the call-kind fields `tree_contract.js` lists under `the-lowered-tree-nam
   `__tests__/codegen/decides_nothing_allowlist.json` gone (`node scripts/codegen_reads.mjs`).
 - A runtime test for each kind where the targets disagreed (`the-lowered-tree-names-each-call-s-kind`'s lists: a callee typed
   `Actor` sent `$new`, a union or nullable receiver's class).
+
+## Scope narrowed (2026-12-27, the user)
+
+This ticket is calls, and reads and writes of an enclosing actor's cell, by their `to`. Its
+places that aren't calls went to their own tickets in `src/tree_contract.js` and the allowlist:
+a class block's base layer to `a-base-layer-s-call-carries-its-to`; a subscription, a set on
+another actor and a sub-service as a value to `every-message-carries-its-to`; a class's
+composition (inherited members, remote layers, births, `localObject`, `dependencyTypes`,
+`isClass`, `home`, `wireTarget`) to `the-tree-fields-codegen-reads-are-each-decided`.
