@@ -77,3 +77,47 @@ The erlang errors are `main`'s too: filed as
 `erlang-a-nested-class-s-instance-can-t-reach-its-enclosing-actors` (Exterminate). Rust wasn't
 probed: its codegen is unchanged, and the full suite runs it on the branch's tree. Not probed: a
 class a dependency destructures, constructed bare (noted on `every-message-carries-its-to`).
+
+## Sent back from review (2026-12-28)
+
+Generated js is byte-identical to `main` (bfda7852c) for every shape compiled (own calls and a
+lambda; `class()`, constructor clauses, `Function()`, an `Actor` value; enclosing functions and
+cells two levels deep, from lambdas, read and written; inheritance in and out of an actor; a param
+default; dependencies, a destructured member, a coercion, a file-level construction), except
+`class(…)`, which now splits the targets:
+
+```brevity
+Box = (n Integer) -> *{
+  @get = { return n }
+  @who = { return "box" }
+  @copy = { c = class(n + 1); return c.who(), c.get() }
+}
+Sub = Box ^ (n Integer) -> *{
+  super(n)
+  @who = { return "sub" }
+}
+@viaSub = { s = Sub(1); return s.copy() }
+```
+
+| `viaSub` | js | erlang |
+|---|---|---|
+| `main` | `["box", 2]` | `["box", 2]` |
+| branch | `["sub", 2]` | `["box", 2]` |
+
+js is right (`class` is self's class at run time: src/call_to.js; notes/class-scope-and-inheritance-2026-11-16.md,
+`class` is `self::class`). Every target built the base on `main`: the parser lowers `class(n)` to
+`Box(n)` and each codegen read the name. Erlang and rust still do; no test covers it.
+
+1. `class(…)` on erlang and rust by its `to` (`{ kind: 'self', name: 'class' }`): self's class at
+   run time. A runtime test on every target that `class(…)` from an inherited function builds the
+   subclass.
+2. `upTo` (src/codegen/javascript/expressions.js): an owner not in `enclosingChain` throws, not
+   `this.#_up(0)` (`indexOf` -1, a send to self).
+3. `__tests__/codegen/decides_nothing_allowlist.json` rewritten by `node scripts/codegen_reads.mjs
+   --write`: one entry a line, as `main` has it (the branch's is pretty-printed, 3838 lines).
+4. No backslash before a backtick in the branch's comments (`` (\`outerBase\`) ``, `` (\`to.dep\`) ``,
+   `` (\`to.path\`…) ``, `` (\`base.f()\`…) ``); the comment on `isOutside` moved above it, off
+   `isRemoteNew`.
+5. Decisions cite notes/wire-addresses-and-tags-2026-12-27.md, which isn't on `main` or any
+   branch: commit it, or correct the line.
+6. Ready again with the full suite.
