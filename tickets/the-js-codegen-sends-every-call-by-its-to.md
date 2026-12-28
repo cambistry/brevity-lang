@@ -79,6 +79,31 @@ The erlang errors are `main`'s too: filed as
 probed: its codegen is unchanged, and the full suite runs it on the branch's tree. Not probed: a
 class a dependency destructures, constructed bare (noted on `every-message-carries-its-to`).
 
+### Answered (2026-12-28)
+
+The send-back's steps:
+
+1. `class(…)` on erlang and rust is built by its `to`: a construction whose `to` is
+   `{ kind: 'self', name: 'class' }` builds the actor being generated (`builtClass`, erlang's
+   expressions.js, rust's statements.js), since each inherits a function by generating it into the
+   subclass. `__tests__/self/class_inherited.test.js`, on every target: from a subclass instance it
+   builds the subclass (bound, chained, in a list); from the parent, the parent.
+2. `upTo` throws for an owner not in `enclosingChain`.
+3. The allowlist is rewritten by `node scripts/codegen_reads.mjs --write`, one entry a line.
+4. The backslashes are gone; `isOutside`'s comment sits above it.
+5. The Decisions line names the design talk, its note not yet committed.
+
+| `class(…)` in an inherited function, from `Sub` | js | erlang | rust |
+|---|---|---|---|
+| bound (`c = class(n + 1)`), `main` | `box` | `box` | `box` |
+| bound, branch | `sub` | `sub` | `sub` |
+| chained (`class(n + 1).who()`), branch | `sub` | `sub` | `sub` |
+| in a list, branch | `sub` | `sub` | `sub` |
+| in a lambda, `main` and branch | refused | refused | compiles |
+
+The lambda is `a-lambda-in-an-inherited-function-has-no-arm-row` (Exterminate): any lambda in an
+inherited function, `class` or not, has no arm row on js and erlang.
+
 ## Sent back from review (2026-12-28)
 
 Generated js is byte-identical to `main` (bfda7852c) for every shape compiled (own calls and a
