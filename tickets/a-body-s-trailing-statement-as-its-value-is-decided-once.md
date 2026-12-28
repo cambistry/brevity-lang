@@ -81,6 +81,62 @@ The rule is notes/a-silent-tail-2026-12-28.md.
   seeded sample onto one (`(a Integer, b Integer)` to `(a , b Integer)` beside a `0` head), the same
   tree on main and on the branch.
 
+### Done after the send-back (2026-12-28)
+
+The decisions below (`## Decided`) are in notes/a-silent-tail-2026-12-28.md, 1 and 4 to 8, and
+notes/map-and-collection-literals-2026-12-26.md's "Braces".
+
+- **Send-back 1, an `over` of a silent function used as a value:** refused once
+  (src/validate.js `refuseSilentMaps`, after `lowerBodyValues`). An `over` that is no statement of
+  its own (bound, written last, returned, an arg) with a silent function is refused: `'over' maps
+  each element to its function's value, and this function is silent: it gives none. Use the 'over'
+  as a statement, or give its function a value`. As a statement it compiles, in a replying or a
+  silent body. Rust's `a map's function has no value to map to` isn't reached.
+- **Send-back 2, a reply on one path and a silent end on another:** `silentTail`
+  (src/type_infer.js), used by both checks in src/effects.js. A body ending on a silent call that
+  has a `return` of its own (a value, or bare: `()`) is refused: `'@go' replies on one path and ends
+  on a silent call on another, so no name fits it: '@go' replies, and '@go.' never does. Reply on
+  every path, or on none`. Under `@go.` a bare `return` compiles, and `return 1` keeps its refusal
+  (`'return' takes no value`).
+- **Send-back 3:**
+  - A launch written last (`b.b!()...`, `ellipsis` on its statement) is a silent call
+    (`isSilentCall`), in `bodyTail` and `restate` too.
+  - A lone `if` a branch of which ends silent makes the body end silent (`endsSilent`): under
+    `@go`, "name it '@go.'"; under `@go.` it compiles.
+- **A lone `if` written last is no value** (`loneIf`, src/type_infer.js). `restate` makes the
+  parser's `ImplicitReturn` of one a statement, and src/empty_blocks.js reads it as one through the
+  same `loneIf`, so `@go = { if (false) {} }` compiles with its warning. `() -> { if (false) 123 }`
+  replies `()`, and `if (c) 123; return 1` stays refused.
+- **A declaration ending on a statement with no value replies `()` in the tree.**
+  `lowerBodyValues` writes in its empty reply (`Reply` of no fields, `tailValue`) for an actor's
+  or class's function that isn't silent or a writer. Without it, each target chose: Rust's child
+  dispatch replied `re: null` where its file dispatch replied `re: []`. It runs after the restating
+  walk, so a lone `if` reads as the statement it is.
+- **Empty braces where a body stands are an empty body** (src/parser.js `mapLiteralAhead(at, body)`,
+  `emptyBody` on the brace). A declaration's, a lambda's, a member's or an event handler's
+  `{}` is `-> ()`'s body (a `Reply` of no fields, or `returnType: '()'` for a lambda), or a silent
+  name's empty body. Braces holding only blank lines and comments count too. A declared reply
+  (`() : Map[K, V] -> {}`) or a following `as` keeps them the empty Map. As a value (`x = {}`) they
+  stay the empty Map, refused untyped. The parse-level guard for braces no path took says `Empty
+  braces here are no body, no block and no value`.
+- **JS: an empty reply's forward carried `ty: null`**, filed as
+  `js-a-forwarded-empty-reply-from-an-instance-carries-ty-null` and fixed here: the tag was the
+  front end's already (`forwardFields`, empty), and the codegen wrote `genTyBody`'s null out as a
+  literal.
+- **Tests:**
+  - `__tests__/front/functions/body_value.front.test.js`: a launch last, a lone `if`'s silent
+    branch, the mixed paths (a value, a bare `return`, a named lambda, and both under a `.` name),
+    the lone `if`'s `()` with its contracts, and an `over` of a silent function in each place.
+  - `__tests__/front/functions/empty_bodies.front.test.js`: empty braces as a body, replying or
+    silent, commented, Map-typed by a reply or `as`; `x = {}` refused.
+  - `__tests__/front/html/element.front.test.js`: a handler of empty braces is an empty body.
+  - `__tests__/functions/void_return.test.js`, on every target: empty braces, a lone `if` on both
+    paths and with a value, and a class's lone-`if` function forwarded.
+- **Filed** (Exterminate), each the same on main:
+  `a-silent-function-s-early-return-runs-what-follows-on-erlang-and-rust` and
+  `rust-a-launch-in-an-over-s-lambda-has-no-code`. JS's half of the last is added to
+  `js-a-lambda-s-launch-of-an-own-silent-function-never-runs`.
+
 ### Probed
 
 Run on main (cbb4f96b7) and the branch, by actor and messages (each shape's reply):
@@ -98,10 +154,32 @@ Run on main (cbb4f96b7) and the branch, by actor and messages (each shape's repl
 | `@f! = { g... }` (a writer) | compiles | compiles | compiles | compiles | compiles | compiles |
 | `h. = () -> { g... }`'s type | `{ re: [] }` | | | `{ writes: true }` | | |
 
-† JS doesn't run the lambda's `g...`: the filed bug.
+| `@braces = () -> {}`, `@bare = {}`, `() -> { \\ empty \\ }` | refused (untyped Map) | same | same | `re: []` | `re: []` | `re: []` |
+| `fire. = {}`; a lambda `f = () -> {}` | refused (untyped Map) | same | same | compiles | same | same |
+| `@typedMap = () : Map[Text, Integer] -> {}` | `re: []`, `ty: ['%t','Map']` | same | same | same | same | same |
+| `x = {}` | refused (untyped Map) | same | same | same | same | same |
+| `@loneEmpty = { if (false) {} }` | refused (empty block as a value) | same | same | `re: []` | `re: []` | `re: []` |
+| `@loneBind = (k) -> { if (k) { x = 1 } }`, true / false | `re: 1` / `re: null` | same | doesn't build | `re: []` / `re: []` | same | same |
+| `@loneValue = () -> { if (false) 123 }` | `re: null`, `ty: 'null'` | same | same | `re: []` | `re: []` | `re: []` |
+| `x = if (k) {}` | refused | same | same | refused | same | same |
+| class `@lone` (as `@loneBind`) forwarded, `return b.lone(true)` | `re: 1`, `ty: null` | `re: 1` | doesn't build | `re: []` | `re: []` | `re: []` |
+| class `@e = () -> ()` forwarded | `re: []`, `ty: null` | `re: []` | `re: []` | `re: []` | `re: []` | `re: []` |
+| `@launchLast = { b.b!()... }` | compiles (error / `null` / an address, per the review) | | | refused: name it `@launchLast.` | same | same |
+| `@launchLast. = { b.b!()... }` | no reply | same | same | no reply | same | same |
+| `@loneSilent = (k) -> { if (k) { g... } }` | refused (writes) | same | same | refused: name it `@loneSilent.` | same | same |
+| `@loneSilent.`, then read | | | | runs `g` | same | same |
+| `@mixed = (k) -> { if (k) { return 1 }; b.q... }` | compiles | same | same | refused: one path replies | same | same |
+| `@mixedBare = (k) -> { if (k) { return }; g... }` | refused (writes) | same | same | refused: one path replies | same | same |
+| `xs = over([1, 2]) (a) -> { b.q... }`; one written last | `re: 1`; `re: [null, null]` (rust: build error on the branch before this pass) | | | refused: a silent `over` | same | same |
+| the same `over` as a statement, then `return 1` | `re: 1` | `re: 1` | `re: 1` | `re: 1` | `re: 1` | `re: 1` |
+| `@early. = (c) -> { if (c) { return }; n <- n + 1 }`, `true`, then read | no reply, `0` | `re: []`, `1` | no reply, `1` | the same as main | | |
+| `over([1, 2]) (a) -> { g... }` in `@overLaunch!`, then read | `0` | `2` | build error | the same as main | | |
+
+† JS doesn't run the lambda's `g...`: the filed bug. The last two rows are the bugs filed above.
 
 Not probed: a dependency's documented silent function as a body's tail (`Log.write(m)...`, typed by
-the document's `noReply`).
+the document's `noReply`), which the review checked; overloaded functions and `sub` callbacks at run
+time; an empty-braces event handler at run time (the dom project runs in the suite).
 
 ## Sent back from review (2026-12-28)
 
