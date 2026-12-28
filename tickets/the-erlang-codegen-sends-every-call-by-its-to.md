@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-erlang-codegen-sends-every-call-by-its-to
 ---
 # The Erlang codegen sends every call by its `to`
 
