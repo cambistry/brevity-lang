@@ -670,6 +670,51 @@ body = document.body()
   });
 });
 
+// An element a function binds is sent as the element, as a file binding's is: by a loop,
+// to a file binding's element or to one the function looked up, made by a template or a constructor.
+describe('HTML element runtime — an element a function binds', () => {
+  const html = `<html><head>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/bound.bv"></script>
+    </head><body></body></html>`;
+
+  const boundSource = `use document
+use :ul, :li, :p = HTML
+list = <ul id="list"></ul>
+body = document.body()
+body.append!(list)
+fill! = (items List[Text]) -> {
+  i *Integer = 0
+  repeat while i < List.size(items) {
+    t = List.at(items, i) as Text
+    card = li(children: [t])
+    list.append!(card)
+    i <- i + 1
+  }
+}
+fill!(["a", "b"])
+@note! = (t Text) -> {
+  b = document.body()
+  line = p(class: "note", children: [t])
+  b.append!(line)
+}
+`;
+
+  it('a loop in a function the file calls appends each to a file binding\'s element', async () => {
+    const page = await loadPage(html, { sources: { '/bound.bv': boundSource } });
+    const listHtml = await page.evaluate(() => document.getElementById('list').innerHTML);
+    expect(listHtml).toBe('<li>a</li><li>b</li>');
+  });
+
+  it('a handler appends a constructed one to the body it looked up', async () => {
+    const page = await loadPage(html, { sources: { '/bound.bv': boundSource } });
+    const actor = await page.connectActor('/bound');
+    await actor.sendAsync({ id: '1', op: { 'note!': 'hi' }, ty: 'Text' });
+    const bodyHtml = await page.evaluate(() => document.body.innerHTML);
+    expect(bodyHtml).toBe('<ul id="list"><li>a</li><li>b</li></ul><p class="note">hi</p>');
+  });
+});
+
 describe('HTML element compile — settable-field discipline (`obj.f <- v`)', () => {
   it('div.inner_html <- "..." compiles — declared on ParentElement', () => {
     expect(() => compileWithHTML(`

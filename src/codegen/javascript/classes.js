@@ -1642,9 +1642,10 @@ ${actor.spawnable ? `
     // One under us (\`#<:C>\`) is delivered to us.
     const held = typeof to === 'string' && to.startsWith('#<');
     return new Promise((resolve, reject) => {
-      // A reply to \`$new\` with no address as its one value is malformed.
-      const done = (addr) => addr === undefined ? reject(new Error('$new: the reply names no actor (re: ["#<…>"])'))
-        : resolve(addr !== null ? '#<' + addr + '>' : addr);
+      // A reply to \`$new\` with no address as its one value is malformed. The actor it made is
+      // held as a reply's actor is, by its address and its tag (_bvByTag), never as a Text.
+      const done = (addr, t) => addr === undefined ? reject(new Error('$new: the reply names no actor (re: ["#<…>"])'))
+        : resolve(addr !== null ? _bvByTag('#<' + addr + '>', t) : addr);
       this.#_newPending.set(id, done);
       if (held && /^#<:/.test(to)) { this._receive({ id, op, to: _addr_unbracket(to), fr: '__parent', _route: (m) => this._receive(m), ...(ty !== undefined && { ty }) }); return; }
       const _msg = { id, op, to };
@@ -2287,7 +2288,7 @@ ${actor.name ? '' : `    // A call through a function value of ours that has lef
     }` : ''}
     if ('re' in message) {
       const newResolve = this.#_newPending.get(message.id);
-      if (newResolve) { this.#_newPending.delete(message.id); newResolve(_bv_new_reply_addr(message)); return; }
+      if (newResolve) { this.#_newPending.delete(message.id); newResolve(_bv_new_reply_addr(message), message.ty); return; }
       const pending = this.#pending.get(message.id);
       // A one-slot reply in brackets is malformed; a Blob that isn't base64 too.
       if (pending && (_bv_bracketed(message.re, message['ty']) || _bv_bad_blob(message))) {

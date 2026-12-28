@@ -919,3 +919,4 @@ an-untyped-empty-list-through-an-if-at-rest-is-refused
 anything-excludes-null-and-anything-admits-it
 front-tests-are-named-front-test-js
 split-pre-codegen-tests-into-front-test-files
+an-element-appended-inside-a-function-arrives-as-its-address-text
