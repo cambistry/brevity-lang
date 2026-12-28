@@ -300,3 +300,78 @@ On main (cbb4f96b7) and the branch, by actor and messages:
 
 "fn" is the function signature `["%f",{"args":["Integer"],"re":["Integer"],"writes":false}]`.
 Not probed: the deferred path, overloaded functions, a call to another file.
+
+## Sent back from review (2026-12-28, third)
+
+The second send-back's three regressions are fixed on every target, and so are inheritance and
+local references. One regression is left, on erlang, which the last review missed too.
+
+**1. erlang: a local lambda that forwards a call with an `Anything` slot fails.** No guard needed:
+
+```brevity
+both = (x Anything) -> { return x, k: x }
+@go = (a Anything) -> { l = (b Anything) -> { return both(b) }; return l(a) }
+```
+
+| Target | `main` | Branch |
+|---|---|---|
+| erlang | `re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }]` | `ex: { go: 'error' }` |
+| js, rust | right | right |
+
+The same after a guard (`if (b == 1) { return both("one") }; return both(b)`), in a class's
+function, and for two positionals (`return x, x`) or names only (`return a: x, b: x`). One value,
+or statically typed slots, forwards right. Cause: `genLambdaHandlerInner`
+(src/codegen/erlang/program.js) didn't get the fix `makeFinalRet` got: it emits
+`{ok, ReF_, [bv_ty_of(lists:nth(1, ReF_), []), …]}` where the forwarded reply is held as its pair,
+not a list.
+
+**2. Answer 5 (second) is only partly so.** The two erlang shapes reply when the file's function
+calls the lambda back. Called back where they were reported, they fail, as on `main`; js and rust
+reply `5` to each:
+
+```brevity
+take = (v Anything) -> v
+takeN = (v: Anything) -> v
+C = () -> *{ @x = {
+  g = take((k Integer) -> k + 1)
+  h = g as (Integer) -> (Integer)
+  return h(4)
+} }
+@go = {
+  m *Integer = 1
+  g = takeN(v: (k Integer) -> { m <- m + k; return m })
+  h = g as (Integer) -> (Integer)
+  return h(4)
+}
+```
+
+The first captures nothing; capturing, or given to the class's own function, it fails the same way.
+The second is right given as a positional arg.
+
+**3. js equality, outside the ticket, is half done.** Still throwing on js, as on `main`; right on
+erlang and rust:
+
+| Shape | Value |
+|---|---|
+| `a == 2.5`, `a Anything` | Text, Boolean, Blob |
+| `a == 2`, `a Integer \| Text` | Text |
+| `a == 2`, `a Integer \| null` | null |
+
+**4. A function param**, `f (Integer) -> (Integer)`:
+
+| Shape | `main` | Branch |
+|---|---|---|
+| `via = (f (Integer) -> (Integer)) -> take(&f)`, given `&double` | rust: Text | the same |
+| `(f …) -> call(&f, 4)`, given a lambda (`call` as in the second `### Probed`) | js: error | the same |
+| `run = (f (Anything) -> (Anything, k: Anything), a Anything) -> { return f(a) }`, given a lambda replying `both(b)` after a guard | wrong on every target; rust's `re` right, `ty` a List's | rust's `re` nested in one more list: `[[3, { k: 3 }]]` |
+
+Before readying again:
+1. Erlang's lambda replies tag a forwarded call's reply as a handler's do, on every reply path in
+   `genLambdaHandlerInner`.
+2. Runtime tests on every target of a lambda's forward: with no guard, after one, and in a class's
+   function; their rows in `### Probed`.
+3. Correct answer 5, and fix or file the two erlang callbacks in 2.
+4. Finish js equality here, or file what's left (Exterminate).
+5. Find why rust's reply through a function param changed, and fix or file the shapes in 4.
+
+Not checked in this review: the deferred path, overloaded functions, a call to another file.
