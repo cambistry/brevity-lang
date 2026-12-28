@@ -55,7 +55,9 @@ On `t/the-brevity-board-polls-the-branch-and-keeps-a-local-copy`.
   files whose sha the copy lacks; eight readers, fired together, take the queue in turn. The
   columns are arranged every 200 files and with the last (an arrangement is the costly part: every
   25 took 140 s for the branch's 1400 files, every 200 about 30 s). A read that failed is read
-  again at the next tick (no `catch` takes an `ex` yet, so it ends the reader that met it). Cards
+  again at the next tick (no `catch` takes an `ex` yet, so it ends the reader that met it). One
+  poll at a time: a tick while one is in flight passes (two overlapping wrote one head's file
+  list under the other's head), and after three such the one in flight is taken to have failed. Cards
   carry a title and a `!` (`bang`, `bang late`, as site/board-js/'s rule).
 - **site/board/t.bv** reads its ticket by `HTTP.get`, not a synchronous request through the grant.
 - **A page's fault goes to the console** (the page binding's `fault`): a fired message that fails
