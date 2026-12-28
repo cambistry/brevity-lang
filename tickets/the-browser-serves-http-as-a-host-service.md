@@ -37,3 +37,15 @@ Design questions, the user's before code (addressing and the namespace, central 
 
 Done when: the board's page (site/board/) reads every ticket's title and `depends_on` through it,
 with the `!` as the JS board has it, and a dom test reads a URL the test page serves.
+
+## GitHub's limits (the board's, for its done-when)
+
+The board's two `api.github.com` calls a load (the head commit, the tree) count against
+unauthenticated REST's 60 an hour per IP (`x-ratelimit-limit: 60`): about 30 loads an hour, on both
+boards today. Ticket reads are `raw.githubusercontent.com`, a CDN (`max-age=300`) outside that
+count, but throttled by limits GitHub doesn't publish: every open ticket (~380) each load could hit
+them. So the board, reading every ticket:
+- sends its API calls conditionally (`If-None-Match` with the last ETag): a `304` isn't counted;
+- reads each ticket at its blob sha (the tree gives it) and caches it by that sha, reading again
+  only the files that changed.
+The same applies to site/board-js/, which has the API ceiling now.
