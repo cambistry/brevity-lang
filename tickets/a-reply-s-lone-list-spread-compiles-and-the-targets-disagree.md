@@ -1,0 +1,22 @@
+---
+created: 2026-12-28
+---
+# A reply's lone List spread compiles, and the targets disagree
+
+From `the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag` (2026-12-28),
+on `main` too.
+
+```brevity
+@a = (xs List[Integer]) -> { return ...xs }
+@c = (xs List[Integer]) -> { return 1, ...xs }   // refused: "'...xs' spreads a List, whose length is known only as it runs: a tuple spreads"
+```
+
+`@a` compiles on every target. Given `[1, 2]`, js and erlang reply an error and rust replies
+`re: [1, 2], ty: ['Integer', 'Integer']`. The rule `@c` is refused by covers it (a tuple spreads,
+a List doesn't): the lone spread should be refused the same way.
+
+It is the last caller of erlang's `erlSlotTag` (src/codegen/erlang/statements.js `genTyBody`, a
+spread of a name of a known type neither a Tuple nor dynamic, tagged by its type): with the form
+refused, that branch and `erlSlotTag` go.
+
+Tests: the compile error, beside `@c`'s.
