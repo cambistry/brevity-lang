@@ -92,12 +92,13 @@ function frontOf(text) {
 }
 const frontOfSlug = (slug) => (fs.existsSync(ticketFile(slug)) ? frontOf(fs.readFileSync(ticketFile(slug), 'utf8')) : {});
 // A ticket's text with `key: value` in its front matter, in place of any it held; with no value,
-// the key gone, and the front matter with it when nothing is left.
+// the key gone, and the front matter with it when nothing is left; but `children` emptied stays, as
+// `children:`, a parent with none.
 function withFront(text, key, value) {
   const fenced = text.startsWith('---\n') && text.includes('\n---\n', 3);
   const end = fenced ? text.indexOf('\n---\n', 3) : -1;
   const held = fenced ? text.slice(4, end).split('\n').filter(l => l !== '' && !l.startsWith(`${key}:`)) : [];
-  const lines = value == null || value === '' ? held : [...held, `${key}: ${value}`];
+  const lines = key === 'children' && value === '' ? [...held, 'children:'] : value == null || value === '' ? held : [...held, `${key}: ${value}`];
   const body = fenced ? text.slice(end + 5) : text;
   return lines.length ? `---\n${lines.join('\n')}\n---\n${body}` : body;
 }

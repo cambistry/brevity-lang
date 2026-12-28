@@ -93,14 +93,12 @@ describe('the board\'s claims', () => {
     expect(existsSync(join(claims, 'alpha'))).toBe(false);
   });
 
-  it('u releases the claim under the cursor after a y, whoever holds it; anything else keeps it', async () => {
-    await key('\x1b[B');
-    expect((await key('u'))[11]).toBe('Release the claim on beta? (y/n)');
-    expect((await key('x'))[3]).toBe('«- Beta [mini] 36h                          »');
-    await key('u');
-    expect((await key('y')).slice(3)).toEqual(['«- Beta                                     »', '', '', '', '', '', '', 'Beta  (beta)', 'released beta']);
-    await new Promise((r) => setTimeout(r, 100));
-    expect(existsSync(join(claims, 'beta'))).toBe(false);
+  it('a claim gone from disk goes from its card', async () => {
+    let lines = await key('\x1b[B');
+    expect(lines[3]).toBe('«- Beta [mini] 36h                          »');
+    rmSync(join(claims, 'beta'));
+    for (let i = 0; i < 20 && lines[3].includes('[mini]'); i++) lines = await screen();
+    expect(lines[3]).toBe('«- Beta                                     »');
   });
 
   it('says a claim\'s times only where they read as times; quiet 75 minutes is not stale after 1.5 hours', async () => {

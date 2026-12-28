@@ -8,7 +8,7 @@ import { appOf, start } from '../../../wire/host.mjs';
 // A ticket's children on the board (kanban/bv/model/board.bv's `settle_parents!`, the count in
 // __main__.bv's `cardOf`): run by wire over a .kanban of its own on a stand-in terminal, this
 // station named by BREVITY_STATION. Pa's steps are k1 and k2, gr's is pa, w2 comes after pa; pb's
-// are k3 and k4. A reversed run (the cursor) shows as «…»; the rest of the styling is dropped.
+// are k3 and k4, um has none yet; w3, in Nope, comes after k1, k2, pa and a slug with no ticket. A reversed run (the cursor) shows as «…»; the rest of the styling is dropped.
 const bv = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'board-children-'));
 const app = join(root, 'kanban', 'bv');
@@ -20,14 +20,15 @@ cpSync(join(bv, '..', 'station.mjs'), join(root, 'kanban', 'station.mjs'));
 cpSync(bv, app, { recursive: true, filter: (src) => !/__tests__|\.wire-build|\.scratch/.test(src) });
 writeFileSync(join(root, '.kanban', 'columns'), 'queued  Queued\nactive  Active\ndone    Done\nnope    Nope\n');
 writeFileSync(join(root, '.kanban', '.git'), 'gitdir: none\n');
-writeFileSync(join(lists, 'queued'), 'pa\nk1\nk2\ngr\nw2\npb\nk3\nk4\n');
+writeFileSync(join(lists, 'queued'), 'pa\nk1\nk2\ngr\nw2\npb\nk3\nk4\num\n');
 writeFileSync(join(lists, 'active'), '');
 writeFileSync(join(lists, 'done'), '');
-writeFileSync(join(lists, 'nope'), '');
-const front = { pa: 'children: k1, k2', gr: 'children: pa', w2: 'after: pa', pb: 'children: k3, k4' };
-for (const s of ['pa', 'k1', 'k2', 'gr', 'w2', 'pb', 'k3', 'k4']) {
+writeFileSync(join(lists, 'nope'), 'w3\n');
+const front = { pa: 'children: k1, k2', gr: 'children: pa', w2: 'after: pa', pb: 'children: k3, k4', um: 'children:' };
+for (const s of ['pa', 'k1', 'k2', 'gr', 'w2', 'pb', 'k3', 'k4', 'um']) {
   writeFileSync(join(tickets, `${s}.md`), `${front[s] ? `---\n${front[s]}\n---\n` : ''}# ${s.toUpperCase()}\n`);
 }
+writeFileSync(join(tickets, 'w3.md'), '---\ncreated: 2026-12-01\nblocked: paused\nafter: gone, pa, k2, k1\n---\n# W3\n\nIts body.\n');
 
 const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
 const timers = { setInterval, clearInterval, setTimeout, clearTimeout, now: () => NOW };
@@ -76,10 +77,11 @@ afterAll(() => {
 });
 
 describe('a ticket\'s children on the board', () => {
-  it('a parent\'s card ends with its count, bold: of its children, those in Done', async () => {
+  it('a parent\'s card has its title in italics and ends with its count, bold: of its children, those in Done', async () => {
     let lines = await rawScreen();
     for (let i = 0; i < 20 && !lines.some((l) => l.includes('(0/2)')); i++) lines = await rawScreen();
-    expect(lines.find((l) => l.includes('PA'))).toMatch(/PA \x1b\[1m\(0\/2\)\x1b\[22m/);
+    expect(lines.find((l) => l.includes('PA'))).toMatch(/\x1b\[3mPA\x1b\[23m \x1b\[1m\(0\/2\)\x1b\[22m/);
+    expect(lines.find((l) => l.includes('K1'))).not.toContain('\x1b[3m');
     expect(plain(lines).find((l) => l.includes('GR'))).toMatch(/- GR \(0\/1\)$/);
     expect(plain(lines).find((l) => l.includes('K1'))).toMatch(/- K1$/);
   });
@@ -94,7 +96,7 @@ describe('a ticket\'s children on the board', () => {
     lines = await rawKey('b');
     expect(lines.find((l) => l.includes('K1'))).not.toMatch(/\x1b\[30;46m/);
     expect(text('pa')).toBe('---\nchildren: k1, k2\n---\n# PA\n');
-    expect((await key('w')).at(-1)).not.toMatch(/comes after|children/);
+    expect((await key('w')).at(-1)).not.toMatch(/comes after|'s children|in cyan/);
     await select(0, 'K1');
     expect(await key('x')).toContain('k1 has no children');
     await select(0, 'W2');
@@ -108,10 +110,39 @@ describe('a ticket\'s children on the board', () => {
     await select(0, 'K1');
     await carry(1);
     expect(await until(() => list('active').join(' ') === 'k1 pa gr')).toBe(true);
-    expect(list('queued')).toEqual(['k2', 'w2', 'pb', 'k3', 'k4']);
+    expect(list('queued')).toEqual(['k2', 'w2', 'pb', 'k3', 'k4', 'um']);
     expect(await until(() => existsSync(join(claims, 'k1')))).toBe(true);
     expect(existsSync(join(claims, 'pa'))).toBe(false);
     expect(existsSync(join(claims, 'gr'))).toBe(false);
+  });
+
+  it('x and z end each column\'s header with how many of its cards they highlight, in the same cyan; none, none', async () => {
+    await select(1, 'PA');
+    const heads = (lines) => lines[0].replace('\x1b[H', '').split(/   (?=\x1b\[1)/);
+    let [queued, active, done] = heads(await rawKey('x'));
+    expect(queued).toMatch(/^\x1b\[1m Queued 6 +\x1b\[0m\x1b\[30;46m 1 \x1b\[0m/);
+    expect(active).toMatch(/^\x1b\[1;7m Active 2 \/ 3 +\x1b\[0m\x1b\[30;46m 1 \x1b\[0m/);
+    expect(done).toMatch(/^\x1b\[1m Done 0 +\x1b\[0m$/);
+    expect((await rawKey('x'))[0]).not.toContain('\x1b[30;46m');
+    await select(0, 'W2');
+    [queued, active] = heads(await rawKey('z'));
+    expect(queued).not.toContain('\x1b[30;46m');
+    expect(active).toMatch(/\x1b\[30;46m 1 \x1b\[0m/);
+    await key('z');
+  });
+
+  it('the ticket view lists its children, and what it comes after, each with its column and in the board\'s order, above its body; its created date only beside its column', async () => {
+    await select(1, 'PA');
+    let lines = await key('\r');
+    expect(lines[1]).toBe(' Active  ·  pa.md');
+    expect(lines[2]).toMatch(/^─+$/);
+    expect(lines.slice(3, 8)).toEqual([' children (0/2):', '   k2  ·  Queued', '   k1  ·  Active', '', ' (no description)']);
+    await key('\x1b');
+    await select(3, 'W3');
+    lines = await key('\r');
+    expect(lines.slice(1, 3)).toEqual([' Nope  ·  2026-12-01  ·  w3.md', ' blocked: paused']);
+    expect(lines.slice(4, 11)).toEqual([' after:', '   k2  ·  Queued', '   k1  ·  Active', '   pa  ·  Active', '   gone  ·  no ticket', '', ' Its body.']);
+    await key('\x1b');
   });
 
   it('a parent dropped in WIP isn\'t claimed; carried out while a child is there, it goes back', async () => {
@@ -164,5 +195,67 @@ describe('a ticket\'s children on the board', () => {
     await select(0, 'K4');
     await carry(1);
     expect(await until(() => list('active').join(' ') === 'k5 pb')).toBe(true);
+  });
+
+  // Now k5 and pb are in Active, pa and gr in Done.
+  it('u adds a ticket to a parent chosen from the open ones, an empty one too, never itself nor one under it; u again takes it out once confirmed, the parent keeping its field', async () => {
+    await select(0, 'W2');
+    let lines = await key('u');
+    const from = lines.findIndex((l) => l.startsWith('─── Add w2 to ─'));
+    expect(lines.slice(from + 1)).toEqual(['« UM (0/0)  ·  Queued  ·  um', ' PB (0/1)  ·  Active  ·  pb', '1/2  up/down choose  enter add  esc cancel']);
+    expect((await key('\x1b')).some((l) => l.includes('Add w2'))).toBe(false);
+    await key('u');
+    await key('\r');
+    expect(await until(() => text('um') === '---\nchildren: w2\n---\n# UM\n')).toBe(true);
+    expect((await key('u')).at(-1)).toBe('Take w2 out of um? (y/n)');
+    await key('n');
+    expect(text('um')).toBe('---\nchildren: w2\n---\n# UM\n');
+    await key('u');
+    await key('y');
+    expect(await until(() => text('um') === '---\nchildren:\n---\n# UM\n')).toBe(true);
+    await select(1, 'PB');
+    lines = await key('u');
+    expect(lines.slice(-2)).toEqual(['« UM (0/0)  ·  Queued  ·  um', '1/1  up/down choose  enter add  esc cancel']);
+    await key('\x1b');
+  });
+
+  it('u in the ticket view does the same, staying in it', async () => {
+    await select(0, 'W2');
+    await key('\r');
+    await key('u');
+    await key('\x1b[B');
+    let lines = await key('\r');
+    expect(await until(() => text('pb') === '---\nchildren: k5, w2\nblocked: design\n---\n# PB\n')).toBe(true);
+    expect(lines[1]).toBe(' Queued  ·  w2.md');
+    lines = await key('u');
+    expect(lines.at(-1)).toBe('Take w2 out of pb? (y/n)');
+    lines = await key('y');
+    expect(await until(() => text('pb') === '---\nchildren: k5\nblocked: design\n---\n# PB\n')).toBe(true);
+    expect(lines[1]).toBe(' Queued  ·  w2.md');
+    await key('\x1b');
+  });
+
+  it('p makes a ticket a parent, an empty children field that gives its card italics and a count, and takes it back, asking first when it lists any; in the ticket view too', async () => {
+    const card = async (title, count) => {
+      let l = '';
+      for (let i = 0; i < 20 && !l.includes(count); i++) l = (await rawKey('[')).find((x) => x.includes(title)) ?? '';
+      return l;
+    };
+    await select(0, 'W2');
+    await key('p');
+    expect(await until(() => text('w2') === '---\nchildren:\n---\n# W2\n')).toBe(true);
+    expect(await card('W2', '(0/0)')).toMatch(/\x1b\[3mW2\x1b\[23m \x1b\[1m\(0\/0\)/);
+    await select(0, 'W2');
+    await key('p');
+    expect(await until(() => text('w2') === '# W2\n')).toBe(true);
+    await select(1, 'PB');
+    await key('\r');
+    expect((await key('p')).at(-1)).toBe("Drop pb's children (k5)? (y/n)");
+    await key('n');
+    expect(text('pb')).toBe('---\nchildren: k5\nblocked: design\n---\n# PB\n');
+    await key('p');
+    await key('y');
+    expect(await until(() => text('pb') === '---\nblocked: design\n---\n# PB\n')).toBe(true);
+    await key('\x1b');
   });
 });

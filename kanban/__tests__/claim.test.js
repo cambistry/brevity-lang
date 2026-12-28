@@ -737,4 +737,14 @@ describe('a parent follows its children', () => {
     expect(lines('beta', 'lists/active')).toEqual(['z']);
     expect(lines('beta', 'lists/nope')).toEqual(['y', 'g']);
   });
+
+  it('its last child in Won\'t Do, a parent stays where it is, its field empty; a child added to it follows as any', () => {
+    seed({ queued: ['p', 'z'], nope: ['x', 'y', 'g'] });
+    expect(run('alpha', 'claim', 'z').status).toBe(0);
+    expect(pulled('beta', 'tickets/p.md')).toEqual(['---', 'children:', '---', '# p']);
+    expect(lines('beta', 'lists/queued')).toEqual(['p']);
+    expect(run('alpha', 'children', 'p', 'z').status).toBe(0);
+    expect(pulled('beta', 'tickets/p.md')).toEqual(['---', 'children: z', '---', '# p']);
+    expect(lines('beta', 'lists/active')).toEqual(['z', 'p']);
+  });
 });

@@ -443,7 +443,7 @@ describe('the board\'s view', () => {
       '',
       '',
       '',
-      'arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select',
+      'arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  fn-click…',
     ]);
   });
 
@@ -457,14 +457,14 @@ describe('the board\'s view', () => {
       ' Three.',
       ' Four.',
       ' Five.',
-      '1-5/6  arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select',
+      '1-5/6  arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  f…',
     ]);
-    expect((await key('\x1b[6~')).slice(3)).toEqual([' Two.', ' Three.', ' Four.', ' Five.', ' Six.', '2-6/6  arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select']);
-    expect((await key('\x1b[H'))[8]).toBe('1-5/6  arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select');
-    expect((await key('\x1b[B')).slice(3)).toEqual([' Two.', ' Three.', ' Four.', ' Five.', ' Six.', '2-6/6  arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select']);
-    expect((await key('\x1b[A'))[8]).toBe('1-5/6  arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select');
-    expect((await key('\x1b[C'))[8]).toBe('2-6/6  arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select');
-    expect((await key('\x1b[D'))[8]).toBe('1-5/6  arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select');
+    expect((await key('\x1b[6~')).slice(3)).toEqual([' Two.', ' Three.', ' Four.', ' Five.', ' Six.', '2-6/6  arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  f…']);
+    expect((await key('\x1b[H'))[8]).toBe('1-5/6  arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  f…');
+    expect((await key('\x1b[B')).slice(3)).toEqual([' Two.', ' Three.', ' Four.', ' Five.', ' Six.', '2-6/6  arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  f…']);
+    expect((await key('\x1b[A'))[8]).toBe('1-5/6  arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  f…');
+    expect((await key('\x1b[C'))[8]).toBe('2-6/6  arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  f…');
+    expect((await key('\x1b[D'))[8]).toBe('1-5/6  arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  f…');
     expect((await key('l')).slice(0, 4)).toEqual([
       ' omega  (not found here: no ticket file in this checkout)',
       ' To Do  ·  omega.md',
@@ -602,7 +602,7 @@ describe('the board\'s view', () => {
 
   it('g opens the commit in its front matter, in the list and in the peek, whose keys name it then; a ticket with none does nothing', async () => {
     ran.length = 0;
-    stdout.columns = 200;
+    stdout.columns = 220;
     stdout.emit('resize');
     expect((await screen())[8]).not.toContain('g github');
     await key('g');
@@ -610,10 +610,10 @@ describe('the board\'s view', () => {
     expect((await key('\x1b[B'))[8]).toContain('c/C copy slug/title  g github  n new');
     await key('g');
     expect(ran).toEqual([{ command: "open 'https://github.com/o/r/commit/d1e2'", input: '' }]);
-    expect((await key('\r'))[8]).toBe('arrows scroll  hjkl ticket  e edit  d delete  g github  enter/esc back  fn-click to select');
+    expect((await key('\r'))[8]).toBe('arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  g github  enter/esc back  fn-click to select');
     await key('g');
     expect(ran.length).toBe(2);
-    expect((await key('k'))[8]).toBe('arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select');
+    expect((await key('k'))[8]).toBe('arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  fn-click to select');
     await key('\x1b');
     stdout.columns = 90;
     stdout.emit('resize');
@@ -697,7 +697,7 @@ describe('the board\'s view', () => {
     for (let i = 0; i < 50 && !(await key('r'))[0].includes('reJected 1 / 2'); i++) await new Promise((r) => setTimeout(r, 20));
     expect((await key('\r'))[0]).toBe(' Zeta');
     expect((await key('d'))[8]).toBe('Delete zeta.md? (y/n)');
-    expect((await key('n'))[8]).toBe('arrows scroll  hjkl ticket  e edit  d delete  enter/esc back  fn-click to select');
+    expect((await key('n'))[8]).toBe('arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  enter/esc back  fn-click…');
     await key('d');
     const after = await key('y');
     expect([after[0], after[1], after[8]]).toEqual([' Eta', ' reJected  ·  eta.md', 'deleted zeta.md']);

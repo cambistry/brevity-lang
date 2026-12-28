@@ -49,6 +49,7 @@ blockeds *List[Text] = []
 afters *List[Text] = []
 assigneds *List[Text] = []
 childrens *List[Text] = []
+parenthoods *List[Boolean] = []  \ Whether each is a parent: has a `children` field, even an empty one.
 col *Integer = 0  \ The cursor's column, and the first column shown.
 left *Integer = 0
 
@@ -89,8 +90,8 @@ ticket whose deletion is asked ("" for none).
 prompting *Boolean = false
 prompt *Text = ""
 confirming *Text = ""
-releasing *Boolean = false  \ `u`: the confirm is a claim's release, not a deletion.
 unassigning *Boolean = false  \ `a`: the confirm is a ticket's unassignment, not a deletion.
+childless *Boolean = false  \ `p`: the confirm is a parent's `children` field gone, not a deletion.
 
 ------------------------------------------------------------------------
 A card dropped from Review into reJected: its slug, while the board asks
@@ -112,6 +113,17 @@ chosen, by its place in knownStations.
 ------------------------------------------------------------------------
 assigning *Text = ""
 assignAt *Integer = 0
+
+------------------------------------------------------------------------
+`u`: the ticket a parent is being chosen for ("" when none is), the
+parents offered and each one's line at the same place, and the one
+chosen; or, with a confirm up, the parents it's to be taken out of.
+------------------------------------------------------------------------
+parenting *Text = ""
+parentSlugs *List[Text] = []
+parentLines *List[Text] = []
+parentAt *Integer = 0
+unparenting *List[Text] = []
 
 ------------------------------------------------------------------------
 `z`: the ticket whose `after` is highlighted ("" when none is): the
@@ -238,16 +250,37 @@ else `* ` when this station claims it, and `- `.
 ------------------------------------------------------------------------
 cardOf = (slug Text, w Integer, status Text) -> {
   i = List.index_of(claimSlugs, slug)
-  says = stateOf(slug)
-  to = assignedHandle(slug)
-  who = if (to == "") says else if (says == "") to else "#{to}: #{says}"
-  tag = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
-  tail = "#{if (kept(slug)) "#{tag} ⎇" else tag}#{countOf(slug)}"
+  tail = tailOf(slug)
   own = i >= 0 and List.at(claimOwn, i) == true
   mark = if (checked(slug, status)) "✓ " else if (afterOf(slug) != "") "! " else if (own) "* " else "- "
   title = titleOf(slug)
   ls List[Text] = cardLines(title, w, mark, tail)
   ls
+}
+\ What follows a card's title: its tag, `⎇` and count.
+tailOf = (slug Text) -> {
+  i = List.index_of(claimSlugs, slug)
+  says = stateOf(slug)
+  to = assignedHandle(slug)
+  who = if (to == "") says else if (says == "") to else "#{to}: #{says}"
+  tag = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
+  "#{if (kept(slug)) "#{tag} ⎇" else tag}#{countOf(slug)}"
+}
+
+------------------------------------------------------------------------
+A parent's card's lines, its title in italics: not its bullet, nor what
+follows the title (tailOf).
+------------------------------------------------------------------------
+parentStyled = (slug Text, ls List[Text]) -> {
+  tail = tailOf(slug)
+  if countOf(slug) == "" { ls } else {
+    out List[Text] = List.map(ls) (l Text) -> {
+      text = Text.trim_end(l)
+      ends = if (Text.ends_with(text, tail)) Text.size(text) - Text.size(tail) else Text.size(text)
+      if (ends <= 2) l else "#{Text.take(l, 2)}\u{1b}[3m#{Text.slice(l, 2, ends)}\u{1b}[23m#{Text.from(l, ends)}"
+    }
+    out
+  }
 }
 
 ------------------------------------------------------------------------
@@ -266,11 +299,18 @@ stateOf = (slug Text) -> {
   why
 }
 
-\ Whether a card is one the ticket `z` highlights comes after, or with `x`, one of its children.
-highlit = (slug Text) -> {
-  deps List[Text] = List.map(Text.split(if (linkingKids) childrenOf(linking) else afterOf(linking), ",")) (d Text) -> { Text.trim(d) }
-  linking != "" and List.contains(deps, slug)
+\ The slugs a front matter's list names (`a, b`), in order.
+slugsIn = (list Text) -> {
+  out List[Text] = List.filter(List.map(Text.split(list, ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
+  out
 }
+
+\ The tickets highlighted: those the one `z` names comes after, or with `x`, its children.
+linkedSlugs = () -> {
+  out List[Text] = slugsIn(if (linking == "") "" else if (linkingKids) childrenOf(linking) else afterOf(linking))
+  out
+}
+highlit = (slug Text) -> { linking != "" and List.contains(linkedSlugs(), slug) }
 
 \ A ticket's children, as its front matter says them; "" for none.
 childrenOf = (slug Text) -> {
@@ -280,13 +320,18 @@ childrenOf = (slug Text) -> {
 
 ------------------------------------------------------------------------
 A parent's count, ` (x/y)`: y the tickets its `children` lists, a slug
-with no ticket among them, x those of them in Done; "" for a ticket with
-none. Bold as it shows (countStyled).
+with no ticket among them, x those of them in Done, `(0/0)` when it
+lists none; "" for a ticket with no such field. Bold as it shows (countStyled).
 ------------------------------------------------------------------------
-countOf = (slug Text) -> {
-  kids List[Text] = List.filter(List.map(Text.split(childrenOf(slug), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
+isParent = (slug Text) -> {
+  i = List.index_of(slugs, slug)
+  i >= 0 and List.at(parenthoods, i) == true
+}
+countOf = (slug Text) -> if (isParent(slug)) countIn(childrenOf(slug)) else ""
+countIn = (children Text) -> {
+  kids List[Text] = slugsIn(children)
   done = List.size(List.filter(kids) (k Text) -> { statusOf(k) == "done" })
-  if (List.size(kids) == 0) "" else " (#{done}/#{List.size(kids)})"
+  " (#{done}/#{List.size(kids)})"
 }
 countStyled = (slug Text, ls List[Text]) -> {
   count = Text.trim(countOf(slug))
@@ -612,7 +657,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   repeat while k < List.size(cards) and List.size(out) < space {
     slug = List.at(cards, k) as Text
     ls List[Text] = cardOf(slug, cw, status)
-    plain List[Text] = countStyled(slug, keptStyled(slug, afterStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls)))))
+    plain List[Text] = countStyled(slug, keptStyled(slug, afterStyled(slug, status, checkStyled(slug, status, claimStyled(slug, parentStyled(slug, ls))))))
     from = List.size(out)
     under = pointed >= from and pointed < from + List.size(ls)
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else if highlit(slug) { "\u{1b}[30;46m" } else if under { "\u{1b}[90m" } else { "" }
@@ -703,6 +748,7 @@ paintBoard! = {
   body *List[Text] = []
   chosen *Text = ""
   open *List[Text] = []
+  links List[Text] = linkedSlugs()
   i *Integer = 0
   repeat while i < n and left + i < total {
     at = left + i
@@ -719,7 +765,14 @@ paintBoard! = {
     plain = fit(" #{name} #{tally}", cw)
     more = if (i == 0 and left > 0) "‹#{Text.from(plain, 1)}" else plain
     label = if (i == n - 1 and left + n < total) "#{Text.take(more, cw - 1)}›" else more
-    title = if at == col { "\u{1b}[1;7m#{label}\u{1b}[0m" } else { "\u{1b}[1m#{label}\u{1b}[0m" }
+    \ How many of its cards are highlighted, in the highlight's cyan, at the header's end (before a `›`).
+    hits = List.size(List.filter(links) (l Text) -> { List.contains(cards, l) })
+    badge = if (hits == 0) "" else " #{hits} "
+    ends = if (i == n - 1 and left + n < total) cw - 1 else cw
+    bold = if (at == col) "\u{1b}[1;7m" else "\u{1b}[1m"
+    title = if hits == 0 { "#{bold}#{label}\u{1b}[0m" } else {
+      "#{bold}#{Text.take(label, ends - Text.size(badge))}\u{1b}[0m\u{1b}[30;46m#{badge}\u{1b}[0m#{bold}#{Text.from(label, ends)}\u{1b}[0m"
+    }
     pointed = if (pointerX >= 0 and columnAtX(pointerX) == at) pointerY - 2 else 0 - 1
     lines List[Text] = bodyOf(cards, cw, space, top, if (at == col) row else 0 - 1, slug, pointed)
     header <- if (i == 0) title else "#{header}   #{title}"
@@ -743,7 +796,7 @@ paintBoard! = {
   repeat while split and List.size(filled) < room {
     filled <- List.append(filled, "")
   }
-  screen = List.concat(List.concat(above, filled), [keysLine])
+  screen = overlaid(List.concat(List.concat(above, filled), [keysLine]))
   Terminal.paint(lines: screen)...
 }
 
@@ -779,6 +832,29 @@ windowOf! = (status Text, top Integer, rows Integer) -> {
 }
 
 ------------------------------------------------------------------------
+A screen with the parents `u` offers over its lower half, above its last
+line: a rule saying what for, then a line each, as many as fit around
+the one chosen, which is reversed.
+------------------------------------------------------------------------
+overlaid = (screen List[Text]) -> {
+  total = List.size(parentLines)
+  rows Integer = Math.min(total, Math.max(1, (height - 1) / 2 - 1))
+  first Integer = clamp(parentAt - rows / 2, 0, Math.max(0, total - rows))
+  rule = fit("─── Add #{parenting} to #{Text.repeat("─", width)}", width)
+  offered List[Text] = List.map(List.range(rows)) (y Integer) -> {
+    line = fit(" #{List.at(parentLines, first + y)}", width)
+    if (first + y == parentAt) "\u{1b}[7m#{line}\u{1b}[0m" else line
+  }
+  size = List.size(screen)
+  if parenting == "" { screen } else {
+    List.concat(List.append(List.take(screen, Math.max(0, size - rows - 2)), "\u{1b}[1m#{Text.take(rule, width - 1)}─\u{1b}[0m"), List.append(offered, List.last(screen) as Text))
+  }
+}
+parentKeys = () -> "\u{1b}[2m#{fit("#{parentAt + 1}/#{List.size(parentSlugs)}  up/down choose  enter add  esc cancel", width)}\u{1b}[0m"
+childlessAsk = () -> fit("Drop #{confirming}'s children (#{childrenOf(confirming)})? (y/n)", width)
+unparentAsk = () -> fit("Take #{confirming} out of #{List.join(unparenting, ", ")}? (y/n)", width)
+
+------------------------------------------------------------------------
 The last line: what's being typed, what went wrong, or the keys there
 are.
 ------------------------------------------------------------------------
@@ -788,6 +864,12 @@ keysLine = () -> {
     fit("#{linking}'s children, on screen, in cyan: any key ends", width)
   } else if linking != "" {
     fit("what #{linking} comes after, on screen, in cyan: any key ends", width)
+  } else if parenting != "" {
+    parentKeys
+  } else if confirming != "" and List.size(unparenting) > 0 {
+    unparentAsk
+  } else if confirming != "" and childless {
+    childlessAsk
   } else if prompting {
     fit("New ticket title: #{prompt}", width)
   } else if assigning != "" {
@@ -808,8 +890,6 @@ keysLine = () -> {
     "#{fit("Rejected because: #{reason}█", Math.max(0, width - Text.size(hint)))}#{dim(fit(hint, Math.min(width, Text.size(hint))))}"
   } else if confirming != "" and unassigning {
     fit("Unassign #{confirming} from #{assignedHandle(confirming)}? (y/n)", width)
-  } else if confirming != "" and releasing {
-    fit("Release the claim on #{confirming}? (y/n)", width)
   } else if confirming != "" {
     fit("Delete #{confirming}.md? (y/n)", width)
   } else if filtering {
@@ -834,7 +914,7 @@ keysLine = () -> {
   } else {
     \ `g` only for a ticket with a commit to open.
     hub = if (commitOf(selected) == "") "" else "g github  "
-    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  s rename  d delete  u release  b block  a assign  w deps  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
+    dim(fit("arrows move  space grab  m move to  j jump to  enter view  / filter  f #{if (split) "full" else "split"}  e edit  s rename  d delete  b block  a assign  z after  x children  u under  p parent  c/C copy slug/title  #{hub}n new  r reload  q quit", width))
   }
 }
 
@@ -854,20 +934,69 @@ columnOf = (slug Text) -> {
 }
 
 ------------------------------------------------------------------------
+A front matter's `after` or `children` line as the peek lists it: its
+key (`children` with how many are in Done), then each ticket it names on
+a line of its own, its column after it, and a blank line. They come in
+the board's order, by column, then by place in it; a slug in no column
+is last, and says `no ticket`.
+------------------------------------------------------------------------
+isLinks = (l Text) -> { Text.starts_with(l, "after:") or Text.starts_with(l, "children:") }
+linkLines = (l Text) -> {
+  names List[Text] = slugsIn(Text.after(l, ":"))
+  done = List.size(List.filter(names) (s Text) -> { statusOf(s) == "done" })
+  head = if (Text.starts_with(l, "children:")) "children (#{done}/#{List.size(names)}):" else "after:"
+  rows *List[Text] = []
+  placed *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(board) {
+    here List[Text] = List.filter(allAt(i)) (s Text) -> { List.contains(names, s) }
+    place = nameAt(i)
+    rows <- List.concat(rows, placedLines(here, place))
+    placed <- List.concat(placed, here)
+    i <- i + 1
+  }
+  known List[Text] = placed
+  lost List[Text] = List.filter(names) (s Text) -> { not List.contains(known, s) }
+  rows <- List.concat(rows, placedLines(lost, "no ticket"))
+  out List[Text] = List.append(List.concat(["\u{1b}[2m#{fit(" #{head}", width)}\u{1b}[0m"], rows), fit("", width))
+  out
+}
+\ Tickets in one place, a line each: the slug dim, then the place.
+placedLines = (names List[Text], place Text) -> {
+  out List[Text] = List.map(names) (s Text) -> {
+    at = "   #{s}  ·  "
+    line = fit("#{at}#{place}", width)
+    "\u{1b}[2m#{Text.take(line, Text.size(at))}\u{1b}[0m#{Text.from(line, Text.size(at))}"
+  }
+  out
+}
+
+------------------------------------------------------------------------
 The peek: the ticket's title, its column, date and file name, its front
-matter's lines as written, a rule, then its body from the first line shown, and the keys, with which lines
-show when not all fit.
+matter's other lines as written, a rule, then the tickets its `after` and
+`children` name with their columns (linkLines) and its body, from the
+first line shown, and the keys, with which lines show when not all fit.
 ------------------------------------------------------------------------
 paintPeek! = {
-  lines List[Text] = Peek.lines(peeking, width - 2)
-  front List[Text] = Tickets.front(peeking)
+  body List[Text] = List.map(Peek.lines(peeking, width - 2)) (l Text) -> { fit(" #{l}", width) }
+  written List[Text] = Tickets.front(peeking)
+  front List[Text] = List.filter(written) (l Text) -> { not isLinks(l) and not Text.starts_with(l, "created:") }
+  named List[Text] = List.filter(written) (l Text) -> { isLinks(l) }
+  lines *List[Text] = []
+  k *Integer = 0
+  repeat while k < List.size(named) {
+    l = List.at(named, k) as Text
+    lines <- List.concat(lines, linkLines(l))
+    k <- k + 1
+  }
+  lines <- List.concat(lines, body)
   count = List.size(lines)
   space Integer = Math.max(1, height - 4 - List.size(front))
   peekTop <- clamp(peekTop, 0, Math.max(0, count - space))
   when = if (createdOf(peeking) == "") "" else "  ·  #{createdOf(peeking)}"
   shown List[Text] = over(List.range(space)) (y) -> {
     at = peekTop + y
-    fit(if (at < count) " #{List.at(lines, at)}" else "", width)
+    if (at < count) List.at(lines, at) as Text else fit("", width)
   }
   more = if (count > space) "#{peekTop + 1}-#{Math.min(count, peekTop + space)}/#{count}  " else ""
   hub = if (commitOf(peeking) == "") "" else "g github  "
@@ -875,11 +1004,13 @@ paintPeek! = {
   claim = if (ci < 0) "" else "  ·  #{List.at(claimLines, ci)}#{stateLine(peeking)}"
   fronted List[Text] = List.map(front) (l Text) -> { "\u{1b}[2m#{fit(" #{l}", width)}\u{1b}[0m" }
   top List[Text] = List.concat(List.concat(["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m"], fronted), [Text.repeat("─", width)])
-  foot Text = if confirming != "" and releasing { fit("Release the claim on #{confirming}? (y/n)", width) }
+  foot Text = if parenting != "" { parentKeys }
+    else if confirming != "" and List.size(unparenting) > 0 { unparentAsk }
+    else if confirming != "" and childless { childlessAsk }
     else if confirming != "" { fit("Delete #{confirming}.md? (y/n)", width) }
     else if message != "" { fit(message, width) }
-    else { "\u{1b}[2m#{fit("#{more}arrows scroll  hjkl ticket  e edit  d delete  #{hub}enter/esc back  fn-click to select", width)}\u{1b}[0m" }
-  screen List[Text] = List.append(List.concat(top, shown), foot)
+    else { "\u{1b}[2m#{fit("#{more}arrows scroll  hjkl ticket  e edit  d delete  u under  p parent  #{hub}enter/esc back  fn-click to select", width)}\u{1b}[0m" }
+  screen List[Text] = overlaid(List.append(List.concat(top, shown), foot))
   Terminal.paint(lines: screen)...
 }
 
@@ -1393,8 +1524,7 @@ clearFilter! = {
 }
 
 ========================================================================
-Tickets: made from a title, deleted, their titles copied, their claims
-released.
+Tickets: made from a title, deleted, their titles copied.
 ========================================================================
 
 ------------------------------------------------------------------------
@@ -1506,13 +1636,16 @@ doesn't.
 ------------------------------------------------------------------------
 confirmKey! = (k Text) -> {
   slug Text = confirming
-  release Boolean = releasing
   unassign Boolean = unassigning
   confirming <- ""
-  releasing <- false
   unassigning <- false
-  if (k == "y" or k == "Y") and unassign { unassign!(slug) }
-  else if (k == "y" or k == "Y") and release { release!(slug) }
+  from List[Text] = unparenting
+  unparenting <- []
+  dropping Boolean = childless
+  childless <- false
+  if (k == "y" or k == "Y") and dropping { parenthood!(slug, false) }
+  else if (k == "y" or k == "Y") and List.size(from) > 0 { unparent!(slug, from) }
+  else if (k == "y" or k == "Y") and unassign { unassign!(slug) }
   else if k == "y" or k == "Y" { delete!(slug) }
 }
 
@@ -1520,15 +1653,6 @@ confirmKey! = (k Text) -> {
 unassign! = (slug Text) -> {
   Tickets.set_assigned!(slug, "")
   message <- "unassigned #{slug}"
-  sync!
-}
-
-------------------------------------------------------------------------
-`u`: a ticket's claim released, whoever holds it.
-------------------------------------------------------------------------
-release! = (slug Text) -> {
-  unclaim!(slug)
-  message <- "released #{slug}"
   sync!
 }
 
@@ -1667,6 +1791,101 @@ assignKey! = (k Text) -> {
   else if (k == "right" or k == "down") and n > 0 { assignAt <- (assignAt + 1) % n }
 }
 
+------------------------------------------------------------------------
+`u`: a ticket with a parent taken out of it, once confirmed (out of each
+that lists it); one with none, the parents there are offered to add it
+to: each ticket with a `children` field, even an empty one, in the
+board's order, but those in Done or Won't Do.
+------------------------------------------------------------------------
+parent! = (s Text) -> {
+  if s == "" { return }
+  held List[Text] = Tickets.parents!(s)
+  if List.size(held) > 0 {
+    confirming <- s
+    unparenting <- held
+    return
+  }
+  if statusOf(s) == "nope" {
+    message <- "#{s} is in #{columnOf(s)}: no parent keeps it"
+    return
+  }
+  all List[Text] = Tickets.umbrellas!(s)
+  offered *List[Text] = []
+  lines *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(board) {
+    status = slugAt(i)
+    name = nameAt(i)
+    here List[Text] = if (status == "done" or status == "nope") [] else List.filter(allAt(i)) (c Text) -> { List.contains(all, c) }
+    ts List[Tickets::Ticket] = Tickets.tickets(here)
+    offered <- List.concat(offered, here)
+    lines <- List.concat(lines, List.map(ts) (t Tickets::Ticket) -> { "#{t.title}#{countIn(t.children)}  ·  #{name}  ·  #{t.slug}" })
+    i <- i + 1
+  }
+  if List.size(offered) == 0 { message <- "no open ticket is a parent to add #{s} to: p makes one" } else {
+    parentSlugs <- offered
+    parentLines <- lines
+    parentAt <- 0
+    parenting <- s
+  }
+}
+
+------------------------------------------------------------------------
+`p`: whether a ticket is a parent, its `children` field there (empty) or
+gone: with it, its card has a count and its title is in italics, and `u`
+offers it. One that lists children asks first: they go with the field.
+------------------------------------------------------------------------
+toggleParent! = (s Text) -> {
+  if s != "" and isParent(s) and List.size(slugsIn(childrenOf(s))) > 0 {
+    confirming <- s
+    childless <- true
+  } else if s != "" { parenthood!(s, not isParent(s)) }
+}
+parenthood! = (s Text, on Boolean) -> {
+  Tickets.set_parent!(s, on)
+  message <- if (on) "#{s} is a parent, with no children yet: u on another adds it" else "#{s} is not a parent"
+  sync!
+}
+
+------------------------------------------------------------------------
+Choosing the parent: up and down (wrapping), the page keys, home and end
+move along them, enter adds the ticket, last, to the one chosen, which
+follows it at once (Board.settle_parents!); esc doesn't.
+------------------------------------------------------------------------
+parentKey! = (k Text) -> {
+  n = List.size(parentSlugs)
+  if k == "enter" {
+    s = parenting
+    to = List.at(parentSlugs, parentAt) as Text
+    parenting <- ""
+    Tickets.add_child!(to, s)
+    Board.settle_parents!(s, statusOf(s))
+    refresh!
+    focus!(s)
+    message <- "added #{s} to #{to}"
+    sync!
+  }
+  else if k == "esc" or k == "ctrl-c" { parenting <- "" }
+  else if k == "up" { parentAt <- stepRow(parentAt, 0 - 1, n) }
+  else if k == "down" { parentAt <- stepRow(parentAt, 1, n) }
+  else if k == "pgup" { parentAt <- stepRow(parentAt, 0 - 10, n) }
+  else if k == "pgdn" { parentAt <- stepRow(parentAt, 10, n) }
+  else if k == "home" or k == "[" { parentAt <- 0 }
+  else if k == "end" or k == "]" { parentAt <- n - 1 }
+}
+
+\ `u`, confirmed: a ticket out of its parents' children. They stay where they are.
+unparent! = (slug Text, from List[Text]) -> {
+  i *Integer = 0
+  repeat while i < List.size(from) {
+    p = List.at(from, i) as Text
+    Tickets.drop_child!(p, slug)
+    i <- i + 1
+  }
+  message <- "took #{slug} out of #{List.join(from, ", ")}"
+  sync!
+}
+
 copy! = (what Text) -> {
   s = selected
   if s != "" {
@@ -1719,6 +1938,8 @@ peekKey! = (k Text) -> {
   }
   else if k == "d" { confirming <- peeking }
   else if k == "g" { openCommit!(peeking) }
+  else if k == "u" { parent!(peeking) }
+  else if k == "p" { toggleParent!(peeking) }
   else if k == "k" {
     along!(0 - 1)
     follow!
@@ -1772,6 +1993,14 @@ browseKey! = (k Text) -> {
   if k == "z" { link! }
   if k == "x" { kids! }
   if k == "a" { assign! }
+  if k == "u" {
+    s = selected
+    parent!(s)
+  }
+  if k == "p" {
+    s = selected
+    toggleParent!(s)
+  }
   if k == "c" { copy!("slug") }
   if k == "C" { copy!("title") }
   if k == "g" {
@@ -1784,13 +2013,6 @@ browseKey! = (k Text) -> {
     if s != "" {
       renaming <- s
       newSlug <- Tickets.slug_of(titleOf(s))
-    }
-  }
-  if k == "u" {
-    s = selected
-    if s != "" and List.contains(claimSlugs, s) {
-      confirming <- s
-      releasing <- true
     }
   }
   if k == "r" {
@@ -1822,7 +2044,7 @@ key! = (k Text) -> {
   pointerX <- 0 - 1  \ No card is grey until the pointer moves again.
   ending = linking != ""
   linking <- ""
-  if (not ending) { if (prompting) promptKey!(k) else if (assigning != "") assignKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k) }
+  if (not ending) { if (prompting) promptKey!(k) else if (assigning != "") assignKey!(k) else if (parenting != "") parentKey!(k) else if (renaming != "") renameKey!(k) else if (rejecting != "") rejectKey!(k) else if (confirming != "") confirmKey!(k) else if (peeking != "") peekKey!(k) else if (filtering) filterKey!(k) else if (jumping) jumpKey!(k) else if (picking) pickKey!(k) else if (grabbed != "") carryKey!(k) else browseKey!(k) }
   here = selected
   cursorCard <- here
   inKey <- false
@@ -1854,7 +2076,7 @@ mouse! = (kind Text, x Integer, y Integer, at Integer) -> {
     paint!
     return
   }
-  browsing = not prompting and assigning == "" and renaming == "" and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
+  browsing = not prompting and assigning == "" and parenting == "" and renaming == "" and rejecting == "" and confirming == "" and peeking == "" and not filtering and not jumping and not picking and grabbed == ""
   if pressing and (kind == "drag" or kind == "release") {
     pointerX <- 0 - 1
     drag!(kind, x, y)
@@ -2066,7 +2288,12 @@ refresh! = {
     peeking <- next
     peekTop <- 0
   }
-  if confirming != "" and not releasing and not onBoard(confirming) { confirming <- "" }
+  if confirming != "" and not onBoard(confirming) {
+    confirming <- ""
+    unparenting <- []
+    childless <- false
+  }
+  if parenting != "" and not onBoard(parenting) { parenting <- "" }
 }
 
 ------------------------------------------------------------------------
@@ -2087,6 +2314,7 @@ held! = (ts List[Tickets::Ticket]) -> {
       afters <- List.append(afters, t.after)
       assigneds <- List.append(assigneds, t.assigned)
       childrens <- List.append(childrens, t.children)
+      parenthoods <- List.append(parenthoods, t.parent)
     } else {
       titles <- List.concat(List.append(List.take(titles, i), t.title), List.from(titles, i + 1))
       createds <- List.concat(List.append(List.take(createds, i), t.created), List.from(createds, i + 1))
@@ -2095,6 +2323,7 @@ held! = (ts List[Tickets::Ticket]) -> {
       afters <- List.concat(List.append(List.take(afters, i), t.after), List.from(afters, i + 1))
       assigneds <- List.concat(List.append(List.take(assigneds, i), t.assigned), List.from(assigneds, i + 1))
       childrens <- List.concat(List.append(List.take(childrens, i), t.children), List.from(childrens, i + 1))
+      parenthoods <- List.concat(List.append(List.take(parenthoods, i), t.parent), List.from(parenthoods, i + 1))
     }
     k <- k + 1
   }
@@ -2129,7 +2358,7 @@ rebased onto, nothing pushed. While a card is carried or a key is
 awaited it waits for the next.
 ------------------------------------------------------------------------
 poll! = {
-  if grabbed == "" and not prompting and assigning == "" and renaming == "" and rejecting == "" and confirming == "" and not filtering { Sync.poll... }
+  if grabbed == "" and not prompting and assigning == "" and parenting == "" and renaming == "" and rejecting == "" and confirming == "" and not filtering { Sync.poll... }
 }
 
 ------------------------------------------------------------------------
