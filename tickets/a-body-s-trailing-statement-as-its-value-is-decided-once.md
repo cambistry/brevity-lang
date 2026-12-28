@@ -1,6 +1,7 @@
 ---
 created: 2026-12-23
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-body-s-trailing-statement-as-its-value-is-decided-once
+blocked: design
 ---
 # A body's trailing statement as its value is decided once
 
