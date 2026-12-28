@@ -1,3 +1,6 @@
+a-call-line-inside-an-if-branch-is-taken-as-the-branch-s-value
+js-a-fire-inside-a-lambda-never-runs
+a-silent-function-firing-itself-has-no-type
 erlang-a-nested-class-s-instance-can-t-reach-its-enclosing-actors
 as-is-refused-in-a-cell-s-dot-call-args
 a-field-set-s-value-is-not-checked-against-the-field-s-type
