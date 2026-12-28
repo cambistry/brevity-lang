@@ -1,10 +1,12 @@
-# The site/ folder on GitHub Pages: the board's read-only page is site/board-js/, served at
-# /brevity-lang/board-js/. It reads the `kanban` branch live, so only a change to a page deploys.
+# The site/ folder on GitHub Pages: the board's read-only pages, site/board-js/ (in JS) at
+# /brevity-lang/board-js/ and site/board/ (in Brevity) at /brevity-lang/board/. They read the
+# `kanban` branch live, so only a change to a page, or to the compiler the Brevity one runs on,
+# deploys. The Brevity page compiles in the browser, from src/ served beside it.
 name: Board page
 on:
   push:
     branches: [main]
-    paths: [site/**, .github/workflows/pages.yml]
+    paths: [site/**, src/**, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      - run: cp -R src site/src
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

@@ -1,0 +1,99 @@
+:root {
+  --bg: #f6f5f2; --card: #fff; --ink: #1d1e21; --dim: #6b6d73; --line: #e2e0da;
+  --accent: #2f6fd6; --red: #c8372d; --green: #2e8a4f; --amber: #a86a00;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #16171a; --card: #202227; --ink: #e8e8ea; --dim: #9a9ca3; --line: #30323a;
+          --accent: #6ea2ff; --red: #ff7a6e; --green: #5fcb85; --amber: #e5a640; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%; }
+body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+
+#bar { flex: none; padding: env(safe-area-inset-top) 0 0; background: var(--bg);
+  border-bottom: 1px solid var(--line); }
+#tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 12px 6px;
+  scroll-padding: 0 40%; }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs button { flex: none; border: 0; background: none; color: var(--dim); font: inherit;
+  font-size: 15px; padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
+#tabs button .n { font-size: 12px; margin-left: 4px; opacity: .8; }
+#tabs button.on { background: var(--ink); color: var(--bg); font-weight: 600; }
+#tools { display: flex; gap: 8px; padding: 0 12px 8px; }
+#filter { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+#reload { flex: none; width: 38px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--ink); font-size: 18px; }
+
+/* One column a screen; a swipe snaps to the next. */
+#columns { flex: 1; display: flex; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+#columns::-webkit-scrollbar { display: none; }
+.column { flex: none; width: 100vw; height: 100%; overflow-y: auto; scroll-snap-align: start;
+  scroll-snap-stop: always; overscroll-behavior-y: contain; padding: 10px 12px
+  calc(16px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+.column h2 { margin: 2px 2px 10px; font-size: 22px; }
+.column h2 .n { color: var(--dim); font-weight: 400; font-size: 16px; margin-left: 6px; }
+.empty, .status { color: var(--dim); text-align: center; margin: 40px 16px; }
+
+.card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; margin-bottom: 8px; color: inherit; text-decoration: none; }
+.card:active { background: var(--line); }
+.card .title { font-size: 15.5px; }
+.card .title code, #ticket-body h1 code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+.card .title.pending { color: var(--dim); }
+.card .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--dim); }
+.card[hidden] { display: none; }
+.chip { border-radius: 4px; padding: 0 5px; border: 1px solid currentColor; }
+.chip.blocked { color: var(--red); }
+.bang { margin-right: 6px; }
+.bang.late { color: var(--red); }
+.chip.who { color: var(--accent); }
+.chip.rejected { color: var(--red); font-weight: 600; }
+
+
+/* A ticket covers the board; back returns to the column it came from. */
+#ticket { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; z-index: 2; }
+#ticket[hidden] { display: none; }
+#ticket > header { flex: none; display: flex; align-items: center; gap: 8px;
+  padding: calc(6px + env(safe-area-inset-top)) 12px 6px; border-bottom: 1px solid var(--line); }
+/* The whole "‹ Column" is the button, at least 44px square to tap. */
+#back { flex: 1; display: flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px;
+  margin-left: -12px; padding: 0 12px; border: 0; background: none; color: var(--accent);
+  font: inherit; font-size: 17px; text-align: left; -webkit-tap-highlight-color: transparent; }
+#back:active { opacity: .5; }
+#back .chev { font-size: 30px; line-height: 1; margin-top: -4px; }
+#ticket-source { color: var(--accent); font-size: 14px; }
+#ticket-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+#ticket-body > .status { padding: 0 16px; }
+#ticket-body .head { flex: none; max-height: 45%; overflow-y: auto; padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--line); }
+#ticket-body .md { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+  padding: 4px 16px calc(32px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+#ticket-body h1 { font-size: 21px; line-height: 1.25; margin: 4px 0 8px; }
+#ticket-body h2 { font-size: 17px; margin: 22px 0 6px; }
+#ticket-body h3 { font-size: 15.5px; margin: 18px 0 4px; }
+#ticket-body .front { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px;
+  font-size: 13px; color: var(--dim); }
+#ticket-body .front b { font-weight: 500; }
+#ticket-body code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+#ticket-body pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px; overflow-x: auto; }
+#ticket-body pre code { border: 0; padding: 0; background: none; font-size: 12.5px; }
+#ticket-body table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 13.5px; }
+#ticket-body th, #ticket-body td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+#ticket-body a { color: var(--accent); }
+#ticket-body blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--dim); }
+
+/* The Brevity board: tabs and cards are links. */
+#tabs a { flex: none; color: var(--dim); text-decoration: none; font-size: 15px; padding: 6px 10px;
+  border-radius: 999px; white-space: nowrap; }
+#tabs a .n { font-size: 12px; margin-left: 4px; opacity: .8; }
+.card .slug { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--dim); }
+#ticket-body .body { white-space: pre-wrap; font-size: 14.5px; }
+#ticket-body .front .f { display: contents; }
+#ticket-body .front strong { font-weight: 500; }

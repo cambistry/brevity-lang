@@ -1,0 +1,79 @@
+========================================================================
+The board, read-only, from the `kanban` branch on GitHub: one column a
+screen, a swipe to the next, WIP first. Its columns are arranged as the
+bv board arranges them (kanban/bv/model/board.bv `arrangement!`).
+========================================================================
+use document
+use :eval = JS
+use :header, :nav, :a, :main, :section, :h2, :span, :div, :p = HTML
+
+term Column(slug: Text, name: Text, cards: List[Text])
+
+------------------------------------------------------------------------
+A URL's text, read as the page waits (a synchronous request: the JS
+grant answers with what the code it runs returns).
+------------------------------------------------------------------------
+fetch = (url Text) : Text -> eval("(() => { const x = new XMLHttpRequest(); x.open('GET', '#{url}', false); x.send(); return x.status === 200 ? x.responseText : ''; })()")
+
+------------------------------------------------------------------------
+The branch's head and its files' paths, a line each, the head first:
+the GitHub API's JSON is read in the page's JS.
+------------------------------------------------------------------------
+snapshot = () : Text -> eval("(() => { const g = (u) => { const x = new XMLHttpRequest(); x.open('GET', u, false); x.send(); return JSON.parse(x.responseText); }; const h = g('https://api.github.com/repos/cambistry/brevity-lang/commits/kanban'); const t = g('https://api.github.com/repos/cambistry/brevity-lang/git/trees/' + h.sha + '?recursive=1'); return [h.sha, ...t.tree.filter(e => e.type === 'blob').map(e => e.path)].join(String.fromCharCode(10)); })()")
+
+raw = (sha Text, path Text) -> "https://raw.githubusercontent.com/cambistry/brevity-lang/#{sha}/#{path}"
+
+\ A file's lines that say something: trimmed, no blanks or comments.
+said = (t Text) -> List.filter(List.map(Text.split(t, "\n")) (l Text) -> { Text.trim(l) }) (l Text) -> { l != "" and not Text.starts_with(l, "#") }
+
+snap List[Text] = Text.split(snapshot(), "\n")
+sha Text = List.first(snap) as Text
+paths List[Text] = List.from(snap, 1)
+
+listsOf = (ps List[Text]) -> List.map(List.filter(ps) (f Text) -> { Text.starts_with(f, "lists/") }) (f Text) -> { Text.after(f, "lists/") }
+ticketsOf = (ps List[Text]) -> List.map(List.filter(ps) (f Text) -> { Text.starts_with(f, "tickets/") and Text.ends_with(f, ".md") }) (f Text) -> { Text.before(Text.after(f, "tickets/"), ".md") }
+
+\ A list's slugs, in order: a line written as a path reads as its slug.
+cardsOf = (status Text) -> List.unique(List.map(said(fetch(raw(sha, "lists/#{status}")))) (l Text) -> { Text.before(List.last(Text.split(l, "/")) as Text, ".md") })
+
+\ It takes the columns file's lines: a function with no params that reads a cell is taken for
+\ a closure (a-function-reading-only-its-own-cell-is-numbered-as-a-closure).
+arrangement = (specs List[Text]) -> {
+  statuses List[Text] = listsOf(paths)
+  known List[Column] = List.map(specs) (spec Text) -> {
+    first = Text.before(spec, " ")
+    slug = if (first == "*") "inbox" else first
+    rest = Text.trim(Text.after(spec, " "))
+    name = if (rest == "") slug else rest
+    Column(slug: slug, name: name, cards: [])
+  }
+  named List[Text] = List.map(known) (c Column) -> { c.slug }
+  inbox List[Column] = if (List.contains(named, "inbox")) [] else [Column(slug: "inbox", name: "Inbox", cards: [])]
+  slugs List[Text] = List.append(named, "inbox")
+  extra List[Text] = List.sort(List.filter(statuses) (s Text) -> { not List.contains(slugs, s) })
+  others List[Column] = List.map(extra) (s Text) -> { Column(slug: s, name: "?#{s}", cards: []) }
+  all = List.concat(List.concat(known, others), inbox)
+  seen *List[Text] = []
+  placed List[Column] = List.map(all) (c Column) -> {
+    listed List[Text] = if (c.slug == "inbox" or not List.contains(statuses, c.slug)) [] else cardsOf(c.slug)
+    mine = List.filter(listed) (card Text) -> { not List.contains(seen, card) }
+    seen <- List.concat(seen, mine)
+    Column(slug: c.slug, name: c.name, cards: mine)
+  }
+  \ Inbox: the tickets no list holds (by slug: their dates would take a read each).
+  filed List[Text] = seen
+  unfiled List[Text] = List.sort(List.filter(ticketsOf(paths)) (t Text) -> { not List.contains(filed, t) })
+  filled List[Column] = List.map(placed) (c Column) -> { if (c.slug == "inbox") Column(slug: c.slug, name: c.name, cards: unfiled) else c }
+  return List.filter(filled) (c Column) -> { List.contains(slugs, c.slug) or List.size(c.cards) > 0 }
+}
+
+columns List[Column] = arrangement(said(fetch(raw(sha, "columns"))))
+
+card = (status Text, slug Text) -> <a class="card" href="t.html##{status}/#{slug}"><div class="title">#{Text.replace(slug, "-", " ")}</div><div class="slug">#{slug}</div></a>
+
+column = (c Column) -> <section class="column" id="c-#{c.slug}"><h2>#{c.name}<span class="n">#{List.size(c.cards)}</span></h2>{ over(c.cards) (s Text) -> card(c.slug, s) }</section>
+
+body = document.body()
+body.append!(<header id="bar"><nav id="tabs">{ over(columns) (c Column) -> <a href="#c-#{c.slug}">#{c.name}<span class="n">#{List.size(c.cards)}</span></a> }</nav></header>)
+body.append!(<main id="columns">{ over(columns) (c Column) -> column(c) }</main>)
+shown Text = eval("(() => { const h = location.hash.slice(1); const el = document.getElementById(h) || document.getElementById('c-active'); if (el) el.scrollIntoView(); return ''; })()")
