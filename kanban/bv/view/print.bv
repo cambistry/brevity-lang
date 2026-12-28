@@ -6,7 +6,9 @@ station it's assigned to), `!rejected` while a
 rejection of it is open, and what it waits on: `!blocked` (`blocked:
 design`), `!paused` (`blocked: paused`), `!after` (`after`), and
 last `⎇` when work is kept on it, a worktree here or a branch `t/<slug>`
-here or on origin (Sync.trees, Sync.branched); a blank line after each.
+here or on origin (Sync.trees, Sync.branched); then, for a parent,
+`(x/y)`, of the y tickets its `children` lists x in Done; a blank line
+after each column.
 All of the columns, or those whose statuses are named. This station's
 cards have `*` for a bullet.
 ========================================================================
@@ -88,6 +90,11 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
     dep = if (t.after == "") "" else " !after"
     "#{held}#{dep}"
   }
+  kids List[Text] = List.map(ts) (t Tickets::Ticket) -> {
+    c = t.children
+    c
+  }
+  done List[Text] = doneOf(cols)
   out *Text = ""
   i *Integer = 0
   k *Integer = 0
@@ -112,11 +119,32 @@ render = (only List[Text], ts List[Tickets::Ticket], cols List[Board::Column], c
       handle = if (ci >= 0) " [#{List.at(hs, ci)}]" else if (to == "") "" else " [#{List.at(ahs, at)}]"
       bullet = if (ci >= 0 and List.at(stations, ci) == me) "*" else "-"
       branch = if (List.contains(kept, card)) " ⎇" else ""
-      out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}#{waiting}#{branch}\n"
+      count = countOf(if (at < 0) "" else List.at(kids, at) as Text, done)
+      out <- "#{out}#{bullet} #{title}  [#{card}]#{handle}#{rejected}#{waiting}#{branch}#{count}\n"
       k <- k + 1
     }
     out <- if (shown) "#{out}\n" else out
     i <- i + 1
   }
   return out
+}
+
+\ The cards in Done.
+doneOf = (cols List[Board::Column]) -> {
+  found *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(cols) {
+    col = List.at(cols, i) as Board::Column
+    found <- if (col.slug == "done") col.cards else found
+    i <- i + 1
+  }
+  ds List[Text] = found
+  ds
+}
+
+\ A parent's count, ` (x/y)`, from its `children` as written; "" for none.
+countOf = (children Text, done List[Text]) -> {
+  ks List[Text] = List.filter(List.map(Text.split(children, ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
+  x = List.size(List.filter(ks) (k Text) -> { List.contains(done, k) })
+  if (List.size(ks) == 0) "" else " (#{x}/#{List.size(ks)})"
 }

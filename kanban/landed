@@ -934,3 +934,4 @@ the-erlang-codegen-sends-every-call-by-its-to
 the-rust-codegen-sends-every-call-by-its-to
 a-tuple-is-refused-as-a-slot-s-value
 the-lowered-tree-carries-each-slot-s-wire-tag
+a-ticket-lists-its-children

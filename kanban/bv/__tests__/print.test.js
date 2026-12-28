@@ -29,8 +29,9 @@ writeFileSync(join(root, '.kanban', 'columns'), 'inbox   Inbox\nactive  Active\n
 writeFileSync(join(lists, 'inbox'), 'alpha\ngone\n');
 writeFileSync(join(lists, 'active'), 'beta\n');
 writeFileSync(join(lists, 'review'), 'gamma\nepsilon\n');
-// Paused and waiting on a landing; blocked on the user's input.
-writeFileSync(join(tickets, 'alpha.md'), '---\nafter: gamma\nblocked: paused\n---\n# Alpha\n');
+// Paused and waiting on a landing, and a parent: of its children, one with no ticket; blocked on
+// the user's input.
+writeFileSync(join(tickets, 'alpha.md'), '---\nafter: gamma\nblocked: paused\nchildren: beta, gone\n---\n# Alpha\n');
 writeFileSync(join(tickets, 'beta.md'), '---\nblocked: design\n---\n# Beta\n');
 writeFileSync(join(tickets, 'gamma.md'), '# Gamma\n\n## Rejected 2026-12-02\n\nwhy\n');
 // Assigned, and claimed by none: its station's handle.
@@ -78,7 +79,7 @@ describe.each(['js', 'erlang', 'rust'])('the board\'s print, on %s', (target) =>
         // with no ticket file.
         '## Inbox (inbox, 3)',
         '- Delta  [delta] [mini] ⎇',
-        '- Alpha  [alpha] !paused !after ⎇',
+        '- Alpha  [alpha] !paused !after ⎇ (0/2)',
         '- gone  (not found here: no ticket file in this checkout)  [gone]',
         '',
         '## Active (active, 1)',

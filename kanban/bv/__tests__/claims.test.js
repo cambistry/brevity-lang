@@ -294,7 +294,7 @@ describe('the board\'s claims', () => {
     expect(existsSync(join(claims, 'delta'))).toBe(false);
   });
 
-  it('w highlights the tickets the selected one comes after, on screen, across columns, until the next key, which does nothing else', async () => {
+  it('z highlights the tickets the selected one comes after, on screen, across columns, until the next key, which does nothing else', async () => {
     // Gamma, in Queued, comes after delta, now in WIP beside it.
     await key('j');
     await key('q');
@@ -309,7 +309,7 @@ describe('the board\'s claims', () => {
       }
       return last.split('\r\n');
     };
-    let lines = await paint('w');
+    let lines = await paint('z');
     expect(lines.find((l) => l.includes('Delta'))).toMatch(/\x1b\[30;46m[^\n]*Delta/);
     expect(lines.find((l) => l.includes('Epsilon'))).not.toMatch(/\x1b\[30;46m/);
     expect(lines.at(-1)).toMatch(/what gamma comes after, on screen, in cyan: any key ends/);
@@ -318,13 +318,13 @@ describe('the board\'s claims', () => {
     expect(lines.find((l) => l.includes('Delta'))).not.toMatch(/\x1b\[30;46m/);
     expect(readFileSync(join(tickets, 'gamma.md'), 'utf8')).toBe('---\nafter: delta\n---\n# Gamma\n');
     // A mouse wheel ends it too.
-    lines = await paint('w');
+    lines = await paint('z');
     expect(lines.find((l) => l.includes('Delta'))).toMatch(/\x1b\[30;46m/);
     lines = await paint('\x1b[<65;60;8M');
     expect(lines.find((l) => l.includes('Delta'))).not.toMatch(/\x1b\[30;46m/);
     // A ticket that comes after none says so.
     await key('\x1b[D');
     await key('\x1b[B');
-    expect(await key('w')).toContain('alpha comes after nothing');
+    expect(await key('z')).toContain('alpha comes after nothing');
   });
 });

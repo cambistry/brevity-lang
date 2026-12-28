@@ -7,7 +7,7 @@ use Place = "/model/place"
 
 board Text = Place.folder
 
-term TicketMeta(created: Text | null, commit: Text | null, after: Text | null, blocked: Text | null, assigned: Text | null)
+term TicketMeta(created: Text | null, commit: Text | null, after: Text | null, blocked: Text | null, assigned: Text | null, children: Text | null)
 
 ------------------------------------------------------------------------
 A ticket: `rejected` when a `## Rejected` section of its body has no
@@ -15,9 +15,10 @@ A ticket: `rejected` when a `## Rejected` section of its body has no
 its landing's page, or "" before it lands; `blocked` why it waits
 (`design`, `paused`), "" when it doesn't; `after` the tickets it
 comes after (waits on landing), "" for none; `assigned` the station it's assigned to,
-"" for none (kanban/claim.mjs). One with no file has the title "".
+"" for none; `children` the tickets that are its steps, "" for none (kanban/claim.mjs). One
+with no file has the title "".
 ------------------------------------------------------------------------
-term Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text, blocked: Text, after: Text, assigned: Text)
+term Ticket(slug: Text, title: Text, created: Text, rejected: Boolean, commit: Text, blocked: Text, after: Text, assigned: Text, children: Text)
 
 ------------------------------------------------------------------------
 A ticket's file: a front matter (between `---` lines) and a body after
@@ -32,7 +33,8 @@ term TicketFile(Text) {
     after Text | null = field(head, "after")
     blocked Text | null = field(head, "blocked")
     assigned Text | null = field(head, "assigned")
-    TicketMeta(created: created, commit: commit, after: after, blocked: blocked, assigned: assigned)
+    children Text | null = field(head, "children")
+    TicketMeta(created: created, commit: commit, after: after, blocked: blocked, assigned: assigned, children: children)
   }
   set @front_matter = (d self, m TicketMeta) -> {
     b = body(d)
@@ -73,7 +75,7 @@ term TicketFile(Text) {
     m TicketMeta = front_matter(d)
     h Text = heading(b)
     title = if (h == "") slug else h
-    Ticket(slug: slug, title: title, created: m.created ?? "", rejected: rejection(b), commit: m.commit ?? "", blocked: m.blocked ?? "", after: m.after ?? "", assigned: m.assigned ?? "")
+    Ticket(slug: slug, title: title, created: m.created ?? "", rejected: rejection(b), commit: m.commit ?? "", blocked: m.blocked ?? "", after: m.after ?? "", assigned: m.assigned ?? "", children: m.children ?? "")
   }
   \ A body's heading: its first line that is `#`, a space or a tab, then text (board.mjs's
   \ `^#\s+(.+)$`); "" when none is.
@@ -111,7 +113,8 @@ term TicketFile(Text) {
     after = if (m.after == null) "" else "after: #{m.after}\n"
     blocked = if (m.blocked == null) "" else "blocked: #{m.blocked}\n"
     assigned = if (m.assigned == null) "" else "assigned: #{m.assigned}\n"
-    all = "#{created}#{commit}#{after}#{blocked}#{assigned}"
+    children = if (m.children == null) "" else "children: #{m.children}\n"
+    all = "#{created}#{commit}#{after}#{blocked}#{assigned}#{children}"
     if (all == "") "" else "---\n#{all}---\n"
   }
 }
@@ -126,7 +129,7 @@ slugOf = (name Text) -> Text.before(name, ".md")
 A ticket read from its file now; one with no file has no title.
 ------------------------------------------------------------------------
 ticketAt = (slug Text, d TicketFile | null) -> {
-  t Ticket = if (d == null) Ticket(slug: slug, title: "", created: "", rejected: false, commit: "", blocked: "", after: "", assigned: "") else TicketFile.ticket(d ?? TicketFile(""), slug)
+  t Ticket = if (d == null) Ticket(slug: slug, title: "", created: "", rejected: false, commit: "", blocked: "", after: "", assigned: "", children: "") else TicketFile.ticket(d ?? TicketFile(""), slug)
   t
 }
 
@@ -166,7 +169,7 @@ Column = () -> *{
     slugs List[Text] = List.take(List.from(@cards, @top), @height)
     r List[Ticket] = List.map(slugs) (s Text) -> {
       d TicketFile | null = tickets["#{s}.md"]
-      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "", blocked: "", after: "", assigned: "") else TicketFile.ticket(d ?? TicketFile(""), s)
+      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "", blocked: "", after: "", assigned: "", children: "") else TicketFile.ticket(d ?? TicketFile(""), s)
       t
     }
     return r
@@ -174,7 +177,7 @@ Column = () -> *{
   @matching = (words List[Text]) -> {
     all List[Ticket] = List.map(@cards) (s Text) -> {
       d TicketFile | null = tickets["#{s}.md"]
-      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "", blocked: "", after: "", assigned: "") else TicketFile.ticket(d ?? TicketFile(""), s)
+      t Ticket = if (d == null) Ticket(slug: s, title: "", created: "", rejected: false, commit: "", blocked: "", after: "", assigned: "", children: "") else TicketFile.ticket(d ?? TicketFile(""), s)
       t
     }
     hits List[Ticket] = List.filter(all) (t Ticket) -> {
@@ -298,7 +301,7 @@ A new ticket's file, written only if none has its slug: "ok", or
 "conflict".
 ------------------------------------------------------------------------
 @create! = (slug Text, title Text, created Text) -> {
-  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(created: created, commit: null, after: null, blocked: null, assigned: null))
+  doc TicketFile = TicketFile.front_matter(TicketFile("# #{title}\n"), TicketMeta(created: created, commit: null, after: null, blocked: null, assigned: null, children: null))
   r Text = tickets[fileOf(slug)].write!(doc, if: null)
   return r
 }
@@ -439,7 +442,7 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
   d TicketFile | null = tickets[fileOf(slug)]
   if d == null { return }
   m TicketMeta = TicketFile.front_matter(d ?? TicketFile(""))
-  tickets[fileOf(slug)].front_matter <- TicketMeta(created: m.created, commit: m.commit, after: m.after, blocked: if (reason == "") null else reason, assigned: m.assigned)
+  tickets[fileOf(slug)].front_matter <- TicketMeta(created: m.created, commit: m.commit, after: m.after, blocked: if (reason == "") null else reason, assigned: m.assigned, children: m.children)
 }
 
 \ A ticket assigned to a station, by its full name, or unassigned with "": its front matter's
@@ -448,7 +451,120 @@ with the reason, appended (notes/rejection-comments-2026-12-02.md).
   d TicketFile | null = tickets[fileOf(slug)]
   if d == null { return }
   m TicketMeta = TicketFile.front_matter(d ?? TicketFile(""))
-  tickets[fileOf(slug)].front_matter <- TicketMeta(created: m.created, commit: m.commit, after: m.after, blocked: m.blocked, assigned: if (station == "") null else station)
+  tickets[fileOf(slug)].front_matter <- TicketMeta(created: m.created, commit: m.commit, after: m.after, blocked: m.blocked, assigned: if (station == "") null else station, children: m.children)
+}
+
+------------------------------------------------------------------------
+A ticket's children (`children: a, b`, kanban/claim.mjs): the slugs its
+front matter lists, in order; none for a slug with no file.
+------------------------------------------------------------------------
+@children_of = (slug Text) -> {
+  d TicketFile | null = tickets[fileOf(slug)]
+  m TicketMeta = TicketFile.front_matter(d ?? TicketFile(""))
+  kids List[Text] = slugsIn(m.children ?? "")
+  return kids
+}
+slugsIn = (t Text) -> List.filter(List.map(Text.split(t, ",")) (s Text) -> { Text.trim(s) }) (s Text) -> { s != "" }
+
+\ A ticket's children written, none clearing the field; the rest of its front matter kept.
+@set_children! = (slug Text, kids List[Text]) -> {
+  d TicketFile | null = tickets[fileOf(slug)]
+  if d == null { return }
+  m TicketMeta = TicketFile.front_matter(d ?? TicketFile(""))
+  tickets[fileOf(slug)].front_matter <- TicketMeta(created: m.created, commit: m.commit, after: m.after, blocked: m.blocked, assigned: m.assigned, children: if (List.size(kids) == 0) null else List.join(kids, ", "))
+  written TicketFile | null = tickets[fileOf(slug)]
+  if indexed { note!(fileOf(slug), written) }
+}
+
+------------------------------------------------------------------------
+The tickets that list a slug among their children. Every file's
+`children` and `after` are read once, when first asked for, then kept
+as each file changes (`note!`): a drop asks again with each move.
+------------------------------------------------------------------------
+parentNames *List[Text] = []  \ Each ticket file with children, and its children at the same place.
+parentKids *List[List[Text]] = []
+waitNames *List[Text] = []  \ Each ticket file with an `after`, and what it names at the same place.
+waitDeps *List[List[Text]] = []
+indexed *Boolean = false
+
+@parents! = (slug Text) -> {
+  if not indexed { index! }
+  out *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(parentNames) {
+    kids = List.at(parentKids, i) as List[Text]
+    name = List.at(parentNames, i) as Text
+    out <- if (List.contains(kids, slug)) List.append(out, slugOf(name)) else out
+    i <- i + 1
+  }
+  ps List[Text] = out
+  return ps
+}
+\ The index read now, if it hasn't been: the board asks once it has first shown the tickets, so
+\ the first drop doesn't wait on it.
+@warm! = {
+  if not indexed { index! }
+}
+index! = {
+  ns = tickets.names
+  i *Integer = 0
+  repeat while i < List.size(ns) {
+    name = List.at(ns, i) as Text
+    d TicketFile | null = tickets[name]
+    note!(name, d)
+    i <- i + 1
+  }
+  indexed <- true
+}
+\ A file's children and `after` kept, or its entries gone when it has none or is gone itself.
+note! = (name Text, d TicketFile | null) -> {
+  m TicketMeta = TicketFile.front_matter(d ?? TicketFile(""))
+  deps List[Text] = slugsIn(m.after ?? "")
+  w = List.index_of(waitNames, name)
+  waiting = if (w < 0) waitNames else List.concat(List.take(waitNames, w), List.from(waitNames, w + 1))
+  waited = if (w < 0) waitDeps else List.concat(List.take(waitDeps, w), List.from(waitDeps, w + 1))
+  waitNames <- if (List.size(deps) == 0) waiting else List.append(waiting, name)
+  waitDeps <- if (List.size(deps) == 0) waited else List.append(waited, deps)
+  kids List[Text] = slugsIn(m.children ?? "")
+  at = List.index_of(parentNames, name)
+  others = if (at < 0) parentNames else List.concat(List.take(parentNames, at), List.from(parentNames, at + 1))
+  theirs = if (at < 0) parentKids else List.concat(List.take(parentKids, at), List.from(parentKids, at + 1))
+  parentNames <- if (List.size(kids) == 0) others else List.append(others, name)
+  parentKids <- if (List.size(kids) == 0) theirs else List.append(theirs, kids)
+}
+sub... tickets, (name Text, d TicketFile | null) -> {
+  if indexed { note!(name, d) }
+}
+
+------------------------------------------------------------------------
+A parent done as a landed ticket is (kanban/claim.mjs `landed`): its
+`blocked` and `assigned` cleared, and its slug out of every ticket's
+`after`, the rest of each kept.
+------------------------------------------------------------------------
+@finish! = (slug Text) -> {
+  if not indexed { index! }
+  d TicketFile | null = tickets[fileOf(slug)]
+  if d != null {
+    m TicketMeta = TicketFile.front_matter(d ?? TicketFile(""))
+    if m.blocked != null or m.assigned != null {
+      tickets[fileOf(slug)].front_matter <- TicketMeta(created: m.created, commit: m.commit, after: m.after, blocked: null, assigned: null, children: m.children)
+    }
+  }
+  ns List[Text] = List.filter(waitNames) (n Text) -> { List.contains(List.at(waitDeps, List.index_of(waitNames, n)) as List[Text], slug) }
+  i *Integer = 0
+  repeat while i < List.size(ns) {
+    name = List.at(ns, i) as Text
+    o TicketFile | null = tickets[name]
+    om TicketMeta = TicketFile.front_matter(o ?? TicketFile(""))
+    deps List[Text] = slugsIn(om.after ?? "")
+    if List.contains(deps, slug) {
+      left List[Text] = List.filter(deps) (s Text) -> { s != slug }
+      tickets[name].front_matter <- TicketMeta(created: om.created, commit: om.commit, after: if (List.size(left) == 0) null else List.join(left, ", "), blocked: om.blocked, assigned: om.assigned, children: om.children)
+      written TicketFile | null = tickets[name]
+      note!(name, written)
+    }
+    i <- i + 1
+  }
 }
 
 \ A ticket's front matter as written, a line each, its fences dropped; none for a slug with no

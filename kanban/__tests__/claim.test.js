@@ -660,3 +660,81 @@ describe('an Accepted ticket landed', () => {
     expect(lines('alpha', 'lists/accepted')).toEqual(['x', 'y']);
   });
 });
+
+describe('a parent follows its children', () => {
+  // Tickets written and pushed from alpha: p's steps are x and y, g's are p and z, and w comes
+  // after p. `lists` as a board's move would leave them.
+  const seed = (lists, fronts = {}) => {
+    const a = station('alpha');
+    git(a, 'pull', '-q', '--rebase', 'origin', 'kanban');
+    const tickets = { p: 'children: x, y', g: 'children: p, z', w: 'after: p', ...fronts };
+    for (const [s, front] of Object.entries(tickets)) fs.writeFileSync(path.join(a, 'tickets', `${s}.md`), `---\n${front}\n---\n# ${s}\n`);
+    for (const [status, slugs] of Object.entries(lists)) fs.writeFileSync(path.join(a, 'lists', status), slugs.map(s => `${s}\n`).join(''));
+    git(a, 'add', '-A');
+    git(a, 'commit', '-qm', 'seed');
+    git(a, 'push', '-q', 'origin', 'kanban');
+  };
+  const pulled = (name, file) => {
+    git(station(name), 'pull', '-q', '--rebase', 'origin', 'kanban');
+    return lines(name, file);
+  };
+
+  it('children adds to the field, each once', () => {
+    seed({ queued: ['p', 'x', 'y', 'z'] }, { p: 'created: 2026-12-01' });
+    expect(run('alpha', 'children', 'p', 'x', 'y').status).toBe(0);
+    expect(run('alpha', 'children', 'p', 'y', 'z').status).toBe(0);
+    expect(pulled('beta', 'tickets/p.md')).toEqual(['---', 'created: 2026-12-01', 'children: x, y, z', '---', '# p']);
+    expect(run('alpha', 'children', 'p', 'p').stderr).toBe("kanban: p can't be its own child\n");
+  });
+
+  it('a parent isn\'t claimed: claim refuses it, next and work pass it by', () => {
+    seed({ queued: ['g', 'p', 'x', 'y', 'z'] });
+    const r = run('alpha', 'claim', 'p');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('kanban: p has children (x, y): its work is theirs\n');
+    expect(run('beta', 'work').stdout).toBe('queued x\n');
+    expect(run('beta', 'next').stdout).toBe('x\n');
+  });
+
+  it('a child claimed brings its parent, and the parent\'s, to the bottom of WIP, unclaimed; one there keeps its place', () => {
+    seed({ queued: ['p', 'x', 'y', 'z'], active: [], done: ['g'] });
+    expect(run('alpha', 'claim', 'x').status).toBe(0);
+    expect(pulled('beta', 'lists/active')).toEqual(['x', 'p', 'g']);
+    expect(lines('beta', 'lists/queued')).toEqual(['y', 'z']);
+    expect(lines('beta', 'lists/done')).toEqual([]);
+    expect(claimer('beta', 'p')).toBe(null);
+    expect(claimer('beta', 'g')).toBe(null);
+    // Its child set aside, the parent stays.
+    expect(run('alpha', 'block', 'x').status).toBe(0);
+    expect(pulled('beta', 'lists/active')).toEqual(['p', 'g']);
+    expect(run('beta', 'claim', 'y').status).toBe(0);
+    expect(pulled('alpha', 'lists/active')).toEqual(['p', 'g', 'y']);
+  });
+
+  it('the last child landed moves its parent to Done, done as a landing is, and the parent\'s too', () => {
+    seed({ queued: ['w'], active: ['p', 'g'], accepted: ['x'], done: ['y', 'z'] }, { p: 'children: x, y\nblocked: paused\nassigned: beta' });
+    run('alpha', 'land', 'x');
+    expect(run('alpha', 'landed', 'x', '--commit', 'abc1234').status).toBe(0);
+    expect(pulled('beta', 'lists/done')).toEqual(['g', 'p', 'x', 'y', 'z']);
+    expect(lines('beta', 'lists/active')).toEqual([]);
+    expect(lines('beta', 'tickets/p.md')).toEqual(['---', 'children: x, y', '---', '# p']);
+    expect(lines('beta', 'tickets/w.md')).toEqual(['# w']);
+  });
+
+  it('a child in Won\'t Do is out of its parent\'s children; the rest all in Done, the parent goes there; a parent in Won\'t Do stays', () => {
+    seed({ queued: ['p', 'y', 'z'], done: ['x'] });
+    const a = station('alpha');
+    fs.writeFileSync(path.join(a, 'lists', 'queued'), 'p\nz\n');
+    fs.writeFileSync(path.join(a, 'lists', 'nope'), 'y\ng\n');
+    git(a, 'add', '-A');
+    git(a, 'commit', '-qm', 'order');
+    git(a, 'push', '-q', 'origin', 'kanban');
+    // The next command that writes a list settles it.
+    expect(run('alpha', 'claim', 'z').status).toBe(0);
+    expect(pulled('beta', 'tickets/p.md')).toEqual(['---', 'children: x', '---', '# p']);
+    expect(lines('beta', 'lists/done')).toEqual(['p', 'x']);
+    // A parent in Won't Do stays there, its child in WIP.
+    expect(lines('beta', 'lists/active')).toEqual(['z']);
+    expect(lines('beta', 'lists/nope')).toEqual(['y', 'g']);
+  });
+});

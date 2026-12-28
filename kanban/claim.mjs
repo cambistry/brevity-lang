@@ -33,6 +33,9 @@
 //                                          and each moved to Done
 //   node kanban/claim.mjs accepted         move the Accepted tickets already on main to Done,
 //                                          and print those to land
+//   node kanban/claim.mjs children <slug> <child>…
+//                                          the tickets that are its steps, added to its
+//                                          `children:`
 //   node kanban/claim.mjs list             print the claims
 //
 // WIP holds only the tickets being worked: a claim to work one is a process claim, and holds
@@ -42,6 +45,10 @@
 // column until it's Accepted, and is that station's to claim: `claim` refuses it
 // to any other, and `next` and `work` pass it by. Each station names itself in `stations`, one
 // name a line, when it claims: the stations a ticket can be assigned to.
+//
+// A parent (`children: a, b`, its steps) is never claimed: its work is its children's. It follows
+// them (settleChildren), in the commit of whatever moved one: into WIP when one is there, into
+// Done when all are.
 //
 // A claim holds while its ticket is in Active (WIP), blocked or not; one to land it, in
 // Accepted too; one to refresh it, in Review too. One left on a ticket anywhere else (moved there by hand or by a
@@ -95,6 +102,7 @@ function withFront(text, key, value) {
   return lines.length ? `---\n${lines.join('\n')}\n---\n${body}` : body;
 }
 const afterOf = (front) => (front.after ?? '').split(',').map(d => d.trim()).filter(Boolean);
+const childrenOf = (front) => (front.children ?? '').split(',').map(d => d.trim()).filter(Boolean);
 // The station a ticket is assigned to, or null.
 const assignedOf = (slug) => frontOfSlug(slug).assigned || null;
 // Whether a ticket is assigned to a station other than `station`.
@@ -115,7 +123,8 @@ const whyWaits = (slug) => {
   const f = frontOfSlug(slug);
   const after = afterOf(f);
   if (f.blocked) return `is blocked (${f.blocked})`;
-  return after.length ? `comes after ${after.join(', ')}` : null;
+  if (after.length) return `comes after ${after.join(', ')}`;
+  return childrenOf(f).length ? `has children (${childrenOf(f).join(', ')}): its work is theirs` : null;
 };
 // `key` set to `value` (cleared with none) in each of `slugs`' tickets; each file it changes is
 // added to `touched`.
@@ -138,6 +147,60 @@ function clearAfter(landed, touched) {
     if (after.some(d => landed.includes(d))) setFront([s], 'after', after.filter(d => !landed.includes(d)).join(', '), touched);
   }
 }
+// The list Won't Do is.
+const WONT_DO = 'nope';
+// The board's parents following their children, as the bv board's (kanban/bv/model/board.bv,
+// `settle_parents!`), over a board's worktree: one function of its state, run until nothing
+// changes. A child in Won't Do is out of its parent's `children`. A parent with a child in WIP
+// goes to the bottom of WIP, from any list but Won't Do (or none), unclaimed; one whose children
+// are all in Done (a slug with no ticket never is) goes to the top of Done, done as a landed ticket
+// is: its `blocked` and `assigned` cleared, its slug out of every `after`. A parent already in WIP
+// keeps its place. Returns the paths it changed, relative to the worktree.
+export function settleChildren(wt = WORKTREE) {
+  const lists = path.join(wt, 'lists');
+  const tickets = path.join(wt, 'tickets');
+  const touched = new Set();
+  if (!fs.existsSync(tickets) || !fs.existsSync(lists)) return [];
+  const statuses = () => fs.readdirSync(lists).filter(f => !f.startsWith('.'));
+  const read = (status) => fs.readFileSync(path.join(lists, status), 'utf8').split('\n').map(l => l.trim()).filter(Boolean);
+  const write = (status, slugs) => { fs.writeFileSync(path.join(lists, status), slugs.map(x => `${x}\n`).join('')); touched.add(`lists/${status}`); };
+  const file = (slug) => path.join(tickets, `${slug}.md`);
+  const edit = (slug, key, value) => {
+    const text = fs.readFileSync(file(slug), 'utf8');
+    const next = withFront(text, key, value);
+    if (next !== text) { fs.writeFileSync(file(slug), next); touched.add(`tickets/${slug}.md`); }
+  };
+  const move = (slug, to, top) => {
+    for (const status of statuses()) { const l = read(status); if (l.includes(slug)) write(status, l.filter(x => x !== slug)); }
+    const l = fs.existsSync(path.join(lists, to)) ? read(to) : [];
+    write(to, top ? [slug, ...l] : [...l, slug]);
+  };
+  for (let pass = 0; pass < 1000; pass++) {
+    const st = new Map();
+    for (const status of statuses()) for (const x of read(status)) if (!st.has(x)) st.set(x, status);
+    const fronts = fs.readdirSync(tickets).filter(n => n.endsWith('.md')).map(n => [n.slice(0, -3), frontOf(fs.readFileSync(path.join(tickets, n), 'utf8'))]);
+    let moved = false;
+    for (const [p, front] of fronts) {
+      const all = childrenOf(front);
+      if (!all.length || st.get(p) === WONT_DO) continue;
+      const kids = all.filter(k => st.get(k) !== WONT_DO);
+      if (kids.length < all.length) edit(p, 'children', kids.join(', '));
+      if (!kids.length) continue;
+      if (kids.some(k => st.get(k) === 'active') && st.get(p) !== 'active') move(p, 'active', false);
+      else if (kids.every(k => st.get(k) === 'done') && st.get(p) !== 'done') {
+        move(p, 'done', true);
+        edit(p, 'blocked', null);
+        edit(p, 'assigned', null);
+        for (const [o, of] of fronts) if (afterOf(of).includes(p)) edit(o, 'after', afterOf(of).filter(d => d !== p).join(', '));
+      } else continue;
+      moved = true;
+      break;
+    }
+    if (!moved) return [...touched];
+  }
+  throw new Error('kanban: the parents never settled; is a ticket its own descendant?');
+}
+
 const BRANCH = 'kanban';
 const TRIES = 5;
 // What another writer holding the worktree for a moment looks like, and the waits before
@@ -258,8 +321,9 @@ export function claim(slug) {
     const active = readList('active');
     if (!active.includes(slug)) writeList('active', [...active, slug]);
     const named = register(me());
+    const followed = settleChildren();
     const message = voided.length ? `claim: ${slug}; release ${voided.join(' ')}` : `claim: ${slug}`;
-    if (commitAndPush(message, [`claims/${slug}`, 'lists/active', ...touched, ...voided.map(s => `claims/${s}`), ...named])) return { ok: true };
+    if (commitAndPush(message, [`claims/${slug}`, 'lists/active', ...touched, ...voided.map(s => `claims/${s}`), ...named, ...followed])) return { ok: true };
   }
   throw new Error(`kanban: could not push the claim on ${slug} after ${TRIES} tries`);
 }
@@ -310,7 +374,7 @@ export function release(slug, { board: wt = WORKTREE } = {}) {
       b.writeList('queued', [slug, ...b.readList('queued').filter(s => s !== slug)]);
       touched.push('lists/active', 'lists/queued');
     }
-    if (b.commitAndPush(`claim: release ${slug}`, touched)) return;
+    if (b.commitAndPush(`claim: release ${slug}`, [...touched, ...settleChildren(wt)])) return;
   }
   throw new Error(`kanban: could not push the release of ${slug} after ${TRIES} tries`);
 }
@@ -511,6 +575,7 @@ export function setBlocked(slug, reason, { drop = false } = {}) {
     setFront([slug], 'blocked', reason, touched);
     if (parked) noteBranch([slug], slug, touched);
     if (reason) setAside(slug, touched);
+    for (const p of settleChildren()) touched.add(p);
     if (!touched.size) return;
     if (commitAndPush(`${reason ? `blocked (${reason})` : 'unblocked'}: ${slug}`, [...touched])) return;
   }
@@ -596,10 +661,27 @@ export function setAfter(slug, deps, { drop = false } = {}) {
     setFront([slug], 'after', [...held, ...deps.filter(d => !held.includes(d))].join(', '), touched);
     if (parked) noteBranch([slug], slug, touched);
     setAside(slug, touched);
+    for (const p of settleChildren()) touched.add(p);
     if (!touched.size) return;
     if (commitAndPush(`after: ${slug} comes after ${deps.join(' ')}`, [...touched])) return;
   }
   throw new Error(`kanban: could not push the tickets ${slug} comes after, in ${TRIES} tries`);
+}
+
+// The tickets that are `slug`'s steps, added to its `children`; it follows them at once.
+export function setChildren(slug, kids) {
+  for (let i = 0; i < TRIES; i++) {
+    pull();
+    if (!fs.existsSync(ticketFile(slug))) throw new Error(`kanban: ${slug} has no ticket`);
+    if (kids.includes(slug)) throw new Error(`kanban: ${slug} can't be its own child`);
+    const held = childrenOf(frontOfSlug(slug));
+    const touched = new Set();
+    setFront([slug], 'children', [...held, ...kids.filter(k => !held.includes(k))].join(', '), touched);
+    for (const p of settleChildren()) touched.add(p);
+    if (!touched.size) return;
+    if (commitAndPush(`children: ${slug} has ${kids.join(' ')}`, [...touched])) return;
+  }
+  throw new Error(`kanban: could not push ${slug}'s children after ${TRIES} tries`);
 }
 
 export function review(slug, { commit = null, answers = [] } = {}) {
@@ -618,6 +700,7 @@ export function review(slug, { commit = null, answers = [] } = {}) {
     const held = fs.existsSync(path.join(CLAIMS, slug));
     if (held) fs.rmSync(path.join(CLAIMS, slug));
     setFront(slugs, 'blocked', null, touched);
+    for (const p of settleChildren()) touched.add(p);
     if (commitAndPush(`review: ${slugs.join(' ')}`, ['lists/review', ...touched, ...(held ? [`claims/${slug}`] : [])])) return;
   }
   throw new Error(`kanban: could not push ${slug} to Review after ${TRIES} tries`);
@@ -642,6 +725,7 @@ export function landed(slug, { commit, answers = [] }) {
     setFront(slugs, 'blocked', null, touched);
     setFront(slugs, 'assigned', null, touched);
     clearAfter(slugs, touched);
+    for (const p of settleChildren()) touched.add(p);
     if (commitAndPush(`landed: ${slugs.join(' ')}`, [...touched, ...(held ? [`claims/${slug}`] : [])])) return;
   }
   throw new Error(`kanban: could not push ${slug}'s landing after ${TRIES} tries`);
@@ -667,7 +751,7 @@ export function accepted() {
     writeList('accepted', list.filter(s => !onMain.includes(s)));
     const done = readList('done');
     writeList('done', [...onMain, ...done.filter(s => !onMain.includes(s))]);
-    if (commitAndPush(`done: ${onMain.join(' ')}`, ['lists/accepted', 'lists/done'])) return list.filter(s => !onMain.includes(s));
+    if (commitAndPush(`done: ${onMain.join(' ')}`, ['lists/accepted', 'lists/done', ...settleChildren()])) return list.filter(s => !onMain.includes(s));
   }
   throw new Error(`kanban: could not move the landed Accepted tickets to Done after ${TRIES} tries`);
 }
@@ -707,6 +791,7 @@ if (MAIN) {
     else if (cmd === 'assign' && slug && rest.length) setAssigned(slug, rest[0]);
     else if (cmd === 'review' && slug) review(slug, { commit: commitArg, answers: answersArg });
     else if (cmd === 'landed' && slug && commitArg) landed(slug, { commit: commitArg, answers: answersArg });
+    else if (cmd === 'children' && slug && rest.some(a => !a.startsWith('--'))) setChildren(slug, rest.filter(a => !a.startsWith('--')));
     else if (cmd === 'accepted') for (const s of accepted()) console.log(s);
     else if ((cmd === 'land' || cmd === 'refresh') && slug) {
       const r = take(slug, cmd, { log: (m) => console.error(`kanban: ${m}`) });
@@ -719,7 +804,7 @@ if (MAIN) {
         if (c) console.log(`${s}  ${c.station}${c.agent ? ' (agent)' : ''}${c.work ? ` to ${c.work}` : ''}  since ${c.since}  last ${c.last}`);
       }
     } else {
-      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] [--drop] | unblock <slug> | after <slug> <dep>… [--drop] | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | accepted | list');
+      console.error('usage: claim.mjs next | claim <slug> | land <slug> | refresh <slug> | work | touch <slug> | release <slug> | block <slug> [design|paused] [--drop] | unblock <slug> | after <slug> <dep>… [--drop] | assign <slug> <station>|- | review <slug> [--commit <c>] [--answers <slug>…] | landed <slug> --commit <c> [--answers <slug>…] | children <slug> <child>… | accepted | list');
       process.exit(64);
     }
   } catch (e) {

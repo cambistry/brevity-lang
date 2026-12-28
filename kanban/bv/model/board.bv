@@ -128,6 +128,96 @@ into Inbox, as `place!` does.
 }
 
 ------------------------------------------------------------------------
+A ticket's parents following a move of it (kanban/claim.mjs's
+`settleChildren`, the same rules): a child in Won't Do (`nope`) is out
+of its parent's `children`; a parent with a child in WIP goes to the
+bottom of WIP, from any column but Won't Do, unclaimed; one whose
+children are all in Done goes to the top of Done, done as a landed
+ticket is (Tickets.finish!). A parent that moves moves its own parents
+in turn. A parent already in WIP keeps its place there. The card moved
+is settled first, as a parent itself: one carried out of WIP while a
+child is there goes back.
+------------------------------------------------------------------------
+@settle_parents! = (card Text, to Text) -> {
+  \ The lists as held, the card in `to` already: the watch may not have brought its move yet.
+  settling <- shifted(Lists.held!, card, to, false)
+  queue *List[Text] = [card]
+  steps *Integer = 0
+  itself Boolean = settle!(card)
+  moved *Boolean = itself
+  repeat while List.size(queue) > 0 and steps < 100 {
+    c = List.first(queue) as Text
+    queue <- List.from(queue, 1)
+    steps <- steps + 1
+    ps List[Text] = Tickets.parents!(c)
+    went List[Text] = settleAll!(ps)
+    queue <- List.concat(queue, went)
+    moved <- moved or List.size(went) > 0
+  }
+  if moved { arrange! }
+}
+\ The lists as a settle sees them: held when it begins, each move it makes made in them too.
+settling *List[Lists::Held] = []
+\ Parents settled, each in turn: those that moved.
+settleAll! = (ps List[Text]) : List[Text] -> {
+  out *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(ps) {
+    p = List.at(ps, i) as Text
+    did Boolean = settle!(p)
+    out <- if (did) List.append(out, p) else out
+    i <- i + 1
+  }
+  moved List[Text] = out
+  moved
+}
+\ One parent settled: whether it moved.
+settle! = (p Text) : Boolean -> {
+  at = listOf(p)
+  if at == "nope" { return false }
+  all List[Text] = Tickets.children_of(p)
+  gone List[Text] = List.filter(all) (k Text) -> { listOf(k) == "nope" }
+  kids List[Text] = List.filter(all) (k Text) -> { not List.contains(gone, k) }
+  if List.size(gone) > 0 { Tickets.set_children!(p, kids) }
+  if List.size(kids) == 0 { return false }
+  working = List.size(List.filter(kids) (k Text) -> { listOf(k) == "active" }) > 0
+  done = List.size(List.filter(kids) (k Text) -> { listOf(k) != "done" }) == 0
+  if working and at != "active" {
+    Lists.place!(p, "active", List.size(cardsIn(settling, "active")))
+    settling <- shifted(settling, p, "active", false)
+    return true
+  }
+  if done and at != "done" {
+    Lists.place!(p, "done", 0)
+    settling <- shifted(settling, p, "done", true)
+    Tickets.finish!(p)
+    return true
+  }
+  return false
+}
+\ The list that holds a card, as a settle sees them; "" for none.
+listOf = (card Text) : Text -> {
+  found *Text = ""
+  i *Integer = 0
+  repeat while i < List.size(settling) and found == "" {
+    h = List.at(settling, i) as Lists::Held
+    found <- if (List.contains(h.cards, card)) h.status else found
+    i <- i + 1
+  }
+  found
+}
+\ Lists with a card out of each, and into `to`'s, at its top or bottom; into none for Inbox.
+shifted = (hs List[Lists::Held], card Text, to Text, top Boolean) : List[Lists::Held] -> {
+  out List[Lists::Held] = List.map(hs) (h Lists::Held) -> {
+    rest List[Text] = List.filter(h.cards) (c Text) -> { c != card }
+    cs List[Text] = if (h.status != to) rest else if (top) List.concat([card], rest) else List.append(rest, card)
+    Lists::Held(status: h.status, cards: cs)
+  }
+  has = List.size(List.filter(hs) (h Lists::Held) -> { h.status == to }) > 0
+  if (has or to == "inbox") out else List.append(out, Lists::Held(status: to, cards: [card]))
+}
+
+------------------------------------------------------------------------
 A card under a new slug: put after the old in each list that holds it,
 then the old out of every list, each a move (Lists), so a sync that
 rebases makes them again. A card in Inbox is in no list, and has none.

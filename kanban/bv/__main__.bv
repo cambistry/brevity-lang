@@ -39,8 +39,8 @@ width *Integer = 80
 height *Integer = 24
 board *List[Board::Column] = []
 \ Each ticket shown so far, by its slug, and its title ("" when it has no file), date, commit,
-\ why it's blocked, what it waits on and the station it's assigned to at the same place: the tickets in the columns' windows as
-\ each is read (Tickets.shown).
+\ why it's blocked, what it waits on, the station it's assigned to and its children at the same
+\ place: the tickets in the columns' windows as each is read (Tickets.shown).
 slugs *List[Text] = []
 titles *List[Text] = []
 createds *List[Text] = []
@@ -48,6 +48,7 @@ commits *List[Text] = []
 blockeds *List[Text] = []
 afters *List[Text] = []
 assigneds *List[Text] = []
+childrens *List[Text] = []
 col *Integer = 0  \ The cursor's column, and the first column shown.
 left *Integer = 0
 
@@ -113,11 +114,12 @@ assigning *Text = ""
 assignAt *Integer = 0
 
 ------------------------------------------------------------------------
-`w`: the ticket whose `after` is highlighted ("" when none is):
-the cards on screen it comes after. The next key or mouse press ends it,
-and does nothing else.
+`z`: the ticket whose `after` is highlighted ("" when none is): the
+cards on screen it comes after; `x`, with `linkingKids`, its children
+instead. The next key or mouse press ends it, and does nothing else.
 ------------------------------------------------------------------------
 linking *Text = ""
+linkingKids *Boolean = false
 
 ------------------------------------------------------------------------
 The claims, by the slug claimed: the station, its handle and colour, the
@@ -228,7 +230,8 @@ cardLines = (title Text, w Integer, mark Text, tail Text) -> {
 A card by its slug, in the column of a status, with its tag: a claimed
 one's handle, else the handle of the station it's assigned to, and
 why it's blocked (stateOf), ` [handle: design]`, ` [paused]`; then ` ⎇`
-when work is kept on it, a worktree or a branch (keptStyled). Its
+when work is kept on it, a worktree or a branch (keptStyled); then, for
+a parent, ` (x/y)`, of its y children x in Done (countOf). Its
 bullet: `✓ ` in Done, and in Review or Accepted when its branch holds
 main (it needs no rebase); else `! ` when it comes after others;
 else `* ` when this station claims it, and `- `.
@@ -239,7 +242,7 @@ cardOf = (slug Text, w Integer, status Text) -> {
   to = assignedHandle(slug)
   who = if (to == "") says else if (says == "") to else "#{to}: #{says}"
   tag = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
-  tail = if (kept(slug)) "#{tag} ⎇" else tag
+  tail = "#{if (kept(slug)) "#{tag} ⎇" else tag}#{countOf(slug)}"
   own = i >= 0 and List.at(claimOwn, i) == true
   mark = if (checked(slug, status)) "✓ " else if (afterOf(slug) != "") "! " else if (own) "* " else "- "
   title = titleOf(slug)
@@ -263,10 +266,36 @@ stateOf = (slug Text) -> {
   why
 }
 
-\ Whether a card is one the ticket `w` highlights comes after.
+\ Whether a card is one the ticket `z` highlights comes after, or with `x`, one of its children.
 highlit = (slug Text) -> {
-  deps List[Text] = List.map(Text.split(afterOf(linking), ",")) (d Text) -> { Text.trim(d) }
+  deps List[Text] = List.map(Text.split(if (linkingKids) childrenOf(linking) else afterOf(linking), ",")) (d Text) -> { Text.trim(d) }
   linking != "" and List.contains(deps, slug)
+}
+
+\ A ticket's children, as its front matter says them; "" for none.
+childrenOf = (slug Text) -> {
+  i = List.index_of(slugs, slug)
+  if (i < 0) "" else List.at(childrens, i) as Text
+}
+
+------------------------------------------------------------------------
+A parent's count, ` (x/y)`: y the tickets its `children` lists, a slug
+with no ticket among them, x those of them in Done; "" for a ticket with
+none. Bold as it shows (countStyled).
+------------------------------------------------------------------------
+countOf = (slug Text) -> {
+  kids List[Text] = List.filter(List.map(Text.split(childrenOf(slug), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
+  done = List.size(List.filter(kids) (k Text) -> { statusOf(k) == "done" })
+  if (List.size(kids) == 0) "" else " (#{done}/#{List.size(kids)})"
+}
+countStyled = (slug Text, ls List[Text]) -> {
+  count = Text.trim(countOf(slug))
+  l = List.last(ls) as Text
+  back = Text.index_of(Text.reverse(l), Text.reverse(count))
+  at = Text.size(l) - back - Text.size(count)
+  if count == "" or back < 0 { ls } else {
+    List.append(List.take(ls, List.size(ls) - 1), "#{Text.take(l, at)}\u{1b}[1m#{count}\u{1b}[22m#{Text.from(l, at + Text.size(count))}")
+  }
 }
 
 \ The tickets a ticket comes after, as its front matter says them; "" for none.
@@ -572,7 +601,7 @@ scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -
 
 ------------------------------------------------------------------------
 A column's body: its cards from the first shown, the cursor's reversed,
-the carried one marked, a ticket `w` highlights (one it comes after) cyan, the one
+the carried one marked, a ticket `z` or `x` highlights (one it comes after, a child) cyan, the one
 under the pointer grey, a claim's
 handle keeping its colour in each, to the height. `pointed` is the
 pointer's line in the body, -1 when it's not over this column.
@@ -583,7 +612,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   repeat while k < List.size(cards) and List.size(out) < space {
     slug = List.at(cards, k) as Text
     ls List[Text] = cardOf(slug, cw, status)
-    plain List[Text] = keptStyled(slug, afterStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls))))
+    plain List[Text] = countStyled(slug, keptStyled(slug, afterStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls)))))
     from = List.size(out)
     under = pointed >= from and pointed < from + List.size(ls)
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else if highlit(slug) { "\u{1b}[30;46m" } else if under { "\u{1b}[90m" } else { "" }
@@ -755,7 +784,9 @@ are.
 ------------------------------------------------------------------------
 keysLine = () -> {
   dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
-  if linking != "" {
+  if linking != "" and linkingKids {
+    fit("#{linking}'s children, on screen, in cyan: any key ends", width)
+  } else if linking != "" {
     fit("what #{linking} comes after, on screen, in cyan: any key ends", width)
   } else if prompting {
     fit("New ticket title: #{prompt}", width)
@@ -1031,6 +1062,7 @@ drop! = {
   picking <- false
   Board.place_near!(card, to, prev, next, at)
   claimByMove!(card, grabFrom, to)
+  if grabFrom != to { Board.settle_parents!(card, to) }
   refresh!
   focus!(card)
   if grabFrom == "review" and to == "rejected" {
@@ -1042,8 +1074,8 @@ drop! = {
 
 ------------------------------------------------------------------------
 A move into Active claims the card for this station, unless another
-holds it, it's assigned to another, or it waits (blocked, or coming
-after others). A move into Accepted clears its assignment. A claim holds only in Active: a move anywhere else (Review,
+holds it, it's assigned to another, it waits (blocked, or coming
+after others), or it has children (its work is theirs). A move into Accepted clears its assignment. A claim holds only in Active: a move anywhere else (Review,
 back to Queued) releases it, whoever holds it.
 ------------------------------------------------------------------------
 claimByMove! = (card Text, from Text, to Text) -> {
@@ -1051,7 +1083,7 @@ claimByMove! = (card Text, from Text, to Text) -> {
   elsewhere = assignedOf(card) != "" and assignedOf(card) != me
   state = stateOf(card)
   after = afterOf(card)
-  why = if (state != "") "is blocked (#{state})" else if (after != "") "comes after #{after}" else ""
+  why = if (state != "") "is blocked (#{state})" else if (after != "") "comes after #{after}" else if (childrenOf(card) != "") "has children" else ""
   if from != to and to == "accepted" and assignedOf(card) != "" { Tickets.set_assigned!(card, "") }
   if from != to and to == "active" and not held and why != "" { message <- "#{card} #{why}: not claimed" }
   else if from != to and to == "active" and not held and elsewhere { message <- "#{card} is assigned to #{assignedOf(card)}" }
@@ -1578,13 +1610,24 @@ statusOf = (slug Text) -> {
 }
 
 ------------------------------------------------------------------------
-`w`: the tickets the selected one comes after highlighted, those on screen;
-one that comes after none says so.
+`z`: the tickets the selected one comes after highlighted, those on screen;
+one that comes after none says so. `x`: its children, the same way.
 ------------------------------------------------------------------------
 link! = {
   s Text = selected
   if s != "" and afterOf(s) == "" { message <- "#{s} comes after nothing" }
-  else if s != "" { linking <- s }
+  else if s != "" {
+    linking <- s
+    linkingKids <- false
+  }
+}
+kids! = {
+  s Text = selected
+  if s != "" and childrenOf(s) == "" { message <- "#{s} has no children" }
+  else if s != "" {
+    linking <- s
+    linkingKids <- true
+  }
 }
 
 ------------------------------------------------------------------------
@@ -1726,7 +1769,8 @@ browseKey! = (k Text) -> {
     confirming <- s
   }
   if k == "b" { block! }
-  if k == "w" { link! }
+  if k == "z" { link! }
+  if k == "x" { kids! }
   if k == "a" { assign! }
   if k == "c" { copy!("slug") }
   if k == "C" { copy!("title") }
@@ -2042,6 +2086,7 @@ held! = (ts List[Tickets::Ticket]) -> {
       blockeds <- List.append(blockeds, t.blocked)
       afters <- List.append(afters, t.after)
       assigneds <- List.append(assigneds, t.assigned)
+      childrens <- List.append(childrens, t.children)
     } else {
       titles <- List.concat(List.append(List.take(titles, i), t.title), List.from(titles, i + 1))
       createds <- List.concat(List.append(List.take(createds, i), t.created), List.from(createds, i + 1))
@@ -2049,10 +2094,12 @@ held! = (ts List[Tickets::Ticket]) -> {
       blockeds <- List.concat(List.append(List.take(blockeds, i), t.blocked), List.from(blockeds, i + 1))
       afters <- List.concat(List.append(List.take(afters, i), t.after), List.from(afters, i + 1))
       assigneds <- List.concat(List.append(List.take(assigneds, i), t.assigned), List.from(assigneds, i + 1))
+      childrens <- List.concat(List.append(List.take(childrens, i), t.children), List.from(childrens, i + 1))
     }
     k <- k + 1
   }
   matched <- if (filter == "") [] else List.map(ts) (t Tickets::Ticket) -> { t.slug }
+  if not ticketsRead { Tickets.warm!... }
   ticketsRead <- true
   forgetHeights!
   if refocusing != "" and filter != "" {
