@@ -1,9 +1,10 @@
 import vm from 'vm';
-import { readdirSync, existsSync, appendFileSync } from 'fs';
+import { readdirSync, existsSync, appendFileSync, rmSync } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { extract, compile } from '../index.js';
+import { workspaceOf } from '../src/build_root.js';
 import { _addr_split as _addrSplit, _addr_join as _addrJoin, _addr_quote as _addrQuote, _addr_resolve as _addrResolve, _addr_map_bracketed as _addrMap } from '../src/codegen/wire_tokens.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,21 @@ const _ctx = await _runner.setup({ workerId: WORKER_ID, baseDir: ROOT, extract, 
 
 // Teardown: kill persistent VMs (e.g. Erlang router) when test file completes
 afterAll(() => { if (_ctx.teardown) _ctx.teardown(); });
+
+// ── freshRunner: a runner on a new workspace ────────────────────────────────
+
+// A runner on a workspace made for it, as a new worker's is (a rust one starts as a clone of the
+// first worker's, src/codegen/rust/index.js): its first build is a new worker's. `discard` removes
+// the workspace and what it built, so the next run makes it anew.
+export async function freshRunner() {
+  // One a run that stopped short left is made anew too.
+  rmSync(workspaceOf(_targetName, 'fresh'), { recursive: true, force: true });
+  const ctx = await _runner.setup({ workerId: 'fresh', baseDir: ROOT, extract, compile, spawnTimeoutMs: SPAWN_TIMEOUT_MS });
+  return {
+    createActor: (source) => _runner.createActor(ctx, source),
+    discard() { ctx.teardown?.(); ctx.discard?.(); },
+  };
+}
 
 // ── compileSource: extract + compile in one call ────────────────────────────
 //

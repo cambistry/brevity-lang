@@ -1,6 +1,6 @@
 export { codegenRust } from './program.js';
 import { codegenRust } from './program.js';
-import { mkdirSync, copyFileSync, existsSync } from 'fs';
+import { mkdirSync, copyFileSync, existsSync, rmSync } from 'fs';
 import { spawnSync, spawn as spawnChild } from 'child_process';
 import { createInterface } from 'readline';
 import { join } from 'path';
@@ -108,9 +108,16 @@ export default {
       // and a real hang still fails, at the test's own timeout.
       // BREVITY_SPAWN_TIMEOUT_MS, set for a slow box, sets this one too.
       const idleTimeoutMs = process.env.BREVITY_SPAWN_TIMEOUT_MS ? spawnTimeoutMs : 60000;
+      // The entries it built, for `discard`.
+      const built = new Set();
       return {
-        extract, compile, rustDir, rustSrc, binaryPath, spawnTimeoutMs, idleTimeoutMs, buildOrCached: cacheModule.buildOrCached, children,
+        extract, compile, rustDir, rustSrc, binaryPath, spawnTimeoutMs, idleTimeoutMs, buildOrCached: cacheModule.buildOrCached, children, built,
         teardown() { for (const child of children) child.kill('SIGKILL'); },
+        // Its workspace and each cache entry it built, removed (a test's own, made for it).
+        discard() {
+          for (const bin of built) for (const f of [bin, `${bin}.meta`]) rmSync(f, { force: true });
+          rmSync(rustDir, { recursive: true, force: true });
+        },
       };
     },
 
@@ -118,7 +125,7 @@ export default {
       const { ast } = ctx.extract(source, { remotes: compileOptions.remotes });
       const output = ctx.compile(ast, { ...compileOptions, target: 'rust' });
       const bin = ctx.buildOrCached({
-        rustCode: output, rustDir: ctx.rustDir, rustSrc: ctx.rustSrc, buildBinaryPath: ctx.binaryPath,
+        rustCode: output, rustDir: ctx.rustDir, rustSrc: ctx.rustSrc, buildBinaryPath: ctx.binaryPath, built: ctx.built,
       });
       const stdinData = receive.map(m => wireStringify(m)).join('\n') + '\n';
       const result = spawnSync(bin, [], { input: stdinData, encoding: 'utf-8', timeout: ctx.spawnTimeoutMs });
@@ -130,7 +137,7 @@ export default {
       const { ast } = ctx.extract(source, { remotes: compileOptions.remotes });
       const output = ctx.compile(ast, { ...compileOptions, target: 'rust' });
       const bin = ctx.buildOrCached({
-        rustCode: output, rustDir: ctx.rustDir, rustSrc: ctx.rustSrc, buildBinaryPath: ctx.binaryPath,
+        rustCode: output, rustDir: ctx.rustDir, rustSrc: ctx.rustSrc, buildBinaryPath: ctx.binaryPath, built: ctx.built,
       });
       const args = argsForSpawn(resolveConstructorArgs(ctx, source, constructorArgs));
       return startLive(ctx, bin, args);
@@ -140,7 +147,7 @@ export default {
       const { ast } = ctx.extract(source, { remotes: compileOptions.remotes });
       const output = ctx.compile(ast, { ...compileOptions, target: 'rust' });
       const bin = ctx.buildOrCached({
-        rustCode: output, rustDir: ctx.rustDir, rustSrc: ctx.rustSrc, buildBinaryPath: ctx.binaryPath,
+        rustCode: output, rustDir: ctx.rustDir, rustSrc: ctx.rustSrc, buildBinaryPath: ctx.binaryPath, built: ctx.built,
       });
       const args = argsForSpawn(resolveConstructorArgs(ctx, source, constructorArgs));
       return {

@@ -77,7 +77,7 @@
 //   const binaryPath = buildOrCached({ rustCode, rustDir, binaryPath });
 //   // → returns path to a ready-to-run binary (cached or freshly built)
 
-import { writeFileSync, readFileSync, mkdirSync, copyFileSync, readdirSync, unlinkSync, existsSync, statSync, chmodSync, renameSync } from 'fs';
+import { writeFileSync, readFileSync, mkdirSync, copyFileSync, readdirSync, unlinkSync, existsSync, statSync, chmodSync, renameSync, openSync, closeSync, writeSync } from 'fs';
 import { createHash } from 'crypto';
 import { execSync } from 'child_process';
 import { availableParallelism } from 'os';
@@ -162,6 +162,52 @@ function getCallerTestFile() {
   return null;
 }
 
+// ── A binary's code ─────────────────────────────────────────────────────────
+
+// A binary carries the hash of the code it was built from, a static the linker keeps (`#[used]`):
+// `bv-code-hash:<hash>` in its bytes. An entry is checked against its name by it.
+const MARK = 'bv-code-hash:';
+const codeMark = (hash) => `\n// The hash of the code this binary is built from (__tests__/rust-cache.js).\n#[used]\nstatic BV_CODE_HASH: [u8; ${MARK.length + 16}] = *b"${MARK}${hash}";\n`;
+/** The hash a binary's bytes carry, or null. */
+export function markOf(bytes) {
+  const at = bytes.indexOf(MARK);
+  if (at < 0) return null;
+  const hash = bytes.subarray(at + MARK.length, at + MARK.length + 16).toString('latin1');
+  return /^[0-9a-f]{16}$/.test(hash) ? hash : null;
+}
+
+// ── A workspace's lock ──────────────────────────────────────────────────────
+
+// One build in a workspace at a time: a second process writing its `main.rs` while the first
+// builds gives the first the second's binary, cached under the first's code. Held from the write
+// to the copy; one whose holder is gone (its pid, or none written for 10s) is taken over.
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+function withWorkspace(rustDir, build) {
+  const lock = join(rustDir, '.build.lock');
+  for (;;) {
+    try {
+      const fd = openSync(lock, 'wx');
+      writeSync(fd, String(process.pid));
+      closeSync(fd);
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      let gone;
+      try {
+        const holder = Number(readFileSync(lock, 'utf8') || 0);
+        // An empty one is a holder between its create and its write, or one that died there.
+        gone = holder ? !alive(holder) : Date.now() - statSync(lock).mtimeMs > 10000;
+      } catch (err) {
+        if (err.code === 'ENOENT') continue; // released as it was read
+        throw err;
+      }
+      if (gone) { try { unlinkSync(lock); } catch { /* another took it over */ } continue; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+    }
+  }
+  try { return build(); } finally { try { unlinkSync(lock); } catch { /* ignore */ } }
+}
+
 // ── Build or retrieve from cache ────────────────────────────────────────────
 
 /**
@@ -180,17 +226,23 @@ function getCallerTestFile() {
  * @param {string} rustDir      — worker-specific cargo workspace (rust/w1/)
  * @param {string} rustSrc      — source dir within workspace (rust/w1/src/)
  * @param {string} buildBinaryPath — where cargo puts the binary (rust/w1/target/debug/brevity-actor)
+ * @param {Set<string>} [built]  — each entry this call builds is added to it
  * @returns {string} — absolute path to a ready-to-run binary
  */
-export function buildOrCached({ rustCode, rustDir, rustSrc, buildBinaryPath }) {
+export function buildOrCached({ rustCode, rustDir, rustSrc, buildBinaryPath, built }) {
   const hash = createHash('sha256').update(rustCode).digest('hex').slice(0, 16);
   const cachedBinary = join(RUST_CACHE, hash);
   const cachedMeta = join(RUST_CACHE, `${hash}.meta`);
 
-  if (!existsSync(cachedBinary)) {
-    // Cache miss — full cargo build
-    writeFileSync(join(rustSrc, 'main.rs'), rustCode);
+  if (!existsSync(cachedBinary)) withWorkspace(rustDir, () => {
+    // Another process may have built it while this one waited.
+    if (existsSync(cachedBinary)) return;
+    // Cache miss — full cargo build, the binary marked with its code's hash.
+    writeFileSync(join(rustSrc, 'main.rs'), rustCode + codeMark(hash));
     execSync(`cargo build --quiet --jobs ${CARGO_JOBS}`, { cwd: rustDir, stdio: 'pipe' });
+    // A binary that isn't this code's (another's, built from its `main.rs`) is never cached.
+    const mark = markOf(readFileSync(buildBinaryPath));
+    if (mark !== hash) throw new Error(`internal: cargo in ${rustDir} left a binary of ${mark ? `code ${mark}` : 'unmarked code'}, not of ${hash}`);
     // Whole or not at all: another worker building the same code reads the entry as soon as
     // it exists, so it's written under another name and renamed into place.
     const partial = `${cachedBinary}.${process.pid}.${process.env.JEST_WORKER_ID ?? 0}.partial`;
@@ -200,7 +252,8 @@ export function buildOrCached({ rustCode, rustDir, rustSrc, buildBinaryPath }) {
 
     const testFile = getCallerTestFile();
     writeFileSync(cachedMeta, JSON.stringify({ testFile, createdAt: Date.now() }));
-  }
+    built?.add(cachedBinary);
+  });
 
   return cachedBinary;
 }
