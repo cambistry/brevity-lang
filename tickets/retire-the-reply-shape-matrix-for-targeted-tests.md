@@ -25,27 +25,17 @@ Want: each edge the matrix holds, split as the note splits it.
 - Then the matrix's rows, files and report removed, or kept only where the user wants a sweep. Which
   edges count as subject to regression is the pass's first question for the user.
 
-## Blocked (2026-12-28): which edges count as subject to regression
+## Decision (2026-12-28, the user)
 
-The pass's first question, the user's (above). What the matrix holds (`__tests__/types/reply_shapes.js`):
+notes/reply-shape-matrix-in-two-stages-2026-12-28.md. The replacement keeps the matrix's coverage,
+not just its bugs: every read in every reply form in every place, its refusals and its programs.
+It is tested in two stages, not multiplexed. Source to tree is the full cross-product, in
+`front`, against the contract. Tree to running code is each node kind with each value of its
+contract fields, on every target, built from source. Then the matrix tests and `report:shapes` go.
 
-| Axis | Count | What it is |
-|---|---|---|
-| `READS` | 34 | ways a value is read, each replied in each of `PLACES` (10): 340 shapes, compiled by `reply_shape_matrix`, typed by `typing_pass_matrix` |
-| `HARVESTED` | 33 | reads harvested from bugs found; `reply_shape_runs` runs 8 of them (`HELD_READS`) |
-| `PROGRAMS` | 16 | whole programs from bugs found; `reply_shape_runs` runs most (`HELD_PROGRAMS`) |
-| `REFUSED`, `FORMS` | | the shapes refused, and the reply forms |
+## Blocked (2026-12-28): the note's open items
 
-Options:
-1. **Bugs found are the edges (leaning).** Each `HARVESTED` read and each `PROGRAMS` program
-   (49), every one a regression once, becomes a targeted runtime test beside its neighbours, on
-   every target. Each `READS` rule (a reply's `ty`, a slot's tag, a refusal) becomes a `front`
-   test where `front` doesn't hold it. The 340-shape sweep, its three matrix tests and
-   `report:shapes` go.
-2. As 1, and the sweep is kept off the suite as `npm run report:shapes`, for a refactor's
-   before and after.
-3. Each `READS` × `PLACES` shape counts: the 340 kept as runtime cases. Close to keeping the
-   matrix.
-
-Done: nothing yet. Next: on the answer, map each row to its test file, then write the tests,
-then remove what goes.
+1. A shape whose rule is still decided in codegen (no contract field yet): kept as a runtime case
+   until its rule is lowered, or its `front` test waits on the lowering.
+2. Composition (most `HARVESTED` reads): rendering cases of their own, or their `front` shape
+   plus their parts' rendering cases.
