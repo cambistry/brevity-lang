@@ -36,7 +36,7 @@ variant, take only the lines of its steps (read the board for a step `work` didn
    `main`, and lists the rest.
 2. **Resume** this station's ticket in WIP.
 3. **Take** the top of Queued that waits on nothing and isn't assigned to another station
-   ([Starting a ticket](#starting-a-ticket)): one blocked, paused or depending on others is
+   ([Starting a ticket](#starting-a-ticket)): one blocked, paused or coming after others is
    passed by until it waits on nothing ([Unblocking](#unblocking)).
 4. **Refresh** the first ticket in Review behind `main` that no other station refreshes
    ([Refreshing](#refreshing)), when there's nothing to resume or take. Only while
@@ -110,11 +110,11 @@ Why it waits is in its front matter, beside its column (`kanban/claim.mjs`):
 - `blocked: design`: it needs the user's input (`claim.mjs block <slug>`).
 - `blocked: paused`: set aside by a process choice or the user's word, not otherwise blocked
   (`claim.mjs block <slug> paused`).
-- `depends_on: a, b`: it waits on those tickets landing (`claim.mjs depend <slug> a b`). Each
+- `after: a, b`: it waits on those tickets landing (`claim.mjs after <slug> a b`). Each
   landing clears its own slug.
 
 A ticket can be both blocked and waiting. On the board, the tag says why it's blocked, in red (`design`,
-`paused`), and a bold `!` bullet that it depends on others, the `!` red in Queued while one of them
+`paused`), and a bold `!` bullet that it comes after others, the `!` red in Queued while one of them
 won't land before it's reached.
 
 1. A `## Blocked` section on the ticket in `.kanban`, committed and pushed on `kanban`: what it
@@ -126,7 +126,7 @@ won't land before it's reached.
    invisible on the board. A worktree with work not committed stops step 4.
 3. For a question: ask in chat, naming the slug, and send a push notification.
 4. `node kanban/claim.mjs block <slug>` for a question (`paused` after it for a pause),
-   `depend <slug> <dep>…` for tickets it waits on. It goes to the top of Queued, its claim
+   `after <slug> <dep>…` for tickets it waits on. It goes to the top of Queued, its claim
    released, its assignment kept. Its branch, with commits beyond `main`, is pushed to origin
    (standing-authorized), linked in its `commit:`; then its worktree goes (WIP only, above). With none, the
    worktree and branch are removed. `--drop` removes them even with commits, for work not worth
@@ -142,7 +142,7 @@ question, and then the ticket waits on that one question.
 ## Unblocking
 
 A ticket set aside waits in Queued, where the user may move it anywhere, and is taken again as
-any Queued ticket is once it waits on nothing: its `blocked` cleared, its `depends_on` gone
+any Queued ticket is once it waits on nothing: its `blocked` cleared, its `after` gone
 (each landing clears its own).
 - The user answers in chat, or clears `blocked` on the board (`b`): write the answer into the
   ticket in `.kanban`, in place of `## Blocked`, as a decision, and `claim.mjs unblock <slug>`

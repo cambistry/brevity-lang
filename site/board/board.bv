@@ -18,7 +18,7 @@ use Storage
 use :eval = JS
 use :header, :nav, :a, :main, :section, :h2, :span, :div = HTML
 
-\ A card's `bang` is its title's class: "" with no dependency, "bang", or
+\ A card's `bang` is its title's class: "" when it comes after none, "bang", or
 \ "bang late" in Queued while one won't land before the card is reached.
 term Card(slug: Text, title: Text, bang: Text, shade: Text)
 term Column(slug: Text, name: Text, cards: List[Card])
@@ -69,7 +69,7 @@ textAt = (m Map[Text, Text], byPath Map[Text, Text], path Text) -> {
   if (t == null) "" else t as Text
 }
 
-\ A ticket's title (its `# ` line) and the tickets its `depends_on:` names.
+\ A ticket's title (its `# ` line) and the tickets its `after:` names.
 titleOf = (t Text, slug Text) -> {
   hs List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "# ") }
   if (List.empty?(hs)) Text.replace(slug, "-", " ") else Text.after(List.first(hs) as Text, "# ")
@@ -91,8 +91,8 @@ shortest = (m Map[Text, Text], byPath Map[Text, Text]) -> {
   older List[Text] = if (cut > 0) List.take(done, cut) else []
   return List.concat(older, nope)
 }
-depsOf = (t Text) : List[Text] -> {
-  ds List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "depends_on:") }
+afterOf = (t Text) : List[Text] -> {
+  ds List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "after:") }
   if (List.empty?(ds)) [] else List.filter(List.map(Text.split(Text.after(List.first(ds) as Text, ":"), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
 }
 
@@ -126,7 +126,7 @@ arrangement = (m Map[Text, Text], byPath Map[Text, Text], files List[Text], dim 
   filed List[Text] = seen
   unfiled List[Text] = List.sort(List.filter(tickets) (t Text) -> { not List.contains(filed, t) })
   queued List[Text] = if (List.contains(named, "queued")) List.at(placed, List.index_of(named, "queued")) as List[Text] else []
-  \ Where a dependency is: WIP, Review or Accepted, or above the card in Queued, it lands first.
+  \ Where a ticket it comes after is: WIP, Review or Accepted, or above the card in Queued, it lands first.
   active List[Text] = cardsOf("active")
   review List[Text] = cardsOf("review")
   accepted List[Text] = cardsOf("accepted")
@@ -137,10 +137,10 @@ arrangement = (m Map[Text, Text], byPath Map[Text, Text], files List[Text], dim 
   }
   cardFor = (status Text, slug Text) -> {
     t = textAt(m, byPath, "tickets/#{slug}.md")
-    deps = depsOf(t)
+    afters = afterOf(t)
     at = List.index_of(queued, slug)
-    late = status == "queued" and not List.empty?(List.filter(deps) (d Text) -> { not lands(d, at) })
-    bang = if (List.empty?(deps)) "" else if (late) "bang late" else "bang"
+    late = status == "queued" and not List.empty?(List.filter(afters) (d Text) -> { not lands(d, at) })
+    bang = if (List.empty?(afters)) "" else if (late) "bang late" else "bang"
     shade = if (List.contains(dim, slug)) "short" else ""
     Card(slug: slug, title: titleOf(t, slug), bang: bang, shade: shade)
   }

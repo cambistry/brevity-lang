@@ -46,7 +46,7 @@ titles *List[Text] = []
 createds *List[Text] = []
 commits *List[Text] = []
 blockeds *List[Text] = []
-dependses *List[Text] = []
+afters *List[Text] = []
 assigneds *List[Text] = []
 col *Integer = 0  \ The cursor's column, and the first column shown.
 left *Integer = 0
@@ -113,8 +113,8 @@ assigning *Text = ""
 assignAt *Integer = 0
 
 ------------------------------------------------------------------------
-`w`: the ticket whose dependencies are highlighted ("" when none is):
-the cards on screen it depends on. The next key or mouse press ends it,
+`w`: the ticket whose `after` is highlighted ("" when none is):
+the cards on screen it comes after. The next key or mouse press ends it,
 and does nothing else.
 ------------------------------------------------------------------------
 linking *Text = ""
@@ -230,7 +230,7 @@ one's handle, else the handle of the station it's assigned to, and
 why it's blocked (stateOf), ` [handle: design]`, ` [paused]`; then ` ⎇`
 when work is kept on it, a worktree or a branch (keptStyled). Its
 bullet: `✓ ` in Done, and in Review or Accepted when its branch holds
-main (it needs no rebase); else `! ` when it depends on others landing;
+main (it needs no rebase); else `! ` when it comes after others;
 else `* ` when this station claims it, and `- `.
 ------------------------------------------------------------------------
 cardOf = (slug Text, w Integer, status Text) -> {
@@ -241,7 +241,7 @@ cardOf = (slug Text, w Integer, status Text) -> {
   tag = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
   tail = if (kept(slug)) "#{tag} ⎇" else tag
   own = i >= 0 and List.at(claimOwn, i) == true
-  mark = if (checked(slug, status)) "✓ " else if (dependsOf(slug) != "") "! " else if (own) "* " else "- "
+  mark = if (checked(slug, status)) "✓ " else if (afterOf(slug) != "") "! " else if (own) "* " else "- "
   title = titleOf(slug)
   ls List[Text] = cardLines(title, w, mark, tail)
   ls
@@ -250,7 +250,7 @@ cardOf = (slug Text, w Integer, status Text) -> {
 ------------------------------------------------------------------------
 Why a ticket is blocked, as its tag says it: its front matter's
 `blocked` as written (`design`, `paused`); "" when it isn't. What it
-depends on is its bullet's (cardOf).
+comes after is its bullet's (cardOf).
 ------------------------------------------------------------------------
 \ The same after a claim's line: `, design`.
 stateLine = (slug Text) -> {
@@ -263,25 +263,25 @@ stateOf = (slug Text) -> {
   why
 }
 
-\ Whether a card is one the ticket `w` highlights depends on.
+\ Whether a card is one the ticket `w` highlights comes after.
 highlit = (slug Text) -> {
-  deps List[Text] = List.map(Text.split(dependsOf(linking), ",")) (d Text) -> { Text.trim(d) }
+  deps List[Text] = List.map(Text.split(afterOf(linking), ",")) (d Text) -> { Text.trim(d) }
   linking != "" and List.contains(deps, slug)
 }
 
-\ The tickets a ticket depends on landing, as its front matter says them; "" for none.
-dependsOf = (slug Text) -> {
+\ The tickets a ticket comes after, as its front matter says them; "" for none.
+afterOf = (slug Text) -> {
   i = List.index_of(slugs, slug)
-  if (i < 0) "" else List.at(dependses, i) as Text
+  if (i < 0) "" else List.at(afters, i) as Text
 }
 
 ------------------------------------------------------------------------
-Whether a ticket in Queued depends on one that won't land before it's
+Whether a ticket in Queued comes after one that won't land before it's
 reached: one neither in WIP, Review or Accepted nor above it in Queued
 (one in any other column, or with no card).
 ------------------------------------------------------------------------
 unmet = (slug Text, status Text) -> {
-  deps List[Text] = List.filter(List.map(Text.split(dependsOf(slug), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
+  deps List[Text] = List.filter(List.map(Text.split(afterOf(slug), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
   qi = List.index_of(List.map(List.range(List.size(board))) (k Integer) -> { slugAt(k) }, "queued")
   queued List[Text] = allAt(qi)
   at = List.index_of(queued, slug)
@@ -294,11 +294,11 @@ unmet = (slug Text, status Text) -> {
 }
 
 ------------------------------------------------------------------------
-A card's lines as its dependencies make them: its `!` bold, and red in
+A card's lines as its `after` makes them: its `!` bold, and red in
 Queued while one won't land before it's reached (unmet).
 ------------------------------------------------------------------------
-dependStyled = (slug Text, status Text, ls List[Text]) -> {
-  if dependsOf(slug) == "" { ls } else {
+afterStyled = (slug Text, status Text, ls List[Text]) -> {
+  if afterOf(slug) == "" { ls } else {
     first = List.first(ls) as Text
     at = Text.index_of(first, "! ")
     bang = if (unmet(slug, status)) reddened("!") else "!"
@@ -572,7 +572,7 @@ scrollTop = (heights List[Integer], row Integer, saved Integer, space Integer) -
 
 ------------------------------------------------------------------------
 A column's body: its cards from the first shown, the cursor's reversed,
-the carried one marked, a dependency `w` highlights cyan and the one
+the carried one marked, a ticket `w` highlights (one it comes after) cyan, the one
 under the pointer grey, a claim's
 handle keeping its colour in each, to the height. `pointed` is the
 pointer's line in the body, -1 when it's not over this column.
@@ -583,7 +583,7 @@ bodyOf = (cards List[Text], cw Integer, space Integer, top Integer, cursor Integ
   repeat while k < List.size(cards) and List.size(out) < space {
     slug = List.at(cards, k) as Text
     ls List[Text] = cardOf(slug, cw, status)
-    plain List[Text] = keptStyled(slug, dependStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls))))
+    plain List[Text] = keptStyled(slug, afterStyled(slug, status, checkStyled(slug, status, claimStyled(slug, ls))))
     from = List.size(out)
     under = pointed >= from and pointed < from + List.size(ls)
     style = if slug == grabbed { "\u{1b}[30;43m" } else if k == cursor { "\u{1b}[7m" } else if highlit(slug) { "\u{1b}[30;46m" } else if under { "\u{1b}[90m" } else { "" }
@@ -756,7 +756,7 @@ are.
 keysLine = () -> {
   dim = (t Text) -> "\u{1b}[2m#{t}\u{1b}[0m"
   if linking != "" {
-    fit("#{linking}'s dependencies on screen, in cyan: any key ends", width)
+    fit("what #{linking} comes after, on screen, in cyan: any key ends", width)
   } else if prompting {
     fit("New ticket title: #{prompt}", width)
   } else if assigning != "" {
@@ -1042,16 +1042,16 @@ drop! = {
 
 ------------------------------------------------------------------------
 A move into Active claims the card for this station, unless another
-holds it, it's assigned to another, or it waits (blocked, or depending
-on others). A move into Accepted clears its assignment. A claim holds only in Active: a move anywhere else (Review,
+holds it, it's assigned to another, or it waits (blocked, or coming
+after others). A move into Accepted clears its assignment. A claim holds only in Active: a move anywhere else (Review,
 back to Queued) releases it, whoever holds it.
 ------------------------------------------------------------------------
 claimByMove! = (card Text, from Text, to Text) -> {
   held = List.contains(claimSlugs, card)
   elsewhere = assignedOf(card) != "" and assignedOf(card) != me
   state = stateOf(card)
-  deps = dependsOf(card)
-  why = if (state != "") "is blocked (#{state})" else if (deps != "") "depends on #{deps}" else ""
+  after = afterOf(card)
+  why = if (state != "") "is blocked (#{state})" else if (after != "") "comes after #{after}" else ""
   if from != to and to == "accepted" and assignedOf(card) != "" { Tickets.set_assigned!(card, "") }
   if from != to and to == "active" and not held and why != "" { message <- "#{card} #{why}: not claimed" }
   else if from != to and to == "active" and not held and elsewhere { message <- "#{card} is assigned to #{assignedOf(card)}" }
@@ -1441,7 +1441,7 @@ renameKey! = (k Text) -> {
 
 ------------------------------------------------------------------------
 A ticket's file under a new slug, and the slug with it: in its lists,
-its claim, and every ticket that names it (its `depends_on` too). Not once the
+its claim, and every ticket that names it (its `after` too). Not once the
 slug has gone beyond `kanban` (a `t/<slug>` branch, a landed line),
 where a rename can't follow it.
 ------------------------------------------------------------------------
@@ -1578,12 +1578,12 @@ statusOf = (slug Text) -> {
 }
 
 ------------------------------------------------------------------------
-`w`: the selected ticket's dependencies highlighted, those on screen;
-one that depends on none says so.
+`w`: the tickets the selected one comes after highlighted, those on screen;
+one that comes after none says so.
 ------------------------------------------------------------------------
 link! = {
   s Text = selected
-  if s != "" and dependsOf(s) == "" { message <- "#{s} depends on nothing" }
+  if s != "" and afterOf(s) == "" { message <- "#{s} comes after nothing" }
   else if s != "" { linking <- s }
 }
 
@@ -2040,14 +2040,14 @@ held! = (ts List[Tickets::Ticket]) -> {
       createds <- List.append(createds, t.created)
       commits <- List.append(commits, t.commit)
       blockeds <- List.append(blockeds, t.blocked)
-      dependses <- List.append(dependses, t.depends)
+      afters <- List.append(afters, t.after)
       assigneds <- List.append(assigneds, t.assigned)
     } else {
       titles <- List.concat(List.append(List.take(titles, i), t.title), List.from(titles, i + 1))
       createds <- List.concat(List.append(List.take(createds, i), t.created), List.from(createds, i + 1))
       commits <- List.concat(List.append(List.take(commits, i), t.commit), List.from(commits, i + 1))
       blockeds <- List.concat(List.append(List.take(blockeds, i), t.blocked), List.from(blockeds, i + 1))
-      dependses <- List.concat(List.append(List.take(dependses, i), t.depends), List.from(dependses, i + 1))
+      afters <- List.concat(List.append(List.take(afters, i), t.after), List.from(afters, i + 1))
       assigneds <- List.concat(List.append(List.take(assigneds, i), t.assigned), List.from(assigneds, i + 1))
     }
     k <- k + 1

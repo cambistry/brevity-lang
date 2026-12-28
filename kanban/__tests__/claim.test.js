@@ -212,15 +212,15 @@ describe('a claim\'s life', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toBe('kanban: x is blocked (design)\n');
     run('alpha', 'unblock', 'x');
-    run('alpha', 'depend', 'x', 'z');
+    run('alpha', 'after', 'x', 'z');
     r = run('beta', 'claim', 'x');
-    expect(r.stderr).toBe('kanban: x depends on z\n');
+    expect(r.stderr).toBe('kanban: x comes after z\n');
     expect(run('beta', 'next').stdout).toBe('y\n');
   });
 
-  it('a ticket in WIP depending on another is set aside too', () => {
+  it('a ticket in WIP coming after another is set aside too', () => {
     run('alpha', 'claim', 'x');
-    expect(run('alpha', 'depend', 'x', 'z').status).toBe(0);
+    expect(run('alpha', 'after', 'x', 'z').status).toBe(0);
     expect(lines('alpha', 'lists/active')).toEqual([]);
     expect(lines('alpha', 'lists/queued')).toEqual(['x', 'y', 'z']);
     expect(claimer('beta', 'x')).toBe(null);
@@ -250,7 +250,7 @@ describe('a claim\'s life', () => {
   it('a ticket set aside with work on its branch has it pushed, its worktree kept; --drop removes it anyway', () => {
     run('alpha', 'claim', 'x');
     const wt = worktreeOf('alpha', 'x', 2);
-    expect(run('alpha', 'depend', 'x', 'z').status).toBe(0);
+    expect(run('alpha', 'after', 'x', 'z').status).toBe(0);
     expect(fs.existsSync(wt)).toBe(true);
     expect(onOrigin('t/x')).toContain('refs/heads/t/x');
     expect(lines('alpha', 'lists/queued')).toEqual(['x', 'y', 'z']);
@@ -285,9 +285,9 @@ describe('a claim\'s life', () => {
   });
 
   it('a ticket names the tickets it waits on landing, each once', () => {
-    expect(run('alpha', 'depend', 'x', 'y').status).toBe(0);
-    expect(run('alpha', 'depend', 'x', 'z', 'y').status).toBe(0);
-    expect(lines('alpha', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'depends_on: y, z', '---', '# x']);
+    expect(run('alpha', 'after', 'x', 'y').status).toBe(0);
+    expect(run('alpha', 'after', 'x', 'z', 'y').status).toBe(0);
+    expect(lines('alpha', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'after: y, z', '---', '# x']);
   });
 
   it('another station\'s claim is not released', () => {
@@ -433,13 +433,13 @@ git update-ref refs/heads/kanban "$c"
   });
 
   it('a landing clears its slug from each ticket waiting on it, and only its own', () => {
-    run('alpha', 'depend', 'x', 'y', 'z');
-    run('alpha', 'depend', 'z', 'y');
+    run('alpha', 'after', 'x', 'y', 'z');
+    run('alpha', 'after', 'z', 'y');
     setLists('alpha', { queued: ['x', 'z'], accepted: ['y'] });
     run('alpha', 'land', 'y');
     expect(run('alpha', 'landed', 'y', '--commit', 'abc1234').status).toBe(0);
     git(station('beta'), 'pull', '-q', '--rebase', 'origin', 'kanban');
-    expect(lines('beta', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'depends_on: z', '---', '# x']);
+    expect(lines('beta', 'tickets/x.md')).toEqual(['---', 'created: 2026-12-01', 'after: z', '---', '# x']);
     expect(lines('beta', 'tickets/z.md')).toEqual(['---', 'created: 2026-12-01', '---', '# z']);
   });
 
@@ -484,7 +484,7 @@ git update-ref refs/heads/kanban "$c"
     expect(run('alpha', 'work').stdout).toBe('queued y\n');
     run('alpha', 'unblock', 'x');
     expect(run('alpha', 'work').stdout).toBe('queued x\n');
-    run('alpha', 'depend', 'x', 'z');
+    run('alpha', 'after', 'x', 'z');
     expect(run('alpha', 'work').stdout).toBe('queued y\n');
     setLists('alpha', { queued: [] , active: []});
     expect(run('beta', 'work').stdout).toBe('');

@@ -106,17 +106,17 @@ function tags(slug, t) {
   return out;
 }
 
-const depsOf = t => (t.meta.depends_on ?? '').split(',').map(d => d.trim()).filter(Boolean);
+const afterOf = t => (t.meta.after ?? '').split(',').map(d => d.trim()).filter(Boolean);
 
-// A ticket that depends on others landing has a bold `!`, red in Queued while one of them won't
+// A ticket that comes after others has a bold `!`, red in Queued while one of them won't
 // land before it's reached: one neither in WIP, Review or Accepted nor above it in Queued
 // (kanban/bv/__main__.bv `unmet`).
 function bang(slug, t) {
-  const deps = depsOf(t);
-  if (!deps.length) return [];
+  const after = afterOf(t);
+  if (!after.length) return [];
   const queued = columns.find(c => c.status === 'queued')?.cards ?? [];
   const at = queued.indexOf(slug);
-  const late = statusOf.get(slug) === 'queued' && deps.some(d => {
+  const late = statusOf.get(slug) === 'queued' && after.some(d => {
     const st = statusOf.get(d);
     const q = queued.indexOf(d);
     return !(st === 'active' || st === 'review' || st === 'accepted' || (st === 'queued' && q >= 0 && q < at));
@@ -193,7 +193,7 @@ async function openTicket(slug) {
   row('slug', el('span', { textContent: slug }));
   for (const [k, v] of Object.entries(t.meta)) {
     if (k === 'commit') row(k, el('a', { href: v, target: '_blank', rel: 'noopener', textContent: v.replace(/^https:\/\/github\.com\/[^/]+\/[^/]+\//, '') }));
-    else if (k === 'depends_on') row(k, el('span', {}, ...v.split(',').map(s => s.trim()).flatMap((s, i) => [i ? ', ' : null, slugLink(s)])));
+    else if (k === 'after') row(k, el('span', {}, ...v.split(',').map(s => s.trim()).flatMap((s, i) => [i ? ', ' : null, slugLink(s)])));
     else row(k, el('span', { textContent: v }));
   }
   const claim = claimed.get(slug);

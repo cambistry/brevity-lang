@@ -48,7 +48,7 @@ const files = {
   columns: ['c1', 'queued Queued\nactive WIP\n* Inbox\n'],
   'lists/queued': ['q1', 'b\na\n'],
   'tickets/a.md': ['a1', '# Ticket A\n'],
-  'tickets/b.md': ['b1', '---\ndepends_on: a\n---\n# Ticket B\n'],
+  'tickets/b.md': ['b1', '---\nafter: a\n---\n# Ticket B\n'],
   'tickets/c.md': ['c1x', '# Ticket C\n'],
 };
 // The branch at a head: the API's head and tree, and each file raw at the head.
