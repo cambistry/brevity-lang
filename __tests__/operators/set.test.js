@@ -332,4 +332,18 @@ describe("set — public refs ($set. to :name, silent)", () => {
       },
     );
   });
+
+  it("set on a child actor the file holds, at file level", async () => {
+    await expectBehavior(`
+      Box = *() -->
+        @n *Integer = 0
+      end Box
+      b = Box()
+      b.n <- 5
+      @get = () -> b.n
+    `,
+      { input: { id: "1", op: "get", fr: "c" } },
+      { output: { id: "1", re: 5, ty: "Integer", to: "c" } },
+    );
+  });
 });

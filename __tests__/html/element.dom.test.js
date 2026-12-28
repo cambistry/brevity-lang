@@ -715,6 +715,46 @@ fill!(["a", "b"])
   });
 });
 
+// `el.f <- v` sets the element's field, at file level and in a function: `inner_html` as
+// markup, `text_content` as text, a value made in the function by its type.
+describe('HTML element runtime — setting a field (`el.f <- v`)', () => {
+  const html = `<html><head>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/set.bv"></script>
+    </head><body></body></html>`;
+
+  const setSource = `use document
+use :div, :p = HTML
+a = <div id="a"></div>
+b = <div id="b"></div>
+c = <p id="c"></p>
+body = document.body()
+body.append!(a)
+body.append!(b)
+body.append!(c)
+a.inner_html <- "<b>file</b>"
+@fill! = (t Text) -> {
+  b.inner_html <- "<i>#{t}</i>"
+  c.text_content <- "<not markup>"
+}
+`;
+
+  it('at file level, inner_html is set as markup', async () => {
+    const page = await loadPage(html, { sources: { '/set.bv': setSource } });
+    const a = await page.evaluate(() => document.getElementById('a').innerHTML);
+    expect(a).toBe('<b>file</b>');
+  });
+
+  it('in a function, inner_html and text_content are set', async () => {
+    const page = await loadPage(html, { sources: { '/set.bv': setSource } });
+    const actor = await page.connectActor('/set');
+    await actor.sendAsync({ id: '1', op: { 'fill!': 'fn' }, ty: 'Text' });
+    const [b, c] = await page.evaluate(() => [document.getElementById('b').innerHTML, document.getElementById('c').innerHTML]);
+    expect(b).toBe('<i>fn</i>');
+    expect(c).toBe('&lt;not markup&gt;');
+  });
+});
+
 describe('HTML element compile — settable-field discipline (`obj.f <- v`)', () => {
   it('div.inner_html <- "..." compiles — declared on ParentElement', () => {
     expect(() => compileWithHTML(`

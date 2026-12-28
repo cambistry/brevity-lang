@@ -548,8 +548,9 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         // Bare `set` op carries the field in `to`. Held as
         // `{op: [[v], '$set'], to: '<addr>:<field>'}`; route() hands it to us
         // as `to: ':<field>'`. Maps to a DOM IDL property write per
-        // ELEMENT_SETTERS, then replies `self`. Our own address is no field.
-        if (eopName === '$set') {
+        // ELEMENT_SETTERS, then replies `self`; one-way, `$set.`, replies nothing
+        // (notes/writes-are-one-way-2026-12-07.md). Our own address is no field.
+        if (eopName === '$set' || eopName === '$set.') {
           const sel = typeof elemMsg.to === 'string' && elemMsg.to !== addr ? elemMsg.to : '';
           const fieldName = fieldOf(sel);
           const setter = fieldName && ELEMENT_SETTERS[fieldName];
@@ -558,7 +559,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           const payload = Array.isArray(eop) && eop.length > 1 ? _bv_args_of(eop[0], _bv_op_tys(elemMsg)?.[0]) : null;
           const value = payload && payload.length > 0 ? payload[0] : null;
           el[setter.prop] = setter.coerce(value);
-          Promise.resolve().then(() => route({
+          if (eopName === '$set') Promise.resolve().then(() => route({
             id: eid, ...selfReply(addr), fr: addr, to: efrom,
           }));
           return;

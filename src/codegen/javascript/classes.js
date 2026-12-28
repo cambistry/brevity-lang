@@ -31,7 +31,7 @@ import {
   genSendNew, jsIdent, ssaResolve, ownAddress,
 } from './expressions.js';
 import {
-  genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genStatementIf,
+  genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genStatementIf, genActorFieldSet,
 } from './statements.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { subscribedParams } from '../../call_args.js';
@@ -931,6 +931,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       const isAsyncSend = s.expr.type === 'DotCallExpr' && expr.includes('this.#send(');
       return `    ${isAsyncSend ? 'await ' : ''}${expr};`;
     }
+    // \`obj.field <- v\` (an element's \`inner_html\`, a child's cell).
+    if (s.type === 'ActorFieldSet') return genActorFieldSet(ctx, s).replace(/^\n {8}/, '    ');
     if (s.type === 'ServiceCoercion') {
       if (s.constructorParams) return '';
       const refName = s.ref?.name || s.ref;

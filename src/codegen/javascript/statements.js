@@ -1050,7 +1050,7 @@ function bodyStmtHasLabelExit(s) {
 }
 
 // `obj.field <- v`: `$set` to the field of a child or a dependency's actor.
-function genActorFieldSet(ctx, s) {
+export function genActorFieldSet(ctx, s) {
   // Wire shape: op is "$set." (one-way) or "$set" (waited on, \`<--\`); the field is the
   // last token of the `to` address, a public member bare (notes/writes-are-one-way-2026-12-07.md).
   const wireOp = s.waits ? '$set' : '$set.';
@@ -1060,14 +1060,14 @@ function genActorFieldSet(ctx, s) {
   // binding addressed to the dependency's source and the field
   // (`./svc:field`), bare as `to` always is. Include `ty` so the
   // remote's schema check succeeds.
+  const inferred = inferLiteralType(s.value);
+  const envType = s.value?.type === 'Identifier' ? nameTy(s.value) : heldTy(s.value);
+  const typeHint = inferred !== undefined ? inferred : envType;
+  // A union or `Anything` is tagged from the value (named, so it is read once).
+  const hintTag = typeHint === undefined ? null
+    : !isDynamicTy(typeHint) ? JSON.stringify(typeText(typeHint, ctx.depAliases))
+    : s.value?.type === 'Identifier' ? jsTyOf(ctx, typeHint, v) : null;
   if (ctx.dependencyNames?.has(s.objectName) && !ctx.stateVarNames?.has(s.objectName)) {
-    const inferred = inferLiteralType(s.value);
-    const envType = s.value?.type === 'Identifier' ? nameTy(s.value) : undefined;
-    const typeHint = inferred !== undefined ? inferred : envType;
-    // A union or `Anything` is tagged from the value (named, so it is read once).
-    const hintTag = typeHint === undefined ? null
-      : !isDynamicTy(typeHint) ? JSON.stringify(typeText(typeHint, ctx.depAliases))
-      : s.value?.type === 'Identifier' ? jsTyOf(ctx, typeHint, v) : null;
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(s.objectName), toSelector]));
     if (s.waits) return `\n        await this.#send([[${v}], "$set"], ${toExpr}, ${hintTag ? `[[${hintTag}]]` : 'undefined'});`;
     return `\n        this.#binding.post({ ..._bv_call_msg([[${v}], "$set."], ${hintTag ? `[[${hintTag}]]` : 'undefined'}), to: ${toExpr}${fromField(s)} });`;
@@ -1081,8 +1081,13 @@ function genActorFieldSet(ctx, s) {
   }
   // Child actor: relative to the child, the receiver: `:field`.
   const toExpr = JSON.stringify(joinAddress([null, toSelector]));
-  if (!s.waits) return `\n        ${target}._receive({ ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, fr: '__parent', _route: () => {} });`;
-  return `\n        await new Promise((_ok, _no) => ${target}._receive({ id: _bvLocalId(), ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, fr: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) }));`;
+  // An actor held by its address (an element, an actor of another file's class): its field's
+  // address, `<addr>:field`, as a dependency's is.
+  const tags = hintTag ? `[[${hintTag}]]` : 'undefined';
+  const remote = `_addr_unbracket(String(_bv_is_addr(_set_to) ? _set_to.address : _set_to)) + ${JSON.stringify(':' + toSelector)}`;
+  const held = `typeof _set_to?._receive !== 'function'`;
+  if (!s.waits) return `\n        { const _set_to = ${target}; if (${held}) this.#fire([[${v}], "$set."], ${remote}, ${tags}); else _set_to._receive({ ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, fr: '__parent', _route: () => {} }); }`;
+  return `\n        { const _set_to = ${target}; if (${held}) await this.#send([[${v}], "$set"], ${remote}, ${tags}); else await new Promise((_ok, _no) => _set_to._receive({ id: _bvLocalId(), ..._bv_call_msg([[${v}], ${JSON.stringify(wireOp)}]), to: ${toExpr}, fr: '__parent', _route: (m) => ('ex' in m ? _no(m.ex) : _ok(m.re)) })); }`;
 }
 
 // `a <- v` where `a` names an actor: `$set` (or `$update`) to it, its `set`.
