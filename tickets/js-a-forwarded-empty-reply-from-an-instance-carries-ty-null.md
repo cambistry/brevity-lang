@@ -19,3 +19,10 @@ Box = () -> *{
 with no `ty` (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md). A forwarded call's tag is
 the front end's to decide (`slotTag`, notes/codegen-decides-nothing-2026-12-22.md): check what the
 forward's tag is in the lowered tree, and whether JS reads one there or builds it from the reply.
+
+## Fixed on `t/a-body-s-trailing-statement-as-its-value-is-decided-once` (2026-12-28)
+
+The forward's tag was the front end's already (`forwardFields`, empty for `()`); JS's codegen wrote
+`genTyBody`'s null, its "no tag", out as the literal `null`
+(src/codegen/javascript/classes.js). Tested in `__tests__/functions/void_return.test.js`
+(`boxLone`). It lands with that ticket.
