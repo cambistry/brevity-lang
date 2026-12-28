@@ -1,6 +1,6 @@
 ---
 created: 2026-12-28
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-page-s-storage-and-clock-a-note-a-blocked-store-a-non-positive-interval
+commit: https://github.com/cambistry/brevity-lang/commit/5b327756aef11ea1bddf122e16f5daaafe1f341b
 ---
 # The page's Storage and Clock: a note, a blocked store, a non-positive interval
 
