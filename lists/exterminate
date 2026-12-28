@@ -1,3 +1,4 @@
+a-write-to-a-cell-with-no-setter-is-dropped-silently
 a-local-lambda-s-call-passed-as-an-arg-is-not-its-value
 a-class-holding-an-overload-fails-every-call-on-js
 a-service-call-s-local-arg-in-a-loop-is-evaluated-before-the-loop
