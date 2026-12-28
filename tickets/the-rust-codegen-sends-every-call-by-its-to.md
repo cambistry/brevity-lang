@@ -1,6 +1,5 @@
 ---
 created: 2026-12-26
-depends_on: the-js-codegen-sends-every-call-by-its-to
 ---
 # The Rust codegen sends every call by its `to`
 
