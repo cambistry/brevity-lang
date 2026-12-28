@@ -88,3 +88,7 @@ The Map is built first (`map-type-package`, which this depends on). Then, on thi
 test (`__tests__/html/element.dom.test.js`) written with the Map, the document's `data` entry
 (src/codegen/browser/dom_documents.js:71) a `Map[Text, Text]` if the Map ticket hasn't made it
 one, and readying again. Everything else here is done, the rest of the suite green.
+
+Both made by `map-type-package` (886d4f827): the dom test writes `div(data: { "role" => "main" })`
+and refuses `div(data: (role: "main"))`; the document's `data` is `optionalOf(mapOf('Text', 'Text'))`.
+The branch is rebased onto them, with nothing more of its own.
