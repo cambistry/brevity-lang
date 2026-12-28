@@ -39,3 +39,24 @@ model off a local copy of the branch head, as the bv board does off its `.kanban
 Done when: the page shows every ticket's title and `!`, and a change to the branch (a stand-in
 in a dom test: the clock ticked by hand, the API and raw served by the test page) shows without a
 reload; a return visit with nothing changed reads no file.
+
+## Blocked (2026-12-28)
+
+Waits on `the-page-s-services-reply-text-unescaped`: the JS grant evaluates its code still
+escaped, so the API's JSON, handed to it as a JS string literal, fails to parse (`{ eval: error }`)
+on its first `\` or `'`.
+
+Done on `t/the-brevity-board-polls-the-branch-and-keeps-a-local-copy` (WIP 87873c59d):
+- **Storage and Clock** in the browser (src/codegen/browser/runtime.js, dom_documents.js):
+  `Storage.get(key)` (Text or null) and `Storage.put!(key, text)` on localStorage; `Clock.every`
+  answered as a subscription, by the page's timers or a test's (`__bv_timers__`). Probed in
+  WebKit: four ticks in 3.5 s with `immediate`; a kept `a\#<x>` read back whole.
+- **site/board/board.bv** rewritten: the copy (head, blob lines, texts by sha, shas by path) in
+  cells, mirrored to Storage; `poll!` on each tick reads the head, and when it moves the tree, then
+  fires a read for each file whose sha it lacks (`over(todo) (l Text) -> { fetchFile(at, l)... }`),
+  arranging the columns every 25 and with the last. Cards carry a title and a `!` (`bang`,
+  `bang late`, as site/board-js/'s rule). It compiles.
+
+Next: with the grant fixed, run it live (a first visit, a change, a return visit reading no file),
+then the dom test the Done-when names (the clock by `__bv_timers__`, the API and raw paths served
+by the test page), the `### Probed` table, and t.bv's ticket page, which still reads by the grant.
