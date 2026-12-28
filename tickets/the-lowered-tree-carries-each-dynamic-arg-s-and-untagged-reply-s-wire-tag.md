@@ -245,3 +245,58 @@ Before readying again:
 5. Fix or file the last three gaps, and name the tickets here.
 
 Not checked in this review: the deferred path, overloaded functions, a call to another file.
+
+## Answered (2026-12-28, second)
+
+1. **A call's function is found through inheritance** (src/slot_tags.js `ownFns`): a class's own
+   functions over those `resolveSuperclassChain` gives it, for `argHeld` and for `heldAs`, and in
+   `fnReach`. That also fixes the review's first three gaps, the same on `main`: a lambda to an
+   inherited `@put`, and a lambda or `&dbl` to an inherited private function called inside the
+   subclass.
+2. **Erlang tags a forwarded reply as it came.** In a guard, its `else`, and after one, a forwarded
+   call's reply is tagged by its slots' static tags where they have them. Where a slot's tag is its
+   value's (an `Anything`), erlang reads the tag off the call's reply (`bv_splat_reply_`), as `main`
+   did, in `makeErlDispatchRet` and `makeFinalRet`. `@a1`'s `ty`, which `main` dropped, is there.
+3. **JS's `genFnMethod`** reads the forwarded reply's `pathTag` in the body's SSA scope, before
+   it's restored.
+4. **Tests:**
+   - `__tests__/values/values_describe_themselves.test.js`: a function to an inherited function, its
+     own or a lambda, a level up or two, named; inside the class; a local's reference, called back.
+   - `__tests__/functions/forwarded_reply.test.js`: a call of `Anything` values forwarded from a
+     guard, its `else`, and after it.
+   - `__tests__/front/values/slot_tags.front.test.js`: inherited, inside a class, a local's
+     reference. Both new cases fail on the code before this rework.
+5. **The last three gaps:**
+   - `take(&f)`, `f` a local lambda: fixed. A reference to a local function is held as a function
+     value (`lambda`) at its own address. JS wraps it as it wraps an inline lambda (`asLambda`), so
+     it goes out as a function on every target, and calls back on JS, where `main` errors.
+   - A cell-writing lambda as a named arg called back through `as`, and a capturing lambda given from
+     a class to the file's `take`: the branch already replies on erlang, where `main` posts a stray
+     `$as` (`@wn!`, `@clN` in the table).
+6. **Found on the way, fixed:** on JS, `a == 2` with `a` an `Anything` holding a non-number threw
+   (`BigInt('x')`), on `main` too. Equality on a non-number compares by value (`_bv_eq`), as erlang
+   and rust do (`__tests__/operators/equality.test.js`). The guard test's `afterGuard('x')` met it.
+7. `__tests__/syntax/mutation.test.js` takes the clause-list equivalence
+   `a-body-s-trailing-statement-as-its-value-is-decided-once` added (the same line), for the same
+   shifted sample.
+
+### Probed (second rework)
+
+On main (cbb4f96b7) and the branch, by actor and messages:
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| `b.put(&double)` to an inherited `@put` (also named, two levels) | fn | fn | fn | fn | fn | fn |
+| `b.put((n Integer) -> n + 1)`, inherited | Text | Text | Text | fn | fn | fn |
+| `keep(&dbl)` inside the subclass, inherited `keep` | fn | fn | Text | fn | fn | fn |
+| `keep((n Integer) -> n + 1)` inside the subclass | Text | fn | Text | fn | fn | fn |
+| guard forwarding `both(a)` (also two positionals, names only, `else`) | right | right | right | right | right | right |
+| after a guard, `return both(a)` | right | `re` right, no `ty` | right | right | right | right |
+| after a guard, given a Text | error (`==`) | right, no `ty` | right | right | right | right |
+| `take(&f)`, `f` a local lambda | Text | fn | Text | fn | fn | fn |
+| `call(&f, 4)`, called back through `as` | error | 5 | 5 | 5 | 5 | 5 |
+| `@wn!`: a cell-writing lambda, named, called back through `as` | error | stray `$as` | 3 | 3 | 3 | 3 |
+| `@clN`: a capturing lambda from a class to the file's, named, called back | error | stray `$as` | 7 | 7 | 7 | 7 |
+
+"fn" is the function signature `["%f",{"args":["Integer"],"re":["Integer"],"writes":false}]`.
+Not probed: the deferred path, overloaded functions, a call to another file.
