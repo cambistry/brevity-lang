@@ -1,6 +1,5 @@
 ---
 created: 2026-12-27
-depends_on: the-browser-serves-http-as-a-host-service
 ---
 # The Brevity board polls the branch and keeps a local copy
 

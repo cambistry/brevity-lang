@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-browser-serves-http-as-a-host-service
+commit: https://github.com/cambistry/brevity-lang/commit/7e4c67addb5cf24ffa42c95557de81b62ba40359
 ---
 # The browser serves HTTP as a host service
 
