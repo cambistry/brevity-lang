@@ -55,6 +55,14 @@ Only a tuple of one positional slot unpacks to its value: `((1), a: (3))` is `(1
   (src/super_calls.js) keeps the call's args and line. Every refusal gives its line: the nearest
   line the walk met, and the parser's `super(…)`, `...x` read and Map literal take their token's
   line (they read a `tok.loc` tokens don't have).
+- After the second send-back: a call that gives one value, a tuple it makes (`madeTuple`: a
+  lambda `() -> (3, 4)`, a function replying a tuple it holds), is that tuple in a slot, refused
+  by its reply's type; so is a name bound untyped to one (`t = held()`, `v: t`). An overload's
+  tuple of functions a call gives (`k = () -> (&g, &p)`, `v: k()`) stays a function's value.
+  Front cases for each, and the whole-reply forms (`return held()`, `t = held(); return t`,
+  `return mk()`) among what stays.
+- Found: `a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them` (Inbox): `Box(made())` and
+  `add(two())` are refused on `main` and here alike, where `Box(t)` compiles.
 - Tests: `__tests__/front/core_types/tuple_slots.front.test.js` (each form refused, `(x)` unpacked, what
   stays compiling). Rewritten without nesting: `core_types/tuple_spread` (each built tuple replied
   whole), `core_types/tuple_wire_tag` (a tuple's tag replied whole), `front/bind`,
@@ -102,6 +110,22 @@ After the send-back, compiled on js, erlang and rust, `main` | branch (each the 
 | stays: `if` as the whole reply; `result: t.a() as Integer` (one named value); `f(x: if … 1 else 2), w: k ?? 3`; `super(n, m)`; `f(x: one()), 1`; `f(x: Point(…)), 1` | compiles | compiles |
 
 Not probed: a tuple through `Anything` (open, above); runtime, as nothing newly compiles.
+
+After the second send-back, compiled on js, erlang and rust, `main` (f98984416) | branch (each the
+same on all three):
+
+| Shape | main | branch |
+|---|---|---|
+| `g = () -> (3, 4)`; `return v: g()`, handler and class's function | compiles | refused, line |
+| `return f(x: g())`; `g = () -> (3, k: 4)`, `return 1, g()` | compiles | refused, line |
+| `held` replying `...t = (1, 2)`: `return v: held()`, `return 1, held()` | compiles | refused, line |
+| `t = held()` or `t = g()`, then `return v: t` | compiles | refused, line |
+| `return v: if (k > 0) held() else 1` | compiles | refused, line |
+| stays: `return g()`, `return held()`, `t = held(); return t`, `g(held())` of two params, `v: one(), w: 2` | compiles | compiles |
+| stays: `k = () -> (&g, &p)`, `return w: 1, v: k()` | compiles | compiles |
+
+Not run: nothing goes from an error to compiling. Not probed: a tuple through `Anything` (open,
+above).
 
 ## Decision (the user, 2026-12-26)
 
