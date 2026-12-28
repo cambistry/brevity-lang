@@ -23,8 +23,9 @@ and by the call-kind fields `tree_contract.js` lists under `the-lowered-tree-nam
 
 ## Decisions (2026-12-27, the user)
 
-- **Calls by `to`, the wire unchanged.** The address's wire spelling is a design of its own
-  (notes/wire-addresses-and-tags-2026-12-27.md); this ticket sends the messages it sends today.
+- **Calls by `to`, the wire unchanged.** The address's wire spelling is a design of its own, in
+  the 2026-12-27 design talk (its note not yet committed); this ticket sends the messages it sends
+  today.
 - **An enclosing actor's cell is `to` too:** src/call_to.js writes `{ kind: 'static', name, owner }`
   on its read (`Identifier`, `RefRead`) and its write (`OuterSet`), as decision 11 names a cell
   with a function.
