@@ -168,3 +168,13 @@ Not checked in this review: overloaded functions, `sub` callbacks at run time.
 Item 3 of the send-back: a body ending on a launch (`b.b!()...`, a writer launched last) and a
 lone `if` whose branch ends on a silent call both reply nothing, so each is a silent tail, refused
 as one (`name it '@go.'`). Written into notes/a-silent-tail-2026-12-28.md with the work.
+
+Item 2 (the user, 2026-12-28):
+- **A body ending on a non-value statement** (a write, an `over`, a subscription, a lone `if` that
+  doesn't run) **replies `()`, the empty tuple.** The note's "replies nothing" for those is `()`;
+  only a silent call (`...`, `g.()`) replies nothing at all.
+- **A body whose paths mix `()` or a value with a silent end is illegal:** it has no name to take,
+  neither `@go` nor `@go.`. Its own message, not "name it '@go.'". E.g.
+  `@go = (c Boolean) -> { b = Box(); if (c) { return 1 }; b.q... }`.
+- So the lone `if` of item 3 (`if (c) { b.q... }`) mixes a silent path with `()` under `@go`; named
+  `@go.`, every path is silent, and it compiles. The refusal "name it '@go.'" stands for it.
