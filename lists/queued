@@ -1,4 +1,3 @@
-rename-depends-on-to-after
 the-erlang-codegen-sends-every-call-by-its-to
 the-rust-codegen-sends-every-call-by-its-to
 a-tuple-is-refused-as-a-slot-s-value
@@ -7,3 +6,4 @@ the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag
 retire-the-reply-shape-matrix-for-targeted-tests
 the-brevity-board-s-copy-outgrows-localstorage
 the-page-s-storage-and-clock-a-note-a-blocked-store-a-non-positive-interval
+rename-depends-on-to-after
