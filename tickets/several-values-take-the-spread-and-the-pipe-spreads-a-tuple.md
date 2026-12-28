@@ -1,6 +1,5 @@
 ---
 created: 2026-12-28
-blocked: design
 ---
 # Several values take the spread, and the pipe spreads a tuple
 
