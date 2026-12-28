@@ -54,3 +54,47 @@ follow too, so one word is used throughout.
 
 Done when: `git grep depends_on` on `main` finds only dated notes, no ticket's front matter has it,
 the command, the print and the messages say `after`, and `npm run test:board` is green.
+
+## Done
+
+On `t/rename-depends-on-to-after`:
+
+- **The field:** `after: a, b` read and written by kanban/claim.mjs (`afterOf`, `clearAfter`,
+  `setAfter`), the bv board (`TicketMeta.after`, `Ticket.after`, `afterOf`, `afters`,
+  `afterStyled`), site/board-js/app.js (`afterOf`, its front matter row) and site/board/board.bv
+  (`afterOf`).
+- **The command:** `claim.mjs after <slug> <dep>… [--drop]`, its usage line, its commit message
+  (`after: x comes after y z`).
+- **The print:** `!after`.
+- **The messages:** `x comes after y, z` (claim.mjs's refusal; the bv board's refused claim, `x
+  comes after y: not claimed`); `w`'s `x comes after nothing`, and its line `what x comes after,
+  on screen, in cyan: any key ends`.
+- **Docs:** kanban/README.md, .claude/commands/work.md, memory/workflow.md.
+- **Tests:** kanban/__tests__/claim.test.js and kanban/bv/__tests__/{claims,print,tickets}.test.js;
+  `__tests__/browser/board_page.dom.test.js`'s fixture. `npm run test:board`: 324 passed;
+  `board_page`: 4 passed. site/board-js/ has no test: `node --check` only.
+- `git grep -i depend` on the branch, outside notes/: cargo's dependencies (print.test.js) and
+  memory/ticket_worktrees.md's "a clear base dependency" (ordinary prose, no field named).
+
+### Probed
+
+| | `main` | branch |
+|---|---|---|
+| `claim.mjs after x z`, then `claim x` | unknown command | refused, `x comes after z` |
+| a landing of `z` | `depends_on` cleared | `after` cleared |
+| print of a ticket waiting | `!depends` | `!after` |
+| the Brevity board, a ticket `after: a` | no `!` | `!` (dom test) |
+
+## Landing (the switch)
+
+Right after `land.mjs` lands this, before any station works the queue: the tickets on `kanban`
+rewritten in one commit, front matter only (10 on 2026-12-28; a body's `depends_on` stays), in
+`.kanban`:
+
+```
+node -e 'const fs=require("fs");for(const f of fs.readdirSync("tickets")){const p="tickets/"+f,t=fs.readFileSync(p,"utf8");if(!t.startsWith("---\n"))continue;const e=t.indexOf("\n---\n",4);if(e<0)continue;const h=t.slice(0,e).replace(/^depends_on:/m,"after:");if(h!==t.slice(0,e)){fs.writeFileSync(p,h+t.slice(e));console.log(p)}}'
+```
+
+then each file it names staged by name, committed `after: depends_on renamed`, and pushed. Then
+every station pulls `main` and restarts its board.
+
