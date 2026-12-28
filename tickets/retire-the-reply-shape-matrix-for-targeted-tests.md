@@ -33,9 +33,7 @@ It is tested in two stages, not multiplexed. Source to tree is the full cross-pr
 `front`, against the contract. Tree to running code is each node kind with each value of its
 contract fields, on every target, built from source. Then the matrix tests and `report:shapes` go.
 
-## Blocked (2026-12-28): the note's open items
-
-1. A shape whose rule is still decided in codegen (no contract field yet): kept as a runtime case
-   until its rule is lowered, or its `front` test waits on the lowering.
-2. Composition (most `HARVESTED` reads): rendering cases of their own, or their `front` shape
-   plus their parts' rendering cases.
+Every harvested row keeps its `front` case and its runtime case, as every row does (the user,
+2026-12-28). Stage 1 waits on nothing: the tree carries each reply's `ty` and each slot's tag. The
+three rows still decided in codegen are
+`the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag`'s.
