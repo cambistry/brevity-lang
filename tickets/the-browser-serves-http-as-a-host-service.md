@@ -61,3 +61,48 @@ The same applies to site/board-js/, which has the API ceiling now.
 3. Nothing new for many reads: a function per card sends its read and writes a cell with the
    reply; a slot or hole on that cell fills the card. A gap found doing it is filed.
 4. The JS grant stays synchronous: the service is the way to do I/O.
+
+## Done
+
+Built as the decisions say (notes/http-is-a-host-service-2026-12-27.md, on the branch).
+
+- **The browser** (src/codegen/browser/runtime.js, dom_documents.js): `httpDocument`, served as
+  `HTTP` beside `JS`; its address reads the URL with `fetch` and replies the body as Text when
+  it's answered, `ex: { get: 'status 404' }` for a status not 2xx, `{ get: 'failed' }` for no
+  response, `unhandled` for any other op. The URL arg is unescaped as any Text arg is; the body is
+  replied as the page's other services reply Text.
+- **Wire** (wire/http.mjs, host.mjs): the same service, answered for an actor in any language as
+  `Command` is; `start`'s `fetch` option is a stand-in for tests. So erlang and rust actors under
+  wire have it too; a host without it refuses `use HTTP` (no document: `'HTTP' has no type`).
+- **Many reads at once (decision 3) holds, with a detail now in the note:** reads overlap when the
+  calls making them are fired, a silent function sent off with `f(u)...`, writing a cell. A call
+  that waits and an `over` take them one after another (wire, three reads of 100 ms: 310 ms
+  either way; fired, all in by 150 ms).
+- **Found on the way, fixed:** the dom harness (src/codegen/browser/harness.js) took replies only
+  when a test sent a message, so a reply later than a send's two ticks (a read over the network)
+  was lost if nothing was sent after it. It has `drain()`.
+- Tests: `__tests__/wire/http/http.test.js` (js, erlang, rust: bound, a function's whole value, an
+  escaped body, two reads in one function, a failed read failing its function; to `HTTP` directly:
+  two in flight answered slow last, a 404, no response, an op not `get`);
+  `__tests__/browser/http.dom.test.js` (cells two fills write, a handler bound and whole, escaping,
+  a failed read, and `HTTP` directly: 404, no response, unhandled).
+
+### Probed
+
+In WebKit (a page compiled in the browser) and on wire's js; `main` has no `HTTP` (`use HTTP`:
+`'HTTP' has no type`), so every shape below is new.
+
+| Shape | branch |
+|---|---|
+| `atFile Text = HTTP.get("a.txt")` at file level | the body |
+| `over([...]) (u Text) -> HTTP.get(u)` in a lambda | each body, in order |
+| `use :get = HTTP`, `get("b.txt")` destructured | the body |
+| `Reader = (url Text) -> *{ @body = { return HTTP.get(url) } }`, a class's handler | the body |
+| a function writing a cell, `later! = () -> { live <- HTTP.get(…) }`, followed by `{{ live }}` | live, filled |
+| a handler with a URL param, bound and as its whole value | the body |
+| a 404 in a handler | the handler fails (`ex: { load: 'error' }`) |
+| three reads by calls / by `over` / fired (`sa...`), wire | 312 ms / 311 ms / in by 150 ms |
+| erlang and rust actors under wire (`http.test.js`) | as js |
+
+Not probed: a URL whose Text holds an escaped `\` or `#<` (unescaped as any Text arg; no test page
+path holds one); `HTTP` in the browser project's shared tests (none use it).
