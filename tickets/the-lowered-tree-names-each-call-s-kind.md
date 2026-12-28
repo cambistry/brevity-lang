@@ -129,7 +129,10 @@ three settle the forms none of `static`, `value`, `self` settled.
 ## Scope (2026-12-26)
 
 This ticket is the front end. A pass after `as_check` writes `to` (and the wire op) on every
-FunctionCallExpr, DotCallExpr and FnRef call. `wireCall`'s address is folded into it, and its
+FunctionCallExpr and DotCallExpr. An `&f` (FnRef) is a function value, not a call: it sends
+nothing. A call through it is a FunctionCallExpr on the value holding it (`h = &helper; h(5)`:
+`to value h`), and the value's own address is
+`the-lowered-tree-names-each-function-value-s-arm`'s. `wireCall`'s address is folded into it, and its
 readers (validate, outer_reads, flatten_classes, and each codegen's `isWireAddressed`) move onto
 it. Then its contract fields and `front` tests. Each target then emits by `to`, its name sets
 removed, as a ticket of its own (filed in Queued, `depends_on` this one): about 90 reads on js, 100
@@ -183,6 +186,19 @@ byte-identical on all three, for each. The `to` the branch writes, unflattened a
 Not probed: run-time replies (the generated code is unchanged, so they can't differ); a
 `viaInstance` remote construction (`s.W()`), placed as value `s`, path `W`, `$new`, read off
 the fields js already reads.
+
+### Answered: the send-back of 2026-12-26 (2026-12-27, another station's claim released stale)
+
+1. Rebased onto `main` (b5b9e4e76). `src/tree_contract.js`: `main`'s suffixed names kept, the
+   branch's entries suffixed (`functions/call_to.front.test.js`); the test renamed to it.
+2. `__tests__/codegen/decides_nothing_allowlist.json`: the places stand as it holds them after the
+   rebase (none over, none under), unchanged.
+3. The backslashes before backticks dropped in the branch's comment lines: src/call_to.js (2),
+   src/wire.js (2), src/singleton_classes.js (1), __tests__/front/helpers.js (1).
+4. An `&f` is no call; the Scope line says so. `call_to.front.test.js` gains `h = &helper; h(5)`:
+   `h() to value h`.
+5. `front` green (2368). Generated code after the rebase: the call shapes of `call_to.front.test.js`
+   with the `&f` call, js, erlang and rust, byte-identical to `main`.
 
 ## Sent back from review (2026-12-26)
 
