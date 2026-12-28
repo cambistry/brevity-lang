@@ -1,5 +1,7 @@
 ---
 created: 2026-12-28
+blocked: paused
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
 ---
 # A cloned rust workspace caches the clone's old binary as new code's
 
