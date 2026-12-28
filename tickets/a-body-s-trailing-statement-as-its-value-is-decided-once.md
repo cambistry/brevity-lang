@@ -181,8 +181,9 @@ Item 2 (the user, 2026-12-28):
 - **A lone `if` written last is no value.** `@go = { if (false) {} }` replies `()`, with the
   empty block's warning; today it's refused (`An empty block '{}' gives no value, and this 'if' is
   used as one`), which then holds only where a value is wanted (`x = if (c) {}`).
-  `@go = (c Boolean) -> { if (c) { x = 1 } }` replies `()` on both paths;
-  `@go = (c Boolean) -> { if (c) { 1 } }` mixes `1` and `()`, and is refused.
+  `@go = (c Boolean) -> { if (c) { x = 1 } }` replies `()` on both paths. So does a lone `if` whose
+  branch has a value (the user, 2026-12-28): `() -> { if (false) 123 }` replies `()`, its branch's
+  value no reply of the body's. Only an `if` with an `else` written last is the body's value.
 - **Empty braces are an empty body** (the user, 2026-12-28, confirming the default
   `braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused` left open, the other
   way): an empty Map needs a type, and a body gives it none, so `() -> {}` and `@go = {}`
