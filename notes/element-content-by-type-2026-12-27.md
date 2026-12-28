@@ -4,6 +4,9 @@ Supersedes, for element content, notes/scoped-styles-2026-11-09.md "Decided (202
 lone `{` or `}` in content is literal text. Keeps notes/live-text-holes-2026-12-05.md: `{{ }}` is
 live text wherever text is written, `#{ }` the snapshot.
 
+Amended by `a-fence-is-text-only-where-a-value-is-asked-for-2026-12-27.md`: a slot may hold
+only a comment.
+
 ## Decision
 
 The normal behaviour of Brevity's XML is that a single brace breaks out into code. The exception

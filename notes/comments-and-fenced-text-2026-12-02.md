@@ -78,6 +78,9 @@ Both kinds:
 
 ### Text or comment
 
+Amended by `a-fence-is-text-only-where-a-value-is-asked-for-2026-12-27.md`: a fence straight
+after `{` is a comment, and one directly in `[ ]` or `( )` is text.
+
 - A fence that does not start its line is text: `doc = ---`, `f(---`.
 - A fence that starts a line is text when the line before ends in an operator that owes a value
   (the lines the parser already continues: `a +` then `b`), or in an `=`. Everywhere else it is
