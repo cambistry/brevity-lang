@@ -82,17 +82,35 @@ values (it stands for one value, a term included).
   tuple's spread is in its definition rather than at each use, and multi-value piping keeps its
   look. It spreads only what is several values, so a term piped stays whole.
 
-## Open
+## Where the spread goes (the user, 2026-12-28)
 
-1. A tail value and a lambda's body: `{ two() }`, `() -> two()`. Whether a tail value replying
-   several values takes `...` as `return` does (`{ ...two() }`, `() -> ...two()`).
-2. An `if` or `??` as the reply whose branches each reply several: `return ...if (c) a() else b()`,
-   or the spread inside each branch.
-3. A destructure from a held tuple: `x, :k = t` (today the form; `x, :k = ...t` refused as a lone
-   spread). Whether a destructure's source takes `...` too.
-4. A List literal: `[...t1]` is refused as ceremony today because `f(t)` spread by standing; with
-   that gone, whether a lone `[...t]` is the form.
-5. Parsing: a spread of a call (`...two()`) is a parse error today, and `f(...t)` a refusal; both
-   become the forms.
-6. A term spread in a reply or a call's args (`return ...p`, `f(...p)`, `p` a `Point`): its
-   fields, as in a bind, or refused, the term rule having named only a bind and a destructure.
+**The rule: `...` goes where a tuple's values are placed into another,** a reply, a call's args, a
+List literal; nowhere else. Every open item follows from it.
+
+1. **A tail value and a lambda's body take it, as `return` does.** A body's last expression is its
+   reply, and a one-expression lambda's value is: `{ ...two() }`, `() -> ...two()`; `{ two() }`
+   and `() -> two()` are refused as `return two()` is.
+2. **An `if` or `??` as the reply: the spread outside it.** `return ...if (c) a() else b()`,
+   `return ...(t ?? two())`. The conditional's value is several values, spread where it's placed
+   into the reply; each branch is a value of the `if`, placed nowhere, and takes no `...`.
+   `if (c) ...a() else ...b()` is refused. That the lowering treats each branch's value as the
+   whole reply (src/call_types.js `markTupleIfs`) is how it's built, not a placement.
+3. **A destructure's source: the tuple, or a tuple built.** `x, :k = t`, `y, :k = two()`: on
+   the right the tuple isn't placed into one, it is the tuple. A right side of several items builds
+   one, and a spread places its values there, as in a call's args (`...tuple = ...list, 4`,
+   list-spread-and-gather-2026-12-23.md): `_, :k, ...rest = ...t, z: 3`. `x, :k = ...t` is that
+   build's one-item case, as `[...t]` is a List's, and is accepted; it is `x, :k = t`.
+   - **A named field written twice: the later one wins,** as in a JavaScript object spread:
+     `...t, z: 3` with `t` holding `z` is `t`'s values with `z: 3`, a merge. The pipe's named
+     override (`two() |> h(k: "b")`) is the same rule.
+4. **A List literal takes it, one tuple as several:** `[...t]` is a List of `t`'s positionals, as
+   `[...t1, ...t2]` is, matching `f(...t)` and `return ...t`. Supersedes, in
+   `list-spread-and-gather-2026-12-23.md`, "`[...t1]` is ceremony, and refused". `[t]` is a
+   compile error when `t` holds several values or none (`()`), a List's elements being values;
+   `[...t]` of one value is `[t]`, and of `()` is `[]`, a spread of any count never an error.
+5. **A term spread in a reply or a call's args is its fields,** as in a bind:
+   `return ...p` replies `(x: 1, y: 2)`, `show(...p)` is `show(x: 1, y: 2)`. Taking a term apart
+   gives a plain tuple, or a single value. The pipe adds no `...`, so `p |> show` passes `p` whole.
+
+Item 5 of the earlier Open (`...two()` and `f(...t)` parse and are accepted) is the decision
+above, not a question.
