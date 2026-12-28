@@ -129,6 +129,27 @@ statement, got -> '=>'`; `Map[Text, Integer]`: `Expected RBRACKET, got COMMA`), 
 
 Not probed: a Map through a test write (`__test`).
 
+### Answered: the send-back of 2026-12-26
+
+1. `mapLiteralAhead` (src/parser.js) stops at a name followed by a sigil type too: a `*` glued to
+   a type or `(` (`g *() => (Integer)`, `n *Integer`), or an `&T`. A `*` set apart from what
+   follows is a product and stays in a key (`{ a * b => "ab" }`, a front test in
+   `map.front.test.js`).
+2. `functions/writing_function_slots.test.js` gains a handler's block and a function's body, each
+   opening with a `*() => (Integer)` cell, run on js, erlang, rust and browser (green). An `&`
+   cell opening a block is refused on `main` alike (`got AMPERSAND_IDENT`), before any Map
+   question: no note makes a local `&` cell a form, so it has no test here.
+3. Rebased on `main` (b5b9e4e76); one conflict, the imports of src/codegen/erlang/expressions.js
+   (`main`'s `typeTag`, the branch's `isMap`): both kept.
+
+| the send-back's shape | `main` | branch before | branch now (js, erlang, rust) |
+|---|---|---|---|
+| `g *() => (Integer) = …` opening a handler's block | compiles | `Expected ',' between Map entries` | compiles, runs (7) |
+| the same in a class's handler | compiles | the same error | compiles |
+| the same in `(n Integer) -> { … }` | compiles | the same error | compiles, runs (40) |
+| `{ a * b => "ab" }` | parse error | a Map | a Map[Integer, Text] |
+| `r &Integer = c` opening a block | refused | refused | refused (as `main`) |
+
 ## Sent back from review (2026-12-26)
 
 A regression. A block whose first statement binds a cell of a writing function type is taken for
