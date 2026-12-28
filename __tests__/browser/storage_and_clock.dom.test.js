@@ -4,8 +4,9 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 // in the page's localStorage, so a later visit reads it: `get` replies it, or null; `put!` keeps
 // one, its Text whole (a backslash and a `#<` as written), and a full store, or one the page may
 // not reach (blocked), is an `ex`. Clock's `every` is heard as a subscription: the time, ISO-8601,
-// at once with `immediate`, then each interval; an interval not above 0 is an `ex`. The page's script below runs first: it clears the store, keeps one Text as an
-// earlier visit would have, and gives the Clock a test's timers, ticked by hand.
+// at once with `immediate`, then each interval; an interval not above 0 is an `ex`. The page's
+// script below runs first: it clears the store, keeps one Text as an earlier visit would have,
+// and gives the Clock a test's timers, ticked by hand.
 const html = `
   <html>
   <head>

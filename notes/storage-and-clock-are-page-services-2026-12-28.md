@@ -16,7 +16,7 @@ and has its own timers.
     every op replies an `ex`, `{ get: 'blocked' }`, `{ put!: 'blocked' }`, `{ remove!: 'blocked' }`.
     The call that receives it fails in turn, as any call does, rather than waiting for ever.
 - **`use Clock`: `Clock.every(seconds:, immediate:)` is a subscription,** `sub... Clock.every(seconds:
-  60) (now Text) -> …`: the time, ISO-8601, after each interval, and at once as well with
+  60), (now Text) -> …`: the time, ISO-8601, after each interval, and at once as well with
   `immediate: true`. `$unsub` ends it.
   - `seconds` not above 0 is refused: an `ex`, `{ $sub.: 'seconds not positive' }`, and no timer
     is begun. An interval of no time would flood the page.
