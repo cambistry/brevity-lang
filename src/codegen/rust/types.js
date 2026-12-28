@@ -8,6 +8,7 @@ import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
 import { typeTag, typeText, classNameOf } from '../enc_names.js';
 import { declaredBind } from '../../ast.js';
+import { levelOf, outsideOrBase, isRemoteNew } from './call_to.js';
 
 // The Rust generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by
 // its address. A scalar's encoding is its name, so `rustType('Integer')` reads one.
@@ -1571,12 +1572,9 @@ export function rustTypeWireWrap(valueExpr, t) {
   return `{ let _w: Value = ${valueExpr}; match _w.get("__type").and_then(|t| t.as_str()) { ${arms} _ => _w.clone() } }`;
 }
 
-// A dependency's construction (\`File("./a")\`): a call of a dependency's name, not one of its
-// members'.
-export function isDepConstruction(value) {
-  const callee = value?.type === 'FunctionCallExpr' && value.callee?.type === 'Identifier' ? value.callee.name : null;
-  return !!callee && G.ctx.dependencyNames.has(callee) && !G.ctx.destructuredMembers?.has(callee);
-}
+// A construction sent to another program (\`File("./a")\`, src/call_to.js): not a call of one
+// of its members.
+export const isDepConstruction = (value) => isRemoteNew(value);
 
 // A name holding an actor's address, a call on it going to its value: a dependency's construction
 // it binds (localInstanceVars), or a local whose type says nothing of what it holds (none, or
@@ -1739,7 +1737,7 @@ export function givesValue(e) {
     case 'ParenExpr': return givesValue(e.expr);
     case 'StateVar': case 'RefRead': return true;
     // A cell of an enclosing actor is read as its type (outerRead).
-    case 'Identifier': return !e.outer && !!G.ctx.stateVarNames?.has(e.name);
+    case 'Identifier': return !outsideOrBase(e) && !!G.ctx.stateVarNames?.has(e.name);
     case 'BinaryExpr': return e.op === '??' || DYNAMIC_ARITH.has(e);
     case 'IndexExpr': case 'ReduceExpr': case 'DotAccessExpr': return true;
     case 'ListMethodExpr': return ['at', 'first', 'last'].includes(e.method);
@@ -1879,7 +1877,7 @@ function outerRead(expr) {
   const owner = expr.outerClass ? `Some(${JSON.stringify(expr.outerClass)})` : 'None';
   const read = expr.outerBase && expr.ctxCell && G.ctx.inBlock ? `(if self.bv_ctx_has(${w}) { self.bv_ctx_get(${w}) } else { self.bv_base_read_of(${w}, ${owner}) })`
     : expr.outerBase ? `self.bv_base_read_of(${JSON.stringify(wireLabel(expr.name))}, ${owner})`
-    : `self.outer_read(${expr.outerLevel ?? 1}, ${JSON.stringify(wireLabel(expr.name))})`;
+    : `self.outer_read(${levelOf(expr)}, ${JSON.stringify(wireLabel(expr.name))})`;
   // A ref read is a Value here, as a class's own cell is.
   if (expr.type === 'RefRead') return read;
   return `(${convertFromValue(read, expr.ty ?? G.ctx.outerTypes?.get(expr.name))})`;

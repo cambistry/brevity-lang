@@ -1,4 +1,5 @@
 import { boundAs, copyBind } from '../../names.js';
+import { isOutside, outsideOrBase, levelOf, remoteNewTo } from './call_to.js';
 import { receiverClassesBy } from '../../receiver_classes.js';
 import { constructorClause } from '../constructor_clauses.js';
 import { takesIndex } from '../../list_methods.js';
@@ -896,11 +897,11 @@ function isStateChildCall(expr) {
   if (o.type !== 'Identifier' && o.type !== 'RefRead') return false;
   if (G.ctx.childVarToActor?.has(o.name)) return true;
   // A local pointer: the address of an instance (src/validate.js lowerPointerWrites).
-  if (!o.outer && !G.ctx.stateVarNames?.has(o.name) && G.ctx.pointerLocals?.has(o.name)) return true;
+  if (!outsideOrBase(o) && !G.ctx.stateVarNames?.has(o.name) && G.ctx.pointerLocals?.has(o.name)) return true;
   // A cell typed with a class of this file, its own or one of an actor it's
   // declared in: genRustExpr dispatches to that actor's per-instance handler
   // and yields the reply Value.
-  const t = classOfNullable(o.outer ? o.ty
+  const t = classOfNullable(outsideOrBase(o) ? o.ty
     : (G.ctx.stateVarNames?.has(o.name) ? rustNameTy(o) : undefined));
   return G.ctx.actorInfo?.has(t) && classNeedsSpawnedInstances(G.ctx.actorInfo.get(t)?.actor);
 }
@@ -1026,7 +1027,7 @@ export function rustInlineTypedValue(bs, typeEnv, I, lines) {
   // A call to a function of this actor (or one it's in) is a send, its reply a Value: read
   // into the bind's type, as a handler's typed bind does.
   const ownCall = v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier'
-    && (v.outerFnCall || v.inheritedCall || G.ctx.actorFnNames.has(v.callee.name));
+    && (isOutside(v) || v.inheritedCall || G.ctx.actorFnNames.has(v.callee.name));
   if (ownCall && rustType(bindTy(bs)) !== 'Value') return convertFromValue(genRustExpr(v, typeEnv), bindTy(bs));
   // Any other, as any bind's value is rendered.
   return rustBindValue(bs, typeEnv, undefined, I).code;
@@ -1086,7 +1087,7 @@ function genRustTypedBindBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutab
     }
   }
       // Branch 1: dep constructor (tiny, keep inline)
-      if (declaredBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.dependencyNames.has(s.value.callee.name) && !G.ctx.destructuredMembers?.has(s.value.callee.name)) {
+      if (declaredBind(s) && isDepConstruction(s.value)) {
         genRustDepConstructorAsAssign(s, typeEnv, I, lines);
         return true;
       }
@@ -1586,9 +1587,6 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
 // local in G.ctx.localInstanceVars so subsequent t.method() calls in this
 // body route to that address.
 function genRustDepConstructorAsAssign(s, typeEnv, I, lines) {
-  const calleeName = s.value.callee.name;
-  const targetName = G.ctx.constructorCoercions?.get(calleeName) || G.ctx.depAddress(calleeName);
-  G.ctx.needsAwaitNew = true;
   G.ctx.needsAwaitNew = true;
   lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = {`);
   lines.push(`${I}    let seq = self.send_seq.get();`);
@@ -1597,7 +1595,7 @@ function genRustDepConstructorAsAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    let mut new_msg = Map::new();`);
   lines.push(`${I}    new_msg.insert("id".to_string(), json!(new_id.clone()));`);
   lines.push(`${I}    ${rustNewOpInserts(s.value.args, typeEnv, undefined, 'new_msg')}`);
-  lines.push(`${I}    new_msg.insert("to".to_string(), json!(${JSON.stringify(targetName)}));`);
+  lines.push(`${I}    new_msg.insert("to".to_string(), ${remoteNewTo(s.value, rustSsaResolve)});`);
   lines.push(`${I}    self.bv_send(Value::Object(new_msg));`);
   lines.push(`${I}    let addr = self.await_new_response(&new_id);`);
   lines.push(`${I}    let seq2 = self.send_seq.get();`);
@@ -1615,8 +1613,6 @@ function genRustDepConstructorAsAssign(s, typeEnv, I, lines) {
 }
 
 function genRustDepConstructorAssign(s, typeEnv, I, lines) {
-  const calleeName = s.value.callee.name;
-  const targetName = G.ctx.constructorCoercions?.get(calleeName) || G.ctx.depAddress(calleeName);
   G.ctx.localInstanceVars.add(s.name);
   G.ctx.needsAwaitNew = true;
   lines.push(`${I}let ${mintRustSsa(s.name)}: Value = {`);
@@ -1626,9 +1622,7 @@ function genRustDepConstructorAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    let mut send_msg = Map::new();`);
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(new_id.clone()));`);
   lines.push(`${I}    ${rustNewOpInserts(s.value.args, typeEnv)}`);
-  const toJson = s.value.viaInstance
-    ? `json!(format!("{}:${s.value.viaSelector}", bv_addr_to(bv_addr_str(&${rustSsaResolve(s.value.viaInstance)}))))`
-    : `json!(${JSON.stringify(targetName)})`;
+  const toJson = remoteNewTo(s.value, rustSsaResolve);
   lines.push(`${I}    send_msg.insert("to".to_string(), ${toJson});`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
   lines.push(`${I}    self.await_new_response(&new_id)`);
@@ -2404,7 +2398,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         }
         lines.push(`${I}}`);
         continue;
-      } else if (s.expr.type === 'SubscribeCall' && (s.expr.target?.type === 'Identifier' || s.expr.target?.type === 'RefRead') && s.expr.target.outer) {
+      } else if (s.expr.type === 'SubscribeCall' && (s.expr.target?.type === 'Identifier' || s.expr.target?.type === 'RefRead') && outsideOrBase(s.expr.target)) {
         // In a class, a subscribe to a cell of an actor it's declared in: registered
         // there (outer_subscribe), its callback the instance's (child_<class>_sub_at),
         // run on the current value now and on each write there.
@@ -2420,9 +2414,9 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const token = JSON.stringify(wireLabel(target.name));
         lines.push(`${I}{`);
         lines.push(`${I}    let _id = self.current_${cls}_instance.unwrap_or(0);`);
-        lines.push(`${I}    self.outer_subscribe(${target.outerLevel ?? 1}, ${token}, format!("__inst:${cls}:{}:${slot}", _id));`);
+        lines.push(`${I}    self.outer_subscribe(${levelOf(target)}, ${token}, format!("__inst:${cls}:{}:${slot}", _id));`);
         if (!s.expr.quiet) {
-          lines.push(`${I}    let _cur = self.outer_read(${target.outerLevel ?? 1}, ${token});`);
+          lines.push(`${I}    let _cur = self.outer_read(${levelOf(target)}, ${token});`);
           lines.push(`${I}    self.child_${cls}_dispatch_sub(${slot}, &bv_reply_in(json!([_cur]), None));`);
         }
         lines.push(`${I}}`);

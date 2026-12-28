@@ -1,4 +1,5 @@
 import { boundAs } from '../../names.js';
+import { isOutside, outsideOrBase, isActorFnCall, upTo, isRemoteNew, isMemberCall, remoteNewTo } from './call_to.js';
 import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
 import { takesIndex } from '../../list_methods.js';
@@ -594,7 +595,7 @@ function genRustExprBody(expr, typeEnv, eCtx) {
   }
   if (expr.type === 'BoolLiteral') return expr.value ? 'true' : 'false';
   if (expr.type === 'NullLiteral') return 'Value::Null';
-  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outer) return outerRead(expr);
+  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && outsideOrBase(expr)) return outerRead(expr);
   if (expr.type === 'Identifier') {
     // In a class block's function, a cell an extender may redeclare is read there
     // when the call's context says so.
@@ -937,9 +938,9 @@ ${subRegLines.join('\n')}
   if (expr.type === 'OuterSet') {
     const op = `${expr.updateOp === '<|' ? '$update' : '$set'} ${wireLabel(expr.name)}`;
     const t = knownTy(expr.ty ?? heldTy(expr.value));
-    return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; let _ = self.outer_send(${expr.outerLevel}, ${JSON.stringify(op)}, &bv_call_in(Value::Array(vec![_v]))); }`;
+    return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; let _ = self.outer_send(${upTo(expr.to.owner)}, ${JSON.stringify(op)}, &bv_call_in(Value::Array(vec![_v]))); }`;
   }
-  if (expr.type === 'FunctionCallExpr' && expr.outerFnCall) {
+  if (expr.type === 'FunctionCallExpr' && isOutside(expr)) {
     return `${genRustFnCallExpr(expr, typeEnv)}${eCtx?.wholeReply === expr ? '' : rustOne()}`;
   }
   if (rustOwnCall(expr)) {
@@ -949,23 +950,15 @@ ${subRegLines.join('\n')}
   }
   // Destructured member call → route to source service
   // A class in another file, constructed in place.
-  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.depWireTargets?.some(([n]) => n === expr.callee.name)) {
+  if (isRemoteNew(expr)) {
     G.ctx.needsAwaitNew = true;
-    const newTo = expr.viaInstance
-      ? `json!(format!("{}:${expr.viaSelector}", bv_addr_to(bv_addr_str(&${rustSsaResolve(expr.viaInstance)}))))`
-      : `json!(${JSON.stringify(G.ctx.constructorCoercions.get(expr.callee.name))})`;
+    const newTo = remoteNewTo(expr, rustSsaResolve);
     return `{ let seq = self.send_seq.get(); self.send_seq.set(seq + 1); let new_id = seq.to_string(); let mut send_msg = Map::new(); send_msg.insert("id".to_string(), json!(new_id.clone())); ${rustNewOpInserts(expr.args, typeEnv, eCtx)} send_msg.insert("to".to_string(), ${newTo}); self.bv_send(Value::Object(send_msg)); self.await_new_response(&new_id) }`;
   }
-  // A dependency that makes actors (\`File(path)\`), constructed in place.
-  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.dependencyNames?.has(expr.callee.name)
-      && !G.ctx.constructorCoercions?.has(expr.callee.name) && !G.ctx.destructuredMembers?.has(expr.callee.name)) {
-    G.ctx.needsAwaitNew = true;
-    return `{ let seq = self.send_seq.get(); self.send_seq.set(seq + 1); let new_id = seq.to_string(); let mut send_msg = Map::new(); send_msg.insert("id".to_string(), json!(new_id.clone())); ${rustNewOpInserts(expr.args, typeEnv, eCtx)} send_msg.insert("to".to_string(), json!(${JSON.stringify(G.ctx.depAddress(expr.callee.name))})); self.bv_send(Value::Object(send_msg)); self.await_new_response(&new_id) }`;
-  }
-  if (expr.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && G.ctx.destructuredMembers?.has(expr.callee.name)) {
-    const { service, remote } = G.ctx.destructuredMembers.get(expr.callee.name);
-    const to = JSON.stringify(service);
-    const method = JSON.stringify(memberOp(remote));
+  // A member a dependency destructures, called: sent to the dependency.
+  if (isMemberCall(expr)) {
+    const to = JSON.stringify(expr.to.wire);
+    const method = JSON.stringify(expr.op);
     const { opExpr, tyInsert } = rustCallOp(rustNewArgs(expr.args, typeEnv, eCtx), `json!(${method})`);
     return `{
         let seq = self.send_seq.get();
@@ -2435,7 +2428,7 @@ function genRustFnReturn(fields, typeEnv) {
 // else null.
 export function rustReplySlots(s) {
   const src = s.source;
-  const shape = src?.type === 'FunctionCallExpr' && !src.inheritedCall && !src.outerFnCall ? src.replyShape : null;
+  const shape = src?.type === 'FunctionCallExpr' && !src.inheritedCall && !isOutside(src) ? src.replyShape : null;
   if (!shape) return null;
   const fits = s.pattern.every(it => it.discard || (it.positional ? it.idx < shape.pos : shape.named.includes(it.key ?? it.name)))
     && (!s.sole || (shape.pos === 1 && shape.named.length === 0));
@@ -2457,8 +2450,7 @@ function keepLocal(arg, raw, value) {
 }
 // A call of one of the actor's own functions (an outer one's too): its value is a Value, its
 // reply's one value.
-export const rustOwnCall = (expr) => expr?.type === 'FunctionCallExpr'
-  && (expr.outerFnCall || (expr.callee?.type === 'Identifier' && (G.ctx.actorFnNames.has(expr.callee.name) || expr.inheritedCall)));
+export const rustOwnCall = (expr) => isActorFnCall(expr);
 // Sent from the scope the call stands in, as genRustExpr sends it.
 export function rustOneOf(expr, typeEnv) {
   const saved = G.ctx.sendFrom;
@@ -2466,7 +2458,7 @@ export function rustOneOf(expr, typeEnv) {
   try { return scopedCall(expr, rustOneOfIn(expr, typeEnv)); } finally { G.ctx.sendFrom = saved; }
 }
 function rustOneOfIn(expr, typeEnv) {
-  const shape = expr?.type === 'FunctionCallExpr' && !expr.inheritedCall && !expr.outerFnCall ? expr.replyShape : null;
+  const shape = expr?.type === 'FunctionCallExpr' && !expr.inheritedCall && !isOutside(expr) ? expr.replyShape : null;
   if (shape?.pos === 1 && shape.named.length === 0) return `${genRustFnCallExpr(expr, typeEnv, true)}.reply_one()`;
   // One replying a tuple (a rest param's, read whole) gives that tuple.
   if (expr?.type === 'FunctionCallExpr' && isTupleTy(heldTy(expr))) return genRustFnCallExpr(expr, typeEnv);
@@ -2491,9 +2483,9 @@ function genRustFnCallExprBody(expr, typeEnv) {
   // Self-send: call through handle_op dispatch, return re value
   // Use child dispatch when inside child actor context
   // Its args as a call's message holds them, tagged (bv_call_in).
-  const selfSendCall = (payload0) => { const payload = `&bv_call_in((${payload0.replace(/^&/, '')}).clone())`; return (expr.outerFnCall
+  const selfSendCall = (payload0) => { const payload = `&bv_call_in((${payload0.replace(/^&/, '')}).clone())`; return (isOutside(expr)
     // A function of an actor this class is declared in (src/outer_reads.js).
-    ? `bv_call_self(|| self.outer_send(${expr.outerLevel}, "${wireLabel(calleeName)}", ${payload}))`
+    ? `bv_call_self(|| self.outer_send(${upTo(expr.to.owner)}, "${wireLabel(calleeName)}", ${payload}))`
     // In a class block, a call resolves through the call's context.
     : G.ctx.childSelfSendPrefix && G.ctx.inBlock
     ? `bv_call_self(|| self.bv_ctx_send_of("${wireLabel(calleeName)}", ${payload}, ${expr.inheritedCall === 'direct'}, ${expr.inheritedFrom ? `Some(${JSON.stringify(expr.inheritedFrom)})` : 'None'}))`
@@ -2704,11 +2696,11 @@ export function rustWireTo(expr, gen) {
 // (src/outer_reads.js), or a local pointer (src/validate.js lowerPointerWrites). Null when
 // the name holds no such instance.
 export function heldInstance(object, name) {
-  const pointer = !object.outer && !G.ctx.stateVarNames?.has(name) ? G.ctx.pointerLocals?.get(name) : undefined;
-  const t = pointer ?? classOfNullable(object.outer ? object.ty
+  const pointer = !outsideOrBase(object) && !G.ctx.stateVarNames?.has(name) ? G.ctx.pointerLocals?.get(name) : undefined;
+  const t = pointer ?? classOfNullable(outsideOrBase(object) ? object.ty
     : (G.ctx.stateVarNames?.has(name) ? rustNameTy(object) : undefined));
   if (!G.ctx.actorInfo?.has(t) || !(pointer || classNeedsSpawnedInstances(G.ctx.actorInfo.get(t)?.actor))) return null;
-  const cell = object.outer
+  const cell = outsideOrBase(object)
     ? outerRead({ ...object, type: 'RefRead' })
     : pointer ? `self.refs.get(${JSON.stringify(name)}).cloned().unwrap_or(Value::Null)`
     : `self.state.get("${stateKey(name)}").cloned().unwrap_or(Value::Null)`;
@@ -2771,7 +2763,7 @@ export function rustAskAs(a, sCtx) {
 export function spawnedClassOf(node) {
   if (node?.type !== 'Identifier' && node?.type !== 'RefRead') return null;
   const b = node.binding;
-  if (!b || b.kind !== 'value' || node.outer || G.ctx.stateVarNames?.has(node.name)) return null;
+  if (!b || b.kind !== 'value' || outsideOrBase(node) || G.ctx.stateVarNames?.has(node.name)) return null;
   // A construction's class, as codegen chose it (a constructor overload's clause, \`class(…)\`).
   if (G.ctx.constructedClass?.has(b)) return G.ctx.constructedClass.get(b);
   // A bind codegen made no record of (a chain's receiver): an overloaded constructor's clause, read

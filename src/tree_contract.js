@@ -76,20 +76,15 @@ export const CONTRACT = {
 // of one is a place on the inventory's allowlist (scripts/codegen_reads.mjs), under the ticket
 // that replaces the field or decides it. `__tests__/front/contract.front.test.js` fails on a field
 // codegen reads that is in neither list.
-// What a call is, by fields its call's `to` replaces: removed by each target's emitting by `to`
-// (the js and erlang targets' are; the rust target removes its own).
-const CALL_KIND = 'the-rust-codegen-sends-every-call-by-its-to';
-// A call or a cell of a class block's base layer (`base.f()`, an inherited function, a base's cell).
+// A call or a cell of a class block's base layer (`base.f()`, an inherited function, a base's cell,
+// its owner and its level).
 const BASE = 'a-base-layer-s-call-carries-its-to';
 // A message that isn't a call: a subscription or a set on another actor, a sub-service's address
 // as a value.
 const MESSAGE = 'every-message-carries-its-to';
 const DECIDE = 'the-tree-fields-codegen-reads-are-each-decided';
 export const UNCONTRACTED = {
-  // What a call is: a message to an enclosing actor, a wire op, a remote's.
-  outer: CALL_KIND, outerFnCall: CALL_KIND, outerLevel: CALL_KIND, outerClass: CALL_KIND,
-  viaInstance: CALL_KIND, viaSelector: CALL_KIND,
-  outerBase: BASE, outerSelf: BASE, inheritedCall: BASE, inheritedFrom: BASE, inheritedOwners: BASE,
+  outerLevel: BASE, outerClass: BASE, outerBase: BASE, outerSelf: BASE, inheritedCall: BASE, inheritedFrom: BASE, inheritedOwners: BASE,
   inheritedTys: BASE, forwardFns: BASE,
   heldRemote: MESSAGE, remoteClass: MESSAGE, wireAddress: MESSAGE, relative: MESSAGE, dependencyNames: MESSAGE,
   // A class's composition: its inherited members, its layers and births, a dependency's class.

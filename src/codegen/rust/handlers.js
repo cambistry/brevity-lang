@@ -1,4 +1,5 @@
 import { boundAs } from '../../names.js';
+import { isOutside } from './call_to.js';
 import { nameCounter } from '../../name_counters.js';
 import { ownCellsByOp } from '../own_cells.js';
 import { bodyValue } from '../../return_shapes.js';
@@ -1476,8 +1477,8 @@ function genRustChildInit(actor) {
   }
 
   // Service coercion aliases — copy ref state to alias.
-  // Constructor coercions have no runtime presence (they're compile-time
-  // aliases handled by ctx.constructorCoercions during `new` emission).
+  // Constructor coercions have no runtime presence: a construction of one is sent to its
+  // dependency's address (src/call_to.js).
   for (const s of (actor.constructorBody || [])) {
     if (s.type === 'ServiceCoercion' && !s.constructorParams) {
       const refName = s.ref?.name || s.ref;
@@ -1599,7 +1600,7 @@ function genRustChildMethods(allActors) {
     const addOuterCalls = (node) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(addOuterCalls); return; }
-      if (node.type === 'FunctionCallExpr' && node.outerFnCall) G.ctx.actorFnNames.add(node.callee.name);
+      if (node.type === 'FunctionCallExpr' && isOutside(node)) G.ctx.actorFnNames.add(node.callee.name);
       for (const v of Object.values(node)) if (v && typeof v === 'object') addOuterCalls(v);
     };
     addOuterCalls(mergedActor.functions);

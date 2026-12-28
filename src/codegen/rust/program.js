@@ -1,4 +1,5 @@
 import { heldTy, rustNameTy } from '../../shape_holds.js';
+import { isRemoteNew, remoteNewTo } from './call_to.js';
 import { RUST_VALUE_PREAMBLE } from './value.js';
 import { wireDefault } from '../../type_defaults.js';
 import { ownCellsByOp } from '../own_cells.js';
@@ -212,7 +213,7 @@ import {
   needsDotCallAwait,
   rustIdent, convertFromValue, stateKey, classNeedsSpawnedInstances, classRefersToSelf,
   rustSlotTag,
-  instDispatchAt, cellInsert, scopeNames } from './types.js';
+  instDispatchAt, cellInsert, scopeNames, rustSsaResolve } from './types.js';
 import {
   genRustExpr, genRustFnMethod, genRustFnCallExpr,
   rustNewOpInserts,
@@ -394,20 +395,13 @@ ${sourceArms}
     ...serviceCoercions.map(s => ({ name: s.name, ty: knownTy(s.declares?.ty) })),
   ];
   G.ctx.remoteInstanceVars = new Set();
-  // Constructor coercions: alias name → the underlying dep's wire address. Treat the alias
-  // as a dep so `t = Coerced(args)` enters the construction path; substitute
-  // the underlying dep for `new` addressing.
-  G.ctx.constructorCoercions = new Map(G.ctx.depWireTargets || []);
-  for (const c of constructorCoercions) {
-    const underlying = c.ref?.name || c.ref;
-    G.ctx.constructorCoercions.set(c.name, G.ctx.depAddress(underlying));
-    G.ctx.dependencyNames.add(c.name);
-  }
+  // A constructor coercion's name is a dependency's, as a value.
+  for (const c of constructorCoercions) G.ctx.dependencyNames.add(c.name);
   // Module-level state var -> child actor class, so ActorFieldSet /
   // SubscribeCall can invoke child_<c>_dispatch inline.
   G.ctx.childVarToActor = new Map();
   for (const s of (actor.initBody || [])) {
-    if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.dependencyNames.has(s.value.callee.name)) {
+    if (isRemoteNew(s.value)) {
       G.ctx.remoteInstanceVars.add(s.name);
     } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(s.value.callee.name)) {
       G.ctx.childVarToActor.set(s.name, s.value.callee.name);
@@ -743,9 +737,7 @@ ${sourceArms}
       }
       if (s.type === 'StateAssign' && G.ctx.remoteInstanceVars.has(s.name)) {
         // Remote construction: send `new`, await reply, extract from
-        const calleeName = s.value.callee.name;
-        // Constructor coercions resolve to the underlying dep name for `new`
-        const callee = G.ctx.constructorCoercions.get(calleeName) || G.ctx.depAddress(calleeName);
+        const callee = remoteNewTo(s.value, rustSsaResolve);
         stateInitLines.push(`    {`);
         stateInitLines.push(`        let seq = actor.send_seq.get();`);
         stateInitLines.push(`        actor.send_seq.set(seq + 1);`);
@@ -754,7 +746,7 @@ ${sourceArms}
         stateInitLines.push(`        let mut new_msg = Map::new();`);
         stateInitLines.push(`        new_msg.insert("id".to_string(), json!(new_id));`);
         stateInitLines.push(`        ${rustNewOpInserts(s.value.args, initTypeEnv, undefined, 'new_msg').replace(/\bself\./g, 'actor.')}`);
-        stateInitLines.push(`        new_msg.insert("to".to_string(), json!(${JSON.stringify(callee)}));`);
+        stateInitLines.push(`        new_msg.insert("to".to_string(), ${callee});`);
         stateInitLines.push(`        let _ = actor.binding.send(Value::Object(new_msg));`);
         stateInitLines.push(`    }`);
         newsSent.push(s.name);
