@@ -1,7 +1,6 @@
 ---
 created: 2026-12-28
 assigned: Chriss-Mac-mini
-after: the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag
 ---
 # The lowered tree carries each dynamic arg's and untagged reply's wire tag
 

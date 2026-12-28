@@ -1,6 +1,5 @@
 ---
 created: 2026-12-28
-after: the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag
 ---
 # Several values take the spread, and the pipe spreads a tuple
 

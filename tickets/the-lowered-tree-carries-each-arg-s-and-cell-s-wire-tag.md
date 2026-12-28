@@ -1,6 +1,6 @@
 ---
 created: 2026-12-24
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag
+commit: https://github.com/cambistry/brevity-lang/commit/69f2d7f037771365144dea34d71f33e4da2da724
 ---
 # The lowered tree carries each arg's and cell's wire tag
 
