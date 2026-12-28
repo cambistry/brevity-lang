@@ -107,3 +107,30 @@ In WebKit (a page compiled in the browser) and on wire's js; `main` has no `HTTP
 
 Not probed: a URL whose Text holds an escaped `\` or `#<` (unescaped as any Text arg; no test page
 path holds one); `HTTP` in the browser project's shared tests (none use it).
+
+## Sent back from review (2026-12-27)
+
+A body holding a `\` is changed in the browser: its `HTTP` replies the body raw (`re: text`), and
+the actor reads it as wire Text, escaped. Wire escapes it (`wireText`) and is right.
+
+```brevity
+one Text = HTTP.get("e1.txt")      \ the file holds a\#<x>
+body.append!(<p>#{Text.size(one)}</p>)
+```
+
+| body (characters) | browser | wire js | wire erlang |
+|---|---|---|---|
+| `a\#<x>` (6) | `a#<x>` (5) | 6 | 6 |
+| `a\\b` (4) | `a\b` (3) | 4 | 4 |
+| `#<HTML:div:1>` (13) | 13 | 13 | 13 |
+
+The dom test's `a\b #<x>` can't see it (`\b` is no escape). The JS grant drops it alike, on `main`
+too (`eval("String.fromCharCode(97,92,35,60,120,62)")` reads `a#<x>`): the page's Text replies go
+out unescaped. That is its own bug, not this ticket's.
+
+1. The browser's `HTTP` replies the body escaped, as wire's does.
+2. The dom test's bodies `a\#<x>` and `a\\b`, the values read checked by their size.
+3. The service's document written once (`get`, Text to Text), imported by the browser and wire.
+4. Decision 2 says what's built: wire serves `HTTP` to an actor on any target; a host without it
+   refuses `use HTTP`.
+5. Ready again with the full suite.
