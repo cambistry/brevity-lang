@@ -1,5 +1,6 @@
 ---
 created: 2026-12-28
+assigned: christohersmbp3
 ---
 # Several values take the spread, and the pipe spreads a tuple
 
