@@ -62,12 +62,16 @@ tuple's values are placed into another (a reply, a call's args, a List literal),
    `() -> two()` refused, with the slot and its line.
 2. An `if`/`??` as the reply: the spread outside, `return ...if (c) a() else b()`,
    `return ...(t ?? two())`; `if (c) ...a() else ...b()` refused.
-3. A destructure's source takes none: `x, :k = t`, `y, :k = two()`; `x, :k = ...t` refused.
+3. A destructure's source: the tuple (`x, :k = t`, `y, :k = two()`), or a tuple built, a spread
+   placing values in it (`_, :k, ...rest = ...t, z: 3`); `x, :k = ...t` is accepted, as
+   `x, :k = t`. A named field written twice: the later one wins (`...t, z: 3` merges), as the
+   pipe's override does.
 4. A List literal: `[...t]` the form, of any count (`[...t]` of one value is `[t]`, of `()` is
    `[]`); `[t]` a compile error when `t` holds several values or none. The List note's "`[...t1]`
    is ceremony, and refused" goes.
 5. A term spread in a reply or a call's args is its fields: `return ...p`, `show(...p)`.
 
 These add to the Work and Tests above: each form a `front` test (the refusals with their line),
-and `{ ...two() }`, `() -> ...two()`, `return ...if …`, `[...t]` and `show(...p)` a runtime step
+and `{ ...two() }`, `() -> ...two()`, `return ...if …`, `[...t]`, `show(...p)` and
+`_, :k, ...rest = ...t, z: 3` (`t` holding `z`) a runtime step
 on every target.
