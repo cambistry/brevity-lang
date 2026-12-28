@@ -1,6 +1,5 @@
 ---
 created: 2026-12-26
-depends_on: the-lowered-tree-names-each-call-s-kind
 ---
 # The Erlang codegen sends every call by its `to`
 
