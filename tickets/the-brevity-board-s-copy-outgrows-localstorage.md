@@ -16,7 +16,8 @@ The copy keeps by column:
 - **Done:** the last 30 or so tickets whole, as any other column's; older ones by title alone,
   shown greyed out. A title still needs the file read once (its `# ` line), so an older Done
   ticket is read, its title kept, its text dropped.
-- **Nope:** nothing kept: its tickets aren't read.
+- **Nope:** by title alone, as an older Done ticket: each read once (and again when its sha
+  changes), its title kept, its text dropped.
 - Every other column as now.
 - Old shas dropped on each new head (a sha the head's tree doesn't name), so the store stays at
   what the head shows.
@@ -24,5 +25,4 @@ The copy keeps by column:
 "The last 30" is by `lists/done`'s order: a board move puts a ticket at the bottom, so the bottom
 30 are the newest.
 
-Open: whether a Nope card still shows (by its slug, unread) or Nope isn't drawn at all; and
-whether `put!` on a full store is an exception or a `false` kept.
+Open: whether `put!` on a full store is an exception or a `false` kept.
