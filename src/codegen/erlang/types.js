@@ -1,4 +1,5 @@
 import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
+import { isOutside } from '../../call_to.js';
 import { armOf, lambdaIdent, lambdaValue } from '../send_scopes.js';
 import { exitsOuterLabel } from '../label_exits.js';
 // ── Type inference, SSA, and lambda closure analysis for Erlang codegen ──────
@@ -158,7 +159,7 @@ function erlLambdaUsesOuterRefs(ctx, funcNode, bodyCells = null) {
   function hasRefRead(expr) {
     if (!expr) return false;
     // An enclosing actor's cell (src/outer_reads.js) is read by message, not captured.
-    if (expr.type === 'RefRead' && !expr.outer && !localRefs.has(expr.name) && !ctx.stateVarNames.has(expr.name)) return true;
+    if (expr.type === 'RefRead' && !isOutside(expr) && !localRefs.has(expr.name) && !ctx.stateVarNames.has(expr.name)) return true;
     if (expr.type === 'RefArg') return true;
     if (expr.type === 'BinaryExpr') return hasRefRead(expr.left) || hasRefRead(expr.right);
     if (expr.type === 'FunctionCallExpr') {

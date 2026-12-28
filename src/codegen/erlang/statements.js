@@ -55,7 +55,9 @@ import {
   genStatementExpr,
   heldHere, holdsAddress, isLocalFn,
   builtClass,
+  upTo, isRemoteNew, erlRemoteNewTo, isMemberCall, isActorFnCall,
 } from './expressions.js';
+import { isOutside } from '../../call_to.js';
 import { declaredBind } from '../../ast.js';
 
 // Subscribe call-site codegen. `c.field.subscribe |v| { body }` emits:
@@ -94,7 +96,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
     : (ctx.stateVarDecls || []).some(d => d.name === name));
   // A cell of an actor this class is declared in (src/outer_reads.js): subscribed
   // to there, as it's read (bv_outer_subscribe_).
-  const isOuterTarget = (target?.type === 'Identifier' || target?.type === 'RefRead') && !!target.outer;
+  const isOuterTarget = (target?.type === 'Identifier' || target?.type === 'RefRead') && isOutside(target);
   const isSelfTarget = !isOuterTarget && (((target?.type === 'Identifier' || target?.type === 'RefRead') && ownCell(target.name))
     || (target?.type === 'Identifier' && (target.name.startsWith('@') || target.name.startsWith('#'))));
   if (!isSelfTarget && !isOuterTarget && (target?.type !== 'DotAccessExpr' || target.object?.type !== 'Identifier')) {
@@ -215,7 +217,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   // the bare verb on the wire, with the @field selector in the to-field.
   const selectorBin = `{<<"${wireOp}">>, ${erlString(toSelector)}}`;
   if (isOuterTarget) {
-    outLines.push(`${I}${V('Sub_init_re_')} = bv_outer_subscribe_(${target.outerLevel ?? 1}, ${erlString(wireLabel(target.name))}, ${V('Sub_id_')}),`);
+    outLines.push(`${I}${V('Sub_init_re_')} = bv_outer_subscribe_(${upTo(ctx, target.to.owner)}, ${erlString(wireLabel(target.name))}, ${V('Sub_id_')}),`);
     if (expr.quiet) outLines.push(`${I}_ = ${V('Sub_init_re_')},`);
     else outLines.push(`${I}(get({pending_subscribe, ${V('Sub_id_')}}))(bv_re_(${V('Sub_init_re_')}, bv_ty_of(${V('Sub_init_re_')}, []))),`);
   } else if (isSelfTarget) {
@@ -269,12 +271,8 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
 // Tracks the local in ctx.localInstanceVars so subsequent t.method() calls in
 // this body route to that address.
 function genErlDepConstructorAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines) {
-  const calleeName = s.value.callee.name;
-  const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   ctx.localInstanceVars.add(s.name);
-  const toExpr = s.value.viaInstance
-    ? `<<(bv_to_addr_(${genExpr(ctx, { type: 'Identifier', name: s.value.viaInstance }, typeEnv, stmtCtx)}))/binary, ":${s.value.viaSelector}"/utf8>>`
-    : erlString(targetName);
+  const toExpr = erlRemoteNewTo(ctx, s.value, (e) => genExpr(ctx, e, typeEnv, stmtCtx));
   // Emit `new` and synchronously await the reply (returning the instance addr).
   // Use a unique seq slot per call site so the var names don't collide.
   const seq = ctx.sendCounter++;
@@ -299,12 +297,10 @@ function genErlAsSend(ctx, varName, type, target, I, lines) {
 }
 
 function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines) {
-  const calleeName = s.value.callee.name;
-  const targetName = ctx.constructorCoercions?.get(calleeName) || ctx.depAddress(calleeName);
   const seq = ctx.sendCounter++;
   lines.push(`${I}New_seq_${seq} = bv_next_seq_(),`);
   lines.push(`${I}New_id_${seq} = integer_to_binary(New_seq_${seq}),`);
-  lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${erlString(targetName)}${erlFrom(ctx)}}),`);
+  lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${erlRemoteNewTo(ctx, s.value, (e) => genExpr(ctx, e, typeEnv, stmtCtx))}${erlFrom(ctx)}}),`);
   lines.push(`${I}io:put_chars([json_line_(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}New_addr_${seq} = await_new_response_(New_id_${seq}),`);
   genErlAsSend(ctx, varName, bindTy(s), `New_addr_${seq}`, I, lines);
@@ -420,20 +416,20 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       }
 
       // A destructured member's reply, awaited: x Integer = n()
-      if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(s.value.callee.name)) {
+      if (isMemberCall(s.value)) {
         const reVar = genErlMemberCallAwait(ctx, s.value, typeEnv, stmtCtx, I, lines);
         lines.push(`${I}${varName} = bv_object_one(bv_object_pack(${reVar}), ${erlString(s.name)}),`);
         continue;
       }
 
       // Typed dep constructor: n Integer = Service() → emit `new` then [Type, as]
-      if (declaredBind(s) && s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name) && !ctx.destructuredMembers?.has(s.value.callee.name)) {
+      if (declaredBind(s) && isRemoteNew(s.value)) {
         genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines);
         continue;
       }
 
       // Dependency constructor: t = Thing(args) → emit `new` + await reply
-      if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name) && !ctx.destructuredMembers?.has(s.value.callee.name)) {
+      if (isRemoteNew(s.value)) {
         genErlDepConstructorAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines);
         continue;
       }
@@ -586,7 +582,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
           }
         }
         lines.push(`${I}${varName} = ${erlString(actorName.toLowerCase())},`);
-      } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.value.callee.name)) {
+      } else if (isActorFnCall(s.value)) {
         // A call of one of the actor's functions: a tuple bind keeps its reply whole.
         lines.push(`${I}${varName} = ${isTupleTy(bindTy(s)) ? genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx) : erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
       } else if (holdsTuple(s) && s.value?.type === 'ObjectConstructor') {
@@ -1174,9 +1170,8 @@ function genListDestructure(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) {
 // A call to a destructured member (`greet(name)`): sent to its service, its
 // reply awaited. Returns the variable holding the reply.
 function genErlMemberCallAwait(ctx, call, typeEnv, sCtx, I, lines) {
-  const { service, remote } = ctx.destructuredMembers.get(call.callee.name);
-  const to = erlString(service);
-  const method = erlString(memberOp(remote));
+  const to = erlString(call.to.wire);
+  const method = erlString(call.op);
   const v = erlSendVars(ctx);
   lines.push(`${I}${v.seq} = bv_next_seq_(),`);
   lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
@@ -1198,7 +1193,7 @@ function erlPosRead(pos, named, idx, s) {
 
 function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) {
   // Destructured member call: :v = greet(name) → send + await response
-  if (s.source.type === 'FunctionCallExpr' && s.source.callee?.type === 'Identifier' && ctx.destructuredMembers?.has(s.source.callee.name)) {
+  if (isMemberCall(s.source)) {
     const reVar = genErlMemberCallAwait(ctx, s.source, typeEnv, sCtx, I, lines);
     for (const item of s.pattern) {
       if (item.discard) continue;
@@ -1220,7 +1215,7 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
     let srcRef;
     // A local is its variable; a cell (no local of its name before here) is read from state, and
     // one the actor around us holds (a file's header param in a class's function) from there.
-    const name = s.source.type === 'Identifier' && !s.source.outer ? s.source.name : null;
+    const name = s.source.type === 'Identifier' && !isOutside(s.source) ? s.source.name : null;
     const cell = name && ctx.stateVarNames?.has(name) && !ssaEnv.assignments.some(a => a.name === name && a.stmtIdx < stmtIdx);
     if (name && !cell) {
       srcRef = erlVarName(resolveSSAName(name, stmtIdx, ssaEnv));
@@ -1261,9 +1256,9 @@ function genDestructureAssign(ctx, s, typeEnv, sCtx, ssaEnv, I, lines, stmtIdx) 
 
   const isDotCall = s.source.type === 'DotCallExpr';
   const srcExpr = isDotCall ? genDotCallAwait(ctx, s.source, typeEnv, sCtx) : genExpr(ctx, s.source, typeEnv, sCtx);
-  const isActorFnCall = s.source.type === 'FunctionCallExpr' && s.source.callee?.type === 'Identifier' && ctx.actorFnNames.has(s.source.callee.name);
+  const actorFnCall = isActorFnCall(s.source);
 
-  if (isDotCall || isActorFnCall) {
+  if (isDotCall || actorFnCall) {
     const tempName = `Tmp_${stmtIdx}`;
     const hasPosItems = s.pattern.some(p => p.positional && !p.rest);
     const hasNamedItems = s.pattern.some(p => p.named || p.key !== undefined);

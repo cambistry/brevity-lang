@@ -34,6 +34,10 @@ const isBuiltin = (name) => name === '__tick__' || BUILTIN_TYPE_NAMES.has(name.r
 const isName = (n) => n?.type === 'Identifier' || n?.type === 'RefRead';
 const isActorDecl = (d) => !!d && (d.type === 'Actor' || d.type === undefined) && Array.isArray(d.functions);
 
+// A function or cell of an actor this one is declared in, called, read or written, by its bare
+// name and its owner: delivered up the creation chain, at its owner's place in it.
+export const isOutside = (n) => n?.to?.kind === 'static' && 'owner' in n.to;
+
 export function lowerCallAddresses(ast) {
   const deps = ast.dependencies || [];
   const depNamed = new Map(deps.map(d => [d.name, d]));

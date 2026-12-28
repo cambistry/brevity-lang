@@ -26,7 +26,8 @@ import { outerNamesFor, readableNames, unsubscribableNames } from '../../outer_r
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
-import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey } from './expressions.js';
+import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey, isRemoteNew, erlRemoteNewTo,
+} from './expressions.js';
 import { heldTy, isTupleTy } from '../../shape_holds.js';
 import { localNames, bindLocalName } from '../local_names.js';
 import {
@@ -1766,23 +1767,16 @@ function genProgram(ctx, actor, allActors, options = {}) {
   // codegen time so DotAccessExpr can resolve a `*Point` cell to its decl.
   ctx.stateVarDecls = stateVarDecls;
   ctx.remoteInstanceVars = new Set();
-  // Constructor coercions: alias name → the underlying dep's wire address. Add the alias
-  // to dependencyNames so `t = Coerced(args)` enters the construction path;
-  // substitute the underlying dep at `new` emission.
-  ctx.constructorCoercions = new Map(ctx.depWireTargets || []);
+  // A constructor coercion's name is a dependency's, as a value.
   for (const s of (actor.constructorBody || [])) {
-    if (s.type === 'ServiceCoercion' && s.constructorParams) {
-      const underlying = s.ref?.name || s.ref;
-      ctx.constructorCoercions.set(s.name, ctx.depAddress(underlying));
-      ctx.dependencyNames.add(s.name);
-    }
+    if (s.type === 'ServiceCoercion' && s.constructorParams) ctx.dependencyNames.add(s.name);
   }
   const initBody = actor.initBody || [];
   // Map state var -> child actor class name, so later codegen (e.g. c.val
   // method routing, subscribe) can find the actor behind a state var.
   ctx.childVarToActor = new Map();
   for (const s of initBody) {
-    if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.dependencyNames.has(s.value.callee.name) && !ctx.destructuredMembers?.has(s.value.callee.name)) {
+    if (isRemoteNew(s.value)) {
       ctx.remoteInstanceVars.add(s.name);
     } else if (s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && ctx.actorInfo?.has(s.value.callee.name)) {
       ctx.childVarToActor.set(s.name, s.value.callee.name);
@@ -1954,12 +1948,10 @@ function genProgram(ctx, actor, allActors, options = {}) {
     if (!v) continue;
     if (v.isRef && ctx.remoteInstanceVars.has(v.name)) {
       // Remote construction: send `new`, read reply, extract from
-      const calleeName = s.value.callee.name;
-      // Constructor coercions resolve to the underlying dep name for `new`
-      const callee = ctx.constructorCoercions.get(calleeName) || ctx.depAddress(calleeName);
+      const callee = erlRemoteNewTo(ctx, s.value, (e) => genExpr(ctx, e, new Map(), {}));
       blockLines.push(`    New_seq_${v.name} = bv_next_seq_()`);
       blockLines.push(`    New_id_${v.name} = integer_to_binary(New_seq_${v.name})`);
-      blockLines.push(`    New_msg_${v.name} = bv_op_msg_(#{<<"id">> => New_id_${v.name}, ${erlNewOpEntries(ctx, s.value.args, new Map(), {})}, <<"to">> => ${erlString(callee)}})`);
+      blockLines.push(`    New_msg_${v.name} = bv_op_msg_(#{<<"id">> => New_id_${v.name}, ${erlNewOpEntries(ctx, s.value.args, new Map(), {})}, <<"to">> => ${callee}})`);
       blockLines.push(`    io:put_chars([json_line_(bv_reply_from_(New_msg_${v.name})), $\\n])`);
       blockLines.push(`    put(pending_new_${v.name}, New_id_${v.name})`);
       blockLines.push(`    put(${erlStateKey(ctx, v.name)}, null)`);
