@@ -102,3 +102,63 @@ Run on main (cbb4f96b7) and the branch, by actor and messages (each shape's repl
 
 Not probed: a dependency's documented silent function as a body's tail (`Log.write(m)...`, typed by
 the document's `noReply`).
+
+## Sent back from review (2026-12-28)
+
+A small regression, and an error message that can't be followed. The rest is right: ordinary tail
+calls reply as on `main` on every target, and so do a dependency's silent calls
+(`@go. = { Log.log("x")... }`, and in a writer and a class's function), which `### Probed` had left
+out.
+
+**1. Regression: an `over` whose lambda ends on a silent call, used as a value.**
+
+```brevity
+Box = () -> *{
+  c *Integer = 0
+  @q. = { c <- c + 1 }
+}
+@bound = { b = Box(); xs = over([1, 2]) (a) -> { b.q... }
+  return 1 }
+@tail = { b = Box(); over([1, 2]) (a) -> { b.q... } }
+```
+
+| Shape | Target | `main` | Branch |
+|---|---|---|---|
+| `@bound` | rust | `re: 1` | compile error: `rust: a map's function has no value to map to` |
+| `@bound` | js, erlang | `re: 1` | `re: 1` |
+| `@tail` | rust | `re: [null, null]` | the same compile error |
+| `@tail` | js, erlang | `re: [null, null]` | `re: ['#<:>', '#<:>']`, the actor's own address |
+
+The same from a class's function. `main`'s nulls are wrong too. Likely cause: the lambda, with no
+value, falls off its end, where a lambda replies self. An `over` as a plain statement works.
+
+**2. The refusal of a guard with a value before a silent tail names a fix that is refused too.**
+
+```brevity
+@go = (c Boolean) -> { b = Box(); if (c) { return 1 }; b.q... }
+```
+
+`main` compiles it: `go(true)` replies `1`, `go(false)` an empty or null reply. The branch says
+`'@go' ends on a silent call, so it replies nothing: name it '@go.'`; it does reply on one path,
+and `@go.` is refused: `'@go.' is silent — 'return' takes no value`.
+
+**Gaps, the same on `main`:**
+
+| Shape | js | erlang | rust |
+|---|---|---|---|
+| `@go = { b = Box(); b.b!()... }`, a writer launched last | error reply | `re: null` | the Box's address |
+| `@go = (c Boolean) -> { b = Box(); if (c) { b.q... } }`, no `.` asked for | null or empty reply | the same | the same |
+| `@go. = (c Boolean) -> { if (c) { return }; n <- n + 1 }`, `go.(true)` | right | the write runs, and `re: []` is sent | the write runs |
+| `over([1, 2]) (a) -> { g... }`, `g.` the actor's own | `g` never runs | right | compile error: `a 'LaunchStatement' statement in a loop's body has no code` |
+
+Before readying again:
+1. Refuse a silent lambda in an `over` that gives a value, once, in the front end; a `front` test of
+   it, and its rows in `### Probed`.
+2. A message of its own for a body that replies on one path and ends on a silent call on another.
+3. Settle in notes/a-silent-tail-2026-12-28.md what a launched writer written last gives, and a
+   silent call ending a lone `if`; then fix or file each.
+4. File the silent function's early exit (erlang, rust) and rust's launch in an `over`'s lambda
+   (Exterminate). js's half of the last looks like
+   `js-a-lambda-s-launch-of-an-own-silent-function-never-runs`: check, and add it there.
+
+Not checked in this review: overloaded functions, `sub` callbacks at run time.
