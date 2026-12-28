@@ -1,6 +1,5 @@
 ---
 created: 2026-12-27
-depends_on: rename-depends-on-to-after
 ---
 # A ticket lists its children, and follows them across the board
 

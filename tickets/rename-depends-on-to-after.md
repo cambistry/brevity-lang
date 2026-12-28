@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rename-depends-on-to-after
+commit: https://github.com/cambistry/brevity-lang/commit/a599212e7ca647c4b51e9a115000ceafeb7ded9b
 ---
 # Rename the ticket field `depends_on` to `after`
 
