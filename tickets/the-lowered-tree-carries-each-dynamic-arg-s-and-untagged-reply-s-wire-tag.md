@@ -33,3 +33,80 @@ Which statement is a body's tail value, found in each codegen, is `a-body-s-trai
 
 As the split's (notes/front-end-tests-2026-12-22.md): the rule in `front`, against the contract;
 end-to-end tests narrowed to one rendering case per node kind and field value, per target.
+
+## Decisions
+
+- **An untagged reply** is tagged in the tree, every reply slot by its type (src/call_types.js
+  `markForwardedReplies` and `replyFieldsOf` keep dynamic and tuple slots, lambdas' bodies
+  included); a dynamic slot's tag is read off the reply (`re`), on every target. Erlang's
+  value-guessed tags (`erlValuesTy`, `bv_values_ty_`) and rust's guard fallback (`bv_values_ty`)
+  are gone: where no tag reaches codegen it throws. A reply forwarded whole from a lone
+  `Anything`, or from a union of shapes, keeps the tags it came with (`fieldsOf`).
+- **An arg to an `Anything` or union param** is held as the tree says: an own call's `argHeld`, an
+  instance call's arg's `heldAs`, one of `fn` (an own function, by its type as a value), `lambda`
+  (a function value written there, by its type), `Blob`, `actor`. js, erlang and rust emit it
+  (`jsLambdaArg`, `erlHeldArg`, `rustHeldArg`). A function value written as such an arg went out
+  as Text on js and rust (`main` too): it is now a function value with its signature on every
+  target. No arg is a Tuple (notes/tuples-don-t-nest-2026-12-24.md): rust's three Tuple-arg
+  sites throw.
+- **A Tuple in an `Anything` slot** is lowered to a `TupleAsValue` node of the slot's type: the
+  bind's value, or each branch's of an `if` (src/slot_tags.js `asValue`). Rust emits it as
+  `bv_tuple_value`, js and erlang as the value. A name typed by its Tuple (`...t = …`) and a List
+  of `Anything` aren't such slots.
+- **A List function's call of its function** has its args' tags in the tree (`eachTags` on
+  `OverExpr`, `ReduceExpr`, `SortByExpr`); `erlEachCall` reads them, and `erlCallArgTyped`'s
+  type-guessing fallback throws.
+- **A Tuple literal's entry types** on js were read by nothing: `positional_types` and
+  `named_types` are null, and `slotText` is gone.
+- **A literal's type** is one function, src/codegen/literal_type.js, for every target (js's copy
+  lacked `PresenceCheck`); src/codegen/javascript/types.js held only it, and is gone.
+- `erlSlotTag` keeps one caller: a reply's lone spread of a List (`return ...xs`), a form that
+  should be refused; it goes with `a-reply-s-lone-list-spread-compiles-and-the-targets-disagree`.
+
+## Done
+
+- src/slot_tags.js: `argHeld`, `heldAs`, `eachTags`, `TupleAsValue`; src/tree_contract.js and the
+  printer (`__tests__/front/helpers.js`) hold each, with a change case in
+  `contract.front.test.js`.
+- Tests: `__tests__/front/values/slot_tags.front.test.js` ("an arg held as what it is", "a tuple
+  in an Anything slot", "a List function's call of its function", the lambda and forward cases);
+  `__tests__/core_types/tuple_in_anything.test.js` (held, an `if`'s expression, a body's last
+  line, on every target); `__tests__/values/values_describe_themselves.test.js` (a function value
+  written as an arg: positional, named, an instance's).
+- Over the test corpus, compiled on every target: the same 6,943 compile errors as `main`, and
+  generated code changed only where a row's rule moved.
+- Filed: `a-file-level-instance-made-by-a-function-types-its-calls-anything` (To Do; the typer gap
+  behind `fieldsOf`'s lone-`Anything` exclusion), `rust-a-destructure-rebinding-a-name-is-an-internal-error`
+  and `a-reply-s-lone-list-spread-compiles-and-the-targets-disagree` (Exterminate),
+  `a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs` (Inbox).
+- Left as they are, each a tag read off a value at run time, not a codegen's choice: js
+  `_wireOwnTy` and `BvObject.splatTy`, rust `bv_splat_values_ty`, for a spread of a Tuple.
+
+### Probed
+
+Each shape built and sent its message (a scratch `main` worktree beside the branch); replies with
+their `ty`. "=" is the reply js gives on the branch.
+
+| Shape | js main | js branch | erlang main | erlang branch | rust main | rust branch |
+|---|---|---|---|---|---|---|
+| own call, `&double` to `Anything` | fn sig | = | = | = | = | = |
+| own call, a Blob, positional and named | `Blob` | = | = | = | = | = |
+| own call, an instance to `Anything` | `:~B` | = | = | = | = | = |
+| own call, a lambda to `Anything`, positional | Text (escaped) | fn sig | fn sig | = | Text (escaped) | fn sig |
+| own call, a lambda to `k: Anything` | fn sig | = | = | = | = | = |
+| instance call, `&double`, a Blob | fn sig, `Blob` | = | = | = | = | = |
+| instance call, a lambda to `Anything` | Text (escaped) | fn sig | Text (escaped) | fn sig | Text (escaped) | fn sig |
+| forward of `both(a)`, `a Anything` | `['Text','Integer']` | = | = | = | = | = |
+| lambda value replying `a Anything` | `Integer` | = | = | = | = | = |
+| guard and tail of `a Anything` | `Text`, `Integer` | = | = | = | = | = |
+| instance call replying `Anything` | `Float` | = | = | = | = | = |
+| `over` of `List[Anything]`; with index; `reduce`; `sort by` | List tags, `Integer` | = | = | = | = | = |
+| Tuple literal reply | `['Integer',{k:'Text'}]` | = | = | = | = | = |
+| own call, a lambda to a function param | `Integer` | = | = | = | = | = |
+| `...t` bound to `x Anything`, replied | its shape | = | = | = | = | = |
+| `x Anything = if (c) (1, k: "b") else 3`; a body's last line | its shape; `Integer`, `Text` | = | = | = | = | = |
+| `return ...xs`, `xs List[Integer]` | error | = | error | = | `[1,2]` | = (filed) |
+| `x Integer \| Text = if (c) (2, k: "c") …` | refused at `as` | = | = | = | "got List" | = (filed) |
+
+Not probed: a lambda with captures given to an `Anything` param (its `_bvFn` sends to the same
+address a capture-carrying lambda is called by); an inherited (`base`) call's arg; a deferred path.
