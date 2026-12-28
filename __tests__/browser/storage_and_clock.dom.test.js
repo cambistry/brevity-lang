@@ -2,9 +2,9 @@ import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
 
 // `Storage` and `Clock`, services of the browser as `HTTP` is. Storage keeps a Text under a key
 // in the page's localStorage, so a later visit reads it: `get` replies it, or null; `put!` keeps
-// one, its Text whole (a backslash and a `#<` as written), and a full store is an `ex`. Clock's
-// `every` is heard as a subscription: the time, ISO-8601, at once with `immediate`, then each
-// interval. The page's script below runs first: it clears the store, keeps one Text as an
+// one, its Text whole (a backslash and a `#<` as written), and a full store, or one the page may
+// not reach (blocked), is an `ex`. Clock's `every` is heard as a subscription: the time, ISO-8601,
+// at once with `immediate`, then each interval; an interval not above 0 is an `ex`. The page's script below runs first: it clears the store, keeps one Text as an
 // earlier visit would have, and gives the Clock a test's timers, ticked by hand.
 const html = `
   <html>
@@ -100,6 +100,31 @@ describe('browser Storage — get, put! and remove!', () => {
     expect(actor.posts).toEqual([{ id: '1', ex: { 'keep!': 'error' }, fr: '/kept', to: '__connect_/kept' }]);
   });
 
+  it('a blocked store is an ex, blocked, for get, put! and remove!: the handler that met it fails, never waits', async () => {
+    const page = await loadPage(html, { sources });
+    // Storage blocked (cookies refused): reaching localStorage throws a SecurityError.
+    await page.evaluate(() => Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } }));
+    const actor = await page.connectActor('/kept');
+    await actor.sendAsync({ id: '1', op: { read: 'seeded' }, ty: 'Text' });
+    await actor.sendAsync({ id: '2', op: { 'keep!': ['k', 'v'] }, ty: ['Text', 'Text'] });
+    const replies = [];
+    await page.register('t', msg => replies.push(msg));
+    await page.send({ id: '3', op: { get: 'k' }, ty: 'Text', fr: 't', to: 'Storage' });
+    await page.send({ id: '4', op: { 'put!': ['k', 'v'] }, ty: ['Text', 'Text'], fr: 't', to: 'Storage' });
+    await page.send({ id: '5', op: { 'remove!': 'k' }, ty: 'Text', fr: 't', to: 'Storage' });
+    await settle(page);
+    await page.drain();
+    expect(actor.posts).toEqual([
+      { id: '1', ex: { read: 'error' }, fr: '/kept', to: '__connect_/kept' },
+      { id: '2', ex: { 'keep!': 'error' }, fr: '/kept', to: '__connect_/kept' },
+    ]);
+    expect(replies).toEqual([
+      { id: '3', ex: { get: 'blocked' }, fr: 'Storage', to: 't' },
+      { id: '4', ex: { 'put!': 'blocked' }, fr: 'Storage', to: 't' },
+      { id: '5', ex: { 'remove!': 'blocked' }, fr: 'Storage', to: 't' },
+    ]);
+  });
+
   it('put!, get and remove! to Storage: kept and read escaped as the wire has Text, a key dropped; full, an ex naming it; an op not its own, unhandled', async () => {
     const page = await loadPage(html, { sources });
     const replies = [];
@@ -155,6 +180,21 @@ describe('browser Clock — every', () => {
     expect(replies).toEqual([
       { id: 's', re: '2026-12-27T12:00:30.000Z', ty: 'Text', fr: 'Clock:every', to: 't' },
       { id: 'x', ex: { now: 'unhandled' }, fr: 'Clock', to: 't' },
+    ]);
+  });
+
+  it('an interval not above 0 is refused, an ex, and never ticks', async () => {
+    const page = await loadPage(html, { sources });
+    const replies = [];
+    await page.register('t', msg => replies.push(msg));
+    await page.send({ id: 'z', op: { '$sub.': { seconds: 0 } }, ty: { seconds: 'Integer' }, fr: 't', to: 'Clock:every' });
+    await page.send({ id: 'n', op: { '$sub.': { seconds: -5, immediate: true } }, ty: { seconds: 'Integer', immediate: 'Boolean' }, fr: 't', to: 'Clock:every' });
+    await page.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(page);
+    await page.drain();
+    expect(replies).toEqual([
+      { id: 'z', ex: { '$sub.': 'seconds not positive' }, fr: 'Clock:every', to: 't' },
+      { id: 'n', ex: { '$sub.': 'seconds not positive' }, fr: 'Clock:every', to: 't' },
     ]);
   });
 });

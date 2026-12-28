@@ -91,8 +91,11 @@ shortest = (m Map[Text, Text], byPath Map[Text, Text]) -> {
   older List[Text] = if (cut > 0) List.take(done, cut) else []
   return List.concat(older, nope)
 }
+\ The tickets a ticket's `after:` names, its front matter's (between its `---` lines) alone: a
+\ line of its body that starts so is text.
 afterOf = (t Text) : List[Text] -> {
-  ds List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "after:") }
+  fm = if (Text.starts_with(t, "---\n")) Text.before(Text.after(t, "---\n"), "\n---\n") else ""
+  ds List[Text] = List.filter(Text.split(fm, "\n")) (l Text) -> { Text.starts_with(l, "after:") }
   if (List.empty?(ds)) [] else List.filter(List.map(Text.split(Text.after(List.first(ds) as Text, ":"), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
 }
 

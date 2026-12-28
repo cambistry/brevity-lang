@@ -49,7 +49,8 @@ const files = {
   'lists/queued': ['q1', 'b\na\n'],
   'tickets/a.md': ['a1', '# Ticket A\n'],
   'tickets/b.md': ['b1', '---\nafter: a\n---\n# Ticket B\n'],
-  'tickets/c.md': ['c1x', '# Ticket C\n'],
+  // A body's line `after: …` is text: only the front matter's says what a ticket comes after.
+  'tickets/c.md': ['c1x', '# Ticket C\n\nafter: a, as the body says it\n'],
 };
 // The branch at a head: the API's head and tree, and each file raw at the head.
 const branch = (head, fs) => ({

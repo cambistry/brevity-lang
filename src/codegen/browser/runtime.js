@@ -1579,26 +1579,38 @@ export async function start(document, { extract, compile, compileOptions = {}, f
 
   // Storage's `get`, `put!` and `remove!`, on the page's localStorage: a key's Text, or null; a
   // Text kept under a key; a key's dropped. Its args read as any arg is (argsOf), its reply as any reply (hostRe).
+  // Where the page's storage is blocked, reaching it throws (a SecurityError): each op replies an
+  // `ex`, `blocked`, as `put!` does `full` when the store has no room.
   addresses.set('Storage', msg => {
     const { id, op, fr: from } = msg;
     const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
     const answer = (m) => Promise.resolve().then(() => route({ id, ...m, fr: 'Storage', to: from }));
     const args = argsOf(op, msg.ty);
     const [key, text] = Array.isArray(args) ? args : [args];
-    if (opName === 'get' && typeof key === 'string') {
-      const kept = globalThis.localStorage?.getItem(key) ?? null;
-      answer(kept === null ? { re: null, ty: 'null' } : hostRe(kept));
-    } else if (opName === 'put!' && typeof key === 'string' && typeof text === 'string') {
-      try { globalThis.localStorage?.setItem(key, text); answer({ re: [] }); }
-      catch { answer({ ex: { [opName]: 'full' } }); }
-    } else if (opName === 'remove!' && typeof key === 'string') {
-      globalThis.localStorage?.removeItem(key);
-      answer({ re: [] });
-    } else if (typeof opName === 'string') answer({ ex: { [opName]: 'unhandled' } });
+    const ours = (opName === 'get' || opName === 'remove!') ? typeof key === 'string' : opName === 'put!' && typeof key === 'string' && typeof text === 'string';
+    if (!ours) { if (typeof opName === 'string') answer({ ex: { [opName]: 'unhandled' } }); return; }
+    let store;
+    try { store = globalThis.localStorage; } catch { answer({ ex: { [opName]: 'blocked' } }); return; }
+    if (!store) { answer({ ex: { [opName]: 'blocked' } }); return; }
+    try {
+      if (opName === 'get') {
+        const kept = store.getItem(key);
+        answer(kept === null ? { re: null, ty: 'null' } : hostRe(kept));
+      } else if (opName === 'put!') {
+        store.setItem(key, text);
+        answer({ re: [] });
+      } else {
+        store.removeItem(key);
+        answer({ re: [] });
+      }
+    } catch (e) {
+      answer({ ex: { [opName]: e?.name === 'SecurityError' || opName !== 'put!' ? 'blocked' : 'full' } });
+    }
   });
 
   // Clock's `every`, answered as a subscription (`$sub.`) on its id: the time, ISO-8601, after
-  // each interval, and at once too when `immediate` asks. `$unsub` ends it. The page's timers,
+  // each interval, and at once too when `immediate` asks; `seconds` not above 0 is an `ex`.
+  // `$unsub` ends it. The page's timers,
   // or a test's (`__bv_timers__`: setInterval, clearInterval, now), so a test ticks it by hand.
   const timers = globalThis.__bv_timers__ ?? { setInterval: (f, ms) => setInterval(f, ms), clearInterval: (t) => clearInterval(t), now: () => Date.now() };
   const ticking = [];
@@ -1616,6 +1628,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     }
     const given = argsOf(op, msg.ty);
     const { seconds, immediate = false } = (Array.isArray(given) ? given[0] : given) ?? {};
+    // An interval of no time would flood the page: refused, the subscription never begun.
+    if (!(Number(seconds) > 0)) { Promise.resolve().then(() => route({ id, ex: { [opName]: 'seconds not positive' }, fr: 'Clock:every', to: from })); return; }
     const tick = () => route({ id, re: new Date(Number(timers.now())).toISOString(), ty: 'Text', fr: 'Clock:every', to: from });
     ticking.push({ id, to: from, timer: timers.setInterval(tick, Number(seconds) * 1000) });
     if (immediate) Promise.resolve().then(tick);
