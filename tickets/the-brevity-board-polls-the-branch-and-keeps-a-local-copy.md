@@ -41,23 +41,59 @@ Done when: the page shows every ticket's title and `!`, and a change to the bran
 in a dom test: the clock ticked by hand, the API and raw served by the test page) shows without a
 reload; a return visit with nothing changed reads no file.
 
-## Blocked (2026-12-28)
+## Done
 
-Waits on `the-page-s-services-reply-text-unescaped`: the JS grant evaluates its code still
-escaped, so the API's JSON, handed to it as a JS string literal, fails to parse (`{ eval: error }`)
-on its first `\` or `'`.
+On `t/the-brevity-board-polls-the-branch-and-keeps-a-local-copy`.
 
-Done on `t/the-brevity-board-polls-the-branch-and-keeps-a-local-copy` (WIP 87873c59d):
-- **Storage and Clock** in the browser (src/codegen/browser/runtime.js, dom_documents.js):
-  `Storage.get(key)` (Text or null) and `Storage.put!(key, text)` on localStorage; `Clock.every`
-  answered as a subscription, by the page's timers or a test's (`__bv_timers__`). Probed in
-  WebKit: four ticks in 3.5 s with `immediate`; a kept `a\#<x>` read back whole.
-- **site/board/board.bv** rewritten: the copy (head, blob lines, texts by sha, shas by path) in
-  cells, mirrored to Storage; `poll!` on each tick reads the head, and when it moves the tree, then
-  fires a read for each file whose sha it lacks (`over(todo) (l Text) -> { fetchFile(at, l)... }`),
-  arranging the columns every 25 and with the last. Cards carry a title and a `!` (`bang`,
-  `bang late`, as site/board-js/'s rule). It compiles.
+- **Storage and Clock**, browser host services (src/codegen/browser/runtime.js, dom_documents.js):
+  `Storage.get(key)` (Text or null) and `Storage.put!(key, text)` on localStorage, its Text read
+  and replied as the wire has it (`argsOf`, `hostRe`), a full store `{ put!: full }`;
+  `Clock.every(seconds:, immediate:)` answered as a subscription (`$sub.`, ended by `$unsub`), on
+  the page's timers or a test's (`__bv_timers__`).
+- **site/board/board.bv:** the copy (head, blob lines, texts by sha, shas by path) in cells, kept
+  in Storage. Each tick `poll!` reads the head; a new one (`take!`) reads its tree and queues the
+  files whose sha the copy lacks; eight readers, fired together, take the queue in turn. The
+  columns are arranged every 200 files and with the last (an arrangement is the costly part: every
+  25 took 140 s for the branch's 1400 files, every 200 about 30 s). A read that failed is read
+  again at the next tick (no `catch` takes an `ex` yet, so it ends the reader that met it). Cards
+  carry a title and a `!` (`bang`, `bang late`, as site/board-js/'s rule).
+- **site/board/t.bv** reads its ticket by `HTTP.get`, not a synchronous request through the grant.
+- **A page's fault goes to the console** (the page binding's `fault`): a fired message that fails
+  was silent before.
+- Tests: `__tests__/browser/storage_and_clock.dom.test.js` (Storage's reads, its Text whole both
+  ways, a full store, an op not its own; Clock with `immediate`, each interval, `$unsub`) and
+  `__tests__/browser/board_page.dom.test.js` (the board on a branch the test page serves at
+  GitHub's paths, the clock ticked by hand: a first visit reads every file; a commit reads only
+  the changed files and shows without a reload; a return visit reads the head and no file; a
+  failed read is read again).
+- Live, in WebKit against GitHub (2026-12-27): 1407 files in about 30 s on a first visit; a
+  revisit shows the columns at 2 s with one API call.
 
-Next: with the grant fixed, run it live (a first visit, a change, a return visit reading no file),
-then the dom test the Done-when names (the clock by `__bv_timers__`, the API and raw paths served
-by the test page), the `### Probed` table, and t.bv's ticket page, which still reads by the grant.
+Worked around in the board, each filed: `take!` holds the writes `poll!`'s branch can't
+(`a-call-line-inside-an-if-branch-is-taken-as-the-branch-s-value`), `texts <- Map.put(…)` in
+`sync!`'s nested branch (the same), readers not `over(todo) (l) -> { fetchFile(l)... }`
+(`js-a-fire-inside-a-lambda-never-runs`; a reader firing itself, `a-silent-function-firing-itself-has-no-type`),
+`cardsOf(…)` bound before `List.concat` (`a-local-function-s-call-as-a-stdlib-arg-isn-t-its-value`).
+Also filed: `a-call-in-markup-s-interpolation-shows-its-reply-s-object`, and the follow-up
+`the-brevity-board-s-copy-outgrows-localstorage` (To Do).
+
+### Probed
+
+Storage and Clock are the browser's alone: `main` has neither (`use Storage` is refused there,
+no document). Run in WebKit, in a page.
+
+| Shape | main | branch |
+|---|---|---|
+| `Storage.get` bound untyped (`u = Storage.get("a")`) | refused | `1` |
+| in a lambda (`List.map(ks) (k Text) -> { (Storage.get(k) ?? "?") as Text }`) | refused | `1,2` |
+| a function's whole value (`whole = (k Text) -> Storage.get(k)`) | refused | `2` |
+| a guard and a tail (`if (t == null) { return "none" }`) | refused | `1`, `none` |
+| `Storage.put!` in a writer, in a handler, top level | refused | kept, read back |
+| a Text with `\` and `#<`, kept and read | refused | whole (dom test) |
+| `sub... Clock.every(seconds: 60, immediate: true)` | refused | at once, then each tick (dom test) |
+| the board: first visit, commit, return visit, failed read | (reads once, at load) | dom test, and live |
+
+Not probed: Storage and Clock on js, erlang and rust (browser services only; their tests are
+`*.dom.test.js`); a ticket page's HTTP failure (`t.bv` shows nothing, as the XHR's `''` did not).
+The board's arrangement fails on erlang (`{ try: error }` on the same fixture): the stdlib-arg bug
+above, on erlang an error; the board runs only in the page.
