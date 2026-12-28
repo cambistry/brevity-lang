@@ -178,3 +178,8 @@ Item 2 (the user, 2026-12-28):
   `@go = (c Boolean) -> { b = Box(); if (c) { return 1 }; b.q... }`.
 - So the lone `if` of item 3 (`if (c) { b.q... }`) mixes a silent path with `()` under `@go`; named
   `@go.`, every path is silent, and it compiles. The refusal "name it '@go.'" stands for it.
+- **A lone `if` written last is no value.** `@go = { if (false) {} }` replies `()`, with the
+  empty block's warning; today it's refused (`An empty block '{}' gives no value, and this 'if' is
+  used as one`), which then holds only where a value is wanted (`x = if (c) {}`).
+  `@go = (c Boolean) -> { if (c) { x = 1 } }` replies `()` on both paths;
+  `@go = (c Boolean) -> { if (c) { 1 } }` mixes `1` and `()`, and is refused.
