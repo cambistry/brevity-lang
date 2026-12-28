@@ -36,41 +36,61 @@ a union's member) is chosen in each codegen: `ty_tags.js` (`isDynamicTy`, `wireT
   reply tagged from its value) are split to `the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag`
   (Queued, next).
 - **The carrier** is `slotTag` on the field (src/slot_tags.js), one of five kinds: `static` (its
-  type's tag), `value` (read off its value among `members`), `shape` (a Tuple's, read off its
-  value, else a static `else`), `fn` (a function value's own, else the declared tag), `self`.
-  It folds in `wireTag`, which codegen reads no more. A lambda's reply carries `replyFields`.
+  type's tag), `value` (read off its value among `members`), `whole` (a reply that is a Tuple held
+  whole, its one field: its shape read off it, else a static `else`), `fn` (a function value's own,
+  else the declared tag), `self`. It folds in `wireTag`, which codegen reads no more. A lambda's
+  reply carries `replyFields`. (Third send-back: `shape` became `whole`, which no slot takes; see
+  Done.)
 - **`typeTag`'s context is built once** (`typeTagContext`, src/codegen/type_table.js), for the pass
   and each target: the three copies of the type table's setup are one.
-- **A Tuple's tag reduces `[T]` to `T` at every level**
-  (notes/plover-op-args-bracketed-re-collapsed-2026-12-11.md; notes/tuple-is-no-type-2026-12-23.md):
-  in a slot, and as each runtime tags a Tuple value (js `_bvTyOf`, erlang `bv_ty_of`, rust
-  `bv_ty_of`). notes/tuple-2026-12-06.md's "always a list" is superseded there.
+- **A Tuple's tag reduces `[T]` to `T` at every level**: gone with the third send-back. No slot
+  holds a Tuple (notes/tuples-don-t-nest-2026-12-24.md), so no runtime reduces a Tuple's tag in one;
+  a reply's tag is reduced as it was on `main`.
 
 ## Done
 
-- `src/slot_tags.js` `tagSlots`, the front end's last step (src/compile_ast.js): each slot's
-  `slotTag`; a tail `ImplicitReturn`'s; a Function's or FunctionDecl's `replyFields`. A slot with
-  no type is an internal error there (rust's untagged-reply fallback gone).
+On `main` 80fa1f1cc (`a-tuple-is-refused-as-a-slot-s-value` landed), after the third send-back.
+
+- `src/slot_tags.js` `tagSlots`, the front end's last step (src/compile_ast.js): each reply slot's
+  `slotTag` (`static`, `value`, `whole`, `fn`, `self`); a tail `ImplicitReturn`'s; a Function's or
+  FunctionDecl's `replyFields`. A slot with no type is an internal error there, as is a field typed
+  by a Tuple that isn't its reply's one field (src/validate.js refuses it first). An overload's
+  tuple of functions and the empty `()` are tagged by their types (`isOverload`, src/type_enc.js,
+  shared with validate's `refuseTupleSlots`).
 - js `genTyBody`, erlang `genTyBody`, rust `genRustTyBody` emit `slotTag` alone: `replySlotType`,
-  `fnTag`, erlang's cell fallback and rust's `rustNameTy` read are gone. Erlang's tail reply
-  carries its `ImplicitReturn`'s tag. The three `replyFieldsOf` calls read `replyFields`.
-- Reduced: js `BvObject.slotTy`, erlang `bv_reduce_ty_`, rust `bv_reduce_ty` (new). Rust clones a
-  Tuple local the reply would move before its tag reads it (the E0382 on main).
+  `fnTag`, erlang's cell fallback and rust's `rustNameTy` read gone. `whole` emits what `main`
+  read off the value (js `BvObject.shapeTy`, erlang `bv_object_ty_`, rust `bv_object().ty()` /
+  `bv_object_ty`). The three `replyFieldsOf` calls read `replyFields`.
+- `typeTagContext` (src/codegen/type_table.js): the three copies of the type table's setup as one.
+- Rust `genRustFnReturn`: a function replying a Tuple held whole by name (`whole`) passes that
+  Tuple on, as a spread does. On `main` a lambda's `...t = two(); return t` replied `re: [[1, {k}]]`.
+- Out, per the send-back: the nested-Tuple runtime work (js `BvObject.slotTy`/`entry`, erlang's
+  `bv_ty_of` reduction, rust `bv_reduce_ty`/`bv_unwire_entry`/`bv_tuple_value` holding and the
+  Tuple-local clone) and its tests' steps; `tuple_spread`/`object_names` as on `main`. The
+  `plover-op-args` citation went with the text it was in.
 - Contract: `Reply`/`Return`/`ImplicitReturn.slotTag`, `Function.replyFields` (front
-  `values/slot_tags.test.js`, printer cases); `wireTag` off UNCONTRACTED. Allowlist: this
-  ticket's six entries (15 reads) gone.
-- Corpus codegen before the reduction: identical to main on js, erlang, rust (4055 sources); after
-  it, js's preamble (`slotTy`) and erlang's and rust's Tuple tags change.
-- Tests: `__tests__/core_types/tuple_wire_tag.test.js` (beside a value, a named slot, an
-  `Anything` slot, taken apart from an instance's reply, a class's function after a guard and at
-  its tail; every target); `tuple_spread`, `object_names` expectations reduced. js and erlang
-  projects green (8560 each).
+  `values/slot_tags.front.test.js`, printer cases); `wireTag` off UNCONTRACTED. Allowlist: this
+  ticket's nine entries gone, `crossModuleTypes`' three reads one (`typeTagContext`).
+- Tests: `values/slot_tags.front.test.js` (each kind, `whole` by `...t = two(); return t`);
+  `__tests__/core_types/tuple_wire_tag.test.js` "a tuple held whole as the reply": a handler, a
+  value read off `Anything`, past a guard and at the tail, in a lambda, from an instance, an
+  overload beside a value, the empty tuple in a named slot; every target. Front and js projects
+  green (656 suites, 10284 tests).
+- Corpus (every multi-line template source in `__tests__`, 3462 sources × js/erlang/rust): code
+  identical to `main` but for two sources, `tuple_held.front`'s overload slot and `clause_lists`'
+  `result: ()` and `if (n > 0) () else ()`: tagged by their types where `main` read them off the
+  value (the same tags at run time; erlang's overload is fixed, below).
+
+**For the user to confirm:** the send-back's step 1 said `shape` goes. A reply that is a Tuple held
+whole from a call (`...t = two(); return t`) still reaches the reply as its one field, typed by
+the Tuple, and is tagged by its shape read off it, as on `main`: it is no slot, so it stays, as
+`whole`, which `tagSlots` gives that field alone.
 
 ### The three bugs
 
-- `a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed`: fixed here, positional and named, on
-  every target, with its `destr` and `named` steps. Its own branch
-  (`t/a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed`) is superseded: the user's to close.
+- `a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed`: settled by the rule; no slot holds
+  a tuple. Its own branch (`t/a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed`) is
+  superseded: the user's to close.
 - `a-function-value-in-a-slot-declared-wider-goes-out-untagged`: the tag is decided once (`fn`);
   js emits the value's own, erlang and rust keep no tag on a function value and read `members`.
   Filed `erlang-and-rust-read-a-function-value-s-own-tag` (top of To Do).
@@ -79,22 +99,26 @@ a union's member) is chosen in each codegen: `ty_tags.js` (`isDynamicTy`, `wireT
 
 ### Probed
 
-E0382 below: main's rust doesn't build a script holding a Tuple written out beside a value.
+Run on js and erlang by a probe (`main` beside the branch); rust through the test above (a hand
+probe of rust answered `unhandled` on `main` too, a probe-workspace fault, not the code).
 
-| Shape | main js / erlang / rust | branch js / erlang / rust |
+| Shape | `main` js / erlang / rust | branch js / erlang / rust |
 |---|---|---|
-| `return v: (a: 1)` | `ty: { v: [{ a }] }` / same / same (the file's own step, green on main) | `ty: { v: { a: 'Integer' } }` (all, run) |
-| `return (a: 1, b: "x"), 2` | `[[{ a, b }], 'Integer']` / same / E0382 | `[{ a, b }, 'Integer']` (all, run) |
-| `return (p: (a: 1, b: "x"), k: 5)` | `{ p: [{ a, b }], k }` / same / E0382 | `{ p: { a, b }, k }` (all, run) |
-| `v, k = b.two((a: 1, b: "x"), 4)`, `return v, k` | bracketed / bracketed / E0382 | reduced (all, run) |
-| `x Anything = o` of `(a: 1)`, `return v: x` | bracketed / bracketed / E0382 | `{ v: { a } }` (all, run) |
-| a class's function: guard `return (a: k, b: "x"), 1`, tail `return v: (a: 0)`, forwarded | bracketed / bracketed / E0382 | reduced (all, run) |
-| `return r: (k, b: "x")`, `Anything`, `\| null` slots (two entries) | `['Integer', { b }]` | same |
-| an arg built by an expression | `['Integer', ['Integer', { b }]]` | same |
-| every other reply slot: static, union, `self`, function, lambda reply, tail value | — | generated code identical to main (corpus, three targets) |
+| `...t = two(); return t` (`two` replies `1, k: "a"`) | `[1, {k}]`, `["Integer", {k: "Text"}]` / same / same | same (all, run) |
+| `...t = anyTwo("s"); return t` (`x Anything`) | `["s", 2]`, `["Text", "Integer"]` / same | same |
+| past a guard (`if (n > 0) { return t }`) and at the tail | right / right | same |
+| in a lambda, `return f()` | right / right / `re: [[1, {k}]]` | right (all, run) |
+| from an instance, `...t = b.mk(); return t` | right / right | same |
+| an instance's function replying it, through `c.fromFile()` | right on erlang | same |
+| `return 1, h`, `h = (&g, &p)` | js `%f` tags / erlang `ty: ["Integer", ["Text", "Text"]]`, `re` escaped `\\#<:~g>` | `%f` tags, `#<:~g>` (all, run) |
+| `return result: ()`; `if (n > 0) () else ()` | `{result: []}`; `[]` | same (all) |
+| every other reply slot: static, union, `self`, function, lambda reply, tail value | — | generated code identical to `main` (corpus, three targets) |
 
-| `return v: ((a: 1), 2)` | js `re: {v: [{positional: [], named: {a: 1}, …}, 2]}`, `ty` bracketed / erlang `re` right, `ty` bracketed / doesn't build | `re: {v: [{a: 1}, 2]}`, `ty: {v: [{a: 'Integer'}, 'Integer']}` (all, run) |
-| `return ((a: 1), 2), 3` | as above | `re: [[{a: 1}, 2], 3]`, `ty: [[{a: 'Integer'}, 'Integer'], 'Integer']` (all, run) |
+Found beside it, on `main` too: a class holding an overload of file-level functions answers every
+op `ex: error` on js; filed `a-class-holding-an-overload-fails-every-call-on-js` (Exterminate).
+
+Not probed: a Tuple held whole in a cell (`@`-read) as the reply on rust at run time (its code is
+`main`'s); deferred replies.
 
 ## Sent back from review (2026-12-24)
 
@@ -233,3 +257,15 @@ Before readying again, on `main` with that ticket landed:
    codegen emitting `slotTag` alone; its `front` tests and one rendering case per kind per target.
 4. Nit: `src/slot_tags.js` and `tuple_wire_tag.test.js` cite `notes/plover-op-args-…`, now
    `wire-op-args-…`.
+
+### Answered (2026-12-28, third)
+
+1. `shape` is out of every slot: `whole` is its reply's one field alone, any other Tuple-typed
+   field an internal error after validate's refusal. `static`, `value`, `fn`, `self` and
+   `replyFields` stay. (`whole` for the user to confirm, in Done.)
+2. The nested-Tuple runtime work and its steps are out: js `slotTy`/`entry`, erlang's reduction,
+   rust `bv_reduce_ty`/`bv_unwire_entry`, the Tuple-local clone.
+3. What remains is the rule: each reply slot's tag decided once, each codegen emitting `slotTag`;
+   `front` tests per kind, a rendering step per kind on every target.
+4. The `plover-op-args` citation went with its text in `src/slot_tags.js`;
+   `tuple_wire_tag.test.js` is `main`'s with a describe added.
