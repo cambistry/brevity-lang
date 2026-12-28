@@ -1288,10 +1288,10 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         applyDomAttribute(el, k === 'role' ? 'role' : 'aria-' + k, v);
       }
     }
-    if (payload.data && typeof payload.data === 'object') {
-      for (const [k, v] of Object.entries(payload.data)) {
-        applyDomAttribute(el, 'data-' + k, v);
-      }
+    // A Map[Text, Text], in its wire form: its [k, v] pairs, or one entry's pair alone.
+    if (Array.isArray(payload.data)) {
+      const pairs = payload.data.length === 2 && !Array.isArray(payload.data[0]) ? [payload.data] : payload.data;
+      for (const [k, v] of pairs) applyDomAttribute(el, 'data-' + k, v);
     }
   }
 

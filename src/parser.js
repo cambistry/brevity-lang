@@ -10,6 +10,13 @@ import { isLiteralDefault } from './param_defaults.js';
 import { checkChainReceivers, lowerSelfChains } from './chains.js';
 import { tokenize, KEYWORDS } from './lexer.js';
 import { TT, renderType } from './type_tree.js';
+// The generics a bare name stands for, and the count of params each takes.
+const anyNullable = () => TT.union(TT.name(['Anything']), TT.null());
+const BARE_GENERICS = {
+  List: () => TT.of('List', [anyNullable()]),
+  Map: () => TT.of('Map', [TT.name(['Anything']), anyNullable()]),
+};
+const GENERIC_ARITY = { List: 1, Map: 2 };
 import { wireLabel } from './codegen/wire_labels.js';
 import { encodeAstTypes } from './parser_types.js';
 import { lowerSingletonClasses, lowerInheritedBlockCells, lowerBlockDelegation, addRemoteParents, dropRemoteParents, CLASS_SELF, CLASS_BASE } from './singleton_classes.js';
@@ -32,6 +39,7 @@ const WHOLE_FILE_ACTOR_MSG = "a whole-file 'actor { … }' must open the file �
 const NEW_RESERVED_MSG = "'new' is reserved: in a singleton, 'new = (params) -> *{ … }' makes it a class";
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
 import { LIST_METHODS, sortsByKey } from './list_methods.js';
+import { MAP_METHODS, mapFunction } from './map_methods.js';
 // List's functions that take a function, or none: built from `over` and `reduce`.
 const LIST_FUNCTIONS = new Set(['map', 'filter', 'find', 'sum']);
 import { MATH_METHODS } from './math_methods.js';
@@ -172,7 +180,7 @@ export function parse(tokensIn, options = {}) {
   emptiesSeen = emptyBracesIn(tokensIn);
   try {
     const program = parseProgram(tokensIn, options);
-    const bad = emptiesSeen.find(t => !t.emptyBlock);
+    const bad = emptiesSeen.find(t => !t.emptyBlock && !t.emptyMap);
     if (bad) throw new Error(`Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...' (line ${bad.line})`);
     return program;
   } finally {
@@ -820,6 +828,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         body.push(AST.setStatement(expr.args[0].name, AST.graphemeTextMethodExpr(expr.method, expr.args)));
       } else if (expr.type === 'ListMethodExpr') {
         body.push(AST.setStatement(expr.args[0].name, AST.listMethodExpr(expr.method, expr.args)));
+      } else if (expr.type === 'MapMethodExpr') {
+        body.push(AST.setStatement(expr.args[0].name, AST.mapMethodExpr(expr.method, expr.args)));
       } else {
         body.push(AST.exprStatement(expr));
       }
@@ -1017,7 +1027,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
 
   // ── Type parsing ─────────────────────────────────────────────────────────────
 
-  const BUILT_IN_TYPES = new Set(['Integer', 'Text', 'Float', 'Boolean', 'List', 'Blob']);
+  const BUILT_IN_TYPES = new Set(['Integer', 'Text', 'Float', 'Boolean', 'List', 'Map', 'Blob']);
   // A container's `[` follows its name, unspaced: `List[Integer]`.
   const atTypeArg = (at) => tokens[at]?.type === 'LBRACKET' && !tokens[at].spaced;
 
@@ -1037,9 +1047,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (tokens[offset]?.type !== 'IDENT') return 0;
     let len = 1;
     while (tokens[offset+len]?.type === 'DCOLON' && tokens[offset+len+1]?.type === 'IDENT') len += 2;
+    // Its params, one or more, each a type: \`List[Integer]\`, \`Map[Text, Integer]\`.
     if (atTypeArg(offset + len)) {
-      const inner = typeLength(offset + len + 1);
-      if (inner > 0 && tokens[offset + len + 1 + inner]?.type === 'RBRACKET') len += 2 + inner;
+      let at = offset + len + 1;
+      for (let inner = typeLength(at); inner > 0; inner = typeLength(at)) {
+        at += inner;
+        if (tokens[at]?.type === 'RBRACKET') { len = at + 1 - offset; break; }
+        if (tokens[at]?.type !== 'COMMA') break;
+        at++;
+      }
     }
     return len + unionSuffixLength(offset + len);
   }
@@ -1086,6 +1102,17 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // The atomic form excludes union pipes; parseType wraps this with union handling.
   // The type grammar builds a type tree (src/type_tree.js); `parseType` gives its
   // text, which the AST holds for now.
+  // A generic's params, as many as it takes: a List one, its element; a Map two, its key and its
+  // value (notes/map-and-collection-literals-2026-12-26.md, "The type"). Any other name takes one.
+  const typeArgs = (name, args) => {
+    const n = GENERIC_ARITY[name] ?? 1;
+    if (args.length !== n) {
+      const shown = `${name}[${args.map(renderType).join(', ')}]`;
+      throw new Error(name === 'Map' ? `'${shown}': a Map takes two types, its key's and its value's: 'Map[K, V]'`
+        : `'${shown}': a ${name} takes one type`);
+    }
+    return args;
+  };
   function parseAtomicType() {
     if (peek().type === 'LPAREN' || ctorProfileAhead(pos)) {
       return parseParenType();
@@ -1114,19 +1141,23 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // header's (parseHeaderReturn).
       const headerReturn = inHeaderReturn;
       inHeaderReturn = false;
-      let arg;
-      try { arg = parseTypeNode(); } finally { inHeaderReturn = headerReturn; }
+      const args = [];
+      try {
+        args.push(parseTypeNode());
+        while (peek().type === 'COMMA') { take(); args.push(parseTypeNode()); }
+      } finally { inHeaderReturn = headerReturn; }
       expect('RBRACKET');
-      const of = TT.of(typeName, arg);
+      const of = TT.of(typeName, typeArgs(typeName, args));
       if (peek().type === 'QUESTION' && !peek().spaced) { take(); return orNull(of); }
       return of;
     }
     if (q) {
       typeNamesRead?.push(typeName);
-      return orNull(typeName === 'List' ? TT.of('List', orNull(TT.name(['Anything']))) : TT.name([typeName]));
+      return orNull(BARE_GENERICS[typeName]?.() ?? TT.name([typeName]));
     }
-    // A bare `List` holds any element: `List[Anything?]`.
-    if (typeName === 'List') return TT.of('List', orNull(TT.name(['Anything'])));
+    // A bare \`List\` holds any element, \`List[Anything?]\`; a bare \`Map\` any key and value,
+    // \`Map[Anything, Anything?]\`.
+    if (BARE_GENERICS[typeName]) return BARE_GENERICS[typeName]();
     if (peek().type === 'DOT' && tokens[pos+1]?.type === 'IDENT') {
       throw new Error(`Unexpected '.' in type '${typeName}.${tokens[pos+1].value}'`);
     }
@@ -2646,8 +2677,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         localScopes.pop();
         return AST.functionNode(params, [], { returnType });
       }
-      // Arrow + block body: \`(params) -> { ... }\` / \`e -> { ... }\`.
-      if (peek().type === 'LBRACE') {
+      // Arrow + block body: \`(params) -> { ... }\` / \`e -> { ... }\`; a Map literal is a value.
+      if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
         return finishBracedBody();
       }
       // \`-> once { ... }\`: the body's reads go out as plain reads, whoever asked, and a \`$sub\`
@@ -2732,7 +2763,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   function parseIfBranch() {
     const empty = takeEmptyBlock();
     if (empty !== undefined) return { ...AST.ifBranch({ body: [] }), emptyBlock: empty };
-    if (peek().type === 'LBRACE') {
+    if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
       consume(); // {
       skipNewlines();
       const body = parseFunctionBody();
@@ -3344,6 +3375,63 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     }
   }
 
+  // A Map literal opens here (notes/map-and-collection-literals-2026-12-26.md, "The literal"):
+  // empty braces, or braces whose first expression \`=>\` follows. No body has \`=>\` there.
+  const MAP_KEY_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'COMMA', 'EQUALS', 'SET', 'UPDATE', 'COLON', '-->', 'EOF']);
+  function mapLiteralAhead(at = pos) {
+    if (tokens[at]?.type !== 'LBRACE') return false;
+    if (tokens[at].emptyBraces) return true;
+    let i = at + 1;
+    while (BLANK_TOKENS.has(tokens[i]?.type)) i++;
+    for (let depth = 0; i < tokens.length; i++) {
+      const t = tokens[i].type;
+      // A name then a type (\`f! () => (Integer) = …\`, \`n Integer = …\`), its sigil's too
+      // (\`g *() => (Integer) = …\`, \`s &Text = …\`): a typed name, no key. A \`*\` set apart from
+      // what follows is a product (\`a * b => …\`).
+      const prev = tokens[i - 1]?.type === 'BANG' ? tokens[i - 2] : tokens[i - 1];
+      const next = tokens[i + 1];
+      const sigilType = (t === 'STAR' && ['IDENT', 'LPAREN'].includes(next?.type) && next.start === tokens[i].start + 1)
+        || t === 'AMPERSAND_IDENT';
+      if (depth === 0 && prev?.type === 'IDENT' && (t === 'IDENT' || sigilType || (t === 'LPAREN' && tokens[i].spaced))) return false;
+      if (t === 'LPAREN' || t === 'LBRACKET' || t === 'LBRACE') { depth++; continue; }
+      if (t === 'RPAREN' || t === 'RBRACKET' || t === 'RBRACE') { if (--depth < 0) return false; continue; }
+      if (depth > 0) continue;
+      if (t === '->') return tokens[i].value === '=>';
+      if (MAP_KEY_ENDS.has(t)) return false;
+    }
+    return false;
+  }
+  // \`{ k => v, … }\`, its entries in order; \`{}\`, the empty Map. A key is any expression, read
+  // with no bare-param function (\`k => v\` is an entry).
+  function parseMapLiteral() {
+    const open = expect('LBRACE');
+    const entries = [];
+    if (open.emptyBraces) open.emptyMap = true;
+    const listOpen = pos;
+    while (peek().type !== 'RBRACE' && peek().type !== 'EOF') {
+      if (skipListBreaks()) continue;
+      expectListSeparator(listOpen, 'Map entries');
+      if (peek().type === 'COMMA') { expectItemBeforeComma(listOpen, 'Map entries'); consume(); continue; }
+      const prevBare = bareFuncAllowed;
+      bareFuncAllowed = false;
+      let key;
+      try { key = parseExpr(); } finally { bareFuncAllowed = prevBare; }
+      const arrow = peek();
+      if (arrow.type !== '->' || arrow.value !== '=>') throw new Error(`A Map's entry is 'key => value', got ${shownToken(arrow)} after its key (line ${arrow.line})`);
+      inSignature++;
+      try { take(); } finally { inSignature--; }
+      skipNewlines();
+      entries.push({ key, value: parseExpr() });
+    }
+    expect('RBRACE');
+    return { ...AST.mapLiteral(entries), ...(open.loc && { loc: open.loc }) };
+  }
+
+  // A body that is a Map literal, its reply: \`@m = { "a" => 1 }\`, \`as\` typing it.
+  function mapLiteralBody() {
+    return { ...AST.reply(parseReplyFields(true)), tailValue: true };
+  }
+
   function parsePrimary() {
     // The value a `|>` pipes in, where splicePipedValue put it.
     if (peek().type === 'PIPED_VALUE') return take().value;
@@ -3434,6 +3522,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // Several bare params right of `=`: `add = a, b -> a + b`.
     if (bareFuncAllowed && tokens[pos - 1]?.type === 'EQUALS' && severalBareParamsAhead()) {
       return parseFunction();
+    }
+    if (mapLiteralAhead()) return parseMapLiteral();
+    // \`Map()\`, the empty Map.
+    if (peek().type === 'IDENT' && peek().value === 'Map' && !isKnownLocal('Map') && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN') {
+      const tok = take(); take(); take();
+      return { ...AST.mapLiteral([]), ...(tok.loc && { loc: tok.loc }) };
     }
     if (peek().type === 'LBRACE') {
       return parseFunction(); // no-arg function
@@ -3743,6 +3837,25 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           expect('RPAREN');
         }
         result = AST.listMethodExpr(cleanMethod, args, { bang: isBang });
+      } else if (result.type === 'Identifier' && result.name === 'Map' && !isBang && mapFunction(cleanMethod) && peek().type === 'LPAREN') {
+        const args = parseNamespaceArgs(`Map.${cleanMethod}`);
+        const [min, max] = MAP_METHODS.get(cleanMethod).arity;
+        if (args.length < min || args.length > max) throw new Error(`'Map.${cleanMethod}' takes ${min === max ? min : `${min} to ${max}`} arguments, got ${args.length}`);
+        result = AST.mapMethodExpr(cleanMethod, args);
+      } else if (result.type === 'RefRead' && refType(result.name)?.startsWith('Map') && mapFunction(cleanMethod)) {
+        // A \`*Map\` cell's function: the cell is its first arg; one that gives a new Map writes it
+        // back in its \`!\` form.
+        assertBangValidRef('Map', cleanMethod, isBang, MAP_METHODS);
+        const [min, max] = MAP_METHODS.get(cleanMethod).arity;
+        const args = [result];
+        if (min > 1) {
+          expect('LPAREN');
+          args.push(parseExpr());
+          while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
+          expect('RPAREN');
+        }
+        if (args.length < min || args.length > max) throw new Error(`'${result.name}.${cleanMethod}' takes ${min - 1 === max - 1 ? min - 1 : `${min - 1} to ${max - 1}`} arguments, got ${args.length - 1}`);
+        result = AST.mapMethodExpr(cleanMethod, args, { bang: isBang });
       } else if (result.type === 'RefRead' && refType(result.name) === 'Blob' && BLOB_METHODS.has(cleanMethod)) {
         assertBangValidRef('Blob', cleanMethod, isBang, BLOB_METHODS);
         const info = BLOB_METHODS.get(cleanMethod);
@@ -5514,6 +5627,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             consume(); // COMMA
             const rest = parseReplyFields(true);
             body.push(AST.reply([firstField, ...rest] ));
+          } else if (mapLiteralAhead()) {
+            // A Map literal, the body's value: \`@m = { "a" => 1 }\`.
+            const expr = parseExpr();
+            body.push(AST.implicitReturn(expr, isTypeAttestation() ? consumeTypeAttestation() : null));
           } else {
             throw new Error(`Unexpected token in function body: ${t} '${peek().value || ''}'`);
           }
@@ -5754,7 +5871,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return withHeaderReturn(AST.functionDecl('@' + op, params, linealMemberBody('@' + op), { overloadMode }), header);
       }
       // Delimited braced body: @op = (params) -> { body }
-      if (peek().type === 'LBRACE') {
+      if (mapLiteralAhead()) {
+        const body = [mapLiteralBody()];
+        return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);
+      }
+      if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
         consume(); // {
         const body = parseBody('RBRACE');
         skipNewlines();
@@ -6073,7 +6194,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   const shownBody = (t) => (t?.type === 'LBRACE' ? "'{'" : shownToken(t));
   // True for `-> once {`: the body's reads go out plain, whoever asked (onceBody).
   function arrowBeforeBrace(params) {
-    if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE') { take(); return false; }
+    if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE' && !mapLiteralAhead(pos + 1)) { take(); return false; }
     if (peek().type === '->' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1].value === 'once' && tokens[pos + 2]?.type === 'LBRACE') { take(); take(); return true; }
     // After params, a body follows its arrow and nothing else: not a brace, not the next lines.
     if (params && peek().type !== '->' && peek().type !== '-->') throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
@@ -6686,7 +6807,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           body = hashBareBody;
         } else if (peek().type === '-->') {
           body = linealMemberBody(op);
-        } else if (peek().type === 'LBRACE') {
+        } else if (mapLiteralAhead()) {
+          body = [mapLiteralBody()];
+        } else if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
           consume(); // {
           body = parseBody('RBRACE');
           skipNewlines();
@@ -6794,7 +6917,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const _valueTok = peek().type;
           const _isParensFnStart = _valueTok === 'LPAREN' && isParenFunctionStart(undefined, true);
           const _isBareFnStart = _valueTok === 'IDENT' && bareParamsAhead();
-          const _isFnStart = _valueTok === 'LBRACE' || _isParensFnStart || _isBareFnStart;
+          const _isFnStart = (_valueTok === 'LBRACE' && !mapLiteralAhead()) || _isParensFnStart || _isBareFnStart;
           if (!_isFnStart) {
             // Text joined with a live string is live (src/live_text.js).
             const value = liveJoin(parseExpr(), (n) => liveTextNames.has(n));
@@ -6872,7 +6995,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             body = bareFormBody;
           } else if (peek().type === '-->') {
             body = linealMemberBody(op);
-          } else if (peek().type === 'LBRACE') {
+          } else if (mapLiteralAhead()) {
+            body = [mapLiteralBody()];
+          } else if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
             consume(); // {
             body = parseBody('RBRACE');
             skipNewlines();

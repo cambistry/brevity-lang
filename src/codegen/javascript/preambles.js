@@ -1,6 +1,7 @@
 import { _bv_eq } from './runtime/equality.js';
 import { _bv_to_wire, _bv_type_name, _bv_from_wire, _bv_unwire_packed, _bv_unwire_reply, _bv_tags_of, _bv_sel, _bv_local_tokens, _bv_arm, _bv_cap_key, _bv_new_reply_addr, _bv_write_of, _bv_text_esc, _bv_text_unesc, _bv_text_map, _bv_scalar_map, _bv_message_map, _bv_is_list_tag, _bv_list_el, _bv_list_one, _bv_list_tags, _bv_list_tag, _bv_items, _bv_tagged, _bv_own_tags, _bv_out_args, _bv_op_tys, _bv_named_list, _bv_cell, _bv_is_cell, _bv_sorted, _bv_plain, _bv_lone_tag, _bv_one_slot, _bv_one_tagged, _bv_names_only, _bv_tuple_value, _bv_arg_tags, _bv_bad_arg_ty, _bv_wire_lists, _bv_call_op, _bv_call_msg, _bv_reply_of, _bv_args_of, _bv_re_of, _bv_bracketed, _bv_malformed, _bv_type_tuple, _bv_out, _bv_op_in, _bv_op_out, _bv_blob_b64, _bv_blob_unb64, _bv_b64_ok, _bv_bad_blob } from './runtime/wire.js';
 import { WIRE_TOKENS_PREAMBLE } from '../wire_tokens.js';
+import * as MAP_RUNTIME from './runtime/map.js';
 
 // Canonical structural equality. Source lives in runtime/equality.js so the
 // JS module is unit-testable; the preamble emission below is just the same
@@ -12,6 +13,8 @@ export const EQUALITY_PREAMBLE = _bv_eq.toString();
 // emitted per-program (see classes.js) and resolved here at call time. Don't
 // inline-edit — source of truth is runtime/wire.js.
 export const WIRE_PREAMBLE = [
+  // A Map's functions and its tags (runtime/map.js).
+  ...Object.values(MAP_RUNTIME).map(f => f.toString()),
   _bv_text_esc.toString(),
   _bv_text_unesc.toString(),
   _bv_text_map.toString(),
@@ -666,6 +669,7 @@ const _bvAsKind = (v) => {
   // (BvObject.wire, _bvFirst): a tuple, not a List.
   if (Array.isArray(v) && v._ty !== undefined) return undefined;
   if (Array.isArray(v) || _bv_is_cell(v)) return 'List';
+  if (_bv_is_map(v)) return 'Map';
   return undefined;
 };
 // A value's kind as an error names it: a tuple by what it is.
@@ -730,6 +734,11 @@ const _bvTyOf = (v, m) => {
   if (k === 'List') {
     const el = m.filter(e => e[0] !== 'List');
     return _bv_list_tag(_bv_items(v).map(x => _bvTyOf(x, el)));
+  }
+  // A Map's entries, each key and value tagged by its own kind (runtime/map.js).
+  if (k === 'Map') {
+    const each = m.filter(e => e[0] !== 'Map');
+    return _bv_map_tag(_bv_map_entries(v).map(([key, x]) => [_bvTyOf(key, each), _bvTyOf(x, each)]));
   }
   if (typeof v?.__type === 'string') return v.__type;
   // Of no kind and no tuple's slots: an actor held as itself (\`*\`).
@@ -1091,6 +1100,11 @@ function _matchTypes(types, named, positional, requiredPos, rest = false) {
       if (_bv_is_list_tag(actual) && _bv_list_el(expected) !== undefined && _bv_list_el(actual) === undefined) {
         return _bv_list_tags(actual, 0).every(a => memberOf(a, _bv_list_el(expected)));
       }
+      // A Map's tag, its entries' by position: each key and value a member of the Map type's.
+      if (_bv_is_map_tag(actual) && actual.length >= 3 && _bv_map_one(expected)) {
+        return (_bv_map_one(actual) ? [actual[2]] : actual[2]).every(p => memberOf(p[0], expected[2][0]) && memberOf(p[1], expected[2][1]));
+      }
+      if (_bv_is_map_tag(actual) && actual.length < 3) return true;
       return entriesOf(actual[2], expected[2]);
     }
     if (Array.isArray(expected) && !tagged(expected)) return entriesOf(actual, expected);

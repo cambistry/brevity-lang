@@ -3,7 +3,7 @@
 // AST holds for a type.
 //
 //   { k: 'name', path: ['Svc', 'Point'] }       `Svc::Point`; `['@Pub']` for `@Pub`
-//   { k: 'of', container: 'List', arg }         `List[Integer]`
+//   { k: 'of', container: 'List', args }        `List[Integer]`, `Map[Text, Integer]`
 //   { k: 'union', members: [node…] }            `A | B`, `A | null`
 //   { k: 'null' }                               the `null` of `A | null`
 //   { k: 'shape', fields: [{ name, type }] }    `(Text, n: Integer)`; name null if positional
@@ -18,7 +18,7 @@
 
 export const TT = {
   name: (path) => ({ k: 'name', path }),
-  of: (container, arg) => ({ k: 'of', container, arg }),
+  of: (container, args) => ({ k: 'of', container, args }),
   union: (a, b) => ({ k: 'union', members: [...(a.k === 'union' ? a.members : [a]), b] }),
   null: () => ({ k: 'null' }),
   shape: (fields) => ({ k: 'shape', fields }),
@@ -43,7 +43,7 @@ const side = (items) => {
 export function renderType(node) {
   switch (node.k) {
     case 'name': return node.path.join('::');
-    case 'of': return `${node.container}[${renderType(node.arg)}]`;
+    case 'of': return `${node.container}[${node.args.map(renderType).join(', ')}]`;
     case 'union': return node.members.map(renderType).join(' | ');
     case 'null': return 'null';
     case 'shape': return `(${side(node.fields)})`;

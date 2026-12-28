@@ -31,6 +31,24 @@ enum Value {
     // beside theirs (a subscription's, to its subscriber).
     Arg(Box<Value>, Box<Value>),
     Re(Box<Value>, Option<Box<Value>>),
+    // A Map (notes/map-and-collection-literals-2026-12-26.md): its entries by key, sorted. On the
+    // wire, its [k, v] pairs.
+    Map(Map<BvKey, Value>),
+}
+
+// A Map's key, an Integer or a Text: an Integer sorts before a Text, Integers by value, Texts by
+// their bytes, so by their code points.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum BvKey { Int(BigInt), Text(String) }
+impl BvKey {
+    fn of(v: &Value) -> BvKey {
+        match v {
+            Value::Int(n) => BvKey::Int(n.clone()),
+            Value::String(s) => BvKey::Text(s.clone()),
+            _ => panic!("a Map's key is a Text or an Integer"),
+        }
+    }
+    fn value(&self) -> Value { match self { BvKey::Int(n) => Value::Int(n.clone()), BvKey::Text(s) => Value::String(s.clone()) } }
 }
 
 static BV_NULL: Value = Value::Null;
@@ -68,6 +86,7 @@ impl Value {
             Value::Blob(b) => serde_json::Value::String(bv_base64_encode(b)),
             Value::Actor(s, _) | Value::Fn(s, _) => serde_json::Value::String(s.clone()),
             Value::Tuple(e, _) => e.to_wire(),
+            Value::Map(m) => serde_json::Value::Array(m.iter().map(|(k, x)| serde_json::Value::Array(vec![k.value().to_wire(), x.to_wire()])).collect()),
             Value::Arg(..) | Value::Re(..) => panic!("a call or reply held in the process, on the wire"),
         }
     }

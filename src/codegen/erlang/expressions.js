@@ -13,7 +13,7 @@ import { nameCounter } from '../../name_counters.js';
 import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
-import { isFn, fnReply, members, isList, listElement } from '../../type_enc.js';
+import { isFn, fnReply, members, isList, listElement, isMap } from '../../type_enc.js';
 import { typeText, typeTag, classNameOf, leadsWithList, classOfNullable, ownClassNamed, knownTy } from '../enc_names.js';
 import { _addr_join as joinAddress, _addr_quote as quoteToken } from '../wire_tokens.js';
 import { argForParam } from '../../call_args.js';
@@ -32,7 +32,7 @@ import { isFunctionValue, isOneValue, withoutNull } from '../../type_infer.js';
 import { heldTy, nameTy, isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
 import { isInstance } from '../../type_enc.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
-import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, dispatchMethod } from './method_tables.js';
+import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, ERL_MAP_METHODS, dispatchMethod } from './method_tables.js';
 import { genErlCatchStatement, genWhileStatement, erlFnReplay, erlHoleSubscribe, erlLiveSubscribe } from './statements.js';
 import { declaredBind } from '../../ast.js';
 
@@ -847,6 +847,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return erlGenLambdaArgLabel(ctx, expr, typeEnv, sCtx);
   }
 
+  // A Map literal: its entries, keyed by each key's value (brevity_map_new).
+  if (expr.type === 'MapLiteral') return `brevity_map_new([${expr.entries.map(e => `{${genExprScalar(ctx, e.key, typeEnv, sCtx)}, ${genExprScalar(ctx, e.value, typeEnv, sCtx)}}`).join(', ')}])`;
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return '[]';
     const elems = expr.elements.map(e => genExprScalar(ctx, e, typeEnv, sCtx));
@@ -969,6 +971,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   if (expr.type === 'GraphemeTextMethodExpr') {
     const s = genExpr(ctx, expr.args[0], typeEnv, sCtx);
     return dispatchMethod(ERL_GRAPHEME_METHODS, 'GraphemeText', expr, s, (i) => genExpr(ctx, expr.args[i], typeEnv, sCtx));
+  }
+  if (expr.type === 'MapMethodExpr') {
+    const [m, ...rest] = expr.args.map(a => genExprScalar(ctx, a, typeEnv, sCtx));
+    return ERL_MAP_METHODS[expr.method](m, ...rest);
   }
   if (expr.type === 'ListMethodExpr') {
     const s = genExpr(ctx, expr.args[0], typeEnv, sCtx);
@@ -2229,6 +2235,10 @@ function erlBinaryOp(ctx, expr, left, right) {
   if (expr.op === '/') return `bv_div(${left}, ${right})`;
   if (expr.op === '%') return `(${left} rem ${right})`;
   if (expr.op === '**') return `bv_pow(${left}, ${right})`;
+  // A Map by content: equal values under the same keys (brevity_eq).
+  const isMapOp = isMap(heldTy(expr.left)) || isMap(heldTy(expr.right));
+  if (isMapOp && expr.op === '===') return `brevity_eq(${left}, ${right})`;
+  if (isMapOp && expr.op === '!==') return `(not brevity_eq(${left}, ${right}))`;
   if (expr.op === '===') return `(${left} =:= ${right})`;
   if (expr.op === '!==') return `(${left} =/= ${right})`;
   if (expr.op === '<=') return `(${left} =< ${right})`;

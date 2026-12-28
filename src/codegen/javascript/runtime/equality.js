@@ -11,6 +11,7 @@
 //   • Decimal  — value-equal via cmp(). 1 == 1.0 == 1.00 even though the
 //                underlying { c, s } pairs differ.
 //   • List     — recursive structural over cons cells { head, tail }.
+//   • Map      — equal values under the same keys (a js Map).
 //   • Actor refs / unknown objects — identity (===) only. Two distinct actor
 //                refs that "happen to look alike" are NOT equal.
 //
@@ -34,6 +35,13 @@ export function _bv_eq(a, b) {
 
   // An actor held by its address: the same actor when the address is the same.
   if (a[Symbol.for('bv.addr')] === true && b[Symbol.for('bv.addr')] === true) return a.address === b.address;
+
+  // A Map: equal values under the same keys.
+  if (a instanceof Map || b instanceof Map) {
+    if (!(a instanceof Map && b instanceof Map) || a.size !== b.size) return false;
+    for (const [k, v] of a) if (!b.has(k) || !_bv_eq(v, b.get(k))) return false;
+    return true;
+  }
 
   // Blob: its bytes, compared byte by byte.
   const aBlob = a instanceof Uint8Array, bBlob = b instanceof Uint8Array;

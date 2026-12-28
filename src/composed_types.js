@@ -27,6 +27,18 @@ function composes(e) {
     const ts = [...new Map(items.map(x => x?.ty).filter(t => t !== undefined && t !== null).map(t => [key(t), t])).values()];
     return ts.length > 1 && !covered(ts);
   }
+  // A Map's literal composes its key's type, or its value's, as a List's does its element's; a
+  // put that doesn't fit, as a List's does.
+  if (e.type === 'MapLiteral') {
+    const entries = e.entries || [];
+    if (entries.some(x => composes(x.key) || composes(x.value))) return true;
+    const distinct = (ts) => [...new Map(ts.filter(t => t !== undefined && t !== null).map(t => [key(t), t])).values()];
+    return [entries.map(x => x.key?.ty), entries.map(x => x.value?.ty)].some(ts => { const d = distinct(ts); return d.length > 1 && !covered(d); });
+  }
+  if (e.type === 'MapMethodExpr' && e.method === 'put') {
+    if (composes(e.args?.[0])) return true;
+    return e.ty !== undefined && e.args?.[0]?.ty !== undefined && e.args[0].ty[2]?.length > 0 && key(e.ty) !== key(e.args[0].ty);
+  }
   if (e.type === 'ListMethodExpr' && LIST_METHODS.get(e.method)?.returns === 'List') {
     if (composes(e.args?.[0])) return true;
     return PUT_METHODS.has(e.method) && e.ty !== undefined && e.args?.[0]?.ty !== undefined && key(e.ty) !== key(e.args[0].ty);

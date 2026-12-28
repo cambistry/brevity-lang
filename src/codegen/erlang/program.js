@@ -2722,6 +2722,18 @@ bv_unwire_slot(Tag, V) when is_binary(Tag) ->
     end;
 bv_unwire_slot(_, V) -> V.
 bv_unwire_reply(Re, Ty) when is_binary(Ty) -> bv_unwire_slot(Ty, Re);
+%% A Map, its pairs each key and value by its entry's tag, as the program holds it.
+bv_unwire_reply({bv_map, _} = Re, _) -> Re;
+bv_unwire_reply(Re, [<<"%t">>, <<"Map">> | _] = T) ->
+    case bv_map_pairs_(T, Re) of
+        undefined -> Re;
+        Ps_ ->
+            case bv_map_tags_(T, length(Ps_)) of
+                Tags_ when length(Tags_) =:= length(Ps_) ->
+                    {bv_map, maps:from_list(lists:zipwith(fun([K_, X_], [KT_, XT_]) -> {bv_unwire_slot(KT_, K_), bv_unwire_slot(XT_, X_)} end, Ps_, Tags_))};
+                _ -> Re
+            end
+    end;
 %% A List, its elements by their tag; another value's own form, as it is.
 bv_unwire_reply(Re, [<<"%t">>, <<"List">>, _] = T) when is_list(Re) ->
     case bv_list_el_(T) of

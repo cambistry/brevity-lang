@@ -1,8 +1,7 @@
 # Map, and how a collection literal is typed (2026-12-26)
 
 The user, 2026-12-24 to 2026-12-26, a design conversation begun from the block on
-`a-tuple-is-refused-as-a-slot-s-value` (the HTML document's `data:` holds a tuple in a slot). Not
-implemented.
+`a-tuple-is-refused-as-a-slot-s-value` (the HTML document's `data:` holds a tuple in a slot).
 
 Supersedes:
 - `vocabulary-refactor-2026-05-15.md` §6, where it says how a key is matched: by a canonical
@@ -112,7 +111,9 @@ On a value, a `!` function is the writing form of the one that returns a new val
 - `m.put(k, v)` and `m.remove(k)` return a new Map; `m.put!(k, v)` and `m.remove!(k)` write a
   `*Map`. Not `set`: `set` is a keyword and a keyword entry, and `<-` sets a cell.
 - Two Maps are `==` when they hold equal values under the same keys.
-- **Iterated sorted by key.** Insertion order means nothing.
+- **Iterated sorted by key.** Insertion order means nothing. Decided in building it, for the
+  user to confirm: an Integer key sorts before a Text key, Integers by value, Texts by their code
+  points (their UTF-8 bytes' order, the same on every target).
 
 ## On the wire
 
@@ -124,6 +125,15 @@ re: [["a", 1], ["b", true]], ty: ["%t", "Map", [["Text", "Integer"], ["Text", "B
 ```
 
 No tag on the value side: `%map` would mean nothing in a `re` or an `op`.
+
+As a List's elements are, one entry is its pair alone, its tag that entry's; an empty Map is `[]`,
+its tag `["%t", "Map"]`. A Map's type, as a declared slot writes it, is the same form,
+`["%t", "Map", [K, V]]`, each entry a `(K, V)`; a Map read off the wire takes either.
+
+```
+re: ["a", 1], ty: ["%t", "Map", ["Text", "Integer"]]
+re: [], ty: ["%t", "Map"]
+```
 
 ## Keys
 

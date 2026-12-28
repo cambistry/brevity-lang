@@ -256,3 +256,16 @@ export function dispatchMethod(table, typeName, expr, subject, genArg) {
   if (!handler) throw new Error(`Unknown ${typeName} method: ${expr.method}`);
   return handler({ s: subject, expr, genArg });
 }
+
+// A Map's functions (src/map_methods.js), on the js Map that holds it (runtime/map.js): each
+// given its args' code, the Map's first.
+export const JS_MAP_METHODS = {
+  'size':   (m) => `BigInt(${m}.size)`,
+  'empty?': (m) => `(${m}.size === 0)`,
+  'has?':   (m, k) => `${m}.has(${k})`,
+  'keys':   (m) => `_List.from(_bv_map_entries(${m}).map(p => p[0]))`,
+  'values': (m) => `_List.from(_bv_map_entries(${m}).map(p => p[1]))`,
+  'get':    (m, k) => `_bv_map_get(${m}, ${k})`,
+  'put':    (m, k, v) => `_bv_map_put(${m}, ${k}, ${v})`,
+  'remove': (m, k) => `_bv_map_remove(${m}, ${k})`,
+};

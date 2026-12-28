@@ -1488,6 +1488,7 @@ ${inInstanceClasses.map(lc => `            ${JSON.stringify(lc)} => self.${lc}_i
                 Value::Int(_) | Value::Dec(_) | Value::Float(_) => bv_as_kind(v),
                 Value::String(_) => "Text".to_string(),
                 Value::Array(_) => "List".to_string(),
+                Value::Map(_) => "Map".to_string(),
                 Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or_default().to_string(),
                 Value::Blob(_) | Value::Actor(..) | Value::Fn(..) | Value::Arg(..) | Value::Re(..) | Value::Tuple(..) => unreachable!(),
             })
@@ -3053,6 +3054,7 @@ fn bv_as_kind(v: &Value) -> String {
         Value::Dec(_) => "Decimal".to_string(),
         Value::Float(_) => "Float".to_string(),
         Value::Array(_) => "List".to_string(),
+        Value::Map(_) => "Map".to_string(),
         Value::Object(m) => m.get("__type").and_then(|t| t.as_str()).unwrap_or_default().to_string(),
         Value::Blob(_) | Value::Actor(..) => "*".to_string(),
         Value::Fn(..) => "Function".to_string(),
@@ -3713,7 +3715,21 @@ fn bv_from_wire(tag: &str, payload: &Value, fields: &[&str]) -> Value {
     }
     // A field the sender omitted takes its default.
     for (f, v) in bv_type_dflt(name) { out.entry(f.to_string()).or_insert(v); }
+    // A field whose type holds a Map, as the program holds it: its pairs, its entries.
+    if let Some(Value::Array(tys)) = bv_type_tys(name) {
+        for (f, t) in fields.iter().zip(tys.iter()) {
+            if bv_holds_map(t) { if let Some(v) = out.get(*f).cloned() { out.insert(f.to_string(), bv_untagged(&v, t)); } }
+        }
+    }
     Value::Object(out)
+}
+// Whether a type holds a Map: is one, or a List of one, or a union or a shape with one.
+fn bv_holds_map(t: &Value) -> bool {
+    match t {
+        Value::Array(a) => bv_is_map_tag(t) || a.iter().any(bv_holds_map),
+        Value::Object(o) => o.values().any(bv_holds_map),
+        _ => false,
+    }
 }
 impl BvStr for Value {
     fn bv_str(&self) -> String {
@@ -3829,6 +3845,12 @@ fn bv_eq(a: &Value, b: &Value) -> bool {
         if aa.len() != bb.len() { return false; }
         return aa.iter().zip(bb.iter()).all(|(x, y)| bv_eq(x, y));
     }
+    // A Map: equal values under the same keys.
+    match (a, b) {
+        (Value::Map(x), Value::Map(y)) => return x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| bv_eq(v, w))),
+        (Value::Map(_), _) | (_, Value::Map(_)) => return false,
+        _ => {}
+    }
     if a.is_number() && b.is_number() {
         let da = BvDecimal::from_value(a);
         let db = BvDecimal::from_value(b);
@@ -3850,6 +3872,19 @@ fn bv_cmp(a: &Value, b: &Value) -> std::cmp::Ordering {
     Ordering::Equal
 }
 
+// A Map's functions (src/map_methods.js), each on the Value::Map it is given. One that gives a Map
+// gives a new one.
+fn bv_map_of(v: &Value) -> &Map<BvKey, Value> {
+    match v { Value::Map(m) => m, _ => panic!("a Map's function given no Map") }
+}
+fn bv_map_size(v: &Value) -> BigInt { BigInt::from(bv_map_of(v).len()) }
+fn bv_map_empty(v: &Value) -> bool { bv_map_of(v).is_empty() }
+fn bv_map_has(v: &Value, k: &Value) -> bool { bv_map_of(v).contains_key(&BvKey::of(k)) }
+fn bv_map_keys(v: &Value) -> Value { Value::Array(bv_map_of(v).keys().map(|k| k.value()).collect()) }
+fn bv_map_values(v: &Value) -> Value { Value::Array(bv_map_of(v).values().cloned().collect()) }
+fn bv_map_get(v: &Value, k: &Value) -> Value { bv_map_of(v).get(&BvKey::of(k)).cloned().unwrap_or(Value::Null) }
+fn bv_map_put(v: &Value, k: &Value, x: Value) -> Value { let mut m = bv_map_of(v).clone(); m.insert(BvKey::of(k), x); Value::Map(m) }
+fn bv_map_remove(v: &Value, k: &Value) -> Value { let mut m = bv_map_of(v).clone(); m.remove(&BvKey::of(k)); Value::Map(m) }
 fn bv_list_size(v: &Value) -> BigInt {
     BigInt::from(v.as_array().map_or(0, |a| a.len()))
 }

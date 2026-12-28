@@ -7,6 +7,7 @@ LLM orientation: this directory tests scalar and aggregate runtime behavior. Use
 - `Integer`, `Decimal`, `Float`, `Text`, `Boolean`, and `null`.
 - `Blob` and blob methods.
 - `List` construction, validation, methods, prepending, and empty-list behavior.
+- `Map` literals, their functions, order, equality and wire form ([`map_methods.md`](map_methods.md)).
 - Tuples: rest binding, destructuring, indexing, and literals.
 - Text interpolation and grapheme-aware text behavior.
 - Fenced text ([`fenced_text.test.js`](fenced_text.test.js)) and live text ([`live_text.test.js`](live_text.test.js), [`live_text_values.test.js`](live_text_values.test.js), [`live_text_cells.test.js`](live_text_cells.test.js)), below.

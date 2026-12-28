@@ -29,7 +29,7 @@ const KNOWN = new Set([
   'BoolLiteral', 'NullLiteral', 'BinaryExpr', 'AsExpr', 'IfExpr', 'IfBranch',
   'Assign', 'RefDecl', 'StateAssign', 'SetStatement', 'Reply', 'ImplicitReturn',
   'Return', 'SilentTerminator', 'ExprStatement', 'WhileStatement', 'FunctionCallExpr',
-  'ListLiteral', 'ListMethodExpr', 'TextMethodExpr', 'MathMethodExpr', 'InterpolatedString',
+  'ListLiteral', 'ListMethodExpr', 'MapLiteral', 'MapMethodExpr', 'TextMethodExpr', 'MathMethodExpr', 'InterpolatedString',
   'SizeExpr', 'IndexExpr', 'CellNotify', 'FnReplay',
 ]);
 

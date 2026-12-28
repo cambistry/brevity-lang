@@ -11,9 +11,10 @@ import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf } from './codegen/fn_signature.js';
 import { fnSignatureForm, fnValueForm } from './fn_forms.js';
 import { replyShapes } from './type_enc.js';
-import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, ofAnything, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
+import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, isMap, mapKey, mapValue, ofAnything, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _addr_split as splitAddress, _addr_quote as quoteToken } from './codegen/wire_tokens.js';
 import { refuseComposedAtRest } from './composed_types.js';
+import { checkMaps } from './map_checks.js';
 import { inferType, markFunctionValues, PUT_METHODS, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, isDataType } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads, shownExpr } from './type_value_reads.js';
@@ -2076,6 +2077,7 @@ function validateProgram(ast, options = {}) {
   checkDecimalTermination(ast);
   // ── List method element-type compat ────────────────────────────────────
   checkListMethodArgs(ast);
+  checkMaps(ast);
   refuseComposedAtRest(ast);
   checkTextArgsAndOperands(ast);
   // ── Type declarations: canonical declaration site per file ─────────────
@@ -3337,7 +3339,7 @@ function checkTypeDestructure(ast) {
         const apart = s.pattern.length > 1 ? `, '${names} = ${src}'` : '';
         throw new Error(`'...${src}' takes a type's value apart, and ${e?.type === 'Identifier' ? `'${src}'` : 'this'} is a tuple: a destructure takes it apart as it is${apart}`);
       }
-      if (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held)) {
+      if (isBuiltInValue(held)) {
         const src = s.source?.type === 'Identifier' ? s.source.name : '…';
         const shownHeld = show(held);
         throw new Error(`'...${src}' reads a value's fields, and ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has none`);
@@ -4596,6 +4598,11 @@ function inferLiteralTypeEnc(expr) {
   }
 }
 
+// A value of a built-in scalar, a List or a Map: no actor, its functions read as the parser reads
+// them (\`Text.split(t, …)\`, \`Map.put(m, …)\`, a cell's forms), and no fields.
+const BUILT_IN_SCALARS = new Set(['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob']);
+const isBuiltInValue = (t) => isList(t) || isMap(t) || BUILT_IN_SCALARS.has(t);
+
 // Best-effort type of an expression given the current scope's type env (\`env\`, encoded types; a
 // name bound to a construction is of its class). Unknown when ambiguous — callers skip rather
 // than false-positive.
@@ -4611,6 +4618,9 @@ function inferExpressionTypeEnc(expr, actorNameSet) {
   if (expr.type === 'AsClause') return expr.targetTypeEnc;
   // A list literal: the types its elements are, as the typer types it. Empty, unknown.
   if (expr.type === 'ListLiteral') return expr.elements?.length ? inferType(expr) : undefined;
+  // A Map literal: its keys' and values' types, as the typer types it. Empty, unknown: its slot
+  // types it.
+  if (expr.type === 'MapLiteral') return expr.entries?.length ? inferType(expr) : undefined;
   return undefined;
 }
 
@@ -4664,11 +4674,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   };
   const checkMethodCall = (call) => {
     const obj = call.object;
-    // Any other receiver (\`(2).total()\`, a call's reply): a value of a built-in scalar or a
-    // List has no method left to call, as for a name below.
+    // Any other receiver (\`(2).total()\`, a call's reply): a built-in value has no method left
+    // to call, as for a name below.
     if (obj?.type !== 'Identifier' && obj?.type !== 'RefRead') {
       const held = obj ? inferType(obj) : undefined;
-      if (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held)) {
+      if (isBuiltInValue(held)) {
         const shownHeld = show(held);
         throw new Error(`'(…).${call.method}(…)': ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has no method '${call.method}'`);
       }
@@ -4676,11 +4686,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     }
     const objName = obj.name;
     if (dependencyNames?.has(objName)) return;
-    // A value of a built-in scalar or a List is no actor: its methods are taken as the
-    // parser reads them (`Text.split(t, …)`, `List.map(xs, …)`, a cell's bang forms), so a
-    // call left on one names a method it hasn't, and would be sent to it.
+    // A built-in value is no actor (isBuiltInValue): a call left on one names a method it
+    // hasn't, and would be sent to it.
     const held = nameTyOf(obj);
-    if (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held)) {
+    if (isBuiltInValue(held)) {
       const shownHeld = show(held);
       throw new Error(`'${objName}.${call.method}(…)': ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has no method '${call.method}'`);
     }
@@ -4877,7 +4886,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // declared type or a class isn't judged here: a presentation or an under-destructure may read
   // it as another type, and instances are checkInstanceFits'.
   const declaredTypes = new Map((run.ast?.types || []).map(t => [`:${t.name}`, t]));
-  const isPlain = (m) => m === 'Anything' || comparable(m) || (isUnion(m) && encMembers(m).every(isPlain)) || (isList(m) && isPlain(listElement(m)));
+  const isPlain = (m) => m === 'Anything' || comparable(m) || (isUnion(m) && encMembers(m).every(isPlain)) || (isList(m) && isPlain(listElement(m)))
+    || (isMap(m) && (!m[2]?.length || (isPlain(mapKey(m)) && isPlain(mapValue(m)))));
   // `literal`: the value's node, when it's a literal (src/assignable.js).
   const fits = (m, d, literal) => {
     if (d === undefined || d === 'Anything' || m === 'Anything' || m === d) return true;
@@ -4887,6 +4897,8 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (isUnion(d)) return encMembers(d).some(x => fits(m, x, literal));
     if (comparable(d)) return assignable(m, d, { literal }) === true;
     if (isList(d)) return isList(m) && fits(listElement(m), listElement(d), null);
+    // A Map: its keys and its values each; an empty one (\`{}\`) any Map.
+    if (isMap(d)) return isMap(m) && (!m[2]?.length || (fits(mapKey(m), mapKey(d), null) && fits(mapValue(m), mapValue(d), null)));
     const decl = declaredTypes.get(d);
     if (!decl) return true;
     const fields = decl.fields || [];
@@ -5482,11 +5494,11 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (s.type === 'DestructureAssign') checkNamedReturns(s.pattern, callShape.label, callShape.shape);
       else checkPositionalReturn(s, callShape.label, callShape.shape);
     }
-    // A value of a built-in scalar or a List has no fields: a named item names one it hasn't.
+    // A value of a built-in scalar, a List or a Map has no fields: a named item names one it hasn't.
     if (s.type === 'DestructureAssign') {
       const held = inferType(s.source);
       const item = s.pattern.find(it => !it.discard && (it.named || it.key !== undefined));
-      if (item && (isList(held) || ['Integer', 'Text', 'Decimal', 'Float', 'Boolean', 'Blob'].includes(held))) {
+      if (item && (isBuiltInValue(held))) {
         const shownHeld = show(held);
         const key = item.key ?? item.name;
         throw new Error(`'${key}': ${/^[AEIOU]/.test(shownHeld) ? 'an' : 'a'} ${shownHeld} has no field '${key}' to destructure`);

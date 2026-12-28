@@ -924,3 +924,4 @@ fix-setting-an-element-s-inner-html-fails
 a-list-of-elements-should-be-a-template-s-children
 the-browser-serves-http-as-a-host-service
 the-lowered-tree-names-each-call-s-kind
+map-type-package

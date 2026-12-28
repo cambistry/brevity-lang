@@ -31,19 +31,23 @@ describe('an empty body', () => {
   });
 });
 
-describe("empty braces are no function's body and no value — compile errors", () => {
-  const refusal = "Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...'";
+// `{}` is the empty Map, everywhere (notes/map-and-collection-literals-2026-12-26.md, "Braces"):
+// as a body it is that body's value, so a silent function's is a value nothing uses, and with no
+// type where it stands it is refused as an untyped `[]` is.
+describe("empty braces are the empty Map, no function's body — compile errors", () => {
+  const untypedReply = "An empty Map replied with no declared reply has no key or value type: declare the reply, or write '{} as Map[K, V]'";
+  const untypedBind = "An empty Map bound with no written type has no key or value type: write it, 'm Map[K, V] = {}'";
 
   it("a replying function's", () => {
-    expect(() => compileTree('@f = () -> { }')).toThrow(refusal);
+    expect(() => compileTree('@f = () -> { }')).toThrow(untypedReply);
   });
 
   it("a silent function's", () => {
-    expect(() => compileTree('@notify. = (msg: Text) -> {}')).toThrow(refusal);
+    expect(() => compileTree('@notify. = (msg: Text) -> {}')).toThrow("'{}' is a value, and nothing uses it: bind it, return it, or remove it");
   });
 
   it("a function's with no params", () => {
-    expect(() => compileTree('fire. = {}')).toThrow(refusal);
+    expect(() => compileTree('fire. = {}')).toThrow(untypedBind);
   });
 
   it("a lambda's", () => {
@@ -52,7 +56,7 @@ describe("empty braces are no function's body and no value — compile errors", 
         fn = () -> {}
         return v: 1
       end @go
-    `)).toThrow(refusal);
+    `)).toThrow(untypedReply);
   });
 
   it('braces holding only blank lines and a comment', () => {
@@ -61,7 +65,7 @@ describe("empty braces are no function's body and no value — compile errors", 
 
         \ nothing yet
       }
-    `)).toThrow(refusal);
+    `)).toThrow(untypedReply);
   });
 
   it('braces as a value', () => {
@@ -70,7 +74,7 @@ describe("empty braces are no function's body and no value — compile errors", 
         x = {}
         return v: 1
       end @go
-    `)).toThrow(refusal);
+    `)).toThrow(untypedBind);
   });
 });
 

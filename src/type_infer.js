@@ -5,8 +5,9 @@
 
 import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_methods.js';
 import { LIST_METHODS } from './list_methods.js';
+import { MAP_METHODS } from './map_methods.js';
 import { MATH_METHODS } from './math_methods.js';
-import { isDataType, isUnion, listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance } from './type_enc.js';
+import { isDataType, isUnion, listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance, isMap, mapOf, mapKey, mapValue } from './type_enc.js';
 import { assignable } from './assignable.js';
 import { heldTy, isShapeEnc, typedTy, slotTy } from './shape_holds.js';
 import { declaredBind } from './ast.js';
@@ -175,6 +176,30 @@ export function composedList(list, puts) {
   return listOf(joinedType([el, ...misfits]));
 }
 
+// A Map holding nothing (\`{}\`, \`Map()\`) before a slot types it.
+export const EMPTY_MAP = intern(genericOf('Map', []));
+// A Map literal's type: its keys' types joined, and its values'; empty, none.
+export function mapLiteralType(keys, values) {
+  if (!keys.length) return EMPTY_MAP;
+  if (!keys.every(known) || !values.every(known)) return undefined;
+  return mapOf(joinedType(keys), joinedType(values));
+}
+// A Map with a key and a value put in it: the Map as it is when both fit, else one composed of
+// both, in transit, as a List's is (composedList).
+export function composedMap(map, key, value) {
+  if (!isMap(map) || !map[2]?.length) return known(key) && known(value) ? mapOf(key, value) : map;
+  const fit = (t, held) => !known(t) || held === 'Anything' || typesCompatible(t, held);
+  const [k, v] = [mapKey(map), mapValue(map)];
+  if (fit(key, k) && fit(value, v)) return map;
+  return mapOf(fit(key, k) ? k : joinedType([k, key]), fit(value, v) ? v : joinedType([v, value]));
+}
+// A Map's value under a key, or null when it holds none.
+export const nullableValue = (map) => {
+  const v = mapValue(map);
+  if (v === 'Anything' || members(v).includes(null)) return v;
+  return intern(unionOf([...members(v), null]));
+};
+
 function promoteNumeric(a, b) {
   if (a === b) return a;
   if (a === 'Float' || b === 'Float') return 'Float';
@@ -256,6 +281,11 @@ function byRules(expr, env) {
     const ts = expr.elements.map(x => inferType(x?.expr ?? x, env));
     if (!ts.every(known)) return ANY_LIST;
     return listOf(joinedType(ts));
+  }
+
+  if (expr.type === 'MapLiteral') {
+    if (known(expr.ty)) return expr.ty;
+    return mapLiteralType((expr.entries || []).map(e => inferType(e.key, env)), (expr.entries || []).map(e => inferType(e.value, env)));
   }
 
   if ((expr.type === 'Identifier' || expr.type === 'RefRead') && env?.has(expr.name)) return env.get(expr.name);
@@ -380,6 +410,17 @@ export function typeByRules(expr, how) {
   if (expr.type === 'IndexExpr' && expr.expr !== undefined) {
     const recv = typeOf(expr.object);
     if (isList(recv)) return nullableElement(recv);
+  }
+  if (expr.type === 'MapMethodExpr') {
+    const recv = typeOf(expr.args[0]);
+    switch (MAP_METHODS.get(expr.method)?.returns) {
+      case 'Integer': case 'Boolean': return MAP_METHODS.get(expr.method).returns;
+      case 'Keys': return isMap(recv) ? listOf(mapKey(recv)) : undefined;
+      case 'Values': return isMap(recv) ? listOf(mapValue(recv)) : undefined;
+      case 'Value': return isMap(recv) ? nullableValue(recv) : undefined;
+      case 'Map': return expr.method === 'put' ? composedMap(recv, typeOf(expr.args[1]), typeOf(expr.args[2])) : recv;
+      default: return undefined;
+    }
   }
   const registry = METHOD_REGISTRY[expr.type];
   const meta = registry?.get(expr.method);

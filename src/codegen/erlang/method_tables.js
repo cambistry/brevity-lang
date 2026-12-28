@@ -261,3 +261,16 @@ export function dispatchMethod(table, typeName, expr, subject, genArg) {
   if (!handler) throw new Error(`Unknown ${typeName} method: ${expr.method}`);
   return handler({ s: subject, expr, genArg });
 }
+
+// A Map's functions (src/map_methods.js), on the {bv_map, M} that holds it (preambles.js): each
+// given its args' code, the Map's first.
+export const ERL_MAP_METHODS = {
+  'size':   (m) => `brevity_map_size(${m})`,
+  'empty?': (m) => `brevity_map_empty(${m})`,
+  'has?':   (m, k) => `brevity_map_has(${m}, ${k})`,
+  'keys':   (m) => `brevity_map_keys(${m})`,
+  'values': (m) => `brevity_map_values(${m})`,
+  'get':    (m, k) => `brevity_map_get(${m}, ${k})`,
+  'put':    (m, k, v) => `brevity_map_put(${m}, ${k}, ${v})`,
+  'remove': (m, k) => `brevity_map_remove(${m}, ${k})`,
+};

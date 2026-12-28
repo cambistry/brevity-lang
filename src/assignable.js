@@ -10,7 +10,7 @@
 //   supertypes  a class instance's type to its ancestors' types
 //   remoteName  a type to the name a remote's document gives it, or null
 
-import { isUnion, members, isList, listElement, isInstance, intern, unionOf, isFn, fnSignatures, isNamedEntries, hasRun, isRun, runType } from './type_enc.js';
+import { isUnion, members, isList, listElement, isInstance, intern, unionOf, isFn, fnSignatures, isNamedEntries, hasRun, isRun, runType, isMap, mapKey, mapValue, genericParams } from './type_enc.js';
 import { isShapeEnc } from './shape_holds.js';
 
 // What a literal's own type is, and the wider types that take it: an Integer literal a Decimal or
@@ -83,6 +83,13 @@ export function assignable(from, to, opts = {}) {
   // A List takes a List whose elements fit; a bare `List` (a document's) takes any List.
   if (isList(from) && (to === 'List' || isList(to))) {
     return to === 'List' || assignable(listElement(from), listElement(to), { ...opts, literal: null }) === true;
+  }
+  // A Map takes a Map whose keys and values fit; an empty one (\`{}\`, before a slot types it) fits
+  // any (notes/map-and-collection-literals-2026-12-26.md).
+  if (isMap(from) && isMap(to)) {
+    if (!genericParams(from)?.length) return true;
+    const fits = (g, w) => assignable(g, w, { ...opts, literal: null }) === true;
+    return fits(mapKey(from), mapKey(to)) && fits(mapValue(from), mapValue(to));
   }
   // Slots wanted with a run among them (\`[['%many', T]]\`, a document's \`data\`): a tuple whose
   // slots fit, each past the fixed ones a T.

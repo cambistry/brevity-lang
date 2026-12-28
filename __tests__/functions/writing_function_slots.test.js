@@ -33,9 +33,24 @@ describe('a lambda in a slot of a writing function type', () => {
       return f!()
     }
     @fileBound! = { return fileBound!() }
+    @localCell! = {
+      g *() => (Integer) = () -> {
+        c <- c + 1
+        return c
+      }
+      return g()
+    }
+    setVia! = (n Integer) -> {
+      g *() => (Integer) = () -> {
+        c <- n
+        return c
+      }
+      return g()
+    }
+    @setVia! = { return setVia!(40) }
   `;
 
-  it('called through a cell, writing and reading, the cell set again, and bound typed, in a body and at file level', async () => {
+  it('called through a cell, writing and reading, the cell set again, bound typed, in a body and at file level, and a cell opening a block', async () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'called!', fr: 'c' } },
       { output: { id: '1', re: [10, 20, 2], ty: ['Integer', 'Integer', 'Integer'], to: 'c' } },
@@ -47,6 +62,10 @@ describe('a lambda in a slot of a writing function type', () => {
       { output: { id: '4', re: 5, ty: 'Integer', to: 'c' } },
       { input: { id: '5', op: 'fileBound!', fr: 'c' } },
       { output: { id: '5', re: 6, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: 'localCell!', fr: 'c' } },
+      { output: { id: '6', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '7', op: 'setVia!', fr: 'c' } },
+      { output: { id: '7', re: 40, ty: 'Integer', to: 'c' } },
     );
   });
 });

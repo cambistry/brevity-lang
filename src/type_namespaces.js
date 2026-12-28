@@ -18,7 +18,7 @@
 import { ownCallType } from './call_types.js';
 import { nameCounter } from './name_counters.js';
 import { returnShapes, withTailReply } from './return_shapes.js';
-import { isFn, isList, ownNames, unionOf } from './type_enc.js';
+import { isFn, isList, isMap, ownNames, unionOf } from './type_enc.js';
 import { inferType } from './type_infer.js';
 import { typeShown } from './type_shown.js';
 import { entryWrite } from './entry_grants.js';
@@ -711,6 +711,11 @@ export function lowerTypeNamespaces(program) {
         if (isList(enc)) {
           if (n.expr === undefined && n.index === null) throw new Error(`'${shownSubscript(n)}': a List's '[]' takes an Integer index`);
           replace(n, { type: 'ListMethodExpr', method: 'at', args: [recv, key] });
+          return;
+        }
+        // A Map's value under the key, or null (notes/map-and-collection-literals-2026-12-26.md).
+        if (isMap(enc)) {
+          replace(n, { type: 'MapMethodExpr', method: 'get', args: [recv, key] });
           return;
         }
         const t = enc !== undefined ? declared.get(enc) : undefined;

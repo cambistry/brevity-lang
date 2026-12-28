@@ -155,6 +155,10 @@ export const nullLiteral = () =>
 export const listLiteral = (elements) =>
   ({ type: 'ListLiteral', elements });
 
+// \`{ k => v, … }\`, its entries \`{ key, value }\` in the order written; \`{}\` has none.
+export const mapLiteral = (entries) =>
+  ({ type: 'MapLiteral', entries });
+
 export const binaryExpr = (op, left, right) =>
   ({ type: 'BinaryExpr', op, left, right });
 
@@ -203,6 +207,9 @@ export const graphemeTextMethodExpr = (method, args, { bang = false } = {}) =>
 
 export const listMethodExpr = (method, args, { bang = false } = {}) =>
   ({ type: 'ListMethodExpr', method, args, ...(bang && { bang }) });
+
+export const mapMethodExpr = (method, args, { bang = false } = {}) =>
+  ({ type: 'MapMethodExpr', method, args, ...(bang && { bang }) });
 
 export const mathMethodExpr = (method, args) =>
   ({ type: 'MathMethodExpr', method, args });

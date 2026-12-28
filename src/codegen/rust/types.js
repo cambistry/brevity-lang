@@ -63,6 +63,12 @@ fn tag_fits(tag: &Value, expected: &Value) -> bool {
         Value::Array(es) => match es.get(0).and_then(|h| h.as_str()) {
             Some("%or") => es[1..].iter().any(|m| tag_fits(tag, m)),
             Some("%t") => match tag.as_array() {
+                // A Map's tag, its entries' by position: each key and value fits the Map type's.
+                Some(ts) if bv_is_map_tag(tag) && bv_is_map_tag(expected) && bv_map_one(expected) => {
+                    let (ek, ev) = (&es[2][0], &es[2][1]);
+                    let entries: Vec<Value> = if ts.len() < 3 { Vec::new() } else if bv_map_one(tag) { vec![ts[2].clone()] } else { ts[2].as_array().cloned().unwrap_or_default() };
+                    entries.iter().all(|p| tag_fits(&p[0], ek) && tag_fits(&p[1], ev))
+                }
                 // A List's tag, its elements' by position: each fits the List type's element type.
                 Some(_) if bv_is_list_tag(tag) && bv_list_el(tag).is_none() && bv_is_list_tag(expected) => match bv_list_el(expected) {
                     Some(el) => bv_list_tags(tag).iter().all(|a| tag_fits(a, el)),
@@ -506,6 +512,18 @@ fn bv_tag_map(v: &Value, tag: &Value, f: &dyn Fn(&str, &Value) -> Option<Value>)
     if let Value::String(s) = v { if let Some(x) = f(s, tag) { return x; } }
     match (v, tag) {
         (Value::Null, _) => Value::Null,
+        // A Map: each key and value by its entry's tag, held or in its wire form.
+        (_, _) if bv_is_map_tag(tag) => {
+            let Some(ps) = bv_map_pairs(tag, v) else { return v.clone() };
+            let tags = bv_map_tags(tag, ps.len());
+            if tags.len() != ps.len() { return v.clone(); }
+            let mut out: Vec<Value> = ps.iter().zip(&tags).map(|(p, pt)| Value::Array(vec![bv_tag_map(&p[0], &pt[0], f), bv_tag_map(&p[1], &pt[1], f)])).collect();
+            match v {
+                Value::Map(_) => bv_map_new(out.into_iter().map(|p| (p[0].clone(), p[1].clone())).collect()),
+                Value::Array(a) if a.len() == out.len() && a.iter().all(|p| p.is_array()) => Value::Array(out),
+                _ => out.remove(0),
+            }
+        }
         // A List's tag: its elements' by position (a List of one is that element, or one item as
         // the program holds it), or a List type's, each element an el.
         (_, _) if bv_is_list_tag(tag) => match bv_list_el(tag) {
@@ -593,6 +611,48 @@ fn bv_list_tags(t: &Value) -> Vec<Value> {
 fn bv_list_tag(mut tags: Vec<Value>) -> Value {
     match tags.len() { 0 => json!(["%t", "List"]), 1 => json!(["%t", "List", tags.remove(0)]), _ => json!(["%t", "List", tags]) }
 }
+// A Map's tag (notes/map-and-collection-literals-2026-12-26.md): ["%t", "Map", E], E its entries'
+// tags, a [kt, vt] pair each, in its entries' order; none for an empty Map. A Map of one entry is
+// that entry, [k, v], its tag the entry's alone, as a List of one is its element. A Map's type, as
+// the compiler writes a declared one, is the same form, ["%t", "Map", [K, V]]: each entry a (K, V).
+#[allow(dead_code)]
+fn bv_is_map_tag(t: &Value) -> bool { t.as_array().is_some_and(|a| a.len() >= 2 && a[0] == "%t" && a[1] == "Map") }
+// Whether a Map's tag is one entry's, or its type: its key's tag a name or a tagged form.
+#[allow(dead_code)]
+fn bv_map_one(t: &Value) -> bool { t.get(2).and_then(|p| p.as_array()).is_some_and(|p| p.len() == 2 && bv_lone_tag(&p[0])) }
+// A Map's [k, v] pairs: a held Map's entries, or in its wire form, by its tag, one entry alone (a
+// key is never a list) or its pairs. None for a value of no Map's form.
+#[allow(dead_code)]
+fn bv_map_pairs(t: &Value, v: &Value) -> Option<Vec<Value>> {
+    match v {
+        Value::Map(m) => Some(m.iter().map(|(k, x)| Value::Array(vec![k.value(), x.clone()])).collect()),
+        Value::Array(a) if bv_map_one(t) && a.len() == 2 && !a[0].is_array() => Some(vec![v.clone()]),
+        Value::Array(a) if a.iter().all(|p| p.as_array().is_some_and(|p| p.len() == 2)) => Some(a.clone()),
+        _ => None,
+    }
+}
+// The tags of a Map's n entries, a [kt, vt] pair each, by its tag or its type.
+#[allow(dead_code)]
+fn bv_map_tags(t: &Value, n: usize) -> Vec<Value> {
+    match t.get(2) {
+        None => Vec::new(),
+        Some(p) if bv_map_one(t) => vec![p.clone(); n],
+        Some(Value::Array(ps)) => ps.clone(),
+        Some(_) => Vec::new(),
+    }
+}
+// A Map's tag from its entries' tags: one entry's alone.
+#[allow(dead_code)]
+fn bv_map_tag(mut tags: Vec<Value>) -> Value {
+    match tags.len() { 0 => json!(["%t", "Map"]), 1 => json!(["%t", "Map", tags.remove(0)]), _ => json!(["%t", "Map", tags]) }
+}
+// A Map's entries as the program holds them, from its [k, v] pairs, a later key's over an earlier.
+#[allow(dead_code)]
+fn bv_map_new(pairs: Vec<(Value, Value)>) -> Value {
+    let mut m = Map::new();
+    for (k, x) in pairs { m.insert(BvKey::of(&k), x); }
+    Value::Map(m)
+}
 // A value's own tag in a union slot: a function's address (\`#<:~f>\`), where Text isn't a member,
 // is the union's one function; any other value by what it is.
 #[allow(dead_code)]
@@ -611,6 +671,24 @@ fn bv_union_own(x: &Value, members: &[Value]) -> Value {
 // List not matching its tag's count) are as they are.
 #[allow(dead_code)]
 fn bv_tagged(v: &Value, t: &Value) -> (Value, Value) {
+    // A Map: its entries, sorted, each key and value tagged by its own; one entry its pair alone.
+    if bv_is_map_tag(t) {
+        let Some(ps) = bv_map_pairs(t, v) else { return (v.clone(), t.clone()) };
+        let tags = bv_map_tags(t, ps.len());
+        if tags.len() != ps.len() { return (v.clone(), t.clone()); }
+        let own = |x: &Value, xt: &Value| match xt {
+            Value::String(s) if s == "Anything" => bv_ty_of(x, &[]),
+            Value::Array(e) if e.first().is_some_and(|h| h == "%or" || h == "%and" || h == "%opt") => bv_union_own(x, e),
+            _ => xt.clone(),
+        };
+        let (mut vs, ts): (Vec<Value>, Vec<Value>) = ps.iter().zip(&tags).map(|(p, pt)| {
+            let (k, kt) = bv_tagged(&p[0], &own(&p[0], &pt[0]));
+            let (x, xt) = bv_tagged(&p[1], &own(&p[1], &pt[1]));
+            (Value::Array(vec![k, x]), Value::Array(vec![kt, xt]))
+        }).unzip();
+        let v = if vs.len() == 1 { vs.remove(0) } else { Value::Array(vs) };
+        return (v, bv_map_tag(ts));
+    }
     if bv_is_list_tag(t) {
         let Value::Array(items) = v else { return (v.clone(), t.clone()) };
         let tags: Vec<Value> = match bv_list_el(t) {
@@ -647,6 +725,14 @@ fn bv_tagged(v: &Value, t: &Value) -> (Value, Value) {
 // a List of one its element in a list.
 #[allow(dead_code)]
 fn bv_untagged(v: &Value, t: &Value) -> Value {
+    // A Map: its pairs, each key and value by its entry's tag, as its entries.
+    if bv_is_map_tag(t) {
+        if let Value::Map(_) = v { return v.clone(); }
+        let Some(ps) = bv_map_pairs(t, v) else { return v.clone() };
+        let tags = bv_map_tags(t, ps.len());
+        if tags.len() != ps.len() { return v.clone(); }
+        return bv_map_new(ps.iter().zip(&tags).map(|(p, pt)| (bv_untagged(&p[0], &pt[0]), bv_untagged(&p[1], &pt[1]))).collect());
+    }
     if bv_is_list_tag(t) {
         if let Some(el) = bv_list_el(t) {
             return match v { Value::Array(a) => Value::Array(a.iter().map(|x| bv_untagged(x, el)).collect()), _ => json!([bv_untagged(v, el)]) };
@@ -1331,6 +1417,11 @@ fn bv_ty_of(v: &Value, m: &[(&str, &str)]) -> Value {
         Value::Array(a) => {
             let el: Vec<(&str, &str)> = m.iter().filter(|e| e.0 != "List").cloned().collect();
             bv_list_tag(a.iter().map(|x| bv_ty_of(x, &el)).collect())
+        }
+        // A Map's entries, each key and value tagged by its own.
+        Value::Map(e) => {
+            let each: Vec<(&str, &str)> = m.iter().filter(|x| x.0 != "Map").cloned().collect();
+            bv_map_tag(e.iter().map(|(key, x)| Value::Array(vec![bv_ty_of(&key.value(), &each), bv_ty_of(x, &each)])).collect())
         }
         Value::Object(o) if o.contains_key("__type") => json!(k),
         // A tuple's named slots, each its own.

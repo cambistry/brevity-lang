@@ -2,6 +2,7 @@
 // a function here reads them only when they are there.
 /* global BvDecimal, BvObject, _bvAsKind */
 import { _addr_split } from '../../wire_tokens.js';
+import { _bv_is_map, _bv_map_entries, _bv_is_map_tag, _bv_map_tags, _bv_map_tag, _bv_map_pairs } from './map.js';
 
 // Wire format helpers. A typed value goes on the wire as a list
 // (notes/positional-type-fields-2026-11-26.md): the positional values given
@@ -26,6 +27,8 @@ export function _bv_to_wire(v, _bv_types) {
   const asWire = (x) => {
     if (x == null || typeof x !== 'object') return x;
     if (typeof x.__type === 'string') return _bv_to_wire(x, _bv_types);
+    // A Map as its [k, v] pairs, sorted by key: whole, as its field's type writes it.
+    if (_bv_is_map(x)) return _bv_map_entries(x).map(([k, y]) => [k, asWire(y)]);
     if (!_bv_is_cell(x)) return x;
     const items = [];
     for (let l = x; l != null && !Array.isArray(l); l = l.tail) items.push(asWire(l.head));
@@ -60,6 +63,8 @@ export function _bv_out(v, _bv_types) {
     for (let l = v; _bv_is_cell(l); l = l.tail) items.push(_bv_out(l.head, _bv_types));
     return items;
   }
+  // A Map as its entries, \`[k, v]\` pairs sorted by key.
+  if (_bv_is_map(v)) return _bv_map_entries(v).map(([k, x]) => [k, _bv_out(x, _bv_types)]);
   if (Array.isArray(v)) {
     const d = v.map(x => _bv_out(x, _bv_types));
     if (d.every((x, i) => x === v[i])) return v;
@@ -106,6 +111,17 @@ export function _bv_text_map(v, tag, f) {
 export function _bv_scalar_map(v, tag, f) {
   const each = (xs, tagAt) => { const d = xs.map((x, i) => _bv_scalar_map(x, tagAt(i), f)); return d.some((x, i) => x !== xs[i]) ? d : xs; };
   if (typeof tag === 'string') return v === null || typeof v !== 'object' ? f(v, tag) : v;
+  // A Map's entries, each key and value by its entry's tag: in its wire form, its \`[k, v]\` pairs;
+  // as the program holds it, its entries, sorted.
+  if (_bv_is_map_tag(tag)) {
+    const pairs = _bv_is_map(v) ? _bv_map_entries(v) : _bv_map_pairs(tag, v);
+    if (pairs === undefined) return v;
+    const tags = _bv_map_tags(tag, pairs.length);
+    if (tags.length !== pairs.length) return v;
+    const out = pairs.map((p, i) => [_bv_scalar_map(p[0], tags[i][0], f), _bv_scalar_map(p[1], tags[i][1], f)]);
+    if (out.every((p, i) => p[0] === pairs[i][0] && p[1] === pairs[i][1])) return v;
+    return _bv_is_map(v) ? new Map(out) : pairs === v ? out : out[0];
+  }
   if (_bv_is_list_tag(tag)) {
     const el = _bv_list_el(tag);
     if (el === undefined) {
@@ -240,6 +256,16 @@ export function _bv_tagged(v, t) {
   if (_bv_plain(v) && Array.isArray(v.positional) && v.positional.length === 1 && v.named && Object.keys(v.named).length === 0) {
     return _bv_tagged(v.positional[0], Array.isArray(t) && t.length === 1 && !_bv_lone_tag(t) ? t[0] : t);
   }
+  // A Map: its entries, sorted, each tagged by its own.
+  if (_bv_is_map_tag(t)) {
+    const pairs = _bv_is_map(v) ? _bv_map_entries(v) : _bv_map_pairs(t, v);
+    if (pairs === undefined) return [v, t];
+    const tags = _bv_map_tags(t, pairs.length);
+    if (tags.length !== pairs.length) return [v, t];
+    const out = pairs.map(([k, x], i) => { const kv = _bv_tagged(k, tags[i][0]), xv = _bv_tagged(x, tags[i][1]); return [[kv[0], xv[0]], [kv[1], xv[1]]]; });
+    // One entry is its pair alone, as a List of one is its element.
+    return [out.length === 1 ? out[0][0] : out.map(o => o[0]), _bv_map_tag(out.map(o => o[1]))];
+  }
   if (_bv_is_list_tag(t)) {
     if (!Array.isArray(v) && !_bv_is_cell(v)) return [v, t];
     const items = _bv_items(v);
@@ -273,6 +299,14 @@ export function _bv_own_tags(v, t) {
     if (typeof v === 'string' && v.startsWith('#<') && fns.length === 1 && !t.includes('Text')) return fns[0];
     const k = typeof _bvAsKind === 'function' ? _bvAsKind(v) : undefined;
     return typeof k === 'string' && t.slice(1).includes(k) ? k : t;
+  }
+  if (_bv_is_map_tag(t)) {
+    if (!_bv_is_map(v)) return t;
+    const pairs = _bv_map_entries(v);
+    const tags = _bv_map_tags(t, pairs.length);
+    if (tags.length !== pairs.length) return t;
+    const own = pairs.map(([k, x], i) => [_bv_own_tags(k, tags[i][0]), _bv_own_tags(x, tags[i][1])]);
+    return _bv_map_tag(own);
   }
   if (_bv_is_list_tag(t)) {
     if (!Array.isArray(v) && !_bv_is_cell(v)) return t;
@@ -321,6 +355,14 @@ export function _bv_from_wire(tag, payload, _bv_types) {
     // Base64 that doesn't decode, where a type's field says Blob: the message is malformed.
     if (!_bv_b64_ok(payload)) { const e = new Error('bad_op'); e.bvEx = 'bad_op'; throw e; }
     return _bv_blob_unb64(payload);
+  }
+  // A Map's \`[k, v]\` pairs, each key and value by its entry's tag: as the program holds it, a Map.
+  if (_bv_is_map_tag(tag)) {
+    if (_bv_is_map(payload)) return payload;
+    const pairs = _bv_map_pairs(tag, payload);
+    const tags = pairs && _bv_map_tags(tag, pairs.length);
+    if (!pairs || tags.length !== pairs.length) return payload;
+    return new Map(pairs.map(([k, x], i) => [_bv_from_wire(tags[i][0], k, _bv_types), _bv_from_wire(tags[i][1], x, _bv_types)]));
   }
   // A List's elements each come in as their own type: a typed value's Text fields plain too. By
   // its tag, a List of one is that element.

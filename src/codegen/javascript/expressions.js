@@ -22,7 +22,7 @@ import { parseDecimalLiteral } from '../decimal_utils.js';
 import { isDynamicTy, tyMembers } from '../ty_tags.js';
 import { wireLabel, selfAddress, memberOp, actorAddress } from '../wire_labels.js';
 import { _addr_join as joinAddress, _addr_split as _addr_split_tokens } from '../wire_tokens.js';
-import { JS_BLOB_METHODS, JS_TEXT_METHODS, JS_GRAPHEME_METHODS, JS_LIST_METHODS, dispatchMethod } from './method_tables.js';
+import { JS_BLOB_METHODS, JS_TEXT_METHODS, JS_GRAPHEME_METHODS, JS_LIST_METHODS, JS_MAP_METHODS, dispatchMethod } from './method_tables.js';
 
 // Map Brevity identifiers to valid JS identifiers
 export function jsIdent(rawName) {
@@ -274,7 +274,8 @@ export function lambdaUsesOuterRefs(ctx, funcNode) {
     if (expr.type === 'BlobMethodExpr') return expr.args.some(a => hasRefRead(a));
     if (expr.type === 'AsExpr') return hasRefRead(expr.expr);
     if (expr.type === 'GraphemeTextMethodExpr') return expr.args.some(a => hasRefRead(a));
-    if (expr.type === 'ListMethodExpr') return expr.args.some(a => hasRefRead(a));
+    if (expr.type === 'ListMethodExpr' || expr.type === 'MapMethodExpr') return expr.args.some(a => hasRefRead(a));
+    if (expr.type === 'MapLiteral') return expr.entries.some(e => hasRefRead(e.key) || hasRefRead(e.value));
     if (expr.type === 'MathMethodExpr') return expr.args.some(a => hasRefRead(a));
     if (expr.type === 'OverExpr') return hasRefRead(expr.collection) || hasRefRead(expr.fn);
     if (expr.type === 'ReduceExpr') return (expr.initial && hasRefRead(expr.initial)) || hasRefRead(expr.collection) || hasRefRead(expr.fn);
@@ -644,6 +645,10 @@ export function genExpr(ctx, expr) {
     const s = genExpr(ctx, expr.args[0]);
     return dispatchMethod(JS_GRAPHEME_METHODS, 'GraphemeText', expr, s, (i) => genExpr(ctx, expr.args[i]));
   }
+  if (expr.type === 'MapMethodExpr') {
+    const [m, ...rest] = expr.args.map(a => genValue(ctx, a));
+    return JS_MAP_METHODS[expr.method](m, ...rest);
+  }
   if (expr.type === 'ListMethodExpr') {
     const s = genExpr(ctx, expr.args[0]);
     return dispatchMethod(JS_LIST_METHODS, 'List', expr, s, (i) => genExpr(ctx, expr.args[i]));
@@ -819,6 +824,8 @@ export function genExpr(ctx, expr) {
     if (expr.key !== null) return `${obj}.named[${JSON.stringify(expr.key)}]`;
     return `${obj}.positional[${expr.index}]`;
   }
+  // A Map literal: its entries, keyed by each key's native value (runtime/map.js).
+  if (expr.type === 'MapLiteral') return `_bv_map([${(expr.entries || []).map(e => `[${genValue(ctx, e.key)}, ${genValue(ctx, e.value)}]`).join(', ')}])`;
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return '_List.empty';
     return `_List.from([${expr.elements.map(e => genValue(ctx, e)).join(', ')}])`;

@@ -5,7 +5,7 @@
 import * as AST from './ast.js';
 
 const PURE_TAIL = new Set(['Identifier', 'RefRead', 'BinaryExpr', 'UnaryExpr', 'IntLiteral', 'BigIntLiteral', 'DecimalLiteral',
-  'FloatLiteral', 'NumberLiteral', 'TextLiteral', 'StringLiteral', 'BooleanLiteral', 'NullLiteral', 'ListLiteral', 'StructureLiteral', 'ObjectLiteral', 'Function']);
+  'FloatLiteral', 'NumberLiteral', 'TextLiteral', 'StringLiteral', 'BooleanLiteral', 'NullLiteral', 'ListLiteral', 'MapLiteral', 'StructureLiteral', 'ObjectLiteral', 'Function']);
 
 export const selfReturnFields = () => [{ selfReturn: true, positional: true, expr: AST.selfValue(), type: null }];
 export const isReturn = (s) => s?.type === 'Reply' || s?.type === 'Return';

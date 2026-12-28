@@ -7,7 +7,7 @@
 // is a type that encodes.
 
 import { renderType } from './type_tree.js';
-import { unionOf, replyUnionOf, optionalOf, fnOf, genericOf } from './type_enc.js';
+import { unionOf, replyUnionOf, optionalOf, fnOf, genericOf, members, MAP_KEY_TYPES } from './type_enc.js';
 import { _addr_quote as quote } from './codegen/wire_tokens.js';
 
 // A self-return's type: self's class, `:*`, as on the wire (notes/class-of-and-self-return-2026-11-23.md).
@@ -88,8 +88,12 @@ export function encodeType(node, scope = NO_SCOPE) {
     case 'null': return null;
     case 'union': return unionOf(node.members.map(m => encodeType(m, scope)));
     case 'of': {
-      const enc = encodeType(node.arg, scope);
-      return genericOf(scope.resolve([node.container], { asClass: true }), [enc]);
+      const params = node.args.map(a => encodeType(a, scope));
+      // A Map's key is Text or Integer (notes/map-and-collection-literals-2026-12-26.md, "Keys").
+      if (node.container === 'Map' && !members(params[0]).every(m => MAP_KEY_TYPES.has(m))) {
+        throw new Error(`'${renderType(node)}': a Map's key is Text or Integer, and this is ${renderType(node.args[0])}`);
+      }
+      return genericOf(scope.resolve([node.container], { asClass: true }), params);
     }
     case 'shape': return encodeEntries(node.fields, scope);
     case 'fn': return fnOf([fnSignature(node, scope)]);

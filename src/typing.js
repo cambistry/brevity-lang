@@ -21,7 +21,7 @@ import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
 import { sortsByKey } from './list_methods.js';
-import { typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, bodyValue, bodyTail } from './type_infer.js';
+import { typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import {
@@ -696,6 +696,12 @@ class Typer {
         const ts = (e.elements || []).map(x => this.expr(x, ctx));
         if (ts.some(t => t === undefined)) return undefined;
         return intern(genericOf('List', ts.length ? [joinedType(ts)] : []));
+      }
+      // Its keys' types joined, and its values' (notes/map-and-collection-literals-2026-12-26.md).
+      case 'MapLiteral': {
+        const keys = (e.entries || []).map(x => this.expr(x.key, ctx));
+        const values = (e.entries || []).map(x => this.expr(x.value, ctx));
+        return mapLiteralType(keys, values);
       }
       case 'ObjectLiteral': case 'ObjectConstructor': {
         const pos = [];

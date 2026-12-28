@@ -74,6 +74,30 @@ describe('Q1: literal attr on real DOM element', () => {
   });
 });
 
+// ── data: a Map[Text, Text], each entry a data-* attribute ──────────────────
+// (notes/map-and-collection-literals-2026-12-26.md). On the wire, the Map's [k, v] pairs, one
+// entry its pair alone.
+
+describe('data: a Map of data-* attributes on the element', () => {
+  it('each entry is a data-* attribute, of several entries and of one', async () => {
+    const html = `<html><head>
+      <script type="module" src="/src/codegen/browser/brevity.js"></script>
+      <script type="text/brevity">
+      use document
+      use HTML::div
+      body = document.body()
+      two = div(id: "two", data: { "role" => "main", "x" => "1 #<a>" })
+      one = div(id: "one", data: { "only" => "yes" })
+      body.append!(two)
+      body.append!(one)
+      </script>
+      </head><body></body></html>`;
+    const page = await loadPage(html);
+    const attrs = await page.evaluate(() => [...document.querySelectorAll('div')].map(d => [d.id, d.dataset.role, d.dataset.x, d.dataset.only]));
+    expect(attrs).toEqual([['two', 'main', '1 #<a>', undefined], ['one', undefined, undefined, 'yes']]);
+  });
+});
+
 // ── Q2: Wire shape — non-reactive attrs as bare values ─────────────────────
 
 describe('Q2: non-reactive attr wire encoding', () => {

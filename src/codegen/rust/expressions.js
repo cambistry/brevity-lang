@@ -31,7 +31,7 @@ import { rustConstructorClass, genRustLiftedLambda, genRustLocals, genRustValueC
 import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { BLOB_FROM_TEXT } from '../../text_methods.js';
-import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, dispatchMethod } from './method_tables.js';
+import { RUST_BLOB_METHODS, RUST_TEXT_METHODS, RUST_GRAPHEME_METHODS, RUST_LIST_METHODS, RUST_MAP_METHODS, dispatchMethod } from './method_tables.js';
 import { declaredBind } from '../../ast.js';
 const isBind = (s) => s?.type === 'Assign';
 
@@ -370,6 +370,16 @@ function textSubject(a0, raw, type) {
 // `once(expr)` (onceRead): its reads go out as plain reads, whoever asked. It's evaluated
 // with no subscription being answered (bv_ans), which is put back after.
 const ONCE_WRAPPING = new Set();
+
+// An operand as a Value: a List literal's element, a Map literal's key or value, a Map
+// function's arg. A lambda written in place is a function value, as in a tuple (its `expr` is
+// its body).
+function rustAsValue(e, typeEnv, eCtx) {
+  if (e.type === 'Function') return rustLambdaWireRef(e, typeEnv);
+  const raw = ownedLocal(e.expr || e, genRustExpr(e.expr || e, typeEnv, eCtx));
+  const t = inferLiteralType(e.expr ?? e) ?? heldTy(e.expr ?? e);
+  return toJsonValue(raw, t);
+}
 
 function genRustExpr(expr, typeEnv, eCtx) {
   if (expr?.onceRead && !ONCE_WRAPPING.has(expr)) {
@@ -1057,17 +1067,20 @@ ${subRegLines.join('\n')}
   if (expr.type === 'RefArg') {
     return `"ref_${expr.name}".to_string()`;
   }
+  // A Map literal, and a Map's function: each operand a Value, as a List literal's elements are.
+  if (expr.type === 'MapLiteral') {
+    const pairs = expr.entries.map(e => `(${rustAsValue(e.key, typeEnv, eCtx)}, ${rustAsValue(e.value, typeEnv, eCtx)})`);
+    return `bv_map_new(vec![${pairs.join(', ')}])`;
+  }
+  if (expr.type === 'MapMethodExpr') {
+    const [m, ...rest] = expr.args.map(a => rustAsValue(a, typeEnv, eCtx));
+    return RUST_MAP_METHODS[expr.method](m, ...rest);
+  }
   if (expr.type === 'ListLiteral') {
     if (expr.elements.length === 0) return 'json!([])';
     // Each element is a Value. Not `json!([…])`: it reads an element's leading `{` (a
     // construction's block) as an object literal.
-    const elems = expr.elements.map(e => {
-      // A lambda written in place is a function value, as in a tuple (its `expr` is its body).
-      if (e.type === 'Function') return rustLambdaWireRef(e, typeEnv);
-      const raw = ownedLocal(e.expr || e, genRustExpr(e.expr || e, typeEnv, eCtx));
-      const t = inferLiteralType(e.expr ?? e) ?? heldTy(e.expr ?? e);
-      return toJsonValue(raw, t);
-    });
+    const elems = expr.elements.map(e => rustAsValue(e, typeEnv, eCtx));
     return `Value::Array(vec![${elems.join(', ')}])`;
   }
   if (expr.type === 'DotCallExpr') {

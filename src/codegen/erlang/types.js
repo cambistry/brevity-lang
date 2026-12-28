@@ -178,6 +178,8 @@ function erlLambdaUsesOuterRefs(ctx, funcNode, bodyCells = null) {
       return expr.args.some(a => a.expr && hasRefRead(a.expr));
     }
     if (expr.type === 'ListLiteral') return expr.elements.some(hasRefRead);
+    if (expr.type === 'MapLiteral') return expr.entries.some(e => hasRefRead(e.key) || hasRefRead(e.value));
+    if (expr.type === 'MapMethodExpr') return expr.args.some(hasRefRead);
     if (expr.type === 'Function') return erlLambdaUsesOuterRefs(ctx, expr, bodyCells);
     return false;
   }

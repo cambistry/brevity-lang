@@ -18,6 +18,7 @@ export function effectFree(e) {
     case 'UnaryExpr': return effectFree(e.operand ?? e.expr);
     case 'BinaryExpr': return effectFree(e.left) && effectFree(e.right);
     case 'ListLiteral': return (e.elements || []).every(x => effectFree(x?.expr ?? x));
+    case 'MapLiteral': return (e.entries || []).every(x => effectFree(x.key) && effectFree(x.value));
     case 'InterpolatedString': return (e.parts || []).every(p => p?.kind === 'text' || effectFree(p?.expr));
     case 'ObjectLiteral':
     case 'ObjectConstructor': return (e.args || []).every(a => effectFree(a.expr));
@@ -47,6 +48,10 @@ const textOf = (e) => {
     case 'UnaryExpr': { const t = textOf(e.operand ?? e.expr); return t === null ? null : `${e.op === 'not' ? 'not ' : e.op}${t}`; }
     case 'BinaryExpr': { const [l, r] = all([e.left, e.right]) ?? []; return l === undefined ? null : `${l} ${e.op} ${r}`; }
     case 'ListLiteral': { const ts = all((e.elements || []).map(x => x?.expr ?? x)); return ts && `[${ts.join(', ')}]`; }
+    case 'MapLiteral': {
+      const ts = all((e.entries || []).flatMap(x => [x.key, x.value]));
+      return ts && (ts.length ? `{ ${(e.entries || []).map((_, i) => `${ts[2 * i]} => ${ts[2 * i + 1]}`).join(', ')} }` : '{}');
+    }
     case 'ObjectLiteral': case 'ObjectConstructor': {
       const ts = all((e.args || []).map(a => a.expr));
       return ts && `(${ts.map((t, i) => (e.args[i].positional === false || e.args[i].key ? `${e.args[i].key ?? e.args[i].name}: ${t}` : t)).join(', ')})`;

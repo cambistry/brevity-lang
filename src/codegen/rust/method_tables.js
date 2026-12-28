@@ -297,3 +297,16 @@ export function dispatchMethod(table, typeName, expr, subject, genArg, intFromI6
   if (!handler) throw new Error(`Unknown ${typeName} method: ${expr.method}`);
   return handler({ s: subject, expr, genArg, intFromI64, intToUsize });
 }
+
+// A Map's functions (src/map_methods.js), on the Value::Map that holds it (program.js): each given
+// its args' code as Values, the Map's first. Its size is an Integer, its tests Booleans.
+export const RUST_MAP_METHODS = {
+  'size':   (m) => `bv_map_size(&${m})`,
+  'empty?': (m) => `bv_map_empty(&${m})`,
+  'has?':   (m, k) => `bv_map_has(&${m}, &${k})`,
+  'keys':   (m) => `bv_map_keys(&${m})`,
+  'values': (m) => `bv_map_values(&${m})`,
+  'get':    (m, k) => `bv_map_get(&${m}, &${k})`,
+  'put':    (m, k, v) => `bv_map_put(&${m}, &${k}, ${v})`,
+  'remove': (m, k) => `bv_map_remove(&${m}, &${k})`,
+};

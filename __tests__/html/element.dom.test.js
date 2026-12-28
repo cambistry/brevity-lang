@@ -221,11 +221,25 @@ describe('HTML.div compile — every single-type Element attribute', () => {
     `)).not.toThrow();
   });
 
-  it('div(data: (…)) compiles', () => {
+  it('div(data: Map[Text, Text]) compiles', () => {
+    expect(() => compileWithHTML(`
+      use HTML::div
+      @test. = { d = div(data: { "role" => "main" }) }
+    `)).not.toThrow();
+  });
+
+  it('div(data:) of a tuple is refused: it takes a Map', () => {
     expect(() => compileWithHTML(`
       use HTML::div
       @test. = { d = div(data: (role: "main")) }
-    `)).not.toThrow();
+    `)).toThrow();
+  });
+
+  it('div(data:) of a Map of other than Text values is refused', () => {
+    expect(() => compileWithHTML(`
+      use HTML::div
+      @test. = { d = div(data: { "n" => 1 }) }
+    `)).toThrow();
   });
 
   it('div(aria: Aria) compiles', () => {
@@ -2782,11 +2796,11 @@ describe('HTML.div DOM render — every Element attribute lands on the element',
     });
   });
 
-  it(':data — fields become data-* attributes', async () => {
+  it(':data — a Map[Text, Text], its entries data-* attributes', async () => {
     const page = await loadPage(html);
     const attrs = await renderAndQuery(page, 'div',
-      { data: { foo: 'bar', count: 7 } },
-      { data: [{ foo: 'Text', count: 'Integer' }] },
+      { data: [['count', '7'], ['foo', 'bar']] },
+      { data: ['%t', 'Map', [['Text', 'Text'], ['Text', 'Text']]] },
       () => {
         const el = document.querySelector('div');
         return { foo: el.getAttribute('data-foo'), count: el.getAttribute('data-count') };

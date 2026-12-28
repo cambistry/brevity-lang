@@ -30,7 +30,7 @@
 // they inherit from their parents.
 
 import { expandInheritance } from '../../service_doc.js';
-import { unionOf, optionalOf, fnOf, genericOf, intern, REST_RUN } from '../../type_enc.js';
+import { unionOf, optionalOf, fnOf, genericOf, intern, mapOf } from '../../type_enc.js';
 
 // Element's attributes. A subclass with params of its own takes only those
 // (notes/super-2026-11-19.md), so each such class's `$new` states Element's too.
@@ -70,8 +70,9 @@ const ELEMENT_ARGS = {
   itemtype: optionalOf('Text'),
   writingsuggestions: optionalOf('Text'),
   virtualkeyboardpolicy: optionalOf('Text'),
-  // \`data-*\`: any named slots.
-  data: optionalOf(intern([REST_RUN])),
+  // \`data-*\`: a Map of each attribute's name, after \`data-\`, to its value
+  // (notes/map-and-collection-literals-2026-12-26.md).
+  data: optionalOf(mapOf('Text', 'Text')),
   aria: optionalOf(':Aria'),
 };
 

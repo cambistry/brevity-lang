@@ -159,6 +159,16 @@ export const ofAnything = (t) => {
   return ms.includes('Anything') && ms.every(m => m === 'Anything' || m === null);
 };
 export const listOf = (element) => intern(genericOf('List', [element ?? 'Anything']));
+// A Map's type: \`Map[K, V]\`, its key's type and its value's (notes/map-and-collection-literals-2026-12-26.md).
+// An empty literal's, before a slot types it, is \`['%t', 'Map', []]\`.
+export const isMap = (t) => genericName(t) === 'Map';
+export const mapOf = (key, value) => intern(genericOf('Map', [key, value]));
+// A Map's key's type and its value's; \`Anything\` where it says none (an empty literal's).
+export const mapKey = (t) => (isMap(t) ? genericParams(t)[0] ?? 'Anything' : 'Anything');
+export const mapValue = (t) => (isMap(t) ? genericParams(t)[1] ?? 'Anything' : 'Anything');
+// The types a Map's key may be: Text and Integer (notes/map-and-collection-literals-2026-12-26.md,
+// "Keys"); a bare \`*Map\`'s \`Anything\` holds either.
+export const MAP_KEY_TYPES = new Set(['Text', 'Integer', 'Anything']);
 
 // ── Functions ─────────────────────────────────────────────────────────────────
 export const fnOf = (signatures) => ['%f', ...signatures];
