@@ -36,3 +36,41 @@ read fails. Each service of the page reads its Text args unescaped, as `HTTP` an
 Done when: the page's services reply each Text escaped and read each Text arg unescaped, as wire's
 do, in one place (`hostRe`, `argsOf` and what bypasses them), and a dom test reads `a\#<x>` and
 `a\\b` back whole through the JS grant (its code and its reply) and an element's `text_content`.
+
+## Done
+
+On `t/the-page-s-services-reply-text-unescaped`, in src/codegen/browser/runtime.js alone (the
+page's host; no codegen changed). The rule is notes/wire-text-and-addresses-2026-11-27.md's: a
+Text escaped onto the wire, unescaped off it, and its type, never its content, saying it's an
+address.
+
+- **Args in, unescaped, in one place:** `argsOf` maps each Text arg by its tag through
+  `_bv_text_unesc`. `handleDomNew` and `HTTP`, which unescaped on their own, read it from there;
+  the three `$set`s (an element's field, a class list's value, a text node's) read their value
+  through it (`setValue`), where they took it raw.
+- **Replies out, escaped, in one place:** `hostRe` escapes each Text (`hostWire`). The JS grant's
+  reply, which bypassed it, is escaped; an event's `kind`, `key` and `code` too.
+- **An address is marked, not sniffed:** the page's own addresses (an element's, a node's, a
+  sub-rep's) are `HostAddress`es, replied as their token and tagged `*`; `hostTag` no longer
+  reads a string's `#<…>` as an address, so a Text reading `a#<x>` replies as Text.
+- Test: `__tests__/browser/service_text.dom.test.js` (the JS grant's code and reply, an element's
+  `text_content` written and read, a dataset's value written and read), listed in
+  `__tests__/browser/index.md`.
+
+### Probed
+
+The page, in WebKit through the dom harness, `main` beside the branch. Browser only: the change is
+the page's host, which no other target runs.
+
+| Shape | main | branch |
+|---|---|---|
+| `eval("'a\\\\b'.length")` (the code's `\`) | `"4"` | `"3"` |
+| `eval` replying `a\\b` (two `\`), `Text.size` | `3`, `a\b` | `4`, `a\\b` |
+| `eval` replying `a#<x>`, `Text.size` | `5` | `5` |
+| `e.text_content <- "a\\b#<x>"`, the page's text | `a\\b\#<x>` | `a\b#<x>` |
+| that, read back by `text_content()`, `Text.size` | `7` (of the escaped text) | `7`, whole |
+| `dataset().put!(key: "k", value: "a\\b")`, `data-k` | `a\\b` | `a\b` |
+| `<p>a#<x></p>`, `child_nodes()` size | `1` | `1` |
+
+Not probed: an event's `key` of `\` (a real key press); HTTP's URL with a `\` (its path was the
+same before, unescaped by hand).
