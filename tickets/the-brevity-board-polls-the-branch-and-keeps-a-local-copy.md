@@ -25,6 +25,17 @@ model off a local copy of the branch head, as the bv board does off its `.kanban
   won't land before the ticket is reached) follow from the copy's cells, through holes and slots:
   a change on the branch shows within a minute, with no reload.
 
+## Decisions (2026-12-28, the user)
+
+- **The API's JSON is read through `HTTP.get`, and parsed by the JS grant** with no I/O: the text
+  given to it as an escaped JS string literal. Reading JSON in Brevity is its own ticket,
+  `read-json-into-a-declared-type`.
+- **A `Storage` service in the browser,** a host service as `HTTP` is: `use Storage`,
+  `Storage.get(key)` replying Text or null, `Storage.put!(key, text)`. Wire's host has File for
+  this and doesn't serve it.
+- **`use Clock`, bare,** a browser host service as `HTML` and `HTTP` are, answering
+  `sub... Clock.every(seconds: 60)` as bv's clock does.
+
 Done when: the page shows every ticket's title and `!`, and a change to the branch (a stand-in
 in a dom test: the clock ticked by hand, the API and raw served by the test page) shows without a
 reload; a return visit with nothing changed reads no file.
