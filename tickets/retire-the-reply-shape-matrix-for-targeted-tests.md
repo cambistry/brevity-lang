@@ -1,7 +1,6 @@
 ---
 created: 2026-12-19
 assigned: Chriss-Mac-mini
-blocked: design
 ---
 # Retire the reply-shape matrix for targeted tests
 
