@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-after: a-tuple-is-refused-as-a-slot-s-value
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-carries-each-slot-s-wire-tag
 ---
 # The lowered tree carries each slot's wire tag

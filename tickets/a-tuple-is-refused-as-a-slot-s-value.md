@@ -1,6 +1,6 @@
 ---
 created: 2026-12-24
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-tuple-is-refused-as-a-slot-s-value
+commit: https://github.com/cambistry/brevity-lang/commit/80fa1f1cc5e7f3d2dc7de9202d7567e29137dcf5
 ---
 # A tuple is refused as a slot's value
 
