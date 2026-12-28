@@ -89,11 +89,12 @@ export const jsDocument = {
 export { httpDocument } from '../../http_document.js';
 
 // Storage, the page's: Text kept by a key across visits (localStorage). `get` replies the Text, or
-// null for a key none is kept under; `put!` keeps one.
+// null for a key none is kept under; `put!` keeps one; `remove!` drops a key's.
 export const storageDocument = {
   public: {
     get: [{ args: ['Text'], re: [unionOf(['Text', null])], writes: false }],
     'put!': [{ args: ['Text', 'Text'], re: [], writes: true }],
+    'remove!': [{ args: ['Text'], re: [], writes: true }],
   },
 };
 

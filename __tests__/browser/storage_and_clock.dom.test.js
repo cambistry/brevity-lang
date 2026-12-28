@@ -41,6 +41,11 @@ sub... Clock.every(seconds: 60, immediate: true), (now Text) -> {
   t Text | null = Storage.get(key)
   return t
 }
+@drop! = (key Text) -> {
+  Storage.remove!(key)
+  t Text | null = Storage.get(key)
+  return t
+}
 @read = (key Text) -> {
   t Text | null = Storage.get(key)
   return t
@@ -51,7 +56,7 @@ sub... Clock.every(seconds: 60, immediate: true), (now Text) -> {
 const sources = { '/kept.bv': kept };
 const settle = (page) => page.evaluate(() => new Promise(r => setTimeout(r, 100)));
 
-describe('browser Storage — get and put!', () => {
+describe('browser Storage — get, put! and remove!', () => {
   it('reads a Text an earlier visit kept, and null for a key never kept', async () => {
     const page = await loadPage(html, { sources });
     const actor = await page.connectActor('/kept');
@@ -75,6 +80,16 @@ describe('browser Storage — get and put!', () => {
     expect(await page.evaluate(() => localStorage.getItem('k'))).toBe('x\\y#<z>');
   });
 
+  it('drops a key\'s Text: read after, null', async () => {
+    const page = await loadPage(html, { sources });
+    const actor = await page.connectActor('/kept');
+    await actor.sendAsync({ id: '1', op: { 'drop!': 'seeded' }, ty: 'Text' });
+    await settle(page);
+    await page.drain();
+    expect(actor.posts).toEqual([{ id: '1', re: null, ty: 'null', fr: '/kept', to: '__connect_/kept' }]);
+    expect(await page.evaluate(() => localStorage.getItem('seeded'))).toBe(null);
+  });
+
   it('a full store is an ex: the handler that met it fails', async () => {
     const page = await loadPage(html, { sources });
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('quota'); }; });
@@ -85,13 +100,14 @@ describe('browser Storage — get and put!', () => {
     expect(actor.posts).toEqual([{ id: '1', ex: { 'keep!': 'error' }, fr: '/kept', to: '__connect_/kept' }]);
   });
 
-  it('put! and get to Storage: kept and read escaped as the wire has Text; full, an ex naming it; an op not its own, unhandled', async () => {
+  it('put!, get and remove! to Storage: kept and read escaped as the wire has Text, a key dropped; full, an ex naming it; an op not its own, unhandled', async () => {
     const page = await loadPage(html, { sources });
     const replies = [];
     await page.register('t', msg => replies.push(msg));
     await page.send({ id: '1', op: { 'put!': ['k', 'a\\\\b'] }, ty: ['Text', 'Text'], fr: 't', to: 'Storage' });
     await page.send({ id: '2', op: { get: 'k' }, ty: 'Text', fr: 't', to: 'Storage' });
     await page.send({ id: '3', op: 'clear!', fr: 't', to: 'Storage' });
+    await page.send({ id: '5', op: { 'remove!': 'seeded' }, ty: 'Text', fr: 't', to: 'Storage' });
     await settle(page);
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('quota'); }; });
     await page.send({ id: '4', op: { 'put!': ['k', 'v'] }, ty: ['Text', 'Text'], fr: 't', to: 'Storage' });
@@ -101,9 +117,10 @@ describe('browser Storage — get and put!', () => {
       { id: '1', re: [], fr: 'Storage', to: 't' },
       { id: '2', re: 'a\\\\b', ty: 'Text', fr: 'Storage', to: 't' },
       { id: '3', ex: { 'clear!': 'unhandled' }, fr: 'Storage', to: 't' },
+      { id: '5', re: [], fr: 'Storage', to: 't' },
       { id: '4', ex: { 'put!': 'full' }, fr: 'Storage', to: 't' },
     ]);
-    expect(await page.evaluate(() => localStorage.getItem('k'))).toBe('a\\b');
+    expect(await page.evaluate(() => [localStorage.getItem('k'), localStorage.getItem('seeded')])).toEqual(['a\\b', null]);
   });
 });
 

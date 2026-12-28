@@ -6,7 +6,10 @@ bv board arranges them (kanban/bv/model/board.bv `arrangement!`).
 It keeps a copy of the branch, in memory and in Storage, each file by its
 blob sha: a visit reads only what changed since the last. Once a minute
 it reads the branch's head; when the head moves, its tree, then the files
-whose sha it hasn't got, all at once. The columns follow the copy.
+whose sha it hasn't got, all at once, and drops the shas the new head no
+longer names. The columns follow the copy. A ticket in Nope, or in Done
+above its newest 30, is kept by its front matter and title alone, all its
+card shows (greyed); the ticket page reads its text itself.
 ========================================================================
 use document
 use HTTP
@@ -17,7 +20,7 @@ use :header, :nav, :a, :main, :section, :h2, :span, :div = HTML
 
 \ A card's `bang` is its title's class: "" with no dependency, "bang", or
 \ "bang late" in Queued while one won't land before the card is reached.
-term Card(slug: Text, title: Text, bang: Text)
+term Card(slug: Text, title: Text, bang: Text, shade: Text)
 term Column(slug: Text, name: Text, cards: List[Card])
 
 repo = "cambistry/brevity-lang"
@@ -40,6 +43,8 @@ wanted = (line Text) -> {
   p = pathOf(line)
   return p == "columns" or Text.starts_with(p, "lists/") or (Text.starts_with(p, "tickets/") and Text.ends_with(p, ".md"))
 }
+isTicket = (line Text) -> Text.starts_with(pathOf(line), "tickets/")
+slugOf = (path Text) -> Text.before(List.last(Text.split(path, "/")) as Text, ".md")
 said = (t Text) -> List.filter(List.map(Text.split(t, "\n")) (l Text) -> { Text.trim(l) }) (l Text) -> { l != "" and not Text.starts_with(l, "#") }
 
 ------------------------------------------------------------------------
@@ -50,6 +55,7 @@ head *Text = ""
 blobs *List[Text] = []
 texts *Map[Text, Text] = {}
 shas *Map[Text, Text] = {}
+short *List[Text] = []
 left *Integer = 0
 queue *List[Text] = []
 columns *List[Column] = []
@@ -68,6 +74,23 @@ titleOf = (t Text, slug Text) -> {
   hs List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "# ") }
   if (List.empty?(hs)) Text.replace(slug, "-", " ") else Text.after(List.first(hs) as Text, "# ")
 }
+\ A ticket's text kept short: its front matter and title, what a card reads.
+shortOf = (t Text) -> {
+  hs List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "# ") }
+  if (List.empty?(hs)) return t
+  h Text = List.first(hs) as Text
+  return "#{Text.before(t, h)}#{h}"
+}
+\ The tickets kept short: Done's above its newest 30 (a move puts a ticket at
+\ the bottom), and Nope's.
+whole = 30
+shortest = (m Map[Text, Text], byPath Map[Text, Text]) -> {
+  done List[Text] = List.map(said(textAt(m, byPath, "lists/done"))) (l Text) -> { slugOf(l) }
+  nope List[Text] = List.map(said(textAt(m, byPath, "lists/nope"))) (l Text) -> { slugOf(l) }
+  cut = List.size(done) - whole
+  older List[Text] = if (cut > 0) List.take(done, cut) else []
+  return List.concat(older, nope)
+}
 depsOf = (t Text) : List[Text] -> {
   ds List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "depends_on:") }
   if (List.empty?(ds)) [] else List.filter(List.map(Text.split(Text.after(List.first(ds) as Text, ":"), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
@@ -75,11 +98,11 @@ depsOf = (t Text) : List[Text] -> {
 
 \ The columns, as the copy holds them: a list's slugs in order (a line
 \ written as a path reads as its slug); Inbox the tickets no list holds.
-arrangement = (m Map[Text, Text], byPath Map[Text, Text], files List[Text]) -> {
+arrangement = (m Map[Text, Text], byPath Map[Text, Text], files List[Text], dim List[Text]) -> {
   paths List[Text] = List.map(files) (l Text) -> { pathOf(l) }
   statuses List[Text] = List.map(List.filter(paths) (f Text) -> { Text.starts_with(f, "lists/") }) (f Text) -> { Text.after(f, "lists/") }
   tickets List[Text] = List.map(List.filter(paths) (f Text) -> { Text.starts_with(f, "tickets/") }) (f Text) -> { Text.before(Text.after(f, "tickets/"), ".md") }
-  cardsOf = (status Text) -> List.unique(List.map(said(textAt(m, byPath, "lists/#{status}"))) (l Text) -> { Text.before(List.last(Text.split(l, "/")) as Text, ".md") })
+  cardsOf = (status Text) -> List.unique(List.map(said(textAt(m, byPath, "lists/#{status}"))) (l Text) -> { slugOf(l) })
   known List[Column] = List.map(said(textAt(m, byPath, "columns"))) (spec Text) -> {
     first = Text.before(spec, " ")
     slug = if (first == "*") "inbox" else first
@@ -118,7 +141,8 @@ arrangement = (m Map[Text, Text], byPath Map[Text, Text], files List[Text]) -> {
     at = List.index_of(queued, slug)
     late = status == "queued" and not List.empty?(List.filter(deps) (d Text) -> { not lands(d, at) })
     bang = if (List.empty?(deps)) "" else if (late) "bang late" else "bang"
-    Card(slug: slug, title: titleOf(t, slug), bang: bang)
+    shade = if (List.contains(dim, slug)) "short" else ""
+    Card(slug: slug, title: titleOf(t, slug), bang: bang, shade: shade)
   }
   i *Integer = 0
   made List[Column] = List.map(all) (c Column) -> {
@@ -129,7 +153,15 @@ arrangement = (m Map[Text, Text], byPath Map[Text, Text], files List[Text]) -> {
   return List.filter(made) (c Column) -> { List.contains(slugs, c.slug) or List.size(c.cards) > 0 }
 }
 
-arrange! = () -> { columns <- arrangement(texts, shas, blobs) }
+arrange! = () -> { columns <- arrangement(texts, shas, blobs, short) }
+
+\ A file's text kept, in memory and in Storage: a short ticket's, short.
+keep! = (line Text, t Text) -> {
+  s = shaOf(line)
+  k Text = if (isTicket(line) and List.contains(short, slugOf(pathOf(line)))) shortOf(t) else t
+  texts <- Map.put(texts, s, k)
+  Storage.put!(s, k)
+}
 
 ------------------------------------------------------------------------
 A file read at the head, kept, and the columns arranged again as they
@@ -139,10 +171,9 @@ several are read at once.
 ------------------------------------------------------------------------
 fetchFile! = (line Text) -> {
   t Text = HTTP.get(rawUrl(head, pathOf(line)))
-  texts.put!(shaOf(line), t)
+  keep!(line, t)
   left <- left - 1
   if (left == 0 or left % 200 == 0) { arrange! }
-  Storage.put!(shaOf(line), t)
 }
 reader. = () -> {
   repeat while not List.empty?(queue) {
@@ -152,9 +183,12 @@ reader. = () -> {
   }
 }
 
-\ Each file of the copy's head, from Storage or, missing there, read.
+\ Each file of the copy's head, from Storage or, missing there, read: the
+\ columns and lists first and at once, since they say which tickets are
+\ kept short; then a ticket now short but kept whole is kept short.
 sync! = () -> {
   todo *List[Text] = []
+  now *List[Text] = []
   i *Integer = 0
   repeat while i < List.size(blobs) {
     l Text = List.at(blobs, i) as Text
@@ -162,9 +196,25 @@ sync! = () -> {
     shas.put!(pathOf(l), s)
     if (not Map.has?(texts, s)) {
       kept Text | null = Storage.get(s)
-      if (kept == null) { todo <- List.append(todo, l) } else { texts <- Map.put(texts, s, kept as Text) }
+      if (kept != null) { texts <- Map.put(texts, s, kept as Text) } else if (isTicket(l)) { todo <- List.append(todo, l) } else { now <- List.append(now, l) }
     }
     i <- i + 1
+  }
+  repeat while not List.empty?(now) {
+    l Text = List.first(now) as Text
+    now <- List.slice(now, 1)
+    u Text = rawUrl(head, pathOf(l))
+    keep!(l, HTTP.get(u))
+  }
+  short <- shortest(texts, shas)
+  trims *List[Text] = List.filter(blobs) (l Text) -> {
+    t = textAt(texts, shas, pathOf(l))
+    isTicket(l) and List.contains(short, slugOf(pathOf(l))) and t != "" and shortOf(t) != t
+  }
+  repeat while not List.empty?(trims) {
+    l Text = List.first(trims) as Text
+    trims <- List.slice(trims, 1)
+    keep!(l, textAt(texts, shas, pathOf(l)))
   }
   left <- List.size(todo)
   arrange!
@@ -179,9 +229,18 @@ sync! = () -> {
   reader...
 }
 
-\ A new head: its tree, kept, and its files.
+\ A new head: its tree, kept, and its files; the shas it no longer names
+\ dropped.
 take! = (h Text) -> {
   files List[Text] = List.filter(Text.split(blobsOf(HTTP.get(treeUrl(h))), "\n")) (l Text) -> wanted(l)
+  named List[Text] = List.map(files) (l Text) -> { shaOf(l) }
+  gone *List[Text] = List.filter(blobs) (l Text) -> { not List.contains(named, shaOf(l)) }
+  repeat while not List.empty?(gone) {
+    s Text = shaOf(List.first(gone) as Text)
+    gone <- List.slice(gone, 1)
+    texts <- Map.remove(texts, s)
+    Storage.remove!(s)
+  }
   head <- h
   blobs <- files
   shas <- {}
@@ -197,7 +256,7 @@ poll! = () -> {
   if (h != head) { take!(h) } else if (left > 0 and List.empty?(queue)) { sync! }
 }
 
-card = (status Text, c Card) -> <a class="card" href="t.html##{status}/#{c.slug}"><div class="title #{c.bang}">#{c.title}</div><div class="slug">#{c.slug}</div></a>
+card = (status Text, c Card) -> <a class="card #{c.shade}" href="t.html##{status}/#{c.slug}"><div class="title #{c.bang}">#{c.title}</div><div class="slug">#{c.slug}</div></a>
 
 column = (c Column) -> <section class="column" id="c-#{c.slug}"><h2>#{c.name}<span class="n">#{List.size(c.cards)}</span></h2>{ over(c.cards) (k Card) -> card(c.slug, k) }</section>
 

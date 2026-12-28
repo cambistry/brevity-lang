@@ -136,3 +136,59 @@ describe('the Brevity board — a read that failed', () => {
     ]);
   });
 });
+
+// What the copy keeps (the store's quota is about 5 MB): a ticket in Done above its newest 30 (the
+// bottom of `lists/done`), or in Nope, by its front matter and title alone, its card greyed; and a
+// new head's shas only, the old head's it no longer names dropped.
+const done = Array.from({ length: 31 }, (_, i) => `d${i + 1}`);
+const ticket = (n) => `---\ncreated: 2026-12-28\n---\n# Ticket ${n}\n\nIts text.\n`;
+const kept = {
+  columns: ['c1', 'queued Queued\ndone Done\nnope Nope\n* Inbox\n'],
+  'lists/queued': ['q1', 'a\n'],
+  'lists/done': ['l1', done.join('\n') + '\n'],
+  'lists/nope': ['n1', 'x\n'],
+  'tickets/a.md': ['a1', ticket('A')],
+  'tickets/x.md': ['x1', ticket('X')],
+  ...Object.fromEntries(done.map(d => [`tickets/${d}.md`, [`${d}s`, ticket(d.toUpperCase())]])),
+};
+const store = (p, keys) => p.evaluate((keys) => keys.map(k => localStorage.getItem(k)), keys);
+const shade = (p, slugs) => p.evaluate((slugs) => slugs.map(s => [...document.querySelectorAll('a.card')].find(a => a.querySelector('.slug').textContent === s)?.className), slugs);
+
+describe('the Brevity board — what its copy keeps', () => {
+  it('keeps Done above its newest 30, and Nope, by front matter and title, greyed; the rest whole', async () => {
+    const state = { paths: branch('h1', kept), reads: [] };
+    const p = await loadPage(page(true), { sources: served(state) });
+    await settle(p);
+    expect(await store(p, ['d1s', 'd2s', 'd31s', 'x1', 'a1'])).toEqual([
+      '---\ncreated: 2026-12-28\n---\n# Ticket D1',
+      ticket('D2'),
+      ticket('D31'),
+      '---\ncreated: 2026-12-28\n---\n# Ticket X',
+      ticket('A'),
+    ]);
+    expect(await shade(p, ['d1', 'd2', 'x', 'a'])).toEqual(['card short', 'card ', 'card short', 'card ']);
+  });
+
+  it('a commit: the ticket it pushes past the newest 30 kept short, the shas it no longer names dropped', async () => {
+    const state = { paths: branch('h1', kept), reads: [] };
+    const p = await loadPage(page(true), { sources: served(state) });
+    await settle(p);
+    Object.assign(state.paths, branch('h2', {
+      ...kept,
+      'lists/done': ['l2', [...done, 'a'].join('\n') + '\n'],
+      'lists/queued': ['q2', ''],
+      'tickets/x.md': ['x2', ticket('X, renamed')],
+    }));
+    await p.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(p);
+    expect(await store(p, ['d2s', 'x1', 'x2', 'l1', 'q1', 'a1'])).toEqual([
+      '---\ncreated: 2026-12-28\n---\n# Ticket D2',
+      null,
+      '---\ncreated: 2026-12-28\n---\n# Ticket X, renamed',
+      null,
+      null,
+      ticket('A'),
+    ]);
+    expect(await shade(p, ['d2', 'd3', 'a'])).toEqual(['card short', 'card ', 'card ']);
+  });
+});

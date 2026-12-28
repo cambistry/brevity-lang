@@ -1577,8 +1577,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     ).catch(() => fail('failed'));
   });
 
-  // Storage's `get` and `put!`, on the page's localStorage: a key's Text, or null; a Text kept
-  // under a key. Its args read as any arg is (argsOf), its reply as any reply (hostRe).
+  // Storage's `get`, `put!` and `remove!`, on the page's localStorage: a key's Text, or null; a
+  // Text kept under a key; a key's dropped. Its args read as any arg is (argsOf), its reply as any reply (hostRe).
   addresses.set('Storage', msg => {
     const { id, op, fr: from } = msg;
     const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
@@ -1591,6 +1591,9 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     } else if (opName === 'put!' && typeof key === 'string' && typeof text === 'string') {
       try { globalThis.localStorage?.setItem(key, text); answer({ re: [] }); }
       catch { answer({ ex: { [opName]: 'full' } }); }
+    } else if (opName === 'remove!' && typeof key === 'string') {
+      globalThis.localStorage?.removeItem(key);
+      answer({ re: [] });
     } else if (typeof opName === 'string') answer({ ex: { [opName]: 'unhandled' } });
   });
 
