@@ -93,6 +93,10 @@ no document). Run in WebKit, in a page.
 | `sub... Clock.every(seconds: 60, immediate: true)` | refused | at once, then each tick (dom test) |
 | the board: first visit, commit, return visit, failed read | (reads once, at load) | dom test, and live |
 
+Seen, not explained: under the full suite's load, a first visit in the board's dom test read
+the head twice (each file and the tree once); alone it reads it once. A second poll finding the
+head unmoved does nothing more, and the test allows it; what starts it wasn't found.
+
 Not probed: Storage and Clock on js, erlang and rust (browser services only; their tests are
 `*.dom.test.js`); a ticket page's HTTP failure (`t.bv` shows nothing, as the XHR's `''` did not).
 The board's arrangement fails on erlang (`{ try: error }` on the same fixture): the stdlib-arg bug
