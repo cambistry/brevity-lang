@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-element-appended-inside-a-function-arrives-as-its-address-text
+commit: https://github.com/cambistry/brevity-lang/commit/28c615ccd379f6643ebeacd2a00fbfe48a535db9
 ---
 # Fix: an element appended inside a function arrives as its address's text
 
