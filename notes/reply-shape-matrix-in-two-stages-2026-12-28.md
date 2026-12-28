@@ -29,11 +29,12 @@ user, deciding `retire-the-reply-shape-matrix-for-targeted-tests`.
 - A rule tested where it is decided can't be passed by three codegens agreeing. A rule tested
   through its rendering can (notes/front-end-tests-2026-12-22.md, Reasons).
 
-## Open
+## Coverage, where it stands
 
-- **A shape whose rule is still decided in codegen** has no contract field for `front` to check
-  (the `decides_nothing` allowlist). Until its rule is lowered, it needs a stand-in: kept as a
-  runtime case, or its stage-1 test waits on the lowering.
-- **Composition:** a combination of nodes rendered wrongly together, where each renders right
-  alone. Most `HARVESTED` reads are such cases. Whether they are rendering cases of their own, or
-  their `front` shape plus their parts' rendering cases.
+- The tree carries each reply's `ty` and each slot's tag (src/slot_tags.js, src/tree_contract.js),
+  so every shape's rule has a contract field `front` can check. Three rows of it are still decided
+  in codegen: a reply with no tag, tagged from its value; an arg to an `Anything` or union param;
+  rust's Tuple in a dynamic slot. Those are
+  `the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag`'s.
+- A harvested row (a bug the matrix once found, often pieces rendered wrongly together) keeps its
+  `front` case and its runtime case, as every row does.
