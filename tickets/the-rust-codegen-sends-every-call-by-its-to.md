@@ -1,6 +1,6 @@
 ---
 created: 2026-12-26
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-rust-codegen-sends-every-call-by-its-to
+commit: https://github.com/cambistry/brevity-lang/commit/ac792bddd64f554a9644738a077b2b5aa9051c15
 ---
 # The Rust codegen sends every call by its `to`
 
