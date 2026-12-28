@@ -1,0 +1,9 @@
+---
+created: 2026-12-28
+children: codegen-decides-nothing-inventory-and-its-check, ty-is-the-one-type-field, a-bind-is-one-node-its-type-always-set, codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding, the-receiver-lookups-still-matching-one-type, a-typed-bind-of-a-held-actor-is-lowered-once, one-answer-to-what-a-call-replies, validate-s-body-checks-read-ty, the-front-end-types-once, the-lowered-tree-names-each-call-s-kind, the-lowered-tree-names-each-function-value-s-arm, a-closure-construction-is-one-node, the-lowered-tree-carries-each-slot-s-wire-tag, the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag, the-call-predicates-over-to-are-shared-by-every-target, a-body-s-trailing-statement-as-its-value-is-decided-once, the-tree-carries-each-node-s-sending-scope-and-each-actor-s-root-path, the-refusals-a-codegen-throws-are-lowered-into-the-front-end
+---
+# Codegen should decide nothing
+
+The umbrella over the restructure in notes/codegen-decides-nothing-2026-12-22.md. Its children are the work.
+
+Want: each shared rule (a type, a wire tag, an address's arm, a capture's place) decided once, in the front end, into the lowered tree. Codegen emits what the tree says.
