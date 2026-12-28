@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-brevity-board-polls-the-branch-and-keeps-a-local-copy
+commit: https://github.com/cambistry/brevity-lang/commit/44f214efbdcf9d9afc7d895c744ab9ed41089b52
 ---
 # The Brevity board polls the branch and keeps a local copy
 
