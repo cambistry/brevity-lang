@@ -72,7 +72,7 @@ end-to-end tests narrowed to one rendering case per node kind and field value, p
   in an Anything slot", "a List function's call of its function", the lambda and forward cases);
   `__tests__/core_types/tuple_in_anything.test.js` (held, an `if`'s expression, a body's last
   line, on every target); `__tests__/values/values_describe_themselves.test.js` (a function value
-  written as an arg: positional, named, an instance's).
+  written as an arg: positional, named, an instance's; one capturing, called back through `as`).
 - Over the test corpus, compiled on every target: the same 6,943 compile errors as `main`, and
   generated code changed only where a row's rule moved.
 - Filed: `a-file-level-instance-made-by-a-function-types-its-calls-anything` (To Do; the typer gap
@@ -96,6 +96,7 @@ their `ty`. "=" is the reply js gives on the branch.
 | own call, a lambda to `k: Anything` | fn sig | = | = | = | = | = |
 | instance call, `&double`, a Blob | fn sig, `Blob` | = | = | = | = | = |
 | instance call, a lambda to `Anything` | Text (escaped) | fn sig | Text (escaped) | fn sig | Text (escaped) | fn sig |
+| a capturing lambda to `Anything`, replied; called back through `as` | Text (escaped); error | fn sig; `7` | fn sig; `7` | = | Text (escaped); `7` | fn sig; `7` |
 | forward of `both(a)`, `a Anything` | `['Text','Integer']` | = | = | = | = | = |
 | lambda value replying `a Anything` | `Integer` | = | = | = | = | = |
 | guard and tail of `a Anything` | `Text`, `Integer` | = | = | = | = | = |
@@ -108,5 +109,4 @@ their `ty`. "=" is the reply js gives on the branch.
 | `return ...xs`, `xs List[Integer]` | error | = | error | = | `[1,2]` | = (filed) |
 | `x Integer \| Text = if (c) (2, k: "c") …` | refused at `as` | = | = | = | "got List" | = (filed) |
 
-Not probed: a lambda with captures given to an `Anything` param (its `_bvFn` sends to the same
-address a capture-carrying lambda is called by); an inherited (`base`) call's arg; a deferred path.
+Not probed: an inherited (`base`) call's arg; a deferred path.
