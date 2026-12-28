@@ -1,4 +1,3 @@
-the-erlang-codegen-sends-every-call-by-its-to
 the-rust-codegen-sends-every-call-by-its-to
 the-lowered-tree-carries-each-slot-s-wire-tag
 the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag
