@@ -3,7 +3,9 @@ created: 2026-12-22
 ---
 # Codegen's refusals are the front end's
 
-Follow-up of `compile-errors-are-front-tests`: a refusal is a front-end rule
+Follow-up of `compile-errors-are-front-tests`, and of `split-pre-codegen-tests-into-front-test-files`'s
+review (2026-12-26), which kept these tests with the targets (merged from
+`the-refusals-a-codegen-throws-are-lowered-into-the-front-end`, the user, 2026-12-28). A refusal is a front-end rule
 (notes/front-end-tests-2026-12-22.md decision 5), and these are decided in codegen, so their tests
 stay on the targets:
 
@@ -17,4 +19,7 @@ stay on the targets:
 
 - Each refused in the front end, once: the cycle where the params are checked, the `fileName` where
   the address is lowered, `<-` where names resolve (the binding says what it is).
-- The tests moved to `front`, each with its source and expected error; the per-target throws gone.
+- The tests moved to the file's `.front.test.js`, as the split moved the rest, each with its source
+  and expected error; the per-target throws gone.
+- notes/front-tests-beside-their-sources-2026-12-26.md's decision 2 then loses its "until lowered"
+  clause.

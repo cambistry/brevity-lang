@@ -16,3 +16,7 @@ That ticket kept five refusals' tests with the targets, because a codegen throws
 Want: each refusal decided once before codegen, its codegen copies gone, and its tests moved to the
 file's `.front.test.js` as the split moved the rest. notes/front-tests-beside-their-sources-2026-12-26.md's
 decision 2 then loses its "until lowered" clause.
+
+## Merged (2026-12-28, the user)
+
+Into `codegen-s-refusals-are-the-front-end-s`: the same refusals.
