@@ -2,6 +2,7 @@ import { boundAs } from '../../names.js';
 import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
 import { takesIndex } from '../../list_methods.js';
+import { isWireAddressed } from '../../wire.js';
 import { armOf, lambdaIdent, sendFromOf, hasSendScope, lambdaValue, lambdaClassKey, valueAddressOf } from '../send_scopes.js';
 import { isSendOperand } from '../send_operands.js';
 // expressions.js — Expression generation for Rust codegen
@@ -1222,7 +1223,7 @@ ${subRegLines.join('\n')}
     const named = expr.args.filter(a => !a.positional);
     const positional = expr.args.filter(a => a.positional);
     // A call to its entry (`ds[k].read()`) goes to the entry's address, below.
-    if ((isRemoteInst || isLocalInst) && !expr.wireCall?.address?.entry && !expr.wireCall?.address?.held) {
+    if ((isRemoteInst || isLocalInst) && !expr.to?.entry && !expr.to?.held) {
       const to = isLocalInst
         ? `bv_addr_to(bv_addr_str(&${rustSsaResolve(dotObjName)}))`
         : `bv_addr_to(self.state.get("${stateKey(dotObjName)}").and_then(|v| v.as_str()).unwrap_or(""))`;
@@ -1277,11 +1278,11 @@ ${subRegLines.join('\n')}
     // A value holding an address may name an actor under us (`#<:x>`): bv_held_send
     // delivers it here, or sends it out (src/codegen/rust/program.js).
     // A one-way write to a granted address (`$set.`, src/entry_grants.js) goes there too, unwaited.
-    const held = expr.wireCall?.address?.kind !== 'static' && (!(expr.method.endsWith('.') || expr.launched) || expr.entryOp === '$set.');
+    const held = expr.to?.wire === undefined && (!(expr.method.endsWith('.') || expr.launched) || expr.entryOp === '$set.');
     if (held) G.ctx.needsAwaitNew = true;
     // Its receiver is worked out before the send borrows \`self\` (a construction does too).
     // A read through a granted address is the entry's one value.
-    if (held && expr.wireCall?.address?.held && positional.length === 0 && named.length === 0) {
+    if (held && expr.to?.held && positional.length === 0 && named.length === 0) {
       const read = `{ let _to = ${to}; let _r = self.bv_held_send(_to, json!(${method}), None); BvObject::pack(&_r)${rustOne()} }`;
       // A \`&Text\` param holding live text's parts, not an address: read as their join.
       if (wireOpOf(expr) !== '$get' || !rootCode) return read;
@@ -2668,10 +2669,10 @@ export { genRustBodyStatement, genRustDefaulted, positionalIndexes, genRustExpr,
 // static address, or a value holding one with the member path after it
 // (`b.tally.get()` is `<b> tally`). `gen` renders the receiver it starts from.
 export function rustWireTo(expr, gen) {
-  const address = expr.wireCall?.address;
+  const address = expr.to;
   // An actor's entry: the key's token after the address, \`…:[k]\`.
   const entry = (to) => (address?.entry ? `format!("{}:{}", ${to}, bv_addr_quote(&format!("[{}]", ${gen(address.entry)})))` : to);
-  if (address?.kind === 'static') return entry(`${JSON.stringify(address.wire)}.to_string()`);
+  if (address?.wire !== undefined) return entry(`${JSON.stringify(address.wire)}.to_string()`);
   let root = expr.object;
   for (let i = 0; i < (address?.path?.length || 0); i++) root = root.object;
   // A value holding an address (a self-return's reply, say) may carry the
@@ -2833,6 +2834,6 @@ function classCall(lc, ref, method, payload, expr) {
 
 // A call's wire op: the lowered one (`$get` for a cell read, src/wire.js), else
 // the member called.
-export const wireOpOf = (expr) => expr.wireCall?.op ?? memberOp(expr.method);
+export const wireOpOf = (expr) => expr.op ?? memberOp(expr.method);
 
-export const isWireAddressed = (expr) => expr?.wireCall?.address.kind === 'static' || !!expr?.wireCall?.address.path?.length || !!expr?.wireCall?.address.entry || !!expr?.wireCall?.address.held;
+export { isWireAddressed };

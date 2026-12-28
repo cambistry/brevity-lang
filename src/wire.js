@@ -2,7 +2,7 @@
 //
 // A call on another actor is a message: an address, an op, and args. This pass
 // works the address out once, for every target, and leaves it on the call as
-// `call.wire`:
+// `call.to` and `call.op` (src/call_to.js writes them on every other call):
 //
 //   address  { kind: 'static', wire: 'Svc s inner', tokens: [...], dep: 'Svc' }
 //              the whole address is known here: a dependency, a member path
@@ -16,8 +16,8 @@
 //   args     the call's own `args`: the target builds its slots and their `ty`
 //            from them, as before (the message holds no AST nodes, so walkers
 //            don't meet an arg twice)
-//   doc      the service document the call resolves against, when there is one
-//   label    how the receiver reads in source, for messages ('Svc.s')
+//   to.doc   the service document the call resolves against, when there is one
+//   to.label how the receiver reads in source, for messages ('Svc.s')
 //
 // A member path is space-delimited tokens (src/codegen/wire_tokens.js):
 // `Svc.s.inner.ping()` is `ping` to `Svc:s:inner`, a public member `.x`
@@ -35,6 +35,13 @@
 import { _addr_join as joinAddress } from './codegen/wire_tokens.js';
 
 const withDoc = (obj, doc) => Object.defineProperty(obj, 'doc', { value: doc, enumerable: false });
+
+// A message's address and op on its call: `to` (the address, with how the receiver reads and
+// where its path fell off a document) and `op`.
+const send = (call, { address, op, label, missing }, doc = null) => {
+  call.to = withDoc({ ...address, ...(label != null ? { label } : {}), ...(missing ? { missing } : {}) }, doc);
+  call.op = op;
+};
 
 const isBinding = (n) => n?.type === 'Assign' && typeof n.name === 'string';
 
@@ -55,7 +62,7 @@ function bindingCounts(fn) {
     }
     for (const item of Array.isArray(node.pattern) ? node.pattern : []) if (item?.name) bump(item.name);
     if (typeof node.catchName === 'string') bump(node.catchName);
-    for (const [k, v] of Object.entries(node)) if (k !== 'wireCall' && v && typeof v === 'object') walk(v, false);
+    for (const [k, v] of Object.entries(node)) if (k !== 'to' && v && typeof v === 'object') walk(v, false);
   };
   walk(fn.body, true);
   for (const p of fn.params || []) if (p?.name) bump(p.name);
@@ -182,7 +189,7 @@ function lowerScope(body, { remotesParsed, isDep, classRoot = () => null, foldab
       const at = call.heldAt ? { held: true } : { entry: call.entryKey };
       const address = base && !call.heldAt ? { kind: 'static', wire: joinAddress(base.tokens), tokens: base.tokens, dep: base.dep, ...at }
         : { kind: 'value', ...(name ? { name } : {}), path: [], ...at };
-      call.wireCall = { address, op: call.entryOp, label: base?.label ?? name };
+      send(call, { address, op: call.entryOp, label: base?.label ?? name });
       return;
     }
     if (base) {
@@ -198,11 +205,11 @@ function lowerScope(body, { remotesParsed, isDep, classRoot = () => null, foldab
       // prop stays an op (`{op: 'count'}`); see cellRead.
       const read = cellRead(doc, op, call);
       if (read) tokens.push(op);
-      call.wireCall = withDoc({
+      send(call, {
         address: { kind: 'static', wire: joinAddress(tokens), tokens, dep: base.dep },
         op: read ? '$get' : op,
         label: [base.label, ...members].join('.'),
-        ...(missing ? { missing } : {}),
+        missing,
       }, doc);
       return;
     }
@@ -211,17 +218,17 @@ function lowerScope(body, { remotesParsed, isDep, classRoot = () => null, foldab
     const inst = members.length ? instanceDoc(root) : null;
     if (inst) {
       const walked = walkServices(inst, members);
-      call.wireCall = withDoc({
+      send(call, {
         address: { kind: 'value', name: root.name, path: members },
         op,
         label: [root.name, ...members].join('.'),
-        ...(walked.failedAt >= 0 ? { missing: { label: [root.name, ...members.slice(0, walked.failedAt)].join('.'), member: members[walked.failedAt] } } : {}),
+        missing: walked.failedAt >= 0 ? { label: [root.name, ...members.slice(0, walked.failedAt)].join('.'), member: members[walked.failedAt] } : null,
       }, walked.doc);
       return;
     }
     // Anything else is a value the target evaluates.
     const name = (call.object?.type === 'Identifier' || call.object?.type === 'RefRead') ? call.object.name : null;
-    call.wireCall = withDoc({ address: { kind: 'value', ...(name ? { name } : {}), path: [] }, op, label: name }, null);
+    send(call, { address: { kind: 'value', ...(name ? { name } : {}), path: [] }, op, label: name });
   };
 
   const visit = (node) => {
@@ -229,8 +236,8 @@ function lowerScope(body, { remotesParsed, isDep, classRoot = () => null, foldab
     if (Array.isArray(node)) { node.forEach(visit); return; }
     // Children first, so a bind sees its value lowered. A nested function reads
     // what we bound once, so it folds there too.
-    for (const [k, v] of Object.entries(node)) if (k !== 'wireCall' && k !== 'wireAddress' && v && typeof v === 'object') visit(v);
-    if (node.type === 'DotCallExpr' && !(onlyNew && node.wireCall)) lowerCall(node);
+    for (const [k, v] of Object.entries(node)) if (k !== 'to' && k !== 'wireAddress' && v && typeof v === 'object') visit(v);
+    if (node.type === 'DotCallExpr' && !(onlyNew && node.to)) lowerCall(node);
     if (node.type === 'DotAccessExpr' && !node.wireAddress) {
       const addr = addressValue(node);
       if (addr) node.wireAddress = withDoc({ wire: joinAddress(addr.tokens), tokens: addr.tokens, label: addr.label, dep: addr.dep }, addr.doc);
@@ -267,17 +274,17 @@ const cellRead = (doc, op, call) => !call.args?.length && fieldOf(doc, op)?.cell
 // What the document says a lowered call resolves to: its signatures, or why it
 // has none. `null` when there's nothing to check it against.
 export function resolveLoweredCall(call) {
-  const o = call?.wireCall;
-  if (!o || (o.address.kind !== 'static' && !o.address.path?.length)) return null;
-  if (o.missing) return { error: `'${o.missing.label}' has no sub-service '${o.missing.member}'` };
-  if (!o.doc) return null;
-  return { doc: o.doc, label: o.label, sigs: Array.isArray(o.doc[call.method]) ? o.doc[call.method] : null };
+  const to = call?.to;
+  if (!to || (to.wire === undefined && !to.path?.length)) return null;
+  if (to.missing) return { error: `'${to.missing.label}' has no sub-service '${to.missing.member}'` };
+  if (!to.doc) return null;
+  return { doc: to.doc, label: to.label, sigs: Array.isArray(to.doc[call.method]) ? to.doc[call.method] : null };
 }
 
 // The document a call's receiver names, before or after lowering: a dependency's,
 // or a sub-service's under it (`Svc.s`). For checks that look a member up.
 export function receiverDoc(call, remotesParsed = {}) {
-  if (call?.wireCall) return call.wireCall.doc ?? null;
+  if (call?.to) return call.to.doc ?? null;
   const { root, members } = memberPath(call?.object);
   if (root?.type !== 'Identifier' || !remotesParsed[root.name]) return null;
   return walkServices(remotesParsed[root.name], members).doc;
@@ -285,7 +292,16 @@ export function receiverDoc(call, remotesParsed = {}) {
 
 // How a call's receiver reads in source: `Svc.s` for `Svc.s.get()`.
 export function receiverLabel(call) {
-  if (call?.wireCall?.label) return call.wireCall.label;
+  if (call?.to?.label) return call.to.label;
   const { root, members } = memberPath(call?.object);
   return root?.name ? [root.name, ...members].join('.') : null;
 }
+
+// Whether a call is sent as a message this pass addressed (its `to`): a static address it wrote
+// out whole (`to.wire`), a path through an actor of a dependency's class, an actor's entry or a
+// granted address. Every other call a target sends as it sorts it, until each emits by `to`
+// (the-js-codegen-sends-every-call-by-its-to and its erlang and rust neighbours).
+export const isWireAddressed = (call) => {
+  const to = call?.to;
+  return !!to && (to.wire !== undefined || !!to.path?.length || !!to.entry || !!to.held);
+};

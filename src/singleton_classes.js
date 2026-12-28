@@ -812,7 +812,9 @@ function resolveClassOf(actor, blockClassOf, fileKind) {
     if (isClassId(n)) {
       if (factoryFile) { n.name = 'class'; return; }
       if (!isClass) throw notAClass();
+      // Written `class`: self's class, whatever it is at run time (src/call_to.js).
       n.name = actor.name;
+      n.written = CLASS_SELF;
     }
   });
 }

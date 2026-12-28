@@ -40,7 +40,11 @@ export const CONTRACT = {
   // (\`&f\`), or a lambda given to what calls it, replies (src/call_types.js markReplyShapes, from
   // the typer's reply): its shape, its positional count and its named fields, where it has one
   // (\`replyShape\`); or that it may be the actor itself, a writer's (\`replyOrSelf\`).
-  FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js' },
+  // Every call a message (notes/every-call-is-a-message-2026-12-24.md; src/call_to.js, src/wire.js):
+  // the address it is sent to (`to`: self; static, by an actor's declaration, an enclosing
+  // actor's bare name or another program's address; or a value holding one), and its op.
+  FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js' },
+  DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js' },
   // An \`if\` whose value is a tuple, held or taken apart (src/call_types.js markTupleIfs): each
   // branch's value is its whole reply (\`tuple\`).
   IfExpr: { tuple: 'destructure/if_sources.front.test.js' },
@@ -64,14 +68,16 @@ export const CONTRACT = {
 // of one is a place on the inventory's allowlist (scripts/codegen_reads.mjs), under the ticket
 // that replaces the field or decides it. `__tests__/front/contract.front.test.js` fails on a field
 // codegen reads that is in neither list.
-const CALL_KIND = 'the-lowered-tree-names-each-call-s-kind';
+// What a call is, by fields its call's `to` replaces: removed by each target's emitting by `to`, the
+// js ticket first (its erlang and rust neighbours remove theirs).
+const CALL_KIND = 'the-js-codegen-sends-every-call-by-its-to';
 const DECIDE = 'the-tree-fields-codegen-reads-are-each-decided';
 export const UNCONTRACTED = {
   // What a call is: a message to an enclosing actor, an inherited member, a wire op, a remote's.
   outer: CALL_KIND, outerFnCall: CALL_KIND, outerLevel: CALL_KIND, outerClass: CALL_KIND,
   outerBase: CALL_KIND, outerSelf: CALL_KIND, outerCall: CALL_KIND,
   inheritedCall: CALL_KIND, inheritedFrom: CALL_KIND, inheritedOwners: CALL_KIND, inheritedTys: CALL_KIND,
-  wireCall: CALL_KIND, wireAddress: CALL_KIND, wireTarget: CALL_KIND,
+  wireAddress: CALL_KIND, wireTarget: CALL_KIND,
   viaInstance: CALL_KIND, viaBlock: CALL_KIND, passesRequestFrom: CALL_KIND,
   remoteLayers: CALL_KIND, remoteBase: CALL_KIND, remoteClass: CALL_KIND, remoteClassNames: CALL_KIND,
   heldRemote: CALL_KIND, dependencyTypes: CALL_KIND, dependencyNames: CALL_KIND, forwardFns: CALL_KIND,
@@ -87,7 +93,7 @@ for (const f of [
   'entryKey', 'className', 'pointer', 'deferredConstruct', 'forwardCells', 'doc', 'pendingCells',
   'sole', 'reason', 'extensionNames', 'crossModuleTypes', 'slots', 'instanceTables', 'whole',
   'gets', 'spawnable', 'site', 'fns', 'liveShape', 'entryOp', 'cls', 'importedTypes',
-  'ast', 'env', 'to', 'block', 'u', 'l', 't', 'f', 'field', 'paramName', 'param', 'open',
+  'ast', 'env', 'block', 'u', 'l', 't', 'f', 'field', 'paramName', 'param', 'open',
   'base', 'int', 'c', 'node', 'sourceAlias',
   // Set on a built node, by the parser's own lowering or by a pass, the parser building no node
   // with them: a class block's layers (`singletonOf`, `membersOf`, `membersClass`, `enclosing`),

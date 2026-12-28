@@ -1813,7 +1813,7 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       const tempName = `_dc${G.ctx.fnTempCounter++}`;
       // A ref param's granted address (src/entry_grants.js) may be under us, a cell or a hole of
       // ours: bv_held_send delivers it here, as the expression's form does.
-      if (expr.wireCall?.address?.held) {
+      if (expr.to?.held) {
         G.ctx.needsAwaitNew = true;
         const send = `{ let _to = ${to}; self.bv_held_send(_to, ${opJson}, None) }`;
         // A \`&Text\` param holding live text's parts, not an address: read as their join.

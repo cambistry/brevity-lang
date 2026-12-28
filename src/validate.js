@@ -5588,7 +5588,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       // Direct dependency call: Remote.call()
       if (isRemoteSend(dotCall)) {
         validateRemoteCall(dotCall, remotesParsed, actorByName);
-      } else if (dotCall.wireCall?.address.kind === 'static' || dotCall.wireCall?.address.path?.length) {
+      } else if (dotCall.to?.wire !== undefined || dotCall.to?.path?.length) {
         // Through a sub-service, or a local bound to one.
         validateLoweredCall(dotCall, actorByName);
       }
@@ -6775,7 +6775,7 @@ function validateLoweredCall(expr, actorByName) {
     const subs = Object.keys(doc.__services || {});
     throw new Error(`'${label}' has no function '${expr.method}'. Available: ${[...opNames, ...subs].join(', ') || 'none'}`);
   }
-  matchRemoteSigs(expr, sigs, label, expr.wireCall.address.dep ?? null, actorByName);
+  matchRemoteSigs(expr, sigs, label, expr.to.dep ?? null, actorByName);
 }
 
 // Whether a call's args fit one of a document's signatures. `label` names the

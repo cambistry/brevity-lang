@@ -57,19 +57,19 @@ describe('what a call replies', () => {
   const calls = found(functionIn(tree, '@calls!'), n => n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && !/^(asraw|Box)/.test(n.callee.name));
 
   it("an own function's: its shape, positional and named", () => {
-    expect(calls).toEqual(expect.arrayContaining(['pair() replies 2', 'named() replies 0 a: b:']));
+    expect(calls).toEqual(expect.arrayContaining(['pair() to self op ~pair replies 2', 'named() to self op ~named replies 0 a: b:']));
   });
 
   it("one forwarding another's, or calling itself: the reply it comes to", () => {
-    expect(calls).toEqual(expect.arrayContaining(['fw() replies 2', 'count() replies 1']));
+    expect(calls).toEqual(expect.arrayContaining(['fw() to self op ~fw replies 2', 'count() to self op ~count replies 1']));
   });
 
   it("a writer's, its own or one it forwards: it may be the actor, with no shape", () => {
-    expect(calls).toEqual(expect.arrayContaining(['either!() or self', 'add!() or self', 'passOn!() or self']));
+    expect(calls).toEqual(expect.arrayContaining(['either!() to self op ~either! or self', 'add!() to self op ~add! or self', 'passOn!() to self op ~passOn! or self']));
   });
 
   it("a lambda local's: its own", () => {
-    expect(calls).toEqual(expect.arrayContaining(['l() replies 2']));
+    expect(calls).toEqual(expect.arrayContaining(['l() to value l replies 2']));
   });
 
   it('a function given by reference, or a lambda given to what calls it: its own', () => {

@@ -2,6 +2,7 @@ import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { constructorClause } from '../constructor_clauses.js';
 import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
+import { isWireAddressed } from '../../wire.js';
 import { armOf, lambdaIdent, lambdaValue, valueAddressOf } from '../send_scopes.js';
 import { publicLabel } from '../../singleton_classes.js';
 import { sendTail, selfScope } from './send_from.js';
@@ -1161,11 +1162,11 @@ export function genExpr(ctx, expr) {
     // file actor makes it (`#out`).
     // A path through an actor of a dependency's class (`b.tally.get()`) goes to its
     // runtime address with the member tokens after it.
-    if (expr.wireCall?.address.kind === 'static' || expr.wireCall?.address.path?.length || expr.wireCall?.address.entry || expr.wireCall?.address.held) {
-      const { address, op: wireOp } = expr.wireCall;
+    if (isWireAddressed(expr)) {
+      const { to: address, op: wireOp } = expr;
       const positional = expr.args.filter(a => a.positional);
       const named = expr.args.filter(a => !a.positional);
-      const base = address.kind === 'static' ? JSON.stringify(address.wire)
+      const base = address.wire !== undefined ? JSON.stringify(address.wire)
         : address.path.length ? `(_addr_unbracket(${genExpr(ctx, wireRoot(expr))}) + ${JSON.stringify(':' + joinAddress(address.path))})`
         : `_addr_unbracket(${genExpr(ctx, wireRoot(expr))})`;
       // An actor's entry: the key's token after the address, \`…:[k]\`.
@@ -1903,7 +1904,7 @@ export function genTypeCondition(ctx, params) {
 // The receiver a lowered call's address path starts from: `b` for `b.tally.get()`.
 function wireRoot(call) {
   let node = call.object;
-  for (let i = 0; i < (call.wireCall?.address.path?.length || 0); i++) node = node.object;
+  for (let i = 0; i < (call.to?.path?.length || 0); i++) node = node.object;
   return node;
 }
 

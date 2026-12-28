@@ -12,6 +12,7 @@ import { flattenClasses } from './flatten_classes.js';
 import { nameClassCells } from './singleton_classes.js';
 import { nameFnArms } from './fn_arms.js';
 import { lowerCaptures } from './captures.js';
+import { lowerCallAddresses } from './call_to.js';
 
 // `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
 export function compileAst(ast, options, codegen, { flatten = false } = {}) {
@@ -25,6 +26,8 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     nameClassCells(ast);
     validateWithSourceNames(validate, ast, options);
     if (flatten) flattenClasses(ast);
+    // Each call's address and op, once the calls are what codegen gets.
+    lowerCallAddresses(ast);
     // Each function value's address and arm, and each node's sending scope.
     nameFnArms(ast);
     // Each node's type, as codegen reads it.

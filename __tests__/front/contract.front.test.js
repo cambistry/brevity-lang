@@ -46,6 +46,7 @@ describe("the tree's contract", () => {
   const binding = bind.declares;
   const call = { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: 'f' }, args: [] };
   const ref = { type: 'FnRef', name: 'f' };
+  const member = { type: 'DotCallExpr', method: 'get', to: { kind: 'value', name: 'b', path: [] }, op: 'get', args: [] };
   const reply = { type: 'Reply', fields: [{ positional: true }] };
   const param = lambda.params[0].declares;
   const asked = { type: 'AsExpr', desc: 'Integer', ask: 'actor' };
@@ -90,6 +91,10 @@ describe("the tree's contract", () => {
     'AsExpr.ask': [asked, (n) => { n.ask = 'either'; }],
     'SetStatement.soleValue': [cellSet, (n) => { n.soleValue = true; }],
     'IfExpr.tuple': [ifValue, set('tuple', true)],
+    'FunctionCallExpr.to': [call, set('to', { kind: 'static', actor: 'Other' })],
+    'FunctionCallExpr.op': [call, set('op', 'other')],
+    'DotCallExpr.to': [member, set('to', { kind: 'static', actor: 'Other' })],
+    'DotCallExpr.op': [member, set('op', 'other')],
   };
 
   it('has a change for each field, to show the printer shows it', () => {

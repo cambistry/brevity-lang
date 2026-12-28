@@ -59,7 +59,10 @@ export function printContract(node) {
       return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}`;
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
-      return `${node.callee?.name ?? '(call)'}()${replies(node)}`;
+      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}`;
+    // A member call: the address it is sent to, and its op.
+    case 'DotCallExpr':
+      return `.${node.method}()${sentTo(node)}`;
     // A reference to a function: its name, what it reaches, the read that gives it a value, and
     // what it replies.
     case 'FnRef':
@@ -98,6 +101,18 @@ export function printContract(node) {
       throw new Error(`no contract for a ${node?.type ?? typeof node}`);
   }
 }
+
+// Where a call is sent (src/call_to.js): self (`class`: self's class); static, by an actor's
+// declaration, an enclosing actor's bare name and its owner, or another program's address; or a
+// value, by the name holding it and the member path under it. Then its op. A builtin's: none.
+const sentTo = (n) => {
+  const to = n.to;
+  if (!to) return n.op === undefined ? '' : ` op ${n.op}`;
+  const where = to.kind === 'self' ? `self${to.name ? ` ${to.name}` : ''}`
+    : to.kind === 'static' ? `static ${to.actor ?? (to.wire !== undefined ? to.wire : `${to.name} in ${to.owner ?? '(file)'}`)}`
+    : `value ${to.name ?? '(expression)'}${to.path?.length ? ` ${to.path.join(' ')}` : ''}`;
+  return ` to ${where}${to.entry ? ' entry' : ''}${to.held ? ' held' : ''}${n.op === undefined ? '' : ` op ${n.op}`}`;
+};
 
 // What a call replies: its shape (its positional count, then its named fields), or that it may
 // be the actor itself.

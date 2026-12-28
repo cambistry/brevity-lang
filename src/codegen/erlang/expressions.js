@@ -1,4 +1,5 @@
 import { takesIndex } from '../../list_methods.js';
+import { isWireAddressed as wireAddressed } from '../../wire.js';
 import { lambdaValue, valueAddressOf } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 import { isSendOperand } from '../send_operands.js';
@@ -1226,11 +1227,11 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
 // A path through an actor of a dependency's class (`b.tally.get()`) goes to its
 // runtime address with the member tokens after it.
 export function isWireAddressed(expr) {
-  return expr?.wireCall?.address.kind === 'static' || !!expr?.wireCall?.address.path?.length || !!expr?.wireCall?.address.entry || !!expr?.wireCall?.address.held;
+  return wireAddressed(expr);
 }
 
 function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
-  const { address, op } = expr.wireCall;
+  const { to: address, op } = expr;
   const positional = expr.args.filter(a => a.positional);
   const named = expr.args.filter(a => !a.positional);
   let root = expr.object;
@@ -1239,7 +1240,7 @@ function genErlStaticSend(ctx, expr, typeEnv, sCtx, awaited, argHelpers) {
   const rootVal = !rootName ? null
     : holdsAddress(ctx, root) ? erlVarName(resolveSSAName(rootName, sCtx?.stmtIdx ?? 0, sCtx?.ssaEnv))
     : genExpr(ctx, root, typeEnv, sCtx);
-  const base = address.kind === 'static' ? erlString(address.wire)
+  const base = address.wire !== undefined ? erlString(address.wire)
     : address.path.length ? `iolist_to_binary([bv_to_addr_(${rootVal}), ${erlString(':' + joinAddress(address.path))}])`
     : `bv_to_addr_(${rootVal})`;
   // An actor's entry: the key's token after the address, \`…:[k]\`.
