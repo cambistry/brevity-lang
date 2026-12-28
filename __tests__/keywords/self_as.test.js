@@ -306,6 +306,7 @@ const fileLevel = `
     as Integer = () -> 42
     as Text = () -> "forty-two"
     as Boolean = () -> false
+    as Integer | Decimal = () -> 7
     @ping = () -> pong: "ok" as Text
 `;
 
@@ -338,6 +339,13 @@ describe('as — CAM message (file-level actor)', () => {
 
 describe('as — CAM message (file-level, multiple clauses)', () => {
   const script = fileLevel;
+
+  it('as a union: tagged as its value is', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { $as: 'Integer | Decimal' }, ty: 'Type', fr: 'c' } },
+      { output: { id: '1', 'ty': 'Integer', re: 7, to: 'c' } },
+    );
+  });
 
   it('as Integer', async () => {
     await expectBehavior(script,

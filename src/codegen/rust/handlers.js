@@ -24,7 +24,7 @@ import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, rustOne, markPrecomputed, withPrecomputeScope, scopeNames, inferLiteralType, rustIdent, rustSsaResolve, rustType, convertFromValue,
   toJsonValue, forceJsonWrap, stateKey, analyzeFunctions,
-  findMutableVars, classNeedsSpawnedInstances, rustSlotTag, rustTypeWireWrap,
+  findMutableVars, classNeedsSpawnedInstances, rustTag, rustTypeWireWrap,
   cellInsert, cellNames, RUST_ONE_END,
 } from './types.js';
 import { intFromValue } from './int_repr.js';
@@ -82,13 +82,19 @@ function outersExpr(actor) {
 
 // A handler's value, its body's last line (src/type_infer.js bodyValue), with the body it's
 // generated after: one written as a statement (\`f(n)\`) is taken out of it, as an \`ImplicitReturn\`.
+// A tail value's tag, as the front end decided it (src/slot_tags.js), read off \`read\`.
+function rustTailTag(tail, read) {
+  if (!tail.slotTag) throw new Error('internal: a tail value reached rust codegen with no tag');
+  return rustTag(tail.slotTag, read) ?? 'null';
+}
+
 function handlerValue(rawBody, reply) {
   if (reply) return { implicitReturn: null, body: rawBody };
   // A handler takes its trailing statement as its value, whatever is before it, unless it's silent.
   const silent = rawBody.some(s => s.type === 'SilentTerminator');
   const value = bodyValue(rawBody) ?? (!silent && rawBody.at(-1)?.type === 'ExprStatement' ? rawBody.at(-1) : null);
   if (value?.type !== 'ExprStatement') return { implicitReturn: value, body: rawBody };
-  return { implicitReturn: { type: 'ImplicitReturn', expr: value.expr, typeName: null }, body: rawBody.filter(s => s !== value) };
+  return { implicitReturn: { type: 'ImplicitReturn', expr: value.expr, typeName: null, slotTag: value.slotTag }, body: rawBody.filter(s => s !== value) };
 }
 
 
@@ -422,8 +428,8 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       } else {
         lines.push(`                re = Some(Value::Array(vec![${wired(val)}]));`);
       }
-      // Tagged as its type, or by the value where the type isn't one.
-      lines.push(`                ty_re = Some(json!([${rustSlotTag(knownTy(tagType), 're.as_ref().unwrap()[0].clone()')}]));`);
+      // Tagged as the front end decided (src/slot_tags.js).
+      lines.push(`                ty_re = Some(json!([${rustTailTag(implicitReturn, 're.as_ref().unwrap()[0].clone()')}]));`);
     }
   } else if (!hasSilent) {
     // No reply, no implicit return, no silent terminator → Void return.
@@ -459,7 +465,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
   // emitted by the underlying SetStatement codegen (set@<cell>'s body is
   // `<cell> <- _v`), so no additional fn replay here.
   if (name && name.startsWith('set@')) {
-    lines.push(...rustCellNotifyLines(name.slice("set@".length), params[0]?.ty));
+    lines.push(...rustCellNotifyLines(name.slice("set@".length), params[0]?.slotTag));
   }
   if (once) lines.push(`                ${onceRestore.trim()}`);
   lines.push('                handled = true;');
@@ -797,7 +803,7 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
     const accessorName = p.accessor;
     const sk = stateKey(p.name);
     // Typed as the param is.
-    const tag = rustSlotTag(knownTy(envTypeOf(p)), `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`);
+    const tag = rustTag(p.slotTag, `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`) ?? 'null';
     arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                ty_re = Some(json!([${tag}]));\n                handled = true;\n            }`);
   }
 
@@ -812,7 +818,9 @@ function genRustDispatch(publicFns, privateFns, preInitLambdas = [], constructor
     if (clause.negated) {
       arms.push(`            "$as" if matches!(${asTarget}, Some(t) if t != "${t}") => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!([${asTarget}.unwrap_or("")]));\n                handled = true;\n            }`);
     } else {
-      arms.push(`            "$as" if ${asTarget} == Some("${t}") => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!(["${t}"]));\n                handled = true;\n            }`);
+      // Its tag (src/slot_tags.js): one read off the value read there.
+      if (!clause.slotTag) throw new Error('internal: an as clause reached rust codegen with no tag');
+      arms.push(`            "$as" if ${asTarget} == Some("${t}") => {\n                re = Some(Value::Array(vec![${jsonVal}]));\n                ty_re = Some(json!([${rustTag(clause.slotTag, 're.as_ref().unwrap()[0].clone()') ?? 'null'}]));\n                handled = true;\n            }`);
     }
   }
   arms.push('            _ => {}');
@@ -1112,8 +1120,8 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
     } else {
       lines.push(`                re = Some(Value::Array(vec![${forceJsonWrap(val)}]));`);
     }
-    // Tagged as its type, or by the value where the type isn't one.
-    lines.push(`                if bv_from_wire_caller(from) { let _t = json!([${rustSlotTag(knownTy(tagType), 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
+    // Tagged as the front end decided (src/slot_tags.js).
+    lines.push(`                if bv_from_wire_caller(from) { let _t = json!([${rustTailTag(implicitReturn, 're.as_ref().unwrap()[0].clone()')}]); self.wire_tag = Some(_t); }`);
   }
   // subscribe registration handled by prologue in the child dispatch.
   // set@<cell>: after mutation, notify each registered subscriber. In-process
@@ -1122,7 +1130,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
   // replay for this cell is emitted by the underlying SetStatement codegen
   // (set@<cell>'s body is `<cell> <- _v`), so no fn replay here.
   if (name.startsWith('set@')) {
-    lines.push(...rustCellNotifyLines(name.slice("set@".length), fn.params?.[0]?.ty, G.ctx.childStatePrefix || ''));
+    lines.push(...rustCellNotifyLines(name.slice("set@".length), fn.params?.[0]?.slotTag, G.ctx.childStatePrefix || ''));
   }
   G.ctx.ssaScope = savedSsaScope;
   G.ctx.ssaCounts = savedSsaCounts;
@@ -1200,7 +1208,7 @@ function genRustChildDispatch(actor) {
     const accessorName = p.accessor;
     const sk = stateKey(p.name);
     // Typed as the param is.
-    const tag = rustSlotTag(knownTy(envTypeOf(p)), `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`);
+    const tag = rustTag(p.slotTag, `self.state.get("${sk}").cloned().unwrap_or(Value::Null)`) ?? 'null';
     arms.push(`            ${JSON.stringify(wireLabel("@" + accessorName))} => {\n                re = Some(Value::Array(vec![self.state.get("${sk}").cloned().unwrap_or(Value::Null)]));\n                if bv_from_wire_caller(from) { self.wire_tag = Some(json!([${tag}])); }\n            }`);
   }
   // As-clause dispatch arms for a child actor's type coercion

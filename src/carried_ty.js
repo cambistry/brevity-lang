@@ -49,6 +49,8 @@ export function typeCarried(ast) {
       if (t !== undefined) typed(n, t);
     }
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+    // A \`use!\` brings its dependency into being and is its value: its type.
+    if (n.type === 'UseBang' && n.ty === undefined && n.dep?.ty !== undefined) typed(n, n.dep.ty);
   };
   // The declarations first, so each write finds its cell's type.
   walk(ast.types);

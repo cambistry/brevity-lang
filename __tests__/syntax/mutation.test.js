@@ -107,13 +107,26 @@ const STRAYS = ['@', '#', '*', '&', '+', ':', '|', '**', 'zz', '.', '!', ',', '=
 const LINE = new Set(['NEWLINE', 'BLOCK_SEP']);
 const kindOf = (t) => (t ? t.type + ':' + (t.value ?? '') : '');
 
+// A string token's own text: up to the first closing quote the lexer reads back as that string,
+// never the comment after it (`"world" \`); a string may hold a `\`, so a comment's pattern can't
+// find where it ends.
+function stringText(text, t) {
+  for (let i = 1; i < text.length; i++) {
+    if (text[i] !== text[0]) continue;
+    let toks;
+    try { toks = tokenize(text.slice(0, i + 1)); } catch { continue; }
+    if (toks[0]?.type === t.type && toks[0].value === t.value) return text.slice(0, i + 1);
+  }
+  return text.replace(/\s+$/, '');
+}
+
 // Each token's text in the source: up to the next token, without trailing space or a comment.
 function segments(src, toks) {
   return toks.slice(0, -1).map((t, k) => {
     let text = src.slice(t.start, toks[k + 1].start);
     if (LINE.has(t.type)) text = text.match(/^[^\n;]*[\n;]/)?.[0] ?? text;
     else if (t.type !== 'STRING' && t.type !== 'INTERP_STRING') text = text.replace(/\s*\\(?=[\s\\]|$).*$/s, '').replace(/\s+$/, '');
-    else text = text.replace(/\s+$/, '');
+    else text = stringText(text, t);
     return { ...t, end: t.start + text.length, text, prev: k ? kindOf(toks[k - 1]) : '^', next: kindOf(toks[k + 1]) || '$' };
   }).filter((t, k, all) => t.text.length && (k === all.length - 1 || t.start < all[k + 1].start));
 }

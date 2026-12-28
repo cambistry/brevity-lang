@@ -1,7 +1,7 @@
 import { bodyValue } from '../../return_shapes.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
-import { heldTy, isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
+import { isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
 import { lambdaValue, lambdaArms, ownFnArms } from '../send_scopes.js';
@@ -11,7 +11,6 @@ import { registryEntries, typeTagContext } from '../type_table.js';
 import * as AST from '../../ast.js';
 import { resolveSuperclassChain, withInheritedState } from '../../subclass.js';
 import { members as unionMembers } from '../../type_enc.js';
-import { isDynamicTy } from '../ty_tags.js';
 import { typeText, envTypeOf, knownTy } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, intrinsicArm } from '../wire_labels.js';
 import { _addr_quote as quoteToken } from '../wire_tokens.js';
@@ -26,8 +25,7 @@ export { parseInterface } from '../../parser_interface.js';
 import {
   genExpr, genTailValue, isSendCode, genDestructure, genReBody, genTyBody,
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
-  genPackedReturn, genCellNotify, jsSlotTag, jsTyOf,
-  genSendNew, jsIdent, ssaResolve, ownAddress,
+  genPackedReturn, genCellNotify, jsTag, genSendNew, jsIdent, ssaResolve, ownAddress,
   isRemoteNew, remoteNewTo,
 } from './expressions.js';
 import {
@@ -98,6 +96,18 @@ function createContext() {
 const ONCE_ANS = '\n        const _bv_ans = null;';
 
 
+// An \`as\` clause's reply's tag (src/slot_tags.js).
+function asClauseTag(clause) {
+  if (!clause.slotTag) throw new Error('internal: an as clause reached js codegen with no tag');
+  return clause.slotTag;
+}
+
+// A tail value's tag, as the front end decided it (src/slot_tags.js), read off \`read\`.
+function tailTag(tail, read) {
+  if (!tail.slotTag) throw new Error('internal: a tail value reached js codegen with no tag');
+  return jsTag(tail.slotTag, read) ?? 'null';
+}
+
 function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, stateNames = []) {
   // Skip actorDef constructor clauses — dispatched via actor construction, not message dispatch
   if (actorDef) return null;
@@ -111,7 +121,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
     const lastExpr = rawBody[rawBody.length - 1].expr;
     if (lastExpr.type !== 'CellNotify' && lastExpr.type !== 'FnReplay') {
-      implicitReturn = { type: 'ImplicitReturn', expr: lastExpr, typeName: null };
+      implicitReturn = { type: 'ImplicitReturn', expr: lastExpr, typeName: null, slotTag: rawBody[rawBody.length - 1].slotTag };
       body = rawBody.slice(0, -1);
     }
   }
@@ -156,8 +166,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   let tyLine = '';
   // A tail value's reply is tagged as its type, or by the value where the type isn't one.
   if (!reply && implicitReturn) {
-    const t = heldTy(implicitReturn.expr);
-    tyLine = `\n        if (Array.isArray(re) && re.length === 1) _ty_re = [${jsSlotTag(ctx, knownTy(t), 're[0]')}];`;
+    tyLine = `\n        if (Array.isArray(re) && re.length === 1) _ty_re = [${tailTag(implicitReturn, 're[0]')}];`;
   }
   if (reply) {
     const spread = reply.fields.find(f => f.spread);
@@ -234,9 +243,8 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   let notifyBlock = '';
   if (name.startsWith('set@')) {
     const cellName = name.slice('set@'.length);
-    const cellType = params[0]?.ty;
     notifyBlock = `
-        ${genCellNotify(ctx, cellName, cellType)}`;
+        ${genCellNotify(ctx, cellName, params[0]?.slotTag)}`;
     // Derived fn replay for this cell is emitted by the underlying
     // SetStatement codegen (set@<cell>'s body is `<cell> <- _v`), so no
     // additional replay block here.
@@ -293,7 +301,7 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
   let body = rawBody;
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
   if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
-    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
+    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null, slotTag: rawBody[rawBody.length - 1].slotTag };
     body = rawBody.slice(0, -1);
   }
   const destructure = genDestructure(ctx, params);
@@ -322,8 +330,7 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
   if (reply && !reply.fields.some(f => f.spread)) fnTy = genTyBody(ctx, reply.fields, 're');
   else if (reply?.forwardFields) fnTy = genTyBody(ctx, reply.forwardFields);
   else if (!reply && implicitReturn) {
-    const t = heldTy(implicitReturn.expr);
-    fnTy = `(re.length === 1 ? [${jsSlotTag(ctx, knownTy(t), 're[0]')}] : undefined)`;
+    fnTy = `(re.length === 1 ? [${tailTag(implicitReturn, 're[0]')}] : undefined)`;
   }
   const forwarded = reply?.fields?.some(f => f.localObject) ? forwardedHeld(ctx, reply.fields) : null;
   ctx.ssaScope = savedSsaScope;
@@ -906,7 +913,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       ctx.remoteInstanceVars.add(s.name);
       const local = `_new_${awaitingNew.size}_${stateKey(s.name).replace(/\W/g, '_')}`;
       awaitingNew.set(s.name, local);
-      return `    const ${local} = ${genSendNew(ctx, s.value.args, remoteNewTo(ctx, s.value), s.value)}.then(addr => { this.#${stateKey(s.name)} = addr; });`;
+      return `    const ${local} = ${genSendNew(ctx, s.value, remoteNewTo(ctx, s.value))}.then(addr => { this.#${stateKey(s.name)} = addr; });`;
     }
     if (s.type === 'ExprStatement') {
       if (s.expr?.type === 'SubscribeCall') {
@@ -1054,7 +1061,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       return {
         condition: `opName === ${JSON.stringify(wireLabel('@' + accessorName))}`,
         // Typed as the param is.
-        block: `\n        re = [this.#${stateKey(internalName)}];\n        _ty_re = [${jsSlotTag(ctx, knownTy(envTypeOf(p)), `this.#${stateKey(internalName)}`)}];\n        _handled = true;`,
+        block: `\n        re = [this.#${stateKey(internalName)}];\n        _ty_re = [${jsTag(p.slotTag, `this.#${stateKey(internalName)}`) ?? 'null'}];\n        _handled = true;`,
       };
     })
     .filter(Boolean);
@@ -1065,8 +1072,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     const typeCond = clause.negated
       ? `_rawPayload[0] !== ${JSON.stringify(typeText(clause.ty, ctx.depAliases))}`
       : `_rawPayload[0] === ${JSON.stringify(typeText(clause.ty, ctx.depAliases))}`;
-    // A union target is tagged from the value; the request names the union.
-    const tag = isDynamicTy(clause.ty) && !clause.negated ? jsTyOf(ctx, clause.ty, 're[0]') : '_rawPayload[0]';
+    // Its tag (src/slot_tags.js): a negated one's is the type asked.
+    const tag = clause.negated ? '_rawPayload[0]' : jsTag(asClauseTag(clause), 're[0]') ?? 'null';
     return {
       condition: `opName === "$as" && Array.isArray(_rawPayload) && typeof _rawPayload[0] === "string" && ${typeCond}`,
       block: `\n        re = [${val}];\n        _ty_re = [${tag}];\n        _handled = true;`,
@@ -1232,7 +1239,8 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const isPublicCell = (n) => n.startsWith('@') && mergedActor.functions.some(f => f.name === n && f.cellGetter);
   // Its tag, for a cell or a param: an inside read replies typed as the cell's own reader does.
   const typeOfName = new Map([...stateVarDecls.map(v => [v.name, v.ty]), ...constructorParams.map(p => [p.name, knownTy(envTypeOf(p))])]);
-  const tagOf = (n) => (typeOfName.get(n) === undefined ? 'null' : jsSlotTag(ctx, typeOfName.get(n), `this.#${stateKey(n)}`));
+  const tagOfName = new Map([...stateVarDecls, ...constructorParams].map(v => [v.name, v.slotTag]));
+  const tagOf = (n) => (tagOfName.get(n) ? jsTag(tagOfName.get(n), `this.#${stateKey(n)}`) ?? 'null' : 'null');
   const readable = ownNames.filter(n => typeof n === 'string')
     .map(n => `${JSON.stringify(wireLabel(n))}: { read: () => this.#${stateKey(n)}, tag: () => ${tagOf(n)}, open: ${isPublicCell(n)} }`).join(', ');
   // Its holes of live text: \`$get\` to one answers its value now, as its op does.
@@ -1788,7 +1796,7 @@ ${[...allFieldNames].map(n => {
       // A cell reads as a handler replying it would: held, and in its wire form as it leaves (_bv_out).
       const _vals = {${[...[...allFieldNames].map(n => ` ${JSON.stringify(wireLabel(n))}: this.#${stateKey(n)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: ${JSON.stringify(fnAddress(f))}`)].join(',')} };
       const _types = {${[...stateVarDecls.map(v => ` ${JSON.stringify(wireLabel(v.name))}: ${JSON.stringify(v.ty === undefined ? undefined : typeText(v.ty, ctx.depAliases))}`), ...constructorParams.map(p => ` ${JSON.stringify(wireLabel(p.name))}: ${JSON.stringify(typeText(knownTy(envTypeOf(p)), ctx.depAliases))}`)].join(',')} };
-      const _tyOf = {${[...[...stateVarDecls.map(v => [v.name, v.ty]), ...constructorParams.map(p => [p.name, knownTy(envTypeOf(p))])].map(([n, ty]) => ` ${JSON.stringify(wireLabel(n))}: () => ${jsSlotTag(ctx, ty, `this.#${stateKey(n)}`)}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: () => (${JSON.stringify(fnValueTy(actor.functions, f.name))})`)].join(',')} };
+      const _tyOf = {${[...[...stateVarDecls, ...constructorParams].map(v => ` ${JSON.stringify(wireLabel(v.name))}: () => ${v.slotTag ? jsTag(v.slotTag, `this.#${stateKey(v.name)}`) ?? 'null' : 'null'}`), ...inspectableFunctions(actor).map(f => ` ${JSON.stringify(fnKey(f))}: () => (${JSON.stringify(fnValueTy(actor.functions, f.name))})`)].join(',')} };
       const _v = t.get in _vals ? _vals[t.get] : null;
       // An actor of ours it holds is named by us, with its type, as in a reply.
       // No cell of that label: its value is null, tagged so.

@@ -25,6 +25,21 @@ function erlTyOfMembers(members, valueExpr) {
   return `bv_ty_of(${valueExpr}, [${each}])`;
 }
 
+// A slot's tag as the front end decided it (src/slot_tags.js \`slotTag\`), its value read by
+// \`read\` (null where there is nothing to read): null where it is read off a value that isn't.
+function erlTag(tag, read) {
+  switch (tag.kind) {
+    case 'static': return erlJson(tag.tag);
+    case 'self': return erlString(tag.tag);
+    case 'value': return read ? erlTyOfMembers(tag.members, read) : null;
+    // A Tuple held whole: its shape, read off it.
+    case 'whole': return read ? `bv_object_ty_(${read})` : erlTag(tag.else, read);
+    // A function value keeps no tag of its own here: its declared one's members, read off it.
+    case 'fn': return read ? erlTyOfMembers(tag.members, read) : null;
+    default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);
+  }
+}
+
 // A slot's tag: the declared type's when it is one, else the value's at runtime
 // (`valueExpr`, or no tag when there is nothing safe to read).
 function erlSlotTag(ctx, t, valueExpr) {
@@ -267,5 +282,6 @@ export {
   erlTypeTag,
   erlTyOf,
   erlTyOfMembers,
+  erlTag,
   erlSlotTag,
 };

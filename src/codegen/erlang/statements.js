@@ -4,7 +4,7 @@ import { armOf, lambdaIdent, overloadIdent } from '../send_scopes.js';
 import { sendFromOf, hasSendScope } from '../send_scopes.js';
 // ── Statement codegen for Erlang ─────────────────────────────────────────────
 
-import { erlVarName, erlString, erlFloat, erlJson, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
+import { erlVarName, erlString, erlFloat, erlStateKey, erlOpExpr, erlOp } from './preambles.js';
 import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _addr_join as joinAddress } from '../wire_tokens.js';
 import { argForParam } from '../../call_args.js';
@@ -13,7 +13,6 @@ import { isFn } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
 import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import {
-  inferLiteralType,
   buildSSAEnv,
   branchSSAEnv,
   resolveSSAName,
@@ -21,8 +20,7 @@ import {
   erlLambdaCaptures, erlConstruction,
   erlCaptureSource,
   erlLambdaUsesOuterRefs,
-  erlTyOf,
-  erlTyOfMembers,
+  erlTag,
   erlSlotTag,
 } from './types.js';
 import { bindLocalName } from '../local_names.js';
@@ -55,6 +53,7 @@ import {
   heldHere, holdsAddress, isLocalFn,
   builtClass,
   upTo, isRemoteNew, erlRemoteNewTo, isMemberCall, isActorFnCall,
+  erlArgTag,
 } from './expressions.js';
 import { isOutside } from '../../call_to.js';
 import { declaredBind } from '../../ast.js';
@@ -173,10 +172,9 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   const named = args.filter(a => !a.positional);
   // The args are the statement's, read where it stands, not in the callback's body.
   const genArgVal = a => genExpr(ctx, a.expr ?? { type: 'Identifier', name: a.name }, _typeEnv, _sCtx);
-  const typeOf = a => a.ty ?? (a.expr ? inferLiteralType(a.expr) : undefined);
-  // Authority-address tag for a subscribe arg; the payload stays a live value
-  // because this op is shared with in-process self/child delivery.
-  const tagOf = a => erlSlotTag(ctx, typeOf(a), (a.expr ? a.expr.type === 'Identifier' : true) ? genArgVal(a) : null);
+  // Its tag (src/slot_tags.js); the payload stays a live value because this op is shared with
+  // in-process self/child delivery.
+  const tagOf = a => erlArgTag(a, (a.expr ? a.expr.type === 'Identifier' : true) ? genArgVal(a) : null);
   const buildOpExpr = (opStr) => erlOpExpr(positional.map(genArgVal),
     named.map(a => `${erlString(a.name)} => ${genArgVal(a)}`).join(', '), `<<"${opStr}">>`);
   const wireOpExpr = buildOpExpr(wireOp);
@@ -278,7 +276,7 @@ function genErlDepConstructorAssign(ctx, s, varName, typeEnv, stmtCtx, I, lines)
   lines.push(`${I}New_seq_${seq} = bv_next_seq_(),`);
   lines.push(`${I}New_id_${seq} = integer_to_binary(New_seq_${seq}),`);
   const toBare = toExpr.startsWith('<<"') ? toExpr : `bv_to_addr_(${toExpr})`;
-  lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${toBare}${erlFrom(ctx)}}),`);
+  lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value, typeEnv, stmtCtx)}, <<"to">> => ${toBare}${erlFrom(ctx)}}),`);
   lines.push(`${I}io:put_chars([json_line_(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}${varName} = await_new_response_(New_id_${seq}),`);
 }
@@ -299,7 +297,7 @@ function genErlDepConstructorAsAssign(ctx, s, varName, typeEnv, stmtCtx, I, line
   const seq = ctx.sendCounter++;
   lines.push(`${I}New_seq_${seq} = bv_next_seq_(),`);
   lines.push(`${I}New_id_${seq} = integer_to_binary(New_seq_${seq}),`);
-  lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value.args, typeEnv, stmtCtx)}, <<"to">> => ${erlRemoteNewTo(ctx, s.value, (e) => genExpr(ctx, e, typeEnv, stmtCtx))}${erlFrom(ctx)}}),`);
+  lines.push(`${I}New_msg_${seq} = bv_op_msg_(#{<<"id">> => New_id_${seq}, ${erlNewOpEntries(ctx, s.value, typeEnv, stmtCtx)}, <<"to">> => ${erlRemoteNewTo(ctx, s.value, (e) => genExpr(ctx, e, typeEnv, stmtCtx))}${erlFrom(ctx)}}),`);
   lines.push(`${I}io:put_chars([json_line_(bv_reply_from_(New_msg_${seq})), $\n]),`);
   lines.push(`${I}New_addr_${seq} = await_new_response_(New_id_${seq}),`);
   genErlAsSend(ctx, varName, bindTy(s), `New_addr_${seq}`, I, lines);
@@ -760,16 +758,12 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
       } else if (ctx.dependencyNames?.has(s.objectName) && !ctx.stateVarNames?.has(s.objectName)) {
         // Remote dep: post to stdout with bare verb + angle-delimited alias + sel.
         // Include `ty` so the remote's schema_required check passes.
-        const typeHint = s.value?.type === 'Identifier'
-          ? nameTy(s.value)
-          : inferLiteralType(s.value);
         // A union or `Anything` is tagged from the value (named, so it is read once).
         // The value is bound first: a value with no tag known is tagged as it is.
         const sv = `Set_val_${ctx.ephCounter++}_`;
         lines.push(`${I}${sv} = ${val},`);
-        const hintTag = typeHint === undefined ? `bv_ty_of(${sv}, [])`
-          : !isDynamicTy(typeHint) ? `<<"${typeText(typeHint, ctx.depAliases)}">>`
-          : erlTyOf(ctx, typeHint, sv);
+        if (!s.slotTag) throw new Error('internal: a field set reached erlang codegen with no tag');
+        const hintTag = erlTag(s.slotTag, sv) ?? 'null';
         // One value: its tag alone (notes/wire-one-slot-inside-2026-12-10.md).
         const tyField = `, <<"ty">> => ${hintTag}`;
         const toBin = erlString(joinAddress([ctx.depSource(s.objectName), toSelector]));
@@ -1174,7 +1168,7 @@ function genErlMemberCallAwait(ctx, call, typeEnv, sCtx, I, lines) {
   const v = erlSendVars(ctx);
   lines.push(`${I}${v.seq} = bv_next_seq_(),`);
   lines.push(`${I}${v.id} = integer_to_binary(${v.seq}),`);
-  lines.push(`${I}${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, call.args, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}}),`);
+  lines.push(`${I}${v.msg} = bv_op_msg_(#{<<"id">> => ${v.id}, ${erlCallOpEntries(ctx, call, method, typeEnv, sCtx)}, <<"to">> => ${to}${erlFrom(ctx)}}),`);
   lines.push(`${I}bv_put_request_(${v.msg}),`);
   const reVar = v.seq.replace('Send_seq_', 'Dre_');
   lines.push(`${I}${reVar} = await_response_(${v.id}),`);
@@ -1618,19 +1612,7 @@ function genTyBody(ctx, fields, typeEnv, sCtx, reply = null) {
   const mixed = pos.length > 0 && named.length > 0;
   // A slot's tag, as the front end decided it (src/slot_tags.js): read by the slot's name, or,
   // for an expression, from the reply when it's given; null where there's nothing to read.
-  const emit = (tag, varName, inReply) => {
-    const read = varName ? readValue(varName) : reply ? inReply : null;
-    switch (tag.kind) {
-      case 'static': return erlJson(tag.tag);
-      case 'self': return erlString(tag.tag);
-      case 'value': return read ? erlTyOfMembers(tag.members, read) : null;
-      // A reply that is a Tuple held whole: its shape, read off it.
-      case 'whole': return read ? `bv_object_ty_(${read})` : emit(tag.else, varName, inReply);
-      // A function value keeps no tag of its own here: its declared one's members, read off it.
-      case 'fn': return read ? erlTyOfMembers(tag.members, read) : null;
-      default: throw new Error(`internal: a reply slot's tag of kind '${tag.kind}'`);
-    }
-  };
+  const emit = (tag, varName, inReply) => erlTag(tag, varName ? readValue(varName) : reply ? inReply : null);
   const tagOf = (f) => {
     if (!f.slotTag) throw new Error('internal: a reply slot reached erlang codegen with no tag');
     return f.slotTag;

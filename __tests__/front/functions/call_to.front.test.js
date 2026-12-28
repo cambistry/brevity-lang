@@ -78,30 +78,30 @@ describe("a call of this program's own", () => {
 
   it('is to self: an own function, by its wire label; `class` is self\'s class, sent `$new`', () => {
     expect(callsIn(functionIn(tree, '@twice', 'Box').body)).toEqual(['@get() to self op get replies 1']);
-    expect(callsIn(functionIn(tree, '@copy', 'Box').body)).toEqual(['Box() to self class op $new']);
+    expect(callsIn(functionIn(tree, '@copy', 'Box').body)).toEqual(['Box() to self class op $new, args tagged "Integer", replies tagged "Box"']);
   });
 
   it('is static to an actor of this program, by its declaration: a class constructed (one with constructor clauses too), a singleton called on; a value held, a function reference too', () => {
     expect(callsIn(functionIn(tree, '@go').body)).toEqual([
-      'Box() to static Box op $new',
-      'Pair() to static Pair op $new',
-      'Shape() to static Shape op $new',
-      '.get() to value b op get',
-      '.inc() to static Counter_singleton op inc',
-      'g() to value g replies 1',
-      'helper() to self op ~helper replies 1',
-      'k() to value k op $new',
-      'h() to value h',
+      'Box() to static Box op $new, args tagged "Integer", replies tagged "Box"',
+      'Pair() to static Pair op $new, args tagged "Text", replies tagged "Pair"',
+      'Shape() to static Shape op $new, args tagged "Integer", replies tagged "Shape"',
+      '.get() to value b op get, read as "Integer"',
+      '.inc() to static Counter_singleton op inc, read as "Integer"',
+      'g() to value g replies 1, args tagged "Integer"',
+      'helper() to self op ~helper replies 1, args tagged "Integer"',
+      'k() to value k op $new, args tagged "Integer", replies tagged "*"',
+      'h() to value h, args tagged "Integer"',
     ]);
   });
 
   it("is static to an enclosing actor's function, by its bare name and the actor declaring it", () => {
-    expect(callsIn(functionIn(tree, '@r', 'In').body)).toEqual(['@f() to static @f in W__pub op f', 'helper() to static helper in (file) op ~helper']);
+    expect(callsIn(functionIn(tree, '@r', 'In').body)).toEqual(['@f() to static @f in W__pub op f', 'helper() to static helper in (file) op ~helper, args tagged "Integer"']);
   });
 
   it("is static to an enclosing actor's cell, read or written, by its bare name and the actor declaring it", () => {
     expect(outsideIn(functionIn(tree, '@s!', 'In').body)).toEqual([
-      'total <- to static total in (file)',
+      'total <- to static total in (file), tagged "Integer"',
       'total to static total in (file)',
       'k to static k in W__pub',
       'k to static k in W__pub',
@@ -133,10 +133,10 @@ describe("a call of another program's", () => {
 
   it('is static to its address, written out whole: a coercion of a dependency, to the dependency; an instance of its class is a value', () => {
     expect(callsIn(functionIn(tree, '@go').body)).toEqual([
-      'Counter() to static ./svc:Counter op $new',
-      'Coerced() to static ./raw op $new',
-      '.get() to static ./svc op get',
-      '.get() to value c op get',
+      'Counter() to static ./svc:Counter op $new, args tagged "Integer", replies tagged "./svc:Counter"',
+      'Coerced() to static ./raw op $new, args tagged { a: "Integer" }, replies tagged "Coerced"',
+      '.get() to static ./svc op get, read as "Integer"',
+      '.get() to value c op get, read as "Integer"',
     ]);
   });
 });
@@ -149,6 +149,6 @@ describe("a builtin's call", () => {
   `);
 
   it('is no message: it has no address', () => {
-    expect(callsIn(functionIn(tree, '@go').body)).toEqual(['Integer()']);
+    expect(callsIn(functionIn(tree, '@go').body)).toEqual(['Integer(), args tagged "Integer"']);
   });
 });

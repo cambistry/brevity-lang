@@ -25,7 +25,7 @@ export const CONTRACT = {
   Function: {
     at: 'addresses/fn_arms.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js',
     captures: 'functions/captures.front.test.js', readsItself: 'functions/captures.front.test.js', perConstruction: 'functions/captures.front.test.js',
-    replyFields: 'values/slot_tags.front.test.js',
+    replyFields: 'values/slot_tags.front.test.js', valueTag: 'values/slot_tags.front.test.js',
   },
   // A name a function value captures (src/captures.js): copied where the closure is made, or a
   // cell read live where it's run.
@@ -45,8 +45,11 @@ export const CONTRACT = {
   // Every call a message (notes/every-call-is-a-message-2026-12-24.md; src/call_to.js, src/wire.js):
   // the address it is sent to (`to`: self; static, by an actor's declaration, an enclosing
   // actor's bare name or another program's address; or a value holding one), and its op.
-  FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js' },
-  DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js' },
+  // Its args' tags (\`argTags\`, src/slot_tags.js): each arg's, a NamedArgsBag's by its keys.
+  // A construction sent (`$new`): the tag of the new actor it replies (`heldTag`).
+  FunctionCallExpr: { replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', argTags: 'values/slot_tags.front.test.js' , heldTag: 'values/slot_tags.front.test.js' },
+  // A member call's and a member read's reply, read as its type's tag where it's one type (\`replyAs\`).
+  DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', replyAs: 'values/slot_tags.front.test.js' },
   // An address (a call's `to`, src/call_to.js and src/wire.js; a sub-service's value, `wireAddress`):
   // another program's, written out whole (`wire`), and whether it is a granted address a param
   // holds (`held`), as sent.
@@ -54,7 +57,8 @@ export const CONTRACT = {
   // A read or write of an enclosing actor's cell: its address (src/call_to.js).
   Identifier: { to: 'functions/call_to.front.test.js' },
   RefRead: { to: 'functions/call_to.front.test.js' },
-  OuterSet: { to: 'functions/call_to.front.test.js' },
+  // A write to an enclosing actor's cell, or a base's: where it's sent, and its cell's tag.
+  OuterSet: { to: 'functions/call_to.front.test.js', slotTag: 'values/slot_tags.front.test.js' },
   // An \`if\` whose value is a tuple, held or taken apart (src/call_types.js markTupleIfs): each
   // branch's value is its whole reply (\`tuple\`).
   IfExpr: { tuple: 'destructure/if_sources.front.test.js' },
@@ -66,6 +70,25 @@ export const CONTRACT = {
   Reply: { forwardFields: 'functions/call_replies.front.test.js', slotTag: 'values/slot_tags.front.test.js' },
   Return: { forwardFields: 'functions/call_replies.front.test.js', slotTag: 'values/slot_tags.front.test.js' },
   ImplicitReturn: { slotTag: 'values/slot_tags.front.test.js' },
+  // A body's last expression (a function's, a subscription callback's): its tag where it's the value.
+  ExprStatement: { slotTag: 'values/slot_tags.front.test.js' },
+  // A cell's declaration (an actor's \`stateVarDecls\`) and a param (a constructor's, a setter's,
+  // an overload clause's making a class): the wire tag its value goes with, by its type, where it's
+  // replied, published or read inside; a notice to a cell's subscribers carries its cell's.
+  Cell: { slotTag: 'values/slot_tags.front.test.js' },
+  Param: { slotTag: 'values/slot_tags.front.test.js' },
+  CellNotify: { slotTag: 'values/slot_tags.front.test.js' },
+  // A message's arg (\`{ expr | name, positional }\`, a member call's, a set's): its tag, read off
+  // its value where its type is a union or admits Anything, a granted address by its ref type. A
+  // dependency's field set: its value's.
+  Arg: { slotTag: 'values/slot_tags.front.test.js' },
+  ActorFieldSet: { slotTag: 'values/slot_tags.front.test.js' },
+  DotAccessExpr: { replyAs: 'values/slot_tags.front.test.js' },
+  // An actor held as a cell, coerced to an interface (\`d = inner as { … }\`): its cell's tag.
+  ServiceCoercion: { slotTag: 'values/slot_tags.front.test.js' },
+  // An \`as\` clause (\`$as\`): its reply's tag, its type's text, a union's read off its value; a
+  // negated one's none, the type asked.
+  AsClause: { slotTag: 'values/slot_tags.front.test.js' },
   // A declared function (src/carried_ty.js tagFunctions): its reply's tags, a value's each, or null
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`); the cells it replays on
@@ -99,7 +122,7 @@ export const UNCONTRACTED = {
   inheritedParams: DECIDE, inheritedFunctions: DECIDE, inheritedState: DECIDE, inheritedInit: DECIDE,
 };
 for (const f of [
-  'address', 'selector', 'blockParent', 'launched', 'hole', 'grantOf', 'remotes', 'ctxCell',
+  'address', 'selector', 'blockParent', 'launched', 'hole', 'remotes', 'ctxCell',
   'prefix', 'subscribed', 'names', 're', 'instance', 'liveArg', 'overrideTable', 'instanceNames',
   'entryKey', 'className', 'pointer', 'deferredConstruct', 'forwardCells', 'doc', 'pendingCells',
   'sole', 'reason', 'extensionNames', 'crossModuleTypes', 'slots', 'instanceTables', 'whole',

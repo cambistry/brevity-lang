@@ -16,11 +16,11 @@ function genGetKeyFn(actors) {
   const tyArms = [];
   for (const a of actors) {
     const cls = a.name ? a.name.toLowerCase() : '';
-    const types = new Map([...(a.stateVarDecls || []).map(d => [d.name, d.ty]), ...(a.initParams || []).map(p => [p.name, knownTy(envTypeOf(p))])]);
+    const tags = new Map([...(a.stateVarDecls || []), ...(a.initParams || [])].map(d => [d.name, d.slotTag]));
     for (const { name, param, open } of readableNames(a)) {
       const key = !cls || param ? stateKey(name) : `${cls}_${stateKey(name)}`;
       arms.push(`        (${JSON.stringify(cls)}, ${JSON.stringify(wireLabel(name))}) => Some((${JSON.stringify(key)}, ${open})),`);
-      if (types.get(name) !== undefined) tyArms.push(`        (${JSON.stringify(cls)}, ${JSON.stringify(wireLabel(name))}) => Some(json!([${rustSlotTag(types.get(name), 'v.clone()')}])),`);
+      if (tags.get(name)) tyArms.push(`        (${JSON.stringify(cls)}, ${JSON.stringify(wireLabel(name))}) => Some(json!([${rustTag(tags.get(name), 'v.clone()') ?? 'null'}])),`);
     }
   }
   return `#[allow(dead_code)]
@@ -212,7 +212,7 @@ import {
   toJsonValue, forceJsonWrap, fnReturnsFunction,
   needsDotCallAwait,
   rustIdent, convertFromValue, stateKey, classNeedsSpawnedInstances, classRefersToSelf,
-  rustSlotTag,
+  rustTag,
   instDispatchAt, cellInsert, scopeNames, rustSsaResolve } from './types.js';
 import {
   genRustExpr, genRustFnMethod, genRustFnCallExpr,
@@ -391,8 +391,8 @@ ${sourceArms}
   ]);
   G.ctx.stateVarDecls = [
     ...(actor.stateVarDecls || []),
-    ...constructorParams.map(p => ({ name: p.name, ty: knownTy(envTypeOf(p)) })),
-    ...serviceCoercions.map(s => ({ name: s.name, ty: knownTy(s.declares?.ty) })),
+    ...constructorParams.map(p => ({ name: p.name, ty: knownTy(envTypeOf(p)), slotTag: p.slotTag })),
+    ...serviceCoercions.map(s => ({ name: s.name, ty: knownTy(s.declares?.ty), slotTag: s.slotTag })),
   ];
   G.ctx.remoteInstanceVars = new Set();
   // A constructor coercion's name is a dependency's, as a value.
@@ -745,7 +745,7 @@ ${sourceArms}
         stateInitLines.push(`        actor.state.insert("_pending_new_${s.name}".to_string(), json!(new_id.clone()));`);
         stateInitLines.push(`        let mut new_msg = Map::new();`);
         stateInitLines.push(`        new_msg.insert("id".to_string(), json!(new_id));`);
-        stateInitLines.push(`        ${rustNewOpInserts(s.value.args, initTypeEnv, undefined, 'new_msg').replace(/\bself\./g, 'actor.')}`);
+        stateInitLines.push(`        ${rustNewOpInserts(s.value, initTypeEnv, undefined, 'new_msg').replace(/\bself\./g, 'actor.')}`);
         stateInitLines.push(`        new_msg.insert("to".to_string(), ${callee});`);
         stateInitLines.push(`        let _ = actor.binding.send(Value::Object(new_msg));`);
         stateInitLines.push(`    }`);
@@ -891,7 +891,7 @@ ${[...G.ctx.stateVarNames].map(n => {
       const savedCtx = G.ctx; G.ctx = childCtx;
       const sk = stateKey(v.name);
       G.ctx = savedCtx;
-      const tag = rustSlotTag(knownTy(v.ty), '_v');
+      const tag = rustTag(v.slotTag, '_v') ?? 'null';
       // Read as a handler replying it would: its wire form.
       const wrap = v.ty === undefined ? null : rustTypeWireWrap('_v', v.ty);
       return `                        ${JSON.stringify(wireLabel(v.name))} => { let _v = _st.get("${sk}").cloned().unwrap_or(Value::Null); let _t = json!([${tag}]); (${wrap || '_v'}, Some(_t)) },`;
@@ -982,7 +982,8 @@ ${[...G.ctx.stateVarNames].map(n => {
             let ty0: Option<Value> = match name {
 ${[...G.ctx.stateVarNames].map(n => {
   const decl = G.ctx.stateVarDecls.find(d => d.name === n);
-  return `                ${JSON.stringify(wireLabel(n))} => Some(json!([${rustSlotTag(knownTy(decl?.ty), 'val')}])),`;
+  if (!decl?.slotTag) throw new Error(`internal: the cell '${n}' reached rust codegen with no tag`);
+  return `                ${JSON.stringify(wireLabel(n))} => Some(json!([${rustTag(decl.slotTag, 'val') ?? 'null'}])),`;
 }).join('\n')}
                 // No cell of that label: its value is null, tagged so.
                 _ => Some(json!(["null"])),

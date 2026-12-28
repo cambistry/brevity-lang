@@ -18,7 +18,7 @@ import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, holdAsValue,
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
-  scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTyOf, rustTyOfMembers, rustSlotTag, rustArgTag, rustTypeWireWrap,
+  scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTag, rustTypeWireWrap,
   instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress, isDepConstruction, builtTuple, givesValue } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { valueArray } from './int_repr.js';
@@ -31,7 +31,7 @@ import {
   rustNewArgs,
   rustArgSlots,
   rustCallOp,
-  isWireAddressed, rustWireTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed, rustAskAs } from './expressions.js';
+  isWireAddressed, rustWireTo, wireOpOf, rustFrom, isWrappedChildCall, rustCallScope, constructionFrom, rustLambdaWireRef, rustLambdaValue, instancePayload, selfAddrCall, rustObjectOf, instanceReceiverClass, heldInstance, rustInitArgs, instancePackedReplies, spawnedClassOf, constructed, rustAskAs, rustArgSlotTag } from './expressions.js';
 import { declaredBind } from '../../ast.js';
 const isBind = (s) => s?.type === 'Assign';
 
@@ -996,7 +996,7 @@ function genRustMemberCallAwait(call, typeEnv, I, lines) {
   const { service, remote } = G.ctx.destructuredMembers.get(call.callee.name);
   const to = JSON.stringify(service);
   const method = JSON.stringify(memberOp(remote));
-  const { opExpr, ty } = rustCallOp(rustNewArgs(call.args, typeEnv), `json!(${method})`);
+  const { opExpr, ty } = rustCallOp(rustNewArgs(call, typeEnv), `json!(${method})`);
   lines.push(`${I}let _re = {`);
   lines.push(`${I}    let seq = self.send_seq.get();`);
   lines.push(`${I}    self.send_seq.set(seq + 1);`);
@@ -1593,7 +1593,7 @@ function genRustDepConstructorAsAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    let new_id = seq.to_string();`);
   lines.push(`${I}    let mut new_msg = Map::new();`);
   lines.push(`${I}    new_msg.insert("id".to_string(), json!(new_id.clone()));`);
-  lines.push(`${I}    ${rustNewOpInserts(s.value.args, typeEnv, undefined, 'new_msg')}`);
+  lines.push(`${I}    ${rustNewOpInserts(s.value, typeEnv, undefined, 'new_msg')}`);
   lines.push(`${I}    new_msg.insert("to".to_string(), ${remoteNewTo(s.value, rustSsaResolve)});`);
   lines.push(`${I}    self.bv_send(Value::Object(new_msg));`);
   lines.push(`${I}    let addr = self.await_new_response(&new_id);`);
@@ -1620,7 +1620,7 @@ function genRustDepConstructorAssign(s, typeEnv, I, lines) {
   lines.push(`${I}    let new_id = seq.to_string();`);
   lines.push(`${I}    let mut send_msg = Map::new();`);
   lines.push(`${I}    send_msg.insert("id".to_string(), json!(new_id.clone()));`);
-  lines.push(`${I}    ${rustNewOpInserts(s.value.args, typeEnv)}`);
+  lines.push(`${I}    ${rustNewOpInserts(s.value, typeEnv)}`);
   const toJson = remoteNewTo(s.value, rustSsaResolve);
   lines.push(`${I}    send_msg.insert("to".to_string(), ${toJson});`);
   lines.push(`${I}    self.bv_send(Value::Object(send_msg));`);
@@ -1851,11 +1851,8 @@ function genRustRemoteDotCallAwait(expr, typeEnv, I, lines) {
       lines.push(`${I}    send_msg.insert("op".to_string(), ${sendOp});${rustFrom('send_msg')}`);
       lines.push(`${I}    send_msg.insert("to".to_string(), json!(${to}));`);
       if (positional.length > 0 || named.length > 0) {
-        // A union or `Anything` arg is tagged from its value, read again only when it is a name.
-        const argType = a => a.ty ?? (a.expr ? (inferLiteralType(a.expr) ?? heldTy(a.expr)) : rustNameTy(a));
-        // A granted address (src/entry_grants.js) is tagged with its ref type, \`*Text\`.
-        const argTag = a => a.expr?.grantOf ? JSON.stringify(`${a.expr.grantOf.sigil}${typeText(a.expr.grantOf.of, G.ctx.depAliases)}`) : rustArgTag(argType(a), (a.expr ? a.expr.type === 'Identifier' : true)
-          ? `bv_val(${rustSsaResolve(a.expr?.name ?? a.name)}.clone())` : null);
+        // Its tag (src/slot_tags.js): one read off its value is read again only when it is a name.
+        const argTag = a => rustArgSlotTag(a, (a.expr ? a.expr.type === 'Identifier' : true) ? `bv_val(${rustSsaResolve(a.expr?.name ?? a.name)}.clone())` : null);
         const posTy = positional.map(argTag).join(', ');
         const namedTy = named.map(a => `"${a.name}": ${argTag(a)}`).join(', ');
         const tyJson = named.length > 0 ? `json!([${posTy ? posTy + ', ' : ''}{${namedTy}}])` : `json!([${posTy}])`;
@@ -1900,7 +1897,7 @@ function genRustActorSet(s, typeEnv, sCtx) {
         send_msg.insert("id".to_string(), json!(seq.to_string()));
         send_msg.insert("op".to_string(), json!([[_v.clone()], "${wireOp}"]));${rustFrom('send_msg')}
         send_msg.insert("to".to_string(), _to);
-        send_msg.insert("ty".to_string(), json!([${rustSlotTag(t, '_v')}])); bv_call_msg(&mut send_msg);
+        send_msg.insert("ty".to_string(), json!([${rustArgSlotTag(s.args[0], '_v')}])); bv_call_msg(&mut send_msg);
         self.bv_send(Value::Object(send_msg));${s.waits ? ' let _ = self.await_response(&seq.to_string());' : ''} }`;
   }
   const isFlatChild = sCtx?.childActorRefs?.has(s.name);
@@ -2320,11 +2317,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
           : inferLiteralType(s.value);
         const valAsValue = holdAsValue(val, typeHint);
         // A union or `Anything` is tagged from the value (named, so it is read once).
-        const hintTag = typeHint === undefined ? null
-          : !isDynamicTy(typeHint) ? JSON.stringify(typeText(typeHint, G.ctx.depAliases))
-          : s.value?.type === 'Identifier' ? rustTyOf(typeHint, `bv_val((${val}).clone())`) : null;
-        // Its value is its one arg, its tag alone: the type's, or with none known, the value's own.
-        const tyPart = `\n${I}    set_msg.insert("ty".to_string(), json!([${hintTag ?? 'bv_ty_of(&_v, &[])'}])); bv_call_msg(&mut set_msg);`;
+        if (!s.slotTag) throw new Error('internal: a field set reached rust codegen with no tag');
+        const hintTag = rustTag(s.slotTag, s.value?.type === 'Identifier' ? `bv_val((${val}).clone())` : null) ?? 'null';
+        // Its value is its one arg, its tag alone (src/slot_tags.js).
+        const tyPart = `\n${I}    set_msg.insert("ty".to_string(), json!([${hintTag}])); bv_call_msg(&mut set_msg);`;
         const toFieldStr = joinAddress([G.ctx.depSource(s.objectName), toSelector]);
         // One-way, `$set.`, or waited on, `$set` (notes/writes-are-one-way-2026-12-07.md).
         lines.push(`${I}{`);
@@ -3395,18 +3391,10 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   // for an expression, from the reply when it's given; null where there's nothing to read.
   const emit = (tag, varName, inReply) => {
     const read = varName ? readValue(varName) : reply ? inReply : null;
-    switch (tag.kind) {
-      case 'static': case 'self': return JSON.stringify(tag.tag);
-      case 'value': return read ? rustTyOfMembers(tag.members, read) : null;
-      // A reply that is a Tuple held whole, by its shape: a cell read back with its tags, a local as
-      // the Tuple it holds (src/tuple_slots.js names one built in place), else from the reply's value.
-      case 'whole':
-        if (varName) return G.ctx.stateVarNames.has(varName) ? `bv_cell_object(&self.state, "${stateKey(varName)}").ty()` : `(${rustSsaResolve(varName)}).bv_object().ty()`;
-        return read ? `bv_object_ty(&${read})` : emit(tag.else, varName, inReply);
-      // A function value keeps no tag of its own here: its declared one's members, read off it.
-      case 'fn': return read ? rustTyOfMembers(tag.members, read) : null;
-      default: throw new Error(`internal: a reply slot's tag of kind '${tag.kind}'`);
-    }
+    // A reply that is a Tuple held whole, by its shape: a cell read back with its tags, a local as
+    // the Tuple it holds (src/tuple_slots.js names one built in place).
+    if (tag.kind === 'whole' && varName) return G.ctx.stateVarNames.has(varName) ? `bv_cell_object(&self.state, "${stateKey(varName)}").ty()` : `(${rustSsaResolve(varName)}).bv_object().ty()`;
+    return rustTag(tag, read);
   };
   const tagOf = (f) => {
     if (!f.slotTag) throw new Error('internal: a reply slot reached rust codegen with no tag');

@@ -1,17 +1,13 @@
 import { armOf, lambdaIdent, overloadIdent } from '../send_scopes.js';
 import { sendTail, fromField, selfScope } from './send_from.js';
-import * as AST from '../../ast.js';
-import { inferLiteralType } from './types.js';
-import { heldTy, nameTy, captureTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
-import { isDynamicTy } from '../ty_tags.js';
+import { captureTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
 import { isList as isListEnc } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, memberOp } from '../wire_labels.js';
 import { _addr_join as joinAddress } from '../wire_tokens.js';
 import {
   CALL_LIKE, genExpr, genTailValue, genWholeValue, genDestructure, genDestructureAssign,
-  genListDestructureAssign, genPackedReturn, genTyBody, jsSlotTag, jsTyOf,
-  collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
+  genListDestructureAssign, genPackedReturn, genTyBody, jsTag, collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
   jsOne, genDestructureSource, snapshotCaptures, genOneHeld, ownConstruction,
   outsideOrBase, levelOf, isRemoteNew, remoteNewTo,
@@ -89,12 +85,12 @@ export function genSubscribeCall(ctx, expr) {
     opExpr = JSON.stringify(selector);
   } else {
     const genArgVal = a => a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames?.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
-    const typeOf = a => a.ty ?? (a.expr ? inferLiteralType(a.expr) : undefined);
     const posVals = positional.map(genArgVal).join(', ');
     const namedFields = named.map(a => `${a.name}: ${genArgVal(a)}`).join(', ');
     const readOf = a => (a.expr ? (a.expr.type === 'Identifier' ? genArgVal(a) : null) : genArgVal(a));
-    const posTy = positional.map(a => jsSlotTag(ctx, typeOf(a), readOf(a))).join(', ');
-    const namedTy = named.map(a => `${a.name}: ${jsSlotTag(ctx, typeOf(a), readOf(a))}`).join(', ');
+    const tagOf = a => jsTag(a.slotTag, readOf(a)) ?? 'null';
+    const posTy = positional.map(tagOf).join(', ');
+    const namedTy = named.map(a => `${a.name}: ${tagOf(a)}`).join(', ');
     const argVals = named.length > 0 ? [posVals, `{${namedFields}}`].filter(Boolean).join(', ') : posVals;
     const argTys = named.length > 0 ? [posTy, `{${namedTy}}`].filter(Boolean).join(', ') : posTy;
     // A message's op and tags as any call's are (_bv_call_msg).
@@ -286,15 +282,12 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
   let _ldIdx = 0;
   const counters = { ifIdx: 0 };
   let _lastTypedName = null;
-  let _lastTypedTy = null;
   let _lastSetName = null;
-  let _lastSetTy = null;
   for (const s of body) {
     // Value-carrying catch in assignment / function-tail positions — emit
     // a hoisted JS local, run the labeled block, then thread the result.
     if (s.type === 'Assign' && s.value?.type === 'CatchExpr' && !s.value.isVoid) {
       _lastTypedName = s.name;
-      _lastTypedTy = bindTy(s);
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
       code += genCatchValueIntoTemp(ctx, s.value, '  ', counters, tmp);
@@ -307,7 +300,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       _lastSetName = null;
       const tmp = `_catch_r${ctx.catchLabelCounter}`;
       code += genCatchValueIntoTemp(ctx, s.expr, '  ', counters, tmp);
-      code += `\n  return ${genOneHeld(ctx, tmp, heldTy(s.expr))};`;
+      code += `\n  return ${genOneHeld(tmp, s.slotTag)};`;
       continue;
     }
     const catchCode = tryGenCatchOrLabelStmt(ctx, s, '  ', counters);
@@ -327,7 +320,6 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
     } else if (s.type === 'SetStatement') {
       _lastTypedName = null;
       _lastSetName = s.name;
-      _lastSetTy = s.ty;
       if (ctx.stateVarNames.has(s.name)) {
         code += `\n  this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
       } else {
@@ -339,7 +331,6 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
       code += genListDestructureAssign(ctx, s, _ldIdx++, '  ');
     } else if (s.type === 'Assign') {
       _lastTypedName = s.name;
-      _lastTypedTy = bindTy(s);
       _lastSetName = null;
       code += genBindStmt(ctx, s, emitBinding, '  ', counters);
     } else if (s.type === 'DestructureAssign') {
@@ -389,7 +380,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
         code += `\n  let ${tmpVar} = null;\n  ${chainCode}`;
         // The body's tail is its value; a branch that returns has returned.
         if (!hasBlockBodies(s.expr) || s === body[body.length - 1]) {
-          code += `\n  return ${genOneHeld(ctx, tmpVar, heldTy(s.expr))};`;
+          code += `\n  return ${genOneHeld(tmpVar, s.slotTag)};`;
         }
       } else if (declaredReturnType === '.') {
         code += `\n  ${genExpr(ctx, s.expr)};`;
@@ -402,7 +393,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
         // assignment context, extract its single positional value.
         if (isChildSend && s.expr.type === 'DotCallExpr') {
           const key = JSON.stringify(s.expr.method);
-          code += `\n  return ${genOneHeld(ctx, `BvObject.one(BvObject.pack(await ${exprCode}), ${key})`, heldTy(s.expr))};`;
+          code += `\n  return ${genOneHeld(`BvObject.one(BvObject.pack(await ${exprCode}), ${key})`, s.slotTag)};`;
         } else if (s.expr.type === 'DotCallExpr' && exprCode.startsWith('this.#send(')) {
           // Another actor's reply is the value, as it is a function's.
           code += `\n  return BvObject.pack(await ${exprCode});`;
@@ -411,7 +402,7 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
           // held in a local): the value, as it is.
           code += `\n  return ${exprCode};`;
         } else {
-          code += `\n  return ${genOneHeld(ctx, `${needsAwait ? 'await ' : ''}${exprCode}`, heldTy(s.expr))};`;
+          code += `\n  return ${genOneHeld(`${needsAwait ? 'await ' : ''}${exprCode}`, s.slotTag)};`;
         }
       }
     } else if (s.type === 'ActorFieldSet' || s.type === 'ActorSetStatement') {
@@ -422,13 +413,9 @@ export function genFunctionBodyCode(ctx, params, body, declaredReturnType = null
     }
   }
   if (declaredReturnType !== '.' && declaredReturnType !== '()') {
-    if (_lastTypedName !== null) {
-      // Resolve through SSA scope so the return references the latest binding.
-      const resolved = ctx.ssaScope?.get(_lastTypedName) || jsIdent(_lastTypedName);
-      code += `\n  return ${genOneHeld(ctx, resolved, _lastTypedTy)};`;
-    } else if (_lastSetName !== null) {
-      // The set cell's new value: a local ref or an actor cell, read as such, tagged as its cell's type.
-      code += `\n  return ${genOneHeld(ctx, genExpr(ctx, AST.refRead(_lastSetName)), _lastSetTy)};`;
+    // A body's value is its tail (\`ImplicitReturn\`), which the front end ends every body with.
+    if (_lastTypedName !== null || _lastSetName !== null) {
+      throw new Error(`internal: a body ending on '${_lastTypedName ?? _lastSetName}' reached js codegen with no tail`);
     }
   }
   ctx.stateVarNames = savedStateNames;
@@ -700,12 +687,12 @@ function isDepConstructorCall(ctx, s) {
 // body route via `this.#send(op, t)` instead of `this.#send(op, this.#t)`.
 function genDepConstructorAssign(ctx, s, emitBinding) {
   ctx.localInstanceVars.add(s.name);
-  return emitBinding(s.name, `await ${genSendNew(ctx, s.value.args, remoteNewTo(ctx, s.value), s.value)}`);
+  return emitBinding(s.name, `await ${genSendNew(ctx, s.value, remoteNewTo(ctx, s.value))}`);
 }
 
 function genDepConstructorAsAssign(ctx, s, emitBinding) {
   const tmpRef = `_ref_${s.name}`;
-  const newLine = `const ${tmpRef} = await ${genSendNew(ctx, s.value.args, remoteNewTo(ctx, s.value), s.value)};`;
+  const newLine = `const ${tmpRef} = await ${genSendNew(ctx, s.value, remoteNewTo(ctx, s.value))};`;
   const asLine = emitBinding(s.name, `(await this.#send([[${JSON.stringify(typeText(bindTy(s), ctx.depAliases))}], "$as"], ${tmpRef}${sendTail(s, "[['Type']]")}))[0]`);
   return `\n        ${newLine}${asLine}`;
 }
@@ -965,7 +952,7 @@ function genClosureBind(ctx, s, emitBinding) {
   if (s.value.returnType === '.') {
     return emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr}\n  ${genExpr(ctx, s.value.expr)};\n}`, s.value, s.name));
   }
-  return emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr}\n  return ${genOneHeld(ctx, genExpr(ctx, s.value.expr), heldTy(s.value.expr))};\n}`, s.value, s.name));
+  return emitBinding(s.name, wrapWithCapture(ctx, `async (_s) => {${destr}\n  return ${genOneHeld(genExpr(ctx, s.value.expr), s.value.valueTag)};\n}`, s.value, s.name));
 }
 
 // Any other function becomes a handler. Captures go in actor private fields, read
@@ -1050,13 +1037,9 @@ export function genActorFieldSet(ctx, s) {
   // binding addressed to the dependency's source and the field
   // (`./svc:field`), bare as `to` always is. Include `ty` so the
   // remote's schema check succeeds.
-  const inferred = inferLiteralType(s.value);
-  const envType = s.value?.type === 'Identifier' ? nameTy(s.value) : heldTy(s.value);
-  const typeHint = inferred !== undefined ? inferred : envType;
-  // A union or `Anything` is tagged from the value (named, so it is read once).
-  const hintTag = typeHint === undefined ? null
-    : !isDynamicTy(typeHint) ? JSON.stringify(typeText(typeHint, ctx.depAliases))
-    : s.value?.type === 'Identifier' ? jsTyOf(ctx, typeHint, v) : null;
+  // Its value's tag (src/slot_tags.js): one read off the value is read only where it's a name, once.
+  if (!s.slotTag) throw new Error('internal: a field set reached js codegen with no tag');
+  const hintTag = jsTag(s.slotTag, s.value?.type === 'Identifier' ? v : null);
   if (ctx.dependencyNames?.has(s.objectName) && !ctx.stateVarNames?.has(s.objectName)) {
     const toExpr = JSON.stringify(joinAddress([ctx.depSource(s.objectName), toSelector]));
     if (s.waits) return `\n        await this.#send([[${v}], "$set"], ${toExpr}, ${hintTag ? `[[${hintTag}]]` : 'undefined'});`;
@@ -1092,7 +1075,8 @@ function genActorSet(ctx, s) {
     const addr = ctx.stateVarNames?.has(s.name) ? `this.#${stateKey(s.name)}` : resolved;
     const [a] = s.args;
     const v = genExpr(ctx, a.expr);
-    return `\n        ${s.waits ? 'await this.#send' : 'this.#fire'}([[${v}], "${wireOp}"], ${addr}${sendTail(s, `[[${jsSlotTag(ctx, a.ty, v)}]]`)});`;
+    if (!a.slotTag) throw new Error('internal: an arg reached js codegen with no tag');
+    return `\n        ${s.waits ? 'await this.#send' : 'this.#fire'}([[${v}], "${wireOp}"], ${addr}${sendTail(s, `[[${jsTag(a.slotTag, v) ?? 'null'}]]`)});`;
   }
   const target = ctx.stateVarNames?.has(s.name) && !ctx.childActorVars.has(s.name) ? `this.#${stateKey(s.name)}`
     : ctx.childActorVars.get(s.name) ? `${resolved}.value` : resolved;

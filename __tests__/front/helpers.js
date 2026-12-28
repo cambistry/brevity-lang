@@ -57,18 +57,21 @@ export function printContract(node) {
     // A function value: its address, what it captures, what it replies to what calls it, and its
     // reply's slots' tags where its type gives them.
     case 'Function':
-      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}`;
+      return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}`;
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
-      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}`;
+      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
     // A member call: the address it is sent to, and its op.
     case 'DotCallExpr':
-      return `.${node.method}()${sentTo(node)}`;
+      return `.${node.method}()${sentTo(node)}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;
+    // A member read: its member, and the tag its reply is read as.
+    case 'DotAccessExpr':
+      return `.${node.property}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;
     // A read or write of an enclosing actor's cell: the address it is sent to.
     case 'Identifier': case 'RefRead':
       return `${node.name}${sentTo(node)}`;
     case 'OuterSet':
-      return `${node.name} <-${sentTo(node)}`;
+      return `${node.name} <-${sentTo(node)}${node.slotTag ? `, tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}` : ''}`;
     // A reference to a function: its name, what it reaches, the read that gives it a value, and
     // what it replies.
     case 'FnRef':
@@ -79,6 +82,9 @@ export function printContract(node) {
     // A tail value a branch replies: its own wire tag.
     case 'ImplicitReturn':
       return node.slotTag ? printSlotTag(node) : '(no tag)';
+    // A body's last expression: its wire tag, where it's the body's value.
+    case 'ExprStatement':
+      return node.slotTag ? printSlotTag({ positional: true, slotTag: node.slotTag }) : '(no tag)';
     // A name a function value captures: its type, and \`cell\` for a cell read live.
     case 'Capture':
       return `${node.name} ${show(node.ty)}${node.by === 'cell' ? ' cell' : ''}`;
@@ -98,6 +104,15 @@ export function printContract(node) {
     case 'AsExpr':
       return `as ${show(node.ty)} ${JSON.stringify(node.desc)}${node.ask ? ` asks ${node.ask}` : ''}`;
     // A cell set: its name, and `sole value` when the reply's one value is what it holds.
+    // An \`as\` clause: its type, negated or not, and its reply's tag where it has one.
+    case 'AsClause':
+      return `as ${node.negated ? '!' : ''}${show(node.ty)}${node.slotTag ? ` tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}` : ''}`;
+    // A coercion held as a cell: its name, and its cell's tag.
+    case 'ServiceCoercion':
+      return `${node.name} as an interface, tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
+    // A dependency's field set: its field, and its value's tag.
+    case 'ActorFieldSet':
+      return `${node.objectName}.${node.fieldName} <- tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
     case 'SetStatement':
       return `${node.name}${node.soleValue ? ' sole value' : ''}`;
     // An \`if\` as a value: its type, and \`tuple\` when each branch's value is its whole reply.
@@ -106,6 +121,16 @@ export function printContract(node) {
     // A class: its cell's token, for a singleton's.
     case 'Actor':
       return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}`;
+    // A notice to a cell's subscribers of its value: the cell, and the tag its value goes with.
+    case 'CellNotify':
+      return `notify ${node.cell} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
+    // A declaration with no node of its own, a cell's (\`stateVarDecls\`) or a param's: its name,
+    // and the wire tag its value goes with where it's replied, published or sent (src/slot_tags.js).
+    case undefined:
+      if (typeof node?.name === 'string' && 'ty' in node) return `${node.name} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
+      // A message's arg: its name where it's named, and its tag.
+      if ('expr' in node || typeof node?.name === 'string') return `${node.positional === false || (node.positional === undefined && node.name) ? `${node.name}: ` : ''}tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
+      throw new Error(`no contract for a ${typeof node}`);
     default:
       throw new Error(`no contract for a ${node?.type ?? typeof node}`);
   }
@@ -127,6 +152,8 @@ const sentTo = (n) => {
 // be the actor itself.
 const replies = (n) => `${n.replyShape ? ` replies ${n.replyShape.pos}${n.replyShape.named.map(k => ` ${k}:`).join('')}` : ''}${n.replyOrSelf ? ' or self' : ''}`;
 const forwards = (ff) => (ff ? ff.map(f => (f.positional ? show(f.ty) : `${f.key}: ${show(f.ty)}`)).join(', ') : 'nothing');
+// An own call's args' tags: each arg's, a NamedArgsBag's by its keys.
+const argTagsOf = (tags) => tags.map(t => (t.kind === undefined ? `{ ${Object.entries(t).map(([k, u]) => `${k}: ${printSlotTag({ positional: true, slotTag: u })}`).join(', ')} }` : printSlotTag({ positional: true, slotTag: t }))).join(', ');
 // A reply's slot: its key, where it's named, and its wire tag (src/slot_tags.js).
 function printSlotTag(f) {
   // A spread passes on a Tuple's values, tagged by what it forwards (\`forwardFields\`).

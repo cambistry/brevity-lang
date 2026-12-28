@@ -33,7 +33,7 @@ import {
   buildSSAEnv,
   branchSSAEnv,
   resolveSSAName,
-  erlSlotTag,
+  erlTag,
   erlRootedFn,
 } from './types.js';
 import {
@@ -304,7 +304,7 @@ function genFn(ctx, fn) {
   let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilentFn)) ?? null : null;
   let body = rawBody;
   if (!reply && !implicitReturn && !hasSilentFn && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement' && !ADDED_AFTER_WRITE.has(rawBody[rawBody.length - 1].expr.type)) {
-    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
+    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null, slotTag: rawBody[rawBody.length - 1].slotTag };
     body = rawBody.slice(0, -1);
   }
   const I = '    ';
@@ -469,14 +469,23 @@ function genFn(ctx, fn) {
   return `'${fnBaseName}_fn'({S_pos, S_named}) ->\n${withOwnCells(fn.body, allLines.join('\n'))}.`;
 }
 
+// An \`as\` clause's reply, with its tag (src/slot_tags.js): one read off the value bound first.
+function erlAsReply(clause, val) {
+  if (!clause.slotTag) throw new Error('internal: an as clause reached erlang codegen with no tag');
+  if (clause.slotTag.kind === 'static') return `{ok, ${val}, ${erlTag(clause.slotTag, null)}}`;
+  return `AsV_ = ${val},\n    {ok, AsV_, ${erlTag(clause.slotTag, 'AsV_') ?? 'null'}}`;
+}
+
 // What a write is followed by (src/published_cells.js): a cell's replay and its notice, which give no
 // value, so neither is a body's tail.
 const ADDED_AFTER_WRITE = new Set(['FnReplay', 'CellNotify']);
 
 // ── Program codegen ─────────────────────────────────────────────────────────
 
-// A tail value's reply, tagged as its type, or by the value where the type isn't one.
-function erlTailReply(ctx, expr, typeEnv, val) {
+// A tail value's reply, tagged as the front end decided (src/slot_tags.js).
+function erlTailReply(ctx, tail, typeEnv, val) {
+  if (!tail.slotTag) throw new Error('internal: a tail value reached erlang codegen with no tag');
+  const expr = tail.expr;
   const t = heldTy(expr);
   const v = `Tail_${ctx.sendCounter++}`;
   // A call on an actor replies its packed reply: of one value of a known type, that value. On
@@ -484,7 +493,7 @@ function erlTailReply(ctx, expr, typeEnv, val) {
   const packedKind = expr ? packedReplies.get(expr) : undefined;
   if (packedKind === 'instance' || (packedKind === 'call' && typeof t === 'string')) val = `bv_object_one(${val})`;
   // As held, tagged from the value: its wire form is made where it leaves (bv_out_).
-  return `begin ${v} = ${val}, {ok, ${v}, ${erlSlotTag(ctx, knownTy(t), v)}} end`;
+  return `begin ${v} = ${val}, {ok, ${v}, ${erlTag(tail.slotTag, v) ?? 'null'}} end`;
 }
 
 // The names an actor answers `$get` for, by wire token, with the state key each
@@ -493,13 +502,14 @@ function erlTailReply(ctx, expr, typeEnv, val) {
 // notes/at-sigil-internal-and-quoted-names-2026-11-12.md.
 function readEntries(actor) {
   const cls = actor.name ? actor.name.toLowerCase() : null;
-  // Its type, for a cell or a param: an inside read replies typed as the cell's own reader does.
-  const types = new Map([...(actor.stateVarDecls || []).map(d => [d.name, d.ty]), ...(actor.initParams || []).map(p => [p.name, knownTy(envTypeOf(p))])]);
+  // Its tag, for a cell or a param (src/slot_tags.js): an inside read replies typed as the cell's
+  // own reader does.
+  const tags = new Map([...(actor.stateVarDecls || []), ...(actor.initParams || [])].map(d => [d.name, d.slotTag]));
   return readableNames(actor).map(({ name, param, open }) => ({
     token: wireLabel(name),
     key: !cls || param ? erlStateKey({}, name) : erlStateKey({ childStatePrefix: cls }, name),
     open,
-    type: types.get(name),
+    tag: tags.get(name),
   }));
 }
 
@@ -519,7 +529,7 @@ function genGetClauses(ctx, fnName, actor) {
   for (const e of readEntries(actor)) {
     clauses.push(e.open
       ? `${fnName}({<<"$get">>, ${erlString(e.token)}}, Message, Payload, Id, From) ->\n    ${fnName}(${erlString(e.token)}, Message, Payload, Id, From)`
-      : `${fnName}({<<"$get">>, ${erlString(e.token)}}, _Message, _Payload, _Id, From) when ${inside} ->\n    V_ = get(${e.key}),\n    {ok, V_, ${e.type === undefined ? 'bv_ty_of(V_, [])' : erlSlotTag(ctx, e.type, 'V_')}}`);
+      : `${fnName}({<<"$get">>, ${erlString(e.token)}}, _Message, _Payload, _Id, From) when ${inside} ->\n    V_ = get(${e.key}),\n    {ok, V_, ${e.tag ? erlTag(e.tag, 'V_') ?? 'null' : 'bv_ty_of(V_, [])'}}`);
   }
   return clauses;
 }
@@ -636,7 +646,7 @@ function genSubscribePrologue(ctx, fnName, actor = null) {
   const inside = ['__self', '__test', '__parent', '__bv_internal', '__child'].map(f => `From =:= <<"${f}">>`).join(' orelse ');
   const answer = own.length
     ? `case Target_ of
-        ${own.map(e => `${erlString(e.token)} when ${inside} -> {ok, get(${e.key}), ${e.type === undefined ? `bv_ty_of(get(${e.key}), [])` : erlSlotTag(ctx, e.type, `get(${e.key})`)}};`).join('\n        ')}
+        ${own.map(e => `${erlString(e.token)} when ${inside} -> {ok, get(${e.key}), ${e.tag ? erlTag(e.tag, `get(${e.key})`) ?? 'null' : `bv_ty_of(get(${e.key}), [])`}};`).join('\n        ')}
         _ -> ${fnName}(Target_, Message, Payload, Id, From)
     end`
     : `${fnName}(Target_, Message, Payload, Id, From)`;
@@ -757,7 +767,7 @@ function genDispatch(ctx, publicFns, actor = null) {
     if (clause.negated) {
       clauses.push(`handle_op(<<"$as">>, _Message, [AsT_], _Id, _From) when is_binary(AsT_) andalso AsT_ =/= ${erlString(typeText(clause.ty, ctx.depAliases))} ->\n    {ok, ${val}, AsT_}`);
     } else {
-      clauses.push(`handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.ty, ctx.depAliases))}], _Id, _From) ->\n    {ok, ${val}, ${erlString(typeText(clause.ty, ctx.depAliases))}}`);
+      clauses.push(`handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.ty, ctx.depAliases))}], _Id, _From) ->\n    ${erlAsReply(clause, val)}`);
     }
   }
 
@@ -817,7 +827,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
   let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilent)) ?? null : null;
   let body = rawBody;
   if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement' && !ADDED_AFTER_WRITE.has(rawBody[rawBody.length - 1].expr.type)) {
-    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null };
+    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null, slotTag: rawBody[rawBody.length - 1].slotTag };
     body = rawBody.slice(0, -1);
   }
 
@@ -927,7 +937,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
   // using the stored id. Notification shape matches the getter (positional Re
   // + optional ty type tag).
   if (fn.name && fn.name.startsWith('set@')) {
-    lines.push(...erlCellNotifyLines(ctx, fn.name.slice("set@".length), params[0]?.ty, I));
+    lines.push(...erlCellNotifyLines(ctx, fn.name.slice("set@".length), params[0]?.slotTag, I));
     // Derived fn replay for this cell is emitted by the underlying
     // SetStatement codegen (set@<cell>'s body is `<cell> <- _v`), so no
     // additional replay block here.
@@ -997,7 +1007,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
         const raw = genExpr(ctx, implicitReturn.expr, typeEnv, replyCtxF);
         const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
         const val = isCall ? `bv_object_one(${raw})` : raw;
-        return `${finalRetPrefix}${I}${erlTailReply(ctx, implicitReturn.expr, typeEnv, val)}`;
+        return `${finalRetPrefix}${I}${erlTailReply(ctx, implicitReturn, typeEnv, val)}`;
       };
     } else {
       makeFinalRet = () => `${finalRetPrefix}${I}{ok, null, null}`;
@@ -1029,7 +1039,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
       const raw = genExpr(ctx, implicitReturn.expr, typeEnv, replyCtx);
       const isCall = implicitReturn.expr.type === 'FunctionCallExpr';
       const val = isCall ? `bv_object_one(${raw})` : raw;
-      replyBlock = `${I}${erlTailReply(ctx, implicitReturn.expr, typeEnv, val)}`;
+      replyBlock = `${I}${erlTailReply(ctx, implicitReturn, typeEnv, val)}`;
     }
   } else if (hasSilent) {
     replyBlock = `${I}{ok, null, null}`;
@@ -1239,7 +1249,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     if (!p.accessor) continue;
     const accessorName = p.accessor;
     const stateKey = erlStateKey(ctx, p.name);
-    clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlSlotTag(ctx, knownTy(envTypeOf(p)), 'V_')}}`);
+    clauses.push(`${prefix}_handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlTag(p.slotTag, 'V_') ?? 'null'}}`);
   }
 
   // As-clause dispatch arms for a child actor's type coercion
@@ -1252,7 +1262,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
     if (clause.negated) {
       clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [AsT_], _Id, _From) when is_binary(AsT_) andalso AsT_ =/= ${erlString(typeText(clause.ty, ctx.depAliases))} ->\n    {ok, ${val}, AsT_}`);
     } else {
-      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.ty, ctx.depAliases))}], _Id, _From) ->\n    {ok, ${val}, ${erlString(typeText(clause.ty, ctx.depAliases))}}`);
+      clauses.push(`${prefix}_handle_op(<<"$as">>, _Message, [${erlString(typeText(clause.ty, ctx.depAliases))}], _Id, _From) ->\n    ${erlAsReply(clause, val)}`);
     }
   }
 
@@ -1864,7 +1874,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
     const accessorName = p.accessor;
     const stateKey = erlStateKey(ctx, p.name);
     allClauses.splice(allClauses.length - 1, 0,
-      `handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlSlotTag(ctx, knownTy(envTypeOf(p)), 'V_')}}`,
+      `handle_op(${erlOp('@' + accessorName)}, _Message, _Payload, _Id, _From) ->\n    V_ = get(${stateKey}),\n    {ok, V_, ${erlTag(p.slotTag, 'V_') ?? 'null'}}`,
     );
   }
 
@@ -1950,7 +1960,7 @@ function genProgram(ctx, actor, allActors, options = {}) {
       const callee = erlRemoteNewTo(ctx, s.value, (e) => genExpr(ctx, e, new Map(), {}));
       blockLines.push(`    New_seq_${v.name} = bv_next_seq_()`);
       blockLines.push(`    New_id_${v.name} = integer_to_binary(New_seq_${v.name})`);
-      blockLines.push(`    New_msg_${v.name} = bv_op_msg_(#{<<"id">> => New_id_${v.name}, ${erlNewOpEntries(ctx, s.value.args, new Map(), {})}, <<"to">> => ${callee}})`);
+      blockLines.push(`    New_msg_${v.name} = bv_op_msg_(#{<<"id">> => New_id_${v.name}, ${erlNewOpEntries(ctx, s.value, new Map(), {})}, <<"to">> => ${callee}})`);
       blockLines.push(`    io:put_chars([json_line_(bv_reply_from_(New_msg_${v.name})), $\\n])`);
       blockLines.push(`    put(pending_new_${v.name}, New_id_${v.name})`);
       blockLines.push(`    put(${erlStateKey(ctx, v.name)}, null)`);
@@ -2028,10 +2038,6 @@ ${putLines},
     : `hydrate(_State) ->\n    ok.`;
 
   // Test harness function — get/set/update/op
-  const stateTypeMap = new Map([
-    ...stateVarDecls.map(v => [v.name, v.ty]),
-    ...constructorParams.map(p => [p.name, knownTy(envTypeOf(p))]),
-  ]);
   // A function reads as its address, typed with its signature (src/codegen/fn_signature.js).
   const fnsSeen = inspectableFunctions(actor);
   const testGetClauses = [
@@ -2043,7 +2049,7 @@ ${putLines},
   ].join(';\n');
   const testTypeClauses = [
     // A cell's tag as a reply's: its type's, else what it holds (a null, an inferred type's value).
-    ...allStateNames.map(n => `        ${erlOp(n)} -> ${erlSlotTag(ctx, knownTy(stateTypeMap.get(n)), `get(${erlStateKey(ctx, n)})`)}`),
+    ...[...stateVarDecls, ...constructorParams].map(v => `        ${erlOp(v.name)} -> ${erlTag(v.slotTag, `get(${erlStateKey(ctx, v.name)})`) ?? 'null'}`),
     ...fnsSeen.map(f => `        ${erlString(fnKey(f))} -> ${erlJson(fnValueTy(actor.functions, f.name))}`),
   ].join(';\n');
   // Build target routing for child actor refs
@@ -2082,7 +2088,7 @@ ${putLines},
       // type's, else what it holds).
       const getClauses = r.stateVars.map(v => {
         const raw = `bv_inst_get_(${pid}, ${erlStateKey(childCtx, v.name)})`;
-        return `                            ${erlOp(v.name)} -> TRaw = ${raw}, {bv_out_(TRaw), ${erlSlotTag(ctx, knownTy(v.ty), 'TRaw')}};\n`;
+        return `                            ${erlOp(v.name)} -> TRaw = ${raw}, {bv_out_(TRaw), ${erlTag(v.slotTag, 'TRaw') ?? 'null'}};\n`;
       }).join('');
       // What each of its functions replies, when one clause says it.
       const byName = new Map();

@@ -3,7 +3,7 @@ import { localNames } from '../local_names.js';
 import { INT_TYPE, intFromValue, intToValue, isIntValue } from './int_repr.js';
 import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
 import { findBinding, rustNameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
-import { isDynamicTy, tyMembers, wireTypes } from '../ty_tags.js';
+import { wireTypes } from '../ty_tags.js';
 import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
 import { typeTag, typeText, classNameOf } from '../enc_names.js';
@@ -1529,30 +1529,24 @@ export function rustTypeTag(t) {
   return typeTag(G.ctx, t);
 }
 
-// The runtime tag of `valueExpr` (a Value), whose declared type `t` is a union or
-// `Anything`. Parenthesized so it sits in a `json!` as one expression.
-export function rustTyOf(t, valueExpr) {
-  return rustTyOfMembers(tyMembers(t, rustTypeTag, G.ctx.typeDecls), valueExpr);
-}
-
 // The runtime tag of \`valueExpr\` (a Value), among \`members\` (src/codegen/ty_tags.js tyMembers).
 export function rustTyOfMembers(members, valueExpr) {
   const each = members.map(([k, tag]) => `(${JSON.stringify(k)}, ${JSON.stringify(typeof tag === 'string' ? tag : JSON.stringify(tag))})`).join(', ');
   return `(bv_ty_of(&${valueExpr}, &[${each}]))`;
 }
 
-// A slot's tag for a `json!`: the declared type's when it is one, else the value's
-// at runtime (`valueExpr`, or no tag when there is nothing safe to read).
-// A call arg's tag: a Tuple's is its shape (bv_object_ty), read from its value.
-export function rustArgTag(t, valueExpr) {
-  return rustSlotTag(t, valueExpr);
-}
-
-export function rustSlotTag(t, valueExpr) {
-  // A Tuple is tagged with its shape, its entries' tags, never a name (notes/tuple-2026-12-06.md).
-  if (isTupleTy(t) && valueExpr) return `bv_object_ty(&${valueExpr})`;
-  if (!isDynamicTy(t)) { const tag = rustTypeTag(t); return tag ? JSON.stringify(tag) : 'null'; }
-  return valueExpr ? rustTyOf(t, valueExpr) : 'null';
+// A slot's tag as the front end decided it (src/slot_tags.js \`slotTag\`), its value read by
+// \`read\` (null where there is nothing to read): null where it is read off a value that isn't.
+export function rustTag(tag, read) {
+  switch (tag.kind) {
+    case 'static': case 'self': return JSON.stringify(tag.tag);
+    case 'value': return read ? rustTyOfMembers(tag.members, read) : null;
+    // A Tuple held whole: its shape, read off it.
+    case 'whole': return read ? `bv_object_ty(&${read})` : rustTag(tag.else, read);
+    // A function value keeps no tag of its own here: its declared one's members, read off it.
+    case 'fn': return read ? rustTyOfMembers(tag.members, read) : null;
+    default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);
+  }
 }
 
 // Wrap a Value expression with `bv_to_wire` when its type is a type decl;

@@ -61,11 +61,11 @@ describe('what a call replies', () => {
   });
 
   it("one forwarding another's, or calling itself: the reply it comes to", () => {
-    expect(calls).toEqual(expect.arrayContaining(['fw() to self op ~fw replies 2', 'count() to self op ~count replies 1']));
+    expect(calls).toEqual(expect.arrayContaining(['fw() to self op ~fw replies 2', 'count() to self op ~count replies 1, args tagged "Integer"']));
   });
 
   it("a writer's, its own or one it forwards: it may be the actor, with no shape", () => {
-    expect(calls).toEqual(expect.arrayContaining(['either!() to self op ~either! or self', 'add!() to self op ~add! or self', 'passOn!() to self op ~passOn! or self']));
+    expect(calls).toEqual(expect.arrayContaining(['either!() to self op ~either! or self, args tagged "Integer"', 'add!() to self op ~add! or self, args tagged "Integer"', 'passOn!() to self op ~passOn! or self, args tagged "Integer"']));
   });
 
   it("a lambda local's: its own", () => {
@@ -75,7 +75,7 @@ describe('what a call replies', () => {
   it('a function given by reference, or a lambda given to what calls it: its own', () => {
     expect(found(functionIn(tree, '@calls!'), n => n.type === 'FnRef')).toEqual(['&one function replies 1']);
     expect(found(functionIn(tree, '@calls!'), n => n.type === 'Function' && !n.name).filter(s => !s.startsWith(':calls!:l'))).toEqual([
-      ':calls!:@0 replies 1, slots tagged "Integer"',
+      ':calls!:@0 replies 1, slots tagged "Integer", value tagged "Integer"',
       ':calls!:@1 or self, slots tagged "*"',
     ]);
   });

@@ -147,7 +147,7 @@ export function parentView(actorByName, P, chain) {
   for (const p of params) {
     if (!p.accessor || named.has('@' + p.accessor)) continue;
     // It reads its param, and no cell (src/captures.js cellReads).
-    functions.push({ ...AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(typed(AST.identifier(renames.get(p.name)), p.ty)), ...typeFields(p, 'type', 'typeName') }]), cellReads: [] });
+    functions.push({ ...AST.functionDecl('@' + p.accessor, [], [{ ...AST.implicitReturn(typed(AST.identifier(renames.get(p.name)), p.ty)), ...typeFields(p, 'type', 'typeName'), ...(p.slotTag && { slotTag: p.slotTag }) }]), cellReads: [] });
     named.add('@' + p.accessor);
   }
   return {
@@ -159,8 +159,9 @@ export function parentView(actorByName, P, chain) {
     })),
     sourceParams: params,
     functions,
-    // Each its param's type, once the front end has given it (src/carried_ty.js).
-    cells: params.map(p => ({ name: renames.get(p.name), ...typeOfParam(p), ...(p.ty !== undefined && { ty: p.ty }), isRef: !!p.ref })),
+    // Each its param's type and wire tag, once the front end has given them (src/carried_ty.js,
+    // src/slot_tags.js).
+    cells: params.map(p => ({ name: renames.get(p.name), ...typeOfParam(p), ...(p.ty !== undefined && { ty: p.ty }), ...(p.slotTag && { slotTag: p.slotTag }), isRef: !!p.ref })),
     init: renamedCopy(effectiveInit(actorByName, P, chain), renames),
   };
 }

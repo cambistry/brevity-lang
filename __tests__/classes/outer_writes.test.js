@@ -4,10 +4,13 @@ import { expectBehavior } from '../helpers.js';
 // enclosing scope. A read of an enclosing actor's cell is a message to that actor;
 // so is a write (`total <- total + 1`, a `$set`) and a call to one of its functions.
 // Only a `*` cell can be set. See notes/class-singleton-forms-2026-11-13.md.
+// `@either!` writes a union cell, its value tagged as it is: built on every target. What it writes
+// is a step once a union cell has a setter (a-write-to-a-cell-with-no-setter-is-dropped-silently).
 
 const script = `
   total *Integer = 0
   @tally *Integer = 0
+  either *Integer | Text = 1
 
   helper = (x Integer) -> total + x
   @twice = (x Integer) -> x * 2
@@ -29,6 +32,7 @@ const script = `
       return x
     }
     @viaInc! = { inc!() }
+    @either! = { either <- "a" }
   }
 
   @Made! = () -> *{
