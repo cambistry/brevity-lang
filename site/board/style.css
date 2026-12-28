@@ -51,6 +51,8 @@ body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; 
 .chip.blocked { color: var(--red); }
 .bang { margin-right: 6px; }
 .bang.late { color: var(--red); }
+.title.bang::before { content: "!"; font-weight: bold; margin-right: 6px; }
+.title.bang.late::before { color: var(--red); }
 .chip.who { color: var(--accent); }
 .chip.rejected { color: var(--red); font-weight: 600; }
 

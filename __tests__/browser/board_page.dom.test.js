@@ -1,0 +1,138 @@
+import fs from 'fs';
+import { loadTestPage as loadPage } from '../../src/codegen/browser/harness.js';
+
+// The Brevity board (site/board/board.bv) keeps a copy of the `kanban` branch, each file by its
+// blob sha, and reads the branch's head once a minute. Here the test page serves a small branch
+// at GitHub's paths (the API's head and tree, and raw files by sha) and the clock is ticked by
+// hand: a first visit reads every file; a commit, heard at the next tick, reads only the files
+// whose sha changed and shows without a reload; a return visit with nothing changed reads the
+// head and no file; a file whose read failed is read again at the next tick. (A read that fails
+// ends the reader that met it, as no `catch` takes an `ex` yet: the next tick arranges the
+// columns and reads what's missing.)
+const board = fs.readFileSync(new URL('../../site/board/board.bv', import.meta.url), 'utf8');
+
+const page = (fresh, failing = null) => `
+  <html>
+  <head>
+    <script>
+      ${fresh ? 'localStorage.clear();' : ''}
+      ${failing ? `const F = window.fetch; let fails = 1; window.fetch = (u, o) => String(u).endsWith('${failing}') && fails-- > 0 ? Promise.reject(new TypeError('offline')) : F(u, o);` : ''}
+      const clock = { now: Date.UTC(2026, 11, 27, 12, 0, 0), fns: [] };
+      globalThis.__bv_timers__ = {
+        setInterval: (f, ms) => clock.fns.push(f),
+        clearInterval: (t) => { clock.fns[t - 1] = null; },
+        now: () => clock.now,
+      };
+      globalThis.__bv_tick__ = (ms) => { clock.now += ms; for (const f of clock.fns) if (f) f(); };
+      // The board is quiet once it has drawn its columns, no read is in flight, and the document
+      // hasn't changed for a while.
+      let reading = 0, changed = Date.now();
+      const read = window.fetch;
+      window.fetch = (u, o) => { reading++; return read(u, o).finally(() => { reading--; changed = Date.now(); }); };
+      new MutationObserver(() => { changed = Date.now(); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+      globalThis.__bv_quiet__ = () => new Promise((done) => {
+        const look = () => (document.getElementById('columns') && reading === 0 && Date.now() - changed > 1000 ? done() : setTimeout(look, 50));
+        look();
+      });
+    </script>
+    <script type="module" src="/src/codegen/browser/brevity.js"></script>
+    <script type="text/brevity" src="/board.bv"></script>
+  </head>
+  <body></body>
+  </html>
+`;
+
+const repo = '/repos/cambistry/brevity-lang';
+const raw = '/cambistry/brevity-lang';
+const files = {
+  columns: ['c1', 'queued Queued\nactive WIP\n* Inbox\n'],
+  'lists/queued': ['q1', 'b\na\n'],
+  'tickets/a.md': ['a1', '# Ticket A\n'],
+  'tickets/b.md': ['b1', '---\ndepends_on: a\n---\n# Ticket B\n'],
+  'tickets/c.md': ['c1x', '# Ticket C\n'],
+};
+// The branch at a head: the API's head and tree, and each file raw at the head.
+const branch = (head, fs) => ({
+  [`${repo}/commits/kanban`]: JSON.stringify({ sha: head }),
+  [`${repo}/git/trees/${head}`]: JSON.stringify({ tree: [{ type: 'tree', sha: 't', path: 'lists' }, ...Object.entries(fs).map(([path, [sha]]) => ({ type: 'blob', sha, path }))] }),
+  ...Object.fromEntries(Object.entries(fs).map(([path, [, text]]) => [`${raw}/${head}/${path}`, text])),
+});
+// What the page read, by kind: the head, a tree, a raw file.
+const served = (state) => new Proxy(state.paths, {
+  get(paths, p) {
+    if (p === '/board.bv') return board;
+    if (typeof p === 'string' && p in paths) state.reads.push(p.endsWith('/commits/kanban') ? 'head' : p.includes('/git/trees/') ? 'tree' : Text(p));
+    return paths[p];
+  },
+  getOwnPropertyDescriptor(paths, p) {
+    return p === '/board.bv' ? { value: board, enumerable: true, configurable: true } : Object.getOwnPropertyDescriptor(paths, p);
+  },
+});
+const Text = (p) => p.split('/').slice(4).join('/');
+const settle = (p) => p.evaluate(() => globalThis.__bv_quiet__());
+const shown = (p) => p.evaluate(() => [...document.querySelectorAll('section.column')].map(s =>
+  `${s.id}: ${[...s.querySelectorAll('.title')].map(t => t.textContent + (t.className.trim() === 'title' ? '' : ` (${t.className.replace('title', '').trim()})`)).join(', ')}`));
+
+describe('the Brevity board — its copy of the branch', () => {
+  it('a first visit reads the head, its tree and every file, and arranges the columns', async () => {
+    const state = { paths: branch('h1', files), reads: [] };
+    const p = await loadPage(page(true), { sources: served(state) });
+    await settle(p);
+    // The head is read at once, and may be read again by a poll that finds it unmoved; each file
+    // and the tree once.
+    expect(state.reads).toContain('head');
+    expect(state.reads.filter(r => r !== 'head').sort()).toEqual(['columns', 'lists/queued', 'tickets/a.md', 'tickets/b.md', 'tickets/c.md', 'tree']);
+    expect(await shown(p)).toEqual([
+      'c-queued: Ticket B (bang late), Ticket A',
+      'c-active: ',
+      'c-inbox: Ticket C',
+    ]);
+  });
+
+  it('a commit is heard at the next tick: the new head, its tree, the two files changed, and the columns as it has them', async () => {
+    const state = { paths: branch('h1', files), reads: [] };
+    const p = await loadPage(page(true), { sources: served(state) });
+    await settle(p);
+    state.reads = [];
+    Object.assign(state.paths, branch('h2', { ...files, 'lists/queued': ['q2', 'a\nb\n'], 'tickets/c.md': ['c2', '# Ticket C, renamed\n'] }));
+    await p.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(p);
+    expect(state.reads.sort()).toEqual(['head', 'lists/queued', 'tickets/c.md', 'tree']);
+    expect(await shown(p)).toEqual([
+      'c-queued: Ticket A, Ticket B (bang)',
+      'c-active: ',
+      'c-inbox: Ticket C, renamed',
+    ]);
+  });
+
+  it('a return visit with nothing changed reads the head and no file', async () => {
+    const state = { paths: branch('h1', files), reads: [] };
+    await settle(await loadPage(page(true), { sources: served(state) }));
+    state.reads = [];
+    const p = await loadPage(page(false), { sources: served(state) });
+    await settle(p);
+    expect(state.reads).toEqual(['head']);
+    expect(await shown(p)).toEqual([
+      'c-queued: Ticket B (bang late), Ticket A',
+      'c-active: ',
+      'c-inbox: Ticket C',
+    ]);
+  });
+});
+
+describe('the Brevity board — a read that failed', () => {
+  it('is read again at the next tick, the head unchanged, and the columns arranged', async () => {
+    const state = { paths: branch('h1', files), reads: [] };
+    const p = await loadPage(page(true, '/tickets/c.md'), { sources: served(state) });
+    await settle(p);
+    state.reads = [];
+    await p.evaluate(() => globalThis.__bv_tick__(60000));
+    await settle(p);
+    expect(state.reads.sort()).toEqual(['head', 'tickets/c.md']);
+    expect(await shown(p)).toEqual([
+      'c-queued: Ticket B (bang late), Ticket A',
+      'c-active: ',
+      'c-inbox: Ticket C',
+    ]);
+  });
+});

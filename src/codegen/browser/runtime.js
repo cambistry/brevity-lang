@@ -8,7 +8,7 @@
  * start() — compiles, instantiates, and wires up live actors
  */
 
-import { domDocument, documentDocument, jsDocument, httpDocument } from './dom_documents.js';
+import { domDocument, documentDocument, jsDocument, httpDocument, storageDocument, clockDocument } from './dom_documents.js';
 import { _bv_text_map, _bv_text_esc, _bv_text_unesc, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_list_tags, _bv_list_one, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
 import { _addr_split as split, _addr_join as join, _addr_quote as quote, _addr_is_relative as isRelative, _addr_resolve as resolve, _addr_map_bracketed as mapBracketed, _addr_unbracket as unbracket, _addr_bad_address as badAddress } from '../wire_tokens.js';
 
@@ -63,7 +63,7 @@ export async function boot(document, { extract, compile, compileOptions = {}, im
 }
 
 // The host's service documents.
-export { domDocument, documentDocument, jsDocument, httpDocument };
+export { domDocument, documentDocument, jsDocument, httpDocument, storageDocument, clockDocument };
 
 // Accessor type maps — mirror of the HTML document's ops (dom_documents.js). Each
 // accessor name maps to its declared return-type family, used by the
@@ -239,6 +239,8 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       { path: 'HTML', service: domDocument },
       { path: 'JS', service: jsDocument },
       { path: 'HTTP', service: httpDocument },
+      { path: 'Storage', service: storageDocument },
+      { path: 'Clock', service: clockDocument },
     ],
   };
   const classes = await boot(document, { extract, compile, compileOptions: browserOptions, implicitDI: true, fetch });
@@ -1575,6 +1577,47 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     ).catch(() => fail('failed'));
   });
 
+  // Storage's `get` and `put!`, on the page's localStorage: a key's Text, or null; a Text kept
+  // under a key. Its args read as any arg is (argsOf), its reply as any reply (hostRe).
+  addresses.set('Storage', msg => {
+    const { id, op, fr: from } = msg;
+    const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
+    const answer = (m) => Promise.resolve().then(() => route({ id, ...m, fr: 'Storage', to: from }));
+    const args = argsOf(op, msg.ty);
+    const [key, text] = Array.isArray(args) ? args : [args];
+    if (opName === 'get' && typeof key === 'string') {
+      const kept = globalThis.localStorage?.getItem(key) ?? null;
+      answer(kept === null ? { re: null, ty: 'null' } : hostRe(kept));
+    } else if (opName === 'put!' && typeof key === 'string' && typeof text === 'string') {
+      try { globalThis.localStorage?.setItem(key, text); answer({ re: [] }); }
+      catch { answer({ ex: { [opName]: 'full' } }); }
+    } else if (typeof opName === 'string') answer({ ex: { [opName]: 'unhandled' } });
+  });
+
+  // Clock's `every`, answered as a subscription (`$sub.`) on its id: the time, ISO-8601, after
+  // each interval, and at once too when `immediate` asks. `$unsub` ends it. The page's timers,
+  // or a test's (`__bv_timers__`: setInterval, clearInterval, now), so a test ticks it by hand.
+  const timers = globalThis.__bv_timers__ ?? { setInterval: (f, ms) => setInterval(f, ms), clearInterval: (t) => clearInterval(t), now: () => Date.now() };
+  const ticking = [];
+  addresses.set('Clock', msg => {
+    const { id, op, fr: from } = msg;
+    const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
+    if (msg.to === ':every' && opName === '$unsub') {
+      const at = ticking.findIndex((t) => t.id === id && t.to === from);
+      if (at >= 0) { timers.clearInterval(ticking[at].timer); ticking.splice(at, 1); }
+      return;
+    }
+    if (msg.to !== ':every' || opName !== '$sub.') {
+      if (id !== undefined && typeof opName === 'string') Promise.resolve().then(() => route({ id, ex: { [opName]: 'unhandled' }, fr: 'Clock', to: from }));
+      return;
+    }
+    const given = argsOf(op, msg.ty);
+    const { seconds, immediate = false } = (Array.isArray(given) ? given[0] : given) ?? {};
+    const tick = () => route({ id, re: new Date(Number(timers.now())).toISOString(), ty: 'Text', fr: 'Clock:every', to: from });
+    ticking.push({ id, to: from, timer: timers.setInterval(tick, Number(seconds) * 1000) });
+    if (immediate) Promise.resolve().then(tick);
+  });
+
   addresses.set('document', msg => {
     const { id, op, fr: from } = msg;
     const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
@@ -1686,6 +1729,9 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     }
     const binding = {
       post(msg) { inward(translateOutbound(msg, addr)); },
+      // A message that failed: the console has it, as any of the page's errors, even when the
+      // message was fired and no reply goes back.
+      fault(why) { console.error(`brevity: ${addr} failed:`, why); },
       created(inst) {
         // Register address as soon as the instance exists (before #init),
         // so deferred replies during init can reach the actor.

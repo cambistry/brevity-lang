@@ -2,45 +2,85 @@
 The board, read-only, from the `kanban` branch on GitHub: one column a
 screen, a swipe to the next, WIP first. Its columns are arranged as the
 bv board arranges them (kanban/bv/model/board.bv `arrangement!`).
+
+It keeps a copy of the branch, in memory and in Storage, each file by its
+blob sha: a visit reads only what changed since the last. Once a minute
+it reads the branch's head; when the head moves, its tree, then the files
+whose sha it hasn't got, all at once. The columns follow the copy.
 ========================================================================
 use document
+use HTTP
+use Clock
+use Storage
 use :eval = JS
-use :header, :nav, :a, :main, :section, :h2, :span, :div, :p = HTML
+use :header, :nav, :a, :main, :section, :h2, :span, :div = HTML
 
-term Column(slug: Text, name: Text, cards: List[Text])
+\ A card's `bang` is its title's class: "" with no dependency, "bang", or
+\ "bang late" in Queued while one won't land before the card is reached.
+term Card(slug: Text, title: Text, bang: Text)
+term Column(slug: Text, name: Text, cards: List[Card])
+
+repo = "cambistry/brevity-lang"
+headUrl = "https://api.github.com/repos/#{repo}/commits/kanban"
+treeUrl = (sha Text) -> "https://api.github.com/repos/#{repo}/git/trees/#{sha}?recursive=1"
+rawUrl = (sha Text, path Text) -> "https://raw.githubusercontent.com/#{repo}/#{sha}/#{path}"
 
 ------------------------------------------------------------------------
-A URL's text, read as the page waits (a synchronous request: the JS
-grant answers with what the code it runs returns).
+The API's JSON, read by the JS grant, which only parses it: the text is
+given as a JS string literal (read-json-into-a-declared-type).
 ------------------------------------------------------------------------
-fetch = (url Text) : Text -> eval("(() => { const x = new XMLHttpRequest(); x.open('GET', '#{url}', false); x.send(); return x.status === 200 ? x.responseText : ''; })()")
+jsText = (t Text) -> Text.replace(Text.replace(Text.replace(Text.replace(t, "\\", "\\\\"), "'", "\\'"), "\n", "\\n"), "\r", "\\r")
+headOf = (json Text) : Text -> eval("JSON.parse('#{jsText(json)}').sha")
+\ The tree's files, a line each: its blob sha, a space, its path.
+blobsOf = (json Text) : Text -> eval("JSON.parse('#{jsText(json)}').tree.filter(e => e.type === 'blob').map(e => e.sha + ' ' + e.path).join(String.fromCharCode(10))")
 
-------------------------------------------------------------------------
-The branch's head and its files' paths, a line each, the head first:
-the GitHub API's JSON is read in the page's JS.
-------------------------------------------------------------------------
-snapshot = () : Text -> eval("(() => { const g = (u) => { const x = new XMLHttpRequest(); x.open('GET', u, false); x.send(); return JSON.parse(x.responseText); }; const h = g('https://api.github.com/repos/cambistry/brevity-lang/commits/kanban'); const t = g('https://api.github.com/repos/cambistry/brevity-lang/git/trees/' + h.sha + '?recursive=1'); return [h.sha, ...t.tree.filter(e => e.type === 'blob').map(e => e.path)].join(String.fromCharCode(10)); })()")
-
-raw = (sha Text, path Text) -> "https://raw.githubusercontent.com/cambistry/brevity-lang/#{sha}/#{path}"
-
-\ A file's lines that say something: trimmed, no blanks or comments.
+shaOf = (line Text) -> Text.before(line, " ")
+pathOf = (line Text) -> Text.after(line, " ")
+wanted = (line Text) -> {
+  p = pathOf(line)
+  return p == "columns" or Text.starts_with(p, "lists/") or (Text.starts_with(p, "tickets/") and Text.ends_with(p, ".md"))
+}
 said = (t Text) -> List.filter(List.map(Text.split(t, "\n")) (l Text) -> { Text.trim(l) }) (l Text) -> { l != "" and not Text.starts_with(l, "#") }
 
-snap List[Text] = Text.split(snapshot(), "\n")
-sha Text = List.first(snap) as Text
-paths List[Text] = List.from(snap, 1)
+------------------------------------------------------------------------
+The copy: the head read, its files (a line each), their texts by sha, and
+each file's sha by its path.
+------------------------------------------------------------------------
+head *Text = ""
+blobs *List[Text] = []
+texts *Map[Text, Text] = {}
+shas *Map[Text, Text] = {}
+left *Integer = 0
+queue *List[Text] = []
+columns *List[Column] = []
 
-listsOf = (ps List[Text]) -> List.map(List.filter(ps) (f Text) -> { Text.starts_with(f, "lists/") }) (f Text) -> { Text.after(f, "lists/") }
-ticketsOf = (ps List[Text]) -> List.map(List.filter(ps) (f Text) -> { Text.starts_with(f, "tickets/") and Text.ends_with(f, ".md") }) (f Text) -> { Text.before(Text.after(f, "tickets/"), ".md") }
+\ A file's text in the copy, by its path: "" while it's not in.
+textAt = (m Map[Text, Text], byPath Map[Text, Text], path Text) -> {
+  sha = byPath[path]
+  if (sha == null) return ""
+  s Text = sha as Text
+  t = m[s]
+  if (t == null) "" else t as Text
+}
 
-\ A list's slugs, in order: a line written as a path reads as its slug.
-cardsOf = (status Text) -> List.unique(List.map(said(fetch(raw(sha, "lists/#{status}")))) (l Text) -> { Text.before(List.last(Text.split(l, "/")) as Text, ".md") })
+\ A ticket's title (its `# ` line) and the tickets its `depends_on:` names.
+titleOf = (t Text, slug Text) -> {
+  hs List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "# ") }
+  if (List.empty?(hs)) Text.replace(slug, "-", " ") else Text.after(List.first(hs) as Text, "# ")
+}
+depsOf = (t Text) : List[Text] -> {
+  ds List[Text] = List.filter(Text.split(t, "\n")) (l Text) -> { Text.starts_with(l, "depends_on:") }
+  if (List.empty?(ds)) [] else List.filter(List.map(Text.split(Text.after(List.first(ds) as Text, ":"), ",")) (d Text) -> { Text.trim(d) }) (d Text) -> { d != "" }
+}
 
-\ It takes the columns file's lines: a function with no params that reads a cell is taken for
-\ a closure (a-function-reading-only-its-own-cell-is-numbered-as-a-closure).
-arrangement = (specs List[Text]) -> {
-  statuses List[Text] = listsOf(paths)
-  known List[Column] = List.map(specs) (spec Text) -> {
+\ The columns, as the copy holds them: a list's slugs in order (a line
+\ written as a path reads as its slug); Inbox the tickets no list holds.
+arrangement = (m Map[Text, Text], byPath Map[Text, Text], files List[Text]) -> {
+  paths List[Text] = List.map(files) (l Text) -> { pathOf(l) }
+  statuses List[Text] = List.map(List.filter(paths) (f Text) -> { Text.starts_with(f, "lists/") }) (f Text) -> { Text.after(f, "lists/") }
+  tickets List[Text] = List.map(List.filter(paths) (f Text) -> { Text.starts_with(f, "tickets/") }) (f Text) -> { Text.before(Text.after(f, "tickets/"), ".md") }
+  cardsOf = (status Text) -> List.unique(List.map(said(textAt(m, byPath, "lists/#{status}"))) (l Text) -> { Text.before(List.last(Text.split(l, "/")) as Text, ".md") })
+  known List[Column] = List.map(said(textAt(m, byPath, "columns"))) (spec Text) -> {
     first = Text.before(spec, " ")
     slug = if (first == "*") "inbox" else first
     rest = Text.trim(Text.after(spec, " "))
@@ -54,26 +94,121 @@ arrangement = (specs List[Text]) -> {
   others List[Column] = List.map(extra) (s Text) -> { Column(slug: s, name: "?#{s}", cards: []) }
   all = List.concat(List.concat(known, others), inbox)
   seen *List[Text] = []
-  placed List[Column] = List.map(all) (c Column) -> {
+  placed List[List[Text]] = List.map(all) (c Column) -> {
     listed List[Text] = if (c.slug == "inbox" or not List.contains(statuses, c.slug)) [] else cardsOf(c.slug)
     mine = List.filter(listed) (card Text) -> { not List.contains(seen, card) }
     seen <- List.concat(seen, mine)
-    Column(slug: c.slug, name: c.name, cards: mine)
+    mine
   }
-  \ Inbox: the tickets no list holds (by slug: their dates would take a read each).
   filed List[Text] = seen
-  unfiled List[Text] = List.sort(List.filter(ticketsOf(paths)) (t Text) -> { not List.contains(filed, t) })
-  filled List[Column] = List.map(placed) (c Column) -> { if (c.slug == "inbox") Column(slug: c.slug, name: c.name, cards: unfiled) else c }
-  return List.filter(filled) (c Column) -> { List.contains(slugs, c.slug) or List.size(c.cards) > 0 }
+  unfiled List[Text] = List.sort(List.filter(tickets) (t Text) -> { not List.contains(filed, t) })
+  queued List[Text] = if (List.contains(named, "queued")) List.at(placed, List.index_of(named, "queued")) as List[Text] else []
+  \ Where a dependency is: WIP, Review or Accepted, or above the card in Queued, it lands first.
+  active List[Text] = cardsOf("active")
+  review List[Text] = cardsOf("review")
+  accepted List[Text] = cardsOf("accepted")
+  landing List[Text] = List.concat(List.concat(active, review), accepted)
+  lands = (d Text, at Integer) -> {
+    ahead = List.index_of(queued, d)
+    (ahead >= 0 and ahead < at) or List.contains(landing, d)
+  }
+  cardFor = (status Text, slug Text) -> {
+    t = textAt(m, byPath, "tickets/#{slug}.md")
+    deps = depsOf(t)
+    at = List.index_of(queued, slug)
+    late = status == "queued" and not List.empty?(List.filter(deps) (d Text) -> { not lands(d, at) })
+    bang = if (List.empty?(deps)) "" else if (late) "bang late" else "bang"
+    Card(slug: slug, title: titleOf(t, slug), bang: bang)
+  }
+  i *Integer = 0
+  made List[Column] = List.map(all) (c Column) -> {
+    mine List[Text] = if (c.slug == "inbox") unfiled else List.at(placed, i) as List[Text]
+    i <- i + 1
+    Column(slug: c.slug, name: c.name, cards: List.map(mine) (s Text) -> { cardFor(c.slug, s) })
+  }
+  return List.filter(made) (c Column) -> { List.contains(slugs, c.slug) or List.size(c.cards) > 0 }
 }
 
-columns List[Column] = arrangement(said(fetch(raw(sha, "columns"))))
+arrange! = () -> { columns <- arrangement(texts, shas, blobs) }
 
-card = (status Text, slug Text) -> <a class="card" href="t.html##{status}/#{slug}"><div class="title">#{Text.replace(slug, "-", " ")}</div><div class="slug">#{slug}</div></a>
+------------------------------------------------------------------------
+A file read at the head, kept, and the columns arranged again as they
+come in: every 200 (an arrangement is the costly part), and with the
+last. Readers, fired together, take the queue's files in turn, so
+several are read at once.
+------------------------------------------------------------------------
+fetchFile! = (line Text) -> {
+  t Text = HTTP.get(rawUrl(head, pathOf(line)))
+  texts.put!(shaOf(line), t)
+  left <- left - 1
+  if (left == 0 or left % 200 == 0) { arrange! }
+  Storage.put!(shaOf(line), t)
+}
+reader. = () -> {
+  repeat while not List.empty?(queue) {
+    l Text = List.first(queue) as Text
+    queue <- List.slice(queue, 1)
+    fetchFile!(l)
+  }
+}
 
-column = (c Column) -> <section class="column" id="c-#{c.slug}"><h2>#{c.name}<span class="n">#{List.size(c.cards)}</span></h2>{ over(c.cards) (s Text) -> card(c.slug, s) }</section>
+\ Each file of the copy's head, from Storage or, missing there, read.
+sync! = () -> {
+  todo *List[Text] = []
+  i *Integer = 0
+  repeat while i < List.size(blobs) {
+    l Text = List.at(blobs, i) as Text
+    s = shaOf(l)
+    shas.put!(pathOf(l), s)
+    if (not Map.has?(texts, s)) {
+      kept Text | null = Storage.get(s)
+      if (kept == null) { todo <- List.append(todo, l) } else { texts <- Map.put(texts, s, kept as Text) }
+    }
+    i <- i + 1
+  }
+  left <- List.size(todo)
+  arrange!
+  queue <- todo
+  reader...
+  reader...
+  reader...
+  reader...
+  reader...
+  reader...
+  reader...
+  reader...
+}
+
+\ A new head: its tree, kept, and its files.
+take! = (h Text) -> {
+  files List[Text] = List.filter(Text.split(blobsOf(HTTP.get(treeUrl(h))), "\n")) (l Text) -> wanted(l)
+  head <- h
+  blobs <- files
+  shas <- {}
+  Storage.put!("head", h)
+  Storage.put!("blobs", List.join(files, "\n"))
+  sync!
+}
+
+\ The head, and when it has moved, the new one taken; else, when a read
+\ failed and the readers are done, the files still missing read again.
+poll! = () -> {
+  h Text = headOf(HTTP.get(headUrl))
+  if (h != head) { take!(h) } else if (left > 0 and List.empty?(queue)) { sync! }
+}
+
+card = (status Text, c Card) -> <a class="card" href="t.html##{status}/#{c.slug}"><div class="title #{c.bang}">#{c.title}</div><div class="slug">#{c.slug}</div></a>
+
+column = (c Column) -> <section class="column" id="c-#{c.slug}"><h2>#{c.name}<span class="n">#{List.size(c.cards)}</span></h2>{ over(c.cards) (k Card) -> card(c.slug, k) }</section>
+
+storedHead Text | null = Storage.get("head")
+storedBlobs Text | null = Storage.get("blobs")
+head <- if (storedHead == null) "" else storedHead as Text
+blobs <- if (storedBlobs == null) [] else List.filter(Text.split(storedBlobs as Text, "\n")) (l Text) -> { l != "" }
+sync!
 
 body = document.body()
 body.append!(<header id="bar"><nav id="tabs">{ over(columns) (c Column) -> <a href="#c-#{c.slug}">#{c.name}<span class="n">#{List.size(c.cards)}</span></a> }</nav></header>)
 body.append!(<main id="columns">{ over(columns) (c Column) -> column(c) }</main>)
 shown Text = eval("(() => { const h = location.hash.slice(1); const el = document.getElementById(h) || document.getElementById('c-active'); if (el) el.scrollIntoView(); return ''; })()")
+sub... Clock.every(seconds: 60, immediate: true), (now Text) -> { poll! }

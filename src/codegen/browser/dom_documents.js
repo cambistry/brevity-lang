@@ -88,6 +88,23 @@ export const jsDocument = {
 // HTTP, the host's, as wire serves it too (src/http_document.js).
 export { httpDocument } from '../../http_document.js';
 
+// Storage, the page's: Text kept by a key across visits (localStorage). `get` replies the Text, or
+// null for a key none is kept under; `put!` keeps one.
+export const storageDocument = {
+  public: {
+    get: [{ args: ['Text'], re: [unionOf(['Text', null])], writes: false }],
+    'put!': [{ args: ['Text', 'Text'], re: [], writes: true }],
+  },
+};
+
+// Clock, the page's, answering as bv's does (kanban/bv/system/clock.mjs): `sub... Clock.every(seconds: 60)`
+// hears the time, ISO-8601, after each interval, and at once as well with `immediate: true`.
+export const clockDocument = {
+  public: {
+    every: [{ args: [{ seconds: 'Integer', immediate: optionalOf('Boolean') }], re: ['Text'], writes: false }],
+  },
+};
+
 export const documentDocument = {
   ':document': {
     public: { $new: [{ re: [':document'], writes: false }] },

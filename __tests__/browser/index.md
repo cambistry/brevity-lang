@@ -12,7 +12,9 @@ LLM orientation: these tests cover the browser host/runtime behavior. They are n
 - XML/text interpolation in browser-hosted output.
 - `use JS::eval` as the grant for running JavaScript (`document` has no eval).
 - `use HTTP`, the browser's service for reading a URL: `HTTP.get(url)` replies the body, later.
+- `use Storage`, a Text kept by key in the page's localStorage for a later visit (`get`, `put!`), and `use Clock`, its `every` heard as a subscription.
 - A Text to and from the page's services whole, its `\` and `#<` kept: the JS grant's code and reply, an element's `text_content`, a dataset's value.
+- The Brevity board (site/board/board.bv): its copy of the `kanban` branch, read once, kept by sha, and read again only where a commit changed it.
 - The global address boundary and the page router's bare `to`/`fr`/`ty` fields.
 
 ## Test Files
@@ -20,6 +22,7 @@ LLM orientation: these tests cover the browser host/runtime behavior. They are n
 Also tested here, each file by its first `describe`:
 
 - [`address_boundary.dom.test.js`](address_boundary.dom.test.js): global boundary
+- [`board_page.dom.test.js`](board_page.dom.test.js): the Brevity board — its copy of the branch
 - [`bare_address_fields.dom.test.js`](bare_address_fields.dom.test.js): the page router rejects bracketed address fields
 - [`closure_child.dom.test.js`](closure_child.dom.test.js): template emission — structured children wire shape
 - [`dom_subscribes_to_children.dom.test.js`](dom_subscribes_to_children.dom.test.js): HTML element — subscribes to address tokens in :children
@@ -29,6 +32,7 @@ Also tested here, each file by its first `describe`:
 - [`nested_template.dom.test.js`](nested_template.dom.test.js): nested template — recursive HTML.X dispatch
 - [`script.dom.test.js`](script.dom.test.js): browser inline script — test.get
 - [`script_file.dom.test.js`](script_file.dom.test.js): browser external script — src attribute
+- [`storage_and_clock.dom.test.js`](storage_and_clock.dom.test.js): browser Storage — get and put!; browser Clock — every
 - [`service_text.dom.test.js`](service_text.dom.test.js): browser services — Text whole both ways
 - [`xml_text_interpolation.dom.test.js`](xml_text_interpolation.dom.test.js): XML text interpolation `#{expr}`
 

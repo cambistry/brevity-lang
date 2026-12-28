@@ -3,16 +3,16 @@ One ticket, from the `kanban` branch: its front matter on top, its text
 beneath, and back to the column it was opened from (`t.html#status/slug`).
 ========================================================================
 use document
+use HTTP
 use :eval = JS
 use :header, :a, :span, :article, :section, :div, :strong, :h1, :p = HTML
 
-fetch = (url Text) : Text -> eval("(() => { const x = new XMLHttpRequest(); x.open('GET', '#{url}', false); x.send(); return x.status === 200 ? x.responseText : ''; })()")
 hash = () : Text -> eval("decodeURIComponent(location.hash.slice(1))")
 
 place Text = hash()
 status Text = Text.before(place, "/")
 slug Text = Text.after(place, "/")
-text Text = fetch("https://raw.githubusercontent.com/cambistry/brevity-lang/kanban/tickets/#{slug}.md")
+text Text = HTTP.get("https://raw.githubusercontent.com/cambistry/brevity-lang/kanban/tickets/#{slug}.md")
 
 \ The front matter is the lines between the first two `---`; the rest is the body.
 parts List[Text] = Text.split(text, "---\n")
