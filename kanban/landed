@@ -921,3 +921,4 @@ front-tests-are-named-front-test-js
 split-pre-codegen-tests-into-front-test-files
 an-element-appended-inside-a-function-arrives-as-its-address-text
 fix-setting-an-element-s-inner-html-fails
+a-list-of-elements-should-be-a-template-s-children

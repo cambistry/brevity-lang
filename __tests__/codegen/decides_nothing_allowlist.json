@@ -14,6 +14,7 @@
   {"file":"src/codegen/browser/index.js","fn":"resolveConstructorArgs","kind":"read:ast","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/index.js","fn":"resolveConstructorArgs","kind":"read:remotes","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/runtime.js","fn":"boot","kind":"read:ast","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
+  {"file":"src/codegen/browser/runtime.js","fn":"boot","kind":"read:remotes","n":1,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/runtime.js","fn":"handleElementMutator","kind":"read:block","n":3,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},
   {"file":"src/codegen/browser/runtime.js","fn":"hostTag","kind":"anything","n":1,"ticket":"an-anything-tag-left-in-a-runtime-is-each-decided"},
   {"file":"src/codegen/browser/runtime.js","fn":"registerClassListSubRep","kind":"read:to","n":2,"ticket":"the-tree-fields-codegen-reads-are-each-decided"},

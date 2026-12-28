@@ -20,6 +20,7 @@ Also tested here, each file by its first `describe`:
 - [`di_validation.dom.test.js`](di_validation.dom.test.js): HTML DI validation — tag must be in destructure list
 - [`element.dom.test.js`](element.dom.test.js): HTML element compile — happy path
 - [`event.dom.test.js`](event.dom.test.js): HTML::Event — emitted on a real DOM event (browser)
+- [`node_slots.dom.test.js`](node_slots.dom.test.js): HTML node slots and text-only content in a page
 - [`onclick.dom.test.js`](onclick.dom.test.js): Q1: onclick wire encoding
 - [`reactive_element.dom.test.js`](reactive_element.dom.test.js): Q1: reactive element wire encoding
 - [`style.dom.test.js`](style.dom.test.js): <style> compile

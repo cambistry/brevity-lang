@@ -1687,9 +1687,10 @@ function validateProgram(ast, options = {}) {
   }
 
   // ── Text-only templates: an element child is a compile error ──────────────
-  // A tag whose `children` slot is `List[Text]` (a TextElement: <style>,
-  // <textarea>, …) takes text, `{{ }}` and `#{ }` children only. A nested
-  // element there would otherwise be sent and dropped by the runtime.
+  // A tag whose `children` slot is one `Text` (a TextElement: <style>,
+  // <textarea>, …) takes its content as text: runs, `{{ }}` and `#{ }`. A nested
+  // element there is no Text. Its content is read as text by the parse, from the
+  // service's document: one read without it was read as nodes.
   {
     const childrenType = (tag) => {
       const cls = actorByName.get(tag);
@@ -1703,9 +1704,10 @@ function validateProgram(ast, options = {}) {
     const walk = (node) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { for (const n of node) walk(n); return; }
-      if (node.type === 'DomConstructor' && childrenType(node.tag) === listOf('Text')) {
+      if (node.type === 'DomConstructor' && childrenType(node.tag) === 'Text') {
         const el = (node.children || []).find(c => c?.type === 'DomConstructor');
         if (el) throw new Error(`<${node.tag}> takes text only — <${el.tag}> can't be its child`);
+        if (!node.textOnly) throw new Error(`<${node.tag}> takes text only, but its content was read without the document of the service it's from: extract with its document (\`remotes\`)`);
       }
       for (const k of Object.keys(node)) {
         if (k === 'type') continue;
@@ -2123,6 +2125,20 @@ function validateProgram(ast, options = {}) {
   checkListElements(ast);
   checkReplyAnnotations(ast);
   checkSingletonCalls(ast);
+  checkTextHoles(ast);
+  // A node slot's value is one of its element's children, or a List of them.
+  {
+    const remoteName = (t) => (typeof t === 'string' && t.includes(':') ? splitAddress(t).filter(x => x !== '*').at(-1) : null);
+    const fits = (t, expected) => assignable(t, expected, { ...inClasses(actorByName), remoteName }) === true;
+    const childrenOf = (tag) => {
+      const cls = actorByName.get(tag);
+      if (!cls) return undefined;
+      const own = (cls.initParams || []).find(p => p.name === 'children')
+        ?? resolveSuperclassChain(actorByName, cls).inheritedParams.find(q => q.name === 'children');
+      return own ? optionalType(own.typeEnc ?? own.typeNameEnc) : undefined;
+    };
+    checkNodeSlots(ast, fits, childrenOf);
+  }
   // A value no rule types (notes/typed-tree-one-typer-2026-12-12.md): after the checks, so a
   // check's own message comes first.
   if (untyped) throw new Error(`No type for this ${untyped.type}${untyped.line ? ` (line ${untyped.line})` : ''}`);
@@ -6924,4 +6940,43 @@ function markElementTypes(ast, remotesParsed) {
     for (const v of Object.values(n)) if (v && typeof v === 'object') walk(v);
   };
   walk(ast.actors);
+}
+
+// \`{{ }}\` is text (notes/element-content-by-type-2026-12-27.md): a hole lifted from one replies
+// what text is made of. An element, or a List, goes in a node slot, \`{ … }\`.
+function checkTextHoles(ast) {
+  for (const actor of ast.actors || []) {
+    for (const fn of actor.functions || []) {
+      if (!fn.textHole) continue;
+      const t = fn.body?.[0]?.fields?.[0]?.expr?.ty;
+      if (t === undefined) continue;
+      if (isList(t) || encMembers(t).some(m => m !== null && isInstance(m))) {
+        throw new Error(`'{{ }}' is text, and this one's value is '${show(t)}': an element or a List goes in a node slot, '{ … }'`);
+      }
+    }
+  }
+}
+
+// A node slot's value (notes/element-content-by-type-2026-12-27.md), made in place or replied by
+// its hole: one of its element's children, or a List of them, by the element's children type.
+function checkNodeSlots(ast, fits, childrenOf) {
+  const holes = new Map((ast.actors || []).flatMap(a => a.functions || []).filter(f => f.slotHole).map(f => [f.name, f]));
+  const valueTy = (c) => (c.type === 'value' ? c.expr.ty : c.type === 'closure_ref' ? holes.get(c.name)?.body?.[0]?.fields?.[0]?.expr?.ty : undefined);
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { for (const n of node) walk(n); return; }
+    if (node.type === 'DomConstructor' && !node.textOnly) {
+      const list = childrenOf(node.tag);
+      const item = list !== undefined && isList(list) ? listElement(list) : undefined;
+      for (const c of item === undefined ? [] : node.children || []) {
+        const t = valueTy(c);
+        if (t === undefined || fits(t, item) || fits(t, list)) continue;
+        throw new Error(`<${node.tag}>'s children are '${show(item)}', and a slot's value here is '${show(t)}': a value that isn't one goes in as text, '{{ … }}'`);
+      }
+    }
+    for (const k of Object.keys(node)) if (k !== 'type') walk(node[k]);
+  };
+  for (const actor of ast.actors || []) walk(actor);
+  // Its holes' bodies, made apart from their elements.
+  for (const f of holes.values()) walk(f.body);
 }

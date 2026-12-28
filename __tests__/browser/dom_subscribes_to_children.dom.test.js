@@ -225,12 +225,12 @@ describe('HTML element — a subscribed element address fills the slot', () => {
   });
 });
 
-describe('template — a function returning an element, interpolated as a child', () => {
+describe('template — a function returning an element, in a node slot', () => {
   const factorySource = `
     use document
     use :div, :span = HTML
     #badge = () -> <span>new</span>
-    el = <div>[{{ #badge() }}]</div>
+    el = <div>[{ #badge() }]</div>
     body = document.body()
     body.append!(el)
   `;

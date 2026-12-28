@@ -363,13 +363,13 @@ describe('non-reactive {{ expr }} collapses to inline text', () => {
 
 describe('non-reactive {{ expr }} — pure thunk inlining', () => {
   it('{ para } pre-dispatches <p> then delivers its address to <div>', async () => {
-    // para = () -> <p>Inner</p> is a pure thunk; {{ para }} inside <div> inlines the
+    // para = () -> <p>Inner</p> is a pure thunk; { para } inside <div> inlines the
     // DomConstructor. The <p> is pre-dispatched first; once we stub its reply
     // the actor continues and sends <div> with the <p> address in children.
     const script = `
       use :div, :p = HTML
       para = () -> <p>Inner</p>
-      @create = () -> <div>{{ para }}</div>
+      @create = () -> <div>{ para }</div>
     `;
     const compiled = await compileActor(script, {
       compileOptions: {

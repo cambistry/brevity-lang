@@ -20,7 +20,7 @@ describe('a hole in a quoted attribute value', () => {
     size = "big"
     @live = () -> <node class="box {{ color }} #{ size }"></node>
     @snapshot = () -> <node title="a #{ size } one" id="n1"></node>
-    @escaped = () -> <node title="\\{{ not }} a hole"></node>
+    @escaped = () -> <node title="\\{\\{ not }} a hole"></node>
     @braced = () -> <node title="{{ "}}" + color }}"></node>
     @kept = () -> <node title="{{ color }} was #{ color }"></node>
     @paint. = (c: Text) -> { color <- c }

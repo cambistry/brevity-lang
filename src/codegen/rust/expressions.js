@@ -13,7 +13,7 @@ import { bindLocalName } from '../local_names.js';
 import { heldTy, rustNameTy, findBinding, isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
 import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, isInstance, replyHoldsSeveral, intern, REST_RUN, isDataType } from '../../type_enc.js';
-import { typeText, classNameOf, envTypeOf, leadsWithList, declaredReturn, knownTy, classOfNullable, ownClassNamed } from '../enc_names.js';
+import { typeText, typeTag, classNameOf, envTypeOf, leadsWithList, declaredReturn, knownTy, classOfNullable, ownClassNamed } from '../enc_names.js';
 import { argForParam } from '../../call_args.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import {
@@ -526,20 +526,22 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     }).join(' ');
     function childEntries(children) {
       const entries = [];
-      let run = null; // { fmt: [], args: [] }
+      let run = null; // { fmt: [], text: [], args: [] }: its format string, its text, its splices
       const flush = () => {
         if (!run) return;
         entries.push(run.args.length === 0
-          ? `json!(${JSON.stringify(run.fmt.join(''))})`
+          ? `json!(${JSON.stringify(run.text.join(''))})`
           : `json!(format!(${rustStrLit(run.fmt.join(''))}, ${run.args.join(', ')}))`);
         run = null;
       };
       for (const c of (children || [])) {
-        if (c.type === 'text') { (run ??= { fmt: [], args: [] }).fmt.push(c.value.replace(/\{/g, '{{').replace(/\}/g, '}}')); continue; }
-        if (c.type === 'strinterp') { (run ??= { fmt: [], args: [] }).fmt.push('{}'); run.args.push(strCoerce(c.expr)); continue; }
+        if (c.type === 'text') { run ??= { fmt: [], text: [], args: [] }; run.text.push(c.value); run.fmt.push(c.value.replace(/\{/g, '{{').replace(/\}/g, '}}')); continue; }
+        if (c.type === 'strinterp') { run ??= { fmt: [], text: [], args: [] }; run.fmt.push('{}'); run.args.push(strCoerce(c.expr)); continue; }
         flush();
         if (c.type === 'closure_ref') { entries.push(holeRef(c)); continue; }
         if (c.type === 'DomConstructor') { entries.push(domSend(c)); continue; }
+        // A node slot's value, made here: a Text, an element, or a List of them.
+        if (c.type === 'value') { entries.push(forceJsonWrap(holdAsValue(genRustExpr(c.expr, typeEnv, eCtx), knownTy(c.expr.ty)))); continue; }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
       }
       flush();
@@ -548,17 +550,18 @@ function genRustExprBody(expr, typeEnv, eCtx) {
     function domSend(dc) {
       const entries = childEntries(dc.children);
       const attrs = attrInserts(dc.attrs);
+      // A text-only element's children are one Text; any other's, a List.
+      const children = dc.textOnly ? (entries[0] ?? 'json!("")') : `Value::Array(vec![${entries.join(', ')}])`;
       return `{
         let seq = self.send_seq.get();
         self.send_seq.set(seq + 1);
         let mut _payload = Map::new();
-        let _children: Vec<Value> = vec![${entries.join(', ')}];
-        _payload.insert("children".to_string(), Value::Array(_children));
+        _payload.insert("children".to_string(), ${children});
         ${attrs}
         let mut send_msg = Map::new();
         send_msg.insert("id".to_string(), json!(seq.to_string()));
         // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js), by which a Text goes escaped.
-        let _ty: Value = json!(${JSON.stringify(domNewTy(dc, G.ctx.program, rustDomHostAddr))});
+        let _ty: Value = json!(${JSON.stringify(domNewTy(dc, G.ctx.program, rustDomHostAddr, (t) => typeTag(G.ctx, knownTy(t))))});
         let (_args, _t) = bv_op_arg(Value::Array(vec![Value::Object(_payload)]), _ty.get(0).cloned());
         send_msg.insert("op".to_string(), Value::Array(vec![_args, json!("$new")]));
         if let Some(_t) = _t { send_msg.insert("ty".to_string(), _t); }${rustFrom('send_msg')}

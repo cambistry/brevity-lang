@@ -79,12 +79,12 @@ function markActor(actor, others, rows) {
     walk(f.params, addr, { n: 0 }, seen, closures);
     walk(f.body, addr, { n: 0 }, seen, closures);
   }
-  // A function lifted for a `{{ }}` hole is the arm at its hole's path: it, and each reference to
-  // it, named that path as a public function is (`@render:@0`, its op `render:@0`). A named
-  // closure a hole reads keeps its own.
+  // A function lifted for a `{{ }}` hole or an `on…` handler is the arm at its place's path: it,
+  // and each reference to it, named that path as a public function is (`@render:@0`, its op
+  // `render:@0`). A named closure a hole reads keeps its own.
   const renamed = new Map();
   for (const f of actor.functions || []) {
-    if (!f.hole || !/^@\d+$/.test(f.name ?? '') || !closures.has(f.name) || f.at === ':' + f.name) continue;
+    if (!(f.hole || f.handler) || !/^@\d+$/.test(f.name ?? '') || !closures.has(f.name) || f.at === ':' + f.name) continue;
     renamed.set(f.name, holeNameOf(f.at.slice(1)));
   }
   if (renamed.size === 0) return;
@@ -93,7 +93,8 @@ function markActor(actor, others, rows) {
   const taken = after.find((x, i) => after.indexOf(x) !== i && [...renamed.values()].includes(x));
   if (taken !== undefined) throw new Error(`'${wireLabel(taken)}' names both a hole and a function`);
   for (const f of actor.functions) if (renamed.has(f.name)) f.name = renamed.get(f.name);
-  for (const r of rows) if (r.actor === (actor.name ?? null) && renamed.has(r.op)) r.op = wireLabel(renamed.get(r.op));
+  // A hole's row, not a lambda's whose op is the hole's old name.
+  for (const r of rows) if (r.actor === (actor.name ?? null) && r.fn?.type !== 'Function' && renamed.has(r.op)) r.op = wireLabel(renamed.get(r.op));
   renameRefs(actor, renamed, new Set(others.filter(o => o !== actor && o !== actor.functions)));
 }
 

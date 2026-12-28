@@ -419,38 +419,41 @@ describe('HTML element compile — void elements reject :children', () => {
   }
 });
 
-describe('HTML element compile — TextElement accepts text-only children', () => {
-  it('textarea(children: List[Text]) compiles', () => {
+describe('HTML element compile — a TextElement\'s children are one Text', () => {
+  it('textarea(children: Text) compiles', () => {
     expect(() => compileWithHTML(`
       use HTML::textarea
-      @test. = { t = textarea(children: ["initial value"]) }
+      @test. = { t = textarea(children: "initial value") }
     `)).not.toThrow();
   });
 
-  it('textarea(children: List[Integer]) is rejected — children must be Texts', () => {
+  it('textarea(children: Integer) is rejected: its children are a Text', () => {
     expect(() => compileWithHTML(`
       use HTML::textarea
       @test. = {
-        nums List[Integer] = [1, 2]
-        t = textarea(children: nums)
+        n Integer = 1
+        t = textarea(children: n)
       }
-    `)).toThrow(/named arg 'children'.*'List\[Integer\]' is not assignable to 'List\[Text\]'/);
+    `)).toThrow(/named arg 'children'.*'Integer' is not assignable to 'Text'/);
   });
 });
 
-describe('HTML element compile — ParentElement accepts mixed children (List[Anything])', () => {
-  it('div(:children [Text]) compiles', () => {
+describe('HTML element compile — a ParentElement\'s children are nodes (Text or an element)', () => {
+  it('div(children: [Text, element]) compiles', () => {
     expect(() => compileWithHTML(`
-      use HTML::div
-      @test. = { d = div(children: ["Hello"]) }
+      use :div, :span = HTML
+      @test. = {
+        s = <span>x</span>
+        d = div(children: ["Hello", s])
+      }
     `)).not.toThrow();
   });
 
-  it('div(:children [Integer]) compiles — List[Anything] tolerates non-Text', () => {
+  it('div(children: [Integer]) is refused: an Integer is no node', () => {
     expect(() => compileWithHTML(`
       use HTML::div
       @test. = { d = div(children: [1]) }
-    `)).not.toThrow();
+    `)).toThrow(/named arg 'children': 'List\[Integer\]' is not assignable to 'List\[Text \| HTML::Element\]'/);
   });
 });
 

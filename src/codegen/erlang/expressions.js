@@ -13,7 +13,7 @@ import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
 import { isFn, fnReply, members, isList, listElement } from '../../type_enc.js';
-import { typeText, classNameOf, leadsWithList, classOfNullable, ownClassNamed, knownTy } from '../enc_names.js';
+import { typeText, typeTag, classNameOf, leadsWithList, classOfNullable, ownClassNamed, knownTy } from '../enc_names.js';
 import { _addr_join as joinAddress, _addr_quote as quoteToken } from '../wire_tokens.js';
 import { argForParam } from '../../call_args.js';
 import {
@@ -543,6 +543,8 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
         flush();
         if (c.type === 'closure_ref') { entries.push(holeRef(c)); continue; }
         if (c.type === 'DomConstructor') { entries.push(domSend(c)); continue; }
+        // A node slot's value, made here: a Text, an element, or a List of them.
+        if (c.type === 'value') { entries.push(genExpr(ctx, c.expr, typeEnv, sCtx)); continue; }
         throw new Error('Unexpected DomConstructor child: ' + (c && c.type));
       }
       flush();
@@ -556,13 +558,15 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     }
     function domSend(dc) {
       const entries = childEntries(dc.children);
-      const payloadPairs = [`<<"children">> => [${entries.join(', ')}]`, ...attrPairs(dc.attrs)];
+      // A text-only element's children are one Text; any other's, a List.
+      const children = dc.textOnly ? (entries[0] ?? '<<>>') : `[${entries.join(', ')}]`;
+      const payloadPairs = [`<<"children">> => ${children}`, ...attrPairs(dc.attrs)];
       const to = erlString(erlDomHostAddr(ctx, dc.tag));
       // The element's value is its address, its \`$new\`'s reply. A class's goes out
       // through the file actor, which names a hole of its own by the class's address
       // (bv_lift_).
       // Its arg's ty, each value's own type (src/codegen/dom_new_ty.js).
-      const ty = domNewTy(dc, ctx.program, (tag) => erlDomHostAddr(ctx, tag));
+      const ty = domNewTy(dc, ctx.program, (tag) => erlDomHostAddr(ctx, tag), (t) => typeTag(ctx, knownTy(t)));
       return `bv_object_one(bv_object_pack(bv_outer_call_(bv_op_msg_(#{<<"op">> => [[#{${payloadPairs.join(', ')}}], ${erlString('$new')}], <<"ty">> => ${erlJson(ty[0][0])}, <<"to">> => ${to}${erlFrom(ctx)}}), false)))`;
     }
     return domSend(expr);

@@ -14,11 +14,13 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 // child and any backend that implements XML element emission stringifies
 // the expression inline.
 //
-// A lone `{` or `}` is literal text (CSS, prose); only `{{ … }}` opens a closure.
+// An element's content takes its form from its children slot's type, in the service's document
+// (notes/element-content-by-type-2026-12-27.md): a text-only element's (<style>) is text, a lone
+// brace literal; any other's is nodes, `{ expr }` a node slot.
 //
 // Escapes in raw XML text are narrow:
 //   \\   → literal backslash
-//   \{   → literal `{` (`\{{` writes a literal `{{`)
+//   \{   → literal `{`; `\{{` → literal `{{`
 //   \#{  → literal `#{` (would otherwise open an interpolation)
 //   anything else after a backslash → compile error
 //
@@ -171,22 +173,77 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
 
   // ── `{{ }}` opens a closure; a lone brace is text ───────────────────────
 
-  describe('a lone brace is literal; `{{ }}` is the reactive hole', () => {
-    it('CSS braces in <style> are text', () => {
+  describe('content by its element\'s type: a text-only element\'s is text, any other\'s nodes', () => {
+    const remotes = [{ path: 'HTML', service: HTML_MANIFEST }];
+
+    it('CSS braces in a text-only element (<style>) are text', () => {
       const ast = extract(`
+        use :style = HTML
         e = <style>h2 { margin: 0; }</style>
-      `).ast;
+      `, { remotes }).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toEqual([{ type: 'text', value: 'h2 { margin: 0; }' }]);
     });
 
-    it('a lone `{ x }` is text, not a closure', () => {
+    it('a text-only element\'s content with a hole that reads a cell is one hole, replying the whole text', () => {
       const ast = extract(`
+        use :style = HTML
+        c *Text = "red"
+        e = <style>h2 { color: {{ c }}; }</style>
+      `, { remotes }).ast;
+      const dom = findDomConstructor(ast);
+      expect(dom.children.map(c => c.type)).toEqual(['closure_ref']);
+    });
+
+    it('a text-only element\'s content with holes that read no cell is made once', () => {
+      const ast = extract(`
+        use :style = HTML
+        @e = (c Text) -> <style>h2 { color: {{ c }}; }</style>
+      `, { remotes }).ast;
+      const dom = findDomConstructor(ast);
+      expect(dom.children.map(c => c.type)).toEqual(['text', 'strinterp', 'text']);
+    });
+
+    it('in any other element, `{ expr }` is a node slot: made in place when it reads no cell', () => {
+      const ast = extract(`
+        use :div = HTML
+        @e = (x Text) -> <div>{ x }</div>
+      `, { remotes }).ast;
+      const dom = findDomConstructor(ast);
+      expect(dom.children.map(c => c.type)).toEqual(['value']);
+    });
+
+    it('a node slot that reads a cell is a hole', () => {
+      const ast = extract(`
+        use :div = HTML
         x *Text = "a"
         e = <div>{ x }</div>
+      `, { remotes }).ast;
+      const dom = findDomConstructor(ast);
+      expect(dom.children.map(c => c.type)).toEqual(['closure_ref']);
+    });
+
+    it('with no document for its element, content is nodes', () => {
+      const ast = extract(`
+        @e = (x Text) -> <div>{ x }</div>
       `).ast;
       const dom = findDomConstructor(ast);
-      expect(dom.children).toEqual([{ type: 'text', value: '{ x }' }]);
+      expect(dom.children.map(c => c.type)).toEqual(['value']);
+    });
+
+    it('`\\{` writes a `{`, and a lone `}` is text', () => {
+      const ast = extract(`
+        use :div = HTML
+        e = <div>a \\{ b } c</div>
+      `, { remotes }).ast;
+      const dom = findDomConstructor(ast);
+      expect(dom.children).toEqual([{ type: 'text', value: 'a { b } c' }]);
+    });
+
+    it('an unterminated `{` is a compile error', () => {
+      expect(() => extract(`
+        e = <div>a { b</div>
+      `)).toThrow(/Unterminated '\{' in <div> content/);
     });
 
     it('`{{ }}` closes at the first `}}` outside the expression\'s own braces', () => {
@@ -205,18 +262,33 @@ describe('XML text interpolation — lex + parse + AST shape', () => {
       expect(dom.children.map(c => c.type)).toEqual(['closure_ref']);
     });
 
-    it('`\\{{` writes a literal `{{`', () => {
+    it('`\\{\\{` writes a literal `{{`', () => {
       const ast = extract(`
-        e = <div>\\{{ not a closure }}</div>
+        e = <div>\\{\\{ not a closure }}</div>
       `).ast;
       const dom = findDomConstructor(ast);
       expect(dom.children).toEqual([{ type: 'text', value: '{{ not a closure }}' }]);
+    });
+
+    it('`\\{{` is a literal `{` and then a slot', () => {
+      const ast = extract(`
+        @e = (x Text) -> <div>\\{{ x }}</div>
+      `).ast;
+      const dom = findDomConstructor(ast);
+      expect(dom.children.map(c => c.type === 'text' ? c.value : c.type)).toEqual(['{', 'value', '}']);
     });
 
     it('an unterminated `{{` is a compile error', () => {
       expect(() => extract(`
         e = <div>{{ x</div>
       `)).toThrow(/Unterminated '\{\{' in <div> content/);
+    });
+
+    it('a text-only element read without its document is refused', () => {
+      expect(() => compile(extract(`
+        use :style = HTML
+        @e = (x Text) -> <style>{ x }</style>
+      `).ast, { remotes })).toThrow(/<style> takes text only, but its content was read without the document/);
     });
   });
 
@@ -333,7 +405,7 @@ describe('non-reactive { expr } collapse — post-extract AST', () => {
     it('`{ para }` where para = () -> <p>…</p> inlines the DomConstructor', () => {
       const ast = extract(`
         para = () -> <p>Inner</p>
-        @create = () -> <div>{{ para }}</div>
+        @create = () -> <div>{ para }</div>
       `).ast;
       // Find the <div> specifically — findDomConstructor may find <p> first
       // since para's own function body is traversed before @create's body.

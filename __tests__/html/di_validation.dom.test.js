@@ -15,9 +15,10 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 
+const remotes = [{ path: 'HTML', service: HTML_MANIFEST }];
 function compileWithHTML(source) {
-  const { ast } = extract(source);
-  return compile(ast, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] });
+  const { ast } = extract(source, { remotes });
+  return compile(ast, { remotes });
 }
 
 describe('HTML DI validation — tag must be in destructure list', () => {
@@ -95,7 +96,7 @@ describe('HTML DI validation — destructured tag must be in the manifest', () =
   it('a misspelled tag → compile error, even when the template matches it', () => {
     const source = `
       use :div, :sytle = HTML
-      @create = () -> <div><sytle>p { color: red; }</sytle></div>
+      @create = () -> <div><sytle>p</sytle></div>
     `;
     expect(() => compileWithHTML(source)).toThrow(/'sytle' is not exported by 'HTML'/);
   });

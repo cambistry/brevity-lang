@@ -9,7 +9,7 @@
  */
 
 import { domDocument, documentDocument, jsDocument } from './dom_documents.js';
-import { _bv_text_map, _bv_text_unesc, _bv_args_of, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
+import { _bv_text_map, _bv_text_unesc, _bv_args_of, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_list_tags, _bv_list_one, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
 import { _addr_split as split, _addr_join as join, _addr_quote as quote, _addr_is_relative as isRelative, _addr_resolve as resolve, _addr_map_bracketed as mapBracketed, _addr_unbracket as unbracket, _addr_bad_address as badAddress } from '../wire_tokens.js';
 
 const documentDI = 'use document\n';
@@ -48,7 +48,7 @@ export async function boot(document, { extract, compile, compileOptions = {}, im
       source = documentDI + source;
     }
 
-    const { ast } = extract(source);
+    const { ast } = extract(source, { remotes: compileOptions.remotes });
     const output = compile(ast, { ...compileOptions, target: 'browser' });
 
     const dataUrl = `data:text/javascript;charset=utf-8,${encodeURIComponent(output)}`;
@@ -524,17 +524,12 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         if ('re' in elemMsg && elemSubs.has(eid)) {
           const target = elemSubs.get(eid);
           const val = _bv_re_of(eRe, elemMsg.ty)[0];
-          if (target instanceof Node) {
-            // A value naming a live element (`#<HTML:tag:N>`, or its local
-            // form) puts that element in the slot; anything else is text.
-            const ref = typeof val === 'string' && val.startsWith('#<') && val.endsWith('>')
-              ? elements.get(val.slice(2, -1)) : null;
-            const next = ref || (target.nodeType === 3 ? target : document.createTextNode(''));
-            if (!ref) next.nodeValue = val == null ? '' : String(val);
-            if (next !== target) {
-              target.replaceWith(next);
-              elemSubs.set(eid, next);
-            }
+          if (target.range) {
+            // A hole's reply fills its place: an element, a Text, or a List of them, by its tag.
+            const nodes = childNodes(val, _bv_lone_tag(elemMsg.ty) ? elemMsg.ty : undefined);
+            const [only] = target.range.nodes;
+            if (nodes.length === 1 && nodes[0].nodeType === 3 && target.range.nodes.length === 1 && only.nodeType === 3) only.nodeValue = nodes[0].nodeValue;
+            else replaceChildRange(target.range, nodes);
           } else if (target.parts) {
             // A part of a live value: the value is its parts joined.
             target.parts[target.at] = val == null ? '' : String(val);
@@ -1307,12 +1302,39 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // pre-dispatches nested element `new`s and passes their returned addresses
   // here; by the time the parent's dispatch lands, all child element actors
   // are already registered.
+  // A child's nodes, by its tag: a Text is text, even reading `#<…>`; a List, each of its items'
+  // nodes in order; a value naming a live element, that element; anything else, its text.
+  function childNodes(v, t) {
+    if (v == null) return [];
+    if (_bv_is_list_tag(t) || (t === undefined && (Array.isArray(v) || (typeof v === 'object' && 'head' in v)))) {
+      // A List of one is its one element, its tag saying it's a List.
+      const items = t !== undefined && _bv_list_one(t) ? [v] : _bv_items(v);
+      const tags = t === undefined ? [] : _bv_list_tags(t, items.length);
+      return items.flatMap((x, i) => childNodes(x, tags[i]));
+    }
+    if (t === 'Text') return [document.createTextNode(String(v))];
+    // An address the program holds reads as its text, `#<…>`.
+    const ref = typeof v === 'string' ? v : typeof v === 'object' ? String(v) : null;
+    const live = ref && ref.startsWith('#<') && ref.endsWith('>') ? elements.get(ref.slice(2, -1)) : null;
+    return [live || document.createTextNode(String(v))];
+  }
+
+  // A hole's child: the nodes it last replied, an empty text standing in for none.
+  function replaceChildRange(range, nodes) {
+    const next = nodes.length ? nodes : [document.createTextNode('')];
+    const first = range.nodes[0];
+    for (const n of next) first.parentNode?.insertBefore(n, first);
+    for (const n of range.nodes) if (!next.includes(n)) n.remove();
+    range.nodes = next;
+  }
+
   function constructElementFromPayload(tag, payload, types = []) {
     const el = document.createElement(tag);
     const { addr, elemSubs } = registerElementActor(tag, el);
     applyDomAttributes(el, payload, addr, elemSubs);
-    ((payload && payload.children) || []).forEach((child, i) => {
-      if (typeof child !== 'string') return;
+    const kids = payload?.children;
+    (Array.isArray(kids) ? kids : kids == null ? [] : [kids]).forEach((child, i) => {
+      if (typeof child !== 'string' || _bv_is_list_tag(types[i])) { for (const n of childNodes(child, types[i])) el.appendChild(n); return; }
       if (types[i] === 'Text') { el.appendChild(document.createTextNode(child)); return; }
       if (child.startsWith('#<') && child.endsWith('>')) {
         const inner = child.slice(2, -1);
@@ -1324,7 +1346,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         const textNode = document.createTextNode('');
         el.appendChild(textNode);
         const subId = `_sub_${++subCounter}`;
-        elemSubs.set(subId, textNode);
+        elemSubs.set(subId, { range: { nodes: [textNode] } });
         Promise.resolve().then(() => route({
           id: subId, op: '$sub', to: inner, fr: addr,
         }));
@@ -1341,8 +1363,10 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     const argTy = Array.isArray(op) && Array.isArray(op[0]) ? _bv_arg_tags(op[0], _bv_op_tys(msg)?.[0])?.[0] : undefined;
     const payload = argTy ? _bv_text_map(argsOf(op, msg.ty) ?? {}, argTy, _bv_text_unesc) : (argsOf(op, msg.ty) ?? {});
     // Its children, read out by their tag (argsOf): each child's tag by its position.
+    // A text-only element's are one Text, typed as one value.
     const ct = argTy?.children;
-    const childTags = _bv_is_list_tag(ct) ? (ct.length < 3 ? [] : _bv_lone_tag(ct[2]) ? [ct[2]] : ct[2]) : [];
+    const childTags = _bv_is_list_tag(ct) ? (ct.length < 3 ? [] : _bv_lone_tag(ct[2]) ? [ct[2]] : ct[2])
+      : Array.isArray(ct) && !_bv_lone_tag(ct) ? ct : ct === undefined ? [] : [ct];
     const { addr } = constructElementFromPayload(tag, payload, childTags);
     Promise.resolve().then(() => route({
       id, re: '#<' + addr + '>', 'ty': 'HTML:' + tag, fr: 'HTML', to: from,

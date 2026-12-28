@@ -24,7 +24,7 @@ export const NODE_KINDS = new Set(['Actor', 'ActorFieldSet', 'ActorSetStatement'
   'RefRead', 'RegexLiteral', 'RemoteNew', 'Reply', 'Return', 'RunDeferred', 'SelfValue', 'ServiceCoercion', 'SetChain', 'SetExpr',
   'SetStatement', 'SilentTerminator', 'SizeExpr', 'StateAssign', 'StateVar', 'StringLiteral', 'SubscribeCall',
   'TextMethodExpr', 'TypeConstruction', 'TypeDecl', 'TypeField', 'TypedValue',
-  'UnaryExpr', 'UseExpr', 'UseValue', 'WhileStatement', 'text', 'dom', 'interp', 'handler', 'closure_ref', 'strinterp']);
+  'UnaryExpr', 'UseExpr', 'UseValue', 'WhileStatement', 'text', 'dom', 'interp', 'handler', 'closure_ref', 'strinterp', 'slot', 'value']);
 // Keys whose string value is a type.
 const TYPE_KEYS = ['typeName', 'paramType', 'targetType', 'attestedAs', 'valueType', 'returnType', 'declaredType', 'declaredReturn'];
 // Not types: a silent function's `.`, a void `()`.

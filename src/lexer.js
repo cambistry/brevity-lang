@@ -1,10 +1,36 @@
 export const KEYWORDS = new Set(['return', 'returns', 'term', 'end', 'null', 'over', 'reduce', 'if', 'else', 'true', 'false', 'while', 'repeat', 'until', 'as', 'self', 'set', 'update', 'sub', 'catch', 'untracked', 'once', 'new', 'class', 'base', 'super', 'use', 'and', 'or', 'not']);
 
 // Parse a lowercase HTML element `<tag>…</tag>` starting at `startIdx`
-// (which must point at `<`). Returns `{ tag, children, nextIdx }` or null
+// (which must point at `<`). Returns `{ tag, children, nodes, nextIdx }` or null
 // if the markup is malformed (no close, bad opener). Children may contain
 // nested dom nodes — same-tag nesting handled correctly via recursion.
+//
+// Its content is read both ways, for the parser to choose by the element's type (its children
+// slot, in the service's document): `children` as text (a text-only element's: a lone brace
+// literal) and `nodes` as a List of nodes (`{ expr }` a slot), or `nodesError` when it can't be
+// read so. The element ends at its close tag as text finds it, as HTML's raw text ends at
+// the first `</style>`.
+let domMemo = { source: null, at: new Map() };
 function parseDomElement(source, startIdx) {
+  if (domMemo.source !== source) domMemo = { source, at: new Map() };
+  if (domMemo.at.has(startIdx)) return domMemo.at.get(startIdx);
+  const el = parseDomElementAt(source, startIdx);
+  domMemo.at.set(startIdx, el);
+  return el;
+}
+
+// Its content read as nodes: the same span, `{ expr }` a slot.
+function withNodes(el, source, bodyStart) {
+  const end = el.nextIdx - `</${el.tag}>`.length;
+  try {
+    el.nodes = parseDomChildren(source, bodyStart, el.tag, end).children;
+  } catch (e) {
+    el.nodesError = e.message;
+  }
+  return el;
+}
+
+function parseDomElementAt(source, startIdx) {
   let j = startIdx + 1;
   let tag = '';
   while (j < source.length && /[a-z0-9]/.test(source[j])) tag += source[j++];
@@ -32,7 +58,7 @@ function parseDomElement(source, startIdx) {
       const bodyStart = k + 1;
       const result = parseDomChildren(source, bodyStart, tag);
       if (result === null) return null;
-      return { tag, bvBlock, children: result.children, nextIdx: result.nextIdx };
+      return withNodes({ tag, bvBlock, children: result.children, nextIdx: result.nextIdx }, source, bodyStart);
     }
     while (j < source.length && /[ \t]/.test(source[j])) j++;
     if (source[j] !== '=') return null;
@@ -77,7 +103,7 @@ function parseDomElement(source, startIdx) {
   const bodyStart = j + 1;
   const result = parseDomChildren(source, bodyStart, tag);
   if (result === null) return null;
-  return { tag, attrs, children: result.children, nextIdx: result.nextIdx };
+  return withNodes({ tag, attrs, children: result.children, nextIdx: result.nextIdx }, source, bodyStart);
 }
 
 // Walk the body of a `<parentTag>…</parentTag>` element, building a children
@@ -90,12 +116,15 @@ function parseDomElement(source, startIdx) {
 //   { type: 'text', value }        — literal text run (whitespace-significant)
 //   { type: 'interp', source }     — `{{ expr }}` — reactive closure ref
 //   { type: 'strinterp', source }  — `#{ expr }` — snapshot string splice
-//   { type: 'dom', tag, children } — nested lowercase element (recursive)
+//   { type: 'dom', tag, children, nodes } — nested lowercase element (recursive)
+//   { type: 'slot', source }       — `{ expr }`, read as nodes only: a node slot
 //
-// A lone `{` or `}` is literal text, so CSS and prose braces need no escape.
-// Holes, splices and escapes are xmlTextPiece's.
-function parseDomChildren(source, startIdx, parentTag) {
+// Read as text (no `end`), a lone `{` or `}` is literal, so CSS needs no escape, and the
+// content runs to the close tag. Read as nodes (to `end`, where the close tag starts), a lone
+// `{` opens a slot, `\{` is a literal one. Holes, splices and escapes are xmlTextPiece's.
+function parseDomChildren(source, startIdx, parentTag, end) {
   const closeTag = `</${parentTag}>`;
+  const asNodes = end !== undefined;
   const children = [];
   let textBuf = '';
   let i = startIdx;
@@ -103,18 +132,28 @@ function parseDomChildren(source, startIdx, parentTag) {
     if (textBuf) { children.push({ type: 'text', value: textBuf.normalize('NFC') }); textBuf = ''; }
   };
   while (i < source.length) {
-    if (source.startsWith(closeTag, i)) {
+    if (asNodes ? i === end : source.startsWith(closeTag, i)) {
       flushText();
       return { children, nextIdx: i + closeTag.length };
     }
+    if (asNodes && i > end) throw new Error(`<${parentTag}> content runs past its close tag`);
     if (source[i] === '<' && source[i + 1] && /[a-z]/.test(source[i + 1])) {
       const nested = parseDomElement(source, i);
       if (nested) {
         flushText();
-        children.push({ type: 'dom', tag: nested.tag, attrs: nested.attrs, children: nested.children });
+        const { tag, attrs, children: kids, nodes, nodesError, bvBlock } = nested;
+        children.push({ type: 'dom', tag, attrs, children: kids, nodes, nodesError, ...(bvBlock !== undefined && { bvBlock }) });
         i = nested.nextIdx;
         continue;
       }
+    }
+    if (asNodes && source[i] === '{' && source[i + 1] !== '{') {
+      const j = exprEnd(source, i + 1, '}');
+      if (j < 0 || j >= end) throw new Error(`Unterminated '{' in <${parentTag}> content (write '\\{' for a literal '{')`);
+      flushText();
+      children.push({ type: 'slot', source: source.slice(i + 1, j).trim() });
+      i = j + 1;
+      continue;
     }
     const piece = xmlTextPiece(source, i, `<${parentTag}> content`);
     if (piece) {
@@ -134,7 +173,8 @@ function parseDomChildren(source, startIdx, parentTag) {
 // attribute value) at `i`: `{ text, next }` for an escape, `{ part, next }` for a splice or hole,
 // or null for a plain character. `where` names the text for an error.
 //
-// Escapes: `\\` → `\`, `\{` → `{`, `\#{` → `#{`. Any other backslash escape is an error.
+// Escapes: `\\` → `\`, `\{` → `{`, `\#{` → `#{`. Any other backslash escape is an error. A literal
+// `{{` is `\{\{`: `\{{` is a `{` and then whatever the `{` after it opens.
 function xmlTextPiece(source, i, where) {
   if (source[i] === '\\') {
     const n1 = source[i + 1];
@@ -151,7 +191,7 @@ function xmlTextPiece(source, i, where) {
   }
   if (source[i] === '{' && source[i + 1] === '{') {
     const j = exprEnd(source, i + 2, '}}');
-    if (j < 0) throw new Error(`Unterminated '{{' in ${where} (write '\\{{' for a literal '{{')`);
+    if (j < 0) throw new Error(`Unterminated '{{' in ${where} (write '\\{\\{' for a literal '{{')`);
     return { part: { type: 'interp', source: source.slice(i + 2, j).trim() }, next: j + 2 };
   }
   return null;
@@ -211,7 +251,7 @@ function scanInterpolated(source, i, end, quoted) {
       else if (esc === '"') { textBuf += '"'; i++; }
       else if (esc === "'") { textBuf += "'"; i++; }
       else if (esc === '\\') { textBuf += '\\'; i++; }
-      // `\{` is a `{`, so `\{{` writes a literal `{{`.
+      // `\{` is a `{`: a literal `{{` is `\{\{`.
       else if (esc === '{') { textBuf += '{'; i++; }
       else if (esc === '#') {
         // \# is valid only when immediately followed by { — it escapes
@@ -252,7 +292,7 @@ function scanInterpolated(source, i, end, quoted) {
     } else if (source[i] === '{' && source[i + 1] === '{') {
       // A `{{ }}` hole makes the string live (notes/live-text-holes-2026-12-05.md).
       const j = exprEnd(source, i + 2, '}}');
-      if (j < 0 || j >= end) throw new Error(`Unterminated '{{' in ${quoted ? 'a string literal' : 'fenced text'} (write '\\{{' for a literal '{{')`);
+      if (j < 0 || j >= end) throw new Error(`Unterminated '{{' in ${quoted ? 'a string literal' : 'fenced text'} (write '\\{\\{' for a literal '{{')`);
       hasInterp = true;
       flushText();
       parts.push({ kind: 'live', source: source.slice(i + 2, j).trim() });
@@ -550,7 +590,7 @@ export function tokenize(source) {
     if (source[i] === '<' && source[i+1] && /[a-z]/.test(source[i+1])) {
       const el = parseDomElement(source, i);
       if (el) {
-        emit({ type: 'HTML_CONSTRUCTOR', tag: el.tag, children: el.children,
+        emit({ type: 'HTML_CONSTRUCTOR', tag: el.tag, children: el.children, nodes: el.nodes, nodesError: el.nodesError,
           ...(el.bvBlock !== undefined ? { bvBlock: el.bvBlock } : { attrs: el.attrs }) });
         i = el.nextIdx;
         continue;

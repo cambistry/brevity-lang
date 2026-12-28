@@ -722,6 +722,8 @@ class Typer {
       // An attribute's value of parts (src/extract_passes.js): live text where a hole is one.
       case 'parts': this.children(e, ctx); return (e.parts || []).some(p => p?.type === 'closure_ref') ? '&Text' : 'Text';
       case 'text': case 'strinterp': case 'RequestFrom': this.children(e, ctx); return 'Text';
+      // A node slot's value, made in place: its expression's type.
+      case 'value': return this.expr(e.expr, ctx);
       // A merge (\`...a, z: 3\`): its parts' slots, in order, a later name over an earlier.
       case 'ObjectMerge': {
         const pos = [];

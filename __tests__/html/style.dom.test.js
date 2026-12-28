@@ -5,22 +5,23 @@ import { domDocument as HTML_MANIFEST } from '../../src/codegen/browser/runtime.
 // ═══════════════════════════════════════════════════════════════════════════════
 // <style> in a Brevity template
 //
-// `style` is a TextElement: its content is CSS text. A lone `{` / `}` in
-// element content is literal, so CSS needs no escaping; `{{ }}` is still the
-// reactive hole. An element child is a compile error.
+// `style` is a TextElement: its children slot is one Text, so its content is
+// text (notes/element-content-by-type-2026-12-27.md). A lone `{` / `}` is
+// literal, so CSS needs no escaping; `{{ }}` is a live hole in the text. An
+// element child is a compile error.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const compileWithHTML = (src) =>
   compileSource(src, { remotes: [{ path: 'HTML', service: HTML_MANIFEST }] });
 
 describe('<style> compile', () => {
-  it('CSS reaches the style element as one text child, unchanged', () => {
+  it('CSS reaches the style element as its one Text, unchanged', () => {
     const { output } = compileWithHTML(`
       use HTML::style
       @t = () -> <style>/* c */ h2 { margin: 0; } @media (min-width: 1px) { .a::before { content: "}"; } } p:hover{color:#f00}</style>
     `);
     expect(output).toContain(
-      `[{children: ["/* c */ h2 { margin: 0; } @media (min-width: 1px) { .a::before { content: \\"}\\"; } } p:hover{color:#f00}"]}], "$new"], "HTML:style", [[{"children":["Text"]}]], ":t")`,
+      `[{children: "/* c */ h2 { margin: 0; } @media (min-width: 1px) { .a::before { content: \\"}\\"; } } p:hover{color:#f00}"}], "$new"], "HTML:style", [[{"children":"Text"}]], ":t")`,
     );
   });
 

@@ -511,7 +511,9 @@ export function genExpr(ctx, expr) {
     // A closure of ours: `#<:g:@0>` from the file actor; from a class instance, a hole its
     // file actor names by the instance's address as the element leaves.
     // Its arg's ty: each value's own type (src/codegen/dom_new_ty.js).
-    const newTy = (dc) => JSON.stringify(domNewTy(dc, ctx.program, (tag) => domHostAddr(ctx, tag)));
+    const newTy = (dc) => JSON.stringify(domNewTy(dc, ctx.program, (tag) => domHostAddr(ctx, tag), (t) => typeTag(ctx, knownTy(t))));
+    // A text-only element's children are one Text; any other's, a List.
+    const childrenField = (dc, inner) => (dc.textOnly ? `children: ${inner || '""'}` : `children: [${inner}]`);
     const holeRef = (c) => ctx.inClass ? `new _BvHole(this, ${JSON.stringify(lambdaValue(c).slice(3, -1))})` : JSON.stringify(lambdaValue(c));
     const renderAttrs = (attrs) => {
       if (!attrs || attrs.length === 0) return null;
@@ -540,10 +542,12 @@ export function genExpr(ctx, expr) {
         if (c.type === 'strinterp') { pushText(`_bv_str(await (${genExpr(ctx, c.expr)}))`); continue; }
         breakRun();
         if (c.type === 'closure_ref') { entries.push({ str: holeRef(c) }); continue; }
+        // A node slot's value, made here: a Text, an element, or a List of them.
+        if (c.type === 'value') { entries.push({ str: `(await (${genValue(ctx, c.expr)}))` }); continue; }
         if (c.type === 'DomConstructor') {
           const childrenInner = renderChildren(c.children);
           const attrsInner = renderAttrs(c.attrs);
-          const fields = [`children: [${childrenInner}]`];
+          const fields = [childrenField(c, childrenInner)];
           if (attrsInner) fields.push(attrsInner);
           entries.push({ str: `(await this.#send([[{${fields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, c.tag))}${sendTail(expr, newTy(c))}))[0]` });
           continue;
@@ -557,7 +561,7 @@ export function genExpr(ctx, expr) {
     };
     const childrenJs = renderChildren(expr.children);
     const attrsJs = renderAttrs(expr.attrs);
-    const topFields = [`children: [${childrenJs}]`];
+    const topFields = [childrenField(expr, childrenJs)];
     if (attrsJs) topFields.push(attrsJs);
     return `(await this.#send([[{${topFields.join(', ')}}], "$new"], ${JSON.stringify(domHostAddr(ctx, expr.tag))}${sendTail(expr, newTy(expr))}))[0]`;
   }

@@ -373,14 +373,67 @@ export function synthesizeTemplateClosures(ast) {
     // interp synthesizes exactly one closure. Identity is preserved across
     // liftReactiveElements via its cloneCache.
     const seenDom = new WeakSet();
+    // The names local to where an element is made: its function's, and each lambda's around it.
+    let locals = new Set();
     const walk = (node) => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { for (const n of node) walk(n); return; }
+      if (node.type === 'Function' || node.type === 'FunctionDecl') {
+        const outer = locals;
+        locals = new Set([...outer, ...boundIn(node)]);
+        try { for (const k of Object.keys(node)) if (k !== 'type') walk(node[k]); } finally { locals = outer; }
+        return;
+      }
       if (node.type === 'DomConstructor' && seenDom.has(node)) return;
       if (node.type === 'DomConstructor') seenDom.add(node);
       if (node.type === 'DomConstructor' && Array.isArray(node.children)) {
+        // A text-only element's content is one Text, the caller's to make: made once where the
+        // element is, or, with a hole that reads a cell, a hole of its own that replies the whole
+        // text, the service following it whole.
+        if (node.textOnly && node.children.some(c => c?.type === 'interp')) {
+          if (!node.children.some(c => c?.type === 'interp' && hasRefRead(c.expr))) {
+            node.children = node.children.map(c => (c?.type === 'interp' ? { type: 'strinterp', expr: c.expr } : c));
+          } else {
+            // Remade whole as its cells change, it's a live string, and reads only its actor's state.
+            const local = firstNameIn(node.children.filter(c => c.type !== 'text').map(c => c.expr), locals);
+            if (local) throw new Error(`<${node.tag}>'s content is one Text with a '{{ }}' that reads a cell, remade whole as it changes, and it reads '${local}', a name local to where it's written: a live text reads only its actor's state`);
+            if (node.children.some(c => c.type === 'strinterp' && hasRefRead(c.expr))) throw new Error(`<${node.tag}>'s content is one Text with a '{{ }}' that reads a cell, remade whole as it changes: a '#{ }' of a cell there would be read again with each change, so it's written '{{ }}'`);
+            const name = '@' + counter++;
+            const parts = node.children.map(c => (c.type === 'text' ? { kind: 'text', value: c.value } : { kind: 'expr', expr: c.expr }));
+            synthesized.push({
+              type: 'FunctionDecl',
+              name,
+              params: [],
+              body: [{ type: 'Reply', fields: [{ expr: { type: 'InterpolatedString', parts }, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
+              hole: true,
+            });
+            node.children = [{ type: 'closure_ref', name }];
+          }
+        }
         for (let i = 0; i < node.children.length; i++) {
           const c = node.children[i];
+          // A node slot, `{ expr }`: its value made in place, where the element is (it reads what's
+          // in scope there), or, when it reads a cell, a hole of its own, followed live.
+          if (c?.type === 'slot') {
+            walk(c.expr);
+            if (closureNamed(c.expr)) node.children[i] = { type: 'closure_ref', name: c.expr.name };
+            // A function with no params that makes an element, named: that element, made here.
+            else if (c.expr.type === 'Identifier' && pureThunks.has(c.expr.name)) node.children[i] = pureThunks.get(c.expr.name);
+            else if (!hasRefRead(c.expr)) node.children[i] = { type: 'value', expr: c.expr };
+            else {
+              const name = '@' + counter++;
+              synthesized.push({
+                type: 'FunctionDecl',
+                name,
+                params: [],
+                body: [{ type: 'Reply', fields: [{ expr: c.expr, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
+                hole: true,
+                slotHole: true,
+              });
+              node.children[i] = { type: 'closure_ref', name };
+            }
+            continue;
+          }
           // Live text a function with no params makes (src/extract_passes.js liveReplies): its
           // parts spliced into the children, its text as text, each hole by its own address.
           const made = c?.type === 'interp' && c.expr?.type === 'FunctionCallExpr' && c.expr.callee?.type === 'Identifier' && !(c.expr.args || []).length
@@ -404,10 +457,11 @@ export function synthesizeTemplateClosures(ast) {
                 params: [],
                 body: [{ type: 'Reply', fields: [{ expr: c.expr, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
                 hole: true,
+                textHole: true,
               });
               node.children[i] = { type: 'closure_ref', name };
             } else if (c.expr.type === 'Identifier' && pureThunks.has(c.expr.name)) {
-              node.children[i] = pureThunks.get(c.expr.name);
+              throw new Error(`'{{ ${c.expr.name} }}' is text, and '${c.expr.name}' is an element: an element goes in a node slot, '{ ${c.expr.name} }'`);
             } else if (c.expr.type === 'Identifier' && textVars.has(c.expr.name)) {
               node.children[i] = { type: 'strinterp', expr: c.expr };
             } else {
@@ -420,6 +474,7 @@ export function synthesizeTemplateClosures(ast) {
                 params: [],
                 body: [{ type: 'Reply', fields: [{ expr: c.expr, type: null, positional: true }], tailValue: true }], // its value is its reply, tagged as a function's
                 hole: true,
+                textHole: true,
               });
               node.children[i] = { type: 'closure_ref', name };
             }
@@ -437,6 +492,7 @@ export function synthesizeTemplateClosures(ast) {
                 name,
                 params: [],
                 body: a.value.body,
+                handler: true,
               });
               node.attrs[i] = { name: a.name, value: { type: 'closure_ref', name } };
             } else if (a.value?.type === 'interp' && a.value.live && a.value.expr?.type === 'InterpolatedString') {

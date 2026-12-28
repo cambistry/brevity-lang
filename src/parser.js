@@ -1,5 +1,6 @@
 import { restartNameCounters } from './name_counters.js';
-import { withInstanceTypes } from './type_enc.js';
+import { withInstanceTypes, optionalType } from './type_enc.js';
+import { readDocument } from './service_doc.js';
 import { LIVE_DECLARED, liveJoin } from './live_text.js';
 import { lowerTypePatterns } from './type_patterns.js';
 import { rejectUnusedWrites, settleDeclaredWriter } from './writer_body.js';
@@ -485,12 +486,47 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     });
   }
 
+  // Whether `<tag>`'s content is one Text: its children slot is `Text` in the document of the
+  // service it's taken from (a text-only element: HTML's `style`, `textarea`). Otherwise, or with
+  // no document, its content is a List of nodes.
+  const textOnlyTags = new Map();
+  function takesTextOnly(tag) {
+    if (textOnlyTags.has(tag)) return textOnlyTags.get(tag);
+    let only = false;
+    for (const d of dependencies) {
+      const ds = (d.destructures || []).find(e => !e.discard && (e.local ?? e.name) === tag);
+      if (!ds) continue;
+      const doc = (remotes || []).find(r => r.path === d.path)?.service;
+      const types = doc && readDocument(doc, d.path)?.__types;
+      for (let name = ds.remote ?? ds.name, seen = 0; types?.[name] && seen < 16; seen++) {
+        const slot = (types[name].initParams || []).find(q => q.name === 'children');
+        if (slot) { only = optionalType(slot.typeEnc) === 'Text'; break; }
+        name = types[name].supertypes?.[0]?.supertype;
+      }
+      break;
+    }
+    textOnlyTags.set(tag, only);
+    return only;
+  }
+
+  // An element's content, by its type: one Text's pieces, or a List of nodes, `{ expr }` a slot.
+  function domContent(el) {
+    if (takesTextOnly(el.tag)) return { children: parseDomChildren(el.children), textOnly: true };
+    if (el.nodesError) throw new Error(el.nodesError);
+    return { children: parseDomChildren(el.nodes ?? el.children) };
+  }
+  function domElement(el) {
+    const { children, textOnly } = domContent(el);
+    const node = AST.domConstructor(el.tag, children, parseAttrs(el.attrs));
+    if (textOnly) node.textOnly = true;
+    return node;
+  }
+
   function parseDomChildren(rawChildren) {
     return rawChildren.map(c => {
       if (c.type === 'text') return c;
-      if (c.type === 'dom') {
-        return AST.domConstructor(c.tag, parseDomChildren(c.children), parseAttrs(c.attrs));
-      }
+      if (c.type === 'dom') return domElement(c);
+      if (c.type === 'slot') return { type: 'slot', expr: parseSource(c.source) };
       const savedTokens = tokens;
       const savedPos = pos;
       tokens = tokenizeApart(c.source);
@@ -3416,9 +3452,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         // an actor body (token-stream swap) and return AnonymousHtmlActor.
         // liftReactiveElements will merge the inner refs/closures into the
         // parent actor and replace this node with a DomConstructor.
-        return AST.anonymousHtmlActor(tok.tag, parseAttrBlock(tok.bvBlock), parseDomChildren(tok.children));
+        const { children, textOnly } = domContent(tok);
+        const node = AST.anonymousHtmlActor(tok.tag, parseAttrBlock(tok.bvBlock), children);
+        if (textOnly) node.textOnly = true;
+        return node;
       }
-      return AST.domConstructor(tok.tag, parseDomChildren(tok.children), parseAttrs(tok.attrs));
+      return domElement(tok);
     }
 
     // ── XML constructor: <Name attr="val" attr2={expr} />, <@Name … /> ──
