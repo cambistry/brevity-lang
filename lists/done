@@ -1,3 +1,4 @@
+fix-setting-an-element-s-inner-html-fails
 an-element-appended-inside-a-function-arrives-as-its-address-text
 split-pre-codegen-tests-into-front-test-files
 front-tests-are-named-front-test-js
