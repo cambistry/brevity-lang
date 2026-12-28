@@ -9,17 +9,20 @@ files (2026-12-27), against a quota of about 5 MB in WebKit. Past it, `Storage.p
 `{ put!: full }`, which ends the reader that met it (`fetchFile!` keeps the file last, so the
 board still shows it); later visits read the files not kept again.
 
-## Decide
+## Decision (2026-12-27, the user)
 
-What the copy keeps. The head alone is the limit: its files are ~3 MB and grow with every ticket
-(962 of the 1400 are Done), so dropping old shas only keeps the store from growing past the
-head's size, it doesn't keep the head under the quota. The options, in the order they help:
+The copy keeps by column:
 
-1. **Keep only what the board shows:** a ticket's title and `depends_on` (and a list's lines),
-   not its text: tens of bytes a ticket, well under 1 MB for years. The ticket page reads its
-   ticket's text itself.
-2. **A store with more room** (IndexedDB, behind the same Storage service).
-3. **Drop old shas** on each new head (a sha the head's tree doesn't name): needed with either,
-   or the store grows by every file a commit changes.
+- **Done:** the last 30 or so tickets whole, as any other column's; older ones by title alone,
+  shown greyed out. A title still needs the file read once (its `# ` line), so an older Done
+  ticket is read, its title kept, its text dropped.
+- **Nope:** nothing kept: its tickets aren't read.
+- Every other column as now.
+- Old shas dropped on each new head (a sha the head's tree doesn't name), so the store stays at
+  what the head shows.
 
-And whether `put!` on a full store is an exception or a `false` kept.
+"The last 30" is by `lists/done`'s order: a board move puts a ticket at the bottom, so the bottom
+30 are the newest.
+
+Open: whether a Nope card still shows (by its slug, unread) or Nope isn't drawn at all; and
+whether `put!` on a full store is an exception or a `false` kept.
