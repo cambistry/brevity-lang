@@ -46,7 +46,16 @@ Only a tuple of one positional slot unpacks to its value: `((1), a: (3))` is `(1
   value; a name bound untyped to a call (`r = f()`), refused where it's bound by what the call
   replies.
 - `(x)` unpacks to `x` in the parser already: `((1), a: (3))` is `(1, a: 3)`; `((1, 2))` is `(1, 2)`.
-- Tests: `__tests__/front/core_types/tuple_slots.test.js` (each form refused, `(x)` unpacked, what
+- After the send-back: a slot is judged by each value it can be (an `if`'s branches, a `??`'s
+  sides, parens): a call by its reply, through the one-value rule `checkTypedValues` had for
+  reply fields and binds, hoisted to module scope as `severalValues`/`refuseSeveral` and shared
+  (`'two()' replies Integer, Integer, k: Text, and this takes one value`); anything else by its
+  type, a tuple or a union with one. A call replying one named value (`t.a()`, `v: Integer`) is
+  that value, as before. `super`'s args are checked as any call's: its `SuperInit` marker
+  (src/super_calls.js) keeps the call's args and line. Every refusal gives its line: the nearest
+  line the walk met, and the parser's `super(…)`, `...x` read and Map literal take their token's
+  line (they read a `tok.loc` tokens don't have).
+- Tests: `__tests__/front/core_types/tuple_slots.front.test.js` (each form refused, `(x)` unpacked, what
   stays compiling). Rewritten without nesting: `core_types/tuple_spread` (each built tuple replied
   whole), `core_types/tuple_wire_tag` (a tuple's tag replied whole), `front/bind`,
   `front/core_types/tuple_held`, `front/functions/rest_param`, `compile/generated_names`. Dropped,
@@ -77,6 +86,20 @@ Compile, front end only (a refusal; no shape goes from an error to compiling), `
 | a name holding a tuple, and a tuple `\| null`, in a named slot; `:t` | compiles | refused |
 | `x Anything = ((a: 1), 2)` | compiles | refused |
 | stays: whole reply, `f(t)`, `f((1, k: "a"))`, `...t, z: 3`, destructure, `(&g, &p)`, a term's value, `[1, 2], a: 3` | compiles | compiles |
+
+After the send-back, compiled on js, erlang and rust, `main` | branch (each the same on all three):
+
+| Shape | main | branch |
+|---|---|---|
+| `return 1, if (k > 0) (a: 3) else (a: 4)`, handler and class's function | compiles | refused, line |
+| `return v: if (k > 0) (1, 2) else null` | compiles | refused, line |
+| `return v: t ?? 3`, `t` a tuple or null | compiles | refused, line |
+| `f(x: if (k > 0) (1, 2) else (3, 4))`, handler and lambda | compiles | refused, line |
+| `f(x: two())`, own function | compiles | refused (`'two()' replies …`), line |
+| `f(x: p.two())`, instance; `f(x: C::two())`, class block; `f(x: Src.pair())`, op | compiles | refused, line |
+| `...z = (v: two(), w: 1)` | compiles | refused, line |
+| `super(x: (1, 2))`, `super(1, (1, 2))` | compiles | refused, line |
+| stays: `if` as the whole reply; `result: t.a() as Integer` (one named value); `f(x: if … 1 else 2), w: k ?? 3`; `super(n, m)`; `f(x: one()), 1`; `f(x: Point(…)), 1` | compiles | compiles |
 
 Not probed: a tuple through `Anything` (open, above); runtime, as nothing newly compiles.
 
