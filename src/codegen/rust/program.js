@@ -197,8 +197,8 @@ ${arms.join('\n')}
 import { dependencyAddressing } from '../dep_address.js';
 import { classSites } from '../class_sites.js';
 import { _addr_join as joinTokens } from '../wire_tokens.js';
-import { buildTypeTable, registryEntries } from '../type_table.js';
-import { typeTag, hasType, envTypeOf, dependencyAliases, knownTy } from '../enc_names.js';
+import { registryEntries, typeTagContext } from '../type_table.js';
+import { typeTag, hasType, envTypeOf, knownTy } from '../enc_names.js';
 import { isFn } from '../../type_enc.js';
 import { addressToken, wireLabel, selfAddress } from '../wire_labels.js';
 import { _addr_quote as quoteToken } from '../wire_tokens.js';
@@ -4731,14 +4731,7 @@ function codegenRust(ast, options = {}) {
   // Every type this program knows, by the name the source uses for it, with
   // the address that identifies it (src/codegen/type_table.js). A service's
   // type is also known by its bare name, for what its document says.
-  G.ctx.typeTable = buildTypeTable(ast);
-  for (const info of Object.values(ast.crossModuleTypes || {})) {
-    const entry = [...G.ctx.typeTable.values()].find(e => e.name === info.name && e.authority === (info.path || ''));
-    if (entry && !G.ctx.typeTable.has(info.name)) G.ctx.typeTable.set(info.name, entry);
-  }
-  // The generator reads encoded types, so it finds a type by its address.
-  G.ctx.typeDecls = new Map([...G.ctx.typeTable.values()].map(e => [e.key, e]));
-  G.ctx.depAliases = dependencyAliases(ast);
+  Object.assign(G.ctx, typeTagContext(ast));
   G.ctx.dependencyNames = new Set((ast.dependencies || []).map(d => d.name));
   // The services among them, which a typed bind asks for the type (`$as`); a header's param holds
   // a value, read as one (src/as_check.js).

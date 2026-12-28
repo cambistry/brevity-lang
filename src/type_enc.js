@@ -173,6 +173,9 @@ export const MAP_KEY_TYPES = new Set(['Text', 'Integer', 'Anything']);
 // ── Functions ─────────────────────────────────────────────────────────────────
 export const fnOf = (signatures) => ['%f', ...signatures];
 export const isFn = (t) => Array.isArray(t) && t[0] === '%f';
+// An overload's type: a tuple of functions (`(&g, &p)`; the empty `()` too), a function's value
+// (notes/overloads-are-tuples-2026-12-15.md).
+export const isOverload = (t) => Array.isArray(t) && !isFn(t) && t.every(e => (isNamedEntries(e) ? Object.values(e).every(isFn) : isFn(e)));
 export const fnSignatures = (t) => (isFn(t) ? t.slice(1) : null);
 export const fnSignature = (t) => (isFn(t) ? t[1] : null);
 // A function type's arrow: `->` reads, `=>` writes, `~>` makes no claim.

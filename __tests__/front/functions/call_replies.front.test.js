@@ -75,14 +75,14 @@ describe('what a call replies', () => {
   it('a function given by reference, or a lambda given to what calls it: its own', () => {
     expect(found(functionIn(tree, '@calls!'), n => n.type === 'FnRef')).toEqual(['&one function replies 1']);
     expect(found(functionIn(tree, '@calls!'), n => n.type === 'Function' && !n.name).filter(s => !s.startsWith(':calls!:l'))).toEqual([
-      ':calls!:@0 replies 1',
-      ':calls!:@1 or self',
+      ':calls!:@0 replies 1, slots tagged "Integer"',
+      ':calls!:@1 or self, slots tagged "*"',
     ]);
   });
 
   it("a reply forwarding a call on an instance: the call's types", () => {
     expect(found(functionIn(tree, '@fw'), n => n.type === 'Reply' || n.type === 'Return')).toEqual([
-      'reply forwards Integer, Integer, its field Integer, Integer',
+      'reply forwards Integer, Integer, its field Integer, Integer, tagged ...',
     ]);
   });
 });

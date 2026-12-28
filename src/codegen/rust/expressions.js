@@ -2378,6 +2378,11 @@ function genRustFnReturn(fields, typeEnv) {
 
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && !f.spread);
+  // A tuple held whole as the reply (src/slot_tags.js \`whole\`), read by its name: that tuple, as a
+  // spread passes it on.
+  if (fields.length === 1 && pos[0]?.slotTag?.kind === 'whole' && pos[0].name && !pos[0].expr) {
+    return `BvObject::pack(&bv_val(&${rustSsaResolve(pos[0].name)}))`;
+  }
   // A call on an instance replies its reply's list: a value of the reply is its one value, as an
   // operand's is. One replying several is a tuple, passed on whole as the reply when it's all of it.
   // Several: a tuple of more than one, or named values (`[{ a: … }]`, a one-slot tuple read as its slot).

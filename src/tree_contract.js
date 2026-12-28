@@ -20,10 +20,12 @@ export const CONTRACT = {
   // What it captures (src/captures.js): each name a function enclosing it binds that it reads, its
   // type, and whether it's copied where the closure is made or a cell read live; and whether it
   // reads its own name, its value of itself; and whether each construction is its own, under its
-  // site with an id.
+  // site with an id. Its reply's slots, each static, when its type gives them (\`replyFields\`,
+  // src/slot_tags.js).
   Function: {
     at: 'addresses/fn_arms.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js',
     captures: 'functions/captures.front.test.js', readsItself: 'functions/captures.front.test.js', perConstruction: 'functions/captures.front.test.js',
+    replyFields: 'values/slot_tags.front.test.js',
   },
   // A name a function value captures (src/captures.js): copied where the closure is made, or a
   // cell read live where it's run.
@@ -58,8 +60,12 @@ export const CONTRACT = {
   IfExpr: { tuple: 'destructure/if_sources.front.test.js' },
   // A reply that forwards a call's reply whole, held in a local: its slots' types, as the call's
   // type gives them (src/call_types.js markForwardedReplies), on the reply and on its one field.
-  Reply: { forwardFields: 'functions/call_replies.front.test.js' },
-  Return: { forwardFields: 'functions/call_replies.front.test.js' },
+  // Each slot's wire tag (src/slot_tags.js): its type's, read off its value, a function's own,
+  // self's, or, for a reply that is a Tuple held whole, its shape. A tail value a branch replies
+  // has its own.
+  Reply: { forwardFields: 'functions/call_replies.front.test.js', slotTag: 'values/slot_tags.front.test.js' },
+  Return: { forwardFields: 'functions/call_replies.front.test.js', slotTag: 'values/slot_tags.front.test.js' },
+  ImplicitReturn: { slotTag: 'values/slot_tags.front.test.js' },
   // A declared function (src/carried_ty.js tagFunctions): its reply's tags, a value's each, or null
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`); the cells it replays on
@@ -91,8 +97,6 @@ export const UNCONTRACTED = {
   remoteLayers: DECIDE, remoteBase: DECIDE, remoteClassNames: DECIDE, viaBlock: DECIDE, passesRequestFrom: DECIDE,
   dependencyTypes: DECIDE, isClass: DECIDE, home: DECIDE, localObject: DECIDE, wireTarget: DECIDE,
   inheritedParams: DECIDE, inheritedFunctions: DECIDE, inheritedState: DECIDE, inheritedInit: DECIDE,
-  // A slot's tag on the wire.
-  wireTag: 'the-lowered-tree-carries-each-slot-s-wire-tag',
 };
 for (const f of [
   'address', 'selector', 'blockParent', 'launched', 'hole', 'grantOf', 'remotes', 'ctxCell',

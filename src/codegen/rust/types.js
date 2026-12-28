@@ -1532,9 +1532,13 @@ export function rustTypeTag(t) {
 // The runtime tag of `valueExpr` (a Value), whose declared type `t` is a union or
 // `Anything`. Parenthesized so it sits in a `json!` as one expression.
 export function rustTyOf(t, valueExpr) {
-  const members = tyMembers(t, rustTypeTag, G.ctx.typeDecls)
-    .map(([k, tag]) => `(${JSON.stringify(k)}, ${JSON.stringify(typeof tag === 'string' ? tag : JSON.stringify(tag))})`).join(', ');
-  return `(bv_ty_of(&${valueExpr}, &[${members}]))`;
+  return rustTyOfMembers(tyMembers(t, rustTypeTag, G.ctx.typeDecls), valueExpr);
+}
+
+// The runtime tag of \`valueExpr\` (a Value), among \`members\` (src/codegen/ty_tags.js tyMembers).
+export function rustTyOfMembers(members, valueExpr) {
+  const each = members.map(([k, tag]) => `(${JSON.stringify(k)}, ${JSON.stringify(typeof tag === 'string' ? tag : JSON.stringify(tag))})`).join(', ');
+  return `(bv_ty_of(&${valueExpr}, &[${each}]))`;
 }
 
 // A slot's tag for a `json!`: the declared type's when it is one, else the value's

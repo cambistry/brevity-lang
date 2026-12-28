@@ -11,7 +11,7 @@ import { readParamsDocument } from './parser_types.js';
 import { fnAddressOf } from './codegen/fn_signature.js';
 import { fnSignatureForm, fnValueForm } from './fn_forms.js';
 import { replyShapes } from './type_enc.js';
-import { isFn, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, isMap, mapKey, mapValue, ofAnything, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
+import { isFn, isOverload as overload, fnReply, fnSignature, fnSignatures, optionalType, isNamedEntries, isShape, isList, listElement, listOf, isMap, mapKey, mapValue, ofAnything, show, members as encMembers, isUnion, isInstance, ownPath, ownNames, addressesIn, intern } from './type_enc.js';
 import { _addr_split as splitAddress, _addr_quote as quoteToken } from './codegen/wire_tokens.js';
 import { refuseComposedAtRest } from './composed_types.js';
 import { checkMaps } from './map_checks.js';
@@ -970,7 +970,6 @@ function refuseTupleSlots(ast) {
   const MADE = new Set(['ObjectConstructor', 'ObjectLiteral']);
   // An overload's tuple of functions (`(&f, &g)`, the empty `()`) is a function's value
   // (notes/overloads-are-tuples-2026-12-15.md), not a tuple a slot can't hold.
-  const overload = (t) => Array.isArray(t) && entrySlots(t).every(sl => isFn(sl.typeEnc));
   // A name bound, untyped, to a call is refused where it's bound, by what the call replies.
   // One whose call gives one value, a tuple (madeTuple), holds that tuple.
   const boundToCall = (b) => undeclaredBind(b?.decl) && isCall(b.decl.value) && !madeTuple(b.decl.value);

@@ -51,13 +51,13 @@ describe('what a function value captures', () => {
 
   it("is each enclosing function's name it reads, by its binding", () => {
     expect(functions()).toEqual([
-      ':get:@0 captures q Integer, each its own replies 1',
-      ':make:@0 captures k Integer, each its own replies 1',
-      ':make:g captures n Integer, k Integer, each its own replies 1',
-      ':make:h captures n Integer, c Integer cell, each its own replies 1',
-      ':make:h:inner captures x Integer, n Integer, c Integer cell, each its own replies 1',
-      ':make:own replies 1',
-      ':make:rec, reads itself replies 1',
+      ':get:@0 captures q Integer, each its own replies 1, slots tagged "Integer"',
+      ':make:@0 captures k Integer, each its own replies 1, slots tagged "Integer"',
+      ':make:g captures n Integer, k Integer, each its own replies 1, slots tagged "Integer"',
+      ':make:h captures n Integer, c Integer cell, each its own replies 1, slots tagged "Integer"',
+      ':make:h:inner captures x Integer, n Integer, c Integer cell, each its own replies 1, slots tagged "Integer"',
+      ':make:own replies 1, slots tagged "Integer"',
+      ':make:rec, reads itself replies 1, slots tagged "Integer"',
       ':watch.:h. captures n Integer, each its own replies 0',
       'sub captures n Integer',
     ]);
