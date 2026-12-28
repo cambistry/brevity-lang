@@ -92,3 +92,42 @@ one, and readying again. Everything else here is done, the rest of the suite gre
 Both made by `map-type-package` (886d4f827): the dom test writes `div(data: { "role" => "main" })`
 and refuses `div(data: (role: "main"))`; the document's `data` is `optionalOf(mapOf('Text', 'Text'))`.
 The branch is rebased onto them, with nothing more of its own.
+
+## Sent back from review (2026-12-28)
+
+Every form this ticket lists is refused, and nothing legal broke in about 65 shapes compiled. But
+`tupleOf` (src/validate.js) goes by how a value is spelled, a tuple written or a name: any other
+expression whose value is a tuple still puts one in a slot, on `main` and the branch alike.
+
+```brevity
+two = () -> { return 1, 2, k: "a" }
+f = (x: Anything) -> x
+@go = (k Integer) -> { return 1, if (k > 0) (a: 3) else (a: 4) }
+```
+
+| Shape | main | branch (compiles; js and erlang replies) |
+|---|---|---|
+| `return 1, if (k > 0) (a: 3) else (a: 4)` | compiles | `re: [1, {a: 3}], ty: ['Integer', [{a: 'Integer'}]]` |
+| `return v: if (k > 0) (1, 2) else null` | compiles | `re: {v: [1, 2]}` |
+| `return v: t ?? 3`, `t` from `if (k > 0) (1, b: "x") else null` | compiles | `re: {v: [1, {b: 'x'}]}` |
+| `f(x: if (k > 0) (1, 2) else (3, 4))` | compiles | `re: [1, 2]` |
+| `f(x: two())` | compiles | js `re: [1, 2, {k: 'a'}]`; erlang `ex: {go: 'error'}` |
+| `...z = (v: two(), w: 1)` | compiles | `re: {v: [1, 2, {k: 'a'}], w: 1}` |
+| `super(x: (1, 2))`, `super(1, (1, 2))` | compiles | compiles: `super`'s args aren't walked |
+
+The first is the message the note refuses (notes/tuples-don-t-nest-2026-12-24.md, Why), its `ty`
+bracketed. Bound to a name first (`...o = if …`, `v: o`) the same value is refused.
+
+1. A slot is refused by its value's type, whatever expression gives it: an `if`, `??`, a call as an
+   arg (an own function's, an instance's, a class's, an op's, a term's construction) or in a tuple
+   built. The general path, not a case for each row. A whole reply or a call's whole args stay.
+2. `super`'s args checked as any call's.
+3. A `front` case for each row above, and for an `if` whose value is a whole reply still compiling.
+4. `__tests__/front/core_types/tuple_slots.test.js` renamed `tuple_slots.front.test.js`: as named,
+   `front` doesn't run it, and js, erlang, rust and browser each do (jest.config.js).
+5. No backslash before a backtick in `refuseTupleSlots`' comments. The error's line given in every
+   case (a tuple written has none).
+6. Ready again with the full suite.
+
+Not in this ticket: a tuple through `Anything`, and as a Map's value
+(`whether-a-tuple-through-anything-or-as-a-map-s-value-is-refused`).
