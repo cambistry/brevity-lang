@@ -184,6 +184,10 @@ Item 2 (the user, 2026-12-28):
   `@go = (c Boolean) -> { if (c) { x = 1 } }` replies `()` on both paths. So does a lone `if` whose
   branch has a value (the user, 2026-12-28): `() -> { if (false) 123 }` replies `()`, its branch's
   value no reply of the body's. Only an `if` with an `else` written last is the body's value.
+  - *Default taken (2026-12-28), asked and unanswered:* the unused-value check
+    (`'123' is a value, and nothing uses it`) leaves a lone `if` written last alone, as the user's
+    example asks; a lone `if` with a value elsewhere (`if (c) 123; return 1`) stays refused. To
+    overturn: refuse both, or exempt both.
 - **Empty braces are an empty body** (the user, 2026-12-28, confirming the default
   `braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused` left open, the other
   way): an empty Map needs a type, and a body gives it none, so `() -> {}` and `@go = {}`
