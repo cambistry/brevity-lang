@@ -23,3 +23,68 @@ in `.`. An inline lambda (`(s) -> { s.dismiss... }`) has no name and is typed si
 never takes such a call as the body's value. This replaces `ty-is-the-one-type-field`'s `[]` as the
 reply of a call through a signature with no reply (src/typing.js, `sig.re ?? intern([])`). The rule
 goes in `notes/` before this ticket closes.
+
+## Done
+
+The rule is notes/a-silent-tail-2026-12-28.md.
+
+- **A body's value is decided once** (src/type_infer.js `lowerBodyValues`, run after
+  `lowerBranchOrder`). An actor's or class's function, or a lambda, whose last line is a call written
+  as a statement gets it as its `ImplicitReturn`. A body ending in a write (`CellNotify`,
+  `FnReplay`), a subscription, an `over` or a silent call keeps it as a statement. The copies
+  removed:
+  - JS `genPublicFn` and `genFnMethod`;
+  - Erlang's two emitters, `ADDED_AFTER_WRITE`, and `isSilentGuard`, which never fires (a tail `if`
+    can't hold a `return`);
+  - Rust `handlerValue` and the local function's two fallbacks;
+  - `markFunctionValues`' own fallback: an expression lambda is now wrapped as its `ImplicitReturn`.
+- **A silent call is never a value** (`isSilentCall`):
+  - a call of a `.` name, or a launch;
+  - a call through a signature with no reply, which the typer marks `silentCall` (src/typing.js: a
+    param's, a field's, a dependency's `=> .`). This replaces the `[]` such a call gave as a tail.
+  - The parser's `ImplicitReturn` of a silent call, a lambda's or a subscription callback's last
+    line, is restated as an `ExprStatement`.
+- **A function ending on a silent call is silent** (`isSilentFn`). It is typed
+  `['%f', { writes: true }]`, with no `re`: in `fnType`, and in `lambdaClaim` for an inline lambda
+  or one in a silent slot. A named one, or a lambda bound to a name, is refused without a `.`
+  (src/effects.js): `'@f' ends on a silent call, so it replies nothing: name it '@f.'`. A writer
+  replies itself after its last line, so it is untouched.
+- **Tests:**
+  - `__tests__/front/functions/body_value.front.test.js` covers the value, the silent tail, a
+    subscription callback, the silent types, and the four refusals beside a writer.
+  - `__tests__/functions/lambda_writes_claim.test.js`: a silent lambda's tag is
+    `['%f', { writes: true }]` (was `{ re: [], writes: true }`).
+- **Corpus** (every test source, three targets, against main cbb4f96b7): the same 6,943 refusals,
+  plus the new test's four.
+  - JS and Erlang generate the same code, except as below.
+  - Rust generates a call-scope line before 38 tail calls, now `ImplicitReturn`s. The 24 files
+    holding them pass on Rust.
+  - A type's member function no longer emits its tail construction as a dead statement (it replies
+    `BvObject::empty()` on main and on the branch alike).
+  - A subscription callback ending on a silent outer call sends it and replies nothing, where Erlang
+    made it the callback's value; JS awaits the send.
+  - A silent lambda's tag drops `re: []`.
+- Filed: `js-a-lambda-s-launch-of-an-own-silent-function-never-runs` (Exterminate). The same on
+  main.
+
+### Probed
+
+Run on main (cbb4f96b7) and the branch, by actor and messages (each shape's reply):
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| handler tail `one(y)` after a bind | `re: 5` | `re: 5` | `re: 5` | `re: 5` | `re: 5` | `re: 5` |
+| class function's tail call, through an instance | `re: 9` | `re: 9` | `re: 9` | `re: 9` | `re: 9` | `re: 9` |
+| lambda's tail call, `return h(x)` | `re: 5` | `re: 5` | `re: 5` | `re: 5` | `re: 5` | `re: 5` |
+| `@bump.` ending on `g...`, then `@quiet.` (`q. = () -> { g... }`, `q...`), then read | `re: 1`† | `re: 2` | `re: 2` | `re: 1`† | `re: 2` | `re: 2` |
+| `run. = (k () => .) -> { h. = () -> { k() }; h... }` | runs | runs, `go.` posts `error` | runs | runs | runs, no error | runs |
+| `@f = { g... }` | refused (writes) | refused | refused | refused: name it `@f.` | same | same |
+| `@one = (s: Sink) -> { s.push... }`, `s.push.()` | compiles | compiles | compiles | refused: name it `@one.` | same | same |
+| `run = (k: () => .) -> { k() }` | refused (writes) | same | same | refused: name it `run.` | same | same |
+| `@f! = { g... }` (a writer) | compiles | compiles | compiles | compiles | compiles | compiles |
+| `h. = () -> { g... }`'s type | `{ re: [] }` | | | `{ writes: true }` | | |
+
+† JS doesn't run the lambda's `g...`: the filed bug.
+
+Not probed: a dependency's documented silent function as a body's tail (`Log.write(m)...`, typed by
+the document's `noReply`).
