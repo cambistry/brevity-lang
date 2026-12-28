@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-js-codegen-sends-every-call-by-its-to
 ---
 # The JavaScript codegen sends every call by its `to`
 
