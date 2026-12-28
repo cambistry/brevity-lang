@@ -1,6 +1,7 @@
 ---
 created: 2026-12-19
 assigned: Chriss-Mac-mini
+after: the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag
 ---
 # Retire the reply-shape matrix for targeted tests
 
