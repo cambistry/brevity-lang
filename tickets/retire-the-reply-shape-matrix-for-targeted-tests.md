@@ -23,3 +23,28 @@ Want: each edge the matrix holds, split as the note splits it.
   don't hold it already.
 - Then the matrix's rows, files and report removed, or kept only where the user wants a sweep. Which
   edges count as subject to regression is the pass's first question for the user.
+
+## Blocked (2026-12-28): which edges count as subject to regression
+
+The pass's first question, the user's (above). What the matrix holds (`__tests__/types/reply_shapes.js`):
+
+| Axis | Count | What it is |
+|---|---|---|
+| `READS` | 34 | ways a value is read, each replied in each of `PLACES` (10): 340 shapes, compiled by `reply_shape_matrix`, typed by `typing_pass_matrix` |
+| `HARVESTED` | 33 | reads harvested from bugs found; `reply_shape_runs` runs 8 of them (`HELD_READS`) |
+| `PROGRAMS` | 16 | whole programs from bugs found; `reply_shape_runs` runs most (`HELD_PROGRAMS`) |
+| `REFUSED`, `FORMS` | | the shapes refused, and the reply forms |
+
+Options:
+1. **Bugs found are the edges (leaning).** Each `HARVESTED` read and each `PROGRAMS` program
+   (49), every one a regression once, becomes a targeted runtime test beside its neighbours, on
+   every target. Each `READS` rule (a reply's `ty`, a slot's tag, a refusal) becomes a `front`
+   test where `front` doesn't hold it. The 340-shape sweep, its three matrix tests and
+   `report:shapes` go.
+2. As 1, and the sweep is kept off the suite as `npm run report:shapes`, for a refactor's
+   before and after.
+3. Each `READS` × `PLACES` shape counts: the 340 kept as runtime cases. Close to keeping the
+   matrix.
+
+Done: nothing yet. Next: on the answer, map each row to its test file, then write the tests,
+then remove what goes.
