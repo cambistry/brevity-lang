@@ -154,3 +154,45 @@ bracketed. Bound to a name first (`...o = if …`, `v: o`) the same value is ref
 
 Not in this ticket: a tuple through `Anything`, and as a Map's value
 (`whether-a-tuple-through-anything-or-as-a-map-s-value-is-refused`).
+
+## Sent back from review (2026-12-28, again)
+
+Every step of the first send-back is met but one case of its step 1: a call that gives one value,
+a tuple, in a slot. `severalValues` passes a call `madeTuple` counts as one value (that tuple),
+and `tupleOf` returns null for every call, so the tuple goes into the slot unchecked:
+
+```brevity
+f = (x: Anything) -> x
+held = () -> {
+  ...t = (1, 2)
+  return t
+}
+@lam = () -> {
+  g = () -> (3, 4)
+  return v: g()
+}
+@lamArg = () -> {
+  g = () -> (3, 4)
+  return f(x: g())
+}
+@heldReply = () -> { return v: held() }
+@heldPos = () -> { return 1, held() }
+```
+
+Each compiles on `main` and the branch, on js, erlang and rust. Run on the branch:
+
+| Op | js | erlang |
+|---|---|---|
+| `lam` | `re: {v: [3, 4]}, ty: {v: ['Integer', 'Integer']}` | `ex: 'v': the destructure got 2 values for 1` |
+| `lamArg` | `re: [3, 4]` | `re: [3, 4]` |
+| `heldReply` | `ex: 'v': … 2 values for 1` | the same |
+| `heldPos` | `ex: 'value': … 2 values for 1` | `re: [1, [1, 2]], ty: ['Integer', ['Integer', 'Integer']]` |
+
+Refused on the branch, as they should be: `mk = () -> (1, 2)` at file level, `g = &mk`, a class's
+function, an `if` with such a call in a branch.
+
+1. In `refuseTupleSlots`, a call in a slot whose one value is a tuple (`madeTuple`) is refused, by
+   its reply's type, as any tuple in a slot.
+2. A `front` case each: a lambda bound in a body (`g = () -> (3, 4)`; `v: g()`, `f(x: g())`), and a
+   function replying a held tuple (`return v: held()`, `return 1, held()`).
+3. Ready again with the full suite.
