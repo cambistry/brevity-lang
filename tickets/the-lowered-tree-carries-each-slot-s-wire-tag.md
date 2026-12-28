@@ -1,6 +1,6 @@
 ---
 created: 2026-12-22
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-carries-each-slot-s-wire-tag
+commit: https://github.com/cambistry/brevity-lang/commit/d7a46365f49f5303d0d0b46f2e1c1008dd86e486
 ---
 # The lowered tree carries each slot's wire tag
 

@@ -1,6 +1,5 @@
 ---
 created: 2026-12-19
-after: the-lowered-tree-carries-each-slot-s-wire-tag
 assigned: Chriss-Mac-mini
 ---
 # Retire the reply-shape matrix for targeted tests
