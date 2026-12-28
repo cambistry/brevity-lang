@@ -73,3 +73,56 @@ After `rename-depends-on-to-after`: both change the same front matter code.
   kept through a front matter edit and a slug's rename.
 
 Done when: the above holds on the bv board and in the scripts, and `npm run test:board` is green.
+
+## Done
+
+- **The scripts** (kanban/claim.mjs): `settleChildren`, the rules as one function of the board's
+  state, run until nothing changes, in the commit of `claim` (and `next`), `release`, `block`,
+  `after`, `review`, `landed`, `accepted` and `children`. `claim.mjs children <slug> <child>…`
+  adds to the field (a ticket isn't its own child). A parent waits (`whyWaits`): `claim` exits 2
+  (`p has children (x, y): its work is theirs`), `next` and `work` pass it by.
+- **The bv board:** `children` in `TicketMeta` and `Ticket`, read and written (model/tickets.bv);
+  `Board.settle_parents!(card, to)` (model/board.bv) on a drop and an `m` move, both through
+  `drop!`: the card itself first (a parent carried out of WIP while a child is there goes back),
+  then its parents up the tree. It reads statuses from the lists as held, the drop and its own
+  moves made in them, and parents from an index of every file's `children` and `after`, read
+  once and kept by `sub... tickets`. A parent's own move into WIP isn't claimed (`has children:
+  not claimed`). The count ` (x/y)` ends the card's tail, after the `⎇`, measured plain and bold
+  as shown (`countStyled`); `--print` ends the line with it. `x` highlights the children, `z` is
+  `w`'s old key, `w` does nothing.
+- **Cost on the real board** (a copy of `.kanban`, 1,409 tickets): reading every file for parents
+  on each drop took 9.4 s; with the index, a settle takes 0.1–0.3 s. The index costs 2.1 s once:
+  the board asks for it (`Tickets.warm!`) once it has first shown the tickets, so no drop waits on
+  it.
+- **Docs:** kanban/README.md (the keys, the field and its rules, the command),
+  `.claude/commands/work.md` and `memory/workflow.md` (a parent is the one ticket in WIP with no
+  claim).
+- **Every station restarts its board after the landing,** before any ticket gets `children`: an
+  older board's front matter edit (`b`, `a`, a move into Accepted) erases the field.
+
+### Probed
+
+Main read from its code (no `children` anywhere); the branch run, in the tests named and by hand.
+
+| Shape | main | branch |
+|---|---|---|
+| `claim.mjs claim` a parent | claims it | exit 2, says why |
+| `next` / `work` with a parent on top of Queued | take it | pass it by |
+| a child claimed (`claim`), a grandparent in Done | nothing follows | parent, then grandparent, to the bottom of WIP, unclaimed |
+| a child set aside (`block`), another claimed | — | parent keeps its place in WIP |
+| the last child landed (`landed`) | nothing follows | parent and grandparent to the top of Done; `blocked`, `assigned` and its slug in `after` cleared |
+| a child moved to Won't Do by hand, then any command | — | out of `children`; the rest in Done, the parent goes there; a parent in Won't Do stays |
+| board: a child dropped into WIP | claimed alone | parent and grandparent follow, unclaimed |
+| board: a parent dropped into WIP | claimed | not claimed, says why |
+| board: a parent carried out of WIP, its child there | moves | goes back to the bottom of WIP |
+| board: children all dropped into Done | nothing follows | parent to the top of Done, out of every `after` |
+| board: a child dropped into Won't Do | nothing | out of `children` |
+| board: `b` on a parent | erases `children` | keeps it |
+| board: a child renamed (`s`) | rewritten in the text | rewritten, and the index follows: the new slug carried into WIP brings the parent |
+| board: the count, `x`, `z`, `w` | none; `w` is after | as decided |
+| `--print` with a parent, `⎇` and a missing child | no count | `⎇ (0/2)`, on js, erlang and rust (print.test.js) |
+
+Not probed: an `m` move apart from a carried drop (the same `drop!`); a sync that rebases
+replaying a parent's moves (they're `Lists` moves, recorded like any drop's); a cycle in
+`children` on the board (its settle stops after 100 steps; the scripts' after 1,000 passes, with
+an error).
