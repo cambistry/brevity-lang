@@ -62,3 +62,26 @@ Point(x: 1, y: 2) |> describe          \ describe(Point(x: 1, y: 2)): a term pip
 5. A term spread in a reply or a call's args (`return ...p`, `f(...p)`).
 
 These go to the user before code (central design: the wire's reply and args).
+
+## Blocked (2026-12-28)
+
+Waits on the user: the note's open items (notes/several-values-take-the-spread-2026-12-28.md,
+Open 1–4 and 6; 5 is the Work above). Central design, the wire's reply and args, so no defaults.
+Nothing built; no branch.
+
+1. **A tail value, a lambda's body, replying several values.** `{ ...two() }` and `() -> ...two()`,
+   as `return` takes it; or `{ two() }` stays. Leaning: `...` there too: a tail value is the
+   reply, and one rule for every reply.
+2. **An `if`/`??` reply whose branches each reply several.** `return ...if (c) a() else b()` (the
+   spread outside, the `if`'s value several values), or `if (c) ...a() else ...b()` (in each
+   branch). Leaning: outside: the `if` is one expression whose value is several, spread where it
+   lands, as `...two()` is.
+3. **A destructure's source.** `x, :k = t`, as today, or `x, :k = ...t`. Leaning: `x, :k = t`:
+   a destructure takes the values apart by name and place; it places nothing in a reply or args.
+4. **A lone `[...t]` in a List literal.** Leaning: the form, a List of `t`'s values; `[t]`, `t`
+   holding several values, refused as a reply or args are.
+5. **A term spread in a reply or a call's args** (`return ...p`, `f(...p)`, `p` a `Point`): its
+   fields, as in a bind, or refused. Leaning: its fields: `...v` is `v`'s values by its type, the
+   note's one rule, with the term the case where it isn't identity.
+
+Next: the answers written into the note (its Open), then the Work as written, from `main`.
