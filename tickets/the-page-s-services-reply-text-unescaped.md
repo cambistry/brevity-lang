@@ -20,6 +20,19 @@ On `main` alike. Likely every Text the page's services reply: an element's `text
 `inner_html` and the other text reads, `document`'s, the JS grant's. Wire's services escape theirs
 (`wireText`, wire/file.mjs).
 
-Done when: the page's services reply each Text escaped, as wire's do, in one place (`hostRe` and
-what bypasses it), and a dom test reads `a\#<x>` and `a\\b` back whole through the JS grant and an
-element's `text_content`.
+**Inbound too** (found by `the-brevity-board-polls-the-branch-and-keeps-a-local-copy`,
+2026-12-28): the JS grant evaluates its code arg still escaped (src/codegen/browser/runtime.js,
+the `JS` address, `extractSingle(argsOf(…))` with no `_bv_text_unesc`). A `\` in the code
+arrives doubled, so a JS string literal's `\'` ends the string:
+
+```brevity
+use :eval = JS
+t Text = eval("'it\\'s'.length")      \ the code is 'it\'s'.length: eval fails, `{ eval: error }`
+```
+
+The board hands the GitHub API's JSON to the grant to parse, as a JS string literal, and every
+read fails. Each service of the page reads its Text args unescaped, as `HTTP` and `Storage` do.
+
+Done when: the page's services reply each Text escaped and read each Text arg unescaped, as wire's
+do, in one place (`hostRe`, `argsOf` and what bypasses them), and a dom test reads `a\#<x>` and
+`a\\b` back whole through the JS grant (its code and its reply) and an element's `text_content`.
