@@ -77,3 +77,12 @@ replies (and the same as js's and erlang's).
 A class block's base cells (read, written, subscribed, through `$extend`) are the rust project's
 tests, which went red when the base cell lost its path and are green on it. Not probed by hand:
 a dependency's construction and destructured members; the fixtures cover them.
+
+## Note from review (2026-12-28)
+
+Landing, after `the-erlang-codegen-sends-every-call-by-its-to` (they merge cleanly; the merged
+allowlist matches `node scripts/codegen_reads.mjs`). In `src/tree_contract.js`'s `UNCONTRACTED`,
+the `CALL_KIND` fields don't all go: `outer`, `outerFnCall`, `viaInstance` and `viaSelector` are
+read by no codegen in the combined tree and leave; `outerLevel` (js's `levelOf`, a base cell's
+fallback) and `outerClass` (6 reads) are still read, and move to `BASE`
+(`a-base-layer-s-call-carries-its-to`). Then `node scripts/codegen_reads.mjs --write`.
