@@ -99,3 +99,10 @@ node -e 'const fs=require("fs");for(const f of fs.readdirSync("tickets")){const 
 then each file it names staged by name, committed `after: depends_on renamed`, and pushed. Then
 every station pulls `main` and restarts its board.
 
+
+## Note from review (2026-12-28)
+
+Landing: `site/board/board.bv` conflicts with `the-brevity-board-s-copy-outgrows-localstorage`
+(accepted ahead of this): `afterOf` beside its `shortOf`/`shortest`, and the `Card` comment beside
+its `shade` field. Resolve keeping both. Also `kanban/README.md:77`, the `w` key: "one that
+depends on none says so" becomes "one that comes after none says so".
