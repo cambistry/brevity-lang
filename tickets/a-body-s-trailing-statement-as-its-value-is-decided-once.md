@@ -64,6 +64,15 @@ The rule is notes/a-silent-tail-2026-12-28.md.
   - A subscription callback ending on a silent outer call sends it and replies nothing, where Erlang
     made it the callback's value; JS awaits the send.
   - A silent lambda's tag drops `re: []`.
+- **An entry write is a write.** The first readying's suite found one regression, on Rust:
+  `over(ks) (n Text) -> { ds[n] <- Doc(…) }` sent its write `fr: ':bang!'` where main sends
+  `':bang!:@0'` (`__tests__/services/dir.fs.test.js`). The pass had taken the write's lowered call as
+  the lambda's value. Each write src/type_namespaces.js lowers to a call is now marked `write` on its
+  statement (an actor's `self[k] <-`, a made one's `c[k] <-`, a held one's, a Dir's `ds[k] <-`, and
+  the conflict check ending a Dir view's write-back), and the pass leaves it a statement. On main and
+  on the branch now, `c[k] <- v` and `self[k] <- v` as a lambda's last line stay statements, which the
+  branch had made values. The new case is `__tests__/front/services/dir.fs.front.test.js`. js,
+  erlang and rust all pass whole (23,562 tests).
 - Filed: `js-a-lambda-s-launch-of-an-own-silent-function-never-runs` (Exterminate). The same on
   main.
 - `__tests__/syntax/mutation.test.js` names an equivalence it lacked: an untyped head in a clause
