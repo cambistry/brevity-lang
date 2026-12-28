@@ -167,3 +167,81 @@ Before readying again:
    (Exterminate). `&double` there is out of the runtime test until that lands: it would assert
    the wrong address.
 4. The rows are in the `### Probed` table.
+
+## Sent back from review (2026-12-28, second)
+
+The first send-back's points are done. Three regressions, none in the `### Probed` table.
+
+**1. erlang and rust: `&double` to an inherited function's `Anything` param goes out as Text.**
+
+```brevity
+double = (n Integer) -> n * 2
+Box = () -> *{ @put = (x Anything) -> x }
+Sub = Box ^ *{ @z = 1 }
+@go = { b = Sub(); return b.put(&double) }
+```
+
+| Target | `main` | Branch |
+|---|---|---|
+| js | fn signature | fn signature |
+| erlang, rust | fn signature | `re: '\\#<:~double>', ty: 'Text'` |
+
+The same for a named arg, a public class, and two levels of inheritance. Called back through `as`,
+erlang gave `8`; it now sends a stray `$as` and never replies. Cause: `heldAs` (src/slot_tags.js)
+finds the function among the class's own only (`ast.actors`' `functions`); the lookups removed from
+the erlang and rust codegens read the class with its inherited functions merged in (`actorInfo`'s
+`mergedActor`).
+
+**2. erlang: a guard that forwards a call's reply loses its `ty`.**
+
+```brevity
+both = (x Anything) -> { return x, k: x }
+@go = (a Anything) -> { if (a == 1) { return both(a) }; return 7 }
+```
+
+| Target | `main` | Branch |
+|---|---|---|
+| erlang | `re: [1, { k: 1 }], ty: ['Integer', { k: 'Integer' }]` | `re: [1, { k: 1 }]`, no `ty` |
+| js, rust | the same as erlang's | the same |
+
+Also for two positionals, names only, and an `else` branch. Cause: `genTyBody`
+(src/codegen/erlang/statements.js) drops `reply` when it goes on to `forwardFields`, and
+`makeErlDispatchRet`'s forwarded branch gives it none.
+
+**3. js and erlang: a reply forwarded after a guard.**
+
+```brevity
+@go = (a Anything) -> { if (a == 2) { return 7 }; return both(a) }
+```
+
+| Target | `main` | Branch |
+|---|---|---|
+| js | right | `ex: { go: 'error' }` |
+| erlang | right `re`, no `ty` | compile error: `internal: a reply of '@go' reached erlang codegen with no tag` |
+| rust | right | right |
+
+Cause on js: `genFnMethod` (src/codegen/javascript/classes.js) calls `forwardTag` again for
+`pathTag` after the SSA scope is restored, so it names `asraw1_r` where the local is
+`asraw1_r__1`; `fnTy` holds the right code already. On erlang, 2's cause.
+
+Gaps, the same on `main`:
+
+| Shape | Wrong on |
+|---|---|
+| a lambda to an inherited `@put` | js, erlang, rust: Text |
+| a lambda to an inherited private function, called inside the subclass | js, rust: Text |
+| `&dbl` to an inherited private function, called inside the subclass | rust: Text |
+| `take(&f)`, `f` a local lambda | js, rust: Text |
+| a cell-writing lambda as a named arg, called back through `as` | erlang: error |
+| a capturing lambda given from a class to the file's `take`, called back there | erlang: error (named arg: a stray `$as` on `main`) |
+
+Before readying again:
+1. Find a call's function through inheritance, for `heldAs` and for `argHeld`. The first three
+   gaps go with it.
+2. Give erlang's forwarded tags the reply they're read off, in a guard and after one.
+3. js's `pathTag` in `genFnMethod`: use `fnTy`.
+4. Runtime tests on every target for the three shapes above, and their rows in the `### Probed`
+   table.
+5. Fix or file the last three gaps, and name the tickets here.
+
+Not checked in this review: the deferred path, overloaded functions, a call to another file.
