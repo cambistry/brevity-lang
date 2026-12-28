@@ -9,7 +9,7 @@
  */
 
 import { domDocument, documentDocument, jsDocument, httpDocument } from './dom_documents.js';
-import { _bv_text_map, _bv_text_esc, _bv_text_unesc, _bv_args_of, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_list_tags, _bv_list_one, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
+import { _bv_text_map, _bv_text_esc, _bv_text_unesc, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_list_tags, _bv_list_one, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
 import { _addr_split as split, _addr_join as join, _addr_quote as quote, _addr_is_relative as isRelative, _addr_resolve as resolve, _addr_map_bracketed as mapBracketed, _addr_unbracket as unbracket, _addr_bad_address as badAddress } from '../wire_tokens.js';
 
 const documentDI = 'use document\n';
@@ -223,6 +223,13 @@ function readAriaAccessor(el, name, type) {
   return raw;
 }
 
+// An address the page made and replies (an element's, a sub-rep's): its token, `#<…>`, as the
+// wire has it. Marked, so a reply tells it from a Text that reads `#<…>` (hostTag).
+class HostAddress {
+  constructor(token) { this.token = token; }
+}
+const hostAddress = (addr) => new HostAddress('#<' + addr + '>');
+
 export async function start(document, { extract, compile, compileOptions = {}, fetch = globalThis.fetch, fileActorArgs = [] }) {
   const browserOptions = {
     ...compileOptions,
@@ -336,8 +343,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           const sel = typeof msg.to === 'string' ? msg.to : '';
           const fieldName = fieldOf(sel);
           if (fieldName !== 'value') return;
-          const payload = Array.isArray(op) && op.length > 1 ? _bv_args_of(op[0], _bv_op_tys(msg)?.[0]) : null;
-          const value = payload && payload.length > 0 ? payload[0] : null;
+          const value = setValue(op, msg.ty);
           el.classList.value = value == null ? '' : String(value);
           Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
           return;
@@ -552,8 +558,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           const setter = fieldName && ELEMENT_SETTERS[fieldName];
           if (!setter) return;
           if (setter.voidReject && cls === 'void') return;
-          const payload = Array.isArray(eop) && eop.length > 1 ? _bv_args_of(eop[0], _bv_op_tys(elemMsg)?.[0]) : null;
-          const value = payload && payload.length > 0 ? payload[0] : null;
+          const value = setValue(eop, elemMsg.ty);
           el[setter.prop] = setter.coerce(value);
           if (eopName === '$set') Promise.resolve().then(() => route({
             id: eid, ...selfReply(addr), fr: addr, to: efrom,
@@ -622,13 +627,13 @@ export async function start(document, { extract, compile, compileOptions = {}, f
         if (!type) return;
         let value;
         if (type === 'aria') {
-          value = hasAnyAriaAttribute(el) ? '#<' + registerAriaSubRep(el) + '>' : null;
+          value = hasAnyAriaAttribute(el) ? hostAddress(registerAriaSubRep(el)) : null;
         } else if (type === 'classlist') {
           // Always present on every Element — never null.
-          value = '#<' + registerClassListSubRep(el) + '>';
+          value = hostAddress(registerClassListSubRep(el));
         } else if (type === 'dataset') {
           // Always present on every Element — never null.
-          value = '#<' + registerDatasetSubRep(el) + '>';
+          value = hostAddress(registerDatasetSubRep(el));
         } else if (type === 'innerhtml')      value = el.innerHTML;
         else if  (type === 'textcontent')     value = el.textContent;
         else if  (type === 'innertext')       value = el.innerText;
@@ -688,7 +693,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
 
   function tokenForNode(node) {
     const addr = addrForNode(node);
-    return addr == null ? null : '#<' + addr + '>';
+    return addr == null ? null : hostAddress(addr);
   }
 
   // Register a non-Element node (text/comment). They share the Node-level
@@ -719,8 +724,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
           // Our own address is the node itself; anything under it is a field.
           const sel = typeof msg.to === 'string' && msg.to !== addr ? msg.to : '';
           if (sel) return; // field-targeted set — none declared on these kinds
-          const payload = Array.isArray(op) && op.length > 1 ? _bv_args_of(op[0], _bv_op_tys(msg)?.[0]) : null;
-          const value = payload && payload.length > 0 ? payload[0] : null;
+          const value = setValue(op, msg.ty);
           node.nodeValue = value == null ? '' : String(value);
           Promise.resolve().then(() => route({ id, ...selfReply(addr), fr: addr, to: from }));
           return;
@@ -945,13 +949,21 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   // An op's arg list, as the readers here take it: one its tags say is named only
   // (`ty: {k: T}`) is its fields, any other list itself; no arg list is null. The
   // values never say: a positional value may be an object. A List is read by its tag, an
-  // array of its items (a List of one is that element).
+  // array of its items (a List of one is that element), and a Text unescaped (_bv_text_unesc), as
+  // the wire carries it escaped.
   function argsOf(op, ty) {
     if (!Array.isArray(op) || op.length < 2 || !Array.isArray(op[0])) return null;
     const a = op[0];
     const tags = _bv_arg_tags(a, _bv_op_tys({ op, ty })?.[0]);
-    if (Array.isArray(tags) && tags.length === 1 && _bv_plain(tags[0]) && a.length === 1) return listsOf(a[0], tags[0]);
-    return Array.isArray(tags) ? a.map((x, i) => listsOf(x, tags[i])) : a;
+    const arg = (x, t) => listsOf(_bv_text_map(x, t, _bv_text_unesc), t);
+    if (Array.isArray(tags) && tags.length === 1 && _bv_plain(tags[0]) && a.length === 1) return arg(a[0], tags[0]);
+    return Array.isArray(tags) ? a.map((x, i) => arg(x, tags[i])) : a;
+  }
+  // A `$set`'s one value, read as any arg is (argsOf); none, null.
+  function setValue(op, ty) {
+    const given = argsOf(op, ty);
+    const value = Array.isArray(given) ? given[0] : given;
+    return value === undefined ? null : value;
   }
   function listsOf(v, t) {
     if (_bv_is_list_tag(t)) return _bv_items(_bv_from_wire(t, v));
@@ -1190,7 +1202,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       prevent: mint('prevent', () => ev.preventDefault()),
       stop: mint('stop', () => ev.stopPropagation()),
       stop_immediate: mint('stopimm', () => ev.stopImmediatePropagation()),
-      kind: ev.type,
+      kind: _bv_text_esc(ev.type),
       phase: BigInt(ev.eventPhase),
       bubbles: !!ev.bubbles,
       cancelable: !!ev.cancelable,
@@ -1206,14 +1218,15 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     // element actor rather than an ephemeral endpoint. Absent targets, and
     // non-actor targets (window, a DocumentFragment), drop out.
     const tgt = tokenForNode(ev.target);
-    if (tgt != null) value.target = tgt;
+    if (tgt != null) value.target = tgt.token;
     const cur = tokenForNode(ev.currentTarget);
-    if (cur != null) value.current_target = cur;
+    if (cur != null) value.current_target = cur.token;
     const rel = tokenForNode(ev.relatedTarget);
-    if (rel != null) value.related_target = rel;
-    // Keyboard value fields — present only on keyboard events; absent on mouse.
-    if (typeof ev.key === 'string') value.key = ev.key;
-    if (typeof ev.code === 'string') value.code = ev.code;
+    if (rel != null) value.related_target = rel.token;
+    // Keyboard value fields — present only on keyboard events; absent on mouse. Each Text as the
+    // wire carries it, escaped (a `\` key is `\\`).
+    if (typeof ev.key === 'string') value.key = _bv_text_esc(ev.key);
+    if (typeof ev.code === 'string') value.code = _bv_text_esc(ev.code);
     if (typeof ev.repeat === 'boolean') value.repeat = ev.repeat;
     if (typeof ev.location === 'number') value.location = BigInt(ev.location);
     if (typeof ev.isComposing === 'boolean') value.is_composing = ev.isComposing;
@@ -1360,9 +1373,9 @@ export async function start(document, { extract, compile, compileOptions = {}, f
 
   function handleDomNew(tag, msg) {
     const { id, op, fr: from } = msg;
-    // Its arg's Texts come escaped, by its ty (notes/untyped-messages-are-suspect-2026-11-27.md).
+    // Its arg's Texts unescaped, by its ty (argsOf; notes/untyped-messages-are-suspect-2026-11-27.md).
+    const payload = argsOf(op, msg.ty) ?? {};
     const argTy = Array.isArray(op) && Array.isArray(op[0]) ? _bv_arg_tags(op[0], _bv_op_tys(msg)?.[0])?.[0] : undefined;
-    const payload = argTy ? _bv_text_map(argsOf(op, msg.ty) ?? {}, argTy, _bv_text_unesc) : (argsOf(op, msg.ty) ?? {});
     // Its children, read out by their tag (argsOf): each child's tag by its position.
     // A text-only element's are one Text, typed as one value.
     const ct = argTy?.children;
@@ -1410,15 +1423,23 @@ export async function start(document, { extract, compile, compileOptions = {}, f
   function hostRe(v) {
     if (_bv_plain(v)) return { re: [v] };
     // One value, tagged by its kind: every reply carries its tags.
-    if (!Array.isArray(v)) return { re: v, 'ty': hostTag(v) };
+    if (!Array.isArray(v)) return { re: hostWire(v), 'ty': hostTag(v) };
     // A List: its elements' tags by position, a List of one that element.
     const tags = v.map(hostTag);
-    return { re: v.length === 1 ? v[0] : v, 'ty': _bv_list_tag(tags) };
+    const items = v.map(hostWire);
+    return { re: items.length === 1 ? items[0] : items, 'ty': _bv_list_tag(tags) };
   }
-  // A value the host replies, by its own kind: an address an actor, Text, a number, a truth.
+  // A value as the wire has it: a Text escaped (_bv_text_esc), an address its token.
+  function hostWire(x) {
+    if (x instanceof HostAddress) return x.token;
+    return typeof x === 'string' ? _bv_text_esc(x) : x;
+  }
+  // A value the host replies, by its own kind: an address an actor, Text, a number, a truth. An
+  // address is one the page made (hostAddress): a Text is Text, even when it reads `#<…>`.
   function hostTag(x) {
     if (x === null || x === undefined) return 'null';
-    if (typeof x === 'string') return x.startsWith('#<') && x.endsWith('>') ? '*' : 'Text';
+    if (x instanceof HostAddress) return '*';
+    if (typeof x === 'string') return 'Text';
     if (typeof x === 'boolean') return 'Boolean';
     if (typeof x === 'number' || typeof x === 'bigint') return Number.isInteger(Number(x)) ? 'Integer' : 'Float';
     return 'Anything';
@@ -1532,7 +1553,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       const js = extractSingle(argsOf(op, msg.ty), 'js');
       const result = (0, eval)(typeof js === 'string' ? js : '');
       const text = result == null ? '' : String(result);
-      Promise.resolve().then(() => route({ id, re: text, 'ty': 'Text', fr: 'JS', to: from }));
+      Promise.resolve().then(() => route({ id, re: _bv_text_esc(text), 'ty': 'Text', fr: 'JS', to: from }));
     } catch {
       Promise.resolve().then(() => route({ id, ex: { eval: 'error' }, fr: 'JS', to: from }));
     }
@@ -1546,10 +1567,9 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
     const fail = (why) => route({ id, ex: { [opName]: why }, fr: 'HTTP', to: from });
     if (opName !== 'get') { if (typeof opName === 'string') Promise.resolve().then(() => fail('unhandled')); return; }
-    // Its URL comes escaped, as any Text arg does (handleDomNew).
     const url = extractSingle(argsOf(op, msg.ty), 'url');
     if (typeof url !== 'string') { Promise.resolve().then(() => fail('no url')); return; }
-    fetch(_bv_text_unesc(url)).then(
+    fetch(url).then(
       (res) => (res.ok ? res.text().then((text) => route({ id, re: _bv_text_esc(text), ty: 'Text', fr: 'HTTP', to: from })) : fail(`status ${res.status}`)),
       () => fail('failed'),
     ).catch(() => fail('failed'));

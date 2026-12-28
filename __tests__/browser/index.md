@@ -12,6 +12,7 @@ LLM orientation: these tests cover the browser host/runtime behavior. They are n
 - XML/text interpolation in browser-hosted output.
 - `use JS::eval` as the grant for running JavaScript (`document` has no eval).
 - `use HTTP`, the browser's service for reading a URL: `HTTP.get(url)` replies the body, later.
+- A Text to and from the page's services whole, its `\` and `#<` kept: the JS grant's code and reply, an element's `text_content`, a dataset's value.
 - The global address boundary and the page router's bare `to`/`fr`/`ty` fields.
 
 ## Test Files
@@ -28,6 +29,7 @@ Also tested here, each file by its first `describe`:
 - [`nested_template.dom.test.js`](nested_template.dom.test.js): nested template — recursive HTML.X dispatch
 - [`script.dom.test.js`](script.dom.test.js): browser inline script — test.get
 - [`script_file.dom.test.js`](script_file.dom.test.js): browser external script — src attribute
+- [`service_text.dom.test.js`](service_text.dom.test.js): browser services — Text whole both ways
 - [`xml_text_interpolation.dom.test.js`](xml_text_interpolation.dom.test.js): XML text interpolation `#{expr}`
 
 ## LLM Rules
