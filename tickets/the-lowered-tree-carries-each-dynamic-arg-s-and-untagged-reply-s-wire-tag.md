@@ -111,3 +111,39 @@ their `ty`. "=" is the reply js gives on the branch.
 | `x Integer \| Text = if (c) (2, k: "c") …` | refused at `as` | = | = | = | "got List" | = (filed) |
 
 Not probed: an inherited (`base`) call's arg; a deferred path.
+
+## Sent back from review (2026-12-28)
+
+A regression on rust. In a class's function, a call out to a file-level function, with an own
+function given to its `Anything` param:
+
+```brevity
+take = (v Anything, k: Anything) -> v
+double = (n Integer) -> n * 2
+B = () -> *{
+  @fnOut = { return take(&double, k: 0) }
+  @lamOut = { return take((n Integer) -> n, k: 0) }
+}
+```
+
+| Shape | Target | `main` | Branch |
+|---|---|---|---|
+| `@fnOut` | rust | `ty: ['%f', …]` | `re: '\\#<:~B:1:~double>', ty: 'Text'` (regression) |
+| `@fnOut` | erlang | fn signature | fn signature |
+| `@fnOut` | js | error | error (gap) |
+| `@lamOut` | js and rust | Text | Text (gap; erlang right) |
+
+Cause: `argHeld` is set only when the callee is in the calling actor's own functions
+(`ownFns(actor)` in src/slot_tags.js). A call sent out to an enclosing actor's function
+(`to.owner`) gets none, and rust's removed `rustDynArgOf` read it from the param's type.
+
+Also seen, the same on both: `&double` given from inside `B` has the address
+`#<:~B:1:~double>`, which may be wrong for a file-level function. That's the user's to confirm.
+
+Before readying again:
+1. In `slot_tags.js`, find a call's declaration in the actor it's sent to (`to.owner`), not only
+   the calling actor, and resolve a `FnRef` arg against the actor whose function it names.
+2. A runtime test, on every target, of a class's outward call given `&double`, a lambda and a
+   Blob.
+3. js's error on `@fnOut`: fix it, or file it if it isn't this rule.
+4. Add the rows to the `### Probed` table.
