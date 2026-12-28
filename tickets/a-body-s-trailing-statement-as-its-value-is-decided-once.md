@@ -186,7 +186,9 @@ Item 2 (the user, 2026-12-28):
 - **Empty braces are an empty body** (the user, 2026-12-28, confirming the default
   `braces-are-never-an-empty-body-and-an-untyped-empty-literal-is-refused` left open, the other
   way): an empty Map needs a type, and a body gives it none, so `() -> {}` and `@go = {}`
-  (comments inside included, `() -> { \\ empty \\ }`) are an empty body, replying `()`. Named
+  (comments inside included, `() -> { \\ empty \\ }`) are an empty body, replying `()`. `() -> ()`
+  stays the best spelling of it (the note's examples and the docs write it); `() -> {}` is allowed
+  and means the same. Named
   `.` (`fire. = {}`), it is silent. notes/map-and-collection-literals-2026-12-26.md's "Braces" and
   its refusal (`Empty braces are no function's body and no value…`) change with it; `x = {}`
   stays refused, an untyped empty Map. Read so: where a declared reply types it
