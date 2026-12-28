@@ -4,6 +4,7 @@ name: workflow description: Commits, branching, tickets, pasteable text, notes/ 
 
 ## Commits and git
 - **Never commit unless told to.** An earlier "commit" covers only that moment's work. "Proceed" after a review is not a commit signal.
+  - **The exception, a note a ticket cites** (2026-12-28): before pushing a ticket that cites a note in `notes/` not committed, or committed and not pushed, commit that note on `main`, that file only, and push `main`. A note on a ticket's branch goes with its branch. Standing-authorized; other uncommitted notes stay as they are.
 - **"Commit" means commit now.** No tests or lint first; the user runs them. Look at the diff only to write the message.
 - **Normal flow:** finish, full green ([testing](testing.md)), report, wait for acceptance.
 - **Self-supervised run** (`/work`, or the user queued several tickets and said I'm self-supervising): per ticket, green > commit > next.
