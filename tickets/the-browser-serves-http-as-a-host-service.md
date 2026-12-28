@@ -35,8 +35,10 @@ Design questions, the user's before code (addressing and the namespace, central 
 4. Whether the JS grant should also await a Promise its code returns: narrower, and an escape hatch
    rather than the service.
 
-Done when: the board's page (site/board/) reads every ticket's title and `depends_on` through it,
-with the `!` as the JS board has it, and a dom test reads a URL the test page serves.
+Done when: a dom test reads URLs the test page serves (several in flight, a 404, a bad host), and
+a wire test reads them through a stand-in `fetch`, on every target wire runs. The board's use of it
+is `the-brevity-board-polls-the-branch-and-keeps-a-local-copy` (split, the user, 2026-12-27); the
+limits below are that ticket's.
 
 ## GitHub's limits (the board's, for its done-when)
 
