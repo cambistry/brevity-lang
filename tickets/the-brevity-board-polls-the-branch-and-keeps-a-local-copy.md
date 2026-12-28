@@ -1,5 +1,7 @@
 ---
 created: 2026-12-27
+depends_on: the-page-s-services-reply-text-unescaped
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-brevity-board-polls-the-branch-and-keeps-a-local-copy
 ---
 # The Brevity board polls the branch and keeps a local copy
 
