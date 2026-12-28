@@ -153,13 +153,13 @@ describe('a ticket\'s children on the board', () => {
     expect(lines.some((l) => l.includes('PB (0/1)'))).toBe(true);
     await select(0, 'PB');
     await key('b');
-    expect(await until(() => text('pb') === '---\nblocked: design\nchildren: k4\n---\n# PB\n')).toBe(true);
+    expect(await until(() => text('pb') === '---\nchildren: k4\nblocked: design\n---\n# PB\n')).toBe(true);
     await select(0, 'K4');
     await key('s');
     for (let i = 0; i < 'k4'.length; i++) await key('\x7f');
     for (const k of 'k5') await key(k);
     await key('\r');
-    expect(await until(() => text('pb') === '---\nblocked: design\nchildren: k5\n---\n# PB\n')).toBe(true);
+    expect(await until(() => text('pb') === '---\nchildren: k5\nblocked: design\n---\n# PB\n')).toBe(true);
     // Its parent known by its new slug: carried into WIP, it brings pb.
     await select(0, 'K4');
     await carry(1);

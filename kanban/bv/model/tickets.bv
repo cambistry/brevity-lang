@@ -36,9 +36,13 @@ term TicketFile(Text) {
     children Text | null = field(head, "children")
     TicketMeta(created: created, commit: commit, after: after, blocked: blocked, assigned: assigned, children: children)
   }
+  \ Each field it knows written in its line's place, set or cleared, or added at the end when it
+  \ had none; every other line kept as written.
   set @front_matter = (d self, m TicketMeta) -> {
+    t Text = ...d
     b = body(d)
-    self("#{head(m)}#{b}")
+    held = if (Text.starts_with(t, "---\n")) Text.before(Text.after(t, "---\n"), "\n---\n") else ""
+    self("#{head(held, m)}#{b}")
   }
   @body = self(t) -> {
     if (Text.starts_with(t, "---\n")) Text.after(Text.after(t, "---\n"), "\n---\n") else t
@@ -106,16 +110,27 @@ term TicketFile(Text) {
     line = Text.after("\n#{head}", "\n#{key}: ")
     if (line == "") null else Text.trim(Text.before(line, "\n"))
   }
-  \ A front matter as written, with its fences, or nothing when it holds nothing.
-  head = (m TicketMeta) -> {
-    created = if (m.created == null) "" else "created: #{m.created}\n"
-    commit = if (m.commit == null) "" else "commit: #{m.commit}\n"
-    after = if (m.after == null) "" else "after: #{m.after}\n"
-    blocked = if (m.blocked == null) "" else "blocked: #{m.blocked}\n"
-    assigned = if (m.assigned == null) "" else "assigned: #{m.assigned}\n"
-    children = if (m.children == null) "" else "children: #{m.children}\n"
-    all = "#{created}#{commit}#{after}#{blocked}#{assigned}#{children}"
-    if (all == "") "" else "---\n#{all}---\n"
+  \ A front matter as written, with its fences, or nothing when it holds nothing: the lines held,
+  \ each of a field it knows its value's, gone when it has none; then each it knows and didn't
+  \ hold, in order.
+  head = (held Text, m TicketMeta) -> {
+    keys = ["created", "commit", "after", "blocked", "assigned", "children"]
+    values List[Text | null] = [m.created, m.commit, m.after, m.blocked, m.assigned, m.children]
+    lines List[Text] = List.filter(Text.lines(held)) (l Text) -> { Text.trim(l) != "" }
+    kept List[Text] = List.map(lines) (l Text) -> {
+      k = Text.before(l, ":")
+      at = List.index_of(keys, k)
+      v Text | null = if (at < 0) null else List.at(values, at) as Text | null
+      if (at < 0) l else if (v == null) "" else "#{k}: #{v}"
+    }
+    heldKeys List[Text] = List.map(lines) (l Text) -> { Text.before(l, ":") }
+    added List[Text] = List.filter(List.map(List.range(List.size(keys))) (i Integer) -> {
+      k = List.at(keys, i) as Text
+      v Text | null = List.at(values, i) as Text | null
+      if (v == null or List.contains(heldKeys, k)) "" else "#{k}: #{v}"
+    }) (l Text) -> { l != "" }
+    all List[Text] = List.concat(List.filter(kept) (l Text) -> { l != "" }, added)
+    if (List.size(all) == 0) "" else "---\n#{List.join(all, "\n")}\n---\n"
   }
 }
 

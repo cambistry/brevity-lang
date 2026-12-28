@@ -182,4 +182,31 @@ describe('the board\'s tickets', () => {
     expect(await host.send(main, { id: '2', op: { 'make!': ['Øresund Straße, cafe\u0301', '2026-12-02'] }, ty: ['Text', 'Text'], to: './model/tickets', fr: 'c' }))
       .toEqual({ id: '2', re: 'oresund-strasse-cafe', ty: 'Text', to: 'c' });
   });
+
+  // `b` writes `blocked`, `a` and a move into Accepted `assigned`, a child's drop into Won't Do
+  // `children`: each a line of the front matter, every other kept as written, in its place.
+  it('a field written changes its line alone: one it doesn\'t know, and its place, kept', async () => {
+    writeFileSync(join(tickets, 'kappa.md'), '---\nother: x\ncreated: 2026-12-01\nchildren: a, b\n---\n# Kappa\n');
+    const send = (id, op, ty) => host.send(main, { id, op, ty, to: './model/tickets', fr: 'c' });
+    const text = () => readFileSync(join(tickets, 'kappa.md'), 'utf8');
+    await until(async () => (await send('h', { has: 'kappa' }, 'Text')).re === true);
+    await send('1', { 'set_blocked!': ['kappa', 'design'] }, ['Text', 'Text']);
+    await until(() => text().includes('blocked:'));
+    expect(text()).toBe('---\nother: x\ncreated: 2026-12-01\nchildren: a, b\nblocked: design\n---\n# Kappa\n');
+    await send('2', { 'set_assigned!': ['kappa', 'mini'] }, ['Text', 'Text']);
+    await until(() => text().includes('assigned: mini'));
+    await send('3', { 'set_blocked!': ['kappa', 'paused'] }, ['Text', 'Text']);
+    await until(() => text().includes('paused'));
+    expect(text()).toBe('---\nother: x\ncreated: 2026-12-01\nchildren: a, b\nblocked: paused\nassigned: mini\n---\n# Kappa\n');
+    await send('4', { 'set_children!': ['kappa', ['b']] }, ['Text', ['%t', 'List', ['Text']]]);
+    await until(() => text().includes('children: b\n'));
+    await send('5', { 'set_assigned!': ['kappa', ''] }, ['Text', 'Text']);
+    await until(() => !text().includes('assigned:'));
+    await send('6', { 'set_blocked!': ['kappa', ''] }, ['Text', 'Text']);
+    await until(() => !text().includes('blocked:'));
+    expect(text()).toBe('---\nother: x\ncreated: 2026-12-01\nchildren: b\n---\n# Kappa\n');
+    await send('7', { 'set_children!': ['kappa', []] }, ['Text', ['%t', 'List']]);
+    await until(() => !text().includes('children:'));
+    expect(text()).toBe('---\nother: x\ncreated: 2026-12-01\n---\n# Kappa\n');
+  });
 });
