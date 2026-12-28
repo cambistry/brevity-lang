@@ -57,8 +57,10 @@ The same applies to site/board-js/, which has the API ceiling now.
 
 1. `use HTTP`; `HTTP.get(url)` replies a `Text`, the response's body; a failed request (no
    response, or a status not 2xx) replies an `ex`. A richer Response (status, headers) later.
-2. The browser and wire (Node, which has `fetch`) serve it; erlang and rust refuse `use HTTP`
-   until a port, as the browser refuses File.
+2. The browser and wire (Node, which has `fetch`) serve it. Wire serves it to an actor on any
+   target (js, erlang, rust), as it serves `Command`; a host without it refuses `use HTTP`, as the
+   browser refuses File. (Written so at the send-back, 2026-12-27: the decision first said erlang
+   and rust refuse it until a port.)
 3. Nothing new for many reads: a function per card sends its read and writes a cell with the
    reply; a slot or hole on that cell fills the card. A gap found doing it is filed.
 4. The JS grant stays synchronous: the service is the way to do I/O.
@@ -71,7 +73,7 @@ Built as the decisions say (notes/http-is-a-host-service-2026-12-27.md, on the b
   `HTTP` beside `JS`; its address reads the URL with `fetch` and replies the body as Text when
   it's answered, `ex: { get: 'status 404' }` for a status not 2xx, `{ get: 'failed' }` for no
   response, `unhandled` for any other op. The URL arg is unescaped as any Text arg is; the body is
-  replied as the page's other services reply Text.
+  replied escaped, as a Text on the wire is (`_bv_text_esc`), as wire's is.
 - **Wire** (wire/http.mjs, host.mjs): the same service, answered for an actor in any language as
   `Command` is; `start`'s `fetch` option is a stand-in for tests. So erlang and rust actors under
   wire have it too; a host without it refuses `use HTTP` (no document: `'HTTP' has no type`).
@@ -107,6 +109,23 @@ In WebKit (a page compiled in the browser) and on wire's js; `main` has no `HTTP
 
 Not probed: a URL whose Text holds an escaped `\` or `#<` (unescaped as any Text arg; no test page
 path holds one); `HTTP` in the browser project's shared tests (none use it).
+
+### Answered: the send-back of 2026-12-27
+
+1. The browser's `HTTP` replies the body escaped (`_bv_text_esc`, src/codegen/browser/runtime.js).
+2. The dom test's bodies are `a\#<x>` and `a\\b`: replied escaped (`a\\\#<x>`), and read whole by
+   `@size = (url Text) -> Text.size(HTTP.get(url))` (6, 4). The wire test reads the same pair, on
+   js, erlang and rust.
+3. The document is written once, src/http_document.js; src/codegen/browser/dom_documents.js
+   re-exports it as `httpDocument`, wire/http.mjs imports it as its `document`.
+4. Decision 2 says what's built.
+5. The page's other services reply Text unescaped, on `main` too: filed,
+   `the-page-s-services-reply-text-unescaped` (Exterminate).
+
+| body (characters) | browser before | browser now | wire js, erlang, rust |
+|---|---|---|---|
+| `a\#<x>` (6) | 5 | 6 | 6 |
+| `a\\b` (4) | 3 | 4 | 4 |
 
 ## Sent back from review (2026-12-27)
 
