@@ -1,6 +1,6 @@
 ---
 created: 2026-12-27
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-ticket-lists-its-children
+commit: https://github.com/cambistry/brevity-lang/commit/d1df91c9578fec36da0cdffb25942053dfd3d793
 ---
 # A ticket lists its children, and follows them across the board
 
