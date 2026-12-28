@@ -1,6 +1,5 @@
 ---
 created: 2026-12-24
-depends_on: map-type-package
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-tuple-is-refused-as-a-slot-s-value
 ---
 # A tuple is refused as a slot's value
