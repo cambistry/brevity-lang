@@ -28,3 +28,51 @@ a class block's base layer to `a-base-layer-s-call-carries-its-to`; a subscripti
 another actor and a sub-service as a value to `every-message-carries-its-to`; a class's
 composition (inherited members, remote layers, births, `localObject`, `dependencyTypes`,
 `isClass`, `home`, `wireTarget`) to `the-tree-fields-codegen-reads-are-each-decided`.
+
+## Done
+
+On `t/the-rust-codegen-sends-every-call-by-its-to`, from `main` (the erlang ticket, in Review, is
+not on it). The wire is unchanged: every fixture passes as it was.
+
+- **src/codegen/rust/call_to.js** reads `to` for this target: `isSelfCall`, `isOutside`,
+  `isActorFnCall` (self or an enclosing actor's function), `upTo` (the owner's place in
+  `enclosingChain` from the actor being generated, throwing for one off the chain), `isRemoteNew`
+  and `remoteNewTo` (`to.dep`'s wire, or a class through an instance by `to.path`),
+  `isMemberCall`, and `outsideOrBase`/`levelOf` for a cell: a class block's base cell
+  (`outerBase`) is read at its base as before, level 1.
+- **Each call by its `to`:** an enclosing actor's function and cell (`outer_send`, `outer_read`,
+  `outer_subscribe` at `upTo`), a dependency's or a coercion's construction (in a body, a typed
+  bind, a cell), a class through an instance, a member a dependency destructures (`to.wire`,
+  `op`). `constructorCoercions` is gone; `dependencyNames` and `destructuredMembers` no longer
+  sort calls (they still name a dependency or a member as a value).
+- **`actorFnNames` stays,** as this target's choice of delivery: which functions go by
+  `self_send` and which are inlined (a private function in `fnDefs`). An enclosing actor's
+  function is added to it by its `to` (`addOuterCalls`), not by `outerFnCall`.
+- **The allowlist** is rewritten: no place is left under this ticket. The base cell's
+  `outerClass` reads (`bv_base_read_of`, `bv_base_set_of`) go to `a-base-layer-s-call-carries-its-to`,
+  as js's and erlang's did.
+- **Landing beside the erlang ticket:** each target has its own copy of the `to` predicates
+  (js's in its expressions.js, erlang's exported from src/call_to.js on its branch, rust's here).
+  They read the tree, they decide nothing; once both land, rust's `isOutside` can import the
+  shared one. The allowlist and `CALL_KIND` (src/tree_contract.js: no codegen reads the call-kind
+  fields once both land) are settled at landing: `node scripts/codegen_reads.mjs --write`, and
+  the call-kind fields leave `UNCONTRACTED`.
+- The runtime tests for where the targets disagreed are the js ticket's, on every target.
+
+### Probed
+
+Built and sent messages (a runner script, no jest), rust on `main` and the branch: the same
+replies (and the same as js's and erlang's).
+
+| Shape | reply |
+|---|---|
+| own call `helper(2)` | `re: 4` |
+| a class's bind of a file function, `@twice`, its own function, a lambda of both, a file cell read, written, calls in a List | `re: [20, 8, 6, 14, 0, 5, [2, 7]]` |
+| an `Actor` value sent `$new` | `re: 1` |
+| a param default calling a file function | `re: [3, 6]` |
+| a class's destructure of a file function; a lambda's typed bind and destructure of them | `re: [9, 9]` |
+| a class block's function, `C::h()` and `class::h()` | `re: 8` |
+
+A class block's base cells (read, written, subscribed, through `$extend`) are the rust project's
+tests, which went red when the base cell lost its path and are green on it. Not probed by hand:
+a dependency's construction and destructured members; the fixtures cover them.
