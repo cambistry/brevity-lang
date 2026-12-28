@@ -49,3 +49,13 @@ them. So the board, reading every ticket:
 - reads each ticket at its blob sha (the tree gives it) and caches it by that sha, reading again
   only the files that changed.
 The same applies to site/board-js/, which has the API ceiling now.
+
+## Decisions (2026-12-27, the user)
+
+1. `use HTTP`; `HTTP.get(url)` replies a `Text`, the response's body; a failed request (no
+   response, or a status not 2xx) replies an `ex`. A richer Response (status, headers) later.
+2. The browser and wire (Node, which has `fetch`) serve it; erlang and rust refuse `use HTTP`
+   until a port, as the browser refuses File.
+3. Nothing new for many reads: a function per card sends its read and writes a cell with the
+   reply; a slot or hole on that cell fills the card. A gap found doing it is filed.
+4. The JS grant stays synchronous: the service is the way to do I/O.
