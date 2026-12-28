@@ -1,0 +1,21 @@
+---
+created: 2026-12-28
+---
+# JS: a forwarded empty reply from an instance carries `ty: null`
+
+Found probing `a-body-s-trailing-statement-as-its-value-is-decided-once`; the same on `main`.
+
+```brevity
+Box = () -> *{
+  @e = () -> ()
+}
+@cls = {
+  b = Box()
+  return b.e()
+}
+```
+
+`cls`: JS replies `{ re: [], ty: null }`; Erlang and Rust `{ re: [] }`. `()` goes out as `re: []`
+with no `ty` (notes/wire-op-args-bracketed-re-collapsed-2026-12-11.md). A forwarded call's tag is
+the front end's to decide (`slotTag`, notes/codegen-decides-nothing-2026-12-22.md): check what the
+forward's tag is in the lowered tree, and whether JS reads one there or builds it from the reply.
