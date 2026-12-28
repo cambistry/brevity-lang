@@ -68,15 +68,19 @@ describe('a rest param — compile errors', () => {
 describe("a destructure's rest", () => {
   const tree = compileTree(`
     two = () -> { return 1, 2, k: "a" }
-    @go = {
+    @held = {
       ...t = (1, k: "a")
+      return t
+    }
+    @rest = {
       a, :k, ...more = two()
-      return t, more
+      return more
     }
   `);
 
   it('is typed by its source', () => {
-    expect(functionIn(tree, '@go').body.filter(s => s.type === 'Assign' && /^(t|more)$/.test(s.name)).map(printContract)).toEqual([
+    const binds = (fn, name) => functionIn(tree, fn).body.filter(s => s.type === 'Assign' && s.name === name).map(printContract);
+    expect([...binds('@held', 't'), ...binds('@rest', 'more')]).toEqual([
       't (Integer, k: Text)',
       'more (Integer)',
     ]);

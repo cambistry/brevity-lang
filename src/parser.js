@@ -3340,7 +3340,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       throw new Error(`Unexpected token in expression: ${shownToken(next)}`);
     }
     const args = next.type === 'LPAREN' ? parseCallArgs() : null;
-    return { type: 'SuperCall', layer, args, ...(tok.loc && { loc: tok.loc }) };
+    return { type: 'SuperCall', layer, args, ...(tok.line !== undefined && { loc: { line: tok.line } }) };
   }
   // `base::total <- v`, `base.count <| f`.
   const baseSetAhead = () => {
@@ -3424,7 +3424,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       entries.push({ key, value: parseExpr() });
     }
     expect('RBRACE');
-    return { ...AST.mapLiteral(entries), ...(open.loc && { loc: open.loc }) };
+    return { ...AST.mapLiteral(entries), ...(open.line !== undefined && { loc: { line: open.line } }) };
   }
 
   // A body that is a Map literal, its reply: \`@m = { "a" => 1 }\`, \`as\` typing it.
@@ -3452,7 +3452,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // reply's fields take their own `...` before an expression is parsed.
     if (peek().type === 'ELLIPSIS') {
       const tok = take();
-      return { type: 'SpreadRead', expr: parsePrimary(), ...(tok.loc && { loc: tok.loc }) };
+      return { type: 'SpreadRead', expr: parsePrimary(), ...(tok.line !== undefined && { loc: { line: tok.line } }) };
     }
     // A call of a destructured core function is that type's: `after(…)` is `Text.after(…)`.
     if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'LPAREN' && !isKnownLocal(peek().value)) {
@@ -3527,7 +3527,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // \`Map()\`, the empty Map.
     if (peek().type === 'IDENT' && peek().value === 'Map' && !isKnownLocal('Map') && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN') {
       const tok = take(); take(); take();
-      return { ...AST.mapLiteral([]), ...(tok.loc && { loc: tok.loc }) };
+      return { ...AST.mapLiteral([]), ...(tok.line !== undefined && { loc: { line: tok.line } }) };
     }
     if (peek().type === 'LBRACE') {
       return parseFunction(); // no-arg function

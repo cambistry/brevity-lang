@@ -52,11 +52,6 @@ describe('returning a tuple built here spreads its fields', () => {
       ...r = (1, 2, x: "extra")
       return r
     }
-
-    @testNotSole = {
-      ...r = (100, 200)
-      return r, 7
-    }
   `;
 
   it('positional tuple spreads its positionals', async () => {
@@ -69,12 +64,6 @@ describe('returning a tuple built here spreads its fields', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'testMixed', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: [1, 2, { x: 'extra' }], to: 'c' }) },
-    );
-  });
-  it('a tuple among several values stays one value', async () => {
-    await expectBehavior(script,
-      { input: { id: '1', op: 'testNotSole', fr: 'c' } },
-      { output: expect.objectContaining({ id: '1', re: [[100, 200], 7], to: 'c' }) },
     );
   });
 });

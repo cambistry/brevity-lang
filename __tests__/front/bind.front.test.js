@@ -140,7 +140,7 @@ describe('a bind the checks write', () => {
       ...q = two()
       :x, ...o = q
       n = g((1, k: "a"))
-      return r, m, o, x, n
+      return ...m, ...o, x: x, n: n
     }
   `);
   const binds = (name) => functionIn(tree, name).body.filter(s => s.type === 'Assign').map(printContract);
@@ -156,6 +156,7 @@ describe('a bind the checks write', () => {
       '__tuple_slot1 (Integer, k: Text)',
       'asraw3_n Integer',
       'n Integer',
+      'asraw4_m (Integer, Integer, j: Integer, y: Integer, x: Integer, n: Integer) declared',
     ]);
     expect(binds('pair')).toEqual(['x Integer', '__built_object1 (Integer, k: Text)']);
   });

@@ -493,7 +493,7 @@ export function lowerSuperCalls(actors, chain) {
             if ((st.type !== 'ExprStatement' && st.type !== 'ImplicitReturn') || st.expr?.type !== 'SuperCall') return [st];
             const P = byName.get(st.expr.layer);
             if (P.remoteStub) throw new Error(`'${shown(st.expr)}' in '${U.name}': in an 'if', 'super' builds a parent in this file only`);
-            return [...bindArgs(U, P, parentView(byName, P, chain), st.expr.args), { type: 'SuperInit', layer: st.expr.layer }];
+            return [...bindArgs(U, P, parentView(byName, P, chain), st.expr.args), superInit(st.expr)];
           });
         });
         return [s];
@@ -515,7 +515,7 @@ export function lowerSuperCalls(actors, chain) {
         });
         return [{ type: 'ExprStatement', expr: { type: 'RemoteNew', layer, address: P.remoteAddress, args: passed } }];
       }
-      return [...binds, { type: 'SuperInit', layer }];
+      return [...binds, superInit(s.expr)];
     });
     // A parent with no base: none of its layer is merged (resolveSuperclassChain).
     U.initBody.unshift(...noBase.map(layer => ({ type: 'SuperInit', layer, none: true })));
@@ -531,6 +531,10 @@ export function lowerSuperCalls(actors, chain) {
 // `super(args)`'s args, bound to the parent's params as a call to its `new` binds
 // them: by key when named, else by place; a param left out takes its default.
 // Bare `super` passes the constructor's own args as they came.
+// The marker where a parent's constructor runs, holding the call's args as written, for the
+// checks a call's args have (src/validate.js).
+const superInit = (call) => ({ type: 'SuperInit', layer: call.layer, args: call.args ?? [], ...(call.loc && { loc: call.loc }) });
+
 function bindArgs(U, P, view, args) {
   const head = `super${(U.supertypes || []).length > 1 ? `[${P.name}]` : ''}`;
   const call = args === null ? `'${head}' in '${U.name}' (its args as received)` : `'${head}(…)' in '${U.name}'`;

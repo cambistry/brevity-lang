@@ -962,6 +962,83 @@ function checkWrittenTupleBinds(ast) {
   for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
 }
 
+// A tuple's slot holds one value, never a tuple (notes/tuples-don-t-nest-2026-12-24.md): a tuple
+// written, or a name holding one, as a slot's value, positional or named, is refused wherever a
+// tuple is structured: a reply, a tuple written out, a call's args, a type's construction. A
+// tuple standing alone as the whole of one (`return t`, `f(t)`) is that tuple, and stays.
+function refuseTupleSlots(ast) {
+  const MADE = new Set(['ObjectConstructor', 'ObjectLiteral']);
+  // An overload's tuple of functions (`(&f, &g)`, the empty `()`) is a function's value
+  // (notes/overloads-are-tuples-2026-12-15.md), not a tuple a slot can't hold.
+  const overload = (t) => Array.isArray(t) && entrySlots(t).every(sl => isFn(sl.typeEnc));
+  // A name bound, untyped, to a call is refused where it's bound, by what the call replies.
+  // One whose call gives one value, a tuple (madeTuple), holds that tuple.
+  const boundToCall = (b) => undeclaredBind(b?.decl) && isCall(b.decl.value) && !madeTuple(b.decl.value);
+  // A value that's a tuple, by its type: a tuple written (`(1, a: 3)`), a name, any other
+  // expression. A tuple or another value (`(k, b: "x") | null`) is a tuple where it's one. A call
+  // is one value or several by its reply (refuseSeveral); one giving one value, a tuple it makes
+  // (madeTuple), is that tuple.
+  const tupleOf = (e) => {
+    if (MADE.has(e?.type)) { const t = literalShape(e); return t !== undefined && overload(t) ? null : t ?? '…'; }
+    if ((isCall(e) && !madeTuple(e)) || ((e?.type === 'Identifier' || e?.type === 'RefRead') && boundToCall(e.binding))) return null;
+    const t = e?.ty ?? e?.binding?.ty;
+    // A call giving one value, a tuple: that tuple, whatever its reply's type is spelled as. An
+    // overload's tuple of functions is a function's value.
+    if (isCall(e)) return t !== undefined && overload(t) ? null : t ?? '…';
+    const tuple = (x) => isShapeEnc(x) && !overload(x);
+    return tuple(t) || (isUnion(t) && encMembers(t).some(tuple)) ? t : null;
+  };
+  // The line of the nearest node the walk has met with one: a tuple written has none of its own.
+  let near = null;
+  // Each value the slot's can be (an `if`'s branches, a `??`'s sides).
+  const refuse = (slot, value) => valueLeaves(value).forEach((e) => {
+    const at = e?.loc ?? value?.loc ?? slot.loc ?? near;
+    refuseSeveral(e, at);
+    const t = tupleOf(e);
+    if (t === null) return;
+    const what = t === '…' ? 'a tuple' : `a tuple, ${show(t)}`;
+    const line = at?.line;
+    throw new Error(`${slot.label} holds ${what}: a tuple's slot holds one value, never a tuple${line ? ` (line ${line})` : ''}`);
+  });
+  // Each slot of a structuring: its value, and how it's named. A sole positional one is the
+  // whole, not a slot.
+  const slots = (entries) => {
+    const live = entries.filter(x => !x.spread);
+    if (live.length === 1 && live[0].positional && entries.length === 1) return;
+    let at = 0;
+    for (const x of live) {
+      const label = x.positional ? `Slot ${++at}` : `Slot '${x.key}'`;
+      refuse({ label, loc: x.loc }, x.expr);
+    }
+  };
+  // A field or an arg written `k: v` (a `key`, its `value` or `expr`), `:k` (a name read), or
+  // positional.
+  const entry = (f) => ({
+    positional: f.positional === true || (f.positional === undefined && f.key === undefined && f.sigil === undefined),
+    key: f.key ?? f.name ?? f.sigil,
+    expr: f.expr ?? f.value ?? (f.binding ? { type: 'Identifier', name: f.name, binding: f.binding, loc: f.loc } : undefined),
+    spread: !!f.spread,
+    loc: f.loc,
+  });
+  const ofFields = (fields) => (fields || []).map(entry);
+  const ofArgs = (args) => (args || []).flatMap(a => (a?.type === 'NamedArgsBag'
+    ? Object.entries(a.fields || {}).map(([key, expr]) => ({ positional: false, key, expr, loc: expr?.loc }))
+    : a && typeof a === 'object' && !a.type ? [entry(a)]
+      : [{ positional: true, expr: a, spread: a?.type === 'SpreadExpr', loc: a?.loc }]));
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    const outer = near;
+    if (n.loc?.line) near = n.loc;
+    if (n.type === 'Reply' || n.type === 'Return') slots(ofFields(n.fields));
+    if (MADE.has(n.type)) slots(ofArgs(n.args));
+    if (n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr' || n.type === 'TypeConstruction' || n.type === 'SuperInit') slots(ofArgs(n.args));
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && v && typeof v === 'object') walk(v);
+    near = outer;
+  };
+  for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
+}
+
 // A tuple given as an arg spreads into the call's args by standing there (notes/tuple-is-no-type-2026-12-23.md):
 // `f(t)`, `t` holding `(1, k: "a")`, is `f(t[0], k: t["k"])`, each slot read typed as it is.
 function spreadTupleArgs(ast) {
@@ -1473,6 +1550,7 @@ function validateProgram(ast, options = {}) {
   typeFileActorBindings(ast);
   const untyped = typeProgram(ast, remotesParsed, options.remotes);
   retypeFnValues();
+  refuseTupleSlots(ast);
   spreadTupleArgs(ast);
   checkConditions(ast);
 
@@ -2234,70 +2312,74 @@ function literalShape(e) {
 // map's or a reduce's function's value: one call alone as the reply is that call's reply,
 // forwarded), a reply's value has a type, a destructure's name has its slot's
 // (notes/every-name-is-typed-2026-12-08.md, notes/untyped-binds-take-their-value-s-type-2026-12-02.md).
-function checkTypedValues(ast) {
-  const isCall = (v) => v?.type === 'FunctionCallExpr' || v?.type === 'DotCallExpr';
-  const label = (v) => (v.type === 'DotCallExpr' ? `${v.object?.name ?? '…'}.${v.method}()` : `${v.callee?.name ?? '…'}()`);
-  // A call's reply, each of its shapes as slots; none known, null.
-  const replySlots = (v) => (v.ty === undefined ? null
-    : replyShapes(isUnion(v.ty) || isShape(v.ty) ? v.ty : [v.ty]).map(sh => entrySlots(isShape(sh) ? sh : [sh])));
-  // The function a call's callee names: one of this file's, a lambda bound here, or one a
-  // reference bound here names (`g = &f`).
-  const calleeFn = (v, depth = 0) => {
-    const d = v?.type === 'FunctionCallExpr' || v?.type === 'FnRef' ? (v.callee ?? v)?.binding?.decl : null;
-    if (d?.type === 'FunctionDecl') return d;
-    if (d?.type === 'Assign' && d.value?.type === 'Function') return d.value;
-    if (undeclaredBind(d) && d.value?.type === 'FnRef' && depth < 8) return calleeFn(d.value, depth + 1);
-    return null;
+// A call, as a value where one value is taken: its reply's several values aren't one
+// (checkTypedValues, refuseTupleSlots).
+const isCall = (v) => v?.type === 'FunctionCallExpr' || v?.type === 'DotCallExpr';
+const callLabel = (v) => (v.type === 'DotCallExpr' ? `${v.object?.name ?? '…'}.${v.method}()` : `${v.callee?.name ?? '…'}()`);
+// A call's reply, each of its shapes as slots; none known, null.
+const replySlots = (v) => (v.ty === undefined ? null
+  : replyShapes(isUnion(v.ty) || isShape(v.ty) ? v.ty : [v.ty]).map(sh => entrySlots(isShape(sh) ? sh : [sh])));
+// The function a call's callee names: one of this file's, a lambda bound here, or one a
+// reference bound here names (`g = &f`).
+const calleeFn = (v, depth = 0) => {
+  const d = v?.type === 'FunctionCallExpr' || v?.type === 'FnRef' ? (v.callee ?? v)?.binding?.decl : null;
+  if (d?.type === 'FunctionDecl') return d;
+  if (d?.type === 'Assign' && d.value?.type === 'Function') return d.value;
+  if (undeclaredBind(d) && d.value?.type === 'FnRef' && depth < 8) return calleeFn(d.value, depth + 1);
+  return null;
+};
+// The values a function gives: its expression, its body's last line, each reply of one value
+// (not a lambda's in it).
+const givenValues = (fn) => {
+  if (fn.expr) return [fn.expr];
+  const out = [];
+  const tail = bodyValue(fn.body || []);
+  if (tail?.expr) out.push(tail.expr);
+  const walkReturns = (x) => {
+    if (!x || typeof x !== 'object' || x.type === 'Function') return;
+    if (Array.isArray(x)) { x.forEach(walkReturns); return; }
+    // A name replied alone (`return ys`) is its read.
+    const f = (x.type === 'Return' || x.type === 'Reply') && x.fields?.length === 1 && x.fields[0].positional !== false ? x.fields[0] : null;
+    if (f?.expr) out.push(f.expr);
+    else if (f?.binding) out.push({ type: 'Identifier', name: f.name, binding: f.binding });
+    for (const [k, v] of Object.entries(x)) if (k !== 'loc' && v && typeof v === 'object') walkReturns(v);
   };
-  // A function of this file's, a lambda or a name of a function type: what it replies is its own.
-  // A send's or a dependency's is only as its document says, so only two values or more there
-  // are several.
-  const own = (v) => v.type === 'FunctionCallExpr' && (!!calleeFn(v) || isFn(slotTy(v.callee?.binding?.decl)));
-  const notOne = (sh) => sh.length !== 1 || sh[0].name !== null;
-  // One whose every value is a tuple made (\`(x, y)\`), a name bound to one, or its rest read whole
-  // (\`(...ys) -> ys\`), gives one value, that tuple.
-  const MADE = new Set(['ObjectConstructor', 'ObjectLiteral']);
-  const made = (x) => MADE.has(x?.type) || ((x?.type === 'Identifier' || x?.type === 'RefRead') && MADE.has(x.binding?.decl?.value?.type));
-  const madeTuple = (v) => { const fn = calleeFn(v); const vs = fn ? givenValues(fn) : []; return vs.length > 0 && vs.every(made); };
-  const several = (v) => isCall(v) && v.attestedAsEnc === undefined && !madeTuple(v)
-    && !!replySlots(v)?.some(sh => (own(v) ? notOne(sh) : sh.filter(sl => sl.name === null).length > 1));
-  // The values a value is, where it stands: an \`if\`'s each branch's, as a call's reply is one
-  // of them.
-  const leaves = (v) => (v?.type === 'ParenExpr' ? leaves(v.expr)
-    : v?.type === 'IfExpr' && !v.boolOp ? [v.then, v.else].flatMap(br => (br?.type === 'IfExpr' ? leaves(br)
-      : [br?.expr ?? (br?.body?.at(-1)?.type === 'ImplicitReturn' ? br.body.at(-1).expr : undefined)]))
+  walkReturns(fn.body);
+  return out;
+};
+// A function of this file's, a lambda or a name of a function type: what it replies is its own.
+// A send's or a dependency's is only as its document says, so only two values or more there
+// are several.
+const ownCall = (v) => v.type === 'FunctionCallExpr' && (!!calleeFn(v) || isFn(slotTy(v.callee?.binding?.decl)));
+const notOne = (sh) => sh.length !== 1 || sh[0].name !== null;
+// One whose every value is a tuple made (`(x, y)`), a name bound to one, or its rest read whole
+// (`(...ys) -> ys`), gives one value, that tuple.
+const MADE_TUPLE = new Set(['ObjectConstructor', 'ObjectLiteral']);
+const madeOne = (x) => MADE_TUPLE.has(x?.type) || ((x?.type === 'Identifier' || x?.type === 'RefRead') && MADE_TUPLE.has(x.binding?.decl?.value?.type));
+const madeTuple = (v) => { const fn = calleeFn(v); const vs = fn ? givenValues(fn) : []; return vs.length > 0 && vs.every(madeOne); };
+const severalValues = (v) => isCall(v) && v.attestedAsEnc === undefined && !madeTuple(v)
+  && !!replySlots(v)?.some(sh => (ownCall(v) ? notOne(sh) : sh.filter(sl => sl.name === null).length > 1));
+// The values a value is, where it stands: an `if`'s each branch's, a `??`'s each side's, as a
+// call's reply is one of them.
+const valueLeaves = (v) => (v?.type === 'ParenExpr' ? valueLeaves(v.expr)
+  : v?.type === 'BinaryExpr' && v.op === '??' ? [v.left, v.right].flatMap(valueLeaves)
+    : v?.type === 'IfExpr' && !v.boolOp ? [v.then, v.else].flatMap(br => (br?.type === 'IfExpr' ? valueLeaves(br)
+      : [br?.expr ?? (br?.body?.at(-1)?.type === 'ImplicitReturn' ? br.body.at(-1).expr : undefined)].flatMap(valueLeaves)))
       : [v]);
-  const oneValue = (v) => {
-    const leaf = leaves(v);
-    if (leaf.length > 1 || leaf[0] !== v) { leaf.forEach(oneValue); return; }
-    if (!several(v)) return;
-    const shapes = replySlots(v);
-    // Positional values are counted: it's their number, not their types, that one place can't take.
-    // A reply with a name in it is shown as it is.
-    const gives = shapes.every(sh => sh.every(sl => sl.name === null))
-      ? `${[...new Set(shapes.map(sh => sh.length))].join(' or ')} values`
-      : shapes.map(sh => (sh.length ? sh.map(sl => (sl.name === null ? shown(sl.typeEnc) : `${sl.name}: ${shown(sl.typeEnc)}`)).join(', ') : 'nothing')).join(' or ');
-    throw new Error(`'${label(v)}' replies ${gives}, and this takes one value`);
-  };
-  // The values a function gives: its expression, its body's last line, each reply of one value
-  // (not a lambda's in it).
-  const givenValues = (fn) => {
-    if (fn.expr) return [fn.expr];
-    const out = [];
-    const tail = bodyValue(fn.body || []);
-    if (tail?.expr) out.push(tail.expr);
-    const walkReturns = (x) => {
-      if (!x || typeof x !== 'object' || x.type === 'Function') return;
-      if (Array.isArray(x)) { x.forEach(walkReturns); return; }
-      // A name replied alone (\`return ys\`) is its read.
-      const f = (x.type === 'Return' || x.type === 'Reply') && x.fields?.length === 1 && x.fields[0].positional !== false ? x.fields[0] : null;
-      if (f?.expr) out.push(f.expr);
-      else if (f?.binding) out.push({ type: 'Identifier', name: f.name, binding: f.binding });
-      for (const [k, v] of Object.entries(x)) if (k !== 'loc' && v && typeof v === 'object') walkReturns(v);
-    };
-    walkReturns(fn.body);
-    return out;
-  };
+// A call of several values, refused where one value is taken; the line, where known.
+function refuseSeveral(v, at = v?.loc) {
+  if (!severalValues(v)) return;
+  const shapes = replySlots(v);
+  // Positional values are counted: it's their number, not their types, that one place can't take.
+  // A reply with a name in it is shown as it is.
+  const gives = shapes.every(sh => sh.every(sl => sl.name === null))
+    ? `${[...new Set(shapes.map(sh => sh.length))].join(' or ')} values`
+    : shapes.map(sh => (sh.length ? sh.map(sl => (sl.name === null ? shown(sl.typeEnc) : `${sl.name}: ${shown(sl.typeEnc)}`)).join(', ') : 'nothing')).join(' or ');
+  throw new Error(`'${callLabel(v)}' replies ${gives}, and this takes one value${at?.line ? ` (line ${at.line})` : ''}`);
+}
+
+function checkTypedValues(ast) {
+  const oneValue = (v) => valueLeaves(v).forEach(leaf => refuseSeveral(leaf));
   // A value nothing types (notes/untyped-binds-take-their-value-s-type-2026-12-02.md): none found,
   // arithmetic on an `Anything`, a call of a `Function` of no signature, a call whose reply is such
   // a value and declares no type.
@@ -2368,7 +2450,7 @@ function checkTypedValues(ast) {
       const t = it.declares ? it.declares.ty : it.binding?.ty;
       if (!none && t !== undefined) { typeSlot(it, t); continue; }
       if (s.type === 'ListDestructure') throw new Error(`'${name}' needs a type: nothing gives the List's elements one. Write it: '${name} T'`);
-      if (positional && it.positional && it.idx >= positional.length) throw new Error(`Arity mismatch: '${label(src)}' returns ${positional.length} positional values, and this destructure takes ${takes}`);
+      if (positional && it.positional && it.idx >= positional.length) throw new Error(`Arity mismatch: '${callLabel(src)}' returns ${positional.length} positional values, and this destructure takes ${takes}`);
       if (it.rest) continue;
       throw new Error(`'${name}' needs a type: nothing gives its slot one. Write it: '${name} T'`);
     }
@@ -2379,7 +2461,7 @@ function checkTypedValues(ast) {
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
     // A bind of no type written.
     // Of a bind's values (an \`if\`'s branches each), a call's that isn't one value.
-    const notOneCall = undeclaredBind(n) ? leaves(n.value).find(x => isCall(x) && !noType(x) && !madeTuple(x) && !!replySlots(x)?.some(notOne)) : undefined;
+    const notOneCall = undeclaredBind(n) ? valueLeaves(n.value).find(x => isCall(x) && !noType(x) && !madeTuple(x) && !!replySlots(x)?.some(notOne)) : undefined;
     if (undeclaredBind(n) && typeof n.name === 'string' && n.declares && n.value && (noType(n.value) || notOneCall)) {
       // A call of several positional values: refused by its count. A bind takes one value; the
       // values are taken apart (notes/a-tuple-shape-types-only-a-function-2026-12-16.md).
@@ -2389,7 +2471,7 @@ function checkTypedValues(ast) {
         const kinds = [...new Set(counts)];
         const take = kinds.length > 1 ? "Take the first: 'a, ... = …'"
           : `Take them apart: '${Array.from({ length: kinds[0] }, (_, i) => String.fromCharCode(97 + i)).join(', ')} = …'`;
-        throw new Error(`'${label(notOneCall)}' replies ${kinds.join(' or ')} values, and a bind takes one. ${take}`);
+        throw new Error(`'${callLabel(notOneCall)}' replies ${kinds.join(' or ')} values, and a bind takes one. ${take}`);
       }
       throw new Error(`'${n.name}' needs a type: nothing gives its value one. Write it: '${n.name} T = …'`);
     }
