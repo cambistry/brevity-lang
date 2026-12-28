@@ -98,6 +98,9 @@ their `ty`. "=" is the reply js gives on the branch.
 | instance call, `&double`, a Blob | fn sig, `Blob` | = | = | = | = | = |
 | instance call, a lambda to `Anything` | Text (escaped) | fn sig | Text (escaped) | fn sig | Text (escaped) | fn sig |
 | a capturing lambda to `Anything`, replied; called back through `as` | Text (escaped); error | fn sig; `7` | fn sig; `7` | = | Text (escaped); `7` | fn sig; `7` |
+| a class's call to the file's `take`, `&double` (send-back) | error | = (filed) | fn sig | = | fn sig | fn sig |
+| a class's call to the file's `take`, a lambda, positional and named | Text (escaped) | fn sig | fn sig | = | Text (escaped) | fn sig |
+| a class's call to the file's `take`, a Blob | `Blob` | = | = | = | = | = |
 | forward of `both(a)`, `a Anything` | `['Text','Integer']` | = | = | = | = | = |
 | lambda value replying `a Anything` | `Integer` | = | = | = | = | = |
 | guard and tail of `a Anything` | `Text`, `Integer` | = | = | = | = | = |
@@ -147,3 +150,20 @@ Before readying again:
    Blob.
 3. js's error on `@fnOut`: fix it, or file it if it isn't this rule.
 4. Add the rows to the `### Probed` table.
+
+## Answered (2026-12-28)
+
+1. src/slot_tags.js: a call sent to an enclosing actor (`to.owner`) finds its declaration in that
+   actor, and a `FnRef` arg resolves to the function the calling actor reaches by that name, its
+   own or the innermost enclosing actor's (`fnReach`, src/outer_reads.js `enclosingChain`). js's
+   outward call holds its function-value args as the tree says (`jsLambdaArg`, `jsHeldBag`).
+2. Tests: a class's outward calls, a lambda positional and named and a Blob, on every target
+   (`__tests__/values/values_describe_themselves.test.js`), and its `argHeld` in `front`
+   (`values/slot_tags.front.test.js`).
+3. js's error on `@fnOut` isn't this rule: an enclosing actor's function as a value from a class
+   has no value on js, bound to a local too (`f = &double`), and erlang and rust address it as the
+   class's (`#<:~B:1:~double>`), so a call of it back fails on every target. On `main` too. Filed:
+   `an-enclosing-actor-s-function-as-a-value-in-a-class-is-addressed-as-the-class-s`
+   (Exterminate). `&double` there is out of the runtime test until that lands: it would assert
+   the wrong address.
+4. The rows are in the `### Probed` table.
