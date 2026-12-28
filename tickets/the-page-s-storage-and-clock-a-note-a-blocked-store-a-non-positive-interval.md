@@ -8,7 +8,8 @@ added `use Storage` and `use Clock` as browser host services (src/codegen/browse
 dom_documents.js).
 
 1. **A note.** No note records the two services, as `notes/http-is-a-host-service-2026-12-27.md`
-   does HTTP: `Storage.get(key)` (Text or null), `Storage.put!(key, text)` (`{ put!: full }`),
+   does HTTP: `Storage.get(key)` (Text or null), `Storage.put!(key, text)` (`{ put!: full }`), `Storage.remove!(key)` (from
+   `the-brevity-board-s-copy-outgrows-localstorage`),
    `Clock.every(seconds:, immediate:)` as a subscription ended by `$unsub`; the page's alone, not
    wire's (its host has File).
 2. **A blocked store.** `put!` catches `setItem`'s throw; `get` doesn't. Where storage is blocked,
