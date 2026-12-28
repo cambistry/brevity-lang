@@ -84,6 +84,9 @@ export const jsDocument = {
   },
 };
 
+// HTTP, the host's, as wire serves it too (src/http_document.js).
+export { httpDocument } from '../../http_document.js';
+
 export const documentDocument = {
   ':document': {
     public: { $new: [{ re: [':document'], writes: false }] },

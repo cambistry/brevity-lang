@@ -248,17 +248,25 @@ export async function loadTestPage(html, opts = {}) {
 
   const handlers = new Map();
 
+  // What reached the test's addresses since the last drain, to their handlers.
+  const drain = async () => {
+    if (handlers.size === 0) return;
+    const ids = [...handlers.keys()];
+    const drained = await page.evaluate(
+      is => globalThis.__bv_test__.drainAll(is),
+      ids,
+    );
+    for (const id of ids) for (const m of drained[id]) handlers.get(id)(m);
+  };
+
   const wrapper = {
     async send(msg) {
       await page.evaluate(m => globalThis.__bv_test__.send(m), msg);
-      if (handlers.size === 0) return;
-      const ids = [...handlers.keys()];
-      const drained = await page.evaluate(
-        is => globalThis.__bv_test__.drainAll(is),
-        ids,
-      );
-      for (const id of ids) for (const m of drained[id]) handlers.get(id)(m);
+      await drain();
     },
+    // A reply that comes later than a send's two ticks (a read over the network): wait for it,
+    // then drain.
+    drain,
     async register(id, handler) {
       handlers.set(id, handler);
       await page.evaluate(i => globalThis.__bv_test__.register(i), id);

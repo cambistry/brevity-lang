@@ -1,0 +1,16 @@
+use HTTP
+
+@read = (url Text) -> {
+  t Text = HTTP.get(url)
+  return t
+}
+
+@whole = (url Text) -> HTTP.get(url)
+
+@both = (a Text, b Text) -> {
+  x Text = HTTP.get(a)
+  y Text = HTTP.get(b)
+  return "#{x}+#{y}"
+}
+
+@size = (url Text) -> Text.size(HTTP.get(url))

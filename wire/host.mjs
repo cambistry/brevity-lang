@@ -23,6 +23,7 @@ import { _bv_malformed, _bv_message_map, _bv_op_in, _bv_op_out } from '../src/co
 import { document as FILE_DOCUMENT, createFiles } from './file.mjs';
 import { document as DIR_DOCUMENT, createDirs } from './dir.mjs';
 import { document as COMMAND_DOCUMENT, createCommand } from './command.mjs';
+import { document as HTTP_DOCUMENT, createHttp } from './http.mjs';
 import { compileBeams, erlangVm } from './erlang.mjs';
 import { compileBinaries, rustActorOf } from './rust.mjs';
 import { KEPT, fetchKept, isBuilt, keep, keyOf, toolchainOf } from './kept_builds.mjs';
@@ -42,7 +43,7 @@ const isFilePath = (p) => p.startsWith('./') || p.startsWith('../') || p.startsW
 // The services wire provides itself, as a browser provides `HTML`: by a bare name, to a
 // program (`use File`) and to an actor beside it (a message to `File`) alike
 // (notes/file-and-dir-are-host-services-2026-11-29.md).
-const HOST_SERVICES = { File: FILE_DOCUMENT, Dir: DIR_DOCUMENT, Command: COMMAND_DOCUMENT };
+const HOST_SERVICES = { File: FILE_DOCUMENT, Dir: DIR_DOCUMENT, Command: COMMAND_DOCUMENT, HTTP: HTTP_DOCUMENT };
 
 // The one actor a path names. With a language wire loads as its extension (`./factory.bv`),
 // that file exactly, beside any other language's of the same name. Without one (`./factory`),
@@ -280,11 +281,11 @@ export function recordFault(path, { actor = null, op = null, message = null, err
 // here goes to `external`, a call with its sender's address as `fr`. `process`, `timers` and `spawn` (Node's spawnSync) are what the
 // actors see as the process, its timers and its way to run a command (the real ones, or
 // stand-ins in tests); `args`, the arguments of its command line, and `cwd`, the folder it was run
-// from, which `Command` answers. `faults`, a log the app names
+// from, which `Command` answers; `fetch`, the way `HTTP` reads a URL. `faults`, a log the app names
 // (`wire run --faults <path>`): each fault an actor hands the host is appended to it. `trace`,
 // for measuring (kanban/profile-bv.mjs): its `message(fromFile, msg)` hears each message as
 // it's routed, and its `read(path)` each file File reads from disk.
-export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], cwd = globalThis.process.cwd(), external = () => {}, faults = null, trace = null, target = 'js' } = {}) {
+export async function start(apps, { process: proc = globalThis.process, timers = REAL_TIMERS, spawn = spawnSync, args = [], cwd = globalThis.process.cwd(), fetch = globalThis.fetch, external = () => {}, faults = null, trace = null, target = 'js' } = {}) {
   // Every actor the apps use, by file: how to make it. Built at launch, made on demand.
   const known = new Map();    // file → { app, dir, load: () => Promise<Actor> }
   // The actors that exist, by file. `ready` settles once its body has run.
@@ -317,8 +318,10 @@ export async function start(apps, { process: proc = globalThis.process, timers =
     cwd,
     programOf: (file) => actors.get(file)?.app.path ?? '',
   });
+  // Its HTTP: a URL read, its body replied once it's answered.
+  const http = createHttp({ post: (msg) => route('HTTP', msg), fetch });
   // The host's services, by the name a program uses (HOST_SERVICES).
-  const services = { File: files, Dir: dirs, Command: command };
+  const services = { File: files, Dir: dirs, Command: command, HTTP: http };
   // A sender's \`fr\` names a scope of its own (\`:g\`, \`:Box:1:get\`) relative to it: on the
   // way out it goes under the sender's file, so a reply to it comes back there.
   const fromOf = (fromFile, msg) => {

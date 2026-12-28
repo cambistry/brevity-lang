@@ -8,8 +8,8 @@
  * start() — compiles, instantiates, and wires up live actors
  */
 
-import { domDocument, documentDocument, jsDocument } from './dom_documents.js';
-import { _bv_text_map, _bv_text_unesc, _bv_args_of, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_list_tags, _bv_list_one, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
+import { domDocument, documentDocument, jsDocument, httpDocument } from './dom_documents.js';
+import { _bv_text_map, _bv_text_esc, _bv_text_unesc, _bv_args_of, _bv_re_of, _bv_lone_tag, _bv_arg_tags, _bv_malformed, _bv_plain, _bv_op_tys, _bv_from_wire, _bv_items, _bv_is_list_tag, _bv_list_tag, _bv_list_tags, _bv_list_one, _bv_op_in, _bv_op_out } from '../javascript/runtime/wire.js';
 import { _addr_split as split, _addr_join as join, _addr_quote as quote, _addr_is_relative as isRelative, _addr_resolve as resolve, _addr_map_bracketed as mapBracketed, _addr_unbracket as unbracket, _addr_bad_address as badAddress } from '../wire_tokens.js';
 
 const documentDI = 'use document\n';
@@ -63,7 +63,7 @@ export async function boot(document, { extract, compile, compileOptions = {}, im
 }
 
 // The host's service documents.
-export { domDocument, documentDocument, jsDocument };
+export { domDocument, documentDocument, jsDocument, httpDocument };
 
 // Accessor type maps — mirror of the HTML document's ops (dom_documents.js). Each
 // accessor name maps to its declared return-type family, used by the
@@ -231,6 +231,7 @@ export async function start(document, { extract, compile, compileOptions = {}, f
       { path: 'document', service: documentDocument },
       { path: 'HTML', service: domDocument },
       { path: 'JS', service: jsDocument },
+      { path: 'HTTP', service: httpDocument },
     ],
   };
   const classes = await boot(document, { extract, compile, compileOptions: browserOptions, implicitDI: true, fetch });
@@ -1535,6 +1536,23 @@ export async function start(document, { extract, compile, compileOptions = {}, f
     } catch {
       Promise.resolve().then(() => route({ id, ex: { eval: 'error' }, fr: 'JS', to: from }));
     }
+  });
+
+  // HTTP's `get`: the URL read, its body replied as Text once it's answered, escaped as a Text on
+  // the wire is (_bv_text_esc); a status not 2xx, or no response, an `ex` (`{ get: 'status 404' }`,
+  // `{ get: 'failed' }`). Many are in flight at once, each replying as it's answered.
+  addresses.set('HTTP', msg => {
+    const { id, op, fr: from } = msg;
+    const opName = typeof op === 'string' ? op : (Array.isArray(op) ? op[op.length - 1] : null);
+    const fail = (why) => route({ id, ex: { [opName]: why }, fr: 'HTTP', to: from });
+    if (opName !== 'get') { if (typeof opName === 'string') Promise.resolve().then(() => fail('unhandled')); return; }
+    // Its URL comes escaped, as any Text arg does (handleDomNew).
+    const url = extractSingle(argsOf(op, msg.ty), 'url');
+    if (typeof url !== 'string') { Promise.resolve().then(() => fail('no url')); return; }
+    fetch(_bv_text_unesc(url)).then(
+      (res) => (res.ok ? res.text().then((text) => route({ id, re: _bv_text_esc(text), ty: 'Text', fr: 'HTTP', to: from })) : fail(`status ${res.status}`)),
+      () => fail('failed'),
+    ).catch(() => fail('failed'));
   });
 
   addresses.set('document', msg => {

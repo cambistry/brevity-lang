@@ -62,6 +62,8 @@ tickets[k].meta.status!("review")            \ a write on the version read, else
 
 An entry is read, written, sent a File call or subscribed to; it isn't held as a value.
 
+`HTTP` is wire's too, as it is a browser's: `use HTTP` and `HTTP.get(url)`, which replies the response's body as Text once it's answered; a status not 2xx is `ex: { get: 'status 404' }`, no response `ex: { get: 'failed' }`. Many reads are in flight at once, each answered as it comes. `start`'s `fetch` option is a stand-in for tests (`wire/http.mjs`, `notes/http-is-a-host-service-2026-12-27.md`).
+
 ## Targets
 
 `--target` names the language every `.bv` actor of the app is built in: `js` (the default), `erlang` or `rust`.

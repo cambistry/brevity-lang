@@ -11,6 +11,7 @@ LLM orientation: these tests cover the browser host/runtime behavior. They are n
 - Nested templates.
 - XML/text interpolation in browser-hosted output.
 - `use JS::eval` as the grant for running JavaScript (`document` has no eval).
+- `use HTTP`, the browser's service for reading a URL: `HTTP.get(url)` replies the body, later.
 - The global address boundary and the page router's bare `to`/`fr`/`ty` fields.
 
 ## Test Files
@@ -22,6 +23,7 @@ Also tested here, each file by its first `describe`:
 - [`closure_child.dom.test.js`](closure_child.dom.test.js): template emission — structured children wire shape
 - [`dom_subscribes_to_children.dom.test.js`](dom_subscribes_to_children.dom.test.js): HTML element — subscribes to address tokens in :children
 - [`factory_end_to_end.dom.test.js`](factory_end_to_end.dom.test.js): factory end-to-end
+- [`http.dom.test.js`](http.dom.test.js): browser HTTP — get
 - [`js_eval.dom.test.js`](js_eval.dom.test.js): browser inline script — JS eval
 - [`nested_template.dom.test.js`](nested_template.dom.test.js): nested template — recursive HTML.X dispatch
 - [`script.dom.test.js`](script.dom.test.js): browser inline script — test.get
