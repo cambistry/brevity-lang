@@ -14,7 +14,9 @@ It is now any expression: `(b Integer = 1 + 2)`, `(end Integer = start + 10)`.
 - **Order.** Every supplied arg is bound first. Then the defaults of omitted
   args run in dependency order: a default naming another defaulted param runs
   after that param's default. A cycle (`(a Integer = b, b Integer = a)`) is a
-  compile error.
+  compile error. So is a default naming its own param, `(n Integer = n)`, even where
+  the file or the class has a cell `n`: inside the list the name is the param's
+  (2026-12-28).
 - **Type.** A literal default still gives an untyped param its type
   (`b = 3` is `b Integer`). Any other default needs the type written:
   `b = 1 + 2` is an error; `b Integer = 1 + 2` is fine.
