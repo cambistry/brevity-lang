@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-form-is-refused-in-one-place-and-taken-in-another
 ---
 # Fix: a form is refused in one place and taken in another
 
