@@ -614,3 +614,36 @@ Before readying again:
 3. Probe each form in a class's function before readying.
 
 Not checked in this review: the deferred path, overloaded functions, a call to another file.
+
+## Answered (2026-12-29)
+
+1. **The hang wasn't the forward's.** A one-value lambda hangs the same way on `main` (65bd5e8d3):
+   `run1((b Integer) -> one(b), 3)` from a class's function, `one` the file's. The file's actor,
+   calling the lambda back in the class (`bv_rooted_send_`), waits in `bv_up_await_`, which answered
+   a call of its function only by root path; the lambda's call of `st` (or `one`) came by its op
+   (`outer_self_send`), so neither replied. The wait answers any call of one of its functions
+   (src/codegen/erlang/preambles.js `bv_up_await_`), as the class's own wait does. With the class's
+   own function or an instance's in the lambda, the forms replied on every target already.
+2. **Test,** on every target: `__tests__/classes/lambda_to_outer_function.test.js`, "a class's lambda
+   called back by its file's function, calling back out": one value from the file's function;
+   several forwarded, inline, bound, past a guard; the class's own call and an instance's.
+3. **Each form probed in a class's function** (the table below).
+
+### Probed (class's function)
+
+On `main` 65bd5e8d3 and the branch, by actor and messages; each from `@go = { k = K(); return ...k.<fn>() }`.
+"right" is `re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }]`; "no tag" is erlang's and rust's
+compile error on `main` (`run`'s `return ...f(a)`).
+
+| In a class's function, given to the file's `run` | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| inline `-> ...st(b)`; bound `{ return ...st(b) }`; bound, past a guard | `3` | no tag | no tag | right | right | right |
+| the class's own `-> ...pk(b)`, inline and bound, past a guard | `3` | no tag | no tag | right | right | right |
+| an instance's `-> ...c.p(b)`, `{ ...c.p(b) }` | right | no tag | no tag | right | right | right |
+| the lambda called in the class's function itself | right | no tag | no tag | right | right | right |
+| one value: `run1((b) -> one(b), 3)`, calling the file back | `4` | hangs | `4` | `4` | `4` | `4` |
+| one value: `run1((b) -> b + 1, 3)`, inline and bound | `4` | `4` | `4` | `4` | `4` | `4` |
+| a capturing lambda; a lambda given to `List.map` and to `run1`; a named arg | right | no tag | no tag | right | right | right |
+| `run(&st, 3)` | error | error | error | error | error | `re: []` (filed: `an-enclosing-actor-s-function-as-a-value-in-a-class-is-addressed-as-the-class-s`) |
+
+Not probed: the deferred path, overloaded functions, a call to another file.
