@@ -23,12 +23,15 @@ Why: a cell gets a setter (`set.c`, `set@c`) only when its type is one of `Integ
 and the `set@` synthesis beside `cellGetter`). A union of those, `Anything`, a term, a nullable
 get none, yet an OuterSet to one compiles.
 
-Expect: whatever isn't settable, a write to it is a compile error where it's written
-(memory/compiler.md, no silent acceptance), never a message no arm answers. A settable cell takes
-the write.
+## Decision
 
-Decide: which cells are settable, the user's: a union of value types is a value, as the setter's
-comment reasons for the base types.
+2026-12-29, the user: normal scope visibility. Code inside an actor, a class declared in it
+included, writes any of the actor's `*` cells, public or private, whatever the cell's type. Code
+outside it writes only its public (`@`) cells.
 
-Its test, with such a union settable: `__tests__/classes/outer_writes.test.js`, a step writing
+Expect: a write from inside scope reaches the cell, for a cell of every type (a union, `Anything`, a
+term, a nullable). A write the rule doesn't allow is a compile error where it's written
+(memory/compiler.md, no silent acceptance), never a message no arm answers.
+
+Its test: `__tests__/classes/outer_writes.test.js`, a step writing
 `either` from `W` and reading it back (`re: 'a', ty: 'Text'`), on every target.
