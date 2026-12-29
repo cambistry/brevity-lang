@@ -29,7 +29,18 @@ function namesIn(node, out = new Set()) {
 
 // The params in binding order: those without an expression default first, in
 // source order; then those with one, each after the params its default names.
+// `checkDefaultOrder` has refused a cycle: one met here is the front end's miss.
 export function orderParamsForDefaults(params) {
+  return paramOrder(params, (msg) => { throw new Error(`internal: ${msg}`); });
+}
+
+// A params list whose defaults name each other in a cycle, or a default naming its own
+// param, is refused: once, in the front end (src/validate.js).
+export function checkDefaultOrder(params) {
+  paramOrder(params, (msg) => { throw new Error(msg); });
+}
+
+function paramOrder(params, refuse) {
   const isLate = p => p.defaultValue && !isLiteralDefault(p.defaultValue);
   const early = params.filter(p => !isLate(p));
   const late = params.filter(isLate);
@@ -42,13 +53,13 @@ export function orderParamsForDefaults(params) {
     if (s === 'done') return;
     if (s === 'visiting') {
       const cycle = [...path.slice(path.indexOf(p.name)), p.name];
-      throw new Error(`Param defaults form a cycle: ${cycle.join(' → ')}`);
+      refuse(`Param defaults form a cycle: ${cycle.join(' → ')}`);
     }
     state.set(p.name, 'visiting');
     for (const n of namesIn(p.defaultValue)) {
       const dep = lateByName.get(n);
       if (dep && dep !== p) visit(dep, [...path, p.name]);
-      else if (dep === p) throw new Error(`Param '${p.name}' default names itself`);
+      else if (dep === p) refuse(`Param '${p.name}' default names itself`);
     }
     state.set(p.name, 'done');
     ordered.push(p);

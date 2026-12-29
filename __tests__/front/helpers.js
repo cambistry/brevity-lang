@@ -118,6 +118,9 @@ export function printContract(node) {
     // An \`if\` as a value: its type, and \`tuple\` when each branch's value is its whole reply.
     case 'IfExpr':
       return `if ${show(node.ty)}${node.tuple ? ' tuple' : ''}`;
+    // A declared actor as a value: its address.
+    case 'ActorValue':
+      return `actor ${node.declaredAddress}`;
     // A class: its cell's token, for a singleton's.
     case 'Actor':
       return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}`;

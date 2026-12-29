@@ -1,4 +1,4 @@
-import { selfAddress } from './codegen/wire_labels.js';
+import { selfAddress, actorAddress } from './codegen/wire_labels.js';
 import { declaredBind, undeclaredBind } from './ast.js';
 
 // An actor is a value: any declared actor (an actor with a `new`, a singleton, the
@@ -222,3 +222,21 @@ function rename(list, from, to) {
 
 const shownName = (name) => String(name).replace(/__pub$/, '').replace(/[!.]$/, '');
 const shown = (a) => shownName(a.sourceName ?? a.singletonOf ?? a.name).replace(/^@/, '');
+
+// Each declared actor's value, its whole address (`declaredAddress`): relative, from the actor that
+// declares it; else under the file's name, which the compile is given (`fileName`). With
+// none, it can't be written, and the program is refused.
+export function addressActorValues(ast, fileName) {
+  const seen = new Set();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'ActorValue') {
+      if (!n.relative && !fileName) throw new Error('A declared actor as a value outside the actor that declares it requires a fileName (e.g. compile(ast, { fileName: "./c" }))');
+      n.declaredAddress = actorAddress(fileName, n);
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast);
+}

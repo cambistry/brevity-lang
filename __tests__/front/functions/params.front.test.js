@@ -32,4 +32,28 @@ describe('function params — expression defaults', () => {
   it('a default whose type can\'t be inferred needs it written', () => {
     expect(() => compileTree('@f = (a Integer, b = a.x) -> { a }')).toThrow("Param 'b': its default's type can't be inferred — write 'b Type = …'");
   });
+
+  it('defaults that name each other are an error', () => {
+    expect(() => compileTree('@f = (a Integer = b, b Integer = a) -> { a + b }')).toThrow('Param defaults form a cycle: a → b → a');
+  });
+
+  it("a lambda's defaults that name each other are an error", () => {
+    expect(() => compileTree(`
+      @g = {
+        f = (a Integer = b, b Integer = a) -> a + b
+        return f()
+      }
+    `)).toThrow('Param defaults form a cycle: a → b → a');
+  });
+
+  it("a class's function's defaults that name each other are an error", () => {
+    expect(() => compileTree(`
+      C = () -> *{ @m = (a Integer = b + 1, b Integer = a) -> a }
+      @go = 1
+    `)).toThrow('Param defaults form a cycle: a → b → a');
+  });
+
+  it('a default naming its own param is an error', () => {
+    expect(() => compileTree('@h = (a Integer = a) -> a')).toThrow("Param 'a' default names itself");
+  });
 });

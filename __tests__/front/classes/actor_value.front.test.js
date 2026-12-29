@@ -1,6 +1,23 @@
-import { compileTree } from '../helpers.js';
+import { compileTree, functionIn, printContract } from '../helpers.js';
 
 describe('a declared actor as a value — errors', () => {
+  it('outside the actor that declares it, it needs a fileName', () => {
+    expect(() => compileTree(`
+      @N = actor {
+        new = () -> *{
+          @named = { return @N }
+        }
+      }
+    `)).toThrow('A declared actor as a value outside the actor that declares it requires a fileName');
+  });
+
+  it("a factory file's `class` needs a fileName", () => {
+    expect(() => compileTree(`
+      *() -->
+      @class = { class }
+    `)).toThrow('A declared actor as a value outside the actor that declares it requires a fileName');
+  });
+
   it('`k::x` on a param — `::` needs the actor written there', () => {
     expect(() => compileTree(`
       @N = actor {
@@ -57,5 +74,36 @@ describe('a declared actor as a value — errors', () => {
       echo = (c Class) -> c
       @go = { return 1 }
     `)).toThrow("'Class' is not a type");
+  });
+});
+
+// A declared actor's value is its address, written whole once (src/actor_values.js
+// addressActorValues): relative from the actor that declares it, else under the file's name.
+describe('a declared actor as a value — its address', () => {
+  const tree = compileTree(`
+    C = () -> *{ @x = { return 1 } }
+    @N = actor {
+      new = () -> *{
+        @named = { return @N }
+      }
+    }
+    @here = { return C }
+  `, { fileName: './c' });
+  const values = (fn, actor) => {
+    const out = [];
+    const seen = new Set();
+    const walk = (n) => {
+      if (!n || typeof n !== 'object' || seen.has(n)) return;
+      seen.add(n);
+      if (n.type === 'ActorValue') out.push(printContract(n));
+      for (const v of Object.values(n)) walk(v);
+    };
+    walk(functionIn(tree, fn, actor));
+    return out;
+  };
+
+  it('from the actor that declares it, relative; from another, under the file', () => {
+    expect(values('@here')).toEqual(['actor #<:~C>']);
+    expect(values('@named', tree.actors.find(a => a.functions?.some(f => f.name === '@named')).name)).toEqual(['actor #<./c:N>']);
   });
 });

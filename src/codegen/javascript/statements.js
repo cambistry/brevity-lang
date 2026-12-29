@@ -798,7 +798,6 @@ export function genLocals(ctx, body, declared) {
   const isActorCtorCall = (e) =>
     e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' &&
     (ctx.actorNames.has(e.callee.name) || e.callee.name === 'class');
-  const refVars = new Set();
   // A branch's statements are this body's too: a child made in one is a child.
   const allStatements = [];
   const collect = (list) => {
@@ -815,11 +814,7 @@ export function genLocals(ctx, body, declared) {
   };
   collect(body);
   for (const s of allStatements) {
-    if (s.type === 'RefDecl') {
-      refVars.add(s.name);
-      if (isActorCtorCall(s.value))
-        ctx.childActorVars.set(s.name, true);
-    }
+    if (s.type === 'RefDecl' && isActorCtorCall(s.value)) ctx.childActorVars.set(s.name, true);
     if (s.type === 'Assign' && isActorCtorCall(s.value))
       ctx.childActorVars.set(s.name, false);
     // A declared bind whose type is an actor class binds an actor
@@ -854,9 +849,6 @@ export function genLocals(ctx, body, declared) {
       const resolved = ctx.ssaScope?.get(s.name) || jsIdent(s.name);
       if (ctx.stateVarNames.has(s.name)) {
         return `\n        this.#${stateKey(s.name)} = ${genSetValue(ctx, s)};`;
-      }
-      if (!refVars.has(s.name)) {
-        throw new Error(`Cannot set '${s.name}' — only 'ref' variables and actor references support '<-'`);
       }
       return `\n        ${resolved}.value = ${genSetValue(ctx, s)};`;
     }

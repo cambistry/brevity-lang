@@ -1902,7 +1902,9 @@ function genRustActorSet(s, typeEnv, sCtx) {
   }
   const isFlatChild = sCtx?.childActorRefs?.has(s.name);
   const isInstance = !!spawnedClassOf({ type: 'Identifier', name: s.name, binding: s.binding }) && spawnedClassOf({ type: 'Identifier', name: s.name, binding: s.binding }) !== '__self__';
-  if (!isFlatChild && !isInstance && !s.className) throw new Error(`Cannot set '${s.name}': it doesn't name an actor`);
+  // A held actor whose class this code doesn't know (a file's, `b = Store(0)`) has no dispatch
+  // here (rust-a-set-of-several-values-on-a-file-s-held-actor-has-no-dispatch).
+  if (!isFlatChild && !isInstance && !s.className) throw new Error(`internal: rust has no dispatch for a set on '${s.name}'`);
   const wireOp = s.updateOp === '<|' ? '$update' : '$set';
   const held = () => genRustExpr({ type: G.ctx.refNames?.has(s.name) || G.ctx.stateVarNames.has(s.name) ? 'RefRead' : 'Identifier', name: s.name }, typeEnv);
   // Its args as a call's message holds them, tagged (bv_call_in).
@@ -2213,9 +2215,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
       const kk = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;
       lines.push(`${I}${storeInsert(rsStore(s.name), kk, pv)}`);
     } else if (s.type === 'SetStatement') {
-      if (!G.ctx.stateVarNames.has(s.name) && !G.ctx.refNames?.has(s.name)) {
-        throw new Error(`Cannot set '${s.name}' — only 'ref' variables and actor references support '<-'`);
-      } else if (s.value?.type === 'Function') {
+      if (s.value?.type === 'Function') {
         // A lambda written into a cell is a value: its address, answered by its arm, what it
         // captures stored first (\`h <- () -> n + 3\` captures \`n\`).
         const kk = G.ctx.stateVarNames.has(s.name) ? stateKey(s.name) : s.name;

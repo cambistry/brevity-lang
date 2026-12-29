@@ -11,6 +11,8 @@ export const CONTRACT = {
   // A binding: its type; what declares it (src/names.js Binding): a bind's value, a header's
   // dependency, a param (`byParam`), a lambda's param.
   Binding: { ty: 'bind.front.test.js', value: 'binding.front.test.js', dependency: 'binding.front.test.js', byParam: 'binding.front.test.js', lambdaParam: 'binding.front.test.js' },
+  // A declared actor as a value: its whole address (src/actor_values.js addressActorValues).
+  ActorValue: { declaredAddress: 'classes/actor_value.front.test.js' },
   // A singleton's class: its cell's token, the class's place in an address.
   Actor: { cellToken: 'addresses/fn_arms.front.test.js' },
   // A function value written in the program: its address, relative to the actor whose code holds

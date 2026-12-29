@@ -11,7 +11,7 @@ import { domNewTy } from '../dom_new_ty.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { nameCounter } from '../../name_counters.js';
 import { fnAddressOf, fnValueTy } from '../fn_signature.js';
-import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
+import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
 import { isFn, fnReply, members, isList, listElement, isMap } from '../../type_enc.js';
 import { typeText, typeTag, classNameOf, leadsWithList, classOfNullable, ownClassNamed, knownTy } from '../enc_names.js';
@@ -1240,7 +1240,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
   // A child of ours (a pid) is named by us (bv_wire_own_); any other actor value is its address.
   if (expr.type === 'EntryAddress') return `iolist_to_binary([<<"#<">>, bv_to_addr_(bv_wire_own_(${genExpr(ctx, { type: 'Identifier', name: expr.object }, typeEnv, sCtx)})), <<":">>, bv_entry_token_(${genExpr(ctx, expr.key, typeEnv, sCtx)}), <<">">>])`;
   if (expr.type === 'CellAddress') return erlString(`#<:${wireLabel(expr.name)}>`);
-  if (expr.type === 'ActorValue') return erlString(actorAddress(ctx.fileName, expr));
+  if (expr.type === 'ActorValue') return erlString(expr.declaredAddress);
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return erlRootedFn(ctx, valueAddressOf(expr, expr.address));
   throw new Error(`Unsupported Erlang expression: ${expr.type}`);

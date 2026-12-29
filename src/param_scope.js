@@ -1,11 +1,9 @@
 // A function param may reuse a name from the file or class. Every target looks up
 // file and class names before locals, so the param gets a name of its own here,
 // and its wire key stays what the source says. Inside the function the name means
-// the param, so `k <- v` only works if the param is a ref.
+// the param, so `k <- v` sets it only where it is a ref (src/validate.js refuseNonCellSets).
 
 import { typed } from './typing.js';
-
-const SETS = new Set(['SetStatement', 'ActorSetStatement']);
 
 function renameIn(node, from, to, isRef) {
   if (Array.isArray(node)) {
@@ -14,9 +12,6 @@ function renameIn(node, from, to, isRef) {
   }
   if (!node || typeof node !== 'object') return;
   if ((node.type === 'Function' || node.type === 'FunctionDecl') && (node.params || []).some(p => p.name === from)) return;
-  if (node.name === from && SETS.has(node.type) && !isRef) {
-    throw new Error(`Cannot set '${from}' — only 'ref' variables and actor references support '<-'`);
-  }
   if (node.name === from) {
     node.name = to;
     // The parser reads a name as a ref when the file declares a ref of that name;

@@ -1,7 +1,7 @@
 import { assignable, widenLiteral, literalsType } from './assignable.js';
 import { isShapeEnc, heldTy, bindTy, typedTy, slotTy } from './shape_holds.js';
 import { bindTupleSlots } from './tuple_slots.js';
-import { typeParamsFromDefaults } from './param_defaults.js';
+import { typeParamsFromDefaults, checkDefaultOrder } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
 // Every target (JS, Erlang, Rust) gets the same checks.
 
@@ -1074,8 +1074,23 @@ function spreadTupleArgs(ast) {
   for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
 }
 
+// Every params list's defaults, checked once (src/param_defaults.js): a function's, a lambda's,
+// a class's.
+function checkEveryParamDefaults(ast) {
+  const seen = new Set();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    for (const k of ['params', 'initParams']) if (Array.isArray(n[k])) checkDefaultOrder(n[k]);
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast);
+}
+
 function validateProgram(ast, options = {}) {
   run.ast = ast;
+  checkEveryParamDefaults(ast);
   checkWrittenTupleBinds(ast);
   checkValueIfReturns(ast);
   lowerTailIfValues(ast);
@@ -2177,6 +2192,7 @@ function validateProgram(ast, options = {}) {
   rejectUnusedValues(ast);
   // A `new@` handler's params are a function's: they get their own names too.
   addConstructHandlers(ast);
+  refuseNonCellSets(ast);
   lowerParamScope(ast);
   lowerOwnCellWrites(ast);
   markOuterReads(ast);
@@ -2482,6 +2498,32 @@ function checkTypedValues(ast) {
     if (each?.type === 'Function') givenValues(each).forEach(oneValue);
   };
   for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
+}
+
+// `x <- v` writes a cell: an actor's own, or one of its params, or one a ref param (`x *Integer`)
+// holds. A name bound to anything else (a value, a function, a class, a namespace) can't be set,
+// nor several values set on a name holding no actor. A held actor's `<-` is its `set`, lowered before (lowerPointerWrites);
+// a public name's, `@f <- v`, is judged with the published cells (src/published_cells.js).
+function refuseNonCellSets(ast) {
+  // An actor's own params (a class's, the file header's) are its cells, set as any cell is.
+  const actorParams = new Set((ast.actors || []).flatMap(a => [...(a.params || []), ...(a.initParams || [])]));
+  const seen = new Set();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === 'SetStatement' && n.binding && n.binding.kind !== 'cell' && !n.binding.decl?.ref && !actorParams.has(n.binding.decl) && !n.name.startsWith('@')) {
+      throw new Error(`Cannot set '${n.name}' — only 'ref' variables and actor references support '<-'`);
+    }
+    // Several values set at once (`x <- 1, label: "a"`) are an actor's `set`, sent: a name whose
+    // type holds no actor has none.
+    if (n.type === 'ActorSetStatement' && !n.className && !n.remoteClass && n.binding
+      && !encMembers(n.binding.ty).some(m => m === 'Actor' || isInstance(m))) {
+      throw new Error(`Cannot set '${n.name}': it doesn't name an actor`);
+    }
+    for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
+  };
+  walk(ast);
 }
 
 // \`return if (c) f() else g()\` is the \`if\` whose branches return: a reply and a call's args are one

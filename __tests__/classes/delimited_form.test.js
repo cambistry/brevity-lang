@@ -380,8 +380,4 @@ describe('constructor delimited form — expression defaults', () => {
     `);
     expect(iface.service[':C'].public.$new[0].args).toEqual(['Integer', ['%opt', 'Integer']]);
   });
-
-  it('defaults that name each other are an error', () => {
-    expect(() => compileSource('C = (a Integer = b, b Integer = a) -> *{}\n@go = () -> 1')).toThrow(/Param defaults form a cycle: a → b → a/);
-  });
 });

@@ -420,15 +420,3 @@ describe('a declared actor as a value — from an instance', () => {
     );
   });
 });
-
-describe('a declared actor as a value — errors', () => {
-  it('outside the actor that declares it, it needs a fileName', () => {
-    expect(() => compileSource(`
-      @N = actor {
-        new = () -> *{
-          @named = { return @N }
-        }
-      }
-    `)).toThrow('A declared actor as a value outside the actor that declares it requires a fileName');
-  });
-});

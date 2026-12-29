@@ -20,7 +20,7 @@ import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, 
 import { enclosingChain } from '../../outer_reads.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { wireLabel, selfAddress, memberOp, actorAddress } from '../wire_labels.js';
+import { wireLabel, selfAddress, memberOp } from '../wire_labels.js';
 import { _addr_join as joinAddress, _addr_split as _addr_split_tokens } from '../wire_tokens.js';
 import { JS_BLOB_METHODS, JS_TEXT_METHODS, JS_GRAPHEME_METHODS, JS_LIST_METHODS, JS_MAP_METHODS, dispatchMethod } from './method_tables.js';
 
@@ -1330,7 +1330,7 @@ export function genExpr(ctx, expr) {
     return `('#<' + _addr_unbracket(${ours ? `this.#_wireOwn(${v})` : v}) + ':' + _addr_quote('[' + ${genExpr(ctx, expr.key)} + ']') + '>')`;
   }
   if (expr.type === 'CellAddress') return JSON.stringify(`#<:${wireLabel(expr.name)}>`);
-  if (expr.type === 'ActorValue') return JSON.stringify(actorAddress(ctx.fileName, expr));
+  if (expr.type === 'ActorValue') return JSON.stringify(expr.declaredAddress);
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') return ownAddress(ctx, valueAddressOf(expr, expr.address));
   if (expr.type === 'DotAccessExpr') {

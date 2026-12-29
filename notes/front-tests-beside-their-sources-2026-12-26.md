@@ -11,9 +11,8 @@ its decision 2's "its tests in `__tests__/front/`" for new and moved tests. Take
    name: `keywords/self_as.test.js` → `keywords/self_as.front.test.js`. What stays in the original
    generates or runs code, on every target. A file whose tests are all pre-codegen is renamed.
 2. **Pre-codegen:** compile errors, parse and AST checks, and typing and type checks that run no
-   code. A refusal a codegen throws (a name only a target resolves, a target's own limit) stays
-   with the targets until it is lowered into the front end
-   (`the-refusals-a-codegen-throws-are-lowered-into-the-front-end`).
+   code. A refusal is decided in the front end, so its test is a front test
+   (`codegen-s-refusals-are-the-front-end-s`).
 3. **Moved as they are,** so a moved test can't turn into a false positive: the same sources, the
    same assertions. Only the compile changes: `index.js`'s `compile` is the front end's (`__tests__/front/helpers.js`): every pass before codegen run, its warnings
    collected, no target chosen. A moved test isn't rewritten into the contract style

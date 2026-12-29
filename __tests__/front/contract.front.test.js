@@ -67,6 +67,7 @@ describe("the tree's contract", () => {
     'Binding.byParam': [param, set('byParam', false)],
     'Binding.lambdaParam': [param, set('lambdaParam', false)],
     'Actor.cellToken': [tree.actors[0], (n) => { n.cellToken = '~Other'; }],
+    'ActorValue.declaredAddress': [{ type: 'ActorValue', declaredAddress: '#<:C>' }, (n) => { n.declaredAddress = '#<:D>'; }],
     'Function.at': [lambda, (n) => { n.at = ':other'; }],
     'Function.replyShape': [lambda, set('replyShape', { pos: 3, named: [] })],
     'Function.replyOrSelf': [lambda, set('replyOrSelf', true)],

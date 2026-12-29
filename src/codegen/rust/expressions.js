@@ -8,7 +8,7 @@ import { armOf, lambdaIdent, sendFromOf, hasSendScope, lambdaValue, lambdaClassK
 import { isSendOperand } from '../send_operands.js';
 // expressions.js — Expression generation for Rust codegen
 import { isDependencyValue } from '../dep_address.js';
-import { addressToken, memberOp, wireLabel, actorAddress } from '../wire_labels.js';
+import { addressToken, memberOp, wireLabel } from '../wire_labels.js';
 import { _addr_join as joinAddress, _addr_quote as quoteToken } from '../wire_tokens.js';
 import { withoutNull, isFunctionValue, isOneValue } from '../../type_infer.js';
 import { bindLocalName } from '../local_names.js';
@@ -1919,7 +1919,7 @@ ${subRegLines.join('\n')}
   if (expr.type === 'CellAddress') return `json!(${JSON.stringify(`#<:${wireLabel(expr.name)}>`)})`;
   // A Tuple bound into an \`Anything\` or union slot, its layout beside it (bv_tuple_value).
   if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;
-  if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(actorAddress(G.ctx.fileName, expr))}.to_string())`;
+  if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(expr.declaredAddress)}.to_string())`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return a.startsWith('#<:') ? rustOwnFn(a) : `json!(${JSON.stringify(a)})`; }
   throw new Error(`Unsupported Rust expression: ${expr.type}`);

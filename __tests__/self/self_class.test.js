@@ -45,16 +45,6 @@ describe('class as a value — compilation', () => {
       @species = { class }
     `, { fileName: './c' })).not.toThrow();
   });
-
-  it('class as a value without fileName fails to compile', () => {
-    // The address is provisioned at compile time. With no file identity
-    // there's nowhere for `class` to resolve to — fail loudly rather than
-    // emit an unresolvable address.
-    expect(() => compileSource(`
-      *() -->
-      @class = { class }
-    `)).toThrow();
-  });
 });
 
 // ─── Runtime: wire shape ─────────────────────────────────────────────────────

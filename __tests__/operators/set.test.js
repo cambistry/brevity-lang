@@ -253,18 +253,6 @@ describe("set operation — compile errors", () => {
       }
     `)).not.toThrow();
   });
-
-  it("non-ref scalar — set is compile error", () => {
-    expect(() =>
-      compileSource(`
-      @test! = () -->
-        x Integer = 0
-        x <- 5
-        return result: x
-      end @test!
-    `),
-    ).toThrow();
-  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════

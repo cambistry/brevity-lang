@@ -357,8 +357,4 @@ describe('function params — expression defaults', () => {
     const { interface: iface } = compileSource('@f = (a Integer, b = a + 1) -> { a + b }');
     expect(iface.service.public.f[0].args).toEqual(['Integer', ['%opt', 'Integer']]);
   });
-
-  it('defaults that name each other are an error', () => {
-    expect(() => compileSource('@f = (a Integer = b, b Integer = a) -> { a + b }')).toThrow(/Param defaults form a cycle: a → b → a/);
-  });
 });
