@@ -1,7 +1,6 @@
 ---
 created: 2026-12-28
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag
+commit: https://github.com/cambistry/brevity-lang/commit/5af0c8b46a2c60af6521130280128527b3eca1ef
 ---
 # The lowered tree should carry each dynamic arg's and untagged reply's wire tag
 
