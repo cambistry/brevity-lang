@@ -1,6 +1,5 @@
 ---
 created: 2026-12-28
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-destructure-rebinding-a-name-is-an-internal-error
 ---
 # Fix: Rust: a destructure rebinding a name is an internal error
 
