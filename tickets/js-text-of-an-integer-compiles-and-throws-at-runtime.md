@@ -26,7 +26,7 @@ Expect (the user, 2026-12-29): it's a form, a value constructor. `Text(x)` works
 Decimal and a Float at least, giving the Text that interpolation (`"#{x}"`) gives, at file level and
 in a body, on every target. `Integer(7)`, a value of its own type, works wherever it stands.
 
-Decide: the other pairings. Proposed: a constructor takes what always converts (its own type; a
-Text of any scalar; a Decimal or a Float of an Integer), and any other is a compile error naming the
-function that does it (`Math.to_integer`, `Math.to_float`, `Math.to_decimal`), since it can fail
+Expect, the other pairings (the user, 2026-12-29): a constructor takes what always converts: its own
+type; a Text of any scalar; a Decimal or a Float of an Integer. Any other is a compile error naming
+the function that does it (`Math.to_integer`, `Math.to_float`, `Math.to_decimal`), since it can fail
 (`"abc"`) or lose something (`2.75`).
