@@ -1,7 +1,6 @@
 js-a-function-param-named-with-a-bang-generates-invalid-code
 erlang-a-silent-function-firing-itself-past-a-guard-hangs
 fix-a-local-function-calling-one-bound-after-it-compiles-and-fails-on-every-target
-a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles
 a-write-through-a-lambda-or-a-class-body-isn-t-counted
 a-name-can-be-bound-to-something-else-after-it-s-bound
 a-bind-or-a-param-carries-a-type-nobody-wrote
