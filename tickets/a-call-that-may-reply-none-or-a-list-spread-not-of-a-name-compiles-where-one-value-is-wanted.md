@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-that-may-reply-none-or-a-list-spread-not-of-a-name-compiles-where-one-value-is-wanted
 ---
 # Fix: a call that may reply none, or a List's spread not of a name, compiles where one value is wanted
 
