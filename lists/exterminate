@@ -47,7 +47,6 @@ a-local-constructor-is-a-class-for-the-family-checks
 a-constructor-given-as-an-arg-is-called-as-the-function-it-is
 a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
 a-live-text-s-fixed-parts-are-read-where-it-s-made
-a-reply-held-whole-is-typed-by-what-its-source-says
 merge-trouble-isn-t-blocked
 a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them
 a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
