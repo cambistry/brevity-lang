@@ -71,3 +71,61 @@ They are deleted when this ticket lands, not before.
 | `t/a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-checked-against-their-params` | `351b4ba65256` | `__tests__/functions/arguments.test.js`, `__tests__/functions/rest_param_whole.test.js`, `src/validate.js` |
 | `t/a-lambda-passed-as-an-arg-is-not-checked-against-its-param` | `19ec7045252c` | `__tests__/functions/higher_order.test.js`, `src/validate.js` |
 | `t/a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args` | `d7aed3be5f01` | `__tests__/functions/reply_as_args.test.js`, `src/as_check.js`, `src/validate.js` |
+
+## Done
+
+On the parent's branch, `t/the-compiler-refuses-what-doesn-t-fit` (83f3dba09).
+
+1. **A body's own function's call** is checked against its params, by type and arity, in the body,
+   its blocks and the lambdas in it (`validateBody` adds the body's functions to the signatures it
+   checks; a param of the name drops the file's). A local or a value can't share a file
+   function's name (a rebind is refused), so a param is the one thing that hides it. **An
+   expression lambda's body** (`() -> one("x")`) is validated as a braced one's, which also
+   checks its constructor calls and its method calls (`go = () : Integer -> d.nope()` is "'D' has
+   no method 'nope'", where it was "No type for this DotCallExpr").
+   From the old branch: its approach and its cases. Its change to a rest's named args isn't needed:
+   an untyped rest is refused before the check, and a typed one's gathering isn't built.
+2. **A spread's parts** (`add(...tx())`, read from `__spreadN`, src/placed_spreads.js) are judged by
+   the `ty` the typer gave each part, the same as the lowering reads: positional, named, a held
+   tuple's, the pipe's, a method's.
+3. **A method called on a param typed once calls are** (a pipe's clause's head, typed by
+   `typeLambdaParams` after the bodies are checked) is checked then (`checkLateMethodCalls`): "'y.nope(…)':
+   an Integer has no method 'nope'", "'D' has no method 'nope' (available: a)". What else the
+   path let through: the same for a class's receiver (it compiled). A guard's clause holds the clauses after it under its
+   hidden head (`__clauseN_i`): passed over, since each is judged as written.
+4. **A function's type keeps the params it can do without** (`([Integer]) -> (Integer)`, `([by:
+   Integer]) -> (Integer)`): `paramsShape` marks a default's `%opt` for a function's type (not
+   for an overload's args), and `assignable`'s `clauseFits` reads it: a slot may give fewer
+   positionals than the function has, and leave out a named one, where those are optional; a slot
+   that may leave one out (`[Integer]`) takes only a function that can do without it. The wire
+   tag of such a function already said `%opt` on `main` (unchanged).
+
+Tests: `front/functions/call_args_everywhere.front.test.js` (new); runtime
+`functions/optional_param_slot.test.js` (new: a lambda, `&h` given none and given one, a named
+one), green on js, erlang, rust and browser.
+
+### Probed
+
+`main` (fa0ef06b6) beside the branch, compiled on js, erlang and rust: each line the same on all
+three. What went from refused to compiling was run: `optional_param_slot`, every target.
+
+| Shape | `main` | branch |
+|---|---|---|
+| `f("x")`, `f(1, 2)`, `f` a body's `(n Integer) -> n`: the body, an `if`'s branch, a lambda in it | compiles | refused |
+| `g = () -> one("x")`, `one` the file's | compiles | refused |
+| `go = () -> D(s).a()`, `s` a Text | compiles | refused |
+| `add(...tx())`, `tx` replying `"a", 2`; `addn(...tn())` named; `...t = ("a", 2)` then `add(...t)`; `tx() \|> add`; `d.add(...tx())` | compiles | refused, by the part |
+| `add(...t2())`, `t2` replying `1, 2`; `addn(...tn())`, `a: 1, b: 2` | compiles | compiles |
+| `go = () : Integer -> d.nope()` | "No type for this DotCallExpr" | "'D' has no method 'nope'" |
+| `k \|> ((k > 5) -> 0 ↵ y -> y.nope())`; `k \|> (y -> y.nope())`, `k` an Integer | compiles | refused |
+| `D(1) \|> (y -> y.nope())`; `D(1) \|> (y -> y.a())` | compiles; compiles | refused; compiles |
+| `call0((x Integer = 1) -> x)`, `call0(&h)`, `call0` taking `() -> (Integer)` | refused | compiles; runs, `1` |
+| `callOpt(&h)`, `h` `(x Integer, y Integer = 2)`, a slot `(Integer) -> (Integer)` | refused | compiles |
+| `call0(&h)`, `h` `(x Integer)` | refused | refused |
+| `return &h`, `h` `(x Integer = 1)`: its `ty` | `['%f', { args: [['%opt', 'Integer']], … }]` | the same |
+| `@param = (apply Text) -> apply`, `apply` also the file's | compiles | compiles |
+| a lambda arg of a wrong param type, a wrong reply, a named slot's; `call1((x) -> x + 1)` | refused; compiles | the same |
+
+Not probed: a service's method (`a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles`).
+The open question above (a named value in a spread the callee has no param for) is left as it
+was: refused.
