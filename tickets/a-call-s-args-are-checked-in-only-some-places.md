@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-s-args-are-checked-in-only-some-places
 ---
 # Fix: a call's args are checked in only some of the places a call stands
 
