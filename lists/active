@@ -1,3 +1,4 @@
 every-name-and-call-has-its-type
 the-compiler-refuses-what-doesn-t-fit
 a-split-declaration-skips-its-type-and-order-checks
+a-bind-or-a-param-carries-a-type-nobody-wrote
