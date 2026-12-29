@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-value-that-doesn-t-fit-its-written-type-compiles
 ---
 # Fix: a value that doesn't fit its written type compiles
 
