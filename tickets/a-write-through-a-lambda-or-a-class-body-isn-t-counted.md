@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-write-through-a-lambda-or-a-class-body-isn-t-counted
 ---
 # Fix: a write through a lambda or a class's body isn't counted as one
 
