@@ -43,30 +43,49 @@ Open, wider than this ticket: the user (2026-12-24) expects the lambda's `q` typ
 from the untyped List `[1]`; the typer gives `Integer`. It's a rule about a List literal's element type.
 Expect 2 holds either way.
 
-## Blocked
+## Done
 
-Paused (2026-12-29): the parent `every-name-and-call-has-its-type` handed to another station by the user.
-The work is on the parent's branch, `t/every-name-and-call-has-its-type`, as the commit
-`WIP: a-name-is-taken-for-another-of-its-spelling`, above its two children's commits.
+On the parent's branch, `t/every-name-and-call-has-its-type`, as its own commit.
 
-Done there, each case of the Problem compiling:
-1. src/type_patterns.js `lowerActorKeys`' `rewrite`: a Reply's bare field (`return n`, `return :n`) of an
-   opened key is read as `b.n`, as any use is (the field's `expr`, or `key`/`value` for a sigil).
-2. src/bare_calls.js: `resolve` decides by the name's binding (src/names.js) where it has one: a local bound
-   to a function literal, or an actor's `FunctionDecl`, is its call; anything else (a param, a value, a
-   cell) a read. The spelling lookup stays for a node no binding reached. `lowerBareCalls` moved after
-   `resolveNames` (src/validate.js); a call it makes points its callee to the binding; it skips a
-   `FnRef`'s `read` (the function itself, which `resolveNames` adds).
-3. src/parser.js `forwarding`: a named param keeps its key (`key: p.key || p.name`) when renamed `__fwd<i>`.
+1. src/type_patterns.js `lowerActorKeys`: a Reply's bare field of an opened key (`return n`, `return :n`)
+   is read as `b.n`, as any use is.
+2. src/bare_calls.js: `resolve` decides by the name's binding (src/names.js): a local bound to a function
+   literal, or an actor's `FunctionDecl`, is its call; a param, a value or a cell is a read. Spelling
+   decides only for a node no binding reached. `lowerBareCalls` runs after `resolveNames`; the
+   `x as Function` refusal stays where it ran, ahead of the passes that lower `as` (`refuseFunctionAs`).
+3. src/parser.js `forwarding`: a named param keeps its key when renamed `__fwd<i>`.
+4. Rust (src/codegen/rust/program.js): the dispatch's `_s` is split by the tags a call within the program
+   carries (`Value::Arg`), so a clause's guard sees a named arg as named. On `main`, any overload called
+   with a named arg (`f = (a Integer, k: Text) -> a`, `f << (x Integer) -> x`, `f(1, k: "a")`) replied
+   `null` on rust.
 
-`npm run test:js` green on that tree (5,049); `test:front` was running when paused, its result unread.
+Tests: `__tests__/front/functions/name_by_binding.front.test.js` (each case's tree: the opened key's read,
+the shadowing param read and bound as the lambda's, a local of no params and `bump!` still called, the
+forward's key); `__tests__/functions/name_by_binding.test.js` (each case replied, on every target).
 
-Next: `test:front`; `front` tests of each (`__tests__/front/…`: the opened key replied bare, positional and
-`:n`; the shadowing param `q` in both shapes, read not called, and `bump!` still lowered; the forward's key);
-runtime tests of 1 and 3 on every target; the probe (work.md Self-review) and the gate (compile every
-source the tests hold on `main` and the branch, per target, and name each difference); the Done section
-with its `### Probed` table; then ready the parent's branch with the full suite and move this ticket to
-Review. The `q` param's type (`Anything` vs `Integer`, above) stays open, as the ticket says.
+### Probed
+
+Each shape run (`@go`), js / erlang / rust. ✓ the reply expected; ✗ a compile error, or `null` on rust.
+
+| Shape | `main` | branch |
+|---|---|---|
+| file function, opened key replied bare | ✗ ✗ ✗ `'n' is not defined` | ✓ ✓ ✓ |
+| file function, opened key replied `n: n` | ✓ ✓ ✓ | ✓ ✓ ✓ |
+| handler, opened key replied bare | ✗ ✗ ✗ | ✓ ✓ ✓ |
+| a class's function, opened key replied bare | ✗ ✗ ✗ | ✓ ✓ ✓ |
+| lambda, opened key replied bare | ✗ ✗ ✗ | ✓ ✓ ✓ |
+| class's function, lambda param shadowing a local function | ✗ ✗ ✗ `'q' takes arguments` | ✓ ✓ ✓ |
+| lambda param shadowing a file function | ✓ ✓ ✓ | ✓ ✓ ✓ |
+| function param named as a file function (`get`) | ✓ ✓ ✓ | ✓ ✓ ✓ |
+| local of no params, bare, is its call | ✓ ✓ ✓ | ✓ ✓ ✓ |
+| file overload tuple, named arg | ✗ ✗ ✗ `named: __fwd1` | ✓ ✓ ✓ |
+| file overload tuple, positional | ✗ ✗ ✗ (the clause's forward fails to compile) | ✓ ✓ ✓ |
+| local overload tuple, named arg | ✗ ✗ ✗ | ✓ ✓ ✓ |
+| `f << …` overload, named arg | ✓ ✓ ✗ (`null`) | ✓ ✓ ✓ |
+| overload tuple rebound (`r = h`), called | ✗ ✗ ✗ `'r' is a tuple, which isn't called` | ✗ ✗ ✗ the same |
+
+The last is `a-tuple-of-functions-is-called-wherever-it-stands` (To Do), not this ticket's. Not probed: a
+remote's opened key; the `q` param's type (`Anything` vs `Integer`), open as above.
 
 ## Merged from
 
