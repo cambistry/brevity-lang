@@ -1,5 +1,6 @@
 import { typeParamsFromDefaults } from './param_defaults.js';
 import { lowerSpreadReads } from './spread_reads.js';
+import { placeSpreads } from './placed_spreads.js';
 import { lowerObjectBinds } from './object_binds.js';
 import { settleDefaults } from './type_defaults.js';
 import { withTailReply } from './return_shapes.js';
@@ -898,6 +899,9 @@ function readRequestFields(actor) {
 }
 
 export function runExtractPasses(ast) {
+  // Several values placed by `...`, and the pipe's left side, in the forms the passes take
+  // (src/placed_spreads.js).
+  placeSpreads(ast);
   // `...v` as what a bind or destructure binds: the destructure (src/spread_reads.js).
   lowerSpreadReads(ast);
   // `x = Tuple(1)` reads its one value; a Tuple written out is destructured whole.

@@ -112,5 +112,15 @@ List literal; nowhere else. Every open item follows from it.
    `return ...p` replies `(x: 1, y: 2)`, `show(...p)` is `show(x: 1, y: 2)`. Taking a term apart
    gives a plain tuple, or a single value. The pipe adds no `...`, so `p |> show` passes `p` whole.
 
+6. **`[...t]` with a named slot in `t` is refused:** a List's elements are values, and a named
+   one would be dropped silently. Supersedes, in `list-spread-and-gather-2026-12-23.md`, "their
+   named fields dropped". `[...xs]` of a List is its elements, a copy; `[...xs, 3]` concatenates.
+7. **A reply of one named value takes the spread:** `nm = () -> { return a: 1 }` is forwarded
+   `return ...nm()`, and `return nm()` is refused. One named value is a tuple; "one value needs no
+   spread" is one positional value. A term is one value, replied whole without `...`, its fields
+   with it (5).
+8. **A call replying one value on some paths and none on others** (`{ if (c) { return 1 } }`)
+   stands as the reply without `...`, as its own body replies: that value, or `()`.
+
 Item 5 of the earlier Open (`...two()` and `f(...t)` parse and are accepted) is the decision
 above, not a question.

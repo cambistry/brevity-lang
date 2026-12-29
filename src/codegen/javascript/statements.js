@@ -1,6 +1,6 @@
 import { armOf, lambdaIdent, overloadIdent } from '../send_scopes.js';
 import { sendTail, fromField, selfScope } from './send_from.js';
-import { captureTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
+import { captureTy, holdsTuple, bindTy, bindsTuple } from '../../shape_holds.js';
 import { isList as isListEnc } from '../../type_enc.js';
 import { typeText, classNameOf, leadsWithList } from '../enc_names.js';
 import { wireLabel, addressToken, selfAddress, memberOp } from '../wire_labels.js';
@@ -464,7 +464,8 @@ function genBlockBind(ctx, s) {
 function genBranchReturn(ctx, fields, forwardFields) {
   const packed = genPackedReturn(ctx, fields, forwardFields);
   if (fields[0]?.selfReturn || fields.some(f => f.localObject)) return packed;
-  const tag = genTyBody(ctx, fields);
+  // A held tuple spread: its tags are its values', as made.
+  const tag = fields.length === 1 && fields[0].spread ? null : genTyBody(ctx, fields);
   // Where its types aren't known, its tags are its values', as made: a reply carries them.
   if (tag === null) return `((_p) => Object.assign(_p, { pathTag: BvObject.splatTy(_p) ?? null }))(${packed})`;
   return `Object.assign(${packed}, { pathTag: ${tag} })`;
@@ -731,7 +732,7 @@ export function genBindStmt(ctx, s, emitBinding, indent, counters) {
       emitBinding(s.name, tmpVar)
     );
   }
-  if (isTupleTy(bindTy(s))) {
+  if (bindsTuple(s)) {
     // A call's reply, bound whole (BvObject.whole).
     if (s.value.type === 'DotCallExpr') return emitBinding(s.name, `BvObject.whole(BvObject.pack(await ${genExpr(ctx, s.value)}))`);
     if (CALL_LIKE.has(s.value.type)) return emitBinding(s.name, `BvObject.whole(${genExpr(ctx, s.value)})`);

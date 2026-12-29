@@ -1,5 +1,5 @@
 import { receiverClassesBy } from './receiver_classes.js';
-import { isShapeEnc, typedTy, slotTy, nameTy, valueTy, bindTy } from './shape_holds.js';
+import { isShapeEnc, allTuples, typedTy, slotTy, nameTy, valueTy, bindTy } from './shape_holds.js';
 import { wireDefault } from './type_defaults.js';
 // `as T` renders a value as T or fails. This pass runs last in validate and turns
 // every `as` that the compiler can't settle into an `AsExpr`, which each backend
@@ -9,7 +9,7 @@ import { oneTy, isDataType } from './type_infer.js';
 import { typed } from './typing.js';
 import { Binding, declare, point, copyBind } from './names.js';
 import { typedReplyShapes, lambdaLocals } from './return_shapes.js';
-import { members, isUnion, isList, listElement, ofAnything, isFn, isInstance, ownPath, intern, REST_RUN } from './type_enc.js';
+import { members, isUnion, isList, listElement, ofAnything, isFn, isInstance, isNamedEntries, ownPath, intern, REST_RUN } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { declaredBind, undeclaredBind } from './ast.js';
@@ -286,7 +286,10 @@ export function lowerAs(ast) {
     // Its function: a lambda local, else the actor's own; what it replies, as the typer found it.
     const local = currentFn && Array.isArray(currentFn.body) ? lambdaLocals(currentFn.body).get(e.callee.name) : undefined;
     const fns = local ? [local] : fnsNamed(e.callee.name);
-    return fns.length > 0 && !oneValued(typedReplyShapes(fns));
+    if (fns.length > 0) return !oneValued(typedReplyShapes(fns));
+    // A call through a function value (a param, a local holding one), no function of its own to
+    // read: its reply's type says it, several values (one named among them) forwarded whole.
+    return isFn(valueTy(e.callee)) && isShapeEnc(e.ty) && !(Array.isArray(e.ty) && e.ty.length === 1 && !isNamedEntries(e.ty[0]));
   };
   let currentFn = null;
 
@@ -500,7 +503,8 @@ export function lowerAs(ast) {
     // A changed tuple, \`b = (...a, z: 3)\`: bound whole, its parts merged.
     if (undeclaredBind(s) && typeof s.name === 'string' && spreadsTuple(s.value)) {
       visit(s.value, env);
-      const t = mergedShape(s.value.parts, env) ?? s.value.ty;
+      // Its spreads all of plain values, it's a tuple written out, no merge.
+      const t = mergedShape(s.value.type === 'ObjectMerge' ? s.value.parts : [s.value], env) ?? s.value.ty;
       out.push(inferredAssign(s, s.declares, t, s.value));
       env.set(s.name, t);
       return;
@@ -553,6 +557,27 @@ export function lowerAs(ast) {
       return;
     }
     if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length > 1 && s.fields.some(f => f.spread)) s = mergeSpreads(s, env, out);
+    // A lone spread of a plain value (\`return ...n\`): the value, a positional one.
+    if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length === 1 && s.fields[0].spread && typeof s.fields[0].name === 'string') {
+      const f = s.fields[0];
+      if (plainSpread(nameRead(f.name, f.binding), env)) {
+        // The name replied, as \`return n\` writes it.
+        const field = { name: f.name, positional: true, ...(f.loc && { loc: f.loc }) };
+        point(field, f.binding);
+        s = { ...s, fields: [field] };
+      }
+    }
+    // A forward of a union of shapes (\`return ...c()\`, \`c\` replying a conditional's tuples): the
+    // reply held whole, and that spread, each value tagged by its own shape as it runs.
+    if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length === 1 && s.fields[0].spreadForward) {
+      const e = s.fields[0].expr;
+      const t = valueTy(e);
+      if (allTuples(t) && !isShapeEnc(t)) {
+        const name = raw('f');
+        lowerStatement(typedAssign(name, t, e), env, out);
+        s = { ...s, fields: [{ spread: true, name, localObject: true, type: null, ...(s.fields[0].loc && { loc: s.fields[0].loc }) }] };
+      }
+    }
     if (s.type === 'Reply' || s.type === 'Return') {
       for (const f of s.fields || []) {
         visit(f.expr ?? f.value, env);
@@ -605,15 +630,19 @@ export function lowerAs(ast) {
     return shapeOf(out);
   };
 
-  // Only a tuple spreads into parens (notes/tuple-is-a-form-2026-12-07.md): a value of a core
-  // type that isn't a collection has no parts, and a List's would be a shape known only as it
-  // runs. \`(...n, z: 3)\` with \`n Integer\`, or \`xs List[Integer]\`, is an error.
-  const checkSpreadable = (e, env) => {
+  // A spread's value's type, its members but null.
+  const spreadMembers = (e, env) => {
     const t = e?.type === 'Identifier' || e?.type === 'RefRead' ? nameIn(e, env) : valueTy(e);
-    const ms = members(t).filter(m => m !== null && m !== 'null');
+    return { t, ms: members(t).filter(m => m !== null && m !== 'null') };
+  };
+  // A plain value's spread is the value (\`...n\` is \`n\`; notes/several-values-take-the-spread-2026-12-28.md):
+  // it's placed as a positional value.
+  const plainSpread = (e, env) => { const { ms } = spreadMembers(e, env); return ms.length > 0 && ms.every(m => SCALARS.has(m)); };
+  // A List's spread would be a shape known only as it runs: \`(...xs, z: 3)\` is an error.
+  const checkSpreadable = (e, env) => {
+    const { ms } = spreadMembers(e, env);
     if (!ms.length) return;
     const shown = e?.type === 'Identifier' || e?.type === 'RefRead' ? e.name : '…';
-    if (ms.every(m => SCALARS.has(m))) throw new Error(`'...${shown}' spreads a value of ${typeShown(t)}, which has no parts: a tuple spreads`);
     if (ms.every(m => isList(m))) throw new Error(`'...${shown}' spreads a List, whose length is known only as it runs: a tuple spreads`);
   };
 
@@ -641,13 +670,16 @@ export function lowerAs(ast) {
     // \`...t = v\` of one value: a tuple of one slot is its value (the collapse rule), bound as it is.
     if (s.holdsTuple) {
       const t = valueTy(source);
-      if (t !== undefined && t !== 'Anything' && !isShapeEnc(t)) { lowerStatement(typedAssign(rest.name, t, source), env, out); return; }
+      if (t !== undefined && t !== 'Anything' && !allTuples(t)) { lowerStatement(typedAssign(rest.name, t, source), env, out); return; }
+      // A union of shapes taken whole, null among them or not: the reply itself, nothing dropped.
+      if (!others.length && allTuples(t) && !isShapeEnc(t)) { lowerStatement(typedAssign(rest.name, t, source), env, out); return; }
     }
     if (source?.type !== 'Identifier' && source?.type !== 'RefRead') {
       // Bound whole: as its shape where that's known, else as a tuple.
       const name = raw('r');
       const t = valueTy(source);
-      lowerStatement(typedAssign(name, wholeTy(isShapeEnc(t) ? t : source.ty), source), env, out);
+      // A union of shapes (a conditional's tuples) is held as it is, each read by its value's.
+      lowerStatement(typedAssign(name, allTuples(t) ? t : wholeTy(source.ty), source), env, out);
       source = local(name);
     } else visit(source, env);
     // They take part of it, as \`x, ... = a\` does: a prefix (src/validate.js).
@@ -656,7 +688,9 @@ export function lowerAs(ast) {
     const names = others.filter(i => i.named || i.key !== undefined).map(i => i.key ?? i.name);
     // Its shape, where the source's is known: the source's but those.
     const from = shapeParts(nameIn(source, env));
-    const t = from ? shapeOf({ pos: from.pos.slice(skip), named: Object.fromEntries(Object.entries(from.named).filter(([k]) => !names.includes(k))) }) : wholeTy(rest.declares?.ty);
+    // A union of shapes, taken whole (\`...t = c()\`), is that union.
+    const whole = !skip && !names.length && allTuples(nameIn(source, env)) ? nameIn(source, env) : undefined;
+    const t = from ? shapeOf({ pos: from.pos.slice(skip), named: Object.fromEntries(Object.entries(from.named).filter(([k]) => !names.includes(k))) }) : whole ?? wholeTy(rest.declares?.ty);
     out.push(inferredAssign({ name: rest.name, loc: s.loc }, rest.declares, t, typed({ type: 'TupleRest', source, skip, names }, t)));
     env.set(rest.name, t);
   };
@@ -671,6 +705,7 @@ export function lowerAs(ast) {
     for (const f of s.fields) {
       if (f.spread) {
         const part = f.expr ?? nameRead(f.name, f.binding);
+        if (plainSpread(part, env)) { run.push({ positional: true, expr: part, type: null }); continue; }
         checkSpreadable(part, env);
         flush(); parts.push(part); continue;
       }
@@ -679,12 +714,24 @@ export function lowerAs(ast) {
       else if (f.sigil !== undefined) run.push({ key: f.sigil, expr: typed({ type: f.ref ? 'RefRead' : 'Identifier', name: f.sigil }, f.binding?.ty), type: null });
       else run.push({ key: f.name, expr: nameRead(f.name, f.binding), type: null });
     }
+    // Every spread a plain value's: the reply written out, no merge.
+    if (!parts.length) return { ...s, fields: s.fields.map(f => (f.spread ? { positional: true, expr: f.expr ?? nameRead(f.name, f.binding), type: null } : f)) };
     flush();
     const name = raw('m');
     parts.forEach(part => visit(part, env));
     const mt = mergedShape(parts, env) ?? intern([REST_RUN]);
     out.push(bindLocal({ type: 'Assign', declared: true, name, typeNameEnc: mt, value: typed({ type: 'ObjectMerge', parts }, mt) }, mt));
     env.set(name, mt);
+    // Its shape known: its slots, each read typed, as a held tuple's spread replies them
+    // (src/validate.js checkTypeValueSpreads). Else the merge, spread.
+    const known = shapeParts(mt);
+    if (known && !mt.includes(REST_RUN) && [...known.pos, ...Object.values(known.named)].every(t => t !== undefined && t !== null && t !== REST_RUN)) {
+      const read = (index, key, t) => typed({ type: 'IndexExpr', object: local(name), index, key }, t);
+      return { ...s, fields: [
+        ...known.pos.map((t, i) => ({ positional: true, expr: read(String(i), null, t), type: null })),
+        ...Object.entries(known.named).map(([k, t]) => ({ key: k, value: read(null, k, t), type: null })),
+      ] };
+    }
     return { ...s, fields: [{ spread: true, name, type: null }] };
   };
 
@@ -830,8 +877,12 @@ export function lowerAs(ast) {
       // reply, in its wire form: each is read into its type on arrival.
       if (typeof node.name === 'string' && !node.name.startsWith('@@') && node.type !== 'Function') checkParams(node);
       if (node.expr) visit(node.expr, inner);
+      // A param's default, as the function's own code (a spread's block in it: src/placed_spreads.js).
+      for (const p of node.params) if (p?.defaultValue && typeof p.defaultValue === 'object') visit(p.defaultValue, inner);
       return;
     }
+    // A plain value's spread is the value, a positional one.
+    if (spreadsTuple(node)) node.args = node.args.map(a => (a.spread && plainSpread(a.expr, env) ? { positional: true, expr: a.expr, type: null } : a));
     if (spreadsTuple(node)) {
       for (const a of node.args) if (a.spread) checkSpreadable(a.expr, env);
       toMerge(node);

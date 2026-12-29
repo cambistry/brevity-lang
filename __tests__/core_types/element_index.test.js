@@ -52,7 +52,7 @@ describe('a function given the element\'s index', () => {
     }
     @byParam = () -> {
       step = (acc Integer, x Integer, i Integer) -> acc + x * i
-      return viaParam(&plus, &step)
+      return ...viaParam(&plus, &step)
     }
     weigh = (acc Integer, x Integer, i Integer) -> acc + x * i
     fp (Integer, Integer) -> (Integer) = &plus

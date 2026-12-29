@@ -143,21 +143,21 @@ describe('a tuple in a slot, by its type — compile errors', () => {
         g = () -> (3, 4)
         return v: g()
       }
-    `)).toThrow("Slot 'v' holds a tuple, (Integer, Integer): a tuple's slot holds one value, never a tuple (line 4)");
+    `)).toThrow("'g()' replies 2 values, and this takes one value (line 4)");
     expect(() => compileTree(`
       f = (x: Anything) -> x
       @go = () -> {
         g = () -> (3, 4)
         return f(x: g())
       }
-    `)).toThrow("Slot 'x' holds a tuple, (Integer, Integer): a tuple's slot holds one value, never a tuple (line 5)");
+    `)).toThrow("'g()' replies 2 values, and this takes one value (line 5)");
   });
 
   it('a call of a function replying a tuple it holds, named and positional, and a name bound to it', () => {
     const held = `
       held = () -> {
         ...t = (1, 2)
-        return t
+        return ...t
       }`;
     expect(() => compileTree(`${held}
       @go = () -> { return v: held() }
@@ -208,7 +208,7 @@ describe('a tuple of one positional slot', () => {
   });
 });
 
-// What stays: a tuple as a whole reply or a call's whole args, a spread in structuring, a
+// What stays: a tuple spread as a whole reply or a call's whole args, a spread in structuring, a
 // destructure, an overload's tuple of functions, a term's value in a slot.
 describe('a tuple standing whole', () => {
   it('compiles', () => {
@@ -225,11 +225,11 @@ describe('a tuple standing whole', () => {
       @whole = { return a: 1, b: "x" }
       @held = {
         ...t = two()
-        return t
+        return ...t
       }
       @args = {
         ...t = (1, k: "a")
-        return f(t)
+        return f(...t)
       }
       @written = { return f((1, k: "a")) }
       @spread = {
@@ -246,20 +246,20 @@ describe('a tuple standing whole', () => {
       }
       @term = { return v: Point(x: 1, y: 2) }
       @list = { return [1, 2], a: 3 }
-      @ifWhole = (k Integer) -> { return if (k > 0) (1, a: 2) else (3, a: 4) }
+      @ifWhole = (k Integer) -> { return ...if (k > 0) (1, a: 2) else (3, a: 4) }
       @superWhole = { s = Sub(1, 2); return s.get() }
       made = () -> {
         ...t = (1, 2)
-        return t
+        return ...t
       }
-      @madeWhole = { return made() }
+      @madeWhole = { return ...made() }
       @madeBound = {
-        t = made()
-        return t
+        ...t = made()
+        return ...t
       }
       @lambdaWhole = {
         mk = () -> (3, 4)
-        return mk()
+        return ...mk()
       }
       @overloadCall = {
         k = () -> (&g, &p)

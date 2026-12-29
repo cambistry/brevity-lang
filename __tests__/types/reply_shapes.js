@@ -105,9 +105,10 @@ export const READS = [
 // The ways a value is replied: `type` is the read's, for a typed bind; one of several values has
 // none, so it isn't bound typed. `v` names the bind, where a place writes the form twice.
 export const FORMS = [
-  { name: 'bare', body: (e) => `return ${e}` },
+  // Several values (a read typed null) are placed by `...` (notes/several-values-take-the-spread-2026-12-28.md).
+  { name: 'bare', body: (e, t) => `return ${t === null ? '...' : ''}${e}` },
   { name: 'named', body: (e) => `return k: ${e}`, one: true },
-  { name: 'whole', body: (e) => e, tail: true },
+  { name: 'whole', body: (e, t) => `${t === null ? '...' : ''}${e}`, tail: true },
   { name: 'bound', body: (e, t, v = 'v') => `${v} = ${e}\nreturn ${v}`, one: true },
   { name: 'typed', body: (e, t, v = 'v') => `${v} ${t} = ${e}\nreturn ${v}`, typed: true },
 ];
@@ -122,9 +123,9 @@ export const PLACES = [
   { name: 'private', tested: true, fn: (id, ps, body) => `${id} = ${ps}{\n${indent(body)}\n}`,
     body: (r, f) => f.body(r.expr, r.type) },
   { name: 'class', tested: true, inClass: true, body: (r, f) => f.body(r.expr, r.type) },
-  { name: 'braced lambda', tested: true, body: (r, f) => `w = () -> { return ${r.expr} }\n${f.body('w()', r.type)}` },
-  { name: 'lambda', tested: true, body: (r, f) => `w = () -> ${r.expr}\n${f.body('w()', r.type)}` },
-  { name: 'braced lambda\'s body', body: (r, f) => `w = () -> {\n${indent(f.body(r.expr, r.type))}\n}\nreturn w()` },
+  { name: 'braced lambda', tested: true, body: (r, f) => `w = () -> { return ${spread(r)}${r.expr} }\n${f.body('w()', r.type)}` },
+  { name: 'lambda', tested: true, body: (r, f) => `w = () -> ${spread(r)}${r.expr}\n${f.body('w()', r.type)}` },
+  { name: 'braced lambda\'s body', body: (r, f) => `w = () -> {\n${indent(f.body(r.expr, r.type))}\n}\nreturn ${forward(r, f)}w()` },
   { name: 'guard', fits: (r, f) => !f.tail, body: (r, f) => guarded(r, f, '1 < 2') },
   { name: 'guard\'s fall-through', fits: (r, f) => !f.tail, body: (r, f) => guarded(r, f, '2 < 1') },
   { name: 'capture', fits: (r) => !several(r),
@@ -139,6 +140,12 @@ export const PLACES = [
 const guarded = (r, f, cond) => `if (${cond}) {\n${indent(f.body(r.expr, r.type))}\n}\n${f.body(r.expr, r.type, 'u')}`;
 // A read of several values, not one tuple.
 const several = (r) => r.type === null && !r.tuple;
+// The spread a read of several values is placed with.
+const spread = (r) => (r.type === null ? '...' : '');
+// A read of a term's value (\`decls\` declares it): one value, whose spread is its fields.
+const termRead = (r) => typeof r.type === 'string' && new RegExp(`\\bterm ${r.type}\\b`).test(r.decls ?? '');
+// The spread a form's reply is forwarded with: none for a term the form replies as itself.
+const forward = (r, f) => (termRead(r) && f.name !== 'named' ? '' : '...');
 // One echoing class a type, named for it.
 const echo = (r) => `Echo${r.type.replace(/[^A-Za-z]/g, '')}`;
 const indent = (text) => text.split('\n').map(l => `  ${l}`).join('\n');
@@ -180,7 +187,9 @@ export function actorSource(place, shapes, run = true) {
   const decls = lines(shapes.flatMap(s => [s.read.decls, place.decls?.(s.read)]));
   const members = lines(shapes.flatMap(s => [s.read.members, place.members?.(s.read)]));
   const fns = shapes.map(s => shapeFn(s.id, s.read, s.form, place)).join('\n');
-  const runs = run ? shapes.map(s => `@${runner(s.id)} = { return ${call(s)} }`).join('\n') : '';
+  // Each shape's reply forwarded by its spread, its values whatever its form makes them; a term
+  // replied as itself (one value, whose spread is its fields), as all but the named form reply it.
+  const runs = run ? shapes.map(s => `@${runner(s.id)} = { return ${forward(s.read, s.form)}${call(s)} }`).join('\n') : '';
   const body = place.inClass
     ? `K = () -> *{\n${indent(lines([members, fns]))}\n}\n${run ? 'k = K()' : ''}`
     : lines([members, fns]);
@@ -277,13 +286,13 @@ export const HARVESTED = [
   { name: 'a lambda passed to an instance that calls it back',
     decls: `Kb = () -> *{
     @base = { return 100 }
-    @f = (f () -> (Integer)) -> { return f() }
+    @f = (f () -> (Integer)) -> { return ...f() }
   }`, members: 'kb = Kb()', expr: 'kb.f(() -> kb.base())', type: 'Integer',
     re: 100, ty: 'Integer', note: "ty the param's signature" },
 
   { name: 'a private function passed by name to an instance',
     decls: `Kc = () -> *{
-    @f = (f () -> (Integer)) -> { return f() }
+    @f = (f () -> (Integer)) -> { return ...f() }
   }`, members: `kc = Kc()
     helper = () : Integer -> { return 14 }`, expr: 'kc.f(&helper)', type: 'Integer',
     re: 14, ty: 'Integer', note: "ty helper's declared Integer" },
@@ -304,7 +313,7 @@ export const HARVESTED = [
     re: [0, { n: 1 }], ty: ':Qn', note: 'a term of a positional and a named field, tagged as the term' },
 
   { name: 'a named arg to a lambda given to a function',
-    members: 'apply = (f (Integer, k: Integer) -> (Integer)) -> { return f(1, k: 2) }', expr: 'apply((x Integer, k: Integer) -> { return x + k })', type: 'Integer',
+    members: 'apply = (f (Integer, k: Integer) -> (Integer)) -> { return ...f(1, k: 2) }', expr: 'apply((x Integer, k: Integer) -> { return x + k })', type: 'Integer',
     re: 3, ty: 'Integer', note: "ty the param's signature" },
 
   { name: "a lambda's local function called as its value",
@@ -482,7 +491,7 @@ export const PROGRAMS = [
   @probe = {
     c = cur
     if (c == null) { return 0 }
-    return c.get()
+    return ...c.get()
   }
 `, re: 0, ty: 'Integer', note: 'ty from the literal' },
   { name: "a guarded call on a local bound from a nullable cell, after the set", source: `
@@ -498,7 +507,7 @@ export const PROGRAMS = [
     @setCur!()
     c = cur
     if (c == null) { return 0 }
-    return c.get()
+    return ...c.get()
   }
 `, re: 8, ty: 'Integer' },
 
@@ -507,12 +516,12 @@ export const PROGRAMS = [
   Maker = () -> *{
     mq = () -> q: Q(2, n: 3)
     @guard = (b Boolean) -> {
-      if b { return mq() }
+      if b { return ...mq() }
       return q: Q(0, n: 0)
     }
   }
   m = Maker()
-  @probe = { m.guard(true) }
+  @probe = { ...m.guard(true) }
 `, re: { q: [2, { n: 3 }] }, ty: { q: ':Q' } },
 
   { name: 'a call on an actor replied through anything', source: `

@@ -1,7 +1,7 @@
 import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { constructorClause } from '../constructor_clauses.js';
 import { callArgObjects } from '../../slot_tags.js';
-import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
+import { heldTy, nameTy, captureTy, isTupleTy, tupleAgainstNull } from '../../shape_holds.js';
 import { takesIndex } from '../../list_methods.js';
 import { isWireAddressed } from '../../wire.js';
 import { armOf, lambdaIdent, lambdaValue, valueAddressOf } from '../send_scopes.js';
@@ -788,6 +788,9 @@ export function genExpr(ctx, expr) {
     return `await _List.foldAsync(${listOf(expr.collection)}, ${init}, ${fnCode}${takesIndex(expr) ? ', true' : ''})`;
   }
   if (expr.type === 'BinaryExpr') {
+    // A tuple held, compared with null: null alone (tupleAgainstNull).
+    const heldTuple = tupleAgainstNull(expr);
+    if (heldTuple) return `(${expr.op === '!==' ? '!' : ''}BvObject.isNull(${genExpr(ctx, heldTuple)}))`;
     const left = CALL_LIKE.has(expr.left.type) ? jsOne(ctx, expr.left, '_') : genExpr(ctx, expr.left);
     const right = CALL_LIKE.has(expr.right.type) ? jsOne(ctx, expr.right, '_') : genExpr(ctx, expr.right);
     // Use _bv_int_op for integer arithmetic to handle Number/BigInt coercion
@@ -1385,6 +1388,12 @@ export function genExpr(ctx, expr) {
   }
   // An `if` as a value: its branches run as they do in a statement, into a local. It waits only
   // when a branch does.
+  // A block (src/placed_spreads.js): its statements, then its last line's value, where it stands.
+  if (expr.type === 'BlockExpr') {
+    const code = ctx.genIfBlockBody(ctx, expr.body, '_blv');
+    const body = `{\n        let _blv = null;${code}\n        return _blv;\n      }`;
+    return /\bawait\b/.test(code) ? `(await (async () => ${body})())` : `(() => ${body})()`;
+  }
   if (expr.type === 'IfExpr') {
     const chain = ctx.genIfChain(ctx, expr, '_ifv');
     const body = `{\n        let _ifv = null;\n        ${chain}\n        return _ifv;\n      }`;
@@ -1761,8 +1770,6 @@ export function jsTag(tag, read) {
   switch (tag.kind) {
     case 'static': case 'self': return JSON.stringify(tag.tag);
     case 'value': return read ? `_bvTyOf(${read}, ${JSON.stringify(tag.members)})` : null;
-    // A Tuple held whole: its shape, read off it.
-    case 'whole': return read ? `BvObject.shapeTy(BvObject.pack(${read}))` : jsTag(tag.else, read);
     // A function's own tag, where it's read (_bvFn's), else its declared one.
     case 'fn': return read ? `((_f) => (typeof _f === 'function' && _f[Symbol.for('bv.fn')] ? _f[Symbol.for('bv.fn')].ty : ${JSON.stringify(tag.tag)}))(${read})` : JSON.stringify(tag.tag);
     default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);

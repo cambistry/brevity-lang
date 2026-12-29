@@ -7,7 +7,7 @@ describe('a tuple\'s names, sorted on the wire', () => {
   const script = `
     @built = {
       ...o = (zed: 1, alpha: 2, mid: 3)
-      return o
+      return ...o
     }
     @replied = { return zed: 1, alpha: 2, mid: 3 }
 

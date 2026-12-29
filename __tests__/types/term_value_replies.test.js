@@ -47,25 +47,25 @@ describe('a term value as a function\'s value', () => {
       @make = () -> q: Q(2, n: 3)
       mq = () -> q: Q(2, n: 3)
       @guard = (b Boolean) -> {
-        if b { return mq() }
+        if b { return ...mq() }
         return q: Q(0, n: 0)
       }
     }
     m = Maker()
-    @viaGuard = (b Boolean) -> { m.guard(b) }
+    @viaGuard = (b Boolean) -> { ...m.guard(b) }
     mk = () -> q: Q(2, n: 3)
     @guarded = (b Boolean) -> {
-      if b { return m.make() }
+      if b { return ...m.make() }
       return q: Q(0, n: 0)
     }
     @guardedOwn = (b Boolean) -> {
-      if b { return mk() }
+      if b { return ...mk() }
       return q: Q(0, n: 0)
     }
-    @tail = { m.make() }
-    @ret = { return m.make() }
-    @ownTail = { mk() }
-    @ownRet = { return mk() }
+    @tail = { ...m.make() }
+    @ret = { return ...m.make() }
+    @ownTail = { ...mk() }
+    @ownRet = { return ...mk() }
   `;
 
   it('the last line, a bound name, a return', async () => {

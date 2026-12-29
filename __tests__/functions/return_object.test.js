@@ -45,12 +45,12 @@ describe('returning a tuple built here spreads its fields', () => {
   const script = `
     @testPositional = {
       ...r = (100, 200)
-      return r
+      return ...r
     }
 
     @testMixed = {
       ...r = (1, 2, x: "extra")
-      return r
+      return ...r
     }
   `;
 

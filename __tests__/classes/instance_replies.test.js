@@ -40,15 +40,15 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     }
     @inIf = {
       w = (c Boolean) -> if (c) b.label else "z"
-      return w(true)
+      return ...w(true)
     }
     @lamParam = {
       w = () -> b.label
-      return w()
+      return ...w()
     }
     @lamCell = {
       w = () -> { return b.n }
-      return w()
+      return ...w()
     }
     @lamBound = {
       w = () -> b.n
@@ -57,11 +57,11 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     }
     @lamWhole = {
       w = () -> { b.n }
-      return w()
+      return ...w()
     }
     @lamNamed = {
       w = () -> { return k: b.label }
-      return w()
+      return ...w()
     }
     K = () -> *{
       kb = Box(2, label: "z")
@@ -79,7 +79,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       }
       @lamLabel = {
         w = () -> kb.label
-        return w()
+        return ...w()
       }
       @fileLabel = (c Boolean) -> b.label
       @fileIf = (c Boolean) -> if (c) b.label else "z"
@@ -88,7 +88,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     }
     k = K()
     @inClassCell = { return k.cell() }
-    @inClassNamed = { return k.cellNamed() }
+    @inClassNamed = { return ...k.cellNamed() }
     @inClassWhole = { return k.cellWhole() }
     @inClassBound = { return k.cellBound() }
     @inClassLabel = { return k.label() }
@@ -96,7 +96,7 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
     @inClassLam = { return k.lamLabel() }
     @inClassFileLabel = (c Boolean) -> { return k.fileLabel(c) }
     @inClassFileIf = (c Boolean) -> { return k.fileIf(c) }
-    @inClassFileNamed = { return k.fileNamed() }
+    @inClassFileNamed = { return ...k.fileNamed() }
     @inClassFileCell = { return k.fileCell() }
     @guardCall = (bx Box) -> {
       if (1 < 2) {
@@ -110,8 +110,8 @@ describe('an instance\'s List reply, put in a reply\'s field', () => {
       }
       return k: bx.label
     }
-    @viaGuardCall = { return @guardCall(Box(1, label: "y")) }
-    @viaGuardLabel = { return @guardLabel(Box(1, label: "y")) }
+    @viaGuardCall = { return ...@guardCall(Box(1, label: "y")) }
+    @viaGuardLabel = { return ...@guardLabel(Box(1, label: "y")) }
   `;
 
   it('a List of records, a List mapped from them, and a cell of our own', async () => {

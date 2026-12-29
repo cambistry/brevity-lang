@@ -1,7 +1,7 @@
 import { compileTree, functionIn, printBinds } from '../helpers.js';
 
 // A tuple is no type (notes/tuple-is-no-type-2026-12-23.md): a bind takes one value, a tuple is
-// held only by `...t = …`, and a tuple standing as an arg spreads into the call's args.
+// held only by `...t = …`, and spread into a call's args by `...`
 describe('a tuple held — compile errors', () => {
   it('a bind of a written tuple takes its one value: a named value written for it is abandoned', () => {
     expect(() => compileTree(`
@@ -30,36 +30,6 @@ describe('a tuple held — compile errors', () => {
       }
     `)).toThrow("'c' takes one value, and a tuple is spread for it (line 4). Hold the tuple: '...c = …'");
   });
-
-  it('a tuple is taken apart as it is: a spread reads a type\'s value', () => {
-    expect(() => compileTree(`
-      @go = {
-        ...t = (1, k: "a")
-        a, :k = ...t
-        return a, k
-      }
-    `)).toThrow("'...t' takes a type's value apart, and 't' is a tuple: a destructure takes it apart as it is, 'a, :k = t'");
-  });
-
-  it('a call\'s reply, the same', () => {
-    expect(() => compileTree(`
-      two = () -> { return 1, k: "a" }
-      @go = {
-        a, :k = ...two()
-        return a, k
-      }
-    `)).toThrow("'...two(…)' takes a type's value apart, and this is a tuple: a destructure takes it apart as it is, 'a, :k = two(…)'");
-  });
-
-  it('a spread structures: one into a call is no form', () => {
-    expect(() => compileTree(`
-      f = (a Integer, k: Text) -> a
-      @go = {
-        ...t = (1, k: "a")
-        return f(...t)
-      }
-    `)).toThrow();
-  });
 });
 
 describe('a tuple held, and spread into args', () => {
@@ -70,7 +40,7 @@ describe('a tuple held, and spread into args', () => {
     h = (&g, &p)
     @go = {
       ...w = (1, 2, k: "a")
-      return f(w), h
+      return f(...w), h
     }
   `);
   const body = functionIn(tree, '@go').body;

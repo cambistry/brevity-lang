@@ -17,8 +17,8 @@ Sub = Box ^ (n Integer) -> *{
   super(n)
   @who = { return "sub" }
 }
-@viaSub = { s = Sub(1); return s.copy() }
-@viaBox = { b = Box(1); return b.copy() }
+@viaSub = { s = Sub(1); return ...s.copy() }
+@viaBox = { b = Box(1); return ...b.copy() }
 @chained = { s = Sub(1); return s.chained() }
 @inList = { s = Sub(1); return s.inList() }
 `;

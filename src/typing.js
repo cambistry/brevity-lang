@@ -695,12 +695,25 @@ class Typer {
         return this.dotCall(e, ctx);
       case 'DotAccessExpr':
         return this.field(e, ctx);
+      case 'BlockExpr': {
+        // Its statements, in a scope of their own, then its last line's value (src/placed_spreads.js).
+        this.block(e.body, { narrow: new Map(), fn: ctx.fn, parent: ctx });
+        return bodyValue(e.body)?.expr?.ty;
+      }
       case 'IfExpr':
         // One with no `else` where a value stands (`r Integer | null = if (c) 42`) gives its branch's or null.
         return isValueIf(e) || (!e.else && valueBranch(e.then)) ? this.ifValue(e, ctx) : (this.ifStatement(e, ctx), undefined);
       case 'ListLiteral': {
         // The types it holds, distinct (notes/typed-tree-2026-12-09.md, "Rules settled").
-        const ts = (e.elements || []).map(x => this.expr(x, ctx));
+        // An element spread (\`[...t]\`, src/placed_spreads.js) gives what it places: a tuple's
+        // positional slots, a List's elements, any other value itself.
+        const ts = (e.elements || []).flatMap((x) => {
+          const t = this.expr(x, ctx);
+          if (!x?.listSpread || t === undefined) return [t];
+          if (isList(t)) return listElement(t) === undefined ? [] : [listElement(t)];
+          if (isShape(t)) return (Array.isArray(t) ? t : []).filter(m => !isNamedEntries(m)).map(m => (isRun(m) ? runType(m) : m));
+          return [t];
+        });
         if (ts.some(t => t === undefined)) return undefined;
         return intern(genericOf('List', ts.length ? [joinedType(ts)] : []));
       }

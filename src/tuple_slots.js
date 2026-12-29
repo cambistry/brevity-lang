@@ -9,10 +9,12 @@ const seq = nameCounter();
 
 export function bindTupleSlots(ast) {
   const built = (e) => e?.type === 'ObjectConstructor';
-  const bind = (expr, pre) => {
+  // As a call's whole args, a tuple written is the args written out (\`g((1, k: "a"))\` is
+  // \`g(1, k: "a")\`): its read is spread there (notes/several-values-take-the-spread-2026-12-28.md).
+  const bind = (expr, pre, arg = false) => {
     const name = `__tuple_slot${seq.next()}`;
     pre.push({ type: 'Assign', name, value: expr });
-    return { type: 'Identifier', name };
+    return arg ? { type: 'Identifier', name, spreadArg: true } : { type: 'Identifier', name };
   };
   // The calls a statement makes directly: its own expression, a bind's value, a reply's fields.
   const callsOf = (s) => {
@@ -29,7 +31,10 @@ export function bindTupleSlots(ast) {
       if (!s || typeof s !== 'object') continue;
       const pre = [];
       if ((s.type === 'Reply' || s.type === 'Return') && s.fields?.length) {
-        for (const f of s.fields) {
+        // As the whole reply, a tuple written is the reply written out: its name's spread.
+        const sole = s.fields.length === 1 && s.fields[0].positional && built(s.fields[0].expr);
+        if (sole) s.fields[0] = { spread: true, name: bind(s.fields[0].expr, pre).name, type: null, ...(s.fields[0].loc && { loc: s.fields[0].loc }) };
+        for (const f of sole ? [] : s.fields) {
           if (f.spread) continue;
           if (built(f.expr)) f.expr = bind(f.expr, pre);
           else if (built(f.value)) f.value = bind(f.value, pre);
@@ -39,8 +44,9 @@ export function bindTupleSlots(ast) {
         for (let j = 0; j < (call.args || []).length; j++) {
           const a = call.args[j];
           // An arg is its expression, or one held with its name and position (a send's).
-          if (built(a)) call.args[j] = bind(a, pre);
-          else if (built(a?.expr) && !a.type) a.expr = bind(a.expr, pre);
+          const whole = call.args.length === 1;
+          if (built(a)) call.args[j] = bind(a, pre, whole);
+          else if (built(a?.expr) && !a.type) a.expr = bind(a.expr, pre, whole && a.positional !== false && a.key === undefined && a.name === undefined);
           else if (a?.type === 'NamedArgsBag') for (const [k, v] of Object.entries(a.fields || {})) if (built(v)) a.fields[k] = bind(v, pre);
         }
       }

@@ -171,11 +171,11 @@ describe('type coercion — runtime', () => {
     @intTextFields = { return i: Svc.int(), t: Svc.text() }
     @lambdaFloatField = {
       f = () -> { return r: Svc.float() }
-      return f()
+      return ...f()
     }
     @lambdaFields = {
       f = () -> { return i: Svc.int(), t: Svc.text() }
-      return f()
+      return ...f()
     }
     @floatAsInteger = {
       x Integer = Svc.float() as Integer

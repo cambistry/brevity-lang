@@ -444,7 +444,7 @@ describe('a failed as in a constructor block', () => {
     }
     @goOk = {
       b = @Good(5)
-      return b.get()
+      return ...b.get()
     }
     @goUntyped = {
       b = @Untyped("x")
@@ -513,7 +513,7 @@ describe('a failed as in a constructor block', () => {
     }
     @goViaSub = {
       b = @ViaSub()
-      return b.get()
+      return ...b.get()
     }
     @goViaCall = {
       b = @ViaCall()
@@ -521,7 +521,7 @@ describe('a failed as in a constructor block', () => {
     }
     @goViaCallOk = {
       b = @ViaCallOk()
-      return b.get()
+      return ...b.get()
     }
   `;
 

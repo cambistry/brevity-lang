@@ -216,6 +216,7 @@ function accepted(m, outcome, src) {
     if (m.kind === 'swap' && m.type === 'IDENT' && m.withType === 'COLON') return 'a named destructure entry is `name: Type` or `:name Type`';
     if (m.kind === 'delete' && m.type === 'IDENT' && n === 'EQUALS') return 'a param\'s type may be inferred from its default';
     if (m.kind === 'delete' && m.type === 'IDENT' && p === 'IDENT' && /^[A-Z]/.test(m.text)) return 'an untyped head in a clause list takes the type the other heads for its argument share (src/clause_lists.js)';
+    if (m.kind === 'delete' && m.type === 'IDENT' && /^[A-Z]/.test(m.text) && (n === 'COMMA' || n === 'RPAREN')) return 'an untyped name in a clause\'s head takes the type the other heads share (src/clause_lists.js)';
     if (m.kind === 'delete' && m.type === 'IDENT' && m.text === 'Function' && n === 'LPAREN') return 'the empty overload is `()` or `Function()` (notes/overloads-are-tuples-2026-12-15.md)';
     if (m.type === 'STAR' || m.stray === '*') return 'a header param\'s `*` grants writes; nothing here writes it';
     if (m.kind === 'swap' && m.type === 'LPAREN' && m.next === 'KEYWORD:not') return '`(not x)` and `not(x)` negate the same operand';

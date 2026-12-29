@@ -975,6 +975,10 @@ const BvObject = {
     if ((Array.isArray(payload) && payload.length === 0) || (typeof payload === 'object' && Object.keys(payload).length === 0)) return { positional: [], named: {}, positional_types: null, named_types: null };
     throw new Error('untagged values');
   },
+  // A tuple held whole that is a reply of null: null alone.
+  isNull(s) {
+    return s == null || (Array.isArray(s.positional) && s.positional.length === 1 && s.positional[0] === null && Object.keys(s.named ?? {}).length === 0);
+  },
   // A call's reply bound whole (a Tuple bind): a reply of one Tuple is that Tuple, as on the wire
   // (_bv_reply_of; notes/every-name-is-typed-2026-12-08.md).
   whole(s) {

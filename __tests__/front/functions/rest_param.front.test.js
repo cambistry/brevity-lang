@@ -70,7 +70,7 @@ describe("a destructure's rest", () => {
     two = () -> { return 1, 2, k: "a" }
     @held = {
       ...t = (1, k: "a")
-      return t
+      return ...t
     }
     @rest = {
       a, :k, ...more = two()

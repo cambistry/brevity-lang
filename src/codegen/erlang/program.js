@@ -274,6 +274,12 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     if (ty === null || ty === undefined) return `begin ReB_ = #{${namedPairs.join(', ')}}, {ok, ReB_, maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, ReB_)} end`;
     return `{ok, #{${namedPairs.join(', ')}}, ${ty}}`;
   }
+  // Positionals and named values together: the reply as the body's last one makes it.
+  if (named.length > 0) {
+    const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
+    const re = genReplyBody(ctx, fields, typeEnv, replyCtx);
+    return ty ? `{ok, ${re}, ${ty}}` : `begin ReB_ = ${re}, {ok, ReB_, ${erlValuesTy(fields, 'ReB_')}} end`;
+  }
   const posVals = pos.map(f => {
     if (f.expr) return wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.ty);
     if (f.name) return genExpr(ctx, { type: 'Identifier', name: f.name }, typeEnv, replyCtx);

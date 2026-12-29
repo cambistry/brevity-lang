@@ -338,7 +338,7 @@ describe('explicit form — class arg validation', () => {
     expect(() => compileSource(`
       use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
 
-      @go = { Thing(4).get() }
+      @go = { ...Thing(4).get() }
     `)).not.toThrow();
   });
 
@@ -347,13 +347,13 @@ describe('explicit form — class arg validation', () => {
       T = (x Integer) -> *{ @a = () -> x }
       U = T ^ (x Integer, y Integer) -> *{ super(x) }
       use Thing = "./thing" as (T) -> *{ get () -> (value: Integer) }
-      @go = (u U) -> { Thing(u).get() }
+      @go = (u U) -> { ...Thing(u).get() }
     `)).not.toThrow();
     expect(() => compileSource(`
       T = (x Integer) -> *{ @a = () -> x }
       U = T ^ (x Integer, y Integer) -> *{ super(x) }
       use Thing = "./thing" as (t: T) -> *{ get () -> (value: Integer) }
-      @go = (u U) -> { Thing(t: u).get() }
+      @go = (u U) -> { ...Thing(t: u).get() }
     `)).not.toThrow();
     expect(() => compileSource(`
       T = (x Integer) -> *{ @a = () -> x }

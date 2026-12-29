@@ -35,7 +35,7 @@ describe('explicit form — class arg validation', () => {
     expect(() => compileTree(`
       use Thing = "./thing" as (Integer, Text) -> *{ get () -> (value: Integer) }
 
-      @go = { Thing(1, 2).get() }
+      @go = { ...Thing(1, 2).get() }
     `)).toThrow("'Thing()' constructor arg 2: expected Text, got Integer");
   });
 
@@ -43,7 +43,7 @@ describe('explicit form — class arg validation', () => {
     expect(() => compileTree(`
       use Thing = "./thing" as (Integer) -> *{ get () -> (value: Integer) }
 
-      @go = (s Text) -> { Thing(s).get() }
+      @go = (s Text) -> { ...Thing(s).get() }
     `)).toThrow("'Thing()' constructor arg 1: expected Integer, got Text");
   });
 
@@ -51,12 +51,12 @@ describe('explicit form — class arg validation', () => {
     expect(() => compileTree(`
       use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
 
-      @go = { Thing("x").get() }
+      @go = { ...Thing("x").get() }
     `)).toThrow("'Thing()' constructor arg 'seed': expected Integer, got Text");
     expect(() => compileTree(`
       use Thing = "./thing" as (seed Integer) -> *{ get () -> (value: Integer) }
 
-      @go = { Thing(seed: "x").get() }
+      @go = { ...Thing(seed: "x").get() }
     `)).toThrow("'Thing()' constructor arg 'seed': expected Integer, got Text");
   });
 
@@ -65,7 +65,7 @@ describe('explicit form — class arg validation', () => {
       use Raw = "./thing"
       T = Raw as (Integer) -> *{ get () -> (value: Integer) }
 
-      @go = { T("x").get() }
+      @go = { ...T("x").get() }
     `)).toThrow("'T()' constructor arg 1: expected Integer, got Text");
   });
 

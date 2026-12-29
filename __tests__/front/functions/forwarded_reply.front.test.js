@@ -21,7 +21,7 @@ describe('a call of several values in a reply of more than it', () => {
       pair = (x Integer) -> { return x, x }
       @f = {
         xs List[Integer] = [1, 2]
-        return List.map(xs, (x Integer) -> pair(x))
+        return List.map(xs, (x Integer) -> ...pair(x))
       }
     `)).toThrow("'pair()' replies 2 values, and this takes one value");
   });
@@ -31,7 +31,7 @@ describe('a call of several values in a reply of more than it', () => {
       pair = (x Integer) -> { return x, x }
       @f = {
         xs List[Integer] = [1, 2]
-        t Integer = reduce 0, xs, (a Integer, x Integer) -> { return pair(x) }
+        t Integer = reduce 0, xs, (a Integer, x Integer) -> { return ...pair(x) }
         t
       }
     `)).toThrow("'pair()' replies 2 values, and this takes one value");
@@ -58,7 +58,7 @@ describe('a bind of an if whose branches call functions of several values', () =
       other = () -> { return 3, 4 }
       @go = (n Integer) -> {
         v = if (n == 0) 0 else other()
-        return v
+        return ...v
       }
     `)).toThrow("'other()' replies 2 values, and a bind takes one. Take them apart: 'a, b = …'");
   });

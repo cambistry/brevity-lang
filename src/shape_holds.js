@@ -13,6 +13,9 @@ export const isShapeEnc = (t) => (Array.isArray(t) && !(typeof t[0] === 'string'
 export const isTupleTy = (t) => isShapeEnc(t);
 // Whether one of a union's members is a tuple (\`(Integer, Text) | null\`).
 export const mayBeTuple = (t) => isTupleTy(t) || (isUnion(t) && members(t).some(isTupleTy));
+// Whether a value of type \`t\` is held as a tuple: one shape, or a union of them (a conditional's
+// tuples), null among them or not (\`(Integer, k: Text) | null\`).
+export const allTuples = (t) => isTupleTy(t) || (isUnion(t) && members(t).some(isTupleTy) && members(t).every(m => m === null || isTupleTy(m)));
 
 // A value's type: its \`ty\` (src/typing.js).
 export const heldTy = (e) => (e && typeof e === 'object' && e.ty !== undefined ? e.ty : undefined);
@@ -70,4 +73,14 @@ export function rustNameTy(n) {
 }
 
 // Whether a bind holds its value as a tuple: its binding's type (src/names.js).
-export const holdsTuple = (s) => isTupleTy(s?.declares?.ty);
+export const holdsTuple = (s) => allTuples(s?.declares?.ty);
+// Whether a bind's value is a tuple, held whole: its type one shape or a union of them.
+export const bindsTuple = (s) => allTuples(bindTy(s));
+// A comparison with null (\`t == null\`) whose other side is a name holding a tuple, held whole as
+// one that may be null holds a reply of null: that name; else null.
+export const tupleAgainstNull = (e) => {
+  if (e?.type !== 'BinaryExpr' || (e.op !== '===' && e.op !== '!==')) return null;
+  const held = e.left?.type === 'NullLiteral' ? e.right : e.right?.type === 'NullLiteral' ? e.left : null;
+  const decl = held?.type === 'Identifier' ? held.binding?.decl : null;
+  return decl && bindsTuple(decl) ? held : null;
+};

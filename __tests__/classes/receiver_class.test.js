@@ -15,12 +15,12 @@ describe('a call on a receiver, by its class', () => {
 
     bound = () -> {
       c = Counter(5)
-      return c.get()
+      return ...c.get()
     }
-    inline = () -> { return Counter(6).get() }
+    inline = () -> { return ...Counter(6).get() }
     nullable = (c Counter | null) -> {
       if (c == null) { return value: 0 }
-      return c.get()
+      return ...c.get()
     }
     @boundFwd = {
       :value Integer = bound()
@@ -65,13 +65,13 @@ describe('a call on a receiver, by its class', () => {
 
     g = () -> { return value: 1 }
     @lambdaOwn = {
-      f = () -> { return g() }
+      f = () -> { return ...g() }
       :value Integer = f()
       return value
     }
     @lambdaInstance = {
       c = Counter(3)
-      f = () -> { return c.get() }
+      f = () -> { return ...c.get() }
       :value Integer = f()
       return value
     }

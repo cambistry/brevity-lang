@@ -230,7 +230,7 @@ describe('file-level DI — options.remotes injection', () => {
   it('bare * compiles when interface supplied via options.remotes', () => {
     const { ast } = extract(`
       use DB = "/services/db"
-      @go = { key Text = "test"; DB.lookup(:key) }
+      @go = { key Text = "test"; ...DB.lookup(:key) }
     `);
     expect(() => compile(ast, {
       remotes: [{ path: '/services/db', service: dbManifest }],

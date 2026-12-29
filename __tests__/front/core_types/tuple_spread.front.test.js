@@ -1,21 +1,35 @@
-import { compileTree } from '../helpers.js';
+import { compileTree, functionIn } from '../helpers.js';
 
-// Only a tuple spreads: a value of a core type that isn't a collection has no parts, and a List's
-// length is known only as it runs (notes/tuple-is-a-form-2026-12-07.md).
-describe('a spread of anything but a tuple — compile errors', () => {
-  it('in parens', () => {
-    expect(() => compileTree(`@f = (n Integer) -> { ...b = (...n, z: 3); return b }`)).toThrow("'...n' spreads a value of Integer, which has no parts");
+// A plain value's spread is the value (notes/several-values-take-the-spread-2026-12-28.md): a
+// positional one, in parens and in a reply. A List's would be a shape known only as it runs
+// (notes/tuple-is-a-form-2026-12-07.md).
+describe("a plain value's spread", () => {
+  const tree = compileTree(`
+    @parens = (n Integer) -> {
+      ...b = (...n, z: 3)
+      return ...b
+    }
+    @reply = (n Integer) -> { return ...n, z: 3 }
+    @either = (t Text | null) -> {
+      ...b = (...t, z: 3)
+      return ...b
+    }
+  `);
+  const fields = (name) => functionIn(tree, name).body.find(s => s.type === 'Reply').fields
+    .map(f => `${f.positional ? '' : `${f.key}: `}${JSON.stringify((f.expr ?? f.value).ty)}`);
+
+  it('is the value, a positional one, in parens and in a reply', () => {
+    expect(fields('@parens')).toEqual(['"Integer"', 'z: "Integer"']);
+    expect(fields('@reply')).toEqual(['"Integer"', 'z: "Integer"']);
   });
 
-  it('in a reply', () => {
-    expect(() => compileTree(`@f = (n Integer) -> { return ...n, z: 3 }`)).toThrow("'...n' spreads a value of Integer, which has no parts");
+  it('of a union of plain types, the same', () => {
+    expect(fields('@either')).toEqual(['["%or","Text",null]', 'z: "Integer"']);
   });
+});
 
-  it('of a List', () => {
-    expect(() => compileTree(`@f = (xs List[Integer]) -> { ...b = (...xs, z: 3); return b }`)).toThrow("'...xs' spreads a List, whose length is known only as it runs");
-  });
-
-  it('of a union of such types', () => {
-    expect(() => compileTree(`@f = (t Text | null) -> { ...b = (...t, z: 3); return b }`)).toThrow("'...t' spreads a value of Text | null, which has no parts");
+describe("a List's spread into a tuple — compile errors", () => {
+  it('is its length, known only as it runs', () => {
+    expect(() => compileTree(`@f = (xs List[Integer]) -> { ...b = (...xs, z: 3); return ...b }`)).toThrow("'...xs' spreads a List, whose length is known only as it runs");
   });
 });

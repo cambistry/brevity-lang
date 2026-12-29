@@ -1215,6 +1215,10 @@ bv_kw_merge_(A, B) -> lists:ukeymerge(1, B, A).
 bv_kw_without_(Ks, KW) -> [E || {K, _} = E <- KW, not lists:member(K, Ks)].
 %% Each value's tag, the tags' map, as a ty holds them.
 bv_kw_tys_(KW) -> maps:from_list([{K, bv_ty_of(V, [])} || {K, V} <- KW]).
+%% A tuple held whole that is a reply of null: null alone.
+bv_is_null_(null) -> true;
+bv_is_null_({[null], []}) -> true;
+bv_is_null_(_) -> false.
 bv_object_pack({Pos_, Named_}) when is_list(Pos_), is_list(Named_) -> {Pos_, Named_};
 %% A reply or an arg as a message holds it, with its tag (bv_re_, bv_arg_).
 bv_object_pack({bv_re, Re_, Ty_}) -> bv_tuple_vals_(Re_, Ty_);

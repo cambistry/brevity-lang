@@ -2778,6 +2778,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       take(); // return
       return AST.ifBranch({ body: [AST.returnNode(parseReplyFields(true))] });
     }
+    // A conditional's value is spread where it's placed, outside it
+    // (notes/several-values-take-the-spread-2026-12-28.md).
+    if (peek().type === 'ELLIPSIS') throw new Error(`An 'if' branch's value takes no '...': the spread goes outside the conditional, '...if (c) a() else b()' (line ${peek().line})`);
     const expr = parseExpr();
     // Label invocation is non-returning control flow, not a value-bearing expr.
     // Wrap as body-form so block codegen emits a real `break <label>;` rather
@@ -3942,7 +3945,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // `x.sfn...` and `x.sfn(a)...` call `x.sfn.`. A bang name keeps its `!`
     // (`x.m!...`). `elidedDot` lets validation drop the dot again for a
     // foreign function its doc makes silent under a plain name.
-    if (peek().type === 'ELLIPSIS') {
+    // After anything else, a \`...\` is the next value's spread (\`if (c) ...a()\`), not this one's.
+    const fafOf = (r) => ['Identifier', 'RefRead', 'DotAccessExpr', 'FunctionCallExpr', 'DotCallExpr'].includes(r.type);
+    if (peek().type === 'ELLIPSIS' && fafOf(result)) {
       take();
       const silent = (name) => name.endsWith('!') ? name : name + '.';
       if (result.type === 'Identifier' || result.type === 'RefRead') {
@@ -4162,8 +4167,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return -1;
   };
   // Splices the piped value into the callee at `pos`: after the `(` of its last call,
-  // or as `(value)` after a bare name. False when what follows isn't a callee.
-  function splicePipedValue(value) {
+  // or as `(value)` after a bare name. False when what follows isn't a callee. \`pipe\` is the
+  // \`|>\` token it's for: read again (a parse that backtracks, \`if (c) (v |> f)\`), its value
+  // takes the place of the one spliced before, never a second.
+  function splicePipedValue(value, pipe) {
     let j = pos;
     // `v |> &f`: the function `&f` names, called as `f` is.
     if (tokens[j]?.type === 'AMPERSAND_IDENT' && !['LPAREN', 'DOT', 'LBRACKET'].includes(tokens[j + 1]?.type)) tokens[j] = { ...tokens[j], type: 'IDENT' };
@@ -4183,24 +4190,32 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       }
       break;
     }
-    const piped = { type: 'PIPED_VALUE', value };
+    if (lastCall >= 0 && tokens[lastCall + 1]?.type === 'PIPED_VALUE' && tokens[lastCall + 1].pipe === pipe) {
+      tokens[lastCall + 1].value = value;
+      return true;
+    }
+    const piped = { type: 'PIPED_VALUE', value, pipe };
     if (lastCall >= 0) spliceTokens(lastCall + 1, tokens[lastCall + 1].type === 'RPAREN' ? [piped] : [piped, { type: 'COMMA' }]);
     else spliceTokens(j, [{ type: 'LPAREN' }, piped, { type: 'RPAREN' }]);
     return true;
   }
+  // The pipe's left side, spread where it's several values, else placed as itself: a term too
+  // (notes/several-values-take-the-spread-2026-12-28.md; src/placed_spreads.js).
+  const pipedArg = (value) => ({ type: 'SpreadRead', expr: value, piped: true });
   function parsePipeExpr() {
     let left = parseOrExpr();
     while (atPipe()) {
       while (peek().type === 'NEWLINE') take();
+      const pipe = peek();
       takeOp(); // |>
       // Into an overload written in parens: it's called with the value (settleClauseCalls).
       if (peek().type === 'LPAREN') {
         const fn = parsePrimary();
         if (fn.type !== 'Function') throw new Error("The right of '|>' is a call or a function: 'v |> f(a)', 'v |> f' or 'v |> (head -> value, …)'");
-        left = { ...AST.functionCallExpr(fn, left.emptyTuple ? [] : [left]), ...(fn.matchesInput && { matchesInput: true }) };
+        left = { ...AST.functionCallExpr(fn, left.emptyTuple ? [] : [pipedArg(left)]), ...(fn.matchesInput && { matchesInput: true }) };
         continue;
       }
-      if (!splicePipedValue(left)) throw new Error("The right of '|>' is a call or a function: 'v |> f(a)' or 'v |> f'");
+      if (!splicePipedValue(left.emptyTuple ? left : pipedArg(left), pipe)) throw new Error("The right of '|>' is a call or a function: 'v |> f(a)' or 'v |> f'");
       left = parsePrimary();
     }
     return left;
@@ -4363,11 +4378,18 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         if (isTypeAttestation()) fieldType = consumeTypeAttestation();
         fields.push({ key, value, type: fieldType, ...(fieldType && { asserted: true }) });
       } else if (peek().type === 'ELLIPSIS') {
-        take();
-        const name = expect('IDENT').value;
-        let typeName = null;
-        if (isTypeAttestation()) typeName = consumeTypeAttestation();
-        fields.push({ spread: true, name, type: typeName });
+        // `...t`, a name's values; `...two()`, `...if (c) a() else b()`, an expression's
+        // (notes/several-values-take-the-spread-2026-12-28.md).
+        const line = take().line;
+        const bare = peek().type === 'IDENT' && !['LPAREN', 'DOT', 'LBRACKET', 'ELLIPSIS', 'BANG'].includes(tokens[pos + 1]?.type);
+        if (bare) {
+          const name = take().value;
+          let typeName = null;
+          if (isTypeAttestation()) typeName = consumeTypeAttestation();
+          fields.push({ spread: true, name, type: typeName, ...(line !== undefined && { loc: { line } }) });
+        } else {
+          fields.push({ spread: true, expr: parseExpr(), type: null, ...(line !== undefined && { loc: { line } }) });
+        }
       } else if (atSelfValue()) {
         take(); // self
         fields.push({ expr: AST.selfValue(), type: null, positional: true });
@@ -5399,6 +5421,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         }
       }
 
+      // A tail value of several values, spread: `{ ...two() }` is `{ return ...two() }`'s reply
+      // (notes/several-values-take-the-spread-2026-12-28.md), as a one-line body's tail is.
+      if (peek().type === 'ELLIPSIS' && !isDestructureStart() && !STATEMENT_ENDS.has(tokens[pos + 1]?.type)) {
+        body.push({ ...AST.reply(parseReplyFields(true)), tailValue: true });
+        continue;
+      }
       // c.field <- v — silent public-field set on a child actor
       if (fieldSetAhead()) {
         body.push(parseFieldSet());
@@ -6163,7 +6191,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A closer starts its line (\`;\` is a line break).
   const atLinealEnd = () => peek().type === 'EOF' || (!!closerAt() && (pos === 0 || ['NEWLINE', 'BLOCK_SEP', 'SEMICOLON'].includes(tokens[pos - 1]?.type)));
   // A silent name's closer leaves its dot off: \`end log\` closes \`log.\`.
-  const closes = (label, name) => label.replace(/\.$/, '') === name.replace(/\.$/, '');
+  const closes = (label, name) => label === name || label === name.replace(/\.$/, '');
   // Opens a lineal body for \`name\`: \`-->\` taken, \`name\` on the stack until closeLineal.
   function openLineal(name) {
     if (!name) throw new Error(`A lineal body ('-->') is closed by its binding's name, so it needs one: 'f = (x) -->', then 'end f'`);
@@ -6184,7 +6212,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (!c || !atLinealEnd()) throw new Error(`Expected '${closerText(name)}' on a line of its own to close '${name}', got ${shownToken(peek())}`);
     if (!closes(c.label, name)) {
       if (linealOpen.some(n => closes(c.label, n))) throw new Error(`'${closerText(c.label)}' closes '${c.label}' while '${name}' is open: close '${name}' first, with '${closerText(name)}'`);
-      throw new Error(`'${closerText(c.label)}' doesn't close '${name}': write '${closerText(name)}'`);
+      throw new Error(`'end ${c.label}' doesn't close '${name}': write '${closerText(name)}'`);
     }
     for (let k = 0; k < c.length; k++) take();
   }

@@ -53,7 +53,7 @@ describe('a handler replying a call of its own lambda', () => {
     k = K()
     @inClass = { return k.g() }
     named = (f () -> (Integer)) -> { return k: f() }
-    @named = { return named(() -> 7) }
+    @named = { return ...named(() -> 7) }
   `;
 
   it('replies its value', async () => {

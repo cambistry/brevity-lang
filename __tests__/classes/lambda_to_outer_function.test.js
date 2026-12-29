@@ -24,7 +24,7 @@ describe('a class\'s lambda given to its file\'s function', () => {
     }
     @byRef = (n Integer) -> {
       c = C(n)
-      return c.byRef()
+      return ...c.byRef()
     }
   `;
 

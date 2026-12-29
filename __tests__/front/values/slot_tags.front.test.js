@@ -2,9 +2,9 @@ import { compileTree, functionIn, printContract } from '../helpers.js';
 
 // Each reply slot's wire tag, decided once in the front end (src/slot_tags.js;
 // notes/codegen-decides-nothing-2026-12-22.md, decision 1): its type's where it's one type, read off
-// its value where its type is a union or admits Anything, a Tuple held whole as the reply by its
-// shape, a function's own where it was declared wider than it, self's "my class". No slot holds a
-// Tuple (notes/tuples-don-t-nest-2026-12-24.md).
+// its value where its type is a union or admits Anything, a function's own where it was declared
+// wider than it, self's "my class". No slot holds a Tuple (notes/tuples-don-t-nest-2026-12-24.md): a
+// Tuple held is spread, each slot by its type (notes/several-values-take-the-spread-2026-12-28.md).
 describe("a reply slot's wire tag", () => {
   const tree = compileTree(`
     term Point(x: Integer, y: Integer)
@@ -23,7 +23,7 @@ describe("a reply slot's wire tag", () => {
     two = () -> { return 1, a: "x" }
     @held = {
       ...t = two()
-      return t
+      return ...t
     }
     @wide = { return pass(&g5) }
     @point = { return Point(x: 1, y: 2) }
@@ -53,8 +53,8 @@ describe("a reply slot's wire tag", () => {
     expect(printContract(reply('@any'))).toBe('reply forwards nothing, its field nothing, tagged of its value, among :Point');
   });
 
-  it("is a Tuple's shape, read off it, where the reply is that Tuple held whole", () => {
-    expect(printContract(reply('@held'))).toBe('reply forwards nothing, its field nothing, tagged its whole shape, else ["Integer",{"a":"Text"}]');
+  it("is each slot's type, where the reply is a Tuple held, spread", () => {
+    expect(printContract(reply('@held'))).toBe('reply forwards nothing, its field nothing, tagged "Integer", a: "Text"');
   });
 
   it("is a function value's own, where its slot is declared wider than it", () => {
@@ -113,8 +113,8 @@ describe("a cell's and a param's wire tag", () => {
     expect(cell(box, '@w')).toBe('@w tagged "Integer"');
   });
 
-  it("is a Tuple's shape, read off it, where a cell holds a Tuple", () => {
-    expect(cell(file, 'pair')).toBe('pair tagged its whole shape, else ["Integer",{"a":"Text"}]');
+  it("is its shape, where a cell holds a Tuple: it's read by its slots", () => {
+    expect(cell(file, 'pair')).toBe('pair tagged ["Integer",{"a":"Text"}]');
   });
 
   it("is a constructor's param's, published or not, and a setter's param's", () => {

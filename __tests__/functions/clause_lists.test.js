@@ -417,7 +417,7 @@ describe('the empty overload', () => {
       return if (n > 0) () else ()
     }
     @eitherPair = (n Integer) -> {
-      return if (n > 0) (1, k: "a") else (2, k: "b")
+      return ...if (n > 0) (1, k: "a") else (2, k: "b")
     }
     @some = (k Integer) -> {
       v Text = some(k)

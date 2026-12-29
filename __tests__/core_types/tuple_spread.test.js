@@ -12,43 +12,43 @@ describe('spread and rest build a changed tuple', () => {
     @added = (n Integer) -> {
       ...a = (x: n, y: 2)
       ...b = (...a, z: 3)
-      return b
+      return ...b
     }
     @merged = (n Integer) -> {
       ...a = (x: n, y: 2)
       ...d = (w: 7)
       ...c = (...a, ...d)
-      return c
+      return ...c
     }
     @replaced = (n Integer) -> {
       ...a = (x: n, y: 2)
       ...e = (...a, x: 9)
-      return e
+      return ...e
     }
     @concatenated = (n Integer) -> {
       ...p = (n, k: 2)
       ...q = (3, j: 4)
       ...f = (...p, ...q)
-      return f
+      return ...f
     }
     @named = (n Integer) -> {
       ...a = (n, 2, k: 3, j: 4)
       :k, ...named = a
-      return named
+      return ...named
     }
     @after = (n Integer) -> {
       ...a = (n, 2, k: 3, j: 4)
       p, ...after = a
-      return after
+      return ...after
     }
     @replied = (n Integer) -> {
       :j, ...replied = pair(n)
-      return replied
+      return ...replied
     }
     @copy = (n Integer) -> {
       ...a = (n, 2, k: 3, j: 4)
       ...copy = (...a)
-      return copy
+      return ...copy
     }
     @taken = (n Integer) -> {
       ...a = (n, 2, k: 3, j: 4)
@@ -98,19 +98,19 @@ describe('a tuple held, and standing as an arg', () => {
     ...ft = two()
     ...fw = (3, 4, k: "b")
     @file = { return ft[1], ft.k, fw.k }
-    @fileSpread = { return f(fw) }
+    @fileSpread = { return ...f(...fw) }
     @lam = {
       go = () -> {
         ...t = two()
-        return f(t)
+        return ...f(...t)
       }
-      return go()
+      return ...go()
     }
     @guard = (n Integer) -> {
       ...t = two()
-      if (n > 0) { return f(t) }
+      if (n > 0) { return ...f(...t) }
       ...w = (n, n, k: "z")
-      return f(w)
+      return ...f(...w)
     }
     @held = {
       ...t = two()
@@ -120,11 +120,11 @@ describe('a tuple held, and standing as an arg', () => {
     }
     @spread = {
       ...t = two()
-      return f(t)
+      return ...f(...t)
     }
     @taken = {
       ...w = (3, 4, k: "b")
-      s Integer, k: c Text = f(w)
+      s Integer, k: c Text = f(...w)
       return s, c
     }
   `;

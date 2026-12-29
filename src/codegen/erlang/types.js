@@ -32,8 +32,6 @@ function erlTag(tag, read) {
     case 'static': return erlJson(tag.tag);
     case 'self': return erlString(tag.tag);
     case 'value': return read ? erlTyOfMembers(tag.members, read) : null;
-    // A Tuple held whole: its shape, read off it.
-    case 'whole': return read ? `bv_object_ty_(${read})` : erlTag(tag.else, read);
     // A function value keeps no tag of its own here: its declared one's members, read off it.
     case 'fn': return read ? erlTyOfMembers(tag.members, read) : null;
     default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);

@@ -58,7 +58,7 @@ describe('structure — runtime', () => {
     \ a tuple returned
     @rawStructureTwoArity = () -->
       ...s = (100, 200)
-      return s
+      return ...s
     end @rawStructureTwoArity
   `;
 

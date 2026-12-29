@@ -24,11 +24,11 @@ describe('returning an actor call — runtime', () => {
     }
     @several = {
       b = @Box()
-      return b.two()
+      return ...b.two()
     }
     @wholeNamed = {
       b = @Box()
-      return b.named()
+      return ...b.named()
     }
     @withArg = {
       b = @Box()

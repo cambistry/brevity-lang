@@ -5,7 +5,7 @@ describe('a tuple\'s names, unique', () => {
     expect(() => compileTree(`
       @f = {
         ...o = (a: 1, a: 2)
-        return o
+        return ...o
       }
     `)).toThrow("'a' is named twice in a tuple");
   });

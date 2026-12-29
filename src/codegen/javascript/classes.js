@@ -1,7 +1,7 @@
 import { bodyValue } from '../../return_shapes.js';
 import { readsCell } from '../file_news.js';
 import { wireDefault } from '../../type_defaults.js';
-import { isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
+import { oneValueTy, bindsTuple } from '../../shape_holds.js';
 import { makerTag } from '../../actor_values.js';
 import { inspectableFunctions, fnValueTy, fnAddress, fnKey } from '../fn_signature.js';
 import { lambdaValue, lambdaArms, ownFnArms } from '../send_scopes.js';
@@ -30,7 +30,7 @@ import {
 } from './expressions.js';
 import { isRemoteNew, forwardOps, forwardOwners } from '../../call_to.js';
 import {
-  genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genStatementIf, genActorFieldSet,
+  genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genIfBlockBody, genStatementIf, genActorFieldSet,
 } from './statements.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { subscribedParams } from '../../call_args.js';
@@ -88,6 +88,7 @@ function createContext() {
     // Late-bound: wired below in codegen()
     genFunctionBodyCode: null,
     genIfChain: null,
+    genIfBlockBody: null,
     tailIfVar: null,
   };
 }
@@ -281,7 +282,8 @@ function delegatedTyLine(ctx, rawBody, tyLine) {
   // The function's tags, each path's (its tail's too): the dispatcher's own, computed from its
   // names, only where it has none, since the function's locals aren't in scope here.
   if (!returns.some(r => r.fields?.[0]?.selfReturn || forwards(r))) return `\n        if (_fnResult.pathTag !== undefined) _ty_re = _fnResult.pathTag ?? undefined;\n        else {${tyLine}\n        }`;
-  const valued = returns.find(r => r.fields?.length && !r.fields[0].selfReturn && !forwards(r));
+  // A held tuple spread (\`return ...t\`) is tagged by its path (genBranchReturn), as made.
+  const valued = returns.find(r => r.fields?.length && !r.fields[0].selfReturn && !forwards(r) && !(r.fields.length === 1 && r.fields[0].spread));
   const other = valued ? genTyBody(ctx, valued.fields) : null;
   // A forwarded reply's tag is its path's when it has one (genPackedReturn), else the tags it came with.
   return `\n        _ty_re = _fnResult.selfReturn ? undefined : _fnResult.forwarded ? _fnResult.pathTag ?? BvObject.splatTy(_fnResult) : _fnResult.pathTag !== undefined ? _fnResult.pathTag ?? undefined : ${other ?? 'undefined'};`;
@@ -934,7 +936,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
       const send = s.value.type === 'DotCallExpr' && (local.startsWith('this.#childSend(') || local.startsWith('this.#send('));
       if (send) local = `BvObject.pack(await ${local})`;
       const call = send || s.value.type === 'FunctionCallExpr';
-      if (call && !isTupleTy(bindTy(s))) local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
+      if (call && !bindsTuple(s)) local = `BvObject.one(${local}, ${JSON.stringify(s.name)})`;
       return `    const ${jsIdent(s.name)} = ${local};`;
     }
     // A cell set from a call is bound to a local first (src/as_check.js).
@@ -2539,6 +2541,7 @@ export function codegen(ast, options = {}) {
   // Wire late binding for genFunctionBodyCode
   ctx.genFunctionBodyCode = genFunctionBodyCode;
   ctx.genIfChain = genIfChain;
+  ctx.genIfBlockBody = genIfBlockBody;
   // Self-as-value provisioning: validate() has already enforced that any AST
   // using Self in value position was compiled with `options.fileName`. Each
   // class that needs it picks up the address from ctx in genClass; classes

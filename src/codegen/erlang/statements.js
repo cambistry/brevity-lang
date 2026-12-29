@@ -11,7 +11,7 @@ import { argForParam } from '../../call_args.js';
 import { isDynamicTy } from '../ty_tags.js';
 import { isFn } from '../../type_enc.js';
 import { typeText, classNameOf, hasType } from '../enc_names.js';
-import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
+import { heldTy, nameTy, isTupleTy, holdsTuple, bindTy, bindsTuple } from '../../shape_holds.js';
 import {
   buildSSAEnv,
   branchSSAEnv,
@@ -581,7 +581,7 @@ function genLocals(ctx, body, typeEnv, sCtx, indent) {
         lines.push(`${I}${varName} = ${erlString(actorName.toLowerCase())},`);
       } else if (isActorFnCall(s.value)) {
         // A call of one of the actor's functions: a tuple bind keeps its reply whole.
-        lines.push(`${I}${varName} = ${isTupleTy(bindTy(s)) ? genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx) : erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
+        lines.push(`${I}${varName} = ${bindsTuple(s) ? genActorFnCallExpr(ctx, s.value, typeEnv, stmtCtx) : erlOneCall(ctx, s.value, typeEnv, stmtCtx, s.name)},`);
       } else if (holdsTuple(s) && s.value?.type === 'ObjectConstructor') {
         lines.push(`${I}${varName} = ${genExpr(ctx, s.value, typeEnv, stmtCtx)},`);
       } else if (s.value?.type === 'ObjectConstructor') {

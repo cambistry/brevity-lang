@@ -164,7 +164,7 @@ const valued = `
   @whole = { return whole("one.txt") }
   @braced = { return braced("one.txt") }
   @guarded = { return guarded("one.txt", true) }
-  @named = { return named("one.txt") }
+  @named = { return ...named("one.txt") }
   @lambda = {
     f = (n Text) : Text -> open(n)
     return f("one.txt")

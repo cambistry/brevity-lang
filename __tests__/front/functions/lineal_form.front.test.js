@@ -63,4 +63,23 @@ describe('lineal function — forms and closers', () => {
       @go = () -> parse("x")
     `)).toThrow("'end #parse' doesn't close 'parse': write 'end parse'");
   });
+
+  it('a silent name\'s closer may leave its dot off', () => {
+    expect(() => compileTree(`
+      @tick. = () -->
+        x Integer = 1
+      end @tick
+      @tock. = () -->
+        x Integer = 2
+      end @tock.
+    `)).not.toThrow();
+  });
+
+  it('a closer with a dot closes only a silent name', () => {
+    expect(() => compileTree(`
+      @go = () -->
+        x Integer = 1
+      end @go.
+    `)).toThrow("'end @go.' doesn't close '@go': write 'end @go'");
+  });
 });

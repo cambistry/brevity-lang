@@ -34,10 +34,10 @@ describe('a bind\'s value typed for every target', () => {
       return :value
     }
     fb = mk()
-    @tailNamed = { mk().get() }
+    @tailNamed = { ...mk().get() }
     @boundNamed = {
       c = mk()
-      c.get()
+      ...c.get()
     }
     @fileNamed = { fb.get() }
     @typed = {

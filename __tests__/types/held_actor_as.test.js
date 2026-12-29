@@ -62,7 +62,7 @@ describe('a typed bind of a name that may hold an actor', () => {
         n Integer = x
         return t, n
       }
-      return f(v)
+      return ...f(v)
     }
     Holder = () -> *{
       @f = (v Anything) -> {
@@ -78,7 +78,7 @@ describe('a typed bind of a name that may hold an actor', () => {
     }
     holder = Holder()
     @inClass = (v Anything) -> holder.f(v)
-    @checkedInClass = (v Anything) -> holder.g(v)
+    @checkedInClass = (v Anything) -> ...holder.g(v)
   `;
 
   it('a child, and an instance made here: asked', async () => {

@@ -1,5 +1,5 @@
 import { assignable, widenLiteral, literalsType } from './assignable.js';
-import { isShapeEnc, heldTy, bindTy, typedTy, slotTy } from './shape_holds.js';
+import { isShapeEnc, allTuples, heldTy, bindTy, typedTy, slotTy } from './shape_holds.js';
 import { bindTupleSlots } from './tuple_slots.js';
 import { typeParamsFromDefaults, checkDefaultOrder } from './param_defaults.js';
 // Shared semantic validation pass — runs between parse() and codegen.
@@ -28,6 +28,7 @@ import { resolveTypePaths, checkTypeClassConflicts } from './type_paths.js';
 import { lowerOwnCellWrites } from './published_cells.js';
 import { markOuterReads } from './outer_reads.js';
 import { resolveNames, point, boundAs } from './names.js';
+import { isHiddenOverload } from './fn_arms.js';
 import { typeProgram, typed } from './typing.js';
 import { resolveTypeNames } from './type_names.js';
 import { markForwardedReplies, markReplyShapes, markTupleIfs } from './call_types.js';
@@ -968,6 +969,7 @@ function checkWrittenTupleBinds(ast) {
 // tuple standing alone as the whole of one (`return t`, `f(t)`) is that tuple, and stays.
 function refuseTupleSlots(ast) {
   const MADE = new Set(['ObjectConstructor', 'ObjectLiteral']);
+  const isName = (e) => e?.type === 'Identifier' || e?.type === 'RefRead';
   // An overload's tuple of functions (`(&f, &g)`, the empty `()`) is a function's value
   // (notes/overloads-are-tuples-2026-12-15.md), not a tuple a slot can't hold.
   // A name bound, untyped, to a call is refused where it's bound, by what the call replies.
@@ -999,14 +1001,40 @@ function refuseTupleSlots(ast) {
     const line = at?.line;
     throw new Error(`${slot.label} holds ${what}: a tuple's slot holds one value, never a tuple${line ? ` (line ${line})` : ''}`);
   });
+  // Several values standing alone as the whole of a reply or a call's args, not spread
+  // (notes/several-values-take-the-spread-2026-12-28.md): `return t`, `f(two())`. A tuple written
+  // out there is the reply or the args, written; an overload is one value.
+  // A call is several values by its reply's count, or by its type, a tuple (one named value too).
+  // A one-slot shape (\`[Integer]\`, an instance's reply) is that one value.
+  const oneSlot = (t) => Array.isArray(t) && t.length === 1 && !isNamedEntries(t[0]);
+  const replyTuple = (x) => isCall(x) && x.attestedAsEnc === undefined && !madeTuple(x) && (isShape(x.ty) || isNamedEntries(x.ty)) && !oneSlot(x.ty) && !overload(x.ty);
+  // A call replying nothing (\`()\`) is no values, which stand alone as a reply of none.
+  const none = (x) => isCall(x) && Array.isArray(x.ty) && x.ty.length === 0;
+  // A tuple written is the reply or args written out; a conditional's is several values.
+  const several = (e) => !MADE.has(e?.type) && valueLeaves(e).some(x => !none(x) && (severalValues(x) || replyTuple(x) || ((x !== e || !MADE.has(x?.type)) && tupleOf(x) !== null)));
+  // A call replying one value or none on each path (\`{ if (c) { return 1 } }\`): as the reply, it
+  // replies that value or none, as its own body does; it's no several values.
+  const oneOrNone = (x) => isCall(x) && !!replySlots(x)?.every(sh => sh.length === 0 || (sh.length === 1 && sh[0].name === null));
+  const standing = (x, whole) => {
+    // A value claimed one type in place (\`f() as Text\`) is that one value.
+    if (x.spread || x.spreadForward || x.asserted || !several(x.expr)) return;
+    if (whole === 'the reply' && oneOrNone(x.expr)) return;
+    const e = x.expr;
+    // An overload written in parens is called by no name of the program's (\`__clausesN\`).
+    const src = isName(e) ? e.name : isCall(e) ? (isHiddenOverload(e.callee?.name) ? null : `${callLabel(e)}`) : e?.type === 'IfExpr' ? 'if …' : null;
+    const line = (x.loc ?? e?.loc ?? near)?.line;
+    throw new Error(`${src ? `'${src}'` : 'This'} ${src && isName(e) ? 'holds' : 'gives'} several values, standing alone as ${whole}: several values are placed by '...'${src ? `, '...${src}'` : ''}${line ? ` (line ${line})` : ''}`);
+  };
   // Each slot of a structuring: its value, and how it's named. A sole positional one is the
-  // whole, not a slot.
-  const slots = (entries) => {
+  // whole, not a slot: several values there are refused unless spread.
+  const slots = (entries, whole = null) => {
     const live = entries.filter(x => !x.spread);
-    if (live.length === 1 && live[0].positional && entries.length === 1) return;
+    if (live.length === 1 && live[0].positional && entries.length === 1) { if (whole) standing(live[0], whole); return; }
     let at = 0;
     for (const x of live) {
       const label = x.positional ? `Slot ${++at}` : `Slot '${x.key}'`;
+      // A value asserted a type (\`k: f() as Integer\`) is that type's one value, checked where it's read.
+      if (x.asserted) continue;
       refuse({ label, loc: x.loc }, x.expr);
     }
   };
@@ -1016,35 +1044,58 @@ function refuseTupleSlots(ast) {
     positional: f.positional === true || (f.positional === undefined && f.key === undefined && f.sigil === undefined),
     key: f.key ?? f.name ?? f.sigil,
     expr: f.expr ?? f.value ?? (f.binding ? { type: 'Identifier', name: f.name, binding: f.binding, loc: f.loc } : undefined),
-    spread: !!f.spread,
+    spread: !!(f.spread || f.expr?.spreadArg || f.expr?.piped),
+    spreadForward: !!f.spreadForward,
+    asserted: !!f.asserted && f.typeEnc !== undefined && !isShape(f.typeEnc),
     loc: f.loc,
   });
   const ofFields = (fields) => (fields || []).map(entry);
   const ofArgs = (args) => (args || []).flatMap(a => (a?.type === 'NamedArgsBag'
     ? Object.entries(a.fields || {}).map(([key, expr]) => ({ positional: false, key, expr, loc: expr?.loc }))
     : a && typeof a === 'object' && !a.type ? [entry(a)]
-      : [{ positional: true, expr: a, spread: a?.type === 'SpreadExpr', loc: a?.loc }]));
+      : [{ positional: true, expr: a, spread: !!(a?.spreadArg || a?.piped), loc: a?.loc }]));
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
     const outer = near;
     if (n.loc?.line) near = n.loc;
-    if (n.type === 'Reply' || n.type === 'Return') slots(ofFields(n.fields));
+    if (n.type === 'Reply' || n.type === 'Return') slots(ofFields(n.fields), 'the reply');
     if (MADE.has(n.type)) slots(ofArgs(n.args));
-    if (n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr' || n.type === 'TypeConstruction' || n.type === 'SuperInit') slots(ofArgs(n.args));
+    if (n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr' || n.type === 'TypeConstruction' || n.type === 'SuperInit') slots(ofArgs(n.args), "a call's args");
+    // A function's tail value is its reply: `{ two() }`, `() -> two()`.
+    if ((n.type === 'Function' || n.type === 'FunctionDecl') && Array.isArray(n.body) && ['ImplicitReturn', 'ExprStatement'].includes(n.body.at(-1)?.type)) {
+      const tail = n.body.at(-1);
+      standing({ expr: tail.expr, positional: true, spreadForward: tail.spreadForward, loc: tail.loc }, 'the reply');
+    }
+    if (n.type === 'Function' && !Array.isArray(n.body) && n.expr) standing({ expr: n.expr, positional: true, loc: n.loc }, 'the reply');
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && v && typeof v === 'object') walk(v);
     near = outer;
   };
   for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
 }
 
-// A tuple given as an arg spreads into the call's args by standing there (notes/tuple-is-no-type-2026-12-23.md):
-// `f(t)`, `t` holding `(1, k: "a")`, is `f(t[0], k: t["k"])`, each slot read typed as it is.
+// A spread arg placed by its value's type (notes/several-values-take-the-spread-2026-12-28.md;
+// src/placed_spreads.js flags it): `f(...t)`, `t` holding `(1, k: "a")`, is
+// `f(t[0], k: t["k"])`, each slot read typed as it is; `f(...p)`, `p` a term, its fields,
+// `f(x: p.x, y: p.y)`; any other value, itself. The pipe's (`piped`) spreads several values only:
+// a term piped is placed whole.
 function spreadTupleArgs(ast) {
-  const slotsOf = (e) => ((e?.type === 'Identifier' || e?.type === 'RefRead') && isShapeEnc(e.ty) ? e.ty : null);
+  const decls = typesByAddress(ast);
+  const isName = (e) => e?.type === 'Identifier' || e?.type === 'RefRead';
+  const flagged = (e) => isName(e) && (e.spreadArg || e.piped);
+  const slotsOf = (e) => (flagged(e) && isShapeEnc(e.ty) ? e.ty : null);
   const read = (e, at, key, ty) => typed({ type: 'IndexExpr', object: e, index: key === null ? String(at) : null, key, ...(e.loc && { loc: e.loc }) }, ty);
+  // A term's fields, its named ones each read by its name, as the shape a tuple's are.
+  const termOf = (e) => {
+    const decl = flagged(e) && e.spreadArg && typeof e.ty === 'string' ? decls.get(e.ty) : null;
+    if (!decl) return null;
+    const fields = decl.fields || [];
+    const positional = fields.find(f => !f.named);
+    if (positional) throw new Error(`'...${e.name}' spreads a ${shown(e.ty)}, whose field ${positional.name && !/^\d+$/.test(positional.name) ? `'${positional.name}' ` : ''}is positional: a call's args take its named fields alone${e.loc?.line ? ` (line ${e.loc.line})` : ''}`);
+    return fields.map(f => [f.name, encAt(f, 'paramType') ?? f.typeEnc]);
+  };
   const spread = (args) => {
-    if (!args.some(slotsOf)) return args;
+    if (!args.some(a => slotsOf(a) || termOf(a))) return args;
     // The tuples' names first, a later one taking the place of an earlier; the names written
     // with them last, as a merge takes the last (\`(...t, k: 2)\`).
     const out = [];
@@ -1052,6 +1103,11 @@ function spreadTupleArgs(ast) {
     const written = args.find(a => a?.type === 'NamedArgsBag');
     for (const a of args) {
       if (a === written) continue;
+      const term = termOf(a);
+      if (term) {
+        for (const [k, ty] of term) named[k] = typed({ type: 'DotAccessExpr', object: a, property: k, ...(a.loc && { loc: a.loc }) }, ty);
+        continue;
+      }
       const t = slotsOf(a);
       if (!t) { out.push(a); continue; }
       let at = 0;
@@ -1065,11 +1121,69 @@ function spreadTupleArgs(ast) {
     if (Object.keys(fields).length) out.push(written ? { ...written, fields } : { type: 'NamedArgsBag', fields });
     return out;
   };
+  // Args held with their names and positions (a send's, \`{ expr, positional }\`): each slot or
+  // field one of them, the same way.
+  const spreadHeld = (args) => {
+    if (!args.some(a => a && !a.type && (slotsOf(a.expr) || termOf(a.expr)))) return args;
+    const out = [];
+    const named = new Map();
+    const written = [];
+    for (const a of args) {
+      const e = a?.expr;
+      const term = a && !a.type ? termOf(e) : null;
+      const t = a && !a.type ? slotsOf(e) : null;
+      if (term) { for (const [k, ty] of term) named.set(k, typed({ type: 'DotAccessExpr', object: e, property: k, ...(e.loc && { loc: e.loc }) }, ty)); continue; }
+      if (!t) { (a?.positional === false ? written : out).push(a); continue; }
+      let at = 0;
+      for (const entry of Array.isArray(t) ? t : [t]) {
+        if (entry && typeof entry === 'object' && !Array.isArray(entry)) for (const [k, ty] of Object.entries(entry)) named.set(k, read(e, null, k, ty));
+        else out.push({ expr: read(e, at++, null, entry), typeName: null, positional: true });
+      }
+    }
+    for (const a of written) named.delete(a.name);
+    return [...out, ...[...named].map(([name, expr]) => ({ name, expr, typeName: null, positional: false })), ...written];
+  };
   const walk = (n) => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(walk); return; }
-    if ((n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr') && Array.isArray(n.args)) n.args = spread(n.args);
+    if ((n.type === 'FunctionCallExpr' || n.type === 'DotCallExpr') && Array.isArray(n.args)) n.args = spreadHeld(spread(n.args));
+    if (n.type === 'ListLiteral' && Array.isArray(n.elements)) concatenated(n, n.elements.flatMap(listed));
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && v && typeof v === 'object') walk(v);
+  };
+  // A List's element spread (\`[...t]\`): a tuple's positional slots, each an element, of any count;
+  // any other value, itself. A List's element is one value, so a named slot is refused.
+  // A List's spread is its elements: marked, so the List is the concatenation (below).
+  const listed = (e) => {
+    if (!isName(e) || !e.listSpread) return [e];
+    delete e.listSpread;
+    if (isList(e.ty)) return [{ listRun: e }];
+    if (!isShapeEnc(e.ty)) return [e];
+    const line = e.loc?.line ? ` (line ${e.loc.line})` : '';
+    const shown = /^__spread/.test(e.name) ? '…' : e.name;
+    return (Array.isArray(e.ty) ? e.ty : [e.ty]).flatMap((entry, at) => {
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const k = Object.keys(entry)[0];
+        throw new Error(`'...${shown}' gives the named '${k}', and a List's element is one value, positional${line}`);
+      }
+      return [read(e, at, null, entry)];
+    });
+  };
+  // A List literal holding a List's spread (\`[...xs, 3]\`, \`[...xs]\` a copy) is the concatenation
+  // of its runs: each List spread, and each run of elements between (notes/list-spread-and-gather-2026-12-23.md).
+  const concatenated = (n, elements) => {
+    if (!elements.some(x => x?.listRun)) { n.elements = elements; return; }
+    const ty = n.ty;
+    const parts = [];
+    let run = [];
+    const flush = (always = false) => { if (run.length || always) parts.push(typed({ type: 'ListLiteral', elements: run, ...(n.loc && { loc: n.loc }) }, ty)); run = []; };
+    for (const x of elements) {
+      if (x?.listRun) { flush(); parts.push(x.listRun); } else run.push(x);
+    }
+    flush(parts.length < 2);
+    const loc = n.loc;
+    for (const k of Object.keys(n)) delete n[k];
+    Object.assign(n, { type: 'ListMethodExpr', method: 'concat', args: parts, ...(loc && { loc }) });
+    typed(n, ty);
   };
   for (const actor of ast.actors || []) walk([actor.functions, actor.initBody, actor.constructorBody]);
 }
@@ -2364,18 +2478,19 @@ const givenValues = (fn) => {
   walkReturns(fn.body);
   return out;
 };
-// A function of this file's, a lambda or a name of a function type: what it replies is its own.
-// A send's or a dependency's is only as its document says, so only two values or more there
-// are several.
+// A function of this file's, a lambda or a name of a function type: what it replies is its own,
+// several values unless one positional slot. A send's or a dependency's is only as its document
+// says: several where a positional has another slot beside it (\`(Integer, k: Text)\`).
 const ownCall = (v) => v.type === 'FunctionCallExpr' && (!!calleeFn(v) || isFn(slotTy(v.callee?.binding?.decl)));
 const notOne = (sh) => sh.length !== 1 || sh[0].name !== null;
+const sentSeveral = (sh) => sh.length > 1 && sh.some(sl => sl.name === null);
 // One whose every value is a tuple made (`(x, y)`), a name bound to one, or its rest read whole
 // (`(...ys) -> ys`), gives one value, that tuple.
 const MADE_TUPLE = new Set(['ObjectConstructor', 'ObjectLiteral']);
 const madeOne = (x) => MADE_TUPLE.has(x?.type) || ((x?.type === 'Identifier' || x?.type === 'RefRead') && MADE_TUPLE.has(x.binding?.decl?.value?.type));
 const madeTuple = (v) => { const fn = calleeFn(v); const vs = fn ? givenValues(fn) : []; return vs.length > 0 && vs.every(madeOne); };
 const severalValues = (v) => isCall(v) && v.attestedAsEnc === undefined && !madeTuple(v)
-  && !!replySlots(v)?.some(sh => (ownCall(v) ? notOne(sh) : sh.filter(sl => sl.name === null).length > 1));
+  && !!replySlots(v)?.some(sh => (ownCall(v) ? notOne(sh) : sentSeveral(sh)));
 // The values a value is, where it stands: an `if`'s each branch's, a `??`'s each side's, as a
 // call's reply is one of them.
 const valueLeaves = (v) => (v?.type === 'ParenExpr' ? valueLeaves(v.expr)
@@ -3457,14 +3572,64 @@ function lowerPrefixDestructures(ast) {
   visit(ast.actors);
 }
 
-// A declared type's value spread where a tuple is made (a reply's \`return ...a, n: 1\`, a tuple
-// written \`(...a, n: 1)\`) is refused: \`...v\` reads a value's fields as a bind or a destructure
-// takes them (notes/a-type-value-destructures-only-by-spread-2026-12-05.md, src/spread_reads.js).
+// A declared type's value spread in a reply is its fields (\`return ...p\`, \`return ...p, n: 1\`;
+// notes/several-values-take-the-spread-2026-12-28.md), each read by its name. Where another tuple
+// is made (\`(...a, n: 1)\`) it is refused: \`...v\` reads a value's fields as a bind or a
+// destructure takes them (notes/a-type-value-destructures-only-by-spread-2026-12-05.md,
+// src/spread_reads.js).
 function checkTypeValueSpreads(ast) {
   const typesByName = typesByAddress(ast);
+  // A reply's field \`...p\`, \`p\` a term: \`x: p.x, y: p.y\`.
+  const fieldsOf = (f) => {
+    const t = f.binding?.ty;
+    const decl = f.spread === true && f.name && typeof t === 'string' ? typesByName.get(t) : null;
+    if (!decl) return null;
+    const positional = (decl.fields || []).find(x => !x.named);
+    if (positional) throw new Error(`'...${f.name}' spreads a ${shown(t)}, whose field ${positional.name && !/^\d+$/.test(positional.name) ? `'${positional.name}' ` : ''}is positional: a reply takes its named fields alone${f.loc?.line ? ` (line ${f.loc.line})` : ''}`);
+    const of = () => typed({ type: 'Identifier', name: f.name, binding: f.binding, ...(f.loc && { loc: f.loc }) }, t);
+    return decl.fields.map(x => ({ key: x.name, value: typed({ type: 'DotAccessExpr', object: of(), property: x.name, ...(f.loc && { loc: f.loc }) }, encAt(x, 'paramType') ?? x.typeEnc), type: null }));
+  };
+  // A reply's field \`...t\`, \`t\` a tuple of one shape: its slots, each read typed, as a call's
+  // args take them (spreadTupleArgs). A tuple whose type is a union of shapes stays the spread.
+  const slotsOf = (f) => {
+    const t = f.binding?.ty;
+    if (f.spread !== true || !f.name || !isShapeEnc(t) || overload(t)) return null;
+    const of = () => typed({ type: 'Identifier', name: f.name, binding: f.binding, ...(f.loc && { loc: f.loc }) }, t);
+    const read = (at, key, ty) => typed({ type: 'IndexExpr', object: of(), index: key === null ? String(at) : null, key, ...(f.loc && { loc: f.loc }) }, ty);
+    let at = 0;
+    return (Array.isArray(t) ? t : [t]).flatMap(entry => (entry && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.entries(entry).map(([k, ty]) => ({ key: k, value: read(null, k, ty), type: null }))
+      : [{ expr: read(at++, null, entry), positional: true, type: null }]));
+  };
+  // A named field written twice, the later one wins (\`return ...t, k: 2\`), in the earlier's place.
+  const merged = (fields) => {
+    const last = new Map(fields.map((f, i) => [f.key ?? f.sigil, i]).filter(([k]) => k !== undefined));
+    return fields.filter((f, i) => (f.key ?? f.sigil) === undefined || last.get(f.key ?? f.sigil) === i);
+  };
+  // A reply's spread of a term a call gives (\`return ...mk()\`): the term held first, ahead of the
+  // reply, and its fields replied, as a held one's are.
+  let held = 0;
+  const holdTerm = (list) => {
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      const f = (r?.type === 'Reply' || r?.type === 'Return') && r.fields?.length === 1 && r.fields[0].spreadForward ? r.fields[0] : null;
+      const t = f?.expr?.ty;
+      if (!f || typeof t !== 'string' || !typesByName.has(t)) continue;
+      const name = `__spreadTerm${held++}`;
+      const bind = boundAs({ type: 'Assign', declared: true, name, typeNameEnc: t, value: f.expr, ...(f.expr.loc && { loc: f.expr.loc }) }, t);
+      const field = { spread: true, name, type: null, ...(f.loc && { loc: f.loc }) };
+      point(field, bind.declares);
+      r.fields = [field];
+      list.splice(i, 0, bind);
+      i++;
+    }
+  };
   const visit = (n) => {
     if (!n || typeof n !== 'object') return;
-    if (Array.isArray(n)) { n.forEach(visit); return; }
+    if (Array.isArray(n)) { holdTerm(n); n.forEach(visit); return; }
+    if ((n.type === 'Reply' || n.type === 'Return') && Array.isArray(n.fields) && n.fields.some(f => fieldsOf(f) || slotsOf(f))) {
+      n.fields = merged(n.fields.flatMap(f => fieldsOf(f) ?? slotsOf(f) ?? [f]));
+    }
     if (n.spread === true) {
       const t = n.binding?.ty ?? n.expr?.ty;
       if (typeof t === 'string' && typesByName.has(t)) {
@@ -3495,6 +3660,19 @@ function checkTypeDestructure(ast) {
   // What `(x) = v` is: the plain bind, when v's type is known and isn't a Tuple (a tuple's shape,
   // or its named entries, is one).
   function soleBind(s) {
+    // A spread's value held first (src/placed_spreads.js): one value, a term's too, is bound as itself.
+    if (s.spreadTemp) {
+      const t = sourceTypeName(s.source);
+      if (t === undefined || t === null || t === 'Anything' || isShape(t) || isNamedEntries(t) || allTuples(t)) return null;
+      return boundAs({ type: 'Assign', declared: true, name: s.pattern[0].name, typeNameEnc: t, value: s.source, ...(s.loc && { loc: s.loc }) }, t);
+    }
+    // A plain value's spread is the value (`x = ...n` is `x = n`; notes/several-values-take-the-spread-2026-12-28.md).
+    if ((s.spreadRead || s.spreadSource) && isSoleDestructure(s) && isBuiltInValue(sourceTypeName(s.source))) {
+      const t = sourceTypeName(s.source);
+      const item = s.pattern[0];
+      // A type written for the name is checked against the value's, as a typed bind's is.
+      return boundAs({ type: 'Assign', declared: true, name: item.name, typeNameEnc: item.typeEnc ?? t, value: s.source, ...(item.typeEnc !== undefined && { lateCheck: true }), ...(s.loc && { loc: s.loc }) }, item.typeEnc ?? t);
+    }
     if (!isSoleDestructure(s) || s.spreadRead || s.spreadSource || s.bindsObject || ['ObjectConstructor', 'ObjectLiteral'].includes(s.source?.type)) return null;
     const t = sourceTypeName(s.source);
     // A tuple, typed by its shape (a call's reply of several values): taken apart.
@@ -3510,6 +3688,10 @@ function checkTypeDestructure(ast) {
     // a List has none.
     if (!decl && (s.spreadSource || s.spreadRead)) {
       const held = t;
+      // A destructure of a tuple's spread is of the tuple (`x, :k = ...t` is `x, :k = t`): the
+      // spread builds it, and the tuple is what's taken apart
+      // (notes/several-values-take-the-spread-2026-12-28.md).
+      if (s.spreadSource && !s.spreadRead && (isShape(held) || isNamedEntries(held))) { delete s.spreadSource; return; }
       if (isShape(held) || isNamedEntries(held)) {
         const e = s.source;
         const src = e?.type === 'Identifier' ? e.name : e?.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? `${e.callee.name}(…)` : '…';
@@ -4503,8 +4685,10 @@ function checkVoidFunctionUsage(actor, constructorNames = new Set()) {
       }
 
       // Used as return value: -> void()
+      // A spread of one (\`return ...none()\`) places its values, none: it replies \`()\`.
       if (s.type === 'Reply') {
         for (const f of s.fields) {
+          if (f.spreadForward) continue;
           const found = findVoidCallInExpr(f.expr || f.value, voidNames);
           if (found) throw new Error(`Cannot use result of '${found}' as a return value — '()' is not a value`);
         }
@@ -4665,11 +4849,18 @@ function checkListElements(ast) {
         const e = el?.expr ?? el;
         if (isTuple(e)) refuse('a tuple written in a List is', fieldCount(e));
         if (e?.type === 'Identifier' && held.has(e.name)) refuse(`'${e.name}' holds`, held.get(e.name));
+        // A call replying nothing, or a name holding none, is no value (\`[none()]\`, \`[t]\`;
+        // notes/several-values-take-the-spread-2026-12-28.md). The empty overload's name is
+        // refused alone before this.
+        if (Array.isArray(e?.ty) && !e.ty.length) {
+          if (e.type === 'Identifier') refuse(`'${e.name}' holds`, 0);
+          if (e.type === 'FunctionCallExpr' || e.type === 'DotCallExpr') refuse(`'${e.type === 'FunctionCallExpr' ? e.callee?.name : `${e.object?.name}.${e.method}`}()' replies`, 0);
+        }
         // Any other element of several values, by the shape the typed tree gives it: a call's.
         if (isTupleShape(e?.ty)) {
           const name = e.type === 'FunctionCallExpr' && e.callee?.type === 'Identifier' ? e.callee.name
             : e.type === 'DotCallExpr' && e.object?.type === 'Identifier' ? `${e.object.name}.${e.method}` : null;
-          refuse(name ? `'${name}()' replies` : 'an element of a List is', count(e.ty));
+          refuse(name ? `'${name}()' replies` : e.type === 'Identifier' ? `'${e.name}' holds` : 'an element of a List is', count(e.ty));
         }
       }
     }
@@ -6003,7 +6194,12 @@ function checkTypeConsistency(body) {
 
 function checkNamedFields(pattern, source) {
   if (source.type !== 'ObjectConstructor') return;
-  const literalKeys = new Set(source.args.filter(a => a.key !== undefined).map(a => a.key));
+  // A key written, or one a tuple spread there brings (\`...t, z: 3\`).
+  const spreadKeys = (e) => {
+    const t = e?.ty ?? e?.binding?.ty;
+    return (isShape(t) ? t : [t]).filter(isNamedEntries).flatMap(Object.keys);
+  };
+  const literalKeys = new Set(source.args.flatMap(a => (a.spread ? spreadKeys(a.expr) : a.key !== undefined ? [a.key] : [])));
   for (const item of pattern) {
     const key = item.key !== undefined ? item.key : item.named ? item.name : null;
     if (key !== null && !literalKeys.has(key)) {
@@ -6090,21 +6286,19 @@ function lowerFunctionAs(ast) {
 
 function spreadObjectReturns(ast) {
   // A lambda's return node is `Return`; a handler's / function's is `Reply`.
-  // A param's tags came with the request. A local's didn't, so it forwards none.
-  const locals = new Set();
-  // What a name bound to a tuple written out (\`p = (1, k: "a")\`) holds, in the scope's map.
-  const BUILT = Symbol('a tuple written out');
-  // A tuple built and replied whole (\`-> (k, b: 1)\`): bound to a local first, and that spread.
+  // A tuple written out and replied whole (\`-> (k, b: 1)\`) is the reply written out: bound to a
+  // local first, and that spread. A name holding a tuple, standing as the reply (\`return t\`), is
+  // no forward: several values are placed by \`...\` (notes/several-values-take-the-spread-2026-12-28.md),
+  // and it's refused unspread.
   let seq = 0;
   const isBuilt = (e) => e?.type === 'ObjectConstructor';
   const viaLocal = (expr) => {
     const name = `__built_object${++seq}`;
-    locals.add(name);
     return [{ type: 'Assign', name, value: expr }, { spread: true, name, localObject: true }];
   };
   // \`top\`: a function's own body, whose last expression is its reply (an \`if\` branch's is the
   // branch's value).
-  const walk = (node, types, retType, top = false) => {
+  const walk = (node, retType, top = false) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) {
@@ -6121,34 +6315,16 @@ function spreadObjectReturns(ast) {
           i++;
         }
       }
-      node.forEach(n => walk(n, types, retType));
+      node.forEach(n => walk(n, retType));
       return;
     }
     if (Array.isArray(node.params) && Array.isArray(node.body)) {
-      const inner = new Map(types);
-      for (const p of node.params) if (p?.name) { inner.set(p.key || p.name, p.typeEnc); locals.delete(p.name); }
-      walk(node.body, inner, node.type === 'Function' ? 'Return' : 'Reply', true);
+      walk(node.body, node.type === 'Function' ? 'Return' : 'Reply', true);
       return;
     }
-    if (declaredBind(node) && node.name) { types.set(node.name, node.typeNameEnc); locals.add(node.name); }
-    // A bind of a tuple literal binds the tuple (notes/tuple-is-a-form-2026-12-07.md).
-    if (undeclaredBind(node) && typeof node.name === 'string' && (node.value?.type === 'ObjectConstructor' || node.value?.type === 'ObjectLiteral')) { types.set(node.name, BUILT); locals.add(node.name); }
-    // A tuple: one built, or typed by its shape (a bind of one, a param).
-    const isObject = (name) => types.get(name) === BUILT || isShapeEnc(types.get(name));
-    if ((node.type === 'Reply' || node.type === 'Return') && node.fields?.length === 1) {
-      const f = node.fields[0];
-      if (f.positional && f.name && !f.expr && f.typeEnc === undefined && isObject(f.name)) {
-        node.fields = [{ spread: true, name: f.name, localObject: locals.has(f.name) }];
-      }
-    } else if (node.type === 'ImplicitReturn' && node.expr?.type === 'Identifier' && isObject(node.expr.name)) {
-      const name = node.expr.name;
-      for (const k of Object.keys(node)) delete node[k];
-      Object.assign(node, { type: retType, fields: [{ spread: true, name, localObject: locals.has(name) }] });
-      return;
-    }
-    for (const [k, v] of Object.entries(node)) if (k !== 'type' && v && typeof v === 'object') walk(v, types, retType);
+    for (const [k, v] of Object.entries(node)) if (k !== 'type' && v && typeof v === 'object') walk(v, retType);
   };
-  walk(ast.actors, new Map(), 'Reply');
+  walk(ast.actors, 'Reply');
 }
 
 // `:x = f()` (or `x: v = f()`) needs f to return a named `x`. A sole positional

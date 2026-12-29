@@ -8,11 +8,11 @@ describe('a tuple\'s tag', () => {
   const script = `
     @held = (k Integer) -> {
       ...o = (k, b: "x")
-      return o
+      return ...o
     }
     @maybe = (k Integer) -> {
       ...o = if (k > 0) (k, b: "x") else (0, b: "y")
-      return o
+      return ...o
     }
     @named = { return (a: 1) }
   `;
@@ -29,9 +29,9 @@ describe('a tuple\'s tag', () => {
   });
 });
 
-// A reply that is a tuple held whole, from a call, is tagged by its shape, read off it
-// (src/slot_tags.js `whole`): at a handler, past a guard, in a lambda, from an instance. An
-// overload in a slot and the empty tuple are tagged by their types.
+// A tuple held from a call and spread as the reply is tagged by its shape: at a handler, past a
+// guard, in a lambda, from an instance. An overload in a slot and the empty tuple are tagged by
+// their types.
 describe('a tuple held whole as the reply', () => {
   const script = `
     two = () -> { return 1, k: "a" }
@@ -44,28 +44,28 @@ describe('a tuple held whole as the reply', () => {
     }
     @held = {
       ...t = two()
-      return t
+      return ...t
     }
     @heldAny = {
       ...t = anyTwo("s")
-      return t
+      return ...t
     }
     @guard = (n Integer) -> {
       ...t = two()
-      if (n > 0) { return t }
+      if (n > 0) { return ...t }
       return 0, k: "z"
     }
     @lam = {
       f = () -> {
         ...t = two()
-        return t
+        return ...t
       }
-      return f()
+      return ...f()
     }
     @inst = {
       b = B()
       ...t = b.mk()
-      return t
+      return ...t
     }
     @over = { return 1, h }
     @empty = { return result: () }

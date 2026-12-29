@@ -12,7 +12,7 @@ describe('what a call replies', () => {
     pair = () -> { return 1, 2 }
     named = () -> { return a: 1, b: "x" }
     one = (n Integer) -> n + 1
-    fw = () -> pair()
+    fw = () -> ...pair()
     count = (n Integer) : Integer -> if (n == 0) 0 else count(n - 1)
     add! = (x Integer) -> { total <- total + x }
     either! = (x Integer) -> {
@@ -41,7 +41,7 @@ describe('what a call replies', () => {
       over(xs) (w Integer) -> { add!(w) }
       return x + y + u + v + c + p + q
     }
-    @fw = { return bx.two() }
+    @fw = { return ...bx.two() }
   `);
   const found = (fn, test) => {
     const out = [];

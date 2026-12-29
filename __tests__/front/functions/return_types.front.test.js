@@ -80,7 +80,7 @@ describe('a return type in the header — compile errors', () => {
       c *Integer = 0
       bump! = (x Integer) -> { c <- x }
       f! = () : (Integer, Integer) -> { return (bump!(1), 2) }
-      @h! = { return f!() }
+      @h! = { return ...f!() }
     `)).toThrow("'f!' declares '(Integer, Integer)', and a path returns (Actor, Integer) (line 4)");
   });
 

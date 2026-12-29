@@ -19,45 +19,45 @@ describe('a reply that forwards one call', () => {
     }
     b = Box()
     @twice = { return 1, 2 }
-    @returned = { return pair() }
-    @valued = { pair() }
-    @onInstance = { return b.pair() }
-    @public = { return @twice() }
-    @chained = { return @returned() }
+    @returned = { return ...pair() }
+    @valued = { ...pair() }
+    @onInstance = { return ...b.pair() }
+    @public = { return ...@twice() }
+    @chained = { return ...@returned() }
     @local = {
       p = () -> { return 1, 2 }
-      return p()
+      return ...p()
     }
-    @named = { return named() }
-    @mixed = { return mixed() }
-    @one = { return vary(1) }
-    @two = { return vary(-1) }
+    @named = { return ...named() }
+    @mixed = { return ...mixed() }
+    @one = { return ...vary(1) }
+    @two = { return ...vary(-1) }
     @summed = {
       x Integer, y Integer = @valued()
       return x + y
     }
     @guarded = (n Integer) -> {
-      if n == 0 { return pair() }
+      if n == 0 { return ...pair() }
       return 0, 0
     }
-    @branched = (n Integer) -> { if (n == 0) pair() else mixed() }
-    @returnedIf = (n Integer) -> { return if (n == 0) pair() else mixed() }
-    @returnedElseIf = (n Integer) -> { return if (n == 0) mixed() else if (n == 1) mixed() else pair() }
+    @branched = (n Integer) -> { ...if (n == 0) pair() else mixed() }
+    @returnedIf = (n Integer) -> { return ...if (n == 0) pair() else mixed() }
+    @returnedElseIf = (n Integer) -> { return ...if (n == 0) mixed() else if (n == 1) mixed() else pair() }
     @guardedIf = (n Integer) -> {
-      if n > 5 { return if (n == 6) pair() else mixed() }
+      if n > 5 { return ...if (n == 6) pair() else mixed() }
       return 0, 0
     }
     Fwd = () -> *{
       three = () -> { return 3, 4 }
-      @fwd = { return three() }
+      @fwd = { return ...three() }
     }
     k = Fwd()
-    @inClass = { return k.fwd() }
+    @inClass = { return ...k.fwd() }
     Counter = (n Integer) -> *{
       @get = () -> value: n
     }
-    tp = (c Counter) -> { return c.get() }
-    tv = (c Counter) -> { c.get() }
+    tp = (c Counter) -> { return ...c.get() }
+    tv = (c Counter) -> { ...c.get() }
     tb = (c Counter) -> {
       :value Integer = c.get()
       return :value
@@ -75,18 +75,18 @@ describe('a reply that forwards one call', () => {
       return :value
     }
     Sub = Counter ^ *{ @more = { 1 } }
-    ti = (c Sub) -> { return c.get() }
+    ti = (c Sub) -> { return ...c.get() }
     @inherited = {
       :value Integer = ti(Sub(13))
       return :value
     }
-    tq = (bx Box) -> { return bx.pair() }
+    tq = (bx Box) -> { return ...bx.pair() }
     @pairs = {
       x Integer, y Integer = tq(Box())
       return x + y
     }
     held *Counter = Counter(14)
-    th = () -> { return held.get() }
+    th = () -> { return ...held.get() }
     @cell = {
       :value Integer = th()
       return :value
@@ -102,7 +102,7 @@ describe('a reply that forwards one call', () => {
     }
     @capturedTwo = (n Integer) -> {
       p = () -> { return n, n }
-      return p()
+      return ...p()
     }
     @capturedUsed = (n Text) -> {
       p = () -> { return n }
@@ -110,8 +110,8 @@ describe('a reply that forwards one call', () => {
       return r: p(), v: v
     }
     @localForwards = {
-      p = () -> { return pair() }
-      return p()
+      p = () -> { return ...pair() }
+      return ...p()
     }
     Cap = (n Integer) -> *{
       @get = {
@@ -131,8 +131,8 @@ describe('a reply that forwards one call', () => {
       return p()
     }
     @capturedInstance = { return viaInstance(kc) }
-    fwd = () -> { return pair() }
-    fwdValue = () -> { pair() }
+    fwd = () -> { return ...pair() }
+    fwdValue = () -> { ...pair() }
     @untypedFwd = {
       x, y = fwd()
       return x + y
@@ -154,16 +154,16 @@ describe('a reply that forwards one call', () => {
     kr = Run()
     @inClassDestructure = { return kr.run() }
     @localOnInstance = {
-      w = () -> { return b.pair() }
-      return w()
+      w = () -> { return ...b.pair() }
+      return ...w()
     }
     @localOnInstanceBare = {
-      w = () -> b.pair()
-      return w()
+      w = () -> ...b.pair()
+      return ...w()
     }
     @localOneOnInstance = {
       w = () -> { return b.get() }
-      return w()
+      return ...w()
     }
     @mapRef = {
       f = (x Integer) -> b.add(x)
@@ -178,110 +178,110 @@ describe('a reply that forwards one call', () => {
     KL = () -> *{
       kb = Box()
       @run = {
-        w = () -> kb.pair()
-        return w()
+        w = () -> ...kb.pair()
+        return ...w()
       }
     }
     kl = KL()
-    @inClassLambda = { return kl.run() }
+    @inClassLambda = { return ...kl.run() }
     @guardOnInstance = {
       n = 0
-      w = () -> b.pair()
-      if n == 0 { return w() }
+      w = () -> ...b.pair()
+      if n == 0 { return ...w() }
       return 0, 0
     }
     @guardOnInstanceBraced = {
       n = 0
-      w = () -> { return b.pair() }
-      if n == 0 { return w() }
+      w = () -> { return ...b.pair() }
+      if n == 0 { return ...w() }
       return 0, 0
     }
     @guardOwn = {
       n = 0
-      w = () -> { return pair() }
-      if n == 0 { return w() }
+      w = () -> { return ...pair() }
+      if n == 0 { return ...w() }
       return 0, 0
     }
     @guardElseIf = {
       n = 1
-      w = () -> b.pair()
-      if n == 0 { return 0, 0 } else if n == 1 { return w() }
+      w = () -> ...b.pair()
+      if n == 0 { return 0, 0 } else if n == 1 { return ...w() }
       return 9, 9
     }
     KG = () -> *{
       kb = Box()
       @run = {
         n = 0
-        w = () -> kb.pair()
-        if n == 0 { return w() }
+        w = () -> ...kb.pair()
+        if n == 0 { return ...w() }
         return 0, 0
       }
     }
     kg = KG()
-    @guardInClass = { return kg.run() }
+    @guardInClass = { return ...kg.run() }
     guarded = () -> {
       n = 0
-      w = () -> b.pair()
-      if n == 0 { return w() }
+      w = () -> ...b.pair()
+      if n == 0 { return ...w() }
       return 0, 0
     }
-    @guardInFunction = { return guarded() }
+    @guardInFunction = { return ...guarded() }
     @lambdaTailIf = {
       n = 0
-      w = () -> b.pair()
-      if (n == 0) w() else pair()
+      w = () -> ...b.pair()
+      ...if (n == 0) w() else pair()
     }
     @lambdaReturnIf = {
       n = 0
-      w = () -> b.pair()
-      return if (n == 0) w() else pair()
+      w = () -> ...b.pair()
+      return ...if (n == 0) w() else pair()
     }
     other = () -> { return 3, 4 }
-    RetIf = () -> *{ @run = (n Integer) -> { return if (n == 0) pair() else other() } }
+    RetIf = () -> *{ @run = (n Integer) -> { return ...if (n == 0) pair() else other() } }
     retIf = RetIf()
     @ifForwarding = (n Integer) -> {
-      fw = () -> { return other() }
-      fp = () -> { return pair() }
-      return if (n == 0) fp() else fw()
+      fw = () -> { return ...other() }
+      fp = () -> { return ...pair() }
+      return ...if (n == 0) fp() else fw()
     }
     @ifOnInstance = (n Integer) -> {
       bx = Box()
-      return if (n == 0) bx.pair() else bx.pair()
+      return ...if (n == 0) bx.pair() else bx.pair()
     }
     @ifLambda = (n Integer) -> {
       l = () -> { return 3, 4 }
-      return if (n == 0) l() else l()
+      return ...if (n == 0) l() else l()
     }
     @ifInClass = (n Integer) -> {
       r Integer, s Integer = retIf.run(n)
       return r, s
     }
-    KBoth = () -> *{ @both = { return pair() } }
+    KBoth = () -> *{ @both = { return ...pair() } }
     kBoth = KBoth()
     @methodDestructured = {
       x, y = kBoth.both()
       return x + y
     }
     @handlerLambdaDestructured = {
-      g = () -> { return pair() }
+      g = () -> { return ...pair() }
       x, y = g()
       return x + y
     }
     recur = (n Integer) -> {
-      if n == 0 { return pair() }
-      return recur(n - 1)
+      if n == 0 { return ...pair() }
+      return ...recur(n - 1)
     }
     @recursiveDestructured = {
       x, y = recur(2)
       return x + y
     }
     @ifLambdaDestructured = (n Integer) -> {
-      l = (m Integer) -> { return if (m == 0) pair() else other() }
+      l = (m Integer) -> { return ...if (m == 0) pair() else other() }
       x Integer, y Integer = l(n)
       return x + y
     }
     @tailIfLambdaDestructured = (n Integer) -> {
-      l = (m Integer) -> if (m == 0) pair() else other()
+      l = (m Integer) -> ...if (m == 0) pair() else other()
       x Integer, y Integer = l(n)
       return x + y
     }

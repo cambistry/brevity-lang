@@ -492,6 +492,9 @@ export function typeByRules(expr, how) {
     return reduceType(r, seed, !!expr.initial);
   }
 
+  // A block (src/placed_spreads.js): its last line's value.
+  if (expr.type === 'BlockExpr') return bodyType(expr.body);
+
   // `and`, `or`, `not` (the `if`s they lower to) give a Boolean.
   if (expr.type === 'IfExpr' && expr.boolOp) return 'Boolean';
 

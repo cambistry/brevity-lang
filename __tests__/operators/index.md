@@ -129,6 +129,10 @@ Person = () -> *{
 
 `and`, `or` and `not` short-circuit and bind loosest of all but `|>`: `not a == b` is `not (a == b)`, and `and` binds tighter than `or`. A prefix `!` negates as `not` does, binding to its operand alone: `!a == b` is `(!a) == b`; `if (!t) { return … }` guards a null as `if (not t)` does. A `!` ending a name (`bump!`) is the name's ([`boolean.test.js`](boolean.test.js)).
 
+## Pipe
+
+`v |> f(a)` is `f(v, a)`, and a bare callee takes the value alone. Several values on the left are spread: `two() |> f` is `f(...two())`. A term or one value is placed whole ([`pipe.test.js`](pipe.test.js), [`several_values_spread.test.js`](../core_types/several_values_spread.test.js); notes/several-values-take-the-spread-2026-12-28.md).
+
 ## Test Files
 
 Also tested here, each file by its first `describe`:

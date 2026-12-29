@@ -156,7 +156,6 @@ describe('a bind the checks write', () => {
       '__tuple_slot1 (Integer, k: Text)',
       'asraw3_n Integer',
       'n Integer',
-      'asraw4_m (Integer, Integer, j: Integer, y: Integer, x: Integer, n: Integer) declared',
     ]);
     expect(binds('pair')).toEqual(['x Integer', '__built_object1 (Integer, k: Text)']);
   });

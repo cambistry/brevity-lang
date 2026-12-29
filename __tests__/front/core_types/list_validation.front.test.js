@@ -110,7 +110,7 @@ describe('a List of tuples', () => {
       @go = (cs List[Text]) -> {
         List.map(cs) (c Text) -> {
           ...t = (c, k: 2)
-          t
+          ...t
         }
       }
     `)).toThrow("the List function's function replies 2 values, and a List's element is one value");
@@ -128,7 +128,7 @@ describe('a List of tuples', () => {
 
   it('one given a function by name that replies a tuple is refused', () => {
     expect(() => compileTree(`
-      w = (c Text) -> { ...t = (c, k: 2); return t }
+      w = (c Text) -> { ...t = (c, k: 2); return ...t }
       @go = (cs List[Text]) -> List.map(cs, &w)
     `)).toThrow("'w' replies 2 values, and a List's element is one value");
   });

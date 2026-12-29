@@ -41,15 +41,15 @@ describe('an instance\'s public cell, read through a reference', () => {
         return g()
       }
       @pl = {
-        g = () -> { return b.pair() }
-        return g()
+        g = () -> { return ...b.pair() }
+        return ...g()
       }
     }
     held = Held(Box(2))
     @viaCtorParam = { return held.f(), held.g() }
     @viaCtorLambda = { return held.fl() }
     @viaCtorLambdaGet = { return held.gl() }
-    @viaCtorLambdaPair = { return held.pl() }
+    @viaCtorLambdaPair = { return ...held.pl() }
     @viaLambdaOne = { return holder.f() }
     Holder = () -> *{
       kb = Box(2)

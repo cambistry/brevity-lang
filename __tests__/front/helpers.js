@@ -182,7 +182,6 @@ function printSlotTag(f) {
     switch (u?.kind) {
       case 'static': return JSON.stringify(u.tag);
       case 'value': return `of its value, among ${u.members.map(([k]) => k).join(' ')}`;
-      case 'whole': return `its whole shape, else ${shown(u.else)}`;
       case 'fn': return `its own, else ${JSON.stringify(u.tag)}`;
       case 'self': return `self ${JSON.stringify(u.tag)}`;
       default: return '(no tag)';

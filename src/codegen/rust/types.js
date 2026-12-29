@@ -256,6 +256,8 @@ impl BvObject {
     fn empty() -> Self {
         BvObject { positional: vec![], named: BvNamed::new() }
     }
+    // A reply of null held whole: null alone, no tuple.
+    fn bv_is_null(&self) -> bool { self.named.is_empty() && self.positional.len() == 1 && self.positional[0].is_null() }
     // Tuples as one: their positionals in order, their named fields together. A name two of
     // them give: the last wins.
     #[allow(dead_code)]
@@ -1541,8 +1543,6 @@ export function rustTag(tag, read) {
   switch (tag.kind) {
     case 'static': case 'self': return JSON.stringify(tag.tag);
     case 'value': return read ? rustTyOfMembers(tag.members, read) : null;
-    // A Tuple held whole: its shape, read off it.
-    case 'whole': return read ? `bv_object_ty(&${read})` : rustTag(tag.else, read);
     // A function value keeps no tag of its own here: its declared one's members, read off it.
     case 'fn': return read ? rustTyOfMembers(tag.members, read) : null;
     default: throw new Error(`internal: a slot's tag of kind '${tag.kind}'`);
@@ -1698,8 +1698,9 @@ const FIELD_READ = /^\((.+)\)\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Nul
 export const writtenTuple = (v) => v?.type === 'ObjectLiteral' || v?.type === 'ObjectConstructor';
 // A tuple held as it's built (a BvObject): one written out, or one taken from another (a rest, a merge).
 export const builtTuple = (v) => writtenTuple(v) || v?.type === 'TupleRest' || v?.type === 'ObjectMerge';
-// A field of a Tuple held as built (a BvObject): its named part's, a Value.
-const TUPLE_FIELD_READ = /^\(\w+\)\.bv_object\(\)\.named\.get\("[^"]*"\)\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
+// A field or a slot of a Tuple held as built (a BvObject), a local's or a cell's (rustObjectOf): its
+// named part's or a positional, a Value.
+const TUPLE_FIELD_READ = /^(?:\(\w+\)\.bv_object\(\)|bv_cell_object\(&self\.state, "[^"]*"\))\.(named\.get\("[^"]*"\)|positional\.get\(\d+\))\.cloned\(\)\.unwrap_or\(Value::Null\)$/;
 export const isFieldRead = (expr) => {
   if (TUPLE_FIELD_READ.test(expr)) return true;
   const m = FIELD_READ.exec(expr);

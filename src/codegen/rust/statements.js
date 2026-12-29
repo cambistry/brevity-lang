@@ -12,8 +12,8 @@ import { _addr_join as joinAddress } from '../wire_tokens.js';
 import { returnsOnlySelf } from '../../chains.js';
 import { argForParam } from '../../call_args.js';
 import { bodyValue } from '../../type_infer.js';
-import { isDataType } from '../../type_enc.js';
-import { heldTy, rustNameTy, isTupleTy, bindTy } from '../../shape_holds.js';
+import { isDataType, isNamedEntries } from '../../type_enc.js';
+import { heldTy, rustNameTy, isTupleTy, bindTy, bindsTuple } from '../../shape_holds.js';
 import { orderParamsForDefaults } from '../../param_defaults.js';
 import {
   G, rustOne, RUST_ONE_END, inferLiteralType, rustIdent, mintRustSsa, rustSsaResolve, rustType, convertFromValue, toJsonValue, holdAsValue,
@@ -351,7 +351,7 @@ function handleTypedBind_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
     const block = `{\n${blockLines.join('\n')}\n${I}}`;
     lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${block};`);
   } else {
-    if (isTupleTy(bindTy(s))) {
+    if (bindsTuple(s)) {
       lines.push(`${I}let ${mintRustSsa(s.name)} = ${genRustFnCallExpr(s.value, typeEnv)};`);
     } else {
       const converted = convertFromValue(rustOneOf(s.value, typeEnv), bindTy(s));
@@ -373,8 +373,16 @@ function handleTypedBind_ObjectType(s, typeEnv, sCtx, I, lines) {
   const sVal = genRustExpr(s.value, typeEnv, sCtx);
   // A name holding a tuple is copied as it's held: it may be read again.
   if (s.value.type === 'Identifier') { lines.push(`${I}let ${mintRustSsa(s.name)} = ${sVal}.clone();`); return; }
-  // A call through a function value keeps its reply whole: the Tuple it forwards.
-  const whole = s.value.type === 'FunctionCallExpr' ? sVal.replace(/BvObject::pack\(&_cfr\)\.one_or_null(?:\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/, 'BvObject::pack(&_cfr) }') : sVal;
+  // A call through a function value keeps its reply whole: the Tuple it forwards, split by the
+  // reply's tags (\`bv_call_fn\` keeps them, as a destructure of one reads them).
+  const whole = s.value.type === 'FunctionCallExpr' ? sVal.replace(/BvObject::pack\(&_cfr\)\.one_or_null(?:\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/, 'BvObject::tagged(&_cfr, self.last_self_ty.take()) }') : sVal;
+  // An instance's reply, its values untagged, split by the shape it's bound as: its last a named
+  // part where the shape ends in one.
+  const t = bindTy(s);
+  if (s.value.type === 'DotCallExpr' && isTupleTy(t) && isNamedEntries(t.at(-1))) {
+    lines.push(`${I}let ${mintRustSsa(s.name)} = BvObject::shaped(&(${whole}), true);`);
+    return;
+  }
   lines.push(`${I}let ${mintRustSsa(s.name)} = ${whole};`);
 }
 
@@ -699,9 +707,9 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           try { handleTypedBind_AskAs(copyBind(bs, { value }), null, `${I}    `, blockLines, rustIdent(bs.name)); } finally { G.ctx.sendFrom = saved; }
         } else if (isBind(bs)) {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
-          if (isTupleTy(bindTy(bs)) && bsVal.type === 'FunctionCallExpr') {
+          if (bindsTuple(bs) && bsVal.type === 'FunctionCallExpr') {
             blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
-          } else if (isTupleTy(bindTy(bs)) && builtTuple(bsVal)) {
+          } else if (bindsTuple(bs) && builtTuple(bsVal)) {
             // A Tuple written out is held as built, as a body binds it.
             blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bsVal, typeEnv)};`);
           } else if (bsVal.type === 'DotCallExpr' || bsVal.type === 'DotAccessExpr') {
@@ -709,7 +717,7 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
             // a field of a value is read as it is.
             const code = genRustExpr(bsVal, typeEnv);
             // A Tuple bind keeps the reply whole (a reply that forwards it).
-            if (isTupleTy(bindTy(bs)) && !isFieldRead(code)) blockLines.push(`${I}    let ${rustIdent(bs.name)} = BvObject::pack(&(${code}));`);
+            if (bindsTuple(bs) && !isFieldRead(code)) blockLines.push(`${I}    let ${rustIdent(bs.name)} = BvObject::pack(&(${code}));`);
             else blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bindTy(bs))} = ${convertFromValue(isFieldRead(code) ? code : `BvObject::pack(&(${code}))${rustOne()}`, bindTy(bs))};`);
           } else {
             blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(bindTy(bs))} = ${rustInlineTypedValue(copyBind(bs, { value: bsVal }), typeEnv, `${I}    `, blockLines)};`);
@@ -768,7 +776,7 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
         G.ctx.ssaScope = innerSsaScopeBefore;
         G.ctx.localInstanceVars = innerInstancesBefore;
         G.ctx.ssaCounts = innerSsaCountsBefore;
-        if (isTupleTy(bindTy(s))) {
+        if (bindsTuple(s)) {
           blockLines.push(`${I}    ${chainExpr}`);
           lines.push(`${I}let ${mintRustSsa(s.name)} = {\n${blockLines.join('\n')}\n${I}};`);
         } else {
@@ -789,13 +797,13 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           // terminal value is the fallthrough Tuple.
           blockLines.push(`${I}    ${retStructExpr}`);
           const labeledBlock = `'${inlinedLabel}: {\n${blockLines.join('\n')}\n${I}}`;
-          if (isTupleTy(bindTy(s))) {
+          if (bindsTuple(s)) {
             lines.push(`${I}let ${mintRustSsa(s.name)} = ${labeledBlock};`);
           } else {
             const converted = convertFromValue(`(${labeledBlock})${rustOne()}`, bindTy(s));
             lines.push(`${I}let ${mintRustSsa(s.name)}: ${rustType(bindTy(s))} = ${converted};`);
           }
-        } else if (isTupleTy(bindTy(s))) {
+        } else if (bindsTuple(s)) {
           blockLines.push(`${I}    ${retStructExpr}`);
           lines.push(`${I}let ${mintRustSsa(s.name)} = {\n${blockLines.join('\n')}\n${I}};`);
         } else {
@@ -1154,7 +1162,7 @@ function genRustTypedBindBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutab
         handleTypedBind_IfExpr(s, typeEnv, I, lines);
       } else if (s.value.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorFnNames.has(s.value.callee.name)) {
         handleTypedBind_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns);
-      } else if (isTupleTy(bindTy(s)) && !(s.value.type === 'FunctionCallExpr' && fnDefs.has(s.value.callee?.name))) {
+      } else if (bindsTuple(s) && !(s.value.type === 'FunctionCallExpr' && fnDefs.has(s.value.callee?.name))) {
         handleTypedBind_ObjectType(s, typeEnv, sCtx, I, lines);
       } else if (s.value.type === 'ObjectConstructor') {
         handleTypedBind_ObjectConstructor(s, typeEnv, I, lines);
@@ -1319,9 +1327,9 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           }
           for (const bs of fnBodyStmts) {
             if (isBind(bs)) {
-              if (isTupleTy(bindTy(bs)) && bs.value.type === 'FunctionCallExpr') {
+              if (bindsTuple(bs) && bs.value.type === 'FunctionCallExpr') {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bs.value, typeEnv)};`);
-              } else if (isTupleTy(bindTy(bs)) && builtTuple(bs.value)) {
+              } else if (bindsTuple(bs) && builtTuple(bs.value)) {
                 // A tuple built here is held as built, as a body's bind holds it.
                 blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bs.value, typeEnv)};`);
               } else {
@@ -3403,9 +3411,6 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   // for an expression, from the reply when it's given; null where there's nothing to read.
   const emit = (tag, varName, inReply) => {
     const read = varName ? readValue(varName) : reply ? inReply : null;
-    // A reply that is a Tuple held whole, by its shape: a cell read back with its tags, a local as
-    // the Tuple it holds (src/tuple_slots.js names one built in place).
-    if (tag.kind === 'whole' && varName) return G.ctx.stateVarNames.has(varName) ? `bv_cell_object(&self.state, "${stateKey(varName)}").ty()` : `(${rustSsaResolve(varName)}).bv_object().ty()`;
     return rustTag(tag, read);
   };
   const tagOf = (f) => {

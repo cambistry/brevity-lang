@@ -39,10 +39,10 @@ const script = `
     x Float = 9007199254740993
     return x
   }
-  @default = { return defaulted() }
+  @default = { return ...defaulted() }
   @return = { return intDecimal() + 0.5, intFloat() / 4.0e0, decimalFloat() / 4.0e0 }
-  @arg = { return given(2, 2) }
-  @argDecimal = { return given(2, 1.5) }
+  @arg = { return ...given(2, 2) }
+  @argDecimal = { return ...given(2, 1.5) }
   @field = {
     t = T(d: 2, f: 2)
     return t.d + 0.5, t.f / 4.0e0
@@ -119,7 +119,7 @@ const ifs = `
     f Float = if (c) 1 else 2.5
     return d + 0.5, f / 4.0e0
   }
-  @arg = (c Boolean) -> given(if (c) 1 else 2, if (c) 1 else 2.5)
+  @arg = (c Boolean) -> ...given(if (c) 1 else 2, if (c) 1 else 2.5)
   @return = (c Boolean) -> picked(c) / 4.0e0
   @field = (c Boolean) -> {
     p = P(d: if (c) 1 else 2, f: if (c) 1 else 2.5)

@@ -305,11 +305,11 @@ describe('class overload — runtime', () => {
     end @testRectKind
 
     \ constructor overload — a typed name picks its clause
-    @byName = (t Text) -> { Wrapper(t).kind() }
+    @byName = (t Text) -> { ...Wrapper(t).kind() }
     @byBind = {
       s Text = "a"
       w = Wrapper(s)
-      return w.kind()
+      return ...w.kind()
     }
     \ an exact clause beats a widening one before it
     D = (x Decimal) -> *{ @get = { "dec" } }

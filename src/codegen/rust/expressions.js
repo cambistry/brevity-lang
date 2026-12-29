@@ -13,7 +13,7 @@ import { _addr_join as joinAddress, _addr_quote as quoteToken } from '../wire_to
 import { withoutNull, isFunctionValue, isOneValue } from '../../type_infer.js';
 import { bindLocalName } from '../local_names.js';
 import { callArgObjects } from '../../slot_tags.js';
-import { heldTy, rustNameTy, findBinding, isTupleTy, bindTy, oneValueTy } from '../../shape_holds.js';
+import { heldTy, rustNameTy, findBinding, isTupleTy, bindTy, bindsTuple, oneValueTy, tupleAgainstNull } from '../../shape_holds.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
 import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, isInstance, replyHoldsSeveral, intern, REST_RUN, isDataType } from '../../type_enc.js';
 import { typeText, typeTag, classNameOf, envTypeOf, leadsWithList, declaredReturn, knownTy, classOfNullable, ownClassNamed } from '../enc_names.js';
@@ -631,6 +631,9 @@ function genRustExprBody(expr, typeEnv, eCtx) {
       return `({ let _l = ${lv}; if matches!(&_l, Value::Null) { ${rv} } else { _l } })`;
     }
     const rustOp = expr.op === '===' ? '==' : expr.op === '!==' ? '!=' : expr.op;
+    // A tuple held (a BvObject), compared with null: null alone (tupleAgainstNull).
+    const heldTuple = tupleAgainstNull(expr);
+    if (heldTuple) return `(${rustOp === '!=' ? '!' : ''}(${genRustExpr(heldTuple, typeEnv, eCtx)}).bv_is_null())`;
     // A call on an instance replies its reply's list: an operand is its one value.
     const operand = (e) => {
       const code = genRustExpr(e, typeEnv, eCtx);
@@ -1928,6 +1931,12 @@ ${subRegLines.join('\n')}
   if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(expr.declaredAddress)}.to_string())`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
   if (expr.type === 'FnAddress') { const a = valueAddressOf(expr, expr.address); return a.startsWith('#<:') ? rustOwnFn(a) : `json!(${JSON.stringify(a)})`; }
+  // A block (src/placed_spreads.js): its statements, then its last line's value, where it stands,
+  // as an \`if\`'s braced branch is.
+  if (expr.type === 'BlockExpr') {
+    const t = heldTy(expr);
+    return `{\n${genRustIfBranch({ type: 'IfBranch', body: expr.body }, typeEnv, eCtx, '    ', SCALAR_IFS.has(t) ? rustType(t) : undefined)}\n}`;
+  }
   throw new Error(`Unsupported Rust expression: ${expr.type}`);
 }
 
@@ -1961,6 +1970,13 @@ function genRustIfBranch(branch, typeEnv, eCtx, indent, targetType, tuple = fals
     let lastTypedName = null;
     for (const s of branch.body) {
       if (s.type === 'BareTypeDecl') continue;
+      // A bind holding a tuple (a spread's value: src/placed_spreads.js), as in a body: the reply
+      // whole, split by its tags.
+      if (isBind(s) && bindsTuple(s)) {
+        lines.push(genRustBodyStatement(s, typeEnv, indent));
+        lastTypedName = rustSsaResolve(s.name);
+        continue;
+      }
       if (isBind(s)) {
         lastTypedName = s.name;
         lines.push(`${indent}${rustBindLine(s, rustIdent(s.name), typeEnv, eCtx, indent)}`);
@@ -2398,11 +2414,6 @@ function genRustFnReturn(fields, typeEnv) {
 
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && !f.spread);
-  // A tuple held whole as the reply (src/slot_tags.js \`whole\`), read by its name: that tuple, as a
-  // spread passes it on.
-  if (fields.length === 1 && pos[0]?.slotTag?.kind === 'whole' && pos[0].name && !pos[0].expr) {
-    return `BvObject::pack(&bv_val(&${rustSsaResolve(pos[0].name)}))`;
-  }
   // A call on an instance replies its reply's list: a value of the reply is its one value, as an
   // operand's is. One replying several is a tuple, passed on whole as the reply when it's all of it.
   // Several: a tuple of more than one, or named values (`[{ a: … }]`, a one-slot tuple read as its slot).

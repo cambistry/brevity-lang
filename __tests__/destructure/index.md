@@ -55,7 +55,7 @@ One name in parens takes a value's one positional value, and named values beside
 
 ## Holding a Tuple
 
-To keep several values together, hold them with a spread on the left: `...t = …`. That is the only way a name holds a tuple. Take it apart later as a reply is taken apart (`a, :k = t`, never `...t` on the right); standing as a call's arg, it spreads into the args ([`tuple_held.front.test.js`](../front/core_types/tuple_held.front.test.js)):
+To keep several values together, hold them with a spread on the left: `...t = …`. That is the only way a name holds a tuple. Take it apart later as a reply is taken apart (`a, :k = t`). Several values go into another tuple only by `...`: a reply (`return ...t`, a tail, a lambda's body), a call's args (`f(...t)`, `f(...two())`), a destructure's source (`a, ...rest = ...t, z: 3`, a name written later winning). Standing there unspread, they are refused. `...v` of a term gives its fields, and of any other one value, the value itself. The pipe spreads several values and places one whole: `two() |> f` is `f(...two())` ([`several_values_spread.test.js`](../core_types/several_values_spread.test.js); notes/several-values-take-the-spread-2026-12-28.md):
 
 ```brevity
 two = () -> { return 1, 2, k: "a" }
@@ -64,9 +64,11 @@ sum = (a Integer, b Integer, k: Text) -> a + b
 @go = {
   ...t = two()             \ the whole tuple, held
   a, b, :k = t             \ taken apart later
-  return sum(t)            \ standing as an arg, it spreads: sum(1, 2, k: "a")
+  return sum(...t)         \ spread into the args: sum(1, 2, k: "a")
 }
 ```
+
+A conditional's spread goes outside it, `return ...if (c) a() else b()`; a branch's own `...` is refused. A List's element is one value: `[t]` of a tuple of several values, or of none, is refused.
 
 A held tuple's slots can also be read as `t[0]` and `t.k` ([`tuple_held_reads.test.js`](../core_types/tuple_held_reads.test.js)). Those reads are to be retired in favour of the destructure (notes/a-tuple-is-destructured-only-2026-12-24.md).
 

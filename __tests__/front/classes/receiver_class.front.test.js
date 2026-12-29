@@ -6,7 +6,7 @@ describe('a name no path of a forwarded reply returns', () => {
       Counter = (n Integer) -> *{
         @get = () -> value: n
       }
-      tp = (c Counter) -> { return c.get() }
+      tp = (c Counter) -> { return ...c.get() }
       @r = {
         :nope Integer = tp(Counter(10))
         return nope

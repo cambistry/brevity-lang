@@ -199,7 +199,7 @@ const classes = `
     rd = () : Text -> mkOne()
     rn = () : (t: Text) -> (t: mkOne())
     @valueTyped = { return rd() }
-    @valueNamed = { return rn() }
+    @valueNamed = { return ...rn() }
     @valueInMap = { return List.map([1], (i Integer) : Text -> mkOne()) }
 `;
 

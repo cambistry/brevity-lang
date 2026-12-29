@@ -104,6 +104,7 @@ Also tested here, each file by its first `describe`:
 - [`object_put_get.test.js`](object_put_get.test.js): a tuple's fields by name, and keyed state
 - [`object_reply_built.test.js`](object_reply_built.test.js): a tuple built in a reply
 - [`object_reply_named.test.js`](object_reply_named.test.js): a tuple a reply holds, its named values
+- [`several_values_spread.test.js`](several_values_spread.test.js): several values take the spread — runtime
 - [`structure.test.js`](structure.test.js): structure — runtime
 - [`structure_literal.test.js`](structure_literal.test.js): RHS object literal
 - [`take_from_prepend.test.js`](take_from_prepend.test.js): take / from / prepend — runtime

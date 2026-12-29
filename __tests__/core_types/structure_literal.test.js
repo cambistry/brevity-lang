@@ -136,7 +136,7 @@ describe('a tuple in parens on a bind', () => {
     }
     @mixed = {
       ...x = (1, b: 2)
-      return x
+      return ...x
     }
     @typedBare = {
       ...x = a: 1
