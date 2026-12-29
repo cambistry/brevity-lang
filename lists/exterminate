@@ -1,3 +1,4 @@
+fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong
 fix-a-bind-narrowing-an-actor-to-its-class-errors-at-run-time
 fix-a-local-function-s-name-rebound-is-unchecked
