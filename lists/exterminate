@@ -1,3 +1,4 @@
+fix-a-lambda-called-in-a-class-block-s-function-hangs-on-erlang
 fix-a-cell-a-class-block-inherits-written-in-an-if-block-is-refused
 a-call-that-may-reply-empty-is-refused-as-a-list-s-element
 a-silent-function-s-lone-if-with-a-bare-return-compiles
