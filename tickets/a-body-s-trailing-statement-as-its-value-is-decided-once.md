@@ -276,3 +276,97 @@ Item 2 (the user, 2026-12-28):
   its refusal (`Empty braces are no function's body and no value…`) change with it; `x = {}`
   stays refused, an untyped empty Map. Read so: where a declared reply types it
   (`@m = () : Map[Text, Integer] -> {}`), `{}` is that Map.
+
+## Sent back from review (2026-12-28, second)
+
+The first send-back's points are fixed: trailing calls, silent tails, writers and a dependency's
+silent calls are right on every target. Making a lone `if` written last no value breaks bodies whose
+lone `if` holds a `return`, and doesn't reach lambdas.
+
+**1. Regression: a lone `if` written last that holds a `return`.**
+
+```brevity
+n *Integer = 0
+@one = (c Boolean) -> { if (c) { return 1 } }
+@two = (c Boolean) -> { if (c) { return 1 }; if (n == 0) { return 2 } }
+```
+
+| Shape | Target | `main` | Branch |
+|---|---|---|---|
+| `one(true)` | js | `re: 1` | no reply at all |
+| `one(true)` | rust | `re: 1` | compile error: `An if block can't hold a Return statement` |
+| `one` | erlang | the same compile error | the same |
+| `two(false)` | js | `re: 2` | `re: 2` |
+| `two(false)` | rust | `re: 2` | `re: []`, wrong and silent |
+| `two` | erlang | compile error | the same |
+
+The same for a private function and a class's (js, rust), and in a handler for `return x, k: 1`, a
+bare `return` and `if (c) return 1`; on js also nested in another lone `if`, a `-->` body, and with
+a declared reply. In a lambda, erlang goes from `re: 1` to that compile error, as rust does.
+
+**2. Regression, js: a guard, then a lone `if`.**
+`{ if (c) { return 1 }; if (n == 0) { 5 } }`, `c` false (or `{ x = 5 }` for `{ 5 }`):
+
+| | js | erlang | rust |
+|---|---|---|---|
+| `main` | `re: 5` | `re: 5` | not run |
+| Branch | `ex: { go: 'error' }` | `re: 5` | `re: []`, right by the rule |
+
+**3. A lambda ending on a lone `if` doesn't reply `()`,** as decided. `lowerBodyValues` writes the
+empty reply for an actor's functions only (`declared`).
+
+```brevity
+@go = (c Boolean) -> { f = (k Boolean) -> { if (k) { 5 } }; return f(c) }
+```
+
+| | js | erlang | rust |
+|---|---|---|---|
+| `main`, `true` | `5` | `5` | `5` |
+| Branch, both | `'#<:>'`, the actor's address | `'\\#<:>'`, Text | `null` |
+
+`xs = over([1, 2]) (a) -> { if (a == 1) { 5 } }`: js and erlang give `['#<:>', '#<:>']`, rust a
+compile error (`rust: a map's function has no value to map to`); `main` `[5, null]` on js and rust.
+
+**4. Regression: a lambda's declared Map.** `f = () : Map[Text, Integer] -> {}` in a handler, then
+`return f()`: an empty Map on `main`, refused on the branch (`Cannot use result of 'f' as a return
+value — '()' is not a value`), on every target. Given inline as an arg, it compiles and errors at
+run time on js and erlang. An actor's, a private and a class's function are right.
+
+**5. Forms that compile and then fail:**
+
+| Shape | js | erlang | rust |
+|---|---|---|---|
+| `over([1, 2]) (a Integer) -> {}` as a statement | error reply (`the destructure got 0 values for 1`) | error reply | right |
+| the same, bound | error reply | error reply | compile error |
+| `f(() -> {})`, `f = (k () -> (Integer)) -> { return k() }` | error reply | error reply | error reply |
+
+`-> ()` for `-> {}` fails so on js and erlang too, the `over` on `main` as well.
+
+**6. An `if`/`else` with one silent branch, used as a value.** `b.q.` silent, `b = Box()`:
+- `xs = over([1, 2]) (a) -> { if (a == 1) { b.q... } else { 1 } }; return xs`: `[null, 1]` on js and
+  erlang on `main`; on the branch erlang replies an error, js the same with its tags lost.
+- `return if (c) { b.q... } else { 1 }`: compiled on `main`; now `No type for this IfExpr`.
+
+Before readying again:
+1. A `return` in a lone `if` written last replies on that path, on every target, erlang included;
+   falling through replies `()` (decided below). Settle
+   `a-tail-if-that-may-fall-through-replies-alike-on-every-target` (Exterminate) with it.
+2. The empty reply is written into every body that ends on a statement with no value: a lambda's
+   too, after a guard too.
+3. A lambda's declared reply types its `{}`, as a function's does.
+4. An `over` as a statement takes a function replying `()`; as a value it's refused, as a silent
+   one's is. A function replying `()` given where a reply is wanted is refused.
+5. An `if`/`else` with a silent branch, used as a value, is refused with its own message.
+6. Runtime tests on every target of 1 to 3, and their rows in `### Probed`.
+
+Not checked in this review: overloaded functions, `sub` callbacks at run time.
+
+## Decided (the user, 2026-12-28, second)
+
+- **Falling through a lone `if` written last replies `()`,** one that `return`s included:
+  `(c Boolean) -> { if (c) { return 1 } }` replies `1`, or `()`. This replaces the `null` recorded in
+  `a-tail-if-that-may-fall-through-replies-alike-on-every-target` (2026-12-23).
+- **A declared reply its body doesn't give is refused:** `() : Integer | null -> { if (c) { 5 } }`
+  ends on a lone `if`, which gives no value. The message says to add an `else`, or a `return`.
+
+Both go in notes/a-silent-tail-2026-12-28.md, 8.
