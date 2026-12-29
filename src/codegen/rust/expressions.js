@@ -2175,8 +2175,10 @@ function genRustBranchBind(s, typeEnv, indent, branchLocals = null) {
   const callsLocalFunction = s.value?.type === 'FunctionCallExpr' && G.ctx.lambdaVarNames.has(s.value.callee?.name);
   const constructsDep = s.value?.type === 'FunctionCallExpr' && G.ctx.dependencyNames.has(s.value.callee?.name)
     && !G.ctx.destructuredMembers?.has(s.value.callee?.name);
-  // An instance made here, or a typed bind from one (its projection), is the walk's too.
-  const constructsClass = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier' && G.ctx.actorInfo?.has(s.value.callee.name);
+  // An instance made here (of a class, or of the file's own, `class(…)`), or a typed bind from
+  // one (its projection), is the walk's too.
+  const constructsClass = s.value?.type === 'FunctionCallExpr' && s.value.callee?.type === 'Identifier'
+    && (s.value.callee.name === 'class' || G.ctx.actorInfo?.has(s.value.callee.name));
   const fromChild = declaredBind(s) && s.value?.type === 'AsExpr' && !!s.value.ask;
   // A call to an imported function (\`use :ping = S\`) is a request, which waits too.
   const callsImported = s.value?.type === 'FunctionCallExpr' && G.ctx.destructuredMembers?.has(s.value.callee?.name);
@@ -2221,6 +2223,8 @@ export function rustBindValue(bs, typeEnv, eCtx, indent) {
   // of a value is read as it is.
   const fieldOfData = v.type === 'DotAccessExpr' && isDataType(heldTy(v.object));
   if ((v.type === 'DotCallExpr' || v.type === 'DotAccessExpr') && !ONE_TAKEN.has(v)) return { code: convertFromValue(fieldOfData || isFieldRead(val) ? val : `BvObject::pack(&(${val}))${rustOne()}`, t) };
+  // A bind from another name copies its value: the name may be read again, as a body's bind copies.
+  if (v.type === 'Identifier' && /^[A-Za-z_]\w*$/.test(val)) val = `${val}.clone()`;
   if (givesValue(v) && rustType(t) !== 'Value') val = convertFromValue(val, t);
   return { code: val };
 }
@@ -2263,8 +2267,14 @@ function buildRustGuardChainExpr(guards, terminal, typeEnv, indent, makeValExpr)
     const branchTerm = (branchBody || []).find(s => s.type === 'Return') || null;
     return inRustBranchScope(() => {
       const env = new Set(typeEnv);
-      const binds = (branchBody || []).filter(s => s.type === 'Assign')
-        .map(s => genRustBranchBind(s, env, branchIndent));
+      // Each statement before the branch's value, in order: a bind, and any other (a write, a send,
+      // a reply taken apart) as in a body.
+      const binds = [];
+      for (const s of branchBody || []) {
+        if (s.type === 'Return' || branchGuards.includes(s)) continue;
+        if (s.type === 'Assign') binds.push(genRustBranchBind(s, env, branchIndent));
+        else genRustWhileStatementLine(s, env, branchIndent.slice(4), makeValExpr, 'return', binds);
+      }
       const value = buildRustGuardChainExpr(branchGuards, branchTerm, env, branchIndent, makeValExpr);
       return binds.length ? `{\n${binds.join('\n')}\n${branchIndent}${value}\n${I}}` : value;
     });
