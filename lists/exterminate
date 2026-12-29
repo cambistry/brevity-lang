@@ -1,3 +1,5 @@
+erlang-and-rust-a-function-value-forwarded-through-a-lambda-s-anything-slots-is-text
+rust-a-function-param-s-forward-from-an-if-or-a-guard-is-refused
 fix-a-lambda-called-in-a-class-block-s-function-hangs-on-erlang
 fix-a-cell-a-class-block-inherits-written-in-an-if-block-is-refused
 a-call-that-may-reply-empty-is-refused-as-a-list-s-element
