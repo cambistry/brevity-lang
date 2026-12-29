@@ -497,3 +497,46 @@ Before readying again:
 Hold the ticket to that: anything else found is filed, not fixed here.
 
 Not checked in this review: overloaded functions, `sub` callbacks at run time, the test suite.
+
+## Answered (2026-12-28, third send-back)
+
+1. **An `over` ending an unused body is unused** (src/validate.js `refuseSilentMaps`): an unused
+   `over`'s function's last line, and each branch of an unused `if` (its `else if`s among them),
+   are unused in turn, at any depth. Rust takes an unused `over` as a loop wherever it stands, by
+   `unused` (`genRustOverLoop`, from the statement path and the expression path alike), not by
+   standing as an `ExprStatement`. js gave a closure in an unused `over` a value body: it is
+   generated silent (`unusedClosure`). And js wrapped each List function's function as
+   `async (...a)`, which shadowed a Brevity param `a` the inner closure captured: the wrapper's is
+   `_bvA`. That was `nestedIf`'s `0` and the writer's lost writes, and a used nested `over`'s
+   wrong values on `main` (`[[20, 40], [20, 40]]` for `[[11, 21], [12, 22]]`).
+2. **An `else if` chain with no final `else` is a lone `if`** (src/type_infer.js `loneIf`;
+   `endsSilent` reads each branch of the chain): its returns replied, `()` falling through, a
+   declared reply `()` isn't one of refused ("with no final 'else'").
+   notes/a-silent-tail-2026-12-28.md, 8 and 9, say both.
+3. **The four gaps filed** in Exterminate, none having a ticket:
+   `an-if-whose-else-falls-through-after-a-returning-branch-replies-alike`,
+   `rust-an-unused-over-s-function-with-a-guard-return-compiles`,
+   `a-silent-function-s-lone-if-with-a-bare-return-compiles`,
+   `a-call-that-may-reply-empty-is-refused-as-a-list-s-element`. Each still shows on the branch as
+   the review found it.
+
+Tests: `void_return.test.js` steps 35–46 (the send-back's shapes in 1, and the chain in 2), 100
+passing on js, erlang, rust and browser; front: `over.front.test.js` ("an over ending a body whose
+value is unused") and `body_value.front.test.js` ("an else-if chain with no final else").
+
+### Probed (third send-back)
+
+Run, `main` (fc8cef262) beside the branch. "right": `@cell!` 60, local 60, nested `if` 30,
+`@branch` 2 / 9, deep 10, `@go!` then `k` 30.
+
+| Shape | js `main` | erlang `main` | rust `main` | branch, every target |
+|---|---|---|---|---|
+| the send-back's six nested `over` shapes | `local`: refused; `nestedIf` `0`; `@go!` `k` `0` | right | refused | right |
+| a class's writer, nested `over` with `if (a == 1)` | `0` | refused (if block) | refused (no type) | `30` |
+| a bound writer lambda's `over`, called from an `over` | `30` | refused | refused | `30` |
+| a used nested `over` (`a + b`) | `[[20, 40], [20, 40]]` | refused | refused | `[[11, 21], [12, 22]]` |
+| `else if` chain falling through: return, value, a lambda's (the review's) | `null` | refused / `null` | `[]` | `2`; `()`; `1` / `()` |
+| a class's chain, `pick(false)` | `2` | refused (the file: its `@run!`) | refused (the file) | `2` |
+| the chain declared `: Integer` | `null`, not refused | the same | the same | refused |
+
+Not probed: the deferred path, overloaded functions, `sub` callbacks.
