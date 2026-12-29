@@ -51,6 +51,59 @@ cu *() => () = () -> { c <- 1 }            \ "Expected type name, got end of inp
 Tests: a `front` test of each, and a runtime test of each on every target, 5 beside
 `functions/writing_function_slots.test.js`.
 
+## Done
+
+On the parent's branch, `t/every-name-and-call-has-its-type`, as its own commit.
+
+1. src/parser.js: the parse-time "only '*Type' variables support '<-'" refusal is gone from every body
+   parser (`parseWhileBody`, `parseRepeatStatement`, `parseFunctionBody`, a lineal `if`'s line,
+   `<-` as an expression). Whether a write's target is a cell is decided once, by its binding
+   (`refuseNonCellSets`, src/validate.js), as a body's top already was; the `&Type` param's diagnostic
+   stays. An inherited cell, `base::total`, a `File` binding and a held actor's `set` are written in an
+   `if` block as at the top. `fix-a-file-binding-written-in-an-if-block-is-refused` (Inbox) is this same
+   refusal, closed here: `file.fs.test.js` writes a File in an `if` block. Two `set.front` tests that
+   asserted the refusal of a held actor's `b <- v` in an `if` block and a lambda now assert its `set`,
+   as at the top (`lowerPointerWrites`).
+2. src/parser.js: a cell's method args (List, Map, Blob, Text, grapheme Text, Math) are read as any
+   call's, `as` included (`parseArgValue`).
+   Found probing: a cell's `!` method in an `if` block (`if (c) { xs.append!(v) }`) was a value, not the
+   cell's write (`'@go!' never writes`), on `main` too. `parseFunctionBody` lowers it as `parseBody` does
+   (`pushLine`).
+3. src/parser.js: `List()` is `[]`, beside `Map()`; refused where `[]` is, with `[]`'s message.
+4. src/writer_body.js `settleTail`: a writer's expression body (one plain field, `tailValue`) is settled
+   as its line, so `f! = () -> bump!(1)` is `{ bump!(1) }`; a pure value there is refused as before.
+5. src/parser.js: a literal with no reply type takes its slot's (`getFunctionLiteralSignature`, by
+   `replyText`, which `replyTypeText` now reads); `.` ends a function type's reply in the type-or-value
+   lookahead (`typeLength`); an empty `()` reply flowed into a literal is written `()`. Each `->` form
+   still refuses a writer.
+
+Tests: `__tests__/front/syntax/a_form_alike_everywhere.front.test.js` (each case's tree);
+`__tests__/syntax/a_form_alike_everywhere.test.js` (1 to 4 and the `!` method in an `if`, every target);
+`__tests__/functions/writing_function_slot_replies.test.js` (5, every target).
+
+### Probed
+
+Each shape run, js / erlang / rust; the three agreed in every row. ✓ the reply expected; ✗ refused.
+
+| Shape | `main` | branch |
+|---|---|---|
+| inherited cell written in an `else` branch | ✗ `Cannot set 'total'` | ✓ |
+| inherited cell written in a `repeat while` block | ✗ the same | ✓ |
+| own cell written in an `if` block | ✓ | ✓ |
+| `xs.append!(v as Text)` in a class's function | ✗ `got KEYWORD 'as'` | ✓ |
+| `xs.append!(v as Text)` in an `if` block | ✗ the same; past it, `never writes` | ✓ |
+| `List()` as a class's cell | ✗ (rust: `cannot find value List`) | ✓ |
+| `List()` as an arg of a `List[Integer]` param | ✗ | ✓ |
+| `ys <- List()` | ✗ | ✓ |
+| a class's `@run! = () -> bump!(4)` | ✗ `returns self` | ✓ |
+| `g *() => self = () -> bump!(9)`, called | ✗ `explicit return annotation` | ✓ |
+| a `=> self` cell set again, called | ✗ the same | ✓ |
+| a local `=> self` cell | ✗ the same | ✓ |
+| a `() => .` param given a lambda | ✓ | ✓ |
+| a typed bind `f! () => () = …` | ✗ `Expected type name` | ✓ |
+
+Not probed: a `for` loop's block (no form for one found); a remote's inherited cell.
+
 ## Merged from
 
 - `fix-a-cell-a-class-block-inherits-written-in-an-if-block-is-refused`
