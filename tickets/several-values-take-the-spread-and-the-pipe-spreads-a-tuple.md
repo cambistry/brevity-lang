@@ -99,7 +99,8 @@ on every target.
   is-null check, `BvObject.isNull`, `bv_is_null_`, `bv_is_null()`).
 - `slotTag`'s `whole` kind gone, with its three emitters; `tagSlots`' internal error covers every
   field.
-- Fixed on the way: erlang's guard return of positionals and named values together dropped the
+- A file-level cell holding a tuple is tagged by its shape, statically (it's read by its slots).
+- Fixed on the way: rust split an instance's reply bound as a tuple only positionally; erlang's guard return of positionals and named values together dropped the
   named ones (on `main` too); rust read a slot of a held tuple sent as an arg as a BigInt.
 - Tests: `__tests__/front/core_types/several_values_spread.front.test.js` (each refusal with its
   line, the pipe's lowering, the List), `tuple_spread.front.test.js` rewritten (a plain value's
@@ -132,6 +133,7 @@ js and erlang throughout, rust for every row marked run.
 | a nullable tuple held, `return ...t`, null and not | refused | ok, run all three (`null` replied) |
 | a union of shapes, held and forwarded | ok; js tagged the false branch wrong | ok, run, each branch tagged, all three |
 | guard returning `1, k: "a"` | erlang dropped `k` | ok, all three |
+| `...t = b.mk()` (an instance's reply), `return ...t` | ok | ok, run all three |
 | `[...t, ...pair(n), ...e, ...n]` | refused | ok, run all three (`[5,6,5,6,5]`) |
 | `[t]` of several, of none; `[...t]` with a named slot | ok / ok | refused, each with its line |
 | `return ...n` (plain), `(...n, z: 3)` | refused ("no parts") | ok, run all three |
