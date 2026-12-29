@@ -29,3 +29,13 @@ local's (`s = Store(0); s <- 2, label: "y"`) and a pointer cell's (`q *Store`) a
 
 The class the set goes to is the front end's to write (notes/codegen-decides-nothing-2026-12-22.md),
 as `className` is for a pointer cell: written for every held actor's set, rust reads it.
+
+## More of it (2026-12-28, that ticket's review)
+
+With `Store` as above. The same on `main` and on the branch but for rust's message:
+
+| Shape | js | erlang | rust |
+|---|---|---|---|
+| a class's own held actor: `C = () -> *{ b = Store(0); @s! = { b <- 7, label: "x" } }` | right | right | compile error |
+| a file's `b = Store(0)`, set from a class: `C = () -> *{ @s! = { b <- 7, label: "x" } }` | `ex: { go!: 'error' }` | generated code doesn't compile: `variable 'B' is unbound` | compile error |
+| a local typed `Actor`: `s = Store(0); b Actor = s; b <- 7, label: "x"` | `ex: { go!: 'error' }` | the same | compile error |
