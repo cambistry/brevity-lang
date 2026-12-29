@@ -404,3 +404,57 @@ doesn't assign, in order (`Kc` replies `[2, 102]`).
 The branch is from 2026-12-18, before the tree restructure (181 commits behind). Kept to draw on: take what holds, its
 tests and rules first, onto the front end as it stands. Kept out of group 1's merged tickets: it is a
 ticket's work by itself.
+
+## Done (2026-12-29, on `t/the-compiler-refuses-what-doesn-t-fit`)
+
+The old branch's rules and tests are carried onto the front end as it stands. A typed bind is an
+`Assign` marked `declared`, so `src/split_decls.js` (`settleSplitDecls`, run as the parse ends)
+reads and writes that shape.
+
+- **The split form is the one-line typed bind at its assignment,** in a body, a class body and at
+  file level: its value is checked as `x Integer = 42` is. A read before the first assignment, or
+  an assignment on only some paths, is refused. Both branches of an `if` assigning it, each as its
+  last statement, make the `if` its value. A destructure binding it is its assignment. A later
+  assignment is a rebind, held to its type.
+- **A handler reads a file's rebound name as its last bind,** wherever the handler is written
+  (src/validate.js, the file rebind lowering). A plain function made between the binds still reads
+  the bind in force there. On `main`, `xs = [1]`, then `@go = { return xs }`, then `xs = [2, 3]`
+  replied `re: 1`: the first bind, mis-tagged.
+- **A subclass inherits every one of a parent's lines for a cell it doesn't assign, in order**
+  (src/super_calls.js `underOwn`, src/subclass.js). The last send-back's `Kc` replies `[2, 102]`.
+- `functions/lineal_form.test.js`: a lineal body's `n Integer` read unassigned is refused, as the
+  old branch had it.
+- The old branch's rust `.to_string()` patch wasn't needed: the branch cases pass on rust without
+  it.
+- Docs: `values/index.md` and `operators/index.md` state the rule. Note:
+  `notes/split-declarations-2026-12-17.md`, with the inheritance rule added.
+- Tests: `operators/split_declaration.test.js`, runtime on every target (with the subclass step).
+  `front/operators/split_declaration.front.test.js` holds the compile errors. Two matches there
+  were tightened to their messages, and the class-body case uses a class (`K = () -> *{ … }`): the
+  old `K = *{ … }` is a singleton, and `K()` is refused.
+
+Filed: `a-subclass-s-read-of-its-parent-s-cell-has-no-type` (Inbox). A subclass's `a + 100` of a
+parent's `a Integer` is refused as untyped on `main` too. The runtime step binds it typed first.
+
+### Probed
+
+`main` fa0ef06b6 beside the branch, compiled on js, erlang and rust. Values come from the
+runtime tests.
+
+| Shape | `main` | branch |
+|---|---|---|
+| body: declare, assign, use | compiles | compiles, `42` |
+| body: use before assign | compiles | refused: "'x' is read before it's assigned (line 4)" |
+| body: never assigned, read | compiles | refused, the same |
+| body: `x = 1`, `x = x + 1` | compiles | `2` |
+| body: `x Integer`, `x = "a"` | compiles | refused: "Cannot bind 'x Integer' to a value that is Text" |
+| body: `p Point`, `p = x: 1, y: 2` | refused (abandoned named value) | refused: "Cannot bind 'p Point' to a value that is (x: Integer, y: Integer)" |
+| both branches of an `if` | refused (re-bind in an if) | `a`/`b` |
+| one branch | refused (re-bind in an if) | refused: "'z' isn't assigned on every path (line 5)" |
+| file: declare, assign | compiles | compiles |
+| file: never assigned, read | compiles | refused (line 3) |
+| file: `x Integer`, `x = "a"` | refused (as a rebind) | refused: "Cannot bind 'x Integer'" |
+| file: a destructure of the name | compiles | `[1, 'a']` |
+| file: `xs` rebound, read by a handler between | `re: 1` | `[2, 3]` |
+| class body: never assigned, read | compiles | refused (line 4) |
+| subclass of a parent's `a = 1`, `a = a + 1` | rust `[1, 101]`; js, erlang fail | `[2, 102]`, all three |
