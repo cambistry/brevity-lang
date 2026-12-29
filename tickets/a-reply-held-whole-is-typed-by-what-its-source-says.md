@@ -63,3 +63,43 @@ and rust's `precomputeGuardedFnCall` (src/codegen/rust/expressions.js) still cho
 no document is refused already. The decisions stand.
 
 Kept out of group 2's merged tickets: it is a ticket's work by itself, its reach to be measured first.
+
+## Blocked
+
+Waits on a question for the user (2026-12-29), from measuring the reach, as Expect asks first.
+
+**Measured** (`wholeTy` instrumented, `test:front` and `test:js` on `t/every-name-and-call-has-its-type`
+3eb38a15e): no test holds a reply whose `ty` is undefined: that path is never reached. Every reply held
+whole as the run is typed `Anything`, from one of two sources:
+
+- **The source says `Anything`:** a method of a known class replying `Anything` (`:~Box2.get`,
+  `:~K.replyAnything`, `:~EchoAnything.echo`, `:~Sub3.put`, `:~Out.lam`; `types/value_types`,
+  `functions/reply_untyped_names`, `types/reply_programs`). The decision settles these: `Anything`, one value.
+- **No type known for the receiver:** a call on a value typed `Actor` or `Anything`, whose reply the
+  typer gives as `Anything` too:
+  - `a.who()`, `b.who()` on `Actor`: `classes/public_class.test.js` ("public class in its own file can be
+    a superclass");
+  - `w.get()` on `Actor` and on `Anything`: `classes/public_class_across_files.test.js` ("type values
+    cross to and from a class in another file");
+  - `w.get()`, `w.add()` on `Anything`: `functions/reply_untyped_names.test.js`, `types/reply_programs.test.js`
+    ("a call on an actor replied through anything", "a reply of a call through a cell, a class or
+    anything"), and the reply-shape matrix's row of that name (`__tests__/front/types/reply_shapes.js`);
+  - the same programs again in `syntax/mutation.test.js`.
+
+**The question:** the decision refuses "a reply nothing types (… an actor of no type known here) … where it's
+held or read". Read as written, every call on an `Actor`- or `Anything`-typed receiver whose reply is used
+is a compile error, held whole or not (`return w.get()`, `x = b.who()`), and the tests above become
+compile-error tests or get a class type. Is that the reach meant?
+
+- (a) Refuse it held whole only (`...t = w.get()`); a reply read otherwise stays `Anything`.
+- (b) Refuse every use of such a reply, as the decision reads: the receiver must be typed by a class (or
+  a document) to use what it replies.
+- (c) Such a reply is `Anything`, as a source that says `Anything` is: the receiver's type is known
+  (`Actor`), its reply isn't, which is what `Anything` says.
+
+Leaning (b), the decision as written, the listed tests converted. Asked because it turns documented,
+running behaviour (a call on an actor held through `Anything`) into an error.
+
+Done: nothing kept; the measurement only. Next: on the answer, `wholeTy` (src/as_check.js) and the typer's
+reply for the second kind, the listed tests, then `precomputeGuardedFnCall` (rust) taking the call's own
+reply type, and `REST_RUN`'s readers.
