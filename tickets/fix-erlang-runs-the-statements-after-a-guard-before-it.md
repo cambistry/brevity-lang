@@ -65,6 +65,9 @@ on `main`, a write in a lambda's guard branch (`if j <= 1 { bump!(); return 0 }`
 Each statement is emitted as `buildRustGuardBlock` emits it.
 A rust branch's bind making the file's own class (`child class = class(rest)`, past a leading
 guard in `__tests__/self/self.test.js`) is made as a body makes it (`genRustBranchBind`).
+A rust branch's bind of a name to another (`held Text = body`) moved it, so a later read of it
+didn't build (`use of moved value`), on `main` too wherever a branch held one; it copies it, as a
+body's bind does (`rustBindValue`). The board's `view/editor.bv` met it once its guard's rest moved.
 
 Tests: `__tests__/front/functions/guard_order.front.test.js` (the rest is the guard's `else`: a
 destructure, an actor made, a function bound; past two guards) and
@@ -90,6 +93,7 @@ recursive `@span` replies `[1, 10]` on erlang; its runtime case is
 | a guard leading a handler, a call after it | 0 | 0 | 0 | 0 | 0 | 0 |
 | between two guards (`k = 1, 2, 3`) | right | 1 at `k = 1` | 1 at `k = 1` | right | right | right |
 | a write in a lambda's guard branch | 1 | 1 | 0 | 1 | 1 | 1 |
+| a name bound to another past a guard, read again (rust) | right | right | doesn't build | right | right | right |
 | `@span` (a recursive local function, guarded) | `[1, 10]` | hangs | compile overflow | `[1, 10]` | `[1, 10]` | compile overflow (filed) |
 
 Not probed: a guard in a class's construction body, in a loop, the deferred path.
