@@ -1,6 +1,6 @@
 # The reply-shape matrix, in two stages (2026-12-28)
 
-Refines notes/front-end-tests-2026-12-22.md for the reply-shape matrix (`__tests__/types/reply_shapes.js`),
+Refines notes/front-end-tests-2026-12-22.md for the reply-shape matrix (its rows `__tests__/front/types/reply_shapes.js`),
 which notes/typed-tree-2026-12-09.md decision 9 made the specification and the regression net. The
 user, deciding `retire-the-reply-shape-matrix-for-targeted-tests`.
 
@@ -31,10 +31,16 @@ user, deciding `retire-the-reply-shape-matrix-for-targeted-tests`.
 
 ## Coverage, where it stands
 
+- **Source to tree:** `__tests__/front/types/reply_shapes.front.test.js`, over the rows of
+  `__tests__/front/types/reply_shapes.js`: every shape of `READS` and `HARVESTED` in every place,
+  each reply's slots checked against the row's `ty` (a static tag as it admits it, a slot of a
+  union or `Anything` read off its value), each refusal by its rule, and each program's probe.
+- **Tree to running code:** `__tests__/types/reply_rendering.test.js`, each kind of slot tag in
+  each place, on every target. Beside it, each row's runtime case: `reply_reads.test.js` (each
+  read, on the wire and by a call), `reply_harvested_reads.test.js`, `reply_programs.test.js`.
 - The tree carries each reply's `ty` and each slot's tag (src/slot_tags.js, src/tree_contract.js),
-  so every shape's rule has a contract field `front` can check. Three rows of it are still decided
-  in codegen: a reply with no tag, tagged from its value; an arg to an `Anything` or union param;
-  rust's Tuple in a dynamic slot. Those are
-  `the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag`'s.
+  the dynamic arg's and the untagged reply's included
+  (`the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag`), so every
+  shape's rule has a contract field `front` checks.
 - A harvested row (a bug the matrix once found, often pieces rendered wrongly together) keeps its
   `front` case and its runtime case, as every row does.

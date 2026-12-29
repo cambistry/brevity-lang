@@ -4,7 +4,7 @@
 // __tests__/rust-cache.js, wire/kept_builds.mjs) and the workspaces the targets' runners build in
 // (`rust/w<id>`, `erlang/w<id>`). A jest worker's workspace (a numeric id) is one for every
 // checkout: every jest run holds the machine's test lock (__tests__/test_lock.js), so no two use it
-// at once. A runner's outside jest (a review's probe, `report:shapes`) takes no lock, so its
+// at once. A runner outside jest (a review's probe) takes no lock, so its
 // workspace is its checkout's own, named for it.
 import { execFileSync } from 'child_process';
 import { createHash } from 'crypto';

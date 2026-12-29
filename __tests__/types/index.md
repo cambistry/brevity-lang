@@ -245,8 +245,10 @@ Also tested here, each file by its first `describe`:
 - [`nullable_reads.test.js`](nullable_reads.test.js): a nullable read — at run time
 - [`reference_fields.test.js`](reference_fields.test.js): reference fields — grammar
 - [`remote_send_results.test.js`](remote_send_results.test.js): remote send results
-- [`reply_shape_matrix.test.js`](reply_shape_matrix.test.js): a reply of each read, holder, form and place
-- [`reply_shape_runs.test.js`](reply_shape_runs.test.js): a harvested read refused where it is
+- [`reply_harvested_reads.test.js`](reply_harvested_reads.test.js): a harvested read replied by a handler
+- [`reply_programs.test.js`](reply_programs.test.js): a reply after a guard or a write; of a call through a cell, a class or anything
+- [`reply_reads.test.js`](reply_reads.test.js): a read replied by a handler
+- [`reply_rendering.test.js`](reply_rendering.test.js): a reply's slot, by its tag, in each place
 - [`scalar_actorization.test.js`](scalar_actorization.test.js): scalar actorization — *Integer state cell
 - [`term_value_replies.test.js`](term_value_replies.test.js): a term value as a function's value
 - [`type_actorization.test.js`](type_actorization.test.js): type actorization — *Point state cell
@@ -272,7 +274,6 @@ Also tested here, each file by its first `describe`:
 - [`typed_uses_of_cells_elements_and_folds.test.js`](typed_uses_of_cells_elements_and_folds.test.js): typed uses of cells, elements and folds
 - [`typed_uses_of_replies.test.js`](typed_uses_of_replies.test.js): typed uses of another actor's reply
 - [`typing_pass.test.js`](typing_pass.test.js): a name refers to its binding
-- [`typing_pass_matrix.test.js`](typing_pass_matrix.test.js): the typing pass's reply of each read, form and place
 - [`union_param_guard.test.js`](union_param_guard.test.js): a guard in a handler of a union param
 - [`untyped_if_bind.test.js`](untyped_if_bind.test.js): an untyped bind of an if
 - [`value_types.test.js`](value_types.test.js): a bind's value typed for every target
