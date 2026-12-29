@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles
 ---
 # Fix: a wrong type given to a service, a builtin or a field compiles
 
