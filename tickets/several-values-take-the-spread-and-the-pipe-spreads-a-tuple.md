@@ -234,3 +234,66 @@ Before readying again:
 
 Not checked in this review: remote services, overloaded functions, `-->` bodies, the test suite; on
 rust, the pipe's regressions in 2.
+
+## Answered (2026-12-28)
+
+1. **A spread's call runs where it's written.** The call holding a spread is a block in its own
+   place (`BlockExpr`, src/placed_spreads.js): each arg before the spread held, then the spread's
+   value, then the call. A loop's condition, `??`, `and`, `or` and an `if`'s branch run it only
+   when they're reached. A block that is the first value its statement runs (a bind's, a reply's
+   one value) is held ahead of the statement, in the same order. The pipe's left side the same.
+   Each target generates a `BlockExpr` (js an IIFE, erlang `begin … end`, rust a block), deciding
+   nothing. Tests: `__tests__/core_types/spread_where_written.test.js` (every target); front, "a
+   spread's call, where it's written".
+2. **The regressions:** a held name piped is spread (`placed`); a pipe's or spread's value in a
+   file's, a class body's bind and a param's default is typed and held there (as_check visits a
+   default with the function's env); a hole the same; rust replies a file's `...ft`; rust tags a
+   held tuple from a call through a function value by its type (`BvObject::tagged`). Tests:
+   `__tests__/core_types/spread_forms.test.js`, its first describe.
+3. **The forms:** a call through a function value forwards by its reply's type, its own function
+   first where it has one; a term a call gives, spread as the reply, is held and its fields
+   replied (src/validate.js `holdTerm`); `...none()` replies `re: []`; a List's element is typed by
+   what it places, a tuple's slots or a List's elements, and a List spread in a List is the
+   concatenation of its runs; an overload's clause takes the spread; erlang's `if` value with a
+   spread or named args generates them through `genExpr`. Tests: `spread_forms.test.js`, its second
+   describe, and front "the spread of each kind of value". The nit: the clause list's refusal reads
+   "This gives several values…", naming nothing unwritten.
+4. **The decisions** are items 6 and 7 of the note's "Where the spread goes". Item 8, the same
+   commit: a call replying one value on some paths and none on others (`{ if (c) { return 1 } }`)
+   stands as the reply without `...`, as `main` replies it (`__tests__/functions/void_return.test.js`).
+5. **The gaps in 4, fixed here, so not filed:** the pipe's splice was made again when a parse
+   backtracked over it (`if (c) (5 |> inc)`); it's spliced once per `|>` (src/parser.js
+   `splicePipedValue`). The erlang `NamedArgsBag` in an `if`'s value goes through `genExpr`.
+6. `main` merged; the `mutation.test.js` conflict kept both sides' accepted forms.
+
+The matrix's runners (`__tests__/types/reply_shapes.js`) forward each shape's reply with `...`,
+but a term replied as itself (every form but `named`).
+
+### Probed
+
+Each shape compiled on js, erlang and rust, on the branch and on `main` (2b2ed6dd0), and run on
+the branch on all three by `spread_forms.test.js` and `spread_where_written.test.js`.
+
+| Shape | `main` js / erlang / rust | Branch js / erlang / rust |
+|---|---|---|
+| `t \|> addP`, `u \|> three(z: 3)`, `u \|> c.f()`, `t`, `u` held tuples | refused, "a tuple's slot holds one value" | `34`, `9`, `5` on each |
+| `x Integer = one() \|> inc` in a class body, `y *Integer` there, a file cell, a default | refused, parse (no `...` in the script) | `8` each, on each |
+| a file's `...ft` replied | refused | `[1, { k: 5 }]` on each |
+| `"v {{ one() \|> inc }}"`, `"v {{ add(...two()) }}"` | refused | a hole reference on each |
+| `return ...run(&two)`, `run` holding `f()`'s tuple | refused | `[1, { k: 5 }]` on each |
+| `if (c) (5 \|> inc) else 0`, `(one() \|> inc)`, `(two() \|> add)` | "Got 2 positional" / the same / the same | `6`, `8`, `6` on each |
+| `if (c) add(1, k: 5) else 0` | right / NamedArgsBag / right | `6` on each |
+| `return ...viaP(&two)`, `argP(&two)`, `f = &two; return ...f()` | refused | `[1, 6, { k: 5 }]`, `[1, { k: 5 }]` on each |
+| `add(...two())` in a file cell, a class body, a default | refused | `6` each, on each |
+| `return ...mk()`, `...Pt(x: 3, y: 4)`, `...d.p()`, `{ ...mk() }`, `...if (c) mk() else Pt(…)` | refused | `{ x, y }`, `ty: { x: 'Integer', y: 'Integer' }` on each |
+| `return ...none()`, `{ ...none() }`, `() -> ...none()` | refused | `re: []` on each |
+| `[...t]`, `size([...t])`, `[...xs]`, `[...xs, 3]` | refused | `[3, 4]`, `2`, `[1, 2]`, `[1, 2, 3]`, Lists of Integer, on each |
+| `(1 -> ...two(), else -> ...twoP())` | refused | `[1, { k: 5 }]`, `[3, 4]` on each |
+| `if (c) addP(...twoP()) else 0` | refused | `34` on each |
+| a spread's call in a loop's condition, `??`, `and`, `or`, beside other args, in a List | refused | runs where written, in order, on each |
+| `return retPrivate(c)`, replying `1` or `()` | `[]` when false | the same |
+
+`main` refuses every spread in these places (it has no `...` there), so beside the branch it shows
+only that the forms are new; the regressions in 2 were checked against `main`'s own spelling of
+each in the review's table. Not probed: remote services, `-->` bodies, overloaded functions beyond
+the clause list.
