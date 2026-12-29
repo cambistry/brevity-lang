@@ -370,3 +370,65 @@ Not checked in this review: overloaded functions, `sub` callbacks at run time.
   ends on a lone `if`, which gives no value. The message says to add an `else`, or a `return`.
 
 Both go in notes/a-silent-tail-2026-12-28.md, 8.
+
+## Answered (2026-12-28, second send-back)
+
+1. **A `return` in a lone `if` written last replies on that path; falling through, `()`.** The
+   lone `if` stays the guard it reads as (an `ImplicitReturn` of its `if`, as `if (c) { return 1 }`
+   before more lines is), and the body's empty reply is written in after it (src/type_infer.js
+   `lowerBodyValues`, `fallsThroughLoneIf`); the typer types that fall-through `()`, so `@one` is
+   `(Boolean) -> (Integer) | ()`. Every target's guard code takes it as written, erlang included:
+   `one`, `two`, `return x, k: 1`, a bare `return`, `if (c) return 1`, nested in another lone `if`,
+   a `-->` body, a private function's, a class's. On the way, erlang's guard dropped a `return`'s
+   named values beside positional ones (`return 1, k: 2` replied `1`, on `main` too, whatever the
+   tail): fixed (src/codegen/erlang/program.js `makeErlDispatchRet`).
+   `a-tail-if-that-may-fall-through-replies-alike-on-every-target` is settled by it: `()` on
+   every target, as decided.
+2. **The empty reply is written into every body ending on a lone `if`,** a lambda's too (an empty
+   `return`), after a guard too.
+3. **A lambda's declared reply types its `{}`** (src/parser.js): `() : Map[Text, Integer] -> {}`
+   is its empty Map. Called where it's written, the lambda is lifted to a named clause, which
+   dropped its declared reply (`namedClause`): kept now, so `(() : List[Integer] -> [])()`, refused
+   on `main`, is right too.
+4. **An `over` as a statement takes a function replying `()`:** the front end marks it `unused`
+   (src/validate.js, contracted as `OverExpr.unused`), and js and erlang discard each reply
+   instead of taking one value of it; rust, inlining the lambda as a loop body, takes its empty
+   `return` as the element done. **As a value, a function that may reply `()` is refused,** as a
+   silent one is. **A lambda given as an arg is judged by its type against its slot's**
+   (src/validate.js `lambdaTy`), so `f(() -> {})` for `() -> (Integer)` is refused, as
+   `f(&h)` was; `f(() -> "a")`, which compiled on `main`, too. A writer's slot (`=>`) keeps its
+   own check.
+5. **An `if` used as a value with a silent branch is refused** with its own message (src/typing.js
+   `refuseSilentBranch`); as a statement it stands.
+6. **The decided refusal:** a declared reply `()` isn't one of, on a body ending on a lone `if`,
+   is refused, with the message to add an `else` or a `return`.
+
+Tests: `__tests__/functions/void_return.test.js` (every target: 1 to 4), front cases in
+`__tests__/front/functions/body_value.front.test.js` and `keywords/over.front.test.js`.
+notes/a-silent-tail-2026-12-28.md, 8 to 10.
+
+### Probed (second send-back)
+
+By actor and messages, on `main` (43960ccf4) and the branch:
+
+| Shape | main js | main erlang | main rust | branch, every target |
+|---|---|---|---|---|
+| `{ if (c) { return 1 } }`, `true` / `false` | `1` / `null` | compile error | `1` / `[]` | `1` / `[]` |
+| the same, `if (c) return 1`; nested; a `-->` body | `1` / `null` | compile error | `1` / `[]` | `1` / `[]` |
+| `two(false)` (two lone `if`s, each returning) | `2` | compile error | `2` | `2` |
+| `return 1, k: 2` in it | right | compile error | right | right |
+| `return 1, k: 2` in a guard, another tail after | right | `1`, `k` dropped | right | right |
+| a guard, then `if (n == 0) { 5 }`, `false` | `5` | `5` | not run | `[]` |
+| a class's `if (c) { return 1 }`, forwarded, `false` | `null`, `ty` Integer | error | `null` | `[]` |
+| lambda `(k) -> { if (k) { 5 } }`, `true` | `5` | `5` | `5` | `[]` |
+| lambda `(k) -> { if (k) { return 5 } }`, `true` / `false` | not probed | `1`, per the review | not probed | `5` / `[]` |
+| `xs = over(…) (a) -> { if (a == 1) { 5 } }` | `[5, null]` | error | `[5, null]` | refused |
+| `f = () : Map[Text, Integer] -> {}`; inline | refused | refused | refused | `{}` |
+| `over(…) (a) -> {}` / `-> ()` as a statement | error | error | right | right |
+| `f(() -> {})`, `f(() -> "a")` for `() -> (Integer)` | error reply; compiles | same | same | refused |
+| `return if (c) { b.q... } else { 1 }` | `[]` | `[]` | not run | refused |
+| `over` mapping `if … { b.q... } else { 1 }` | `[null, 1]` | `[null, 1]` | not run | refused (may reply `()`) |
+| the same `if` as a statement | compiles | compiles | compiles | compiles |
+| `: Integer \| null -> { if (c) { 5 } }` | compiles | compiles | compiles | refused (decided) |
+
+Not probed: overloaded functions, `sub` callbacks at run time, a lambda bound to a silent name.

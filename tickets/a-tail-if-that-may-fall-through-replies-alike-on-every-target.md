@@ -24,3 +24,9 @@ here. Want: every target compiles it and replies as JS does, with a runtime test
 Falling through replies `null` (`re: null, ty: 'null'`), as JS does. A written reply type must
 admit it (`Integer?` or `Integer | null`): with `: Integer` written, a tail `if` that may fall
 through is refused.
+
+## Settled by `a-body-s-trailing-statement-as-its-value-is-decided-once` (2026-12-28)
+
+Decided by the user (2026-12-28): falling through replies `()`, replacing the `null` above. That
+branch makes `@tail` reply `1` or `()` on every target, erlang included, with runtime tests on
+every target (`__tests__/functions/void_return.test.js`). It lands with it.
