@@ -1,5 +1,6 @@
 ---
 created: 2026-12-23
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-reply-held-whole-is-typed-by-what-its-source-says
 ---
 # Fix: a reply held whole is typed as a run of unknown slots, not by what its source says
 
