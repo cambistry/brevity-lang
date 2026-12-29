@@ -39,3 +39,7 @@ lands. No code on `t/a-file-level-name-bound-to-a-list-is-typed-list-of-anything
 
 Next, once it lands: rebase, type the file-level List cell by its element, the ticket's two
 programs as tests on every target.
+
+## Closed (2026-12-29)
+
+A duplicate, folded into `a-rebind-of-another-type-is-refused-everywhere`, its details with it.

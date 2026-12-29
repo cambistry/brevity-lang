@@ -25,3 +25,7 @@ and positional, for a function's, a class's method's and a constructor's params.
 
 Related: `a-list-bind-doesn-t-check-its-element-s-nullability` (a List value bound, not an arg
 literal).
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `[1, null]` is refused for a `List[Integer]` and a `List[Anything]` param: positional and named, a function's, a class method's and a constructor's.

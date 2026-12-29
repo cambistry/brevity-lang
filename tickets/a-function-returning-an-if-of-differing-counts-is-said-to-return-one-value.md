@@ -27,3 +27,7 @@ value. The same `if` destructured directly (`x, y = if (m == 0) pair() else tri(
 
 - The refusal names a count the function returns on one of its paths.
 - A `front` test.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). The refusal names the count of one of the function's paths, not 1.

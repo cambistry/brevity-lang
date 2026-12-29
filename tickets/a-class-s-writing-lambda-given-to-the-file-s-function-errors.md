@@ -135,3 +135,7 @@ landed: its branch and `a-class-s-function-giving-a-lambda-to-the-file-s-functio
 reaching the file's actor, or an actor under it), and the root-path rule (`an-inner-actor-names-the-actor-around-it-by-its-root-path`, landing now)
 replaces the routing they build on (B's js `_rootedOwn` and erlang `bv_outer_await_`/`lambdasUp` against A's `_fromChild`/`bv_up_await_`/`lambdasLeave`; B conflicts with root-path in js classes.js). Rebuilt on that rule after the restructure, with one
 mechanism for every target's call back into a class; its tests are what the rebuilt code passes.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `lamClass!` replies `8`, then `kv` `7`; the local function `6`, then `5`; the `viaB` relay `13`; on js, erlang and rust. Tests: `__tests__/functions/class_fn_value_to_the_file.test.js`. This ticket's own branch was not landed.

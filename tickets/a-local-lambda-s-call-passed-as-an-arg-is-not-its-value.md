@@ -42,3 +42,7 @@ not by either codegen. Find what the call lowers to as an arg of a core function
 tuple, or a value with its tag, where the core function wants the bare value), and fix it there.
 
 Done when: each row above is a runtime test on every target, replying as `bound` does.
+
+## Closed (2026-12-29)
+
+A duplicate, folded into `a-local-function-s-call-as-a-stdlib-arg-isn-t-its-value`, its details with it.

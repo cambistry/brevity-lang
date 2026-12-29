@@ -220,3 +220,7 @@ runtime primitive for it. The ticket's behaviour, its decision (2026-12-19) and 
 the review of 2026-12-22 found every other shape right on every target (the ticket's, two
 constructions replied out and called back, the bare site and a never-made id unhandled, each
 instance counting its own ids, a stale note after `$unsub` or a refused request).
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). Each construction keeps its own captures on js, erlang and rust: the ticket's program replies `1` then `2`; a construction calling itself, an id never made, and the last review's `hand!` (`6`, `7`) are right too. Tests: `__tests__/functions/closures_per_construction.test.js`. This ticket's own branch was not landed.

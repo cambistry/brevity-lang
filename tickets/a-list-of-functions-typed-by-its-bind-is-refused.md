@@ -21,3 +21,7 @@ and `List.map(fs, (f) -> List.sort([2, 6], &f))` sorts by it. The written type i
 functions, and the message reads it as a function type.
 
 Expect: it compiles and replies the List, a runtime test on every target.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). The typed bind compiles and replies the List on js, erlang and rust.

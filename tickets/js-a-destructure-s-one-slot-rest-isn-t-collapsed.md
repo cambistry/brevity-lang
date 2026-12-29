@@ -23,3 +23,7 @@ Expect: erlang's reply on js, tested on every target. A tuple of one slot is tha
 
 The same bug as `js-a-one-arg-rest-isn-t-collapsed`, whose shapes are rest params, which
 `an-untyped-rest-param-is-refused` makes compile errors; this is the shape that still reaches it.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `restOf` replies `re: 2, ty: 'Integer'` on js, erlang and rust.

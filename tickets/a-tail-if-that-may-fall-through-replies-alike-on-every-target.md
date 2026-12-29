@@ -35,3 +35,7 @@ Expect, as of this review (the `null` is replaced by `()`, below): falling throu
 Decided by the user (2026-12-28): falling through replies `()`, replacing the `null` above. That
 branch makes `@tail` reply `1` or `()` on every target, erlang included, with runtime tests on
 every target (`__tests__/functions/void_return.test.js`). It lands with it.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). Landed with `a-body-s-trailing-statement-as-its-value-is-decided-once`: `tail` replies `1` or `()` on js, erlang and rust, and is refused where its reply type is declared.

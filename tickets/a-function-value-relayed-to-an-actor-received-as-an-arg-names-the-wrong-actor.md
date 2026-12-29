@@ -37,3 +37,7 @@ Expect: `given` replies `14`, `ty: 'Integer'` on every target, run first, in
 given to an actor received as an arg
 (`a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors` roots it by the receiver's
 declaring actor, `_enclosing`).
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `given`, run first, replies `14` and `relay` `9` on js, erlang and rust; a class's own function value given to an actor received as an arg is reached too.

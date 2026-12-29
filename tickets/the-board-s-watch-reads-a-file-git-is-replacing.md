@@ -23,3 +23,7 @@ watcher's callback.
 Expect: a file that is gone when its change is read is read as missing (as `file.mjs` reads a
 missing file elsewhere, `read` → missing), never thrown from the watcher; a test that removes a file
 between its event and its read.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). Fixed by 4a1c947d3: a file gone between its stat and its read is read as missing. Test: `read_gone.test.js` (`__tests__/wire/files/`).

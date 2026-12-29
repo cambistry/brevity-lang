@@ -69,3 +69,7 @@ landed: its branch and `a-class-s-writing-lambda-given-to-the-file-s-function-er
 reaching the file's actor, or an actor under it), and the root-path rule (`an-inner-actor-names-the-actor-around-it-by-its-root-path`, landing now)
 replaces the routing they build on (`_fromChild`, which A's js calls, is deleted there; erlang `bv_up_await_` beside B's `bv_outer_await_`). Rebuilt on that rule after the restructure, with one
 mechanism for every target's call back into a class; its tests are what the rebuilt code passes.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). Every shape of its table replies `true` on js, erlang and rust, by the root-path rule. Tests: `__tests__/classes/lambda_to_outer_function.test.js`. This ticket's own branch was not landed.

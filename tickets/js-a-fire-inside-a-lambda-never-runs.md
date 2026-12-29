@@ -26,3 +26,7 @@ a capture alike. A fire at a function's top level runs.
 Expect: a fire in a lambda runs on every target, with a runtime test (one actor across steps: the
 fire's effect read back), and `site/board/board.bv`'s readers may then be
 `over(todo) (l Text) -> { fetchFile(l)... }` again if that's wanted.
+
+## Closed (2026-12-29)
+
+A duplicate, folded into `js-a-lambda-s-launch-of-an-own-silent-function-never-runs`, its details with it.

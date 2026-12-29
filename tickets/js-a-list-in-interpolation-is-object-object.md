@@ -21,3 +21,7 @@ decided.
 
 Decide: each element's own Text (`"[1, 4.0e+0]"`?), or a compile error naming a conversion, as a
 Blob's is.
+
+## Closed (2026-12-29)
+
+A duplicate, folded into `a-value-that-isn-t-a-scalar-interpolates-differently-on-each-target`, its details with it.

@@ -1,6 +1,5 @@
 ---
 created: 2026-12-20
-after: closures-from-one-site-share-their-captures
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-overload-s-clauses-from-one-site-share-their-captures
 ---
 # Fix: an overload's clauses from one site share their captures

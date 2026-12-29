@@ -21,3 +21,7 @@ js and erlang bind `1` and reply it tagged `Text`, a value its tag says it isn't
 Expect: not decided, but the three targets should agree. Nothing says which is right: an `as` that
 fails (notes on `as`), or a typed bind of anything checked as it's made. Decide, then make the three
 agree, with a test on every target.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). The three targets agree: the bind is checked as it is made, and `narrowBad(1)` replies `ex: 'as Text: got Integer'` on js, erlang and rust.

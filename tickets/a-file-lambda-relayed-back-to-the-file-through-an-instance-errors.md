@@ -21,3 +21,7 @@ instance (`cc.relay(&f)`): only the file's own value coming back to the file fai
 
 Expect: `50` on every target, a test beside
 `__tests__/functions/class_fn_value_to_the_file.test.js`.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `fromFile` replies `50` on js, erlang and rust. The suite has no step for this shape.

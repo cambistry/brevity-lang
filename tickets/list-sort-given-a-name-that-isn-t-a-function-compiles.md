@@ -179,3 +179,7 @@ Before readying again:
 3. `h = mk()`, the `if` form and an untyped lambda param in `List.map`
    (`(f) -> List.sort([2, 1], &f)` over a `List[(Integer, Integer) -> (Boolean)]`) compile and sort,
    runtime tests on every target.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). The param is refused by its type ("'larger' is an Integer, which isn't a function"), `Anything` and `Function` as decided. The parser's guess at types is gone, and each shape of the last review sorts on js, erlang and rust: `h = &larger`, `h = mk()`, the `if` form, a function param, and an untyped lambda param in `List.map`.

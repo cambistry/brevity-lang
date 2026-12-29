@@ -28,3 +28,7 @@ one parser condition (a cell read only before the body's first function). That b
 (`__tests__/operators/ref.test.js`, "ref — a file cell after a function") holds this ticket's
 shape, `fs *List[() -> (Integer)] = [() -> 1, () -> 2]` after a function, run on every target.
 Waits on it landing; then this one is done, with nothing of its own to land.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). Landed with 4fbebf957; the cell compiles after a function and holds its List on js, erlang and rust (`__tests__/operators/ref.test.js`, "a file cell after a function").

@@ -33,3 +33,7 @@ named: (none).` The method-arg check (`src/validate.js` `checkMethodCallArgs`, i
   beside the tuple wins, as for a function.
 - The same for a method of a public class and a remote actor's op, where they take a held tuple.
 - A `front` test of the lowering and a runtime test beside `__tests__/core_types/tuple_spread.test.js`'s.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `b.add(...t)` and the tuple written out reply `3` on js, erlang and rust, a public class's method too, a name written beside the tuple winning. A remote op takes the spread as well (its request read on js and erlang). The bare `b.add(t)` of the ticket is refused by the later rule: several values are placed only by `...` (notes/several-values-take-the-spread-2026-12-28.md).

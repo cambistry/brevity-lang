@@ -81,3 +81,7 @@ everywhere). The branch reduced only the list-of-slots branch: js `_bv_own_tags`
 1. A named slot's tag reduced from `[T]` to `T`, the map branch of each, js, erlang and rust.
 2. A `named` step in the same test, every target:
    `re: { k: 5, p: { a: 1, b: 'x' } }, ty: { k: 'Integer', p: { a: 'Integer', b: 'Text' } }`.
+
+## Closed (2026-12-29)
+
+A slot never holds a tuple (notes/tuples-don-t-nest-2026-12-24.md): both programs are compile errors, so no such reply goes out.

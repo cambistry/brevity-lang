@@ -20,3 +20,7 @@ js replies `[5, "y"]` to both; erlang `ex: "the destructure got 2 values for 1"`
 `ex: error` (`branch`).
 
 Expect: js's replies on every target, tested.
+
+## Closed (2026-12-29)
+
+Every program here is a compile error: a rest param takes its type, and no rest param compiles until gathering is built (notes/rest-param-takes-its-type-2026-12-23.md). What a rest holds, and its tests on every target, are `lists-spread-into-and-gather-from-tuples`'s.

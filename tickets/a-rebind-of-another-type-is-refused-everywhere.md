@@ -155,3 +155,11 @@ Term `P` to `Q`, an actor's class, a value to an actor compile the same. With
    class, a value to an actor), with a compile-error test each; a same-type rebind still replies.
 3. Landing order with `a-value-bound-again-at-file-level-is-an-internal-error` and
    `a-split-declaration-skips-its-type-and-order-checks`: rebased onto whichever lands first.
+
+## Folded in: `a-file-level-name-bound-to-a-list-is-typed-list-of-anything` (2026-12-29)
+
+The file-level List is one of the kinds step 2 of the last review asks for. Kept from it:
+
+- The cause: the file's cell for `xs = [1]` is declared `List[Anything]` (the parser's
+  `stateVarDecls`, and the typed tree's binding), wider than its value.
+- Expect: a file-level bind with no type written is typed by its value, a List by its element.

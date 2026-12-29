@@ -20,3 +20,7 @@ Expect: it passes in every suite run.
 
 Find which: time the spawn and the first reply under load; if it's start-up, the test's wait should
 cover the actor coming into existence; if it's a race, fix it in rust's wait.
+
+## Closed (2026-12-29)
+
+A duplicate, folded into `plover-callback-on-rust-times-out-under-the-full-run`, its details with it.

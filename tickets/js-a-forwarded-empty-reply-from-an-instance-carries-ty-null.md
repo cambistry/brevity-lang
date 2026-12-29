@@ -30,3 +30,7 @@ The forward's tag was the front end's already (`forwardFields`, empty for `()`);
 `genTyBody`'s null, its "no tag", out as the literal `null`
 (src/codegen/javascript/classes.js). Tested in `__tests__/functions/void_return.test.js`
 (`boxLone`). It lands with that ticket.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). Landed with `a-body-s-trailing-statement-as-its-value-is-decided-once`: `cls` replies `re: []` with no `ty` on js, erlang and rust (`boxLone` in `__tests__/functions/void_return.test.js`).

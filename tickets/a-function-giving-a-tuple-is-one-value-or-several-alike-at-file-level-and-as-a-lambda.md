@@ -39,3 +39,7 @@ Expect:
   notes/tuples-don-t-nest-2026-12-24.md decide which).
 - The slot's message and the bind's the same for both.
 - `front` cases for each shape above.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). A file-level function, a class's and a lambda are read alike, as giving several values: each is refused in a slot and in a bind, in the same words.

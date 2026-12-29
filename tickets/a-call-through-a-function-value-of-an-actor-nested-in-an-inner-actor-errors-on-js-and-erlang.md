@@ -76,3 +76,7 @@ landed: its branch and the root-path branch each add their own mechanism for the
 reaching the file's actor, or an actor under it), and the root-path rule (`an-inner-actor-names-the-actor-around-it-by-its-root-path`, landing now)
 replaces the routing they build on (both rewrite js `_callRooted` (`within` here, `below` there) and erlang's routing of a value under an instance). Rebuilt on that rule after the restructure, with one
 mechanism for every target's call back into a class; its tests are what the rebuilt code passes.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `callNested` replies `9` on js, erlang and rust; so do its lambda, a third level down, an instance's function, and one handed to another inner actor. Tests: `__tests__/cam/rooted_addresses.test.js`. This ticket's own branch was not landed.

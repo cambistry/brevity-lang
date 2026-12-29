@@ -37,3 +37,7 @@ On `main` (e3078268) both rows fail on erlang in every place: "variable 'A' is u
 written refused (the rows lacked `tuple: true`); `run-the-reply-shape-report-s-programs-in-the-suite`
 marks them `tuple: true`. Once they pass on every target, their names go in that file's
 `HELD_READS`.
+
+## Closed (2026-12-29)
+
+Every program here is a compile error: a rest param takes its type, and no rest param compiles until gathering is built (notes/rest-param-takes-its-type-2026-12-23.md). What a rest holds, and its tests on every target, are `lists-spread-into-and-gather-from-tuples`'s.

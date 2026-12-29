@@ -49,3 +49,7 @@ file lambda's `return bx.pair()` rightly reply `[2, 3]` on every target.
 
 Each replies as erlang does on every target, with a runtime test beside `pl` in
 `classes/instance_cell_reads.test.js`.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `direct`, `tail` and `nl` reply `[2, 3]`, `[2, 3]` and `{ a: 2, b: 3 }` on js, erlang and rust.

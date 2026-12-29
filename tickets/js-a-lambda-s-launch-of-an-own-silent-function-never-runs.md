@@ -41,3 +41,21 @@ g. = { n <- n + 1 }
 
 `overLaunch!` then `count`: Erlang `re: 2`, JS `re: 0`. Rust refuses it at compile
 (`rust-a-launch-in-an-over-s-lambda-has-no-code`).
+
+## Folded in: `js-a-fire-inside-a-lambda-never-runs` (2026-12-29)
+
+The same dropped call, given an arg. Kept from it, to be a test too:
+
+```brevity
+n *Integer = 0
+note. = (k Integer) -> { n <- n + k }
+@over! = {
+  over([1, 2]) (k Integer) -> { note(k + 100)... }
+  return 0
+}
+@read = { return n }   \ after `over!`: js 0, erlang 203; expect 203
+```
+
+The lambda's body parses as an `ImplicitReturn` of the call of `note.` (`elidedDot: true`), not a
+launch, and src/codegen/javascript/classes.js writes a body with nothing in it. Once it runs,
+`site/board/board.bv`'s readers may fire in an `over` again.

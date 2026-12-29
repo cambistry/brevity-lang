@@ -31,3 +31,22 @@ callees (a file function, a closure) show it; `List.concat` and `List.contains` 
 
 Expect: such a call is its value as a stdlib arg on every target, with a runtime test of each
 callee kind.
+
+## Folded in: `a-local-lambda-s-call-passed-as-an-arg-is-not-its-value` (2026-12-29)
+
+The same fault, in `List.index_of` and `List.contains`. Kept from it, to be tests too:
+
+```brevity
+keys = ["a", "b"]
+@direct = (l Text) -> {
+  keyOf = (x Text) -> Text.before(x, ":")
+  at Integer = List.index_of(keys, keyOf(l))
+  return at
+}
+```
+
+Problem: `direct("b: 1")` replies `-1` on js and erlang, with `: Text` written on the lambda too, and
+`List.contains(keys, keyOf(l))` replies `false`. `keyOf(l) == "b"` is right. Rust replies right
+(2026-12-29).
+
+Expect: `1` and `true` on every target.

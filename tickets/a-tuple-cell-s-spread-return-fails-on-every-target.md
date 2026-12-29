@@ -27,3 +27,7 @@ Expect: `pairOf` replies as `pairWhole` does, on every target.
 notes/several-values-take-the-spread-2026-12-28.md makes `return ...t` the form for several values,
 so `several-values-take-the-spread-and-the-pipe-spreads-a-tuple` meets this. Found probing
 `the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag`.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `pairOf` replies `[3, { a: "c" }]`, typed, on js, erlang and rust. The suite has no step for this shape.

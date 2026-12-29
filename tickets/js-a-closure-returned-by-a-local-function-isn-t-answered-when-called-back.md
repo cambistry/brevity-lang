@@ -37,3 +37,7 @@ comes. A js entry point the construction node misses, as `classFn` was.
 - `read` replies `[3, 6]` on js, and on every target: the construction made in `outer`, reached
   at its own address.
 - A runtime step in `__tests__/functions/closures_per_construction.test.js`.
+
+## Closed (2026-12-29)
+
+Right on `main` (65bd5e8d3). `read` replies `[3, 6]` on js, erlang and rust. The suite has no step for this shape.

@@ -29,3 +29,12 @@ as each runtime prints them.
   whether each is a compile error or has a rendering (one, on every target). An `Anything` holding a
   Blob at run time then follows that decision.
 - Tests on every target for each.
+
+## Folded in: `js-a-list-in-interpolation-is-object-object` (2026-12-29)
+
+The same fault for a List. Kept from it:
+
+- `"#{[1, 2]}"`, a literal, is `[object Object]` on js as a `List[Integer]` param is.
+- A `List[Integer | Float]` of `1, 4e0`: erlang `"[1,4.0]"`, rust `"[1,4e+0]"`, neither its elements'
+  own Text (`1`, `4.0e+0`).
+- If a List has a rendering, decide whether it is each element's own Text.
