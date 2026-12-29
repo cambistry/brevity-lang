@@ -34,5 +34,5 @@ Untyped (`a, b = od(k - 1)`), it's refused on every target: "'a' needs a type: n
 slot one".
 
 Expect: one of these, the user's to decide before code:
-- it runs, `re: [0, 1]` (`ev(3)` reaches `od(0)`), on every target: a body's local functions see each other, as a file's do;
+- it runs, `re: [1, 0]` (`ev(3)` → `od(2)` → `ev(1)` → `od(0)`), on every target: a body's local functions see each other, as a file's do;
 - or the front end refuses it where `od` is met in `ev`, naming `od` as bound after it.
