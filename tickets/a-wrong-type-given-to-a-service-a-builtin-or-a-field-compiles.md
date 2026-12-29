@@ -75,7 +75,7 @@ They are deleted when this ticket lands, not before.
 
 ## Done
 
-On the parent's branch, `t/the-compiler-refuses-what-doesn-t-fit` (f9d800725).
+On the parent's branch, `t/the-compiler-refuses-what-doesn-t-fit`.
 
 1. **A service's call is judged by its document wherever it stands.** Why it wasn't reached:
    `validateBody` checked only a DotCallExpr that was a statement's own value (an `ExprStatement`'s,
@@ -101,10 +101,8 @@ Filed: `a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs` (Exterminate):
 `main` too; its runtime test is on that ticket, not here. `a-call-through-a-union-of-functions-has-no-type`
 (Inbox): a union of functions called is "No type for this FunctionCallExpr", `main` too.
 
-Not done: an element's `inner_html <- 5` is refused (probed, js) but has no test here: its
-document is the browser's, and the DOM tests run only in a page.
-
-Tests: `front/types/wrong_type_given.front.test.js` (new); runtime
+Tests: `front/types/wrong_type_given.front.test.js` (new); `html/element.dom.test.js`
+(`div.inner_html <- 5`, a compile case, dom); runtime
 `core_types/builtin_union_args.test.js` (new: `Text.size(v as Text)`, a guarded `Text?`), green on
 js, erlang, rust and browser.
 
