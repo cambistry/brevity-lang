@@ -24,3 +24,7 @@ Not narrowed: which Identifier (`each` itself, as its own type isn't settled whi
 the likeliest).
 
 Expect: a silent function may fire itself, with a runtime test.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read`.

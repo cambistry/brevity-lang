@@ -45,3 +45,7 @@ Problem: the typer gives `Integer` (the literal's element).
 That is a rule about a List literal's element type, wider than this ticket; this ticket's fix (a
 param is read, never called) holds either way. To settle with it: a `front` test of the param's
 type, by the rule decided.
+
+## Closed (2026-12-29)
+
+Merged into `a-name-is-taken-for-another-of-its-spelling`.

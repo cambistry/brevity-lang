@@ -16,3 +16,7 @@ is refused, "'x' needs a type: nothing gives its value one", where `x Integer = 
 
 Expect: it compiles. The doc types `n`'s reply, and `u.n()` carries it (every value is typed,
 notes/every-name-is-typed-2026-12-08.md).
+
+## Closed (2026-12-29)
+
+Merged into `a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read`.

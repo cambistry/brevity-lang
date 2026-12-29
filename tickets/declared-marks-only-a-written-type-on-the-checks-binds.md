@@ -28,3 +28,7 @@ two = () -> { return 1, k: "a" }
 - `typedAssign` marks `typeInferred` unless a type was written; what reads `declared` there to mean
   "typed" reads `typedBind`.
 - `bind.test.js` prints the destructure's items and the checks' binds without `declared`.
+
+## Closed (2026-12-29)
+
+Merged into `a-bind-or-a-param-carries-a-type-nobody-wrote`.

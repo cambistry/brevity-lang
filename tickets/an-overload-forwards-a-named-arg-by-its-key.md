@@ -30,3 +30,7 @@ named ones included, and builds the named args by `p.key || p.name`: a named par
   the call forwards it by that key.
 - A front test: an overload of a function with a named param, called by its key; a runtime test on
   every target.
+
+## Closed (2026-12-29)
+
+Merged into `a-name-is-taken-for-another-of-its-spelling`.

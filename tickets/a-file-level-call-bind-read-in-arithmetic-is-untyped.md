@@ -28,3 +28,7 @@ the file-level binding of the call's reply.
   target.
 - A `front` test that the arithmetic's `ty` is set, and a runtime test of the reply, beside
   `__tests__/operators/file_level_rebind.test.js`.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read`.

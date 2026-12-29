@@ -20,3 +20,7 @@ xs *List[Text] = []
 
 Expect: a cell's dot call reads its args as any call's are, with a test of `c.put!(k, v as Text)`
 and `xs.append!(v as Text)`.
+
+## Closed (2026-12-29)
+
+Merged into `a-form-is-refused-in-one-place-and-taken-in-another`.

@@ -26,3 +26,7 @@ check whether one path refuses both (src/singleton_classes.js `lowerInheritedBlo
 `SetStatement` only where its walk reaches it).
 
 Met in the self-review of `the-call-predicates-over-to-are-shared-by-every-target`.
+
+## Closed (2026-12-29)
+
+Merged into `a-form-is-refused-in-one-place-and-taken-in-another`.

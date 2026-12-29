@@ -32,3 +32,7 @@ Three faults, one a form (src/parser.js):
 Each cell takes a writing lambda and is called through, on every target (runtime tests beside
 `functions/writing_function_slots.test.js`), with a `->` form of each where one exists still
 refusing a writer.
+
+## Closed (2026-12-29)
+
+Merged into `a-form-is-refused-in-one-place-and-taken-in-another`.

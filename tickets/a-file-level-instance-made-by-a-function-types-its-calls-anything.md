@@ -34,3 +34,7 @@ forward typed `Anything` while its reply is named, `__tests__/types/value_types.
 `@fileNamed`): once the call is typed, that exclusion goes.
 
 Tests: a `front` test that the call is typed by its reply, file-level and local alike.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read`.

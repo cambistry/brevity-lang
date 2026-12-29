@@ -8,7 +8,6 @@ a-held-actor-is-reached-wherever-it-is-held
 a-class-read-in-a-parent-s-code-follows-the-running-class-tested
 a-union-of-shapes-spread-as-a-call-s-args
 a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
-a-file-level-instance-made-by-a-function-types-its-calls-anything
 a-note-records-where-each-wire-tag-is-one-answer
 a-lambda-s-reply-of-a-held-tuple-loses-its-value-at-its-tail-and-through-another-lambda
 a-literal-clock-interval-not-above-0-is-a-compile-error
@@ -26,15 +25,12 @@ an-anything-param-given-a-private-instance-is-asked-on-the-wire
 extract-s-snapshot-pass-reads-cells-by-name
 a-name-that-may-hold-an-actor-by-a-union-or-a-cell-is-asked
 erlang-and-rust-read-a-function-value-s-own-tag
-an-actor-s-key-opened-and-replied-bare-is-defined
 every-function-the-typer-gives-a-reply
 tickets-cite-plover-paths-renamed-to-wire
 rust-reads-a-reply-s-form-off-its-node
-a-written-param-type-is-never-narrowed
 a-file-s-header-is-typed-before-the-typer-runs
 an-anything-tag-left-in-a-runtime-is-each-decided
 a-reply-held-whole-is-typed-by-what-its-source-says
-declared-marks-only-a-written-type-on-the-checks-binds
 revisit-a-rest-function-s-type-as-a-run-of-slots
 a-private-function-s-row-joins-the-arm-table
 a-capture-free-lambda-value-is-an-fnaddress-node

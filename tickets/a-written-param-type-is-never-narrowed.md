@@ -29,3 +29,7 @@ it as a `Box`, write `(b Box)`, or `(b as Box)` for a check at run time.
 - The hints apply to an untyped param only; a written `Actor` stays `Actor`.
 - An untyped param no callee types is refused where it's written.
 - Each generated difference named, as `ty-is-the-one-type-field`'s gate did.
+
+## Closed (2026-12-29)
+
+Merged into `a-bind-or-a-param-carries-a-type-nobody-wrote`.

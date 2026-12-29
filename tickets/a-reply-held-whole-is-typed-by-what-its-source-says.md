@@ -54,3 +54,12 @@ Expect: such a reply is typed by its source, or refused where nothing types it, 
 - `precomputeGuardedFnCall` decides no type; the decides-nothing allowlist no longer.
 - No run of slots written where no rest stands.
 - `npm run test` green; the reply-shape report no row worse.
+
+## Rechecked (2026-12-29, `main` 22b94877c)
+
+`main` still writes the run of unknown slots: `...t = S.get()` of a document's `Anything`, and
+`...t = a.get()` on an `Actor`, both bind `t` as `[["%many", "Anything"]]` (`wholeTy`, src/as_check.js),
+and rust's `precomputeGuardedFnCall` (src/codegen/rust/expressions.js) still chooses it. A service with
+no document is refused already. The decisions stand.
+
+Kept out of group 2's merged tickets: it is a ticket's work by itself, its reach to be measured first.

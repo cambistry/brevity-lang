@@ -21,3 +21,15 @@ Expect: a call's reply is forwarded as its tuple wherever it stands as the reply
 call's is, not need writing.
 
 Found writing the Brevity board.
+
+## Rechecked (2026-12-29, `main` 22b94877c)
+
+The type is right on `main`: `one` and its call are `Text` in the tree, written or not. The fault is in
+the js generated for `one`: its reply, held whole, isn't awaited, where the typed form's is.
+
+```js
+BvObject.whole(this.#_read(_bv_ans, …, "JS", …))         // (x Text) -> eval(…)
+BvObject.pack(await this.#_read(_bv_ans, …, "JS", …))    // (x Text) : Text -> eval(…)
+```
+
+So it's under `a-call-used-as-a-value-is-its-one-value`: a call arriving as something other than its value.

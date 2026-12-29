@@ -67,3 +67,17 @@ a-function-bound-again-in-a-body-compiles
 an-overload-is-extended-only-before-it-s-referenced
 fix-rust-compiling-a-destructure-of-a-recursive-local-function-s-reply-never-ends
 fix-rust-tags-a-body-s-last-value-of-anything-holding-a-term-by-its-fields
+a-file-level-instance-made-by-a-function-types-its-calls-anything
+a-file-level-call-bind-read-in-arithmetic-is-untyped
+a-remote-class-s-param-read-gives-no-type-to-an-untyped-bind
+a-silent-function-firing-itself-has-no-type
+a-written-param-type-is-never-narrowed
+declared-marks-only-a-written-type-on-the-checks-binds
+an-actor-s-key-opened-and-replied-bare-is-defined
+a-bare-name-is-read-as-a-function-by-its-spelling-not-its-binding
+an-overload-forwards-a-named-arg-by-its-key
+fix-a-cell-a-class-block-inherits-written-in-an-if-block-is-refused
+as-is-refused-in-a-cell-s-dot-call-args
+list-is-not-defined-at-run-time
+a-file-level-writer-written-as-an-expression-replying-a-writer-s-call-is-refused
+a-cell-typed-to-a-writer-replying-self-silent-or-nothing-takes-no-lambda

@@ -24,3 +24,8 @@ keeps the name's type … fine"), compiled on one target.
 Expect: rust compiles it, as js and erlang do.
 
 Tests: a runtime case of it in `operators/assignment.test.js`, on every target.
+
+## Rechecked (2026-12-29, `main` 22b94877c)
+
+`main` the same: js and erlang compile it, rust throws. The one bug of its group that is rust's alone, so
+it follows the front end's tickets.

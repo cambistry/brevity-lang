@@ -24,3 +24,7 @@ writer settle pass, src/writer_body.js `settleTail`), a local one as its braced 
 Expect: the one rule for both: an expression body of a `!` function is settled as a braced body of
 that one line, at file level and in a body alike. Compile tests for each, and the reply on every
 target.
+
+## Closed (2026-12-29)
+
+Merged into `a-form-is-refused-in-one-place-and-taken-in-another`.
