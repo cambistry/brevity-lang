@@ -375,3 +375,68 @@ Before readying again:
 5. Find why rust's reply through a function param changed, and fix or file the shapes in 4.
 
 Not checked in this review: the deferred path, overloaded functions, a call to another file.
+
+## Answered (2026-12-28, third)
+
+1. **Erlang's lambda replies tag a forwarded call's reply as a handler's do** (src/codegen/erlang/program.js
+   `lambdaRet`, in `genLambdaHandlerInner`): on the guard chain's fall-through, a `Reply`, and a
+   `Return`, a call's reply forwarded whole with no static tag goes out as it came
+   (`forwardedRet`, `bv_splat_reply_`), as `makeFinalRet` does for a handler.
+2. **Tests,** on every target (`__tests__/functions/forwarded_reply.test.js`): a lambda local
+   forwarding a call of `Anything` values with no guard, past one, from one, two positionals, names
+   only, and in a class's function.
+3. **Answer 5, corrected.** The second answer's two erlang rows were right only where the file's
+   function called the lambda back. Where the review put them:
+   - **A cell-writing lambda given as a named arg** (`takeN(v: (k Integer) -> { m <- m + k; … })`):
+     fixed. Erlang gave a named arg's lambda as an inline fun, where a positional one goes as its
+     address (src/codegen/erlang/expressions.js, the same `valueCode` for both); the callback then
+     sent to a fun. Tested in `__tests__/values/values_describe_themselves.test.js`, capturing a
+     cell and not.
+   - **A lambda from a class, held as `Anything` and called back through `as`**: still fails on
+     erlang, as on `main`, whether given to the file's function or the class's own, capturing or
+     not. Filed: `erlang-a-class-s-lambda-held-as-anything-fails-its-as` (Exterminate).
+4. **JS equality:** filed, `equality-of-a-dynamic-value-and-a-number-throws-on-js-and-erlang`
+   (Exterminate). Erlang throws on the `Anything` rows too (`a == 2.5` given a Text, a Boolean or a
+   Blob; `a != 2.5`), which the review had right on erlang; which comparison an `==` makes is the
+   front end's to decide, beyond this ticket.
+5. **A function param's reply** (the review's 4):
+   - **Why rust's changed:** the branch holds a lambda given to a param of a function type with a
+     dynamic reply as a function value (`bv_dyn`), and tags a forward by its slots. Neither was the
+     fault: rust replied `f(a)` as one value, the whole reply wrapped in it, on `main` too; `main`
+     only looked right because its caller retagged the reply by its values (a List's tag).
+   - **Fixed in the front end** (src/as_check.js): a call through a function value whose type
+     replies several values (or named ones) forwards its whole reply, as an own function's call
+     does (`ownForward`); and a lambda given as a call's arg is a function of its own, as one bound
+     to a name is, so its reply of one such call forwards too. A List function's lambda still gives
+     one value. `run(…)` given a lambda forwarding `both(b)`, with or without a guard, now replies
+     `[3, { k: 3 }]`, tagged, on every target, where `main` errs on js, replies `one` for the
+     guard's path on js and erlang, and tags a List on rust.
+   - **`take(&f)`, `f` a function param, and `call(&f, 4)` given a lambda,** each the same on
+     `main`: fixed. A reference to a name holding a function value is held as that value
+     (src/slot_tags.js `heldAsOf`, `reaches: 'value'`), so rust sends it as a function, not a Text;
+     JS gives a function value back as it is (`jsLambdaArg`) and wraps only an address.
+   - Tests: `__tests__/functions/forwarded_reply.test.js` (`runPlain`, `runGuard`),
+     `__tests__/values/values_describe_themselves.test.js` (`viaParam`, `callParam`), and front
+     cases in `__tests__/front/functions/forwarded_reply.front.test.js` and
+     `__tests__/front/values/slot_tags.front.test.js`.
+
+### Probed (third rework)
+
+On main (cbb4f96b7) and the branch, by actor and messages:
+
+| Shape | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| lambda local `return both(b)`, `go(3)` (the second rework: erlang `ex: error`) | right | right | right | right | right | right |
+| the same after a guard, both paths | right | right | right | right | right | right |
+| two positionals; names only | right | right | right | right | right | right |
+| in a class's function | right | right | right | right | right | right |
+| named arg, cell-writing lambda, through `as` | `5` | error | `5` | `5` | `5` | `5` |
+| class lambda to the file's `take`, through `as` (also capturing, or the class's own) | error | error | `5` | `5` | error (filed) | `5` |
+| `run(lambda forwarding both(b))`, `3` | error | right | `re` right, `ty` a List | right | right | right |
+| the same, from a guard, `1` | `one` | `one` | `re` right, `ty` a List | `["one", {k: "one"}]` | same | same |
+| `via = (f …) -> take(&f)`, given `&double` | fn | fn | Text | fn | fn | fn |
+| `callVia = (f …) -> call(&f, 4)`, given a lambda | error | `5` | `5` | `5` | `5` | `5` |
+| `a == 2.5`, `a Anything`, a Text | error | error | `false` | error (filed) | error | `false` |
+
+"right" is `re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }]` (or its Text twin). Not probed:
+the deferred path, overloaded functions, a call to another file.
