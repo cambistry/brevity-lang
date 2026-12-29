@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-blocked: paused
 ---
 # Fix: a name is resolved by its spelling, or loses its binding
 
