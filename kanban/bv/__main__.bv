@@ -50,6 +50,7 @@ afters *List[Text] = []
 assigneds *List[Text] = []
 childrens *List[Text] = []
 parenthoods *List[Boolean] = []  \ Whether each is a parent: has a `children` field, even an empty one.
+childSlugs *List[Text] = []  \ Every ticket some other lists as its child, on screen or not (Tickets.child_slugs).
 col *Integer = 0  \ The cursor's column, and the first column shown.
 left *Integer = 0
 
@@ -243,7 +244,8 @@ A card by its slug, in the column of a status, with its tag: a claimed
 one's handle, else the handle of the station it's assigned to, and
 why it's blocked (stateOf), ` [handle: design]`, ` [paused]`; then ` ⎇`
 when work is kept on it, a worktree or a branch (keptStyled); then, for
-a parent, ` (x/y)`, of its y children x in Done (countOf). Its
+a parent, ` (x/y)`, of its y children x in Done (countOf); then, for a
+child, ` ⤴` (childMark). Its
 bullet: `✓ ` in Done, and in Review or Accepted when its branch holds
 main (it needs no rebase); else `! ` when it comes after others;
 else `* ` when this station claims it, and `- `.
@@ -257,14 +259,16 @@ cardOf = (slug Text, w Integer, status Text) -> {
   ls List[Text] = cardLines(title, w, mark, tail)
   ls
 }
-\ What follows a card's title: its tag, `⎇` and count.
+\ What ends a child's card, and its title in the peek: ` ⤴`; "" for a ticket no other lists.
+childMark = (slug Text) -> if (List.contains(childSlugs, slug)) " ⤴" else ""
+\ What follows a card's title: its tag, `⎇`, count and `⤴`.
 tailOf = (slug Text) -> {
   i = List.index_of(claimSlugs, slug)
   says = stateOf(slug)
   to = assignedHandle(slug)
   who = if (to == "") says else if (says == "") to else "#{to}: #{says}"
   tag = if (i >= 0) " [#{List.at(claimHandles, i)}#{if (says == "") "" else ": #{says}"}]#{List.at(claimAged, i)}" else if (who == "") "" else " [#{who}]"
-  "#{if (kept(slug)) "#{tag} ⎇" else tag}#{countOf(slug)}"
+  "#{if (kept(slug)) "#{tag} ⎇" else tag}#{countOf(slug)}#{childMark(slug)}"
 }
 
 ------------------------------------------------------------------------
@@ -972,7 +976,8 @@ placedLines = (names List[Text], place Text) -> {
 }
 
 ------------------------------------------------------------------------
-The peek: the ticket's title, its column, date and file name, its front
+The peek: the ticket's title (a child's ending ` ⤴`, whole when the
+title is cut), its column, date and file name, its front
 matter's other lines as written, a rule, then the tickets its `after` and
 `children` name with their columns (linkLines) and its body, from the
 first line shown, and the keys, with which lines show when not all fit.
@@ -1003,7 +1008,9 @@ paintPeek! = {
   ci = List.index_of(claimSlugs, peeking)
   claim = if (ci < 0) "" else "  ·  #{List.at(claimLines, ci)}#{stateLine(peeking)}"
   fronted List[Text] = List.map(front) (l Text) -> { "\u{1b}[2m#{fit(" #{l}", width)}\u{1b}[0m" }
-  top List[Text] = List.concat(List.concat(["\u{1b}[1m#{fit(" #{titleOf(peeking)}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m"], fronted), [Text.repeat("─", width)])
+  mark = childMark(peeking)
+  title = Text.trim_end(fit(" #{titleOf(peeking)}", width - Text.size(mark)))
+  top List[Text] = List.concat(List.concat(["\u{1b}[1m#{fit("#{title}#{mark}", width)}\u{1b}[0m", "\u{1b}[2m#{fit(" #{columnOf(peeking)}#{when}  ·  #{peeking}.md#{claim}", width)}\u{1b}[0m"], fronted), [Text.repeat("─", width)])
   foot Text = if parenting != "" { parentKeys }
     else if confirming != "" and List.size(unparenting) > 0 { unparentAsk }
     else if confirming != "" and childless { childlessAsk }
@@ -2435,6 +2442,12 @@ begin! = {
     branched <- bs
     forgetHeights!
     if grabbed == "" { paint! }
+  }
+  \ A child's `⤴` lengthens its card too.
+  sub Tickets.child_slugs, (ks List[Text]) -> {
+    childSlugs <- ks
+    forgetHeights!
+    if grabbed == "" and not rearranging { paint! }
   }
   sub Terminal.size, (columns: Integer, rows: Integer) -> {
     width <- columns

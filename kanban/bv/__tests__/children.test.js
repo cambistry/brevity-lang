@@ -83,7 +83,22 @@ describe('a ticket\'s children on the board', () => {
     expect(lines.find((l) => l.includes('PA'))).toMatch(/\x1b\[3mPA\x1b\[23m \x1b\[1m\(0\/2\)\x1b\[22m/);
     expect(lines.find((l) => l.includes('K1'))).not.toContain('\x1b[3m');
     expect(plain(lines).find((l) => l.includes('GR'))).toMatch(/- GR \(0\/1\)$/);
-    expect(plain(lines).find((l) => l.includes('K1'))).toMatch(/- K1$/);
+  });
+
+  it('a child\'s card ends with ⤴, after its count if it\'s a parent too, and so does its title in the ticket view; no other\'s does', async () => {
+    let lines = await screen();
+    for (let i = 0; i < 20 && !lines.some((l) => l.includes('⤴')); i++) lines = await key('[');
+    const card = (title) => lines.find((l) => l.includes(` ${title}`));
+    expect(card('K1')).toMatch(/- K1 ⤴$/);
+    expect(card('PA')).toMatch(/- PA \(0\/2\) ⤴/);
+    expect(card('GR')).toMatch(/- GR \(0\/1\)$/);
+    expect(card('W2')).toMatch(/! W2$/);
+    await select(0, 'K1');
+    expect((await key('\r'))[0]).toMatch(/ K1 ⤴$/);
+    await key('\x1b');
+    await select(0, 'GR');
+    expect((await key('\r'))[0]).toMatch(/ GR$/);
+    await key('\x1b');
   });
 
   it('x highlights the selected ticket\'s children, until the next key, which does nothing else; z its after; w nothing', async () => {

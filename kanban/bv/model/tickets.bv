@@ -506,6 +506,12 @@ parentKids *List[List[Text]] = []
 waitNames *List[Text] = []  \ Each ticket file with an `after`, and what it names at the same place.
 waitDeps *List[List[Text]] = []
 indexed *Boolean = false
+\ Every slug some ticket lists among its children, each once; none until the index is read.
+@child_slugs *List[Text] = []
+tally! = {
+  all List[Text] = List.unique(List.flatten(parentKids))
+  if all != @child_slugs { @child_slugs <- all }
+}
 
 @parents! = (slug Text) -> {
   if not indexed { index! }
@@ -573,6 +579,7 @@ index! = {
     i <- i + 1
   }
   indexed <- true
+  tally!
 }
 \ A file's children and `after` kept, or its entries gone when it has no such field or is gone itself.
 note! = (name Text, d TicketFile | null) -> {
@@ -589,6 +596,7 @@ note! = (name Text, d TicketFile | null) -> {
   theirs = if (at < 0) parentKids else List.concat(List.take(parentKids, at), List.from(parentKids, at + 1))
   parentNames <- if (m.children == null) others else List.append(others, name)
   parentKids <- if (m.children == null) theirs else List.append(theirs, kids)
+  if indexed { tally! }
 }
 sub... tickets, (name Text, d TicketFile | null) -> {
   if indexed { note!(name, d) }
