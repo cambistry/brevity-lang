@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-bind-or-a-param-carries-a-type-nobody-wrote
 ---
 # Fix: a bind or a param carries a type nobody wrote
 
