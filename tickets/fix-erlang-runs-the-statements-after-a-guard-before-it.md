@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-erlang-runs-the-statements-after-a-guard-before-it
+commit: https://github.com/cambistry/brevity-lang/commit/ae2b71d6e1ebe6edd04e9bf9c578272d1e112247
 ---
 # Fix: erlang and rust run the statements after a guard before it
 
