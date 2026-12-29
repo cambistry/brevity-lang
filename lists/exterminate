@@ -1,3 +1,4 @@
+rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build
 erlang-and-rust-a-function-value-forwarded-through-a-lambda-s-anything-slots-is-text
 rust-a-function-param-s-forward-from-an-if-or-a-guard-is-refused
 fix-a-lambda-called-in-a-class-block-s-function-hangs-on-erlang
