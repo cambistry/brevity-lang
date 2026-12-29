@@ -3,12 +3,14 @@ created: 2026-12-23
 ---
 # Revisit a rest function's type as a run of slots
 
-`no-tuple-in-the-typer-codegen-runtimes-or-wire` types a function with a rest param by a run of
-slots, `["%many", T]` (the user, 2026-12-23: "go with A, but definitely revisit"):
-`(...ys) -> { return ys }` is `{ args: [["%many", "Anything"]], re: [["%many", "Anything"]] }`, in
-the typer and in the service document. The tag is the one notes/plover-tagged-forms-2026-11-24.md
-held for a variadic run in an entry list; a List's scatter (notes/list-spread-and-gather-2026-12-23.md)
-has the same shape, `...t = ...list` a run of the List's element type.
+Today: `no-tuple-in-the-typer-codegen-runtimes-or-wire` types a function with a rest param by a run
+of slots, `["%many", T]` (the user, 2026-12-23: "go with A, but definitely revisit"): `(...ys) -> {
+return ys }` is `{ args: [["%many", "Anything"]], re: [["%many", "Anything"]] }`, in the typer and
+in the service document. The tag is the one notes/plover-tagged-forms-2026-11-24.md held for a
+variadic run in an entry list; a List's scatter (notes/list-spread-and-gather-2026-12-23.md) has the
+same shape, `...t = ...list` a run of the List's element type.
+
+Expect: not decided.
 
 ## To weigh
 

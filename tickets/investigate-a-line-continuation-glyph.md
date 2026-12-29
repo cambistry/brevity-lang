@@ -7,7 +7,7 @@ Today: a line continues when it ends in an operator, or inside brackets. In a do
 string and an `=` fence, `\` before a line break joins the lines. No glyph continues a line of
 code that ends in neither.
 
-Want: to know whether code needs one, and its spelling if so.
+Expect: an answer to whether code needs one, and its spelling if so.
 
 `notes/comments-and-fenced-text-2026-12-02.md` reserves every `\x` pair (a `\` followed by
 anything but a space or the end of the line is a compile error), so a glyph can begin with `\`

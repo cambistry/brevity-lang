@@ -6,4 +6,6 @@ children: codegen-decides-nothing-inventory-and-its-check, ty-is-the-one-type-fi
 
 The umbrella over the restructure in notes/codegen-decides-nothing-2026-12-22.md. Its children are the work.
 
-Want: each shared rule (a type, a wire tag, an address's arm, a capture's place) decided once, in the front end, into the lowered tree. Codegen emits what the tree says.
+Today: each target's codegen still decides some of the shared rules for itself.
+
+Expect: each shared rule (a type, a wire tag, an address's arm, a capture's place) decided once, in the front end, into the lowered tree. Codegen emits what the tree says.

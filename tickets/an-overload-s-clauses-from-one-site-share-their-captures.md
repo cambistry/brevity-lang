@@ -3,13 +3,14 @@ created: 2026-12-20
 after: closures-from-one-site-share-their-captures
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-overload-s-clauses-from-one-site-share-their-captures
 ---
-# An overload's clauses from one site share their captures
+# Fix: an overload's clauses from one site share their captures
 
 Follow-up of `closures-from-one-site-share-their-captures` (2026-12-20), which makes each
-construction of a closure its own (its id in its address, its captures kept under it). An
-overload written in a body isn't one of those closures: it's lowered to a hidden private
-function (`~__clauses0`), and what its clauses capture to an actor cell (js
-`#b___clauses0_n`), one per site. On `main` (165220cf9) and that branch alike, js, erlang and rust:
+construction of a closure its own (its id in its address, its captures kept under it). An overload
+written in a body isn't one of those closures: it's lowered to a hidden private function
+(`~__clauses0`), and what its clauses capture to an actor cell (js `#b___clauses0_n`), one per site.
+
+Problem: on `main` (165220cf9) and that branch alike, js, erlang and rust:
 
 ```brevity
 term H(fn: (Integer) -> (Integer))
@@ -32,9 +33,9 @@ lb = L()
 `make!(10, 0)`, `make!(20, 1)`, then `callA` replies `21`: `la`'s overload reads the second
 construction's `n`.
 
-Want: `callA` `11` and `callB` `21` on every target, a step in
-`__tests__/functions/closures_per_construction.test.js`. The decision of the parent ticket
-applies (2026-12-19, option 1): each construction its own, its id in its address.
+Expect: `callA` replies `11` and `callB` `21` on every target, a step in
+`__tests__/functions/closures_per_construction.test.js`. The decision of the parent ticket applies
+(2026-12-19, option 1): each construction its own, its id in its address.
 
 ## Blocked
 
@@ -49,5 +50,5 @@ function value of the actor's `~__clauses0` (js `#<:make!:@0:@0>`).
 
 Next, once it lands: rebase on `main`; the bind's stores become one construction (its id in the
 value's address), and the clauses' cell reads read the construction the call's address names, as a
-lambda's captures do. The test is the step in the ticket's Want, in
+lambda's captures do. The test is the step in the ticket's Expect, in
 `__tests__/functions/closures_per_construction.test.js`.

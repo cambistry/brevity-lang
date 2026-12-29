@@ -1,14 +1,15 @@
 ---
 created: 2026-12-05
 ---
-# The board coordinates over a hub, not a git branch
+# The board should coordinate over a hub, not a git branch
 
-The design: `notes/decentralized-board-2026-12-06.md` (the user, 2026-12-05/06). The board's
-state held by its nodes, signed moves among peers, GitHub keeping code, acceptance and landing,
-participation detected from GitHub, and a hub (a Durable Object per project) that only onboards
-and queues.
+The design: `notes/decentralized-board-2026-12-06.md` (the user, 2026-12-05/06).
 
-Want, after `a-ticket-takes-several-attempts`:
+Expect: the board's state held by its nodes, signed moves among peers, GitHub keeping code,
+acceptance and landing, participation detected from GitHub, and a hub (a Durable Object per project)
+that only onboards and queues.
+
+Expect: in order, after `a-ticket-takes-several-attempts`,
 1. The board's storage behind one interface (`claim.mjs`, `review.mjs`, `land.mjs`,
    `refresh.mjs`, the bv model's `sync.bv`; `~/code/kulakanban` runs the same scripts).
 2. A peer backend: signed moves among nodes, the hub a Durable Object, first used by this

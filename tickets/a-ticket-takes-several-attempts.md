@@ -1,13 +1,15 @@
 ---
 created: 2026-12-06
 ---
-# A ticket takes several attempts
+# A ticket should be able to take several attempts
 
 The design: `notes/decentralized-board-2026-12-06.md`, "Tickets, attempts and tails" (the user,
-2026-12-06). A station may attempt a ticket another station is working, or one already in Review,
-in the permissioned context too. The git board can have it before any hub.
+2026-12-06).
 
-Want:
+Expect: a station may attempt a ticket another station is working, or one already in Review, in the
+permissioned context too. The git board can have it before any hub.
+
+Expect, in detail:
 - A claim per attempt (`.kanban/claims/<slug>/<station>`, or the like), each with its own state:
   working, in review (its branch pushed, `t/<slug>-<station>` or the like), superseded.
 - `claim.mjs attempt <slug>`: join a held ticket as another attempt. `claim.mjs next` still skips
@@ -16,7 +18,7 @@ Want:
 - The column follows the furthest attempt (to settle: or the primary's).
 - Landing one attempt supersedes the rest: their claims released, their branches left for their
   stations to drop.
-- The ticket stays one file, `tickets/<slug>.md` (problem, Want, decisions about the problem),
+- The ticket stays one file, `tickets/<slug>.md` (problem, Expect, decisions about the problem),
   edited by any permissioned contributor. Each attempt adds a tail, its own markdown beside it
   (`tickets/<slug>/<station>-<n>.md`, keyed by attempt, so attempts never conflict): blockers, progress, questions and
   answers about its solution, its branch. Every tail is visible to every attempter (the user,
@@ -28,5 +30,5 @@ Want:
   An answer about the problem goes in the ticket.
 - A rejection closes the attempt: its tail read-only, its branch kept, the reason recorded as the
   maintainer's (beside the tail, not in it). A fix is a fresh attempt from the ticket, its tail
-  linking the rejected one. This replaces the reJected flow (a `## Rejected` section in the
+  linking the rejected one. This replaces today's reJected flow (a `## Rejected` section in the
   ticket, the fix on the same branch, `review.mjs --answers`).

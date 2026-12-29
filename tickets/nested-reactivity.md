@@ -1,7 +1,7 @@
 ---
 created: 2026-04-27
 ---
-# Nested reactivity
+# Nested reactivity should be a general property of XML constructors
 
 parent:
 
@@ -23,5 +23,5 @@ component:
 
 Today: I think this somewhat works. The outer closure inside of <div> subscribes to \@names, and republishes if that changes. The thunk gets evaluated by the parent, returning a NEW list of components - old ones are (should be) garbage collected.
 
-Merged from `xml-reactivity`: reactivity should be a general property of XML constructors,
+Expect: (merged from `xml-reactivity`) reactivity is a general property of XML constructors,
 user-defined ones included, in every pattern: sugared, self-as, return-as and inline singleton.

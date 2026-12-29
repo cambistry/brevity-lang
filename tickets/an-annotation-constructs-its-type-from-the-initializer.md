@@ -3,7 +3,7 @@ created: 2026-11-27
 ---
 # Design: an annotation should construct its type from an initializer that isn't one
 
-Want: in `x T = e`, if `e` is statically a `T`, `x` binds it; otherwise `x` is `T(e)`. The
+Expect: in `x T = e`, if `e` is statically a `T`, `x` binds it; otherwise `x` is `T(e)`. The
 annotation, not the right side, decides what `=` does. One rule, in a destructure too:
 
 ```brevity
@@ -17,7 +17,7 @@ a *Integer, d Dir, q Point, r *Point = 123, "/path", (10, 20), p
 - `r`: `p` is already a Point, so a new Point cell holding it.
 
 Today: `count *Integer = 0` is the one case, a cell built from its initial value. Typed
-destructures of plain values compile (`a Integer, b Text = 1, "x"`). These don't:
+destructures of plain values compile (`a Integer, b Text = 1, "x"`). These don't today:
 
 - `a *Integer, b Text = 1, "x"`: a cell in a destructure doesn't parse.
 - `q Point = (10, 20)`: a bare tuple on the right doesn't parse.

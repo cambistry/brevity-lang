@@ -2,9 +2,11 @@
 created: 2026-12-18
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-header-param-typed-by-a-type-its-own-body-declares-compiles
 ---
-# A header param typed by a type its own body declares compiles
+# Fix: A header param typed by a type its own body declares compiles
 
-Found reviewing `a-spread-destructure-of-a-cell-binds-no-names` (2026-12-18). On `main` (2bfac507):
+Found reviewing `a-spread-destructure-of-a-cell-binds-no-names` (2026-12-18). On `main` (2bfac507).
+
+Problem: this compiles, and runs on every target:
 
 ```brevity
 *(
@@ -16,11 +18,11 @@ term Point(Integer, Integer)
 }
 ```
 
-compiles and runs on every target. A header is its body's constructor: a type declared in that body
-can't type its params (notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md). The type
-comes from outside, `use Point = "./point"`.
+Expect: it's refused at compile time. A header is its body's constructor: a type declared in that
+body can't type its params (notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md). The
+type comes from outside, `use Point = "./point"`.
 
-## Want
+## Expect
 
 - A compile error where a header's param (a file's `*(…)`, a class's) is typed by a type its own
   body declares, naming the type.
@@ -70,7 +72,8 @@ js compile, `main` (bc61bdc3) beside the branch; validation is shared.
 
 `checkHeaderTypes` (src/validate.js) refuses a header param, a file's or a class's, typed by one of
 its body's own types, in a union, bare, or in a function's profile. `use Geo = "./geo"` with
-`*(coords: *Geo::Point) -->` still compiles. **A type declared deeper in the body escapes:**
+`*(coords: *Geo::Point) -->` still compiles, rightly. **A type declared deeper in the body
+escapes:**
 
 ```brevity
 *(p: *Box::P) -->
@@ -87,7 +90,7 @@ Box = *(p: *Inner::P) -->
 end Box
 ```
 
-Both compile on `main` and the branch.
+Both compile on `main` and the branch, and should be refused.
 
 Still open with the user (to be added here when decided): which `P` a class header's name means
 when the file and the class both declare one, and whether a class declared in the body counts as
@@ -127,7 +130,7 @@ one of its types (`*(b: Box) -->` with `Box` in the same file).
 
 ### Note from review of `a-use-name-is-the-file-s-own-in-an-address` (2026-12-19)
 
-Step 5's refusal covers a public actor too: `use Svc = "./svc" as { … }` beside
-`@Svc = actor { … }` compiles (`Svc = actor { … }` is refused). With that ticket, a request to
-`:Svc` is answered by the inner actor on js and relayed out to `./svc` on erlang. Refused, the
+Step 5's refusal covers a public actor too: `use Svc = "./svc" as { … }` beside `@Svc = actor { … }`
+compiles today, and should be refused (`Svc = actor { … }` is refused). With that ticket, a request
+to `:Svc` is answered by the inner actor on js and relayed out to `./svc` on erlang. Refused, the
 two can't disagree.

@@ -7,15 +7,19 @@ Open question in `notes/object-model-2026-12-02.md`: "A spread that repeats a na
 with a name in both). Error, or the later one wins as an update (which `<|` may already cover)."
 
 `a-reply-s-spread-keeps-the-fields-beside-it` (`b64f8c88`) built the default
-`an-object-s-names-are-sorted-and-unique` took: a name two parts give is an error, at runtime when
-a spread brings it (a name written twice in the source is a compile error already).
+`an-object-s-names-are-sorted-and-unique` took.
+
+Today: a name two parts give is an error, at runtime when a spread brings it (a name written twice
+in the source is a compile error already).
 
 ```brevity
 a Object = (x: 1, z: 9)
-return ...a, z: 3       \ ex: { clash: 'error' }
+return ...a, z: 3       \ today: ex: { clash: 'error' }
 ```
 
-Review it from a design perspective:
+Expect: not decided.
+
+Decide, from a design perspective:
 
 - **Error** (as built): a clash is never silent; an update is spelled as one (`<|`).
 - **The later wins**, as in JavaScript: `(...defaults, ...given)` and `(...a, z: 3)` read as

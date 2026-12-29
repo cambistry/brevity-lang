@@ -9,6 +9,8 @@ Today: a param typed with a class of the file (`@f = (b @Box) { … }`) takes an
 class from the same process. A caller in another file has an actor's address, `#<main:Box:1>`,
 and no defined tag that the param's check accepts.
 
+Expect: not decided.
+
 Decide: what a remote caller sends for such a param (the address, tagged with the class's
 address, `:Box`, as a reply names it?), and whether the param then holds that address as an
 actor of the class; or that such a param can't be called from outside, as a clear error. Then

@@ -2,13 +2,13 @@
 created: 2026-12-28
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-call-predicates-over-to-are-shared-by-every-target
 ---
-# The call predicates over `to` are shared by every target
+# The call predicates over `to` should be shared by every target
 
 From the review of `the-erlang-codegen-sends-every-call-by-its-to`; merged with
 `a-base-layer-s-call-carries-its-to` (the user, 2026-12-28), which works in the same predicates. notes/codegen-decides-nothing-2026-12-22.md;
 notes/every-call-is-a-message-2026-12-24.md.
 
-Each target that emits calls by their `to` spells out what a `to` means in its own copy of the
+Today (on `main`, before this branch): each target that emits calls by their `to` spells out what a `to` means in its own copy of the
 same predicates, each reading only `to` and `op`:
 
 | Predicate | js (`main`) | erlang (its branch) | rust (its branch) |
@@ -22,6 +22,8 @@ same predicates, each reading only `to` and `op`:
 
 ## Work
 
+Expect:
+
 - `isOutside`, `upTo` (the owner's level, throwing for an owner off the chain), `isRemoteNew`,
   and the remote construction's parts (the dependency's wire, or the instance's name and its
   path) from `src/call_to.js`, or as fields the front end writes on the call. Each target keeps
@@ -33,17 +35,19 @@ same predicates, each reading only `to` and `op`:
 The wire is unchanged: every fixture passes as it is.
 
 Split from `the-js-codegen-sends-every-call-by-its-to` (the user, 2026-12-27). A class block's call
-to its base layer is a message to one layer L, not to self: `base.f()` (src/base_layers.js, marked
+to its base layer should be a message to one layer L, not to self: `base.f()` (src/base_layers.js, marked
 `inheritedCall: 'direct'`, `inheritedFrom: L`), an inherited function (`inheritedCall: 'late'`,
 src/singleton_classes.js), and a base's cell read or written (`outerBase`, an `OuterSet` with
-`outerBase` or `outerSelf`). src/call_to.js writes such a call `{ kind: 'self' }`, which loses L,
+`outerBase` or `outerSelf`). Today: src/call_to.js writes such a call `{ kind: 'self' }`, which loses L,
 and writes no `to` on the base's cell.
 
 ## A base layer's call: its `to`
 
 Its `to`, a question of the tree, not the wire (notes/wire-addresses-and-tags-2026-12-27.md is the
 wire's). Decided (the user, 2026-12-28, second; notes/a-layer-s-call-addresses-2026-12-28.md, in
-place of the first decision's `{ kind: 'static', name, owner: L }` for every inherited name):
+place of the first decision's `{ kind: 'static', name, owner: L }` for every inherited name).
+
+Expect:
 
 | Call, in a layer | `to` |
 |---|---|
@@ -58,7 +62,7 @@ encloser. Good for now: the actor-overload overhaul may restate it.
 
 ## A base layer's call: then
 
-The fields read for it gone from each codegen: `outerBase`, `outerSelf`, `inheritedCall`,
+Expect: the fields read for it gone from each codegen: `outerBase`, `outerSelf`, `inheritedCall`,
 `inheritedFrom`, `inheritedOwners`, `inheritedTys`, `forwardFns`, and the js target's `outerLevel`
 and `outerClass` where they serve a base's cell (`levelOf`, `setOf`): the places under this ticket
 in `__tests__/codegen/decides_nothing_allowlist.json` (`node scripts/codegen_reads.mjs`).

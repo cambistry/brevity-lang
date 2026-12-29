@@ -3,12 +3,13 @@ blocked: design
 created: 2026-12-19
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-through-a-function-value-of-an-actor-nested-in-an-inner-actor-errors-on-js-and-erlang
 ---
-# A call through a function value of an actor nested in an inner actor errors on js and erlang
+# Fix: A call through a function value of an actor nested in an inner actor errors on js and erlang
 
 Follow-up of `an-in-file-request-s-fr-is-rooted-at-the-file` (accepted 2026-12-19,
 `notes/addresses-are-rooted-at-the-file-2026-12-19.md`). That branch writes an inner actor's or an
-instance's function value at its root path and routes a call through it to that actor. One level
-further in, the value is written right but the call doesn't reach it:
+instance's function value at its root path and routes a call through it to that actor.
+
+Problem: one level further in, the value is written right but the call doesn't reach it:
 
 ```brevity
 Outer = actor {
@@ -25,14 +26,14 @@ Outer = actor {
 }
 ```
 
-| | `nested` | `callNested` |
+| | `nested` (expect `#<:~Outer:~Inner:~g>`) | `callNested` (expect `9`) |
 |---|---|---|
 | js, that branch | `#<:~Outer:~Inner:~g>` | `ex: error` |
 | erlang, that branch | `#<:~Outer:~Inner:~g>` | `ex: error` |
 | rust, that branch | `#<:~Outer:~Inner:~g>` | `9` |
 | js, `main` | `#<:~g>` | `ex: error` |
 
-## Want
+## Expect
 
 - `callNested` replies `9` on every target, with a runtime test beside
   `__tests__/cam/rooted_addresses.test.js`; an instance inside an inner actor checked the same.

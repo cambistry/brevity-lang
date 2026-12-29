@@ -15,8 +15,8 @@ Problem: on `main`,
 ```
 
 is refused: `Cannot use result of 'f' as a return value — '()' is not a value`. `...t = f()`
-takes the same reply apart.
+takes the same reply apart, rightly.
 
-Expected: a call standing as the whole reply passes its tuple on (notes/every-name-is-typed-2026-12-08.md,
-notes/tuples-don-t-nest-2026-12-24.md "What stays"): `@a` replies the empty tuple, as
-`@a = () -> ()` does. Tested on every target.
+Expect: a call standing as the whole reply passes its tuple on
+(notes/every-name-is-typed-2026-12-08.md, notes/tuples-don-t-nest-2026-12-24.md "What stays"): `@a`
+replies the empty tuple, as `@a = () -> ()` does. Tested on every target.

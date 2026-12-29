@@ -1,11 +1,14 @@
 ---
 created: 2026-12-01
 ---
-# Design ref params in service documents
+# Design: ref params in service documents
 
-From `a-ref-param-holds-a-granted-address-across-functions`, where a ref param crosses the wire as
-the granted address tagged with its ref type (`ty: [["*Text"]]`, a doc's signature `x *Text`) as a
-default.
+From `a-ref-param-holds-a-granted-address-across-functions`.
+
+Today: a ref param crosses the wire as the granted address tagged with its ref type (`ty:
+[["*Text"]]`, a doc's signature `x *Text`) as a default.
+
+Expect: not decided.
 
 To settle: how a service document states a ref param (the sigil in the signature, a capability
 section, or something else), what the receiver checks on arrival (the address's kind, its value

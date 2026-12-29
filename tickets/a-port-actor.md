@@ -3,9 +3,13 @@ created: 2026-12-19
 after: a-port-constructor
 assigned: Chriss-Mac-mini
 ---
-# Porting what's already made with `port`
+# `port` should take an actor already made
 
 `notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "Porting what's already made: `port!`", as respelled by `notes/port-takes-an-actor-2026-12-22.md`: `port(A)`, no bang (porting is wiring, not a write); its semantics unchanged.
+
+Today: nothing of it is built.
+
+Expect: a working actor or instance can be ported to the caller:
 
 ```brevity
 A Svc = actor { … }      \ a working service
@@ -34,6 +38,8 @@ C = () -> *{ … }
 
 ## Work
 
+Expect:
+
 - `port(A)` takes an actor already made, a declared actor or an instance, and answers a port of it
   to the caller, its adopter. `port *{ … }` ports a literal (`a-port-constructor`). No bang:
   porting is wiring, not a data write (notes/port-takes-an-actor-2026-12-22.md).
@@ -47,9 +53,9 @@ C = () -> *{ … }
 - At a turn boundary: calls already delivered finish, later ones from home are refused.
 - An address handed out before the port is refused at the adapter, at run time.
 
-Test (opre, every target): both apps above, `instance` in both forms; a second `claim!` failing;
-`A`'s state seen through the port; a read of `c` after `port(c)` and a closure capturing `c`,
-each a compile error; a handler's read of `A` after `claim!` failing; an address of `c` that
+Tests to write (opre, every target): both apps above, `instance` in both forms; a second `claim!`
+failing; `A`'s state seen through the port; a read of `c` after `port(c)` and a closure capturing
+`c`, each a compile error; a handler's read of `A` after `claim!` failing; an address of `c` that
 `jzoojz` handed out refused; a call to `A` delivered before the port finishing.
 
 ## Blocked

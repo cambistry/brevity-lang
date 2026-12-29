@@ -1,14 +1,14 @@
 ---
 created: 2026-11-16
 ---
-# Private constants and cells
-
-Want: private constants and cells: `#x = 3`, `#n *Integer = 0`. Per notes/private-names-lexical-2026-11-16.md, every form with a public or protected spelling has a private one, in the same places: file, class, class block, function body.
+# Add private constants and cells
 
 Today:
 
 - At file, class and class-block level the parser reads any `#x =` as a private function. `#x = 3` fails with "Unexpected token in function body: NUMBER '3'", and `#n *Integer = 0` with "Expected '=' after private function '#n'".
 - Inside a function body, `#t Integer = 3` parses, but reading `#t` fails at runtime (js: `{"go":"error"}`), and a lambda that names it fails to parse ("Unexpected identifier '#t'").
+
+Expect: private constants and cells: `#x = 3`, `#n *Integer = 0`. Per notes/private-names-lexical-2026-11-16.md, every form with a public or protected spelling has a private one, in the same places: file, class, class block, function body.
 
 Done when, on js, rust and erlang:
 
@@ -25,6 +25,6 @@ Tests: extend __tests__/classes/class_scope.test.js and __tests__/functions/priv
 - In __tests__/classes/lexical_scope.test.js, give "a class subscribes to the cells of the actors it's declared in" private-cell rows (depth 1, depth 2, an enclosing class's private cell), and remove the comment there that says private cells don't parse yet. Add private-cell rows to the "boundaries" describe: refused from outside, refused for a subclass. Rows for a file actor, a class and a class block: read, write (cells), subscribe.
 - A parse test that `#c Integer = 1` at file level and in an actor body is a cell, and `#f = { … }` is still a function.
 
-Docs: SYNTAX_CRIB and LANGUAGE_FEATURES show a private cell at declaration scope.
+Docs: SYNTAX_CRIB and LANGUAGE_FEATURES should show a private cell at declaration scope.
 
-To decide: whether a private cell declared in a class body is per instance (like the protected ones) or shared by the class's instances. Per instance is the default.
+Decide: whether a private cell declared in a class body is per instance (like the protected ones) or shared by the class's instances. Per instance is the default.

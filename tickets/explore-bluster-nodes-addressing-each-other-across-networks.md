@@ -9,6 +9,9 @@ the same local network (both behind NAT). Builds on what the stack already is
 rewriting `from` at each hop, signed content-addressed payloads with hop-mutable headers kept
 apart, a rare three-step node bind, and an edge as `hash(sort(a, b))`.
 
+Expect: the two nodes reach each other as sections 1 to 3 describe. They state a proposed design,
+not what the code does today.
+
 ## 1. The address is a petname, never a location
 
 No global names. Each node gives the other a local petname, bound to its public key:

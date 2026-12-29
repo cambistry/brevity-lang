@@ -1,9 +1,11 @@
 ---
 created: 2026-12-23
 ---
-# A tail `if` that may fall through replies alike on every target
+# Fix: a tail `if` that may fall through replies differently on each target
 
 Found probing `ty-is-the-one-type-field` (2026-12-23). The same on `main` and that branch.
+
+Problem:
 
 ```brevity
 @tail = (c Boolean) -> {
@@ -17,13 +19,16 @@ Found probing `ty-is-the-one-type-field` (2026-12-23). The same on `main` and th
 - Rust: `tail(false)` replies `re: []` with no `ty`.
 
 The front end types the tail by what falls through (src/typing.js `fallThrough`): `Integer | null`
-here. Want: every target compiles it and replies as JS does, with a runtime test on every target.
+here.
+
+Expect: every target compiles it and replies alike, with a runtime test on every target: `1`, or
+`()` on falling through (settled below, 2026-12-28; until then, JS's `null`).
 
 ## From `ty-is-the-one-type-field`'s review (2026-12-23)
 
-Falling through replies `null` (`re: null, ty: 'null'`), as JS does. A written reply type must
-admit it (`Integer?` or `Integer | null`): with `: Integer` written, a tail `if` that may fall
-through is refused.
+Expect, as of this review (the `null` is replaced by `()`, below): falling through replies `null`
+(`re: null, ty: 'null'`), as JS does. A written reply type must admit it (`Integer?` or
+`Integer | null`): with `: Integer` written, a tail `if` that may fall through is refused.
 
 ## Settled by `a-body-s-trailing-statement-as-its-value-is-decided-once` (2026-12-28)
 

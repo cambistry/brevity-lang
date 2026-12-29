@@ -1,11 +1,12 @@
 ---
 created: 2026-12-28
 ---
-# A class holding an overload fails every call on js
+# Fix: A class holding an overload fails every call on js
 
-Found probing `the-lowered-tree-carries-each-slot-s-wire-tag`; on `main` (80fa1f1cc) too. A class
-whose body holds an overload of file-level functions answers every op with `ex: error` on js, even
-one that doesn't touch it; erlang answers.
+Found probing `the-lowered-tree-carries-each-slot-s-wire-tag`; on `main` (80fa1f1cc) too.
+
+Problem: a class whose body holds an overload of file-level functions answers every op with `ex:
+error` on js, even one that doesn't touch it; erlang answers.
 
 ```brevity
 g = (x Integer) -> x
@@ -23,6 +24,8 @@ C = () -> *{
 | | js | erlang |
 |---|---|---|
 | `withOverload` | `ex: {withOverload: 'error'}` | `re: 1, ty: 'Integer'` |
+
+Expect: `withOverload` replies `1` on js, as on erlang.
 
 Not probed: rust; an overload of the class's own functions; one in a handler's body.
 

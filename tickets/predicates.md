@@ -1,10 +1,10 @@
 ---
 created: 2026-04-08
 ---
-# predicates
+# Add predicates, declared and resolved in the authority
 
 predicate Signed : Unsigned :
 
 trust (about) Signed
 
-Want: predicates are declared and resolved in the authority.
+Expect: predicates are declared and resolved in the authority.

@@ -1,13 +1,13 @@
 ---
 created: 2026-12-22
 ---
-# A local constructor is a class for the family checks
+# A local constructor should be a class for the family checks
 
 Follow-up of `an-actor-literal-after-an-arrow-in-a-local-function-an-arg-a-return-or-an-if-doesn-t-parse` (decision 3, `notes/an-actor-literal-is-a-value-anywhere-2026-12-22.md`): "a
 function answering a new actor is a class, wherever it's bound ... the family checks (`k mk`)
 hold where the name is in scope".
 
-That branch builds `mk = (n Integer) -> *{ … }`, `F`'s block body returning one and `G`
+Today: that branch builds `mk = (n Integer) -> *{ … }`, `F`'s block body returning one and `G`
 returning one of two as functions whose reply is an instance of the literal's class (`Lit__N`,
 a name the source can't write). Nothing makes `mk`, `F` or `G` a class:
 
@@ -19,7 +19,7 @@ a name the source can't write). Nothing makes `mk`, `F` or `G` a class:
 }
 ```
 
-## Want
+## Expect
 
 - `k mk`, `mk::x` and the like resolve where `mk` is in scope, `k F` taking what `F` built,
   and `k G` the union of its paths' instances; refused for an actor from elsewhere; a runtime

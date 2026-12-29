@@ -2,9 +2,11 @@
 created: 2026-12-08
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-recursive-local-function-replying-several-values
 ---
-# A recursive local function replying several values
+# Fix: a recursive local function replying several values fails on rust and erlang
 
 Follow-up of `rust-a-recursive-local-function-s-destructure-has-no-generation`.
+
+Problem:
 
 ```brevity
 @several = (n Integer) -> {
@@ -18,11 +20,11 @@ Follow-up of `rust-a-recursive-local-function-s-destructure-has-no-generation`.
 }
 ```
 
-Js replies `re: [1, 10]` for `several(4)`. Rust doesn't build (`cannot find value lo`, `hi`: the
-destructure of the function's own call, after an early return, binds nothing). Erlang never
-starts (the harness's 60 s wait for the actor's ready).
+Js replies `re: [1, 10]` for `several(4)`, which is right. Rust doesn't build (`cannot find value
+lo`, `hi`: the destructure of the function's own call, after an early return, binds nothing). Erlang
+never starts (the harness's 60 s wait for the actor's ready).
 
-Want: it runs on rust and erlang as on js. Tests: the case above on every target.
+Expect: it runs on rust and erlang as on js. Tests: the case above on every target.
 
 ## Reply-shape rows
 
@@ -78,9 +80,10 @@ target, as the program says.
 }
 ```
 
-main 0 / 100 / 4 (n = 0 / 1 / 5), every target; branch erlang doesn't build (`variable 'M__1' is
-unbound`). With `body[0]` a guard, every bind moves into the chain's final branch, after the later
-guards that read it. Rust places binds after the leading guards and is right.
+`main` rightly replies 0 / 100 / 4 (n = 0 / 1 / 5) on every target; the branch's erlang doesn't
+build (`variable 'M__1' is unbound`). With `body[0]` a guard, every bind moves into the chain's
+final branch, after the later guards that read it. Rust places binds after the leading guards and is
+right.
 
 1. erlang: each bind before the guard after it (as rust does, or by statement index as a handler's
    `hasLeadingGuard` path).

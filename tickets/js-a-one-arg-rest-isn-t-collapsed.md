@@ -1,7 +1,9 @@
 ---
 created: 2026-12-20
 ---
-# js: a one-arg rest isn't collapsed
+# Fix: JS: a one-arg rest isn't collapsed
+
+Problem:
 
 ```brevity
 allOf = (...ys) -> { return ys }
@@ -14,5 +16,7 @@ allOf = (...ys) -> { return ys }
 ```
 
 `whole` given `5`: js `re: [5], ty: ['Integer']`, erlang `re: 5`. `bound(5)`: js `[[5], 1]`, erlang
-`[5, 1]`. A reply collapses (memory/checking_claims.md): one value is that value. Want erlang's
-replies on js, tested.
+`[5, 1]`.
+
+Expect: erlang's replies on js, tested. A reply collapses (memory/checking_claims.md): one value is
+that value.

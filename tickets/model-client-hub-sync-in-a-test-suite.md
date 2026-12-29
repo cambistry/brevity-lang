@@ -9,7 +9,7 @@ a write only on change is the circularity guard). Decisions below are the user's
 Today: client–hub sync exists only as notes and a scratch run of two mutually subscribed peers.
 Nothing tests it, and conflicts are settled by the highest stamp.
 
-Want: a test suite that models one client and one hub, each able to change the state, as simply
+Expect: a test suite that models one client and one hub, each able to change the state, as simply
 and transparently as possible, with the hub deciding every conflict.
 
 **This phase (the user, 2026-12-07): pure Brevity and core types, no library.** Compound data
@@ -33,6 +33,8 @@ each gap met, with its workaround, in the ticket as it's found.
 
 ## A shape to start from
 
+Expect (a starting point, not decided):
+
 - **Hub:** `@entries`, the accepted entries with their versions. It subscribes to the client's
   pending edits and takes each one whose base is the key's current version. `put!` is the hub's
   own edit (the version goes up). It writes `@entries` only when something was taken.
@@ -46,6 +48,8 @@ each gap met, with its workaround, in the ticket as it's found.
 
 ## Reference points
 
+Today:
+
 - `__tests__/self/peer.test.js`: two actors gossip by pushing. `@peer *class | null`, wired from
   outside (`a.peer <- b`), is how two instances in one script learn each other's address without
   an interface import. Its loop guard is two ops: `add!` forwards, `gossip!` doesn't.
@@ -58,6 +62,8 @@ each gap met, with its workaround, in the ticket as it's found.
   rewired.
 
 ## Cases
+
+Expect:
 
 1. A client edit reaches the hub, is taken at version 1, and comes back settled: nothing is
    pending.

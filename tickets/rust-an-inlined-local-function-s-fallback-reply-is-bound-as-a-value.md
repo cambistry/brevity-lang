@@ -1,11 +1,11 @@
 ---
 created: 2026-12-24
 ---
-# Rust: an inlined local function's fallback reply is bound as a value
+# Fix: Rust: an inlined local function's fallback reply is bound as a `Value`, and doesn't build
 
-A local function whose reply is a fallback (`??`), its call bound to a typed name, doesn't build
-on rust (`expected BigInt, found Value`); js and erlang reply. The same fallback bound directly
-builds.
+Problem: a local function whose reply is a fallback (`??`), its call bound to a typed name, doesn't
+build on rust (`expected BigInt, found Value`); js and erlang reply. The same fallback bound
+directly builds.
 
 ```brevity
 @inCall = {
@@ -19,6 +19,8 @@ builds.
 `main` f74163ecc: rust's inlined call (`fnDefs`) generates the fallback as a `Value` and binds it
 `let r__1: BigInt = ({ let _l = bv_list_last(…); if matches!(&_l, Value::Null) { … } else { _l } })`.
 `r Integer = List.last([c]) ?? 0`, with no function, replies `1`.
+
+Expect: it builds and replies `1` through the function too.
 
 Found probing `a-closure-construction-is-one-node`.
 

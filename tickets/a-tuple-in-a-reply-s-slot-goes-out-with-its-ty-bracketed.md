@@ -2,10 +2,12 @@
 created: 2026-12-19
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
 ---
-# A tuple in a reply's slot goes out with its `ty` bracketed
+# Fix: a tuple in a reply's slot goes out with its `ty` bracketed
 
 Found reviewing `a-function-value-or-tuple-given-to-an-instance-s-anything-param` (2026-12-19).
 js and erlang on `main` (e3078268); rust too on that branch (`main`'s rust: `['Tuple', 'Integer']`).
+
+Problem:
 
 ```brevity
 Box2 = *{
@@ -18,11 +20,12 @@ Box2 = *{
 }
 ```
 
-Replies `re: [{ a: 1, b: 'x' }, 5], ty: [[{ a: 'Integer', b: 'Text' }], 'Integer']`. `ty` reduces
-`[T]` to `T` everywhere (notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md): want
-`ty: [{ a: 'Integer', b: 'Text' }, 'Integer']`.
+Replies `re: [{ a: 1, b: 'x' }, 5], ty: [[{ a: 'Integer', b: 'Text' }], 'Integer']`.
 
-## Want
+Expect: `ty: [{ a: 'Integer', b: 'Text' }, 'Integer']`. `ty` reduces `[T]` to `T` everywhere
+(notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md).
+
+## Expect
 
 - The slot's `ty` is the tuple's shape, unbracketed, on every target, with a runtime test; also
   the tuple returned straight from a handler beside another value.
@@ -56,8 +59,10 @@ its shape: from an instance's reply taken apart, and returned beside a value", e
 
 ## Sent back from review (2026-12-19)
 
-Positional slots go out unbracketed on every target (`destr`, `tupleBeside`, three slots, a
-forward, an `Anything` cell). A named slot still goes out bracketed while its `re` collapses:
+Positional slots go out unbracketed on every target (`destr`, `tupleBeside`, three slots, a forward,
+an `Anything` cell).
+
+Problem: a named slot still goes out bracketed while its `re` collapses:
 
 ```brevity
 @named = { return (p: (a: 1, b: "x"), k: 5) }
@@ -67,7 +72,7 @@ forward, an `Anything` cell). A named slot still goes out bracketed while its `r
 |---|---|---|
 | js / erlang / rust | `ty: { k: 'Integer', p: [{ a: 'Integer', b: 'Text' }] }` | the same |
 
-Want `ty: { k: 'Integer', p: { a: 'Integer', b: 'Text' } }` (`ty` reduces `[T]` to `T`
+Expect: `ty: { k: 'Integer', p: { a: 'Integer', b: 'Text' } }` (`ty` reduces `[T]` to `T`
 everywhere). The branch reduced only the list-of-slots branch: js `_bv_own_tags`, erlang
 `bv_slot_ty_`, rust `bv_reply`'s array arm.
 

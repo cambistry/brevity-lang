@@ -14,8 +14,10 @@ g = 6
 @late = () -> g
 ```
 
-That branch takes one rule for every function, a handler too: each reads the bind in force where
-it's written (`early` 5, `late` 6). The other reading: a handler always reads the last (`early`
+Today: that branch takes one rule for every function, a handler too: each reads the bind in force
+where it's written (`early` 5, `late` 6).
+
+Expect: not decided. The other reading: a handler always reads the last (`early`
 6), since a handler runs only once the file is made.
 
-Open: which.
+Decide: which.

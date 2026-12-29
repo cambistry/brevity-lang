@@ -1,10 +1,12 @@
 ---
 created: 2026-12-28
 ---
-# Rust: an unused `over`'s function with a guard `return` compiles
+# Fix: Rust refuses an unused `over`'s function with a guard `return`
 
 From the third review of `a-body-s-trailing-statement-as-its-value-is-decided-once`, which fixed the
 same on js and erlang.
+
+Problem: rust refuses this in codegen:
 
 ```brevity
 @go = {
@@ -13,5 +15,6 @@ same on js and erlang.
 }
 ```
 
-Rust refuses it in codegen. An `over` standing as a statement (`unused`, src/validate.js) runs its
-function for its effects; a bare `return` in it ends that element's run (`continue`).
+Expect: it compiles, as on js and erlang. An `over` standing as a statement (`unused`,
+src/validate.js) runs its function for its effects; a bare `return` in it ends that element's run
+(`continue`).

@@ -1,7 +1,9 @@
 ---
 created: 2026-12-07
 ---
-# Should a function be actorizable?
+# Q: should a function be actorizable?
+
+Expect: not decided. Proposed:
 
 fn = { @go = { do_stuff } }
 live = actor &fn \ only arity-0 functions
@@ -17,7 +19,7 @@ fn = {
 
 Hardly any leap at all to then say - don't spin down.
 
-Likewise, a function can be made into a constructor:
+Likewise (proposed), a function can be made into a constructor:
 
 fn = (i Integer) -> { @store *Integer = i; @inc! = { @store <- @store + 1 } }
 Holder = *fn

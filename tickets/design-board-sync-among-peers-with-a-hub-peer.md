@@ -9,7 +9,7 @@ step 2 of `the-board-coordinates-over-a-hub-not-a-git-branch`, unsigned, with ac
 Today: stations sync the board through the `kanban` branch on GitHub. The board's windows on one
 computer share `.kanban`'s files, which every window watches.
 
-Decided (the user, 2026-12-07):
+Expect: as decided (the user, 2026-12-07):
 - The hub is a peer that specializes in propagating state, not the stations' parent. It runs on
   Cloudflare Durable Objects. A board and the hub each subscribe to the other's state.
 - The station's state is its files. Boards on one computer sync through them and need no links to
@@ -19,13 +19,13 @@ Decided (the user, 2026-12-07):
 - The circularity guard is the merge, with a write made only when something changes: an echo
   changes nothing and stops.
 
-Want, settled before building:
+Decide, before building:
 - The state's shape: per-key entries, a card's place as its own register, claims and releases.
 - How a board first meets the hub: its address from config, then the hub subscribing back.
 - What a link does when it goes down and comes back up: subscribe again, so the first reply is the
   catch-up.
-- The opre gaps the notes list: addresses leaving a host as file paths, no inbound routing past
-  the root, no link between hosts.
+- Today's opre gaps, which the notes list: addresses leaving a host as file paths, no inbound
+  routing past the root, no link between hosts.
 
 This phase (the user, 2026-12-07): pure Brevity and core types, compound data as tuples, no
 library. Find the mechanical gaps and fill them at the language level first. Packaging (a

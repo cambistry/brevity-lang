@@ -1,9 +1,11 @@
 ---
 created: 2026-12-09
 ---
-# Narrowing anything to a type its value isn't
+# Fix: narrowing anything to a type its value isn't replies a wrong tag on js and erlang
 
 Found working `erlang-an-untyped-bind-of-an-anything-param-sends-it-as` (2026-12-09).
+
+Problem:
 
 ```brevity
 @narrowBad = (an Anything) -> {
@@ -14,5 +16,8 @@ Found working `erlang-an-untyped-bind-of-an-anything-param-sends-it-as` (2026-12
 ```
 
 js and erlang bind `1` and reply it tagged `Text`, a value its tag says it isn't; rust refuses it
-(`bv_as`, an `ex`). Nothing says which is right: an `as` that fails (notes on `as`), or a typed bind
-of anything checked as it's made. Decide, then make the three agree, with a test on every target.
+(`bv_as`, an `ex`).
+
+Expect: not decided, but the three targets should agree. Nothing says which is right: an `as` that
+fails (notes on `as`), or a typed bind of anything checked as it's made. Decide, then make the three
+agree, with a test on every target.

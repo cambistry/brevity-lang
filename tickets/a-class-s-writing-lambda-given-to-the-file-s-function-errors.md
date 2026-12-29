@@ -3,10 +3,12 @@ blocked: design
 created: 2026-12-20
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-s-writing-lambda-given-to-the-file-s-function-errors
 ---
-# A class's writing lambda given to the file's function errors
+# Fix: A class's writing lambda given to the file's function errors
 
 Found probing `a-body-s-writing-local-function-passed-by-reference` (2026-12-20). On `main`
-(165220cf9), js, erlang and rust:
+(165220cf9), js, erlang and rust.
+
+Problem:
 
 ```brevity
 run! = (f () => (Integer)) : Integer -> { return f() }
@@ -27,7 +29,7 @@ kk = K()
 handler (`g! = () -> { k <- 5; return 6 }`, `run!(&g!)`), on that ticket's branch: js
 `ex: error`, erlang no reply (the harness times out at 60 s), rust right (`6`, then `kv` `5`).
 
-Want: `lamClass!` replies `8`, then `kv` `7`, and the local function's `6` then `5`, on every
+Expect: `lamClass!` replies `8`, then `kv` `7`, and the local function's `6` then `5`, on every
 target, a test beside `__tests__/functions/local_writing_fn_by_reference.test.js`.
 
 ## Done
@@ -88,8 +90,8 @@ The ticket's cases are right on every target once merged onto `main`. Two things
    @viaB = { return aa.viaB() }
    ```
 
-   main js and erlang reply 13; the branch's js `ex: { viaB: error }` (erlang 13). B's `&f` is
-   generated `this._rootedOwn(f)`, and `_rootedOwn` prefixes B's root path to any `#<:…>`, A's
+   main js and erlang reply 13 (right); the branch's js `ex: { viaB: error }` (erlang 13). B's `&f`
+   is generated `this._rootedOwn(f)`, and `_rootedOwn` prefixes B's root path to any `#<:…>`, A's
    lambda's included.
 2. **Merge conflict in `src/codegen/rust/expressions.js`.** `main`'s f14ca9cc0 ("rust: a lambda
    given to the file's function stores what it captures") already sends every positional lambda

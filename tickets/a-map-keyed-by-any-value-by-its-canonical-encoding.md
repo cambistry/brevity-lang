@@ -8,7 +8,7 @@ Text and Integer keys first.
 
 Today: (once `map-type-package` lands) a Map's key is a Text or an Integer.
 
-Want:
+Expect:
 - Any value but an address as a key, by one canonical encoding on every target: the kind part of
   the key (`"1"`, `1`, `1.0` three keys); a number its normalized lexeme (a JS BigInt or Number
   alike, a Decimal's scale trimmed, as `_bv_eq` compares); a List its elements in order; a term

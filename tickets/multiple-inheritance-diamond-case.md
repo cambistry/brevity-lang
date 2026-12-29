@@ -1,7 +1,7 @@
 ---
 created: 2026-11-10
 ---
-# Multiple inheritance diamond case
+# Explore: multiple inheritance, the diamond case
 
 One would never be addressing the superclass abstractly, but specific instances of it.
 

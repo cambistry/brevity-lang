@@ -7,6 +7,11 @@ From `notes/file-views-and-codecs-2026-11-27.md`, open question on `type TicketF
 Not in the file-views build sequence: the board writes a concrete `type TicketFile(Text)`
 (`notes/type-views-get-and-put-2026-11-28.md`).
 
+Today: a parameterised type with a block is a compile error until designed
+(`notes/type-namespaces-settled-2026-11-27.md`, "Not in this pass").
+
+Expect: a form like this one, its spelling not decided:
+
 ```brevity
 type Markdown[M](Text) {
   front_matter = (doc Markdown[M]) -> M
@@ -15,9 +20,6 @@ type Markdown[M](Text) {
 type TicketMeta(status: Text?, created: Text?)
 type TicketFile Markdown[TicketMeta]
 ```
-
-Today: a parameterised type with a block is a compile error until designed
-(`notes/type-namespaces-settled-2026-11-27.md`, "Not in this pass").
 
 Decide:
 

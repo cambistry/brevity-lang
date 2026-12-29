@@ -1,9 +1,10 @@
 ---
 created: 2026-12-21
 ---
-# class as a tuple
+# Explore: class as a tuple
 
-A class can be thought of as a positional tuple composed of actors and constructors.
+Expect: not decided. The idea: a class can be thought of as a positional tuple composed of actors
+and constructors.
 
 It handles incoming messages from the tail, rather than the head.
 

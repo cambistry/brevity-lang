@@ -10,7 +10,7 @@ type is written (`nullable` in `src/type_defaults.js`: any union holding null). 
 `(x Integer | null) -> ()` may be called without `x`. A `?` on a union's member is legal
 (`Text? | Integer`, nullable-type-suffix-2026-12-01.md).
 
-Want:
+Expect:
 - Only a slot written with `?` defaults to null: a param, positional or named, a type field, a
   destructure slot, a function type's slot. `x Integer | null` is required, and may be passed
   null. `x Integer | null = null` stays legal, the same as `x Integer?`.

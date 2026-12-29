@@ -14,11 +14,11 @@ Today: a type's namespace functions run in the file that declares it
 (`notes/type-namespaces-settled-2026-11-27.md`). A call from another file is a message there,
 once `a-type-namespace-from-another-file` is built.
 
-Want (the user, 2026-12-07): an actor, or a scope in one, can override a type's bundled singleton
+Expect: (the user, 2026-12-07) an actor, or a scope in one, can override a type's bundled singleton
 and run its helpers locally, so it doesn't pay a message per call. The typical form is an
 `include` (or `import`) that duplicates the remote declaration here, possibly selectively.
 
-Leanings, to settle:
+Decide, with these leanings:
 - A copy behaves as the original does, since a namespace is pure functions with no state
   (`check-that-a-type-namespace-function-is-pure` would guarantee it). Only where it runs changes.
 - The copy keeps the type's name, so values made by either are one type.

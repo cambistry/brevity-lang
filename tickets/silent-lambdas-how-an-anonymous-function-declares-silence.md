@@ -3,7 +3,7 @@ created: 2026-10-30
 ---
 # Design: Silent lambdas: how an anonymous function declares silence once the terminating dot is gone (speculative)
 
-**Today:** the silent-suffix ticket makes a silent function's silence part of its name (sfn.) and makes the terminating . in a body illegal. Silent reference fields follow the same rule (onpress.: (s: Signal) -> .). Anonymous lambdas fall through the gap. A lambda passed to a silent slot is marked silent only by the terminating dot:
+Today: the silent-suffix ticket makes a silent function's silence part of its name (sfn.) and makes the terminating . in a body illegal. Silent reference fields follow the same rule (onpress.: (s: Signal) -> .). Anonymous lambdas fall through the gap. A lambda passed to a silent slot is marked silent only by the terminating dot:
 
 ```brevity
 Panel(onpress.: (s) { s.code . }, label: "x")
@@ -11,7 +11,7 @@ Panel(onpress.: (s) { s.code . }, label: "x")
 
 Once that dot is illegal, a lambda has no name to carry the suffix and no body mark. This ticket decides how an anonymous function becomes silent. It depends on the silent-suffix ticket.
 
-**Want (leading proposal): silence comes from the expected type.** A lambda written where a silent function type is expected _is_ silent. Examples:
+Expect: (leading proposal, not decided) **silence comes from the expected type.** A lambda written where a silent function type is expected _is_ silent. Examples:
 
 - a silent field's argument: onpress.: (s) { … }
 - a silent parameter: watch(on.: (s) { … })
@@ -25,14 +25,14 @@ The rules would be:
 - A lambda with no expected type returns a value. To get a standalone silent lambda, bind it to a dotted name: f. = (s) { … }.
 - If a lambda's body produces no value and it's passed to a value-expecting slot, the existing type mismatch applies. Nothing new is needed.
 
-**Speculative alternatives** to evaluate before settling:
+Decide: **speculative alternatives** to evaluate before settling:
 
 1. **A dot on the parameter list:** (s). { … }, (). { … }. It's explicit and readable without context. But it sits next to . member access and the lineal . closer, and it's visually odd.
 1. **A silent arrow form:** (s) -> . { … }, which reuses the type notation inline. It matches how -> . reads in types, but it conflicts with the decision that -> is purely the params-to-body arrow (notes/return-keyword-and-arrow-2026-10-26.md).
 1. **Inference only, no explicit form.** Any lambda that can only ever be called silently is silent. This is the simplest option, but silence then can't be seen at the lambda itself. That's the problem the silent-suffix ticket set out to fix for named functions.
 1. **Inference plus an optional explicit form** (inference, plus option 1 or 2 when a lambda has no expected type). This avoids forcing a binding, but there are two ways to say the same thing.
 
-**Questions to answer**
+Decide: **questions to answer**
 
 - **Lambdas passed through Anything-typed or untyped values:** there's no expected type. Should such a lambda be value-returning, or should passing it to a silent slot later be a runtime error?
 - **Overloaded or union slots:** what if a slot accepts both (s) -> . and (s) -> (T)? Is that ambiguous, an error, or does the body decide?

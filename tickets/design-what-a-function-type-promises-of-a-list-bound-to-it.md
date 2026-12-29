@@ -6,10 +6,12 @@ created: 2026-11-28
 Open questions from 2026-11-28, put off: none blocks current work once
 `an-empty-clause-list-keeps-its-declared-type` lands.
 
+Expect: not decided; the questions are below.
+
 ## Where it came from
 
-The mutation test (seed 1) found a mutant of `__tests__/functions/clause_lists.test.js`, "the
-empty clause list", that compiles, on `main` too:
+Today (2026-11-28): the mutation test (seed 1) found a mutant of
+`__tests__/functions/clause_lists.test.js`, "the empty clause list", that compiles, on `main` too:
 
 ```brevity
 shape (Integer) -> (Text Text) = []
@@ -19,7 +21,7 @@ shape << (n Integer) -> "n"
 The parser lowers a function-typed bind of `[]` or `Function()` to a bare empty function and
 drops the annotation (`parseTypedAssign`, `src/parser.js`), so any type compiles there.
 
-## What's settled today
+## What's settled already
 
 `notes/pipe-and-clause-lists-settled-2026-11-26.md`, "`Function()` and `[]`": both are the empty
 clause list; `[]` takes its type from its annotation, so `Shape (Integer) -> Text = []` is the
@@ -43,7 +45,7 @@ same callable value as `Function()`. A function is a list of clauses
    Leaning, not decided: each element fits, the model the runtime already has.
 3. **Do a typed `[]` and `Function()` both stay?**
 4. **May a field take a type's name?** `(Text Text)` reads as one field `Text` of type `Text`,
-   and `type P(Text: Integer)` is accepted. A param or local can't ("Param 'Text' has the name
+   and `type P(Text: Integer)` is accepted today. A param or local can't ("Param 'Text' has the name
    of a type in scope — a type name is reserved").
 
 ## Not in question

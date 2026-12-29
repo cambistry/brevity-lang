@@ -1,12 +1,15 @@
 ---
 created: 2026-12-23
 ---
-# A reply held whole is typed by what its source says
+# Fix: a reply held whole is typed as a run of unknown slots, not by what its source says
 
-From `no-tuple-in-the-typer-codegen-runtimes-or-wire`'s review (2026-12-23), gap 4. Where the
-compiler held "a tuple of slots unknown" it wrote `'Tuple'`; that branch writes a run of slots,
-`[["%many", "Anything"]]`, in the same places, standing for the same thing. A run there is
-`Tuple` renamed.
+From `no-tuple-in-the-typer-codegen-runtimes-or-wire`'s review (2026-12-23), gap 4.
+
+Problem: where the compiler held "a tuple of slots unknown" it wrote `'Tuple'`; that branch writes a
+run of slots, `[["%many", "Anything"]]`, in the same places, standing for the same thing. A run
+there is `Tuple` renamed.
+
+Expect: such a reply is typed by its source, or refused where nothing types it, as decided below.
 
 ## Decisions
 
@@ -21,7 +24,7 @@ compiler held "a tuple of slots unknown" it wrote `'Tuple'`; that branch writes 
 - The DOM document's `data` arg becomes a `Map`, once there is one: a note on
   `map-type-package`, not this ticket's.
 
-## Want
+## Expect
 
 - **`src/as_check.js` `wholeTy`:** a reply's `ty` undefined is a compile error (above); `Anything`
   stays `Anything`, not `intern([REST_RUN])`.
@@ -37,8 +40,8 @@ compiler held "a tuple of slots unknown" it wrote `'Tuple'`; that branch writes 
   First, measure its reach: which tests and fixtures hold a reply of no type (a call on an actor
   held through `Anything`, a remote with no document), and name each in the ticket before
   changing it. A test that relies on one is given the type, or becomes a compile-error test.
-- **Rust's `precomputeGuardedFnCall`** writes a bind in codegen with a type it chose (the run;
-  `'Tuple'` before). It takes the call's own reply type, or the bind is lowered in the front end
+- **Rust's `precomputeGuardedFnCall`** today writes a bind in codegen with a type it chose (the run;
+  `'Tuple'` before). It should take the call's own reply type, or the bind be lowered in the front end
   (notes/codegen-decides-nothing-2026-12-22.md). No decision is the user's here.
 - With `an-untyped-rest-param-is-refused` and `data`'s `Map`, `REST_RUN` has no reader left: it
   and whatever of `%many` nothing reads go, whichever lands last.

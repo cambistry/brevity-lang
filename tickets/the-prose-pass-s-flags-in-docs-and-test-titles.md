@@ -1,7 +1,7 @@
 ---
 created: 2026-12-17
 ---
-# The prose pass's flags, in docs and test titles
+# Act on the prose pass's flags, in docs and test titles
 
 From `documentation-prose-accuracy` (its review, 2026-12-17). That pass changed prose and
 comments only; it flagged what it couldn't settle or wouldn't touch (test titles, tests that
@@ -10,6 +10,8 @@ where prose and a test disagree, the prose changes. A test that checks nothing i
 fixed to check it, or removed with its claim.
 
 ## Decided (the user, 2026-12-17)
+
+Expect: what each item states holds; a cited place that says otherwise changes to say it.
 
 - **`TARGET.md` stays as it is:** a long-term reference point. No edit.
 - **A cell's `$set` replies with the target's address when the request has an id**
@@ -27,6 +29,8 @@ fixed to check it, or removed with its claim.
 
 ## Settled by earlier rulings and the tests (defaults, 2026-12-17)
 
+Expect: the same.
+
 - **`()` is the empty tuple,** a zero-length value holder, never "the unassignable type"
   (the user, 2026-12-16; `notes/overloads-are-tuples-2026-12-15.md`):
   `void_return.test.js:63,225`.
@@ -40,10 +44,11 @@ fixed to check it, or removed with its claim.
   `as { … }` text; a published service document is JSON (`extract.md`).
 - **`functions/subscribe.md:80`:** `Clock.every(seconds: 15)` is in no test; the example uses
   the tested subject that needs `sub...`, a Dir (`services/dir.fs.test.js:71`).
-- **`core_types/text_methods.md` and `blob_methods.md`** list the tested methods they leave out
+- **`core_types/text_methods.md` and `blob_methods.md`** should list the tested methods they leave
+  out today
   (`split`, `lines`, `take`, `from`, `prepend`; `take`, `from`, `prepend`).
 
-## Want
+## Expect
 
 - **No migration wording** (memory/compiler.md), including what the prose pass added:
   `\ … (again: once the no-space ->() form)` and `(again: once the tight ->() form)` in
@@ -80,7 +85,7 @@ fixed to check it, or removed with its claim.
   `integer.test.js:72`, `list_methods.test.js:132`, `core_types/index.md`'s Live Text line,
   `opre/README.md`'s "A List arrives as its cells", `docs/self-sends-implementation.md`'s
   `_lambda_0`): each gets a test where it's a rule, or the claim goes.
-- `cam/remote_instance.md` lists its tested "a reply nobody is waiting for is ignored" case.
+- `cam/remote_instance.md` should list its tested "a reply nobody is waiting for is ignored" case.
 
 ## Not here
 

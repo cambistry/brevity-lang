@@ -1,11 +1,13 @@
 ---
 created: 2026-12-01
 ---
-# A Dir keyed by a type over its filenames
+# A Dir should be able to be keyed by a type over its filenames
 
-After `dir-of-c-is-a-keyed-collection-of-files` lands. There `Dir[C]` keys by the filename
-relative to the Dir (`a/b/x.md` under `**`); this is the two-type form, `Dir[K, C]`, whose keys
-are a type over those filenames.
+After `dir-of-c-is-a-keyed-collection-of-files` lands.
+
+Today: `Dir[C]`, by that ticket, keys by the filename relative to the Dir (`a/b/x.md` under `**`).
+
+Expect: a two-type form, `Dir[K, C]`, whose keys are a type over those filenames.
 
 Proposal (from the 2026-12-01 discussion, not yet settled):
 

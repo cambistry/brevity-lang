@@ -1,10 +1,12 @@
 ---
 created: 2026-12-22
 ---
-# An instance call replying several values, passed on as a class's reply, errors
+# Fix: an instance call replying several values, passed on as a class's reply, errors
 
 Follow-up of `rust-a-ctor-param-s-instance-read-in-a-class-s-lambda-replied-by-return-replies-bracketed`
 (its review's step 2, 2026-12-20). On `main` (af01473c2) and that branch alike.
+
+Problem:
 
 ```brevity
 Box = (start Integer) -> *{
@@ -29,7 +31,7 @@ k = K(Box(2))
 @nl = { return k.nl() }
 ```
 
-erlang replies `[2, 3]`, `[2, 3]` and `{ a: 2, b: 3 }`. Fails:
+erlang rightly replies `[2, 3]`, `[2, 3]` and `{ a: 2, b: 3 }`. js and rust fail:
 
 | | js | rust |
 |---|---|---|
@@ -38,12 +40,12 @@ erlang replies `[2, 3]`, `[2, 3]` and `{ a: 2, b: 3 }`. Fails:
 | `nl`, `return b.named()` in a lambda | `ex: error` | `{ a: 2, b: 3 }` (that branch) |
 
 js's code, from the branch: `direct` replies
-`BvObject.splat(BvObject.pack(await this.#_childRead(…, "pair", …)))` and still errors, so the
-fault isn't the splat alone. `nl` wraps it in `BvObject.shaped(…, false)`, the named reply read as
+`BvObject.splat(BvObject.pack(await this.#_childRead(…, "pair", …)))` and still errors, so the fault
+isn't the splat alone. `nl` wraps it in `BvObject.shaped(…, false)`, the named reply read as
 positional. `tail` takes `BvObject.one` of the pair. A `return b.pair()` in a lambda (`pl`) and a
-file lambda's `return bx.pair()` reply `[2, 3]` on every target.
+file lambda's `return bx.pair()` rightly reply `[2, 3]` on every target.
 
-## Want
+## Expect
 
 Each replies as erlang does on every target, with a runtime test beside `pl` in
 `classes/instance_cell_reads.test.js`.

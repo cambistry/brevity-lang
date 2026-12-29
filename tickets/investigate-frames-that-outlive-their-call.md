@@ -7,6 +7,8 @@ Design: notes/escaping-frames-2026-11-23.md (proposal)
 
 Today: a function that returns a live element, e.g. `Clicker = { count *Integer = 0; <div onclick={ count <- count + 1 }>{ count }</div> }`, leaves cells and closures that the element still subscribes to after the call returns.
 
+Expect: not decided; the note is a proposal.
+
 Find and report (no changes yet):
 
 - What happens today on each target when such a function is compiled and called: whether it compiles, where `count` and the closures live, and what addresses the element is given.

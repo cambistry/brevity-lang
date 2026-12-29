@@ -1,10 +1,12 @@
 ---
 created: 2026-12-28
 ---
-# Erlang: a call on an instance a class's function replies errors
+# Fix: Erlang: a call on an instance that a class's function replies errors
 
 Found reviewing `the-js-codegen-sends-every-call-by-its-to` (2026-12-28). On `main` too (44f214efb),
 and on erlang alone: js and rust answer.
+
+Problem:
 
 ```brevity
 Box = (n Integer) -> *{
@@ -23,5 +25,5 @@ The same with `return class(n + 1)` in place of `Box(n + 1)`, and from a subclas
 `erlang-and-rust-a-call-on-an-instance-a-function-replies-goes-to-null`; a class's function
 replying one isn't.
 
-Done when: the instance a class's function replies is called on every target, in a runtime test
+Expect: the instance a class's function replies can be called on every target, in a runtime test
 beside `__tests__/self/class_inherited.test.js` (a class's own and an inherited function).

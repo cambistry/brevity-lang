@@ -1,4 +1,4 @@
 ---
 created: 2026-11-30
 ---
-# XLM reative attributes accept &fn directly w/o {}
+# XLM reactive attributes should accept &fn directly w/o {}

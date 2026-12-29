@@ -1,4 +1,4 @@
 ---
 created: 2026-12-15
 ---
-# board: left/right column scroll
+# board: add left/right column scroll

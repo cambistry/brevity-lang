@@ -2,10 +2,12 @@
 created: 2026-12-18
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire
 ---
-# Rust: a call in a lambda on an actor replied through anything goes out on the wire
+# Fix: Rust: a call in a lambda on an actor replied through anything goes out on the wire
 
 Found probing `erlang-a-call-on-an-actor-replied-through-anything-goes-to-null` (2026-12-18). On
 `main` 2bfac507.
+
+Problem:
 
 ```brevity
 Box = *{ @get = { return 2 } }
@@ -20,10 +22,12 @@ Box = *{ @get = { return 2 } }
 }
 ```
 
-Js and erlang reply `2`. Rust sends `{ op: 'get', to: 'box/1', fr: ':lambda:f' }` out: the lambda's
-call on the value of anything holding our own instance isn't run here, as the same call in a
-handler body is. A test on every target, beside `functions/reply_untyped_names.test.js`'s "a call
-on an actor replied through anything reaches it".
+Js and erlang reply `2`, rightly. Rust sends `{ op: 'get', to: 'box/1', fr: ':lambda:f' }` out: the
+lambda's call on the value of anything holding our own instance isn't run here, as the same call in
+a handler body is.
+
+Expect: rust runs the call here and replies `2`. A test on every target, beside
+`functions/reply_untyped_names.test.js`'s "a call on an actor replied through anything reaches it".
 
 ## Done
 
@@ -55,7 +59,7 @@ a call on a cell's held address inside a lambda.
 ## Sent back from review (2026-12-19)
 
 The no-arg, positional, named, two-word-class (`BoxItem`) and class's-function shapes stay in
-process on rust and reply right. **A call as an operand fails:**
+process on rust and reply right. **A call as an operand fails** (expect `3`, as on js):
 
 ```brevity
 Box = *{ @get = { return 2 } }

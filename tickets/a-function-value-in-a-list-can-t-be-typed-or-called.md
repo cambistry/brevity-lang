@@ -1,10 +1,12 @@
 ---
 created: 2026-12-09
 ---
-# A function value in a List can't be typed or called
+# A function value in a List should be able to be typed and called
 
 Found probing `a-lambda-given-to-an-instance-other-than-as-a-call-s-arg` (2026-12-09). On `main`
 (795d48d2).
+
+Today:
 
 ```brevity
 @viaList = (fs List(() -> (Integer))) -> { return fs[0]() }
@@ -12,8 +14,9 @@ Found probing `a-lambda-given-to-an-instance-other-than-as-a-call-s-arg` (2026-1
 ```
 
 Neither parses: `List(() -> (Integer))` ("Expected RPAREN, got LPAREN"), and `fs[0]()` with the
-param typed `List(Function)` ("Expected RBRACE, got LPAREN"). No test has a List of function
-values. Want: the List's type written with its items' signature, and an item called where it's
+param typed `List(Function)` ("Expected RBRACE, got LPAREN"). No test has a List of function values.
+
+Expect: the List's type can be written with its items' signature, and an item called where it's
 read; if one of these isn't a form, say which and how it's written.
 
 Done when: the shape (or its settled form) replies `5` on every target, also passed to an

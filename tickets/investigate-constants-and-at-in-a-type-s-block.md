@@ -6,9 +6,11 @@ created: 2026-12-06
 From a discussion on 2026-12-06 about `[x Integer, y Integer] = [10, 20]` beside a type's
 `[k K] = (v) -> …` entries.
 
-A type's block holds functions only (`type-namespaces-settled-2026-11-27`: "a namespace has
-nowhere to keep state"). An immutable constant isn't state, and a type may want constants.
-Once a type's block can bind values, a list destructure and an entry look the same:
+Expect: as decided on 2026-12-07 (the last section). What stands between is how it got there.
+
+Today (2026-12-06): a type's block holds functions only (`type-namespaces-settled-2026-11-27`: "a
+namespace has nowhere to keep state"). An immutable constant isn't state, and a type may want
+constants. Once a type's block can bind values, a list destructure and an entry look the same:
 
 ```brevity
 type Grid(List[Text]) {
@@ -17,8 +19,8 @@ type Grid(List[Text]) {
 }
 ```
 
-An entry's key can take any Object or tuple structure (`bracket-access-2026-11-30`: one key
-"for now"; the parser's "'[…]' in a type's block takes one key" is the current limit, not a
+By design an entry's key can take any Object or tuple structure (`bracket-access-2026-11-30`: one key
+"for now"; the parser's "'[…]' in a type's block takes one key" is today's limit, not a
 rule). So every key's shape is also a list-destructure pattern, and only what follows `=`
 tells the two forms apart. Actors avoid this because their entries are `@[k Text]`, so a
 bare `[` is always a destructure.

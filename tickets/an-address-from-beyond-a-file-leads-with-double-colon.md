@@ -5,15 +5,17 @@ created: 2026-12-19
 ## Superseded
 
 By `notes/addresses-are-rooted-at-the-file-2026-12-19.md` (2026-12-19): the `::` scheme it builds was replaced: a bare name is my parent's, and no marker counts depth. For Won't Do, the user's call.
-# An address from beyond a file leads with `::`
+# An address from beyond a file should lead with `::`
 
 `notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "`::` is a name according to my parent".
 
-An address that reaches a file through its parent, naming something the file didn't name, leads
-with `::`: the harness's `c` arrives as `fr: "::c"`, a reply to it goes `to: "::c"` and the
-parent strips the `::`. Today the host hands a file its outside callers bare (`c`) and other
-file actors by path (`/model/b.bv:go`); without the colon on in-file names, an outside `c` and an
-in-file `@c` would share a spelling, and a reply could reach the wrong actor.
+Expect: an address that reaches a file through its parent, naming something the file didn't name,
+leads with `::`: the harness's `c` arrives as `fr: "::c"`, a reply to it goes `to: "::c"` and the
+parent strips the `::`.
+
+Today: the host hands a file its outside callers bare (`c`) and other file actors by path
+(`/model/b.bv:go`). Without the colon on in-file names, an outside `c` and an in-file `@c` would
+share a spelling, and a reply could reach the wrong actor.
 
 ## Order
 
@@ -29,6 +31,8 @@ in-file `@c` would share a spelling, and a reply could reach the wrong actor.
 
 ## Work
 
+Expect:
+
 - A `to` reaching a file is a path from its root, no leading colon: the host writes what's left
   of an incoming address as `@every` or `~B:fn`, never `:every` (`deliver`, `join_([null, ...rest])`).
 - The host adds one `::` going in and strips one coming out, in `fr`, `to` and every address in
@@ -40,6 +44,6 @@ in-file `@c` would share a spelling, and a reply could reach the wrong actor.
 - The runtimes' sentinels (`__parent`, `__inner`, `__test`, `__loop`) travel as `fr`: check that
   no `@__x` or `~__x` can be declared, else fix it here.
 
-Test (opre, every target): an outside caller's `fr` read through `(:fr)` as `::c` and replied to;
-a function value from outside passed into the file and called back; a sibling file's unasked
-request.
+Tests to write (opre, every target): an outside caller's `fr` read through `(:fr)` as `::c` and
+replied to; a function value from outside passed into the file and called back; a sibling file's
+unasked request.

@@ -1,13 +1,15 @@
 ---
 created: 2026-12-14
 ---
-# revise op structure
+# Design: revise op structure
 
-Our current solution for distinguishing values from functions in ops is to always wrap values in an array/tuple.
+Today: our solution for distinguishing values from functions in ops is to always wrap values in an
+array/tuple.
 
 The problem is that this does not serialize to Brevity, in which a tuple of one is not a valid form.
 
-A better approach is perhaps to explicitly mark the function, rather than the value. 
+Expect (a proposal; what was settled is under "Worked through with the user"): a better approach is
+perhaps to explicitly mark the function, rather than the value.
 
 We have already proposed the convention of using the JSON object as the marker of a subop.
 A value in Brevity is *either* a scalar, *or* it is a tuple, i.e. wrapped in an array.
@@ -42,7 +44,7 @@ SUBOPS
 
 op: ["$new", {$set: <value>, to: "&:child"}] 
 
-Now we are in trouble for two reasons:
+Now the proposal is in trouble for two reasons:
 
 1) The return value of the second op is :child. But then we are not actually returning the new actor address.
 So the chaining concept fails.
@@ -69,7 +71,8 @@ op: [{$new: [<args>]}, {tap: "pop!"}]
 
 ## Worked through with the user (2026-12-15)
 
-Written up in `notes/opre-call-objects-and-tap-2026-12-15.md` (main checkout, uncommitted). In short:
+Written up in `notes/opre-call-objects-and-tap-2026-12-15.md` (main checkout, uncommitted). In
+short, what is expected:
 
 - **A call is a one-key object,** its value the args collapsed as values are: `f(5)` is `{ f: 5 }`,
   `Box().add!(1).total` is `["$new", { "add!": 1 }, "total"]`. No object in `op` has two keys.

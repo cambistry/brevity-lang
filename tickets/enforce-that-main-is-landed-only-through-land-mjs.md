@@ -13,7 +13,7 @@ hand-made merge and push of `main` skips all of it. A rerun uses the test comman
 landed with, so a board ticket (`npm run test:board`) doesn't run the full suite when compiler
 code lands on `main` meanwhile.
 
-Want, to weigh after use:
+Expect: one or more of these, to weigh after use:
 
 - **A pre-push hook** that `land.mjs` installs: a push of `main` is refused unless that commit
   was tested and squashed by `land.mjs`, with an escape hatch for the user's deliberate pushes.

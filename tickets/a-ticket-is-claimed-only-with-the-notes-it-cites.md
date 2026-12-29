@@ -2,21 +2,23 @@
 created: 2026-12-28
 depends_on: tickets-cite-opre-paths-renamed-to-plover, tickets-cite-plover-paths-renamed-to-wire
 ---
-# A ticket is claimed, and readied, only with the notes it cites
+# A ticket should be claimed, and readied, only with the notes it cites
 
-A ticket can cite a note that was never committed: it exists on the machine it was written on, and
-whoever claims or reviews the ticket elsewhere doesn't have the design
-(`the-js-codegen-sends-every-call-by-its-to` cited notes/wire-addresses-and-tags-2026-12-27.md
-while it was on no branch). memory/workflow.md has the rule that a cited note is committed and
-pushed before the ticket is; this is the check behind it.
+Today: a ticket can cite a note that was never committed: it exists on the machine it was written
+on, and whoever claims or reviews the ticket elsewhere doesn't have the design
+(`the-js-codegen-sends-every-call-by-its-to` cited notes/wire-addresses-and-tags-2026-12-27.md while
+it was on no branch). memory/workflow.md has the rule that a cited note is committed and pushed
+before the ticket is; this is the check behind it.
 
 ## Decision (2026-12-28, the user)
 
-`claim.mjs claim` and `claim.mjs review` stop when the ticket cites a note (`notes/<name>.md`, in
-its body) that is neither on `origin/main` nor on the ticket's own branch, naming each one.
-`notes/` stays on `main`, not on an orphan branch.
+Expect: `claim.mjs claim` and `claim.mjs review` stop when the ticket cites a note
+(`notes/<name>.md`, in its body) that is neither on `origin/main` nor on the ticket's own branch,
+naming each one. `notes/` stays on `main`, not on an orphan branch.
 
 ## Defaults, not discussed
+
+Expect:
 
 - **The error says where the note is,** when it can: uncommitted in this checkout, or on another
   ticket's branch on origin (that ticket lands first, so this one waits on it).

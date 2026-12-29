@@ -20,9 +20,8 @@ g = (xs List[Anything]) -> xs
 A bind of the same literal is refused (`xs List[Integer] = [1, null]`: a `List[Integer]` holds no
 null).
 
-Expected: a list literal given as an arg is judged against the param's element as a bind's is,
-named and positional, for a function's, a class's method's and a constructor's params. `front`
-tests.
+Expect: a list literal given as an arg is judged against the param's element as a bind's is, named
+and positional, for a function's, a class's method's and a constructor's params. `front` tests.
 
 Related: `a-list-bind-doesn-t-check-its-element-s-nullability` (a List value bound, not an arg
 literal).

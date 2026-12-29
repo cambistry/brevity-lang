@@ -1,10 +1,12 @@
 ---
 created: 2026-12-18
 ---
-# A cell of a List of functions, after another line, reads as a function's type
+# Fix: A cell of a List of functions, after another line, reads as a function's type
 
 Found working `rust-a-term-holding-a-lambda-that-captures-doesn-t-build-in-a-cell`; the same on
 `main` (2bfac507).
+
+Problem: this is refused:
 
 ```brevity
 @a = { return 1 }
@@ -16,7 +18,7 @@ fs *List[() -> (Integer)] = [() -> 1]
 the List; `fs *List[Integer] = [1]` after `@a` compiles too. The declaration after another line is
 taken for a typed function (`f (…) -> (…) = …`), its List type for a signature.
 
-Want: the cell compiles wherever it stands, its value a List, with a test (compiled and run, every
+Expect: the cell compiles wherever it stands, its value a List, with a test (compiled and run, every
 target).
 
 ## Blocked

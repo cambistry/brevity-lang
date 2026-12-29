@@ -3,14 +3,14 @@ created: 2026-05-20
 ---
 # A type should be able to extend a type
 
-Want: like extending a class, a type built from another type's fields plus its own.
+Expect: like extending a class, a type built from another type's fields plus its own.
 
 ```brevity
 type Pt (x Integer, y Integer)
 type Pt3 = Pt ^ (z Integer)
 ```
 
-Today: this fails to parse ("'type Pt3': its fields go on the lines below it, or in parens").
+Today: the above fails to parse ("'type Pt3': its fields go on the lines below it, or in parens").
 
 The spelling is to decide; `^` follows class composition (notes/caret-composition-2026-11-19.md).
 

@@ -4,10 +4,12 @@ assigned: Chriss-Mac-mini
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag
 after: several-values-take-the-spread-and-the-pipe-spreads-a-tuple
 ---
-# The lowered tree carries each dynamic arg's and untagged reply's wire tag
+# The lowered tree should carry each dynamic arg's and untagged reply's wire tag
 
 Split from `the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag` (2026-12-28), which lowered
-cells', params', tails', args', sets' and `$as` replies' tags (src/slot_tags.js). These are the
+cells', params', tails', args', sets' and `$as` replies' tags (src/slot_tags.js).
+
+Today (on `main`): these are the
 rows of its table, and the copies it found, that are still decided in each codegen
 (notes/codegen-decides-nothing-2026-12-22.md decision 1, table "4. A slot's wire tag"):
 
@@ -24,6 +26,8 @@ rows of its table, and the copies it found, that are still decided in each codeg
 Which statement is a body's tail value, found in each codegen, is `a-body-s-trailing-statement-as-its-value-is-decided-once`'s.
 
 ## Work
+
+Expect:
 
 - Each carries its tag (or type) on the tree, as the split's fields do (src/tree_contract.js, a
   `front` test each); each codegen emits it by its one emitter (`jsTag`, `erlTag`, `rustTag`).

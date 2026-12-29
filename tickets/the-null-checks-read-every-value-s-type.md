@@ -1,14 +1,17 @@
 ---
 created: 2026-12-13
 ---
-# The null checks read every value's type
+# The null checks should read every value's type
 
-`checkNullGuards` and `checkNullableUses` (src/validate.js) walk each function with `walkGuarded`,
-its own scope of the names whose type is written (params, typed binds, cells) and its own null
-narrowing. Read from the typer's `ty` (src/typing.js, which narrows after `x == null`, `x != null`,
-`if (x)`, `not x` and an early exit), they become one check and `walkGuarded` goes. Tried in
-`typed-tree-bindings-and-one-typing-pass` and backed out: every value typed, the check refuses
-programs it never saw, each a decision of its own:
+Today: `checkNullGuards` and `checkNullableUses` (src/validate.js) walk each function with
+`walkGuarded`, its own scope of the names whose type is written (params, typed binds, cells) and its
+own null narrowing.
+
+Expect: read from the typer's `ty` (src/typing.js, which narrows after `x == null`, `x != null`, `if
+(x)`, `not x` and an early exit), they become one check and `walkGuarded` goes.
+
+Decide: it was tried in `typed-tree-bindings-and-one-typing-pass` and backed out: every value typed,
+the check refuses programs it never saw, each a decision of its own:
 
 1. **A typed read of a missing File.** `File[Lines]`'s read lowers to
    `file1_text, file1_version = columns.read()`, then `Lines(file1_text)`. `read` replies
@@ -21,8 +24,8 @@ programs it never saw, each a decision of its own:
    (`operators/brackets`.)
 3. **A block's constant from a destructure.** `x Integer = …` of a type block's member bound by a
    destructure reads `Integer | null`. (`types/type_block_members`.)
-4. **Order.** `checkNullGuards` runs before the typer (src/validate.js, after `lowerPointerWrites`).
+4. **Order.** Today `checkNullGuards` runs before the typer (src/validate.js, after `lowerPointerWrites`).
    After it, another check's message comes first in `classes/pointer_cells.test.js` ("'@peer' may
-   be null…" there; "'@g!' never writes…" after).
+   be null…" today; "'@g!' never writes…" after).
 
 Done when: one null check reads `ty`, `walkGuarded` is deleted, each case above decided and tested.

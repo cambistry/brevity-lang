@@ -1,7 +1,9 @@
 ---
 created: 2026-12-01
 ---
-# support direct reading of op/ty structured payloads
+# Support direct reading of op/ty structured payloads
+
+Expect:
 
 ()(:op) {
   ...

@@ -1,9 +1,11 @@
 ---
 created: 2026-12-17
 ---
-# A bare method on a Text local, and `>>` in an expression, give internal errors
+# Fix: a bare method on a Text local, and `>>` in an expression, give internal errors
 
-Found by `documentation-prose-accuracy` (2026-12-17), confirmed on `main` (d3d4e758):
+Found by `documentation-prose-accuracy` (2026-12-17), confirmed on `main` (d3d4e758).
+
+Problem:
 
 ```brevity
 @go = {
@@ -13,7 +15,7 @@ Found by `documentation-prose-accuracy` (2026-12-17), confirmed on `main` (d3d4e
 }
 ```
 
-gives "No type for this DotAccessExpr" (`src/validate.js`), where `t.upper()` gives
+gives "No type for this DotAccessExpr" (`src/validate.js`), where `t.upper()` gives the clear
 "'t.upper(…)': a Text has no method 'upper'".
 
 ```brevity
@@ -24,9 +26,9 @@ xs *List[Integer] = [1]
 }
 ```
 
-gives "No type for this BinaryExpr".
+gives "No type for this BinaryExpr", an internal error too.
 
-## Want
+## Expect
 
 - Each refused with an error naming what's wrong, as the call form is; or, where the form is the
   language's, compiled. Check what else reaches "No type for this …".

@@ -2,15 +2,16 @@
 created: 2026-12-18
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-function-bound-again-in-a-body-compiles
 ---
-# A function bound again in a body compiles
+# Fix: A function bound again in a body compiles
 
-Decided (the user, 2026-12-18): a name bound to a function or a constructor is never bound again;
-binding it again doesn't compile. Adding a clause to an overload (`g << …`) is not binding it
+Expect: (decided, the user, 2026-12-18) a name bound to a function or a constructor is never bound
+again; binding it again doesn't compile. Adding a clause to an overload (`g << …`) is not binding it
 again (but see `an-overload-is-extended-only-before-it-s-referenced`).
 
-At file level this holds: a function bound twice is "Duplicate definition of 'g'", a class
-"Class 'K' is declared more than once", a term "Duplicate type declaration". In a body it
-doesn't, on js, erlang and rust (`main` 2bfac507):
+At file level this holds: a function bound twice is "Duplicate definition of 'g'", a class "Class
+'K' is declared more than once", a term "Duplicate type declaration".
+
+Problem: in a body it doesn't, on js, erlang and rust (`main` 2bfac507):
 
 ```brevity
 @go = {
@@ -24,7 +25,7 @@ doesn't, on js, erlang and rust (`main` 2bfac507):
 compiles, and js replies `55`: the second binding is silently ignored (`g()` still answers 5).
 `g = () -> 5`, then `g = 6`, compiles too.
 
-## Want
+## Expect
 
 - In a body, a handler's, a function's and a lambda's, a name bound to a function (a lambda,
   `&f`, a group of clauses) or to a constructor is never bound again: a compile error naming the
@@ -66,9 +67,9 @@ js / erlang / rust compile, `main` (a87d98fb) beside the branch; validation is s
 ticket's rule stands over `a-rebind-of-another-type-is-refused-everywhere`'s same-profile rebind
 (`k = &f`, `k = &g`), which drops its "functions by signature" part.
 
-Refused with its line on every target, `main` compiling it: the ticket's shape, a class's
-function, a private function, a typed function bind, `k = mk()` twice, a group then `f = &o`,
-`k = Box` then `k = Box(1)`. Not yet:
+Refused with its line on every target, `main` compiling it: the ticket's shape, a class's function,
+a private function, a typed function bind, `k = mk()` twice, a group then `f = &o`, `k = Box` then
+`k = Box(1)`. Not yet refused, and should be:
 
 1. **A destructure binding the function's name again** compiles ("whatever the new value is"):
 

@@ -1,7 +1,9 @@
 ---
 created: 2026-12-20
 ---
-# erlang: a rest's call as another call's arg or an if's branch errors
+# Fix: Erlang: a rest's call as another call's arg or an `if`'s branch errors
+
+Problem: on `main`:
 
 ```brevity
 allOf = (...ys) -> { return ys }
@@ -15,4 +17,6 @@ outer = (...zs) -> { return zs }
 ```
 
 js replies `[5, "y"]` to both; erlang `ex: "the destructure got 2 values for 1"` (`nested`) and
-`ex: error` (`branch`). `main`. Want js's replies on every target, tested.
+`ex: error` (`branch`).
+
+Expect: js's replies on every target, tested.

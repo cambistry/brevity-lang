@@ -1,7 +1,7 @@
 ---
 created: 2026-11-03
 ---
-# Untyped private params: replace caller-based actor inference; decide generics in signatures
+# Fix: an untyped private param's actor type is inferred from its callers, so a distant edit breaks it; decide generics in signatures
 
 Design: notes/generic-function-args-2026-11-03.md. "Generic-by-default" for private functions isn't a feature: inside a file the compiler sees every caller, so an untyped param can be inferred from what the callers pass, with the return typed per call site. Generics would matter only in cross-file signatures, and that is undecided.
 
@@ -19,14 +19,17 @@ read = (b) { return b.who() }     // treated as (b @Box)
 
 Today: it came in with the injected-actors work (notes/session-2026-11-02-injected-actors-in-place.md) without a design decision. An actor from the same file arrives as a local handle, a remote one as an address. JS checks which at runtime, in `#childSend`. Rust and Erlang decide at compile time, and treat an untyped param as an address unless inference applies.
 
-Today, what's wrong with it (from reading the code; reproduce first):
+Problem: what's wrong with it (from reading the code; reproduce first):
 
 - **A distant edit breaks working code:** a second caller passing a different class or an address turns inference off. `read(@box())` then stops working on Rust and Erlang with no compile error, while JS keeps working.
 - **It doesn't see every caller:** it reads only function bodies, so it misses calls from a constructor block and functions passed as values (`&read`). A missed caller passing an address could be sent down the in-process path.
 - **It recognises only some arguments:** a direct `Box()`, or a local assigned from one with a plain `=`. An actor in a cell or a typed local turns inference off.
 - **It barely has tests:** two cases in __tests__/classes/public_class.test.js cover where it works; none cover the cases above.
 
-Options:
+Expect: a function's param handling doesn't depend on which other callers exist, or the compiler
+refuses the cases it can't resolve. Which isn't decided.
+
+Decide, from the options:
 
 1. **Runtime check on Rust and Erlang, as on JS (recommended):** no call site affects another. Erlang looks easy (a handle is a pid). Rust is unscoped: a handle like `box/1` is a string that looks like an address, so handles may need a distinct representation.
 2. **Call-site inference that sees every caller and refuses what it can't resolve:** the note's direction, done fully. Mixed callers (two classes, or a handle and an address) and functions passed as values are compile errors.

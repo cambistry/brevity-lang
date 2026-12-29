@@ -5,6 +5,8 @@ created: 2026-11-27
 
 From `notes/file-views-and-codecs-2026-11-27.md`, open question "A projection at a parameter".
 
+The question:
+
 ```brevity
 type Lines(Text) { as List[Text] = (ls) -> … }
 
@@ -25,11 +27,15 @@ whether iteration needs any protocol beyond `as`.
 
 ## Decided (2026-11-30)
 
+Expect:
+
 - **A parameter typed with a type's `as` presentation takes it implicitly:** a `List[Text]`
   param takes a `Lines` through its `as List[Text]`, so `map(ls)`, `over(ls)` and
   `size(ls)` need no `as`.
 
 ## Open
+
+Expect: not decided.
 
 - **A `Text` param and a `Lines` arg** (under-destructure, as `t Text = ls` reads the field):
   `count = (t Text) -> Text.size(t)`, `count(ls)` gives 3, or is a compile error asking for

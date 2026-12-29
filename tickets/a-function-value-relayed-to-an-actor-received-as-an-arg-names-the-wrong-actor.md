@@ -1,10 +1,12 @@
 ---
 created: 2026-12-20
 ---
-# A function value relayed to an actor received as an arg names the wrong actor
+# Fix: A function value relayed to an actor received as an arg names the wrong actor
 
 Follow-up of `erlang-a-function-value-from-further-up-relayed-to-an-actor-not-held-errors`
 (2026-12-20), found probing it. On `main` (165220cf9) and that branch alike.
+
+Problem:
 
 ```brevity
 K = () -> *{
@@ -20,7 +22,7 @@ bx = Bx()
 @given = { return bx.given(k, () -> 14) }
 ```
 
-`given`, run first, replies `9` on js and erlang (`relay`'s lambda); rust replies `14`.
+`given`, run first, replies `9` on js and erlang (`relay`'s lambda); rust replies `14`, rightly.
 
 The file's lambda reaches `bx` as `#<..:given:@0>`. Passing it to `c` (`k`, held by the file),
 `bx` writes it down a level as for an instance it holds (`#_downArgs`, `bv_fn_down_`):
@@ -30,7 +32,8 @@ actor with how many actors up its holder is). An actor received as an arg carrie
 no instance knows its holder, so it goes down a level. After an outer read of `k`, `given` replies
 `14`: the mark is on `k`.
 
-Want: `given` replies `14`, `ty: 'Integer'` on every target, run first, in
+Expect: `given` replies `14`, `ty: 'Integer'` on every target, run first, in
 `__tests__/functions/function_value_relayed_aside.test.js`; likewise a class's own function value
-given to an actor received as an arg (`a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors`
-roots it by the receiver's declaring actor, `_enclosing`).
+given to an actor received as an arg
+(`a-class-s-function-value-given-to-an-instance-it-doesn-t-hold-errors` roots it by the receiver's
+declaring actor, `_enclosing`).

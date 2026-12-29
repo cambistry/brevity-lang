@@ -24,8 +24,8 @@ Problem: on that branch, each compiles on js, erlang and rust:
     if (e === 'Anything' || members(e).includes(null)) return e;
 
 so a read that can miss on a `List[Anything]` is typed `Anything`, not `Anything?`. On a
-`List[Integer]` the same binds are refused.
+`List[Integer]` the same binds are refused, which is right.
 
-Expected: `List.first`, `List.last`, `List.at`, `find` and `xs[k]` on a `List[Anything]` give
+Expect: `List.first`, `List.last`, `List.at`, `find` and `xs[k]` on a `List[Anything]` give
 `Anything?`: refused into `x Anything`, taken into `x Anything?`, through `as Anything` or `??`.
 `front` tests.

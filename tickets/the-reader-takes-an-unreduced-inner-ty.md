@@ -2,13 +2,13 @@
 created: 2026-12-12
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-reader-takes-an-unreduced-inner-ty
 ---
-# The reader takes an unreduced `[T]` inside a `ty`
+# Fix: the reader takes an unreduced `[T]` inside a `ty`
 
-`notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md`: "`ty` collapses everywhere, `op`
-included: … `[T]` reduces to `T` at every level." The reader refuses an outer `[T]` but not an
+Problem: `notes/opre-op-args-bracketed-re-collapsed-2026-12-11.md` says "`ty` collapses everywhere,
+`op` included: … `[T]` reduces to `T` at every level." The reader refuses an outer `[T]` but not an
 inner one. On `main` (c8dc1d7a), `_bv_malformed` (src/codegen/javascript/runtime/wire.js:411):
 
-| Message | Reader | Wanted |
+| Message | Today | Expect |
 |---|---|---|
 | `op: [[7], "f"], ty: ["%t", "List", "Integer"]` | ok | ok |
 | `op: [[7], "f"], ty: ["%t", "List", ["Integer"]]` | ok | malformed |
@@ -17,29 +17,29 @@ inner one. On `main` (c8dc1d7a), `_bv_malformed` (src/codegen/javascript/runtime
 Found reviewing `the-reply-shape-matrix-builds-through-each-target-s-compiler`, whose load check
 leans on this reader (its step 6).
 
-Want: an unreduced `[T]` anywhere in a `ty` (a List tag's element, a named slot's, a nested
+Expect: an unreduced `[T]` anywhere in a `ty` (a List tag's element, a named slot's, a nested
 tuple's), in `op` and in `re`, refused as malformed on every target's reader (js and browser,
-erlang, rust, the opre host); a test on each. Not checked yet: the `re` side, and the other
-targets' readers.
+erlang, rust, the opre host); a test on each. Not checked yet: the `re` side, and the other targets'
+readers.
 
 ## Blocked
 
-Waits on a question for the user (2026-12-20): **does an element's `$new` `children` come under
-the every-level rule?**
+Waited on a question for the user (2026-12-20; answered under Decision below): **does an element's
+`$new` `children` come under the every-level rule?**
 
 On `t/the-reader-takes-an-unreduced-inner-ty` (WIP, js only so far): `_bv_inner_unreduced`
-(src/codegen/javascript/runtime/wire.js, embedded by preambles.js; opre/host.mjs reads through
-it) refuses a `[T]` below a `ty`'s top, `T` a type of its own (a name, `null`, a `%` form): a List
-tag's element, a union's member, a tuple's entry, a named slot's. A `%f` form's lists aren't read
-(its `args` are params, any number), nor a one-entry list of a names-only shape (a Tuple held as
-one value, `[{ m: "Integer" }]`, opre-list-tags-2026-12-10.md "Decided in building it"). The
-table's three rows read as wanted.
+(src/codegen/javascript/runtime/wire.js, embedded by preambles.js; opre/host.mjs reads through it)
+refuses a `[T]` below a `ty`'s top, `T` a type of its own (a name, `null`, a `%` form): a List tag's
+element, a union's member, a tuple's entry, a named slot's. A `%f` form's lists aren't read (its
+`args` are params, any number), nor a one-entry list of a names-only shape (a Tuple held as one
+value, `[{ m: "Integer" }]`, opre-list-tags-2026-12-10.md "Decided in building it"). The table's
+three rows read as expected.
 
 The js project is red on one file, `__tests__/xml/class_reactive_hole.test.js` (5 tests): an
 element's `$new` tags its `children` one tag per child, so one child is `ty: { children: ['Text'] }`
 and one reactive hole `{ children: [['%f', …]] }`, an unreduced `[T]` under a named slot. Where an
 instance's message is relayed through the file, the reader refuses it (`ex: { 'build.': 'error' }`).
-The fixtures (and `children: ['[', '#<…@0>', ']']`, `['Text', ['%f', …], 'Text']` for several)
+Today's fixtures (and `children: ['[', '#<…@0>', ']']`, `['Text', ['%f', …], 'Text']` for several)
 expect that form.
 
 Options:

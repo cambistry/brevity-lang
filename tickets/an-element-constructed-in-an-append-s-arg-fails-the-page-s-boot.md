@@ -1,11 +1,11 @@
 ---
 created: 2026-12-26
 ---
-# An element constructed in an append's arg fails the page's boot
+# Fix: an element constructed in an `append!`'s arg fails the page's boot
 
 Found probing `map-type-package`; on main too.
 
-A page script whose `append!` takes an element built in its arg fails to boot:
+Problem: a page script whose `append!` takes an element built in its arg fails to boot:
 
 ```brevity
 use document
@@ -18,4 +18,4 @@ body.append!(div(id: "a"))
 `d = div(id: "a")` then `body.append!(d)` gives `<div id="a"></div>`. The XML form
 (`body.append!(<div class="card">hello</div>)`, `__tests__/html/attributes.dom.test.js`) works.
 
-Want: the call form appends as the bound one does, with a dom test beside the XML form's.
+Expect: the call form appends as the bound one does, with a dom test beside the XML form's.

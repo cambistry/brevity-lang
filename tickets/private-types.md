@@ -1,6 +1,6 @@
 ---
 created: 2026-11-13
 ---
-# private types
+# A type should be able to be private to its scope
 
-Want: type #Priv () is only useable in scope.
+Expect: type #Priv () is only useable in scope.

@@ -5,7 +5,7 @@ created: 2026-11-26
 
 Spec: notes/creator-from-calling-scope-2026-11-26.md (supersedes notes/add-trace-on-return-2026-11-14.md)
 
-Want: a `<style>` written in a function or class body styles the elements that same scope builds, with no `for=` and no named link. Both `$new`s carry, in `from`, the address of the scope that made them. The HTML service stamps each element with its request's `from` (attribute name open, `creator` favoured). It treats a `<style>` `$new` as one adopted sheet scoped to `[creator="<that from>"]`, kept per `from`, so a later `<style>` from the same address replaces that sheet's text.
+Expect: a `<style>` written in a function or class body styles the elements that same scope builds, with no `for=` and no named link. Both `$new`s carry, in `from`, the address of the scope that made them. The HTML service stamps each element with its request's `from` (attribute name open, `creator` favoured). It treats a `<style>` `$new` as one adopted sheet scoped to `[creator="<that from>"]`, kept per `from`, so a later `<style>` from the same address replaces that sheet's text.
 
 ```brevity
 factory = {
@@ -16,7 +16,7 @@ factory = {
 
 Both elements leave `factory`, so they get the same translated address wherever the app is mounted.
 
-Possible single-expression form, if adjacent elements on one line parse greedily as a sequence (the earlier ones as statements, the last one as the value):
+Expect (possible, not decided): a single-expression form, if adjacent elements on one line parse greedily as a sequence (the earlier ones as statements, the last one as the value):
 
 ```brevity
 factory = () -> <style>…</style><div>…</div>

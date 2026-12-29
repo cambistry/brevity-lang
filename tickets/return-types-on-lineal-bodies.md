@@ -15,5 +15,7 @@ lineal function:
   …
 ```
 
+Expect: not decided.
+
 Options: on the line that closes the params (`= : Text`), on a line of its own between the params
 and the second `=`, or after the name (`@create! : Text`).

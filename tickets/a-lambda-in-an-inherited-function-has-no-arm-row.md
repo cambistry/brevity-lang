@@ -1,11 +1,11 @@
 ---
 created: 2026-12-28
 ---
-# A lambda in an inherited function has no arm row
+# Fix: a lambda in an inherited function has no arm row
 
 Found probing `the-js-codegen-sends-every-call-by-its-to`; `main` (bfda7852c) has it too.
 
-A subclass that inherits a function holding a lambda doesn't compile on js or erlang; rust
+Problem: a subclass that inherits a function holding a lambda doesn't compile on js or erlang; rust
 compiles it. The same function on the parent alone compiles everywhere.
 
 ```brevity
@@ -25,6 +25,8 @@ Sub = Box ^ (n Integer) -> *{
 | `main` | `a function value with no row in the arm table (:inLambda:f)` | the same | compiles |
 
 The arm table has the lambda's row for `Box` and none for its copy in `Sub`.
+
+Expect: it compiles on every target; `go` replies `"box"`.
 
 ## Work
 

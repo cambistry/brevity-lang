@@ -1,7 +1,11 @@
 ---
 created: 2026-12-04
 ---
-# board keeps horking the MBP touchbar ESC key
+# Fix: board keeps horking the MBP touchbar ESC key
+
+Problem: with the board running, Esc goes dead (no Esc reaches the app) until the Touch Bar is reset.
+
+Expect: Esc keeps working.
 
 The MBP is a MacBookPro14,3: Esc is a Touch Bar key, drawn by `TouchBarServer` and
 `ControlStrip`. Reset: `sudo pkill TouchBarServer; killall ControlStrip` (both restart).

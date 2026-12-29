@@ -3,7 +3,7 @@ created: 2026-04-09
 ---
 # Browser: load HTML template from file
 
-index.html
+Expect: a page loads a template from its own file. A first sketch, index.html:
 
 ```
 <script type=”text/brevity” src=”/widget.bv”></script>
@@ -21,9 +21,12 @@ widget = <:div> ->
 <div class="widget">Widget</div>
 ```
 
-`widget =` or `@widget =` ?
+Decide: `widget =` or `@widget =` ?
 
-Is this running “in” document or in some top-level actor space? That seems incompatible with the file-as-actor model. Revised: index.html
+Problem with that sketch: is this running “in” document or in some top-level actor space? That seems
+incompatible with the file-as-actor model.
+
+Expect: the same, revised. index.html:
 
 ```
 <script type=”text/brevity” src=”/widget.bv”></script>

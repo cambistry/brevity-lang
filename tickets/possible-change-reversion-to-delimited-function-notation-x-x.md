@@ -1,9 +1,10 @@
 ---
 created: 2026-11-02
 ---
-# Possible change (reversion) to delimited function notation {|x| ...} |x| ...
+# Decide: a possible change (reversion) to delimited function notation {|x| ...} |x| ...
 
-Want: this would retire the lambda arrow entirely. Lineal forms unchanged (for now). Delimited would have exactly two forms:
+Expect: if taken, this retires the lambda arrow entirely. Lineal forms unchanged (for now).
+Delimited has exactly two forms:
 
 Braced: `{ |params| body }`
 

@@ -1,11 +1,12 @@
 ---
 created: 2026-12-23
 ---
-# Body checks miss a lambda's constructor call and a piped head's method
+# Fix: body checks miss a lambda's constructor call and a piped head's method
 
-Left by `validate-s-body-checks-read-ty`'s review (2026-12-23). These are the same on `main` and
-that branch. Each is a check that should fire but doesn't, or fires with the typer's internal
-error instead of the check's own message.
+Left by `validate-s-body-checks-read-ty`'s review (2026-12-23).
+
+Problem: these are the same on `main` and that branch. Each is a check that should fire but doesn't,
+or fires with the typer's internal error instead of the check's own message.
 
 ```brevity
 C = () -> *{
@@ -16,24 +17,24 @@ D = (n Integer) -> *{
 }
 @ctor = {
   s = "x"
-  go = () -> D(s).a()          // compiles; `D(s)` outside a lambda: "'D()' constructor positional arg 1: 'Text' is not assignable to 'Integer'"
+  go = () -> D(s).a()          // compiles; expect what `D(s)` gets outside a lambda: "'D()' constructor positional arg 1: 'Text' is not assignable to 'Integer'"
   return go()
 }
 @piped = (k Integer) -> {
   r Integer = k |> (
     (k > 5) -> 0
-    y -> y.nope()              // compiles; `y` is typed Integer (decoded), so: "'y.nope(…)': an Integer has no method 'nope'"
+    y -> y.nope()              // compiles; `y` is typed Integer (decoded), so expect: "'y.nope(…)': an Integer has no method 'nope'"
   )
   return r
 }
 @oneLine = {
   c = C()
-  go = () : Integer -> c.nope() // "No type for this DotCallExpr" (the typer's); in a braced body with an `if`: "'C' has no method 'nope'"
+  go = () : Integer -> c.nope() // gives "No type for this DotCallExpr" (the typer's); expect, as in a braced body with an `if`: "'C' has no method 'nope'"
   return go()
 }
 ```
 
-## Want
+## Expect
 
 - Each case refused with the message its check gives elsewhere, at file level, in a handler, a
   class's function and a lambda alike.

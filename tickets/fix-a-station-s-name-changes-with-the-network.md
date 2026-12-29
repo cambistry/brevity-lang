@@ -15,10 +15,10 @@ one name can't be touched or released under the other (`claim.mjs` refuses: "cla
     $ scutil --get HostName        → not set
     $ hostname                     → christohersmbp3.lan
 
-Expected: a station's name stays the same across networks. On macOS, `scutil --get
-LocalHostName` is the machine's own and doesn't change with the network; elsewhere the hostname
-as today. `git config kanban.station` and `BREVITY_STATION` still come first. `npm run
-board:setup` could also write `kanban.station` when it's unset, so a station's name is fixed once.
+Expect: a station's name stays the same across networks. On macOS, `scutil --get LocalHostName` is
+the machine's own and doesn't change with the network; elsewhere the hostname as today.
+`git config kanban.station` and `BREVITY_STATION` still come first. `npm run board:setup` could also
+write `kanban.station` when it's unset, so a station's name is fixed once.
 
 Also: the bv board's Station actor (`kanban/bv/system/station.mjs`) takes its name from the same
 function, so it follows.

@@ -1,9 +1,11 @@
 ---
 created: 2026-12-28
 ---
-# A file-level instance made by a function types its calls `Anything`
+# Fix: a file-level instance made by a function types its calls `Anything`
 
 From `the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag` (2026-12-28).
+
+Problem:
 
 ```brevity
 Counter = (n Integer) -> *{
@@ -12,7 +14,7 @@ Counter = (n Integer) -> *{
 mk = () -> Counter(10)
 fb = mk()
 fc = Counter(3)
-@fileNamed = { fb.get() }    // .get() typed Anything
+@fileNamed = { fb.get() }    // .get() typed Anything; expect [{ value: Integer }]
 @fileDirect = { fc.get() }   // [{ value: Integer }]
 @local = {
   b = mk()
@@ -21,9 +23,11 @@ fc = Counter(3)
 ```
 
 A file-level name bound to an instance a function makes (`fb = mk()`) has its member calls typed
-`Anything`; a local bound the same way, or a file-level one bound to a construction, has the
-call's reply type. Every value is typed (notes/every-name-is-typed-2026-12-08.md): this is a gap
-in the typer.
+`Anything`; a local bound the same way, or a file-level one bound to a construction, has the call's
+reply type.
+
+Expect: `fb.get()` is typed by its reply, as the others are. Every value is typed
+(notes/every-name-is-typed-2026-12-08.md): this is a gap in the typer.
 
 `src/call_types.js` `fieldsOf` gives no forward fields for a lone `Anything` because of it (a
 forward typed `Anything` while its reply is named, `__tests__/types/value_types.test.js`

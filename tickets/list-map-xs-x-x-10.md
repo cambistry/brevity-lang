@@ -1,14 +1,16 @@
 ---
 created: 2026-11-26
 ---
-# List.map(xs) (x) { x * 10 } - not super pretty
+# Design: always require the lambda arrow; `List.map(xs) (x) { x * 10 }` is not super pretty
 
-Possible solution:
+Today, when filed (2026-11-26): the arrow may be left out, as in the title. Since then,
+`notes/lineal-bodies-2026-12-02.md` makes `(params) { … }` no form.
 
-Always require the lambda arrow. This connects the args to the function body.
+Expect: a possible solution. Always require the lambda arrow. This connects the args to the function
+body.
 
-(args) { body } // out
-(args) -> { body } // correct
+(args) { body } // today; out
+(args) -> { body } // expect
 
 So the title case becomes: List.map(xs) (x) -> x * 10 // or { x * 10 }
 

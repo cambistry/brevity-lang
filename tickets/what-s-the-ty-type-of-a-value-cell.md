@@ -1,9 +1,11 @@
 ---
 created: 2026-11-03
 ---
-# What's the 'ty' type of a value cell?
+# Q: what's the 'ty' type of a value cell?
 
 Assuming that the cell is being exposed by address, rather than by value.
+
+Expect: not decided.
 
 Tempting to just add the asterisk:
 

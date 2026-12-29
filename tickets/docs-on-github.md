@@ -1,6 +1,6 @@
 ---
 created: 2026-10-29
 ---
-# /docs on github
+# /docs should be on GitHub
 
-Want: GH actions compile libraries on deploy.
+Expect: GH actions compile libraries on deploy.

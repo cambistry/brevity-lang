@@ -12,11 +12,11 @@ The user, deciding `run-the-reply-shape-report-s-programs-in-the-suite` (2026-12
 test system is a transitional mechanism, helping get over the large refactor. Take a pass soon to
 remove most of it in favour of targeted tests on the edges subject to regression.
 
-In scope: `__tests__/types/reply_shapes.js` (`READS`, `HARVESTED`, `PROGRAMS`), the suite's matrix
+Today, all in scope: `__tests__/types/reply_shapes.js` (`READS`, `HARVESTED`, `PROGRAMS`), the suite's matrix
 tests (`reply_shape_matrix`, `typing_pass_matrix`, `reply_shape_runs`), and
 `scripts/reply_shape_report.mjs` (`npm run report:shapes`).
 
-Want: each edge the matrix holds, split as the note splits it.
+Expect: each edge the matrix holds, split as the note splits it.
 - The rule it checks (a reply's `ty`, a slot's tag, which shapes are refused) as `front` tests
   against the tree's contract, where `front` doesn't hold it already.
 - How a target renders it as a rendering case, built from source, one per node kind and field

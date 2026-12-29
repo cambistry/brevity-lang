@@ -6,6 +6,8 @@ created: 2026-12-20
 Found probing `rust-a-class-s-cell-with-no-first-value-crashes-codegen` (2026-12-20), on `main`
 (c9632018f) and that branch alike.
 
+Problem: the reply to `peek` differs per target:
+
 ```brevity
 n *Integer
 @peek = { return n }
@@ -13,8 +15,6 @@ n *Integer
 
 The same in a class (`Peek = () -> *{ n *Integer; @get = { return n } }`, read through an
 instance).
-
-Problem:
 
 | target | reply to `peek` |
 |---|---|
@@ -25,7 +25,7 @@ Problem:
 Each tags a value that isn't there `Integer` (notes/every-name-is-typed-2026-12-08.md), and js
 and the others disagree on whether `re` is sent.
 
-Expected: one answer on every target, with a runtime test on each.
+Expect: one answer on every target, with a runtime test on each. Which one is not decided.
 
 Decide: what a cell declared with no first value holds before its first set, given
 notes/nullable-reads-2026-12-04.md: a read typed `Integer?` (replied `re: null, ty: 'Integer?'`,

@@ -8,7 +8,7 @@ notes/map-and-collection-literals-2026-12-26.md, "Keys". After
 
 Today: (once that lands) an address can't be a Map's key.
 
-Want:
+Expect:
 - An address as a key, by its absolute spelling: an actor held by a live handle (JS `_receive`)
   keyed by its address, a function value by its address.
 - A Map sent to another actor, in one `.bv` file too, has its keys re-spelled as any value's

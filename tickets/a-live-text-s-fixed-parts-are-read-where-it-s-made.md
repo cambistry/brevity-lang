@@ -1,12 +1,13 @@
 ---
 created: 2026-12-27
 ---
-# A live text's fixed parts are read where it's made
+# Fix: a live text refuses `#{ }`; its fixed parts should be read where it's made
 
-Follow-up of `a-list-of-elements-should-be-a-template-s-children`. A text-only element's content is
-one Text (notes/element-content-by-type-2026-12-27.md); when it reads a cell with `{{ }}`, the whole
-text is one live hole, rebuilt each time a `{{ }}` read changes. A `#{ }` in it is refused, of a
-local or of a cell:
+Follow-up of `a-list-of-elements-should-be-a-template-s-children`.
+
+Problem: a text-only element's content is one Text (notes/element-content-by-type-2026-12-27.md);
+when it reads a cell with `{{ }}`, the whole text is one live hole, rebuilt each time a `{{ }}` read
+changes. A `#{ }` in it is refused, of a local or of a cell:
 
 ```brevity
 use :style = HTML
@@ -18,10 +19,10 @@ d *Text = "1px"
 `main` compiles it (each piece its own Text node); the branch refuses it ("a live text reads only
 its actor's state"). A regression from `main` until this lands.
 
-Decided (the user, 2026-12-27): `#{ }` is not reactive: it never publishes, so nothing subscribes
-to it. Its parts are resolved to a string where the element is made (`t` and `d` read once, in
-`f`), and the hole follows only its `{{ }}` reads, `c`. A change to `d` doesn't change the text. How
-(a closure's captures, `#<:g:@0:7>`, is one route) is the builder's.
+Expect: it compiles (decided by the user, 2026-12-27). `#{ }` is not reactive: it never publishes,
+so nothing subscribes to it. Its parts are resolved to a string where the element is made (`t` and
+`d` read once, in `f`), and the hole follows only its `{{ }}` reads, `c`. A change to `d` doesn't
+change the text. How (a closure's captures, `#<:g:@0:7>`, is one route) is the builder's.
 
 Done when: a param, a local and a cell each read with `#{ }` in a live `<style>` and a live
 `<textarea>`, run on every target: the text as made, then after a change to the `{{ }}` cell, and

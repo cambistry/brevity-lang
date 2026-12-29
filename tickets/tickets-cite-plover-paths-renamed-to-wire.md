@@ -1,19 +1,21 @@
 ---
 created: 2026-12-24
 ---
-# Tickets cite plover paths renamed to wire
+# Tickets should cite the wire paths that plover paths were renamed to
 
-Follow-up of `rename-plover-to-wire`. That branch renames `plover` to `wire` throughout `main`:
-`plover/` → `wire/`, `plover.mjs` → `wire.mjs`, `npm run plover` / `test:plover` → `wire` /
-`test:wire`, `__tests__/plover/` → `__tests__/wire/`, `src/plover*.js` → `src/wire*.js`,
-`src/codegen/plover_tokens.js` → `src/codegen/wire_tokens.js`, the 20 `notes/plover-*.md` →
-`notes/wire-*.md`, and `docs/PLOVER.md` deleted for `docs/Wire.md`. It leaves the `kanban` branch
-alone, so once it lands, tickets in `.kanban/tickets/` cite paths that no longer exist.
+Follow-up of `rename-plover-to-wire`.
+
+Today: that branch renames `plover` to `wire` throughout `main`: `plover/` → `wire/`, `plover.mjs` →
+`wire.mjs`, `npm run plover` / `test:plover` → `wire` / `test:wire`, `__tests__/plover/` →
+`__tests__/wire/`, `src/plover*.js` → `src/wire*.js`, `src/codegen/plover_tokens.js` →
+`src/codegen/wire_tokens.js`, the 20 `notes/plover-*.md` → `notes/wire-*.md`, and `docs/PLOVER.md`
+deleted for `docs/Wire.md`. It leaves the `kanban` branch alone, so once it lands, tickets in
+`.kanban/tickets/` cite paths that no longer exist.
 
 `tickets-cite-opre-paths-renamed-to-plover` (To Do) is the same work for the rename before; done
 together, an `opre` path goes straight to its `wire` name.
 
-## Want
+## Expect
 
 - Every path, file name, npm script and note name in `.kanban/tickets/` that the rename moved
   cites its new name, as the rename's mapping has it (the landed commit's `git diff --name-status

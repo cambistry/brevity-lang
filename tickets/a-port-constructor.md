@@ -2,9 +2,13 @@
 created: 2026-12-19
 assigned: Chriss-Mac-mini
 ---
-# A port constructor
+# A constructor should be able to return a port
 
 `notes/addresses-are-rooted-at-the-file-2026-12-19.md`, "A port is a boundary", from `inter-actor-piping`.
+
+Today: nothing of it is built.
+
+Expect: a constructor written `-> port *{ … }` makes an instance that is a port to its adopter:
 
 ```brevity
 @Worker = (name Text) -> port *{
@@ -34,6 +38,8 @@ w = Lib.Worker("indexer")
 
 ## Work
 
+Expect:
+
 - `-> port` on a constructor: the provider opts in. `port` is a keyword only right after a
   constructor's `->` (a param named `port` stays, `__tests__/xml/tags.test.js`). The call is
   unchanged; the service doc marks a port constructor.
@@ -60,7 +66,7 @@ w = Lib.Worker("indexer")
   at the adapter, at run time.
 - Ported instances nest: one a ported constructor hosts is under the port, one level at each.
 
-Test (opre, every target): the app above; the callback passed through and mediated
+Tests to write (opre, every target): the app above; the callback passed through and mediated
 (`relay = (msg Text) -> report(msg)`); a port's `use` of a service; a call home; a home name handed out refused at compile time, and one the compiler can't see failing at the adapter; a ported constructor hosting another.
 
 ## Blocked

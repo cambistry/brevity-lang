@@ -3,10 +3,10 @@ created: 2026-11-27
 ---
 # Design: review the temporary actor-pointer form
 
-The pointer form in `notes/actor-pointers-2026-11-27.md` was decided as temporary. Review it once
-it has been used for a while.
+Today: the pointer form in `notes/actor-pointers-2026-11-27.md` was decided as temporary. Review it
+once it has been used for a while.
 
-The decisions to revisit:
+Decide: each decision below, as it stands today, with the question to revisit:
 - **The cell is `*name`, and the actor is the bare name.** This follows the call-site grant
   (`bump!(*n)`). The C dereference first proposed (`*cref.go()` calls, `cref.go()` an error) was set
   aside because `*name` already means the cell. Could the grant take a spelling of its own, so that

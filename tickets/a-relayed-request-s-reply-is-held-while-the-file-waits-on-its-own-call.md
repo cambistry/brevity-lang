@@ -1,10 +1,11 @@
 ---
 created: 2026-12-21
 ---
-# A relayed request's reply is held while the file waits on its own call
+# Fix: a relayed request's reply is held while the file waits on its own call
 
-Found probing `a-sub-to-a-use-name-relays-only-its-first-reply` (2026-12-21). On `main`
-(af01473c2) and that branch alike: erlang and rust; js right.
+Found probing `a-sub-to-a-use-name-relays-only-its-first-reply` (2026-12-21).
+
+Problem: on `main` (af01473c2) and that branch alike, erlang and rust hold the reply; js is right.
 
 ```brevity
 use Svc = "./svc" as { n () -> (Integer) }
@@ -18,9 +19,9 @@ use Svc = "./svc" as { n () -> (Integer) }
                                                 erlang, rust: nothing, while '2' is awaited
 ```
 
-The same for a relayed `$sub`'s (or `$sub.`'s) first reply. A relayed subscription's later
+The same wrong hold for a relayed `$sub`'s (or `$sub.`'s) first reply. A relayed subscription's later
 replies go back as they come on that branch: only the first, which the relay's request awaits,
 is held.
 
-Want: a relayed request's reply goes back as it comes, while the file waits on another, on every
+Expect: a relayed request's reply goes back as it comes, while the file waits on another, on every
 target; a test beside `__tests__/cam/use_names.test.js`.

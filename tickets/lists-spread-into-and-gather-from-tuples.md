@@ -1,12 +1,15 @@
 ---
 created: 2026-12-23
 ---
-# Lists spread into and gather from tuples
+# Lists should spread into and gather from tuples
 
 Umbrella for notes/list-spread-and-gather-2026-12-23.md, to be broken out. Subsumes
 `a-list-spreads-into-tuple-slots` (the List's spread into parens and the non-collection error).
 Each part is decided once in the front end (notes/codegen-decides-nothing-2026-12-22.md), with
 `front` tests of the lowering and runtime tests on js, erlang and rust.
+
+Expect: all of sections 1 to 4. A code comment gives the expected result; `error` marks what should be
+refused.
 
 ## 1. Gathering: a rest typed `List`
 
@@ -65,5 +68,5 @@ Touches the same arity checks as `a-tuple-spreads-into-an-instance-method-s-args
 
 ## Later
 
-Map, when it lands: `...fields Map = tuple` takes the named fields;
+Expect: Map, when it lands: `...fields Map = tuple` takes the named fields;
 `...items List, ...fields Map = tuple` splits a tuple.

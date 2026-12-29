@@ -1,16 +1,17 @@
 ---
 created: 2026-12-22
 ---
-# Tickets cite opre paths renamed to plover
+# Tickets should cite the plover paths that opre paths were renamed to
 
-Follow-up of `rename-opre-host-and-other-opre-references-and-files-to` (review, 2026-12-22). That
-branch renames `opre` to `plover` throughout `main`: `opre/` → `plover/`, `opre.mjs` →
+Follow-up of `rename-opre-host-and-other-opre-references-and-files-to` (review, 2026-12-22).
+
+Today: that branch renames `opre` to `plover` throughout `main`: `opre/` → `plover/`, `opre.mjs` →
 `plover.mjs`, `npm run opre` / `test:opre` → `plover` / `test:plover`, `__tests__/opre/` →
 `__tests__/plover/`, `src/opre.js` → `src/plover.js`, and 21 notes (`notes/opre-*.md` →
 `notes/plover-*.md`). It leaves the `kanban` branch alone, so once it lands, 119 tickets in
 `.kanban/tickets/` cite paths and commands that no longer exist.
 
-## Want
+## Expect
 
 - Every path, file name, npm script and note name in `.kanban/tickets/` that the rename moved
   cites its new name, as the rename's own mapping has it (the branch's `git diff --name-status

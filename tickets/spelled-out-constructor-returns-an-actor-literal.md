@@ -1,15 +1,15 @@
 ---
 created: 2026-11-26
 ---
-# The spelled-out constructor: `(p) -> actor { … }`
+# Add the spelled-out constructor: `(p) -> actor { … }`
 
 Design: `notes/constructor-star-prefix-2026-11-25.md`. Split from `constructor-star-leads`, which made `*(p) { … }` the constructor form.
 
-Want: `(p) -> actor { … }` means what `*(p) { … }` does: a function that builds and returns a new actor on each call. Bound to a name it names a class, as an actor's `new` it attaches to that actor, and as a `^` layer it composes. It types and documents the same as the sugar.
-
 Today: `(p) -> actor { … }` and `(p) { actor { … } }` are parse errors.
 
-Needs:
+Expect: `(p) -> actor { … }` means what `*(p) { … }` does: a function that builds and returns a new actor on each call. Bound to a name it names a class, as an actor's `new` it attaches to that actor, and as a `^` layer it composes. It types and documents the same as the sugar.
+
+Expect, for that:
 
 - an actor literal as a value (after `->`, and as a body's returned value);
 - the literal closing over the call's params, as an instance reads its constructor params;
@@ -17,19 +17,19 @@ Needs:
 
 Open (from the note): is a body that returns an actor literal on only some paths a constructor?
 
-Does this mean:
+Decide: does this mean:
 
 1) *{} should be a synonym for `actor {}`?
 2) we should return to the () -> *{} form?
 3) Is `i actor Integer = 0` a synonym for `i *Integer = 0`?
 
-The distinction between an inline actor and a constructor becomes simply: is it wrapped in a function?
+If so (none of the below is decided), the distinction between an inline actor and a constructor becomes simply: is it wrapped in a function?
 
 x = *{ @y = ... } \ immediate actor
 C = (args) -> *{ ... } \ constructor
 C = {*{ ... }} \ zero-arg constructor
 
-Which means that *{} is no longer shorthand for () -> *{}.
+Which would mean that *{} is no longer shorthand, as it is today, for () -> *{}.
 
 Subclass notation might not change much:
 

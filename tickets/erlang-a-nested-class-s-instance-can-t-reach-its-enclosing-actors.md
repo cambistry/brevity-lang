@@ -1,11 +1,13 @@
 ---
 created: 2026-12-27
 ---
-# Erlang: a nested class's instance can't reach its enclosing actors
+# Fix: Erlang: a nested class's instance can't reach its enclosing actors
 
-Found probing `the-js-codegen-sends-every-call-by-its-to` (2026-12-27); `main` alike. On erlang, an
-instance of a class declared inside a public class's instance, called from the file, replies
-`{ <op>: error }` when it calls or writes out to an actor enclosing it. js answers each.
+Found probing `the-js-codegen-sends-every-call-by-its-to` (2026-12-27); `main` alike.
+
+Problem: on erlang, an instance of a class declared inside a public class's instance, called from
+the file, replies `{ <op>: error }` when it calls or writes out to an actor enclosing it. js answers
+each.
 
 ```brevity
 total *Integer = 0
@@ -34,5 +36,7 @@ helper = (n Integer) -> n + 1
 }
 ```
 
-`w.f()` (the public class's own function) answers on both. Done when each of `In`'s calls, reads
-and writes out answers on erlang as on js, with a runtime test of them on every target.
+`w.f()` (the public class's own function) answers on both.
+
+Expect: each of `In`'s calls, reads and writes out answers on erlang as on js, with a runtime test
+of them on every target.

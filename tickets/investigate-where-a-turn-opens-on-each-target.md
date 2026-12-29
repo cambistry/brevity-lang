@@ -3,10 +3,13 @@ created: 2026-12-05
 ---
 # Investigate: where a turn opens, on each target
 
-Design context: `notes/open-turns-in-practice-2026-12-05.md`. Turns are open (T2) until T3
-(`notes/cells-as-actors-ordering-2026-11-11.md`), and the bv board met at least five bugs from
-messages handled mid-turn. The source shows a wait only at a call to another actor; on js the
-compiled code has waited at more points than that.
+Design context: `notes/open-turns-in-practice-2026-12-05.md`.
+
+Today: turns are open (T2) until T3 (`notes/cells-as-actors-ordering-2026-11-11.md`), and the bv
+board met at least five bugs from messages handled mid-turn. The source shows a wait only at a call
+to another actor; on js the compiled code has waited at more points than that.
+
+Expect: not decided; this ticket only reports.
 
 Find, on js, erlang and rust, every point inside a handler where another message can be handled
 before the handler goes on, and which of them the source shows. Candidates:

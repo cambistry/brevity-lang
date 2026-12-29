@@ -2,9 +2,14 @@
 created: 2026-12-28
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/several-values-take-the-spread-and-the-pipe-spreads-a-tuple
 ---
-# Several values take the spread, and the pipe spreads a tuple
+# Several values should take the spread, and the pipe should spread a tuple
 
-notes/several-values-take-the-spread-2026-12-28.md (the user). Several values are placed in a
+notes/several-values-take-the-spread-2026-12-28.md (the user).
+
+Today (on `main`): `return t`, `return two()` and `f(t)` forward several values with no `...`; `...two()` and
+`f(...t)` are refused.
+
+Expect: several values are placed in a
 reply or a call's args only by `...`; standing alone, a tuple or a call of several values is an
 error. The pipe spreads its left side when it is a tuple, never a value or a term.
 
@@ -27,6 +32,8 @@ Point(x: 1, y: 2) |> describe          \ describe(Point(x: 1, y: 2)): a term pip
 ```
 
 ## Work
+
+Expect:
 
 - Parse `...call()` (a parse error today) and accept `f(...t)` (refused today), in a reply and a
   call's args.

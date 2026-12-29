@@ -1,10 +1,12 @@
 ---
 created: 2026-12-24
 ---
-# A destructure of an `if` checks its typed slots, and takes apart a branch of one value
+# Fix: A destructure of an `if` doesn't check its typed slots, or take apart a branch of one value
 
 From `a-destructure-of-an-if-of-calls-of-several-values-fails-at-run-time`'s review (2026-12-24);
 both on `main` too.
+
+Problem:
 
 ```brevity
 pair = () -> { return 1, 2 }
@@ -24,20 +26,20 @@ one = () -> { return 9 }
 }
 ```
 
-| Op | js | erlang | rust |
-|---|---|---|---|
-| `{ rest: 1 }` | `re: 9` | `re: 9` | `ex: "Arity mismatch: 'x': the destructure got 0 values for 1"` |
-| `{ restValue: 1 }` | `ex: "… got 0 values for 1"` | `ex: error` | `ex: "… got 0 values for 1"` |
-| `{ typed: 1 }` | `re: 4` | `re: 4` | `ex: "as Text: got Integer"` |
+| Op | js | erlang | rust | expect |
+|---|---|---|---|---|
+| `{ rest: 1 }` | `re: 9` | `re: 9` | `ex: "Arity mismatch: 'x': the destructure got 0 values for 1"` | `re: 9` |
+| `{ restValue: 1 }` | `ex: "… got 0 values for 1"` | `ex: error` | `ex: "… got 0 values for 1"` | `re: 5` |
+| `{ typed: 1 }` | `re: 4` | `re: 4` | `ex: "as Text: got Integer"` | refused at compile |
 
 - A rest over a branch of one value: the `if` is marked `tuple` (src/call_types.js
   markTupleIfs, a union with a shape in it), and a branch's one value isn't made a tuple of one
   where it's taken whole. rust's `else one()` and every target's `else 5` drop it.
-- A typed slot no branch holds compiles: `x Text, y Integer = pair()` is refused at compile
+- A typed slot no branch holds compiles: `x Text, y Integer = pair()` is refused at compile, rightly
   (`Cannot bind 'x Text' to 'pair()' — it can return Integer there`), and the `if`'s isn't
   (src/validate.js checkAnnotationCovers reads a call's paths, not the `if`'s branches).
 
-## Want
+## Expect
 
 - `{ rest: 1 }` and `{ restValue: 1 }` reply `9` and `5` on every target: a branch of one value,
   taken whole, is a tuple of that value, decided in the front end.

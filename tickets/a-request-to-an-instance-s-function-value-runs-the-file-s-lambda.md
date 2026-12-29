@@ -2,10 +2,12 @@
 created: 2026-12-20
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 ---
-# A request to an instance's function value runs the file's lambda of that name
+# Fix: a request to an instance's function value runs the file's lambda of that name
 
 Found probing `a-group-s-address-from-outside-is-unhandled` (2026-12-20). On `main` (81e3ba5e3) and
 that branch alike, on js, erlang and rust.
+
+Problem:
 
 ```brevity
 @lam = { g = (k Integer) -> k + 1; return &g }
@@ -27,9 +29,9 @@ The request isn't routed into `b`; the file answers its op by name.
 Related: `a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted` (the address handed out),
 `an-instance-s-function-value-replied-out-of-the-file-is-text-on-erlang-and-rust`.
 
-Want: a request to an instance's function value, at its root path, reaches that function in the
-instance, with a test on every target; one to an address nothing answers is unhandled, never
-another function's.
+Expect: a request to an instance's function value, at its root path, reaches that function in the
+instance (`15` above), with a test on every target; one to an address nothing answers is unhandled,
+never another function's.
 
 ## Blocked
 

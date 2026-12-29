@@ -3,10 +3,12 @@ blocked: design
 created: 2026-12-20
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-class-s-function-giving-a-lambda-to-the-file-s-function-errors-on-js-and-erlang
 ---
-# A class's function giving a lambda to the file's function errors on js and erlang
+# Fix: A class's function giving a lambda to the file's function errors on js and erlang
 
 Found working `rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names`
 (2026-12-20), on `main` (165220cf9); that branch changes only rust.
+
+Problem:
 
 ```brevity
 called = (p (Integer) -> (Boolean), k Integer) -> p(k + 1)
@@ -20,14 +22,14 @@ C = (n Integer) -> *{
 }
 ```
 
-Problem: `{ noCap: 3 }` and `{ cap: 3 }` (through `c.cap()`) reply `ex: error` on js and erlang,
-whether the lambda captures or not. Rust errors on `main` too, for the positional shapes: its own
-call's args pass a lambda by a bare name (`~_lambda_0`). That's fixed by
+`{ noCap: 3 }` and `{ cap: 3 }` (through `c.cap()`) reply `ex: error` on js and erlang, whether the
+lambda captures or not. Rust errors on `main` too, for the positional shapes: its own call's args
+pass a lambda by a bare name (`~_lambda_0`). That's fixed by
 `rust-a-lambda-arg-to-an-inlined-file-function-doesn-t-capture-its-handler-s-names` (in Review),
-with which the class case replies `true` on rust. The class's own lambda, called in place
-(`g = (x Integer) -> x > n`, then `g(n + 1)`), replies `true` on every target.
+with which the class case replies `true` on rust. The class's own lambda, called in place (`g = (x
+Integer) -> x > n`, then `g(n + 1)`), replies `true` on every target.
 
-Expected: `true` on every target, with a runtime test.
+Expect: `true` on every target, with a runtime test.
 
 ## Done
 

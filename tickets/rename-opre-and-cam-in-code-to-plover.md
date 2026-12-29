@@ -3,9 +3,12 @@ created: 2026-12-17
 ---
 # Rename Opre and CAM in code to Plover
 
-From `correct-code-documentation` (accepted 2026-12-17). The prose says Plover (dee92cb5 and that
-ticket); the code still says Opre and CAM. That ticket left these "for the code rename", and none
-was filed. Whether and when to rename is the user's call.
+From `correct-code-documentation` (accepted 2026-12-17).
+
+Today (2026-12-17): the prose says Plover (dee92cb5 and that ticket); the code still says Opre and
+CAM. That ticket left these "for the code rename", and none was filed.
+
+Expect: the code says Plover too. Whether and when to rename is the user's call.
 
 ## In scope (to confirm)
 

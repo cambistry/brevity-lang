@@ -1,12 +1,13 @@
 ---
 created: 2026-12-22
 ---
-# A declared type over an `if` or an instance call replying an actor isn't asked
+# Fix: A declared type over an `if` or an instance call replying an actor isn't asked
 
 Follow-up of `a-function-s-value-that-is-an-actor-typed-text-isn-t-asked`, from its review. That
-branch asks the actor a function's value is when its declared type is another kind, but only for
-a direct function call (`src/as_check.js` `asksActor` matches a `FunctionCallExpr`). Two shapes
-beside it still go out unasked, on `main` and that branch alike:
+branch asks the actor a function's value is when its declared type is another kind, but only for a
+direct function call (`src/as_check.js` `asksActor` matches a `FunctionCallExpr`).
+
+Problem: two shapes beside it still go out unasked, on `main` and that branch alike:
 
 ```brevity
 One = *() -->
@@ -30,6 +31,6 @@ rm = () : Text -> {
 | `viaIf` (and `if (c) "x" else mkOne()`, `false`) | `ex: error` | `ex: error` | `"one/1"` (the address as Text) |
 | `viaInstance` | `ex: error` | `ex: error` | `"one/1"` |
 
-Want: both reply `"one"` on every target, the actor asked (`$as`) wherever a value replying one
+Expect: both reply `"one"` on every target, the actor asked (`$as`) wherever a value replying one
 stands under a declared type of another kind: an `if`'s branch, an instance's or another actor's
 call. A runtime test beside `keywords/self_as.test.js`'s `valueTyped` steps.

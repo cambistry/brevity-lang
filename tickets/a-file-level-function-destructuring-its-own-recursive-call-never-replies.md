@@ -1,7 +1,9 @@
 ---
 created: 2026-12-20
 ---
-# A file-level function destructuring its own recursive call never replies
+# Fix: A file-level function destructuring its own recursive call never replies on erlang and rust
+
+Problem:
 
 ```brevity
 span2 = (k Integer) -> {
@@ -16,6 +18,8 @@ span2 = (k Integer) -> {
 }
 ```
 
-js replies `[1, 10]` for 4. erlang gives no reply, even for `fileSpan(1)`; rust overflows its
-stack at runtime. `main`. The local-function form is
-`a-recursive-local-function-replying-several-values`. Want `[1, 10]` on every target, tested.
+js replies `[1, 10]` for 4, rightly. erlang gives no reply, even for `fileSpan(1)`; rust overflows
+its stack at runtime. `main`. The local-function form is
+`a-recursive-local-function-replying-several-values`.
+
+Expect: `[1, 10]` on every target, tested.

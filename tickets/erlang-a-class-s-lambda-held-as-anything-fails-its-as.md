@@ -1,10 +1,12 @@
 ---
 created: 2026-12-28
 ---
-# Erlang: a class's lambda held as `Anything` fails its `as`
+# Fix: Erlang: a class's lambda held as `Anything` fails its `as`
 
 Found in the third review of `the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag`;
 the same on `main`.
+
+Problem:
 
 ```brevity
 take = (v Anything) -> v
@@ -43,3 +45,5 @@ own path. At file level the same shape replies `5` on erlang, named or positiona
 the `$as` or the callback to that address lands: compare with how a file-level lambda's `$as` is
 answered (`bv_fn_op_`, `bv_rooted_send_`). Bears on
 `the-tree-carries-each-node-s-sending-scope-and-each-actor-s-root-path`.
+
+Expect: each replies `5` on erlang too, as on rust.

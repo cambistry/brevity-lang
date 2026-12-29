@@ -1,10 +1,12 @@
 ---
 created: 2026-12-24
 ---
-# A class calling a writer in its body isn't said to write while constructing
+# Fix: a class calling a writer in its body isn't said to write while constructing
 
 From `a-destructure-of-an-if-of-calls-of-several-values-fails-at-run-time`'s probe (2026-12-24); on
 `main` too.
+
+Problem:
 
 ```brevity
 k *Integer = 0
@@ -23,12 +25,14 @@ Box = () -> *{
 }
 ```
 
-Refused as `'@go!' never writes, so it shouldn't be named with '!'`: `Box`'s body calls the file's
-writer, which writes the file's `k`, yet `Box` isn't said to write while constructing (src/effects.js,
-the constructor's check), so neither is `Box()`. Expected: `Class 'Box' writes (step!(…)) while
-constructing, so it must be named 'Box!'`, and with `Box!`, `@go!` compiles and replies `3`.
+This is refused as `'@go!' never writes, so it shouldn't be named with '!'`: `Box`'s body calls the
+file's writer, which writes the file's `k`, yet `Box` isn't said to write while constructing
+(src/effects.js, the constructor's check), so neither is `Box()`.
 
-## Want
+Expect: `Class 'Box' writes (step!(…)) while constructing, so it must be named 'Box!'`, and with
+`Box!`, `@go!` compiles and replies `3`.
+
+## Expect
 
 - A class body's call of a writer outside it (the file's, another actor's) makes the class a writer
   while constructing, as a cell set past it does; the same through a destructure of an `if` of such

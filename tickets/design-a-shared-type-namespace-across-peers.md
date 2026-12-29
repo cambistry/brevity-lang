@@ -15,7 +15,7 @@ Today: a type's wire identity is its authority, the path where it's defined
 address as it leaves. So two peers running the same code each see the other's type as foreign,
 and a typed bind refuses it.
 
-Decided (the user, 2026-12-07):
+Expect: as decided (the user, 2026-12-07):
 - A type's singleton (its functions, its views) is local. Peers share the shape, which service doc
   notation already expresses, not code.
 - An app asserts an application "global" namespace, a convention among it and its admitted peers,
@@ -25,7 +25,7 @@ Decided (the user, 2026-12-07):
 - Compatible means identical shapes, for now. Peers exchange their namespace's shapes when they
   meet, and a mismatch is refused then, not value by value.
 
-Want, settled:
+Decide:
 - The declaration's spelling.
 - What a refused peer hears, and what its operator sees.
 - The names the host refuses to register.

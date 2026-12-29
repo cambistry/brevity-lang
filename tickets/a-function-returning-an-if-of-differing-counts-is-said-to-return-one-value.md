@@ -1,9 +1,11 @@
 ---
 created: 2026-12-24
 ---
-# A function returning an `if` of differing counts is said to return one value
+# Fix: a function returning an `if` of differing counts is said to return one value
 
 From `a-destructure-of-an-if-of-calls-of-several-values-fails-at-run-time`'s probe (2026-12-24); on `main` too.
+
+Problem:
 
 ```brevity
 pair = () -> { return 1, 2 }
@@ -15,12 +17,13 @@ pt = (m Integer) -> { return if (m == 0) pair() else tri() }
 }
 ```
 
-Refused, rightly, but as `Arity mismatch: 'pt()' returns 1 positional value, and this destructure
-takes 2`: it returns 2 or 3. The returned `if` is lowered (src/validate.js lowerReturnedIfs) after
-the destructure's count is checked, so the check sees one value. The same `if` destructured
-directly (`x, y = if (m == 0) pair() else tri()`) says `returns 3`.
+This is refused, rightly, but with the wrong count: `Arity mismatch: 'pt()' returns 1 positional
+value, and this destructure takes 2`. It returns 2 or 3. The returned `if` is lowered
+(src/validate.js lowerReturnedIfs) after the destructure's count is checked, so the check sees one
+value. The same `if` destructured directly (`x, y = if (m == 0) pair() else tri()`) says `returns
+3`, rightly.
 
-## Want
+## Expect
 
 - The refusal names a count the function returns on one of its paths.
 - A `front` test.

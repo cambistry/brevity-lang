@@ -3,9 +3,13 @@ created: 2026-12-04
 ---
 # Design: where the `&` read-only sigil stands, and where it goes
 
-A survey and a decision, no code. `&` has meanings in the notes, in the compiler and in tickets
+A survey and a decision, no code.
+
+Today: `&` has meanings in the notes, in the compiler and in tickets
 that were settled at different times, and the reactive-reads discussion (2026-12-03/04) raised
-three more uses. Want: one dated note in `notes/` that says what `&` means in each position,
+three more uses.
+
+Expect: one dated note in `notes/` that says what `&` means in each position,
 which of those are built, and which proposals are taken or dropped.
 
 ## What to survey
@@ -22,12 +26,12 @@ which of those are built, and which proposals are taken or dropped.
 
 ## Questions from the reactive-reads discussion
 
-1. **`&` on a read inside braces**, `{ map slugs, (slug) -> &tickets[k].title }`. Inside `{ }`
+1. **`&` on a read inside braces**, `{ map slugs, (slug) -> &tickets[k].title }`. Today, inside `{ }`,
    every read through an address is live already, so the `&` says nothing. Decided for now (the
    user, 2026-12-04): no change from what the compiler does today. Settle here whether it is an
    error as decoration, or allowed.
 2. **A derived read-only cell**, `x &T = { … }`: storage on the actor, kept in step with what
-   its braces read, where `x = { … }` is a function that stores nothing. Proposed by the user;
+   its braces read, where `x = { … }` today is a function that stores nothing. Proposed by the user, not built;
    not ruled in or out.
 3. **A live reference held in a structure**, a list element or a field `&Text`, subscribed while
    it is held. Raised and set aside: a read inside braces going out as `$sub` covers the case it

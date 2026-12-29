@@ -1,11 +1,13 @@
 ---
 created: 2026-12-28
 ---
-# A function giving a tuple is one value or several alike, at file level and as a lambda
+# Fix: a function giving a tuple is several values at file level, and one value as a lambda
 
-From the review of `a-tuple-is-refused-as-a-slot-s-value`. `madeTuple` (src/validate.js) counts a
-call as giving one value, a tuple, when every value its function gives is a tuple written out. It
-reads a lambda's `() -> (3, 4)` so, but not a file-level function's `() -> (1, 2)`:
+From the review of `a-tuple-is-refused-as-a-slot-s-value`.
+
+Problem: `madeTuple` (src/validate.js) counts a call as giving one value, a tuple, when every value
+its function gives is a tuple written out. It reads a lambda's `() -> (3, 4)` so, but not a
+file-level function's `() -> (1, 2)`. The comments say what happens today:
 
 ```brevity
 mk = () -> (1, 2)
@@ -31,6 +33,7 @@ On `main` too (the bind).
 
 ## Work
 
+Expect:
 - One reading for both: a function whose value is a tuple written out gives that one tuple, or
   several values, the same at file level, in a class and as a lambda (notes/tuple-is-no-type-2026-12-23.md,
   notes/tuples-don-t-nest-2026-12-24.md decide which).

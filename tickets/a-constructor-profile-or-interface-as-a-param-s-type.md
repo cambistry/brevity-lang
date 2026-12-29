@@ -1,7 +1,7 @@
 ---
 created: 2026-11-23
 ---
-# A constructor profile or interface as a param's type
+# Decide: a constructor profile or interface as a param's type
 
 Today: a name can be typed with a constructor profile:
 
@@ -21,7 +21,7 @@ Today: a profile has no Opre encoding (notes/opre-type-encoding-2026-11-21.md, "
 - In private code it compiles. The name carries its type as text and has no encoding (`typeEnc` is absent).
 - Two places read that text: `isCtorProfile` in src/actor_values.js (a regex, to see the name holds an actor with a `new`), and the JavaScript codegen, which reads the profile's members to type `n.x()`.
 
-Once the compiler stops reading type text (the "parser produces encoded types" and "code generation reads encoded types" tickets), this form has nothing to read.
+Expect: the compiler stops reading type text (the "parser produces encoded types" and "code generation reads encoded types" tickets), which leaves this form nothing to read. What becomes of the form isn't decided.
 
 Decide: one of:
 

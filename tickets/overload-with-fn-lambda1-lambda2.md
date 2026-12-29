@@ -1,9 +1,9 @@
 ---
 created: 2026-12-01
 ---
-# Overload with []: fn = [lambda1, lambda2]
+# Design: overload with []: fn = [lambda1, lambda2]
 
-The broad idea:
+Expect (the broad idea, not decided):
 
 [] is an untyped (Anything) List literal.
 
@@ -18,10 +18,10 @@ advances to the next ticket in the list. If no function matches, then the entire
 
 Any non-function value is returned immediately.
 
-At the moment, a list may not contain a complex tuple, so only single-value returns are supported.
-That may be worth reconsidering, but might mean that Tuple becomes a full type itself.
+Today: a list may not contain a complex tuple, so only single-value returns are supported. That may
+be worth reconsidering, but might mean that Tuple becomes a full type itself.
 
-Example:
+Expect, for example:
 
 fn = [
   (x Integer) -> "int"
@@ -31,11 +31,11 @@ fn = [
 
 ---
 
-Alternative idea:
+Expect (an alternative idea, not decided):
 
 The collection is a tuple, not a list.
 
-Then the << operator seems to working on a tuple explicitly.
+Then the << operator seems to be working on a tuple explicitly.
 
 fn = (x Integer) -> "int"
 fn << (x Text) -> "string"

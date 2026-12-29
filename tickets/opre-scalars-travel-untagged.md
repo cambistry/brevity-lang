@@ -1,7 +1,7 @@
 ---
 created: 2026-12-09
 ---
-# Opre: scalars travel untagged
+# Opre: scalars should travel untagged
 
 Design: `notes/opre-untagged-scalars-2026-12-09.md` (on `main`, uncommitted when this was filed).
 Related: `lower-scalar-type-to-json-opre-on-the-wire`, `opre-a-one-slot-tuple-should-travel-as-its-value`.
@@ -11,7 +11,7 @@ is malformed (`untyped-messages-are-suspect-2026-11-27.md`).
 
     op: [[123, "x"], "$set"]   ty: [["Integer", "Text"]]
 
-Want: a slot whose type is a JSON scalar (Text, a number, Boolean, null) carries no tag; the
+Expect: a slot whose type is a JSON scalar (Text, a number, Boolean, null) carries no tag; the
 receiver reads the type from the value. A message of scalars only carries no `ty`.
 
     op: [[123, "x"], "$set"]

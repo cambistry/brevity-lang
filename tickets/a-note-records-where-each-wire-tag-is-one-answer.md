@@ -1,11 +1,14 @@
 ---
 created: 2026-12-28
 ---
-# A note records where each wire tag is one answer
+# Record in a note where each wire tag is one answer
 
-Follow-up of `the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag` (accepted 2026-12-28). To
-give the targets one answer, it chose these rules, accepted in review. They live only in that
-ticket's Decisions; design that outlasts a ticket goes in `notes/`.
+Follow-up of `the-lowered-tree-carries-each-arg-s-and-cell-s-wire-tag` (accepted 2026-12-28).
+
+Today: to give the targets one answer, that ticket chose the rules below, accepted in review. They
+live only in that ticket's Decisions; design that outlasts a ticket goes in `notes/`.
+
+Expect: a note in `notes/` records them. The rules, as chosen there:
 
 1. **`$as` of a union** replies its value's tag (`Integer`, holding 1, for `Integer | Decimal`) on
    every target, not the union's text. A negated clause replies the type asked.

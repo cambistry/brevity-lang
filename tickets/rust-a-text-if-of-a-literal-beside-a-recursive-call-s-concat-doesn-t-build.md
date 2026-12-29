@@ -1,9 +1,11 @@
 ---
 created: 2026-12-09
 ---
-# Rust: a Text `if` of a literal beside a recursive call's concat doesn't build
+# Fix: Rust: a Text `if` of a literal beside a recursive call's concat doesn't build
 
 From the review of `rust-a-recursive-local-function-s-destructure-has-no-generation`.
+
+Problem:
 
 ```brevity
 @xs = (n Integer) -> {
@@ -13,7 +15,7 @@ From the review of `rust-a-recursive-local-function-s-destructure-has-no-generat
 }
 ```
 
-Js and erlang reply `"xxx"` for `xs(3)`. Rust fails cargo:
+Js and erlang rightly reply `"xxx"` for `xs(3)`. Rust fails cargo:
 
 - `main` (d051ea69): `mismatched types`, the nested `fn f(k: BigInt) -> String` replying `""`, a
   `&str`.
@@ -22,7 +24,8 @@ Js and erlang reply `"xxx"` for `xs(3)`. Rust fails cargo:
 
 Not checked: whether a function that doesn't call itself fails the same way.
 
-Want: both branches one Rust type. Test: the function above, every target.
+Expect: rust builds it and replies `"xxx"` too, both branches one Rust type. Test: the function
+above, every target.
 
 ## Reply-shape rows
 

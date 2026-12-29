@@ -1,10 +1,12 @@
 ---
 created: 2026-12-24
 ---
-# js: a closure returned by a local function isn't answered when called back
+# Fix: js: a closure returned by a local function isn't answered when called back
 
 From `a-closure-construction-is-one-node`' review (2026-12-24); on `main` too. Erlang and rust
-right since that ticket.
+are right since that ticket.
+
+Problem:
 
 ```brevity
 term H(fn: () -> (Integer))
@@ -26,11 +28,11 @@ lb = L()
 @read = { return la.later(), lb.later() }
 ```
 
-`nest!(1, 0)`, `nest!(2, 1)`, `read`: erlang and rust `re: [3, 6]`. js: `la.later()` posts
-`{ fr: ':~L:1:later', op: '~_lambda_1', to: '~_lambda_1' }` out, and no reply comes. A js entry
-point the construction node misses, as `classFn` was.
+`nest!(1, 0)`, `nest!(2, 1)`, `read`: erlang and rust reply `re: [3, 6]`, which is right. On js
+`la.later()` posts `{ fr: ':~L:1:later', op: '~_lambda_1', to: '~_lambda_1' }` out, and no reply
+comes. A js entry point the construction node misses, as `classFn` was.
 
-## Want
+## Expect
 
 - `read` replies `[3, 6]` on js, and on every target: the construction made in `outer`, reached
   at its own address.

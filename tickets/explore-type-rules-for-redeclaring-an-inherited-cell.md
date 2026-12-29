@@ -1,21 +1,21 @@
 ---
 created: 2026-11-17
 ---
-# Explore: type rules for redeclaring an inherited cell
+# Fix: redeclaring an inherited cell with another type breaks the parent's code; explore the type rules
 
 Background: discussion of 2026-11-16.
 
-Today: a subclass may redeclare a parent's cell, and the redeclaration is late-bound: the parent's own code uses the subclass's cell. The parent's code was type-checked against the parent's declared type, so a redeclaration that changes the type can break code the subclass's author never wrote:
+Problem: a subclass may redeclare a parent's cell, and the redeclaration is late-bound: the parent's own code uses the subclass's cell. The parent's code was type-checked against the parent's declared type, so a redeclaration that changes the type can break code the subclass's author never wrote:
 
 ```
 T = *{
   total *Integer = 0
   @bump! = { total <- total + 1 }
 }
-U = T ++ *{ total *Text = "x" }      // T's @bump!, run for U, does Text + 1
+U = T ++ *{ total *Text = "x" }      // today: T's @bump!, run for U, does Text + 1
 ```
 
-Narrowing is the subtle case:
+Problem, the subtle case: narrowing.
 
 ```
 T = *{ total *Integer | Text = 0 }
@@ -24,7 +24,7 @@ U = T ++ *{ total *Integer = 0 }
 
 T's reads are safe (they expect Integer | Text and get Integer), but T's code may write "x" into a cell that can't hold it. A `*` cell is both read and written, so it is invariant. This is the classic variance problem: Eiffel's covariant field redefinition gave runtime "catcalls", and Java's covariant arrays fail with ArrayStoreException.
 
-Proposed direction (to evaluate, not decided)
+Expect: not decided. Proposed direction, to evaluate:
 
 - A `*` cell's redeclaration keeps the parent's type exactly.
 - A constant (non-`*`) may narrow, since the parent's code only reads it.

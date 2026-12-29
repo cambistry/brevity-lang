@@ -10,5 +10,7 @@ don't: `xs List[Decimal] = [1, 2]` is "Cannot bind 'xs List[Decimal]' to a value
 List[Integer]", and a param typed `List[Decimal]` given `[1, 2]` is refused the same way (it
 compiled before the list literal's type was known to the param check).
 
+Expect: not decided.
+
 Decide: whether a list literal's elements are literals too, so `[1, 2]` fits `List[Decimal]`
 (and `List[Float]`) as `1` fits `Decimal`.

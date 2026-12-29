@@ -1,9 +1,9 @@
 ---
 created: 2026-12-01
 ---
-# use `remotes` to inject a service rather than inline coercion
+# Use `remotes` to inject a service rather than inline coercion
 
-We should prefer this form throughout the test suite, unless specifically testing coercion.
+Expect: tests take this form throughout the test suite, unless specifically testing coercion.
 
 // A lambda calls an imported function as the function around it does: a request to
 // the service, sent from the lambda's own address.

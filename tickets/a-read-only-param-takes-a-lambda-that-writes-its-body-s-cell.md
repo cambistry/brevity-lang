@@ -1,9 +1,13 @@
 ---
 created: 2026-12-21
 ---
-# A read-only param takes a lambda that writes its body's cell
+# Fix: a read-only param takes a lambda that writes its body's cell
 
 Follow-up of `a-body-s-cell-written-by-a-function-it-passes-fails-on-erlang-and-rust`.
+
+Expect: a read-only `->` param refuses a lambda that writes its body's cell: a compile error, as
+`look(&g!)` gets ("'look' takes a read-only function here, but … writes"), on every target, tested;
+and the rule in a note.
 
 Decided (2026-12-21, with the user): a function that writes a cell not its own writes, its
 enclosing body's cell included: nothing in a function's type can say a write lands only in the
@@ -14,6 +18,8 @@ answer.
 
 The body's own write is unchanged: `m <- 1` on its own cell, directly or through a local `g!()`
 it calls, doesn't make the body a writer. Only a call of a writer (`fire!(…)`) does.
+
+Problem:
 
 ```brevity
 look = (f () -> (Integer)) : Integer -> { return f() }
@@ -29,6 +35,4 @@ look = (f () -> (Integer)) : Integer -> { return f() }
 ```
 
 compiles on every target on that ticket's branch (js and erlang reply 2): `checkReadOnlySlots` in
-src/effects.js catches only `scope.write`, and the new `writesCell` path passes it by. Want: a
-compile error, as `look(&g!)` gets ("'look' takes a read-only function here, but … writes"), on
-every target, tested; and the rule in a note.
+src/effects.js catches only `scope.write`, and the new `writesCell` path passes it by.

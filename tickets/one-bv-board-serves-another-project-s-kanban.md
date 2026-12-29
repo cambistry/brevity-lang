@@ -1,9 +1,11 @@
 ---
 created: 2026-12-03
 ---
-# One bv board serves another project's .kanban
+# Design: one bv board should be able to serve another project's .kanban
 
-Design and investigation. How one build of the bv board, the one in this repo, can be started against another project's `.kanban` (kulakanban's first), so that project holds only its data and not its own copy of `kanban/`.
+Design and investigation.
+
+Expect: one build of the bv board, the one in this repo, can be started against another project's `.kanban` (kulakanban's first), so that project holds only its data and not its own copy of `kanban/`. How isn't decided.
 
 ## Today
 - `~/code/kulakanban` runs a copy of `kanban/` on this checkout's `opre`, reached by a relative path. Board fixes land here and then have to be copied there.
@@ -25,7 +27,7 @@ Design and investigation. How one build of the bv board, the one in this repo, c
 - **What belongs to the board's code and what to the project.** `columns`, `.scratch` (the editor's drafts, the fault log), the station name, and `land.mjs`'s test command: per project or shared?
 - **The scripts.** `claim.mjs`, `land.mjs`, `setup.mjs`, `station.mjs`: all take the repo from the folder they're run in? `land.mjs` also lands onto `main` and tests with this repo's suite. Is that only for this repo, or does another project need a landing too?
 - **Builds.** `.opre-build` sits beside the source, so both instances would share it. Is that safe with two hosts at once (writes, watching)? Is it still right if the two projects ever pin different board versions?
-- **Version coupling.** If kulakanban runs this checkout's live board, a board change here goes to it at once, broken ones included. Is that what we want, or should it follow a pinned version, e.g. `main` only?
+- **Version coupling.** If kulakanban runs this checkout's live board, a board change here goes to it at once, broken ones included. Is that right, or should it follow a pinned version, e.g. `main` only?
 - **Is this repo still where the board lives?** It's here because opre and Brevity are built here. Does serving a second project change that, now or later?
 - **How kulakanban moves over** from its copy, and what it keeps (its `.kanban`, its `columns`).
 

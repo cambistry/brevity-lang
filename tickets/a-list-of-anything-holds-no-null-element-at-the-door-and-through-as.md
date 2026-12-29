@@ -1,13 +1,13 @@
 ---
 created: 2026-12-26
 ---
-# A `List[Anything]` should hold no null element, at the door and through `as`, on every target alike
+# Fix: a `List[Anything]` should hold no null element, at the door and through `as`, on every target alike
 
 Follow-up of `anything-excludes-null-and-anything-admits-it` (its review, 2026-12-26).
 notes/map-and-collection-literals-2026-12-26.md: `Anything` excludes null; a bare `List` is
 `List[Anything?]`.
 
-Run on that branch, given `[1, null]` tagged `['%t', 'List', ['Integer', 'null']]`:
+Problem: run on that branch, given `[1, null]` tagged `['%t', 'List', ['Integer', 'null']]`:
 
 ```brevity
 @anyParam = (xs List[Anything]) -> List.size(xs)
@@ -22,12 +22,13 @@ end @asAny
 | `anyParam` | `re: 2` | `ex: unhandled` | `re: 2` |
 | `asAny` | `re: { v: 2 }` | `re: { v: 2 }` | `re: { v: 2 }` |
 
-Erlang's tag matcher matches each element against `Anything`, and refuses the null; js and rust
-skip a List of any element at the door (rust's handlers filter every `ofAnything` type out of the
-checked params). `as List[Anything]`'s descriptor gives no element check (`asDescriptor`, `l:
-null` for `ofAnything`), so the null passes on all three.
+Every `2` is wrong; erlang's `unhandled` is right. Erlang's tag matcher matches each element against
+`Anything`, and refuses the null; js and rust skip a List of any element at the door (rust's
+handlers filter every `ofAnything` type out of the checked params). `as List[Anything]`'s descriptor
+gives no element check (`asDescriptor`, `l: null` for `ofAnything`), so the null passes on all
+three.
 
-Want:
+Expect:
 - A `List[Anything]` param refuses a List holding null as it arrives, on every target; a bare
   `List` (`List[Anything?]`) takes it.
 - `xs as List[Anything]` fails on a null element as it runs, on every target.

@@ -1,14 +1,13 @@
 ---
 created: 2026-12-08
 ---
-# Merge trouble isn't "blocked": the board shows it, the scripts resolve it
+# Fix: merge trouble is flagged "blocked"; the board should show it, the scripts resolve it
 
-"Blocked" means waiting on the user's decision or on another ticket's design, nothing else (the
-user, 2026-12-08). Three finished tickets sat flagged blocked a morning because `main` couldn't
-catch up past an uncommitted note edit in the main checkout: hidden as needing the user, when
-nothing did.
+Problem: three finished tickets sat flagged blocked a morning because `main` couldn't catch up past
+an uncommitted note edit in the main checkout: hidden as needing the user, when nothing did.
 
-Want:
+Expect: "blocked" means waiting on the user's decision or on another ticket's design, nothing else
+(the user, 2026-12-08). So:
 
 **Board** (`kanban/bv`)
 - A ticket's branch state is computed from git, never a flag: behind `main`, conflicts with
@@ -27,5 +26,5 @@ Want:
   the one question, said in chat.
 - A red run after a rebase: the same, fixed in the worktree and run again before a stop.
 
-Tests: the board's, for the computed states; the scripts', for a rebase onto `origin/main` past
-a dirty main checkout, and a conflict handed to resolution.
+Expect, tests: the board's, for the computed states; the scripts', for a rebase onto `origin/main`
+past a dirty main checkout, and a conflict handed to resolution.

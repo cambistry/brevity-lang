@@ -1,11 +1,12 @@
 ---
 created: 2026-12-28
 ---
-# JS: a lambda's launch of an own silent function never runs
+# Fix: JS: a lambda's launch of an own silent function never runs
 
 Found probing `a-body-s-trailing-statement-as-its-value-is-decided-once`; the same on `main`.
-A local silent lambda whose body launches one of the actor's own silent functions runs on Erlang and
-not on JS:
+
+Problem: a local silent lambda whose body launches one of the actor's own silent functions runs on
+Erlang and not on JS:
 
 ```brevity
 n *Integer = 0
@@ -21,9 +22,13 @@ g. = { n <- n + 1 }
 the cell directly (`q. = () -> { n <- n + 10 }`) bumps it on both. So the launch inside the lambda
 (`LaunchStatement` of `g.`) is what JS drops. Rust not probed.
 
+Expect: the launch runs on JS as on Erlang, here and in an `over`'s lambda (below).
+
 ## Also in an `over`'s lambda (2026-12-28)
 
-Found again probing `a-body-s-trailing-statement-as-its-value-is-decided-once`:
+Found again probing `a-body-s-trailing-statement-as-its-value-is-decided-once`.
+
+Problem:
 
 ```brevity
 n *Integer = 0

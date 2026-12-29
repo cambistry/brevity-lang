@@ -6,6 +6,8 @@ created: 2026-12-08
 From the design talk of 2026-12-08 that settled `term` (`rename-type-to-value`). A design ticket:
 its output is a note and the tickets that follow, no code.
 
+Expect: a `global` modifier on a term's declaration, its details to design:
+
 ```brevity
 term Point(x Integer, y Integer)        \ scoped to the file that declares it
 global term Lines(Text)                 \ hoisted: "we all agree on this terminology"

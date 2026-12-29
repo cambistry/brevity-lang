@@ -1,9 +1,11 @@
 ---
 created: 2026-12-09
 ---
-# Rust: a writer lambda ending in a statement `if` is refused
+# Fix: Rust refuses a writer lambda ending in a statement `if`
 
 From the review of `rust-a-recursive-local-function-s-destructure-has-no-generation`.
+
+Problem:
 
 ```brevity
 total *Integer = 0
@@ -22,5 +24,5 @@ Rust refuses it at compile: "An if block can't hold a Return statement". Js and 
 on `main` (d051ea69) the recursive form is refused earlier ("a 'SetStatement' in recursive
 function 'f!' has no generation").
 
-Want: a local writer whose last statement is a statement `if` compiles on rust and runs as on js.
+Expect: a local writer whose last statement is a statement `if` compiles on rust and runs as on js.
 Tests: both forms, every target.

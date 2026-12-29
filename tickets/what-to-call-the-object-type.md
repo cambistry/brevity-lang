@@ -1,16 +1,18 @@
 ---
 created: 2026-12-06
 ---
-# What to call the Object type, or whether to have one
+# Decide: what to call the Object type, or whether to have one
 
-The user (2026-12-06): "Object" misleads. In Brevity, actors and classes are the object model,
+Expect: it's called Tuple, as decided below.
+
+Today (2026-12-06, the user): "Object" misleads. In Brevity, actors and classes are the object model,
 in the OOP sense; "object" here means JavaScript's. It was called Structure first, and took
 "Object" because the word was free. What it is: a parameter list, an argument list, the
 abstraction that carries data through a pipeline, into a function or back from one. It deserves a
 word people can think with, not only "how the syntax works": its mechanics are specific and
 understandable.
 
-Facts (`notes/object-model-2026-12-02.md`): positionals, then named fields; the shape of every
+Today's facts (`notes/object-model-2026-12-02.md`): positionals, then named fields; the shape of every
 call's args, every reply, a destructure's source, a declared type's stored fields. A known shape
 needs no name (`(x, y)`, `(Text, n: Integer)`). The name is needed only where the shape is open:
 a param or cell of any shape (`o Object`), a `...` into an unknown shape, a computed `put`. The

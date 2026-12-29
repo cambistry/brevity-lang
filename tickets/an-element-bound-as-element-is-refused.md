@@ -22,5 +22,5 @@ go!("a")
 `No matching 'as' clause in service 'li' for type 'Element'`. (`c HTML::Element = …` is refused at
 compile time: "'HTML::Element' names a class, and '::' is for types — annotate it 'c Element'".)
 
-Expected: an `li` is an `Element` (src/codegen/browser/dom_documents.js, `:li` extends it): the
-bind holds it, and `list.append!(c)` appends it. A dom test (`__tests__/html/`).
+Expect: an `li` is an `Element` (src/codegen/browser/dom_documents.js, `:li` extends it): the bind
+holds it, and `list.append!(c)` appends it. A dom test (`__tests__/html/`).

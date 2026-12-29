@@ -7,6 +7,8 @@ The user, 2026-12-16, doubtful of `o.a` on a tuple, and of `p.x` on a term ("tho
 lies madness"). A design question: whether a tuple's (or a term's) value is read by a dot, or only
 by a destructure.
 
+Expect: no accessor on a tuple, the plan of 2026-12-24 (last section). A term's `p.x` isn't decided.
+
 ## Today
 
 Both work on `main`. A tuple (`__tests__/core_types/tuple_parens.test.js`, `@read`):
@@ -29,14 +31,14 @@ without revoking it.
 - **A term is a tuple with a name and constraints:** refusing `x.a` on a tuple while `p.x` works on
   a term makes the same read depend on whether the shape is named.
 
-## Compilation
+## Compilation, if the dot stays
 
-- **A known shape compiles `x.a` to a fixed slot,** as `:a = x` does: every name is typed
+- **A known shape can compile `x.a` to a fixed slot,** as `:a = x` does: every name is typed
   (`every-name-is-typed-2026-12-08.md`), so `x = (a: 1, b: 2)` has a known shape and no lookup is
   needed. A raw shape can no longer type a name or a union member
   (`a-tuple-shape-types-only-a-function-2026-12-16.md`), which removes the shape unions.
-- **A field the shape lacks** is then a compile error, not `null` (the 12-02 rule assumed an open
-  shape).
+- **A field the shape lacks** would then be a compile error, not `null` (the 12-02 rule assumed an
+  open shape).
 - **What fights slot reduction is computed keys** (`Object.get(o, k)`), not the dot:
   `retire-the-object-namespace-s-remnants`.
 - Through `Anything`, a field read needs `as` first, which names a type.
@@ -53,13 +55,13 @@ Settle in a dated note; a build ticket follows.
 
 ## The user, 2026-12-24 (review of `an-untyped-rest-param-is-refused`)
 
-The plan: no accessors on tuples, square brackets included (`t.k`, `t[0]`, `t["k"]`). Destructure
-only.
+Expect: (the plan) no accessors on tuples, square brackets included (`t.k`, `t[0]`, `t["k"]`).
+Destructure only.
 
 What the removal takes with it:
 - typing of `t["k"]` (src/typing.js, IndexExpr; that branch);
 - rust's bind of `t[0]` / `t["k"]` as a Value (src/codegen/rust/statements.js);
 - `structure`'s `x Text = args[1]`.
 
-An index read escapes the typed-bind check: `x Text = t[0]` compiles, and js and erlang reply
-`re: 1, ty: 'Text'`. Removing the read closes it.
+Problem, today: an index read escapes the typed-bind check: `x Text = t[0]` compiles, and js and
+erlang reply `re: 1, ty: 'Text'`. Removing the read closes it.

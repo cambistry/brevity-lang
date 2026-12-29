@@ -2,9 +2,11 @@
 created: 2026-12-09
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-lambda-passed-as-an-arg-is-not-checked-against-its-param
 ---
-# A lambda passed as an arg isn't checked against its param
+# Fix: a lambda passed as an arg isn't checked against its param
 
 Found working `the-reply-shape-matrix-builds-through-each-target-s-compiler` (2026-12-09).
+
+Problem:
 
 ```brevity
 @g = (f () -> (Integer)) -> { return f() }
@@ -15,8 +17,10 @@ compiles on `main`: a lambda of one param where one of none is wanted. A call's 
 (`checkClauseTypes`, src/validate.js) types an arg by `inferExpressionTypeEnc`, which gives a
 `Function` node no type, so the check skips it. (Unbraced, `() -> 1` was typed as its body's value,
 `Integer`, and refused for the wrong reason; that ticket's branch reads the arg as the lambda it is,
-so both forms are skipped alike.) Want: a lambda written as an arg is typed as the function it is
-(its params', and its reply's where known) and checked like any arg.
+so both forms are skipped alike.)
+
+Expect: a lambda written as an arg is typed as the function it is (its params', and its reply's
+where known) and checked like any arg; the call above is refused.
 
 ## Done
 
@@ -71,6 +75,8 @@ refused.**
 @g2 = (f (Integer) -> (Integer)) -> { return f(2) }
 @r2 = { return @g2((...xs) -> 1) }
 ```
+
+Expect: `1` for both, as on `main`. The branch's refusal is the problem:
 
 | | `main` | branch |
 |---|---|---|

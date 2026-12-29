@@ -1,7 +1,9 @@
 ---
 created: 2026-12-09
 ---
-# global terms
+# Add global terms
+
+Expect:
 
 global term Point(Integer, Integer) {
   @product = Point(x, y) -> x * y

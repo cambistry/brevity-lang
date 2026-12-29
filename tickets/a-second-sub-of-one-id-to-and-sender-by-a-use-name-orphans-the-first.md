@@ -1,10 +1,11 @@
 ---
 created: 2026-12-21
 ---
-# A second `$sub` of one id, `to` and sender by a `use` name orphans the first
+# Fix: a second `$sub` of one id, `to` and sender by a `use` name orphans the first
 
-Follow-up of `a-sub-to-a-use-name-relays-only-its-first-reply` (its review, 2026-12-21). On that
-branch, every target:
+Follow-up of `a-sub-to-a-use-name-relays-only-its-first-reply` (its review, 2026-12-21).
+
+Problem: on that branch, every target:
 
 ```
 { id: 'a', op: '$sub', to: ':Svc:n', fr: 'c' }   out as id '1'
@@ -15,6 +16,8 @@ branch, every target:
 
 The relay keeps its open subscriptions by caller, id and `to`; the second overwrites the first's
 key, and the first relays on with no key to end it.
+
+Expect: no relay is left that nothing can end. How a repeated `$sub` is answered is not decided.
 
 Decide: a second `$sub` of the same id, `to` and sender closes the earlier relay (its `$unsub`
 sent, it forgotten), is refused, or both stay open and one `$unsub` ends both. It's the wire's

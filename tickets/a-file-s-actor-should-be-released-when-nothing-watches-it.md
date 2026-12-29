@@ -18,9 +18,9 @@ opre's File keeps a representative per path for as long as the host runs (`opre/
 There is no unsubscribe, so a file once watched is watched for good. A Dir's representatives
 (`opre/dir.mjs`) are kept the same way.
 
-## Want
+## Expect
 
-Two levels, the first needing only `$unsub`:
+Two levels of release, the first needing only `$unsub`:
 
 1. **Nothing watches it: it lets go of what it holds.** At its last `$unsub` a representative
    closes its watcher and drops its text. It keeps its id and its path, so a message to its

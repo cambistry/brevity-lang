@@ -1,10 +1,12 @@
 ---
 created: 2026-12-18
 ---
-# A lambda replying its rest param whole is tested
+# Fix: Erlang: a lambda replying its rest param whole doesn't build, and no target tests it
 
-Follow-up of `rust-a-lambda-s-own-rest-param-doesn-t-build` (accepted 2026-12-18): its "Also
-wanted" works on its branch but has no test. Test-only.
+Follow-up of `rust-a-lambda-s-own-rest-param-doesn-t-build` (accepted 2026-12-18): its "Also wanted"
+works on its branch but has no test. Filed as test-only; erlang was then seen to fail (below).
+
+Problem:
 
 ```brevity
 @lam = {
@@ -17,10 +19,11 @@ wanted" works on its branch but has no test. Test-only.
 }
 ```
 
-Probed on that branch's rust: `re: [3, 'q'], ty: ['Integer', 'Text']` and `re: [4, 'r'], ty:
-['Integer', 'Text']`. `main` (2bfac507) replies `re: 3, ty: []` and `re: 4, ty: 'Integer'` on rust.
+Probed on that branch's rust, right: `re: [3, 'q'], ty: ['Integer', 'Text']` and `re: [4, 'r'], ty:
+['Integer', 'Text']`. `main` (2bfac507) wrongly replies `re: 3, ty: []` and `re: 4, ty: 'Integer'`
+on rust.
 
-## Want
+## Expect
 
 - Runtime tests for both, every target, beside `functions/rest_param_whole.test.js`'s (after
   `a-rest-param-replied-whole` and `rust-a-lambda-s-own-rest-param-doesn-t-build` land).

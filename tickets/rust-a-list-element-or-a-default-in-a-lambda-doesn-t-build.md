@@ -2,9 +2,11 @@
 created: 2026-12-18
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build
 ---
-# Rust: a List's element or a default, in a lambda, doesn't build
+# Fix: Rust: a List's element or a default, in a lambda, doesn't build
 
 Found working `a-call-of-a-function-taken-from-a-list-has-no-type`; the same on `main` (2bfac507).
+
+Problem:
 
 ```brevity
 @lam = (n Integer) -> {
@@ -20,7 +22,7 @@ Found working `a-call-of-a-function-taken-from-a-list-has-no-type`; the same on 
 the inlined lambda's `??`: `List.at` gives a `Value`, its default a `BigInt`. The same in a
 handler builds and replies (`functions/function_from_list.test.js`, "an untyped List's element").
 
-Want: it builds and replies `5` on rust, with a runtime test on every target.
+Expect: it builds and replies `5` on rust, with a runtime test on every target.
 
 ## Done
 

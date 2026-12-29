@@ -3,10 +3,12 @@ created: 2026-12-18
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/closures-from-one-site-share-their-captures
 blocked: design
 ---
-# Closures from one site share their captures
+# Fix: closures from one site share their captures
 
 Found discussing `an-overload-that-reads-its-function-s-names-is-no-value` (2026-12-18). On
 `main` (2bfac507), js, erlang and rust alike.
+
+Problem:
 
 ```brevity
 term H(fn: () -> (Integer))
@@ -32,7 +34,7 @@ construction overwrites. The layout is `notes/session-2026-03-20.md`'s ("capture
 in `self.state` under deterministic keys"), chosen so actor state serializes; that closures share
 their captures follows from it and no note decides it.
 
-Want: each construction a closure of its own, its captures its own, on every target; a runtime
+Expect: each construction is a closure of its own, its captures its own, on every target; a runtime
 test (the shape above: `callA` `1` after both constructions).
 
 ## Decision
@@ -87,12 +89,12 @@ Run on js, erlang and rust. `main` is origin/main 165220cf9.
 | shape | main js / erlang | main rust | branch js / erlang / rust |
 |---|---|---|---|
 | a named local function, kept by `la`, then the site makes another for `lb` (the ticket's) | `callA` `2` | `2` | `1`, `callB` `2` |
-| an inline lambda, given to an instance bound by an `if` | `callA` `40` (for `30`) | `ex: error` | `105`, `106` |
+| an inline lambda, given to an instance bound by an `if` | `callA` `40` (expect `30`) | `ex: error` | `105`, `106` |
 | an inline lambda in a private function, given each instance | not run | not run | `30`, `40` |
 | no capture, a lambda given to an instance held in a param or bound by an `if` | right | `ex: error` | right |
 | a closure made in an instance (`M`), kept by the file's `la` | not run | not run | js `ex: error` (`a-class-s-function-value-…-doesn-t-hold-errors`'s case, in Review); erlang, rust right |
 | replied out (`@out`), twice, each address called back from outside | not run | not run | `11`, `12` |
-| an overload that captures, kept by `la` then `lb` | not run | not run | `21` for `11`, every target: filed |
+| an overload that captures, kept by `la` then `lb` | not run | not run | `21`, expect `11`, every target: filed |
 | `closure_address`, `closure_captures`, `closure_subscribe_interop`, `lambda_captures_per_call`, `lambda_value` | | | pass, every target |
 
 Not probed: a closure that captures, subscribed to (`$sub` at its address).
@@ -195,9 +197,9 @@ makes instead of emitting (the retrospective of 2026-12-22: decision 6 of
 The branch decides the same things at compile time three times, once per codegen: which sites
 capture, a construction's address with its id, which captures each construction keeps (js
 `#_capNew`/`_bv_arm`/`_bv_cap_key`, erlang `bv_cap_new_`/`bv_cap_arm_`/`bv_cap_site_`, rust
-`bv_cap_new`/`bv_cap_arm`/`bv_made_arm`), and the js copy misses one of js's entry points: a
-closure an instance hands to another actor, called by its root path, reads the last construction's
-captures (js `7, 7` for `6, 7`; erlang and rust right):
+`bv_cap_new`/`bv_cap_arm`/`bv_made_arm`), and the js copy misses one of js's entry points: a closure
+an instance hands to another actor, called by its root path, reads the last construction's captures
+(js replies `7, 7`; expect `6, 7`, as erlang and rust do):
 
 ```brevity
 K = () -> *{

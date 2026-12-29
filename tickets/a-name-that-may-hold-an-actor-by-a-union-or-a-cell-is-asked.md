@@ -1,16 +1,20 @@
 ---
 created: 2026-12-24
 ---
-# A name that may hold an actor, by a union or a cell, is asked
+# Fix: a name that may hold an actor, by a union or a cell, isn't asked
 
-Follow-up of `a-typed-bind-of-a-held-actor-is-lowered-once`. `as_check`'s `holderOf` asks the
-actor for `n T = c` when `c`'s type is an actor's ('actor'), and asks-or-checks when it's
-`Anything` and `c` a local ('either'). Two holders it leaves a value, as main does:
+Follow-up of `a-typed-bind-of-a-held-actor-is-lowered-once`.
+
+Problem: `as_check`'s `holderOf` asks the actor for `n T = c` when `c`'s type is an actor's
+('actor'), and asks-or-checks when it's `Anything` and `c` a local ('either'). Two holders it leaves
+a value, as main does:
 
 - `c` typed a union with an actor member (`o One | null = …`, `w Integer = o`): neither asked nor
   checked by `holderOf`; it falls to the value path.
 - a cell typed `Anything` holding an actor (`c *Anything`, `w Integer = c`): 'either' is given to a
   local only, since rust's `rustAskAs` reaches the value by its local's name.
+
+Expect: each is asked when the value is an actor at run time, else checked, on every target.
 
 ## Work
 

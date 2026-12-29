@@ -20,7 +20,7 @@ Today (probed 2026-11-28, js):
   errors ("Got 1 positional").
 - There's no spread at a call site: `f(...o)` is a parse error.
 
-Want: a way for a function's params to take some of the fields of an Object it is given.
+Expect: a way for a function's params to take some of the fields of an Object it is given.
 
 Decide:
 - The spelling. `(x Integer, y Integer)` already means two params, so taking one value apart

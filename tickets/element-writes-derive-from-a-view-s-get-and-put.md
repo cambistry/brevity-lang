@@ -6,6 +6,14 @@ created: 2026-11-27
 Design: `notes/type-views-get-and-put-2026-11-28.md`, "On a cell". Depends on
 `a-set-clause-gives-a-type-s-view-a-put`.
 
+Today: `<-` on a dotted name is only the `set` view itself (the ticket before this), or a field
+through a view (Status, below).
+
+Expect: a view with a `set` whose get is List- or Map-shaped, or a type with fields, gives writes
+to its elements and fields with nothing more declared: get, change the one element, put, write
+the cell. A put that fails fails the whole write. No `set` on the view is a compile error.
+`as` stays read-only: `ls[1] <- …` through `as List[Text]` is not a form. Every target.
+
 ```brevity
 type Lines(Text) {
   lines = (ls Lines) -> List[Text]
@@ -22,13 +30,6 @@ ls.lines[1] <- "x"                    // get, replace one, put, write
 ls.lines[1] <- "p\nq"                 // fails: the put fails
 md.front_matter.status <- "done"
 ```
-
-Today: `<-` on a dotted name is only the `set` view itself (the ticket before this).
-
-Want: a view with a `set` whose get is List- or Map-shaped, or a type with fields, gives writes
-to its elements and fields with nothing more declared: get, change the one element, put, write
-the cell. A put that fails fails the whole write. No `set` on the view is a compile error.
-`as` stays read-only: `ls[1] <- …` through `as List[Text]` is not a form. Every target.
 
 Related: `investigate-dot-chains-on-a-cell-derive-a-live-cell` asks what `<-` on a dot chain
 means in general.

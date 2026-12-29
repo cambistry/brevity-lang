@@ -2,9 +2,13 @@
 created: 2026-12-17
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-split-declaration-skips-its-type-and-order-checks
 ---
-# A split declaration skips its type and order checks
+# Fix: a split declaration skips its type and order checks
 
-A local can be declared without a value and assigned later (`x Integer`, then `x = 42`; `operators/assignment.test.js`, shown in `__tests__/values/index.md` and `__tests__/operators/index.md`). The compiler checks neither the type nor the order. On the js runner:
+A local can be declared without a value and assigned later (`x Integer`, then `x = 42`;
+`operators/assignment.test.js`, shown in `__tests__/values/index.md` and
+`__tests__/operators/index.md`).
+
+Problem: the compiler checks neither the type nor the order. On the js runner:
 
 | Case | Today |
 |---|---|
@@ -16,7 +20,8 @@ A local can be declared without a value and assigned later (`x Integer`, then `x
 | assigned in an `if` (one branch or both) | refused: "Cannot re-bind 'x' inside an if block" |
 | declare then assign at file level | refused: "Conflicting type declarations for 'x': 'Integer' vs 'Anything'" |
 
-The sharpest case: `p Point = (x: 1, y: 2)` is refused (a tuple isn't a `Point`), but split, it compiles and `p.x` replies with no `re`:
+Problem, the sharpest case: `p Point = (x: 1, y: 2)` is rightly refused (a tuple isn't a `Point`),
+but split, it compiles and `p.x` replies with no `re`:
 
 ```brevity
 term Point(x: Integer, y: Integer)
@@ -27,12 +32,14 @@ term Point(x: Integer, y: Integer)
 }
 ```
 
-Wanted, so the docs can say it plainly:
+Expect, so the docs can say it plainly:
 
 - an assignment to a declared name is checked against its type, as the one-line form is
 - a read before the name is assigned on every path is a compile error
-- a declared name is assigned once
-- decide: assignment in both branches of an `if` (likely yes), and the file-level form
+- a declared name is assigned once (superseded 2026-12-18, below: a later assignment is a rebind,
+  held to the declared type, so "the second wins" above is right)
+
+Decide (decided below): assignment in both branches of an `if` (likely yes), and the file-level form.
 
 Once it lands, `values/index.md` and `operators/index.md` state the rule.
 
@@ -131,6 +138,8 @@ refused it); a field `(x: 1)`, `p.x` and a lambda's own param `x` aren't taken f
     return k.get() }
    ```
 
+   Today, all wrong; expect a compile error:
+
    | | `main` | branch |
    |---|---|---|
    | js | replies `ty: 'Integer'`, no `re` | the same |
@@ -180,12 +189,12 @@ gap; `values/index.md` keeps this branch's rule, with `main`'s Point example and
 
 Reviewed at 61934293. The user: a file is an actor scope, so a split declaration, its first bind and a
 rebind work the same at file level as in a body; and a later assignment is a rebind, not an
-error. The branch refuses a second assignment ("assigned once"), in a body and at file level:
+error. Problem: the branch refuses a second assignment ("assigned once"), in a body and at file level:
 
 ```brevity
 x Integer
 x = 1
-x = 2          \ branch: 'x' is assigned twice (line 5); main: compiles, the second wins
+x = 2          \ branch: 'x' is assigned twice (line 5); main: compiles, the second wins (expect this)
 ```
 
 while the one-line form `x Integer = 1`, then `x = 2`, compiles on both. At file level a
@@ -194,7 +203,7 @@ same-type rebind is an internal error on `main`:
 ```brevity
 xs = [1]
 @f = { return xs }
-xs = [2]       \ main: internal: 'xs' was bound with no type
+xs = [2]       \ main: internal: 'xs' was bound with no type; expect it to compile, `f` replying [2]
 ```
 
 Kept as built: both branches of an `if` assigning it as their last statement (the `if` is the
@@ -263,6 +272,8 @@ lambda's own param of the same name.
    @f = { return n }
    ```
 
+   Expect `2` on every target. Today:
+
    | | `main` | branch |
    |---|---|---|
    | js | refused (internal: bound with no type) | the actor's making throws "Cannot convert undefined to a BigInt" |
@@ -281,6 +292,8 @@ lambda's own param of the same name.
    n, t = pair()
    @f = { return n }
    ```
+
+   Expect it to compile, the destructure being the assignment. Today:
 
    | | `main` | branch |
    |---|---|---|
@@ -371,7 +384,7 @@ kc = Kc()
 |---|---|---|
 | js | refused (internal: 'a' was bound with no type) | making the actor throws "Cannot convert undefined to a BigInt" |
 | erlang | refused | the actor never comes up |
-| rust | refused | `[1, 101]`; want `[2, 102]` |
+| rust | refused | `[1, 101]`; expect `[2, 102]` |
 
 Nit: at file level, an assignment in one branch of an `if` is refused as "'z' is read before it's
 assigned"; a body says "isn't assigned on every path".

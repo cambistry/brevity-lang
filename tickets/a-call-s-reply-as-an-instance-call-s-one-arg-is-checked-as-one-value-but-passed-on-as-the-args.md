@@ -2,10 +2,12 @@
 created: 2026-12-19
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args
 ---
-# A call's reply as an instance call's one arg is checked as one value, but passed on as the args
+# Fix: A call's reply as an instance call's one arg is checked as one value, but passed on as the args
 
 Found working `an-instance-call-s-named-arg-to-an-anything-param-loses-what-it-is` (2026-12-19), on
 `main` (bc61bdc3).
+
+Problem:
 
 ```brevity
 Box2 = *{
@@ -31,14 +33,15 @@ mx = () -> (x: 5)
 - The arg check counts `mk()` as one positional: `forwarded` compiles (one positional for `x`), and
   `fits` is refused ("'Box2.keepN!()' call doesn't match any signature: (x: Anything). Got 1
   positional").
-- js and erlang pass the reply on as the call's args: `forwarded` gives `keep!` `a:` and `b:`, no
-  `x`, and replies `ex: "'a': the destructure got 0 values for 1"`.
-- Rust holds the call as one value: `forwarded` replies `{ a: 1, b: 'x' }`.
+- js and erlang pass the reply on as the call's args (right), which the check didn't see:
+  `forwarded` gives `keep!` `a:` and `b:`, no `x`, and replies `ex: "'a': the destructure got 0
+  values for 1"`.
+- Rust holds the call as one value (wrong): `forwarded` replies `{ a: 1, b: 'x' }`.
 
-A reply is a tuple as a call's args are (notes/every-name-is-typed-2026-12-08.md): a call standing
-as the one arg passes its tuple on.
+Expect: a reply is a tuple as a call's args are (notes/every-name-is-typed-2026-12-08.md): a call
+standing as the one arg passes its tuple on.
 
-## Want
+## Expect
 
 - The check reads a call's reply alone in the parens as the args it is: `fits` compiles and
   replies `5`; `forwarded` is refused at compile time (`keep!` takes `x`, given `a:` and `b:`).
@@ -101,7 +104,7 @@ The rust failure is an older bug: `List.map([1], (i Integer) -> { x, b: y = mixe
 replies the same ex on rust on main (js 7). Filed:
 `rust-a-destructure-in-a-list-function-s-lambda-replies-null` (To Do).
 
-1. `g(two())` replies `1` on every target; a runtime test.
+1. Expect: `g(two())` replies `1` on every target; a runtime test.
 2. Keep `forwarded`'s refusal (all named, no positional for `x`): that's a count, not a dropped field.
 3. The `List.map` forwarding shape in the test, once the filed rust bug is fixed (or fix it here).
 
@@ -155,7 +158,7 @@ tx = () -> ("a", 2)
 
 | | main | branch |
 |---|---|---|
-| `add(tx())` | refused (by its count, "Got 1 positional") | compiles; `ex: error` at run time, every target |
+| `add(tx())` | refused (by its count, "Got 1 positional"): right | compiles; `ex: error` at run time, every target: wrong |
 
 A forwarded value's type is never checked. `extractCallArgs` makes each part
 `{ type: 'AsExpr', expr: soleCall, typeNameEnc: e.typeEnc }`; `argTypeOf` doesn't type it, and
