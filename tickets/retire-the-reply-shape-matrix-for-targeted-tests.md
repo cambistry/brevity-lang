@@ -1,7 +1,7 @@
 ---
 created: 2026-12-19
 assigned: Chriss-Mac-mini
-after: the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag, a-body-s-trailing-statement-as-its-value-is-decided-once, the-call-predicates-over-to-are-shared-by-every-target
+after: the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag, the-call-predicates-over-to-are-shared-by-every-target
 ---
 # Retire the reply-shape matrix for targeted tests
 
