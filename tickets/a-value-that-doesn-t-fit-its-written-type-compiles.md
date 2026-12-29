@@ -129,5 +129,4 @@ three unless it says otherwise.
 | `ts[List.at(ns, 0) as Integer]`, `ns List[Integer?]` | refused: "requires an Integer index" | compiles; runs `'y'` on every target |
 | `repeat while List.at(vals, List.at(ks, j) as Integer) != 5` | compiles | compiles; runs `1` on every target |
 
-Not probed: a deferred path (no shape here defers); a `match`'s branch carrying a composed type (no
-`match` value form reaches a bind with no written type in the tests).
+Not probed: a deferred path (no shape here defers).
