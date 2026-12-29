@@ -1,5 +1,7 @@
 ---
 created: 2026-12-28
+blocked: design
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-call-predicates-over-to-are-shared-by-every-target
 ---
 # The call predicates over `to` are shared by every target
 
