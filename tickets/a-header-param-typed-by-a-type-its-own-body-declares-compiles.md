@@ -1,6 +1,5 @@
 ---
 created: 2026-12-18
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-header-param-typed-by-a-type-its-own-body-declares-compiles
 ---
 # Fix: A header param typed by a type its own body declares compiles
 
