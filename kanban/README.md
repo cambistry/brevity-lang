@@ -16,16 +16,17 @@ A ticket in Review or landed also holds `commit:` in its front matter, its work'
 
 ### Bugs and features
 
-A **bug** is behaviour that is wrong: silent acceptance, a wrong reply, a crash, a leaked internal name, a misleading error. A clean refusal of something designed but unbuilt ("not supported yet") is a feature, not a bug.
+A **bug** is behaviour that is wrong: silent acceptance, a wrong reply, a crash, a leaked internal name, a misleading error, a form one target handles and another fails. A clean refusal of something designed but unbuilt ("not supported yet") is a feature, not a bug.
 
 - A bug's title starts with `Fix:` and states the problem (`Fix: \`over\` accepts an Integer as the list`) or the fix with "should" (`Fix: a typed local should refuse an unrelated class`).
-- Other titles keep their prefix (`Investigate:`, `Design:`, `Explore:`, `Q:`). A title must not read as a description of current behaviour when it names a desire: `A type should be able to extend a type`, not `A type extends a type`.
+- Other titles keep their prefix (`Investigate:`, `Design:`, `Explore:`, `Q:`). A title must not read as a description of current behaviour when it names a desire: `A type should be able to extend a type`, not `A type extends a type`. Nor does a bug's title state what should be: `Fix: rust refuses X`, not `Rust: X compiles`.
 
 Every sentence in a body is labelled as either current state or desired state:
 
-- Bugs: `Problem:` (what happens today) and `Expected:` (what should happen).
-- Features: `Today:` (what exists or happens now) and `Want:` (what should exist).
+- Bugs: `Problem:` (what happens today) and `Expect:` (what should happen).
+- Features: `Today:` (what exists or happens now) and `Expect:` (what should exist).
 - A label heads its paragraph or list and covers all of it. Context, repros, pointers and task lists (`Decide:`, `Find:`, `Done when:`) may stand unlabelled, as long as they don't make a claim about what happens or should happen.
+- Behaviour not decided is `Expect: not decided.`, the options under `Decide:`. An example that shows a wrong result says so (`replies 1; expect 2`).
 
 ```
 # Fix: `over` accepts an Integer as the list
@@ -34,7 +35,7 @@ Problem: both compile, with no form behind them:
 
     (code)
 
-Expected: a non-list fails where it's met.
+Expect: a non-list fails where it's met.
 ```
 
 A ticket's column comes only from the lists on the `kanban` branch (see Board). Filing, editing and moving a ticket are commits there; none touches `main`.

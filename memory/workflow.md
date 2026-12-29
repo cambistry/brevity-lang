@@ -23,6 +23,7 @@ name: workflow description: Commits, branching, tickets, pasteable text, notes/ 
 
 ## Tickets and pasteables
 - Tickets are `.kanban/tickets/<slug>.md`, on the `kanban` branch, open and finished alike (format and columns in `kanban/README.md`). A ticket's column lives only in `.kanban/lists/`, one slug per line. `main` holds only `kanban/landed`. Never hand over a draft to paste.
+- **A ticket says what it is** (the user, 2026-12-28; `kanban/README.md`, Bugs and features): a bug's title starts `Fix:` and states the problem; a feature's never reads as today's behaviour. In the body, current behaviour stands under `Problem:` (a bug) or `Today:` (a feature), desired behaviour under `Expect:`, never `Want:`. Send-back and follow-up findings too.
 - **Filing a ticket.** When something should be a ticket, I file it myself, in `.kanban`, and choose its column:
   - **Inbox:** a feature or discussion that neither bears on nor blocks the Queued/WIP work, or a low-priority bug. Also every follow-up whose design is settled: Hopper and Plan are the user's to sort into, never mine. Except a ticket's own follow-ups (what its review left for later, or wanted and didn't get): those go to the top of To Do (2026-12-07). Inbox is the tickets no list holds, newest first: filing there writes the ticket file alone, no list line.
   - **Exterminate:** a medium- or high-priority bug that doesn't directly block ongoing work.
