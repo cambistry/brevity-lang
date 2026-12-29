@@ -1,3 +1,4 @@
 a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read
 every-name-and-call-has-its-type
 the-compiler-refuses-what-doesn-t-fit
+a-name-can-be-bound-to-something-else-after-it-s-bound
