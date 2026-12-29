@@ -5,13 +5,11 @@ a-dynamic-value-is-read-by-what-it-is
 a-held-actor-is-reached-wherever-it-is-held
 a-class-read-in-a-parent-s-code-follows-the-running-class-tested
 a-union-of-shapes-spread-as-a-call-s-args
-a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
 a-note-records-where-each-wire-tag-is-one-answer
 a-literal-clock-interval-not-above-0-is-a-compile-error
 a-ticket-is-claimed-only-with-the-notes-it-cites
 every-message-carries-its-to
 read-json-into-a-declared-type
-a-live-text-s-fixed-parts-are-read-where-it-s-made
 a-live-attribute-s-text-is-joined-by-its-maker
 which-values-besides-a-list-compose-a-type
 the-empty-list-check-walks-the-values-at-rest-by-one-walk
@@ -22,7 +20,6 @@ tickets-cite-plover-paths-renamed-to-wire
 rust-reads-a-reply-s-form-off-its-node
 a-file-s-header-is-typed-before-the-typer-runs
 an-anything-tag-left-in-a-runtime-is-each-decided
-a-reply-held-whole-is-typed-by-what-its-source-says
 revisit-a-rest-function-s-type-as-a-run-of-slots
 a-private-function-s-row-joins-the-arm-table
 a-capture-free-lambda-value-is-an-fnaddress-node
@@ -70,7 +67,6 @@ a-workstation-should-have-one-handle-for-all-windows-and
 global-terms
 mouseover-color
 a-formal-map-of-workflow-rather-than-prose
-merge-trouble-isn-t-blocked
 lower-scalar-type-to-json-opre-on-the-wire
 a-subscribed-function-publishes-only-a-changed-value
 model-client-hub-sync-in-a-test-suite
