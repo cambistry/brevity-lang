@@ -143,3 +143,49 @@ declared in the body), a term declared again inside a class, and `use Box` besid
 The branch is from 2026-12-19, before the tree restructure (170 commits behind). Kept to draw on: take
 what holds, its tests first, onto the front end as it stands. Kept out of group 1's merged tickets: it is a ticket's work by
 itself.
+
+## Done (2026-12-29, on `t/the-compiler-refuses-what-doesn-t-fit`)
+
+Steps 1 and 3 to 6, onto the front end as it stands. The old branch's `checkHeaderTypes` and its
+tests are the start; its tests move to a front test.
+
+- **A header's param typed by a type or a class its body declares, at any depth, is refused**
+  (src/validate.js `checkHeaderTypes`). The message: "'p' is typed 'Box::P', which the body its
+  header heads declares: a header's types come from outside the body it heads". A file's header
+  can name no type or class of the file. A class's header can name none inside the class. It can
+  name the file's types, the class itself, a class beside it, and a `use`'s types.
+- **A type isn't declared again inside its scope** (`checkNestedTypes`): "Duplicate type
+  declaration: 'P' is declared in 'Box' and in the file around it: a type isn't declared again
+  inside its scope (line 4)". A type declaration keeps its line, not enumerable, so no doc or
+  contract holds it (src/parser.js). Sibling classes may each declare a `P`. So the header's `P`
+  in step 3's program is the file's, and the test checks `p` is typed `:P`.
+- **A `use`'s name isn't bound again by a class or an actor,** private or public
+  (`checkUseShadows`), with the message a plain binding has: "'Box' is bound by 'use' in this file,
+  so it can't be bound or assigned again here".
+- `types/type_in_actor.test.js` declared a file `term X` beside `W`'s `term X`. The file's is
+  `term Z`, and the two-types-of-one-name comparison is `U::X(1) == W::X(1)`, a new sibling
+  class `U`. Runtime, every target.
+- Note: `notes/a-header-s-types-come-from-outside-its-body-2026-12-18.md` holds the 2026-12-19
+  decisions.
+- Tests: `front/classes/header_types.front.test.js`.
+
+### Probed
+
+`main` fa0ef06b6 beside the branch, compiled on js, erlang and rust.
+
+| Shape | `main` | branch |
+|---|---|---|
+| `*(coords: *Point)`, `term Point` in the file | compiles | refused: "'coords' is typed 'Point', which the body its header heads declares" |
+| `*(ps: *List[Point])` | compiles | refused, the same |
+| `Box = *(p: *P)`, `term P` in `Box` | compiles | refused ('Box::P') |
+| `*(p: *Box::P)`, `Box` declaring `P` | compiles | refused |
+| `Box = *(p: *Inner::P)`, `Inner` in `Box` declaring `P` | compiles | refused ('Box::Inner::P') |
+| `*(b: Box)`, `Box` a class in the file | compiles | refused ('Box') |
+| file `term P`, `Box = *(p: *P)`, `Box`'s own `term P(Text)` | compiles | refused: "Duplicate type declaration: 'P' is declared in 'Box' and in the file around it… (line 4)" |
+| file `term P`, `Box = *(p: *P)`, no own `P` | compiles | compiles, `p` typed `:P` |
+| `term Q` at file level, `Box = *(q: *Q)` | compiles | compiles |
+| `Box = *(b: Box?)`; `Box = *(k: K)`, `K` beside it | compiles | compiles |
+| sibling classes each with `term P` | compiles | compiles |
+| `use Box = "./box" as { … }` beside `Box = *() --> … end Box` | compiles | refused: "'Box' is bound by 'use' in this file…" |
+| the same beside `@Svc = actor { … }` | compiles | refused, the same |
+| the same beside `Svc = actor { … }` | refused | refused, the same |
