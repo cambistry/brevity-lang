@@ -104,4 +104,10 @@ Compiled on js, erlang and rust (same result on all three, but where a cell says
 | 4 guard (`if (k <= 0) { return }`, then fires itself) | js 6; erlang hangs | js 6; erlang hangs: filed `erlang-a-silent-function-firing-itself-past-a-guard-hangs` |
 | A forwarded `Anything` reply (`return id(n)`, `b.one(n)` on an instance a fn makes) | tagged by its value | tagged by its value |
 
+Gate: the 3,028 string sources the test files hold, compiled on js, erlang and rust on `main` and the
+branch. 5 differ on each target. One is `@fileNamed`, refused as written on `main`. The other 4 are one
+kind: a file-level cell bound to a call is typed by its reply, not `Anything`. Its tag is static (`"C"`,
+`"Integer"`, not `_bvTyOf(…)`), its `as` reads the reply's type, and an Integer's `+` is native (js drops
+its Decimal helper).
+
 Not probed: 3 at runtime (the remote parent is a document only, here); rust at runtime.
