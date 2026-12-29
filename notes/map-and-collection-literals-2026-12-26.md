@@ -12,20 +12,22 @@ Supersedes:
 
 ## Braces
 
-- **Braces group statements and open a scope.** An empty body is never braces:
-  - an empty reply is `() -> ()`;
-  - an empty silent body is `-> ...` (`(msg: Text) -> ...`, `fire. = () -> ...`). `...` marks a
-    silent call already (`fire...`).
+- **Braces group statements and open a scope.** Empty braces where a body stands are an empty
+  body (notes/a-silent-tail-2026-12-28.md, 7, superseding "an empty body is never braces"):
+  - an empty reply is `() -> ()`, and `() -> {}` means the same;
+  - an empty silent body is `-> ...` (`(msg: Text) -> ...`, `fire. = () -> ...`), or `{}` under a
+    silent name (`fire. = {}`). `...` marks a silent call already (`fire...`).
   - A silent function's `-> ()` is refused: `()` is an empty reply, and a silent function gives
     none (no `re`, against `re: []`).
   - `@go! = () -> ()` is refused because it writes nothing (`'@go!' never writes`), not as a
     discarded value.
-- **`{}` with no type is neither a body nor a Map:** refused, as an untyped `[]` is (below).
+- **`{}` as a value with no type is refused,** as an untyped `[]` is (below). A declared reply
+  (`() : Map[K, V] -> {}`) or `as` types braces where a body stands as the empty Map.
 - **An empty block, as a placeholder,** compiles with a warning (`An empty block '{}' does
   nothing`) where braces are a block of statements whose value nothing uses: an `if`'s branch, a
   `repeat`'s block, a `catch`'s and a label's (`#a {}`). `if (cond) {} else { … }`. A block is a
   statement, never a value: `x = if (cond) {}` is refused. A function's body is no block (an
-  `over`'s or a `sub`'s trailing block included), nor is a value (`x = {}`).
+  `over`'s or a `sub`'s trailing block included): its empty braces are an empty body.
 - **Braces that hold members are no body:** `*{}`, `actor {}`, `^ { }`, `as { }` stay.
 - **A silent body needs no trailing `...`.** Its name's `.` says it is silent, and every
   statement in it is already refused as a value (`'n + 1' is a value, and nothing uses it`).
@@ -35,8 +37,8 @@ Supersedes:
 - **`{ k => v, … }` is a Map.** `=>` after the first expression in braces is what makes it one:
   no body has `=>` there. A key is any expression: `{ "user-id" => id }`, `{ k => v }` keyed by
   what `k` holds.
-- **`{}` is the empty Map, everywhere,** braces with nothing but whitespace and comments in them
-  included. `Map()` is the empty Map too, as `List()` is the empty List.
+- **`{}` is the empty Map wherever a value stands,** braces with nothing but whitespace and
+  comments in them included; where a body stands, an empty body (Braces, above). `Map()` is the empty Map too, as `List()` is the empty List.
 - **`{ a: 1 }` is no Map:** `a: 1` is a named slot, and `{ a: 123 }` is already a function
   replying it.
 - A duplicate key in a literal: a compile error when both are constants; otherwise the last wins.

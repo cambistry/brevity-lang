@@ -13,6 +13,7 @@ import { buildTypeTable } from './codegen/type_table.js';
 import { settleWriterBody, eachReturn } from './writer_body.js';
 import { warn } from './warnings.js';
 import { lambdaClaim } from './typing.js';
+import { silentTail } from './type_infer.js';
 import * as AST from './ast.js';
 import { declaredBind } from './ast.js';
 import { receiverClassesBy } from './receiver_classes.js';
@@ -494,6 +495,8 @@ export function checkEffects(ast, remotesParsed = {}) {
       // Working out what reaches past the actor counts its own writes as its own;
       // the name answers to every write, and is checked where those count.
       if (scope.reachOnly) return;
+      const silentError = silentTail(name, body);
+      if (silentError) throw silentError;
       if (writesAny && !isSuffixed(name)) {
         throw new Error(`'${name}' writes (${writesAny}), so it must be named '${name}!' or '${name}.'`);
       }
@@ -600,6 +603,8 @@ export function checkEffects(ast, remotesParsed = {}) {
         if (why) throw new Error(`'${fn.name}' is untracked, so it can only write untracked state, but it writes (${why})`);
         continue;
       }
+      const silentError = silentTail(fn.name, fn.body);
+      if (silentError) throw silentError;
       if (why && !isSuffixed(fn.name)) {
         throw new Error(`'${fn.name}' writes (${why}), so it must be named '${fn.name}!' or '${fn.name}.'`);
       }

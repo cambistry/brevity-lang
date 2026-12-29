@@ -5,6 +5,7 @@
 // marks each one it takes (`emptyBlock`, its line).
 
 import { warn } from './warnings.js';
+import { loneIf } from './type_infer.js';
 
 const NOTHING = "An empty block '{}' does nothing";
 
@@ -24,6 +25,8 @@ export function checkEmptyBlocks(ast) {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) { n.forEach(x => walk(x, false)); return; }
     if (n.type === 'ExprStatement') { walk(n.expr, true); return; }
+    // A lone \`if\` written last is a statement too (src/type_infer.js \`loneIf\`): the body replies \`()\`.
+    if (n.type === 'ImplicitReturn' && loneIf(n.expr)) { walk(n.expr, true); return; }
     if (n.type === 'IfExpr') {
       for (const b of branchesOf(n)) {
         if (b?.emptyBlock === undefined) continue;

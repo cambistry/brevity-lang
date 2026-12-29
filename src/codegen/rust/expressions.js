@@ -29,7 +29,7 @@ import { isDynamicTy } from '../ty_tags.js';
 import { fnAddressOf, fnValueTy } from '../fn_signature.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
-import { builtClass, rustConstructorClass, genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
+import { genRustOverLoop, builtClass, rustConstructorClass, genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { domNewTy } from '../dom_new_ty.js';
 import { BLOB_FROM_TEXT } from '../../text_methods.js';
@@ -1625,6 +1625,11 @@ ${subRegLines.join('\n')}
   }
   if ((expr.type === 'OverExpr' || expr.type === 'ReduceExpr') && expr.fn?.type === 'Function' && exitsOuterLabel(expr.fn)) {
     return genRustLabelExitLoop(expr, typeEnv, eCtx);
+  }
+  // One whose value is unused, wherever it stands (an unused body's last line): a loop, as a
+  // statement's is.
+  if (expr.type === 'OverExpr' && expr.unused && expr.fn?.type === 'Function' && Array.isArray(expr.fn.body)) {
+    return `{\n${genRustOverLoop(expr, typeEnv, '').join('\n')}\nValue::Null }`;
   }
   if (expr.type === 'OverExpr') {
     const coll = genRustExpr(expr.collection, typeEnv, eCtx);

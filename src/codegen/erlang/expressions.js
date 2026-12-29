@@ -403,11 +403,13 @@ const elementOf = (list) => { const t = withoutNull(heldTy(list)); return isList
 // \`args\`: the values' code, a list, or names joined by commas.
 // \`tys\`: the values' types, one each (an element's the list's element type), which tag the call as
 // the values' own: the call is tagged by them, not by what the values look like.
-function erlEachCall(ctx, fnExpr, to, args, tys) {
+// \`unused\`: an \`over\` standing as a statement (src/validate.js), whose function's replies none reads.
+function erlEachCall(ctx, fnExpr, to, args, tys, unused = false) {
   if (!tys || tys.length !== (typeof args === 'string' ? args.split(/,\s*/) : args).length) throw new Error('internal: a List function\'s call with no type for each value');
   if (typeof args === 'string') args = args.split(/,\s*/);
   const callArg = erlCallArgTyped(ctx, args.map((code, i) => [{ ty: tys?.[i] }, code]));
   const send = ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send';
+  if (unused) return `begin _ = ${send}(${to}, ${callArg}), null end`;
   let shape = fnExpr.type === 'FnRef' && ctx.actorFnNames.has(fnExpr.name) ? fnExpr.replyShape : null;
   if (fnExpr.type === 'Function') {
     // Ending in a call of a function that can reply self (a writer: src/call_types.js), its value
@@ -1901,7 +1903,7 @@ function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames
       const ix = takesIndex(e);
       const [item, ixed] = ix ? ['Item_, Ix_', '_ix'] : ['Item_', ''];
       const el = elementOf(e.collection);
-      if (e.type === 'OverExpr') return `brevity_map${ixed}(${list}, ${fn ?? `fun(${item}) -> ${erlEachCall(ctx, e.fn, label, item, ix ? [el, 'Integer'] : [el])} end`})`;
+      if (e.type === 'OverExpr') return `brevity_map${ixed}(${list}, ${fn ?? `fun(${item}) -> ${erlEachCall(ctx, e.fn, label, item, ix ? [el, 'Integer'] : [el], e.unused)} end`})`;
       const [params, args] = ix ? ['Item_, Acc_, Ix_', 'Acc_, Item_, Ix_'] : ['Item_, Acc_', 'Acc_, Item_'];
       const step = fn ? `fun(${params}) -> (${fn})(${args}) end` : `fun(${params}) -> ${erlEachCall(ctx, e.fn, label, args, ix ? [heldTy(e), el, 'Integer'] : [heldTy(e), el])} end`;
       return e.initial ? `brevity_foldl${ixed}(${list}, ${genInnerExpr(e.initial)}, ${step})` : `brevity_foldl1${ixed}(${step}, ${list})`;
@@ -2168,16 +2170,17 @@ function genOverExpr(ctx, expr, typeEnv, sCtx) {
   }
   let fn;
   if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'function' && ctx.actorFnNames.has(expr.fn.name)) {
-    fn = `fun(Item_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Item_', [elementTy])} end`;
+    fn = `fun(Item_) -> ${erlEachCall(ctx, expr.fn, erlOp(expr.fn.name), 'Item_', [elementTy], expr.unused)} end`;
   } else if (expr.fn.type === 'FnRef' && expr.fn.reaches === 'lambda') {
     const varRef = genExpr(ctx, { type: 'Identifier', name: expr.fn.name }, typeEnv, sCtx);
-    fn = `fun(Item_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}bv_object_one(${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, bv_arg_(Item_))) end`;
+    const sent = `${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}(${varRef}, bv_arg_(Item_))`;
+    fn = `fun(Item_) -> ${erlRestoreCaptures(ctx, expr.fn.name, typeEnv, sCtx)}${expr.unused ? `begin _ = ${sent}, null end` : `bv_object_one(${sent})`} end`;
   } else if (expr.fn.type === 'FnRef' && expr.fn.reaches !== 'function') {
     fn = `fun(Item_) -> ${erlCallValue(ctx, genExpr(ctx, expr.fn.read, typeEnv, sCtx), ['Item_'])} end`;
   } else if (expr.fn.type === 'Function' && !erlLambdaUsesOuterRefs(ctx, expr.fn)) {
     const label = erlGenLambdaArgLabel(ctx, expr.fn, typeEnv, sCtx);
     const item = takesIndex(expr) ? 'Item_, Ix_' : 'Item_';
-    fn = `fun(${item}) -> ${erlEachCall(ctx, expr.fn, label, item, takesIndex(expr) ? [elementTy, 'Integer'] : [elementTy])} end`;
+    fn = `fun(${item}) -> ${erlEachCall(ctx, expr.fn, label, item, takesIndex(expr) ? [elementTy, 'Integer'] : [elementTy], expr.unused)} end`;
   } else {
     fn = genExpr(ctx, expr.fn, typeEnv, sCtx);
   }

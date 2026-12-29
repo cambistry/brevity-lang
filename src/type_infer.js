@@ -7,7 +7,7 @@ import { TEXT_METHODS, BLOB_METHODS, GRAPHEME_TEXT_METHODS } from './text_method
 import { LIST_METHODS } from './list_methods.js';
 import { MAP_METHODS } from './map_methods.js';
 import { MATH_METHODS } from './math_methods.js';
-import { isDataType, isUnion, listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance, isMap, mapOf, mapKey, mapValue } from './type_enc.js';
+import { isDataType, isUnion, listOf, isList, listElement, unionOf, members, intern, fnSignature, isNamedEntries, genericOf, isFn, isInstance, isMap, mapOf, mapKey, mapValue, replyShapes, isShape } from './type_enc.js';
 import { assignable } from './assignable.js';
 import { heldTy, isShapeEnc, typedTy, slotTy } from './shape_holds.js';
 import { declaredBind } from './ast.js';
@@ -43,6 +43,54 @@ const ADDED = new Set(['CellNotify', 'FnReplay']);
 // An expression written last that is a statement, never a value.
 const STATEMENTS = new Set(['SubscribeCall', 'OverExpr', 'SetExpr']);
 const after = (st) => (st?.type === 'ExprStatement' && ADDED.has(st.expr?.type)) || st?.type === 'EntryReplay' || st?.type === 'SilentTerminator';
+// A call that gives no value (notes/a-silent-tail-2026-12-28.md): of a silent name (\`g.()\`,
+// \`g...\`, \`s.push...\`), or through a signature with no reply, which the typer marks
+// (\`silentCall\`, src/typing.js: a param or local holding a silent function, a dependency's).
+const silentExpr = (e) => {
+  const name = e?.method ?? e?.callee?.name;
+  return (typeof name === 'string' && name.endsWith('.')) || !!e?.silentCall;
+};
+// An own function's \`g...\` is a launch (src/validate.js), of a silent callee.
+// A line that is a silent call: one of a silent name, a launch of an own silent function, or any
+// call launched (\`b.b!()...\`), whose reply never comes back.
+export const isSilentCall = (st) => st?.type === 'LaunchStatement'
+  || ((st?.type === 'ExprStatement' || st?.type === 'ImplicitReturn') && (silentExpr(st.expr) || !!st.ellipsis));
+// A body's last line, past what the compiler adds after it.
+const lastLine = (body) => {
+  if (!Array.isArray(body)) return null;
+  let i = body.length - 1;
+  while (i >= 0 && after(body[i])) i--;
+  return body[i] ?? null;
+};
+// Whether a function is silent, replying nothing at all: by its name's \`.\` (\`name\`, for a
+// function value the name it's bound to), a silent body's \`.\`, or its body ending on a silent call.
+export const isSilentFn = (fn, name = fn?.name) => (typeof name === 'string' && name.endsWith('.'))
+  || fn?.returnType === '.' || (Array.isArray(fn?.body) && (fn.body.some(st => st?.type === 'SilentTerminator') || endsSilent(fn.body)));
+// Whether a body ends on a silent call: its last line one, or a lone \`if\` written last a branch of
+// which (an \`else if\`'s among them) ends on one (that path replies nothing).
+export const endsSilent = (body) => {
+  const last = lastLine(body);
+  if (isSilentCall(last)) return true;
+  const e = (last?.type === 'ImplicitReturn' || last?.type === 'ExprStatement') ? last.expr : null;
+  return loneIf(e) && branchesOf(e).some(br => endsSilent(br.body));
+};
+// A function named without a \`.\` that ends on a silent call: refused, its name saying it replies.
+export const silentTailError = (name) => new Error(`'${name}' ends on a silent call, so it replies nothing: name it '${name.replace(/!$/, '')}.'`);
+// Whether a body has a \`return\` of its own (not a lambda's within it).
+const returnsIn = (n) => {
+  if (!n || typeof n !== 'object') return false;
+  if (Array.isArray(n)) return n.some(returnsIn);
+  if (n.type === 'Return') return true;
+  if (n.type === 'Function' || n.type === 'FunctionDecl') return false;
+  return Object.entries(n).some(([k, v]) => k !== 'loc' && v && typeof v === 'object' && returnsIn(v));
+};
+// A function ending on a silent call, its name without a \`.\`: refused (null when it isn't one). One
+// that \`return\`s on another path replies there (a value, or \`()\`), so no name fits it.
+export const silentTail = (name, body) => {
+  if (name.endsWith('.') || !endsSilent(body)) return null;
+  if (returnsIn(body)) return new Error(`'${name}' replies on one path and ends on a silent call on another, so no name fits it: '${name}' replies, and '${name.replace(/!$/, '')}.' never does. Reply on every path, or on none`);
+  return silentTailError(name);
+};
 export const bodyValue = (body) => {
   const last = bodyTail(body);
   if (!last || last.type === 'ImplicitReturn') return last;
@@ -51,6 +99,89 @@ export const bodyValue = (body) => {
   // takes a body's trailing statement as it does.
   return body.slice(0, body.indexOf(last)).some(st => st?.type === 'ImplicitReturn') ? last : null;
 };
+// A function's body whose last line is a call written as a statement (\`{ log(x); r.f() }\`): that
+// call is its value, an \`ImplicitReturn\`, decided here once for every target. Not where the body
+// replies with a \`return\` of its own, or is silent (its name's \`.\`, a silent body's \`.\`), nor
+// for a silent call (\`f.(…)\`, \`f...\`, \`b!(…)...\`), nor for what the compiler adds after a
+// write (a cell's notice, a replay), nor for an entry's write: a body ending in a write replies
+// nothing.
+// An \`if\` with no final \`else\` (none, or an \`else if\` chain ending without one), written as a
+// statement: falling through it gives no value (notes/a-silent-tail-2026-12-28.md, 8).
+export const loneIf = (e) => e?.type === 'IfExpr' && !e.boolOp && (!e.else || loneIf(e.else));
+// Each branch of an \`if\`, its \`else if\`s' among them.
+const branchesOf = (e) => (e?.type === 'IfExpr' ? [e.then, ...(e.else?.type === 'IfExpr' ? branchesOf(e.else) : [e.else])] : []).filter(Boolean);
+
+// A declared reply that \`()\` isn't one of: a body falling through a lone \`if\` written last, which
+// gives no value, doesn't give it (notes/a-silent-tail-2026-12-28.md, 8).
+const refuseUndeclaredEmpty = (fn) => {
+  const declared = fn.declaredReturnEnc ?? fn.returnTypeEnc;
+  if (declared === undefined || declared === null || replyShapes(isShape(declared) ? declared : [declared]).some(sh => Array.isArray(sh) && sh.length === 0)) return;
+  const name = typeof fn.name === 'string' ? `'${fn.name}'` : 'This function';
+  throw new Error(`${name} declares its reply, and ends on an 'if' with no final 'else', which gives no value: falling through it, it replies '()'. Add an 'else', or a 'return' after the 'if'`);
+};
+
+// Whether a body falls through a lone \`if\` written last, so replies \`()\` there, as after a guard
+// (\`if (c) { return 1 }\`, then the body's end): not a silent body's, which replies nothing, nor a
+// writer's, which replies itself. Decided here for the lowering below and the typer alike.
+export const fallsThroughLoneIf = (fn) => {
+  const last = Array.isArray(fn?.body) ? fn.body.at(-1) : null;
+  return last?.type === 'ImplicitReturn' && loneIf(last.expr) && !isSilentFn(fn) && !(typeof fn.name === 'string' && fn.name.endsWith('!'));
+};
+
+export function lowerBodyValues(ast) {
+  // \`declared\`: an actor's function, whose body ending on a statement with no value replies \`()\`,
+  // written in as its empty reply, so no target chooses what such a body replies.
+  const lower = (fn, declared = false) => {
+    const body = fn?.body;
+    if (!Array.isArray(body) || !body.length) return;
+    if (typeof fn.name === 'string' && fn.name.endsWith('.')) return;
+    if (body.some(st => st?.type === 'Reply' || st?.type === 'SilentTerminator')) return;
+    const last = body.at(-1);
+    // A lone \`if\` written last stands as a guard does: the body's empty reply after it.
+    if (last?.type === 'ImplicitReturn' && loneIf(last.expr)) {
+      if (!fallsThroughLoneIf(fn)) return;
+      refuseUndeclaredEmpty(fn);
+      body.push(declared ? { type: 'Reply', fields: [], tailValue: true } : { type: 'Return', fields: [], tailValue: true });
+      return;
+    }
+    if (bodyValue(body)) return;
+    // An entry's write (\`c[k] <- v\`), lowered to its call, is marked a write (src/type_namespaces.js).
+    if (last?.type !== 'ExprStatement' || last.write || last.ellipsis || ADDED.has(last.expr?.type) || isSilentCall(last) || loneIf(last.expr)) {
+      // A writer replies itself, and a silent call ends a silent body (or one refused as unnamed).
+      const writer = typeof fn.name === 'string' && fn.name.endsWith('!');
+      if (declared && !writer && !endsSilent(body) && last?.type !== 'Return') body.push({ type: 'Reply', fields: [], tailValue: true });
+      return;
+    }
+    body[body.length - 1] = { type: 'ImplicitReturn', expr: last.expr, typeName: null, ...(last.line !== undefined && { line: last.line }) };
+  };
+  // A silent call written last, as the parser takes a lambda's last line (an \`ImplicitReturn\`),
+  // is the statement it is, in every body: a function's, a lambda's, a subscription's.
+  const restate = (body) => {
+    const last = Array.isArray(body) ? lastLine(body) : null;
+    if (last?.type === 'ImplicitReturn' && isSilentCall(last)) {
+      body[body.indexOf(last)] = { type: 'ExprStatement', expr: last.expr, ...(last.ellipsis && { ellipsis: true }), ...(last.line !== undefined && { line: last.line }) };
+    }
+  };
+  // A function value's body is a function's: silent where the name it's bound to is (\`h. = () -> { … }\`).
+  const seen = new Set();
+  const walk = (n, silentName = false) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(x => walk(x)); return; }
+    if (['Function', 'FunctionDecl', 'SubscribeCall'].includes(n.type)) restate(n.body);
+    if (n.type === 'Function' && !silentName) lower(n);
+    for (const [k, v] of Object.entries(n)) {
+      if (k === 'binding' || k === 'declares' || k === 'loc' || !v || typeof v !== 'object') continue;
+      walk(v, k === 'value' && n.type === 'Assign' && typeof n.name === 'string' && n.name.endsWith('.'));
+    }
+  };
+  for (const actor of ast.actors || []) {
+    // After each body's last line is restated (walk), so a lone \`if\` reads as the statement it is.
+    walk(actor.functions); walk(actor.constructorBody); walk(actor.initBody);
+    for (const fn of actor.functions || []) lower(fn, true);
+  }
+}
+
 // A body's last line that can be its value, whatever stands before it: an expression, or one
 // written as a statement.
 export const bodyTail = (body) => {
@@ -58,11 +189,11 @@ export const bodyTail = (body) => {
   let i = body.length - 1;
   while (i >= 0 && after(body[i])) i--;
   const last = body[i];
-  if (last?.type === 'ImplicitReturn') return last;
+  // A silent call is never a value, written last as the parser takes a lambda's last line.
+  if (last?.type === 'ImplicitReturn') return isSilentCall(last) ? null : last;
   const e = last?.type === 'ExprStatement' ? last.expr : null;
-  const name = e?.method ?? e?.callee?.name;
   // A \`map\` is a value (src/parser.js refuses one unused), where an \`over\` is a statement.
-  if (!e || (STATEMENTS.has(e.type) && !e.mustUse) || ADDED.has(e.type) || (typeof name === 'string' && name.endsWith('.'))) return null;
+  if (!e || (STATEMENTS.has(e.type) && !e.mustUse) || ADDED.has(e.type) || silentExpr(e)) return null;
   return last;
 };
 
@@ -90,19 +221,17 @@ const CALLS = new Set(['FunctionCallExpr', 'DotCallExpr']);
 const unusedValue = (n) => n.type === 'ExprStatement'
   || ['Assign', 'RefDecl', 'StateAssign', 'DestructureAssign', 'ListDestructure'].includes(n.type);
 export function markFunctionValues(ast) {
-  // A body's last line, a call written as a statement too (\`{ r.f() }\`, as withTailReply takes
-  // it), unless the body is silent; then each value it uses. A lambda's body is a function's.
-  const visitBody = (body, name) => {
+  // A body's value (its last line, as lowerBodyValues decided it); then each value it uses. A
+  // lambda's body is a function's.
+  const visitBody = (body) => {
     if (!Array.isArray(body)) return;
-    const last = body.at(-1);
-    const silent = typeof name === 'string' && name.endsWith('.') || body.some(st => st?.type === 'SilentTerminator');
-    markValue(bodyValue(body)?.expr ?? (!silent && last?.type === 'ExprStatement' ? last.expr : undefined), 'tail');
+    markValue(bodyValue(body)?.expr, 'tail');
     // \`used\`: whether the node's value is used where it stands.
     const walk = (n, used = true) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(x => walk(x, used)); return; }
       // A lambda written as one expression: that's its body's last line.
-      if (n.type === 'Function') { visitBody(n.body ?? (n.expr && [{ type: 'ExprStatement', expr: n.expr }])); return; }
+      if (n.type === 'Function') { visitBody(n.body ?? (n.expr && [{ type: 'ImplicitReturn', expr: n.expr }])); return; }
       if ((n.type === 'Return' || n.type === 'Reply') && n.fields?.length === 1 && n.fields[0].positional !== false) markValue(n.fields[0].expr, 'one');
       // A call used anywhere else is one value: a reply's field, an arg, an operand, an
       // interpolation's part, a List's element, a condition.
@@ -118,7 +247,7 @@ export function markFunctionValues(ast) {
   const visitFns = (fns) => {
     for (const fn of fns || []) {
       if (fn.actorDef) visitFns(fn.actorDef.functions);
-      visitBody(fn.body, fn.name);
+      visitBody(fn.body);
     }
   };
   for (const actor of ast.actors || []) visitFns(actor.functions);

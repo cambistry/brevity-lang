@@ -114,17 +114,10 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
   // Skip empty Function() initializers — they produce no dispatch arm
   if (arguments[1].emptyOverload) return null;
   const reply = rawBody.find(s => s.type === 'Reply');
-  let implicitReturn = !reply ? bodyValue(rawBody) : null;
-  let body = rawBody;
-  // Trailing ExprStatement in braced body acts as implicit return (unless explicitly silent with .)
+  // Its value, as the front end decided it (src/type_infer.js lowerBodyValues).
+  const implicitReturn = !reply ? bodyValue(rawBody) : null;
+  const body = rawBody;
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
-  if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
-    const lastExpr = rawBody[rawBody.length - 1].expr;
-    if (lastExpr.type !== 'CellNotify' && lastExpr.type !== 'FnReplay') {
-      implicitReturn = { type: 'ImplicitReturn', expr: lastExpr, typeName: null, slotTag: rawBody[rawBody.length - 1].slotTag };
-      body = rawBody.slice(0, -1);
-    }
-  }
   const destructure = genDestructure(ctx, params);
   const declared = new Set([...stateNames, ...localNames(params, body, { fns: true })]);
   // Save SSA scope: genLocals sets ctx.ssaScope/ssaCounts and leaves them
@@ -175,7 +168,11 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
       // BvObject.splat reshapes the args: a named-only arg list \`[{k: t}]\` replies as \`{k: t}\`.
       if (!spread.localObject && (params || []).some(p => p?.name === spread.name && p.rest)) tyLine = `\n        _ty_re = _ty != null ? ((t) => (Array.isArray(t) && t.length === 1 && t[0] !== null && typeof t[0] === 'object' && !Array.isArray(t[0]) ? t[0] : t))(_ty[0]) : undefined;`;
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
-      else if (reply.forwardFields) tyLine = `\n        _ty_re = ${genTyBody(ctx, reply.forwardFields)};`;
+      // The empty reply's forward carries no tag (genTyBody's null).
+      else if (reply.forwardFields) {
+        const tyBody = genTyBody(ctx, reply.forwardFields);
+        if (tyBody !== null) tyLine = `\n        _ty_re = ${tyBody};`;
+      }
       // Any other Tuple spread (a local's): tagged by its values, as they were made.
       else {
         tyLine = `\n        _ty_re = BvObject.splatTy(BvObject.pack(${genExpr(ctx, spread.expr ?? { type: 'Identifier', name: spread.name })}));`;
@@ -297,13 +294,9 @@ function forwardedHeld(ctx, fields) {
 
 function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []) {
   const reply = rawBody.find(s => s.type === 'Reply');
-  let implicitReturn = !reply ? bodyValue(rawBody) : null;
-  let body = rawBody;
-  const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
-  if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement') {
-    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null, slotTag: rawBody[rawBody.length - 1].slotTag };
-    body = rawBody.slice(0, -1);
-  }
+  // Its value, as the front end decided it (src/type_infer.js lowerBodyValues).
+  const implicitReturn = !reply ? bodyValue(rawBody) : null;
+  const body = rawBody;
   const destructure = genDestructure(ctx, params);
   const declared = new Set([...stateNames, ...localNames(params, body, { fns: true })]);
   const savedSsaScope = ctx.ssaScope;

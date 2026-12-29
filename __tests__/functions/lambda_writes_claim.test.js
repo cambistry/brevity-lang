@@ -132,7 +132,7 @@ describe("a lambda's writes claim, given to another actor", () => {
     await expectActorBehavior(actor,
       { input: { id: '1', re: 6, ty: 'Integer', fr: './s' } },
       { input: { id: 'a', op: 'localQuiet!', fr: 'c' } },
-      { output: { id: '2', op: { q: '#<:localQuiet!:g.>' }, ty: ['%f', { re: [], writes: true }], to: './s', fr: ':localQuiet!' } });
+      { output: { id: '2', op: { q: '#<:localQuiet!:g.>' }, ty: ['%f', { writes: true }], to: './s', fr: ':localQuiet!' } });
   });
 
   it("a local one written as an expression that writes says so, and is called back", async () => {

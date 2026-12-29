@@ -73,6 +73,9 @@ export const CONTRACT = {
   // An \`if\` whose value is a tuple, held or taken apart (src/call_types.js markTupleIfs): each
   // branch's value is its whole reply (\`tuple\`).
   IfExpr: { tuple: 'destructure/if_sources.front.test.js' },
+  // An \`over\` standing as a statement (src/validate.js refuseSilentMaps): its value unused, so no
+  // target reads its function's replies (\`unused\`).
+  OverExpr: { unused: 'keywords/over.front.test.js' },
   // A reply that forwards a call's reply whole, held in a local: its slots' types, as the call's
   // type gives them (src/call_types.js markForwardedReplies), on the reply and on its one field.
   // Each slot's wire tag (src/slot_tags.js): its type's, read off its value, a function's own,

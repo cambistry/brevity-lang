@@ -391,10 +391,12 @@ export function restoreCaptures(ctx, name) {
 // values (an element, or the accumulator and an element) and gives one. A reply known to be
 // one value (\`replyShape\`) is read as it comes; any other is unpacked. A closure takes an
 // Tuple of its args, so it's given one.
-export function genLambdaAwareFnArg(ctx, fnExpr) {
+// \`unused\`: an \`over\` standing as a statement (src/validate.js), whose function's replies none reads.
+export function genLambdaAwareFnArg(ctx, fnExpr, unused = false) {
   const send = (to, shape) => {
-    const reply = `await this.#selfSend([a, ${to}], undefined, false)`;
-    return `(async (...a) => ${shape?.pos === 1 && shape.named.length === 0 ? `(${reply})[0]` : `BvObject.one(BvObject.pack(${reply}), '_')`})`;
+    const reply = `await this.#selfSend([_bvA, ${to}], undefined, false)`;
+    if (unused) return `(async (..._bvA) => { ${reply}; return null; })`;
+    return `(async (..._bvA) => ${shape?.pos === 1 && shape.named.length === 0 ? `(${reply})[0]` : `BvObject.one(BvObject.pack(${reply}), '_')`})`;
   };
   // A reference by what it reaches (src/names.js reachOf).
   if (fnExpr.type === 'FnRef' && fnExpr.reaches === 'function' && ctx.actorFnNames.has(fnExpr.name)) return send(`"${wireLabel(fnExpr.name)}"`, fnExpr.replyShape);
@@ -406,7 +408,13 @@ export function genLambdaAwareFnArg(ctx, fnExpr) {
   // Its values tagged by what they are, as a slot of Anything's are. A function value held as its
   // address (a lambda given for a param) is sent to there, as a call through the value is.
   const value = fnExpr.type === 'FnRef' && fnExpr.reaches === 'value' ? fnExpr.read : fnExpr;
-  return `((f) => async (...a) => BvObject.one(typeof f === 'string' ? BvObject.pack(await this.#selfSend([a, f], undefined, false)) : await f(BvObject.byTy(a, BvObject.argsTy(a))), '_'))(${genExpr(ctx, value)})`;
+  const call = `(typeof f === 'string' ? BvObject.pack(await this.#selfSend([_bvA, f], undefined, false)) : await f(BvObject.byTy(_bvA, BvObject.argsTy(_bvA))))`;
+  return `((f) => async (..._bvA) => ${unused ? `{ ${call}; return null; }` : `BvObject.one(${call}, '_')`})(${unused && value.type === 'Function' && value.body ? unusedClosure(ctx, value) : genExpr(ctx, value)})`;
+}
+// A closure whose replies none reads: its body run for its effects, its last line a statement.
+function unusedClosure(ctx, fn) {
+  ctx.fnDepth = (ctx.fnDepth || 0) + 1;
+  try { return wrapWithCapture(ctx, ctx.genFunctionBodyCode(ctx, fn.params, fn.body, '.'), fn); } finally { ctx.fnDepth--; }
 }
 
 // Resolve a source-level identifier to its current SSA-suffixed name via
@@ -781,7 +789,7 @@ export function genExpr(ctx, expr) {
   // The list a List function walks: a call's is its reply's one value, a list in its wire form.
   const listOf = (e) => (CALL_LIKE.has(e.type) ? `_bvWireList(${jsOne(ctx, e, '_')}, 'List', true)` : genExpr(ctx, e));
   if (expr.type === 'OverExpr') {
-    const fnCode = genLambdaAwareFnArg(ctx, expr.fn);
+    const fnCode = genLambdaAwareFnArg(ctx, expr.fn, expr.unused);
     return `await _List.mapAsync(${listOf(expr.collection)}, ${fnCode}${takesIndex(expr) ? ', true' : ''})`;
   }
   if (expr.type === 'SortByExpr') {

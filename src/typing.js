@@ -21,7 +21,7 @@ import { NODE_KINDS } from './parser_types.js';
 import { classEncIn } from './receiver_classes.js';
 import { docReturnShapes } from './return_shapes.js';
 import { sortsByKey } from './list_methods.js';
-import { typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail } from './type_infer.js';
+import { typeByRules, joinedType, joinBranchTypes, withoutNull, nullableElement, mapLiteralType, bodyValue, bodyTail, isSilentFn, fallsThroughLoneIf, endsSilent } from './type_infer.js';
 import { returnsOnlySelf } from './chains.js';
 import { assignable } from './assignable.js';
 import {
@@ -87,7 +87,9 @@ const TICK = intern(fnOf([{ re: [] }]));
 export function lambdaClaim(fn, writes) {
   const t = fn.ty;
   if (!Array.isArray(t) || t[0] !== '%f' || t.length !== 2 || boundNames.has(fn)) return;
-  set(fn, 'ty', intern(fnOf([{ ...t[1], writes }])));
+  // A silent one, by its body or its slot (\`returnType\`), replies nothing at all.
+  const silent = isSilentFn(fn) && Object.fromEntries(Object.entries(t[1]).filter(([k]) => k !== 're'));
+  set(fn, 'ty', intern(fnOf([silent ? { ...silent, writes: true } : { ...t[1], writes }])));
 }
 
 export function typeProgram(ast, remotes = {}, supplied = null) {
@@ -242,6 +244,8 @@ class Typer {
         // A last line's `v as T` gives a T.
         try { this.gives(ctx, tail.typeNameEnc !== undefined ? (this.expr(tail.expr, ctx), intern([tail.typeNameEnc])) : this.valueShape(tail.expr, ctx), tail.typeNameEnc !== undefined ? null : tail.expr); } catch (e) { if (!(e instanceof Recursion)) throw e; ctx.fn.recursed = true; }
       }
+      // A lone \`if\` written last gives no value: falling through it, the body replies \`()\`.
+      if (fallsThroughLoneIf(fn)) this.gives(ctx, intern([]), null);
     }
     const declared = fn.declaredReturnEnc ?? fn.returnTypeEnc;
     const joined = (shapes) => (shapes.some(s => s === undefined) ? undefined
@@ -301,6 +305,8 @@ class Typer {
     // local function by its name too, which says it (src/effects.js). An anonymous one's is its
     // body's, which effects settles (lambdaClaim).
     const name = fn.type === 'FunctionDecl' ? fn.name : boundNames.get(fn);
+    // A silent one (src/type_infer.js isSilentFn) replies nothing at all: no \`re\`, and it writes.
+    if (isSilentFn(fn, name)) return intern(fnOf([{ ...(args.length ? { args } : {}), writes: true }]));
     const writes = typeof name === 'string' ? { writes: /[!.]$/.test(name) } : {};
     return intern(fnOf([{ ...(args.length ? { args } : {}), re, ...writes }]));
   }
@@ -622,6 +628,7 @@ class Typer {
     this.indexedRef(e, ctx);
     // A statement where a value may stand (a `sub` written last): walked as one.
     if (STATEMENTS.has(e.type)) { this.stmt(e, ctx); return undefined; }
+    if (e.type === 'IfExpr' && !statement) refuseSilentBranch(e);
     const ty = this.exprTy(e, ctx);
     set(e, 'ty', ty);
     if (ty === undefined && !statement) this.untyped.set(e, { type: e.type, line: e.loc?.line });
@@ -1017,7 +1024,9 @@ class Typer {
     // no signature (`Function`), or anything, replies anything.
     if (t === 'Actor') return 'Actor';
     if (t === 'Function' || t === 'Anything') return 'Anything';
-    // A signature with no reply (`=> .`) replies nothing.
+    // A signature with no reply (`=> .`): a silent call, a statement giving no value
+    // (src/type_infer.js isSilentCall).
+    if (sig && sig.re === undefined) set(e, 'silentCall', true);
     return sig ? collapse(sig.re ?? intern([])) : undefined;
   }
 
@@ -1090,6 +1099,7 @@ class Typer {
     const sigs = (e?.entryKey ? doc?.__services?.['[*]'] : doc)?.[method];
     if (Array.isArray(sigs)) {
       this.args(args, sigs.length === 1 ? sigs[0].params || [] : [], ctx);
+      if (sigs.every(sig => sig.noReply)) set(e, 'silentCall', true);
       return sigs.every(sig => sig.returnsSelf) ? [t ?? 'Actor'] : docReply(sigs);
     }
     // An instance of a class answers its own functions, and an overload family's every clause's
@@ -1112,6 +1122,7 @@ class Typer {
     const held = t === undefined ? undefined : this.fieldTy(t, method) ?? this.fieldTy(t, method.replace(/\.$/, ''));
     const sig = isFn(held) ? fnSignature(held) : null;
     this.args(args, sig ? signatureParams(sig) : [], ctx);
+    if (sig && sig.re === undefined) set(e, 'silentCall', true);
     if (sig) return sig.re ?? intern([]);
     // A send to an actor of no class known here, or to anything, replies anything
     // (notes/every-name-is-typed-2026-12-08.md).
@@ -1362,6 +1373,16 @@ const fitsArgs = (sig, args, may = false) => {
 
 // Whether an `if` is a value: each branch gives one, none leaves (a guard's `return`).
 const isValueIf = (e) => [e.then, e.else].every(valueBranch);
+// An \`if\` used as a value a branch of which ends on a silent call: that branch gives no value,
+// nor a reply to stand for one.
+const refuseSilentBranch = (e) => {
+  for (let br = e; br?.type === 'IfExpr'; br = br.else) {
+    for (const b of [br.then, br.else]) {
+      if (b?.type === 'IfExpr' || !Array.isArray(b?.body) || !endsSilent(b.body)) continue;
+      throw new Error(`This 'if' is used as a value, and a branch of it ends on a silent call, which gives none${e.line ? ` (line ${e.line})` : ''}: give that branch a value, or use the 'if' as a statement`);
+    }
+  }
+};
 const valueBranch = (br) => (br?.type === 'IfExpr' ? isValueIf(br)
   : !!br && !exits(br.body) && !!(br.expr ?? bodyValue(br.body)?.expr ?? lastBind(br.body)));
 

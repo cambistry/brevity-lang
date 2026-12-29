@@ -15,7 +15,7 @@ import { isFn, isOverload as overload, fnReply, fnSignature, fnSignatures, optio
 import { _addr_split as splitAddress, _addr_quote as quoteToken } from './codegen/wire_tokens.js';
 import { refuseComposedAtRest } from './composed_types.js';
 import { checkMaps } from './map_checks.js';
-import { inferType, markFunctionValues, PUT_METHODS, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, isDataType } from './type_infer.js';
+import { inferType, markFunctionValues, lowerBodyValues, isSilentFn, PUT_METHODS, typesCompatible as typesCompatibleEnc, binaryResultType as binaryResultTypeEnc, withoutNull, isDataType } from './type_infer.js';
 import { lowerAs } from './as_check.js';
 import { lowerTypeValueReads, shownExpr } from './type_value_reads.js';
 import { buildTypeTable } from './codegen/type_table.js';
@@ -2240,6 +2240,8 @@ function validateProgram(ast, options = {}) {
   // Last, so every check above reads `as` as written.
   lowerAs(ast);
   lowerBranchOrder(ast);
+  lowerBodyValues(ast);
+  refuseSilentMaps(ast);
   // After the returns are where they'll be generated (lowerAs, lowerBranchOrder).
   markForwardedReplies(ast);
   markReplyShapes(ast);
@@ -2524,6 +2526,59 @@ function refuseNonCellSets(ast) {
     for (const [k, v] of Object.entries(n)) if (k !== 'loc' && v && typeof v === 'object') walk(v);
   };
   walk(ast);
+}
+
+// A function value one path of which replies \`()\`: its type's reply is \`()\`, or a union holding it.
+const repliesEmpty = (fn) => {
+  const re = fnSignature(fn?.ty)?.re;
+  return Array.isArray(re) && replyShapes(re).some(s => Array.isArray(s) && s.length === 0);
+};
+// An \`over\` maps each element to its function's value: a silent function gives none, nor does one
+// that may reply \`()\`, so its \`over\` is only a statement of its own, its value unused
+// (notes/a-silent-tail-2026-12-28.md), and marked so (\`unused\`).
+// After lowerBodyValues, which decides whether one written last is the body's value.
+function refuseSilentMaps(ast) {
+  const seen = new Set();
+  const walk = (n, used) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (Array.isArray(n)) { n.forEach(x => walk(x, used)); return; }
+    if (n.type === 'OverExpr' && used && isSilentFn(n.fn)) {
+      const line = n.loc?.line ?? n.fn?.loc?.line;
+      throw new Error(`'over' maps each element to its function's value, and this function is silent: it gives none. Use the 'over' as a statement, or give its function a value${line ? ` (line ${line})` : ''}`);
+    }
+    // One standing as a statement, its value unused: each call of its function is for its effects,
+    // and its reply (\`()\` among them) is read by no target.
+    if (n.type === 'OverExpr' && !used) n.unused = true;
+    if (n.type === 'OverExpr' && used && repliesEmpty(n.fn)) {
+      const line = n.loc?.line ?? n.fn?.loc?.line;
+      throw new Error(`'over' maps each element to its function's value, and this function may reply '()', which is no value. Use the 'over' as a statement, or give its function a value on every path${line ? ` (line ${line})` : ''}`);
+    }
+    // What ends a body whose value is unused is unused too: the lambda of an unused \`over\`, a
+    // branch of an unused \`if\` (an \`else if\` among them), at any depth.
+    if (!used && n.type === 'OverExpr' && n.fn?.type === 'Function') unusedEnds(n.fn.body);
+    // A subscription's callback replies to no one, and a silent function (an event handler among
+    // them) replies nothing: what ends either is unused.
+    if (n.type === 'SubscribeCall' || ((n.type === 'Function' || n.type === 'FunctionDecl') && isSilentFn(n))) unusedEnds(n.body);
+    if (!used && n.type === 'IfExpr') {
+      for (const br of [n.then, n.else]) {
+        if (br?.type === 'IfExpr') unusedHere.add(br);
+        else if (Array.isArray(br?.body)) unusedEnds(br.body);
+      }
+    }
+    for (const [k, v] of Object.entries(n)) {
+      if (k === 'loc' || !v || typeof v !== 'object') continue;
+      walk(v, !unusedHere.has(v) && !(n.type === 'ExprStatement' && k === 'expr') && !(n.type === 'ImplicitReturn' && k === 'expr' && unusedHere.has(n)));
+    }
+  };
+  // The nodes whose value is unused for where they stand: an unused body's last line, as its
+  // \`ImplicitReturn\` or its statement, and an unused \`if\`'s \`else if\`.
+  const unusedHere = new Set();
+  const unusedEnds = (body) => {
+    const last = Array.isArray(body) ? body.filter(st => !st?.tailValue).at(-1) : undefined;
+    if (last?.type === 'ImplicitReturn') unusedHere.add(last);
+  };
+  walk(ast.actors, true);
 }
 
 // \`return if (c) f() else g()\` is the \`if\` whose branches return: a reply and a call's args are one
@@ -4939,6 +4994,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
   // A tuple written out is of its shape, where its entries' types are known (literalShape).
   const argTypeOf = (expr) => literalShape(expr)
     ?? inferExpressionTypeEnc(expr, actorNameSet) ?? literalsType(expr);
+  // A lambda written as the arg of a \`->\` slot: its type, as the typer gave it (its params the
+  // slot's, where it leaves them untyped), so its reply is judged against the slot's. A writer's
+  // slot (\`=>\`) judges its lambda itself (src/effects.js).
+  const lambdaTy = (expr, slot) => (expr?.type === 'Function' && isFn(expr.ty) && fnSignature(slot)?.writes === false ? expr.ty : undefined);
   const remoteName = (t) => (typeof t === 'string' && t.includes(':') ? splitAddress(t).filter(x => x !== '*').at(-1) : null);
   // A tuple whose shape isn't known here is narrowed to a shape at the call
   // (notes/object-model-2026-12-02.md, narrowing); one whose shape is known is a tuple wherever
@@ -4968,7 +5027,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       if (sp.typeEnc === undefined) continue;
       const argExpr = call.positional[i];
       wantsValue(argExpr, sp, `${label} positional arg ${i + 1}`);
-      const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
+      const argType = argTypeOf(argExpr) ?? soleCallType(argExpr) ?? lambdaTy(argExpr, sp.typeEnc);
       if (argType === undefined || takesLive(sp, argType)) continue;
       if (!acceptsParam(argType, sp.typeEnc, argExpr)) {
         throw new Error(`${label} positional arg ${i + 1}: '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);
@@ -4980,7 +5039,7 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
       const argExpr = call.named.get(key);
       if (!argExpr || sp.typeEnc === undefined) continue;
       wantsValue(argExpr, sp, `${label} named arg '${key}'`);
-      const argType = argTypeOf(argExpr) ?? soleCallType(argExpr);
+      const argType = argTypeOf(argExpr) ?? soleCallType(argExpr) ?? lambdaTy(argExpr, sp.typeEnc);
       if (argType === undefined || takesLive(sp, argType)) continue;
       if (!acceptsParam(argType, sp.typeEnc, argExpr)) {
         throw new Error(`${label} named arg '${key}': '${shown(argType)}' is not assignable to '${shown(sp.typeEnc)}'${fnHint(argExpr, sp.typeEnc)}`);

@@ -117,6 +117,7 @@ describe("the tree's contract", () => {
     'AsExpr.ask': [asked, (n) => { n.ask = 'either'; }],
     'SetStatement.soleValue': [cellSet, (n) => { n.soleValue = true; }],
     'IfExpr.tuple': [ifValue, set('tuple', true)],
+    'OverExpr.unused': [{ type: 'OverExpr' }, set('unused', true)],
     'FunctionCallExpr.to': [call, set('to', { kind: 'static', actor: 'Other' })],
     'FunctionCallExpr.op': [call, set('op', 'other')],
     'DotCallExpr.to': [member, set('to', { kind: 'static', actor: 'Other' })],

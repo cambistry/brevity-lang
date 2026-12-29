@@ -113,10 +113,6 @@ describe('a Map — compile errors', () => {
     expect(() => compileTree('@go = () -->\n  m = Map()\n  return v: Map.size(m)\nend @go\n')).toThrow("An empty Map bound with no written type has no key or value type");
   });
 
-  it('an empty Map replied with no declared reply', () => {
-    expect(() => compileTree('@go = () -> {}\n')).toThrow("An empty Map replied with no declared reply has no key or value type: declare the reply, or write '{} as Map[K, V]'");
-  });
-
   it('mixed keys at rest with no written type', () => {
     expect(() => compileTree('@go = () -->\n  m = { "a" => 1, 2 => 1 }\n  return v: Map.size(m)\nend @go\n'))
       .toThrow("'m' is bound with no written type to a type the compiler composed, Map[Text | Integer, Integer]: write it, 'm Map[Text | Integer, Integer] = …'");

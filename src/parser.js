@@ -180,8 +180,8 @@ export function parse(tokensIn, options = {}) {
   emptiesSeen = emptyBracesIn(tokensIn);
   try {
     const program = parseProgram(tokensIn, options);
-    const bad = emptiesSeen.find(t => !t.emptyBlock && !t.emptyMap);
-    if (bad) throw new Error(`Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...' (line ${bad.line})`);
+    const bad = emptiesSeen.find(t => !t.emptyBlock && !t.emptyMap && !t.emptyBody);
+    if (bad) throw new Error(`Empty braces here are no body, no block and no value (line ${bad.line})`);
     return program;
   } finally {
     emptiesSeen = outer;
@@ -480,9 +480,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       try {
         // Event handler attrs (on*) contain statement bodies, not expressions.
         if (a.name.startsWith('on')) {
+          // A handler is a silent function's body: empty braces are an empty one.
           const body = parseEventHandlerBody();
-          // A handler is a function's body, which empty braces never are.
-          if (!body.length) throw new Error(`Empty braces are no function's body and no value: an empty reply is '()', and an empty silent body is '...' (line ${a.line ?? savedTokens[savedPos]?.line})`);
           return { name: a.name, value: { type: 'handler', body } };
         }
         const expr = parseExpr();
@@ -2520,7 +2519,10 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // value replying it.
   const namedClause = (name, fn, overloadMode) => Object.assign(
     AST.functionDecl(name, fn.params, fn.body ? asNamedBody(fn.body) : [AST.reply([{ expr: fn.expr, type: null, positional: true }])], { overloadMode }),
-    fn.returnType ? { returnType: fn.returnType } : {}, fn.matchesInput ? { matchesInput: true } : {});
+    fn.returnType ? { returnType: fn.returnType } : {}, fn.matchesInput ? { matchesInput: true } : {},
+    // Its declared reply, which types its value (an empty \`{}\` or \`[]\` among them).
+    fn.declaredReturnEnc !== undefined ? { declaredReturnEnc: fn.declaredReturnEnc } : {}, fn.declaredReturn !== undefined ? { declaredReturn: fn.declaredReturn } : {},
+    fn.returnsSelf ? { returnsSelf: true } : {});
   // An overload in parens bound to a name: that name's clauses, the first creating it unless
   // it's added to (`f << ( … )`).
   const clauseDecls = (name, group, mode) => group.clauses.map((fn, i) => namedClause(name, fn, i === 0 ? mode : 'append'));
@@ -2594,7 +2596,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     // A lineal body (\`-->\`, to its closer) reads as a braced one.
     const finishBracedBody = (lineal = false) => {
       if (lineal) openLineal(bound); else consume(); // --> or {
-      let returnType = null;
+      // Empty braces standing as the body (mapLiteralAhead) are \`-> ()\`, an empty reply.
+      let returnType = !lineal && tokens[pos - 1]?.emptyBody ? '()' : null;
       const body = parseFunctionBody('RBRACE', { implicitReplyFields: true, lineal });
       const isSilent = body.length > 0 && body[body.length - 1].type === 'SilentTerminator';
       if (isSilent) {
@@ -2678,7 +2681,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         return AST.functionNode(params, [], { returnType });
       }
       // Arrow + block body: \`(params) -> { ... }\` / \`e -> { ... }\`; a Map literal is a value.
-      if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
+      // A reply declared in the header (\`() : Map[Text, Integer] -> {}\`) types empty braces as its Map.
+      if (peek().type === 'LBRACE' && !mapLiteralAhead(pos, !(parenParams && lambdaHeaders.at(-1)?.type))) {
         return finishBracedBody();
       }
       // \`-> once { ... }\`: the body's reads go out as plain reads, whoever asked, and a \`$sub\`
@@ -3378,8 +3382,19 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A Map literal opens here (notes/map-and-collection-literals-2026-12-26.md, "The literal"):
   // empty braces, or braces whose first expression \`=>\` follows. No body has \`=>\` there.
   const MAP_KEY_ENDS = new Set(['NEWLINE', 'BLOCK_SEP', 'COMMA', 'EQUALS', 'SET', 'UPDATE', 'COLON', '-->', 'EOF']);
-  function mapLiteralAhead(at = pos) {
+  // Where a function's body stands (\`body\`), empty braces are an empty body, replying \`()\` (or
+  // nothing, for a silent name): an empty Map there has no type to take. Elsewhere they're the
+  // empty Map, typed by its slot.
+  // Empty braces an \`as\` follows (\`{} as Map[K, V]\`): the Map it types, wherever they stand.
+  function typedAfter(at) {
+    let j = at + 1;
+    while (BLANK_TOKENS.has(tokens[j]?.type)) j++;
+    const after = tokens[j + 1];
+    return after?.type === 'KEYWORD' && after.value === 'as';
+  }
+  function mapLiteralAhead(at = pos, body = false) {
     if (tokens[at]?.type !== 'LBRACE') return false;
+    if (tokens[at].emptyBraces && body && !typedAfter(at)) { tokens[at].emptyBody = true; return false; }
     if (tokens[at].emptyBraces) return true;
     let i = at + 1;
     while (BLANK_TOKENS.has(tokens[i]?.type)) i++;
@@ -5282,6 +5297,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // \`lineal\`: a \`-->\` body, read as a braced one, to its closer or the end of the file.
   function parseBody(stopToken = null, { lineal = false } = {}) {
     const braced = !!stopToken || lineal;
+    // Empty braces standing as the body (mapLiteralAhead): \`() -> {}\` is \`() -> ()\`, an empty
+    // reply; a silent declaration's replies nothing.
+    if (stopToken === 'RBRACE' && tokens[pos - 1]?.emptyBody) {
+      while (BLANK_TOKENS.has(peek().type)) take();
+      return declCtx?.silent ? [] : [{ ...AST.reply([]), tailValue: true }];
+    }
     localScopes.push(new Set());
     refVarScopes.push(new Map());
     readonlyParamScopes.push(new Set());
@@ -5855,7 +5876,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
     const header = params.length || parenHeader ? parseHeaderReturn() : null;
     skipNewlines();
-    const once = arrowBeforeBrace(parenHeader || !!header);
+    const once = arrowBeforeBrace(parenHeader || !!header, !!header);
     // Its params are in scope in its body: a \`*\` one is written as a cell is, \`x <- v\`
     // anywhere a write may stand, as a private function's is.
     localScopes.push(new Set());
@@ -5870,12 +5891,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === '-->') {
         return withHeaderReturn(AST.functionDecl('@' + op, params, linealMemberBody('@' + op), { overloadMode }), header);
       }
-      // Delimited braced body: @op = (params) -> { body }
-      if (mapLiteralAhead()) {
+      // Delimited braced body: @op = (params) -> { body }. A declared reply types empty braces.
+      if (mapLiteralAhead(pos, !header)) {
         const body = [mapLiteralBody()];
         return withHeaderReturn(AST.functionDecl('@' + op, params, body, { overloadMode }), header);
       }
-      if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
+      if (peek().type === 'LBRACE' && !mapLiteralAhead(pos, !header)) {
         consume(); // {
         const body = parseBody('RBRACE');
         skipNewlines();
@@ -6193,8 +6214,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A token where a body's arrow belongs, as an error shows it: a brace as written.
   const shownBody = (t) => (t?.type === 'LBRACE' ? "'{'" : shownToken(t));
   // True for `-> once {`: the body's reads go out plain, whoever asked (onceBody).
-  function arrowBeforeBrace(params) {
-    if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE' && !mapLiteralAhead(pos + 1)) { take(); return false; }
+  // \`typed\`: a reply declared in the header, which types empty braces as its Map.
+  function arrowBeforeBrace(params, typed = false) {
+    if (peek().type === '->' && tokens[pos + 1]?.type === 'LBRACE' && !mapLiteralAhead(pos + 1, !typed)) { take(); return false; }
     if (peek().type === '->' && tokens[pos + 1]?.type === 'KEYWORD' && tokens[pos + 1].value === 'once' && tokens[pos + 2]?.type === 'LBRACE') { take(); take(); return true; }
     // After params, a body follows its arrow and nothing else: not a brace, not the next lines.
     if (params && peek().type !== '->' && peek().type !== '-->') throw new Error(`Expected '->' or '-->' after the params, got ${shownBody(peek())}`);
@@ -6801,15 +6823,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
         const header = hashBareBody ? null : parseHeaderReturn();
         skipNewlines();
-        const once = arrowBeforeBrace(parenHeader || !!header);
+        const once = arrowBeforeBrace(parenHeader || !!header, !!header);
         let body;
         if (hashBareBody) {
           body = hashBareBody;
         } else if (peek().type === '-->') {
           body = linealMemberBody(op);
-        } else if (mapLiteralAhead()) {
+        } else if (mapLiteralAhead(pos, !header)) {
           body = [mapLiteralBody()];
-        } else if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
+        } else if (peek().type === 'LBRACE' && !mapLiteralAhead(pos, !header)) {
           consume(); // {
           body = parseBody('RBRACE');
           skipNewlines();
@@ -6917,7 +6939,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const _valueTok = peek().type;
           const _isParensFnStart = _valueTok === 'LPAREN' && isParenFunctionStart(undefined, true);
           const _isBareFnStart = _valueTok === 'IDENT' && bareParamsAhead();
-          const _isFnStart = (_valueTok === 'LBRACE' && !mapLiteralAhead()) || _isParensFnStart || _isBareFnStart;
+          const _isFnStart = (_valueTok === 'LBRACE' && !mapLiteralAhead(pos, true)) || _isParensFnStart || _isBareFnStart;
           if (!_isFnStart) {
             // Text joined with a live string is live (src/live_text.js).
             const value = liveJoin(parseExpr(), (n) => liveTextNames.has(n));
@@ -6989,15 +7011,15 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const parenHeader = tokens[pos - 1]?.type === 'RPAREN';
           const header = bareFormBody ? null : parseHeaderReturn();
           skipNewlines();
-          const once = arrowBeforeBrace(parenHeader || !!header);
+          const once = arrowBeforeBrace(parenHeader || !!header, !!header);
           let body;
           if (bareFormBody) {
             body = bareFormBody;
           } else if (peek().type === '-->') {
             body = linealMemberBody(op);
-          } else if (mapLiteralAhead()) {
+          } else if (mapLiteralAhead(pos, !header)) {
             body = [mapLiteralBody()];
-          } else if (peek().type === 'LBRACE' && !mapLiteralAhead()) {
+          } else if (peek().type === 'LBRACE' && !mapLiteralAhead(pos, !header)) {
             consume(); // {
             body = parseBody('RBRACE');
             skipNewlines();

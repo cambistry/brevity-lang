@@ -131,6 +131,9 @@ export function printContract(node) {
     // A declared actor as a value: its address.
     case 'ActorValue':
       return `actor ${node.declaredAddress}`;
+    // An \`over\`: \`unused\` when it stands as a statement, its function's replies read by none.
+    case 'OverExpr':
+      return `over${node.unused ? ' unused' : ''}`;
     // A class: its cell's token, for a singleton's, and its root path where it has one.
     case 'Actor':
       return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}${node.rootPath === undefined ? '' : `, rooted ${node.rootPath}`}`;

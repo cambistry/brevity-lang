@@ -90,9 +90,8 @@ function rustTailTag(tail, read) {
 
 function handlerValue(rawBody, reply) {
   if (reply) return { implicitReturn: null, body: rawBody };
-  // A handler takes its trailing statement as its value, whatever is before it, unless it's silent.
-  const silent = rawBody.some(s => s.type === 'SilentTerminator');
-  const value = bodyValue(rawBody) ?? (!silent && rawBody.at(-1)?.type === 'ExprStatement' ? rawBody.at(-1) : null);
+  // Its value, as the front end decided it (src/type_infer.js lowerBodyValues).
+  const value = bodyValue(rawBody);
   if (value?.type !== 'ExprStatement') return { implicitReturn: value, body: rawBody };
   return { implicitReturn: { type: 'ImplicitReturn', expr: value.expr, typeName: null, slotTag: value.slotTag }, body: rawBody.filter(s => s !== value) };
 }
@@ -315,10 +314,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
             const fnBody = fnNode.body || [];
             if (precomputeGuardedFnCall(expr, fnBody, typeEnv, functionAnalysis, `_pvfn_${precomputeIdx}`, lines)) { precomputeIdx++; return; }
             const fnReply = fnBody.find(s => s.type === 'Reply');
-            let implRet = bodyValue(fnBody);
-            if (!implRet && !fnReply && fnBody.length > 0 && fnBody[fnBody.length - 1].type === 'ExprStatement') {
-              implRet = { expr: fnBody[fnBody.length - 1].expr };
-            }
+            const implRet = bodyValue(fnBody);
             if (implRet) {
               const tmpVar = `_pvfn_${precomputeIdx++}`;
               const val = genRustExpr(implRet.expr, typeEnv);
@@ -1043,10 +1039,7 @@ function genRustChildPublicFnCode(fn, eCtx, classTypes = new Map(), isPublic = f
           const fnNode = localFn.node;
           const fnBody = fnNode.body || [];
           if (precomputeGuardedFnCall(expr, fnBody, typeEnv, functionAnalysis, `_pvfn_${precomputeIdx}`, lines)) { precomputeIdx++; return; }
-          let implRet = bodyValue(fnBody);
-          if (!implRet && fnBody.length > 0 && fnBody[fnBody.length - 1].type === 'ExprStatement') {
-            implRet = { expr: fnBody[fnBody.length - 1].expr };
-          }
+          const implRet = bodyValue(fnBody);
           if (implRet) {
             const tmpVar = `_pvfn_${precomputeIdx++}`;
             const val = genRustExpr(implRet.expr, typeEnv);

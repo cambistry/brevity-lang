@@ -260,14 +260,14 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
   if (fields[0]?.selfReturn) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, null}`;
   const pos = fields.filter(f => f.positional);
   const named = fields.filter(f => !f.positional && (f.key !== undefined || 'sigil' in f));
+  const namedPairs = named.map(f => {
+    if ('sigil' in f) return `${erlString(f.sigil)} => ${genExpr(ctx, { type: 'Identifier', name: f.sigil }, typeEnv, replyCtx)}`;
+    const val = f.value !== undefined
+      ? wired(f.value, genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key), f.ty)
+      : (f.expr ? wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.ty) : 'null');
+    return `${erlString(f.key)} => ${val}`;
+  });
   if (named.length > 0 && pos.length === 0) {
-    const namedPairs = named.map(f => {
-      if ('sigil' in f) return `${erlString(f.sigil)} => ${genExpr(ctx, { type: 'Identifier', name: f.sigil }, typeEnv, replyCtx)}`;
-      const val = f.value !== undefined
-        ? wired(f.value, genReturnValue(ctx, f.value, typeEnv, replyCtx, f.key), f.ty)
-        : (f.expr ? wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.ty) : 'null');
-      return `${erlString(f.key)} => ${val}`;
-    });
     const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
     // A reply carries its tags: where its types aren't known, its values' as made.
     if (ty === null || ty === undefined) return `begin ReB_ = #{${namedPairs.join(', ')}}, {ok, ReB_, maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, ReB_)} end`;
@@ -279,7 +279,8 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     return 'null';
   });
   const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
-  const reB = posVals.length === 1 ? posVals[0] : `[${posVals.join(', ')}]`;
+  // Positional values and named ones: the list of them, the named last in a map (\`[1, #{k => 2}]\`).
+  const reB = named.length ? `[${[...posVals, `#{${namedPairs.join(', ')}}`].join(', ')}]` : posVals.length === 1 ? posVals[0] : `[${posVals.join(', ')}]`;
   if ((ty === null || ty === undefined) && posVals.length) return `begin ReB_ = ${reB}, {ok, ReB_, ${posVals.length === 1 ? 'bv_ty_of(ReB_, [])' : 'bv_values_ty_(ReB_, false)'}} end`;
   return `{ok, ${reB}, ${ty ?? 'null'}}`;
 }
@@ -300,13 +301,9 @@ function genFn(ctx, fn) {
   const { name: op, params, body: rawBody } = fn;
   const typeEnv = localNames(params, rawBody);
   const reply = rawBody.find(s => s.type === 'Reply');
-  const hasSilentFn = rawBody.some(s => s.type === 'SilentTerminator');
-  let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilentFn)) ?? null : null;
-  let body = rawBody;
-  if (!reply && !implicitReturn && !hasSilentFn && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement' && !ADDED_AFTER_WRITE.has(rawBody[rawBody.length - 1].expr.type)) {
-    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null, slotTag: rawBody[rawBody.length - 1].slotTag };
-    body = rawBody.slice(0, -1);
-  }
+  // Its value, as the front end decided it (src/type_infer.js lowerBodyValues).
+  const implicitReturn = !reply ? bodyValue(rawBody) : null;
+  const body = rawBody;
   const I = '    ';
 
   const restVars = new Set();
@@ -476,9 +473,6 @@ function erlAsReply(clause, val) {
   return `AsV_ = ${val},\n    {ok, AsV_, ${erlTag(clause.slotTag, 'AsV_') ?? 'null'}}`;
 }
 
-// What a write is followed by (src/published_cells.js): a cell's replay and its notice, which give no
-// value, so neither is a body's tail.
-const ADDED_AFTER_WRITE = new Set(['FnReplay', 'CellNotify']);
 
 // ── Program codegen ─────────────────────────────────────────────────────────
 
@@ -777,13 +771,6 @@ function genDispatch(ctx, publicFns, actor = null) {
   return clauses;
 }
 
-// In a silent body, an `if` holding an early exit is a guard, never the tail
-// value (a silent function has none).
-function isSilentGuard(s, silent) {
-  return silent && s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && hasErlBlockBodies(s.expr) &&
-    JSON.stringify(s.expr).includes('"type":"Return"');
-}
-
 // The value check for an untagged call to one clause of an overloaded function,
 // or null when no param has a type a value could contradict.
 function erlValueFit(ctx, params) {
@@ -822,14 +809,10 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
   const { params, body: rawBody } = fn;
   const typeEnv = localNames(params, rawBody);
   const reply = rawBody.find(s => s.type === 'Reply');
-  // Trailing ExprStatement in braced body acts as implicit return (unless explicitly silent)
+  // Its value, as the front end decided it (src/type_infer.js lowerBodyValues).
   const hasSilent = rawBody.some(s => s.type === 'SilentTerminator');
-  let implicitReturn = !reply ? [bodyValue(rawBody)].find(s => s && !isSilentGuard(s, hasSilent)) ?? null : null;
-  let body = rawBody;
-  if (!reply && !implicitReturn && !hasSilent && rawBody.length > 0 && rawBody[rawBody.length - 1].type === 'ExprStatement' && !ADDED_AFTER_WRITE.has(rawBody[rawBody.length - 1].expr.type)) {
-    implicitReturn = { type: 'ImplicitReturn', expr: rawBody[rawBody.length - 1].expr, typeName: null, slotTag: rawBody[rawBody.length - 1].slotTag };
-    body = rawBody.slice(0, -1);
-  }
+  const implicitReturn = !reply ? bodyValue(rawBody) : null;
+  const body = rawBody;
 
   // Build type check expression
   const typedParams = params.filter(p => hasType(p) && !p.rest);

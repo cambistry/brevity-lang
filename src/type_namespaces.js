@@ -764,20 +764,20 @@ export function lowerTypeNamespaces(program) {
           const written = 'self[…] <- …';
           if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'self${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, 'self[k] <- v'`);
           if (!(actor.functions || []).some(f => f.name === '@set_at__!')) throw new Error(`'${written}': this actor has no 'set @[…]'`);
-          replace(n, { type: 'ExprStatement', expr: { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: '@set_at__!' }, args: [entryKey(n.path[0].key, written), n.value] } });
+          replace(n, { type: 'ExprStatement', write: true, expr: { type: 'FunctionCallExpr', callee: { type: 'Identifier', name: '@set_at__!' }, args: [entryKey(n.path[0].key, written), n.value] } });
           return;
         }
         // `c[k] <- v`, `c[k].a <- v`: a chain through the cell's value, an entry in it.
         if (n.type === 'IndexSet' && heldActor(n.objectName)) {
           const written = `${n.objectName}[…] <- …`;
           if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'${n.objectName}${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, '${n.objectName}[k] <- v'`);
-          replace(n, { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: 'set_at__!', args: [{ expr: n.value, positional: true }], entryKey: entryKey(n.path[0].key, written), ...entryWrite(n) } });
+          replace(n, { type: 'ExprStatement', write: true, expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: 'set_at__!', args: [{ expr: n.value, positional: true }], entryKey: entryKey(n.path[0].key, written), ...entryWrite(n) } });
           return;
         }
         if (n.type === 'IndexSet' && actorVars.has(n.objectName) && !cells.has(n.objectName) && !values.has(n.objectName)) {
           const written = `${n.objectName}[…] <- …`;
           if (n.path.length !== 1 || typeof n.path[0] !== 'object') throw new Error(`'${n.objectName}${n.path.map(p => (typeof p === 'object' ? '[…]' : `.${p}`)).join('')} <- …': an actor's entry is written whole, '${n.objectName}[k] <- v'`);
-          replace(n, { type: 'ExprStatement', expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: entryHandler(n.objectName, 'set_at__!', written, 'set @[…]'), args: [{ expr: entryKey(n.path[0].key, written), positional: true }, { expr: n.value, positional: true }], ...(!n.waits && { launched: true }) } });
+          replace(n, { type: 'ExprStatement', write: true, expr: { type: 'DotCallExpr', object: { type: 'Identifier', name: n.objectName }, method: entryHandler(n.objectName, 'set_at__!', written, 'set @[…]'), args: [{ expr: entryKey(n.path[0].key, written), positional: true }, { expr: n.value, positional: true }], ...(!n.waits && { launched: true }) } });
           return;
         }
         if (n.type === 'IndexSet') {
@@ -1116,7 +1116,7 @@ function lowerFileViews(body, outer, ctx) {
       if (s.path.length !== 1 || typeof s.path[0] !== 'object') throw new Error(`'${written}': a Dir's entry is written whole, '${s.objectName}[k] <- v', or through its views, '${s.objectName}[k].a <- v'`);
       const e = { dir: s.objectName, key: s.path[0].key };
       const text = asText(e.dir, s.value, pre);
-      return [...pre, { type: 'ExprStatement', expr: entryCall(e, 'write!', [{ expr: text, positional: true, typeNameEnc: 'Text' }]) }];
+      return [...pre, { type: 'ExprStatement', write: true, expr: entryCall(e, 'write!', [{ expr: text, positional: true, typeNameEnc: 'Text' }]) }];
     }
     if (s.type === 'ExprStatement' && s.expr?.type === 'SubscribeCall' && entryOf(s.expr.target)) {
       // `sub ds[k], (d C) -> { … }`: the entry's `read`, each change read as C.
@@ -1209,7 +1209,8 @@ function lowerFileViews(body, outer, ctx) {
     const t2 = `file${k}_new`, r = `file${k}_written`;
     post.push({ type: 'DestructureAssign', spreadRead: true, spreadSource: true, pattern: [{ positional: true, name: t2, idx: 0, typeEnc: 'Text' }], source: { type: 'RefRead', name: c } });
     post.push({ type: 'Assign', declared: true, name: r, typeNameEnc: 'Text', value: callOn(f, 'write!', [{ expr: id(t2), positional: true, typeNameEnc: 'Text' }, { name: 'if', expr: id(v), positional: false, typeNameEnc: MAYBE_TEXT }]) });
-    post.push({ type: 'ExprStatement', expr: { type: 'IfExpr', cond: { type: 'BinaryExpr', op: '===', left: id(r), right: { type: 'StringLiteral', value: 'conflict' } }, then: { type: 'IfBranch', body: [{ type: 'ExprStatement', expr: { type: 'Fail', reason: 'conflict' } }] }, else: null } });
+    // The conflict check ends the write (src/type_infer.js lowerBodyValues: never a body's value).
+    post.push({ type: 'ExprStatement', write: true, expr: { type: 'IfExpr', cond: { type: 'BinaryExpr', op: '===', left: id(r), right: { type: 'StringLiteral', value: 'conflict' } }, then: { type: 'IfBranch', body: [{ type: 'ExprStatement', expr: { type: 'Fail', reason: 'conflict' } }] }, else: null } });
   };
   // Each use of a File's content in `node`, its root swapped for the cell; the reads go in `pre`.
   // `entriesOnly`: only chains through a Dir's entry, leaving a File's to its own handling.

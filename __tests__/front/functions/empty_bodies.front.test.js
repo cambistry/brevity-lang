@@ -1,9 +1,9 @@
 import { compileTree, functionIn, printContract } from '../helpers.js';
 import { collectWarnings } from '../../../src/warnings.js';
 
-// Braces group statements; a function's empty body is never braces (notes/map-and-collection-literals-2026-12-26.md,
-// "Braces"). An empty reply is `()`, an empty silent body `...`. Empty braces as a block of
-// statements are an empty block, which does nothing: a placeholder, warned of.
+// A function's empty body is `()` (an empty reply) or `...` (silent), and empty braces stand for
+// either (notes/a-silent-tail-2026-12-28.md). Empty braces as a block of statements are an empty
+// block, which does nothing: a placeholder, warned of.
 
 describe('an empty body', () => {
   const tree = compileTree(String.raw`
@@ -31,50 +31,56 @@ describe('an empty body', () => {
   });
 });
 
-// `{}` is the empty Map, everywhere (notes/map-and-collection-literals-2026-12-26.md, "Braces"):
-// as a body it is that body's value, so a silent function's is a value nothing uses, and with no
-// type where it stands it is refused as an untyped `[]` is.
-describe("empty braces are the empty Map, no function's body — compile errors", () => {
-  const untypedReply = "An empty Map replied with no declared reply has no key or value type: declare the reply, or write '{} as Map[K, V]'";
-  const untypedBind = "An empty Map bound with no written type has no key or value type: write it, 'm Map[K, V] = {}'";
+// Empty braces where a body stands are an empty body: `() -> {}` is `() -> ()`, and a silent
+// function's replies nothing (notes/a-silent-tail-2026-12-28.md). An empty Map there would have no
+// type to take; a declared reply, or `as`, types the braces as one.
+describe('empty braces as a body', () => {
+  const tree = compileTree(String.raw`
+    @f = () -> {}
+    @g = {}
+    @commented = () -> {
 
-  it("a replying function's", () => {
-    expect(() => compileTree('@f = () -> { }')).toThrow(untypedReply);
-  });
+      \ nothing yet
+    }
+    @notify. = (msg: Text) -> {}
+    fire. = {}
+    @m = () : Map[Text, Integer] -> {}
+    @as = () -> {} as Map[Text, Text]
+    @go! = () -->
+      fn = () -> {}
+      fire...
+      return v: 1
+    end @go!
+  `);
 
-  it("a silent function's", () => {
-    expect(() => compileTree('@notify. = (msg: Text) -> {}')).toThrow("'{}' is a value, and nothing uses it: bind it, return it, or remove it");
-  });
-
-  it("a function's with no params", () => {
-    expect(() => compileTree('fire. = {}')).toThrow(untypedBind);
-  });
-
-  it("a lambda's", () => {
-    expect(() => compileTree(String.raw`
-      @go = () -->
-        fn = () -> {}
-        return v: 1
-      end @go
-    `)).toThrow(untypedReply);
+  it("a replying function's: the empty reply", () => {
+    expect(printContract(functionIn(tree, '@f'))).toBe('@f replies null, () -> (), as a value () -> ()');
+    expect(printContract(functionIn(tree, '@g'))).toBe('@g replies null, () -> (), as a value () -> ()');
   });
 
   it('braces holding only blank lines and a comment', () => {
-    expect(() => compileTree(String.raw`
-      @f = () -> {
-
-        \ nothing yet
-      }
-    `)).toThrow(untypedReply);
+    expect(printContract(functionIn(tree, '@commented'))).toBe('@commented replies null, () -> (), as a value () -> ()');
   });
 
-  it('braces as a value', () => {
+  it("a silent function's: no reply", () => {
+    expect(printContract(functionIn(tree, '@notify.'))).toBe('@notify. replies null, (msg: Text) => ., as a value (msg: Text) => .');
+    expect(printContract(functionIn(tree, 'fire.'))).toBe('fire. replies null, () => ., as a value () => .');
+  });
+
+  it('a declared Map reply, or an as, types the braces as the empty Map', () => {
+    expect(printContract(functionIn(tree, '@m'))).toBe('@m replies ["Map[Text, Integer]"], () -> (Map[Text, Integer]), as a value () -> (Map[Text, Integer])');
+    expect(printContract(functionIn(tree, '@as'))).toBe('@as replies ["Map[Text, Text]"], () -> (Map[Text, Text]), as a value () -> (Map[Text, Text])');
+  });
+});
+
+describe('empty braces as a value — compile errors', () => {
+  it('bound with no written type', () => {
     expect(() => compileTree(String.raw`
       @go = () -->
         x = {}
         return v: 1
       end @go
-    `)).toThrow(untypedBind);
+    `)).toThrow("An empty Map bound with no written type has no key or value type: write it, 'm Map[K, V] = {}'");
   });
 });
 

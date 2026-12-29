@@ -2338,33 +2338,10 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
     } else if (s.type === 'LaunchStatement') {
       lines.push(`${I}let _ = ${genRustFnCallExpr(s.call, typeEnv)};`);
     } else if (s.type === 'ExprStatement') {
+      // One standing as a statement: a loop, its replies discarded (one unused elsewhere is the same
+      // loop, genRustExpr).
       if (s.expr.type === 'OverExpr' && s.expr.fn.type === 'Function' && Array.isArray(s.expr.fn.body)) {
-        // Standalone over: the results are discarded, so run the body once
-        // per element as a plain loop.
-        const fn = s.expr.fn;
-        const param = fn.params?.[0];
-        const loopEnv = new Set(typeEnv);
-        const coll = genRustExpr(s.expr.collection, typeEnv);
-        lines.push(`${I}if let Some(_arr) = ${coll}.as_array().cloned() {`);
-        lines.push(`${I}    for (_ix, _el) in _arr.into_iter().enumerate() {`);
-        if (param && hasType(param)) {
-          lines.push(`${I}        let ${rustIdent(param.name)}: ${rustType(envTypeOf(param))} = ${convertFromValue('_el.clone()', envTypeOf(param))};`);
-          loopEnv.add(param.name);
-        } else if (param) {
-          lines.push(`${I}        let ${rustIdent(param.name)} = _el.clone();`);
-        }
-        // The index, when the function takes it.
-        const ixParam = takesIndex(s.expr) ? fn.params[1] : null;
-        if (ixParam) {
-          lines.push(`${I}        let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue('json!(_ix as i64)', 'Integer')};`);
-          loopEnv.add(ixParam.name);
-        }
-        const stmts = fn.body.map(b => b.type === 'ImplicitReturn' ? { type: 'ExprStatement', expr: b.expr } : b);
-        // An element typed with a class of this file holds an instance: calls on it go to it
-        // (spawnedClassOf).
-        lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, null, 'return')));
-        lines.push(`${I}    }`);
-        lines.push(`${I}}`);
+        lines.push(...genRustOverLoop(s.expr, typeEnv, I));
         continue;
       } else if (s.expr.type === 'SubscribeCall' && rustOwnClassCell(s.expr.target)) {
         // In a class, a subscribe to one of its own cells is the instance's: the
@@ -2781,6 +2758,37 @@ function genRustWhileStatement(node, typeEnv, I, makeRetExpr = null) {
   return lines.join('\n');
 }
 
+// An \`over\` whose value is unused (\`unused\`, src/validate.js): its function's body run once an
+// element, as a plain loop, its replies discarded.
+export function genRustOverLoop(expr, typeEnv, I) {
+  const lines = [];
+  const fn = expr.fn;
+  const param = fn.params?.[0];
+  const loopEnv = new Set(typeEnv);
+  const coll = genRustExpr(expr.collection, typeEnv);
+  lines.push(`${I}if let Some(_arr) = ${coll}.as_array().cloned() {`);
+  lines.push(`${I}    for (_ix, _el) in _arr.into_iter().enumerate() {`);
+  if (param && hasType(param)) {
+    lines.push(`${I}        let ${rustIdent(param.name)}: ${rustType(envTypeOf(param))} = ${convertFromValue('_el.clone()', envTypeOf(param))};`);
+    loopEnv.add(param.name);
+  } else if (param) {
+    lines.push(`${I}        let ${rustIdent(param.name)} = _el.clone();`);
+  }
+  // The index, when the function takes it.
+  const ixParam = takesIndex(expr) ? fn.params[1] : null;
+  if (ixParam) {
+    lines.push(`${I}        let ${rustIdent(ixParam.name)}: ${rustType('Integer')} = ${convertFromValue('json!(_ix as i64)', 'Integer')};`);
+    loopEnv.add(ixParam.name);
+  }
+  const stmts = fn.body.map(b => b.type === 'ImplicitReturn' ? { type: 'ExprStatement', expr: b.expr } : b);
+  // An element typed with a class of this file holds an instance: calls on it go to it
+  // (spawnedClassOf).
+  lines.push(...inRustBranchScope(() => genRustWhileBody(stmts, loopEnv, `${I}    `, null, 'return')));
+  lines.push(`${I}    }`);
+  lines.push(`${I}}`);
+  return lines;
+}
+
 function genRustWhileBody(body, typeEnv, I, makeRetExpr, retKeyword) {
   const lines = [];
   const savedSendFrom = G.ctx.sendFrom;
@@ -2816,6 +2824,10 @@ function genRustStatementLine(s, typeEnv, I, makeRetExpr, retKeyword, lines) {
     lines.push(genRustBranchBind(s, typeEnv, `${I}    `));
   } else if (s.type === 'Return' && makeRetExpr) {
     lines.push(`${I}    ${retKeyword} ${makeRetExpr(s.fields, typeEnv)};`);
+  } else if (s.type === 'Return' && !s.fields?.length) {
+    // An inlined \`over\` lambda's empty reply: this element is done. Written last (src/type_infer.js
+    // lowerBodyValues), the loop's body ends there.
+    if (!s.tailValue) lines.push(`${I}    continue;`);
   } else if (s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr) && makeRetExpr) {
     lines.push(buildWhileGuardBlock(s.expr, typeEnv, `${I}    `, makeRetExpr, retKeyword));
   } else if (s.type === 'RefDecl' && !s.pointer) {
