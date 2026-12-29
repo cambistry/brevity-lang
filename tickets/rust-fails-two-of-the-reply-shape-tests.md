@@ -70,25 +70,41 @@ Expect: `ty: ':P'` on every target. The runtime case is
 - `fix-rust-compiling-a-destructure-of-a-recursive-local-function-s-reply-never-ends`
 - `fix-rust-tags-a-body-s-last-value-of-anything-holding-a-term-by-its-fields`
 
-## Blocked
+## Done
 
-Waits on `fix-erlang-runs-the-statements-after-a-guard-before-it` landing (Chriss-Mac-mini's, in
-WIP). Its front-end fix (src/branch_order.js: whatever follows a guard is its `else`) is what makes
-part 1's `@span` end at run time: rust emits a lambda's binds before its guard, so `span(k - 1)`
-recurses without end. The drawn branch's rust-only answer to that (src/codegen/rust/handlers.js,
-the guards a lambda starts with before its binds) is not taken: it decides guard order in rust's
-codegen, a shared rule the front end now decides.
+The guard fix it waited on landed (ae2b71d6e): rust and erlang end `@span` now. On
+`t/rust-fails-two-of-the-reply-shape-tests`, rebased onto it:
 
-Done, on `t/rust-fails-two-of-the-reply-shape-tests` (one `WIP:` commit):
-- Part 2: src/codegen/rust/handlers.js holds a tail value and reads its tag off it before its
-  wire form (the wire form drops a term's `__type`). `tailAnything` replies `ty: ':P'`. Tests in
-  `__tests__/types/term_value_replies.test.js`: one held as `Anything`, at a handler's tail, by
-  `return`, at a class's function's tail, at a lambda's; green on js, erlang and rust.
-- Part 1: src/codegen/rust/statements.js, from `t/a-recursive-local-function-replying-several-values`:
-  a local function that calls itself, or takes a rest, isn't inlined into a destructure. Rust
-  compiles `@span`. Its test, `__tests__/functions/recursion.test.js` (from that branch), fails on
-  erlang (timeout) and rust (no reply) until the guard fix lands.
+- Part 1, src/codegen/rust/statements.js (drawn from `t/a-recursive-local-function-replying-several-values`):
+  a local function that calls itself, or takes a rest, isn't inlined into a destructure; it is
+  called through its value, as a typed bind's call is. Rust compiles `@span` and replies `[1, 10]`.
+  Test: `__tests__/functions/recursion.test.js`, "a recursive local function past a guard", every target.
+  The drawn branch's rust-only guard ordering (src/codegen/rust/handlers.js) is not taken: the
+  front end decides it.
+- Part 2, src/codegen/rust/handlers.js: a tail value is held, its tag read off it before its wire
+  form (which drops a term's `__type`). `tailAnything` replies `ty: ':P'`; so does a union's tail
+  (`a P | Integer = P(k: 5); a`), `ty: { k: 'Integer' }` on `main`.
+- Found probing, src/codegen/rust/types.js `rustTypeWireWrap`: a union's or `Anything`'s wire
+  form bound its value (`let _w: Value = a__1`), moving it, so a tag read after it didn't build
+  (`borrow of moved value`): a term held as `Anything` replied past a guard, on `main` too. It
+  borrows it.
+- Tests: `__tests__/types/term_value_replies.test.js`: one held as `Anything` at a handler's tail,
+  by `return`, at a class's function's tail, at a lambda's, past a guard (taken or not); one held
+  as a union, at the tail. Every target.
 
-Next: once it lands, rebase onto `main`, run the recursion test on every target, probe (the
-self-review's shapes: a tail of `Anything` in a private function, a guard and a tail, a destructure
-of a recursive call in a class's function and a handler), the `### Probed` table, full suite, ready.
+### Probed
+
+| Shape | js | erlang | main rust | branch rust |
+|---|---|---|---|---|
+| destructure of a file-level recursive function's reply (`spanTop(4)`) | `[1, 10]` | `[1, 10]` | `[1, 10]` | `[1, 10]` |
+| the same in a class's function, called on an instance | `[1, 10]` | `[1, 10]` | `[1, 10]` | `[1, 10]` |
+| the same in a lambda's lambda (`x + y`) | 11 | 11 | 11 | 11 |
+| a local recursive function's (the ticket's `@span`) | `[1, 10]` | `[1, 10]` | overflow at 5af0c8b46 | `[1, 10]` |
+| a private function's tail of `Anything` holding a term, replied | `ty: ':P'` | `ty: ':P'` | `ty: ':P'` | `ty: ':P'` |
+| a handler's tail of `Anything` holding a term | `ty: ':P'` | `ty: ':P'` | `ty: { k: 'Integer' }` | `ty: ':P'` |
+| the same past a guard, taken and not | `ty: ':P'` | `ty: ':P'` | doesn't build | `ty: ':P'` |
+| a class's function's tail, called on an instance | `ty: ':P'` | `ty: ':P'` | `ty: ':P'` | `ty: ':P'` |
+| a tail of a union (`P \| Integer`) holding a term | `ty: ':P'` | `ty: ':P'` | `ty: { k: 'Integer' }` | `ty: ':P'` |
+
+js and erlang are the same on `main` and the branch. Not probed: named replies of `Anything`, the
+deferred path.
