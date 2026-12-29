@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-assigned: Chriss-Mac-mini
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-compiler-refuses-what-doesn-t-fit
 children: a-value-that-doesn-t-fit-its-written-type-compiles, a-place-for-one-value-takes-several-or-none, a-call-s-args-are-checked-in-only-some-places, a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles, a-write-through-a-lambda-or-a-class-body-isn-t-counted, a-name-can-be-bound-to-something-else-after-it-s-bound, a-split-declaration-skips-its-type-and-order-checks, a-header-param-typed-by-a-type-its-own-body-declares-compiles, a-call-that-may-reply-none-or-a-list-spread-not-of-a-name-compiles-where-one-value-is-wanted, a-typed-bind-of-a-function-refuses-one-with-a-param-it-can-do-without, a-term-of-a-use-s-name-compiles
 ---
