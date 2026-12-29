@@ -192,6 +192,9 @@ function accepted(m, outcome, src) {
       if (n === 'DOT' || p === 'DOT') return 'a lineal body\'s `.` may end its last line';
       if (m.kind === 'delete' && (LINE.has(p) || LINE.has(n))) return 'a line break beside another (`;` is one) is one break';
     }
+    // The same AST: a paren group's clause whose param's type is deleted takes the one the group's
+    // other heads share for it (src/clause_lists.js lowerClauseList), `(a, b Integer)` beside `0 -> …`.
+    if (m.kind === 'delete' && m.type === 'IDENT' && p === 'IDENT' && ['COMMA', 'RPAREN'].includes(n)) return "an overload's untyped head takes the type its other heads share";
     if (m.type === 'EQUALS' && m.kind === 'duplicate') return '`= =` is the explicit empty params';
     // The same AST: the `=` after a lineal `=`, its line break between, can only be the empty params.
     if (m.kind === 'insert' && m.stray === '=' && (p === 'EQUALS' || m.type === 'EQUALS' || LINE.has(p))) return '`= =` is the explicit empty params';

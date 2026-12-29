@@ -11,9 +11,9 @@ import { fnValueForm } from './fn_forms.js';
 //   the actor's own code             none (`fr` is left out: the actor itself)
 //   a lambda at the actor's level    `:@0`
 //
-// `nameFnArms` notes, for every node in the program's actors, the scope
-// that code runs in (undefined for an actor's own). A target reads it off the
-// node that sends, with `sendFromOf`.
+// `nameFnArms` writes on every node in the program's actors the scope that code runs in,
+// `sendFrom` ('' for the actor's own; not enumerable, so a copy made after it isn't one the pass
+// reached). A target reads it off the node that sends (src/codegen/send_scopes.js `sendFromOf`).
 
 //
 // Each function value written in the program (a lambda, a lifted `{{ }}` hole, a hidden overload
@@ -22,12 +22,8 @@ import { fnValueForm } from './fn_forms.js';
 // name (null for the file's), `op` the arm that answers it, its path (`g:@0`), `fn` the
 // body that arm runs, `ty` its type (the-lowered-tree-names-each-function-value-s-arm).
 
-const SEND_FROM = new WeakMap();
 const SCOPE_NAME = new WeakMap();
 
-export const sendFromOf = (n) => (n && typeof n === 'object' ? SEND_FROM.get(n) || undefined : undefined);
-// Whether the pass reached the node (a node made in codegen it didn't).
-export const hasSendScope = (n) => !!n && typeof n === 'object' && SEND_FROM.has(n);
 // An overload in parens, lifted to the actor as a hidden function (src/parser.js
 // settleClauseCalls). As a value it's a lambda where it's written, `#<:g:@0>`, as a `{{ }}`
 // hole is.
@@ -118,7 +114,7 @@ function walk(n, addr, counter, seen, closures) {
   if (!n || typeof n !== 'object' || seen.has(n)) return;
   seen.add(n);
   if (Array.isArray(n)) { for (const x of n) walk(x, addr, counter, seen, closures); return; }
-  if (n.type) SEND_FROM.set(n, addr);
+  if (n.type) Object.defineProperty(n, 'sendFrom', { value: addr, configurable: true, writable: true, enumerable: false });
   // A `{{ }}` hole is a lambda where it's written, numbered with the others there. A hole
   // passed by its name (src/extract_passes.js) is at its function's own address.
   if (n.type === 'closure_ref' && typeof n.name === 'string' && n.named) { n.at = selfAddress(n.name); return; }

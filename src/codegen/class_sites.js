@@ -11,41 +11,7 @@
 // `Outer:1:~Mid:~Deep`). The file's own class (`new =`) is at the file: `[]`.
 import { homeOf } from '../outer_reads.js';
 import { FILE_CLASS } from '../singleton_classes.js';
-
-// A singleton's class (`Outer_singleton`) is at its cell's address (src/singleton_classes.js nameClassCells).
-const tokenOf = (a) => a.cellToken ?? classToken(a);
-
-export const classToken = (a) =>
-  (a.isPublic ? (a.selector ?? (a.sourceName ?? a.name).replace(/^@/, '')) : '~' + (a.sourceName ?? a.name).replace(/^@/, ''));
-
-// The path to a class from the file, its tokens, or null when it has none fixed (declared in an
-// instance body). \`byName\`: the program's actors by name.
-function pathIn(byName) {
-  const pathOf = (node, seen = new Set()) => {
-    if (!node || seen.has(node)) return null;
-    seen.add(node);
-    // A class block stands for its class.
-    if (node.membersOf) return pathOf(byName.get(node.membersOf), seen);
-    const site = homeOf(node);
-    if (site === null) return [tokenOf(node)];
-    const encl = byName.get(site);
-    if (!encl) return null;
-    // Declared in an instance body: no fixed path.
-    if (!encl.singletonOf && !encl.membersOf) return null;
-    const above = pathOf(encl, seen);
-    return above && [...above, tokenOf(node)];
-  };
-  return pathOf;
-}
-
-// Each singleton's root path (\`~Outer\`, \`~Outer:~Inner\`), by its class's name: where the
-// actor is in the file.
-export function singletonPaths(program) {
-  const actors = program?.actors || [];
-  const pathOf = pathIn(new Map(actors.filter(a => a.name).map(a => [a.name, a])));
-  return new Map(actors.filter(a => a.name && a.cellToken !== undefined)
-    .map(a => [a.name, pathOf(a)]).filter(([, p]) => p).map(([n, p]) => [n, p.join(':')]));
-}
+import { classToken, pathIn } from '../root_paths.js';
 
 export function classSites(program) {
   const actors = program?.actors || [];

@@ -15,6 +15,7 @@ import { lowerCaptures } from './captures.js';
 import { lowerCallAddresses } from './call_to.js';
 import { addressActorValues } from './actor_values.js';
 import { tagSlots } from './slot_tags.js';
+import { nameRootPaths } from './root_paths.js';
 
 // `codegen(ast, options)` generates it; `flatten`, for a target that runs classes as one actor.
 export function compileAst(ast, options, codegen, { flatten = false } = {}) {
@@ -30,6 +31,8 @@ export function compileAst(ast, options, codegen, { flatten = false } = {}) {
     if (flatten) flattenClasses(ast);
     // Each declared actor's value, its address.
     addressActorValues(ast, options.fileName);
+    // Each singleton's root path, where it is in the file.
+    nameRootPaths(ast);
     // Each call's address and op, once the calls are what codegen gets.
     lowerCallAddresses(ast);
     // Each function value's address and arm, and each node's sending scope.

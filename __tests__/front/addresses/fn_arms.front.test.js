@@ -1,4 +1,4 @@
-import { compileTree, functionIn, printContract } from '../helpers.js';
+import { compileTree, functionIn, printContract, printScope } from '../helpers.js';
 import { domDocument as HTML_MANIFEST } from '../../../src/codegen/browser/runtime.js';
 
 // Each function value written in the program has its address, relative to the actor whose code
@@ -69,8 +69,19 @@ describe("a class's place in an address", () => {
   const printed = tree.actors.filter(a => a.name).map(printContract).sort();
 
   it('is its cell for a singleton, and none for a class of instances', () => {
-    expect(printed).toEqual(expect.arrayContaining(['Outer_singleton at ~Outer', 'Inner_singleton at ~Inner', 'Pub_singleton at Pub']));
+    expect(printed).toEqual(expect.arrayContaining(['Outer_singleton at ~Outer, rooted ~Outer', 'Inner_singleton at ~Inner, rooted ~Outer:~Inner', 'Pub_singleton at Pub, rooted Pub']));
     expect(printed.filter(p => p.startsWith('Box'))).toEqual(printed.filter(p => p.startsWith('Box') && !p.includes(' at ')));
+  });
+
+  it("has no root path for one declared in an instance body: no fixed place in the file", () => {
+    const inBox = compileTree(`
+      Box = () -> *{
+        deep = *{ @h = { 2 } }
+        @k = { return deep.h() }
+      }
+      @go = { return Box().k() }
+    `);
+    expect(inBox.actors.filter(a => a.singletonOf).map(printContract)).toEqual(['deep_singleton at ~deep']);
   });
 });
 
@@ -115,5 +126,77 @@ describe("a class's holes, in an `as` clause and a function", () => {
 
   it('is each at its own path', () => {
     expect(holes).toEqual(['TextDiv @0', 'TextDiv @make:@0']);
+  });
+});
+
+// A function value's address is on each node that is one where it's written: a lambda's, a hidden
+// overload's as a value (\`&g\`; given to a type's construction, its address), a \`{{ }}\` hole's,
+// and the function lifted for each of the last two.
+describe("the nodes a function value's address is on", () => {
+  const tree = compileTree(`
+    term Holder(f: Function)
+    n *Integer = 0
+    @pick = (k Integer) -> {
+      g = ((x Integer) -> x + k, else -> -1)
+      h = &g
+      return h(1)
+    }
+    @hold = (k Integer) -> {
+      g = ((x Integer) -> x + k, else -> -1)
+      return Holder(f: &g)
+    }
+    @template = () -> "intro {{ n }}"
+  `);
+  const at = [];
+  const walk = (x, seen = new Set()) => {
+    if (!x || typeof x !== 'object' || seen.has(x)) return;
+    seen.add(x);
+    if (x.at !== undefined && ['FnRef', 'FnAddress', 'closure_ref', 'FunctionDecl'].includes(x.type)) at.push(x.type === 'FunctionDecl' ? printContract(x).replace(/^.* replies .*(, at )/, `${x.name}$1`) : printContract(x));
+    for (const v of Object.values(x)) walk(v, seen);
+  };
+  walk(tree.actors);
+
+  it("is a hidden overload's, as a reference and as an address, a hole's, and the function lifted for each", () => {
+    expect([...new Set(at)].sort()).toEqual([
+      '&__clauses0 function replies 1, at :pick:@0',
+      '&__clauses1, at :hold:@0',
+      '@template:@0, at :template:@0',
+      '__clauses0, at :pick:@0',
+      '__clauses1, at :hold:@0',
+      '{{ @template:@0 }}, at :template:@0',
+    ]);
+  });
+});
+
+// The scope each node's code sends from, on the node (\`sendFrom\`): a function's own, a lambda's in
+// it (numbered, or named for the name it's bound to), a local function's, an \`if\`'s block, and the
+// actor's own code (notes/from-names-the-sending-scope-2026-11-29.md).
+describe("a node's sending scope", () => {
+  const tree = compileTree(`
+    b = actor { @n = { 1 } }
+    total *Integer = b.n()
+    @g = (c Boolean) -> {
+      x = b.n()
+      xs = List.map([1, 2], (k Integer) -> b.n() + k)
+      f = (k Integer) -> b.n() + k
+      h = (k Integer) -> { return b.n() + k }
+      if (c) {
+        y = b.n()
+        return y + f(1) + h(1) + List.size(xs)
+      }
+      return x
+    }
+  `);
+  const scopes = [];
+  const walk = (x, seen = new Set()) => {
+    if (!x || typeof x !== 'object' || seen.has(x)) return;
+    seen.add(x);
+    if (x.type === 'DotCallExpr' && x.method === 'n') scopes.push(printScope(x));
+    for (const v of Object.values(x)) walk(v, seen);
+  };
+  walk(tree.actors.find(a => !a.name));
+
+  it("is the actor's own, a function's, a lambda's, a bound one's, a local function's and an if block's", () => {
+    expect([...new Set(scopes)].sort()).toEqual(['sent from :g', 'sent from :g:@0', 'sent from :g:@1', 'sent from :g:f', 'sent from :g:h', 'sent from the actor']);
   });
 });

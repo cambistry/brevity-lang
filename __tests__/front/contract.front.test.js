@@ -2,7 +2,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { CONTRACT, UNCONTRACTED, contracted } from '../../src/tree_contract.js';
 import { ROOT, treeFields, codegenReadsOf } from '../../scripts/codegen_reads.mjs';
-import { compileTree, functionIn, printContract } from './helpers.js';
+import { compileTree, functionIn, printContract, printScope } from './helpers.js';
 
 // The tree's contract (src/tree_contract.js; notes/front-end-tests-2026-12-22.md decisions 3 and
 // 6): each field held by a `front` test and shown by the printer, and every field a front-end pass
@@ -67,8 +67,14 @@ describe("the tree's contract", () => {
     'Binding.byParam': [param, set('byParam', false)],
     'Binding.lambdaParam': [param, set('lambdaParam', false)],
     'Actor.cellToken': [tree.actors[0], (n) => { n.cellToken = '~Other'; }],
+    'Actor.rootPath': [tree.actors[0], (n) => { n.rootPath = '~Other'; }],
     'ActorValue.declaredAddress': [{ type: 'ActorValue', declaredAddress: '#<:C>' }, (n) => { n.declaredAddress = '#<:D>'; }],
+    '*.sendFrom': [bind, (n) => { Object.defineProperty(n, 'sendFrom', { value: ':other', configurable: true }); }],
     'Function.at': [lambda, (n) => { n.at = ':other'; }],
+    'FnRef.at': [ref, (n) => { n.at = ':other'; }],
+    'FnAddress.at': [{ type: 'FnAddress', name: '__clauses0' }, (n) => { n.at = ':other'; }],
+    'closure_ref.at': [{ type: 'closure_ref', name: '@0' }, (n) => { n.at = ':other'; }],
+    'FunctionDecl.at': [functionIn(tree, '@go'), (n) => { n.at = ':other'; }],
     'Function.replyShape': [lambda, set('replyShape', { pos: 3, named: [] })],
     'Function.replyOrSelf': [lambda, set('replyOrSelf', true)],
     'FunctionCallExpr.replyShape': [call, set('replyShape', { pos: 3, named: [] })],
@@ -131,7 +137,9 @@ describe("the tree's contract", () => {
     const [node, change] = changes[field];
     const changed = Object.create(Object.getPrototypeOf(node), Object.getOwnPropertyDescriptors(node));
     change(changed);
-    expect(printContract(changed)).not.toEqual(printContract(node));
+    // A field of any node (\`'*'\`) has its own printer, which no kind's line holds.
+    const print = field.startsWith('*.') ? printScope : printContract;
+    expect(print(changed)).not.toEqual(print(node));
   });
 
   const read = codegenReadsOf(treeFields());

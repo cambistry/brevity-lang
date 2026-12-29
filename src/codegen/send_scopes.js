@@ -2,7 +2,12 @@ import { selfAddress } from './wire_labels.js';
 
 // The scope a request is sent from, and each function value's address and arm, are named in
 // the front end (src/fn_arms.js); these read them.
-export { sendFromOf, hasSendScope, isHiddenOverload } from '../fn_arms.js';
+export { isHiddenOverload } from '../fn_arms.js';
+
+// The scope a node's code sends from (\`:g\`, \`:g:@0\`), as its request's \`fr\`: undefined for the
+// actor's own code. Whether the pass reached the node (a node made in codegen it didn't).
+export const sendFromOf = (n) => (n && typeof n === 'object' ? n.sendFrom || undefined : undefined);
+export const hasSendScope = (n) => !!n && typeof n === 'object' && Object.hasOwn(n, 'sendFrom');
 
 // A lambda's address, relative to its actor (`:g:@0`, `:g:h`, `:@0`): where it is
 // called, and what it sends from. Undefined for a node the pass didn't reach.

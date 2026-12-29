@@ -11,7 +11,7 @@ import { markSendOperands } from '../send_operands.js';
 // ── Program-level codegen for Erlang ─────────────────────────────────────────
 
 import { dependencyAddressing } from '../dep_address.js';
-import { classSites, singletonPaths } from '../class_sites.js';
+import { classSites } from '../class_sites.js';
 import { registryEntries, typeTagContext } from '../type_table.js';
 import * as AST from '../../ast.js';
 import { wireLabel, selfAddress } from '../wire_labels.js';
@@ -2782,9 +2782,8 @@ bv_unwire_payload(Message, Payload0) ->
   // The actor in the file at a root path (\`~A\`, \`~Box:1\`), as the file's actor holds it: a private
   // singleton, or an instance it published or numbered. One in a singleton (\`~Outer:~Inner\`), as
   // the singleton holding it does: read in that one's process.
-  const rootedAt = singletonPaths({ actors: allActors });
-  const rootedRows = allActors.filter(a => rootedAt.has(a.name) && !publicLabel(a))
-    .map(a => [a, a.enclosing]).map(([a, up]) => `bv_rooted_pid_(${erlString(rootedAt.get(a.name))}) -> ${up ? `case get(state_b_${a.singletonOf}) of P_ when is_pid(P_) -> P_; _ -> get(state_${up.toLowerCase()}_b_${a.singletonOf}) end` : `get(state_b_${a.singletonOf})`};`);
+  const rootedRows = allActors.filter(a => a.rootPath !== undefined && !publicLabel(a))
+    .map(a => [a, a.enclosing]).map(([a, up]) => `bv_rooted_pid_(${erlString(a.rootPath)}) -> ${up ? `case get(state_b_${a.singletonOf}) of P_ when is_pid(P_) -> P_; _ -> get(state_${up.toLowerCase()}_b_${a.singletonOf}) end` : `get(state_b_${a.singletonOf})`};`);
   const lambdaArmFn = `%% A request to a lambda's address, or a call through its value, runs the arm that answers it.
 ${armRows.join('\n')}
 bv_lambda_arm_(Class, At) when is_binary(At) -> bv_cap_arm_(Class, At);

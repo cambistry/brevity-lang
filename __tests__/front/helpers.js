@@ -40,6 +40,11 @@ const readsOf = (node) => node.cellReads?.length ? `, replays on ${node.cellRead
 // What a function value captures (src/captures.js), as printContract shows it.
 const capturesOf = (node) => node.captures?.length ? ` captures ${node.captures.map(printContract).join(', ')}` : '';
 
+// The scope a node's code sends from (src/tree_contract.js \`'*'\`, any node): its \`fr\`, the
+// actor's own, or none where the pass didn't reach it.
+export const printScope = (node) => (!Object.hasOwn(node, 'sendFrom') ? 'not reached' : `sent from ${node.sendFrom || 'the actor'}`);
+// A function value's address, where the front end gave the node one (src/fn_arms.js).
+const atOf = (node) => (node.at === undefined ? '' : `, at ${node.at}`);
 export function printContract(node) {
   // A name's binding: its type, and what declares it.
   if (node instanceof Binding) {
@@ -75,7 +80,12 @@ export function printContract(node) {
     // A reference to a function: its name, what it reaches, the read that gives it a value, and
     // what it replies.
     case 'FnRef':
-      return `&${node.name} ${node.reaches}${node.read ? `, read ${node.read.name}${node.read.binding === node.binding ? '' : ' (another binding)'}` : ''}${replies(node)}`;
+      return `&${node.name} ${node.reaches}${node.read ? `, read ${node.read.name}${node.read.binding === node.binding ? '' : ' (another binding)'}` : ''}${replies(node)}${atOf(node)}`;
+    // A hidden overload's address as a value, and a hole: where each is a lambda.
+    case 'FnAddress':
+      return `&${node.name}${atOf(node)}`;
+    case 'closure_ref':
+      return `{{ ${node.name} }}${atOf(node)}`;
     // A reply: the types it forwards, its own and its field's, and each slot's wire tag.
     case 'Reply': case 'Return':
       return `${node.type.toLowerCase()} forwards ${forwards(node.forwardFields)}, its field ${forwards(node.fields?.[0]?.forwardFields)}, tagged ${node.fields.map(printSlotTag).join(', ')}`;
@@ -98,7 +108,7 @@ export function printContract(node) {
     // A declared function: its name, its reply's tag, its clause's type and its value's, and the
     // cells it replays on.
     case 'FunctionDecl':
-      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}`;
+      return `${node.name} replies ${JSON.stringify(node.replyTag)}, ${show(node.sigTy)}, as a value ${show(node.valueTy)}${readsOf(node)}${atOf(node)}`;
     // An `as`: its type, the check's descriptor (null: none), and whether an actor is asked first
     // (`asks actor`, or `asks either`: only if the value is one).
     case 'AsExpr':
@@ -121,9 +131,9 @@ export function printContract(node) {
     // A declared actor as a value: its address.
     case 'ActorValue':
       return `actor ${node.declaredAddress}`;
-    // A class: its cell's token, for a singleton's.
+    // A class: its cell's token, for a singleton's, and its root path where it has one.
     case 'Actor':
-      return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}`;
+      return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}${node.rootPath === undefined ? '' : `, rooted ${node.rootPath}`}`;
     // A notice to a cell's subscribers of its value: the cell, and the tag its value goes with.
     case 'CellNotify':
       return `notify ${node.cell} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;

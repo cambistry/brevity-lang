@@ -4,6 +4,9 @@
 // (__tests__/front/), and the printer (__tests__/front/helpers.js printContract) shows it.
 // A field enters with the ticket that settles its rule, never as it stands.
 export const CONTRACT = {
+  // Any node in an actor's code: the scope its code sends from (\`sendFrom\`, src/fn_arms.js), as
+  // a request's \`fr\` names it (\`:g\`, \`:g:@0\`; '' the actor's own).
+  '*': { sendFrom: 'addresses/fn_arms.front.test.js' },
   // A bind: the binding it declares (`declares`), or for a rebind the one it rebinds (`binding`,
   // as a read points to its own: src/names.js); that binding's `ty` is its type, its value
   // rendered as it. `declared`: that type was written, so an actor is asked for it (`$as`).
@@ -14,7 +17,9 @@ export const CONTRACT = {
   // A declared actor as a value: its whole address (src/actor_values.js addressActorValues).
   ActorValue: { declaredAddress: 'classes/actor_value.front.test.js' },
   // A singleton's class: its cell's token, the class's place in an address.
-  Actor: { cellToken: 'addresses/fn_arms.front.test.js' },
+  // Its root path, where it is in the file (\`~Outer:~Inner\`; src/root_paths.js), for a singleton
+  // not declared in an instance body: the targets' routing finds it by it.
+  Actor: { cellToken: 'addresses/fn_arms.front.test.js', rootPath: 'addresses/fn_arms.front.test.js' },
   // A function value written in the program: its address, relative to the actor whose code holds
   // it (src/fn_arms.js). The program's table of them, a row each: its address, that actor, the
   // arm that answers it, the body that arm runs, and its type.
@@ -39,7 +44,11 @@ export const CONTRACT = {
   // A reference to a function (`&f`): what it reaches, by its name's binding (src/names.js
   // reachOf): a declared function's op, a local lambda's arm, or a function value held in a name,
   // and then the read of that name (`read`) that gives it; and what it replies (as a call's).
-  FnRef: { reaches: 'functions/fn_ref.front.test.js', read: 'functions/fn_ref.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js' },
+  FnRef: { reaches: 'functions/fn_ref.front.test.js', read: 'functions/fn_ref.front.test.js', replyShape: 'functions/call_replies.front.test.js', replyOrSelf: 'functions/call_replies.front.test.js', at: 'addresses/fn_arms.front.test.js' },
+  // A hidden overload as a value (\`&g\`, \`g\` a paren group of clauses), and a \`{{ }}\` hole: a lambda
+  // where it's written, at its address (\`at\`, src/fn_arms.js).
+  FnAddress: { at: 'addresses/fn_arms.front.test.js' },
+  closure_ref: { at: 'addresses/fn_arms.front.test.js' },
   // What a call of the actor's own function, a lambda local or a function given by reference
   // (\`&f\`), or a lambda given to what calls it, replies (src/call_types.js markReplyShapes, from
   // the typer's reply): its shape, its positional count and its named fields, where it has one
@@ -95,7 +104,7 @@ export const CONTRACT = {
   // when it replies nothing (\`replyTag\`); its clause's type (\`sigTy\`); the type of the
   // function as a value, its clauses' together (\`valueTy\`); the cells it replays on
   // (\`cellReads\`, src/captures.js).
-  FunctionDecl: { replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js' },
+  FunctionDecl: { replyTag: 'functions/function_types.front.test.js', sigTy: 'functions/function_types.front.test.js', valueTy: 'functions/function_types.front.test.js', cellReads: 'functions/cell_reads.front.test.js', at: 'addresses/fn_arms.front.test.js' },
   // An `as` (src/as_check.js): the check's descriptor (null: none), and `ask`, an actor asked for
   // the type first: 'actor' where the value is one, 'either' where it may be, asked only if it is.
   AsExpr: { desc: 'types/held_actor_as.front.test.js', ask: 'types/held_actor_as.front.test.js' },

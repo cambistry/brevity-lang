@@ -1194,7 +1194,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
   const heldSingletons = (ctx.program?.actors || [])
     .filter(a => a.singletonOf && !a.membersOf && !publicLabel(a) && declaredHere(a));
   const heldAtCases = heldSingletons
-    .map(sg => `${JSON.stringify(selfAddress(sg.singletonOf))}: () => this.#${stateKey(sg.singletonOf)}`).join(', ');
+    .map(sg => `${JSON.stringify(':' + sg.cellToken)}: () => this.#${stateKey(sg.singletonOf)}`).join(', ');
   for (const sg of publicSingletons) {
     const label = publicLabel(sg);
     allInitLines.push(`    this.#_publishAt(${JSON.stringify(quoteToken(addressToken(label)))}, '*', this.#${stateKey(sg.singletonOf)});`);
