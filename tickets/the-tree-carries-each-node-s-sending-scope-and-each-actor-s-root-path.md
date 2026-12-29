@@ -1,6 +1,6 @@
 ---
 created: 2026-12-23
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-tree-carries-each-node-s-sending-scope-and-each-actor-s-root-path
+commit: https://github.com/cambistry/brevity-lang/commit/cfdd31e5528eca125d9f1ccaab0aa8e112369f75
 ---
 # The tree carries each node's sending scope and each actor's root path
 
