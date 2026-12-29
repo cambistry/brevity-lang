@@ -126,25 +126,33 @@ describe('the tests a branch needs', () => {
 
 // A refresh runs lighter tests than the full suite (.claude/commands/work.md): landing runs that.
 describe('the tests a refresh runs', () => {
-  it('js as a smoke test, and the test files the branch changes on erlang and rust', () => {
+  it('front and js as a smoke test, and the test files the branch changes on erlang and rust', () => {
     expect(refreshTestsFor(['src/parser.js', '__tests__/types/a.test.js', 'notes/n.md'])).toBe(
-      "npm run -s test:js && npm run -s test:erlang -- --passWithNoTests '--testPathPattern=(__tests__/types/a\\.test\\.js)$'"
+      "npm run -s test:front && npm run -s test:js && npm run -s test:erlang -- --passWithNoTests '--testPathPattern=(__tests__/types/a\\.test\\.js)$'"
       + " && npm run -s test:rust -- --passWithNoTests '--testPathPattern=(__tests__/types/a\\.test\\.js)$'"
       + " && npm run -s test:browser -- --passWithNoTests '--testPathPattern=(__tests__/types/a\\.test\\.js)$'");
   });
 
   it('a target\'s whole project when the branch changes its codegen', () => {
-    expect(refreshTestsFor(['src/codegen/erlang/x.js'])).toBe('npm run -s test:js && npm run -s test:erlang');
+    expect(refreshTestsFor(['src/codegen/erlang/x.js'])).toBe('npm run -s test:front && npm run -s test:js && npm run -s test:erlang');
     expect(refreshTestsFor(['src/codegen/rust/x.js', '__tests__/a.test.js'])).toBe(
-      "npm run -s test:js && npm run -s test:erlang -- --passWithNoTests '--testPathPattern=(__tests__/a\\.test\\.js)$' && npm run -s test:rust"
+      "npm run -s test:front && npm run -s test:js && npm run -s test:erlang -- --passWithNoTests '--testPathPattern=(__tests__/a\\.test\\.js)$' && npm run -s test:rust"
       + " && npm run -s test:browser -- --passWithNoTests '--testPathPattern=(__tests__/a\\.test\\.js)$'");
     // The browser's: the page's code, and the front end it shares with the other targets.
-    expect(refreshTestsFor(['src/codegen/browser/x.js'])).toBe('npm run -s test:js && npm run -s test:browser');
-    expect(refreshTestsFor(['src/compile_ast.js'])).toBe('npm run -s test:js && npm run -s test:browser');
+    expect(refreshTestsFor(['src/codegen/browser/x.js'])).toBe('npm run -s test:front && npm run -s test:js && npm run -s test:browser');
+    expect(refreshTestsFor(['src/compile_ast.js'])).toBe('npm run -s test:front && npm run -s test:js && npm run -s test:browser');
+  });
+
+  it('front\'s whenever it runs anything outside kanban/, and a front test on no target', () => {
+    expect(refreshTestsFor(['__tests__/front/a.front.test.js'])).toBe('npm run -s test:front && npm run -s test:js');
+    expect(refreshTestsFor(['__tests__/front/a.front.test.js', '__tests__/b.test.js'])).toBe(
+      "npm run -s test:front && npm run -s test:js && npm run -s test:erlang -- --passWithNoTests '--testPathPattern=(__tests__/b\\.test\\.js)$'"
+      + " && npm run -s test:rust -- --passWithNoTests '--testPathPattern=(__tests__/b\\.test\\.js)$'"
+      + " && npm run -s test:browser -- --passWithNoTests '--testPathPattern=(__tests__/b\\.test\\.js)$'");
   });
 
   it('wire\'s when it changes wire/ or its tests, and the board\'s when it changes kanban/', () => {
-    expect(refreshTestsFor(['wire/host.mjs', 'kanban/claim.mjs'])).toBe('npm run -s test:js && npm run -s test:wire && npm run -s test:board');
+    expect(refreshTestsFor(['wire/host.mjs', 'kanban/claim.mjs'])).toBe('npm run -s test:front && npm run -s test:js && npm run -s test:wire && npm run -s test:board');
     expect(refreshTestsFor(['kanban/claim.mjs', 'notes/n.md'])).toBe('npm run -s test:board');
     expect(refreshTestsFor(['notes/n.md'])).toBe(null);
   });

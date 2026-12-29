@@ -27,9 +27,10 @@ export function testsFor(files, command) {
 
 // The lighter tests a refresh of a ticket in Review runs (.claude/commands/work.md), for a branch
 // changing `files`; null when it changes nothing a test reads. The board's alone for a branch in
-// kanban/ only. Otherwise the js project as a smoke test; the erlang, rust and browser projects
-// whole when the branch changes their own code (the browser's: the page's, and the front end it
-// shares with the rest, src/compile_ast.js), or else the test files it changes; wire's when it
+// kanban/ only. Otherwise the front project (quick: no target is built) and the js project as a
+// smoke test; the erlang, rust and browser projects whole when the branch changes their own code
+// (the browser's: the page's, and the front end it shares with the rest, src/compile_ast.js), or
+// else the shared test files it changes (a `*.front.test.js` is front's alone); wire's when it
 // changes wire/ or its tests; and the board's as well when it changes kanban/. Landing runs the
 // full suite, which runs the board's (`npm run test`).
 export function refreshTestsFor(files) {
@@ -38,8 +39,8 @@ export function refreshTestsFor(files) {
   const rest = read.filter(f => !f.startsWith('kanban/'));
   const runs = [];
   if (rest.length) {
-    runs.push('npm run -s test:js');
-    const tests = rest.filter(f => /^__tests__\/.*\.test\.js$/.test(f) && !f.startsWith('__tests__/wire/'));
+    runs.push('npm run -s test:front', 'npm run -s test:js');
+    const tests = rest.filter(f => /^__tests__\/.*\.test\.js$/.test(f) && !f.startsWith('__tests__/wire/') && !f.endsWith('.front.test.js'));
     const only = tests.length ? ` -- --passWithNoTests '--testPathPattern=(${tests.map(f => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$'` : null;
     const own = { erlang: f => f.startsWith('src/codegen/erlang/'), rust: f => f.startsWith('src/codegen/rust/'),
       browser: f => f.startsWith('src/codegen/browser/') || f === 'src/compile_ast.js' };

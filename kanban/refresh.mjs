@@ -9,8 +9,8 @@
 // refreshes. It claims the ticket to refresh it (kanban/claim.mjs: the claim holds in Review,
 // and one quiet 30 minutes is taken over), takes the branch as origin has it, in its worktree
 // here or in one made for it, rebases it onto main, runs the lighter tests (refreshTestsFor:
-// js as a smoke test, the erlang and rust projects when their codegen changed, the test files
-// the branch changes; `--test` names others) unless what main gained since the branch last
+// front and js as a smoke test, the erlang, rust and browser projects when their code changed,
+// the shared test files the branch changes; `--test` names others) unless what main gained since the branch last
 // passed here touches only what no test reads, pushes it, and releases the claim, the worktree
 // it made removed. A rebase that doesn't apply cleanly is undone, and it and a failing run keep
 // the claim and the worktree: settle it on the branch and run refresh.mjs <slug> again. A push
