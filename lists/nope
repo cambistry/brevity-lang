@@ -33,3 +33,14 @@ a-call-of-an-empty-overload-no-clause-is-appended-to-is-unhandled
 list-sort-settles-its-function-from-the-typed-tree
 the-refusals-a-codegen-throws-are-lowered-into-the-front-end
 a-base-layer-s-call-carries-its-to
+js-a-one-arg-rest-isn-t-collapsed
+erlang-a-rest-s-call-as-another-call-s-arg-or-an-if-s-branch-errors
+a-rest-tuple-bound-to-an-anything-name-fails-on-erlang-and-rust
+a-rest-param-after-another-param
+a-lambda-replying-its-rest-param-whole-is-tested
+a-tuple-in-a-reply-s-slot-goes-out-with-its-ty-bracketed
+rust-opre-body-test-times-out-inside-the-suite
+js-a-list-in-interpolation-is-object-object
+js-a-fire-inside-a-lambda-never-runs
+a-local-lambda-s-call-passed-as-an-arg-is-not-its-value
+a-file-level-name-bound-to-a-list-is-typed-list-of-anything
