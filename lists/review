@@ -3,3 +3,4 @@ a-bind-or-a-param-carries-a-type-nobody-wrote
 a-name-is-taken-for-another-of-its-spelling
 a-form-is-refused-in-one-place-and-taken-in-another
 rust-a-destructure-rebinding-a-name-is-an-internal-error
+a-call-that-may-reply-none-or-a-list-spread-not-of-a-name-compiles-where-one-value-is-wanted
