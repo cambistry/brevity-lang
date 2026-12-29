@@ -104,3 +104,62 @@ compile, and coerced to a shape compiles and replies its shape's type; `front` t
 Next: the send refusal and the coercion to a class; `wholeTy` (src/as_check.js), `Anything` staying
 `Anything`; the listed tests; then `precomputeGuardedFnCall` (rust) taking the call's own reply type, and
 `REST_RUN`'s readers.
+
+## Done
+
+On the parent's branch, `t/every-name-and-call-has-its-type`, as its own commit.
+
+- **The refusal is the typer's** (src/typing.js `send`, `call`), where the receiver's shape is looked for:
+  a call or a construction on `Actor` or `Anything` that no shape covers throws
+  `Cannot call 'who': 'a' is Actor, which gives no ops to send. Coerce it to a shape with 'as'`
+  (`Cannot build with it: …` for a construction). A receiver has a shape (`shapeOf`) when it's `self`, a
+  `*` param (a profile inferred from its uses, checked where it's given), a granted entry
+  (`x *Integer`), a param or class coercion with a written interface (`inner { @double … }`,
+  `d = inner as { … }`), a constructor's profile and what it builds, or a name bound to a sub-service
+  (`x = Svc.s`, which keeps its document). The measurement showed these typed `Actor` too.
+- **Coercion, the note's open item:** `as` takes a public class (`(a as @Box).who()`, `b = a as @Box`); the
+  typer reads a receiver's or a callee's claim (`attestedAsEnc`, which it ignored, typing
+  `(a as Box).who()` `Anything`); a callee claimed a class builds an actor of it (`(k as @Box)(7)` is a
+  `Box`); a body's bind takes an interface (`x = y as { get () -> (Integer) }`), kept as text and encoded
+  as a dependency's is (`interfaceDoc`), its calls typed by it and a function it lacks refused.
+- **Held whole:** `wholeTy` (src/as_check.js) gives `Anything` as one `Anything`, a reply with no type an
+  internal error; so does a merge of spreads with no shape. Rust's guarded call
+  (`precomputeGuardedFnCall`) takes the call's own type. Nothing writes `REST_RUN`, taken out.
+- **Left as it is, for you:** an entry's read or set on an `Actor` (`a[k]`, `cam/entry_address.test.js`)
+  still compiles: it's `$get`/`$set` to the entry's own address, which every entry answers, and no
+  interface can write an entry. Whether that's a send to `a` is yours to say.
+- **Converted:** the measurement's tests, coerced (`actor_value`, `public_class`,
+  `public_class_across_files`, `instance_lists`, `reply_untyped_names`, `reply_programs`,
+  `reply_harvested_reads`, the matrix's rows, `written_param_type`, `call_to`); a bare `List`'s elements
+  are `Anything`, so `instances`, `remote_call_binds` and `peer_list` type theirs; `remote_call_binds`'
+  `@runNamed`, an error at run time, is a compile error.
+- **Filed:** `fix-a-bind-narrowing-an-actor-to-its-class-errors-at-run-time` (`b @Box = a`, `b = a as @Box`,
+  every target, on `main` too), `fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong`
+  (erlang, rust), `fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class` (`(a, k) = b.pair()`: `a` is
+  `Actor`, its call coerced in `public_class`), all in Exterminate. A singleton isn't a type:
+  `(k as s).get()` is "No type for this DotCallExpr", not refused by name.
+
+Tests: `__tests__/front/types/a_send_needs_a_shape.front.test.js` (each coerced reply's type; each
+refusal); `__tests__/types/a_send_needs_a_shape.test.js` (coerced to a class and to an interface, every
+target).
+
+### Probed
+
+js / erlang / rust, `main` (1dcb33de6) against the branch.
+
+| Form | `main` | branch |
+|---|---|---|
+| `a.who()`, `a Actor` (a param, a bind) | compiles, replies `Anything` | refused |
+| `a.who()`, `a Anything`; `over(cs) (c) -> c.n()`, `cs List` | compiles | refused |
+| `k(8)`, `k Actor` | compiles | refused |
+| `(a as @Box).who()` | parse error | `Text`, replies ✓ ✓ ✓ |
+| `(a as Box).who()`, a private class | compiles, typed `Anything` | `Text` |
+| `x = y as { get () -> (Integer) }; x.get()` in a body | parse error | `Integer`, replies ✓ ✓ ✓ |
+| `x.nope()` on that `x` | (parse error) | refused, `Available: get` |
+| `(k as @Box)(7).get()` | parse error | typed `Box`; ✓ ✗ ✓ (filed) |
+| `b @Box = a`, `b = a as @Box` | an error at run time (`as` a parse error) | the same (filed) |
+| a singleton through `Anything`, coerced to an interface | rust goes out on the wire, uncoerced | the same (filed) |
+| `x = Svc.s; x.get()`, `x.inner.ping()` | compiles, typed `Anything` | typed by the document |
+| `(a, k) = b.pair(); a.get()`, a `self` slot | compiles | refused (filed) |
+| `a[k]`, `a[k] <- v`, `a Actor` | compiles | compiles (above) |
+
