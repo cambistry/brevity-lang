@@ -1,6 +1,6 @@
 ---
 created: 2026-12-28
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/several-values-take-the-spread-and-the-pipe-spreads-a-tuple
+commit: https://github.com/cambistry/brevity-lang/commit/65bd5e8d36869f7c89c12d458efb22b04d7091c3
 ---
 # Several values should take the spread, and the pipe should spread a tuple
 

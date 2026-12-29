@@ -2,7 +2,6 @@
 created: 2026-12-28
 assigned: Chriss-Mac-mini
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag
-after: several-values-take-the-spread-and-the-pipe-spreads-a-tuple
 ---
 # The lowered tree should carry each dynamic arg's and untagged reply's wire tag
 
