@@ -144,3 +144,93 @@ has too, filed: `a-union-of-shapes-spread-as-a-call-s-args` (To Do), `a-remote-c
 
 Decision 4 supersedes `lists-spread-into-and-gather-from-tuples`' "`[...t1]` is ceremony, and
 refused": that ticket's edit is the user's.
+
+## Decided (the user, 2026-12-28, in review)
+
+- **`[...t]` with a named slot in `t` is refused,** as built: a value isn't dropped silently. Replaces
+  "their named fields dropped" in notes/list-spread-and-gather-2026-12-23.md.
+- **A reply of one named value (`{ return a: 1 }`) takes the spread too,** as built: `return ...nm()`,
+  `return nm()` refused. One named value is a tuple; "one value needs no spread" is one positional.
+
+Both go in notes/several-values-take-the-spread-2026-12-28.md.
+
+## Sent back from review (2026-12-28)
+
+The note's own examples are right on every target, but piping a held tuple (2) and spreading a
+call's term (3). "Main" is the branch's base (cfdd31e55).
+
+```brevity
+n *Integer = 0
+two = () -> { return 1, k: 5 }
+twoP = () -> { return 3, 4 }
+one = () -> { return 7 }
+none = () -> ()
+inc = (a Integer) -> a + 1
+add = (a Integer, k: Integer) -> a + k
+addP = (a Integer, b Integer) -> a * 10 + b
+f3 = (a Integer, b Integer, k: Integer) -> a * 100 + b
+wr! = () : (Integer, k: Integer) -> { n <- n + 1; return n, k: 5 }
+w2! = () : Integer -> { n <- n * 10; return n }
+```
+
+**1. A spread call runs at the wrong time.** `hold` (src/placed_spreads.js) binds a spread's
+expression ahead of the whole statement, wherever in it the spread is:
+
+| Shape | Should | Branch |
+|---|---|---|
+| `repeat while (add(...wr!()) < 9) { i <- i + 1 }` | call `wr!` each time round | once, before the loop: never ends |
+| `x = m ?? add(...wr!())`, `m` 4; `m ?? (wr!() \|> add)` | `n` stays 0 | `n` is 1 |
+| `b = c and add(...wr!()) == 6`, `c` false; the pipe's too | `n` stays 0 | `n` is 1 |
+| `f3(w2!(), ...wr!())` | `w2!` first: `1` | `wr!` first: `1001` |
+
+The same with a plain call (`inc(wr1!())`, `f2(w2!(), wr1!())`) is right. An `if`'s branch, a
+loop's body and a lambda's are right.
+
+**2. Regressions:**
+
+| Shape | `main` | Branch |
+|---|---|---|
+| `...t = twoP(); return t \|> addP` | `34` | refused, "'t' holds several values, standing alone" (`placed` returns a piped name unflagged: a name isn't in `SEVERAL`) |
+| `...t = two(); return t \|> three(z: 3)`, `t \|> c.f()` | refused | refused: the same cause |
+| `x Integer = one() \|> inc`, `x *Integer = …`, in the file or a class body | `8` | "No type for this Identifier" |
+| `g = (a Integer = one() \|> inc) -> a` | `8` | "internal: a spread's value with no statement to hold it before" |
+| `@go = () -> "v {{ one() \|> inc }}"` | right | js: "Cannot read properties of undefined (reading 'type')"; erlang: `re` empty |
+| a file's `...ft = two()`, replied | rust: `return ft` right | rust: `return ...ft` doesn't build (on `main` neither) |
+| `run = (f () -> (Integer, k: Integer)) -> { ...t = f(); return ...t }` | rust: `[1, { k: 5 }]` | rust: `[1, { k: null }]` |
+
+**3. New forms that don't work:**
+
+| Shape | Branch |
+|---|---|
+| `return ...f()`, `f` a param or a local holding a function value | every target: "internal: a reply slot reached … codegen with no tag" |
+| `return add(...f())`, `f` a param | rust: `ex` |
+| `add(...two())` in a file-level bind, a class body | "Got 1 positional" |
+| the same in a param's default | internal error, as in 2 |
+| the same in a `{{ }}` | as in 2 |
+| `return ...mk()`, `mk` replying a term; `...Pt(x: 1, y: 2)`; `...d.p()`; `{ ...mk() }`; a branch of `return ...if` | `ty: ':Pt'`, the term whole; `return ...p` is its fields (decision 5) |
+| `return ...none()`, `{ ...none() }`, `() -> ...none()` | "'()' is not a value"; `...e = none(); return ...e` is right |
+| `...t = twoP(); return [...t]` | `ty` a List of `[Integer, Integer]` pairs; as a `List[Integer]` arg, refused as `List[(Integer, Integer)]`. Declared `xs List[Integer] = [...t]`, right |
+| `[...xs]`, `xs List[Integer]` | `[[1, 2]]`; a copy, by the List note; `[...xs, 3]` refused. Build it, or refuse it |
+| `f = (1 -> ...two(), else -> ...two())` | refused as a bind's spread; `1 -> { return ...two() }` is right |
+| `if (c) addP(...twoP()) else 0` as a value | erlang: "the destructure got 2 values for 1"; with `...t` held first, right |
+
+Nit: `return v |> (1 -> two(), …)`'s refusal names `__clauses0()`, which nobody wrote.
+
+**4. Gaps, the same on `main`:**
+
+| Shape | Wrong on |
+|---|---|
+| `if (c) (5 \|> inc) else 0` (`(one() \|> inc)`, `(two() \|> add)` alike) | every target: "Got 2 positional", the piped value placed twice; right in braces |
+| `x Integer = if (c) add(1, k: 5) else 0` | erlang: "Unsupported Erlang expression: NamedArgsBag" |
+
+Before readying again:
+1. Each spread's call runs where it's written: in order with the args beside it, and only when it's
+   reached (a loop's condition, `??`, `and`, `or`). The pipe's left side the same.
+2. The regressions in 2, each a runtime test on every target.
+3. The forms in 3, each a test: runtime where codegen reads it.
+4. The two decisions above in the note.
+5. The two gaps in 4: checked for tickets, and filed (Exterminate) where there's none.
+6. `main` merged: `__tests__/syntax/mutation.test.js` conflicts.
+
+Not checked in this review: remote services, overloaded functions, `-->` bodies, the test suite; on
+rust, the pipe's regressions in 2.
