@@ -1,5 +1,6 @@
 ---
 created: 2026-12-23
+commit: https://github.com/cambistry/brevity-lang/commit/a2e511fa67c0a3942bf434099b543c2c8afb0b22
 ---
 # Fix: a reply held whole is typed as a run of unknown slots, not by what its source says
 
