@@ -56,3 +56,19 @@ public one, a hidden overload as a reference and as an address, a hole, a lambda
 level and in an `over`. Byte-identical on every target, the rooted rows (`bv_rooted_pid_(<<"~outer:~inner">>)`)
 and held keys (`":~inner"`) among them. Not probed beyond that: the wire is unchanged by
 construction, and the full suite runs every fixture.
+
+## Accepted in review (2026-12-28)
+
+- **Confirmed: js reads `cellToken`, not `rootPath`.** Its routing walks from holder to holder, so
+  each held singleton's own token is all it needs, and the front end sets that too.
+- **The generated code isn't byte-identical in one case, and the branch is right there.** An
+  inherited function that builds its own class (`@copy = { c = class(n + 1); return c.get() }` in
+  `Box`, run by a `Sub`; `__tests__/self/class_inherited.test.js`) sent its requests to the new
+  instance from the bare instance on `main`, on every target; on the branch, from `:copy`, as
+  notes/from-names-the-sending-scope-2026-11-29.md has it. `renameHidden` (src/base_layers.js)
+  copies nodes after the pass and keeps their hidden properties, `sendFrom` among them, which the
+  WeakMap's entry wasn't: so src/fn_arms.js's "a copy made after it isn't one the pass reached"
+  doesn't hold for such a copy. The replies, and the `fr` an outside service sees, are the same on
+  both. No test names it.
+- Compared: every source in `__tests__` and `kanban` that compiles on its own (about 1,200 a target),
+  js, erlang and rust; that one case is the only difference.
