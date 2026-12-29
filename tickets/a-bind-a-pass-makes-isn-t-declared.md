@@ -21,3 +21,13 @@ them: `as_check`'s `typedAssign` (an `asraw…` reply, an arg hoisted), `tuple_s
   by it, until `codegen-reads-a-param-s-and-a-bind-s-type-from-its-binding` removes those.
 - Its source bind's mark kept where the pass rewrites a source bind (as the projected `r` keeps it).
 - No behaviour change: generated code identical per target, the full suite.
+
+## Seen in `a-bind-or-a-param-carries-a-type-nobody-wrote` (2026-12-29)
+
+That ticket took `declared` off a destructure's items typed by their slots (`typedAssign`'s `written`).
+The checks' own binds still need it: codegen reads `declared` to ask the actor for the bind's type (js
+`genBindStmt`'s as-clause path among them). Without it on `bindActorCalls`' whole-reply local (`asraw1_r`),
+10 js tests go red (`cam/`, `keywords/self_as`, `types/type_coercion`, `functions/function_value_rooted`);
+without it on `lowerTypedBind`'s raw local (`asraw…_w`, copied from its source bind), 13 more. "a bind the
+checks write" (`__tests__/front/bind.front.test.js`) pins their print.
+
