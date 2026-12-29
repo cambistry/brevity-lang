@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-refresh-runs-the-front-tests
 ---
 # Fix: a refresh never runs the front tests
 
