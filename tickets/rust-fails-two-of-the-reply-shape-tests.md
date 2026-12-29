@@ -1,6 +1,7 @@
 ---
 created: 2026-12-29
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-fails-two-of-the-reply-shape-tests
+blocked: paused
 ---
 # Fix: rust fails two of the reply-shape tests: a recursive destructure and a last value's tag
 
