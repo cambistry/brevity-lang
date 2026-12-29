@@ -2,3 +2,4 @@ a-value-that-doesn-t-fit-its-written-type-compiles
 a-place-for-one-value-takes-several-or-none
 a-call-s-args-are-checked-in-only-some-places
 a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles
+a-write-through-a-lambda-or-a-class-body-isn-t-counted
