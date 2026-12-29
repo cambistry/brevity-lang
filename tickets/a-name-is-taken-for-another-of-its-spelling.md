@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-name-is-taken-for-another-of-its-spelling
 ---
 # Fix: a name is resolved by its spelling, or loses its binding
 
