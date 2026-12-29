@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/commit/a2e511fa67c0a3942bf434099b543c2c8afb0b22
 ---
 # Fix: a bind or a param carries a type nobody wrote
 
