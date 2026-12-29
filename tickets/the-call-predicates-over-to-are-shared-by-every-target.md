@@ -67,19 +67,66 @@ Expect: the fields read for it gone from each codegen: `outerBase`, `outerSelf`,
 and `outerClass` where they serve a base's cell (`levelOf`, `setOf`): the places under this ticket
 in `__tests__/codegen/decides_nothing_allowlist.json` (`node scripts/codegen_reads.mjs`).
 
-## Progress
+## Done
 
-**Done** (on `t/the-call-predicates-over-to-are-shared-by-every-target`, 106a18934): the first half.
-`isOutside`, `isSelfCall`, `isActorFnCall`, `isRemoteNew` and `isMemberCall` are src/call_to.js's,
-imported by each target; the targets' copies are gone (js's `isOwnCall` too). An enclosing owner's
-level is written once, `to.up` (`{ kind: 'static', name, owner, up }`, src/call_to.js, contracted
-as `Address.up`), in place of each target's `upTo` over `enclosingChain`. Each target keeps only
-its spelling of the remote construction's address (`remoteNewTo`, `erlRemoteNewTo`). Front, js,
-and erlang and rust on classes/services/cam, all green; the allowlist lost ten `owner` reads.
+On `t/the-call-predicates-over-to-are-shared-by-every-target`.
 
-**Next:** each base call's and cell's `to` as the table above, in src/call_to.js (off
-`inheritedCall`/`inheritedFrom`, `outerBase`/`outerClass`, `outerSelf`/`ctxCell`), and the actor's
-`forwards` (off `forwardFns`, `inheritedOwners`, `inheritedTys`), both contracted; the targets moved
-onto them, the allowlist's places under `a-base-layer-s-call-carries-its-to` removed, and runtime
-tests of `base::h()` (its parent's code reaching the extender's override), an inherited call, a
-base's cell and an extender's redeclared cell on every target.
+**The predicates.** `isOutside`, `isSelfCall`, `isActorFnCall`, `isRemoteNew` and `isMemberCall` are
+src/call_to.js's, imported by each target; the targets' copies are gone (js's `isOwnCall` too). An
+enclosing owner's level is written once, `to.up` (`{ kind: 'static', name, owner, up }`, contracted
+as `Address.up`), in place of each target's `upTo` over `enclosingChain`. Each target keeps only its
+spelling of the remote construction's address (`remoteNewTo`, `erlRemoteNewTo`).
+
+**A base layer's call and cell, by the table above** (src/call_to.js):
+- `base::h()` is `{ kind: 'static', name, owner, base: true }` (`isBaseCall`), a delegated call:
+  `isSelfCall` holds for it, self kept. `isOutside` is `'owner' in to && !to.base`.
+- `base::total`, read or written, the same: src/singleton_classes.js writes it where it resolves
+  `base::`, the one place that knows.
+- A name a lower layer answers is `{ kind: 'self' }`; a cell's read or write by its bare name is
+  `{ kind: 'self', name }`, `late` where an extender may redeclare it (its own or an inherited one,
+  in a class block's function). Contracted as `Address.late`.
+- The actor's `forwards` (contracted as `Actor.forwards`): each function a lower layer answers
+  (`op`, `name`, `owner`, `ty` where it's one) and each cell (`cell`, `owner`, `ty`).
+- What the targets read of it is shared: `layerOf(actor, n)` (the layer that answers a call or
+  holds a cell: `base::`'s, or by `forwards`), `forwardOps`, `forwardNames`, `forwardOwners`,
+  `forwardTys`. Each target's context names the actor generated (`currentActor`; erlang and rust's
+  child classes set it).
+
+The targets read none of `outerBase`, `outerSelf`, `outerLevel`, `outerClass`, `inheritedCall`,
+`inheritedFrom`, `inheritedOwners`, `inheritedTys`, `forwardFns`: the allowlist lost every place
+under `a-base-layer-s-call-carries-its-to` (33), and the contract's uncontracted list those fields.
+`base` and `owner` stay uncontracted by name, as other nodes' fields of those names are another
+ticket's places: codegen reads a base's owner only through `layerOf` and `forwardOwners`.
+
+The owner tables (`bv_inherited_owner_`, rust's `bv_inherited_owner`, js's `owners`) gain a class
+block's arms: inert, since a block reaches its one base whatever owner it's given (`bv_remote_`,
+`bv_remote`, js's `baseFor`). Otherwise the generated code is the same as `main`'s on every target
+(the layer scripts below, and `delegation.test.js`'s).
+
+Tests: front, `functions/call_to.front.test.js` "a layer's call and cell" (each row of the table,
+and `forwards`); runtime, `__tests__/classes/layer_addresses.test.js` on every target (`base::g()`
+running the parent's code with self kept, reaching the override; `base::h()`; an inherited call; a
+lower layer's one cell written and read; a redeclared cell the parent's code reads; `base::total`).
+`super.test.js`, `delegation.test.js`, `extend_remote.test.js` and `layers_remote.test.js` hold the
+rest, on every target. The codegen scan's sample reads fields still uncontracted.
+
+### Probed
+
+Each shape compiled and run on js, erlang and rust, `main` (2b2ed6dd0) beside the branch.
+
+| Shape | `main` js / erlang / rust | Branch js / erlang / rust |
+|---|---|---|
+| `base::g()`, `g` the parent's calling `h()`, `h` overridden | `11` each | `11` each |
+| `base::h()`; `@U.a()` (the parent's `@a` calling `h()`); an inherited `g()` | `1`, `10`, `2` each | the same |
+| a lower layer's cell written (`total <- total + 1`) and read, here and at the parent | `6`, `6` each | the same |
+| a redeclared cell the parent's code reads; `base::total` beside it | `50`, `6` each | the same |
+| in a lambda local: `base::g() + g() + total` | `27` / hangs / `27` | `27` / hangs / `27` |
+| in a guarded function: `total <- base::total + 1`, `if (c) { return base::h() }`, `return total` | `[1, 7]` each | the same |
+| a write to an inherited cell inside an `if` block | refused each | refused each |
+| generated code of the layer scripts and `delegation.test.js`'s | — | identical but the owner arms above |
+
+Two gaps, the same on `main`, filed in Exterminate: `fix-a-lambda-called-in-a-class-block-s-function-hangs-on-erlang`
+(any lambda local called in a block's function, whatever its body) and
+`fix-a-cell-a-class-block-inherits-written-in-an-if-block-is-refused`. Not probed: a class whose
+parents are in another file beyond the suite's tests (`extend_remote`, `layers_remote`), remote
+services.
