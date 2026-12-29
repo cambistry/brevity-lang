@@ -2,7 +2,6 @@
 created: 2026-12-19
 assigned: Chriss-Mac-mini
 commit: https://github.com/cambistry/brevity-lang/compare/main...t/retire-the-reply-shape-matrix-for-targeted-tests
-after: rust-fails-two-of-the-reply-shape-tests
 ---
 # Retire the reply-shape matrix for targeted tests
 
