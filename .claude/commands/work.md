@@ -56,6 +56,8 @@ the next. One ticket at a time, never two in one tree.
   once one has pushed, `git worktree remove .worktrees/<slug>` and `git branch -D t/<slug>`.
 - A ticket in Won't Do keeps no branch (2026-12-22): its worktree, its local `t/<slug>` and its
   `t/<slug>` on origin are deleted when it's met there, as a landing deletes a landed one's.
+  Except one merged into another ticket that names its branch under `## Branches to draw on`
+  (2026-12-29): that branch stays on origin until the other ticket lands, then goes with it.
 
 ## Starting a ticket
 
