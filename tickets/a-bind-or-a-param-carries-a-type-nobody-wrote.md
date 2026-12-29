@@ -39,6 +39,14 @@ two = () -> { return 1, k: "a" }
 Tests: `front` tests of `b`'s type, of the refused untyped param, and of the binds' print; the bind test
 pinning the wrong print ("a bind the checks write") corrected.
 
+## Decision (2026-12-29)
+
+Expect 2's remedy (`typeInferred`, read through `typedBind`) predates 1edd4c627, "Every bind takes one
+path" (2026-12-24), which removed `typedBind`: a bind's type is its binding's `ty`, and `declared` says
+only that it was written, so an actor is asked for it (`$as`). The newest landed decision stands: a bind
+whose type nothing wrote (a destructure's item, the checks' own binds) isn't marked `declared`, and no
+`typedBind` comes back.
+
 ## Merged from
 
 - `a-written-param-type-is-never-narrowed`
