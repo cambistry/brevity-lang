@@ -1,3 +1,4 @@
+a-silent-function-s-lone-if-with-a-bare-return-compiles
 rust-an-unused-over-s-function-with-a-guard-return-compiles
 an-if-whose-else-falls-through-after-a-returning-branch-replies-alike
 equality-of-a-dynamic-value-and-a-number-throws-on-js-and-erlang
