@@ -567,3 +567,50 @@ error `internal: a reply slot reached … codegen with no tag` (on `main`, `run`
 | `rg`: `return ...if (c) f(1) else f(2)`; from a guard | right | right | refused | right | right | refused (filed) |
 
 Not probed: the deferred path, overloaded functions, a call to another file.
+
+## Sent back from review (2026-12-29)
+
+The fourth send-back's forms are right on every target at handler level. In a class's function,
+one hangs on erlang: a lambda forwarding several values, given to the file's function and called
+back there. `main` compiles none of these forms (erlang and rust: `internal: a reply slot reached …
+codegen with no tag`), so it isn't a regression; it's the rule's gap in another place.
+
+```brevity
+st = (x Integer) -> { return x, k: x }
+run = (f (Integer) -> (Integer, k: Integer), a Integer) -> { return ...f(a) }
+K = () -> *{
+  @inline = { return ...run((b Integer) -> ...st(b), 3) }
+  @bound = {
+    l = (b Integer) -> ...st(b)
+    return ...run(&l, 3)
+  }
+  @guarded = {
+    l = (b Integer) -> {
+      if (b == 0) { return 0, k: 0 }
+      return ...st(b)
+    }
+    return ...run(&l, 3)
+  }
+}
+@go = { k = K(); return ...k.inline() }
+```
+
+| Shape, in a class's function | `main` | Branch js | Branch erlang | Branch rust |
+|---|---|---|---|---|
+| `@inline`, `@bound`, `@guarded`, given to the file's `run` | "no tag" (erlang, rust) | right | hangs (no reply in 60 s) | right |
+| the same lambda called in the class's function itself (`return ...l(3)`) | "no tag" | right | right | right |
+| a one-value lambda given to the file's `run1`, inline or bound | right | right | right | right |
+| `run(&st, 3)` | errors | error | error | `re: []` (filed: `an-enclosing-actor-s-function-as-a-value-in-a-class-is-addressed-as-the-class-s`) |
+
+"right" is `re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }]`. Also right on every target: a
+guard in a bound lambda, a capturing lambda, a lambda given both to `List.map` and to `run1`, a
+named arg, a local lambda given a lambda that captures.
+
+Before readying again:
+1. Erlang: a lambda given from a class's function to the file's function, forwarding several
+   values, replies when called back there: inline or bound, an own call or an instance's, past a
+   guard.
+2. A runtime test of those on every target, and their rows in the `### Probed` table.
+3. Probe each form in a class's function before readying.
+
+Not checked in this review: the deferred path, overloaded functions, a call to another file.
