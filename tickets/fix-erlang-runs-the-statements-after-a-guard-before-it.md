@@ -1,7 +1,7 @@
 ---
 created: 2026-12-29
 ---
-# Fix: erlang runs the statements after a guard before it
+# Fix: erlang and rust run the statements after a guard before it
 
 Found readying `retire-the-reply-shape-matrix-for-targeted-tests` (2026-12-29), whose runtime case
 for the harvested read "a recursive local function replying several values" hangs on erlang. The
@@ -50,3 +50,44 @@ function and a lambda; several guards in turn, each's rest inside its `false` br
 cases above on every target: `retire-the-reply-shape-matrix-for-targeted-tests`'s
 `__tests__/types/reply_harvested_reads.test.js` holds `@span`'s, and a test beside the guard tests
 the writer's.
+
+## Done
+
+The cause is the front end's: src/branch_order.js makes a guard's rest its `else` (rust and erlang
+emit a guard after the body's locals), but kept the order for a body that destructured a reply,
+made an actor or bound a function, and for a guard that was a function's first statement. Rust
+and erlang alike ran those before the guard; `@g!` above wrote on both. Now whatever follows a
+guard is its `else`, the first statement's included.
+
+Rust's guard chain as a value (src/codegen/rust/expressions.js `buildRustGuardChainExpr`, an
+inlined lambda's) emitted only a branch's binds, and dropped any other statement without a word:
+on `main`, a write in a lambda's guard branch (`if j <= 1 { bump!(); return 0 }`) never wrote.
+Each statement is emitted as `buildRustGuardBlock` emits it.
+
+Tests: `__tests__/front/functions/guard_order.front.test.js` (the rest is the guard's `else`: a
+destructure, an actor made, a function bound; past two guards) and
+`__tests__/functions/guard_order.test.js`, every target (each past its guard or not; two guards in
+turn; in a function, a class's function and a lambda; a write in a guard's own branch). The
+recursive `@span` replies `[1, 10]` on erlang; its runtime case is
+`retire-the-reply-shape-matrix-for-targeted-tests`'s, since rust's compile of it is
+`fix-rust-compiling-a-destructure-of-a-recursive-local-function-s-reply-never-ends`.
+
+### Probed
+
+`count` after each with its guard taken (`k = 1`), and the reply past it (`k = 2`, `3`).
+
+| After a guard | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| a destructure of a writer's reply, in a handler | 0 | 1 | 1 | 0 | 0 | 0 |
+| the same, past a bind (`x Integer = k + 1`) | 0 | 1 | 1 | 0 | 0 | 0 |
+| the same, in a function, a class's function | 0 | 1 | 1 | 0 | 0 | 0 |
+| the same, in a lambda (its first statement the guard) | 0 | 1 | 1 | 0 | 0 | 0 |
+| an actor made of a writer's value | 0 | 1 | 1 | 0 | 0 | 0 |
+| a function bound beside a writer's value | 0 | 1 | 1 | 0 | 0 | 0 |
+| a bind, a typed bind, a List destructure, a call | 0 | 0 | 0 | 0 | 0 | 0 |
+| a guard leading a handler, a call after it | 0 | 0 | 0 | 0 | 0 | 0 |
+| between two guards (`k = 1, 2, 3`) | right | 1 at `k = 1` | 1 at `k = 1` | right | right | right |
+| a write in a lambda's guard branch | 1 | 1 | 0 | 1 | 1 | 1 |
+| `@span` (a recursive local function, guarded) | `[1, 10]` | hangs | compile overflow | `[1, 10]` | `[1, 10]` | compile overflow (filed) |
+
+Not probed: a guard in a class's construction body, in a loop, the deferred path.
