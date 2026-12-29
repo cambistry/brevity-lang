@@ -21,7 +21,7 @@ pass = (x Anything) -> x
 @build = {
   k Actor = pass(@Box)
   m = (k as @Box)(7)
-  return m.get()           \ erlang: an error, `m` called as a child (`bv_child_call_`); expect 7
+  return m.get()           \ erlang, `m` typed `Box`: an error, called as a child (`bv_child_call_`); expect 7
 }
 @viaAnything = {
   y = pass(s)
@@ -31,10 +31,12 @@ pass = (x Anything) -> x
 ```
 
 The front end gives both calls `to: { kind: 'value' }`; erlang takes `m` for a child by its type
-(`Box__pub`), rust takes the singleton's address for another program's.
+(`Box__pub`), rust takes the singleton's address for another program's. The branch holds `m` as
+`Actor`, its calls typed by `Box` (src/typing.js `builds`), so erlang replies; typing it `Box`, as the
+note says it is, waits on this.
 
 Expect: both reply on every target, by the `to` the front end gives
-(notes/codegen-decides-nothing-2026-12-22.md).
+(notes/codegen-decides-nothing-2026-12-22.md), `m` typed `Box`.
 
 Tests: `__tests__/types/a_send_needs_a_shape.test.js` takes both (a construction through a coerced class,
 a singleton through `Anything`), every target.

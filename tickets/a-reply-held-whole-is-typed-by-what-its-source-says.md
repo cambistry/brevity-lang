@@ -119,8 +119,8 @@ On the parent's branch, `t/every-name-and-call-has-its-type`, as its own commit.
   (`x = Svc.s`, which keeps its document). The measurement showed these typed `Actor` too.
 - **Coercion, the note's open item:** `as` takes a public class (`(a as @Box).who()`, `b = a as @Box`); the
   typer reads a receiver's or a callee's claim (`attestedAsEnc`, which it ignored, typing
-  `(a as Box).who()` `Anything`); a callee claimed a class builds an actor of it (`(k as @Box)(7)` is a
-  `Box`); a body's bind takes an interface (`x = y as { get () -> (Integer) }`), kept as text and encoded
+  `(a as Box).who()` `Anything`); a callee claimed a class builds an actor sent to by it (`m = (k as @Box)(7)`: `m` is held
+  `Actor`, as the address it is, its calls typed by `Box`; typed `Box`, erlang calls it as a child, filed); a body's bind takes an interface (`x = y as { get () -> (Integer) }`), kept as text and encoded
   as a dependency's is (`interfaceDoc`), its calls typed by it and a function it lacks refused.
 - **Held whole:** `wholeTy` (src/as_check.js) gives `Anything` as one `Anything`, a reply with no type an
   internal error; so does a merge of spreads with no shape. Rust's guarded call
@@ -156,7 +156,7 @@ js / erlang / rust, `main` (1dcb33de6) against the branch.
 | `(a as Box).who()`, a private class | compiles, typed `Anything` | `Text` |
 | `x = y as { get () -> (Integer) }; x.get()` in a body | parse error | `Integer`, replies ✓ ✓ ✓ |
 | `x.nope()` on that `x` | (parse error) | refused, `Available: get` |
-| `(k as @Box)(7).get()` | parse error | typed `Box`; ✓ ✗ ✓ (filed) |
+| `m = (k as @Box)(7); m.get()` | parse error | `m` `Actor`, `get` typed by `Box`; ✓ ✓ ✓ (`actor_value`) |
 | `b @Box = a`, `b = a as @Box` | an error at run time (`as` a parse error) | the same (filed) |
 | a singleton through `Anything`, coerced to an interface | rust goes out on the wire, uncoerced | the same (filed) |
 | `x = Svc.s; x.get()`, `x.inner.ping()` | compiles, typed `Anything` | typed by the document |
