@@ -22,7 +22,6 @@ a-held-actor-isn-t-asked-for-the-type-wanted
 erlang-a-call-on-or-in-an-instance-fails-in-three-places
 rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails
 rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build
-rust-a-destructure-rebinding-a-name-is-an-internal-error
 an-element-bound-as-element-is-refused
 parking-a-resumed-ticket-can-t-push-its-rebased-branch
 the-board-s-tests-hang-when-the-board-fails-to-build
