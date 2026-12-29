@@ -432,3 +432,68 @@ By actor and messages, on `main` (43960ccf4) and the branch:
 | `: Integer \| null -> { if (c) { 5 } }` | compiles | compiles | compiles | refused (decided) |
 
 Not probed: overloaded functions, `sub` callbacks at run time, a lambda bound to a silent name.
+
+## Sent back from review (2026-12-28, third)
+
+The second send-back's six steps and both decisions are done, and right on every target probed. One
+regression, of the rule that an `over` whose value is used refuses a function that may reply `()`.
+
+**1. Regression: an `over` that ends a block is taken as a value.** Each is refused on the branch with
+"'over' maps each element to its function's value, and this function may reply '()'":
+
+```brevity
+n *Integer = 0
+@cell! = {
+  over([1, 2]) (a Integer) -> { over([10, 20]) (b Integer) -> { n <- n + b } }
+  return n
+}
+@branch = (c Boolean) -> {
+  m *Integer = 0
+  if (c) { over([1, 2]) (a Integer) -> { if (a == 2) { m <- m + a } } }
+  return m
+}
+```
+
+| Shape | js `main` | erlang `main` | rust `main` |
+|---|---|---|---|
+| nested, the inner writes a file cell (`@cell!`) | `60` | `60` | refused: "a map's function has no value to map to" |
+| nested, the inner writes a local cell | refused: "a body ending on 'm' … with no tail" | `60` | refused, the same |
+| nested, the inner `{ if (a == 1) { m <- m + b } }` | `0` (wrong) | `30` | refused: "a value reached rust codegen with no type" |
+| last in an `if`'s branch (`@branch`), with an `else { m <- 9 }` too | right | right | refused, the same |
+| `over(…) (a) -> { if (a == 1) { over(…) (b) -> { if (b == 10) { m <- m + b } } } }` | `10` | `10` | refused, the same |
+| a writer's last line nested so, `@go! = { over(…) (a) -> { over(…) (b) -> { if (a == 1) { n <- n + b } } } }` | `n` stays `0` (wrong) | `30` | refused, the same |
+
+Cause: `refuseSilentMaps` (src/validate.js) takes an `over` as unused only as an `ExprStatement`'s
+own `expr`. One that ends the lambda of an unused `over`, or a branch of a statement `if`, is as unused.
+
+**2. `else if` with no final `else`** isn't reached by the lone `if`'s rule (`loneIf` asks for no
+`else` at all). The same on `main`, falling through:
+
+| Shape | js | erlang | rust |
+|---|---|---|---|
+| `{ if (c) { return 1 } else if (n == 1) { return 2 } }` | `null` | "An if block can't hold a Return statement" | `[]` |
+| `{ if (c) { 1 } else if (n == 1) { 2 } }` | `null` | `null` | `null` |
+| the second, declared `: Integer` | `null`, not refused | the same | the same |
+| the first, a lambda's | `null`, tagged Integer | not a value, tagged Integer | `ex` |
+
+**3. Gaps, the same on `main`:**
+
+| Shape | Wrong on |
+|---|---|
+| `{ if (c) { return 1 } else { x = 2 } }`, `false` | js: `2`; rust: `[]`; erlang: "An if block can't hold a Return statement" |
+| `over([1, 2]) (a Integer) -> { if (a == 1) { return }; x = a }` as a statement (fixed here on js and erlang) | rust: the same compile error |
+| `@go. = (c Boolean) -> { if (c) { return } }` | erlang, rust: the same compile error |
+| `return [f(c)]`, `f = (c Boolean) -> { if (c) { return 5 } }`: compiles, where `x = f(c)` is refused | every target, `false`: `ex` |
+
+Before readying again:
+1. An `over` is unused where it ends the lambda of an unused `over`, or a branch of an `if` that is
+   itself a statement or ends such a body, at any depth. Runtime tests on every target of the shapes
+   in 1, rust included.
+2. An `if … else if …` with no final `else` written last is a lone `if`: `()` falling through, its
+   `return`s replied, and a declared reply `()` isn't one of refused. Tested as the lone `if` is.
+   notes/a-silent-tail-2026-12-28.md, 8, says so.
+3. The four gaps in 3: checked for tickets, and filed (Exterminate) where there's none.
+
+Hold the ticket to that: anything else found is filed, not fixed here.
+
+Not checked in this review: overloaded functions, `sub` callbacks at run time, the test suite.
