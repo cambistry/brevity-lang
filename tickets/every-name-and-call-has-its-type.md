@@ -1,8 +1,7 @@
 ---
 created: 2026-12-29
 children: a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read, a-bind-or-a-param-carries-a-type-nobody-wrote, a-name-is-taken-for-another-of-its-spelling, a-form-is-refused-in-one-place-and-taken-in-another, a-reply-held-whole-is-typed-by-what-its-source-says, rust-a-destructure-rebinding-a-name-is-an-internal-error
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/every-name-and-call-has-its-type
-assigned: Chriss-Mac-mini
+commit: https://github.com/cambistry/brevity-lang/commit/a2e511fa67c0a3942bf434099b543c2c8afb0b22
 ---
 # Every name and call should have its type
 
