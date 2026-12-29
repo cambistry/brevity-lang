@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-set-on-a-held-actor-or-an-outer-cell-is-lost, a-held-actor-isn-t-asked-for-the-type-wanted, erlang-a-call-on-or-in-an-instance-fails-in-three-places, rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails, an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
+children: a-set-on-a-held-actor-or-an-outer-cell-is-lost, a-held-actor-isn-t-asked-for-the-type-wanted, erlang-a-call-on-or-in-an-instance-fails-in-three-places, rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails, an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly, fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong, fix-a-bind-narrowing-an-actor-to-its-class-errors-at-run-time, fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class, a-chained-call-on-an-actor-s-reply-at-file-level-fails-at-load-in-the-browser, rust-an-inlined-body-s-actor-set-reads-an-undefined-sctx
 ---
 # A held actor should be reached wherever it is held
 
