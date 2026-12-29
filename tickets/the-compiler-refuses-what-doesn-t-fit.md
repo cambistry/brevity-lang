@@ -13,7 +13,8 @@ Expect: each check reaches every place its rule covers, once, in the front end.
 ## Order
 
 All of it is the front end's, for every target, so there is no js, erlang or rust ticket. Its 25 bugs
-were merged into these eight (2026-12-29), each clearing by itself.
+were merged into these eight (2026-12-29), each clearing by itself. The review of the eight left
+three follow-ups (2026-12-29), added to the group.
 
 | Ticket | Bugs merged |
 |---|---|
@@ -25,6 +26,9 @@ were merged into these eight (2026-12-29), each clearing by itself.
 | `a-name-can-be-bound-to-something-else-after-it-s-bound` | 3 |
 | `a-split-declaration-skips-its-type-and-order-checks` | kept as it is |
 | `a-header-param-typed-by-a-type-its-own-body-declares-compiles` | kept as it is |
+| `a-call-that-may-reply-none-or-a-list-spread-not-of-a-name-compiles-where-one-value-is-wanted` | review follow-up (2026-12-29) |
+| `a-typed-bind-of-a-function-refuses-one-with-a-param-it-can-do-without` | review follow-up (2026-12-29) |
+| `a-term-of-a-use-s-name-compiles` | review follow-up (2026-12-29) |
 
 ## Branch
 
