@@ -44,7 +44,6 @@ a-value-that-isn-t-a-scalar-interpolates-differently-on-each-target
 a-relayed-request-s-reply-is-held-while-the-file-waits-on-its-own-call
 a-rest-param-s-profile-in-a-function-tag
 a-second-sub-of-one-id-to-and-sender-by-a-use-name-orphans-the-first
-a-split-declaration-skips-its-type-and-order-checks
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
 a-local-constructor-is-a-class-for-the-family-checks
 a-constructor-given-as-an-arg-is-called-as-the-function-it-is
