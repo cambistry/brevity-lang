@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch, in-the-page-a-call-isn-t-its-value, rust-a-local-function-s-reply-is-lost-or-doesn-t-build
+children: a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch, in-the-page-a-call-isn-t-its-value, rust-a-local-function-s-reply-is-lost-or-doesn-t-build, a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them
 ---
 # A call used as a value should be its one value
 
