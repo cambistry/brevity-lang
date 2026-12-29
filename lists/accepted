@@ -6,3 +6,10 @@ a-write-through-a-lambda-or-a-class-body-isn-t-counted
 a-name-can-be-bound-to-something-else-after-it-s-bound
 a-split-declaration-skips-its-type-and-order-checks
 a-header-param-typed-by-a-type-its-own-body-declares-compiles
+a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read
+a-bind-or-a-param-carries-a-type-nobody-wrote
+a-name-is-taken-for-another-of-its-spelling
+a-form-is-refused-in-one-place-and-taken-in-another
+a-reply-held-whole-is-typed-by-what-its-source-says
+rust-a-destructure-rebinding-a-name-is-an-internal-error
+every-name-and-call-has-its-type

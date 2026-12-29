@@ -1,3 +1,6 @@
+fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
+fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
+fix-a-star-param-isn-t-checked-where-it-s-given
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong
 fix-a-bind-narrowing-an-actor-to-its-class-errors-at-run-time
