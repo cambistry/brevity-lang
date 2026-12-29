@@ -409,8 +409,15 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       // An own call's value is a Value, its reply's (rustOwnCall), however it's typed.
       const retType = rustOwnCall(implicitReturn.expr) ? undefined : tagType;
       const val = retType !== undefined ? toJsonValue(raw, retType) : `bv_val(${raw})`;
-      // A List, or a value of a type, in its wire form.
-      const wired = (v) => rustTypeWireWrap(`(${forceJsonWrap(v)})`, retType) || forceJsonWrap(v);
+      // Held, its tag read off it (a term keeps its type there), then in its wire form: a List,
+      // or a value of a type.
+      const hold = (v) => {
+        lines.push(`                let _tail_held: Value = ${forceJsonWrap(v)};`);
+        const wire = rustTypeWireWrap('(_tail_held.clone())', retType);
+        lines.push(`                re = Some(Value::Array(vec![${wire || '_tail_held.clone()'}]));`);
+        return '_tail_held.clone()';
+      };
+      let read = 're.as_ref().unwrap()[0].clone()';
       const needsTmp = implicitReturn.expr.type === 'FunctionCallExpr' || implicitReturn.expr.type === 'DotCallExpr';
       if (needsTmp) {
         // A call on an instance replies its reply's list: of one value of a known type, that value.
@@ -420,12 +427,13 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
         lines.push(`                let _impl_ret = ${ofInstance ? `BvObject::pack(&${raw}).one_as("_impl_ret")` : raw};`);
         // An instance's one value is a Value already.
         const tmpVal = retType !== undefined && !ofInstance ? toJsonValue('_impl_ret', retType) : 'bv_val(_impl_ret)';
-        lines.push(passed ? `                re = Some(_impl_ret);` : `                re = Some(Value::Array(vec![${wired(tmpVal)}]));`);
+        if (passed) lines.push(`                re = Some(_impl_ret);`);
+        else read = hold(tmpVal);
       } else {
-        lines.push(`                re = Some(Value::Array(vec![${wired(val)}]));`);
+        read = hold(val);
       }
       // Tagged as the front end decided (src/slot_tags.js).
-      lines.push(`                ty_re = Some(json!([${rustTailTag(implicitReturn, 're.as_ref().unwrap()[0].clone()')}]));`);
+      lines.push(`                ty_re = Some(json!([${rustTailTag(implicitReturn, read)}]));`);
     }
   } else if (!hasSilent) {
     // No reply, no implicit return, no silent terminator → Void return.

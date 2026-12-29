@@ -8,6 +8,10 @@ describe('a term value as a function\'s value', () => {
     Maker = () -> *{
       @make = { Q(2, n: 3) }
       @echo = (x Q) -> { return x }
+      @anyMake = {
+        a Anything = Q(2, n: 3)
+        a
+      }
     }
     m = Maker()
     @tail = { Q(0, n: 1) }
@@ -37,6 +41,31 @@ describe('a term value as a function\'s value', () => {
     }
     @echoed = { return m.echo(f()) }
     @viaEchoed = { return @echoed() }
+    @anyTail = {
+      a Anything = Q(0, n: 1)
+      a
+    }
+    @anyRet = {
+      a Anything = Q(0, n: 1)
+      return a
+    }
+    @anyInClass = { m.anyMake() }
+    @anyLocal = {
+      h = () -> {
+        a Anything = Q(0, n: 1)
+        a
+      }
+      h()
+    }
+    @anyPastGuard = (k Integer) -> {
+      if k <= 1 { return Q(0, n: 0) }
+      a Anything = Q(k, n: 1)
+      a
+    }
+    @unionTail = {
+      a Q | Integer = Q(5, n: 1)
+      a
+    }
   `;
 
   // A reply of a named term value, forwarded from a call: the instance's and an own function's,
@@ -104,6 +133,30 @@ describe('a term value as a function\'s value', () => {
       { output: { id: '1', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
       { input: { id: '2', op: 'localPlainTail', fr: 'c' } },
       { output: { id: '2', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+    );
+  });
+
+  it('one held as Anything: the last line, a return, a class\'s function\'s last line, a lambda\'s', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'anyTail', fr: 'c' } },
+      { output: { id: '1', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+      { input: { id: '2', op: 'anyRet', fr: 'c' } },
+      { output: { id: '2', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+      { input: { id: '3', op: 'anyInClass', fr: 'c' } },
+      { output: { id: '3', re: [2, { n: 3 }], ty: ':Q', to: 'c' } },
+      { input: { id: '4', op: 'anyLocal', fr: 'c' } },
+      { output: { id: '4', re: [0, { n: 1 }], ty: ':Q', to: 'c' } },
+    );
+  });
+
+  it('one held as Anything past a guard, the guard taken or not; one held as a union, the last line', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { anyPastGuard: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [0, { n: 0 }], ty: ':Q', to: 'c' } },
+      { input: { id: '2', op: { anyPastGuard: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: [3, { n: 1 }], ty: ':Q', to: 'c' } },
+      { input: { id: '3', op: 'unionTail', fr: 'c' } },
+      { output: { id: '3', re: [5, { n: 1 }], ty: ':Q', to: 'c' } },
     );
   });
 

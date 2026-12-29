@@ -1568,7 +1568,8 @@ export function rustTypeWireWrap(valueExpr, t) {
   if (G.ctx.typeDecls.has(t)) return wire(valueExpr, t);
   // A union: the value's own `__type` says which type's fields to send.
   const arms = [...new Map(types.map(n => [G.ctx.typeDecls.get(n).key, n])).entries()].map(([k, n]) => `Some(${JSON.stringify(k)}) => ${wire('_w', n)},`).join(' ');
-  return `{ let _w: Value = ${valueExpr}; match _w.get("__type").and_then(|t| t.as_str()) { ${arms} _ => _w.clone() } }`;
+  // Borrowed: a name sent is read again (its tag).
+  return `{ let _w: &Value = &(${valueExpr}); match _w.get("__type").and_then(|t| t.as_str()) { ${arms} _ => _w.clone() } }`;
 }
 
 // A construction sent to another program (\`File("./a")\`, src/call_to.js): not a call of one
