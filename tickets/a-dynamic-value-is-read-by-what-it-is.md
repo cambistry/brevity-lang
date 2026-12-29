@@ -20,3 +20,6 @@ counted in each.
 | `erlang-doesn-t-read-a-function-value-s-own-type` | 4 | erlang |
 | `rust-doesn-t-read-a-function-value-s-own-type` | 3 | rust |
 | `a-rest-param-s-profile-in-a-function-tag` | kept as it is | front |
+| `a-forwarded-reply-of-a-union-is-tagged-by-its-value` | added 2026-12-29 | front, js, erlang, rust |
+| `an-untyped-bind-of-anything-is-tagged-only-on-rust` | added 2026-12-29 | front, js, erlang |
+| `a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs` | added 2026-12-29 | front, js, erlang, rust |

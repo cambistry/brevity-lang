@@ -19,3 +19,6 @@ Its 14 open bugs were merged into these 5 (2026-12-29): the front end and js fir
 | `a-function-an-actor-in-the-file-hands-out-can-t-be-called-back` | 3 | js, erlang, rust |
 | `a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places` | 2 | front, js, erlang |
 | `a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda` | kept as it is | front, rust |
+| `rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build` | added 2026-12-29 | rust |
+| `js-a-function-param-named-with-a-bang-generates-invalid-code` | added 2026-12-29 | js |
+| `a-constructor-given-as-an-arg-is-called-as-the-function-it-is` | added 2026-12-29 | front, js, erlang, rust; waits on its design question |

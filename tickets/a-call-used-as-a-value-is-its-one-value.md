@@ -17,3 +17,4 @@ Its 12 open bugs were merged into these 3 (2026-12-29): the front end and js fir
 | `a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch` | 3 | front, js, erlang |
 | `in-the-page-a-call-isn-t-its-value` | 4 | js, the page |
 | `rust-a-local-function-s-reply-is-lost-or-doesn-t-build` | 5 | rust |
+| `a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them` | added 2026-12-29 | front |

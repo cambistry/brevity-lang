@@ -16,3 +16,5 @@ Its 9 open bugs were merged into these 2 (2026-12-29): the front end and js firs
 |---|---|---|
 | `each-target-decides-where-a-body-ends` | 5 | front, js |
 | `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies` | 4 | rust |
+| `erlang-a-silent-function-firing-itself-past-a-guard-hangs` | added 2026-12-29 | erlang |
+| `rust-a-writer-lambda-ending-in-a-statement-if-is-refused` | added 2026-12-29 | rust |
