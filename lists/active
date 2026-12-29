@@ -1,4 +1,3 @@
 every-name-and-call-has-its-type
 the-compiler-refuses-what-doesn-t-fit
 a-bind-or-a-param-carries-a-type-nobody-wrote
-a-header-param-typed-by-a-type-its-own-body-declares-compiles

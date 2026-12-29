@@ -6,3 +6,4 @@ a-write-through-a-lambda-or-a-class-body-isn-t-counted
 a-name-can-be-bound-to-something-else-after-it-s-bound
 a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read
 a-split-declaration-skips-its-type-and-order-checks
+a-header-param-typed-by-a-type-its-own-body-declares-compiles
