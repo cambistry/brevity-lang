@@ -23,7 +23,7 @@ import { localNames } from '../local_names.js';
 import { readRemote } from '../../validate.js';
 export { parseInterface } from '../../parser_interface.js';
 import {
-  genExpr, genTailValue, isSendCode, genDestructure, genReBody, genTyBody,
+  genExpr, genTailValue, isSendCode, genDestructure, genReBody, genTyBody, forwardTag,
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
   genPackedReturn, genCellNotify, jsTag, genSendNew, jsIdent, ssaResolve, ownAddress,
   remoteNewTo,
@@ -172,7 +172,7 @@ function genPublicFn(ctx, { name, params, body: rawBody, actorDef, once }, state
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
       // The empty reply's forward carries no tag (genTyBody's null).
       else if (reply.forwardFields) {
-        const tyBody = genTyBody(ctx, reply.forwardFields);
+        const tyBody = forwardTag(ctx, reply.forwardFields, spread.name);
         if (tyBody !== null) tyLine = `\n        _ty_re = ${tyBody};`;
       }
       // Any other Tuple spread (a local's): tagged by its values, as they were made.
@@ -284,7 +284,7 @@ function delegatedTyLine(ctx, rawBody, tyLine) {
   if (!returns.some(r => r.fields?.[0]?.selfReturn || forwards(r))) return `\n        if (_fnResult.pathTag !== undefined) _ty_re = _fnResult.pathTag ?? undefined;\n        else {${tyLine}\n        }`;
   // A held tuple spread (\`return ...t\`) is tagged by its path (genBranchReturn), as made.
   const valued = returns.find(r => r.fields?.length && !r.fields[0].selfReturn && !forwards(r) && !(r.fields.length === 1 && r.fields[0].spread));
-  const other = valued ? genTyBody(ctx, valued.fields) : null;
+  const other = valued ? genTyBody(ctx, valued.fields, 're') : null;
   // A forwarded reply's tag is its path's when it has one (genPackedReturn), else the tags it came with.
   return `\n        _ty_re = _fnResult.selfReturn ? undefined : _fnResult.forwarded ? _fnResult.pathTag ?? BvObject.splatTy(_fnResult) : _fnResult.pathTag !== undefined ? _fnResult.pathTag ?? undefined : ${other ?? 'undefined'};`;
 }
@@ -324,11 +324,13 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
   // Its values go back with their tags, made as a handler's reply's are.
   let fnTy = null;
   if (reply && !reply.fields.some(f => f.spread)) fnTy = genTyBody(ctx, reply.fields, 're');
-  else if (reply?.forwardFields) fnTy = genTyBody(ctx, reply.forwardFields);
+  else if (reply?.forwardFields) fnTy = forwardTag(ctx, reply.forwardFields, reply.fields[0].name);
   else if (!reply && implicitReturn) {
     fnTy = `(re.length === 1 ? [${tailTag(implicitReturn, 're[0]')}] : undefined)`;
   }
   const forwarded = reply?.fields?.some(f => f.localObject) ? forwardedHeld(ctx, reply.fields) : null;
+  // Read in the body's SSA scope, as \`fnTy\` is: the local it names is the body's.
+  const forwardedTag = forwarded && reply.forwardFields ? forwardTag(ctx, reply.forwardFields, reply.fields[0].name) : null;
   ctx.ssaScope = savedSsaScope;
   ctx.ssaCounts = savedSsaCounts;
   const jsName = methodNameFor(name);
@@ -337,7 +339,7 @@ function genFnMethod(ctx, { name, params, body: rawBody, once }, stateNames = []
   // dispatch chain's are.
   return `  async #${jsName}Fn(_s, _ctx = null, _reqFrom = null, _bv_ans = null) {${once ? '\n        _bv_ans = null;' : ''}${destructure}${answeringReads(locals)}
     let re;${reLine}
-    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields) : forwarded ? `Object.assign(${forwarded}, { forwarded: true${reply.forwardFields ? `, pathTag: ${genTyBody(ctx, reply.forwardFields)}` : ''} })` : fnTy ? `((_t) => Object.assign(BvObject.byTy(re, _t), { pathTag: _t }))(${fnTy})` : 'BvObject.pack(re)'};
+    return ${reply?.fields?.[0]?.selfReturn ? genPackedReturn(ctx, reply.fields) : forwarded ? `Object.assign(${forwarded}, { forwarded: true${forwardedTag ? `, pathTag: ${forwardedTag}` : ''} })` : fnTy ? `((_t) => Object.assign(BvObject.byTy(re, _t), { pathTag: _t }))(${fnTy})` : 'BvObject.pack(re)'};
   }`;
 }
 
@@ -1024,7 +1026,7 @@ function genClass(ctx, actor, exportKw, remotes = null) {
     // Its reply tagged as a function's is, when its type is known (src/slot_tags.js).
     if (!silentLambda && fnNode.returnType !== '()' && !lVarName?.endsWith('!')) {
       const fields = fnNode.replyFields;
-      const tag = fields ? genTyBody(ctx, fields) : null;
+      const tag = fields ? genTyBody(ctx, fields, 're') : null;
       if (tag !== null) block += `\n        _ty_re = ${tag};`;
     }
     block += '\n        _handled = true;';

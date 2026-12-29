@@ -10,6 +10,11 @@ describe('a value through `Anything` keeps its kind', () => {
     term P(x: Integer, y: Integer)
     id = (x Anything) -> x
     g = (k Integer) -> k + 1
+    idN = (x: Anything) -> x
+    call = (f Anything, n Integer) -> {
+      h = f as (Integer) -> (Integer)
+      return h(n)
+    }
     @float = { return id(4e0) }
     @decimal = {
       d Decimal = 1.10
@@ -21,6 +26,85 @@ describe('a value through `Anything` keeps its kind', () => {
       return id(b)
     }
     @fn = { return id(&g) }
+    @lam = { return id((k Integer) -> k + 1) }
+    @lamN = { return idN(x: (t Text) -> t) }
+    @capCall = (m Integer) -> { return call((k Integer) -> k + m, 2) }
+    Out = () -> *{
+      @lam = { return id((k Integer) -> k) }
+      @lamN = { return idN(x: (t Text) -> t) }
+      @blob = (b Blob) -> id(b)
+    }
+    @outLam = {
+      o = Out()
+      return o.lam()
+    }
+    @outLamN = {
+      o = Out()
+      return o.lamN()
+    }
+    @outBlob = (b Blob) -> {
+      o = Out()
+      return o.blob(b)
+    }
+    Box3 = () -> *{
+      @put = (x Anything) -> x
+      @putK = (k: Anything) -> k
+      keep = (x Anything) -> x
+    }
+    Sub3 = Box3 ^ *{
+      @z = 1
+      @inner = { return keep(&dbl) }
+      @innerLam = { return keep((n Integer) -> n + 1) }
+      dbl = (n Integer) -> n * 3
+    }
+    Sub4 = Sub3 ^ *{ @y = 2 }
+    @sub = {
+      b = Sub3()
+      return b.put(&g)
+    }
+    @subK = {
+      b = Sub3()
+      return b.putK(k: &g)
+    }
+    @sub2 = {
+      b = Sub4()
+      return b.put(&g)
+    }
+    @subLam = {
+      b = Sub3()
+      return b.put((n Integer) -> n + 1)
+    }
+    @subIn = {
+      b = Sub3()
+      return b.inner()
+    }
+    @subInLam = {
+      b = Sub3()
+      return b.innerLam()
+    }
+    @localRef = {
+      f = (n Integer) -> n + 1
+      return id(&f)
+    }
+    @localCall = {
+      f = (n Integer) -> n + 1
+      return call(&f, 4)
+    }
+    viaParam = (f (Integer) -> (Integer)) -> id(&f)
+    callParam = (f (Integer) -> (Integer)) -> call(&f, 4)
+    @viaParam = { return viaParam(&g) }
+    @callParam = { return callParam((k Integer) -> k + 1) }
+    @namedBack = {
+      given = idN(x: (k Integer) -> k + 1)
+      back = given as (Integer) -> (Integer)
+      return back(4)
+    }
+    @namedWrites = {
+      m *Integer = 1
+      given = idN(x: (k Integer) -> { m <- m + k; return m })
+      back = given as (Integer) -> (Integer)
+      return back(4)
+    }
     @one = { return id(Q(3)) }
     @two = { return id(P(x: 1, y: 2)) }
     @pair = { return (head: 1, tail: 2) }
@@ -46,6 +130,16 @@ describe('a value through `Anything` keeps its kind', () => {
     @kFn = {
       b = Box2()
       b.keep!(&g)
+      return b.get()
+    }
+    @kLam = {
+      b = Box2()
+      b.keep!((k Integer) -> k)
+      return b.get()
+    }
+    @kNamedLam = {
+      b = Box2()
+      b.keepN!(x: (k Integer) -> k)
       return b.get()
     }
     @blobEq = {
@@ -80,6 +174,66 @@ describe('a value through `Anything` keeps its kind', () => {
       { output: { id: '2', re: 'aGVs', ty: 'Blob', to: 'c' } },
       { input: { id: '3', op: 'fn', fr: 'c' } },
       { output: { id: '3', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+    );
+  });
+
+  it('a function value written there: to a positional, a named, an instance\'s, from a class to the file\'s; called back', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'lam', fr: 'c' } },
+      { output: { id: '1', re: '#<:lam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '2', op: 'lamN', fr: 'c' } },
+      { output: { id: '2', re: '#<:lamN:@0>', ty: ['%f', { args: ['Text'], re: ['Text'], writes: false }], to: 'c' } },
+      { input: { id: '3', op: 'kLam', fr: 'c' } },
+      { output: { id: '3', re: '#<:kLam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '4', op: 'kNamedLam', fr: 'c' } },
+      { output: { id: '4', re: '#<:kNamedLam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '5', op: { capCall: 5 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '5', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '6', op: 'outLam', fr: 'c' } },
+      { output: { id: '6', re: '#<:~Out:1:lam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '7', op: 'outLamN', fr: 'c' } },
+      { output: { id: '7', re: '#<:~Out:2:lamN:@0>', ty: ['%f', { args: ['Text'], re: ['Text'], writes: false }], to: 'c' } },
+      { input: { id: '8', op: { outBlob: 'aGk=' }, ty: 'Blob', fr: 'c' } },
+      { output: { id: '8', re: 'aGk=', ty: 'Blob', to: 'c' } },
+    );
+  });
+
+  it("a function given to an inherited function, its own or a lambda, a level up or two; a local's reference, called back", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'sub', fr: 'c' } },
+      { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '2', op: 'subK', fr: 'c' } },
+      { output: { id: '2', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '3', op: 'sub2', fr: 'c' } },
+      { output: { id: '3', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '4', op: 'subLam', fr: 'c' } },
+      { output: { id: '4', re: '#<:subLam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '5', op: 'subIn', fr: 'c' } },
+      { output: { id: '5', re: '#<:~Sub3:4:~dbl>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '6', op: 'subInLam', fr: 'c' } },
+      { output: { id: '6', re: '#<:~Sub3:5:innerLam:@0>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '7', op: 'localRef', fr: 'c' } },
+      { output: { id: '7', re: '#<:localRef:f>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '8', op: 'localCall', fr: 'c' } },
+      { output: { id: '8', re: 5, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("a function param's reference given on: an own function's, and a lambda's, called back", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'viaParam', fr: 'c' } },
+      { output: { id: '1', re: '#<:~g>', ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false }], to: 'c' } },
+      { input: { id: '2', op: 'callParam', fr: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('a lambda given as a named arg, called back through as: one value, and one writing a cell of the body', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'namedBack', fr: 'c' } },
+      { output: { id: '1', re: 5, ty: 'Integer', to: 'c' } },
+      { input: { id: '2', op: 'namedWrites', fr: 'c' } },
+      { output: { id: '2', re: 5, ty: 'Integer', to: 'c' } },
     );
   });
 

@@ -39,6 +39,12 @@ describe("a reply slot's wire tag", () => {
       f = (x Integer) -> x + 1
       return f(1)
     }
+    @anyLambda = (a Anything) -> {
+      f = (x Anything) -> x
+      return f(a)
+    }
+    both = (x Anything) -> { return x, 1 }
+    @fwdAny = (a Anything) -> { return ...both(a) }
   `);
   const reply = (name, actor = null) => functionIn(tree, name, actor).body.find(s => s.type === 'Reply' || s.type === 'Return');
 
@@ -70,9 +76,15 @@ describe("a reply slot's wire tag", () => {
     expect(printContract(lambda.body[lambda.body.length - 1])).toBe('"Integer"');
   });
 
-  it("is a lambda's reply's, each slot static, where its type gives them", () => {
+  it("is a lambda's reply's, each slot by its type, a dynamic one read off its value", () => {
     const lambda = functionIn(tree, '@lambda').body.find(s => s.value?.type === 'Function').value;
     expect(printContract(lambda)).toMatch(/, slots tagged "Integer", value tagged "Integer"$/);
+    const any = functionIn(tree, '@anyLambda').body.find(s => s.value?.type === 'Function').value;
+    expect(printContract(any)).toMatch(/, slots tagged of its value, among :Point, value tagged of its value, among :Point$/);
+  });
+
+  it("is a forwarded call's, a dynamic slot's read off the reply", () => {
+    expect(printContract(reply('@fwdAny'))).toBe('reply forwards Anything (tagged of its value, among :Point), Integer, its field Anything (tagged of its value, among :Point), Integer, tagged ...');
   });
 });
 
@@ -221,5 +233,177 @@ describe("an arg's wire tag", () => {
 
   it("is a dependency's field set's value's", () => {
     expect(nodes('ActorFieldSet', '@field.').map(printContract)).toEqual(['dep.count <- tagged "Integer"']);
+  });
+});
+
+// An arg given to a param of Anything or a union of one of the program's own functions, held as
+// what it is where its value alone doesn't say it on every target (src/slot_tags.js): an own
+// function by its type as a value, a Blob, an actor; positional and named, in an own call and in a
+// call on an instance of a class of ours.
+describe('an arg held as what it is', () => {
+  const tree = compileTree(`
+    Box = () -> *{
+      @put = (x Anything, k: Anything) -> 1
+      keep = (x Anything) -> 1
+      @out = (blob Blob) -> { return take(&double, k: blob), take((n Integer) -> n, k: 1) }
+    }
+    take = (x Anything, k: Anything) -> 1
+    double = (n Integer) -> n * 2
+    b = Box()
+    @own = (blob Blob) -> {
+      return take(&double, k: blob), take(b, k: 3), take((n Integer) -> n, k: (t Text) -> t)
+    }
+    @onInstance = (blob Blob) -> {
+      return b.put(&double, k: blob), b.put(3, k: b), b.put((n Integer) -> n, k: 1)
+    }
+    Sub = Box ^ *{
+      @inner = { return keep(&dbl) }
+      dbl = (n Integer) -> n * 3
+    }
+    Sub2 = Sub ^ *{ @y = 2 }
+    @inherited = {
+      s = Sub2()
+      return s.put(&double, k: (n Integer) -> n)
+    }
+    @local = {
+      f = (n Integer) -> n + 1
+      return take(&f, k: &f)
+    }
+    param = (f (Integer) -> (Integer)) -> take(&f, k: &f)
+  `);
+  const nodes = (type, fn) => {
+    const found = [];
+    const walk = (n, seen = new Set()) => {
+      if (!n || typeof n !== 'object' || seen.has(n)) return;
+      seen.add(n);
+      if (n.type === type) found.push(n);
+      for (const v of Object.values(n)) walk(v, seen);
+    };
+    walk(functionIn(tree, fn));
+    return found;
+  };
+
+  it("is an own call's: an own function, a Blob, an actor, a function value; a number none", () => {
+    expect(nodes('FunctionCallExpr', '@own').filter(c => c.callee.name === 'take').map(c => printContract(c).replace(/.*, args held /, ''))).toEqual([
+      'as a function (Integer) -> (Integer), { k: as a Blob }',
+      'as an actor, { k: - }',
+      'as a function value (Integer) -> (Integer), { k: as a function value (Text) -> (Text) }',
+    ]);
+  });
+
+  it("is a call's from a class to the file's function: its own function and a function value", () => {
+    const out = [];
+    const walk = (n, seen = new Set()) => {
+      if (!n || typeof n !== 'object' || seen.has(n)) return;
+      seen.add(n);
+      if (n.type === 'FunctionCallExpr' && n.callee?.name === 'take') out.push(printContract(n).replace(/.*, args held /, ''));
+      for (const v of Object.values(n)) walk(v, seen);
+    };
+    walk(tree.actors.find(a => a.name === 'Box'));
+    expect(out).toEqual([
+      'as a function (Integer) -> (Integer), { k: as a Blob }',
+      'as a function value (Integer) -> (Integer), { k: - }',
+    ]);
+  });
+
+  it("is a call's on an instance, positional and named", () => {
+    expect(nodes('DotCallExpr', '@onInstance').flatMap(c => c.args.map(printContract))).toEqual([
+      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
+      'k: tagged "Blob", held as a Blob',
+      'tagged "Integer"',
+      'k: tagged "Box", held as an actor',
+      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
+      'k: tagged "Integer"',
+    ]);
+  });
+
+  it("is a call's on an inherited function, a level up or two; and inside a class, of one it inherits", () => {
+    expect(nodes('DotCallExpr', '@inherited').flatMap(c => c.args.map(printContract))).toEqual([
+      'tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function (Integer) -> (Integer)',
+      'k: tagged ["%f",{"args":["Integer"],"re":["Integer"],"writes":false}], held as a function value (Integer) -> (Integer)',
+    ]);
+    const inner = tree.actors.find(a => a.name === 'Sub').functions.find(f => f.name === '@inner');
+    const calls = [];
+    const walk = (n, seen = new Set()) => {
+      if (!n || typeof n !== 'object' || seen.has(n)) return;
+      seen.add(n);
+      if (n.type === 'FunctionCallExpr' && n.callee?.name === 'keep') calls.push(printContract(n).replace(/.*, args held /, ''));
+      for (const v of Object.values(n)) walk(v, seen);
+    };
+    walk(inner);
+    expect(calls).toEqual(['as a function (Integer) -> (Integer)']);
+  });
+
+  it('is a reference to a local function: a function value, at its own address', () => {
+    expect(nodes('FunctionCallExpr', '@local').filter(c => c.callee.name === 'take').map(c => printContract(c).replace(/.*, args held /, ''))).toEqual([
+      'as a function value (Integer) -> (Integer), { k: as a function value (Integer) -> (Integer) }',
+    ]);
+  });
+  it("is a reference to a function param: the function value it holds", () => {
+    expect(nodes('FunctionCallExpr', 'param').filter(c => c.callee.name === 'take').map(c => printContract(c).replace(/.*, args held /, ''))).toEqual([
+      'as a function value (Integer) -> (Integer), { k: as a function value (Integer) -> (Integer) }',
+    ]);
+  });
+});
+
+// A Tuple bound to a name of `Anything` is one value of it, its layout with it: held, or from
+// an `if`'s branch, an expression's or a body's last line. A Tuple bound to a name of its own,
+// or a value not a Tuple, is as it is.
+describe('a tuple in an Anything slot', () => {
+  const tree = compileTree(`
+    @go = (c Boolean) -> {
+      ...t = (1, k: "a")
+      x Anything = t
+      y Anything = if (c) (1, k: "b") else 3
+      z Anything = if (c) {
+        w = 2
+        (w, k: "c")
+      } else "s"
+      return x, y, z
+    }
+  `);
+  const binds = functionIn(tree, '@go').body.filter(s => s.type === 'Assign' && s.name !== 'c');
+  const valuesOf = (e) => (e.type === 'IfExpr' ? [e.then, e.else].map(br => br.expr ?? br.body[br.body.length - 1].expr) : [e]);
+
+  it('is one value of it where it is a Tuple', () => {
+    expect(binds.map(b => [b.name, valuesOf(b.value).map(v => (v.type === 'TupleAsValue' ? printContract(v) : v.type))])).toEqual([
+      ['t', ['ObjectLiteral']],
+      ['x', ['Identifier as one value of Anything']],
+      ['y', ['ObjectConstructor as one value of Anything', 'IntLiteral']],
+      ['z', ['ObjectConstructor as one value of Anything', 'StringLiteral']],
+    ]);
+  });
+});
+
+// A List function's call of its function on its values: each arg tagged by its type, an
+// accumulator's, an element's, an index's, in the call's order; an element of `Anything` read
+// off it.
+describe("a List function's call of its function", () => {
+  const tree = compileTree(`
+    add = (a Integer, b Integer) -> a + b
+    @go = (xs List[Integer], ys List[Anything]) -> {
+      a List[Integer] = over(xs) (x, i) -> x + i
+      b Integer = reduce(0, xs, &add)
+      c List[Anything] = over(ys) (y) -> y
+      d List[Integer] = List.sort(xs) (p, q) -> p < q
+      return a, b, c, d
+    }
+  `);
+  const nodes = [];
+  const walk = (n, seen = new Set()) => {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (['OverExpr', 'ReduceExpr', 'SortByExpr'].includes(n.type)) nodes.push(n);
+    for (const v of Object.values(n)) walk(v, seen);
+  };
+  walk(functionIn(tree, '@go'));
+
+  it('tags each arg by its type', () => {
+    expect(nodes.map(printContract)).toEqual([
+      'over, each call\'s args tagged "Integer", "Integer"',
+      'ReduceExpr, each call\'s args tagged "Integer", "Integer"',
+      'over, each call\'s args tagged of its value, among ',
+      'SortByExpr, each call\'s args tagged "Integer", "Integer"',
+    ]);
   });
 });

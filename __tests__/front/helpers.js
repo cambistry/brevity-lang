@@ -65,7 +65,7 @@ export function printContract(node) {
       return `${node.at ?? '(no address)'}${capturesOf(node)}${node.readsItself ? ', reads itself' : ''}${node.perConstruction ? ', each its own' : ''}${replies(node)}${node.replyFields ? `, slots tagged ${node.replyFields.map(printSlotTag).join(', ')}` : ''}${node.valueTag ? `, value tagged ${printSlotTag({ positional: true, slotTag: node.valueTag })}` : ''}`;
     // A call of a function: what it replies.
     case 'FunctionCallExpr':
-      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
+      return `${node.callee?.name ?? '(call)'}()${sentTo(node)}${replies(node)}${node.argTags?.length ? `, args tagged ${argTagsOf(node.argTags)}` : ''}${node.argHeld?.some(h => h !== null && (h.kind !== undefined || Object.values(h).some(Boolean))) ? `, args held ${node.argHeld.map(h => (h === null ? '-' : h.kind !== undefined ? printHeld(h) : `{ ${Object.entries(h).map(([k, u]) => `${k}: ${u ? printHeld(u) : '-'}`).join(', ')} }`)).join(', ')}` : ''}${node.heldTag ? `, replies tagged ${printSlotTag({ positional: true, slotTag: node.heldTag })}` : ''}`;
     // A member call: the address it is sent to, and its op.
     case 'DotCallExpr':
       return `.${node.method}()${sentTo(node)}${node.replyAs === undefined ? '' : `, read as ${JSON.stringify(node.replyAs)}`}`;
@@ -75,6 +75,14 @@ export function printContract(node) {
     // A read or write of an enclosing actor's cell: the address it is sent to.
     case 'Identifier': case 'RefRead':
       return `${node.name}${sentTo(node)}`;
+    // A List function: its call of its function, its args' tags (src/slot_tags.js \`eachTags\`).
+    // An \`over\`: \`unused\` when it stands as a statement, its function's replies read by none.
+    case 'OverExpr': case 'ReduceExpr': case 'SortByExpr':
+      return `${node.type === 'OverExpr' ? `over${node.unused ? ' unused' : ''}` : node.type}${node.eachTags ? `, each call's args tagged ${argTagsOf(node.eachTags)}` : ''}`;
+    // A Tuple as one value of a slot of \`Anything\` (src/slot_tags.js): its value's kind, and the
+    // slot's type.
+    case 'TupleAsValue':
+      return `${node.expr?.type} as one value of ${show(node.ty)}`;
     case 'OuterSet':
       return `${node.name} <-${sentTo(node)}${node.slotTag ? `, tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}` : ''}`;
     // A reference to a function: its name, what it reaches, the read that gives it a value, and
@@ -131,9 +139,6 @@ export function printContract(node) {
     // A declared actor as a value: its address.
     case 'ActorValue':
       return `actor ${node.declaredAddress}`;
-    // An \`over\`: \`unused\` when it stands as a statement, its function's replies read by none.
-    case 'OverExpr':
-      return `over${node.unused ? ' unused' : ''}`;
     // A class: its cell's token, for a singleton's, its root path where it has one, and what its
     // lower layers answer for it, each by the layer (src/call_to.js `forwards`).
     case 'Actor':
@@ -146,7 +151,7 @@ export function printContract(node) {
     case undefined:
       if (typeof node?.name === 'string' && 'ty' in node) return `${node.name} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
       // A message's arg: its name where it's named, and its tag.
-      if ('expr' in node || typeof node?.name === 'string') return `${node.positional === false || (node.positional === undefined && node.name) ? `${node.name}: ` : ''}tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
+      if ('expr' in node || typeof node?.name === 'string') return `${node.positional === false || (node.positional === undefined && node.name) ? `${node.name}: ` : ''}tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}${node.heldAs ? `, held ${printHeld(node.heldAs)}` : ''}`;
       throw new Error(`no contract for a ${typeof node}`);
     default:
       throw new Error(`no contract for a ${node?.type ?? typeof node}`);
@@ -169,7 +174,12 @@ const sentTo = (n) => {
 // What a call replies: its shape (its positional count, then its named fields), or that it may
 // be the actor itself.
 const replies = (n) => `${n.replyShape ? ` replies ${n.replyShape.pos}${n.replyShape.named.map(k => ` ${k}:`).join('')}` : ''}${n.replyOrSelf ? ' or self' : ''}`;
-const forwards = (ff) => (ff ? ff.map(f => (f.positional ? show(f.ty) : `${f.key}: ${show(f.ty)}`)).join(', ') : 'nothing');
+// What a reply forwards: each slot's type, and its tag where it's read off the value.
+const forwards = (ff) => (ff ? ff.map(f => `${f.positional ? '' : `${f.key}: `}${show(f.ty)}${f.slotTag?.kind === 'value' ? ` (tagged ${printSlotTag({ positional: true, slotTag: f.slotTag })})` : ''}`).join(', ') : 'nothing');
+// What an arg given to a param of Anything or a union is held as (src/slot_tags.js): an own
+// function by its type as a value, a Blob, an actor, a Tuple.
+const printHeld = (h) => (h.kind === 'fn' ? `as a function ${show(h.ty)}` : h.kind === 'lambda' ? `as a function value ${show(h.ty)}` : `as ${h.kind === 'actor' ? 'an actor' : 'a Blob'}`);
+
 // An own call's args' tags: each arg's, a NamedArgsBag's by its keys.
 const argTagsOf = (tags) => tags.map(t => (t.kind === undefined ? `{ ${Object.entries(t).map(([k, u]) => `${k}: ${printSlotTag({ positional: true, slotTag: u })}`).join(', ')} }` : printSlotTag({ positional: true, slotTag: t }))).join(', ');
 // A reply's slot: its key, where it's named, and its wire tag (src/slot_tags.js).

@@ -45,10 +45,10 @@ import { enclosingFnNames } from '../fn_signature.js';
 
 // The names a class reads from the actors it's declared in, with their types.
 
-// A lambda's reply tagged as a function's is, when its type is known (src/slot_tags.js).
+// A lambda's reply tagged as a function's is (src/slot_tags.js), its tags read off its value.
 function lambdaReplyTag(fnNode) {
   const fields = fnNode.replyFields;
-  const ty = fields ? genRustTyBody(fields, new Map(), new Set()) : null;
+  const ty = fields ? genRustTyBody(fields, new Map(), new Set(), 're.as_ref().unwrap()') : null;
   return ty ? [`                ty_re = Some(${ty});`] : [];
 }
 
@@ -249,14 +249,14 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
     // An early exit from a silent handler sends no reply.
     if (hasSilent) return `${branchIndent}${onceRestore}return (None, None, true);`;
     const reBody = genRustReBody(returnFields, branchEnv, refNames);
-    const tyBody = genRustTyBody(returnFields, branchEnv, refNames);
+    const tyBody = genRustTyBody(returnFields, branchEnv, refNames, 're.as_ref().unwrap()');
     const out = [];
     out.push(`${branchIndent}re = Some(${reBody});`);
     if (tyBody) out.push(`${branchIndent}ty_re = Some(${tyBody});`);
-    // A reply carries its tags: where its types aren't known, its values' as made.
-    // A spread (a reply forwarded whole) is tagged by its values as the body's tail is.
+    // A spread of a Tuple is tagged by its shape, read off it; an empty reply and a self return
+    // carry none, and every other slot is tagged in the tree (src/slot_tags.js).
     else if (returnFields.some(f => f.spread)) out.push(`${branchIndent}ty_re = bv_splat_values_ty(re.as_ref().unwrap());`);
-    else if (returnFields.length && !returnFields[0].selfReturn) out.push(`${branchIndent}ty_re = bv_values_ty(re.as_ref().unwrap(), ${returnFields.some(f => !f.positional && !f.spread)});`);
+    else if (returnFields.length && !returnFields[0].selfReturn) throw new Error(`internal: a guard's reply reached rust codegen with no tag`);
     out.push(`${branchIndent}handled = true;`);
     out.push(`${branchIndent}${onceRestore}return (re, ty_re, handled);`);
     return out.join('\n');
@@ -284,7 +284,7 @@ function genRustPublicFnCode({ name, params, body: rawBody, actorDef, emptyOverl
       const spreadField = reply.fields.find(f => f.spread);
       lines.push(`                re = Some(${genRustReBody(reply.fields, typeEnv, refNames)});`);
       // A call's reply forwarded whole: tagged as the call's (src/call_types.js).
-      const forwardTy = spreadField.localObject ? genRustTyBody(reply.fields, typeEnv, refNames) : null;
+      const forwardTy = spreadField.localObject ? genRustTyBody(reply.fields, typeEnv, refNames, 're.as_ref().unwrap()') : null;
       if (forwardTy) lines.push(`                ty_re = Some(${forwardTy});`);
       // A spread of the handler's own args (\`...args\`) is tagged as they came; any other Tuple
       // spread (a local's), by its values.

@@ -438,6 +438,8 @@ function _bv_num_op(a, op, b) {
     if (op === '+' && typeof a === 'string' && typeof b === 'string') return a + b;
     if (!_bvIsNum(a) || !_bvIsNum(b)) throw new Error("arithmetic '" + op + "' on a non-number: " + _bvKindShown(a) + ' and ' + _bvKindShown(b));
   }
+  // Equality of any two values: a number is equal to no other kind.
+  if ((op === '===' || op === '!==') && (!_bvIsNum(a) || !_bvIsNum(b))) return (op === '===') === _bv_eq(a, b);
   if (typeof a === 'number' || typeof b === 'number') return _bv_float_op(a, op, b);
   if (a instanceof BvDecimal || b instanceof BvDecimal) return _bv_dec_op(a, op, b);
   return _bv_int_op(a, op, b);

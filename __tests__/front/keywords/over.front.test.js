@@ -64,7 +64,7 @@ describe("an over's value, used or not", () => {
   walk(functionIn(tree, '@go!'));
 
   it('is unused standing as a statement, and used bound', () => {
-    expect(overs.map(printContract)).toEqual(['over unused', 'over unused', 'over']);
+    expect(overs.map(printContract)).toEqual(['over unused, each call\'s args tagged "Integer"', 'over unused, each call\'s args tagged "Integer"', 'over, each call\'s args tagged "Integer"']);
   });
 
   it("refuses a function that may reply '()' where its value is used", () => {
@@ -100,7 +100,7 @@ describe("an over ending a body whose value is unused", () => {
   walk(functionIn(tree, '@go!'));
 
   it("is unused in an unused over's lambda and in a statement if's branch, at any depth; used in a used one's", () => {
-    expect(overs.map(printContract)).toEqual(['over unused', 'over unused', 'over unused', 'over unused', 'over unused', 'over', 'over']);
+    expect(overs.map(printContract)).toEqual(['over unused, each call\'s args tagged "Integer"', 'over unused, each call\'s args tagged "Integer"', 'over unused, each call\'s args tagged "Integer"', 'over unused, each call\'s args tagged "Integer"', 'over unused, each call\'s args tagged "Integer"', 'over, each call\'s args tagged "Integer"', 'over, each call\'s args tagged "Integer"']);
   });
 });
 
@@ -121,6 +121,6 @@ describe("an over ending a subscription's callback", () => {
   walk(tree.actors);
 
   it('is unused', () => {
-    expect(overs.map(printContract)).toEqual(['over unused']);
+    expect(overs.map(printContract)).toEqual(['over unused, each call\'s args tagged "Integer"']);
   });
 });

@@ -9,17 +9,32 @@
 //     runtime that keeps no tag on a function value;
 //   - `{ kind: 'self', tag }`: `self`'s, "my class" (src/actor_values.js selfSlotTag).
 // A tail value (`ImplicitReturn`) a branch replies has its slot's, as a reply's field does.
-// A function value's reply (a lambda's) has its slots, each static, as `replyFields`.
+// A function value's reply (a lambda's) has its slots, each tagged, as `replyFields`.
+// An arg given to a param of `Anything` or a union of one of the program's own functions, where
+// its value alone doesn't say what it is on every target, is held as what it is: an own call's
+// `argHeld` (by its position, a bag's by its keys), an instance call's arg's `heldAs`. Each is one
+// of `{ kind: 'fn', ty }` (an own function as a value, its type as a value), `{ kind: 'lambda', ty }`
+// (a function value written there, by its type), `{ kind: 'Blob' }` or `{ kind: 'actor' }`; null
+// elsewhere. No arg is a Tuple (notes/tuples-don-t-nest-2026-12-24.md).
+// A List function's call of its function on its values (`over`, `reduce`, `sort by`): each arg's
+// tag, in the call's order (`eachTags`): an accumulator's, an element's, an index's.
+// A Tuple bound to a name of `Anything` or a union is one value of it, its layout with it: its value
+// lowered to a `TupleAsValue` node of the slot's type.
 // A cell's tag, by its declared type, is on its declaration and on each notice of it
 // (`CellNotify`), and a setter's (`set@c`) on its param; a constructor param's on the param. A
 // file-level tuple held (`...t = two()`) is a cell read by its slots, tagged by its shape.
-import { typeTag, typeText, envTypeOf, hasGeneric } from './codegen/enc_names.js';
+import { typeTag, typeText, envTypeOf, hasGeneric, classNameOf } from './codegen/enc_names.js';
 import { typeTagContext } from './codegen/type_table.js';
 import { isDynamicTy, tyMembers } from './codegen/ty_tags.js';
 import { selfSlotTag } from './actor_values.js';
-import { heldTy, nameTy, isTupleTy, mayBeTuple } from './shape_holds.js';
+import { enclosingChain } from './outer_reads.js';
+import { isOutside } from './call_to.js';
+import { resolveSuperclassChain } from './subclass.js';
+import { heldTy, nameTy, isTupleTy, bindTy, mayBeTuple } from './shape_holds.js';
 import { replyFieldsOf } from './call_types.js';
-import { isFn, isOverload, isNamedEntries } from './type_enc.js';
+import { isFn, isOverload, isInstance, isList, listElement, isUnion, isNamedEntries } from './type_enc.js';
+import { takesIndex } from './list_methods.js';
+import { withoutNull } from './type_infer.js';
 
 // A slot's tag, by its type `t`. No slot holds a tuple (notes/tuples-don-t-nest-2026-12-24.md):
 // several values are spread where they're placed (notes/several-values-take-the-spread-2026-12-28.md).
@@ -85,6 +100,61 @@ function callArgTags(ctx, args) {
   return args.map(a => (a?.type === 'NamedArgsBag' ? Object.fromEntries(Object.entries(a.fields).map(([k, v]) => [k, one(v)])) : one(a)));
 }
 
+// What an arg (\`node\`) given to \`param\` is held as, where the param is Anything or a union.
+// \`fnNamed\`: a function the calling actor reaches by its bare name, its own or an enclosing one's.
+function heldAsOf(fnNamed, param, node) {
+  if (!param || !isDynamicTy(param.ty) || !node) return null;
+  const fn = node.type === 'FnRef' ? fnNamed(node.name) : undefined;
+  if (fn) {
+    const { valueTy } = fn;
+    if (valueTy === undefined) throw new Error(`internal: no type for the function '${node.name}'`);
+    return { kind: 'fn', ty: valueTy };
+  }
+  const t = heldTy(node);
+  // A function value written there, or a reference to one bound here (\`&f\`, \`f\` a lambda, or a
+  // name holding a function value, a param's): held as its address, of its type.
+  if (node.type === 'Function' || (node.type === 'FnRef' && (node.reaches === 'lambda' || (node.reaches === 'value' && isFn(t))))) {
+    if (!isFn(t)) throw new Error('internal: a function value with no function type');
+    return { kind: 'lambda', ty: t };
+  }
+  if (t === 'Blob') return { kind: 'Blob' };
+  if (t === 'Actor' || isInstance(t)) return { kind: 'actor' };
+  return null;
+}
+// A value given to a slot of \`ty\`, where it's a Tuple, as one value of that type: itself, or
+// each branch's value of an \`if\` (its expression, or its body's last line).
+function asValue(e, ty) {
+  if (e?.type === 'IfExpr') {
+    for (const br of [e.then, e.else]) {
+      if (br?.type === 'IfExpr') { asValue(br, ty); continue; }
+      const last = br?.body?.[br.body.length - 1];
+      if (br?.expr) br.expr = asValue(br.expr, ty);
+      else if (last?.type === 'ImplicitReturn') last.expr = asValue(last.expr, ty);
+    }
+    return e;
+  }
+  return e && (e.type === 'ObjectConstructor' || isTupleTy(heldTy(e))) ? { type: 'TupleAsValue', expr: e, ty, line: e.line } : e;
+}
+
+// A function's param for an arg: a positional's by its index, a named one's by its key.
+const paramAt = (decl, at) => (typeof at === 'string'
+  ? (decl?.params || []).find(p => p.positional === false && (p.key || p.name) === at)
+  : (decl?.params || []).filter(p => p.positional)[at]);
+// An actor's functions by name, as a call of one finds it (the last clause of a name): those it
+// inherits (src/subclass.js resolveSuperclassChain), then its own over them.
+const fnsBy = (fns) => fns.filter(f => f.name && !f.actorDef).map(f => [f.name, f]);
+const ownFns = (actor, classes) => new Map([
+  ...(actor?.name && classes ? fnsBy(resolveSuperclassChain(classes, actor).inheritedFunctions) : []),
+  ...fnsBy(actor?.functions || []),
+]);
+// The function an actor reaches by a bare name: its own, else that of the innermost actor it's
+// declared in that has one (src/outer_reads.js enclosingChain).
+function fnReach(ast, actor) {
+  const byName = new Map((ast.actors || []).map(a => [a.name ?? null, a]));
+  const levels = [actor, ...(actor?.name ? enclosingChain(ast, actor).map(o => byName.get(o)) : [])].map(a => ownFns(a, byName));
+  return (name) => levels.find(l => l.has(name))?.get(name);
+}
+
 function tagFields(ctx, fields, actor, cells) {
   if (!Array.isArray(fields) || fields[0]?.selfReturn) return;
   for (const f of fields) {
@@ -123,6 +193,9 @@ export function tagSlots(ast) {
       else if (t !== undefined && !(mayBeTuple(t) && !isOverload(t))) n.slotTag = n.expr?.type === 'SelfValue' ? { kind: 'self', tag: selfSlotTag(actor) } : tagOf(ctx, t);
     }
     if (Array.isArray(n.forwardFields)) tagFields(ctx, n.forwardFields, actor, cells);
+    // A Tuple bound to a name of \`Anything\` or a union is one value of it, its layout with it
+    // (\`TupleAsValue\`): its value, or each branch's of an \`if\` giving it.
+    if (n.type === 'Assign' && (bindTy(n) === 'Anything' || isUnion(bindTy(n)))) n.value = asValue(n.value, bindTy(n));
     // A member call's or read's reply, read as its type where it's one type (\`replyAs\`): its tag.
     if ((n.type === 'DotCallExpr' || n.type === 'DotAccessExpr') && n.replyAs === undefined) {
       const t = heldTy(n);
@@ -132,6 +205,43 @@ export function tagSlots(ast) {
     if (n.type && Array.isArray(n.args)) {
       for (const a of n.args) if (a && typeof a === 'object' && a.type === undefined && ('expr' in a || typeof a.name === 'string') && !a.slotTag) a.slotTag = argSlotTag(ctx, a);
       if (n.type === 'FunctionCallExpr' && !n.argTags) n.argTags = callArgTags(ctx, n.args);
+    }
+    // A List function's call of its function: its args' tags, by their types.
+    if ((n.type === 'OverExpr' || n.type === 'ReduceExpr' || n.type === 'SortByExpr') && !n.eachTags) {
+      const list = withoutNull(heldTy(n.type === 'SortByExpr' ? n.list : n.collection));
+      const el = isList(list) ? listElement(list) : undefined;
+      const tys = n.type === 'SortByExpr' ? (n.byKey ? [el] : [el, el])
+        : [...(n.type === 'ReduceExpr' ? [heldTy(n)] : []), el, ...(takesIndex(n) ? ['Integer'] : [])];
+      if (tys.some(t => t === undefined)) throw new Error(`internal: a List function's call of its function has a value with no type`);
+      n.eachTags = tys.map(t => tagOf(ctx, t, true));
+    }
+    // An own call's args, and an instance call's, each held as what it is where its param is
+    // Anything or a union.
+    // An own call's function is the calling actor's; one sent to an enclosing actor (\`to.owner\`,
+    // src/call_to.js) is that actor's.
+    if (n.type === 'FunctionCallExpr' && n.callee?.type === 'Identifier' && n.argHeld === undefined) {
+      const fnNamed = fnReach(ast, actor);
+      const classes = new Map((ast.actors || []).map(a => [a.name ?? null, a]));
+      const decl = ownFns(isOutside(n) ? classes.get(n.to.owner) : actor, classes).get(n.callee.name);
+      if (decl) {
+        let i = 0;
+        n.argHeld = n.args.map(a => (a?.type === 'NamedArgsBag'
+          ? Object.fromEntries(Object.entries(a.fields).map(([k, v]) => [k, heldAsOf(fnNamed, paramAt(decl, k), v)]))
+          : heldAsOf(fnNamed, paramAt(decl, i++), a)));
+      }
+    }
+    if (n.type === 'DotCallExpr' && Array.isArray(n.args)) {
+      const cls = classNameOf(heldTy(n.object));
+      const classes = new Map((ast.actors || []).map(a => [a.name ?? null, a]));
+      const decl = cls && classes.has(cls) ? ownFns(classes.get(cls), classes).get(`@${n.method}`) : undefined;
+      if (decl) {
+        const fnNamed = fnReach(ast, actor);
+        let i = 0;
+        for (const a of n.args) {
+          if (!a || typeof a !== 'object' || a.heldAs !== undefined) continue;
+          a.heldAs = heldAsOf(fnNamed, paramAt(decl, a.positional ? i++ : a.name), a.expr || { type: 'Identifier', name: a.name });
+        }
+      }
     }
     // A class's cells and constructor params, wherever a class is met (an overload's clause too).
     // A cell holding a tuple (\`...t = two()\` at file level) is read by its slots, no slot's: its tag,

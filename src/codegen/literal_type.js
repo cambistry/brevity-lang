@@ -1,8 +1,5 @@
-
-// The JavaScript generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by its address.
-
-
-// A literal's encoded type; undefined for anything else.
+// A literal's encoded type, as its syntax gives it, one answer for every target; undefined for
+// anything else. A `(x)?` is a Boolean.
 export function inferLiteralType(expr) {
   switch (expr?.type) {
     case 'IntLiteral': return 'Integer';
@@ -12,8 +9,7 @@ export function inferLiteralType(expr) {
     case 'BoolLiteral': return 'Boolean';
     case 'NullLiteral': return null;
     case 'TypeConstruction': return expr.ty;
+    case 'PresenceCheck': return 'Boolean';
     default: return undefined;
   }
 }
-
-

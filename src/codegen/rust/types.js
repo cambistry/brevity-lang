@@ -1,5 +1,6 @@
 import { localNames } from '../local_names.js';
 // types.js — Pure helpers and type utilities for Rust codegen
+import { inferLiteralType } from '../literal_type.js';
 import { INT_TYPE, intFromValue, intToValue, isIntValue } from './int_repr.js';
 import { DEC_TYPE, decFromValue, decToValue, isDecValue } from './dec_repr.js';
 import { findBinding, rustNameTy, isTupleTy, holdsTuple, bindTy } from '../../shape_holds.js';
@@ -1598,20 +1599,6 @@ function scopeNames(params, body, base = []) {
   return new Set([...base, ...localNames(params, body, { fns: true, rest: true })]);
 }
 
-// A literal's encoded type; undefined for anything else.
-function inferLiteralType(expr) {
-  switch (expr?.type) {
-    case 'IntLiteral': return 'Integer';
-    case 'StringLiteral': return 'Text';
-    case 'DecimalLiteral': return 'Decimal';
-    case 'FloatLiteral': return 'Float';
-    case 'BoolLiteral': return 'Boolean';
-    case 'NullLiteral': return null;
-    case 'TypeConstruction': return expr.ty;
-    case 'PresenceCheck': return 'Boolean';
-    default: return undefined;
-  }
-}
 
 function rustIdent(name) {
   // A silent name's trailing `.` (`fire.`) → `__s`, keeping `fire` and `fire.`

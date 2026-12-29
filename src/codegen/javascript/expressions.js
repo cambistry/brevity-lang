@@ -13,10 +13,10 @@ import { isSendOperand } from '../send_operands.js';
 import { exitsOuterLabel } from '../label_exits.js';
 import { isDependencyValue } from '../dep_address.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
-import { inferLiteralType } from './types.js';
+import { inferLiteralType } from '../literal_type.js';
 import { isOneValue } from '../../type_infer.js';
 import { isList as isListEnc, listElement as listElementEnc, isFn, fnReply, isInstance, replyHoldsSeveral } from '../../type_enc.js';
-import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, hasGeneric, knownTy } from '../enc_names.js';
+import { typeText, leadsWithList, typeTag, paramTag, valueFitType, classNameOf, classOfNullable, knownTy } from '../enc_names.js';
 import { enclosingChain } from '../../outer_reads.js';
 import { isOutside, isSelfCall, isRemoteNew, isBaseCall, layerOf } from '../../call_to.js';
 import { parseDecimalLiteral } from '../decimal_utils.js';
@@ -154,13 +154,32 @@ export function genCallTags(ctx, expr) {
   return `(_a) => [${tags.join(', ')}]`;
 }
 
+// A function value written as a call's arg: its address, or, given to a param of \`Anything\` or a
+// union (src/slot_tags.js \`argHeld\`, \`heldAs\`: \`lambda\`), its address and signature, as one of
+// the actor's own functions goes (_bvFn): a call of it a call to us.
+// An arg the tree holds as a function value (src/slot_tags.js): one written there, or a reference
+// to one bound here (\`&f\`).
+const asLambda = (arg, held) => arg?.type === 'Function' || held?.kind === 'lambda';
+function jsLambdaArg(ctx, held, fn) {
+  const label = fn.type === 'Function' ? genLambdaArgLabel(ctx, fn) : genExpr(ctx, fn);
+  if (held?.kind !== 'lambda') return label;
+  // A name holding a function value may hold it as one already (a param given \`&double\`): it goes
+  // as it is; an address is made one.
+  return `((_A) => typeof _A === 'function' ? _A : _bvFn((async (_s) => BvObject.pack(await this.#selfSend([BvObject.args(_s), _A], undefined, Object.keys(_s.named).length > 0))), _A, ${JSON.stringify(held.ty)}))(${label})`;
+}
+// A call's named args, each function value written there held as the tree says (jsLambdaArg).
+function jsHeldBag(ctx, bag, held) {
+  return `_bvNamedArgs({ ${Object.entries(bag.fields).map(([k, v]) => `${JSON.stringify(k)}: ${asLambda(v, held[k]) ? jsLambdaArg(ctx, held[k], v) : genExpr(ctx, v)}`).join(', ')} })`;
+}
+
 // An own call's reply as it comes: its values, tagged (\`_ty\`). In a class block, a call
 // resolves through the call's context: at an extender that overrides it, here, or at the base
 // for one it inherits (blockExtension).
 function genOwnCallReply(ctx, expr) {
   const name = expr.callee.name;
-  const genArg = arg => {
-    if (arg.type === 'Function') return genLambdaArgLabel(ctx, arg);
+  const genArg = (arg, i) => {
+    if (asLambda(arg, expr.argHeld?.[i])) return jsLambdaArg(ctx, expr.argHeld?.[i], arg);
+    if (arg.type === 'NamedArgsBag' && expr.argHeld?.[i]) return jsHeldBag(ctx, arg, expr.argHeld[i]);
     return CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
   };
   const op = expr.args.length === 0
@@ -849,6 +868,9 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'ObjectLiteral') {
     return genExpr(ctx, { ...expr, type: 'ObjectConstructor' });
   }
+  // A Tuple as one value of a slot of `Anything` or a union (src/slot_tags.js): a Tuple keeps its
+  // layout here as it is.
+  if (expr.type === 'TupleAsValue') return genExpr(ctx, expr.expr);
   // A reply's spreads and fields, as one Tuple (src/as_check.js, mergeSpreads).
   if (expr.type === 'ObjectMerge') return `BvObject.merge([${expr.parts.map(p => genExpr(ctx, p)).join(', ')}])`;
   if (expr.type === 'TupleRest') return `BvObject.rest(${genExpr(ctx, expr.source)}, ${expr.skip}, ${JSON.stringify(expr.names)})`;
@@ -856,14 +878,8 @@ export function genExpr(ctx, expr) {
     const positional = expr.args.filter(a => a.positional);
     const named = expr.args.filter(a => a.key !== undefined);
     const posVals = positional.map(a => genExpr(ctx, a.expr)).join(', ');
-    const posTypes = positional.length > 0
-      ? `[${positional.map(a => JSON.stringify(a.ty === undefined ? null : slotText(ctx, a.ty))).join(', ')}]`
-      : 'null';
     const namedVals = named.map(a => `${JSON.stringify(a.key)}: ${genExpr(ctx, a.expr)}`).join(', ');
-    const namedTypes = named.length > 0
-      ? `{${named.map(a => `${JSON.stringify(a.key)}: ${JSON.stringify(a.ty === undefined ? null : slotText(ctx, a.ty))}`).join(', ')}}`
-      : 'null';
-    return `{ positional: [${posVals}], named: {${namedVals}}, positional_types: ${posTypes}, named_types: ${namedTypes} }`;
+    return `{ positional: [${posVals}], named: {${namedVals}}, positional_types: null, named_types: null }`;
   }
   if (expr.type === 'PresenceCheck') {
     // Slice 11: `(expr)?` returns Boolean. Present means "not null and not
@@ -948,8 +964,9 @@ export function genExpr(ctx, expr) {
   if (expr.type === 'FunctionCallExpr' && isOutside(expr)) {
     ctx.usesChildSend = true;
     const name = expr.callee.name;
-    const genArg = arg => {
-      if (arg.type === 'Function') return genLambdaArgLabel(ctx, arg);
+    const genArg = (arg, i) => {
+      if (asLambda(arg, expr.argHeld?.[i])) return jsLambdaArg(ctx, expr.argHeld?.[i], arg);
+      if (arg.type === 'NamedArgsBag' && expr.argHeld?.[i]) return jsHeldBag(ctx, arg, expr.argHeld[i]);
       return CALL_LIKE.has(arg.type) ? jsOne(ctx, arg, '_') : genExpr(ctx, arg);
     };
     const op = expr.args.length === 0
@@ -1257,10 +1274,11 @@ export function genExpr(ctx, expr) {
         op = JSON.stringify(wireMethod);
       } else {
         // The positional values, then the named ones in one trailing object.
-        const vals = positional.map(a => genExpr(ctx, a.expr));
+        // A function value written there, held as the tree says (jsLambdaArg).
+        const vals = positional.map(a => (asLambda(a.expr, a.heldAs) ? jsLambdaArg(ctx, a.heldAs, a.expr) : genExpr(ctx, a.expr)));
         if (named.length) {
           vals.push(`_bvNamedArgs({${named.map(a => {
-            const val = a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
+            const val = asLambda(a.expr, a.heldAs) ? jsLambdaArg(ctx, a.heldAs, a.expr) : a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
             return `${JSON.stringify(a.name)}: ${val}`;
           }).join(', ')}})`);
         }
@@ -1301,7 +1319,7 @@ export function genExpr(ctx, expr) {
       if (positional.length === 0 && named.length === 0) {
         op = JSON.stringify(wireMethod);
       } else {
-        const genArgVal = a => a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames.has(a.name) ? `this.#${stateKey(a.name)}` : a.name);
+        const genArgVal = a => (asLambda(a.expr, a.heldAs) ? jsLambdaArg(ctx, a.heldAs, a.expr) : a.expr ? genExpr(ctx, a.expr) : (ctx.stateVarNames.has(a.name) ? `this.#${stateKey(a.name)}` : a.name));
         const posVals = positional.map(genArgVal).join(', ');
         const namedFields = named.map(a => `${a.name}: ${genArgVal(a)}`).join(', ');
         if (positional.length > 0 && named.length > 0) {
@@ -1649,7 +1667,7 @@ export function argTypeOf(ctx, a) {
 export function argWireVal(ctx, a) {
   // A lambda argument to a posted (cross-actor) call travels as its address
   // (#<:g:@0>), so the callee can invoke it back through CAM.
-  if (a.expr?.type === 'Function') return genLambdaArgLabel(ctx, a.expr);
+  if (asLambda(a.expr, a.heldAs)) return jsLambdaArg(ctx, a.heldAs, a.expr);
   // A shorthand \`:name\` reads the name as written: a cell, or a local by its binding.
   const t = argTypeOf(ctx, a);
   // A call of the actor's own function passes its reply's one value.
@@ -1776,14 +1794,17 @@ export function jsTag(tag, read) {
   }
 }
 
-// A slot's type as a message carries it: a generic's or a shape's as its tag, a tagged form.
-const slotText = (ctx, t) => (hasGeneric(t) ? typeTag(ctx, t) : typeText(t, ctx.depAliases));
-
 // One value as a tuple, with the tag the front end gave it (src/slot_tags.js), read off the
 // value where it's read.
 export function genOneHeld(code, tag) {
   if (!tag) throw new Error('internal: a value held as one reached js codegen with no tag');
   return `((_v1) => BvObject.byTy([_v1], [${jsTag(tag, '_v1') ?? 'null'}]))(${code})`;
+}
+
+// A call's reply forwarded whole from the local \`name\` holding it: tagged as the call's
+// (src/call_types.js markForwardedReplies), a dynamic slot's tag read off the reply's values.
+export function forwardTag(ctx, forwardFields, name) {
+  return genTyBody(ctx, forwardFields, `BvObject.splat(BvObject.pack(${ssaResolve(ctx, name)}))`);
 }
 
 // What a function body returns: a packed Tuple, marked when it's a self-return
@@ -1800,7 +1821,7 @@ export function genPackedReturn(ctx, fields, forwardFields) {
     : ff?.length ? `BvObject.shaped(${genReBody(ctx, [{ ...fields[0], forwardFields: ff }])}, ${ff.some(f => !f.positional)})`
     : `BvObject.pack(${ssaResolve(ctx, fields[0].name)})`;
   // A call's reply forwarded whole: tagged as the call's, when that's known.
-  const tag = forwardFields ? genTyBody(ctx, forwardFields) : null;
+  const tag = forwardFields ? forwardTag(ctx, forwardFields, fields[0].name) : null;
   return fields.some(f => f.localObject) ? `Object.assign(${packed}, { forwarded: true${tag !== null ? `, pathTag: ${tag}` : ''} })` : packed;
 }
 

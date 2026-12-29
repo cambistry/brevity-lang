@@ -15,7 +15,7 @@ import { bindLocalName } from '../local_names.js';
 import { callArgObjects } from '../../slot_tags.js';
 import { heldTy, rustNameTy, findBinding, isTupleTy, bindTy, bindsTuple, oneValueTy, tupleAgainstNull } from '../../shape_holds.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
-import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, isInstance, replyHoldsSeveral, intern, REST_RUN, isDataType } from '../../type_enc.js';
+import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, replyHoldsSeveral, intern, REST_RUN, isDataType } from '../../type_enc.js';
 import { typeText, typeTag, classNameOf, envTypeOf, leadsWithList, declaredReturn, knownTy, classOfNullable, ownClassNamed } from '../enc_names.js';
 import { argForParam } from '../../call_args.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -24,9 +24,9 @@ import {
   resolveVarExpr, forceJsonWrap, convertBranchExpr, isBoolExpr,
   scopeNames, findMutableVars, analyzeFunctions, rsStore, stateKey,
   classNeedsSpawnedInstances, rustTypeWireWrap, outerRead, rustTag,
-  instDispatchAt, isFieldRead, givesValue, CONVERTED, DYNAMIC_ARITH, instancePackedReplies, ONE_TAKEN, cellInsert, cellNames, holdsAddress, writtenTuple, builtTuple } from './types.js';
+  instDispatchAt, isFieldRead, givesValue, CONVERTED, DYNAMIC_ARITH, instancePackedReplies, ONE_TAKEN, cellInsert, cellNames, holdsAddress, builtTuple } from './types.js';
 import { isDynamicTy } from '../ty_tags.js';
-import { fnAddressOf, fnValueTy } from '../fn_signature.js';
+import { fnAddressOf } from '../fn_signature.js';
 import { intLiteral, intFromValue, intToValue, intFromI64, intArithOp, intPow, intToUsize, valueArray, INT_TYPE } from './int_repr.js';
 import { decLiteral, decFromValue, decArithOp, decPow } from './dec_repr.js';
 import { genRustOverLoop, builtClass, rustConstructorClass, genRustLiftedLambda, genRustLocals, genRustValueCatchExpr, genRustCatchBodyStmt, genRustWhileStatementLine, genRustWhileStatement, rustFnReplay, rustHoleSubscribe, rustLiveSubscribe } from './statements.js';
@@ -1038,8 +1038,7 @@ ${subRegLines.join('\n')}
           return a.fnValueTyped ? toJsonValue(tmp, heldTy(a)) : tmp;
         }
         const t = rustNameTy(a) || inferLiteralType(a);
-        // A Tuple goes as one value, never its entries: a map last would be taken for named args.
-        if (isTupleTy(t)) return genRustExpr({ type: 'TupleAsValue', expr: a }, typeEnv, eCtx);
+        if (isTupleTy(t)) throw new Error('internal: a Tuple reached rust codegen as an arg');
         return holdAsValue(raw, t);
       };
       const argExprs = callArgs.map(argVal);
@@ -1216,7 +1215,7 @@ ${subRegLines.join('\n')}
       const held = heldInstance(expr.object, dotObjName);
       if (held) {
         const { t, cell } = held;
-        const payloadC = instancePayload(expr.args, typeEnv, eCtx, t, wireOpOf(expr));
+        const payloadC = instancePayload(expr.args, typeEnv, eCtx);
         return classCall(t.toLowerCase(), cell, JSON.stringify(wireOpOf(expr)), payloadC, expr);
       }
     }
@@ -1228,7 +1227,7 @@ ${subRegLines.join('\n')}
       // An own call gives its reply's one value: the instance ref.
       const idVar = dotObjName ? rustSsaResolve(dotObjName) : `(${genRustExpr(expr.object, typeEnv, eCtx)})`;
       const method = JSON.stringify(wireOpOf(expr));
-      const payload = instancePayload(expr.args, typeEnv, eCtx, spawnClass, wireOpOf(expr));
+      const payload = instancePayload(expr.args, typeEnv, eCtx);
       if (spawnClass === '__self__') {
         return `{ let (re, ty, _) = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &bv_call_in(${payload}), "__parent", ""); let re = re.unwrap_or(Value::Null); ty.map_or_else(|| re.clone(), |t| bv_unwire_reply(&re, &t)) }`;
       }
@@ -1927,6 +1926,7 @@ ${subRegLines.join('\n')}
   }
   if (expr.type === 'CellAddress') return `json!(${JSON.stringify(`#<:${wireLabel(expr.name)}>`)})`;
   // A Tuple bound into an \`Anything\` or union slot, its layout beside it (bv_tuple_value).
+  // A Tuple as one value of a slot of `Anything` or a union, its layout with it (src/slot_tags.js).
   if (expr.type === 'TupleAsValue') return `bv_tuple_value(&(${genRustExpr(expr.expr, typeEnv, eCtx)}).bv_object())`;
   if (expr.type === 'ActorValue') return `bv_actor(${JSON.stringify(expr.declaredAddress)}.to_string())`;
   // One of the actor's own functions as a value (src/validate.js lowerFnRefReplies).
@@ -2542,21 +2542,20 @@ function genRustFnCallExprBody(expr, typeEnv) {
   // A Tuple arg goes with its args' tags, which split it as it was made (bv_arg_object).
   const argVals = positionalArgs.map(a => {
     // A lambda goes as its address, what it captures stored first.
-    if (a.type === 'Function') return `{ let _v = ${rustLambdaWireRef(a, typeEnv)}; _tys.push(bv_ty_of(&_v, &[])); _v }`;
+    if (a.type === 'Function') return `{ let _v = ${rustHeldArg(expr.argHeld?.[expr.args.indexOf(a)], a, rustLambdaWireRef(a, typeEnv))}; _tys.push(json!(${rustTag(tags[expr.args.indexOf(a)], '_v') ?? 'null'})); _v }`;
     // A local holding an actor can be used again after the call.
     const heldActor = a.type === 'Identifier' && !!spawnedClassOf(a);
     const raw = `${genRustExpr(a, typeEnv)}${heldActor ? '.clone()' : ''}`;
     const t = argType(a);
     if (isTupleTy(t)) return `{ let _o = ${rustObjectOf(a, typeEnv)}; _tys.push(_o.ty()); _o.splat() }`;
-    const v = rustDynArg(calleeName, positionalArgs.indexOf(a), a, keepLocal(a, raw, holdAsValue(raw, t)));
+    const v = rustHeldArg(expr.argHeld?.[expr.args.indexOf(a)], a, keepLocal(a, raw, holdAsValue(raw, t)));
     return `{ let _v = ${v}; _tys.push(json!(${rustTag(tags[expr.args.indexOf(a)], '_v') ?? 'null'})); _v }`;
   });
   const inserts = namedBag ? Object.entries(namedBag.fields).map(([key, val]) => {
     const t = argType(val);
-    // A tuple in a named slot is held whole, its layout with it, as an instance's call holds one.
-    if (isTupleTy(t)) return `{ let _v = ${genRustExpr({ type: 'TupleAsValue', expr: val }, typeEnv)}; _ntys.insert(${JSON.stringify(key)}.to_string(), bv_ty_of(&_v, &[])); _bv_map.insert(${JSON.stringify(key)}.to_string(), _v); }`;
+    if (isTupleTy(t)) throw new Error('internal: a Tuple reached rust codegen as an arg');
     const raw = `${genRustExpr(val, typeEnv)}${val.type === 'Identifier' && !!spawnedClassOf(val) ? '.clone()' : ''}`;
-    return `{ let _v = ${keepLocal(val, raw, holdAsValue(raw, t))}; _ntys.insert(${JSON.stringify(key)}.to_string(), json!(${rustTag(tags[expr.args.indexOf(namedBag)][key], '_v') ?? 'null'})); _bv_map.insert(${JSON.stringify(key)}.to_string(), _v); }`;
+    return `{ let _v = ${rustHeldArg(expr.argHeld?.[expr.args.indexOf(namedBag)]?.[key], val, keepLocal(val, raw, holdAsValue(raw, t)))}; _ntys.insert(${JSON.stringify(key)}.to_string(), json!(${rustTag(tags[expr.args.indexOf(namedBag)][key], '_v') ?? 'null'})); _bv_map.insert(${JSON.stringify(key)}.to_string(), _v); }`;
   }).join(' ') : '';
   const named = namedBag
     ? ` { let mut _bv_map = Map::new(); let mut _ntys = Map::new(); ${inserts} _tys.push(Value::Object(_ntys)); _arr.push(Value::Object(_bv_map)); }`
@@ -2578,22 +2577,17 @@ function genRustDefaultValue(node, _brevityType) {
 // A param's Value from `opt` (an Option<Value>), falling back to its default.
 // An expression default runs only when the arg is missing; its names are the
 // params bound before it (orderParamsForDefaults).
-// An own call's positional arg (\`code\`, of \`node\`), given to a param of Anything or a union, held
-// with what it is (bv_dyn): a Blob, an actor's address, a function value as its address and
-// signature. Elsewhere the param's type says it.
-function rustDynArg(calleeName, i, node, code) {
-  return rustDynArgOf(G.ctx.actorFnDecls?.get(calleeName), i, node, code);
-}
-// The same, for a call of \`decl\` on an instance of a class of ours (\`b.put(&g)\`); a Tuple there
-// held whole, its layout with it, as one in an own call's slot is (TupleAsValue).
-// `at`: a positional's index, or a named one's key.
-function rustInstanceDynArg(cls, method, at, node, code, typeEnv) {
-  const decl = (G.ctx.actorInfo?.get(cls)?.actor?.functions || []).find(f => f.name === `@${method}`);
-  const param = paramAt(decl, at);
-  if (param && isDynamicTy(param.ty) && node && (node.type === 'ObjectConstructor' || isTupleTy(heldTy(node)))) {
-    return genRustExpr({ type: 'TupleAsValue', expr: node }, typeEnv);
+// An arg given to a param of Anything or a union, held as what it is (bv_dyn), as the tree says
+// (src/slot_tags.js \`argHeld\`, \`heldAs\`): a Blob, an actor's address, an own function as its
+// address and its type as a value. Elsewhere the param's type says it.
+function rustHeldArg(held, node, code) {
+  switch (held?.kind) {
+    case 'fn': return `Value::Fn(${rustOwnFn(fnAddressOf(node.name))}.as_str().unwrap_or("").to_string(), Box::new(json!(${JSON.stringify(held.ty)})))`;
+    case 'lambda': return `bv_dyn(${code}, Some(&json!(${JSON.stringify(held.ty)})))`;
+    case 'Blob': return `bv_dyn(${code}, Some(&json!("Blob")))`;
+    case 'actor': return `bv_dyn(${code}, Some(&json!("*")))`;
+    default: return code;
   }
-  return rustDynArgOf(decl, at, node, code);
 }
 // One of the actor's own functions as a value (`#<:~h>`), at its root path
 // (notes/addresses-are-rooted-at-the-file-2026-12-19.md; bv_own_fn).
@@ -2601,20 +2595,6 @@ function rustOwnFn(addr) {
   // The file's own are as they're written: its root path is its own.
   if (!G.ctx.childStatePrefix) return `Value::String(${JSON.stringify(addr)}.to_string())`;
   return `self.bv_own_fn(${JSON.stringify(addr.slice(2, -1))})`;
-}
-const paramAt = (decl, at) => (typeof at === 'string'
-  ? (decl?.params || []).find(p => p.positional === false && (p.key || p.name) === at)
-  : (decl?.params || []).filter(p => p.positional)[at]);
-function rustDynArgOf(decl, at, node, code) {
-  const param = paramAt(decl, at);
-  if (!param || !isDynamicTy(param.ty)) return code;
-  if (node?.type === 'FnRef' && G.ctx.actorFnNames.has(node.name)) {
-    return `Value::Fn(${rustOwnFn(fnAddressOf(node.name))}.as_str().unwrap_or("").to_string(), Box::new(json!(${JSON.stringify(fnValueTy(G.ctx.actorFns, node.name))})))`;
-  }
-  const t = heldTy(node);
-  if (t === 'Blob') return `bv_dyn(${code}, Some(&json!("Blob")))`;
-  if (t === 'Actor' || isInstance(t)) return `bv_dyn(${code}, Some(&json!("*")))`;
-  return code;
 }
 
 function genRustDefaulted(p, opt, typeEnv, eCtx) {
@@ -2826,10 +2806,9 @@ export function instanceReceiverClass(obj) {
 }
 
 // A call on an instance's args, as its dispatch takes them: positional ones in a list, named ones
-// in a map (last, beside positional ones). A lambda goes as its address (rustLambdaWireRef).
-// \`cls\`, \`method\`: the class's function called, whose params of Anything or a union hold each
-// positional as what it is (rustInstanceDynArg).
-export function instancePayload(args, typeEnv, eCtx, cls = null, method = null) {
+// in a map (last, beside positional ones). A lambda goes as its address (rustLambdaWireRef). One
+// given to a param of Anything or a union is held as what it is, as the tree says (rustHeldArg).
+export function instancePayload(args, typeEnv, eCtx) {
   const named = args.filter(a => !a.positional);
   const positional = args.filter(a => a.positional);
   const wrap = (e) => {
@@ -2838,11 +2817,11 @@ export function instancePayload(args, typeEnv, eCtx, cls = null, method = null) 
     return holdAsValue(genRustExpr(e, typeEnv, eCtx), t);
   };
   // A named one, for its param by its key, as a positional is.
-  const nv = (a) => { const e = a.expr || { type: 'Identifier', name: a.name }; return cls && cls !== '__self__' ? rustInstanceDynArg(cls, method, a.name, e, wrap(e), typeEnv) : wrap(e); };
+  const nv = (a) => { const e = a.expr || { type: 'Identifier', name: a.name }; return rustHeldArg(a.heldAs, e, wrap(e)); };
   const inserts = () => named.map(a => `_nm.insert("${a.name}".to_string(), ${nv(a)});`).join(' ');
   if (positional.length === 0 && named.length === 0) return 'json!({})';
   if (positional.length === 0) return `{ let mut _nm = Map::new(); ${inserts()} Value::Object(_nm) }`;
-  const pos = (a, i) => (cls && cls !== '__self__' ? rustInstanceDynArg(cls, method, i, a.expr, wrap(a.expr), typeEnv) : wrap(a.expr));
+  const pos = (a) => rustHeldArg(a.heldAs, a.expr, wrap(a.expr));
   if (named.length === 0) return valueArray(positional.map(pos));
   return `{ let mut _arr: Vec<Value> = vec![${positional.map(pos).join(', ')}]; let mut _nm = Map::new(); ${inserts()} _arr.push(Value::Object(_nm)); Value::Array(_arr) }`;
 }

@@ -756,13 +756,21 @@ export function lowerAs(ast) {
 
   const lowerList = (list, env) => {
     const out = [];
-    // One given by \`&name\` (to a map, a reduce) is a function in a slot: it gives one value.
+    // One given by \`&name\` (to a map, a reduce) is a function in a slot: it gives one value. One
+    // given as a call's arg (\`run(&l, 3)\`, \`r.run(&l, 3)\`) goes to a function param, and stays a
+    // function of its own.
     const given = new Set();
+    const toParam = (x) => (x.type === 'FunctionCallExpr' || (x.type === 'DotCallExpr' && x.object?.name !== 'List')) && Array.isArray(x.args);
     const refs = (x) => {
       if (!x || typeof x !== 'object') return;
       if (Array.isArray(x)) { x.forEach(refs); return; }
       if (x.type === 'FnRef' && typeof x.name === 'string') given.add(x.name);
-      for (const [k, v] of Object.entries(x)) if (k !== 'loc' && v && typeof v === 'object') refs(v);
+      const args = toParam(x) ? new Set(x.args.flatMap(a => (a?.type === 'NamedArgsBag' ? Object.values(a.fields || {}) : [a]))) : null;
+      for (const [k, v] of Object.entries(x)) {
+        if (k === 'loc' || !v || typeof v !== 'object') continue;
+        if (k === 'args' && args) { for (const a of args) if ((a?.expr ?? a)?.type !== 'FnRef') refs(a); continue; }
+        refs(v);
+      }
     };
     refs(list);
     for (const s of list) if (s?.type === 'Assign' && s.value?.type === 'Function' && !given.has(s.name)) boundLambdas.add(s.value);
@@ -826,6 +834,15 @@ export function lowerAs(ast) {
       return;
     }
     if (node.type === 'AsExpr') return;
+    // A lambda given as a call's arg is a function of its own, as one bound to a name is: a reply of
+    // one call spread (\`...f(b)\`) forwards that call's whole reply. (One a List function runs gives
+    // each element's value.)
+    if ((node.type === 'FunctionCallExpr' || node.type === 'DotCallExpr') && Array.isArray(node.args)) {
+      for (const a of node.args) {
+        const given = a?.type === 'NamedArgsBag' ? Object.values(a.fields || {}) : [a?.expr ?? a];
+        for (const v of given) if (v?.type === 'Function') boundLambdas.add(v);
+      }
+    }
     // A lambda whose value is a call on an actor, or one forwarding an own call's reply, is one
     // that returns it (\`() -> b.pair()\` is \`() -> { return b.pair() }\`): its reply is bound below.
     if (node.type === 'Function' && boundLambdas.has(node) && !Array.isArray(node.body) && node.expr && Array.isArray(node.params)) {

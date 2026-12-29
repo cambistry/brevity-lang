@@ -1344,15 +1344,6 @@ bv_object_tagged(Payload, T) when is_list(Payload), is_list(T), T =/= [] ->
     end;
 bv_object_tagged(Payload, T) -> bv_tuple_vals_(Payload, T).
 
-%% A reply's tags, from its values as made, by its known shape: \`Named\`, whether its last value
-%% is the named ones. A reply carries its tags (notes/untyped-messages-are-suspect-2026-11-27.md).
-bv_values_ty_(Re, Named) when is_list(Re), Re =/= [] ->
-    {Pos, NamedKw} = bv_object_shaped(Re, Named),
-    [bv_ty_of(V, []) || V <- Pos] ++ case NamedKw of [] -> []; _ -> [bv_kw_tys_(NamedKw)] end;
-%% Named values only, held as their fields: each one's tag.
-bv_values_ty_(Re, true) when is_map(Re), not is_map_key(<<"__type">>, Re) -> maps:map(fun(_, V) -> bv_ty_of(V, []) end, Re);
-bv_values_ty_(_, _) -> null.
-
 %% Values of a known shape: the last is the named ones exactly when \`Named\`.
 bv_object_shaped([_ | _] = Payload, true) ->
     case lists:last(Payload) of
@@ -2757,15 +2748,16 @@ bv_rooted_send_(F, Payload) ->
     end,
     bv_up_await_(Ref_).
 %% While it waits, a call made to this instance (the function it called calling back into it) is
-%% answered, as the actor holding it answers its calls while waiting on it.
+%% answered, as the actor holding it answers its calls while waiting on it: one of our functions by
+%% its root path (bv_rooted_send_), or by its op, as an actor we hold calls it (outer_self_send) from
+%% the function we called back in it.
 bv_up_await_(Ref) ->
     receive
         {bv_reply, Ref, V_} -> V_;
         {bv_error, Ref, _} -> error(bv_call_failed);
         {bv_dispatch, From_, Op_, Payload_, Id_, Scope_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, Scope_), bv_up_await_(Ref);
         {bv_dispatch, From_, Op_, Payload_, Id_} -> bv_up_dispatch_(From_, Op_, Payload_, Id_, get(bv_req_from_)), bv_up_await_(Ref);
-        %% One of our functions by its root path (bv_rooted_send_).
-        {bv_outer_op, From_, Class_, {bv_fn_rooted, _} = Op_, Payload_, ORef_} -> bv_answer_outer_op_(From_, Class_, Op_, Payload_, ORef_), bv_up_await_(Ref)
+        {bv_outer_op, From_, Class_, Op_, Payload_, ORef_} -> bv_answer_outer_op_(From_, Class_, Op_, Payload_, ORef_), bv_up_await_(Ref)
     end.
 bv_up_dispatch_(From, Op, Payload, Id, Scope) ->
     Saved_ = {get(bv_caller_), get(bv_req_from_)},

@@ -1,6 +1,6 @@
 import { returnShapes, withTailReply, lambdaLocals, bodied } from './return_shapes.js';
 import { isUnion, isShape, isNamedEntries, fnSignature, isSelf, isRun, hasRun, replyShapes } from './type_enc.js';
-import { isShapeEnc, holdsTuple } from './shape_holds.js';
+import { holdsTuple } from './shape_holds.js';
 import { declaredBind } from './ast.js';
 
 // The shape of a call's reply, where its function, the actor's own, has one
@@ -114,13 +114,17 @@ export function ownCallType(actor, name) {
 // (src/typing.js), when it has one shape of known types. Kept on the reply as \`forwardFields\`,
 // typed fields each target tags as it tags its own.
 export function markForwardedReplies(ast) {
-  // A tuple's slot, or a run's, is tagged by what it holds, as its value says.
-  const known = (t) => t !== undefined && t !== 'Anything' && !isShapeEnc(t) && !isRun(t) && !isUnion(t);
+  // Each slot is typed: a dynamic one's tag is read off its value, among its type's members
+  // (src/slot_tags.js). A run's slots are its values', as they were made.
+  const known = (t) => t !== undefined && !isRun(t);
   // A call's reply as its type gives it: one value, or a shape's entries.
   const fieldsOf = (v) => {
     const t = (v?.type === 'AsExpr' ? v.expr : v)?.ty;
     // A tuple holding a run is tagged by its values, as they were made.
-    if (t === undefined || t === null || hasRun(t)) return null;
+    // A lone \`Anything\`, or a union of replies of their own shapes, gives no one shape: the
+    // reply keeps the tags it came with.
+    if (t === undefined || t === null || t === 'Anything' || hasRun(t)) return null;
+    if (isUnion(t) && t.slice(1).some(isShape)) return null;
     const slots = (isShape(t) ? t : [t]).flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc })) : [{ name: null, typeEnc: e }]));
     if (!slots.every(x => known(x.typeEnc))) return null;
     return slots.map(x => (x.name ? { key: x.name, ty: x.typeEnc } : { positional: true, ty: x.typeEnc }));
@@ -138,7 +142,16 @@ export function markForwardedReplies(ast) {
   };
   const isForward = (r) => r.fields?.length === 1 && r.fields[0].localObject;
   for (const actor of ast.actors) {
-    for (const fn of [...(actor.functions || []), { body: actor.constructorBody }]) {
+    // A function value's body is a function's own: its replies forward what its locals hold.
+    const values = [];
+    const collect = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(collect); return; }
+      if (n.type === 'Function' && Array.isArray(n.body)) values.push(n);
+      for (const [k, v] of Object.entries(n)) if (k !== 'loc' && k !== 'binding' && k !== 'declares' && v && typeof v === 'object') collect(v);
+    };
+    collect(actor.functions); collect(actor.constructorBody); collect(actor.initBody);
+    for (const fn of [...(actor.functions || []), { body: actor.constructorBody }, ...values]) {
       if (!Array.isArray(fn.body)) continue;
       // The locals holding a call's reply whole, by name.
       const objects = new Map();
@@ -167,7 +180,9 @@ export function replyFieldsOf(fn) {
   const re = fnSignature(fn.ty)?.re;
   if (!Array.isArray(re) || isUnion(re) || !re.length || re.some(isSelf)) return null;
   const only = re.flatMap(e => (isNamedEntries(e) ? Object.entries(e).map(([name, typeEnc]) => ({ name, typeEnc })) : [{ name: null, typeEnc: e }]));
-  // A tuple's tag is its shape, which only its value gives (notes/tuple-2026-12-06.md); a run's too.
-  if (!only.every(x => x.typeEnc !== undefined && x.typeEnc !== 'Anything' && !isShapeEnc(x.typeEnc) && !isRun(x.typeEnc) && !isUnion(x.typeEnc))) return null;
+  // Each slot is typed: a dynamic one's tag is read off its value, among its type's members, and a
+  // tuple's is its shape (notes/tuple-2026-12-06.md), read off it (src/slot_tags.js). A run's
+  // slots are its values', as they were made.
+  if (!only.every(x => x.typeEnc !== undefined && !isRun(x.typeEnc))) return null;
   return only.map(x => (x.name ? { key: x.name, ty: x.typeEnc } : { positional: true, ty: x.typeEnc }));
 }

@@ -48,7 +48,6 @@ import {
   genErlExprDefault,
   genReplyBody,
   genSpreadTuple,
-  erlValuesTy,
   genReplyFieldVal,
   genTyBody,
   mayHoldBuiltActor,
@@ -246,6 +245,17 @@ function forwardedTuple(ctx, code, fwd) {
 
 // makeRet callback for dispatch context: returns {ok, Re, null} where Re is
 // either a positional list `[v1, v2]` or a named map `#{k => v}`.
+// A handler's reply whose fields give no tag: an empty one and a self return carry none
+// (src/slot_tags.js tags every other).
+// A call's reply forwarded whole, tagged as it came.
+const forwardedRet = (code) => `begin {ReW_, TyW_} = bv_splat_reply_(${code}), {ok, ReW_, TyW_} end`;
+const forwardsCall = (fields) => !!fields.find(f => f.spread)?.forwardFields;
+
+function untagged(fields, op) {
+  if (!fields.length || fields[0]?.selfReturn) return 'null';
+  throw new Error(`internal: a reply of '${op}' reached erlang codegen with no tag`);
+}
+
 function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
   // A value goes out in its wire form, as a tail value's does (erlTailReply): a term's value in its
   // wire shape. A call's value is its reply, in the callee's wire form already.
@@ -255,7 +265,10 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
   const spread = fields.find(f => f.spread);
   if (spread?.localObject && spread.forwardFields?.length) {
     const code = genExpr(ctx, { type: 'Identifier', name: spread.name }, typeEnv, replyCtx);
-    return `{ok, ${forwardedSplat(ctx, code, spread.forwardFields)}, ${genTyBody(ctx, fields, typeEnv, replyCtx) ?? 'null'}}`;
+    // Tagged as the call's reply (src/call_types.js markForwardedReplies): statically, or, where a
+    // slot's tag is its value's, as the reply came.
+    const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
+    return ty ? `{ok, ${forwardedSplat(ctx, code, spread.forwardFields)}, ${ty}}` : forwardedRet(code);
   }
   if (spread) return `begin {ReB_, TyB_} = bv_splat_reply_(${genSpreadTuple(ctx, fields, replyCtx)}), {ok, ReB_, TyB_} end`;
   if (fields[0]?.selfReturn) return `{ok, ${genReplyBody(ctx, fields, typeEnv, replyCtx)}, null}`;
@@ -269,27 +282,24 @@ function makeErlDispatchRet(ctx, fields, typeEnv, replyCtx) {
     return `${erlString(f.key)} => ${val}`;
   });
   if (named.length > 0 && pos.length === 0) {
-    const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
-    // A reply carries its tags: where its types aren't known, its values' as made.
-    if (ty === null || ty === undefined) return `begin ReB_ = #{${namedPairs.join(', ')}}, {ok, ReB_, maps:map(fun(_, V_) -> bv_ty_of(V_, []) end, ReB_)} end`;
-    return `{ok, #{${namedPairs.join(', ')}}, ${ty}}`;
+    // Bound, its tags read off it where the tree says so (src/slot_tags.js).
+    const ty = genTyBody(ctx, fields, typeEnv, replyCtx, 'ReB_') ?? untagged(fields, 'a guard');
+    return `begin ReB_ = #{${namedPairs.join(', ')}}, {ok, ReB_, ${ty}} end`;
   }
   // Positionals and named values together: the reply as the body's last one makes it.
   if (named.length > 0) {
-    const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
     const re = genReplyBody(ctx, fields, typeEnv, replyCtx);
-    return ty ? `{ok, ${re}, ${ty}}` : `begin ReB_ = ${re}, {ok, ReB_, ${erlValuesTy(fields, 'ReB_')}} end`;
+    const ty = genTyBody(ctx, fields, typeEnv, replyCtx, 'ReB_') ?? untagged(fields, 'a guard');
+    return `begin ReB_ = ${re}, {ok, ReB_, ${ty}} end`;
   }
   const posVals = pos.map(f => {
     if (f.expr) return wired(f.expr, genReturnValue(ctx, f.expr, typeEnv, replyCtx), f.ty);
     if (f.name) return genExpr(ctx, { type: 'Identifier', name: f.name }, typeEnv, replyCtx);
     return 'null';
   });
-  const ty = genTyBody(ctx, fields, typeEnv, replyCtx);
-  // Positional values and named ones: the list of them, the named last in a map (\`[1, #{k => 2}]\`).
-  const reB = named.length ? `[${[...posVals, `#{${namedPairs.join(', ')}}`].join(', ')}]` : posVals.length === 1 ? posVals[0] : `[${posVals.join(', ')}]`;
-  if ((ty === null || ty === undefined) && posVals.length) return `begin ReB_ = ${reB}, {ok, ReB_, ${posVals.length === 1 ? 'bv_ty_of(ReB_, [])' : 'bv_values_ty_(ReB_, false)'}} end`;
-  return `{ok, ${reB}, ${ty ?? 'null'}}`;
+  const ty = genTyBody(ctx, fields, typeEnv, replyCtx, 'ReB_') ?? untagged(posVals.length ? fields : [], 'a guard');
+  const reB = posVals.length === 1 ? posVals[0] : `[${posVals.join(', ')}]`;
+  return `begin ReB_ = ${reB}, {ok, ReB_, ${ty}} end`;
 }
 
 const isPrivateOp = op => !/^(@|set$|update$|set@|subscribe@|new@|new$)/.test(op);
@@ -530,7 +540,7 @@ function genGetClauses(ctx, fnName, actor) {
   for (const e of readEntries(actor)) {
     clauses.push(e.open
       ? `${fnName}({<<"$get">>, ${erlString(e.token)}}, Message, Payload, Id, From) ->\n    ${fnName}(${erlString(e.token)}, Message, Payload, Id, From)`
-      : `${fnName}({<<"$get">>, ${erlString(e.token)}}, _Message, _Payload, _Id, From) when ${inside} ->\n    V_ = get(${e.key}),\n    {ok, V_, ${e.tag ? erlTag(e.tag, 'V_') ?? 'null' : 'bv_ty_of(V_, [])'}}`);
+      : `${fnName}({<<"$get">>, ${erlString(e.token)}}, _Message, _Payload, _Id, From) when ${inside} ->\n    V_ = get(${e.key}),\n    {ok, V_, ${e.tag ? erlTag(e.tag, 'V_') ?? 'null' : (() => { throw new Error(`internal: cell '${e.token}' reached erlang codegen with no tag`); })()}}`);
   }
   return clauses;
 }
@@ -988,8 +998,10 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
     if (reply) {
       const replyCtxF = { ...sCtx, stmtIdx: body.length };
       const replyExprF = genReplyBody(ctx, reply.fields, typeEnv, replyCtxF);
-      const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtxF);
-      makeFinalRet = () => (tyExprF || reply.fields[0]?.selfReturn ? `${finalRetPrefix}${I}{ok, ${replyExprF}, ${tyExprF || 'null'}}` : `${finalRetPrefix}${I}begin ReF_ = ${replyExprF}, {ok, ReF_, ${erlValuesTy(reply.fields, 'ReF_')}} end`);
+      const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtxF, 'ReF_');
+      makeFinalRet = () => (reply.fields[0]?.selfReturn ? `${finalRetPrefix}${I}{ok, ${replyExprF}, null}`
+        : !tyExprF && forwardsCall(reply.fields) ? `${finalRetPrefix}${I}${forwardedRet(replyExprF)}`
+          : `${finalRetPrefix}${I}begin ReF_ = ${replyExprF}, {ok, ReF_, ${tyExprF || untagged(reply.fields, fn.name)}} end`);
     } else if (implicitReturn) {
       // Made only when the chain falls through to it: a tail that is the last guard isn't.
       makeFinalRet = () => {
@@ -1021,7 +1033,7 @@ function genPublicFnBody(ctx, fn, { skipTypeCheck = false, hasOverloads = false,
     } else if (tyExpr) {
       replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, ${tyExpr}}`;
     } else {
-      replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, ${reply.fields[0]?.selfReturn ? 'null' : erlValuesTy(reply.fields, 'Re')}}`;
+      replyBlock = `${I}Re = ${replyExpr},\n${I}{ok, Re, ${untagged(reply.fields, fn.name)}}`;
     }
   } else if (implicitReturn) {
     const replyCtx = { ...sCtx, stmtIdx: body.length };
@@ -1533,9 +1545,8 @@ const lambdaValueReply = (expr, code, replyTag) => (expr?.type === 'DotCallExpr'
   ? `begin {ReS_, TyS_} = bv_splat_reply_(bv_object_pack(${code})), {ok, ReS_, TyS_} end`
   : expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier' && expr.callee.name.endsWith('!')
   ? `begin {ReS_, TyS_} = bv_splat_reply_(${code}), {ok, ReS_, TyS_} end`
-  // One value; with no type known, tagged as it is.
-  : replyTag === 'null' ? ((n) => `begin LV${n}_ = ${oneOfCall(expr, code)}, {ok, LV${n}_, bv_ty_of(LV${n}_, [])} end`)(lambdaValueSeq.next())
-  : `{ok, ${oneOfCall(expr, code)}, ${replyTag}}`);
+  // One value, bound, its tag read off it where the tree says so (\`replyTag\`, given its name).
+  : ((n) => `begin LV${n}_ = ${oneOfCall(expr, code)}, {ok, LV${n}_, ${replyTag(`LV${n}_`)}} end`)(lambdaValueSeq.next()));
 const lambdaValueSeq = nameCounter();
 
 // What a lambda's own name holds inside it: its address when it's a value (`#<:g:@0>`),
@@ -1556,7 +1567,21 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
   const lines = [];
   // Its reply tagged as a function's is, when its type is known (src/slot_tags.js).
   const replyFields = fnNode.replyFields;
-  const replyTag = (replyFields && !lVarName?.endsWith('!') && genTyBody(ctx, replyFields, new Map(), {})) || 'null';
+  // Its value's tags, given the name it's bound to; a writer's carries none.
+  const replyTag = (read) => {
+    if (lVarName?.endsWith('!') || !replyFields) return 'null';
+    const t = genTyBody(ctx, replyFields, new Map(), {}, read);
+    if (t === null || t === undefined) throw new Error(`internal: lambda '${lName}' reached erlang codegen with no tag for its value`);
+    return t;
+  };
+  // A return whose own fields give no tag: an empty one and a self return carry none, as a
+  // handler's do; any other is tagged as the lambda's value is.
+  const lambdaTag = (fields, read) => (!fields.length || fields[0]?.selfReturn ? 'null' : replyTag(read));
+  // Its reply, as a handler's is (genFn's makeFinalRet): a call's reply forwarded whole, where no
+  // static tag is given, is tagged as it came; any other is tagged by its fields.
+  const lambdaRet = (fields, code, tyExpr, v) => (!tyExpr && forwardsCall(fields)
+    ? forwardedRet(code)
+    : `begin ${v} = ${code}, {ok, ${v}, ${tyExpr || lambdaTag(fields, v)}} end`);
 
   // Destructure params from Tuple
   if (params.length > 0) {
@@ -1640,11 +1665,12 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       let makeFinalRet;
       if (reply) {
         const replyExprF = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
-        const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtx);
-        makeFinalRet = () => (tyExprF ? `{ok, ${replyExprF}, ${tyExprF}}` : `begin ReF_ = ${replyExprF}, {ok, ReF_, ${erlValuesTy(reply.fields, 'ReF_')}} end`);
+        const tyExprF = genTyBody(ctx, reply.fields, typeEnv, replyCtx, 'ReF_');
+        makeFinalRet = () => lambdaRet(reply.fields, replyExprF, tyExprF, 'ReF_');
       } else if (returnNode) {
         const retExprF = genReplyBody(ctx, returnNode.fields, typeEnv, replyCtx);
-        makeFinalRet = () => `begin ReF_ = ${retExprF}, {ok, ReF_, ${erlValuesTy(returnNode.fields, 'ReF_')}} end`;
+        const tyExprF = genTyBody(ctx, returnNode.fields, typeEnv, replyCtx, 'ReF_');
+        makeFinalRet = () => lambdaRet(returnNode.fields, retExprF, tyExprF, 'ReF_');
       } else {
         // Falling off its end, a lambda replies self, as a `!` function does.
         makeFinalRet = () => '{ok, <<"#<:>"/utf8>>, null}';
@@ -1654,14 +1680,12 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       const replyCtx = { ...sCtx, stmtIdx: body.length };
       const replyExpr = genReplyBody(ctx, reply.fields, typeEnv, replyCtx);
       const tyExpr = genTyBody(ctx, reply.fields, typeEnv, replyCtx, 'Re');
-      lines.push(`${I}Re = ${replyExpr},`);
-      lines.push(`${I}{ok, Re, ${tyExpr || erlValuesTy(reply.fields, 'Re')}}`);
+      lines.push(`${I}${lambdaRet(reply.fields, replyExpr, tyExpr, 'Re')}`);
     } else if (returnNode) {
       const retCtx = { ...sCtx, stmtIdx: body.length };
       const replyExpr = genReplyBody(ctx, returnNode.fields, typeEnv, retCtx);
-      const tyExpr = genTyBody(ctx, returnNode.fields, typeEnv, retCtx);
-      lines.push(`${I}Re = ${replyExpr},`);
-      lines.push(`${I}{ok, Re, ${tyExpr || erlValuesTy(returnNode.fields, 'Re')}}`);
+      const tyExpr = genTyBody(ctx, returnNode.fields, typeEnv, retCtx, 'Re');
+      lines.push(`${I}${lambdaRet(returnNode.fields, replyExpr, tyExpr, 'Re')}`);
     } else if (implicitReturn) {
       const retCtx = { ...sCtx, stmtIdx: body.length };
       const retExpr = genExpr(ctx, implicitReturn.expr, typeEnv, retCtx);
@@ -1674,14 +1698,11 @@ function genLambdaHandlerInner(ctx, lName, lVarName, fnNode, captures) {
       if (bodyStmts.length > 0) {
         const last = bodyStmts[bodyStmts.length - 1];
         if (last.type === 'Assign') {
-          const lastSSA = resolveSSAName(last.name, body.length, ssaEnv);
-          lines.push(`${I}{ok, ${erlVarName(lastSSA)}, bv_ty_of(${erlVarName(lastSSA)}, [])}`);
+          throw new Error(`internal: lambda '${lName}' ending on '${last.name}' reached erlang codegen with no tail`);
         } else if (last.type === 'WhileStatement') {
           lines.push(`${I}{ok, null, <<"null">>}`);
         } else if (last.type === 'SetStatement') {
-          // A set as the tail yields the cell's new value.
-          const readExpr = genExpr(ctx, AST.refRead(last.name), typeEnv, { ...sCtx, stmtIdx: body.length });
-          lines.push(`${I}begin SetRe_ = ${readExpr}, {ok, SetRe_, bv_ty_of(SetRe_, [])} end`);
+          throw new Error(`internal: lambda '${lName}' ending on a set of '${last.name}' reached erlang codegen with no tail`);
         } else {
           // Falling off its end, a lambda replies self, as a `!` function does.
           lines.push(`${I}{ok, <<"#<:>"/utf8>>, null}`);

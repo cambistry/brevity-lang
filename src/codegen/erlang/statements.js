@@ -1495,15 +1495,6 @@ function genSpreadTuple(ctx, fields, sCtx) {
   return erlVarName(resolved);
 }
 
-// The tags of a reply whose types aren't known, from its values as made (\`re\`: where they're
-// bound): one value's own, else each value's.
-function erlValuesTy(fields, re) {
-  const pos = fields.filter(f => f.positional);
-  const named = fields.filter(f => !f.positional && !f.spread);
-  if (pos.length === 1 && named.length === 0 && !fields.some(f => f.spread)) return `bv_ty_of(${re}, [])`;
-  return `bv_values_ty_(${re}, ${named.length > 0})`;
-}
-
 // A positional reply value, as held: its tag is read off it, and its wire form is made where the
 // reply leaves (bv_out_).
 function genReplyFieldVal(ctx, f, typeEnv, sCtx) {
@@ -1657,7 +1648,6 @@ export {
   findErlAsClauseMatch,
   genReplyBody,
   genSpreadTuple,
-  erlValuesTy,
   genReplyFieldVal,
   genReplyNamedMap,
   genTyBody,

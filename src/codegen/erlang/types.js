@@ -1,4 +1,5 @@
 import { heldTy, nameTy, captureTy, isTupleTy } from '../../shape_holds.js';
+import { inferLiteralType } from '../literal_type.js';
 import { isOutside } from '../../call_to.js';
 import { armOf, lambdaIdent, lambdaValue } from '../send_scopes.js';
 import { exitsOuterLabel } from '../label_exits.js';
@@ -47,20 +48,6 @@ function erlSlotTag(ctx, t, valueExpr) {
   return valueExpr ? erlTyOf(ctx, t, valueExpr) : 'null';
 }
 
-// A literal's encoded type; undefined for anything else.
-function inferLiteralType(expr) {
-  switch (expr?.type) {
-    case 'IntLiteral': return 'Integer';
-    case 'StringLiteral': return 'Text';
-    case 'FloatLiteral': return 'Float';
-    case 'DecimalLiteral': return 'Decimal';
-    case 'BoolLiteral': return 'Boolean';
-    case 'NullLiteral': return null;
-    case 'TypeConstruction': return expr.ty;
-    case 'PresenceCheck': return 'Boolean';
-    default: return undefined;
-  }
-}
 
 
 // ── SSA name mangling ───────────────────────────────────────────────────────

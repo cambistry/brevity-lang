@@ -1,4 +1,4 @@
-import { compileTree } from '../helpers.js';
+import { compileTree, functionIn } from '../helpers.js';
 
 // One value is taken only where one is asked for: a field among others, or a named one.
 describe('a call of several values in a reply of more than it', () => {
@@ -61,5 +61,32 @@ describe('a bind of an if whose branches call functions of several values', () =
         return ...v
       }
     `)).toThrow("'other()' replies 2 values, and a bind takes one. Take them apart: 'a, b = …'");
+  });
+});
+
+// A call through a function value whose type replies several values, spread (\`return ...f(a)\`),
+// forwards them whole, as an own function's call does; and a lambda given as a call's arg is a
+// function of its own, so its spread of one such call forwards it too.
+describe('a forward through a function value, and from a lambda given as an arg', () => {
+  const tree = compileTree(`
+    both = (x Anything) -> { return x, k: x }
+    run = (f (Anything) -> (Anything, k: Anything), a Anything) -> { return ...f(a) }
+    one = (f (Anything) -> (Anything), a Anything) -> { return f(a) }
+    @go = (a Anything) -> { return ...run((b Anything) -> { return ...both(b) }, a) }
+  `);
+  const reply = (fn) => fn.body.find(s => s.type === 'Reply' || s.type === 'Return');
+
+  it("a function param's call of several values is a reply forwarded whole", () => {
+    expect(reply(functionIn(tree, 'run')).fields).toEqual([expect.objectContaining({ spread: true, localObject: true })]);
+  });
+
+  it("one of one value replies it as it is", () => {
+    expect(reply(functionIn(tree, 'one')).fields[0].spread).toBeUndefined();
+  });
+
+  it("a lambda given as an arg forwards its call's whole reply", () => {
+    // \`@go\`'s own reply forwards \`run(…)\`'s, bound first: the lambda is its first arg.
+    const [bound] = functionIn(tree, '@go').body;
+    expect(reply(bound.value.args[0]).fields).toEqual([expect.objectContaining({ spread: true, localObject: true })]);
   });
 });

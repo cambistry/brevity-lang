@@ -285,6 +285,133 @@ describe('a reply that forwards one call', () => {
       x Integer, y Integer = l(n)
       return x + y
     }
+    both = (x Anything) -> { return x, k: x }
+    same = (x Anything) -> { return x, x }
+    keyed = (x Anything) -> { return a: x, b: x }
+    @guardBoth = (a Anything) -> { if (a == 1) { return ...both(a) }; return 7 }
+    @guardSame = (a Anything) -> { if (a == 1) { return ...same(a) }; return 7 }
+    @guardKeyed = (a Anything) -> { if (a == 1) { return ...keyed(a) }; return 7 }
+    @guardElse = (a Anything) -> {
+      if (a == 1) {
+        return 7
+      } else {
+        return ...both(a)
+      }
+    }
+    @afterGuard = (a Anything) -> { if (a == 2) { return 7 }; return ...both(a) }
+    @afterGuardSame = (a Anything) -> { if (a == 2) { return 7 }; return ...same(a) }
+    @lambdaBoth = (a Anything) -> {
+      l = (b Anything) -> { return ...both(b) }
+      return ...l(a)
+    }
+    @lambdaGuard = (a Anything) -> {
+      l = (b Anything) -> {
+        if (b == 1) { return ...both("one") }
+        return ...both(b)
+      }
+      return ...l(a)
+    }
+    @lambdaSame = (a Anything) -> {
+      l = (b Anything) -> { return ...same(b) }
+      return ...l(a)
+    }
+    @lambdaKeyed = (a Anything) -> {
+      l = (b Anything) -> { return ...keyed(b) }
+      return ...l(a)
+    }
+    Forwarder = () -> *{
+      @f = (a Anything) -> {
+        l = (b Anything) -> { return ...both(b) }
+        return ...l(a)
+      }
+    }
+    @lambdaInClass = (a Anything) -> {
+      fw = Forwarder()
+      return ...fw.f(a)
+    }
+    run = (f (Anything) -> (Anything, k: Anything), a Anything) -> { return ...f(a) }
+    @runPlain = (a Anything) -> {
+      return ...run((b Anything) -> { return ...both(b) }, a)
+    }
+    @runGuard = (a Anything) -> {
+      return ...run((b Anything) -> {
+        if (b == 1) { return ...both("one") }
+        return ...both(b)
+      }, a)
+    }
+    take = (v Anything) -> v
+    st = (x Integer) -> { return x, k: x }
+    runI = (f (Integer) -> (Integer, k: Integer), a Integer) -> { return ...f(a) }
+    Pair = () -> *{ @p = (a Integer) -> { return a, k: a } }
+    @inlineReturn = { return ...runI((b Integer) -> { return ...st(b) }, 3) }
+    @inlineValue = { return ...runI((b Integer) -> ...st(b), 3) }
+    @inlineBraced = { return ...runI((b Integer) -> { ...st(b) }, 3) }
+    @instanceValue = {
+      c = Pair()
+      return ...runI((b Integer) -> ...c.p(b), 3)
+    }
+    @instanceBraced = {
+      c = Pair()
+      return ...runI((b Integer) -> { ...c.p(b) }, 3)
+    }
+    @boundValue = {
+      l = (b Integer) -> ...st(b)
+      return ...runI(&l, 3)
+    }
+    @boundReturn = {
+      l = (b Integer) -> { return ...st(b) }
+      return ...runI(&l, 3)
+    }
+    @boundInstance = {
+      c = Pair()
+      l = (b Integer) -> ...c.p(b)
+      return ...runI(&l, 3)
+    }
+    runNamed = (f: (Integer) -> (Integer, k: Integer), a: Integer) -> { return ...f(a) }
+    Runner = () -> *{ @run = (f (Integer) -> (Integer, k: Integer), a Integer) -> { return ...f(a) } }
+    @boundNamed = {
+      l = (b Integer) -> ...st(b)
+      return ...runNamed(f: &l, a: 3)
+    }
+    @boundToInstance = {
+      r = Runner()
+      l = (b Integer) -> ...st(b)
+      return ...r.run(&l, 3)
+    }
+    @boundToMap = {
+      l = (b Integer) -> b + 1
+      ys List[Integer] = List.map([1, 2], &l)
+      return ys
+    }
+    @localParamBraced = {
+      m = (g (Integer) -> (Integer, k: Integer)) -> { return ...g(3) }
+      return ...m(&st)
+    }
+    @localParamValue = {
+      m = (g (Integer) -> (Integer, k: Integer)) -> ...g(3)
+      return ...m(&st)
+    }
+    @localParamBound = {
+      l = (b Integer) -> ...st(b)
+      m = (g (Integer) -> (Integer, k: Integer)) -> { return ...g(3) }
+      return ...m(&l)
+    }
+    @localParamInline = {
+      m = (g (Integer) -> (Integer, k: Integer)) -> { return ...g(3) }
+      return ...m((b Integer) -> { return ...st(b) })
+    }
+    @localParamOne = {
+      m = (g (Integer) -> (Integer)) -> {
+        x Integer = g(3)
+        return x + 1
+      }
+      return m((b Integer) -> { y Integer = b * 2; return y })
+    }
+    @heldAsAnything = {
+      g = take((x Integer) -> ...st(x))
+      h = g as (Integer) -> (Integer, k: Integer)
+      return ...h(3)
+    }
   `;
 
   it('two values, by return, as the value, on an instance, public, chained, a lambda local', async () => {
@@ -329,6 +456,92 @@ describe('a reply that forwards one call', () => {
       { output: { id: '3', re: [1, { x: 'y' }], ty: ['Integer', { x: 'Text' }], to: 'c' } },
       { input: { id: '4', op: 'inClass', fr: 'c' } },
       { output: { id: '4', re: [3, 4], ty: ['Integer', 'Integer'], to: 'c' } },
+    );
+  });
+
+  it('a call of Anything-typed values forwarded from a guard, its else, and after it, tagged as it came', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { guardBoth: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [1, { k: 1 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '2', op: { guardSame: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: [1, 1], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '3', op: { guardKeyed: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: { a: 1, b: 1 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
+      { input: { id: '4', op: { guardElse: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '5', op: { afterGuard: 'x' }, ty: 'Text', fr: 'c' } },
+      { output: { id: '5', re: ['x', { k: 'x' }], ty: ['Text', { k: 'Text' }], to: 'c' } },
+      { input: { id: '6', op: { afterGuardSame: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '6', re: [3, 3], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '7', op: { afterGuard: 2 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '7', re: 7, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it("a lambda local forwarding a call of Anything-typed values: with no guard, past one, from one, in a class's function", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { lambdaBoth: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '2', op: { lambdaGuard: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '3', op: { lambdaGuard: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: ['one', { k: 'one' }], ty: ['Text', { k: 'Text' }], to: 'c' } },
+      { input: { id: '4', op: { lambdaSame: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '4', re: [3, 3], ty: ['Integer', 'Integer'], to: 'c' } },
+      { input: { id: '5', op: { lambdaKeyed: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '5', re: { a: 3, b: 3 }, ty: { a: 'Integer', b: 'Integer' }, to: 'c' } },
+      { input: { id: '6', op: { lambdaInClass: 'x' }, ty: 'Text', fr: 'c' } },
+      { output: { id: '6', re: ['x', { k: 'x' }], ty: ['Text', { k: 'Text' }], to: 'c' } },
+    );
+  });
+
+  it("a function param's call forwarded whole, given a lambda forwarding a call: with no guard, and from one", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: { runPlain: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '1', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '2', op: { runGuard: 3 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '2', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '3', op: { runGuard: 1 }, ty: 'Integer', fr: 'c' } },
+      { output: { id: '3', re: ['one', { k: 'one' }], ty: ['Text', { k: 'Text' }], to: 'c' } },
+    );
+  });
+
+  it("a lambda forwarding a call's several values by '...', given to a function param: as its value, braced, by return; inline and bound; an own call and an instance's; held as Anything; named, to an instance, to a local lambda; given to a map, one value each", async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'inlineReturn', fr: 'c' } },
+      { output: { id: '1', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '2', op: 'inlineValue', fr: 'c' } },
+      { output: { id: '2', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '3', op: 'inlineBraced', fr: 'c' } },
+      { output: { id: '3', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '4', op: 'instanceValue', fr: 'c' } },
+      { output: { id: '4', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '5', op: 'instanceBraced', fr: 'c' } },
+      { output: { id: '5', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '6', op: 'boundValue', fr: 'c' } },
+      { output: { id: '6', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '7', op: 'boundReturn', fr: 'c' } },
+      { output: { id: '7', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '8', op: 'boundInstance', fr: 'c' } },
+      { output: { id: '8', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '9', op: 'heldAsAnything', fr: 'c' } },
+      { output: { id: '9', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '10', op: 'boundNamed', fr: 'c' } },
+      { output: { id: '10', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '11', op: 'boundToInstance', fr: 'c' } },
+      { output: { id: '11', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '12', op: 'localParamBraced', fr: 'c' } },
+      { output: { id: '12', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '13', op: 'localParamValue', fr: 'c' } },
+      { output: { id: '13', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '14', op: 'localParamBound', fr: 'c' } },
+      { output: { id: '14', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '16', op: 'localParamInline', fr: 'c' } },
+      { output: { id: '16', re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }], to: 'c' } },
+      { input: { id: '17', op: 'localParamOne', fr: 'c' } },
+      { output: { id: '17', re: 7, ty: 'Integer', to: 'c' } },
+      { input: { id: '15', op: 'boundToMap', fr: 'c' } },
+      { output: { id: '15', re: [2, 3], ty: ['%t', 'List', ['Integer', 'Integer']], to: 'c' } },
     );
   });
 

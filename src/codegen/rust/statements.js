@@ -1,5 +1,5 @@
 import { boundAs, copyBind } from '../../names.js';
-import { isOutside, outsideOrBase, levelOf, remoteNewTo, layer } from './call_to.js';
+import { isOutside, isActorFnCall, outsideOrBase, levelOf, remoteNewTo, layer } from './call_to.js';
 import { receiverClassesBy } from '../../receiver_classes.js';
 import { constructorClause } from '../constructor_clauses.js';
 import { takesIndex } from '../../list_methods.js';
@@ -20,7 +20,6 @@ import {
   forceJsonWrap, rsStore, stateKey, findRsAsClauseMatch, substituteCaptures,
   scopeNames, fnReturnsFunction, resolveVarExpr, classNeedsSpawnedInstances, rustTag, rustTypeWireWrap,
   instDispatchAt, analyzeFunctions, findMutableVars, isFieldRead, cellInsert, holdsAddress, isDepConstruction, builtTuple, givesValue } from './types.js';
-import { isDynamicTy } from '../ty_tags.js';
 import { valueArray } from './int_repr.js';
 import {
   genRustExpr, genRustIfExpr, rustBindValue,
@@ -360,6 +359,10 @@ function handleTypedBind_ActorFnCall(s, typeEnv, fnDefs, I, lines, fns) {
   }
 }
 
+// A call through a function value, its one value taken, made to keep its reply whole: the Tuple
+// it forwards, split by the reply's tags (\`bv_call_fn\` keeps them).
+const wholeFnValueReply = (code) => code.replace(/BvObject::pack\(&_cfr\)\.one_or_null(?:\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/, 'BvObject::tagged(&_cfr, self.last_self_ty.take()) }');
+
 // Branch 10: Tuple type assign
 function handleTypedBind_ObjectType(s, typeEnv, sCtx, I, lines) {
   const dotName = s.value.type === 'DotCallExpr' && (s.value.object.type === 'RefRead' || s.value.object.type === 'Identifier') ? s.value.object.name : null;
@@ -375,7 +378,7 @@ function handleTypedBind_ObjectType(s, typeEnv, sCtx, I, lines) {
   if (s.value.type === 'Identifier') { lines.push(`${I}let ${mintRustSsa(s.name)} = ${sVal}.clone();`); return; }
   // A call through a function value keeps its reply whole: the Tuple it forwards, split by the
   // reply's tags (\`bv_call_fn\` keeps them, as a destructure of one reads them).
-  const whole = s.value.type === 'FunctionCallExpr' ? sVal.replace(/BvObject::pack\(&_cfr\)\.one_or_null(?:\(\)|_as\("(?:[^"\\]|\\.)*"\)) \}$/, 'BvObject::tagged(&_cfr, self.last_self_ty.take()) }') : sVal;
+  const whole = s.value.type === 'FunctionCallExpr' ? wholeFnValueReply(sVal) : sVal;
   // An instance's reply, its values untagged, split by the shape it's bound as: its last a named
   // part where the shape ends in one.
   const t = bindTy(s);
@@ -399,8 +402,7 @@ function paramArg(arg, argExpr, paramType) {
   // A name or a literal already of the param's Rust type is taken as it is: a name, copied,
   // since it may be read again (`f(n) + g(n)`).
   const own = arg?.type === 'Identifier' ? rustNameTy(arg) : inferLiteralType(arg);
-  // A Tuple (held as a BvObject) given to a param of another type (\`Anything\`, a union) is one value.
-  if (isTupleTy(own) && !isTupleTy(paramType)) return genRustExpr({ type: 'TupleAsValue', expr: arg }, new Set());
+  if (isTupleTy(own) && !isTupleTy(paramType)) throw new Error('internal: a Tuple reached rust codegen as an arg');
   if (own !== undefined && rustType(own) === rustType(paramType) && !(arg?.type === 'Identifier' && /^self\.(refs|state)\.get\(/.test(argExpr))) {
     return arg?.type === 'Identifier' && /^[a-z_]\w*$/i.test(argExpr) ? `${argExpr}.clone()` : argExpr;
   }
@@ -506,17 +508,21 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
           const value = arg.type === 'Function' ? rustLambdaWireRef(arg, typeEnv) : `${genRustExpr(arg, typeEnv)}.clone()`;
           blockLines.push(`${I}    #[allow(unused_variables)] let ${rustIdent(param.name)}: Value = ${value};`);
         }
+        // Inlined only where its value is one expression; one of statements (a forward's bind and
+        // its spread) is called through its value, bound above.
+        const inlinable = (n) => !!n.expr || (Array.isArray(n.body) && n.body.length === 1 && n.body[0].type === 'ImplicitReturn');
         if (arg?.type === 'Function') {
-          fnParams.set(param.name, { kind: 'inline', node: arg });
+          if (inlinable(arg)) fnParams.set(param.name, { kind: 'inline', node: arg });
           continue;
         }
         if (arg?.type === 'FnRef') {
           if (G.ctx.actorFnNames.has(arg.name)) {
             fnParams.set(param.name, { kind: 'method', name: arg.name });
           } else {
-            const resolved = fnDefs.get(arg.name);
-            if (resolved) {
-              fnParams.set(param.name, { kind: 'inline', node: resolved.node });
+            const local = fnDefs.get(arg.name)?.node;
+            if (local && !inlinable(local)) continue;
+            if (local) {
+              fnParams.set(param.name, { kind: 'inline', node: local });
             } else {
               fnParams.set(param.name, { kind: 'method', name: arg.name });
             }
@@ -688,8 +694,12 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
                 return forceJsonWrap(toJsonValue(raw, t));
               });
               const rtype = bindTy(bs);
-              const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() })${rustOne()}`;
-              if (rtype) {
+              // A bind of a Tuple (a forward's, \`...g(4)\`) holds the function's whole reply.
+              const whole = rtype !== undefined && rtype !== null && isTupleTy(rtype);
+              const fnCall = `self.${cp.name}_fn(&BvObject { positional: vec![${argVals.join(', ')}], named: BvNamed::new() })${whole ? '' : rustOne()}`;
+              if (whole) {
+                blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${fnCall};`);
+              } else if (rtype) {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)}: ${rustType(rtype)} = ${convertFromValue(fnCall, rtype)};`);
               } else {
                 blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${fnCall};`);
@@ -708,7 +718,9 @@ export function handleTypedBind_FunctionCallExpr(s, typeEnv, fnDefs, I, lines) {
         } else if (isBind(bs)) {
           const bsVal = substituteCaptures(bs.value, tracked.captures);
           if (bindsTuple(bs) && bsVal.type === 'FunctionCallExpr') {
-            blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustFnCallExpr(bsVal, typeEnv)};`);
+            // A function value's call (a param given a lambda of statements) through the value.
+            const call = isActorFnCall(bsVal) ? genRustFnCallExpr(bsVal, typeEnv) : wholeFnValueReply(genRustExpr(bsVal, typeEnv));
+            blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${call};`);
           } else if (bindsTuple(bs) && builtTuple(bsVal)) {
             // A Tuple written out is held as built, as a body binds it.
             blockLines.push(`${I}    let ${rustIdent(bs.name)} = ${genRustExpr(bsVal, typeEnv)};`);
@@ -959,6 +971,11 @@ function refCallbackReply(expr, typeEnv, I) {
 
 // Branch 14: Generic fallthrough
 function handleTypedBind_Generic(s, typeEnv, fnDefs, I, lines) {
+  // A Tuple as one value (src/slot_tags.js \`TupleAsValue\`) is a Value already.
+  if (s.value.type === 'TupleAsValue') {
+    lines.push(`${I}let ${mintRustSsa(s.name)}: Value = ${genRustExpr(s.value, typeEnv)};`);
+    return;
+  }
   // Value-carrying catch on RHS — emit the labeled-block expression with the
   // target type threaded through so break/tail values are coerced correctly.
   if (s.value.type === 'CatchExpr' && !s.value.isVoid) {
@@ -985,11 +1002,6 @@ function handleTypedBind_Generic(s, typeEnv, fnDefs, I, lines) {
   else if (s.value.type === 'Identifier' && /^[a-z_]\w*$/i.test(val)) {
     const from = heldTy(s.value);
     val = rustType(bindTy(s)) === 'Value' && from !== undefined && rustType(from) !== 'Value' ? `bv_val(${val}.clone())` : `${val}.clone()`;
-  }
-  // A Tuple held in an \`Anything\` or union slot keeps its layout beside it (bv_tuple_value).
-  if (rustType(bindTy(s)) === 'Value' && isDynamicTy(bindTy(s)) && isTupleTy(heldTy(s.value))) {
-    lines.push(`${I}let ${mintRustSsa(s.name)}: Value = bv_tuple_value(&(${val}).bv_object());`);
-    return;
   }
   // A union's or \`Anything\`'s slot holds its value as a Value (\`r Anything = 1\`).
   if (!isIterExpr2 && (isUnion(bindTy(s)) || bindTy(s) === 'Anything') && s.value.type !== 'NullLiteral' && s.value.type !== 'IfExpr') val = `bv_val(${val})`;
@@ -1081,18 +1093,6 @@ function expectType(expr, typeName) {
 }
 
 function genRustTypedBindBody(s, typeEnv, fnDefs, sCtx, I, lines, i, body, mutableVars, fns, _functionAnalysis) {
-  // An \`if\` giving a Tuple into an \`Anything\` or union slot: each branch's Tuple keeps its layout.
-  if (rustType(bindTy(s)) === 'Value' && isDynamicTy(bindTy(s)) && s.value.type === 'IfExpr') {
-    for (let b = s.value; b; b = b.else?.type === 'IfExpr' ? b.else : null) {
-      for (const br of b.else?.type === 'IfExpr' ? [b.then] : [b.then, b.else]) {
-        // Its value: its expression, or its body's last line.
-        const last = br?.body?.[br.body.length - 1];
-        const holder = br?.expr ? br : last?.type === 'ImplicitReturn' ? last : null;
-        const e = holder?.expr;
-        if (e && e.type !== 'TupleAsValue' && (e.type === 'ObjectConstructor' || isTupleTy(heldTy(e)))) holder.expr = { type: 'TupleAsValue', expr: e };
-      }
-    }
-  }
       // Branch 1: dep constructor (tiny, keep inline)
       if (declaredBind(s) && isDepConstruction(s.value)) {
         genRustDepConstructorAsAssign(s, typeEnv, I, lines);
@@ -1472,7 +1472,7 @@ function genRustDestructureAssignBody(s, typeEnv, sCtx, I, lines, i, fnDefs) {
           const calleeFn = G.ctx.actorInfo?.get(spawnClass)?.actor?.functions?.find(f => f.name === '@' + expr.method);
           const onlySelf = expr.method.endsWith('!') && (!calleeFn || returnsOnlySelf(calleeFn));
           const handleName = onlySelf && s.pattern?.length === 1 ? s.pattern[0].name : null;
-          const payload = instancePayload(expr.args, typeEnv, undefined, spawnClass, wireOpOf(expr));
+          const payload = instancePayload(expr.args, typeEnv);
           const tempName = `_dc${G.ctx.fnTempCounter++}`;
           // An own call gives its reply's one value: the instance ref.
           if (!local) lines.push(`${I}let ${tempName}_rcv = ${held ? held.cell : genRustExpr(expr.object, typeEnv)};`);
@@ -2596,7 +2596,7 @@ function genRustLocals(body, typeEnv, functionAnalysis, mutableVars, indent, fns
         const spawnClass = spawnedClassOf(expr.object);
         const idVar = rustSsaResolve(dotObjName);
         const method = JSON.stringify(wireOpOf(expr));
-        const payload = instancePayload(expr.args, typeEnv, undefined, spawnClass, wireOpOf(expr));
+        const payload = instancePayload(expr.args, typeEnv);
         if (spawnClass === '__self__') {
           lines.push(`${I}let _ = self.handle_op_at(bv_inst_id(&${idVar}), ${method}, &json!({}), &bv_call_in(${payload}), "__parent", "");`);
         } else {
@@ -3396,7 +3396,7 @@ function genRustTyBody(fields, typeEnv, refNames, reply = null) {
   if (tuple) return `BvObject::splat_ty(&(${tuple}).bv_object().ty())`;
   const spread = fields.find(f => f.spread);
   // A call's reply forwarded whole: tagged as the call's (src/call_types.js markForwardedReplies).
-  if (spread?.forwardFields) return genRustTyBody(spread.forwardFields, typeEnv, refNames);
+  if (spread?.forwardFields) return genRustTyBody(spread.forwardFields, typeEnv, refNames, reply);
   if (spread) return null; // ty handled separately for spread
 
   const pos = fields.filter(f => f.positional);
