@@ -30,3 +30,7 @@ The tree tags the tail `{ kind: 'value', members: [[':P', ':P']] }`, as the repl
 
 Expect: `ty: ':P'` on every target. The runtime case is
 `retire-the-reply-shape-matrix-for-targeted-tests`'s `__tests__/types/reply_rendering.test.js`.
+
+## Closed (2026-12-29)
+
+Merged into `rust-fails-two-of-the-reply-shape-tests`.

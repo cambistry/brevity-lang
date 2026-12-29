@@ -27,3 +27,7 @@ js and the front end compile it; `op: { span: 4 }` on js replies `re: [1, 10], t
 
 Expect: rust compiles it and replies the same. The runtime case is
 `retire-the-reply-shape-matrix-for-targeted-tests`'s `__tests__/types/reply_harvested_reads.test.js`.
+
+## Closed (2026-12-29)
+
+Merged into `rust-fails-two-of-the-reply-shape-tests`.
