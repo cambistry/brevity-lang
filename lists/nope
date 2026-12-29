@@ -65,6 +65,7 @@ a-class-calling-a-writer-in-its-body-is-not-said-to-write-while-constructing
 a-rebind-of-another-type-is-refused-everywhere
 a-function-bound-again-in-a-body-compiles
 an-overload-is-extended-only-before-it-s-referenced
+fix-rust-compiling-a-destructure-of-a-recursive-local-function-s-reply-never-ends
 fix-rust-tags-a-body-s-last-value-of-anything-holding-a-term-by-its-fields
 a-file-level-instance-made-by-a-function-types-its-calls-anything
 a-file-level-call-bind-read-in-arithmetic-is-untyped
