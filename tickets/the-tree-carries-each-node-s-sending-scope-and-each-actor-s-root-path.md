@@ -18,3 +18,40 @@ notes/function-value-arms-2026-12-23.md, notes/codegen-decides-nothing-2026-12-2
   it. The arm table names a row's actor but not that actor's root path. Decide it in the front end
   (on the actor, or in the table), and have the targets' routing (js `_callRooted(…, within)`,
   erlang `bv_rooted_at_`) read it.
+
+## Done
+
+1. **The sending scope is on the node,** `sendFrom` (src/fn_arms.js; not enumerable, as the
+   WeakMap held it: a copy made after the pass isn't one it reached), `''` for the actor's own
+   code. `sendFromOf` and `hasSendScope` read it in src/codegen/send_scopes.js, so codegen's reads
+   are in sight of the inventory. In the contract under a kind of its own, `'*'` (any node, as it's
+   on every statement and expression), printed by `printScope` (`__tests__/front/helpers.js`)
+   so no kind's line changes; the contract test's printer check uses it for a `'*'` field.
+   **A default taken** (not central design: the contract's own bookkeeping): the `'*'` entry.
+2. **`at` on each kind it's written on,** each contracted with its printer and a front case:
+   `FnRef` and `FnAddress` (a hidden overload as a value, a reference and given to a type's
+   construction), `closure_ref` (a `{{ }}` hole), and `FunctionDecl` (the function lifted for
+   either), beside `Function`'s.
+3. **A singleton's root path is the front end's:** `rootPath` on its actor (src/root_paths.js
+   `nameRootPaths`, run after flattening; `pathIn` and `classToken` moved there from
+   src/codegen/class_sites.js, which imports them). Erlang's `bv_rooted_pid_` rows read it, and
+   `singletonPaths` is gone. **A default taken, to confirm:** js's routing (`#_heldAt`, which
+   `_callRooted` walks) finds each held singleton by its address under its holder, not from the
+   root, so it reads the actor's `cellToken` (`':' + cellToken`, which `selfAddress` rebuilt in
+   codegen) and needs no root path. Contracted as `Actor.rootPath`, with its front case (none for a
+   singleton declared in an instance body).
+
+The allowlist (`__tests__/codegen/decides_nothing_allowlist.json`) lost the five places these
+moved out of codegen. `__tests__/syntax/mutation.test.js` gains an accepted equivalence: the new
+front cases shift seed 1's sample onto a mutant that deletes a clause head's type
+(`(a, b Integer)` beside `0 -> …`), which `lowerClauseList` gives the type the group's other heads
+share: the same tree, on `main` too.
+
+### Probed
+
+Generated code compared, `main` (fc8cef262) and the branch, js, erlang and rust: nested
+singletons with a function value handed out (`~outer:~inner`), a singleton in an instance body, a
+public one, a hidden overload as a reference and as an address, a hole, a lambda at the actor's
+level and in an `over`. Byte-identical on every target, the rooted rows (`bv_rooted_pid_(<<"~outer:~inner">>)`)
+and held keys (`":~inner"`) among them. Not probed beyond that: the wire is unchanged by
+construction, and the full suite runs every fixture.
