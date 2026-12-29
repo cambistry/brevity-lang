@@ -1,6 +1,8 @@
 ---
 created: 2026-12-19
 assigned: Chriss-Mac-mini
+after: fix-erlang-runs-the-statements-after-a-guard-before-it, fix-rust-compiling-a-destructure-of-a-recursive-local-function-s-reply-never-ends, fix-rust-tags-a-body-s-last-value-of-anything-holding-a-term-by-its-fields
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/retire-the-reply-shape-matrix-for-targeted-tests
 ---
 # Retire the reply-shape matrix for targeted tests
 
