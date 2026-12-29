@@ -17,13 +17,10 @@ every-message-carries-its-to
 read-json-into-a-declared-type
 a-live-text-s-fixed-parts-are-read-where-it-s-made
 a-live-attribute-s-text-is-joined-by-its-maker
-fix-an-element-read-of-a-list-of-anything-should-be-nullable
 a-list-of-anything-holds-no-null-element-at-the-door-and-through-as
-a-composed-value-through-an-if-or-an-element-read-is-refused-at-rest
 which-values-besides-a-list-compose-a-type
 the-empty-list-check-walks-the-values-at-rest-by-one-walk
 addresses-are-relative-to-self
-a-class-calling-a-writer-in-its-body-is-not-said-to-write-while-constructing
 a-lambda-whose-value-is-a-tuple-replies-one-value
 an-anything-param-given-a-private-instance-is-asked-on-the-wire
 extract-s-snapshot-pass-reads-cells-by-name
@@ -36,7 +33,6 @@ rust-reads-a-reply-s-form-off-its-node
 a-written-param-type-is-never-narrowed
 a-file-s-header-is-typed-before-the-typer-runs
 an-anything-tag-left-in-a-runtime-is-each-decided
-body-checks-miss-a-lambda-s-constructor-call-and-a-piped-head-s-method
 a-reply-held-whole-is-typed-by-what-its-source-says
 declared-marks-only-a-written-type-on-the-checks-binds
 revisit-a-rest-function-s-type-as-a-run-of-slots

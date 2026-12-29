@@ -41,3 +41,7 @@ D = (n Integer) -> *{
 - A `front` test of each refusal (notes/front-end-tests-2026-12-22.md).
 - For the third case: a call the typer can't type because its method doesn't exist reaches the
   method check's message, never `No type for this …`. Ask what else that path lets through.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-s-args-are-checked-in-only-some-places`.

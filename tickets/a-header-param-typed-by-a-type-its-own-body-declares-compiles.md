@@ -134,3 +134,13 @@ Step 5's refusal covers a public actor too: `use Svc = "./svc" as { … }` besid
 compiles today, and should be refused (`Svc = actor { … }` is refused). With that ticket, a request
 to `:Svc` is answered by the inner actor on js and relayed out to `./svc` on erlang. Refused, the
 two can't disagree.
+
+## Rechecked (2026-12-29, `main` 22b94877c)
+
+`main` still compiles every shape here: the body's own type (a file's, a class's, one deeper, a class
+declared in the body), a term declared again inside a class, and `use Box` beside `Box = …` or
+`@Box = …`. The decisions of 2026-12-19 stand, and steps 1 and 3 to 6 are the work.
+
+The branch is from 2026-12-19, before the tree restructure (170 commits behind). Kept to draw on: take
+what holds, its tests first, onto the front end as it stands. Kept out of group 1's merged tickets: it is a ticket's work by
+itself.

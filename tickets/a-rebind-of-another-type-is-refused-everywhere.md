@@ -163,3 +163,8 @@ The file-level List is one of the kinds step 2 of the last review asks for. Kept
 - The cause: the file's cell for `xs = [1]` is declared `List[Anything]` (the parser's
   `stateVarDecls`, and the typed tree's binding), wider than its value.
 - Expect: a file-level bind with no type written is typed by its value, a List by its element.
+
+## Closed (2026-12-29)
+
+Merged into `a-name-can-be-bound-to-something-else-after-it-s-bound`. Its branch `t/a-rebind-of-another-type-is-refused-everywhere` is kept until
+that ticket lands: don't delete it.

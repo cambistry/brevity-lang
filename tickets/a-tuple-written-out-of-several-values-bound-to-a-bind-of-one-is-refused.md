@@ -24,3 +24,7 @@ tuple written out.
 - A compile error, refused where the call's form is, by the value's count: one message for a call
   and a tuple written out, in `front`.
 - A bind typed as a Tuple's shape takes it whole, as it does a call's (unchanged), with a test.
+
+## Closed (2026-12-29)
+
+Merged into `a-place-for-one-value-takes-several-or-none`.

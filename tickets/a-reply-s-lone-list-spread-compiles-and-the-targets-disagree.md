@@ -24,3 +24,7 @@ spread of a name of a known type neither a Tuple nor dynamic, tagged by its type
 refused, that branch and `erlSlotTag` go.
 
 Tests: the compile error, beside `@c`'s.
+
+## Closed (2026-12-29)
+
+Merged into `a-place-for-one-value-takes-several-or-none`.

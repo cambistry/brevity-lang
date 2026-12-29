@@ -90,3 +90,8 @@ only (`sigPosRest && sigPos.length === 0 && sigNamed.length === 0`) and edits th
    With `apply = (n Integer) -> n`, `a Integer = apply(1)`, then `apply = (s Text) -> s`, the branch
    refuses the correct `apply(1)`. (The rebind itself should be refused: a function name is
    never bound again, 2026-12-19.)
+
+## Closed (2026-12-29)
+
+Merged into `a-call-s-args-are-checked-in-only-some-places`. Its branch `t/a-local-function-s-call-and-an-unbraced-lambda-s-call-aren-t-checked-against-their-params` is kept until
+that ticket lands: don't delete it.

@@ -175,3 +175,8 @@ Before readying again:
    `add(tx())` refused, positional and named (`both(k: …)` given a Text), a compile-error test of each.
 2. The check and the lowering take the reply's parts from one source, the typed tree's `ty`: no
    `callReturns(…).shapes` or `inferType` for this rule. Which names a callee takes, read once.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-s-args-are-checked-in-only-some-places`. Its branch `t/a-call-s-reply-as-an-instance-call-s-one-arg-is-checked-as-one-value-but-passed-on-as-the-args` is kept until
+that ticket lands: don't delete it.

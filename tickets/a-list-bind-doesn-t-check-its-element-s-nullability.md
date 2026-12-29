@@ -20,3 +20,7 @@ xs`, `(xs List)`, compiles.
 
 Expect: each refused, naming the element; `front` tests. Ask what else binds or writes a List (a
 cell, a write, a named reply, a term's field) and judge its element as the arg's check does.
+
+## Closed (2026-12-29)
+
+Merged into `a-value-that-doesn-t-fit-its-written-type-compiles`.

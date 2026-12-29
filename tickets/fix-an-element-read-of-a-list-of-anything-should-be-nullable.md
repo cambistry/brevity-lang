@@ -29,3 +29,7 @@ so a read that can miss on a `List[Anything]` is typed `Anything`, not `Anything
 Expect: `List.first`, `List.last`, `List.at`, `find` and `xs[k]` on a `List[Anything]` give
 `Anything?`: refused into `x Anything`, taken into `x Anything?`, through `as Anything` or `??`.
 `front` tests.
+
+## Closed (2026-12-29)
+
+Merged into `a-value-that-doesn-t-fit-its-written-type-compiles`.

@@ -98,3 +98,8 @@ a private function, a typed function bind, `k = mk()` twice, a group then `f = &
 3. At file level, a function bound again refused (`g = () -> 5`, `g = 6`), with a test; the
    comment's claim true.
 4. `checkLateNameBinds`'s comment back above it.
+
+## Closed (2026-12-29)
+
+Merged into `a-name-can-be-bound-to-something-else-after-it-s-bound`. Its branch `t/a-function-bound-again-in-a-body-compiles` is kept until
+that ticket lands: don't delete it.

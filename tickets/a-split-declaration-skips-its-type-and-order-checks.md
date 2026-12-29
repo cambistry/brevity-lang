@@ -394,3 +394,14 @@ assigned"; a body says "isn't assigned on every path".
 1. A subclass inherits every one of its parent's lines for a cell it doesn't assign, in order:
    `Kc` above replies `[2, 102]`, a runtime test every target.
 2. Optional: the file-level one-branch case gets the body's message.
+
+## Rechecked (2026-12-29, `main` 22b94877c)
+
+`main` still has none of it: a file's `x Integer` never assigned and read compiles, and so does
+`x Integer`, `x = "a"`. The decisions, the answered send-backs and the tests stand. The last send-back's
+step 1 is what the branch had left: a subclass inherits every one of its parent's lines for a cell it
+doesn't assign, in order (`Kc` replies `[2, 102]`).
+
+The branch is from 2026-12-18, before the tree restructure (181 commits behind). Kept to draw on: take what holds, its
+tests and rules first, onto the front end as it stands. Kept out of group 1's merged tickets: it is a
+ticket's work by itself.

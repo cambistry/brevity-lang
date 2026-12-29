@@ -32,3 +32,7 @@ Right today, settled by the user in that review (2026-12-26), kept as they are:
 
 Not part of this: the `if` of differing values (`x = if (c) 1 else "a"`), which is
 `which-values-besides-a-list-compose-a-type`.
+
+## Closed (2026-12-29)
+
+Merged into `a-value-that-doesn-t-fit-its-written-type-compiles`.

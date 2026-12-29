@@ -94,3 +94,8 @@ The lambda's type drops its optional group: notes/optional-params-2026-12-04.md 
    `(...xs) -> 1` for `(Integer) -> (Integer)`.
 2. Both shapes in the tests: compiled, and a runtime reply on every target.
 3. The `&h` forms fixed the same way, or filed and named.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-s-args-are-checked-in-only-some-places`. Its branch `t/a-lambda-passed-as-an-arg-is-not-checked-against-its-param` is kept until
+that ticket lands: don't delete it.

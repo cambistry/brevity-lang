@@ -26,3 +26,7 @@ calls.
 
 Expect: each case above a compile error naming the arg and both types, as a local call's is; a
 `front` test for each; the reply-shape report no row worse.
+
+## Closed (2026-12-29)
+
+Merged into `a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles`.

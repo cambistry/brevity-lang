@@ -36,3 +36,7 @@ look = (f () -> (Integer)) : Integer -> { return f() }
 
 compiles on every target on that ticket's branch (js and erlang reply 2): `checkReadOnlySlots` in
 src/effects.js catches only `scope.write`, and the new `writesCell` path passes it by.
+
+## Closed (2026-12-29)
+
+Merged into `a-write-through-a-lambda-or-a-class-body-isn-t-counted`.

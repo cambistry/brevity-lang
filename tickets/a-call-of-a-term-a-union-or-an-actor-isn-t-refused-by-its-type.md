@@ -35,3 +35,7 @@ two = () -> 2
   actor" as callable; `k()` on a class's instance has no meaning today).
 - A call's result, called, is named by its call: "'two()' is an Integer…", not "'this value'".
 - Compile-error tests for each, one source per case.
+
+## Closed (2026-12-29)
+
+Merged into `a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles`.

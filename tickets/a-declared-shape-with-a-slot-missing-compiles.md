@@ -24,3 +24,7 @@ hold.
 
 Expect: a return that leaves out a slot of its declared shape is a compile error naming the function
 and the slot, positional and named, every return path checked. A compile-error test for each.
+
+## Closed (2026-12-29)
+
+Merged into `a-value-that-doesn-t-fit-its-written-type-compiles`.

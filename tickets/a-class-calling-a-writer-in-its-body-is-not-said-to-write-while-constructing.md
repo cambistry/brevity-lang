@@ -38,3 +38,7 @@ Expect: `Class 'Box' writes (step!(…)) while constructing, so it must be named
   while constructing, as a cell set past it does; the same through a destructure of an `if` of such
   calls.
 - A `front` refusal test, and a runtime test of the `Box!` form on every target.
+
+## Closed (2026-12-29)
+
+Merged into `a-write-through-a-lambda-or-a-class-body-isn-t-counted`.

@@ -28,3 +28,7 @@ declared type (the class's cell, or the service document's settable field, `:inn
 Every slot is typed (notes/every-name-is-typed-2026-12-08.md).
 
 Other targets not probed.
+
+## Closed (2026-12-29)
+
+Merged into `a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles`.

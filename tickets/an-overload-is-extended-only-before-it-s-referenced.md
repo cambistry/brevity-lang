@@ -97,3 +97,8 @@ Both compile on `main` and the branch, wrongly.
    none: refused at file level, and in a body with the line.
 2. A nested class's references to the enclosing actor's overload counted.
 3. A compile-error test for each.
+
+## Closed (2026-12-29)
+
+Merged into `a-name-can-be-bound-to-something-else-after-it-s-bound`. Its branch `t/an-overload-is-extended-only-before-it-s-referenced` is kept until
+that ticket lands: don't delete it.

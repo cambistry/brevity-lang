@@ -12,3 +12,7 @@ check (`checkDeclaredReturns`, src/validate.js) judges only what `canJudgeEnc` t
 
 Expect: a declared `List[T]` or `Map[K, V]` reply is judged as a bind of that type is
 (src/assignable.js), with a front test of each.
+
+## Closed (2026-12-29)
+
+Merged into `a-value-that-doesn-t-fit-its-written-type-compiles`.

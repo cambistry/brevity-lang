@@ -75,3 +75,8 @@ js compile, `main` (a87d98fb) beside the branch; validation is shared.
 2. A pattern arg whose members are all its own kind or `Regex` passes the check: a test of
    `Text.contains(t, if (c) "a" else /b+/)`. Its run-time error on the Regex side, if not fixed
    here, filed (Exterminate) and named.
+
+## Closed (2026-12-29)
+
+Merged into `a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles`. Its branch `t/a-union-arg-to-a-builtin-s-typed-param-isn-t-refused` is kept until
+that ticket lands: don't delete it.
