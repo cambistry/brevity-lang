@@ -68,3 +68,26 @@ Expect: `ty: ':P'` on every target. The runtime case is
 
 - `fix-rust-compiling-a-destructure-of-a-recursive-local-function-s-reply-never-ends`
 - `fix-rust-tags-a-body-s-last-value-of-anything-holding-a-term-by-its-fields`
+
+## Blocked
+
+Waits on `fix-erlang-runs-the-statements-after-a-guard-before-it` landing (Chriss-Mac-mini's, in
+WIP). Its front-end fix (src/branch_order.js: whatever follows a guard is its `else`) is what makes
+part 1's `@span` end at run time: rust emits a lambda's binds before its guard, so `span(k - 1)`
+recurses without end. The drawn branch's rust-only answer to that (src/codegen/rust/handlers.js,
+the guards a lambda starts with before its binds) is not taken: it decides guard order in rust's
+codegen, a shared rule the front end now decides.
+
+Done, on `t/rust-fails-two-of-the-reply-shape-tests` (one `WIP:` commit):
+- Part 2: src/codegen/rust/handlers.js holds a tail value and reads its tag off it before its
+  wire form (the wire form drops a term's `__type`). `tailAnything` replies `ty: ':P'`. Tests in
+  `__tests__/types/term_value_replies.test.js`: one held as `Anything`, at a handler's tail, by
+  `return`, at a class's function's tail, at a lambda's; green on js, erlang and rust.
+- Part 1: src/codegen/rust/statements.js, from `t/a-recursive-local-function-replying-several-values`:
+  a local function that calls itself, or takes a rest, isn't inlined into a destructure. Rust
+  compiles `@span`. Its test, `__tests__/functions/recursion.test.js` (from that branch), fails on
+  erlang (timeout) and rust (no reply) until the guard fix lands.
+
+Next: once it lands, rebase onto `main`, run the recursion test on every target, probe (the
+self-review's shapes: a tail of `Anything` in a private function, a guard and a tail, a destructure
+of a recursive call in a class's function and a handler), the `### Probed` table, full suite, ready.
