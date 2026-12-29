@@ -31,10 +31,23 @@ the case: the callee may well have one.
 - A grant to a dependency whose document comes from its file is checked against that
   document as an inline one is, and goes as its address.
 - Extraction writes a ref param as its ref type (`*Text` / `&Text`).
-- A grant to a callee known only by value: not decided. Settle with the user whether it goes as
-  an address on the param's declared type (a function type carrying `*T`), or is refused. If refused, the
-  error says so ("'*c[…]': 'f' isn't a function known here, so its params aren't"), not that the
-  callee lacks a `*` param.
+- A grant to a callee known only by value (a param, a local or cell holding a function, one read from
+  a List) is refused (the user, 2026-12-29), with an error that says why and names the way to write
+  it: "'*n': 'f' is held as a value, so its params aren't known here: pass a function that makes the
+  call, '() -> { bump!(*n) }'". Not "'f' is no function here", and not that the callee lacks a `*`
+  param. Allowing it is `a-function-type-should-take-ref-params`.
 
-Done when the external-document case runs on js, erlang and rust, and the by-value case is
-decided and built or refused with its own error.
+```brevity
+a *Integer = 0
+bump! = (n *Integer) -> { n <- n + 1 }
+
+held! = (f Function, n *Integer) -> { f(*n) }     \ refused
+twice! = (f () => ()) -> {
+  f()
+  f()
+}
+@go! = () -> { twice!(() -> { bump!(*a) }) }      \ compiles: `a` ends at 2 (js)
+```
+
+Done when the external-document case runs on js, erlang and rust, and the by-value case is refused
+with its own error.
