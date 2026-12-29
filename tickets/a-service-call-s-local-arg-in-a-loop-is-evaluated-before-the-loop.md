@@ -37,3 +37,7 @@ Expect: a call's arg is evaluated where the call is written.
 1. The hoist found and fixed.
 2. A runtime test (dom: a service the page has) of the shape above, and the same shape on every
    target with a service it has.
+
+## Closed (2026-12-29)
+
+Merged into `in-the-page-a-call-isn-t-its-value`.

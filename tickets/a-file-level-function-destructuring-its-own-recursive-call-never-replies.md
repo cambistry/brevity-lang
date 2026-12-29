@@ -23,3 +23,8 @@ its stack at runtime. `main`. The local-function form is
 `a-recursive-local-function-replying-several-values`.
 
 Expect: `[1, 10]` on every target, tested.
+
+## Closed (2026-12-29)
+
+Fixed on `main` (6e6837d42): `fileSpan(4)` replies `[1, 10]` on js, erlang and rust, by ae2b71d6e (what follows a guard runs only past it). Not in the
+suite: its test is asked for in `each-target-decides-where-a-body-ends`.

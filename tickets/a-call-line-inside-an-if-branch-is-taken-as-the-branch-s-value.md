@@ -45,3 +45,7 @@ Done when: each shape runs on every target, with a runtime test (a service's wri
 nothing, a Map cell's `put!`, in a branch and a nested branch, not last), and
 `site/board/board.bv`'s workarounds (`take!`, `texts <- Map.put(…)`) may go back to the plain
 spelling.
+
+## Closed (2026-12-29)
+
+Merged into `each-target-decides-where-a-body-ends`.

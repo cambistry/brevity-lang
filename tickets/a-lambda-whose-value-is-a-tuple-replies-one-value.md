@@ -26,3 +26,7 @@ A tuple written as a lambda's value is its reply's slots, as `-> (k, b: 1)` is a
 
 - `f = () -> (5, 6)` then `x, y = f()` replies `11` on every target.
 - A `front` test of the lowered form; one runtime test per target.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-local-function-s-reply-is-lost-or-doesn-t-build`.

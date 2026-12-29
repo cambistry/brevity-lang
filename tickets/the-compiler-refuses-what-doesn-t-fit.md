@@ -10,7 +10,7 @@ Expect: each check reaches every place its rule covers, once, in the front end.
 
 ## Order
 
-All of it is the front end's, for every target, so there is no js, erlang or rust ticket. Its 23 bugs
+All of it is the front end's, for every target, so there is no js, erlang or rust ticket. Its 25 bugs
 were merged into these eight (2026-12-29), each clearing by itself.
 
 | Ticket | Bugs merged |
@@ -18,7 +18,7 @@ were merged into these eight (2026-12-29), each clearing by itself.
 | `a-value-that-doesn-t-fit-its-written-type-compiles` | 5 |
 | `a-place-for-one-value-takes-several-or-none` | 3 |
 | `a-call-s-args-are-checked-in-only-some-places` | 4 |
-| `a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles` | 4 |
+| `a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles` | 6 |
 | `a-write-through-a-lambda-or-a-class-body-isn-t-counted` | 2 |
 | `a-name-can-be-bound-to-something-else-after-it-s-bound` | 3 |
 | `a-split-declaration-skips-its-type-and-order-checks` | kept as it is |

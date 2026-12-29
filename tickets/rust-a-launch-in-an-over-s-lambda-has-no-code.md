@@ -20,3 +20,7 @@ Erlang runs it, rightly (`n` is 2 after); JS runs the lambda and drops the launc
 (`js-a-lambda-s-launch-of-an-own-silent-function-never-runs`).
 
 Expect: rust runs it as erlang does.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies`.

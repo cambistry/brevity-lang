@@ -33,3 +33,7 @@ Two defects:
 2. Problem: a closure's number and a lambda's share one space without one count. `'@0' names both a
    hole and a function` guards holes only.
    Expect: whatever is numbered, two arms never share a name.
+
+## Closed (2026-12-29)
+
+Merged into `two-function-values-share-an-address-or-have-none`.

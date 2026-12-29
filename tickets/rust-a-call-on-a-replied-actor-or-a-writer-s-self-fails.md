@@ -1,0 +1,55 @@
+---
+created: 2026-12-29
+---
+# Fix: rust: a lambda's call on a replied actor, and a writer's forwarded self, fail
+
+Problem: js and erlang are right for each.
+
+```brevity
+Box = () -> *{ @get = { return 2 } }
+@bare = (an Anything) -> { return an }
+@lambda = {
+  b = Box()
+  f = () -> {
+    w = @bare(b)
+    return w.get()                 \ goes out on the wire, to: 'box/1'; expect 2
+  }
+  return f()
+}
+
+n *Integer = 0
+@inc! = {
+  n <- n + 1
+  return self
+}
+@viaInc! = { return @inc!() }      \ an error; expect '#<:>', ty '*'
+```
+
+## Expect
+
+1. **A lambda's call on an address of this program's is run here,** as the same call in a handler's body
+   is, and its reply taken as its value: `w.get() + 1` is `3`, in a comparison and an interpolation too, with
+   positional and named args. Another's address still goes out.
+2. **A writer forwarding a reply that may be the actor itself** (`repliesSelf`, src/typing.js) replies the
+   actor.
+
+Tests: a runtime test of each on every target, 1's beside `functions/reply_untyped_names.test.js`'s "a call
+on an actor replied through anything reaches it".
+
+## Merged from
+
+- `rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire`
+- `rust-a-writer-forwarding-a-writer-s-self-errors`
+
+Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
+(6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Branches to draw on
+
+Kept for whoever works this (the user, 2026-12-29). They are from before the tree restructure, so likely to
+conflict: read them (`git diff main...origin/t/<slug>`) and take what holds, rather than rebasing. They are
+deleted when this ticket lands, not before.
+
+| Branch | Commit | Holds |
+|---|---|---|
+| `t/rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire` | `62e96342244a` | `__tests__/functions/reply_untyped_names.test.js`, `src/codegen/rust/expressions.js` |

@@ -43,3 +43,7 @@ Expect:
 - erlang and rust reply the held tuple's values: `re: [1, {k: 'a'}]` for both shapes.
 - Steps in `__tests__/core_types/tuple_wire_tag.test.js`, every target: the tail value, a lambda
   forwarding another's reply, and a class's function doing either.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-local-function-s-reply-is-lost-or-doesn-t-build`.

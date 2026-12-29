@@ -1004,3 +1004,6 @@ a-list-indexed-with-brackets-compiles-to-broken-code
 narrowing-anything-to-a-type-its-value-isn-t
 a-function-value-in-a-list-can-t-be-typed-or-called
 the-board-s-watch-reads-a-file-git-is-replacing
+a-recursive-local-function-replying-several-values
+a-file-level-function-destructuring-its-own-recursive-call-never-replies
+erlang-a-local-lambda-calling-itself-hangs

@@ -22,3 +22,7 @@ n *Integer = 0
 actor.
 
 Expect: rust replies as js and erlang do.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails`.

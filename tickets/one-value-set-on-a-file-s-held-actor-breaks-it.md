@@ -29,3 +29,7 @@ Several values on the same actor (`b <- 7, label: "x"`) reach its `set` on js an
 one-value set is written as a cell's, over the actor the name holds, where it should be sent.
 Whether a set is a write or a send is the front end's to say
 (notes/codegen-decides-nothing-2026-12-22.md).
+
+## Closed (2026-12-29)
+
+Merged into `a-set-on-a-held-actor-or-an-outer-cell-is-lost`.

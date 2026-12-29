@@ -33,3 +33,7 @@ Not probed: rust; an overload of the class's own functions; one in a handler's b
 
 - Find the fault (the host's `fault` hook holds it, classes.js `catch (err)`), fix it on js.
 - A runtime test on every target: the class's own op, and one that calls through `h`.
+
+## Closed (2026-12-29)
+
+Merged into `a-class-can-t-use-the-file-s-function-as-a-value`.

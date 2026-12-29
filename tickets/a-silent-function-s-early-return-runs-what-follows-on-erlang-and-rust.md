@@ -32,3 +32,7 @@ Expect: on every target the `return` ends the call: no reply, and `count` replie
 early exit is decided is the front end's (notes/codegen-decides-nothing-2026-12-22.md): check how a
 replying function's guard is lowered and lower the silent one's the same way, rather than patching
 each target.
+
+## Closed (2026-12-29)
+
+Merged into `each-target-decides-where-a-body-ends`.

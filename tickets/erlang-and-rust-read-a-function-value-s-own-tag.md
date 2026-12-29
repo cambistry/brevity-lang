@@ -18,3 +18,7 @@ address, a rooted instance's by its class's row; the `fn` kind emitted so, as js
 shapes in `a-function-value-in-a-slot-declared-wider-goes-out-untagged` reply
 `ty: ['%f', { re: ['Integer'], writes: false }]` on every target, with a runtime test beside
 `__tests__/cam/instance_function_values.test.js`.
+
+## Closed (2026-12-29)
+
+Merged into `erlang-doesn-t-read-a-function-value-s-own-type`, `rust-doesn-t-read-a-function-value-s-own-type`.

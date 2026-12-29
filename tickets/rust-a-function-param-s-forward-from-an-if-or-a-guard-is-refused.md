@@ -21,3 +21,7 @@ js and erlang reply `re: [1, { k: 1 }], ty: ['Integer', { k: 'Integer' }]` to ea
 the file at codegen: `An if block can't hold a Return statement`.
 
 Expect: the same reply on rust, with a runtime test on every target.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies`.

@@ -50,3 +50,7 @@ Problem: `direct("b: 1")` replies `-1` on js and erlang, with `: Text` written o
 (2026-12-29).
 
 Expect: `1` and `true` on every target.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch`.

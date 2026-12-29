@@ -43,3 +43,7 @@ but for rust's message:
 | a class's own held actor: `C = () -> *{ b = Store(0); @s! = { b <- 7, label: "x" } }` | right | right | compile error |
 | a file's `b = Store(0)`, set from a class: `C = () -> *{ @s! = { b <- 7, label: "x" } }` | `ex: { go!: 'error' }` | generated code doesn't compile: `variable 'B' is unbound` | compile error |
 | a local typed `Actor`: `s = Store(0); b Actor = s; b <- 7, label: "x"` | `ex: { go!: 'error' }` | the same | compile error |
+
+## Closed (2026-12-29)
+
+Merged into `a-set-on-a-held-actor-or-an-outer-cell-is-lost`.

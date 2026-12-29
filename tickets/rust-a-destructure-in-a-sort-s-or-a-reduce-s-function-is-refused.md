@@ -38,3 +38,7 @@ and an untyped or a positional destructure.
 
 Expect: the destructure's values on every target, in a shared test beside
 `__tests__/destructure/in_a_list_function_s_lambda.test.js`.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies`.

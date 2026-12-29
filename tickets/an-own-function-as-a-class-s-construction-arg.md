@@ -58,3 +58,7 @@ Expect: `g()` in the class reaches the builder's function on every target.
 Decide: what the instance's param holds (the address, resolved against the builder), so it does.
 
 Tests: the two cases above on every target.
+
+## Closed (2026-12-29)
+
+Merged into `a-class-can-t-use-the-file-s-function-as-a-value`.

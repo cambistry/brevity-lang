@@ -22,3 +22,7 @@ the runtime reads the lambda's address as Text.
 Expect: a value in a slot of `Anything` keeps the tag the compiler knows for it, as through an
 `Anything` param (`values_describe_themselves.test.js`). Likely the lowered tree's slot tags
 (`the-lowered-tree-carries-each-slot-s-wire-tag`), not a per-target patch.
+
+## Closed (2026-12-29)
+
+Merged into `a-dynamic-value-is-read-by-its-slot-s-type`.

@@ -19,3 +19,7 @@ body.append!(div(id: "a"))
 (`body.append!(<div class="card">hello</div>)`, `__tests__/html/attributes.dom.test.js`) works.
 
 Expect: the call form appends as the bound one does, with a dom test beside the XML form's.
+
+## Closed (2026-12-29)
+
+Merged into `in-the-page-a-call-isn-t-its-value`.

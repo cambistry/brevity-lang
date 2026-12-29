@@ -22,3 +22,7 @@ Problem:
 ## Expect
 
 `@idx` replies `5` on js, erlang and rust, with a runtime test beside the subscript tests.
+
+## Closed (2026-12-29)
+
+Merged into `two-function-values-share-an-address-or-have-none`.

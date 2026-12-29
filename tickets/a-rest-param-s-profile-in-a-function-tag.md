@@ -25,3 +25,8 @@ say it is not decided.
 
 - Decide how a signature form says "the args past these, any number" (`notes/opre-tagged-forms-2026-11-24.md`).
 - The tag, the typer's function type and a service document carry it.
+
+## Rechecked (2026-12-29, `main` 6e6837d42)
+
+`main` the same on every target. How a signature says "the args past these, any number" is not decided, so
+it's kept out of its group's merged tickets for them not to wait on it.

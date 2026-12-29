@@ -29,3 +29,7 @@ through a handler's `pass(x Anything)`, which works.
 - `anyActor` replies `2` on every target: the instance asked where it lives, not on the wire.
 - The same through a lambda's `Anything` param and a class's function's.
 - A runtime test on every target.
+
+## Closed (2026-12-29)
+
+Merged into `a-held-actor-isn-t-asked-for-the-type-wanted`.

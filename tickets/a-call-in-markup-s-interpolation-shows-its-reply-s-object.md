@@ -25,3 +25,7 @@ body.append!(<p id="r">#{g("a")} #{g("z")} #{h("a")} #{x}</p>)
 ```
 
 Expect: a call in markup's `#{…}` shows its one value, guarded and plain alike, with a dom test.
+
+## Closed (2026-12-29)
+
+Merged into `in-the-page-a-call-isn-t-its-value`.

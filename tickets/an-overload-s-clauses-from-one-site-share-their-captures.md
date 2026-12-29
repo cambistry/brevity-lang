@@ -51,3 +51,7 @@ Next, once it lands: rebase on `main`; the bind's stores become one construction
 value's address), and the clauses' cell reads read the construction the call's address names, as a
 lambda's captures do. The test is the step in the ticket's Expect, in
 `__tests__/functions/closures_per_construction.test.js`.
+
+## Closed (2026-12-29)
+
+Merged into `two-function-values-share-an-address-or-have-none`.

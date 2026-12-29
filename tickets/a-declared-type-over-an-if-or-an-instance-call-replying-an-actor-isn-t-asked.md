@@ -34,3 +34,7 @@ rm = () : Text -> {
 Expect: both reply `"one"` on every target, the actor asked (`$as`) wherever a value replying one
 stands under a declared type of another kind: an `if`'s branch, an instance's or another actor's
 call. A runtime test beside `keywords/self_as.test.js`'s `valueTyped` steps.
+
+## Closed (2026-12-29)
+
+Merged into `a-held-actor-isn-t-asked-for-the-type-wanted`.

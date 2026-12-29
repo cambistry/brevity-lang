@@ -29,3 +29,7 @@ the block's own process (a class block's functions run in a context, `bv_ctx_sel
 a lambda local is called in a block.
 
 Met in the self-review of `the-call-predicates-over-to-are-shared-by-every-target`.
+
+## Closed (2026-12-29)
+
+Merged into `erlang-a-call-on-or-in-an-instance-fails-in-three-places`.

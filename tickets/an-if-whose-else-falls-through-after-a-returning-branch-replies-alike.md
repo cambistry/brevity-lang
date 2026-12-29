@@ -16,3 +16,7 @@ statement").
 
 Expect: falling through the `else`, the body ends on a statement: it replies `()`, as past a lone
 `if` (notes/a-silent-tail-2026-12-28.md, 8), decided in the front end.
+
+## Closed (2026-12-29)
+
+Merged into `each-target-decides-where-a-body-ends`.

@@ -27,3 +27,7 @@ replying one isn't.
 
 Expect: the instance a class's function replies can be called on every target, in a runtime test
 beside `__tests__/self/class_inherited.test.js` (a class's own and an inherited function).
+
+## Closed (2026-12-29)
+
+Merged into `erlang-a-call-on-or-in-an-instance-fails-in-three-places`.

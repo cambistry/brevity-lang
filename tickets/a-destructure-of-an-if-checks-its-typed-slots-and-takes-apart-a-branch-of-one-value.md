@@ -46,3 +46,7 @@ one = () -> { return 9 }
 - `x Text, y Integer = if (…) pair() else other()` refused at compile, as the call's form is,
   each branch's slot checked.
 - A `front` test of each refusal and of the branch's form; a runtime test on every target.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch`.

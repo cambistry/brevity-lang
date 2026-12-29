@@ -25,3 +25,8 @@ Outer = (k Integer) -> *{
 - `n2` replies 41 on every target, a runtime test. Check against
   `an-inner-actor-names-the-actor-around-it-by-its-root-path` (in Review): the inner instance's
   address as replied out of `Outer`'s instance.
+
+## Rechecked (2026-12-29, `main` 6e6837d42)
+
+`main`: js an error, rust `0`, erlang `41`, right. The one bug of its group that is js's and rust's and not
+erlang's, so it's kept as it is.

@@ -47,7 +47,7 @@ Open, the user's: a named value in a spread that the callee has no param for (`o
 replying `1, k: 2`). `main` refuses it, and this ticket leaves that as it is. On 2026-12-19 a
 *forwarded* reply's was to be dropped; notes/several-values-take-the-spread-2026-12-28.md has since
 made the spread written, and says nothing of it. Same question:
-`a-forwarded-reply-s-named-value-into-a-remote-service-s-call-isn-t-dropped`.
+`a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles`, for a service's.
 
 ## Merged from
 

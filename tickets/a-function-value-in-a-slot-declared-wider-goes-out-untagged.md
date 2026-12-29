@@ -65,3 +65,7 @@ b = Box()
 
 Expect: each is the value's own tag (notes/every-name-is-typed-2026-12-08.md), args as well as
 replies.
+
+## Closed (2026-12-29)
+
+Merged into `a-dynamic-value-is-read-by-its-slot-s-type`, `erlang-doesn-t-read-a-function-value-s-own-type`, `rust-doesn-t-read-a-function-value-s-own-type`.

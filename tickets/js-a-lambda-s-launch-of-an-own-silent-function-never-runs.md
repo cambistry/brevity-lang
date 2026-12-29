@@ -59,3 +59,7 @@ note. = (k Integer) -> { n <- n + k }
 The lambda's body parses as an `ImplicitReturn` of the call of `note.` (`elidedDot: true`), not a
 launch, and src/codegen/javascript/classes.js writes a body with nothing in it. Once it runs,
 `site/board/board.bv`'s readers may fire in an `over` again.
+
+## Closed (2026-12-29)
+
+Merged into `each-target-decides-where-a-body-ends`.

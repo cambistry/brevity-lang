@@ -22,3 +22,7 @@ one = (n Integer) -> n
 
 Expect: each slot tagged by the function's signature, `["%f", { args: ['Integer'], re: ['Integer'], writes: false }]`,
 on every target, with a runtime test on each.
+
+## Closed (2026-12-29)
+
+Merged into `erlang-doesn-t-read-a-function-value-s-own-type`, `rust-doesn-t-read-a-function-value-s-own-type`.

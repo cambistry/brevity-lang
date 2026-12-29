@@ -1,6 +1,5 @@
 ---
 created: 2026-12-20
-after: a-request-to-an-instance-s-function-value-runs-the-file-s-lambda
 ---
 # Fix: a lambda an instance hands out of the file goes out unrooted
 
@@ -60,3 +59,7 @@ Found so far (js): an instance's outgoing request goes up through `#out` to the 
 Next, once that ticket lands: root the args on each target (js `#out`; erlang and rust where a
 child's request goes out), then the opre test in the ticket (`re: 9` on every target, `k` and
 `w!`), the probe and readying. No code on `t/a-lambda-an-instance-hands-out-of-the-file-goes-out-unrooted` yet.
+
+## Closed (2026-12-29)
+
+Merged into `a-function-an-actor-in-the-file-hands-out-can-t-be-called-back`.

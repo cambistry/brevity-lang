@@ -60,3 +60,8 @@ Done on `t/a-request-to-an-instance-s-function-value-runs-the-file-s-lambda` (WI
   rust. The shipped test passes on js; browser not run since.
 
 Next: the rebase, the full run, the review probe and `### Probed` table, readying.
+
+## Closed (2026-12-29)
+
+Merged into `a-function-an-actor-in-the-file-hands-out-can-t-be-called-back`. Its branch `t/a-request-to-an-instance-s-function-value-runs-the-file-s-lambda` is kept until
+that ticket lands: don't delete it.

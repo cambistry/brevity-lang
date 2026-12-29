@@ -47,3 +47,7 @@ answered (`bv_fn_op_`, `bv_rooted_send_`). Bears on
 `the-tree-carries-each-node-s-sending-scope-and-each-actor-s-root-path`.
 
 Expect: each replies `5` on erlang too, as on rust.
+
+## Closed (2026-12-29)
+
+Merged into `erlang-doesn-t-read-a-function-value-s-own-type`.

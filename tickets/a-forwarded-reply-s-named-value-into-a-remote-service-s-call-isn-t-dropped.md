@@ -24,3 +24,7 @@ two = () -> (1, k: 2)
 - Find: probe it over opre: what `Svc.h` receives and replies, on every target.
 - Expect: if `k` reaches `h` and errors or is refused there, it's dropped where the callee's params
   are known (the dependency's types), as for an own function. Runtime test over opre.
+
+## Closed (2026-12-29)
+
+Merged into `a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles`.

@@ -35,3 +35,7 @@ target read that.
 
 Works today: given a local lambda instead (`add = (x Integer, i Integer) -> x + i`, `ov(&add)`), all
 three reply `[3, 4]` on the branch.
+
+## Closed (2026-12-29)
+
+Merged into `a-class-can-t-use-the-file-s-function-as-a-value`.

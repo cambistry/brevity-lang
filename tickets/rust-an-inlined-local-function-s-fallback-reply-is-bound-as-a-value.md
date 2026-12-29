@@ -28,3 +28,7 @@ Found probing `a-closure-construction-is-one-node`.
 
 - The inlined call's reply converted to the bind's type, as the direct bind's is.
 - A runtime test on every target.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-local-function-s-reply-is-lost-or-doesn-t-build`.

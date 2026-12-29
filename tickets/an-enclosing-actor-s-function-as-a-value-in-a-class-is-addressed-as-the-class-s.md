@@ -38,3 +38,7 @@ Expect: `double` is the file's, and `B` has none, so its address as a value is t
 file's function.
 
 Tests: each op on every target, replying `#<:~double>` and `8`.
+
+## Closed (2026-12-29)
+
+Merged into `a-class-can-t-use-the-file-s-function-as-a-value`.

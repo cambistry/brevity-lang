@@ -23,3 +23,7 @@ g5 = () -> 5
 `[[{f: "#<:~g5>"}], "f"]`.
 
 Expect: 5, on every target, tested through opre as `__tests__/opre/callback`.
+
+## Closed (2026-12-29)
+
+Merged into `a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles`.

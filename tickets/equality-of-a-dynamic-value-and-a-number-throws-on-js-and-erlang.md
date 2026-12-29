@@ -31,3 +31,7 @@ comparison an `==` makes (numeric, or by value) is the front end's to decide fro
 types (notes/codegen-decides-nothing-2026-12-22.md): one operand dynamic (an `Anything`, a union, an
 optional) compares by value, and each target reads that off the node, rather than each choosing by
 its operands (JS's `_bv_num_op`, Erlang's float compare).
+
+## Closed (2026-12-29)
+
+Merged into `a-dynamic-value-is-read-by-its-slot-s-type`.

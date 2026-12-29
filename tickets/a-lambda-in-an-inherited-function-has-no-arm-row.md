@@ -34,3 +34,7 @@ Expect: it compiles on every target; `go` replies `"box"`.
 2. A runtime test on every target: `go` replies `"box"`, and the same with `class(n + 1)` in the
    lambda replies `"sub"` (`__tests__/self/class_inherited.test.js` holds the other `class(…)`
    places).
+
+## Closed (2026-12-29)
+
+Merged into `two-function-values-share-an-address-or-have-none`.

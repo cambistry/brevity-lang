@@ -24,3 +24,9 @@ A file-level function recursing the same way replies on erlang
 (`__tests__/functions/forwarded_reply.test.js`).
 
 Expect: erlang replies `3` too, and the actor goes on answering.
+
+## Closed (2026-12-29)
+
+Fixed on `main` (6e6837d42): `recur(2)` replies `3` on js, erlang and rust, and the actor goes on answering, by ae2b71d6e (what follows a
+guard runs only past it). Not in the suite: its test is asked for in
+`each-target-decides-where-a-body-ends`.

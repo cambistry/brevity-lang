@@ -40,3 +40,7 @@ helper = (n Integer) -> n + 1
 
 Expect: each of `In`'s calls, reads and writes out answers on erlang as on js, with a runtime test
 of them on every target.
+
+## Closed (2026-12-29)
+
+Merged into `erlang-a-call-on-or-in-an-instance-fails-in-three-places`.

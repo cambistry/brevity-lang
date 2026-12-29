@@ -35,3 +35,7 @@ term, a nullable). A write the rule doesn't allow is a compile error where it's 
 
 Its test: `__tests__/classes/outer_writes.test.js`, a step writing
 `either` from `W` and reading it back (`re: 'a', ty: 'Text'`), on every target.
+
+## Closed (2026-12-29)
+
+Merged into `a-set-on-a-held-actor-or-an-outer-cell-is-lost`.

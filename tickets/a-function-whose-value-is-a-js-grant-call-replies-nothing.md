@@ -33,3 +33,7 @@ BvObject.pack(await this.#_read(_bv_ans, …, "JS", …))    // (x Text) : Text 
 ```
 
 So it's under `a-call-used-as-a-value-is-its-one-value`: a call arriving as something other than its value.
+
+## Closed (2026-12-29)
+
+Merged into `in-the-page-a-call-isn-t-its-value`.

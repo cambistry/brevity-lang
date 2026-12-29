@@ -18,3 +18,7 @@ Problem: rust refuses this in codegen:
 Expect: it compiles, as on js and erlang. An `over` standing as a statement (`unused`,
 src/validate.js) runs its function for its effects; a bare `return` in it ends that element's run
 (`continue`).
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies`.

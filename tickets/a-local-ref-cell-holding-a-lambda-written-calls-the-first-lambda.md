@@ -59,3 +59,10 @@ capture tests above fail, as A predicts.
 
 **Next:** on A, update the note's row and the capture tests' addresses, probe a file cell written
 twice in one handler, ready. On B or C, rework `send_scopes.js` from there.
+
+## Rechecked (2026-12-29, `main` 6e6837d42)
+
+`main` refuses it on every target, by an internal error: "a function value with no row in the arm table
+(:localRef:k)"; written twice, the same. It no longer calls the first lambda. The question above, what
+address a written lambda has, is still open, so it's kept out of its group's merged tickets for them not to
+wait on it. The branch's option A stands as the leaning.

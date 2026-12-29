@@ -22,3 +22,7 @@ Expect: each is asked when the value is an actor at run time, else checked, on e
 - Each target's 'either' reaches the value whatever holds it: rust through `genRustExpr` (a cell's
   `self.refs`/`self.state`), and an in-process instance (`bv_inst_ref`) as well as an address.
 - A runtime test on every target for each, in `__tests__/types/held_actor_as.test.js`.
+
+## Closed (2026-12-29)
+
+Merged into `a-held-actor-isn-t-asked-for-the-type-wanted`.

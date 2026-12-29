@@ -36,3 +36,7 @@ Expect:
   the descriptor or the param's type the runtimes are sent says it, and no matcher decides it
   alone.
 - Runtime tests on js, erlang and rust; a `front` test of the descriptor.
+
+## Closed (2026-12-29)
+
+Merged into `a-dynamic-value-is-read-by-its-slot-s-type`.

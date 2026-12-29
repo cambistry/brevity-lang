@@ -35,3 +35,7 @@ Expect: not decided.
 Decide:
 - Whether a handed-out private function answers a caller outside the file, and whether only once
   it's been handed to that caller (a grant), as a cell's address is (`src/entry_grants.js`).
+
+## Closed (2026-12-29)
+
+Merged into `a-function-an-actor-in-the-file-hands-out-can-t-be-called-back`.

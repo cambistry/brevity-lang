@@ -16,3 +16,7 @@ it.
 
 Expect: it compiles on every target. A silent function replies nothing on every path: its bare
 `return` ends the call.
+
+## Closed (2026-12-29)
+
+Merged into `each-target-decides-where-a-body-ends`.

@@ -26,3 +26,7 @@ erlang reply `ex: { inClass!: error }`, rust `re: 0`.
 
 Expect: `inClass!` replies `7` on every target. It needs both branches: once both land, run it, fix
 what fails, and add it to `__tests__/functions/body_cell_written_by_a_passed_function.test.js`.
+
+## Closed (2026-12-29)
+
+Merged into `a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places`.

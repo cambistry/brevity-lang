@@ -88,3 +88,9 @@ right.
 1. erlang: each bind before the guard after it (as rust does, or by statement index as a handler's
    `hasLeadingGuard` path).
 2. The guard–bind–guard shape, recursive and not, in `recursion.test.js`, every target.
+
+## Closed (2026-12-29)
+
+Fixed on `main` (6e6837d42): `several(4)` replies `[1, 10]` on js, erlang and rust, a bound recursive call past a guard `24`, and the
+send-back's guard, bind, guard shape `0`, `100`, `4`. Landed as ae2b71d6e (what follows a guard runs only past
+it) and 6e6837d42 (rust), tested in `__tests__/functions/recursion.test.js` and `guard_order.test.js`.

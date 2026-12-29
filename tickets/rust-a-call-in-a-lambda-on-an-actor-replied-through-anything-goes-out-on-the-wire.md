@@ -89,3 +89,8 @@ the value (a comparison, interpolation) likely fails the same way.
 1. The in-process call's result unwrapped to the call's value in the expression form:
    `w.get() + 1` replies `3` on rust.
 2. The operand and named-arg shapes in the test, a runtime test every target.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails`. Its branch `t/rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire` is kept until
+that ticket lands: don't delete it.

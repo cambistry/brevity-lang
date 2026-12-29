@@ -9,6 +9,8 @@ FunctionCallExpr".
 ```brevity
 use E = "./e" as { echo (Text) -> (Text) }
 @service = (k Integer) -> E.echo(k)                 \ and E.echo(5)
+@byName = () -> E.echo(t: "a")                      \ unhandled there: its param is positional
+@extra = () -> E.echo("a", k: 2)                    \ k is sent on; an own function's call is refused
 
 @builtin = (v Text | Integer) -> Text.size(v)       \ and an `if`'s or a call's Text | Integer
 
@@ -28,7 +30,10 @@ two = () -> 2
 
 1. **A service call's args are judged by its document,** from `options.remotes` or a coercion, naming
    the arg and both types. The check exists (`validateRemoteCall`, `validateLoweredCall`,
-   `matchRemoteSigs`, src/validate.js): find why it isn't reached, or judges nothing.
+   `matchRemoteSigs`, src/validate.js): find why it isn't reached, or judges nothing. A named arg it has no
+   param for (`@byName`, `@extra`, `S.f(f: &g5)`, `S.h(...two())`) is refused as an own function's is, unless the
+   question of a spread's extra named value (`a-call-s-args-are-checked-in-only-some-places`, Open) is decided the
+   other way, for both alike.
 2. **A builtin's typed param refuses a union with a member it doesn't take:** "'Text.size' takes a Text,
    got Text | Integer" (`checkTextArgsAndOperands`, src/validate.js). An arg is judged by its `as` where
    it has one: `Text.size(v as Text)` compiles and replies. A pattern slot takes Text and Regex both:
@@ -51,6 +56,8 @@ as it has no meaning today.
 - `a-union-arg-to-a-builtin-s-typed-param-isn-t-refused`
 - `a-field-set-s-value-is-not-checked-against-the-field-s-type`
 - `a-call-of-a-term-a-union-or-an-actor-isn-t-refused-by-its-type`
+- `a-forwarded-reply-s-named-value-into-a-remote-service-s-call-isn-t-dropped`
+- `a-function-value-given-by-name-to-another-file-actor-errors`
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (22b94877c, 2026-12-29).

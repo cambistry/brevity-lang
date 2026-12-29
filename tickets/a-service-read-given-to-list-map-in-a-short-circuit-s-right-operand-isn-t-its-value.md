@@ -45,3 +45,7 @@ erlang `ex: error`; js and rust `true`.
 
 Decide (the user's call, reviewing the parent): whether rust's `WAITED_REPLY` (a regex over
 generated code) stays, or the read is known from the tree.
+
+## Closed (2026-12-29)
+
+Merged into `a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch`.

@@ -80,3 +80,8 @@ BigInt slot takes the Value with no `bv_to_bigint`). The same on `main`; js and 
 1. The general path: a `??` value landing in an inlined lambda's typed slot, whether the
    lambda's whole value, a typed bind, or a nullable param's default.
 2. The four shapes above in the test, every target.
+
+## Closed (2026-12-29)
+
+Merged into `rust-a-local-function-s-reply-is-lost-or-doesn-t-build`. Its branch `t/rust-a-list-element-or-a-default-in-a-lambda-doesn-t-build` is kept until
+that ticket lands: don't delete it.

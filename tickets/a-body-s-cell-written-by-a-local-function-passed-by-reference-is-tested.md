@@ -28,3 +28,7 @@ here still fails on erlang: `g! = () -> { m <- 1 }; fire!(&g!)` and the same wit
 error` (js and rust reply 1 and 12, rightly). The handler passes an Erlang `fun` (`G__w__1 = fun()
 -> put(ref_m, 1) end`) in a `{bv_arg, …}` to `self_send(<<"~fire!">>…)`, which fails at runtime.
 This needs an erlang codegen fix, not only a test.
+
+## Closed (2026-12-29)
+
+Merged into `a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places`.
