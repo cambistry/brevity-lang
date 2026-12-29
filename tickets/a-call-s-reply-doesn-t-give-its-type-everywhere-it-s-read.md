@@ -67,8 +67,11 @@ On `t/every-name-and-call-has-its-type` (the parent's branch), commit "A call's 
 1. A file-level bind of a call to a function, not a type (`fb = mk()`, `r = sq(1)`), declared its cell
    `Anything` as if written (src/parser.js, the `typeFromCallee` settle). Its type is unknown there, as a
    bind of no call's is, so the typer takes it from the value (`typeUnknown`). This fixes 1 and 2 at once.
-   `fieldsOf` (src/call_types.js) gives forward fields for a lone `Anything` too; `@fileNamed`
-   (`__tests__/types/value_types.test.js`) spreads its named reply (`...fb.get()`), as a local's must.
+   `@fileNamed` (`__tests__/types/value_types.test.js`) spreads its named reply (`...fb.get()`), as a
+   local's must. `fieldsOf`'s exclusion of a lone `Anything` (src/call_types.js) stays, against Expect 1:
+   it isn't the gap's. A reply forwarded whole whose type is `Anything` keeps the tag it came with (`:P`,
+   a term's); given forward fields, rust tags it again by its value's shape (`{ k: 'Integer' }`), red in
+   `__tests__/types/reply_rendering.test.js` and `term_value_replies.test.js`.
 2. 3: a remote parent's published param stub (src/singleton_classes.js `addRemoteParents`) replied no type;
    it replies its field's.
 3. 4: `fnReply` (src/typing.js) gives a silent function's reply, nothing, while it's walked, so a call of
