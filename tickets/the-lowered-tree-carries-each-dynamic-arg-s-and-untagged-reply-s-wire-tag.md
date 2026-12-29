@@ -505,24 +505,65 @@ Hold the ticket to that: anything else found is filed, not fixed here.
 
 Not checked in this review: the deferred path, overloaded functions, a call to another file.
 
-## Blocked
+## Answered (2026-12-29, fourth)
 
-**Waits on `several-values-take-the-spread-and-the-pipe-spreads-a-tuple` landing** (in WIP on
-christohersmbp3). The fourth send-back's step 1 asks that a lambda whose value is one call replying
-several values forward that call's whole reply, however it's written (`-> f(b)`, `{ f(b) }`,
-`{ return f(b) }`). notes/several-values-take-the-spread-2026-12-28.md settles the forward: several
-values are placed only by `...`, and standing alone they're an error, never an implicit forward
-(`return two()` refused, `return ...two()` the forward). The spread ticket builds that rule.
+Rebased onto `main` 65bd5e8d3, the spread ticket landed (the branch squashed to one commit for it).
+Its conflicts, each keeping both sides: erlang's guard replies (`makeErlDispatchRet`) take `main`'s
+hoisted named pairs and its positional-and-named branch, tagged from the tree as the branch tags
+every reply; `erlEachCall` takes the List function's node, its `eachTags` and `main`'s `unused`;
+js's forward tag (`forwardTag`) is left out where it's null, as `main` leaves the empty reply's;
+`ownForward`'s function-value case is `main`'s, the spread rule's. `OverExpr`'s `unused` and
+`eachTags` are one contract entry and one printer line.
 
-**So step 1, once it lands:** each form written with the spread (`-> ...f(b)`, `{ ...f(b) }`,
-`{ return ...f(b) }`; inline or bound to a name; an own call, an instance's, a function value's)
-lowered to the one forwarded reply, the same tree whatever the form. The bare forms of several
-values are refused by the spread ticket's rule. The three rust regressions in 1 become the spread
-forms' rows, and the third rework's rule (a lambda given as an arg forwards `{ return f(b) }`
-implicitly) goes.
+1. **A lambda forwarding a call's several values by `...`,** however it's written (`-> ...f(b)`,
+   `{ ...f(b) }`, `{ return ...f(b) }`; inline or bound to a name; an own call, an instance's, a
+   function value's), lowers to one tree: the call bound (`asraw_r`) and its spread replied. The
+   bare forms are the spread ticket's refusal ("gives several values, standing alone as the reply").
+   Two gaps closed on the way:
+   - **A lambda bound to a name and given by `&l` to a call** (`run(&l, 3)`, `run(f: &l, …)`,
+     `r.run(&l, 3)`) was taken for a function in a List function's slot, which gives one value
+     (src/as_check.js `lowerList`): its forward wasn't lowered, and erlang and rust refused it. A
+     `&name` given as a call's arg goes to a function param, and stays a function of its own;
+     `List.map(xs, &l)` still gives one value each.
+   - **Rust, a local lambda given a function and forwarding its call** (`m = (g …) -> { return ...g(3) }`,
+     `m(&st)`, `m(&l)`, `m((b Integer) -> { return ...st(b) })`) replied `re: []`: the inliner read
+     one value of the call, and inlined only a lambda whose value is one expression. A Tuple bind of
+     an own function's call holds its whole reply; a lambda of statements is called through its
+     value (src/codegen/rust/statements.js, `isActorFnCall`, `wholeFnValueReply`).
+   The third rework's implicit forward (`{ return f(b) }` given as an arg) is gone with the spread
+   rule: written so, it's refused.
+2. **Tests,** on every target: `__tests__/functions/forwarded_reply.test.js`, "a lambda forwarding a
+   call's several values by '...'" (each form above, held as `Anything` through `as`, given by
+   name, to an instance, to a local lambda, and to a map), and the branch's earlier forwards there
+   spelled with `...`.
+3. **The send-back's three gaps:**
+   - a function value forwarded through a lambda's `Anything` slots (`l(&one)`): Text on erlang and
+     rust, on `main` too. Filed: `erlang-and-rust-a-function-value-forwarded-through-a-lambda-s-anything-slots-is-text`
+     (Exterminate).
+   - a lambda giving more values than its param's type: refused now, by the spread rule
+     (`'(Integer) ~> (Integer, k: Integer)' is not assignable to '(Integer) -> (Integer)'`).
+   - rust, a function param's forward from an `if` or a guard: refused at codegen, on `main` too.
+     Filed: `rust-a-function-param-s-forward-from-an-if-or-a-guard-is-refused` (Exterminate).
 
-**Done:** the branch rebased on `main` fc8cef262 (one conflict, erlang/expressions.js's imports:
-both sides' added names were unused, so neither kept); front green. No code toward the send-back yet.
+### Probed (fourth rework)
 
-**Next, either way:** the send-back's step 3 (its three gaps, `main` has them too) checked for
-tickets and filed in Exterminate where there's none.
+On `main` 65bd5e8d3 and the branch, by actor and messages. "right" is
+`re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }]`; "no tag" is erlang's or rust's compile
+error `internal: a reply slot reached … codegen with no tag` (on `main`, `run`'s own `return ...f(a)`).
+
+| Shape (given to `run = (f …) -> { return ...f(a) }` unless said) | main js | main erlang | main rust | branch js | branch erlang | branch rust |
+|---|---|---|---|---|---|---|
+| inline `-> { return ...st(b) }`, `-> ...st(b)`, `-> { ...st(b) }` | `3` | no tag | no tag | right | right | right |
+| inline, an instance's `c.p(b)`, each form | right | no tag | no tag | right | right | right |
+| bound `l = (b) -> ...st(b)`, `{ return ...st(b) }`, `{ ...st(b) }`; `run(&l, 3)` | `3` | no tag | no tag | right | right | right |
+| bound, an instance's; `run(&l, 3)` | right | no tag | no tag | right | right | right |
+| `take((x) -> ...st(x))` held as `Anything`, `as`, called | error | no tag | no tag | right | right | right |
+| `runN(f: &l, a: 3)`; `r.run(&l, 3)` on an instance | `3` | no tag | no tag | right | right | right |
+| `List.map(xs, &l)` | `[2, 3]` | = | = | = | = | = |
+| `m = (g …) -> { return ...g(3) }`: `m(&st)`, `m(&l)`, `m((b) -> { return ...st(b) })` | `3` or `4` | no tag | no tag | right | right | right |
+| `m = (g (Integer) -> (Integer)) -> { x Integer = g(3); return x + 1 }`, given a lambda of statements | `7` | no tag | no tag | `7` | `7` | `7` |
+| the bare forms (`-> st(b)`, `{ st(b) }`, `{ return st(b) }`, bound, an instance's) | refused | = | = | = | = | = |
+| `l(&one)` through `both`'s `Anything` slots | fn sig | Text | Text | fn sig | Text (filed) | Text (filed) |
+| `rg`: `return ...if (c) f(1) else f(2)`; from a guard | right | right | refused | right | right | refused (filed) |
+
+Not probed: the deferred path, overloaded functions, a call to another file.
