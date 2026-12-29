@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-place-for-one-value-takes-several-or-none
 ---
 # Fix: a place for one value takes several, or none
 
