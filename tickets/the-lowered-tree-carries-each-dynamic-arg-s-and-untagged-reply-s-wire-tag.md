@@ -440,3 +440,63 @@ On main (cbb4f96b7) and the branch, by actor and messages:
 
 "right" is `re: [3, { k: 3 }], ty: ['Integer', { k: 'Integer' }]` (or its Text twin). Not probed:
 the deferred path, overloaded functions, a call to another file.
+
+## Sent back from review (2026-12-28, fourth)
+
+The third send-back's points are fixed or filed. No regression on js or erlang; three on rust, all
+of the third rework's new rule (a lambda given as an arg forwards its call's whole reply), which
+reaches only `{ return f(b) }`.
+
+```brevity
+take = (v Anything) -> v
+st = (x Integer) -> { return x, k: x }
+run = (f (Integer) -> (Integer, k: Integer), a Integer) -> { return f(a) }
+C = () -> *{ @p = (a Integer) -> { return a, k: a } }
+```
+
+**1. Regressions, rust** (confirmed with fresh builds), `c = C()`:
+
+| Shape | `main` | Branch |
+|---|---|---|
+| `g = take((x Integer) -> st(x)); h = g as (Integer) -> (Integer, k: Integer); return h(3)` | `[3, { k: 3 }]` | `[[3, { k: 3 }]]` |
+| `return run((b Integer) -> { c.p(b) }, 3)` | `[3, { k: 3 }]` | `ex: { go: 'error' }` |
+| `l = (b Integer) -> c.p(b); return run(&l, 3)` | `[3, { k: 3 }]` | `ex: { go: 'error' }` |
+
+**2. The rule by form,** on the branch ("right" is `[3, { k: 3 }]`, tagged):
+
+| Shape | js | erlang | rust |
+|---|---|---|---|
+| `run((b Integer) -> { return st(b) }, 3)` | right | right | right |
+| `run((b Integer) -> st(b), 3)`; `{ st(b) }` | right | error | `[[3, { k: 3 }]]` |
+| `run((b Integer) -> { return c.p(b) }, 3)` | right | right | right |
+| `run((b Integer) -> c.p(b), 3)` | `3`, `k` lost | error | error |
+| `run((b Integer) -> { c.p(b) }, 3)` | error | right | error |
+| `l = (b Integer) -> st(b); run(&l, 3)` | right | error | `[[3, { k: 3 }]]` |
+| `l = (b Integer) -> { return st(b) }; run(&l, 3)` | `3`, `k` lost | right | `[[3, { k: 3 }]]` |
+
+The same short forms given to a constructor, and nested in one another, on erlang and rust.
+
+Cause: the tree. `{ return st(b) }` given inline is lowered to a bind and a forward
+(`Return[...asraw_r]`, `forwardFields`); `-> st(b)` and `-> c.p(b)` keep the call as the lambda's
+`expr`, `{ c.p(b) }` as its `ImplicitReturn`, and `l = … { return st(b) }` as a `Return` of the bare
+call. Each target then chooses what that replies.
+
+**3. Gaps, the same on `main`:**
+
+| Shape | Wrong on |
+|---|---|
+| `l = (b Anything) -> { return both(b) }; return l(&one)` (`both` replies `x, k: x`) | erlang, rust: Text |
+| `run1 = (f (Integer) -> (Integer), a Integer) -> { return f(a) }`, given `(x Integer) -> st(x)`: more values than the slot's type, not refused | js: `3`; erlang, rust: error |
+| `rg = (f (Integer) -> (Integer, k: Integer), c Boolean) -> { if (c) f(1) else f(2) }`, or `f(1)` returned from a guard | rust: `An if block can't hold a Return statement` |
+
+Before readying again:
+1. Lower a lambda whose value is one call replying several values, or named ones, to the one
+   forwarded reply, however it's written: `-> f(b)`, `{ f(b) }`, `{ return f(b) }`; inline or bound
+   to a name; an own call, an instance's, or a function value's. A List function's lambda still
+   gives one value.
+2. Runtime tests of those forms on every target, and their rows in `### Probed`.
+3. The three gaps in 3: checked for tickets, and filed (Exterminate) where there's none.
+
+Hold the ticket to that: anything else found is filed, not fixed here.
+
+Not checked in this review: the deferred path, overloaded functions, a call to another file.
