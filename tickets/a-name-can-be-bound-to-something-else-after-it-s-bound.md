@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-name-can-be-bound-to-something-else-after-it-s-bound
 ---
 # Fix: a name can be bound to something else after it's bound
 
