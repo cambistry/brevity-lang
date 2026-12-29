@@ -72,3 +72,60 @@ They are deleted when this ticket lands, not before.
 | Branch | Commit | Holds |
 |---|---|---|
 | `t/a-union-arg-to-a-builtin-s-typed-param-isn-t-refused` | `7cf7e2bd89f1` | `__tests__/core_types/text_methods.test.js`, `src/validate.js` |
+
+## Done
+
+On the parent's branch, `t/the-compiler-refuses-what-doesn-t-fit` (f9d800725).
+
+1. **A service's call is judged by its document wherever it stands.** Why it wasn't reached:
+   `validateBody` checked only a DotCallExpr that was a statement's own value (an `ExprStatement`'s,
+   a bind's, a destructure's source), so a reply's, an arrow's value, an `if`'s branch and a lambda's
+   went unjudged. Each DotCallExpr in a statement is checked now. `matchRemoteSigs` read an arg's type
+   only from a name or a literal; it reads the typer's `ty` now, for a value: a lambda is left to its
+   slot (judged by position, as an own call's), and an address (`*c[k]`, typed `Actor`) to its grant.
+   A named arg it has no param for is refused as an own call's is ("unexpected: k"), a spread's too,
+   as the open question stands (refused).
+2. **A builtin's typed param refuses a union with a member it doesn't take** ("'Text.size' takes a
+   Text, got Text | Integer"), a param's, an `if`'s, a call's; from the old branch, its cases. A
+   pattern takes a Text or a Regex ("… takes a Text or a Regex, got Text | Integer"). An arg's `as`
+   is read (`claimedAs`). A null stays `checkNullableUses`'s.
+3. **A field set is judged as a cell's own write** ("Cannot set 'b.n *Integer' to a value that is
+   Text"): by the document's settable field, else the class's own or inherited cell.
+4. **Only a function, `Function`, `Anything` or a constructor's profile (`Actor`) is called**, an
+   allow list in src/typing.js: "'p' is a P", "'k' is 'Integer | Text'", "'k' is a Box", "'two()'
+   is an Integer", each "…, which isn't called". The default taken for the open question: an
+   actor is refused. A singleton keeps its own words ("'S' is an actor, made where it's bound").
+
+Filed: `a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs` (Exterminate):
+`Text.contains(t, if (c) "a" else /b+/)` compiles, as asked, and fails as it runs on every target,
+`main` too; its runtime test is on that ticket, not here. `a-call-through-a-union-of-functions-has-no-type`
+(Inbox): a union of functions called is "No type for this FunctionCallExpr", `main` too.
+
+Not done: an element's `inner_html <- 5` is refused (probed, js) but has no test here: its
+document is the browser's, and the DOM tests run only in a page.
+
+Tests: `front/types/wrong_type_given.front.test.js` (new); runtime
+`core_types/builtin_union_args.test.js` (new: `Text.size(v as Text)`, a guarded `Text?`), green on
+js, erlang, rust and browser.
+
+### Probed
+
+`main` (fa0ef06b6) beside the branch, compiled on js, erlang and rust: each line the same on all
+three. Nothing went from refused to compiling.
+
+| Shape | `main` | branch |
+|---|---|---|
+| `E.echo(k)`, `k` an Integer: an arrow's value, a `return`, a lambda's, an `if`'s branch; `E.echo(5)` | compiles | refused |
+| `E.echo(k)`: a statement; a bind | refused | refused, the same |
+| `E.echo(t: "a")`; `E.echo("a", k: 2)`; `S.f(1, f: &g5)`; `S.h(...two())`, `two` replying `1, k: 2` | compiles | refused |
+| `S.h(by: "a")`; `S.h(...two())`, `two` replying `"a", 2` | compiles | refused |
+| `S.h(...two())`, `two` replying `1, 2` | compiles | compiles |
+| `Text.size(v)`, `v Text \| Integer`; of an `if` of the two; of a call replying either | compiles | refused |
+| `Text.size(v as Text)`; `Text.contains(t, if (c) "a" else /b+/)` | compiles | compiles (the second fails as it runs, filed) |
+| `Text.size(t)`, `t Text?` | refused: may be null | the same |
+| `b.n <- "x"`, `n *Integer`; `d.inner_html <- 5` (js, the browser's document) | compiles | refused |
+| `b.n <- 3`; `d.inner_html <- "Hi"`; `n <- "x"` (a cell's own: refused) | compiles | the same |
+| `p(2)`, `p` a term; `k()`, `k Integer \| Text`; `k()`, `k` a Box | "No type for this FunctionCallExpr" | refused by what it is |
+| `two()()` | "'this value' is an Integer" | "'two()' is an Integer" |
+| `S()`, `S = *{ … }` | its own words | the same |
+| `f()`, `f Anything`; `xs()`, `xs List[Integer]`; a union of functions called | compiles; the List's words; no type | the same |
