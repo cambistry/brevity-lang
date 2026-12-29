@@ -8,7 +8,7 @@ import { wireLabel } from '../wire_labels.js';
 import { isFn, members, isList, listElement } from '../../type_enc.js';
 import { typeTag, typeText, classNameOf } from '../enc_names.js';
 import { declaredBind } from '../../ast.js';
-import { levelOf, outsideOrBase, isRemoteNew } from './call_to.js';
+import { levelOf, outsideOrBase, isRemoteNew, layer } from './call_to.js';
 
 // The Rust generator reads encoded types (src/type_enc.js): `typeDecls` keys a declared type by
 // its address. A scalar's encoding is its name, so `rustType('Integer')` reads one.
@@ -1872,9 +1872,10 @@ function outerRead(expr) {
   // A cell a class block inherits is read at its base (src/singleton_classes.js).
   const w = JSON.stringify(wireLabel(expr.name));
   // The parent it's from: a class with layers reads it at that one's.
-  const owner = expr.outerClass ? `Some(${JSON.stringify(expr.outerClass)})` : 'None';
-  const read = expr.outerBase && expr.ctxCell && G.ctx.inBlock ? `(if self.bv_ctx_has(${w}) { self.bv_ctx_get(${w}) } else { self.bv_base_read_of(${w}, ${owner}) })`
-    : expr.outerBase ? `self.bv_base_read_of(${JSON.stringify(wireLabel(expr.name))}, ${owner})`
+  const at = layer(expr);
+  const owner = at !== undefined ? `Some(${JSON.stringify(at)})` : 'None';
+  const read = at !== undefined && expr.ctxCell && G.ctx.inBlock ? `(if self.bv_ctx_has(${w}) { self.bv_ctx_get(${w}) } else { self.bv_base_read_of(${w}, ${owner}) })`
+    : at !== undefined ? `self.bv_base_read_of(${JSON.stringify(wireLabel(expr.name))}, ${owner})`
     : `self.outer_read(${levelOf(expr)}, ${JSON.stringify(wireLabel(expr.name))})`;
   // A ref read is a Value here, as a class's own cell is.
   if (expr.type === 'RefRead') return read;

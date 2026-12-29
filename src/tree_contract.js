@@ -18,8 +18,10 @@ export const CONTRACT = {
   ActorValue: { declaredAddress: 'classes/actor_value.front.test.js' },
   // A singleton's class: its cell's token, the class's place in an address.
   // Its root path, where it is in the file (\`~Outer:~Inner\`; src/root_paths.js), for a singleton
-  // not declared in an instance body: the targets' routing finds it by it.
-  Actor: { cellToken: 'addresses/fn_arms.front.test.js', rootPath: 'addresses/fn_arms.front.test.js' },
+  // not declared in an instance body: the targets' routing finds it by it. What its lower layers
+  // answer for it (`forwards`, src/call_to.js): each function's op and name, each cell's wire name,
+  // the layer that answers it, and its type where it's one.
+  Actor: { cellToken: 'addresses/fn_arms.front.test.js', rootPath: 'addresses/fn_arms.front.test.js', forwards: 'functions/call_to.front.test.js' },
   // A function value written in the program: its address, relative to the actor whose code holds
   // it (src/fn_arms.js). The program's table of them, a row each: its address, that actor, the
   // arm that answers it, the body that arm runs, and its type.
@@ -63,8 +65,11 @@ export const CONTRACT = {
   DotCallExpr: { to: 'functions/call_to.front.test.js', op: 'functions/call_to.front.test.js', replyAs: 'values/slot_tags.front.test.js' },
   // An address (a call's `to`, src/call_to.js and src/wire.js; a sub-service's value, `wireAddress`):
   // another program's, written out whole (`wire`), and whether it is a granted address a param
-  // holds (`held`), as sent.
-  Address: { wire: 'functions/call_to.front.test.js', held: 'functions/call_to.front.test.js' },
+  // holds (`held`), as sent; an enclosing actor's, how many actors up the creation chain (`up`);
+  // a cell's to self that an extender may redeclare (`late`). A base layer's (`base`, its `owner`)
+  // is read through src/call_to.js's `isBaseCall` and `layerOf`.
+  Address: { wire: 'functions/call_to.front.test.js', held: 'functions/call_to.front.test.js', up: 'functions/call_to.front.test.js',
+    late: 'functions/call_to.front.test.js' },
   // A read or write of an enclosing actor's cell: its address (src/call_to.js).
   Identifier: { to: 'functions/call_to.front.test.js' },
   RefRead: { to: 'functions/call_to.front.test.js' },
@@ -119,16 +124,11 @@ export const CONTRACT = {
 // of one is a place on the inventory's allowlist (scripts/codegen_reads.mjs), under the ticket
 // that replaces the field or decides it. `__tests__/front/contract.front.test.js` fails on a field
 // codegen reads that is in neither list.
-// A call or a cell of a class block's base layer (`base.f()`, an inherited function, a base's cell,
-// its owner and its level).
-const BASE = 'a-base-layer-s-call-carries-its-to';
 // A message that isn't a call: a subscription or a set on another actor, a sub-service's address
 // as a value.
 const MESSAGE = 'every-message-carries-its-to';
 const DECIDE = 'the-tree-fields-codegen-reads-are-each-decided';
 export const UNCONTRACTED = {
-  outerLevel: BASE, outerClass: BASE, outerBase: BASE, outerSelf: BASE, inheritedCall: BASE, inheritedFrom: BASE, inheritedOwners: BASE,
-  inheritedTys: BASE, forwardFns: BASE,
   heldRemote: MESSAGE, remoteClass: MESSAGE, wireAddress: MESSAGE, relative: MESSAGE, dependencyNames: MESSAGE,
   // A class's composition: its inherited members, its layers and births, a dependency's class.
   remoteLayers: DECIDE, remoteBase: DECIDE, remoteClassNames: DECIDE, viaBlock: DECIDE, passesRequestFrom: DECIDE,

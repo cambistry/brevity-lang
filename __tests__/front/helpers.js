@@ -134,9 +134,10 @@ export function printContract(node) {
     // An \`over\`: \`unused\` when it stands as a statement, its function's replies read by none.
     case 'OverExpr':
       return `over${node.unused ? ' unused' : ''}`;
-    // A class: its cell's token, for a singleton's, and its root path where it has one.
+    // A class: its cell's token, for a singleton's, its root path where it has one, and what its
+    // lower layers answer for it, each by the layer (src/call_to.js `forwards`).
     case 'Actor':
-      return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}${node.rootPath === undefined ? '' : `, rooted ${node.rootPath}`}`;
+      return `${node.name ?? '(file)'}${node.cellToken === undefined ? '' : ` at ${node.cellToken}`}${node.rootPath === undefined ? '' : `, rooted ${node.rootPath}`}${node.forwards?.length ? `, forwards ${node.forwards.map(f => `${f.op ?? `cell ${f.cell}`} to ${f.owner}${f.ty === undefined ? '' : ` ${JSON.stringify(f.ty)}`}`).join(', ')}` : ''}`;
     // A notice to a cell's subscribers of its value: the cell, and the tag its value goes with.
     case 'CellNotify':
       return `notify ${node.cell} tagged ${printSlotTag({ positional: true, slotTag: node.slotTag })}`;
@@ -152,14 +153,15 @@ export function printContract(node) {
   }
 }
 
-// Where a call is sent (src/call_to.js): self (`class`: self's class); static, by an actor's
-// declaration, an enclosing actor's bare name and its owner, or another program's address; or a
-// value, by the name holding it and the member path under it. Then its op. A builtin's: none.
+// Where a call is sent (src/call_to.js): self (`class`: self's class; a cell's name, `late` where
+// an extender may redeclare it); static, by an actor's declaration, an enclosing actor's bare name
+// and its owner, a base layer's (`base`), or another program's address; or a value, by the name
+// holding it and the member path under it. Then its op. A builtin's: none.
 const sentTo = (n) => {
   const to = n.to;
   if (!to) return n.op === undefined ? '' : ` op ${n.op}`;
-  const where = to.kind === 'self' ? `self${to.name ? ` ${to.name}` : ''}`
-    : to.kind === 'static' ? `static ${to.actor ?? (to.wire !== undefined ? to.wire : `${to.name} in ${to.owner ?? '(file)'}`)}`
+  const where = to.kind === 'self' ? `self${to.name ? ` ${to.name}` : ''}${to.late ? ' late' : ''}`
+    : to.kind === 'static' ? `static ${to.actor ?? (to.wire !== undefined ? to.wire : `${to.name} in ${to.owner ?? '(file)'}, ${to.base ? 'base' : `${to.up} up`}`)}`
     : `value ${to.name ?? '(expression)'}${to.path?.length ? ` ${to.path.join(' ')}` : ''}`;
   return ` to ${where}${to.entry ? ' entry' : ''}${to.held ? ' held' : ''}${n.op === undefined ? '' : ` op ${n.op}`}`;
 };

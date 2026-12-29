@@ -1,5 +1,5 @@
 import { boundAs, copyBind } from '../../names.js';
-import { isOutside, outsideOrBase, levelOf, remoteNewTo } from './call_to.js';
+import { isOutside, outsideOrBase, levelOf, remoteNewTo, layer } from './call_to.js';
 import { receiverClassesBy } from '../../receiver_classes.js';
 import { constructorClause } from '../constructor_clauses.js';
 import { takesIndex } from '../../list_methods.js';
@@ -1026,7 +1026,7 @@ export function rustInlineTypedValue(bs, typeEnv, I, lines) {
   // A call to a function of this actor (or one it's in) is a send, its reply a Value: read
   // into the bind's type, as a handler's typed bind does.
   const ownCall = v?.type === 'FunctionCallExpr' && v.callee?.type === 'Identifier'
-    && (isOutside(v) || v.inheritedCall || G.ctx.actorFnNames.has(v.callee.name));
+    && (isOutside(v) || layer(v) !== undefined || G.ctx.actorFnNames.has(v.callee.name));
   if (ownCall && rustType(bindTy(bs)) !== 'Value') return convertFromValue(genRustExpr(v, typeEnv), bindTy(bs));
   // Any other, as any bind's value is rendered.
   return rustBindValue(bs, typeEnv, undefined, I).code;

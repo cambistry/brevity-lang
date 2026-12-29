@@ -1,3 +1,4 @@
+import { isRemoteNew, forwardOps, forwardOwners, forwardTys } from '../../call_to.js';
 import { nameCounter } from '../../name_counters.js';
 import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
@@ -25,7 +26,7 @@ import { outerNamesFor, readableNames, unsubscribableNames } from '../../outer_r
 import { withCellReady } from '../../init_order.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
 import { RUNTIME_CALLBACKS, RUNTIME_IMPORT, erlVarName, erlString, erlJson, erlStateKey, erlOp, erlExKey } from './preambles.js';
-import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey, isRemoteNew, erlRemoteNewTo,
+import { erlCellNotifyLines, erlNewOpEntries, erlCondValue, erlOneOf, erlOneCall, erlReplySlots, packedReplies, erlRefKey, erlRemoteNewTo,
 } from './expressions.js';
 import { heldTy, isTupleTy } from '../../shape_holds.js';
 import { localNames, bindLocalName } from '../local_names.js';
@@ -565,7 +566,7 @@ function genBlockInfo(actors, ctx = {}) {
     const baseSelf = a.remoteBase ? a.remoteBase.address : base ? label(base) : '';
     // An instance's own address is the one it's published at (bv_self_at_).
     const self = a.membersOf ? label(a) : '';
-    return `bv_block_info_(${erlString(a.name.toLowerCase())}) -> {${bins(a.extensionNames || [])}, ${bins(a.overrideTable?.block || [])}, ${erlString(self)}, ${bins((a.forwardCells || []).map(c => wireLabel(c.name)))}, ${erlString(baseSelf)}, ${bins((a.forwardFns || []).map(wireLabel))}, ${bins(own)}}`;
+    return `bv_block_info_(${erlString(a.name.toLowerCase())}) -> {${bins(a.extensionNames || [])}, ${bins(a.overrideTable?.block || [])}, ${erlString(self)}, ${bins((a.forwardCells || []).map(c => wireLabel(c.name)))}, ${erlString(baseSelf)}, ${bins(forwardOps(a))}, ${bins(own)}}`;
   });
   info.push('bv_block_info_(_) -> {[], [], <<>>, [], <<>>, [], []}');
   const bases = blocks.filter(a => a.blockParent && !a.remoteBase).map(a => `bv_block_base_class_(${erlString(a.name.toLowerCase())}) -> ${erlString(a.blockParent.toLowerCase())}`);
@@ -574,7 +575,7 @@ function genBlockInfo(actors, ctx = {}) {
   // A reply's tags (its function's `replyTag`): one value's is its tag alone.
   const erlTy = (t) => (t.length === 1 && typeof t[0] === 'string' ? erlString(t[0])
     : `[${t.map(x => typeof x === 'string' ? erlString(x) : `#{${Object.entries(x).map(([k, v]) => `${erlString(k)} => ${erlString(v)}`).join(', ')}}`).join(', ')}]`);
-  const tys = actors.filter(a => a.name && a.inheritedTys).flatMap(a => Object.entries(a.inheritedTys).map(([n, t]) => `bv_inherited_ty_(${erlString(a.name.toLowerCase())}, ${erlString(n)}) -> ${erlTy(t)}`));
+  const tys = actors.filter(a => a.name).flatMap(a => Object.entries(forwardTys(a)).map(([op, t]) => `bv_inherited_ty_(${erlString(a.name.toLowerCase())}, ${erlString(op)}) -> ${erlTy(t)}`));
   tys.push('bv_inherited_ty_(_, _) -> null');
   // And what its own functions reply, for a call that runs one in a context.
   const ownTys = extensible.flatMap(a => {
@@ -588,7 +589,7 @@ function genBlockInfo(actors, ctx = {}) {
     .map(p => `bv_fn_ty_(${erlString(a.name.toLowerCase())}, ${erlString(wireLabel('@' + p.accessor))}) -> ${erlJson(typeTag(ctx, knownTy(envTypeOf(p))))}`)));
   ownTys.push('bv_fn_ty_(C_, O_) -> bv_inherited_ty_(C_, O_)');
   // The parent an inherited function of a class with two layers is from.
-  const owners = actors.filter(a => a.name && a.inheritedOwners).flatMap(a => Object.entries(a.inheritedOwners).map(([n, o]) => `bv_inherited_owner_(${erlString(a.name.toLowerCase())}, ${erlString(n)}) -> ${erlString(o)}`));
+  const owners = actors.filter(a => a.name).flatMap(a => Object.entries(forwardOwners(a)).map(([op, o]) => `bv_inherited_owner_(${erlString(a.name.toLowerCase())}, ${erlString(op)}) -> ${erlString(o)}`));
   owners.push('bv_inherited_owner_(_, _) -> undefined');
   const instances = blocks.map(a => `bv_block_instance_(${erlString(a.name.toLowerCase())}) -> {${bins(a.overrideTable?.instance || [])}, ${bins(actors.find(c => c.name === a.membersOf)?.instanceNames || [])}}`);
   instances.push('bv_block_instance_(_) -> {[], []}');
@@ -1166,6 +1167,9 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
   const node = (ctx.program?.actors || []).find(a => a.name === actor.name) ?? actor;
   const savedInBlock = ctx.inBlock;
   ctx.inBlock = isExtensible(node);
+  // The actor generated: what its lower layers answer for it (its `forwards`, src/call_to.js).
+  const savedActor = ctx.currentActor;
+  ctx.currentActor = node;
   // In a class: a reactive hole in an element it makes is its own (expressions.js).
   const savedInClass = ctx.inClass;
   ctx.inClass = true;
@@ -1223,6 +1227,7 @@ function genChildHandleOp(ctx, actor, lambdaFrom = ctx.lambdaHandlers.length) {
 
   ctx.selfSendPrefix = savedSelfSendPrefix;
   ctx.inBlock = savedInBlock;
+  ctx.currentActor = savedActor;
   ctx.inClass = savedInClass;
   ctx._refCapturedBy = savedRefCapturedBy;
 

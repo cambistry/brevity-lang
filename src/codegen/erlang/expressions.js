@@ -36,8 +36,7 @@ import { parseDecimalLiteral } from '../decimal_utils.js';
 import { ERL_BLOB_METHODS, ERL_TEXT_METHODS, ERL_GRAPHEME_METHODS, ERL_LIST_METHODS, ERL_MAP_METHODS, dispatchMethod } from './method_tables.js';
 import { genErlCatchStatement, genWhileStatement, erlFnReplay, erlHoleSubscribe, erlLiveSubscribe } from './statements.js';
 import { declaredBind } from '../../ast.js';
-import { enclosingChain } from '../../outer_reads.js';
-import { isOutside } from '../../call_to.js';
+import { isOutside, isSelfCall, isActorFnCall, isRemoteNew, isMemberCall, isBaseCall, layerOf } from '../../call_to.js';
 
 function erlSendVars(ctx) {
   const n = ctx.sendCounter++;
@@ -615,10 +614,10 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     return `bv_ctx_get_(${erlString(expr.ctxCell)}, fun() -> ${genExpr(ctx, expr, typeEnv, { ...(sCtx || {}), noCtx: true })} end)`;
   }
   // For a class with two layers, at the one of the parent it's from.
-  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && expr.outerBase) return `bv_base_get_(${erlString(wireLabel(expr.name))}${expr.outerClass ? `, ${erlString(expr.outerClass)}` : ''})`;
+  if ((expr.type === 'Identifier' || expr.type === 'RefRead') && layerOf(ctx.currentActor, expr) !== undefined) return `bv_base_get_(${erlString(wireLabel(expr.name))}, ${erlString(layerOf(ctx.currentActor, expr))})`;
   if ((expr.type === 'Identifier' || expr.type === 'RefRead') && isOutside(expr)) {
     // `$get` to the owner's name, by its wire token (bv_read_ in program.js).
-    return `bv_outer_get_(${upTo(ctx, expr.to.owner)}, ${erlString(wireLabel(expr.name))})`;
+    return `bv_outer_get_(${expr.to.up}, ${erlString(wireLabel(expr.name))})`;
   }
   if (expr.type === 'Identifier') {
     const name = expr.name;
@@ -699,10 +698,11 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
 
   // A write to a cell of an actor this class is declared in (src/outer_reads.js): a
   // `$set` sent to it.
-  if (expr.type === 'OuterSet' && (expr.outerBase || expr.outerSelf)) {
+  const layer = expr.type === 'OuterSet' ? layerOf(ctx.currentActor, expr) : undefined;
+  if (expr.type === 'OuterSet' && (layer !== undefined || expr.to?.late)) {
     if (expr.updateOp === '<|') throw new Error(`'${expr.name} <|' on a cell a class block inherits isn't supported yet: write '${expr.name} <- …'`);
     const w = erlString(wireLabel(expr.name));
-    const owner = expr.outerClass ? erlString(expr.outerClass) : 'undefined';
+    const owner = layer !== undefined ? erlString(layer) : 'undefined';
     // Tagged with the cell's tag (src/slot_tags.js), which a base in another file checks: one read
     // off the value is read where it's bound, once.
     const st = erlOuterSetTag(expr);
@@ -710,7 +710,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const bound = st.kind === 'static' ? null : `OuterSet_${ctx.ephCounter++}_`;
     const tag = erlTag(st, bound) ?? 'null';
     const inBound = (code) => (bound ? `begin ${bound} = ${v}, ${code} end` : code);
-    if (expr.ctxCell && ctx.inBlock) return inBound(`bv_ctx_set_(${w}, ${bound ?? v}, ${!!expr.outerBase}, ${owner}, ${tag})`);
+    if (expr.ctxCell && ctx.inBlock) return inBound(`bv_ctx_set_(${w}, ${bound ?? v}, ${layer !== undefined}, ${owner}, ${tag})`);
     // Its value as a call's arg, with the cell's tag: one value, its tag alone.
     return inBound(`bv_base_set_(${w}, {bv_arg, [${bound ?? v}], ${tag}}, ${owner}, ${tag})`);
   }
@@ -733,7 +733,7 @@ function genExprBody(ctx, expr, typeEnv, sCtx) {
     const st = erlOuterSetTag(expr);
     const v = genExpr(ctx, expr.value, typeEnv, sCtx);
     const bound = st.kind === 'static' ? null : `OuterSet_${ctx.ephCounter++}_`;
-    const send = `outer_self_send(${upTo(ctx, expr.to.owner)}, {${erlString(op)}, ${erlString(wireLabel(expr.name))}}, {bv_arg, [${bound ?? v}], ${erlTag(st, bound) ?? 'null'}}, ${!expr.waits})`;
+    const send = `outer_self_send(${expr.to.up}, {${erlString(op)}, ${erlString(wireLabel(expr.name))}}, {bv_arg, [${bound ?? v}], ${erlTag(st, bound) ?? 'null'}}, ${!expr.waits})`;
     return bound ? `begin ${bound} = ${v}, ${send} end` : send;
   }
   if (isActorFnCall(expr)) {
@@ -1712,30 +1712,9 @@ function genErlRuntimeFunctionCall(ctx, expr, typeEnv, sCtx) {
   return genFunctionCallExpr(ctx, expr, typeEnv, sCtx);
 }
 
-// A call to self, by its function's name (src/call_to.js): an own function's, an inherited one's.
-export const isSelfCall = (expr) => expr?.type === 'FunctionCallExpr' && expr.callee?.type === 'Identifier'
-  && expr.to?.kind === 'self' && expr.to.name === undefined;
-// A call genActorFnCallExpr makes: to self, or to an enclosing actor's function.
-export const isActorFnCall = (expr) => isSelfCall(expr) || (expr?.type === 'FunctionCallExpr' && isOutside(expr));
-// How many actors up an enclosing owner is: 1 for the actor this one is declared in. An owner off
-// the chain is a front-end fault, never a send to self.
-// A member a dependency destructures, called (src/call_to.js): sent to the dependency.
-export const isMemberCall = (call) => call?.type === 'FunctionCallExpr' && call.to?.dep !== undefined && call.op !== '$new';
 // The address of a construction sent to another program (isRemoteNew).
 export const erlRemoteNewTo = (ctx, call, gen) => (call.to.dep !== undefined ? erlString(call.to.wire)
   : `<<(bv_to_addr_(${gen({ type: 'Identifier', name: call.to.name })}))/binary, ${erlString(':' + call.to.path.join(':'))}/binary>>`);
-// The actor whose code is being generated: a class's (ctx.childActorName), or the file's.
-const actorHere = (ctx) => (ctx.program?.actors || []).find(a => (ctx.childActorName ? a.name === ctx.childActorName : !a.name));
-export const upTo = (ctx, owner) => {
-  const at = enclosingChain(ctx.program, actorHere(ctx)).indexOf(owner);
-  if (at < 0) throw new Error(`'${owner}' doesn't enclose '${ctx.childActorName ?? 'this file'}'`);
-  return at + 1;
-};
-// A construction sent to another program (src/call_to.js): to a dependency's address, a class's
-// of one, a coercion's dependency's (`to.dep`), or a class of one through an instance of it
-// (`to.path`, the class's token under the instance).
-export const isRemoteNew = (call) => call?.type === 'FunctionCallExpr' && call.op === '$new'
-  && (call.to?.dep !== undefined || (call.to?.kind === 'value' && call.to.path?.length > 0));
 
 // \`re\`: its reply's values as they come (\`self_send_re\`), not the Tuple they make.
 function genActorFnCallExpr(ctx, expr, typeEnv, sCtx, re = false) {
@@ -1747,7 +1726,7 @@ function genActorFnCallExpr(ctx, expr, typeEnv, sCtx, re = false) {
 // (\`replyShape\`, src/call_types.js), sent by the actor's own self_send.
 export const erlReplySlots = (ctx, expr) => (erlOwnCall(ctx, expr) ? expr.replyShape ?? null : null);
 // A call of the actor's own function, made by its self_send; not an inherited one's.
-const erlOwnCall = (ctx, expr) => isSelfCall(expr) && !expr.inheritedCall && !ctx.inBlock;
+const erlOwnCall = (ctx, expr) => isSelfCall(expr) && !ctx.inBlock;
 // A call's one value: an own call whose reply is known to be one positional value is read from
 // its reply as it comes; any other is unpacked from the Tuple its reply is (\`name\`, what it's
 // bound to, as a short or long reply fails).
@@ -1766,11 +1745,11 @@ function genActorFnCallExprBody(ctx, expr, typeEnv, sCtx, re = false) {
     const silent = name.endsWith('.') || !!expr.launched;
     const inner = genActorFnCallExprBody(ctx, { ...expr, to: { kind: 'self' } }, typeEnv, sCtx);
     const args = inner.slice(inner.indexOf('(') + 1, -1);
-    return `outer_self_send(${upTo(ctx, expr.to.owner)}, ${args}, ${silent})`;
+    return `outer_self_send(${expr.to.up}, ${args}, ${silent})`;
   }
   // Use child-specific self_send when inside child actor context. In a class block,
   // a call resolves through the call's context (bv_ctx_self_send).
-  const selfSendFn = ctx.inBlock ? (expr.inheritedCall === 'direct' ? 'bv_ctx_direct_self_send' : 'bv_ctx_self_send')
+  const selfSendFn = ctx.inBlock ? (isBaseCall(expr) ? 'bv_ctx_direct_self_send' : 'bv_ctx_self_send')
     : `${ctx.selfSendPrefix ? `${ctx.selfSendPrefix}_self_send` : 'self_send'}${re ? '_re' : ''}`;
   // Self-send: call through dispatch, return Tuple
   if (expr.args.length === 0) {
@@ -1916,7 +1895,7 @@ function genFunctionLiteralBody(ctx, expr, typeEnv, sCtx, selfName, outerRenames
     }
     if (e.type === 'FunctionCallExpr' && isOutside(e)) {
       const args = e.args.filter(a => a.type !== 'NamedArgsBag').map(a => genInnerExpr(a));
-      return `outer_self_send(${upTo(ctx, e.to.owner)}, ${erlOp(e.callee.name)}, ${erlCallArgTyped(ctx, (e.args.filter(a => a.type !== 'NamedArgsBag')).map((a, i) => [a, args[i], callArgTagsOf(e)[i]]))}, ${e.callee.name.endsWith('.') || !!e.launched})`;
+      return `outer_self_send(${e.to.up}, ${erlOp(e.callee.name)}, ${erlCallArgTyped(ctx, (e.args.filter(a => a.type !== 'NamedArgsBag')).map((a, i) => [a, args[i], callArgTagsOf(e)[i]]))}, ${e.callee.name.endsWith('.') || !!e.launched})`;
     }
     if (isSelfCall(e)) {
       const args = e.args.filter(a => a.type !== 'NamedArgsBag').map(a => genInnerExpr(a));

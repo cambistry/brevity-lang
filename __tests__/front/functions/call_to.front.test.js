@@ -96,15 +96,15 @@ describe("a call of this program's own", () => {
   });
 
   it("is static to an enclosing actor's function, by its bare name and the actor declaring it", () => {
-    expect(callsIn(functionIn(tree, '@r', 'In').body)).toEqual(['@f() to static @f in W__pub op f', 'helper() to static helper in (file) op ~helper, args tagged "Integer"']);
+    expect(callsIn(functionIn(tree, '@r', 'In').body)).toEqual(['@f() to static @f in W__pub, 1 up op f', 'helper() to static helper in (file), 2 up op ~helper, args tagged "Integer"']);
   });
 
   it("is static to an enclosing actor's cell, read or written, by its bare name and the actor declaring it", () => {
     expect(outsideIn(functionIn(tree, '@s!', 'In').body)).toEqual([
-      'total <- to static total in (file), tagged "Integer"',
-      'total to static total in (file)',
-      'k to static k in W__pub',
-      'k to static k in W__pub',
+      'total <- to static total in (file), 2 up, tagged "Integer"',
+      'total to static total in (file), 2 up',
+      'k to static k in W__pub, 1 up',
+      'k to static k in W__pub, 1 up',
     ]);
   });
 });
@@ -150,5 +150,49 @@ describe("a builtin's call", () => {
 
   it('is no message: it has no address', () => {
     expect(callsIn(functionIn(tree, '@go').body)).toEqual(['Integer(), args tagged "Integer"']);
+  });
+});
+
+// A layer's calls and cells (notes/a-layer-s-call-addresses-2026-12-28.md): its own names, and
+// those a lower layer answers, are to self, which falls down to the layer that answers (the
+// actor's `forwards`); `base::` is delegated to the base layer, self kept; a cell an extender may
+// redeclare is read and written to self, late.
+describe("a layer's call and cell", () => {
+  const tree = compileTree(`
+    @T = () -> *{} ^ {
+      total *Integer = 5
+      h = () -> 1
+      @a = { x Integer = h(); return x }
+      @readTotal = () -> total
+    }
+    @U = @T ^ {
+      total *Integer = base::total + 6
+      h = () -> { x Integer = base::h() + 10; return x }
+      @bumpParent! = { base::total <- base::total + 100 }
+    }
+    @V = @T ^ {
+      @viaH = { x Integer = h(); return x }
+      @bump! = { total <- total + 1 }
+    }
+  `);
+  const block = (name) => tree.actors.find(a => a.name === name);
+
+  it("is to self for its own name; its own cell, which an extender may redeclare, late", () => {
+    expect(callsIn(functionIn(tree, '@a', 'T_singleton').body)).toEqual(['h() to self op ~h replies 1']);
+    expect(outsideIn(functionIn(tree, '@readTotal', 'T_singleton').body)).toEqual(['total to self total late']);
+  });
+
+  it("is to self for a name a lower layer answers, which the actor forwards to that layer", () => {
+    expect(callsIn(functionIn(tree, '@viaH', 'V_singleton').body)).toEqual(['h() to self op ~h']);
+    expect(outsideIn(functionIn(tree, '@bump!', 'V_singleton').body)).toEqual(['total <- to self total late, tagged "Integer"', 'total to self total late']);
+    expect(printContract(block('V_singleton'))).toBe('V_singleton, forwards ~h to T_singleton ["Integer"], a to T_singleton ["Integer"], readTotal to T_singleton ["Integer"], cell ~total to T_singleton "Integer"');
+  });
+
+  it("is static to the base layer for base::, delegated: a call, a cell read and written, in a function and an initializer", () => {
+    expect(callsIn(functionIn(tree, 'h', 'U_singleton').body)).toEqual(['h() to static h in T_singleton, base op ~h']);
+    expect(outsideIn(functionIn(tree, '@bumpParent!', 'U_singleton').body)).toEqual(['total <- to static total in T_singleton, base, tagged "Integer"', 'total to static total in T_singleton, base']);
+    expect(outsideIn(block('U_singleton').initBody)).toEqual(['total to static total in T_singleton, base']);
+    // A cell it redeclares is its own: none forwarded.
+    expect(printContract(block('U_singleton'))).toBe('U_singleton, forwards a to T_singleton ["Integer"], readTotal to T_singleton ["Integer"]');
   });
 });

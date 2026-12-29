@@ -120,14 +120,14 @@ describe('the scan', () => {
     const file = join(ROOT, 'src', 'codegen', 'js', 'scan_sample.js');
     const source = `
       function genCall(c) {
-        const { outerLevel } = c;
-        return c.inheritedCall ? c.wireTarget.address + outerLevel : c.ty;
+        const { remoteBase } = c;
+        return c.isClass ? c.wireTarget.address + remoteBase : c.ty;
       }
       const genBind = (s) => s.declares.ty + (s.declared ? 1 : 0) + s.wireTarget.get(s.name);
     `;
     expect(placesIn(source, file)).toEqual([
-      { fn: 'genCall', kind: 'read:outerLevel', n: 1 },
-      { fn: 'genCall', kind: 'read:inheritedCall', n: 1 },
+      { fn: 'genCall', kind: 'read:remoteBase', n: 1 },
+      { fn: 'genCall', kind: 'read:isClass', n: 1 },
       { fn: 'genCall', kind: 'read:address', n: 1 },
       { fn: 'genCall', kind: 'read:wireTarget', n: 1 },
       { fn: 'genBind', kind: 'read:wireTarget', n: 1 },

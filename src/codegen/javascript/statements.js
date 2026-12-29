@@ -10,8 +10,9 @@ import {
   genListDestructureAssign, genPackedReturn, genTyBody, jsTag, collectFreeVars, wrapWithCapture, lambdaUsesOuterRefs,
   jsIdent, mintSsaName, mintSsaNameIn, ssaResolve, stateKey, genSendNew,
   jsOne, genDestructureSource, snapshotCaptures, genOneHeld, ownConstruction,
-  outsideOrBase, levelOf, isRemoteNew, remoteNewTo,
+  outsideOrBase, levelOf, remoteNewTo,
 } from './expressions.js';
+import { isRemoteNew } from '../../call_to.js';
 import { declaredBind } from '../../ast.js';
 
 // Escape a string for use inside a #<...> wire address.
@@ -31,16 +32,16 @@ export function genSubscribeCall(ctx, expr) {
   // A protected cell of our own, by its bare name, is a self-subscribe too.
   const ownCell = (name) => (ctx.currentActor?.stateVarDecls || []).some(d => d.name === name)
     && !(ctx.currentActor?.initParams || []).some(p => p.name === name);
-  const isSelfTarget = !outsideOrBase(target) && (target?.type === 'Identifier' &&
+  const isSelfTarget = !outsideOrBase(ctx, target) && (target?.type === 'Identifier' &&
     (target.name.startsWith('@') || target.name.startsWith('#') || ownCell(target.name)))
     || (target?.type === 'RefRead' && ownCell(target.name));
   // Cell-handle subscribe: target is a bare identifier naming a state var
   // that holds a `{host, cell}` handle (passed in from a constructor whose
   // arg was a public @-cell of the host). Selector and routing target are
   // both read from the handle at runtime.
-  const isCellHandleTarget = !isSelfTarget && !outsideOrBase(target) && target?.type === 'Identifier' &&
+  const isCellHandleTarget = !isSelfTarget && !outsideOrBase(ctx, target) && target?.type === 'Identifier' &&
     ctx.stateVarNames?.has(target.name);
-  const isOuterTarget = (target?.type === 'Identifier' || target?.type === 'RefRead') && outsideOrBase(target);
+  const isOuterTarget = (target?.type === 'Identifier' || target?.type === 'RefRead') && outsideOrBase(ctx, target);
   if (!isSelfTarget && !isCellHandleTarget && !isOuterTarget &&
       (target?.type !== 'DotAccessExpr' || target.object?.type !== 'Identifier')) {
     throw new Error('subscribe: target must be self (@name / #name), a cell-handle param, or <remoteOrChild>.<field>');
@@ -102,7 +103,7 @@ export function genSubscribeCall(ctx, expr) {
   // A cell of an actor this one is declared in (src/outer_reads.js): `$sub` to
   // it there, from inside, as a write or a call to it goes. That actor replies with
   // its value now and on each write, to our pending entry.
-  if ((target?.type === 'Identifier' || target?.type === 'RefRead') && outsideOrBase(target)) {
+  if ((target?.type === 'Identifier' || target?.type === 'RefRead') && outsideOrBase(ctx, target)) {
     return `{${pendingSetup}
           const _owner = this.#chain[${levelOf(ctx, target)} - 1];
           queueMicrotask(() => _owner._receive({ id: _sub_id, ${opField}, to: ${JSON.stringify(':' + wireLabel(target.name))}, fr: '__inner', _route: (msg) => this._receive(msg) }));

@@ -1612,12 +1612,16 @@ function genRustChildMethods(allActors) {
     // A class block's functions run in the context of a delegated call, and so do a
     // published class's (built as a layer) and a class's whose parent is in another file.
     G.ctx.inBlock = !!actor.membersOf || !!actor.isPublic || !!actor.remoteLayers?.length;
+    // The class generated: what its lower layers answer for it (its `forwards`, src/call_to.js).
+    const outerActor = G.ctx.currentActor;
+    G.ctx.currentActor = actor;
     const init = genRustChildInit(mergedActor);
     if (init) parts.push(init);
     parts.push(genRustChildDispatch(mergedActor));
     parts.push(genRustChildDispatchSub(actor.name.toLowerCase()));
     G.ctx.childSelfSendPrefix = null;
     G.ctx.inBlock = false;
+    G.ctx.currentActor = outerActor;
 
     // Per-instance wrappers for spawn-needing classes — swap the instance's
     // state HashMap into self.state, run the existing init/dispatch (which

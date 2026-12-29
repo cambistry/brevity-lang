@@ -1,5 +1,6 @@
 import { heldTy, rustNameTy } from '../../shape_holds.js';
 import { isRemoteNew, remoteNewTo } from './call_to.js';
+import { forwardOps, forwardOwners, forwardTys } from '../../call_to.js';
 import { RUST_VALUE_PREAMBLE } from './value.js';
 import { wireDefault } from '../../type_defaults.js';
 import { ownCellsByOp } from '../own_cells.js';
@@ -50,14 +51,14 @@ function genBlockInfoFn(actors) {
     .filter(c => c.ty !== undefined)
     .map(c => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(wireLabel(c.name))}) => Some(json!([${JSON.stringify(typeTag(G.ctx, c.ty))}])),`));
   const extensible = (a) => a.name && (a.membersOf || a.isPublic || a.remoteLayers?.length);
-  const ownerArms = actors.filter(a => a.name && a.inheritedOwners && Object.keys(a.inheritedOwners).length).flatMap(a =>
-    Object.entries(a.inheritedOwners).map(([n, o]) => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(n)}) => Some(${JSON.stringify(o)}),`));
+  const ownerArms = actors.filter(a => a.name).flatMap(a =>
+    Object.entries(forwardOwners(a)).map(([op, o]) => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(op)}) => Some(${JSON.stringify(o)}),`));
   const arms = actors.filter(extensible).map(a => {
     const self = a.membersOf ? selfAddress(publicLabel(a) ?? a.singletonOf) : '';
     const base = a.blockParent ? actors.find(b => b.name === a.blockParent) : null;
     const baseSelf = a.remoteBase ? a.remoteBase.address : base ? selfAddress(publicLabel(base) ?? base.singletonOf) : '';
     const own = [...new Set((a.functions || []).map(f => f.name).filter(n => typeof n === 'string').map(wireLabel))];
-    return `        ${JSON.stringify(a.name.toLowerCase())} => (${strs(a.extensionNames || [])}, ${strs(a.overrideTable?.block || [])}, ${JSON.stringify(self)}, ${strs((a.forwardCells || []).map(c => wireLabel(c.name)))}, ${JSON.stringify(baseSelf)}, ${strs((a.forwardFns || []).map(wireLabel))}, ${strs(own)}),`;
+    return `        ${JSON.stringify(a.name.toLowerCase())} => (${strs(a.extensionNames || [])}, ${strs(a.overrideTable?.block || [])}, ${JSON.stringify(self)}, ${strs((a.forwardCells || []).map(c => wireLabel(c.name)))}, ${JSON.stringify(baseSelf)}, ${strs(forwardOps(a))}, ${strs(own)}),`;
   });
   const remoteArms = actors.filter(a => a.membersOf && a.name && a.remoteBase).map(a => `        ${JSON.stringify(a.name.toLowerCase())} => ${JSON.stringify(a.remoteBase.address)},`);
   const docNames = (d) => [...Object.keys(d).filter(k => !k.startsWith('__')), ...Object.keys(d.__protected || {}).filter(k => !k.startsWith('__'))];
@@ -66,7 +67,7 @@ function genBlockInfoFn(actors) {
     const cls = actors.find(c => c.name === a.membersOf);
     return `        ${JSON.stringify(a.name.toLowerCase())} => (${strs(a.overrideTable?.instance || [])}, ${strs(cls?.instanceNames || [])}),`;
   });
-  const tyArms = actors.filter(a => a.name && a.inheritedTys).flatMap(a => Object.entries(a.inheritedTys).map(([n, t]) => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(n)}) => Some(json!(${JSON.stringify(t)})),`));
+  const tyArms = actors.filter(a => a.name).flatMap(a => Object.entries(forwardTys(a)).map(([op, t]) => `        (${JSON.stringify(a.name.toLowerCase())}, ${JSON.stringify(op)}) => Some(json!(${JSON.stringify(t)})),`));
   // And what its own functions reply, for a call that runs one in a context.
   const ownTyArms = actors.filter(a => a.name && (a.membersOf || a.isPublic || a.remoteLayers?.length)).flatMap(a => {
     const byName = new Map();

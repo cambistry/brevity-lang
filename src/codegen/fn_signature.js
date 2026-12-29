@@ -2,6 +2,7 @@
 // replying `&f` gives), and its type, the service document's signature form
 // (notes/wire-tagged-forms-2026-11-24.md): `["%f", { args, re, writes }]`.
 import { wireLabel, selfAddress } from './wire_labels.js';
+import { forwardNames } from '../call_to.js';
 
 // The actor's own protected and private functions, by the name `test.get` takes.
 // An overload's clauses are one function: its first clause stands for it.
@@ -29,12 +30,12 @@ export const fnKey = (fn) => wireLabel(fn.name);
 
 // What a call in a class's body may reach besides its own functions: those of the actors it's
 // declared in (its \`enclosing\` chain), from \`namesOf\`, each actor's private ones by its name,
-// and each one's class block's, which its base runs for it (\`forwardFns\`).
+// and each one's class block's, which its base runs for it (its \`forwards\`, src/call_to.js).
 export function enclosingFnNames(namesOf, actors, name) {
   const out = [];
   for (let a = actors.find(x => x.name === name); a; a = a.enclosing ? actors.find(x => x.name === a.enclosing) : null) {
     if (a.name !== name) out.push(...(namesOf.get(a.name) || []));
-    out.push(...(a.forwardFns || []));
+    out.push(...forwardNames(a));
   }
   return out;
 }

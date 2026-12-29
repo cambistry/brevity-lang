@@ -1,5 +1,5 @@
 import { boundAs } from '../../names.js';
-import { isOutside, outsideOrBase, isActorFnCall, upTo, isRemoteNew, isMemberCall, remoteNewTo } from './call_to.js';
+import { isOutside, outsideOrBase, isActorFnCall, isRemoteNew, isMemberCall, remoteNewTo, isBaseCall, layer } from './call_to.js';
 import { bodyValue } from '../../return_shapes.js';
 import { ownCellNames } from '../own_cells.js';
 import { takesIndex } from '../../list_methods.js';
@@ -925,16 +925,17 @@ ${subRegLines.join('\n')}
   // A write to a cell of an actor this class is declared in (src/outer_reads.js): a
   // `$set` sent to it.
   // A cell a class block inherits is set at its base (src/singleton_classes.js).
-  if (expr.type === 'OuterSet' && (expr.outerBase || expr.outerSelf)) {
+  const at = expr.type === 'OuterSet' ? layer(expr) : undefined;
+  if (expr.type === 'OuterSet' && (at !== undefined || expr.to?.late)) {
     if (expr.updateOp === '<|') throw new Error(`'${expr.name} <|' on a cell a class block inherits isn't supported yet: write '${expr.name} <- …'`);
     // Its value as a Value, by the cell's type, or by its own where the cell's is a union.
     const t = knownTy(expr.ty !== undefined && !isDynamicTy(expr.ty) ? expr.ty : heldTy(expr.value) ?? expr.ty);
     const w = JSON.stringify(wireLabel(expr.name));
-    const owner = expr.outerClass ? `Some(${JSON.stringify(expr.outerClass)})` : 'None';
+    const owner = at !== undefined ? `Some(${JSON.stringify(at)})` : 'None';
     // Tagged with the cell's tag (src/slot_tags.js), which a base in another file checks: one read
     // off the value is read there.
     const tag = `Some(json!(${rustTag(rustOuterSetTag(expr), '_v') ?? 'null'}))`;
-    if (expr.ctxCell && G.ctx.inBlock) return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_ctx_set_of(${w}, _v, ${!!expr.outerBase}, ${owner}, ${tag}); }`;
+    if (expr.ctxCell && G.ctx.inBlock) return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_ctx_set_of(${w}, _v, ${at !== undefined}, ${owner}, ${tag}); }`;
     return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; self.bv_base_set_of(${w}, _v, ${owner}, ${tag}); }`;
   }
   // \`super(args)\` for a parent in another file: its layer, built there.
@@ -954,7 +955,7 @@ ${subRegLines.join('\n')}
     const t = knownTy(expr.ty !== undefined && !isDynamicTy(expr.ty) ? expr.ty : heldTy(expr.value) ?? expr.ty);
     // Its value with its cell's tag (src/slot_tags.js), one read off the value read there.
     const tag = rustTag(rustOuterSetTag(expr), '_v') ?? 'null';
-    return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; let _t = json!([${tag}]); let _ = self.outer_send(${upTo(expr.to.owner)}, ${JSON.stringify(op)}, &bv_call_tagged(Value::Array(vec![_v]), _t)); }`;
+    return `{ let _v = ${toJsonValue(genRustExpr(expr.value, typeEnv), t)}; let _t = json!([${tag}]); let _ = self.outer_send(${expr.to.up}, ${JSON.stringify(op)}, &bv_call_tagged(Value::Array(vec![_v]), _t)); }`;
   }
   if (expr.type === 'FunctionCallExpr' && isOutside(expr)) {
     return `${genRustFnCallExpr(expr, typeEnv)}${eCtx?.wholeReply === expr ? '' : rustOne()}`;
@@ -2452,7 +2453,7 @@ function genRustFnReturn(fields, typeEnv) {
 // else null.
 export function rustReplySlots(s) {
   const src = s.source;
-  const shape = src?.type === 'FunctionCallExpr' && !src.inheritedCall && !isOutside(src) ? src.replyShape : null;
+  const shape = src?.type === 'FunctionCallExpr' && layer(src) === undefined && !isOutside(src) ? src.replyShape : null;
   if (!shape) return null;
   const fits = s.pattern.every(it => it.discard || (it.positional ? it.idx < shape.pos : shape.named.includes(it.key ?? it.name)))
     && (!s.sole || (shape.pos === 1 && shape.named.length === 0));
@@ -2482,7 +2483,7 @@ export function rustOneOf(expr, typeEnv) {
   try { return scopedCall(expr, rustOneOfIn(expr, typeEnv)); } finally { G.ctx.sendFrom = saved; }
 }
 function rustOneOfIn(expr, typeEnv) {
-  const shape = expr?.type === 'FunctionCallExpr' && !expr.inheritedCall && !isOutside(expr) ? expr.replyShape : null;
+  const shape = expr?.type === 'FunctionCallExpr' && layer(expr) === undefined && !isOutside(expr) ? expr.replyShape : null;
   if (shape?.pos === 1 && shape.named.length === 0) return `${genRustFnCallExpr(expr, typeEnv, true)}.reply_one()`;
   // One replying a tuple (a rest param's, read whole) gives that tuple.
   if (expr?.type === 'FunctionCallExpr' && isTupleTy(heldTy(expr))) return genRustFnCallExpr(expr, typeEnv);
@@ -2509,10 +2510,10 @@ function genRustFnCallExprBody(expr, typeEnv) {
   // Its args as a call's message holds them, tagged (bv_call_in).
   const selfSendCall = (payload0) => { const payload = `&bv_call_in((${payload0.replace(/^&/, '')}).clone())`; return (isOutside(expr)
     // A function of an actor this class is declared in (src/outer_reads.js).
-    ? `bv_call_self(|| self.outer_send(${upTo(expr.to.owner)}, "${wireLabel(calleeName)}", ${payload}))`
+    ? `bv_call_self(|| self.outer_send(${expr.to.up}, "${wireLabel(calleeName)}", ${payload}))`
     // In a class block, a call resolves through the call's context.
     : G.ctx.childSelfSendPrefix && G.ctx.inBlock
-    ? `bv_call_self(|| self.bv_ctx_send_of("${wireLabel(calleeName)}", ${payload}, ${expr.inheritedCall === 'direct'}, ${expr.inheritedFrom ? `Some(${JSON.stringify(expr.inheritedFrom)})` : 'None'}))`
+    ? `bv_call_self(|| self.bv_ctx_send_of("${wireLabel(calleeName)}", ${payload}, ${isBaseCall(expr)}, ${layer(expr) !== undefined ? `Some(${JSON.stringify(layer(expr))})` : 'None'}))`
     : G.ctx.childSelfSendPrefix
     ? `bv_call_self(|| self.child_${G.ctx.childSelfSendPrefix}_dispatch("${wireLabel(calleeName)}", ${payload}, "", "__parent"))`
     : `bv_call_self(|| self.self_send("${wireLabel(calleeName)}", ${payload}))`); };

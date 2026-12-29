@@ -198,8 +198,8 @@ describe("an arg's wire tag", () => {
 
   it("is an enclosing actor's cell's, where a class writes it: read off the value where it's a union", () => {
     expect([...nodes('OuterSet', '@bump!', 'W'), ...nodes('OuterSet', '@lit!', 'W')].map(printContract)).toEqual([
-      'total <- to static total in (file), tagged "Integer"',
-      'either <- to static either in (file), tagged of its value, among Integer Text',
+      'total <- to static total in (file), 1 up, tagged "Integer"',
+      'either <- to static either in (file), 1 up, tagged of its value, among Integer Text',
     ]);
   });
 

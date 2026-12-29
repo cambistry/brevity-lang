@@ -52,10 +52,10 @@ import {
   genStatementExpr,
   heldHere, holdsAddress, isLocalFn,
   builtClass,
-  upTo, isRemoteNew, erlRemoteNewTo, isMemberCall, isActorFnCall,
+  erlRemoteNewTo,
   erlArgTag,
 } from './expressions.js';
-import { isOutside } from '../../call_to.js';
+import { isOutside, isRemoteNew, isMemberCall, isActorFnCall } from '../../call_to.js';
 import { declaredBind } from '../../ast.js';
 
 // Subscribe call-site codegen. `c.field.subscribe |v| { body }` emits:
@@ -214,7 +214,7 @@ function genSubscribeCallStmt(ctx, expr, _typeEnv, _sCtx, I, outLines) {
   // the bare verb on the wire, with the @field selector in the to-field.
   const selectorBin = `{<<"${wireOp}">>, ${erlString(toSelector)}}`;
   if (isOuterTarget) {
-    outLines.push(`${I}${V('Sub_init_re_')} = bv_outer_subscribe_(${upTo(ctx, target.to.owner)}, ${erlString(wireLabel(target.name))}, ${V('Sub_id_')}),`);
+    outLines.push(`${I}${V('Sub_init_re_')} = bv_outer_subscribe_(${target.to.up}, ${erlString(wireLabel(target.name))}, ${V('Sub_id_')}),`);
     if (expr.quiet) outLines.push(`${I}_ = ${V('Sub_init_re_')},`);
     else outLines.push(`${I}(get({pending_subscribe, ${V('Sub_id_')}}))(bv_re_(${V('Sub_init_re_')}, bv_ty_of(${V('Sub_init_re_')}, []))),`);
   } else if (isSelfTarget) {

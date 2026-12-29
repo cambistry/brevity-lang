@@ -282,7 +282,7 @@ export function lowerInheritedBlockCells(actors) {
       if (!inherited.has(d.name)) inherited.set(d.name, { decl: d, owner: b.name });
     }
     if (block.blockParent) block.enclosing = block.home ?? null;
-    Object.defineProperty(block, 'forwardCells', { value: [...inherited].map(([name, { decl }]) => ({ name, typeNameEnc: decl.typeNameEnc, isRef: !!decl.isRef })), configurable: true });
+    Object.defineProperty(block, 'forwardCells', { value: [...inherited].map(([name, { decl, owner }]) => ({ name, typeNameEnc: decl.typeNameEnc, isRef: !!decl.isRef, owner })), configurable: true });
     // The cell a use names: an inherited one, or (`base::x`, `A::x`) an ancestor's.
     const resolve = (node, bound) => {
       if (typeof node.name !== 'string') return null;
@@ -302,7 +302,10 @@ export function lowerInheritedBlockCells(actors) {
       if (priv) throw new Error(`'${node.name}' is private to the class block of '${shownName(byName.get(priv.membersOf) ?? priv)}', and the class block of '${shownName(byName.get(block.membersOf) ?? block)}', which extends it, can't reach it`);
       return inherited.get(node.name) ?? null;
     };
+    // `base::x` is the base's cell, delegated to it (src/call_to.js).
+    const baseTo = (node, found) => (node.viaClass ? { to: { kind: 'static', name: node.name, owner: found.owner, base: true } } : {});
     const mark = (node, found) => {
+      Object.assign(node, baseTo(node, found));
       delete node.viaClass;
       Object.assign(node, { outer: true, outerBase: true, outerLevel: 1, outerClass: found.owner, outerParam: false });
       node.outerTypeEnc = found.decl.typeNameEnc;
@@ -329,10 +332,11 @@ export function lowerInheritedBlockCells(actors) {
         if (found) {
           if (!found.decl.isRef) throw new Error(`Cannot set '${node.name}' — it's a cell of the class block of '${shownName(byName.get(byName.get(found.owner)?.membersOf) ?? { name: found.owner })}' that isn't '*', so it can't be set`);
           const { name, value, updateOp } = node;
+          const base = baseTo(node, found);
           for (const k of Object.keys(node)) if (k !== 'loc') delete node[k];
           node.type = 'ExprStatement';
           const type = found.decl.typeNameEnc;
-          node.expr = { type: 'OuterSet', name, value, updateOp: SCALAR.has(type) ? null : updateOp ?? null, outerLevel: 1, outerBase: true, outerClass: found.owner, outerTypeEnc: type };
+          node.expr = { type: 'OuterSet', name, value, updateOp: SCALAR.has(type) ? null : updateOp ?? null, outerLevel: 1, outerBase: true, outerClass: found.owner, outerTypeEnc: type, ...base };
           visit(value, bound);
           return;
         }
@@ -539,7 +543,7 @@ export function lowerBlockDelegation(actors) {
       configurable: true, enumerable: false,
     });
     // Which parent each inherited function is from: its layer, for a class with two.
-    if (!block.membersOf) block.inheritedOwners = Object.fromEntries([...inherited].map(([n, owner]) => [wireLabelOf(n), owner]));
+    block.inheritedOwners = Object.fromEntries([...inherited].map(([n, owner]) => [wireLabelOf(n), owner]));
     const ownCells = new Set((block.stateVarDecls || []).map(d => d.name).filter(n => typeof n === 'string' && !n.startsWith('#') && !n.includes('__')));
     const visit = (node, bound) => {
       if (!node || typeof node !== 'object') return;

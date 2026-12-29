@@ -26,8 +26,9 @@ import {
   genExpr, genTailValue, isSendCode, genDestructure, genReBody, genTyBody,
   genTypeCondition, genValueCondition, genDefaultValue, stateKey,
   genPackedReturn, genCellNotify, jsTag, genSendNew, jsIdent, ssaResolve, ownAddress,
-  isRemoteNew, remoteNewTo,
+  remoteNewTo,
 } from './expressions.js';
+import { isRemoteNew, forwardOps, forwardOwners } from '../../call_to.js';
 import {
   genFunctionBodyCode, genLocals, hasBlockBodies, bodyHasEarlyReturn, genSubscribeCall, genIfChain, genStatementIf, genActorFieldSet,
 } from './statements.js';
@@ -390,10 +391,11 @@ function blockExtension(ctx, actor) {
   const instanceNames = isBlock ? byName.get(node.membersOf)?.instanceNames || [] : [];
   const forwards = (node.forwardCells || []).map(c => wireLabel(c.name));
   // What it inherits (a call for one goes to its base), and what it defines.
-  const inheritedFns = (node.forwardFns || []).map(wireLabel);
+  const inheritedFns = forwardOps(node);
   const ownFns = [...new Set((node.functions || []).map(f => f.name).filter(n => typeof n === 'string').map(wireLabel))];
   const J = JSON.stringify;
-  const owners = node.inheritedOwners || {};
+  // The layer that answers each, for an instance's layers (src/call_to.js `forwards`).
+  const owners = forwardOwners(node);
   const fields = `\n  #_extenders = new Map()\n  #_relays = new Map()\n  #_relaySubs = new Map()${base ? (remote ? `\n  #base = { _receive: Object.assign((m) => this.#_wireSend({ ...m, to: ${J(remote.address)} + (m.to ?? '') }), { wire: true }) }` : '\n  #base = null') : ''}${!isBlock ? `\n  #_selfAt = null\n  #_layerCtx = null${layers.length ? '\n  #_layers = {}' : ''}` : ''}`;
   // The base a name goes to: a block's one; an instance's layer for the parent it's from.
   const baseFor = isBlock ? () => 'this.#base' : (owner) => `this.#_layerBase(${owner})`;
