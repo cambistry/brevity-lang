@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-dynamic-value-is-read-by-its-slot-s-type, erlang-doesn-t-read-a-function-value-s-own-type, rust-doesn-t-read-a-function-value-s-own-type, a-rest-param-s-profile-in-a-function-tag
+children: a-dynamic-value-is-read-by-its-slot-s-type, erlang-doesn-t-read-a-function-value-s-own-type, rust-doesn-t-read-a-function-value-s-own-type, a-rest-param-s-profile-in-a-function-tag, a-forwarded-reply-of-a-union-is-tagged-by-its-value, an-untyped-bind-of-anything-is-tagged-only-on-rust, a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
 ---
 # A dynamic value should be read by what it is
 
