@@ -69,7 +69,9 @@ constant's set also run on js and erlang (and rust for the constant).
 | Shape | `main` js / erlang / rust | branch js / erlang / rust |
 |---|---|---|
 | a function's, a lambda's, a class function's, a class's params' cycle | refused / refused / refused | the same |
-| a default naming its own param | refused ×3 | the same |
+| a default naming its own param, no cell of that name | refused ×3 | the same |
+| the same, a cell of that name in the file or the class (`n *Integer = 3`, `f = (n Integer = n) -> n`) | the cell's value ×3 (a class's own params: refused ×3) | refused ×3 |
+| several values on an `Anything` holding an actor (`b Anything = Store(4); b <- 7, label: "x"`) | set ×3 | refused ×3 |
 | defaults in order (`a = b + 1, b = 2`) | ok ×3 | ok ×3 |
 | `<-` on a local value, a param, a param holding an actor, a function, a class, `Math` | refused / **ok** / refused | refused ×3 |
 | `<-` on a ref param, a class's param, a header param, a file constant (`k = 3`) | ok ×3 | ok ×3 (`k`: `re: 1` ×3 both) |
@@ -80,3 +82,10 @@ constant's set also run on js and erlang (and rust for the constant).
 | a class's value from its declarer | ok ×3 | ok ×3 |
 
 Not probed: the deferred path; a set through `as`; a remote program's own params.
+
+## Accepted in review (2026-12-28), two rules confirmed
+
+- **A default naming its own param is refused,** whatever the file or the class holds by that name
+  (notes/param-default-expressions-2026-11-10.md, Order).
+- **Several values set on an `Anything` are refused,** as one value is: its type holds no actor. A
+  union with an instance (`Store | Text`) and `Actor` take them.
