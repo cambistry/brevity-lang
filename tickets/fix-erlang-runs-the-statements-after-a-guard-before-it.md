@@ -63,6 +63,8 @@ Rust's guard chain as a value (src/codegen/rust/expressions.js `buildRustGuardCh
 inlined lambda's) emitted only a branch's binds, and dropped any other statement without a word:
 on `main`, a write in a lambda's guard branch (`if j <= 1 { bump!(); return 0 }`) never wrote.
 Each statement is emitted as `buildRustGuardBlock` emits it.
+A rust branch's bind making the file's own class (`child class = class(rest)`, past a leading
+guard in `__tests__/self/self.test.js`) is made as a body makes it (`genRustBranchBind`).
 
 Tests: `__tests__/front/functions/guard_order.front.test.js` (the rest is the guard's `else`: a
 destructure, an actor made, a function bound; past two guards) and
