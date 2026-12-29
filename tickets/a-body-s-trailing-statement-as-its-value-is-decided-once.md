@@ -509,6 +509,11 @@ Not checked in this review: overloaded functions, `sub` callbacks at run time, t
    `async (...a)`, which shadowed a Brevity param `a` the inner closure captured: the wrapper's is
    `_bvA`. That was `nestedIf`'s `0` and the writer's lost writes, and a used nested `over`'s
    wrong values on `main` (`[[20, 40], [20, 40]]` for `[[11, 21], [12, 22]]`).
+   A subscription's callback and a silent function (an event handler) reply nothing, so what ends
+   them is unused too (an `over` ending a callback: `instance_subscriptions`' peers, red on rust
+   until it was). Rust's statement path still takes any `over` standing as a statement as the
+   loop, as on `main`, for the bodies codegen runs for their effects without the front end saying
+   so (a handler's, a local function inlined as a call statement).
 2. **An `else if` chain with no final `else` is a lone `if`** (src/type_infer.js `loneIf`;
    `endsSilent` reads each branch of the chain): its returns replied, `()` falling through, a
    declared reply `()` isn't one of refused ("with no final 'else'").
