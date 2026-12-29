@@ -1,7 +1,6 @@
 ---
 created: 2026-12-29
 children: a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read, a-bind-or-a-param-carries-a-type-nobody-wrote, a-name-is-taken-for-another-of-its-spelling, a-form-is-refused-in-one-place-and-taken-in-another, a-reply-held-whole-is-typed-by-what-its-source-says, rust-a-destructure-rebinding-a-name-is-an-internal-error
-assigned: christohersmbp3
 ---
 # Every name and call should have its type
 
