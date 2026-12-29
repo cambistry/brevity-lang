@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-class-can-t-use-the-file-s-function-as-a-value, two-function-values-share-an-address-or-have-none, a-function-an-actor-in-the-file-hands-out-can-t-be-called-back, a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places, a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda
+children: a-class-can-t-use-the-file-s-function-as-a-value, two-function-values-share-an-address-or-have-none, a-function-an-actor-in-the-file-hands-out-can-t-be-called-back, a-body-s-cell-written-by-a-function-it-passes-fails-in-two-places, a-local-ref-cell-holding-a-lambda-written-calls-the-first-lambda, rust-a-function-param-passed-on-by-reference-to-another-function-doesn-t-build, js-a-function-param-named-with-a-bang-generates-invalid-code, a-constructor-given-as-an-arg-is-called-as-the-function-it-is
 ---
 # A function value should reach the function it names
 
