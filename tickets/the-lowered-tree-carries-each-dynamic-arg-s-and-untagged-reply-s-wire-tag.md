@@ -500,3 +500,26 @@ Before readying again:
 Hold the ticket to that: anything else found is filed, not fixed here.
 
 Not checked in this review: the deferred path, overloaded functions, a call to another file.
+
+## Blocked
+
+**Waits on one question:** the fourth send-back's step 1 against
+notes/several-values-take-the-spread-2026-12-28.md. The send-back asks that a lambda whose value
+is one call replying several values forward that call's whole reply, however it's written
+(`-> f(b)`, `{ f(b) }`, `{ return f(b) }`). The note, earlier the same day and settled at 13:17,
+refuses exactly that: "Several values are placed by `...` … standing alone it is an error, never an
+implicit forward" (`return two()` refused, `return ...two()` the forward). Its ticket,
+`several-values-take-the-spread-and-the-pipe-spreads-a-tuple`, is in WIP on christohersmbp3.
+
+**Leaning:** the note stands. This ticket comes after the spread ticket lands. Step 1 becomes: each
+form written with the spread (`-> ...f(b)`, `{ ...f(b) }`, `{ return ...f(b) }`, inline or bound,
+an own call, an instance's, a function value's) lowered to the one forwarded reply, the same tree
+whatever the form; the bare forms of several values refused, by the spread ticket's rule. The
+three rust regressions in 1 are then the spread forms' rows, and the third rework's rule (a lambda
+given as an arg forwards `{ return f(b) }` implicitly) goes.
+
+**Done:** the branch rebased on `main` fc8cef262 (one conflict, erlang/expressions.js's imports:
+both sides' added names were unused, so neither kept); front green. No code toward the send-back yet.
+
+**Next, either way:** the send-back's step 3 (its three gaps, `main` has them too) checked for
+tickets and filed in Exterminate where there's none.
