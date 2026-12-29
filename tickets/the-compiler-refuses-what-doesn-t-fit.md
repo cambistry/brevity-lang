@@ -1,6 +1,7 @@
 ---
 created: 2026-12-29
 children: a-value-that-doesn-t-fit-its-written-type-compiles, a-place-for-one-value-takes-several-or-none, a-call-s-args-are-checked-in-only-some-places, a-wrong-type-given-to-a-service-a-builtin-or-a-field-compiles, a-write-through-a-lambda-or-a-class-body-isn-t-counted, a-name-can-be-bound-to-something-else-after-it-s-bound, a-split-declaration-skips-its-type-and-order-checks, a-header-param-typed-by-a-type-its-own-body-declares-compiles
+assigned: Chriss-Mac-mini
 ---
 # The compiler should refuse what doesn't fit
 
