@@ -1,7 +1,6 @@
 ---
 created: 2026-12-19
-assigned: Chriss-Mac-mini
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/retire-the-reply-shape-matrix-for-targeted-tests
+commit: https://github.com/cambistry/brevity-lang/commit/fa0ef06b6faead4b151464113bf0b7ea306831ce
 ---
 # Retire the reply-shape matrix for targeted tests
 

@@ -1,3 +1,5 @@
+codegen-decides-nothing
+retire-the-reply-shape-matrix-for-targeted-tests
 rust-fails-two-of-the-reply-shape-tests
 fix-erlang-runs-the-statements-after-a-guard-before-it
 the-lowered-tree-carries-each-dynamic-arg-s-and-untagged-reply-s-wire-tag
