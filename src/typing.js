@@ -54,6 +54,8 @@ const set = (node, key, value) => Object.defineProperty(node, key, { value, writ
 // would have set it.
 // A local function's name, by its value: its tag's claim is its name's, as a named function's is.
 const boundNames = new WeakMap();
+// A function's name: a declared one's own, a local one's by its value.
+const fnName = (fn) => (fn.type === 'FunctionDecl' ? fn.name : boundNames.get(fn));
 export const typed = (node, ty) => { if (ty !== undefined) set(node, 'ty', ty); return node; };
 
 // A reply's entry list as one value: a one-entry positional list is its type
@@ -192,6 +194,8 @@ class Typer {
     const state = this.fns.get(fn);
     if (state === 'walking') {
       if (this.approx.has(fn)) return this.approx.get(fn);
+      // A silent one, firing itself: it replies nothing, whatever its body.
+      if (isSilentFn(fn, fnName(fn))) return intern([]);
       this.recursions++;
       throw new Recursion();
     }
@@ -304,7 +308,7 @@ class Typer {
     // A named one says whether it writes, as its wire tag does (src/codegen/fn_signature.js); a
     // local function by its name too, which says it (src/effects.js). An anonymous one's is its
     // body's, which effects settles (lambdaClaim).
-    const name = fn.type === 'FunctionDecl' ? fn.name : boundNames.get(fn);
+    const name = fnName(fn);
     // A silent one (src/type_infer.js isSilentFn) replies nothing at all: no \`re\`, and it writes.
     if (isSilentFn(fn, name)) return intern(fnOf([{ ...(args.length ? { args } : {}), writes: true }]));
     const writes = typeof name === 'string' ? { writes: /[!.]$/.test(name) } : {};
@@ -312,8 +316,6 @@ class Typer {
   }
 
   paramTy(p) {
-    // Declared an actor, given an instance of a class here: that class's.
-    if (p.typeEnc === 'Actor' && isInstance(this.hints.get(p))) return this.hints.get(p);
     if (p.typeEnc !== undefined) return p.typeEnc;
     // Typed with a constructor profile or an interface, which have no encoding
     // (a-constructor-profile-or-interface-as-a-param-s-type): an actor.
@@ -842,7 +844,7 @@ class Typer {
     const ty = typeByRules(e, {
       typeOf: (x) => this.expr(x, ctx),
       lambdaReply: (fn, given) => {
-        (fn.params || []).forEach((p, i) => { if ((p.typeEnc === undefined || p.typeEnc === 'Actor') && given[i] !== undefined) this.hints.set(p, given[i]); });
+        (fn.params || []).forEach((p, i) => { if (p.typeEnc === undefined && given[i] !== undefined) this.hints.set(p, given[i]); });
         this.lambda(fn, ctx);
         return collapse(this.fns.get(fn)?.replyTy);
       },
@@ -1014,7 +1016,8 @@ class Typer {
       this.markSelf(e, clauses);
       return t;
     }
-    const t = callee ? this.expr(callee, ctx) : undefined;
+    const read = callee ? this.expr(callee, ctx) : undefined;
+    const t = callee?.attestedAsEnc ?? read;
     // A function that may be null has nothing to call until a guard rules null out, as for a
     // member call (src/validate.js, checkNullGuards).
     if (t !== undefined && !isFn(t) && isFn(withoutNull(t))) {
@@ -1035,6 +1038,12 @@ class Typer {
     this.args(e.args, sig ? signatureParams(sig) : [], ctx);
     // An actor called builds one (`k(4)`, `k` a constructor's profile): an actor. A function of
     // no signature (`Function`), or anything, replies anything.
+    // An actor of no class known here, or anything, gives no op to build with
+    // (notes/a-send-needs-a-shape-2026-12-29.md).
+    if ((t === 'Actor' || t === 'Anything') && !this.shapeOf(callee)) throw shapeless(callee, 'build with it', t);
+    // One claimed a class (\`(k as @N)(8)\`) builds an actor of it: held as the actor it is, an
+    // address, and sent to by its class (\`builds\`, shapeOf).
+    if (callee?.attestedAsEnc !== undefined && this.classOf(t)) { set(e, 'builds', t); return 'Actor'; }
     if (t === 'Actor') return 'Actor';
     if (t === 'Function' || t === 'Anything') return 'Anything';
     // A signature with no reply (`=> .`): a silent call, a statement giving no value
@@ -1084,7 +1093,7 @@ class Typer {
     const want = param ? this.paramTy(param) : undefined;
     if (value.type === 'Function' && isFn(want)) {
       const given = signatureParams(fnSignature(want));
-      (value.params || []).forEach((p, i) => { if ((p.typeEnc === undefined || p.typeEnc === 'Actor') && given[i]) this.hints.set(p, given[i].typeEnc); });
+      (value.params || []).forEach((p, i) => { if (p.typeEnc === undefined && given[i]) this.hints.set(p, given[i].typeEnc); });
     }
     this.expr(value, ctx);
   }
@@ -1092,7 +1101,9 @@ class Typer {
   // A call on a value: an instance's function, a published param's or cell's read, or a call of
   // a function a field holds.
   dotCall(e, ctx) {
-    const recv = this.expr(e.object, ctx);
+    // A receiver claimed a type in place (\`(a as Box).who()\`) is sent to as that type.
+    const read = this.expr(e.object, ctx);
+    const recv = e.object?.attestedAsEnc ?? this.shapeOf(e.object)?.cls ?? read;
     // A read through a granted entry (`x`, `x *Integer`, src/entry_grants.js): the entry's type.
     if (e.heldAt && e.entryOp === '$get' && e.resultTypeEnc !== undefined) { this.args(e.args, [], ctx); return e.resultTypeEnc; }
     return collapse(this.send(e, recv === undefined ? undefined : withoutNull(recv), e.method, e.args, ctx));
@@ -1132,15 +1143,58 @@ class Typer {
       return joinReplies(fns.map(f => this.fnReply(f)));
     }
     // A silent field's call (`s.dismiss.`) is of the field stored without its `.`, and replies nothing.
+    // A value whose shape is written where it's bound (\`inner { @double … }\`, \`d = inner as { … }\`):
+    // its entry's reply.
+    const shape = this.shapeOf(e?.object);
+    const entry = shape?.constraint?.[`@${method}`] ?? shape?.constraint?.[method];
+    if (entry) { this.args(args, entry.params || [], ctx); return docReply([entry]); }
+    // A shape gives only its own functions.
+    if ((shape?.constraint || shape?.coerced) && (t === 'Actor' || t === 'Anything')) {
+      const named = e?.object?.shownAs ?? e?.object?.name;
+      const available = Object.keys(shape.constraint ?? shape.doc).filter(k => !k.startsWith('__')).map(k => k.replace(/^@/, '')).join(', ') || 'none';
+      throw new Error(`'${named}' has no function '${method}' in the shape it's coerced to. Available: ${available}`);
+    }
     const held = t === undefined ? undefined : this.fieldTy(t, method) ?? this.fieldTy(t, method.replace(/\.$/, ''));
     const sig = isFn(held) ? fnSignature(held) : null;
     this.args(args, sig ? signatureParams(sig) : [], ctx);
     if (sig && sig.re === undefined) set(e, 'silentCall', true);
     if (sig) return sig.re ?? intern([]);
-    // A send to an actor of no class known here, or to anything, replies anything
-    // (notes/every-name-is-typed-2026-12-08.md).
-    if (t === 'Actor' || t === 'Anything') return ['Anything'];
+    // A send needs a shape to send to (notes/a-send-needs-a-shape-2026-12-29.md): neither an actor
+    // of no class known here nor anything gives ops. A profile inferred from its uses (\`inner *\`,
+    // checked where it's given) or a constructor's (\`k (…) -> *{ … }\`) gives them.
+    if (t === 'Actor' || t === 'Anything') {
+      // One a document describes (\`Svc.s\`) has its ops there: a function it lacks is refused by name
+      // (src/validate.js).
+      // An entry's read or set (\`a[k]\`, \`a[k] <- v\`) is \`$get\` or \`$set\` to the entry's own
+      // address, which every entry answers.
+      if (shape || doc || /^(set_)?at__/.test(method)) return ['Anything'];
+      throw shapeless(e?.object, `call '${method}'`, t);
+    }
     return cls && held !== undefined ? [held] : undefined;
+  }
+
+  // The shape a value has where its type gives none: the actor's own (\`self\`), a written one
+  // (\`constraint\`), a profile inferred from its uses (a \`*\` param), a granted entry's, a
+  // constructor's profile (\`typeKind\`), or the actor one of those builds (\`n = k(1)\`), or one a
+  // value claimed a class builds (\`m = (k as @N)(8)\`): that class.
+  shapeOf(obj) {
+    // The actor's own value: its file's functions.
+    if (obj?.type === 'SelfValue') return {};
+    if (obj?.type !== 'Identifier' && obj?.type !== 'RefRead') return null;
+    const d = obj.binding?.decl;
+    if (!d) return null;
+    if (d.constraint) return { constraint: d.constraint };
+    // A bind coerced to a shape: its interface, as a document.
+    if (d.interfaceDoc) return { doc: d.interfaceDoc, coerced: true };
+    // A granted entry (\`x *Integer\`): its entry's reads and sets.
+    if (d.ref || d.grant || d.typeKind === 'ctor' || d.typeKind === 'iface') return {};
+    if (d.type === 'Assign' && d.value?.builds !== undefined) return { cls: d.value.builds };
+    if (d.type === 'Assign' && d.value?.type === 'FunctionCallExpr' && this.shapeOf(d.value.callee)) return {};
+    if (d.type === 'Assign' && d.value?.type === 'DotAccessExpr') {
+      const doc = this.docOf({ object: d.value }, d.value.ty === undefined ? undefined : withoutNull(d.value.ty));
+      if (doc) return { doc };
+    }
+    return null;
   }
 
   // A class's function of a name: its own, an overload family's clauses', or a parent's, here
@@ -1216,6 +1270,9 @@ class Typer {
       const block = dep && this.remotes[dep.name]?.__types?.[x.remote ?? x.local]?.members;
       if (block) return block;
     }
+    // A name bound to a sub-service (\`x = Svc.s\`) has its document.
+    const bound = this.shapeOf(e?.object)?.doc;
+    if (bound) return bound;
     const doc = e ? receiverDoc(e, this.remotes) : null;
     // A dependency whose document declares a class of its name (`use document`) answers as one.
     const self = doc?.__types?.[e.object?.name];
@@ -1341,6 +1398,12 @@ function joinReplies(replies) {
 
 // A documented function's reply, its entry list: each signature's alternatives, one where they
 // agree, else their union.
+// A send to a value with no shape, refused (notes/a-send-needs-a-shape-2026-12-29.md).
+function shapeless(recv, what, t) {
+  const named = recv?.type === 'Identifier' || recv?.type === 'RefRead' ? `'${recv.shownAs ?? recv.name}'` : 'a value';
+  return new Error(`Cannot ${what}: ${named} is ${show(t)}, which gives no ops to send. Coerce it to a shape with 'as'`);
+}
+
 function docReply(sigs) {
   if (!Array.isArray(sigs) || !sigs.length) return undefined;
   // One that never replies (`note. (Text) => .`), or replies nothing (`take (T) -> ()`): nothing.

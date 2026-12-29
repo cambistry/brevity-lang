@@ -9,7 +9,7 @@ import { oneTy, isDataType } from './type_infer.js';
 import { typed } from './typing.js';
 import { Binding, declare, point, copyBind } from './names.js';
 import { typedReplyShapes, lambdaLocals } from './return_shapes.js';
-import { members, isUnion, isList, listElement, ofAnything, isFn, isInstance, isNamedEntries, ownPath, intern, REST_RUN } from './type_enc.js';
+import { members, isUnion, isList, listElement, ofAnything, isFn, isInstance, isNamedEntries, ownPath, intern } from './type_enc.js';
 import { typeShown } from './type_shown.js';
 import { buildTypeTable } from './codegen/type_table.js';
 import { declaredBind, undeclaredBind } from './ast.js';
@@ -171,7 +171,9 @@ export function lowerAs(ast) {
   // points to it, its type the bind's.
   const locals = new Map();
   const bindLocal = (node, t) => { const b = new Binding('value', node.name, node); b.ty = t; locals.set(node.name, b); declare(node, b); return node; };
-  const typedAssign = (name, t, value) => { localTypes.set(name, t); return bindLocal({ type: 'Assign', declared: true, name, typeNameEnc: t, value }, t); };
+  // A bind it makes, typed \`t\`: \`declared\`, so an actor is asked for it, unless nothing wrote that
+  // type (\`written\` false: a destructure's item typed by its slot).
+  const typedAssign = (name, t, value, written = true) => { localTypes.set(name, t); return bindLocal({ type: 'Assign', ...(written && { declared: true }), name, typeNameEnc: t, value }, t); };
   // A bind the source wrote, lowered here and typed from its value: its own binding, the one its
   // reads point to, typed \`t\`.
   const inferredAssign = (src, b, t, value) => {
@@ -185,9 +187,12 @@ export function lowerAs(ast) {
   // A read of a name bound already, pointing to its binding as a read the source wrote would.
   const nameRead = (name, binding, ty = binding?.ty) => { const n = typed({ type: 'Identifier', name }, ty); point(n, binding); return n; };
   const local = (name) => { const n = typed({ type: 'Identifier', name }, localTypes.get(name)); point(n, locals.get(name)); return n; };
-  // A reply held whole, a tuple: its slots' types, a run of them where they're known only as it
-  // runs (an actor of no type known here).
-  const wholeTy = (t) => (isShapeEnc(t) ? t : t === undefined || t === 'Anything' ? intern([REST_RUN]) : intern([t]));
+  // A reply held whole, a tuple: its slots' types, by its source's shape; one replying \`Anything\` gives
+  // one \`Anything\` (notes/a-send-needs-a-shape-2026-12-29.md). A send with no shape is refused first.
+  const wholeTy = (t) => {
+    if (t === undefined) throw new Error('internal: a reply held whole reached the as-checks with no type');
+    return isShapeEnc(t) ? t : intern([t]);
+  };
   // A local, so a cell's sigil (\`@o *Integer = f()\`) is no part of its name.
   const raw = (name) => `asraw${++seq}_${name.replace(/^[@#]/, '')}`;
 
@@ -434,9 +439,7 @@ export function lowerAs(ast) {
     out.push(bindLocal({ ...s, name, typeNameEnc: rt }, rt));
     // The name the source bound, its type projected from the reply: declared only where the
     // source wrote its type, as its bind was.
-    const projected = typedAssign(s.name, t, asExpr(local(name), t, desc));
-    if (!declaredBind(s)) delete projected.declared;
-    out.push(projected);
+    out.push(typedAssign(s.name, t, asExpr(local(name), t, desc), declaredBind(s)));
   };
 
   const lowerDestructure = (s, out) => {
@@ -446,8 +449,9 @@ export function lowerAs(ast) {
       const desc = slotTy(item) !== undefined && !item.discard && !isShapeEnc(slotTy(item)) ? asDescriptor(slotTy(item), typeDecls) : null;
       if (desc === null) continue;
       const name = raw(item.name);
-      localTypes.set(name, item.declares?.ty);
-      out.push(typedAssign(item.name, slotTy(item), asExpr(local(name), slotTy(item), desc)));
+      // What arrives in the slot: a name it rebinds declares nothing here, its slot's type all it has.
+      localTypes.set(name, item.declares?.ty ?? slotTy(item));
+      out.push(typedAssign(item.name, slotTy(item), asExpr(local(name), slotTy(item), desc), item.typeEnc !== undefined));
       if (item.named) { item.key = item.name; delete item.named; }
       item.name = name;
     }
@@ -719,13 +723,15 @@ export function lowerAs(ast) {
     flush();
     const name = raw('m');
     parts.forEach(part => visit(part, env));
-    const mt = mergedShape(parts, env) ?? intern([REST_RUN]);
+    const mt = mergedShape(parts, env);
+    // Every part is typed, so the merge is.
+    if (mt === undefined || mt === null) throw new Error('internal: a reply merged of spreads reached the as-checks with no shape');
     out.push(bindLocal({ type: 'Assign', declared: true, name, typeNameEnc: mt, value: typed({ type: 'ObjectMerge', parts }, mt) }, mt));
     env.set(name, mt);
     // Its shape known: its slots, each read typed, as a held tuple's spread replies them
     // (src/validate.js checkTypeValueSpreads). Else the merge, spread.
     const known = shapeParts(mt);
-    if (known && !mt.includes(REST_RUN) && [...known.pos, ...Object.values(known.named)].every(t => t !== undefined && t !== null && t !== REST_RUN)) {
+    if (known && [...known.pos, ...Object.values(known.named)].every(t => t !== undefined && t !== null)) {
       const read = (index, key, t) => typed({ type: 'IndexExpr', object: local(name), index, key }, t);
       return { ...s, fields: [
         ...known.pos.map((t, i) => ({ positional: true, expr: read(String(i), null, t), type: null })),

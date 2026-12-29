@@ -1274,6 +1274,9 @@ ${bodyLines}
         // both payload.get(...) and BvObject::pack downstream see it.
         // Its params are bound from its arg: a list, its values each read by its tag.
         let _arg_ty = bv_arg_ty(message);
+        // A call within the program carries its values' tags (bv_call_tagged): a clause's guard reads
+        // its args split by them, its named ones apart.
+        let _call_ty = if let Value::Arg(_, t) = payload { Some((**t).clone()) } else { None };
         let mut _payload_owned = if payload.is_call() || (from.starts_with("__") && bv_op_ty(message).is_none() && payload.is_array()) { bv_call_values(payload) } else { bv_arg_values(payload, bv_op_ty(message)) };
         {
             if let Some(_types) = _arg_ty.as_ref() {
@@ -1309,7 +1312,7 @@ ${bodyLines}
             }
         }
         let payload = &_payload_owned;
-        let _s = BvObject::pack(payload);
+        let _s = match &_call_ty { Some(t) => BvObject::args(payload, Some(t), false), None => BvObject::pack(payload) };
         let _ty_msg = _arg_ty.as_ref();
         let _ = id;
         let mut re: Option<Value> = None;

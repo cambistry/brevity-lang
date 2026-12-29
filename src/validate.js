@@ -41,7 +41,7 @@ import { BUILTIN_TYPE_NAMES, launchStatement, binaryExpr, nullLiteral, declaredB
 import { LIST_METHODS } from './list_methods.js';
 import { resolveSuperclassChain, PUBLIC_CLASS_SUFFIX } from './subclass.js';
 import { buildsBase } from './super_calls.js';
-import { lowerBareCalls, lowerBareMemberCalls } from './bare_calls.js';
+import { lowerBareCalls, lowerBareMemberCalls, refuseFunctionAs } from './bare_calls.js';
 import { classEncIn, receiverClassesBy } from './receiver_classes.js';
 import { rejectUnusedValues } from './unused_values.js';
 import { refuseUntypedEmptyLists } from './empty_lists.js';
@@ -1215,7 +1215,7 @@ function validateProgram(ast, options = {}) {
   const retypeFnValues = lowerFnRefReplies(ast);
   checkOwnCellSubscriptions(ast);
   run.classEncByName = new Map();
-  lowerBareCalls(ast);
+  refuseFunctionAs(ast);
   spreadObjectReturns(ast);
   bindTupleSlots(ast);
   lowerFunctionAs(ast);
@@ -1628,6 +1628,8 @@ function validateProgram(ast, options = {}) {
   lowerFileRebinds(ast);
   // ── Every name in value position is bound (src/names.js) ───────────────
   resolveNames(ast);
+  // Whether a bare name is its function's call, by its binding.
+  lowerBareCalls(ast);
   readDestructuredReads(ast, remotesParsed);
 
   // ── Imported-type binding (slice 15) ────────────────────────────────────
@@ -5711,6 +5713,10 @@ function validateBody(body, actorInfo, dependencyNames, remotesParsed, factoryDe
     if (isShapeEnc(kept) && isShapeEnc(value?.type)) {
       if (intern(value.type) !== intern(kept)) throw new Error(`Cannot bind '${s.name}' to a value that is ${shown(value.type)}: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
       return;
+    }
+    // A function's name keeps a function: a value of another kind is another type.
+    if (isFn(kept) && value?.type !== undefined && !encMembers(value.type).some(m => m === 'Anything' || isFn(m))) {
+      throw new Error(`Cannot bind '${s.name}' to a value that is ${shown(value.type)}: a rebind keeps the name's type, ${shown(kept)}. Bind a new name`);
     }
     if (!isCall(s.value)) { checkAnnotationValue(as, value, actorByName); return; }
     if (s.value.attestedAsEnc !== undefined) return;

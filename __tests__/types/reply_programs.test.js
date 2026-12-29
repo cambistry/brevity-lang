@@ -149,7 +149,7 @@ describe('a reply of a call through a cell, a class or anything', () => {
     @throughAnything = {
       bx = Box(0)
       w = @bare(bx)
-      return w.get()
+      return (w as Box).get()
     }
     h *() -> (Integer) = () -> 0
     @keep! = (n Integer) -> { h <- () -> n + 3 }

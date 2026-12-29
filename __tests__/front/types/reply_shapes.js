@@ -271,10 +271,10 @@ export const HARVESTED = [
       g = () -> { return r.f() + 1 }`, expr: 'g()', type: 'Integer', ty: 'Integer', note: 'ty from the sum' },
 
   { name: "a map's concat of a call on an actor",
-    decls: '@Pub = () -> *{ @who = { return "public" } }', local: 'xs List[Text] = List.map([@Pub()], (b Actor) -> b.who() + "!")', expr: 'xs', type: 'List[Text]', ty: ['%t', 'List', 'Text'], note: "a List of one: ty its element's, the declared List[Text]" },
-  { name: 'a concat of a call on an Actor param',
+    decls: '@Pub = () -> *{ @who = { return "public" } }', local: 'xs List[Text] = List.map([@Pub()], (b Actor) -> (b as @Pub).who() + "!")', expr: 'xs', type: 'List[Text]', ty: ['%t', 'List', 'Text'], note: "a List of one: ty its element's, the declared List[Text]" },
+  { name: 'a concat of a call on an Actor param, coerced',
     decls: '@Pub = () -> *{ @who = { return "public" } }', members: `bodyActor = (b Actor) -> {
-      t Text = b.who() + "!"
+      t Text = (b as @Pub).who() + "!"
       return t
     }`, expr: 'bodyActor(@Pub())', type: 'Text', ty: 'Text' },
   { name: "a concat of a call on a class's param",
@@ -451,13 +451,13 @@ export const PROGRAMS = [
   @probe = { ...m.guard(true) }
 `, ty: { q: ':Q' } },
 
-  { name: 'a call on an actor replied through anything', source: `
+  { name: 'a call on an actor replied through anything, coerced', source: `
   Box = () -> *{ @get = { return 2 } }
   @bare = (an Anything) -> { return an }
   @probe = {
     b = Box()
     w = @bare(b)
-    return w.get()
+    return (w as Box).get()
   }
 `, ty: 'Integer' },
 

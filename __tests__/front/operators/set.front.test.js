@@ -1,4 +1,4 @@
-import { compileTree } from '../helpers.js';
+import { compileTree, functionIn } from '../helpers.js';
 
 describe("set operation — compile errors", () => {
   // `<-` writes a cell: a name bound to a value is no cell, a local's or a param's.
@@ -77,64 +77,51 @@ describe("set operation — compile errors", () => {
       }
     `)).toThrow("Cannot bind 'p Pair' to a value that is Integer");
   });
+});
 
-  it("non-ref actor — set from if block is compile error", () => {
-    expect(() =>
-      compileTree(`
-      Box = *(
-          seed Integer
+// A name bound to an actor (`b = Box(0)`) takes `b <- v` as its `set` (src/validate.js
+// lowerPointerWrites), in an `if` block and a lambda as at a body's top level.
+describe('an actor set by its name, in a block', () => {
+  const tree = compileTree(`
+    Box = *(
+        seed Integer
+    ) -->
+      value *Integer = seed
+
+      set = (
+        n Integer
       ) -->
-        value *Integer = seed
+        value <- n
+      end set
 
-        set = (
-          n Integer
-        ) -->
-          value <- n
-        end set
+      @get = () -->
+        return value: value
+      end @get
+    end Box
 
-        @get = () -->
-          return value: value
-        end @get
-      end Box
+    @inIf! = () -->
+      b = Box(0)
+      if true
+        b <- 42
+      :value Integer = b.get()
+      return :value
+    end @inIf!
 
-      @test! = () -->
-        b = Box(0)
-        if true
-          b <- 42
-        :value Integer = b.get()
-        return :value
-      end @test!
-    `),
-    ).toThrow(/only '\*Type' variables support '<-'/);
+    @inLambda! = () -->
+      b = Box(0)
+      fn! = { b <- 55 }
+      fn!()
+      :value Integer = b.get()
+      return :value
+    end @inLambda!
+  `);
+  const shown = (s) => `${s.type} ${s.name} of ${s.className}`;
+
+  it('in an if block, is its set', () => {
+    expect(shown(functionIn(tree, '@inIf!').body[1].expr.then.body[0])).toEqual('ActorSetStatement b of Box');
   });
 
-  it("non-ref actor — set from lambda is compile error", () => {
-    expect(() =>
-      compileTree(`
-      Box = *(
-          seed Integer
-      ) -->
-        value *Integer = seed
-
-        set = (
-          n Integer
-        ) -->
-          value <- n
-        end set
-
-        @get = () -->
-          return value: value
-        end @get
-      end Box
-
-      @test! = () -->
-        b = Box(0)
-        fn! = { b <- 55 }
-        fn!()
-        :value Integer = b.get()
-        return :value
-      end @test!
-    `),
-    ).toThrow(/only '\*Type' variables support '<-'/);
+  it('in a lambda, is its set', () => {
+    expect(shown(functionIn(tree, '@inLambda!').body[1].value.body[0])).toEqual('ActorSetStatement b of Box');
   });
 });

@@ -813,6 +813,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return false;
   };
 
+  // A line of a body: a cell's \`!\` method (\`xs.append!(v)\`) is the cell's write, as in any body;
+  // anything else its value.
+  const pushLine = (body, expr, typeName) => {
+    if (expr.bang && expr.args?.[0]?.type === 'RefRead' && typeName === null) pushExprOrBang(body, expr);
+    else body.push(AST.implicitReturn(expr, typeName));
+  };
   // Convert a bang TextMethodExpr/BlobMethodExpr/GraphemeTextMethodExpr/ListMethodExpr
   // to a SetStatement, or wrap in ExprStatement.
   // The bang's validity (same-type return) is enforced at the method-parse site by
@@ -1038,7 +1044,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (len === 0) return 0;
       if (tokens[offset + len]?.type === '->') {
         const ret = tokens[offset + len + 1];
-        if (ret?.type === 'KEYWORD' && ret.value === 'self') len += 2;
+        // Its reply: \`self\`, \`.\` (silent), or a shape.
+        if ((ret?.type === 'KEYWORD' && ret.value === 'self') || ret?.type === 'DOT') len += 2;
         else if (ret?.type === 'LPAREN') { const out = groupLength(offset + len + 1); if (out > 0) len += 1 + out; }
       }
       return len + unionSuffixLength(offset + len);
@@ -1418,10 +1425,12 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return { ...AST.functionType(inputs, outputs), ...shapes, arrow };
   }
 
-  function getFunctionLiteralSignature(fnNode) {
+  function getFunctionLiteralSignature(fnNode, slot = null) {
     if (fnNode.type !== 'Function') return null;
-    // Its reply's type: written after its body (`-> x : T`) or in its header (`(…) : T ->`).
-    const returnType = fnNode.returnType ?? fnNode.declaredReturn;
+    // Its reply's type: written after its body (`-> x : T`) or in its header (`(…) : T ->`); with
+    // none, the slot's it fills (`=> self`, `=> .`, `=> ()`).
+    const written = fnNode.returnType ?? fnNode.declaredReturn;
+    const returnType = written ?? (slot && replyText(slot));
     if (returnType == null) {
       throw new Error('Function signature requires explicit return annotation');
     }
@@ -1432,6 +1441,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // Named params require name + type
       return `${p.name}: ${p.type}`;
     }).join(', ');
+    if (written == null) return `(${inputs}) -> ${returnType}`;
     const out = (typeof returnType === 'string' && returnType.startsWith('(') && returnType.endsWith(')'))
       ? returnType.slice(1, -1)
       : returnType;
@@ -1441,6 +1451,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // A function type's reply, as written (`Integer` of `(f: (Integer) => (Integer)) -> (Integer)`):
   // what follows its own arrow, the last at its top level, in its parens. Null if there's none.
   function replyTypeText(typeName) {
+    const m = replyText(typeName)?.match(/^\((.*)\)$/);
+    return m ? m[1] : null;
+  }
+
+  // A function type's reply as written, whatever it is (`(Integer)`, `self`, `.`, `()`): what follows
+  // its own arrow, the last at its top level. Null if there's none.
+  function replyText(typeName) {
     let depth = 0, at = -1;
     for (let i = 0; i < typeName.length; i++) {
       const c = typeName[i];
@@ -1448,9 +1465,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       else if (')]}'.includes(c)) depth--;
       else if (depth === 0 && '-=~'.includes(c) && typeName[i + 1] === '>') at = i + 2;
     }
-    if (at < 0) return null;
-    const m = typeName.slice(at).trim().match(/^\((.*)\)$/);
-    return m ? m[1] : null;
+    return at < 0 ? null : typeName.slice(at).trim();
   }
 
   // A signature with its own arrow (not a param's) written `->`.
@@ -1472,7 +1487,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // A lambda's writes claim is its body's (src/typing.js lambdaClaim), whatever its arrow, and
       // effects holds it to the slot's arrow (src/effects.js checkSlot). Here its profile alone is
       // matched: the slot's own arrow read as the literal's.
-      const rhsSig = getFunctionLiteralSignature(rhsExpr);
+      const rhsSig = getFunctionLiteralSignature(rhsExpr, fnSig);
       if (rhsSig !== readingArrow(fnSig)) {
         throw new Error(`function signature mismatch: expected ${fnSig}, got ${rhsSig}`);
       }
@@ -1977,10 +1992,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
         const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
         const name = take().value;
-        if (!isRef(name)) {
-          if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
-          throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — only '*Type' variables support '${isUpdate ? '<|' : '<-'}'`);
-        }
+        // Whether it's a cell is the binding's, once names are resolved (refuseNonCellSets).
+        if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
         takeOp(); // SET (<-) or UPDATE (<|)
         const value = parseArgValue();
         body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined, waits }));
@@ -2061,10 +2074,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
       const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
       const name = take().value;
-      if (!isRef(name)) {
-          if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
-          throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — only '*Type' variables support '${isUpdate ? '<|' : '<-'}'`);
-        }
+      // Whether it's a cell is the binding's, once names are resolved (refuseNonCellSets).
+      if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
       takeOp(); // SET (<-) or UPDATE (<|)
       const value = parseArgValue();
       body.push(AST.setStatement(name, value, { updateOp: isUpdate ? '<|' : undefined, waits }));
@@ -2146,10 +2157,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       } else if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
         const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
         const name = take().value;
-        if (!isRef(name)) {
-          if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
-          throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — only '*Type' variables support '${isUpdate ? '<|' : '<-'}'`);
-        }
+        // Whether it's a cell is the binding's, once names are resolved (refuseNonCellSets).
+        if (isReadonlyParam(name)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
         takeOp(); // SET (<-) or UPDATE (<|)
         // Check if first arg is named (key: value)
         if (peek().type === 'IDENT' && tokens[pos + 1]?.type === 'COLON') {
@@ -2259,7 +2268,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (value.type === 'TypedValue') {
             body.push(AST.assign(name, value.expr, value.typeName));
           } else {
-            body.push(AST.assign(name, value));
+            body.push(coercedToShape(AST.assign(name, value)));
           }
         }
       } else if (peek().type === 'HASH_IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
@@ -2299,13 +2308,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           const expr = parseExpr();
           let typeName = null;
           if (isTypeAttestation()) { typeName = consumeTypeAttestation(); }
-          body.push(AST.implicitReturn(expr, typeName));
+          pushLine(body, expr, typeName);
         }
       } else {
         const expr = parseExpr();
         let typeName = null;
         if (isTypeAttestation()) { typeName = consumeTypeAttestation(); }
-        body.push(AST.implicitReturn(expr, typeName));
+        pushLine(body, expr, typeName);
       }
     }
     return body;
@@ -3547,6 +3556,11 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const tok = take(); take(); take();
       return { ...AST.mapLiteral([]), ...(tok.line !== undefined && { loc: { line: tok.line } }) };
     }
+    // \`List()\`, the empty List, as \`[]\` is.
+    if (peek().type === 'IDENT' && peek().value === 'List' && !isKnownLocal('List') && tokens[pos + 1]?.type === 'LPAREN' && tokens[pos + 2]?.type === 'RPAREN') {
+      const tok = take(); take(); take();
+      return { ...AST.listLiteral([]), ...(tok.line !== undefined && { loc: { line: tok.line } }) };
+    }
     if (peek().type === 'LBRACE') {
       return parseFunction(); // no-arg function
     }
@@ -3850,8 +3864,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const args = [result];
         if (info.arity[0] > 1 && peek().type === 'LPAREN') {
           consume(); // LPAREN
-          args.push(parseExpr());
-          while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
+          args.push(parseArgValue());
+          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
           expect('RPAREN');
         }
         result = AST.listMethodExpr(cleanMethod, args, { bang: isBang });
@@ -3868,8 +3882,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const args = [result];
         if (min > 1) {
           expect('LPAREN');
-          args.push(parseExpr());
-          while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
+          args.push(parseArgValue());
+          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
           expect('RPAREN');
         }
         if (args.length < min || args.length > max) throw new Error(`'${result.name}.${cleanMethod}' takes ${min - 1 === max - 1 ? min - 1 : `${min - 1} to ${max - 1}`} arguments, got ${args.length - 1}`);
@@ -3880,8 +3894,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const args = [result];
         if (info.arity[0] > 1 && peek().type === 'LPAREN') {
           consume(); // LPAREN
-          args.push(parseExpr());
-          while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
+          args.push(parseArgValue());
+          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
           expect('RPAREN');
         }
         result = AST.blobMethodExpr(cleanMethod, args, { bang: isBang });
@@ -3891,8 +3905,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const args = [result];
         if (info.arity[0] > 1 && peek().type === 'LPAREN') {
           consume(); // LPAREN
-          args.push(parseExpr());
-          while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
+          args.push(parseArgValue());
+          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
           expect('RPAREN');
         }
         result = cleanMethod === 'size' ? AST.sizeExpr(result) : AST.graphemeTextMethodExpr(cleanMethod, args, { bang: isBang });
@@ -3902,8 +3916,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const args = [result];
         if (info.arity[0] > 1 && peek().type === 'LPAREN') {
           consume(); // LPAREN
-          args.push(parseExpr());
-          while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
+          args.push(parseArgValue());
+          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
           expect('RPAREN');
         }
         result = cleanMethod === 'size' ? AST.sizeExpr(result) : AST.textMethodExpr(cleanMethod, args, { bang: isBang });
@@ -3923,8 +3937,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         const args = [result];
         if (info.arity[0] > 1 && peek().type === 'LPAREN') {
           consume(); // LPAREN
-          args.push(parseExpr());
-          while (peek().type === 'COMMA') { consume(); args.push(parseExpr()); }
+          args.push(parseArgValue());
+          while (peek().type === 'COMMA') { consume(); args.push(parseArgValue()); }
           expect('RPAREN');
         }
         result = AST.mathMethodExpr(cleanMethod, args);
@@ -4036,10 +4050,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     const inWriteRhs = tokens[pos - 1]?.type === 'SET' || tokens[pos - 1]?.type === 'UPDATE';
     if (!inWriteRhs && peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
       const name = take().value;
-      if (!isRef(name)) {
-        if (isReadonlyParam(name)) throw new Error(`Cannot set '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
-        throw new Error(`Cannot set '${name}' — only '*Type' variables support '<-'`);
-      }
+      // Whether it's a cell is the binding's, once names are resolved (refuseNonCellSets).
+      if (isReadonlyParam(name)) throw new Error(`Cannot set '${name}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
       const op = takeOp();
       const updateOp = op.type === 'UPDATE' ? '<|' : undefined;
       return { type: 'SetExpr', name, value: parseExpr(), updateOp, ...(op.waits && { waits: true }) };
@@ -4288,12 +4300,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
     return left;
   }
 
-  // Check for type attestation: `as Type` only
+  // Check for type attestation: `as Type` only, a public class's included (`as @Box`)
   function isTypeAttestation() {
     return peek().type === 'KEYWORD' && peek().value === 'as' &&
            (
              tokens[pos + 1]?.type === 'IDENT' ||
-             tokens[pos + 1]?.type === 'LPAREN'
+             tokens[pos + 1]?.type === 'LPAREN' ||
+             (tokens[pos + 1]?.type === 'AT' && tokens[pos + 2]?.type === 'IDENT')
            );
   }
 
@@ -5057,12 +5070,13 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       // doesn't demand a redundant in-body annotation.
       if (value.type === 'Function' && value.returnType == null && value.declaredReturn == null) {
         const out = replyTypeText(typeName);
-        if (out !== null) value.returnType = out;
+        // An empty reply, \`()\`, is written so, as a literal's is.
+        if (out !== null) value.returnType = out === '' ? '()' : out;
       }
       checkFunctionSignature(typeName, value);
     }
     if (value.type === 'Function' && typeName !== 'Function') {
-      const sig = getFunctionLiteralSignature(value);
+      const sig = getFunctionLiteralSignature(value, typeof typeName === 'string' && topLevelArrow(typeName) ? typeName : null);
       fnSignatures.set(name, sig);
     }
     if (isRefDecl) {
@@ -5534,7 +5548,7 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
           if (value.type === 'TypedValue') {
             body.push(AST.assign(name, value.expr, value.typeName));
           } else {
-            body.push(AST.assign(name, value));
+            body.push(coercedToShape(AST.assign(name, value)));
           }
         }
       } else if (peek().type === 'HASH_IDENT' && tokens[pos + 1]?.type === 'EQUALS') {
@@ -5603,10 +5617,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
             if (peek().type === 'IDENT' && (tokens[pos + 1]?.type === 'SET' || tokens[pos + 1]?.type === 'UPDATE')) {
               const isUpdate = tokens[pos + 1]?.type === 'UPDATE', waits = !!tokens[pos + 1]?.waits;
               const pName = take().value;
-              if (!isRef(pName)) {
-                if (isReadonlyParam(pName)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${pName}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
-                throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${pName}' — only '*Type' variables support '${isUpdate ? '<|' : '<-'}'`);
-              }
+              // Whether it's a cell is the binding's, once names are resolved (refuseNonCellSets).
+              if (isReadonlyParam(pName)) throw new Error(`Cannot ${isUpdate ? 'update' : 'set'} '${pName}' — '&Type' parameters are read-only; declare as '*Type' for write capability`);
               takeOp(); // SET (<-) or UPDATE (<|)
               ifBody.push(AST.setStatement(pName, parseExpr(), { updateOp: isUpdate ? '<|' : undefined, waits }));
             } else {
@@ -6024,6 +6036,14 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
   // Returns { '@method': { params: [{name, type}], returns: [{name, type}] } }.
   // Lives at the top of the parse closure so constructor-param helpers below
   // can call it (used for inline `name { @method: ... }` constraints in params).
+  // A bind coerced to a shape (\`x = y as { fetch () -> (Text) }\`): a claim, its value \`y\`'s, sent
+  // to by the shape (notes/a-send-needs-a-shape-2026-12-29.md).
+  function coercedToShape(assign) {
+    if (!(peek().type === 'KEYWORD' && peek().value === 'as' && tokens[pos + 1]?.type === 'LBRACE')) return assign;
+    take(); // as
+    return { ...assign, interface: parseInlineIface() };
+  }
+
   function parseServiceConstraint() {
     expect('LBRACE');
     const constraint = {};
@@ -8689,8 +8709,9 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
       const clausesOf = (name) => (actor.functions || []).filter(f => f.type === 'FunctionDecl' && f.name === name && !f.actorDef && !f.emptyOverload);
       const forwarding = (name, clause) => {
         if ((clause.params || []).some(p => p.rest)) return AST.functionNode(clause.params.map(p => ({ ...p })), structuredClone(clause.body));
-        // Named apart from the names of the function it's called in, which go along with it.
-        const params = (clause.params || []).map((p, i) => ({ ...p, name: `__fwd${i}` }));
+        // Named apart from the names of the function it's called in, which go along with it; a named
+        // param keeps its key, by which it's called.
+        const params = (clause.params || []).map((p, i) => ({ ...p, ...(p.positional === false && { key: p.key || p.name }), name: `__fwd${i}` }));
         const named = params.filter(p => p.positional === false && !p.rest);
         const args = [
           ...params.filter(p => p.positional !== false && !p.rest).map(p => AST.identifier(p.name)),
@@ -9012,7 +9033,8 @@ function parseOnce(tokensIn, { typeOnly = false, typeTree = false, nameChains = 
         delete node.typeFromCallee;
         if (!typeNames.has(node.typeName)) {
           if (node.type === 'ImplicitReturn') node.typeName = null;
-          else node.typeName = 'Anything';
+          // A call of a function: unless a later pass infers one, its type isn't known yet.
+          else Object.assign(node, { typeName: 'Anything', typeUnknown: true });
         }
       }
       if (node.constantCallee) {

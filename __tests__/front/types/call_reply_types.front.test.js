@@ -1,0 +1,103 @@
+import { compileTree, functionIn, printBinds, printContract } from '../helpers.js';
+
+// A call's reply is its type wherever the call or its bind is read
+// (notes/every-name-is-typed-2026-12-08.md): a file-level name bound to a call is typed by its
+// reply, as a local is, and so are the calls on what it holds.
+describe("a call's reply, its type where it's read", () => {
+  const tree = compileTree(`
+    Counter = (n Integer) -> *{ @get = () -> n }
+    mk = () -> Counter(10)
+    sq = (x Integer) -> x * x
+    fb = mk()
+    r = sq(1)
+    @made = { v = fb.get(); return v }
+    @local = { c = mk(); v = c.get(); return v }
+    @arith = { return r + 1 }
+  `);
+  const file = tree.actors.find(a => a.name === null);
+
+  it('a file-level name bound to a call, the reply its type', () => {
+    expect((file.stateVarDecls || []).filter(d => ['fb', 'r'].includes(d.name)).map(d => printContract(d.declares))).toEqual([
+      'fb Counter',
+      'r Integer',
+    ]);
+  });
+
+  it('a call on an instance a function makes, held at file level or in a body', () => {
+    expect([...printBinds(functionIn(tree, '@made').body, ['v']), ...printBinds(functionIn(tree, '@local').body, ['v'])]).toEqual([
+      'v Integer',
+      'v Integer',
+    ]);
+  });
+
+  it('a file-level call bind read in arithmetic', () => {
+    expect(functionIn(tree, '@arith').body.map(printContract)).toEqual([
+      'reply forwards nothing, its field nothing, tagged "Integer"',
+    ]);
+  });
+});
+
+describe("a call's reply, its type where it's read — compile errors", () => {
+  it('a call on a file-level instance a function makes, bound to a type it doesn\'t reply', () => {
+    expect(() => compileTree(`
+      Counter = (n Integer) -> *{ @get = () -> value: n }
+      mk = () -> Counter(10)
+      fb = mk()
+      @made = { :value Text = fb.get(); return value }
+    `)).toThrow("Cannot bind 'value Text' to 'fb.get()' — it can return Integer there");
+  });
+
+  it('a call on a file-level instance a function makes, standing alone as the reply', () => {
+    expect(() => compileTree(`
+      Counter = (n Integer) -> *{ @get = () -> value: n }
+      mk = () -> Counter(10)
+      fb = mk()
+      @alone = { fb.get() }
+    `)).toThrow("'fb.get()' gives several values, standing alone as the reply");
+  });
+});
+
+// A class's call its remote parent answers (a published param, \`n\`) replies its document's type.
+describe('a call a remote parent answers', () => {
+  const tree = compileTree(`
+    use :T = "svc"
+    @U = T ^ (k Integer) -> *{
+      super(n: k * 2)
+    }
+    @param = { u = @U(5); x = u.n(); return x }
+  `, {
+    remotes: [{ path: 'svc', service: {
+      ':T': {
+        public: { $new: [{ args: [{ n: 'Integer' }], re: [':T'], writes: false }] },
+        instance: { public: { n: [{ re: ['Integer'], writes: false }] } },
+      },
+    } }],
+  });
+
+  it('its published param, read into an untyped bind', () => {
+    expect(printBinds(functionIn(tree, '@param').body, ['x'])).toEqual(['x Integer']);
+  });
+});
+
+// A silent function's type needs no walk of its body: a call of it there has it.
+describe('a silent function firing itself', () => {
+  const tree = compileTree(`
+    n *Integer = 0
+    each. = (k Integer) -> {
+      if (k > 0) {
+        n <- n + k
+        each(k - 1)...
+      }
+    }
+    @go! = { each(3)...; return n }
+  `);
+
+  it('its call of itself replies nothing, as a call of it from outside does', () => {
+    const call = functionIn(tree, 'each.').body[1].expr.then.body[2].call;
+    expect([printContract(call), printContract(call.callee.binding), printContract(functionIn(tree, '@go!').body[0].call)]).toEqual([
+      'each.() to self op ~each. replies 0, args tagged "Integer"',
+      'each. (Integer) => .',
+      'each.() to self op ~each. replies 0, args tagged "Integer"',
+    ]);
+  });
+});

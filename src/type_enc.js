@@ -125,8 +125,6 @@ export const isNamedEntries = (v) => !!v && typeof v === 'object' && !Array.isAr
 export const runOf = (t) => ['%many', t];
 export const isRun = (t) => Array.isArray(t) && t[0] === '%many';
 export const runType = (t) => (isRun(t) ? t[1] : undefined);
-// Slots of no type known here: one run of Anything, each slot tagged as it came.
-export const REST_RUN = intern(runOf('Anything'));
 // Whether an entry list holds a run.
 export const hasRun = (t) => isShape(t) && t.some(isRun);
 // The slot at a position of an entry list: the run's type past its fixed positionals.

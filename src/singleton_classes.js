@@ -399,8 +399,8 @@ export function addRemoteParents(actors, dependencies, remotes) {
     if (cls.ownNew) stubClass.ownNew = true;
     const publicFns = {};
     for (const f of cls.functions || []) if (!props.has(f.name)) (publicFns[f.name] ??= []).push(f);
-    // A published param is read as an op, \`n\`: its layer answers it.
-    for (const n of props) stubClass.functions.push({ type: 'FunctionDecl', name: '@' + n, params: [], body: [] });
+    // A published param is read as an op, \`n\`: its layer answers it, with its field's type.
+    for (const n of props) stubClass.functions.push({ type: 'FunctionDecl', name: '@' + n, params: [], body: [], remoteReturns: [{ name: null, typeEnc: cls.fields[n].typeEnc, positional: true }] });
     fillStub(stubClass, publicFns, Object.fromEntries(Object.entries(cls.fields || {}).filter(([, f]) => f.cell)), cls.instanceProtected || {});
     stubs.push(stubClass);
     if (members) {

@@ -165,6 +165,12 @@ describe('a rebind keeps the name\'s type — compile errors', () => {
     `)).toThrow("Cannot bind 'a' to a value that is Text: a rebind keeps the name's type, Integer");
   });
 
+  it('a param of a function type, given a value', () => {
+    expect(() => compileTree(`
+      @g = (f (Integer) -> (Integer)) -> { return (f = 1) }
+    `)).toThrow("Cannot bind 'f' to a value that is Integer: a rebind keeps the name's type, (Integer) -> (Integer). Bind a new name");
+  });
+
   it('a tuple of another shape', () => {
     expect(() => compileTree(`
       @f = {

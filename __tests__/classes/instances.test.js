@@ -13,7 +13,7 @@ describe('class instances — independent state', () => {
     d = C(4)
     @apart = { a = C(1); b = C(2); x Integer = a.n(); y Integer = b.n(); return r: x * 10 + y }
     @held = { x Integer = c.n(); y Integer = d.n(); return r: x * 10 + y }
-    @listed = { cs List = [C(1), C(2)]; ns List = over(cs) (c) -> { c.n() }; return r: ns }
+    @listed = { cs List[C] = [C(1), C(2)]; ns List = over(cs) (c) -> { c.n() }; return r: ns }
   `;
 
   it('two instances keep their own param values', async () => {

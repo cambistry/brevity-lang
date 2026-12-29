@@ -12,6 +12,7 @@ import { receiverClassesBy } from './receiver_classes.js';
 import { typed, collapse } from './typing.js';
 import { encodeTypeText } from './parser_types.js';
 import { declaredBind } from './ast.js';
+import { point } from './names.js';
 
 const DECLS = new Set(['Assign', 'RefDecl', 'StateAssign']);
 
@@ -48,7 +49,11 @@ function functionLocals(fn) {
 
 const required = (params = []) => params.filter(p => !p.rest && p.default === undefined && p.defaultValue === undefined && !p.optional);
 
-export function lowerBareCalls(ast) {
+// A function's name given \`as Function\` is refused, naming \`&name\`: before the passes that lower
+// \`as\`, so while no name is resolved yet, by spelling. The calls themselves wait for the bindings.
+export const refuseFunctionAs = (ast) => lowerBareCalls(ast, { refuseOnly: true });
+
+export function lowerBareCalls(ast, { refuseOnly = false } = {}) {
   const classes = buildActorMap(ast);
   for (const actor of ast.actors || []) {
     const { inheritedFunctions = [] } = actor.name ? resolveSuperclassChain(classes, actor) : {};
@@ -72,12 +77,19 @@ export function lowerBareCalls(ast) {
       // What a bare `name` means here: a call (zero required params), an error,
       // or nothing to do.
       // An overload's clauses, the empty one's none, take no call of no args by name alone.
-      const resolve = (name) => {
-        if (lambdas.has(name)) {
+      const resolve = (name, node) => {
+        // A name resolved (src/names.js) is what its binding is: a function, its call; a param, a
+        // local value or a cell, a read.
+        const d = node?.binding?.decl;
+        if (node?.binding) {
+          if (d?.type === 'Assign' && d.value?.type === 'Function') return d.value.emptyOverload ? { overload: true } : { params: d.value.params ?? [] };
+          if (d?.type !== 'FunctionDecl' || !byName.has(d.name)) return null;
+          name = d.name;
+        } else if (lambdas.has(name)) {
           const fn = lambdas.get(name);
           return fn.emptyOverload ? { overload: true } : { params: fn.params ?? [] };
         }
-        if (declared.has(name) || cells.has(name)) return null;
+        if (!node?.binding && (declared.has(name) || cells.has(name))) return null;
         const decls = byName.get(name);
         if (!decls) return null;
         const zero = decls.find(d => !d.emptyOverload && required(d.params).length === 0);
@@ -88,7 +100,8 @@ export function lowerBareCalls(ast) {
         if (node?.attestedAsEnc === 'Function') {
           throw new Error(`'${name} as Function' — the function itself is '&${name}'`);
         }
-        const target = resolve(name);
+        if (refuseOnly) return null;
+        const target = resolve(name, node);
         if (!target) return null;
         if (target.overload) {
           throw new Error(`'${name}' is an overload, which takes no call by its name alone: call it '${name}(…)', or use &${name} for the function itself`);
@@ -96,7 +109,9 @@ export function lowerBareCalls(ast) {
         if (required(target.params).length > 0) {
           throw new Error(`'${name}' takes arguments — call it '${name}(…)', or use &${name} for the function itself`);
         }
-        const call = { type: 'FunctionCallExpr', callee: { type: 'Identifier', name }, args: [], bareCall: true };
+        const callee = { type: 'Identifier', name };
+        point(callee, node?.binding);
+        const call = { type: 'FunctionCallExpr', callee, args: [], bareCall: true };
         if (node?.attestedAsEnc !== undefined) call.attestedAsEnc = node.attestedAsEnc;
         return call;
       };
@@ -113,7 +128,7 @@ export function lowerBareCalls(ast) {
           return node;
         }
         // An arg typed where it's passed (\`Tuple(fn: f as Function)\`) carries its type.
-        if (node.expr?.type === 'Identifier' && (node.typeEnc === 'Function' || isFn(node.typeEnc)) && resolve(node.expr.name)) {
+        if (node.expr?.type === 'Identifier' && (node.typeEnc === 'Function' || isFn(node.typeEnc)) && resolve(node.expr.name, node.expr)) {
           throw new Error(`'${node.expr.name} as ${show(node.typeEnc)}' — the function itself is '&${node.expr.name}'`);
         }
         // A name read at a class block's level (src/singleton_classes.js) is its cell.
@@ -121,7 +136,7 @@ export function lowerBareCalls(ast) {
         if ((node.type === 'Reply' || node.type === 'Return') && Array.isArray(node.fields)) {
           for (const f of node.fields) {
             if (f?.positional && f.name && !f.expr && !f.spread) {
-              const call = asCall(f.name, f.type === 'Function' ? { attestedAs: 'Function' } : f);
+              const call = asCall(f.name, f.type === 'Function' ? Object.defineProperty({ attestedAs: 'Function' }, 'binding', { value: f.binding }) : f);
               if (call) { f.expr = call; delete f.name; }
             } else if (f?.sigil && !f.ref) {
               const call = asCall(f.sigil, f);
@@ -134,13 +149,15 @@ export function lowerBareCalls(ast) {
           // A callee is already called. A subscription names the function it
           // subscribes to: `#count.subscribe (v) -> { … }`.
           if (k === 'callee' && v.type === 'Identifier') continue;
+          // A reference's read of its function (\`&g\`, src/names.js) is the function itself.
+          if (k === 'read' && node.type === 'FnRef') continue;
           if (k === 'target' && node.type === 'SubscribeCall' && v.type === 'Identifier') continue;
           node[k] = visit(v);
         }
         return node;
       };
       visit(fn.body);
-      statementTails(fn.body);
+      if (!refuseOnly) statementTails(fn.body);
     }
   }
 }

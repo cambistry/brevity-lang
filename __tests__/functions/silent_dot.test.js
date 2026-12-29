@@ -45,6 +45,13 @@ describe('silent name — invocation', () => {
 
     get = { return 10 }
 
+    add. = (k Integer) -> {
+      if (k > 0) {
+        x <- x + k
+        add(k - 1)...
+      }
+    }
+
     @elided! = () -->
       fire...
       repeat while (x == 0) __tick__()
@@ -63,6 +70,24 @@ describe('silent name — invocation', () => {
       repeat while (x == 0) __tick__()
       return x
     end @early!
+
+    @fired! = () -->
+      add(3)...
+      repeat while (x < 6) __tick__()
+      return x
+    end @fired!
+
+    @firedLocal! = () -->
+      more. = (k Integer) -> {
+        if (k > 0) {
+          x <- x + k
+          more(k - 1)...
+        }
+      }
+      more(3)...
+      repeat while (x < 6) __tick__()
+      return x
+    end @firedLocal!
   `;
 
   it('`fire...` runs the silent `fire.` without waiting', async () => {
@@ -83,6 +108,20 @@ describe('silent name — invocation', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'early!', fr: 'c' } },
       { output: expect.objectContaining({ id: '1', re: 3, to: 'c' }) },
+    );
+  });
+
+  it('a silent function fires itself', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'fired!', fr: 'c' } },
+      { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
+    );
+  });
+
+  it('a silent function bound in a body fires itself', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'firedLocal!', fr: 'c' } },
+      { output: { id: '1', re: 6, ty: 'Integer', to: 'c' } },
     );
   });
 

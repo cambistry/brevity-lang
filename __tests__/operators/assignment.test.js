@@ -55,6 +55,12 @@ describe('assignment', () => {
       c = Sub(6, 5)
       return c.get()
     }
+    pair = () -> { return 3, 4 }
+    @rebindDestructured = {
+      b, c = 1, 2
+      b, e = pair()
+      return b + c + e
+    }
     `;
 
   it('plain local var used in expression before reply', async () => {
@@ -93,6 +99,13 @@ describe('assignment', () => {
     await expectBehavior(script,
       { input: { id: '1', op: 'untypedAssign', fr: 'c' } },
       { output: { id: '1', 'ty': { result: 'Integer' }, re: { result: 42 }, to: 'c' } },
+    );
+  });
+
+  it('a destructure rebinds a name to its slot of a reply', async () => {
+    await expectBehavior(script,
+      { input: { id: '1', op: 'rebindDestructured', fr: 'c' } },
+      { output: { id: '1', re: 9, ty: 'Integer', to: 'c' } },
     );
   });
 });

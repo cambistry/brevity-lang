@@ -40,32 +40,33 @@ describe('a List mapped from instance calls in a class', () => {
 });
 
 // A lambda over a List of instances whose value is a call on one: the call's one value, whether
-// the param is the class, `Actor` or `Anything`, the call the whole value or an operand.
+// the param is the class, or `Actor` or `Anything` coerced to it (notes/a-send-needs-a-shape-2026-12-29.md),
+// the call the whole value or an operand.
 describe('a List function over instances, its lambda calling each', () => {
   const script = `
     @Box = () -> *{ @who = { return "public" } }
     @mapped = {
       cls List[Text] = List.map([@Box()], (b @Box) -> b.who())
-      act List[Text] = List.map([@Box()], (b Actor) -> b.who())
-      any List[Text] = List.map([@Box()], (b Anything) -> b.who())
+      act List[Text] = List.map([@Box()], (b Actor) -> (b as @Box).who())
+      any List[Text] = List.map([@Box()], (b Anything) -> (b as @Box).who())
       blk List[Text] = List.map([@Box()], (b Actor) -> {
-        b.who()
+        (b as @Box).who()
       })
       return cls, act, any, blk
     }
     @kept = {
       cls List[@Box] = List.filter([@Box()], (b @Box) -> b.who() == "public")
-      act List[Actor] = List.filter([@Box()], (b Actor) -> b.who() == "public")
-      any List[Anything] = List.filter([@Box()], (b Anything) -> b.who() == "public")
-      found @Box | null = List.find([@Box()], (b Actor) -> b.who() == "public")
+      act List[Actor] = List.filter([@Box()], (b Actor) -> (b as @Box).who() == "public")
+      any List[Anything] = List.filter([@Box()], (b Anything) -> (b as @Box).who() == "public")
+      found @Box | null = List.find([@Box()], (b Actor) -> (b as @Box).who() == "public")
       return List.size(cls), List.size(act), List.size(any), found != null
     }
     @concatMapped = {
-      xs List[Text] = List.map([@Box()], (b Actor) -> b.who() + "!")
+      xs List[Text] = List.map([@Box()], (b Actor) -> (b as @Box).who() + "!")
       return xs
     }
     bodyActor = (b Actor) -> {
-      t Text = b.who() + "!"
+      t Text = (b as @Box).who() + "!"
       return t
     }
     bodyClass = (b @Box) -> {
@@ -79,7 +80,7 @@ describe('a List function over instances, its lambda calling each', () => {
       return t
     }
     twoActor = (b Actor) -> {
-      t Text = b.who() + b.who()
+      t Text = (b as @Box).who() + (b as @Box).who()
       return t
     }
     twoClass = (b @Box) -> {
@@ -93,7 +94,7 @@ describe('a List function over instances, its lambda calling each', () => {
         u Text = b.who() + b.who()
         return u
       }
-      xs List[Text] = List.map([b], (c Actor) -> c.who() + c.who())
+      xs List[Text] = List.map([b], (c Actor) -> (c as @Box).who() + (c as @Box).who())
       return t, twoActor(b), twoClass(b), g(), xs
     }
   `;

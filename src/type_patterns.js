@@ -107,6 +107,14 @@ function lowerActorKeys(actors, types) {
       const { whole, key } = subst.get(node.name);
       return { type: 'DotAccessExpr', object: AST.identifier(whole), property: key, ...(node.loc && { loc: node.loc }) };
     }
+    // A reply's bare name (\`return n\`, \`return :n\`), held as the field's name: read as any use is.
+    if ((node.type === 'Reply' || node.type === 'Return') && Array.isArray(node.fields)) {
+      const read = (name) => { const { whole, key } = subst.get(name); return { type: 'DotAccessExpr', object: AST.identifier(whole), property: key }; };
+      for (const f of node.fields) {
+        if (f?.positional && f.name && !f.expr && !f.spread && subst.has(f.name)) { f.expr = read(f.name); delete f.name; }
+        else if (f?.sigil && !f.ref && subst.has(f.sigil)) { f.key = f.sigil; f.value = read(f.sigil); delete f.sigil; }
+      }
+    }
     for (const k of Object.keys(node)) if (k !== 'type' && k !== 'loc') node[k] = rewrite(node[k], subst);
     return node;
   };

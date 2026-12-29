@@ -72,7 +72,7 @@ describe("a call of this program's own", () => {
       s = Shape(3)
       g = (x Integer) -> x + 1
       h = &helper
-      return b.get(), Counter.inc(), g(2), helper(3), k(4), h(5)
+      return b.get(), Counter.inc(), g(2), helper(3), (k as Box)(4), h(5)
     }
   `);
 

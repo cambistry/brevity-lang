@@ -15,7 +15,7 @@ import { bindLocalName } from '../local_names.js';
 import { callArgObjects } from '../../slot_tags.js';
 import { heldTy, rustNameTy, findBinding, isTupleTy, bindTy, bindsTuple, oneValueTy, tupleAgainstNull } from '../../shape_holds.js';
 import { publicLabel, CLASS_SELF } from '../../singleton_classes.js';
-import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, replyHoldsSeveral, intern, REST_RUN, isDataType } from '../../type_enc.js';
+import { isFn, fnReply, fnSignature, members, isUnion, isList, listElement, replyHoldsSeveral, intern, isShape, isDataType } from '../../type_enc.js';
 import { typeText, typeTag, classNameOf, envTypeOf, leadsWithList, declaredReturn, knownTy, classOfNullable, ownClassNamed } from '../enc_names.js';
 import { argForParam } from '../../call_args.js';
 import { isLiteralDefault, orderParamsForDefaults } from '../../param_defaults.js';
@@ -2238,8 +2238,9 @@ export function rustBindLine(bs, name, typeEnv, eCtx, indent) {
 // with its params bound: the same as binding the call and reading the reply.
 function precomputeGuardedFnCall(expr, fnBody, typeEnv, functionAnalysis, tmpVar, lines, indent = '                ') {
   if (!fnBody.some(s => s.type === 'ImplicitReturn' && s.expr?.type === 'IfExpr' && isRustGuardIf(s.expr))) return false;
-  // The call's whole reply, its slots tagged as they come.
-  const whole = intern([REST_RUN]);
+  // The call's whole reply, by its type (src/typing.js).
+  if (expr.ty === undefined) throw new Error('internal: a guarded call reached rust codegen with no type');
+  const whole = isShape(expr.ty) ? expr.ty : intern([expr.ty]);
   const bind = boundAs({ type: 'Assign', declared: true, name: tmpVar, typeNameEnc: whole, value: expr }, whole);
   const enclosing = G.ctx.enclosingLocals || { childActorRefs: new Map() };
   const analysis = { fnDefs: functionAnalysis.fnDefs, skipSet: new Set(), capturePoints: new Map() };

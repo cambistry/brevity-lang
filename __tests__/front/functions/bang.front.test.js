@@ -70,7 +70,7 @@ describe('<- as an expression — validation', () => {
   it('a non-cell target is an error', () => {
     expect(() => compileTree(`
       @go = (a Integer) -> { return a <- 2 }
-    `)).toThrow(/only '\*Type' variables/);
+    `)).toThrow("Cannot set 'a' — only 'ref' variables and actor references support '<-'");
   });
 });
 

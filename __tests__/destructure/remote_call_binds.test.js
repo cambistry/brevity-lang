@@ -1,4 +1,4 @@
-import { createActor, expectActorBehavior } from '../helpers.js';
+import { createActor, expectActorBehavior, compileSource } from '../helpers.js';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Binding a remote call's reply. `x T = r.m()` binds the reply's single
@@ -32,7 +32,6 @@ const script = `
   term Call(Integer, fn: (value: Integer) -> (Integer))
 
   C = () -> *{ @seven = { 7 } }
-  Named = () -> *{ @seven = () -> seven: 7 }
 
   @typed = { t = Thing(a: 5); x Integer = t.get(); return a1: x }
   @untyped = { t = Thing(a: 5); x = t.get(); return a1: x }
@@ -42,8 +41,7 @@ const script = `
 
   @call = (c: Call) -> { arg, ... = ...c; out Integer = c.fn(arg); return a1: out }
 
-  @run = { cs List = [C(), C()]; xs List = over(cs) (c) -> { c.seven() }; return a1: xs }
-  @runNamed = { cs List = [Named()]; xs List = over(cs) (c) -> { c.seven() }; return a1: xs }
+  @run = { cs List[C] = [C(), C()]; xs List = over(cs) (c) -> { c.seven() }; return a1: xs }
 `;
 const compileOptions = { remotes: [{ path: './counter', service: { public: { count: [{ re: ['Integer'], writes: false }] } } }] };
 
@@ -179,11 +177,10 @@ describe('actor ref in a lambda — call in tail position', () => {
     );
   });
 
-  it('a reply carrying only a field named after the method is not a single value', async () => {
-    const actor = await createActor(script, { compileOptions });
-    await expectActorBehavior(actor,
-      { input: { id: '1', op: 'runNamed', fr: 'c' } },
-      { output: expect.objectContaining({ id: '1', ex: { 'runNamed': 'error' } }) },
-    );
+  it('a reply carrying only a field named after the method is not a single value', () => {
+    expect(() => compileSource(`
+      Named = () -> *{ @seven = () -> seven: 7 }
+      @runNamed = { cs List[Named] = [Named()]; xs List = over(cs) (c) -> { c.seven() }; return a1: xs }
+    `)).toThrow("'c.seven()' gives several values, standing alone as the reply");
   });
 });

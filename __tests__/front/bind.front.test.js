@@ -185,3 +185,24 @@ describe('a bind of a remote reply', () => {
     ]);
   });
 });
+
+// A destructure's items, each a bind: declared only where the source wrote its type.
+describe("a destructure's items", () => {
+  const tree = compileTree(`
+    two = () -> { return 1, k: "a" }
+    @go = {
+      a, :k = two()
+      b Integer, :k Text = two()
+      return a + b, k: k
+    }
+  `);
+
+  it('are typed by their slots, declared only where written', () => {
+    expect(functionIn(tree, '@go').body.filter(s => s.type === 'Assign').map(printContract)).toEqual([
+      'a Integer',
+      'k Text',
+      'b Integer declared',
+      'k Text declared',
+    ]);
+  });
+});

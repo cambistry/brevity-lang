@@ -39,7 +39,7 @@ describe('a bind\'s value typed for every target', () => {
       c = mk()
       ...c.get()
     }
-    @fileNamed = { fb.get() }
+    @fileNamed = { ...fb.get() }
     @typed = {
       c Counter = mk()
       :value Integer = c.get()

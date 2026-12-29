@@ -27,6 +27,11 @@ const script = `
     return modified, path
   }
   @put! = { config <- "{}" }
+  @putIn! = (t Text) -> {
+    if (t != "") {
+      config <- t
+    }
+  }
   @put_if! = (v Text) -> {
     r Text = config.write!("{}", if: v)
     return r
@@ -122,6 +127,20 @@ describe('a File, through the host', () => {
         { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
         { input: { id: 'a', op: 'put!', fr: 'c' } },
         { output: { id: '2', op: { '$set.': '{}' }, ty: 'Text', to: 'File:1', fr: ':put!' } },
+        { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
+      ],
+    });
+  });
+
+  // An `if` block sends from its own scope (src/fn_arms.js).
+  it('<- in an if block is the same write', async () => {
+    await createActor(script, {
+      compileOptions: { remotes },
+      expects: [
+        { output: { id: '1', op: { $new: './config.json' }, ty: 'Text', to: 'File' } },
+        { input: { id: '1', re: '#<File:1>', ty: 'File', fr: 'File' } },
+        { input: { id: 'a', op: { 'putIn!': 'x' }, ty: 'Text', fr: 'c' } },
+        { output: { id: '2', op: { '$set.': 'x' }, ty: 'Text', to: 'File:1', fr: ':putIn!:@0' } },
         { output: { id: 'a', re: '#<:>', ty: '*', to: 'c' } },
       ],
     });

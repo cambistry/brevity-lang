@@ -23,8 +23,8 @@ import { compileActor, expectActorBehavior } from '../helpers.js';
 
 const SCRIPT = `
 Peer = (@name: Text, P: *List[class]) -> *{
-  peers *List = []
-  sub P, (p List) -> { peers <- p }
+  peers *List[class] = []
+  sub P, (p List[class]) -> { peers <- p }
   @names = { over(peers) (p) -> { p.name() } }
 }
 

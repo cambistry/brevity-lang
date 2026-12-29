@@ -254,7 +254,7 @@ describe('a harvested read replied by a handler: published params, lambdas, call
     apply = (f (Integer, k: Integer) -> (Integer)) -> { return ...f(1, k: 2) }
     own = { 5 }
     bodyActor = (b Actor) -> {
-      t Text = b.who() + "!"
+      t Text = (b as @Pub).who() + "!"
       return t
     }
     bodyClass = (b @Pub) -> {
@@ -297,7 +297,7 @@ describe('a harvested read replied by a handler: published params, lambdas, call
       return g()
     }
     @mapsConcatOfACallOnAnActor = {
-      xs List[Text] = List.map([@Pub()], (b Actor) -> b.who() + "!")
+      xs List[Text] = List.map([@Pub()], (b Actor) -> (b as @Pub).who() + "!")
       return xs
     }
     @concatOfACallOnAnActorParam = { return bodyActor(@Pub()) }

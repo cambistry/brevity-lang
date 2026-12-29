@@ -87,7 +87,7 @@ const script = String.raw`
   @localPair = {
     b = Box()
     (a, k) = b.pair()
-    v Integer = a.get()
+    v Integer = (a as Box).get()
     return (v, k)
   }
 
@@ -115,9 +115,9 @@ const script = String.raw`
   }
 
   returnsItsCall = (b @Box) -> { return b.who() }
-  untyped = (b Anything) -> { return b.who() }
-  anActor = (b Actor) -> { return b.who() }
-  namedActor = (b: Actor) -> { return b.who() }
+  untyped = (b Anything) -> { return (b as @Box).who() }
+  anActor = (b Actor) -> { return (b as @Box).who() }
+  namedActor = (b: Actor) -> { return (b as @Box).who() }
 
   @returnsTyped = { return returnsItsCall(@Box()) }
   @returnsUntyped = { return untyped(@Box()) }
@@ -129,14 +129,14 @@ const script = String.raw`
   @returnsNamedActor = { return namedActor(b: @Box()) }
   @boundAsActor = {
     a Actor = @Box()
-    return a.who()
+    return (a as @Box).who()
   }
   @returnsActorBound = {
     b = @Box()
     return anActor(b)
   }
   maybeBox = (b @Box | null) -> { return if (b == null) "none" else b.who() }
-  maybeActor = (b Actor | null) -> { return if (b == null) "none" else b.who() }
+  maybeActor = (b Actor | null) -> { return if (b == null) "none" else (b as @Box).who() }
   @maybeBoxGiven = { return maybeBox(@Box()) }
   @maybeBoxNull = { return maybeBox(null) }
   @maybeActorGiven = { return maybeActor(@Box()) }

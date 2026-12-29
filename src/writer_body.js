@@ -39,8 +39,14 @@ export function rejectUnusedWrites(stmts) {
 // Whether a statement list always returns ('returns') or can reach its end
 // ('falls'), rejecting tail values and dropping implicit-return wrappers.
 function settleTail(fn, stmts) {
-  const last = stmts[stmts.length - 1];
+  let last = stmts[stmts.length - 1];
   if (!last) return 'falls';
+  // An expression body (\`f! = () -> bump!(1)\`) is a braced body of that one line: its value one
+  // plain field, settled as the line itself.
+  const [only] = last.fields ?? [];
+  if (isReturn(last) && last.tailValue && !last.lineValue && last.fields.length === 1 && only.positional && only.expr && !only.spread && !only.key && !only.selfReturn) {
+    last = stmts[stmts.length - 1] = { ...AST.implicitReturn(only.expr), ...(last.loc && { loc: last.loc }) };
+  }
   // A final write is a statement, even in arrow form: `bump! = (i) -> a <- i`. An
   // anonymous function's arrow-form write was already moved ahead of a read of its
   // cell (`fromTailWrite`), which in a writer is the statement alone.

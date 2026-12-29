@@ -94,16 +94,17 @@ describe('a bind of a param of anything', () => {
     @called = {
       b = Box()
       w = @untyped(b)
-      return w.get()
+      return (w as Box).get()
     }
     @calledWithArg = {
       b = Box()
       w = @untyped(b)
-      return w.add(5)
+      return (w as Box).add(5)
     }
     @calledRemote = (a Anything) -> {
       w = @untyped(a)
-      return w.get()
+      x = w as { get () -> (Integer) }
+      return x.get()
     }
   `;
 

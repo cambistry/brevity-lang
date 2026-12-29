@@ -6,7 +6,8 @@ import { compileSource, createActor, expectActorBehavior } from '../helpers.js';
 // anywhere else, which can't say where the declaring actor is relative to itself.
 //
 // `k(args)` is `$new` to the actor `k` holds and `k.x` a message to it, however `k`
-// was bound: statically (resolved at compile time), as a param, or in a cell.
+// was bound: statically (resolved at compile time), as a param, or in a cell. One typed `Actor`
+// gives no ops, so it's coerced to the shape it's sent by (notes/a-send-needs-a-shape-2026-12-29.md).
 // See notes/actors-not-classes-2026-11-18.md.
 
 describe('a declared actor as a value — from the file actor', () => {
@@ -117,27 +118,29 @@ describe('a declared actor as a value — from the file actor', () => {
     }
 
     ask = (k Actor) -> {
-      x Integer = k.get()
+      t = k as { get () -> (Integer) }
+      x Integer = t.get()
       return x
     }
 
     @buildReturned = {
       k Actor = echo(@N)
-      n = k(8)
+      n = (k as @N)(8)
       x Integer = n.x()
       return x
     }
 
     @buildInCell = {
       k *Actor = @N
-      n = k(9)
+      n = (k as @N)(9)
       x Integer = n.x()
       return x
     }
 
     @askInCell = {
       k *Actor = s
-      x Integer = k.get()
+      t = k as { get () -> (Integer) }
+      x Integer = t.get()
       return x
     }
 
