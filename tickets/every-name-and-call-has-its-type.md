@@ -2,6 +2,7 @@
 created: 2026-12-29
 children: a-call-s-reply-doesn-t-give-its-type-everywhere-it-s-read, a-bind-or-a-param-carries-a-type-nobody-wrote, a-name-is-taken-for-another-of-its-spelling, a-form-is-refused-in-one-place-and-taken-in-another, a-reply-held-whole-is-typed-by-what-its-source-says, rust-a-destructure-rebinding-a-name-is-an-internal-error
 assigned: christohersmbp3
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/every-name-and-call-has-its-type
 ---
 # Every name and call should have its type
 
@@ -22,3 +23,8 @@ every target, then the one that is rust's alone. None is erlang's.
 | `a-form-is-refused-in-one-place-and-taken-in-another` | 5 | front |
 | `a-reply-held-whole-is-typed-by-what-its-source-says` | kept as it is | front, and rust codegen |
 | `rust-a-destructure-rebinding-a-name-is-an-internal-error` | kept as it is | rust |
+
+## Branch
+
+Every child is worked on this ticket's branch, `t/every-name-and-call-has-its-type`, one commit each, and
+they land together. Only this ticket links it.
