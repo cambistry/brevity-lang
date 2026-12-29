@@ -50,14 +50,11 @@ is a body's last statement (the trailing-statement ticket). 72 shapes the matrix
 refused don't compile (e.g. "a call of two values", named: `'pair()' replies 2 values, and this
 takes one value`); the matrix's compile test skips them by `place.tested`.
 
-## Blocked (2026-12-29)
+## Done
 
-Waits on three bugs its runtime cases turned up, each on `main` too, none run by a suite test
-before (the matrix only reported them):
-`fix-erlang-runs-the-statements-after-a-guard-before-it`,
-`rust-fails-two-of-the-reply-shape-tests` (two of them).
-
-Done, on `t/retire-the-reply-shape-matrix-for-targeted-tests`:
+On `t/retire-the-reply-shape-matrix-for-targeted-tests`. The three bugs its runtime cases turned up
+landed first (`fix-erlang-runs-the-statements-after-a-guard-before-it`,
+`rust-fails-two-of-the-reply-shape-tests`).
 - **Stage 1, `front`:** `__tests__/types/reply_shapes.js` moved to
   `__tests__/front/types/reply_shapes.js`, its rows' runtime fields (`re`, `arg`, `wire`) dropped,
   with `wrongSlots`: each reply's slots (a reply's and a return's fields, a spread's
@@ -73,12 +70,23 @@ Done, on `t/retire-the-reply-shape-matrix-for-targeted-tests`:
   (each HARVESTED row, two scripts), `reply_programs.test.js` (each PROGRAM, folded into two
   scripts), `reply_rendering.test.js` (each kind of slot tag: static, a List, a term, an actor, a
   union, a nullable, anything, several forwarded; in a handler, a function, a class's function, a
-  lambda, a guard and its fall-through, a tail, a named field). All green on js and browser;
-  erlang and rust red only on the three bugs.
+  lambda, a guard and its fall-through, a tail, a named field). 336 green on js, erlang, rust and
+  browser.
 - **Removed:** `reply_shape_matrix`, `typing_pass_matrix`, `reply_shape_runs`,
-  `scripts/reply_shape_report.mjs`, `report:shapes`.
+  `scripts/reply_shape_report.mjs`, `report:shapes`; memory/testing.md's matrix line and its
+  `report:shapes` cache check. The note's coverage section says where each stage lives.
 
-Next, when the three land: rebase, run the runtime files on every target, the self-review's probe
-and Probed table, then memory/testing.md's lines on `report:shapes` and the matrix
-(the cache check before `report:shapes`; "The reply-shape matrix is transitional") and the note's
-coverage section, then ready.
+### Probed
+
+The branch changes no compiler code (`src/` differs by one comment), so `main` and the branch
+compile every shape alike; the probe is the branch's own cases, run on each target.
+
+| Shapes | main | branch: js | erlang | rust | browser |
+|---|---|---|---|---|---|
+| Each READ, by a handler, on the wire and by a call | same compiler | green | green | green | green |
+| Each HARVESTED row | same compiler | green | green | green | green |
+| Each PROGRAM (a guard, a write, a cell, a class, anything) | same compiler | green | green | green | green |
+| Each slot tag in a handler, a function, a class's function, a lambda, a guard and its fall-through, a tail, a named field | same compiler | green | green | green | green |
+| Every shape to the tree, its refusals by rule (`front`) | same compiler | 3,182 green | n/a | n/a | n/a |
+
+Not probed: nothing beyond these; no shape's compile result changes.
