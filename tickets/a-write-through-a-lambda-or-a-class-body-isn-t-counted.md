@@ -77,9 +77,11 @@ On the parent's branch, `t/the-compiler-refuses-what-doesn-t-fit` (20d0b8caf). T
 Also, found by the mutation run (`return f= (1)`, `main` too): a function param rebound to a value
 that isn't a function (`f = 1`) compiled. Refused now as any rebind of another type is: "Cannot
 bind 'f' to a value that is Integer: a rebind keeps the name's type, (Integer) -> (Integer)".
+Superseded by `a-name-can-be-bound-to-something-else-after-it-s-bound` (47f7bcfcb), whose rule says
+it: "'f' is bound to a function, which is never bound again (line 3): bind a new name"; that
+ticket's test holds the case.
 
-Tests: `front/functions/writes_through_lambdas_and_classes.front.test.js` (new), a case in
-`front/operators/assignment.front.test.js`; runtime `classes/constructing_writer.test.js` (new:
+Tests: `front/functions/writes_through_lambdas_and_classes.front.test.js` (new); runtime `classes/constructing_writer.test.js` (new:
 `Box!`, `@go!` replies `3`, `k` is `1`), green on js, erlang, rust and browser.
 
 ### Probed
