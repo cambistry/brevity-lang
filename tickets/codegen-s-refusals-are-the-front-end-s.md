@@ -1,6 +1,6 @@
 ---
 created: 2026-12-22
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/codegen-s-refusals-are-the-front-end-s
+commit: https://github.com/cambistry/brevity-lang/commit/fc8cef26265a52620d532eb5a9522cf4daaa85a9
 ---
 # Codegen's refusals are the front end's
 
