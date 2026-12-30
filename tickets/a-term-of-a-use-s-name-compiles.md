@@ -22,3 +22,30 @@ term P(Integer)
    Ask what else binds a name the check doesn't see.
 
 Tests: a `front` test of each refusal, in `front/classes/header_types.front.test.js`.
+
+## Done
+
+1. **A type declared with a `use`'s name is refused:** `checkUseShadows` (src/validate.js) reads
+   each of the file's types by the name it's written (`bareName`), a class's term included, against
+   a source's name and each member destructured from it (`use (:f) = …`).
+   What else binds a name the check didn't see: a class's bind (`p = 3`) and cell (`p *Integer =
+   0`) compiled; the file's `use` names are now held against every actor's binds, not the file's
+   alone (`validateOneActor`). A param, a body's bind and a class's param were already refused. A
+   function `@p` beside `use p` stands: `@p` and `p` are two names (`p()` is refused there).
+
+Tests: `front/classes/header_types.front.test.js`, two new cases (a term at the file's level, in a
+class and of a destructured member; a class's bind and cell). Front 5881, js 5086, green.
+
+### Probed
+
+| Shape | Before | Now |
+|---|---|---|
+| `use P = …` + `term P(Integer)` | compiles | refused |
+| `use P = …` + a class's `term P(Integer)` | compiles | refused |
+| `use (:f) = …` + `term f(Integer)` | compiles | refused |
+| `use p = …` + a class's `p = 3` | compiles | refused |
+| `use p = …` + a class's `p *Integer = 0` | compiles | refused |
+| `use (:f) = …` + a class's `f = 3` | compiles | refused |
+| `use p = …` + a class's or the file's `@p = …` | compiles | compiles (another name) |
+| `use p = …` + `Box = (p Integer) -> …`, `@go = (p Integer) -> p` | refused | refused |
+| `use p = …` + a body's `p = 2` | refused | refused |
