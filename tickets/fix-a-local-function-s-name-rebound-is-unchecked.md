@@ -74,3 +74,23 @@ Expect: one of these, the user's to decide before code:
 - `fix-a-local-function-calling-one-bound-after-it-compiles-and-fails-on-every-target`
 
 Each holds its own history. Title before the merge: _Fix: a local function's name rebound is unchecked, or an internal error_.
+
+## Blocked
+
+**The rebind (`@g`, `@h`): done on `main`** (45ea535e2). Both are refused by a rule, "'f' is bound to a
+function, which is never bound again (line 3): bind a new name", which the Expect allows. Held by
+`__tests__/front/operators/rebind_kinds.front.test.js` ("a name bound to a function or a constructor,
+bound again"). Nothing left to build there.
+
+**Question (the namespace, yours), from the merged ticket:** a body's local function calling one bound
+after it (`@mutual`'s `ev` calling `od`). Which is it?
+
+- **A.** A body's local functions see each other, as a file's do: `mutual(3)` replies `re: [1, 0]` on
+  every target.
+- **B.** The front end refuses it where `od` is met in `ev`, naming `od` as bound after it.
+
+Today, on `t/a-function-value-reaches-the-function-it-names` (on `main` 45ea535e2): it compiles to an
+internal error on js, "untagged values", typed (`a Integer, b Integer = od(k - 1)`).
+
+Leaning B: a body's names are bound in order elsewhere (a value read before its bind is refused), and A
+needs every target to hoist a body's functions. Nothing is built. It would be the parent's next child.
