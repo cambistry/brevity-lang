@@ -3,3 +3,4 @@ in-the-page-a-call-isn-t-its-value
 rust-a-local-function-s-reply-is-lost-or-doesn-t-build
 a-class-can-t-use-the-file-s-function-as-a-value
 two-function-values-share-an-address-or-have-none
+a-function-an-actor-in-the-file-hands-out-can-t-be-called-back
