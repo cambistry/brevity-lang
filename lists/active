@@ -1,6 +1,5 @@
 a-call-used-as-a-value-is-its-one-value
 a-function-value-reaches-the-function-it-names
-a-dynamic-value-is-read-by-its-slot-s-type
 a-dynamic-value-is-read-by-what-it-is
 erlang-doesn-t-read-a-function-value-s-own-type
 rust-doesn-t-read-a-function-value-s-own-type

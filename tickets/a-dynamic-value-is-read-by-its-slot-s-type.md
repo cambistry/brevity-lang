@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-dynamic-value-is-read-by-its-slot-s-type
 ---
 # Fix: a dynamic value is read by its slot's type, not its own
 
