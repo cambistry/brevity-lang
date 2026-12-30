@@ -92,3 +92,42 @@ Tests: a runtime test of each on every target, 1's in `__tests__/types/held_acto
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
+
+## Done
+
+On `t/a-held-actor-is-reached-wherever-it-is-held`, this child's commit.
+
+1. **An actor answers `as` its own class with itself** (src/as_check.js `answerOwnClasses`): for each
+   class a bind asks an actor for (`b @Box = a`, `a as @Box`), the front end writes an
+   `as C = () -> self` clause on that class and on each class that descends from it, unless one is
+   written already. Each target makes it as it makes a written clause. Erlang packs an instance
+   replying itself as a self-return is packed (`bv_object_pack` of a pid).
+2. **Bound to `Actor`, an actor is bound as it is,** not asked (`holderOf`). An actor bound to a union
+   with its own class among the members isn't refused (src/validate.js `checkAsClauseMatch`).
+3. **A union with an actor among its members** (`One | Text`) asks `either`: the actor if one stands
+   there as it runs, else the value checked.
+4. **A declared reply over an `if`, or over an instance's call** (`asksActor`, a `DotCallExpr` and an
+   `IfExpr` as well as a `FunctionCallExpr`): bound first, then asked, `actor` where the value is
+   wholly one, `either` where it may be one.
+5. **An instance of the file's is asked in the file,** wherever it's held: erlang by its pid
+   (`is_pid`, a held reply taken as its one value); rust by a handle naming one of the file's classes
+   (`one/1`, child_dispatch), and a cell by its state. js was right.
+
+| | js | erlang | rust |
+|---|---|---|---|
+| `cell` | `2` | `2` | `2` |
+| `union` (`One \| Text`, either branch) | `"one"`, `"x"` | the same | the same |
+| `viaIf` (`true`, `false`), `viaInstance` | `"one"`, `"x"`, `"one"` | the same | the same |
+| `lambda` | `2` | `2` | `2` |
+| `typed`, `bound`, bound to `Actor` and back | `2`, `2`, `4` | the same | the same |
+
+**`One | null`:** the bind `w Integer = o`, `o One | null`, is refused as any value that may be null is
+("Cannot bind 'w Integer' to a value that may be null (One | null): assert it with 'as One', or give a
+default with '??'"). That refusal is the rule for every type, so the case is tested as `One | Text`.
+
+**From child 1:** a set on a name typed `Actor` (`t Actor = s; t <- 9`) is refused ("only 'ref'
+variables and actor references support '<-'"), as a call on one is (notes/a-send-needs-a-shape-2026-12-29.md).
+
+Tests: `__tests__/types/held_actor_as.test.js` (cell, union, lambda); `__tests__/keywords/self_as.test.js`
+(an `if`'s branches, an instance's call); `__tests__/types/a_send_needs_a_shape.test.js` (bound, typed,
+by way of `Actor`); `front`: `types/held_actor_as.front.test.js`, four cases.
