@@ -28,3 +28,22 @@ Expect: a `self` slot is typed by the class whose function replies it, as a whol
 tag unchanged (`*`); the call compiles, replying 7, and the test's coercion is taken out.
 
 Tests: a `front` test of the slot's type; `public_class.test.js`'s `@localPair` uncoerced, every target.
+
+## Done
+
+On `t/a-held-actor-is-reached-wherever-it-is-held`, this child's commit.
+
+`self` in a class's function, and in a lambda there, is typed as an instance of the class (src/typing.js:
+each class's functions mapped to it, `exprTy` `SelfValue` by the function's class). The file actor's, a
+singleton's and a block's stay `Actor`. The reply's tag is unchanged (`replyTag` `["Actor", "Integer"]`,
+`*` on the wire), and an instance replied out is tagged as before (`:~Box`).
+
+| | js | erlang | rust |
+|---|---|---|---|
+| `@localPair`, `a.get()` uncoerced | `[7, 5]` | the same | the same |
+
+A refusal naming the type now names the class: "'@k!' declares 'Text', and a path returns K", a writer's
+self returned by class `K`'s handler (`front/functions/return_types.front.test.js`).
+
+Tests: `front`: `types/call_reply_types.front.test.js`, "a self slot in a class's reply";
+`__tests__/classes/public_class.test.js`'s `@localPair` uncoerced, every target.
