@@ -1,6 +1,7 @@
 ---
 created: 2026-12-29
 assigned: Chriss-Mac-mini
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-term-of-a-use-s-name-compiles
 ---
 # Fix: a term of a `use`'s name compiles
 
