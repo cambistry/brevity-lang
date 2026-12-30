@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/in-the-page-a-call-isn-t-its-value
 ---
 # Fix: in the page, a call isn't its value
 
