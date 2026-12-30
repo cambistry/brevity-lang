@@ -25,6 +25,22 @@ n *Integer = 0
 @viaInc! = { return @inc!() }      \ an error; expect '#<:>', ty '*'
 ```
 
+From `fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong` (found working `a-reply-held-whole-is-typed-by-what-its-source-says`, 2026-12-29, on `t/every-name-and-call-has-its-type`): a singleton held as `Anything` is taken for another program's. js and erlang are right.
+
+```brevity
+s = actor {
+  @get = { return 5 }
+}
+pass = (x Anything) -> x
+@viaAnything = {
+  y = pass(s)
+  x = y as { get () -> (Integer) }
+  return x.get() + 1       \ goes out on the wire, `to: ':~s'`; expect 6 (on `main` too, uncoerced)
+}
+```
+
+The front end gives the call `to: { kind: 'value' }`; rust takes the singleton's address for another program's.
+
 ## Expect
 
 1. **A lambda's call on an address of this program's is run here,** as the same call in a handler's body
@@ -33,6 +49,9 @@ n *Integer = 0
 2. **A writer forwarding a reply that may be the actor itself** (`repliesSelf`, src/typing.js) replies the
    actor.
 
+3. **A call on this program's singleton, held as `Anything` and coerced, is run here,** by the `to` the front
+   end gives. `__tests__/types/a_send_needs_a_shape.test.js` takes it, every target.
+
 Tests: a runtime test of each on every target, 1's beside `functions/reply_untyped_names.test.js`'s "a call
 on an actor replied through anything reaches it".
 
@@ -40,6 +59,7 @@ on an actor replied through anything reaches it".
 
 - `rust-a-call-in-a-lambda-on-an-actor-replied-through-anything-goes-out-on-the-wire`
 - `rust-a-writer-forwarding-a-writer-s-self-errors`
+- `fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong` (its rust half)
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.

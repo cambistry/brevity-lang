@@ -36,6 +36,29 @@ rg2 = (f (Integer) -> (Integer, k: Integer), c Boolean) -> {
 }
 ```
 
+From `rust-a-writer-lambda-ending-in-a-statement-if-is-refused`:
+
+From the review of `rust-a-recursive-local-function-s-destructure-has-no-generation`.
+
+Problem:
+
+```brevity
+total *Integer = 0
+@go! = (n Integer) -> {
+  g! = (k Integer) -> {
+    total <- total + k
+    if (k > 1) { total <- total + 1 }
+  }
+  g!(n)
+  return total
+}
+```
+
+Rust refuses it at compile: "An if block can't hold a Return statement". Js and erlang compile it
+(not run). The same with a recursive `f!` whose `if` holds `f!(k - 1)`, on that ticket's branch;
+on `main` (d051ea69) the recursive form is refused earlier ("a 'SetStatement' in recursive
+function 'f!' has no generation").
+
 ## Expect
 
 Each compiles and replies as js and erlang do.
@@ -47,6 +70,9 @@ Each compiles and replies as js and erlang do.
   statement DestructureAssign", through `genRustLabelExitLoop`: from the ticket, not reached by the rerun,
   the sort in its script refused first).
 
+- **From `rust-a-writer-lambda-ending-in-a-statement-if-is-refused`:** a local writer whose last statement is a statement `if` compiles on rust and runs as on js.
+  Tests: both forms, every target.
+
 Tests: a runtime test of each on every target, the destructures beside
 `__tests__/destructure/in_a_list_function_s_lambda.test.js`.
 
@@ -56,6 +82,7 @@ Tests: a runtime test of each on every target, the destructures beside
 - `rust-a-function-param-s-forward-from-an-if-or-a-guard-is-refused`
 - `rust-a-launch-in-an-over-s-lambda-has-no-code`
 - `rust-a-destructure-in-a-sort-s-or-a-reduce-s-function-is-refused`
+- `rust-a-writer-lambda-ending-in-a-statement-if-is-refused`
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.

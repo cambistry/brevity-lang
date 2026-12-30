@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: each-target-decides-where-a-body-ends, rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies, erlang-a-silent-function-firing-itself-past-a-guard-hangs, rust-a-writer-lambda-ending-in-a-statement-if-is-refused
+children: each-target-decides-where-a-body-ends, rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies, erlang-a-silent-function-firing-itself-past-a-guard-hangs
 assigned: Chriss-Mac-mini
 ---
 # A body should end alike on every target
@@ -16,6 +16,7 @@ Its 9 open bugs were merged into these 2 (2026-12-29): the front end and js firs
 | Ticket | Bugs merged | Where |
 |---|---|---|
 | `each-target-decides-where-a-body-ends` | 5 | front, js |
-| `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies` | 4 | rust |
+| `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies` | 5 | rust |
 | `erlang-a-silent-function-firing-itself-past-a-guard-hangs` | added 2026-12-29 | erlang |
-| `rust-a-writer-lambda-ending-in-a-statement-if-is-refused` | added 2026-12-29 | rust |
+
+`rust-a-writer-lambda-ending-in-a-statement-if-is-refused` was merged in too (2026-12-29).

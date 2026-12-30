@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch, in-the-page-a-call-isn-t-its-value, rust-a-local-function-s-reply-is-lost-or-doesn-t-build, a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them
+children: a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch, in-the-page-a-call-isn-t-its-value, rust-a-local-function-s-reply-is-lost-or-doesn-t-build
 ---
 # A call used as a value should be its one value
 
@@ -14,7 +14,8 @@ Its 12 open bugs were merged into these 3 (2026-12-29): the front end and js fir
 
 | Ticket | Bugs merged | Where |
 |---|---|---|
-| `a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch` | 3 | front, js, erlang |
+| `a-call-isn-t-its-value-as-an-arg-an-operand-or-a-branch` | 4 | front, js, erlang |
 | `in-the-page-a-call-isn-t-its-value` | 4 | js, the page |
 | `rust-a-local-function-s-reply-is-lost-or-doesn-t-build` | 5 | rust |
-| `a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them` | added 2026-12-29 | front |
+
+`a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them` was merged in too (2026-12-29).

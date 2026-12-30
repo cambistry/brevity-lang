@@ -48,6 +48,24 @@ helper = (n Integer) -> n + 1
 @block = { x Integer = @U.inLambda(); return x }                  \ never replies; expect 3
 ```
 
+From `fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong` (found working `a-reply-held-whole-is-typed-by-what-its-source-says`, 2026-12-29, on `t/every-name-and-call-has-its-type`): an actor built through a coerced class is called as a child. js and rust are right.
+
+```brevity
+@Box = (n Integer) -> *{
+  @get = () -> { return n }
+}
+pass = (x Anything) -> x
+@build = {
+  k Actor = pass(@Box)
+  m = (k as @Box)(7)
+  return m.get()           \ an error, called as a child (`bv_child_call_`); expect 7
+}
+```
+
+The front end gives the call `to: { kind: 'value' }`; erlang takes `m` for a child by its type (`Box__pub`).
+The branch holds `m` as `Actor`, its calls typed by `Box` (src/typing.js `builds`), so erlang replies there;
+typing it `Box`, as notes/a-send-needs-a-shape-2026-12-29.md says it is, waits on this.
+
 ## Expect
 
 1. **The instance a class's function replies can be called,** by `class(n + 1)` and from a subclass's
@@ -57,6 +75,10 @@ helper = (n Integer) -> n + 1
 3. **A lambda called in a class block's function replies.** Its call probably sends to the block's own
    process and waits on it (a block's functions run in a context, `bv_ctx_self_send`).
 
+4. **A call on an actor built through a coerced class goes by the `to` the front end gives,** `m` typed `Box`
+   (notes/codegen-decides-nothing-2026-12-22.md). `__tests__/types/a_send_needs_a_shape.test.js` takes it, every
+   target.
+
 Tests: a runtime test of each on every target, 1's beside `__tests__/self/class_inherited.test.js`.
 
 ## Merged from
@@ -64,6 +86,7 @@ Tests: a runtime test of each on every target, 1's beside `__tests__/self/class_
 - `erlang-a-call-on-an-instance-a-class-s-function-replies-errors`
 - `erlang-a-nested-class-s-instance-can-t-reach-its-enclosing-actors`
 - `fix-a-lambda-called-in-a-class-block-s-function-hangs-on-erlang`
+- `fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong` (its erlang half)
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.

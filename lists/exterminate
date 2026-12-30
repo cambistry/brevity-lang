@@ -2,12 +2,9 @@ fix-a-read-or-a-silent-call-on-an-actor-compiles-without-a-shape
 fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 fix-a-star-param-isn-t-checked-where-it-s-given
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
-fix-an-actor-built-through-a-coerced-class-or-a-singleton-held-as-anything-is-sent-wrong
-fix-a-bind-narrowing-an-actor-to-its-class-errors-at-run-time
 fix-a-local-function-s-name-rebound-is-unchecked
 a-term-of-a-use-s-name-compiles
 a-file-or-class-name-with-no-star-can-be-written
-a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
 js-a-function-param-named-with-a-bang-generates-invalid-code
 erlang-a-silent-function-firing-itself-past-a-guard-hangs
 fix-a-local-function-calling-one-bound-after-it-compiles-and-fails-on-every-target
@@ -52,7 +49,6 @@ a-constructor-given-as-an-arg-is-called-as-the-function-it-is
 a-cloned-rust-workspace-caches-the-clone-s-old-binary-as-new-code-s
 a-live-text-s-fixed-parts-are-read-where-it-s-made
 merge-trouble-isn-t-blocked
-a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them
 a-tuple-bound-to-a-union-name-is-refused-only-as-it-runs
 an-overload-of-text-against-an-actor-type-fails
 the-js-board-keeps-its-column-and-scroll-on-a-refresh
@@ -73,16 +69,12 @@ the-board-crashes-printing-a-kanban-with-no-lists
 a-map-whose-lambda-ends-in-its-own-local-has-no-reply-type
 js-text-of-an-integer-compiles-and-throws-at-runtime
 rust-a-text-if-of-a-literal-beside-a-recursive-call-s-concat-doesn-t-build
-rust-a-writer-lambda-ending-in-a-statement-if-is-refused
-rust-an-inlined-body-s-actor-set-reads-an-undefined-sctx
 a-dependency-s-function-replying-a-call-has-no-inferred-reply
 a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
 a-file-binding-takes-its-value-s-type
 a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
 a-list-spreads-into-tuple-slots
 an-anything-replied-through-a-function-stays-an-anything
-an-untyped-bind-of-anything-is-tagged-only-on-rust
 fix-a-file-binding-written-in-an-if-block-is-refused
 a-grant-reaches-a-callee-known-by-value-or-by-its-document
 the-bv-board-s-print-ends-1-when-it-can-t-read
-a-forwarded-reply-of-a-union-is-tagged-by-its-value

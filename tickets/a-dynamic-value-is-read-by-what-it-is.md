@@ -1,6 +1,6 @@
 ---
 created: 2026-12-29
-children: a-dynamic-value-is-read-by-its-slot-s-type, erlang-doesn-t-read-a-function-value-s-own-type, rust-doesn-t-read-a-function-value-s-own-type, a-rest-param-s-profile-in-a-function-tag, a-forwarded-reply-of-a-union-is-tagged-by-its-value, an-untyped-bind-of-anything-is-tagged-only-on-rust, a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
+children: a-dynamic-value-is-read-by-its-slot-s-type, erlang-doesn-t-read-a-function-value-s-own-type, rust-doesn-t-read-a-function-value-s-own-type, a-rest-param-s-profile-in-a-function-tag
 ---
 # A dynamic value should be read by what it is
 
@@ -16,10 +16,9 @@ counted in each.
 
 | Ticket | Bugs merged | Where |
 |---|---|---|
-| `a-dynamic-value-is-read-by-its-slot-s-type` | 4 | front, js |
+| `a-dynamic-value-is-read-by-its-slot-s-type` | 7 | front, js |
 | `erlang-doesn-t-read-a-function-value-s-own-type` | 4 | erlang |
 | `rust-doesn-t-read-a-function-value-s-own-type` | 3 | rust |
 | `a-rest-param-s-profile-in-a-function-tag` | kept as it is | front |
-| `a-forwarded-reply-of-a-union-is-tagged-by-its-value` | added 2026-12-29 | front, js, erlang, rust |
-| `an-untyped-bind-of-anything-is-tagged-only-on-rust` | added 2026-12-29 | front, js, erlang |
-| `a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs` | added 2026-12-29 | front, js, erlang, rust |
+
+`a-forwarded-reply-of-a-union-is-tagged-by-its-value`, `an-untyped-bind-of-anything-is-tagged-only-on-rust`, `a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs` were merged in too (2026-12-29).

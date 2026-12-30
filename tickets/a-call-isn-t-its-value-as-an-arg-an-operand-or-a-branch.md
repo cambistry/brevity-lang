@@ -44,6 +44,34 @@ k = K()
 @inst = { b = false or List.size(k.xs()) == 3; return b }                                               \ erlang an error
 ```
 
+From `a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them`:
+
+Found working `a-tuple-is-refused-as-a-slot-s-value`; `main` (f98984416) has it.
+
+Problem: a tuple standing as a call's positional arg spreads into its args when a name holds it, and
+doesn't when a call replies it, for an own function and a constructor alike.
+
+```brevity
+made = () -> {
+  ...t = (1, 2)
+  return t
+}
+two = () -> { return 1, 2 }
+Box = (y Integer, x Integer) -> *{ @get = { return x } }
+add = (a Integer, b Integer) -> a + b
+@a = { return Box(made()).get() }   // refused; expect it compiles
+@b = { return Box(two()).get() }    // refused; expect it compiles
+@c = { return add(made()) }         // refused; expect it compiles
+@d = {
+  ...t = (1, 2)
+  return Box(t).get()               // compiles, as it should
+}
+```
+
+`'Box()' call doesn't match any constructor clause: (Integer, Integer). Got 1 positional.` (`add`:
+`doesn't match any function signature`.) The signature check counts the call as one arg before
+`spreadTupleArgs` would spread it.
+
 ## Expect
 
 The tree says whether a call is taken as one value or as its tuple, wherever it stands.
@@ -59,6 +87,10 @@ The tree says whether a call is taken as one value or as its tuple, wherever it 
      src/codegen/rust/expressions.js). The default, by notes/codegen-decides-nothing-2026-12-22.md: it goes, and the
      tree says so. The older ticket left that to the user.
 
+- **From `a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them`:** it spreads either way (notes/tuple-is-no-type-2026-12-23.md).
+  
+  An instance method's args are their own ticket, `a-tuple-spreads-into-an-instance-method-s-args`.
+
 Tests: a runtime test of each on every target, each kind of callee in 1 (a file function, a local, a
 closure); a `front` test of 2's form and of 3's refusal.
 
@@ -67,6 +99,7 @@ closure); a `front` test of 2's form and of 3's refusal.
 - `a-local-function-s-call-as-a-stdlib-arg-isn-t-its-value`
 - `a-destructure-of-an-if-checks-its-typed-slots-and-takes-apart-a-branch-of-one-value`
 - `a-service-read-given-to-list-map-in-a-short-circuit-s-right-operand-isn-t-its-value`
+- `a-call-s-reply-as-a-call-s-whole-args-is-not-spread-into-them`
 
 Each holds its own history, probes and send-backs. What is listed above was rechecked on `main`
 (6e6837d42, 2026-12-29), but where it says otherwise.
