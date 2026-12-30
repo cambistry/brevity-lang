@@ -109,7 +109,10 @@ Each holds its own history, probes and send-backs. What is listed above was rech
 
 ## Done
 
-On `t/a-body-ends-alike-on-every-target` (the parent's branch), commit "Where a body ends is decided once".
+On `t/a-body-ends-alike-on-every-target` (the parent's branch), commits "Where a body ends is decided once"
+and, for the send-back, "Where a body ends is decided once: a return no guard takes exits a catch", which
+follows `fix-a-catch-s-body-has-less-code-than-a-body-on-every-target`'s commit, on which it is built (a
+fixup of the first would not apply there: the siblings between change the same lines).
 
 1. **An `else` beside a branch that returns** (src/type_infer.js `lowerBodyValues`, `branchReturns`): every
    other branch of an `if` with an `else` written last, a branch of which leaves, is given its `return`,
@@ -124,15 +127,22 @@ On `t/a-body-ends-alike-on-every-target` (the parent's branch), commit "Where a 
 3. **A silent function's bare `return`** (src/branch_order.js `lowerSilentBody`): lowered as a replying
    function's guard is. What follows is the `else` of the one branch that falls through; the `if` is a
    statement; a `return` ending its path is nothing. A lone `if`, one past statements, an `else if` chain,
-   one nested in a branch; an actor's function, a class's, a local silent function. One with more than
-   one branch falling through, or in a loop's body, is left as written.
+   one nested in a branch; an actor's function, a class's, a local silent function.
+   A `return` the guard's lowering can't take (more than one branch falls through, an `else`-side or
+   nested guard, a loop's body) exits a void `catch #return` that is the body past its params' checks
+   (`exitByLabel`, at the user's word, 2026-12-29), numbered (`#return1`) where the function writes the
+   label; a lambda is silent by its bind's name (`f. = (b Boolean) -> { … }`). The `catch`'s body is a
+   body on every target by `fix-a-catch-s-body-has-less-code-than-a-body-on-every-target`; rust writes a
+   void `catch`'s lines as one body (`genRustLocals`), so a lambda bound in it and called later has code.
 4. **A lambda's launch** (js `genFunctionBodyCode`): it had no code; it's sent as a body's is
    (`genLaunch`, shared by the three sites). Any other statement reaching that loop is an internal error
    (none does, in the suite). Rust's if-block takes a launch, which 3 can move into a guard's `else`.
    `over!`'s row on rust is `rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies`'s: its
    runtime test goes in with that child.
-Tests: `__tests__/functions/body_ends.test.js` (1, 2, 3, 4's local lambda, every target);
-`__tests__/front/functions/body_ends.front.test.js` (1's and 3's lowered forms, the type, the refusal);
+Tests: `__tests__/functions/body_ends.test.js` (1, 2, 3, 4's local lambda, every target; "where more
+than one path falls past it, or in a loop, the return ends the call there" for the send-back);
+`__tests__/front/functions/body_ends.front.test.js` (1's and 3's lowered forms, the type, the refusal;
+"a silent function's return that isn't a guard");
 `fileSpan` and `recur` in `__tests__/functions/recursion.test.js`. `site/board/board.bv`'s workarounds
 are left as written: they run.
 
@@ -155,6 +165,9 @@ Compiled on js, erlang and rust, on `main` (a2e511fa6) and the branch; run on al
 | `launch.` (a local lambda's `g...`), then `n` | js `0` / `1` / `1` | `1` |
 | `over!` (`note(k + 100)...` in an `over`), then `n` | js `0` / `203` / refused | js, erlang `203`; rust refused (child 2) |
 | `fileSpan(4)`, `recur(2)` | right each | right each |
+| send-back: `elseGuard.`, `inner.`, `twoFall.`, `inLoop.` (as in the send-back's table) | js right; erlang and rust run past the `return` (e.g. `elseGuard.(false)`: `n` 10) | right each |
+| send-back: a rebind, a destructure and a lambda's call past a `return` no guard takes (`lines.(3)`, `rebind.`, `rich.`) | js right; erlang and rust run past the `return` | right each (`15`; `4`, `8`, `8`; `305`) |
+| send-back: a function writing `#return` itself (`ownLabel.`), a local lambda's `return` (`local.`), a class's (`b.gd2`) | js and erlang refused / rust refused ("An if block can't hold a Return") | `6`, `22`, `11` |
 Gate: the 3,345 template sources the test files hold, compiled on each target on `main` and the branch.
 Beside the new tests' own, 4 differ, of the kinds above: a silent guard's `return` gone (its rest the
 `else`), a js lambda's launch sent, and a silent function with no `return` inlined (`silent_dot`).
@@ -222,12 +235,3 @@ end.
 
 Open to the user: `falls(false)` replies `2` (a bind's value, notes/what-a-bind-evaluates-to-2026-12-06.md),
 where Expect 1 says `()`.
-
-## Blocked (2026-12-29)
-
-After `fix-a-catch-s-body-has-less-code-than-a-body-on-every-target`. Step 1 of the send-back lowers a
-bare `return` that lowerSilentBody leaves to a `catch` the body is (`catch #return { … #return … }`,
-src/branch_order.js `exitByLabel`, at the user's word, 2026-12-29), so the body's lines go through
-each target's `catch` code, which has less than a body's. The lowering is on the local branch
-`wip/each-target-catch` (447109884), off `t/a-body-ends-alike-on-every-target`: the four sent-back
-shapes reply right on every target with it; a rebind, a destructure or a launch in the body doesn't.
