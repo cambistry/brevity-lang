@@ -2,3 +2,4 @@ a-call-used-as-a-value-is-its-one-value
 a-function-value-reaches-the-function-it-names
 a-dynamic-value-is-read-by-what-it-is
 a-rest-param-s-profile-in-a-function-tag
+an-anything-replied-through-a-function-stays-an-anything

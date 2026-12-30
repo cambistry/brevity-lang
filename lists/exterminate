@@ -63,7 +63,6 @@ a-destructure-of-an-optional-shape-field-drops-the-reply-s-ty
 a-file-binding-takes-its-value-s-type
 a-grouped-value-replied-with-an-operator-after-it-doesn-t-parse
 a-list-spreads-into-tuple-slots
-an-anything-replied-through-a-function-stays-an-anything
 fix-a-file-binding-written-in-an-if-block-is-refused
 a-grant-reaches-a-callee-known-by-value-or-by-its-document
 the-bv-board-s-print-ends-1-when-it-can-t-read
