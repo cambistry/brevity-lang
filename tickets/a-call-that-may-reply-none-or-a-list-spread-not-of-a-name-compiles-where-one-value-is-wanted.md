@@ -1,5 +1,6 @@
 ---
 created: 2026-12-29
+commit: https://github.com/cambistry/brevity-lang/commit/45ea535e2caa4b8596f8a6bf60a8e2eed0a832a9
 ---
 # Fix: a call that may reply none, or a List's spread not of a name, compiles where one value is wanted
 
