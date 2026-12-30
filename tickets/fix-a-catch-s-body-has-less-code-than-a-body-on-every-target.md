@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-catch-s-body-has-less-code-than-a-body-on-every-target
 ---
 # Fix: a `catch`'s body has less code than a body, on every target
 
