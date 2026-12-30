@@ -2,3 +2,4 @@ a-call-that-may-reply-none-or-a-list-spread-not-of-a-name-compiles-where-one-val
 rust-a-return-a-launch-or-a-destructure-has-no-code-in-some-bodies
 erlang-a-silent-function-firing-itself-past-a-guard-hangs
 rust-a-writer-lambda-ending-in-a-statement-if-is-refused
+fix-a-catch-s-body-has-less-code-than-a-body-on-every-target
