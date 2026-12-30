@@ -60,42 +60,45 @@ Tests: a runtime test of each row and of the `over`, every target, in `__tests__
 
 On `t/a-body-ends-alike-on-every-target` (the parent's branch), commit "A catch's body is a body".
 
-1. **A void `catch`'s lines are a body's,** written by the code that writes the body it stands in,
-   only the label's exit its own:
+1. **A `catch`'s lines are a body's,** written by the code that writes the body it stands in, but
+   the label's exit and a value `catch`'s last line, its value, which stay the `catch`'s own:
    - js: `genLocals` and `genFunctionBodyCode` lend their line functions (`localsLine`,
      `functionBodyLine`) as `ctx.bodyLine`, with the scope they mint names in; `genCatchStatement`
      writes its lines with it in that scope (a branch's names put in it while it runs), and puts the
-     scope back after, the `catch`'s names its own. A value line in a function's body is the
-     `catch`'s, which a function returns.
-   - erlang: `genErlCatchStatement` writes a void body with `genLocals`, as a branch's, its SSA
-     environment the body's own (`branchSSAEnv`).
+     scope back after, the `catch`'s names its own. A branch of an `if` holding the exit
+     (`genBranchAsStmts`) is written with it too, its names its own.
+   - erlang: `genErlCatchStatement` writes the body with `genLocals`, as a branch's, its SSA
+     environment the body's own (`branchSSAEnv`); a branch of an `if` holding the exit
+     (`genErlBranchExpr`) the same. A label's exit written as a line carries its value
+     (`#f(42)`), which only the `catch`'s code did.
    - rust: `genRustCatchBodyStmt` keeps the label's exit, an `if` holding it, a nested `catch` and a
      loop; any other line is `genRustBodyStatement`'s, as a branch's.
    - A `catch` as a statement in a branch: erlang's `genIfBlockBody` and rust's
      `genRustIfStatementLines` and inlined-call body take one.
-2. **A void `catch` gives no value** (src/branch_order.js, src/type_infer.js `lowerBodyValues`): a line
-   of it giving one is a statement, its last line among them (an `over` written last is one); a void
-   `catch` written last in any body is a statement, and the body ends on no value, as past a lone `if`.
+2. **What a `catch` gives** (src/branch_order.js, src/type_infer.js `lowerBodyValues`): a line of it
+   giving a value that isn't the `catch`'s is a statement, each but a value `catch`'s last (an `over`
+   written last in a void one is one); a void `catch` written last in any body is a statement, and
+   the body ends on no value, as past a lone `if`.
 3. `__tests__/codegen/decides_nothing_allowlist.json`: three places moved with js's loops into
    `localsLine` and `functionBodyLine`, their tickets kept.
 
-Tests: "a catch's body binds, rebinds, takes a reply apart, launches and runs an over as a body does"
-and "so does one in a branch, a loop's body, an over's function and a lambda" in
-`__tests__/keywords/catch.test.js`, every target; "a void catch's lines" in
-`__tests__/front/keywords/catch.front.test.js`.
+Tests, in `__tests__/keywords/catch.test.js`, every target: "a catch's body binds, rebinds, takes a
+reply apart, launches and runs an over as a body does", "so does one in a branch, a loop's body, an
+over's function and a lambda", "so do a value catch's lines but its last, and a branch holding the
+exit"; in `__tests__/front/keywords/catch.front.test.js`, "a void catch's lines".
 
 ### Probed
 
-Run on js, erlang and rust, on `main` (a2e511fa6) and the branch; `n` after each.
+Run on js, erlang and rust, on `main` (a2e511fa6) and the branch; `n`, or the reply, after each.
 
-| Shape, in a void `catch` | `main` js / erlang / rust | branch, all three |
+| Shape, in a `catch` | `main` js / erlang / rust | branch, all three |
 |---|---|---|
 | a bind, then its rebind (`rebind.(3)`) | the module doesn't load / `0` / the build fails | `4` |
 | a reply taken apart (`destr.(false)`) | refused each ("unsupported statement DestructureAssign") | `3` |
 | a launch (`launch.(false)`) | refused each (… LaunchStatement) | `1` |
 | an `over` written last (`withOver!(3)`) | refused each ("'over' maps each element…") | `33` |
 | an exit in an `if` nested in a branch (`inner.(false)`) | `100` each | `100` |
-| the `catch` in a writer lambda, a branch, a loop's body, an `over`'s function, a class's writer (`lam!`, `inBranch!`, `inLoop!`, `inOver!`, `box`) | js and erlang refused (the destructure), rust refused ("void catch #a carries no value") | `3`, `13`, `19`, `24`, `3` |
-
-Not probed: a value `catch` (`r = catch #a { … }`), whose lines keep each target's `catch` code: its
-last line is its value, which no body line gives.
+| in a writer lambda, a branch, a loop's body, an `over`'s function, a class's writer (`lam!`, `inBranch!`, `inLoop!`, `inOver!`, `box`) | js and erlang refused (the destructure), rust refused ("void catch #a carries no value") | `3`, `13`, `19`, `24`, `3` |
+| a value `catch`'s rebind, destructure and launch, bound and as a body's value (`val!(3)`, `val!(10)`, `tail(3)`, `tail(10)`) | refused each (the destructure) | `8`, `1`, `6`, `0` |
+| a destructure and a launch in a branch holding the exit (`exitBranch!`) | refused each | `4`, `100` |
+| the `catch` tests (`keywords/catch`, `label`) | | pass, every target |
