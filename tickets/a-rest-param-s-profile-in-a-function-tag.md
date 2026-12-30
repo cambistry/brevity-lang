@@ -1,6 +1,5 @@
 ---
 created: 2026-12-16
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-rest-param-s-profile-in-a-function-tag
 ---
 # Fix: a rest param's profile in a function's tag shows as one arg of `Anything`
 
