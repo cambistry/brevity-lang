@@ -1,6 +1,5 @@
 ---
 created: 2026-12-30
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/fix-a-pattern-that-may-be-a-text-or-a-regex-fails-as-it-runs
 ---
 # Fix: a pattern that may be a Text or a Regex fails as it runs
 
