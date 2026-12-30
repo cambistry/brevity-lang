@@ -1,5 +1,6 @@
 ---
 created: 2026-12-09
+commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-writer-lambda-ending-in-a-statement-if-is-refused
 ---
 # Fix: Rust refuses a writer lambda ending in a statement `if`
 
