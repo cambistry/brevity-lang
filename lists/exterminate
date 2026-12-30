@@ -21,7 +21,6 @@ fix-a-coercion-s-interface-is-read-by-another-syntax-at-file-and-class-level
 fix-a-self-slot-in-a-reply-is-typed-actor-not-its-class
 fix-a-local-function-s-name-rebound-is-unchecked
 a-file-or-class-name-with-no-star-can-be-written
-erlang-a-call-on-or-in-an-instance-fails-in-three-places
 rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails
 an-element-bound-as-element-is-refused
 parking-a-resumed-ticket-can-t-push-its-rebased-branch

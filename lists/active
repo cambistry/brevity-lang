@@ -4,3 +4,4 @@ a-dynamic-value-is-read-by-what-it-is
 a-set-on-a-held-actor-or-an-outer-cell-is-lost
 a-held-actor-is-reached-wherever-it-is-held
 a-held-actor-isn-t-asked-for-the-type-wanted
+erlang-a-call-on-or-in-an-instance-fails-in-three-places
