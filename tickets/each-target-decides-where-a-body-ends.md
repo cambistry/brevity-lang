@@ -73,7 +73,10 @@ end @v!
 Where a body ends, and which lines are statements, is the front end's to say, once
 (notes/a-silent-tail-2026-12-28.md; notes/codegen-decides-nothing-2026-12-22.md).
 
-1. **An `else` that falls through ends the body on a statement:** it replies `()`, as past a lone `if`.
+1. **An `else` that falls through ends the body on its last line:** it replies that line's value, a bind's
+   its bound value (an assignment is a value: notes/what-a-bind-evaluates-to-2026-12-06.md; the user,
+   2026-12-29), so `falls(false)` replies `2`; one ending on a statement with no value (a lone `if`, a
+   silent call) replies `()`, as past a lone `if`.
 2. **A line that isn't its body's last is a statement, in a branch as in a function.** The parser holds
    every bare line as an `ImplicitReturn`; `asStatement` (src/bare_calls.js) demotes only a branch's last
    line, and js's `genIfBlockStatements` gives each to the branch's value. A Map cell's `put!` is lost; a
@@ -118,7 +121,7 @@ fixup of the first would not apply there: the siblings between change the same l
    other branch of an `if` with an `else` written last, a branch of which leaves, is given its `return`,
    so no target decides what a path falling out of it replies. A branch's value is returned; a bind's is
    its bound value, by notes/what-a-bind-evaluates-to-2026-12-06.md ("a body ending on a bind replies
-   it", an `if` branch included), so `falls(false)` replies `2`, as js did, not Expect 1's `()`. A branch
+   it", an `if` branch included), so `falls(false)` replies `2`, as js did (the user, 2026-12-29). A branch
    ending on a lone `if` (or a write, which a replying function can't hold) returns `()`, typed so
    (`fallsOutOfIf`, read by the typer and the lowering alike: `(Integer) | ()`), and a declared reply
    `()` isn't one of is refused, as for a lone `if`.
@@ -233,5 +236,4 @@ end.
 5. A fixup of this child's commit ("Where a body ends is decided once") on
    `t/a-body-ends-alike-on-every-target`, autosquashed, and the branch readied again (the full suite).
 
-Open to the user: `falls(false)` replies `2` (a bind's value, notes/what-a-bind-evaluates-to-2026-12-06.md),
-where Expect 1 says `()`.
+Answered (the user, 2026-12-29): `falls(false)` replies `2`, an assignment being a value; Expect 1 says so.
