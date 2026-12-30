@@ -97,6 +97,10 @@ Tests: `front/types/list_element_null.front.test.js` (new), `front/types/nullabl
 from a guard, a class's function) and `keywords/as_in_writes_keys_and_conditions` (a claimed key
 of a nullable read; a built-in's claimed arg in a loop's condition, read each time it's tested).
 
+Rebased on `main` at a2e511fa6: a cell's write through its dot call (`xs.append!(v as Text)`) keeps
+its claimed arg in place, a List's as a Map's (src/validate.js hoistArgAs), as `main` has it
+(`front/syntax/a_form_alike_everywhere`).
+
 ### Probed
 
 `main` (fa0ef06b6) beside the branch, compiled on js, erlang and rust: each line is the same on all

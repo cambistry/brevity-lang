@@ -100,6 +100,13 @@ On the parent's branch, `t/the-compiler-refuses-what-doesn-t-fit` (83f3dba09).
    that may leave one out (`[Integer]`) takes only a function that can do without it. The wire
    tag of such a function already said `%opt` on `main` (unchanged).
 
+Rebased on `main` at a2e511fa6, whose send check (notes/a-send-needs-a-shape-2026-12-29.md) refused
+a pipe's clause's untyped head (`D(1) |> (y -> y.a())`), which held its `Anything` placeholder
+until after the typer ran: the typer gives it its arg's type at the call (src/typing.js
+paramTy, call), and the later retype reads the arg's `ty` (src/validate.js typeLambdaParams);
+the method check passes over a guard's copied clause, as the call check did. Its runtime fault
+beside a condition clause is `main`'s: filed `fix-a-pipe-s-condition-clause-beside-a-send-to-an-instance-fails-as-it-runs`.
+
 Tests: `front/functions/call_args_everywhere.front.test.js` (new); runtime
 `functions/optional_param_slot.test.js` (new: a lambda, `&h` given none and given one, a named
 one), green on js, erlang, rust and browser.
