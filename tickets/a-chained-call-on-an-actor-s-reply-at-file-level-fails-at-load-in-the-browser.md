@@ -1,6 +1,5 @@
 ---
 created: 2026-12-17
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-chained-call-on-an-actor-s-reply-at-file-level-fails-at-load-in-the-browser
 ---
 # Fix: a chained call on an actor's reply at file level fails at load in the browser
 

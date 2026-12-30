@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/erlang-a-call-on-or-in-an-instance-fails-in-three-places
 ---
 # Fix: erlang: a call on or in an instance fails in three places
 

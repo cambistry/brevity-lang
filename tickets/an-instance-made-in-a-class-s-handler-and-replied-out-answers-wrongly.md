@@ -1,6 +1,5 @@
 ---
 created: 2026-12-22
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/an-instance-made-in-a-class-s-handler-and-replied-out-answers-wrongly
 ---
 # Fix: an instance made in a class's handler and replied out answers wrongly
 

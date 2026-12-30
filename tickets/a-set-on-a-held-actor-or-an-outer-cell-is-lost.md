@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/a-set-on-a-held-actor-or-an-outer-cell-is-lost
 ---
 # Fix: a set on a held actor, or on an outer cell, is lost
 

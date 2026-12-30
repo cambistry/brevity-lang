@@ -1,6 +1,5 @@
 ---
 created: 2026-12-29
-commit: https://github.com/cambistry/brevity-lang/compare/main...t/rust-a-call-on-a-replied-actor-or-a-writer-s-self-fails
 ---
 # Fix: rust: a lambda's call on a replied actor, and a writer's forwarded self, fail
 
