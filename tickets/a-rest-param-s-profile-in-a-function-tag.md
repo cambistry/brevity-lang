@@ -30,3 +30,35 @@ say it is not decided.
 
 `main` the same on every target. How a signature says "the args past these, any number" is not decided, so
 it's kept out of its group's merged tickets for them not to wait on it.
+
+## Done
+
+On `t/a-dynamic-value-is-read-by-what-it-is`, this child's commit.
+
+**How a signature says "any args, of any number, or none":** a run, `['%many', 'Anything']`, the
+entry list's variadic form notes/wire-tagged-forms-2026-11-24.md names ("would need its own tag
+(`["%many", "Text"]`), when something has one") and src/type_enc.js reads (`isRun`). Since
+notes/rest-param-takes-its-type-2026-12-23.md only an `else` clause has a rest, so it is always a
+run of `Anything`. Taken as the default; a decision against it changes one constant
+(src/fn_forms.js `REST`).
+
+1. **The tag and the document:** a rest's entry in `args` is the run (src/fn_forms.js
+   `fnSignatureForm`; a service document's signatures are the same form, `sigTy`).
+2. **The typer's function type** has it too (src/typing.js `paramsShape`), and a call through the
+   value fits a profile with a run by the args past the slots before it, any number, each of its
+   type (`fitsArgs`). `h = &k; h("a", 1)` and `h()` type by `else`'s reply alone.
+
+```
+k = (0 -> 0, else -> 1)
+@ref = () -> &k     ty: ['%f', { args: ['Integer'], re: ['Integer'], writes: false },
+                           { args: [['%many', 'Anything']], re: ['Integer'], writes: false }]
+```
+
+Tests: `__tests__/functions/else_clause_profile.test.js`, every target; `front`:
+`functions/function_types.front.test.js`, "an else clause's profile"; the `else` profiles in
+`functions/lambda_value.test.js`, `cam/instance_function_values.test.js` and
+`front/addresses/fn_arms.front.test.js` (`(...Anything)`).
+
+Found: a value-head clause's reply in the tag is a bare union, `re: ['%or', 'Text', 'Integer']`,
+on `main` too: filed `fix-a-value-head-clause-s-reply-in-a-function-tag-is-a-bare-union` in
+Exterminate.
